@@ -9,7 +9,9 @@ public struct WorkoutLibraryOrganizationSnapshot: Sendable, Equatable {
     public var routeGroupAssignments: [WorkoutRouteGroupAssignment]
 
     /// Persisted IDs excluded from the available workouts in this load.
-    package var unloadableWorkoutIDs: [UUID] = []
+    /// Public to read because the app target is outside this package; only
+    /// the store sets it.
+    public package(set) var unloadableWorkoutIDs: [UUID] = []
 
     public init(
         tags: [WorkoutTag] = [],

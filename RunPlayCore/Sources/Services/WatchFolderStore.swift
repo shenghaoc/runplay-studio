@@ -32,7 +32,9 @@ public struct FileWatchFolderStore: @unchecked Sendable {
         public var version: Int
         public var folders: [WatchFolderConfiguration]
         public var states: [WatchFolderState]
-        package var masterPaused = false
+        /// Public because the app target, outside this package, reads and
+        /// writes it.
+        public var masterPaused = false
 
         public init(
             version: Int = FileWatchFolderStore.currentVersion,
