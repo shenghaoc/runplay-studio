@@ -81,9 +81,11 @@ extension AppState {
             startRouteGroupAssignment(for: [workout.id])
             requestSessionSave()
 
-            if !configuration.defaultTagName.isEmpty {
+            // A stored tag can predate normalisation, so normalise at the point of use.
+            let tagName = WatchFolderConfiguration.normalizedTagName(configuration.defaultTagName)
+            if !tagName.isEmpty {
                 await applyWatchFolderTag(
-                    name: configuration.defaultTagName,
+                    name: tagName,
                     workoutID: workout.id
                 )
             }
