@@ -87,4 +87,27 @@ final class WatchFolderSettingsCommandTests: XCTestCase {
             )
         }
     }
+
+    /// Issue #181: the row shows the folder's location, and its explicit
+    /// accessibility label replaces what the children would say, so the
+    /// spoken label must carry the location too.
+    func testSpokenFolderStatusIncludesTheShownLocation() {
+        XCTAssertEqual(
+            WatchFolderSettingsView.spokenFolderStatus(
+                displayName: "Activities",
+                status: "Watching",
+                location: "/Volumes/GARMIN/Activities"
+            ),
+            "Activities, Watching, /Volumes/GARMIN/Activities"
+        )
+        XCTAssertEqual(
+            WatchFolderSettingsView.spokenFolderStatus(displayName: "Activities", status: "Watching", location: nil),
+            "Activities, Watching"
+        )
+        let home = NSHomeDirectory()
+        XCTAssertEqual(
+            WatchFolderSettingsView.displayedLocation(home + "/Garmin/Activities"),
+            "~/Garmin/Activities"
+        )
+    }
 }

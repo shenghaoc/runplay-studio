@@ -110,7 +110,9 @@ final class WatchFolderCoordinator: ObservableObject {
     // MARK: - Runtime state
 
     private struct ActiveFolder {
-        let configuration: WatchFolderConfiguration
+        /// Kept equal to the entry in `folders` by `updateFolder`, so a moved
+        /// folder's new name reaches availability reports and import records.
+        var configuration: WatchFolderConfiguration
         let resolvedURL: URL
         let scopedAccess: SecurityScopedBookmarkStore.ScopedAccess?
         let watchHandle: (any DirectoryWatchHandle)?
@@ -261,9 +263,7 @@ final class WatchFolderCoordinator: ObservableObject {
                 scopedAccess: access,
                 watchHandle: watch
             )
-            if resolved.wasStale {
-                persistStaleBookmarkRefresh(for: configuration, resolved: resolved)
-            }
+            recordResolvedLocation(for: configuration, resolved: resolved)
             // Recovery is a folder-state change, not a file result, so it is
             // reported by the settings pane clearing its Unavailable badge
             // rather than by a Recent Imports row (which would falsely imply a
@@ -299,6 +299,28 @@ final class WatchFolderCoordinator: ObservableObject {
         }
     }
 
+    /// A folder the user moved is followed to its new location, as documented.
+    /// Record the new path, rename the row when it still carried the old
+    /// folder name, and refresh the bookmark when it went stale or the path
+    /// changed, so Settings shows where the folder is now.
+    private func recordResolvedLocation(
+        for configuration: WatchFolderConfiguration,
+        resolved: SecurityScopedBookmarkStore.ResolvedFolder
+    ) {
+        let newPath = resolved.url.resolvingSymlinksInPath().path
+        let moved = configuration.lastKnownPath.map { $0 != newPath } ?? false
+        if resolved.wasStale || moved {
+            persistStaleBookmarkRefresh(for: configuration, resolved: resolved)
+        }
+        guard configuration.lastKnownPath != newPath else { return }
+        let oldName = configuration.lastKnownPath.map { URL(fileURLWithPath: $0).lastPathComponent }
+        updateFolder(id: configuration.id) {
+            if oldName == $0.displayName { $0.displayName = URL(fileURLWithPath: newPath).lastPathComponent }
+            $0.lastKnownPath = newPath
+        }
+        persist()
+    }
+
     private func persistStaleBookmarkRefresh(
         for configuration: WatchFolderConfiguration,
         resolved: SecurityScopedBookmarkStore.ResolvedFolder
@@ -322,7 +344,8 @@ final class WatchFolderCoordinator: ObservableObject {
         let configuration = WatchFolderConfiguration(
             displayName: url.lastPathComponent,
             bookmarkData: bookmarkData,
-            defaultTagName: defaultTagName
+            defaultTagName: defaultTagName,
+            lastKnownPath: url.resolvingSymlinksInPath().path
         )
         folders.append(configuration)
         folderStates[configuration.id] = WatchFolderState(folderID: configuration.id)
@@ -986,6 +1009,9 @@ final class WatchFolderCoordinator: ObservableObject {
         var folder = folders[index]
         mutate(&folder)
         folders[index] = folder
+        // An active folder keeps its watcher and scoped access but reads the
+        // current configuration (#181: a moved folder's new name and path).
+        activeFolders[id]?.configuration = folder
     }
 
     private func persist() {
