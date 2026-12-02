@@ -398,6 +398,83 @@ final class WatchFolderCoordinatorTests: XCTestCase {
         XCTAssertEqual(coordinator.folders.first?.defaultTagName, "")
     }
 
+    // MARK: - Observed outcomes survive relaunch (#182)
+
+    func testOversizedNoticeIsNotRepeatedAfterRelaunch() async throws {
+        let bigURL = watchedDir.appendingPathComponent("huge.json")
+        try Data(repeating: 0x61, count: 200).write(to: bigURL)
+        let (first, _, _) = makeCoordinator(maxFileBytes: 10)
+        XCTAssertTrue(first.addFolder(url: watchedDir))
+        await waitForCondition(timeout: 3.0) { !first.recentImports.isEmpty }
+        XCTAssertEqual(first.recentImports.count, 1)
+        first.shutdown()
+
+        // A small new file is the witness that the relaunch pass ran: it
+        // imports in the same pass that classifies the oversized file.
+        try Data("{}".utf8).write(to: watchedDir.appendingPathComponent("witness.json"))
+        let (second, recorder, announcements) = makeCoordinator(maxFileBytes: 10)
+        defer { second.shutdown() }
+        second.start()
+        second.importExistingNow()
+        await waitForCondition(timeout: 3.0) { !announcements.collected.isEmpty }
+        XCTAssertEqual(recorder.recordedURLs.map(\.lastPathComponent), ["witness.json"])
+        XCTAssertFalse(
+            second.recentImports.contains { $0.fileName == "huge.json" },
+            "an unchanged oversized file must stay quiet after relaunch"
+        )
+        // A repeated oversized notice would make the pass announce a failure.
+        XCTAssertEqual(announcements.collected, [.watchFolderImportCompleted(count: 1)])
+    }
+
+    func testChangedOversizedFileIsEvaluatedAgainAfterRelaunch() async throws {
+        let bigURL = watchedDir.appendingPathComponent("huge.json")
+        try Data(repeating: 0x61, count: 200).write(to: bigURL)
+        let (first, _, _) = makeCoordinator(maxFileBytes: 10)
+        XCTAssertTrue(first.addFolder(url: watchedDir))
+        await waitForCondition(timeout: 3.0) { !first.recentImports.isEmpty }
+        first.shutdown()
+
+        // A new size is a new fingerprint, so the file is judged again.
+        try Data(repeating: 0x62, count: 300).write(to: bigURL)
+        let (second, _, _) = makeCoordinator(maxFileBytes: 10)
+        defer { second.shutdown() }
+        second.start()
+        second.importExistingNow()
+        await waitForCondition(timeout: 3.0) { !second.recentImports.isEmpty }
+        XCTAssertEqual(second.recentImports.count, 1)
+        XCTAssertEqual(second.recentImports.first?.status, .failed)
+    }
+
+    func testDuplicateNoticeIsNotRepeatedAfterRelaunch() async throws {
+        _ = try writeJSON("run.json")
+        let (first, recorder, _) = makeCoordinator()
+        XCTAssertTrue(first.addFolder(url: watchedDir))
+        await waitForCondition(timeout: 3.0) { !recorder.recordedURLs.isEmpty }
+        let original = watchedDir.appendingPathComponent("run.json")
+        try Data(contentsOf: original).write(to: watchedDir.appendingPathComponent("copy-of-run.json"))
+        first.importExistingNow()
+        await waitForCondition(timeout: 3.0) {
+            first.recentImports.contains { $0.status == .skippedDuplicate }
+        }
+        XCTAssertEqual(first.recentImports.filter { $0.status == .skippedDuplicate }.count, 1)
+        first.shutdown()
+
+        // A new file is the witness that the relaunch pass ran: it imports in
+        // the same pass that classifies the duplicate.
+        try writeJSON("witness.json")
+        let (second, secondRecorder, announcements) = makeCoordinator()
+        defer { second.shutdown() }
+        second.start()
+        second.importExistingNow()
+        await waitForCondition(timeout: 3.0) { !announcements.collected.isEmpty }
+        XCTAssertEqual(secondRecorder.recordedURLs.map(\.lastPathComponent), ["witness.json"])
+        XCTAssertFalse(
+            second.recentImports.contains { $0.status == .skippedDuplicate },
+            "a duplicate already reported must stay quiet after relaunch"
+        )
+        XCTAssertEqual(announcements.collected, [.watchFolderImportCompleted(count: 1)])
+    }
+
     // MARK: - Folder availability
 
     func testFolderRemovedWhileWatchingIsReportedOnceAndRecovers() async throws {
