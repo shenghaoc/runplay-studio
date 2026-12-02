@@ -89,9 +89,18 @@ final class WatchFolderCoordinatorTests: XCTestCase {
         let collector: AnnouncementCollector
     }
 
+    /// Adds a folder and then asks for its existing files, since adding a
+    /// folder only baselines them (#179).
+    private func addFolderImportingExisting(_ coordinator: WatchFolderCoordinator, url: URL) -> Bool {
+        let added = coordinator.addFolder(url: url)
+        coordinator.importExistingNow()
+        return added
+    }
+
     private func makeCoordinator(
         importResults: [WatchFolderExecutionResult] = [],
         maxFileBytes: Int? = nil,
+        maxLedgerEntries: Int? = nil,
         watcherFactory: @escaping () -> any DirectoryWatching = { NoopDirectoryWatcher() }
     ) -> (coordinator: WatchFolderCoordinator, recorder: ImportRecorder, announcements: AnnouncementCollector) {
         let recorder = ImportRecorder(results: importResults)
@@ -102,6 +111,9 @@ final class WatchFolderCoordinatorTests: XCTestCase {
         )
         if let maxFileBytes {
             policy.maxFileBytes = maxFileBytes
+        }
+        if let maxLedgerEntries {
+            policy.maxLedgerEntriesPerFolder = maxLedgerEntries
         }
         let coordinator = WatchFolderCoordinator(
             store: FileWatchFolderStore(rootURL: libraryRoot),
@@ -169,19 +181,111 @@ final class WatchFolderCoordinatorTests: XCTestCase {
         XCTAssertTrue(FileWatchFolderStore(rootURL: libraryRoot).loadOrEmpty().folders.isEmpty)
     }
 
-    func testAddFolderFiresOneImmediateScanWithSettleBypass() async throws {
-        // addFolder triggers requestEarlyScan(bypassSettle: true), so a file
-        // that already exists in the folder is picked up without waiting for
-        // two probes across the poll interval.
-        let runURL = try writeJSON()
+    func testAddFolderBaselinesExistingFilesAndImportsNewOnes() async throws {
+        // Adding a folder records what is already there and imports none of
+        // it (#179). A file that arrives afterwards is imported by an
+        // ordinary pass, without asking for the existing files.
+        _ = try writeJSON("existing.json")
         let (coordinator, recorder, _) = makeCoordinator()
+        defer { coordinator.shutdown() }
 
         XCTAssertTrue(coordinator.addFolder(url: watchedDir))
-        // The early scan coalesces after 300ms.
+        await waitForCondition(timeout: 1.0) { !recorder.recordedURLs.isEmpty }
+        XCTAssertTrue(recorder.recordedURLs.isEmpty, "existing files must not be imported on add")
+
+        let fresh = try writeJSON("fresh.json")
+        // Pausing and resuming runs an ordinary pass that does not include the baseline.
+        coordinator.setAllPaused(true)
+        coordinator.setAllPaused(false)
         await waitForCondition(timeout: 3.0) { !recorder.recordedURLs.isEmpty }
         XCTAssertEqual(
             recorder.recordedURLs.map { $0.resolvingSymlinksInPath() },
-            [runURL.resolvingSymlinksInPath()]
+            [fresh.resolvingSymlinksInPath()]
+        )
+    }
+
+    func testBaselinedFileStaysOutAfterRelaunchAndModificationImportsIt() async throws {
+        let existing = try writeJSON("existing.json")
+        let (first, firstRecorder, _) = makeCoordinator()
+        XCTAssertTrue(first.addFolder(url: watchedDir))
+        first.shutdown()
+        XCTAssertTrue(firstRecorder.recordedURLs.isEmpty)
+
+        // The baseline is persisted before the file changes.
+        let saved = try XCTUnwrap(FileWatchFolderStore(rootURL: libraryRoot).loadOrEmpty().states.first)
+        XCTAssertFalse(saved.baselinePending)
+        XCTAssertEqual(saved.baseline.count, 1)
+        XCTAssertTrue(saved.baseline.first?.hasSuffix("|existing.json") ?? false)
+
+        // After relaunch an ordinary pass skips the baselined file. A new
+        // file imported by that pass shows that the pass ran.
+        let (second, recorder, _) = makeCoordinator()
+        defer { second.shutdown() }
+        second.start()
+        let fresh = try writeJSON("fresh.json")
+        second.setAllPaused(true)
+        second.setAllPaused(false)
+        await waitForCondition(timeout: 3.0) { !recorder.recordedURLs.isEmpty }
+        XCTAssertEqual(recorder.recordedURLs.map(\.lastPathComponent), [fresh.lastPathComponent])
+
+        // Changing the file gives it a new key, so an ordinary pass imports it.
+        try Data("{\"marker\":\"changed, longer content\"}".utf8).write(to: existing)
+        second.setAllPaused(true)
+        second.setAllPaused(false)
+        await waitForCondition(timeout: 3.0) { recorder.recordedURLs.count >= 2 }
+        XCTAssertEqual(recorder.recordedURLs.map(\.lastPathComponent), ["fresh.json", "existing.json"])
+    }
+
+    /// The baseline is the folder's contents when `addFolder` returns. A file
+    /// that arrives before the first scan runs is new and imports in an
+    /// ordinary pass.
+    func testFileArrivingRightAfterAddIsImported() async throws {
+        _ = try writeJSON("existing.json")
+        let (coordinator, recorder, _) = makeCoordinator()
+        defer { coordinator.shutdown() }
+        XCTAssertTrue(coordinator.addFolder(url: watchedDir))
+        // Written before the add's first scan, which waits about 300 ms.
+        let late = try writeJSON("late.json")
+        await waitForCondition(timeout: 3.0) { !recorder.recordedURLs.isEmpty }
+        XCTAssertEqual(recorder.recordedURLs.map(\.lastPathComponent), [late.lastPathComponent])
+    }
+
+    /// Every existing file is baselined, however many there are: the
+    /// processed-content ledger limit does not cut the baseline.
+    func testBaselineKeepsEveryExistingFileBeyondTheLedgerLimit() async throws {
+        for name in ["a.json", "b.json", "c.json"] {
+            _ = try writeJSON(name)
+        }
+        let (coordinator, recorder, _) = makeCoordinator(maxLedgerEntries: 1)
+        defer { coordinator.shutdown() }
+        XCTAssertTrue(coordinator.addFolder(url: watchedDir))
+        XCTAssertEqual(
+            FileWatchFolderStore(rootURL: libraryRoot).loadOrEmpty().states.first?.baseline.count,
+            3
+        )
+
+        let fresh = try writeJSON("fresh.json")
+        coordinator.setAllPaused(true)
+        coordinator.setAllPaused(false)
+        await waitForCondition(timeout: 3.0) { !recorder.recordedURLs.isEmpty }
+        // Give a wrong extra import time to show up before the check.
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertEqual(recorder.recordedURLs.map(\.lastPathComponent), [fresh.lastPathComponent])
+    }
+
+    func testImportExistingNowImportsTheBaselinedFiles() async throws {
+        let existing = try writeJSON("existing.json")
+        let (coordinator, recorder, _) = makeCoordinator()
+        defer { coordinator.shutdown() }
+        XCTAssertTrue(coordinator.addFolder(url: watchedDir))
+        await waitForCondition(timeout: 1.0) { !recorder.recordedURLs.isEmpty }
+        XCTAssertTrue(recorder.recordedURLs.isEmpty)
+
+        coordinator.importExistingNow()
+        await waitForCondition(timeout: 3.0) { !recorder.recordedURLs.isEmpty }
+        XCTAssertEqual(
+            recorder.recordedURLs.map { $0.resolvingSymlinksInPath() },
+            [existing.resolvingSymlinksInPath()]
         )
     }
 
@@ -190,7 +294,7 @@ final class WatchFolderCoordinatorTests: XCTestCase {
     func testImportedFileIsLedgeredAndNotReimported() async throws {
         _ = try writeJSON()
         let (coordinator, recorder, _) = makeCoordinator()
-        XCTAssertTrue(coordinator.addFolder(url: watchedDir))
+        XCTAssertTrue(addFolderImportingExisting(coordinator, url: watchedDir))
         await waitForCondition(timeout: 3.0) { !recorder.recordedURLs.isEmpty }
         XCTAssertEqual(recorder.recordedURLs.count, 1)
 
@@ -210,7 +314,7 @@ final class WatchFolderCoordinatorTests: XCTestCase {
     func testRenamedDuplicateContentIsSkipped() async throws {
         _ = try writeJSON("run.json")
         let (coordinator, recorder, _) = makeCoordinator()
-        XCTAssertTrue(coordinator.addFolder(url: watchedDir))
+        XCTAssertTrue(addFolderImportingExisting(coordinator, url: watchedDir))
         await waitForCondition(timeout: 3.0) { !recorder.recordedURLs.isEmpty }
         XCTAssertEqual(recorder.recordedURLs.count, 1)
         let originalURL = watchedDir.appendingPathComponent("run.json")
@@ -244,7 +348,7 @@ final class WatchFolderCoordinatorTests: XCTestCase {
         let fitURL = watchedDir.appendingPathComponent("multi.fit")
         try Data(repeating: 0x40, count: 16).write(to: fitURL)
         let (coordinator, recorder, _) = makeCoordinator(importResults: [.awaitingReview])
-        XCTAssertTrue(coordinator.addFolder(url: watchedDir))
+        XCTAssertTrue(addFolderImportingExisting(coordinator, url: watchedDir))
         await waitForCondition(timeout: 3.0) { !recorder.recordedURLs.isEmpty }
         XCTAssertEqual(coordinator.recentImports.first?.status, .awaitingReview)
         XCTAssertNotNil(coordinator.pendingReviewBanner)
@@ -301,6 +405,7 @@ final class WatchFolderCoordinatorTests: XCTestCase {
         XCTAssertTrue(recorder.recordedURLs.isEmpty)
 
         coordinator.setAllPaused(false)
+        coordinator.importExistingNow()
         await waitForCondition(timeout: 2) { recorder.recordedURLs.contains(file) }
         XCTAssertEqual(recorder.recordedURLs.map { $0.resolvingSymlinksInPath() }, [file.resolvingSymlinksInPath()])
         XCTAssertEqual(startedWatches.recordedURLs.count, 1)
@@ -343,7 +448,7 @@ final class WatchFolderCoordinatorTests: XCTestCase {
     func testPauseBlocksScansAndImports() async throws {
         _ = try writeJSON()
         let (coordinator, recorder, _) = makeCoordinator()
-        XCTAssertTrue(coordinator.addFolder(url: watchedDir))
+        XCTAssertTrue(addFolderImportingExisting(coordinator, url: watchedDir))
         await waitForCondition(timeout: 3.0) { !recorder.recordedURLs.isEmpty }
         XCTAssertEqual(recorder.recordedURLs.count, 1)
 
@@ -367,7 +472,7 @@ final class WatchFolderCoordinatorTests: XCTestCase {
         try Data(repeating: 0x61, count: 200).write(to: bigURL)
         let (coordinator, recorder, _) = makeCoordinator(maxFileBytes: 10)
 
-        XCTAssertTrue(coordinator.addFolder(url: watchedDir))
+        XCTAssertTrue(addFolderImportingExisting(coordinator, url: watchedDir))
         await waitForCondition(timeout: 3.0) { !coordinator.recentImports.isEmpty }
 
         XCTAssertEqual(recorder.recordedURLs.count, 0, "oversized file must never reach the importer")
@@ -404,7 +509,7 @@ final class WatchFolderCoordinatorTests: XCTestCase {
         let bigURL = watchedDir.appendingPathComponent("huge.json")
         try Data(repeating: 0x61, count: 200).write(to: bigURL)
         let (first, _, _) = makeCoordinator(maxFileBytes: 10)
-        XCTAssertTrue(first.addFolder(url: watchedDir))
+        XCTAssertTrue(addFolderImportingExisting(first, url: watchedDir))
         await waitForCondition(timeout: 3.0) { !first.recentImports.isEmpty }
         XCTAssertEqual(first.recentImports.count, 1)
         first.shutdown()
@@ -430,7 +535,7 @@ final class WatchFolderCoordinatorTests: XCTestCase {
         let bigURL = watchedDir.appendingPathComponent("huge.json")
         try Data(repeating: 0x61, count: 200).write(to: bigURL)
         let (first, _, _) = makeCoordinator(maxFileBytes: 10)
-        XCTAssertTrue(first.addFolder(url: watchedDir))
+        XCTAssertTrue(addFolderImportingExisting(first, url: watchedDir))
         await waitForCondition(timeout: 3.0) { !first.recentImports.isEmpty }
         first.shutdown()
 
@@ -448,7 +553,7 @@ final class WatchFolderCoordinatorTests: XCTestCase {
     func testDuplicateNoticeIsNotRepeatedAfterRelaunch() async throws {
         _ = try writeJSON("run.json")
         let (first, recorder, _) = makeCoordinator()
-        XCTAssertTrue(first.addFolder(url: watchedDir))
+        XCTAssertTrue(addFolderImportingExisting(first, url: watchedDir))
         await waitForCondition(timeout: 3.0) { !recorder.recordedURLs.isEmpty }
         let original = watchedDir.appendingPathComponent("run.json")
         try Data(contentsOf: original).write(to: watchedDir.appendingPathComponent("copy-of-run.json"))
@@ -557,7 +662,7 @@ final class WatchFolderCoordinatorTests: XCTestCase {
     func testFolderRemovedWhileWatchingIsReportedOnceAndRecovers() async throws {
         _ = try writeJSON()
         let (coordinator, recorder, _) = makeCoordinator()
-        XCTAssertTrue(coordinator.addFolder(url: watchedDir))
+        XCTAssertTrue(addFolderImportingExisting(coordinator, url: watchedDir))
         await waitForCondition(timeout: 3.0) { !recorder.recordedURLs.isEmpty }
         let folderID = try XCTUnwrap(coordinator.folders.first?.id)
         XCTAssertTrue(coordinator.unavailableFolderIDs.isEmpty)
@@ -624,7 +729,7 @@ final class WatchFolderCoordinatorTests: XCTestCase {
         let fitURL = watchedDir.appendingPathComponent("multi.fit")
         try Data(repeating: 0x40, count: 16).write(to: fitURL)
         let (first, recorder, _) = makeCoordinator(importResults: [.awaitingReview])
-        XCTAssertTrue(first.addFolder(url: watchedDir))
+        XCTAssertTrue(addFolderImportingExisting(first, url: watchedDir))
         await waitForCondition(timeout: 3.0) { !recorder.recordedURLs.isEmpty }
         XCTAssertNotNil(first.pendingReviewBanner)
 
@@ -682,8 +787,8 @@ final class WatchFolderCoordinatorTests: XCTestCase {
         let (coordinator, recorder, _) = makeCoordinator(
             importResults: [.awaitingReview, .awaitingReview]
         )
-        XCTAssertTrue(coordinator.addFolder(url: watchedDir))
-        XCTAssertTrue(coordinator.addFolder(url: secondDir))
+        XCTAssertTrue(addFolderImportingExisting(coordinator, url: watchedDir))
+        XCTAssertTrue(addFolderImportingExisting(coordinator, url: secondDir))
         await waitForCondition(timeout: 3.0) { recorder.recordedURLs.count >= 2 }
 
         // Both files queued; exactly one banner is on screen.
@@ -713,7 +818,7 @@ final class WatchFolderCoordinatorTests: XCTestCase {
         let fitURL = watchedDir.appendingPathComponent("gone.fit")
         try Data(repeating: 0x40, count: 16).write(to: fitURL)
         let (coordinator, recorder, _) = makeCoordinator(importResults: [.awaitingReview])
-        XCTAssertTrue(coordinator.addFolder(url: watchedDir))
+        XCTAssertTrue(addFolderImportingExisting(coordinator, url: watchedDir))
         await waitForCondition(timeout: 3.0) { !recorder.recordedURLs.isEmpty }
         XCTAssertNotNil(coordinator.pendingReviewBanner)
 
@@ -734,7 +839,7 @@ final class WatchFolderCoordinatorTests: XCTestCase {
         _ = try writeJSON("b.json")
         _ = try writeJSON("c.json")
         let (coordinator, recorder, announcements) = makeCoordinator()
-        XCTAssertTrue(coordinator.addFolder(url: watchedDir))
+        XCTAssertTrue(addFolderImportingExisting(coordinator, url: watchedDir))
         await waitForCondition(timeout: 3.0) { recorder.recordedURLs.count >= 3 }
         try await Task.sleep(for: .milliseconds(300))
 
@@ -763,7 +868,7 @@ final class WatchFolderCoordinatorTests: XCTestCase {
         let (coordinator, recorder, announcements) = makeCoordinator(
             importResults: [.imported, .failed("bad file")]
         )
-        XCTAssertTrue(coordinator.addFolder(url: watchedDir))
+        XCTAssertTrue(addFolderImportingExisting(coordinator, url: watchedDir))
         await waitForCondition(timeout: 3.0) { recorder.recordedURLs.count >= 2 }
         try await Task.sleep(for: .milliseconds(300))
 
@@ -814,7 +919,7 @@ final class WatchFolderCoordinatorTests: XCTestCase {
         let (coordinator, recorder, announcements) = makeCoordinator(
             importResults: [.awaitingReview]
         )
-        XCTAssertTrue(coordinator.addFolder(url: watchedDir))
+        XCTAssertTrue(addFolderImportingExisting(coordinator, url: watchedDir))
         await waitForCondition(timeout: 3.0) { !recorder.recordedURLs.isEmpty }
         try await Task.sleep(for: .milliseconds(300))
 
