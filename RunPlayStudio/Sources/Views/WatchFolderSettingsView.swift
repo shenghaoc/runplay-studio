@@ -66,9 +66,10 @@ struct WatchFolderSettingsView: View {
             Button {
                 coordinator.setPaused(!folder.isPaused, folderID: folder.id)
             } label: {
-                Text(folder.isPaused ? "Resume" : "Pause")
+                Text(coordinator.isEffectivelyPaused(folder) ? "Resume" : "Pause")
             }
-            .accessibilityLabel(folder.isPaused
+            .disabled(coordinator.isPaused)
+            .accessibilityLabel(coordinator.isEffectivelyPaused(folder)
                 ? "Resume watching \(folder.displayName)"
                 : "Pause watching \(folder.displayName)")
             Button(role: .destructive) {
@@ -96,23 +97,41 @@ struct WatchFolderSettingsView: View {
     /// as unavailable: pausing stops access on purpose, so an unreadable
     /// directory there is expected rather than a fault.
     private func isUnavailable(_ folder: WatchFolderConfiguration) -> Bool {
-        !folder.isPaused && coordinator.unavailableFolderIDs.contains(folder.id)
+        !coordinator.isEffectivelyPaused(folder) && coordinator.unavailableFolderIDs.contains(folder.id)
     }
 
     private func statusText(for folder: WatchFolderConfiguration) -> String {
-        if folder.isPaused { return studioLocalized("Paused") }
-        if isUnavailable(folder) { return studioLocalized("Unavailable — watching resumes if it returns") }
-        return studioLocalized("Watching")
+        Self.folderStatusText(
+            masterPaused: coordinator.isPaused,
+            folderPaused: folder.isPaused,
+            unavailable: isUnavailable(folder)
+        )
+    }
+
+    /// Row status words. Master pause comes first: while it is on, every row
+    /// says so, because the folder's own pause choice is kept but not in force.
+    /// The folder's own pause comes next, and a paused folder is never
+    /// reported as unavailable.
+    static func folderStatusText(
+        masterPaused: Bool,
+        folderPaused: Bool,
+        unavailable: Bool,
+        locale: Locale? = nil
+    ) -> String {
+        if masterPaused { return studioLocalized("Paused (all watching paused)", locale: locale) }
+        if folderPaused { return studioLocalized("Paused", locale: locale) }
+        if unavailable { return studioLocalized("Unavailable — watching resumes if it returns", locale: locale) }
+        return studioLocalized("Watching", locale: locale)
     }
 
     private func statusIcon(for folder: WatchFolderConfiguration) -> String {
-        if folder.isPaused { return "pause.circle" }
+        if coordinator.isEffectivelyPaused(folder) { return "pause.circle" }
         if isUnavailable(folder) { return "exclamationmark.triangle" }
         return "arrow.down.circle"
     }
 
     private func statusColor(for folder: WatchFolderConfiguration) -> Color {
-        if folder.isPaused { return Color.secondary }
+        if coordinator.isEffectivelyPaused(folder) { return Color.secondary }
         if isUnavailable(folder) { return Color.orange }
         return Color.green
     }
@@ -134,7 +153,7 @@ struct WatchFolderSettingsView: View {
                 Button("Import Existing Files Now") {
                     coordinator.importExistingNow()
                 }
-                .disabled(coordinator.folders.allSatisfy(\.isPaused) && !coordinator.folders.isEmpty)
+                .disabled(!coordinator.canScanFolders)
                 Spacer()
                 Toggle("Pause Watching", isOn: Binding(
                     get: { coordinator.isPaused },
