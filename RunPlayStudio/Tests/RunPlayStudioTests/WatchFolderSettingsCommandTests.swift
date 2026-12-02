@@ -42,4 +42,49 @@ final class WatchFolderSettingsCommandTests: XCTestCase {
             WatchFolderSettingsView.removeFolderAccessibilityLabel(for: "Races")
         )
     }
+
+    /// Issue #180: while master pause is on, every row says that all watching
+    /// is paused, whatever the folder's own choice. With master pause off, a
+    /// folder paused on its own reads "Paused", and a paused folder never
+    /// reads as unavailable.
+    func testFolderStatusNamesMasterPauseSeparatelyFromFolderPause() {
+        let cases: [(master: Bool, folder: Bool, unavailable: Bool, expected: String)] = [
+            (true, false, false, "Paused (all watching paused)"),
+            (true, true, false, "Paused (all watching paused)"),
+            (true, false, true, "Paused (all watching paused)"),
+            (false, true, false, "Paused"),
+            (false, true, true, "Paused"),
+            (false, false, true, "Unavailable — watching resumes if it returns"),
+            (false, false, false, "Watching"),
+        ]
+        let english = Locale(identifier: "en_US")
+        for item in cases {
+            XCTAssertEqual(
+                WatchFolderSettingsView.folderStatusText(
+                    masterPaused: item.master,
+                    folderPaused: item.folder,
+                    unavailable: item.unavailable,
+                    locale: english
+                ),
+                item.expected,
+                "master \(item.master), folder \(item.folder), unavailable \(item.unavailable)"
+            )
+        }
+        let translated: [(String, String)] = [
+            ("zh-Hans_CN", "已暂停（所有监视已暂停）"),
+            ("zh-Hant_TW", "已暫停（所有監視已暫停）"),
+        ]
+        for (identifier, text) in translated {
+            XCTAssertEqual(
+                WatchFolderSettingsView.folderStatusText(
+                    masterPaused: true,
+                    folderPaused: false,
+                    unavailable: false,
+                    locale: Locale(identifier: identifier)
+                ),
+                text,
+                identifier
+            )
+        }
+    }
 }
