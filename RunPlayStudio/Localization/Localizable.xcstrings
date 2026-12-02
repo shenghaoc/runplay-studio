@@ -13968,6 +13968,22 @@
         }
       }
     },
+    "Paused (all watching paused)" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已暂停（所有监视已暂停）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已暫停（所有監視已暫停）"
+          }
+        }
+      }
+    },
     "Paused time is elapsed time minus active time." : {
       "localizations" : {
         "zh-Hans" : {
