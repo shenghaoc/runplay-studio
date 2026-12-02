@@ -83,6 +83,56 @@ final class AccessibilitySummaryTests: XCTestCase {
         XCTAssertTrue(spoken.contains("Minimum 2 runs"))
     }
 
+    // The singular forms are the Core String Catalog's English plural
+    // variants (#205). The catalog is built on macOS only (Package.swift), so
+    // on Linux every count-bearing key reads as its plural English source
+    // text. The test is compiled out there rather than skipped: an XCTSkip
+    // reason outside the Linux gate's allowlist fails that gate.
+    #if canImport(Darwin)
+    func testHeatmapSummaryPluralisesEachCount() {
+        func spoken(_ count: Int) -> String {
+            HeatmapAccessibilitySummary(
+                includedRunCount: count,
+                totalDistanceMeters: 5_000,
+                maximumOverlap: count,
+                requestedCellSizeMeters: 25,
+                effectiveCellSizeMeters: 25,
+                dateFilterDescription: "All Time",
+                minimumRepeatCount: count
+            ).spokenSummary
+        }
+
+        let one = spoken(1)
+        XCTAssertTrue(one.contains("1 run included."), one)
+        XCTAssertTrue(one.contains("Maximum overlap 1 run."), one)
+        XCTAssertTrue(one.contains("Minimum 1 run per cell."), one)
+
+        let two = spoken(2)
+        XCTAssertTrue(two.contains("2 runs included."), two)
+        XCTAssertTrue(two.contains("Maximum overlap 2 runs."), two)
+        XCTAssertTrue(two.contains("Minimum 2 runs per cell."), two)
+    }
+
+    func testHeatmapSummaryCountsAreTranslatedInChinese() {
+        let count = 1
+        let expected: [(Locale, [String])] = [
+            (Locale(identifier: "zh-Hans"), ["包含 1 次跑步。", "最多重叠 1 次跑步。", "每个网格至少 1 次跑步。"]),
+            (Locale(identifier: "zh-Hant"), ["包含 1 次跑步。", "最多重疊 1 次跑步。", "每個網格至少 1 次跑步。"])
+        ]
+        for (locale, sentences) in expected {
+            XCTAssertEqual(
+                [
+                    coreLocalized("\(count) runs included.", locale: locale),
+                    coreLocalized("Maximum overlap \(count) runs.", locale: locale),
+                    coreLocalized("Minimum \(count) runs per cell.", locale: locale)
+                ],
+                sentences,
+                locale.identifier
+            )
+        }
+    }
+    #endif
+
     func testTagMixedStateWording() {
         XCTAssertEqual(TagSelectionAccessibilityState.unchecked.spokenValue, "Unchecked")
         XCTAssertEqual(TagSelectionAccessibilityState.checked.spokenValue, "Checked")
