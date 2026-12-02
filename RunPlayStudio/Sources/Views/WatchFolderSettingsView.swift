@@ -55,6 +55,13 @@ struct WatchFolderSettingsView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(folder.displayName)
                     .fontWeight(.medium)
+                if let path = folder.lastKnownPath {
+                    Text(verbatim: Self.displayedLocation(path))
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
                 Text(statusText(for: folder))
                     .font(.caption)
                     .foregroundStyle(isUnavailable(folder) ? Color.orange : Color.secondary)
@@ -139,7 +146,25 @@ struct WatchFolderSettingsView: View {
     /// Status spoken as text, because the icon is hidden from accessibility and
     /// colour alone must never be the only signal.
     private func spokenFolderStatus(for folder: WatchFolderConfiguration) -> String {
-        "\(folder.displayName), \(statusText(for: folder))"
+        Self.spokenFolderStatus(
+            displayName: folder.displayName,
+            status: statusText(for: folder),
+            location: folder.lastKnownPath.map(Self.displayedLocation)
+        )
+    }
+
+    /// The row's explicit accessibility label replaces what its children
+    /// would say, so it must carry the location the row shows (#181: a moved
+    /// folder shows where it is now). Without a known location it stays name
+    /// and status.
+    static func spokenFolderStatus(displayName: String, status: String, location: String?) -> String {
+        guard let location else { return "\(displayName), \(status)" }
+        return "\(displayName), \(status), \(location)"
+    }
+
+    /// The folder location as the row shows it: the home folder as a tilde.
+    static func displayedLocation(_ path: String) -> String {
+        (path as NSString).abbreviatingWithTildeInPath
     }
 
     // MARK: - Existing files
