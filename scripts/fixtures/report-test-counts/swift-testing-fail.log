@@ -1,0 +1,45 @@
+Test Suite 'All tests' started at 2026-12-03 03:07:41.607.
+Test Suite 'LTests.xctest' started at 2026-12-03 03:07:41.608.
+Test Suite 'XT' started at 2026-12-03 03:07:41.608.
+Test Case '-[LTests.XT testOK]' started.
+Test Case '-[LTests.XT testOK]' passed (0.001 seconds).
+Test Suite 'XT' passed at 2026-12-03 03:07:41.610.
+	 Executed 1 test, with 0 failures (0 unexpected) in 0.001 (0.001) seconds
+Test Suite 'LTests.xctest' passed at 2026-12-03 03:07:41.610.
+	 Executed 1 test, with 0 failures (0 unexpected) in 0.001 (0.001) seconds
+Test Suite 'All tests' passed at 2026-12-03 03:07:41.610.
+	 Executed 1 test, with 0 failures (0 unexpected) in 0.001 (0.003) seconds
+◇ Test run started.
+↳ Testing Library Version: 2403
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite Group started.
+◇ Test freeFails() started.
+◇ Test failsTwice() started.
+➜ Test disabled() skipped: "off"
+◇ Test passes() started.
+◇ Test param(v:) started.
+◇ Test skipped() started.
+◇ Test case passing 1 argument v → 1 to param(v:) started.
+◇ Test case passing 1 argument v → 2 to param(v:) started.
+◇ Test case passing 1 argument v → 3 to param(v:) started.
+✔ Test skipped() passed after 0.001 seconds.
+✔ Test passes() passed after 0.001 seconds.
+✘ Test freeFails() recorded an issue at T.swift:11:26: Expectation failed: x == 5
+↳ x == 5 → false
+↳   x → 1
+✘ Test failsTwice() recorded an issue at T.swift:6:29: Expectation failed: x == 2
+↳ x == 2 → false
+↳   x → 1
+✘ Test param(v:) recorded an issue with 1 argument v → 2 at T.swift:9:52: Expectation failed: v != 2
+↳ v != 2 → false
+↳   v → 2
+✘ Test freeFails() failed after 0.001 seconds with 1 issue.
+✘ Test failsTwice() recorded an issue at T.swift:6:46: Expectation failed: x == 3
+↳ x == 3 → false
+↳   x → 1
+✘ Test failsTwice() failed after 0.001 seconds with 2 issues.
+✘ Test param(v:) with 3 test cases failed after 0.001 seconds with 1 issue.
+✘ Suite Group failed after 0.001 seconds with 3 issues.
+✘ Test run with 6 tests in 1 suite failed after 0.001 seconds with 4 issues.
+Note: Some test targets reported failures:
+  - LTests (Swift Testing)

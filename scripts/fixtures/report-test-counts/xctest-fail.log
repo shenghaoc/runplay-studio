@@ -1,0 +1,9 @@
+Test Suite 'All tests' started at 2026-12-03 03:00:00.000.
+Test Suite 'CoreTests.xctest' started at 2026-12-03 03:00:00.000.
+Test Case '-[CoreTests.T testFails]' started.
+/src/T.swift:4: error: -[CoreTests.T testFails] : XCTAssertEqual failed: ("1") is not equal to ("2")
+Test Case '-[CoreTests.T testFails]' failed (0.001 seconds).
+Test Suite 'CoreTests.xctest' failed at 2026-12-03 03:00:00.010.
+	 Executed 3 tests, with 1 test skipped and 1 failure (0 unexpected) in 0.002 (0.003) seconds
+Test Suite 'All tests' failed at 2026-12-03 03:00:00.010.
+	 Executed 3 tests, with 1 test skipped and 1 failure (0 unexpected) in 0.002 (0.003) seconds
