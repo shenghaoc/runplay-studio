@@ -20,6 +20,33 @@ The checks below launch that bundle's executable,
 directly when they need launch arguments or environment variables. Name the
 Xcode that built it in a dated record.
 
+### A dev app with its own identifier
+
+Some checks below launch a copy of the app with a `dev.local.runplay.*`
+bundle identifier, so its preferences and window state stay apart from the
+real app's. Build the `RunPlayStudio` scheme, copy the app out of the derived
+data, set the identifier on the copy, and sign the copy ad hoc again (the
+build signs ad hoc, and the identifier edit breaks that seal). Copy the
+release build from its own derived data: a debug app in `.build/xcode` that
+a test build has touched embeds the unsigned `RunPlayStudioTests.xctest`,
+and `codesign` then rejects the copy. Do not pass
+`PRODUCT_BUNDLE_IDENTIFIER` to `xcodebuild`: a command-line setting reaches
+every target, the package's resource bundles too. For example, a release
+build at `/tmp/dev/RunPlayStudio.app` with identifier
+`dev.local.runplay.example`:
+
+```bash
+xcodebuild build -project RunPlayStudio.xcodeproj -scheme RunPlayStudio \
+  -configuration Release -destination 'platform=macOS,arch=arm64' \
+  -derivedDataPath .build/xcode-dev SWIFT_SUPPRESS_WARNINGS=NO
+rm -rf /tmp/dev/RunPlayStudio.app && mkdir -p /tmp/dev
+ditto .build/xcode-dev/Build/Products/Release/RunPlayStudio.app /tmp/dev/RunPlayStudio.app
+/usr/libexec/PlistBuddy -c 'Set :CFBundleIdentifier dev.local.runplay.example' \
+  /tmp/dev/RunPlayStudio.app/Contents/Info.plist
+codesign --force --sign - /tmp/dev/RunPlayStudio.app
+codesign --verify --strict /tmp/dev/RunPlayStudio.app
+```
+
 Use the warning-clean SwiftPM and Xcode commands in `AGENTS.md` and live CI for
 automated status. Dated manual GUI evidence is recorded with the relevant
 checklist below; unchecked items have not been manually verified.
@@ -740,7 +767,9 @@ LIB=/tmp/runplay-hrload-check
 rm -rf "$LIB" && mkdir -p "$LIB"
 
 # 1. Pre-feature build, from any commit before this stack, to produce a library
-#    with no stored training load.
+#    with no stored training load. Those commits predate the Xcode project, so
+#    this step runs that commit's own assembly script, not a script of the
+#    current tree.
 git worktree add --detach /tmp/runplay-prefeature <commit-before-this-stack>
 (cd /tmp/runplay-prefeature && ./scripts/assemble-app-bundle.sh \
    --output /tmp/dev-prefeature/RunPlayStudio.app \
@@ -749,9 +778,16 @@ open --env RUNPLAY_LIBRARY_ROOT="$LIB" -a /tmp/dev-prefeature/RunPlayStudio.app
 # File -> Import Strava Archive..., pick the ZIP, Import 483 Runs, Done, quit.
 cp -R "$LIB" "$LIB-pristine"   # so the backfill can be re-run from scratch
 
-# 2. Feature build, same library root.
-./scripts/assemble-app-bundle.sh --output /tmp/dev-feature/RunPlayStudio.app \
-  --bundle-identifier dev.local.runplay.hrload
+# 2. Feature build, same library root (see "A dev app with its own
+#    identifier").
+xcodebuild build -project RunPlayStudio.xcodeproj -scheme RunPlayStudio \
+  -configuration Release -destination 'platform=macOS,arch=arm64' \
+  -derivedDataPath .build/xcode-dev SWIFT_SUPPRESS_WARNINGS=NO
+rm -rf /tmp/dev-feature/RunPlayStudio.app && mkdir -p /tmp/dev-feature
+ditto .build/xcode-dev/Build/Products/Release/RunPlayStudio.app /tmp/dev-feature/RunPlayStudio.app
+/usr/libexec/PlistBuddy -c 'Set :CFBundleIdentifier dev.local.runplay.hrload' \
+  /tmp/dev-feature/RunPlayStudio.app/Contents/Info.plist
+codesign --force --sign - /tmp/dev-feature/RunPlayStudio.app
 open --env RUNPLAY_LIBRARY_ROOT="$LIB" -a /tmp/dev-feature/RunPlayStudio.app
 ```
 
@@ -952,9 +988,14 @@ write("trail_12k", route(12000, 24, 2026, 8, 20, hr=170, alt=50, pause_at=5000, 
 write("morning_3k", route(3000, 23, 2026, 9, 1), 2026, 9, 1)                          # no HR, no ascent
 PY
 
-BIN=$(swift build --show-bin-path)
-./scripts/assemble-app-bundle.sh --output /tmp/dev/RunPlayStudio.app \
-  --bundle-identifier dev.local.runplay.records --skip-build --bin-dir "$BIN"
+xcodebuild build -project RunPlayStudio.xcodeproj -scheme RunPlayStudio \
+  -configuration Release -destination 'platform=macOS,arch=arm64' \
+  -derivedDataPath .build/xcode-dev SWIFT_SUPPRESS_WARNINGS=NO
+rm -rf /tmp/dev/RunPlayStudio.app && mkdir -p /tmp/dev
+ditto .build/xcode-dev/Build/Products/Release/RunPlayStudio.app /tmp/dev/RunPlayStudio.app
+/usr/libexec/PlistBuddy -c 'Set :CFBundleIdentifier dev.local.runplay.records' \
+  /tmp/dev/RunPlayStudio.app/Contents/Info.plist
+codesign --force --sign - /tmp/dev/RunPlayStudio.app
 RUNPLAY_LIBRARY_ROOT=/tmp/runplay-records-check open \
   --env RUNPLAY_LIBRARY_ROOT=/tmp/runplay-records-check -a /tmp/dev/RunPlayStudio.app
 ```
@@ -1782,8 +1823,8 @@ into. #175 and #176 should be fixed before anyone is pointed at this feature.
 
 Use **synthetic** tiles and routes only — never commit real tiles, real runs,
 or anything derived from them. These are manual checks to perform in a GUI
-session on the ad-hoc-signed bundle from `scripts/assemble-app-bundle.sh`
-(the bookmark behaviour is only meaningful in the build that ships); they are
+session on an ad-hoc-signed release bundle built as in "A dev app with its own
+identifier" (the bookmark behaviour is only meaningful in the build that ships); they are
 not claims of a completed manual pass.
 
 ### Prep
@@ -2865,9 +2906,14 @@ with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
 print(f"Wrote {zip_path}: {len(activities)} activities")
 PY
 
-BIN=$(swift build -c release --show-bin-path)
-./scripts/assemble-app-bundle.sh --output /tmp/dev/RunPlayStudio.app \
-  --bundle-identifier dev.local.runplay.routes --skip-build --bin-dir "$BIN"
+xcodebuild build -project RunPlayStudio.xcodeproj -scheme RunPlayStudio \
+  -configuration Release -destination 'platform=macOS,arch=arm64' \
+  -derivedDataPath .build/xcode-dev SWIFT_SUPPRESS_WARNINGS=NO
+rm -rf /tmp/dev/RunPlayStudio.app && mkdir -p /tmp/dev
+ditto .build/xcode-dev/Build/Products/Release/RunPlayStudio.app /tmp/dev/RunPlayStudio.app
+/usr/libexec/PlistBuddy -c 'Set :CFBundleIdentifier dev.local.runplay.routes' \
+  /tmp/dev/RunPlayStudio.app/Contents/Info.plist
+codesign --force --sign - /tmp/dev/RunPlayStudio.app
 RUNPLAY_LIBRARY_ROOT=/tmp/runplay-routes-check open \
   --env RUNPLAY_LIBRARY_ROOT=/tmp/runplay-routes-check -a /tmp/dev/RunPlayStudio.app
 ```
@@ -3061,7 +3107,7 @@ VoiceOver were not exercised in this pass.
 
 ## Apple Health running-only review (synthetic)
 
-- [ ] Assemble a bundle with `scripts/assemble-app-bundle.sh`, ad-hoc-sign it, and open **Import Apple Health Export…** with a synthetic mixed-activity archive.
+- [ ] Build an ad-hoc-signed release bundle as in "A dev app with its own identifier", and open **Import Apple Health Export…** with a synthetic mixed-activity archive.
 - [ ] Include a running workout, a route-less indoor/treadmill running workout, and walking/cycling workouts overlapping the run. Only the two runs appear; excluded activities do not flag either run.
 - [ ] Review and the final import report state the number of non-running workouts skipped. Verify VoiceOver reads this static message and keyboard selection/import still work.
 - [ ] Import an archive containing only non-running workouts. Review shows no candidates and explicitly states the skipped count.
@@ -3101,17 +3147,20 @@ Dynamic Type / larger text: **not applicable on macOS** for this view. Restore a
 
 ## Apple Health export acceptance
 
-Use the ad-hoc-signed bundle produced by `scripts/assemble-app-bundle.sh`, not
+Use an ad-hoc-signed release bundle of the `RunPlayStudio` scheme, not
 `swift run` or a test-process hosting view. Keep this pass in a disposable
 library. The checks below use synthetic archives so screenshots or issue
 attachments contain no private health data.
-Build the bundle with Xcode's toolchain; if `swift` resolves to Swiftly's toolchain ([swiftlang/swiftly#301](https://github.com/swiftlang/swiftly/issues/301)), switch with `swiftly use xcode` where supported, or take Swiftly off `PATH` for the build.
-The assembly script does not sign; ad-hoc signing is a separate local step. The
-script accepts only an output path that ends in `RunPlayStudio.app`, so the
-bundle goes inside a scratch folder:
+`xcodebuild` builds with the Xcode that `xcode-select` or `DEVELOPER_DIR` names, whatever `swift` resolves to on `PATH`.
+The build signs the app ad hoc; copy it into a scratch folder and sign the
+copy again, so the verification below checks the bundle that is launched:
 
 ```bash
-./scripts/assemble-app-bundle.sh --output /tmp/RunPlayStudio-HealthGUI/RunPlayStudio.app
+xcodebuild build -project RunPlayStudio.xcodeproj -scheme RunPlayStudio \
+  -configuration Release -destination 'platform=macOS,arch=arm64' \
+  -derivedDataPath .build/xcode-dev SWIFT_SUPPRESS_WARNINGS=NO
+rm -rf /tmp/RunPlayStudio-HealthGUI && mkdir -p /tmp/RunPlayStudio-HealthGUI
+ditto .build/xcode-dev/Build/Products/Release/RunPlayStudio.app /tmp/RunPlayStudio-HealthGUI/RunPlayStudio.app
 codesign --force --sign - /tmp/RunPlayStudio-HealthGUI/RunPlayStudio.app
 codesign --verify --strict /tmp/RunPlayStudio-HealthGUI/RunPlayStudio.app
 open -n --env RUNPLAY_LIBRARY_ROOT=/tmp/runplay-health-gui-check -a /tmp/RunPlayStudio-HealthGUI/RunPlayStudio.app
