@@ -400,17 +400,27 @@ release_json_escape() {
 # Toolchain versions (best-effort)
 # ---------------------------------------------------------------------------
 
+# Each helper captures the tool's whole output before it parses it. A pipeline
+# such as `xcodebuild -version | head -n 1` fails under `set -o pipefail` when
+# `head` exits early and the producer dies of SIGPIPE; a `|| printf unknown`
+# fallback then appends "unknown" to the real value. Each helper prints exactly
+# one line-free token: the version, or `unknown`.
+
 release_swift_version() {
-  if command -v swift >/dev/null 2>&1; then
-    swift --version 2>/dev/null | head -n 1 | sed -E 's/.*Swift version ([0-9]+\.[0-9]+(\.[0-9]+)?).*/\1/' || printf 'unknown'
+  local out
+  if command -v swift >/dev/null 2>&1 && out="$(swift --version 2>/dev/null)" &&
+    [[ "$out" =~ Swift\ version\ ([0-9]+\.[0-9]+(\.[0-9]+)?) ]]; then
+    printf '%s' "${BASH_REMATCH[1]}"
   else
     printf 'unknown'
   fi
 }
 
 release_xcode_version() {
-  if command -v xcodebuild >/dev/null 2>&1; then
-    xcodebuild -version 2>/dev/null | head -n 1 | awk '{print $2}' || printf 'unknown'
+  local out
+  if command -v xcodebuild >/dev/null 2>&1 && out="$(xcodebuild -version 2>/dev/null)" &&
+    [[ "${out%%$'\n'*}" =~ ^Xcode\ ([^[:space:]]+) ]]; then
+    printf '%s' "${BASH_REMATCH[1]}"
   else
     printf 'unknown'
   fi

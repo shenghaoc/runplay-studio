@@ -354,7 +354,9 @@ production path:
   the same path, then signs, notarizes and publishes.
 - `scripts/test-release-packaging.sh` (the packaging contract suite) and the
   manual `Package Demo` workflow (`scripts/package-demo.sh`) are run by hand;
-  no scheduled job runs them.
+  no scheduled job runs them. The CI `lint` job runs only
+  `scripts/test-release-packaging.sh --version-helpers-only`: the toolchain
+  version helpers against stub tools, with no build.
 
 **Before tagging**, run a Release dry run (`dry_run=true` dispatch of
 `release.yml`) on the tag commit and wait for it to pass. A change that breaks

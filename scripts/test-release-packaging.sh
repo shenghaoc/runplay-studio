@@ -14,6 +14,16 @@ TMP_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/runplay-release-tests.XXXXXX")"
 PASS=0
 FAIL=0
 SKIP=0
+VERSION_HELPERS_ONLY=0
+
+case "${1:-}" in
+  "") ;;
+  --version-helpers-only) VERSION_HELPERS_ONLY=1 ;;
+  *)
+    printf 'usage: %s [--version-helpers-only]\n' "$0" >&2
+    exit 2
+    ;;
+esac
 
 cleanup() {
   rm -rf "$TMP_ROOT"
@@ -63,7 +73,77 @@ assert_fail_contains() {
   fi
 }
 
+# Toolchain version helpers under the packager's shell options. Each stub
+# prints its version line, then more output than a pipe buffer holds, so a
+# helper that pipes the tool into `head -n 1` kills the stub with SIGPIPE; under
+# pipefail that once wrote "26.6\nunknown" into the release manifest. A failing
+# or missing tool must give only "unknown". The full suite runs these checks,
+# and `--version-helpers-only` runs them alone.
+
+# Usage: version_helper_prints <PATH> <helper> <expected>
+# shellcheck disable=SC2329 # invoked through assert_ok
+version_helper_prints() {
+  local PATH="$1" helper="$2" expected="$3" got
+  got="$(set -euo pipefail; "$helper")" || return 1
+  [[ "$got" == "$expected" ]]
+}
+
+run_version_helper_checks() {
+  local VERSION_STUBS="$TMP_ROOT/version-stubs"
+  mkdir -p "$VERSION_STUBS/sigpipe" "$VERSION_STUBS/failing" "$VERSION_STUBS/empty"
+  cat >"$VERSION_STUBS/sigpipe/xcodebuild" <<'STUB'
+#!/bin/sh
+printf 'Xcode 26.6\nBuild version 17F00\n'
+i=0
+while [ "$i" -lt 4096 ]; do
+  printf '%0128d\n' 0 || exit 141
+  i=$((i + 1))
+done
+STUB
+  cat >"$VERSION_STUBS/sigpipe/swift" <<'STUB'
+#!/bin/sh
+printf 'swift-driver version: 1.0 Apple Swift version 6.3.3 (swiftlang-6.3.3.1 clang-1700)\nTarget: arm64-apple-macosx26.0\n'
+i=0
+while [ "$i" -lt 4096 ]; do
+  printf '%0128d\n' 0 || exit 141
+  i=$((i + 1))
+done
+STUB
+  printf '#!/bin/sh\necho "xcode-select: error: tool requires Xcode" >&2\nexit 1\n' \
+    >"$VERSION_STUBS/failing/xcodebuild"
+  printf '#!/bin/sh\nexit 1\n' >"$VERSION_STUBS/failing/swift"
+  chmod +x "$VERSION_STUBS"/sigpipe/* "$VERSION_STUBS"/failing/*
+
+  assert_ok "xcode version survives a producer SIGPIPE under pipefail" \
+    version_helper_prints "$VERSION_STUBS/sigpipe:$PATH" release_xcode_version 26.6
+  assert_ok "swift version survives a producer SIGPIPE under pipefail" \
+    version_helper_prints "$VERSION_STUBS/sigpipe:$PATH" release_swift_version 6.3.3
+  assert_ok "failing xcodebuild gives only unknown" \
+    version_helper_prints "$VERSION_STUBS/failing:$PATH" release_xcode_version unknown
+  assert_ok "failing swift gives only unknown" \
+    version_helper_prints "$VERSION_STUBS/failing:$PATH" release_swift_version unknown
+  assert_ok "missing xcodebuild gives only unknown" \
+    version_helper_prints "$VERSION_STUBS/empty" release_xcode_version unknown
+  assert_ok "missing swift gives only unknown" \
+    version_helper_prints "$VERSION_STUBS/empty" release_swift_version unknown
+}
+
+print_summary_and_exit() {
+  printf '\n=== test-release-packaging summary: pass=%d fail=%d skip=%d ===\n' "$PASS" "$FAIL" "$SKIP"
+  if [[ "$FAIL" -gt 0 ]]; then
+    exit 1
+  fi
+  exit 0
+}
+
 release_log "Release packaging tests (tmp=$TMP_ROOT)"
+
+# --version-helpers-only: the toolchain version checks alone, with stub tools
+# and no build, so they can run on any runner (CI's Linux lint job runs them).
+if [[ "$VERSION_HELPERS_ONLY" -eq 1 ]]; then
+  run_version_helper_checks
+  print_summary_and_exit
+fi
 
 # Any workflow that writes packaging output inside the checkout must write to a
 # git-ignored directory, so artifacts cannot be committed by accident and cannot
@@ -354,6 +434,8 @@ else
   FAIL=$((FAIL + 1))
 fi
 
+run_version_helper_checks
+
 # Full adhoc package-release
 RELEASE_OUT="$INTEGRATION_OUT/release"
 mkdir -p "$RELEASE_OUT"
@@ -398,6 +480,19 @@ if [[ -f "$MANIFEST" ]]; then
   else
     printf 'FAIL: manifest status fields incorrect\n' >&2
     cat "$MANIFEST" >&2 || true
+    FAIL=$((FAIL + 1))
+  fi
+  # A toolchain field is one token; an escaped newline means a helper appended
+  # its fallback to the real value.
+  if grep -E '"(xcode|swift)_version": "[^"]+"' "$MANIFEST" | grep -q -F '\n'; then
+    printf 'FAIL: manifest toolchain version contains a newline\n' >&2
+    grep -E '"(xcode|swift)_version"' "$MANIFEST" >&2 || true
+    FAIL=$((FAIL + 1))
+  elif [[ "$(grep -c -E '"(xcode|swift)_version": "[^"]+"' "$MANIFEST")" -eq 2 ]]; then
+    printf 'PASS: manifest toolchain versions are single tokens\n'
+    PASS=$((PASS + 1))
+  else
+    printf 'FAIL: manifest toolchain version fields missing or empty\n' >&2
     FAIL=$((FAIL + 1))
   fi
   if grep -q '"signing_mode": "adhoc"' "$MANIFEST"; then
@@ -546,8 +641,4 @@ assert_fail "version override mismatch fails" \
 assert_ok "package-release --help" "$SCRIPT_DIR/package-release.sh" --help
 assert_ok "verify-app-bundle --help" "$SCRIPT_DIR/verify-app-bundle.sh" --help
 
-printf '\n=== test-release-packaging summary: pass=%d fail=%d skip=%d ===\n' "$PASS" "$FAIL" "$SKIP"
-if [[ "$FAIL" -gt 0 ]]; then
-  exit 1
-fi
-exit 0
+print_summary_and_exit
