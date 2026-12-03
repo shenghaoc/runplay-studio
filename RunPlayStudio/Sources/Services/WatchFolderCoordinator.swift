@@ -561,48 +561,9 @@ final class WatchFolderCoordinator: ObservableObject {
         // for the next pass; probing is pure and deterministic.
         let trackerSnapshots = settleTrackers.map { TrackerSnapshot(folderID: $0.key, tracker: $0.value) }
         let scanned: ScanPassResult = await Task.detached(priority: .utility) {
-            var trackers: [UUID: WatchFolderScanner.SettleTracker] = [:]
-            for snapshot in trackerSnapshots {
-                trackers[snapshot.folderID] = snapshot.tracker
-            }
-            var results: [FolderScanOutput] = []
-            for input in inputs {
-                // Listability is checked first: an unreadable directory returns
-                // zero files, which must not read as "watched and empty".
-                let isListable = scanner.isDirectoryListable(input.resolvedURL)
-                var files: [WatchFolderScanner.DiscoveredFile] = []
-                if isListable {
-                    files = scanner.eligibleFiles(in: input.resolvedURL).files
-                }
-                var tracker = trackers[input.folderID]
-                    ?? WatchFolderScanner.SettleTracker(settleInterval: settleInterval)
-                var settled: [WatchFolderScanner.DiscoveredFile] = []
-                let now = Date()
-                for file in files {
-                    let key = file.url.absoluteString
-                    let isSettled = bypassSettle
-                        || tracker.update(
-                            key: key,
-                            byteSize: file.byteSize,
-                            contentModificationDate: file.contentModificationDate,
-                            now: now
-                        )
-                    if isSettled {
-                        settled.append(file)
-                    }
-                }
-                tracker.prune(keeping: Set(files.map { $0.url.absoluteString }))
-                trackers[input.folderID] = tracker
-                results.append(FolderScanOutput(
-                    input: input,
-                    settledFiles: settled,
-                    allFiles: files,
-                    isListable: isListable
-                ))
-            }
-            return ScanPassResult(
-                outputs: results,
-                trackers: trackers.map { TrackerSnapshot(folderID: $0.key, tracker: $0.value) }
+            Self.scanFolders(
+                inputs, trackerSnapshots: trackerSnapshots, scanner: scanner,
+                settleInterval: settleInterval, bypassSettle: bypassSettle
             )
         }.value
         // Persist returned trackers only for folders still active; a folder
@@ -639,6 +600,61 @@ final class WatchFolderCoordinator: ObservableObject {
             tally: passTally,
             newlyUnavailable: newlyUnavailable,
             reviewName: pendingReviewBanner?.fileName
+        )
+    }
+
+    /// Lists every folder, probes each file's settle state and returns the
+    /// settled files with the updated trackers. Runs detached: the trackers
+    /// cross in and back by value, and probing is pure and deterministic.
+    nonisolated private static func scanFolders(
+        _ inputs: [FolderScanInput],
+        trackerSnapshots: [TrackerSnapshot],
+        scanner: WatchFolderScanner,
+        settleInterval: TimeInterval,
+        bypassSettle: Bool
+    ) -> ScanPassResult {
+        var trackers: [UUID: WatchFolderScanner.SettleTracker] = [:]
+        for snapshot in trackerSnapshots {
+            trackers[snapshot.folderID] = snapshot.tracker
+        }
+        var results: [FolderScanOutput] = []
+        for input in inputs {
+            // Listability is checked first: an unreadable directory returns
+            // zero files, which must not read as "watched and empty".
+            let isListable = scanner.isDirectoryListable(input.resolvedURL)
+            var files: [WatchFolderScanner.DiscoveredFile] = []
+            if isListable {
+                files = scanner.eligibleFiles(in: input.resolvedURL).files
+            }
+            var tracker = trackers[input.folderID]
+                ?? WatchFolderScanner.SettleTracker(settleInterval: settleInterval)
+            var settled: [WatchFolderScanner.DiscoveredFile] = []
+            let now = Date()
+            for file in files {
+                let key = file.url.absoluteString
+                let isSettled = bypassSettle
+                    || tracker.update(
+                        key: key,
+                        byteSize: file.byteSize,
+                        contentModificationDate: file.contentModificationDate,
+                        now: now
+                    )
+                if isSettled {
+                    settled.append(file)
+                }
+            }
+            tracker.prune(keeping: Set(files.map { $0.url.absoluteString }))
+            trackers[input.folderID] = tracker
+            results.append(FolderScanOutput(
+                input: input,
+                settledFiles: settled,
+                allFiles: files,
+                isListable: isListable
+            ))
+        }
+        return ScanPassResult(
+            outputs: results,
+            trackers: trackers.map { TrackerSnapshot(folderID: $0.key, tracker: $0.value) }
         )
     }
 
@@ -765,110 +781,91 @@ final class WatchFolderCoordinator: ObservableObject {
     /// Returns the outcome counts for this folder's pass so the caller can
     /// announce once per pass rather than once per file.
     @discardableResult
-    private func processSettledFiles(
-        _ files: [WatchFolderScanner.DiscoveredFile],
-        in folder: ActiveFolder
-    ) async -> PassTally {
-        var tally = PassTally()
-        let folderID = folder.configuration.id
-        var duplicateFingerprints = knownDuplicateFingerprints[folderID] ?? []
-        // Oversized files reported in an earlier session are never re-probed.
-        for observed in folderStates[folderID]?.observedOutcomes ?? [] where observed.kind == .oversized {
-            duplicateFingerprints.insert(observed.key)
-        }
-
-        // Hash only files whose fingerprint is not already known-duplicate.
-        var hashes: [URL: String] = [:]
-        var hashable: [WatchFolderScanner.DiscoveredFile] = []
-        for file in files {
-            let fingerprint = Self.fingerprint(file)
-            if duplicateFingerprints.contains(fingerprint) {
+    /// Content hashes of the files that can be read now, and the files that
+    /// exceed an import limit. A nil hash means unreadable right now
+    /// (vanished, locked); the file is left for the next pass.
+    nonisolated private static func hashOutcome(
+        for hashable: [WatchFolderScanner.DiscoveredFile], scanner: WatchFolderScanner
+    ) -> HashOutcome {
+        var ok: [URL: String] = [:]
+        var tooLarge: [(url: URL, detail: String)] = []
+        for file in hashable {
+            do {
+                // A nil hash means unreadable right now (vanished,
+                // locked); leave it for the next pass rather than
+                // failing it.
+                if let hash = try scanner.contentHash(for: file.url) {
+                    ok[file.url] = hash
+                }
+            } catch let error as WorkoutResourceLimitError {
+                // Definitive: this file can never import. Report it
+                // once and stop re-reading it on every pass. Reuses
+                // the shared product wording rather than a second
+                // copy of the limit.
+                tooLarge.append((
+                    file.url,
+                    error.errorDescription ?? studioLocalized("This file exceeds a RunPlay Studio import limit.")
+                ))
+            } catch {
                 continue
             }
-            hashable.append(file)
         }
+        return HashOutcome(hashes: ok, oversized: tooLarge)
+    }
 
-        var oversized: [(url: URL, detail: String)] = []
-        if !hashable.isEmpty {
-            let scanner = self.scanner
-            let hashed: HashOutcome = await Task.detached(priority: .utility) {
-                var ok: [URL: String] = [:]
-                var tooLarge: [(url: URL, detail: String)] = []
-                for file in hashable {
-                    do {
-                        // A nil hash means unreadable right now (vanished,
-                        // locked); leave it for the next pass rather than
-                        // failing it.
-                        if let hash = try scanner.contentHash(for: file.url) {
-                            ok[file.url] = hash
-                        }
-                    } catch let error as WorkoutResourceLimitError {
-                        // Definitive: this file can never import. Report it
-                        // once and stop re-reading it on every pass. Reuses
-                        // the shared product wording rather than a second
-                        // copy of the limit.
-                        tooLarge.append((
-                            file.url,
-                            error.errorDescription ?? studioLocalized("This file exceeds a RunPlay Studio import limit.")
-                        ))
-                    } catch {
-                        continue
-                    }
-                }
-                return HashOutcome(hashes: ok, oversized: tooLarge)
-            }.value
-            hashes = hashed.hashes
-            oversized = hashed.oversized
+    /// Records each oversized file not yet known by fingerprint as a failure,
+    /// once, and as an observed outcome so a relaunch stays quiet about it.
+    /// Returns how many it recorded and whether an observed outcome changed;
+    /// the caller saves the store once for the whole pass.
+    private func recordOversized(
+        _ oversized: [(url: URL, detail: String)],
+        among files: [WatchFolderScanner.DiscoveredFile],
+        in folder: ActiveFolder,
+        duplicateFingerprints: inout Set<String>
+    ) -> (failed: Int, observedChanged: Bool) {
+        let folderID = folder.configuration.id
+        var failed = 0
+        for entry in oversized {
+            guard let file = files.first(where: { $0.url == entry.url }) else { continue }
+            let fingerprint = Self.fingerprint(file)
+            guard !duplicateFingerprints.contains(fingerprint) else { continue }
+            duplicateFingerprints.insert(fingerprint)
+            recordObserved(
+                WatchFolderObservedOutcome(kind: .oversized, key: fingerprint, fileName: entry.url.lastPathComponent),
+                folderID: folderID
+            )
+            appendRecent(WatchFolderImportRecord(
+                folderID: folder.configuration.id,
+                folderName: folder.configuration.displayName,
+                fileURL: entry.url,
+                fileName: entry.url.lastPathComponent,
+                status: .failed,
+                processedAt: Date(),
+                failureDetail: entry.detail
+            ))
+            failed += 1
         }
+        return (failed, failed > 0)
+    }
 
-        guard !isPaused, activeFolders[folderID] != nil else { return tally }
-
-        // Record oversized files as failures exactly once, keyed by fingerprint
-        // so a later pass never re-reads or re-reports them.
-        // Observed outcomes are saved once, after both loops below, not once
-        // per file: a folder with many new oversized files must not write the
-        // whole store for each one.
+    /// Ledgered content whose file is unchanged needs no new record and
+    /// no re-hash next pass: remember the fingerprint. A skip row is
+    /// recorded only for a *newly seen* duplicate under a different name
+    /// (a rename or copy) — the unchanged original stays silent so every
+    /// successful import does not produce a second row. A duplicate already
+    /// reported before a relaunch stays quiet. Returns whether an observed
+    /// outcome changed; the caller saves the store once for the whole pass.
+    private func recordRenamedDuplicates(
+        _ duplicates: [WatchFolderScanner.DiscoveredFile],
+        hashes: [URL: String],
+        state: WatchFolderState,
+        in folder: ActiveFolder,
+        duplicateFingerprints: inout Set<String>
+    ) -> Bool {
+        let folderID = folder.configuration.id
         var observedChanged = false
-        if !oversized.isEmpty {
-            for entry in oversized {
-                guard let file = files.first(where: { $0.url == entry.url }) else { continue }
-                let fingerprint = Self.fingerprint(file)
-                guard !duplicateFingerprints.contains(fingerprint) else { continue }
-                duplicateFingerprints.insert(fingerprint)
-                recordObserved(
-                    WatchFolderObservedOutcome(kind: .oversized, key: fingerprint, fileName: entry.url.lastPathComponent),
-                    folderID: folderID
-                )
-                observedChanged = true
-                appendRecent(WatchFolderImportRecord(
-                    folderID: folderID,
-                    folderName: folder.configuration.displayName,
-                    fileURL: entry.url,
-                    fileName: entry.url.lastPathComponent,
-                    status: .failed,
-                    processedAt: Date(),
-                    failureDetail: entry.detail
-                ))
-                tally.failed += 1
-            }
-            knownDuplicateFingerprints[folderID] = duplicateFingerprints
-        }
-
-        let state = folderStates[folderID] ?? WatchFolderState(folderID: folderID)
-        let hashedFiles = files.filter { hashes[$0.url] != nil }
-        let result = scanner.classify(
-            files: hashedFiles,
-            state: state,
-            contentHashes: hashes
-        )
-
-        // Ledgered content whose file is unchanged needs no new record and
-        // no re-hash next pass: remember the fingerprint. A skip row is
-        // recorded only for a *newly seen* duplicate under a different name
-        // (a rename or copy) — the unchanged original stays silent so every
-        // successful import does not produce a second row.
         let ledgerByHash = Dictionary(state.ledger.map { ($0.contentSHA256, $0) }, uniquingKeysWith: { first, _ in first })
-        for duplicate in result.duplicates {
+        for duplicate in duplicates {
             let fingerprint = Self.fingerprint(duplicate)
             defer { duplicateFingerprints.insert(fingerprint) }
             guard !duplicateFingerprints.contains(fingerprint) else { continue }
@@ -896,6 +893,71 @@ final class WatchFolderCoordinator: ObservableObject {
                 processedAt: Date()
             ))
         }
+        return observedChanged
+    }
+
+    private func processSettledFiles(
+        _ files: [WatchFolderScanner.DiscoveredFile],
+        in folder: ActiveFolder
+    ) async -> PassTally {
+        var tally = PassTally()
+        let folderID = folder.configuration.id
+        var duplicateFingerprints = knownDuplicateFingerprints[folderID] ?? []
+        // Oversized files reported in an earlier session are never re-probed.
+        for observed in folderStates[folderID]?.observedOutcomes ?? [] where observed.kind == .oversized {
+            duplicateFingerprints.insert(observed.key)
+        }
+
+        // Hash only files whose fingerprint is not already known-duplicate.
+        let hashable = files.filter { !duplicateFingerprints.contains(Self.fingerprint($0)) }
+
+        var hashes: [URL: String] = [:]
+        var oversized: [(url: URL, detail: String)] = []
+        if !hashable.isEmpty {
+            let scanner = self.scanner
+            let hashed: HashOutcome = await Task.detached(priority: .utility) {
+                Self.hashOutcome(for: hashable, scanner: scanner)
+            }.value
+            hashes = hashed.hashes
+            oversized = hashed.oversized
+        }
+
+        guard !isPaused, activeFolders[folderID] != nil else { return tally }
+
+        // Record oversized files as failures exactly once, keyed by fingerprint
+        // so a later pass never re-reads or re-reports them.
+        // Observed outcomes are saved once, after both loops below, not once
+        // per file: a folder with many new oversized files must not write the
+        // whole store for each one.
+        var observedChanged = false
+        if !oversized.isEmpty {
+            let recorded = recordOversized(
+                oversized, among: files, in: folder, duplicateFingerprints: &duplicateFingerprints
+            )
+            tally.failed += recorded.failed
+            observedChanged = recorded.observedChanged
+            knownDuplicateFingerprints[folderID] = duplicateFingerprints
+        }
+
+        let state = folderStates[folderID] ?? WatchFolderState(folderID: folderID)
+        let hashedFiles = files.filter { hashes[$0.url] != nil }
+        let result = scanner.classify(
+            files: hashedFiles,
+            state: state,
+            contentHashes: hashes
+        )
+
+        // Ledgered content whose file is unchanged needs no new record and
+        // no re-hash next pass: remember the fingerprint. A skip row is
+        // recorded only for a *newly seen* duplicate under a different name
+        // (a rename or copy) — the unchanged original stays silent so every
+        // successful import does not produce a second row.
+        if recordRenamedDuplicates(
+            result.duplicates, hashes: hashes, state: state, in: folder,
+            duplicateFingerprints: &duplicateFingerprints
+        ) {
+            observedChanged = true
+        }
         knownDuplicateFingerprints[folderID] = duplicateFingerprints
         // Both loops above run without a suspension point, so one save here
         // covers every outcome they recorded, before any import can await.
@@ -903,7 +965,20 @@ final class WatchFolderCoordinator: ObservableObject {
             persist()
         }
 
-        for candidate in result.candidates {
+        await importCandidates(result.candidates, hashes: hashes, in: folder, tally: &tally)
+        return tally
+    }
+
+    /// Imports each candidate while the folder stays active and unpaused,
+    /// and adds each outcome to the pass tally.
+    private func importCandidates(
+        _ candidates: [WatchFolderScanner.DiscoveredFile],
+        hashes: [URL: String],
+        in folder: ActiveFolder,
+        tally: inout PassTally
+    ) async {
+        let folderID = folder.configuration.id
+        for candidate in candidates {
             guard !isPaused, activeFolders[folderID] != nil else { break }
             guard canImportNow() else {
                 // Busy with a user-initiated operation: leave as candidate,
@@ -922,7 +997,6 @@ final class WatchFolderCoordinator: ObservableObject {
             case .skippedDuplicate, .none: break
             }
         }
-        return tally
     }
 
     private func processCandidate(
