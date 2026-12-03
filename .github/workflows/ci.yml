@@ -65,8 +65,8 @@ jobs:
           fi
 
   # Free, runner-cheap lint lane: packaging script syntax, actionlint over
-  # the workflows, the selector's self-test, and the Lizard complexity
-  # limit. Always runs.
+  # the workflows, the selector's self-test, the Lizard complexity limit
+  # and the release version-helper checks. Always runs.
   lint:
     name: Lint
     runs-on: ubuntu-26.04
@@ -96,6 +96,10 @@ jobs:
           python3 -m py_compile scripts/check-localization.py
           python3 -m py_compile scripts/report-test-counts.py
           python3 scripts/report-test-counts.py --self-test
+          # The release toolchain-version helpers, against stub tools: a
+          # producer SIGPIPE, a failing tool and a missing tool. No build, so
+          # it runs here; the full packaging suite is run by hand.
+          ./scripts/test-release-packaging.sh --version-helpers-only
       # The app's MARKETING_VERSION lives in an xcconfig for IDE builds;
       # packaging passes VERSION explicitly. The two must agree.
       - name: App version matches VERSION
