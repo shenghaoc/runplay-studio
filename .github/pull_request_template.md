@@ -1,34 +1,47 @@
 ## Summary
 
-## Scope
+<!--
+Write one short paragraph. State the problem, the reason for the change,
+and the result.
+-->
 
-## Out of scope
+## Changes
 
-## Affected layers
+<!--
+Use a few bullets for the substantive changes. Do not repeat the file list.
+-->
 
-- [ ] RunPlayCore
-- [ ] RunPlayPlatform
-- [ ] RunPlayStudio
-- [ ] Documentation / tooling only
+## Results
 
-## Validation
+<!--
+State the results and the commands that reproduce them, on the final
+integrated tree. CI on the PR head is the full gate; state the local checks
+that CI does not run. Disclose any required check that failed or did not run
+as a limitation. Omit checks that do not apply.
+Follow the reporting rule in docs/verification.md#reporting: no raw logs,
+before/after dumps or long tables.
+-->
 
-List the exact commands that you ran on the final integrated tree, and their results
-([verification](https://github.com/shenghaoc/runplay-studio/blob/main/docs/verification.md)).
+## Compatibility and impact
 
-## Manual verification
+<!--
+State the effects on:
+- persisted data: the library manifest schema, the workout snapshot and
+  analysis versions, and the session JSON;
+- the RunPlayCore public API;
+- import behaviour, per format;
+- engine outputs and golden digests;
+- performance, measured with the benchmark runners in
+  docs/engine.md#benchmark-and-profile-runners when the change can affect it;
+- localization strings;
+- privacy: no private workout data, screenshots or exports in the repository
+  (docs/privacy.md#private-workout-files).
+Write "None" when nothing applies.
+-->
 
-State exactly what was and was not manually tested.
+## Related work
 
-## Risk and rollback
-
-## Related PRs
-
-List overlapping or dependent PRs, or state “None known.” A stacked PR names
-its direct parent PR and describes only its own diff.
-
-## Privacy and repository hygiene
-
-- [ ] No private workout data, screenshots, or exports are committed.
-- [ ] Staged files were reviewed with `git diff --cached --name-status`.
-- [ ] No unrelated files were changed.
+<!--
+Use "Fixes #N" when this PR fixes an issue.
+For a stacked PR, name its direct parent PR.
+-->
