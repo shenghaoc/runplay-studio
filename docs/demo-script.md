@@ -1,7 +1,8 @@
 # RunPlay Studio — Demo Script
 
-A 3–5 minute walkthrough of RunPlay Studio's core capabilities using the
-bundled synthetic demo runs. Use only the bundled runs for a public demo.
+This page is a 3–5 minute walkthrough of the core capabilities of RunPlay
+Studio. It uses the bundled synthetic demo runs. Use only the bundled runs for
+a public demo.
 
 ## Prerequisites
 
@@ -24,8 +25,8 @@ With an empty library, the app shows the two bundled synthetic demo runs.
 ## Demo flow
 
 1. **Overview.** Select a run. The **Overview** tab shows the route map and
-   the summary. Point out **Elapsed**, **Active**, and **Pace**: Elapsed
-   includes recording gaps; Active and Pace exclude them.
+   the summary. Point out **Elapsed**, **Active**, and **Pace**. Elapsed
+   includes recording gaps. Active and Pace exclude them.
 2. **Route replay.** Use the map's pitch toggle to switch the same route
    between 2D and 3D. Start the replay with the play button (Space), then click
    **Fit Route** to restore the route framing.
@@ -37,13 +38,13 @@ With an empty library, the app shows the two bundled synthetic demo runs.
    Click **End Comparison** to leave comparison mode.
 5. **Export.** Open the **Export** menu and show the formats. All exports are
    local files.
-6. **Privacy.** Local-only: no cloud, no analytics, no telemetry, no account,
-   and no AI API.
+6. **Privacy.** The app is local-only: no cloud, no analytics, no telemetry,
+   no account, and no AI API.
 
 ## Packaged demo
 
 [`scripts/package-demo.sh`](../scripts/package-demo.sh) builds the unsigned
 demo app (`RunPlayStudio.app` and `RunPlayStudio.app.zip`, in
 `.build/artifacts` by default). The README media come from
-[`scripts/generate-demo-assets.sh`](../scripts/generate-demo-assets.sh); see
+[`scripts/generate-demo-assets.sh`](../scripts/generate-demo-assets.sh). See
 [demo assets](demo-assets.md).

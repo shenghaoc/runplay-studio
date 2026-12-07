@@ -19,12 +19,12 @@
 The durable invariants are `elapsed = active + paused` and
 `active = moving + stopped`. Movement estimation uses normalized route data,
 `WorkoutTimeline`, and a central hysteresis policy. Sparse or irregular routes
-use the conservative fallback `moving = active`, `stopped = 0`; diagnostics are
-persisted, while per-interval state is rebuilt at runtime.
+use the conservative fallback `moving = active`, `stopped = 0`. Diagnostics are
+persisted. Per-interval state is rebuilt at runtime.
 
 `WorkoutTimeline` is the platform-neutral authority for these clocks. It also
 derives active time at each point, clock values at cumulative distance, and the
-route state at an elapsed replay time without mutating or persisting another
+route state at an elapsed replay time. It does not mutate or persist another
 clock on every route point.
 
 ## Core Types
@@ -58,14 +58,18 @@ struct RunWorkout: Identifiable, Codable, Hashable, Sendable {
 ```
 
 `recordedAltitudeSensor` is `.barometric` only when a FIT file declares an
-onboard barometric altimeter, and `.unknown` otherwise; it is written only when
-barometric. `demElevationCorrection` records the last DEM correction — its
-outcome (applied, no coverage, tile budget exceeded, or opted out), the tile
-set used (a folder identifier, zoom, and tile size, never a path), when, point
-and tile counts, and the first 16 missing and unreadable tiles — and is absent
-for a workout that was never corrected. Both decode lossily: a value a later
-build writes that this build cannot read degrades to `.unknown` or no record
-instead of failing the workout (#207). See [dem-tiles.md](dem-tiles.md).
+onboard barometric altimeter. Otherwise it is `.unknown`. The field is written
+only when its value is barometric.
+
+`demElevationCorrection` records the last DEM correction. It holds the outcome
+(applied, no coverage, tile budget exceeded, or opted out) and the tile set used
+(a folder identifier, zoom, and tile size, never a path). It also holds the
+correction time, the point and tile counts, and the first 16 missing and
+unreadable tiles. The field is absent for a workout that was never corrected.
+
+Both fields decode lossily. A later build can write a value that this build
+cannot read. That value degrades to `.unknown` or no record; the workout does
+not fail (#207). See [dem-tiles.md](dem-tiles.md).
 
 `normalizationVersion` versions changes that may alter retained route points,
 segment boundaries, distance, and speed. `analysisVersion` separately versions
@@ -76,7 +80,7 @@ fields decodes the missing field as legacy version `0`.
 
 ### Calculated splits vs recorded laps
 
-These are intentionally separate concepts:
+These concepts are separate by design:
 
 | Concept | Model | Origin |
 | --- | --- | --- |
@@ -89,21 +93,22 @@ Recording pauses and movement stops are also independent of lap ownership.
 
 Canonical lap clocks, distance, pace, HR, cadence, and elevation are
 **route-derived**. Source-reported totals live in
-`RecordedLapReportedMetrics` for provenance and validation only — they never
+`RecordedLapReportedMetrics` for provenance and validation only. They never
 silently replace canonical metrics. Optional raw TCX intensity and trigger text
-are retained there as provenance rather than promoted to canonical metrics.
+are retained there as provenance. They are not promoted to canonical metrics.
 
 Legacy FIT/TCX snapshots imported before source-structure version 1 cannot
-recover discarded lap messages. They remain usable with empty `recordedLaps`;
-reimport the original file to recover device laps. The app never fabricates
+recover discarded lap messages. They remain usable with empty `recordedLaps`.
+To recover device laps, reimport the original file. The app never fabricates
 laps from calculated splits or route-segment boundaries.
 
 Library migration upgrades normalization first and analysis second. It
 preserves workout identity, metadata, source, retained route-point IDs, library
-order, and selection; a normalization upgrade may deliberately remove a
+order, and selection. A normalization upgrade may deliberately remove a
 confirmed outlier or introduce a compact segment boundary. The upgraded
 snapshot is atomically rewritten. A failed rewrite leaves the prior disk file
-intact and the decoded or upgraded workout visible in memory for a later retry.
+intact. The decoded or upgraded workout stays visible in memory for a later
+retry.
 
 ### RoutePoint
 
@@ -143,28 +148,28 @@ field and decode with index `0` for backward compatibility.
 timestamp. It is never rewritten to remove pauses. Active time is derived by
 `WorkoutTimeline`.
 
-The power and running-dynamics fields are optional source data populated by
-FIT import (native record power or recognized developer fields). Older
-snapshots omit the keys and decode with `nil`; reimporting the source file is
-the upgrade path, and no snapshot version gates them.
+The power and running-dynamics fields are optional source data. FIT import
+populates them from native record power or recognized developer fields. Older
+snapshots omit the keys and decode with `nil`. Reimporting the source file is
+the upgrade path. No snapshot version gates these fields.
 
-`altitudeMeters` is finite source altitude supplied by the imported workout. It
-is not replaced with a smoothed value. Corrected presentation and analysis
-altitude lives in an aligned, derived `ElevationProfile`. Missing source
-altitude remains missing rather than becoming zero.
+`altitudeMeters` is finite source altitude from the imported workout. It is
+not replaced with a smoothed value. Corrected altitude for presentation and
+analysis lives in an aligned, derived `ElevationProfile`. Missing source
+altitude remains missing. It does not become zero.
 
 `demAltitudeMeters` is derived terrain elevation sampled from user-supplied DEM
-tiles. It sits beside `altitudeMeters` and never overwrites it; where it is
+tiles. It sits beside `altitudeMeters` and never overwrites it. Where it is
 present, elevation analysis reads it in place of `altitudeMeters`. The key is
-written only when a value is present (`encodeIfPresent`), so a snapshot with no
-DEM data encodes byte-for-byte as it did before the field existed, and older
-snapshots decode it as `nil`. The JSON importer deliberately does not read it:
-DEM elevation depends on the user's local tiles and is recomputed, not
+written only when a value is present (`encodeIfPresent`). Thus a snapshot with
+no DEM data encodes byte-for-byte as it did before the field existed. Older
+snapshots decode it as `nil`. The JSON importer deliberately does not read it.
+DEM elevation depends on the user's local tiles, so it is recomputed, not
 imported.
 
 `horizontalAccuracy` remains optional. Non-finite or negative values are
 discarded. A poor finite accuracy value can support an isolated-coordinate
-decision only when the neighbouring trajectory has better accuracy; it is
+decision only when the neighbouring trajectory has better accuracy. It is
 never sufficient evidence by itself.
 
 ### Non-persisted engine route projection
@@ -200,19 +205,19 @@ package struct EngineRouteInputSample: Sendable {
 `sourceIndex` is the original Core array offset, not the point UUID. Core
 retains authoritative identity and maps an engine result back through that
 offset. The timestamp is exactly
-`RoutePoint.timestamp.timeIntervalSinceReferenceDate`; this boundary performs
+`RoutePoint.timestamp.timeIntervalSinceReferenceDate`. This boundary performs
 no rounding or epoch conversion. Each optional is a `Double?`, so absence
 remains distinct from every numeric bit pattern, including zero and non-finite
 values. The segment index converts exactly to `Int64` and never truncates.
 
 Core owns one contiguous temporary array. The engine borrows it as a `Span` for
-one synchronous call, retains nothing, and returns a value that Core converts
+one synchronous call and retains nothing. It returns a value that Core converts
 back to its own models. The projection is not persisted and does not change any
 schema or version. The production `EngineRouteQuality.process` kernel reads only
 source index, timestamp, coordinates, supplied distance, elapsed time,
-horizontal accuracy, and segment index. No kernel reads `demAltitudeMeters`;
-an engine test shows route quality produces bit-identical output whatever DEM
-values the samples carry.
+horizontal accuracy, and segment index. No kernel reads `demAltitudeMeters`.
+An engine test shows that route quality produces bit-identical output for any
+DEM values in the samples.
 
 ### Non-persisted engine local-metre value
 
@@ -227,10 +232,10 @@ package struct EngineLocalMeters: Equatable, Sendable {
 ```
 
 This mirrors the `(x, z)` tuple returned by
-`GeoDistance.latLonToMeters(lat:lon:centerLat:centerLon:)`, using the identical
+`GeoDistance.latLonToMeters(lat:lon:centerLat:centerLon:)`. It uses the identical
 equirectangular coefficients and operation order. It is an engine-internal
-value: it is never persisted, changes no schema or version, and production
-route projection in Core continues to use `GeoDistance`.
+value. It is never persisted and changes no schema or version. Production
+route projection in Core uses `GeoDistance`.
 
 ### Route quality diagnostics and distance provenance
 
@@ -255,9 +260,9 @@ struct RouteDistanceProvenance: Codable, Hashable, Sendable {
 }
 ```
 
-Diagnostics are persisted non-fatal facts about normalization, not a copy of
-the source file. Distance provenance is aligned by compact
-`routeSegmentIndex`; it records whether each normalized segment preserved a
+Diagnostics are persisted non-fatal facts about normalization. They are not a
+copy of the source file. Distance provenance is aligned by compact
+`routeSegmentIndex`. It records whether each normalized segment preserved a
 valid device-distance series or derived distance from retained coordinates.
 Older snapshots decode empty diagnostics and legacy-unknown provenance.
 
@@ -266,9 +271,10 @@ only for meaningful recovery events: isolated coordinate outliers removed, an
 implicit route gap introduced, altitude outliers ignored, or insufficient
 reliable altitude. Separate existing warning cases cover FIT elapsed/timer
 mismatches. Altitude cleanup can reject one locally unsupported interior or
-one-sided endpoint sample, or an extreme tightly bounded two-sample interior
-excursion; it does not rewrite source altitude. Ordinary smoothing does not
-create a warning, and recovered quality events are not blocking import errors.
+one-sided endpoint sample. It can also reject an extreme, tightly bounded
+two-sample interior excursion. It does not rewrite source altitude. Ordinary
+smoothing does not create a warning. Recovered quality events are not blocking
+import errors.
 
 ### ElevationProfile
 
@@ -299,19 +305,19 @@ struct ElevationProfile: Sendable {
 
 Each point's source altitude is its finite `demAltitudeMeters` when present and
 its `altitudeMeters` otherwise. A switch between the two sources ends one
-elevation run and starts the next, exactly as a route-segment boundary does, so
-the offset between sources is never counted as ascent or descent, never inside
-a climb or descent highlight, and never interpolated across.
+elevation run and starts the next, exactly as a route-segment boundary does.
+Thus the offset between sources is never counted as ascent or descent. It is
+never inside a climb or descent highlight and is never interpolated across.
 
-The profile also provides corrected altitude at cumulative distance and
-threshold-confirmed ascent, descent, or signed elevation change over a distance
-range. Distance lookup respects duplicate-distance boundary roles and returns
-no interpolated elevation across a route segment, a missing-altitude run, or a
+The profile also provides corrected altitude at cumulative distance. It also
+provides threshold-confirmed ascent, descent, or signed elevation change over a
+distance range. Distance lookup respects duplicate-distance boundary roles. It
+returns no interpolated elevation across a route segment, a missing-altitude run, or a
 switch between DEM and recorded altitude.
 
 `WorkoutAnalysisContext` pairs one profile with a `WorkoutTimeline` built from
 that profile. `WorkoutAnalyzer` shares this immutable value with summary,
-splits, and notable-segment detection so those consumers cannot drift to
+splits, and notable-segment detection. Thus those consumers cannot drift to
 different smoothing or gap rules.
 
 ### RunSplit
@@ -338,17 +344,17 @@ struct RunSplit: Identifiable, Codable {
 ```
 
 Splits follow global cumulative distance across route-segment boundaries. Only
-the final workout remainder is partial. For an exact duplicate distance at a
-stop/resume boundary, a range start uses the resumed segment's first point and
-a range end uses the prior segment's final point. Time can aggregate across
+the final workout remainder is partial. An exact duplicate distance can occur at a
+stop/resume boundary. There, a range start uses the resumed segment's first
+point, and a range end uses the prior segment's final point. Time can aggregate across
 segments, but coordinate/elevation interpolation never crosses a gap.
 `elevationGainMeters` is threshold-confirmed ascent from the shared corrected
 profile. A split may aggregate reliable ascent from more than one continuous
-segment; unavailable elevation remains `nil`.
+segment. Unavailable elevation remains `nil`.
 
 ### RunSummary
 
-Aggregated metrics for the entire run.
+Aggregated metrics for the entire workout.
 
 ```swift
 struct RunSummary: Codable {
@@ -372,12 +378,12 @@ struct RunSummary: Codable {
 }
 ```
 
-All clock, pace, and speed values are finite and non-negative. No-pause routes
-have equal elapsed and active values. The compatibility names
+All clock, pace, and speed values are finite and non-negative. Routes with no
+pause have equal elapsed and active values. The compatibility names
 `averagePaceSecondsPerKilometer` and `averageSpeedMetersPerSecond` retain active
-semantics; explicit elapsed variants are additive.
-Moving pace and speed are additive estimated fields and never replace canonical
-active pace/speed.
+semantics. The explicit elapsed variants are additive.
+Moving pace and speed are additive estimated fields. They never replace
+canonical active pace/speed.
 `best20MinutePowerWatts` is the highest mean valid power over a 1,200 s window
 inside one route segment. The analyzer accepts a window only when its first and
 last samples are exactly 1,200 s apart. The value is therefore nil when no
@@ -385,24 +391,27 @@ segment has such a pair of samples, even if a segment is longer than 1,200 s
 ([#348](https://github.com/shenghaoc/runplay-studio/issues/348)).
 
 Elevation gain and loss come from the shared corrected profile. For backward
-compatibility the persisted numeric summary fields retain safe finite defaults;
+compatibility, the persisted numeric summary fields retain safe finite defaults.
 `ElevationProfile.hasMeaningfulElevation` and the retained insufficient-data
 warning distinguish unavailable analysis from a genuine flat result.
 
-JSON summary export names its correction in `elevationAnalysis` and carries
+JSON summary export names its correction in `elevationAnalysis`. It carries
 normalization/provenance/diagnostic metadata. `SegmentExport` pairs
-`elevationMetric` with `correctedElevationValueMeters`; ascent and descent use
-positive magnitudes matching the highlight subtitle, while
-`elevationDeltaMeters` remains the signed compatibility field. Split CSV uses
-`Corrected_Elevation_Gain_m`, segment CSV pairs `Elevation_Metric` with
-`Corrected_Elevation_Value_m`, and PNG summary labels use `Corrected Gain` and
-`Corrected Loss`. Video export configuration (`WorkoutVideoExportConfiguration`)
+`elevationMetric` with `correctedElevationValueMeters`. Ascent and descent use
+positive magnitudes that match the highlight subtitle.
+`elevationDeltaMeters` remains the signed compatibility field.
+
+Split CSV uses `Corrected_Elevation_Gain_m`. Segment CSV pairs
+`Elevation_Metric` with `Corrected_Elevation_Value_m`. PNG summary labels use
+`Corrected Gain` and `Corrected Loss`.
+
+Video export configuration (`WorkoutVideoExportConfiguration`)
 is app-session UI state only and is not stored on `RunWorkout`. Video results are
 file-backed (`WorkoutVideoExportResult`) and never use in-memory `ExportResult`
 bytes. PNG export configuration (`PNGSummaryExportConfiguration`) is
-session/UI state only — never stored on `RunWorkout`. Map-inclusive cards compact
-segment/split counts and may attach a Studio-only map image + legend presentation
-model outside Core.
+session/UI state only. It is never stored on `RunWorkout`. Map-inclusive cards
+compact segment/split counts. They may attach a Studio-only map image and legend
+presentation model outside Core.
 
 ### WorkoutSource
 
@@ -422,8 +431,8 @@ enum WorkoutSource: String, Codable {
 ```
 
 Pace-based fastest/slowest windows use active time and may span route-segment
-boundaries in cumulative distance. Their `durationSeconds` is active duration;
-elapsed endpoints remain available separately. Elevation deltas never bridge a
+boundaries in cumulative distance. Their `durationSeconds` is active duration.
+Elapsed endpoints remain available separately. Elevation deltas never bridge a
 route gap.
 
 ### WorkoutMetadata
@@ -498,15 +507,15 @@ alerts, and operation progress are intentionally absent.
 
 ### Library query models
 
-`WorkoutLibraryEntry` is a lightweight derived row (no route-point array) used
-for search, filters, sort, and the All Runs table. `WorkoutLibrarySearchDocument`
-is an in-memory, precomputed folded haystack. Search never scans GPS samples.
+`WorkoutLibraryEntry` is a lightweight derived row (no route-point array). Search,
+filters, sort, and the All Runs table use it. `WorkoutLibrarySearchDocument`
+is an in-memory, precomputed folded haystack. Search never scans route points.
 Search matches the display name, name, notes, activity type, device, source,
 import provider, original filename, start-date tokens and assigned tag names.
 
 ### SegmentHighlight
 
-A notable segment of the route (fastest 400m, biggest climb, etc.)
+A notable segment of the route, for example the fastest 400m or the biggest climb.
 
 ```swift
 struct SegmentHighlight: Identifiable, Codable, Hashable {
@@ -539,14 +548,14 @@ enum SegmentType: String, Codable, Hashable, CaseIterable {
 ```
 
 Biggest climb and biggest descent use the largest threshold-confirmed corrected
-ascent or descent in a continuous reliable elevation window equal to 20% of
-route distance clamped to 100...1,000 m and evaluated every
+ascent or descent in a continuous reliable elevation window. The window equals
+20% of route distance, clamped to 100...1,000 m. It is evaluated every
 `max(25 m, window / 10)`. The
 `elevationDeltaMeters` value and subtitle therefore describe corrected
 cumulative movement, not a raw endpoint-altitude subtraction. A missing or
 gap-crossing elevation window does not produce an elevation highlight.
-`averagePowerWatts` is the mean valid power across the segment's samples, when
-the route carries power; the segment card shows it when present.
+`averagePowerWatts` is the mean valid power across the segment's samples when
+the route carries power. The segment card shows it when present.
 
 ## Comparison Types
 
@@ -563,7 +572,7 @@ struct ComparisonPair {
 
 ### WorkoutComparisonSummary
 
-Summary deltas and individual values between two completed runs.
+Summary deltas and individual values between two completed workouts.
 
 ```swift
 struct WorkoutComparisonSummary {
@@ -646,9 +655,9 @@ struct ComparisonMetricPoint: Identifiable {
 }
 ```
 
-Elevation-gain comparison uses the corrected workout summaries, while
-distance-aligned `primaryElevation` and `comparisonElevation` sample each
-workout's corrected profile. Missing or gap-crossing values stay `nil`; they are
+Elevation-gain comparison uses the corrected workout summaries.
+Distance-aligned `primaryElevation` and `comparisonElevation` sample each
+workout's corrected profile. Missing or gap-crossing values stay `nil`. They are
 not converted to zero.
 
 ### ComparisonWarning
@@ -730,7 +739,7 @@ struct RouteScenePoint: Identifiable {
 
 When elevation is requested, route projection receives the aligned corrected
 profile. A missing or insufficient profile uses a flat presentation baseline
-rather than inventing an elevation scale, and separate route segments remain
+and does not invent an elevation scale. Separate route segments remain
 separate geometry.
 
 ## State Types
@@ -770,22 +779,23 @@ struct ReplayState {
 ```
 
 `PlaybackEngine.speedOptions` is 0.25, 0.5, 1.0, 2.0, 4.0 and 8.0, labelled
-"0.25×", "0.5×", "1×", "2.0×", "4.0×" and "8.0×". The label is "1" at normal
-speed, otherwise one fraction digit when that reads back as the speed and two
-when it does not, followed by "×".
+"0.25×", "0.5×", "1×", "2.0×", "4.0×" and "8.0×". The number in the label
+is "1" at normal speed. Otherwise it has one fraction digit when that reads back
+as the speed, and two when it does not. A "×" follows the number.
 
 At the end of the route, playback lands on the final route point and pauses.
 Play at the end restarts from the beginning.
 
-Replay uses the elapsed clock. During a recording gap the latest route point at
+Replay uses the elapsed clock. During a recording gap, the latest route point at
 or before `currentTime` remains selected until the exact resume timestamp.
 `SelectedMetrics` exposes elapsed time, active time, distance, point metrics,
-and `isInRecordingGap`; active time and distance hold while elapsed advances.
+and `isInRecordingGap`. Active time and distance hold while elapsed time
+advances.
 
 ## Route metric coloring (derived presentation)
 
-Native map metric coloring is presentation state, not part of the persisted
-workout snapshot. Core types include:
+Native map metric coloring is presentation state. It is not part of the
+persisted workout snapshot. Core types include:
 
 - `WorkoutRouteColorMode` — `solid` | `pace` | `heartRate` | `power` | `correctedElevation`
 - `RouteMetricColorPolicy` — validity ranges, quantiles, bucket count, line budget
@@ -796,12 +806,12 @@ workout snapshot. Core types include:
 Scales are **relative to the selected workout** (distance-weighted quantiles).
 Pace uses active time. Elevation uses a meaningful corrected profile. Missing HR is
 nil/no-data, never median-filled. Platform maps buckets to `RouteMapLineStyle.metric`
-and coalesces into a bounded line set. UI preference may use `@AppStorage`; no
-analysis, normalization, or manifest version bump.
+and coalesces them into a bounded line set. UI preference may use `@AppStorage`.
+This state needs no analysis, normalization, or manifest version bump.
 
 ## Personal heatmap (derived, not persisted)
 
-Heatmap aggregation is library-level and **not** part of the persisted
+Heatmap aggregation is library-level. It is **not** part of the persisted
 `RunWorkout` snapshot. Core types include:
 
 - `PersonalHeatmapConfiguration` / `PersonalHeatmapDateFilter` / `PersonalHeatmapResolution`
@@ -810,7 +820,7 @@ Heatmap aggregation is library-level and **not** part of the persisted
 - `PersonalHeatmapSnapshot` (cells, statistics, diagnostics, effective configuration)
 
 Primary intensity is **distinct workouts per cell**. Route intervals are
-rasterized only within the same effective route segment; source segment
+rasterized only within the same effective route segment. Source segment
 boundaries and discarded invalid coordinates both break continuity. Studio
 holds an in-memory cache keyed by workout IDs, normalization version, point
 counts, date filter, resolution, and minimum-repeat count. No heatmap database
@@ -822,7 +832,7 @@ The migration order is decode, normalize when `normalizationVersion` is stale,
 build `WorkoutAnalysisContext`, recompute derived analysis, and atomically save
 once. A current normalization with stale analysis uses analysis-only reanalysis
 and keeps route points unchanged. Already-current snapshots are not rewritten
-on each launch, and no workout-library manifest schema bump is required.
+on each launch. No workout-library manifest schema bump is required.
 
 Legacy routes without distance provenance use source-aware conservative
 inference during their one-time normalization upgrade. Retained route-point IDs
@@ -831,9 +841,8 @@ removed.
 
 Legacy snapshots that already contain `routeSegmentIndex` can recover correct
 pause semantics through reanalysis. Older snapshots that predate that field
-decode every point into segment `0`; a pause boundary absent from the stored
-route cannot be reconstructed and the original activity must be reimported.
-
+decode every point into segment `0`. A pause boundary absent from the stored
+route cannot be reconstructed. The original activity must be reimported.
 
 ## Import provenance
 
@@ -861,12 +870,12 @@ fit-session-v1:<sha256 of container hash + source ordinal + raw start + raw end
                 + sport + sub-sport + first lap index + lap count>
 ```
 
-Components are joined with an ASCII unit separator and rendered from integers
-and enum raw values only — no locale-formatted dates, absolute paths, or account
-identifiers. Session `message_index` is not included (not parsed on session
-messages yet). The version prefix is bumped only when the tuple's shape changes.
+Components are joined with an ASCII unit separator. They are rendered from
+integers and enum raw values only. They contain no locale-formatted dates,
+absolute paths, or account identifiers. Session `message_index` is not included,
+because the importer does not yet parse it on session messages. The version prefix is bumped only when the tuple's shape changes.
 
-`contentSHA256` is deliberately `nil` for these workouts: every sibling session
-shares one container, so a whole-file hash there would make distinct runs look
-identical. Exact duplicate detection therefore requires both
+`contentSHA256` is deliberately `nil` for these workouts. Every sibling session
+shares one container, so a whole-file hash there would make distinct workouts
+look identical. Exact duplicate detection therefore requires both
 `provider == .fitMultiSessionFile` and a matching `providerActivityID`.

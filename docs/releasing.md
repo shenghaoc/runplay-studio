@@ -1,13 +1,13 @@
 # Releasing RunPlay Studio (macOS)
 
-This document describes the **v0.1 release pipeline**: how versioning, packaging,
-signing, notarization, and publication work. It does not authorize publishing a
-release by itself.
+This document describes the **v0.1 release pipeline**: versioning, packaging,
+signing, notarization, and publication. It does not by itself authorize
+publishing a release.
 
 Releases are unsigned or ad-hoc signed. Developer ID signing and notarization
 are not planned ([ruling](rulings.md#release-signing)). `scripts/package-release.sh` and `release.yml` still contain a
-Developer ID and notarization path; the sections below describe it as the code
-stands, not as a future release step.
+Developer ID and notarization path. The sections below describe that path as
+the code stands, not as a future release step.
 
 **Status**
 
@@ -17,8 +17,9 @@ stands, not as a future release step.
 | Official release | Not yet published |
 | Demo (unsigned) packaging | Available via `scripts/package-demo.sh` |
 
-A `vX.Y.Z` tag push runs the Developer ID path in `release.yml`, which needs
-release-environment secrets; without them, no official binary is produced.
+A `vX.Y.Z` tag push runs the Developer ID path in `release.yml`. This path
+needs release-environment secrets. Without them, no official binary is
+produced.
 
 ---
 
@@ -31,11 +32,12 @@ release-environment secrets; without them, no official binary is produced.
 - For the Developer ID path (not planned): Apple Developer Program membership,
   Developer ID Application certificate, App Store Connect API key with Notary
   access
-- For the Developer ID path in CI: GitHub environment `release` with secrets listed below.
-  The repository has no environments yet. GitHub auto-creates an environment
-  the first time a job references it, and an auto-created environment has **no**
-  protection rules — an owner must create `release` deliberately and add the
-  required reviewers / branch restrictions before the first tag push.
+- For the Developer ID path in CI: the GitHub environment `release` with the
+  secrets listed below. The repository has no environments yet. GitHub
+  auto-creates an environment the first time a job references it, and an
+  auto-created environment has **no** protection rules. An owner must create
+  `release` deliberately and add the required reviewers / branch restrictions
+  before the first tag push.
 
 ---
 
@@ -86,10 +88,10 @@ Dry runs may run from a branch without a tag.
 
 Marketing version (`CFBundleShortVersionString`) comes only from `VERSION`.
 Packaging passes both to `xcodebuild archive` as the build settings
-`MARKETING_VERSION` and `CURRENT_PROJECT_VERSION`, which the project's
-`RunPlayStudio/Info.plist` reads. The copy of `MARKETING_VERSION` in
-`RunPlayStudio/Configuration/Shared.xcconfig` serves IDE builds; CI's lint
-fails when it differs from `VERSION`.
+`MARKETING_VERSION` and `CURRENT_PROJECT_VERSION`. The project's
+`RunPlayStudio/Info.plist` reads these settings. The copy of
+`MARKETING_VERSION` in `RunPlayStudio/Configuration/Shared.xcconfig` serves
+IDE builds. CI's lint fails when it differs from `VERSION`.
 
 ---
 
@@ -116,15 +118,16 @@ xcodebuild archive -project RunPlayStudio.xcodeproj -scheme RunPlayStudio \
   MARKETING_VERSION=<VERSION> CURRENT_PROJECT_VERSION=<build> CODE_SIGNING_ALLOWED=NO
 ```
 
-They take `Products/Applications/RunPlayStudio.app` out of the archive,
-check it (`release_validate_built_app`: executable, Studio demo resources, the
-Core and Platform resource bundles, compiled `zh-Hans`/`zh-Hant` strings, and
-the version, build number and identifier), and copy it into the staging
-directory. Signing is off in the archive, so the copy carries only the
-linker's signature on its executable; packaging then signs it for its mode
-(below). `-exportArchive` is not used; the archive's app is the
-bundle. `package-release.sh --archive <path>` reuses an
-existing archive instead of archiving; its version and build number must match.
+They take `Products/Applications/RunPlayStudio.app` out of the archive and
+check it with `release_validate_built_app`. The check covers the executable,
+the Studio demo resources, the Core and Platform resource bundles, the
+compiled `zh-Hans`/`zh-Hant` strings, and the version, build number and
+identifier. Then they copy the app into the staging directory. Signing is off
+in the archive, so the copy carries only the linker's signature on its
+executable. Packaging then signs it for its mode (below). `-exportArchive` is
+not used; the archive's app is the bundle. `package-release.sh --archive <path>`
+reuses an existing archive instead of archiving. The version and build number
+of that archive must match.
 
 ### Info.plist
 
@@ -142,15 +145,16 @@ and `LSApplicationCategoryType = public.app-category.healthcare-fitness`
 `DTSDKName`, `DTXcode`, `DTXcodeBuild`).
 
 **Bundle identifier (distribution):** `com.shenghaoc.runplay-studio`
-Do not change casually — it affects trust records and future upgrades. Application Support storage uses the fixed
-folder name `RunPlayStudio`, not a reverse-DNS derivation from this ID.
+Do not change it casually: it affects trust records and future upgrades.
+Application Support storage uses the fixed folder name `RunPlayStudio`, not a
+reverse-DNS derivation from this ID.
 
 There is one bundle-structure implementation: the Xcode project. No script
 assembles a bundle. Developers run the app from Xcode (⌘R) or from its
 `xcodebuild` build (README).
 "Repeatable" here means one validated process and deterministic logical
-metadata/naming; signed archives are not claimed to be byte-for-byte
-reproducible because build timestamps and secure signing timestamps vary.
+metadata/naming. Signed archives are not claimed to be byte-for-byte
+reproducible, because build timestamps and secure signing timestamps vary.
 
 ---
 
@@ -174,7 +178,7 @@ Label: **Unsigned — demo/testing only**
 
 The app comes from `xcodebuild archive` with code signing off. On Apple
 Silicon the linker still attaches an ad-hoc signature to the executable. That
-is still **not** a public distribution signature.
+signature is still **not** a public distribution signature.
 
 ---
 
@@ -192,7 +196,7 @@ Label: **Ad hoc signed — not trusted for public distribution**
 
 Unsigned, ad-hoc, and deliberately non-notarized output must pass `--dry-run`.
 The CLI refuses to emit an official-looking `"dry_run": false` manifest for
-those modes. A non-dry production invocation additionally requires Developer ID
+those modes. A non-dry production invocation also requires Developer ID
 signing, notarization, an annotated tag at `HEAD`, and a clean worktree.
 
 Produces versioned artifacts:
@@ -205,7 +209,7 @@ SHA256SUMS
 ```
 
 The zip always contains `RunPlayStudio.app` (standard macOS presentation). Outer
-artifact names are versioned so generic `RunPlayStudio.app.zip` is not the
+artifact names are versioned, so the generic `RunPlayStudio.app.zip` is not the
 release publication name.
 
 ---
@@ -222,7 +226,8 @@ Demo / structural diagnostics only.
 codesign --force --sign - <code-object>
 ```
 
-Used for CI dry runs and signing-order checks. Not notarization-eligible.
+CI dry runs and signing-order checks use this mode. It is not eligible for
+notarization.
 
 ### `developer-id`
 
@@ -272,10 +277,11 @@ Sequence:
 10. Generate `SHA256SUMS` and release manifest
 
 Never distribute the pre-stapling zip as the final artifact.
-On failure: fail the job, do not publish, do not mark the manifest notarized.
-The app, zip, manifest, and checksum set are staged inside the output directory
-and replace the public output paths only after verification and ZIP extraction
-checks pass; `SHA256SUMS` moves last as the completion marker.
+On failure: fail the job, do not publish, and do not mark the manifest
+notarized. The app, zip, manifest, and checksum set are staged inside the
+output directory. They replace the public output paths only after the
+verification and ZIP extraction checks pass. `SHA256SUMS` moves last as the
+completion marker.
 
 ---
 
@@ -314,9 +320,10 @@ Concurrency:
 - Production: `release-prod-<ref>` (do not cancel in progress)
 - Dry run: `release-dryrun-<ref>`
 
-Both paths package into `release-artifacts/` inside the checkout. That directory
-is git-ignored, so packaging output cannot be committed by accident and cannot
-dirty the worktree that production packaging requires to be clean.
+Both paths package into `release-artifacts/` inside the checkout. That
+directory is git-ignored. So packaging output cannot be committed by accident,
+and it cannot dirty the worktree that production packaging requires to be
+clean.
 
 ### Environment `release`
 
@@ -343,20 +350,20 @@ Never commit `.p12` / `.p8` files. Never print decoded keys or passwords.
 
 ### Packaging verification
 
-Packaging is verified by the Release workflow, not by pull-request CI or the
-nightly: macOS runners are scarce, and few changes can break packaging. The
-pull-request lane itself runs only the lanes and test targets a change can
-reach ([verification](verification.md#lane-selection)); the nightly runs everything on `main`, so
-a wrong selection shows up there. All of it is credential-free except the
-production path:
+The Release workflow verifies packaging; pull-request CI and the nightly do
+not. The reason is that macOS runners are scarce, and few changes can break
+packaging. The pull-request lane itself runs only the lanes and test targets
+that a change can reach ([verification](verification.md#lane-selection)). The
+nightly runs everything on `main`, so a wrong selection shows up there. All of
+this verification is credential-free, except the production path:
 
 - The `Lint` job in [.github/workflows/ci.yml](../.github/workflows/ci.yml)
   runs `bash -n` over every packaging script on every pull request.
 - [.github/workflows/release.yml](../.github/workflows/release.yml) dispatched
   with `dry_run=true` (the default) builds a real ad-hoc `.app` and its zip with
   `scripts/package-release.sh --signing-mode adhoc --skip-notarization
-  --dry-run` and runs `scripts/verify-app-bundle.sh` over it. A tag push runs
-  the same path, then signs, notarizes and publishes.
+  --dry-run`. It then runs `scripts/verify-app-bundle.sh` over it. A tag push
+  runs the same path, then signs, notarizes and publishes.
 - `scripts/test-release-packaging.sh` (the packaging contract suite) and the
   manual `Package Demo` workflow (`scripts/package-demo.sh`) are run by hand;
   no scheduled job runs them. The CI `lint` job runs only
@@ -364,12 +371,12 @@ production path:
   version helpers against stub tools, with no build.
 
 **Before tagging**, run a Release dry run (`dry_run=true` dispatch of
-`release.yml`) on the tag commit and wait for it to pass. A change that breaks
-packaging is caught at that pre-tag dry run, not at merge.
+`release.yml`) on the tag commit and wait for it to pass. That pre-tag dry run
+catches a change that breaks packaging; the merge does not.
 
 Pull-request CI never signs with a Developer ID, never notarizes, never uploads
 app artifacts, and never creates a GitHub Release. The Developer ID → notarize
-→ staple → Gatekeeper path has no PR coverage by construction: it needs
+→ staple → Gatekeeper path has no PR coverage by construction. It needs
 `release` environment secrets and runs only on a `vX.Y.Z` tag push.
 
 ---
@@ -382,7 +389,7 @@ app artifacts, and never creates a GitHub Release. The Developer ID → notarize
 | `RunPlayStudio-<ver>-release.json` | Machine-readable release record |
 | `SHA256SUMS` | Checksums for published files |
 
-Architecture is **arm64 only** — not universal. Do not label otherwise.
+Architecture is **arm64 only**, not universal. Do not label otherwise.
 
 ---
 
@@ -396,9 +403,10 @@ Statuses are written from **actual command results**. Requesting notarization
 does not set `"notarization_status": "accepted"`.
 
 Dry runs set `"dry_run": true`. Production publish refuses a dry-run manifest.
-The publish job downloads the artifact set and revalidates `SHA256SUMS`, version,
-tag, commit, artifact hash and size, architecture, signing mode, hardened
-runtime, and notarization/stapling/Gatekeeper states before release creation.
+The publish job downloads the artifact set. Before it creates the release, it
+revalidates `SHA256SUMS`, version, tag, commit, artifact hash and size,
+architecture, signing mode, hardened runtime, and
+notarization/stapling/Gatekeeper states.
 
 ---
 
@@ -437,8 +445,8 @@ default executable icon until a designed asset is added deliberately.
 ## Third-party licenses
 
 Binary distribution includes **ZIPFoundation 0.9.20** (MIT), the package's
-single remote SwiftPM dependency, exact-pinned in `Package.swift` with the
-resolved revision recorded in `Package.resolved`. See
+single remote SwiftPM dependency. It is exact-pinned in `Package.swift`, and
+`Package.resolved` records the resolved revision. See
 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md); the licence text lives
 in the upstream repository. The pin and bump rules are in the
 [rulings register](rulings.md#zipfoundation-exact-pin).
@@ -462,11 +470,13 @@ Ad-hoc dry-run artifacts are **not** expected to pass Gatekeeper.
 
 ## Rollback
 
-- Do not delete Git tags casually; if a tag must be retracted, remove the GitHub
-  Release assets and publish a higher build number or patch version after fix.
+- Do not delete Git tags casually. If a tag must be retracted, remove the
+  GitHub Release assets. After the fix, publish a higher build number or patch
+  version.
 - Yanked releases should be marked on the GitHub Release notes.
-- Rotate Developer ID certificates and App Store Connect API keys if leaked;
-  update environment secrets; re-run production packaging only after rotation.
+- Rotate Developer ID certificates and App Store Connect API keys if leaked.
+  Update the environment secrets. Re-run production packaging only after
+  rotation.
 
 ---
 
@@ -481,7 +491,8 @@ Ad-hoc dry-run artifacts are **not** expected to pass Gatekeeper.
     --key "$NOTARY_KEY" --key-id "$KEY_ID" --issuer "$ISSUER_ID"
   ```
 - Ensure no unexpected nested unsigned Mach-O code
-- Retry only after fixing the root cause — do not publish failed notarization
+- Retry only after you fix the root cause. Do not publish a failed
+  notarization.
 
 ---
 

@@ -19,43 +19,43 @@ Focused scene values publish action bundles from the active workspace:
 Authoritative inventory: `CommandRegistry` in
 `RunPlayStudio/Sources/Commands/CommandRegistry.swift`.
 
-`ExportView` sits in the window toolbar, and a focused scene value published
-from a toolbar item does not reach the menu bar's `Commands`. The workout
+`ExportView` sits in the window toolbar. A focused scene value published from
+a toolbar item does not reach the menu bar's `Commands`. The workout
 workspace therefore publishes `ExportActions` that post to an
-`ExportCommandRelay`; `ExportView` performs each request through the same path
-as its pull-down and reports its asynchronous MP4 eligibility back to the relay.
+`ExportCommandRelay`. `ExportView` performs each request through the same path
+as its pull-down. It reports its asynchronous MP4 eligibility back to the relay.
 
-NotificationCenter fallback remains only for All Runs / Heatmap workspace
-commands when scene focus is cleared after reopening the main window.
+The NotificationCenter fallback stays only for All Runs / Heatmap workspace
+commands, for when scene focus is cleared after the main window reopens.
 
 ## Shortcut-conflict analysis
 
 - **⌘N / ⌘O / ⌘S / ⌘W / ⌘Q / ⌘,**: left to system/document defaults; not rebound.
 - **⌘+/-**: not bound; MapKit zoom steppers own zoom.
-- **Space**: menu command; macOS does not deliver it to the menu while a text
+- **Space**: menu command. macOS does not deliver it to the menu while a text
   field or text editor is first responder.
 - **Bare arrows**: not global. Tables, lists, sliders, and text retain native
   behaviour. Frame step uses local shortcuts on replay buttons.
 - **Escape / Delete**: not global. Escape clears All Runs search only when search
-  is focused and nonempty. Delete deletes only one eligible selected persisted
+  is focused and not empty. Delete deletes only one eligible selected persisted
   workout from the table context.
 - **⌘E / ⌘⇧E**: bound to Summary Card and Route Replay export. The app has no
   Find panel, so the standard "Use Selection for Find" (⌘E) is not displaced.
-- **⌥⌘0 – ⌥⌘4**: Route Color modes; distinct from Fit Map (⌘0) and Workout tabs
-  (⌘1 – ⌘4) by the Option modifier.
-- **Toggle 2D/3D**: remains keyboard reachable through the native View menu.
-  It intentionally has no global chord because ⌘⌥D belongs to the system Dock.
+- **⌥⌘0 – ⌥⌘4**: Route Color modes. The Option modifier makes them distinct
+  from Fit Map (⌘0) and Workout tabs (⌘1 – ⌘4).
+- **Toggle 2D/3D**: stays keyboard reachable through the native View menu.
+  It has no global chord on purpose, because ⌘⌥D belongs to the system Dock.
 
 ## Focus management
 
 - All Runs search uses `@FocusState`; Command-F focuses it.
-- Metadata editor focuses the name field and uses default/cancel actions.
+- The metadata editor focuses the name field and uses default/cancel actions.
 - Sheets use `.keyboardShortcut(.defaultAction)` / `.cancelAction` where primary
   and dismiss actions exist.
-- Strava archive and PNG export keep progress as a single status element without
-  moving VoiceOver focus on every percentage tick.
+- Strava archive and PNG export keep progress as a single status element. They
+  do not move VoiceOver focus on each percentage tick.
 - Descendant sheet/alert hosts publish
-  `CommandBlockingPresentationPreferenceKey`; `ContentView` folds that into
+  `CommandBlockingPresentationPreferenceKey`. `ContentView` folds that into
   `sheetPresentationActive`. Background workspace shortcuts therefore disable
   for metadata, tag, collection, export, help, archive, importer, and error
   presentations.
@@ -76,15 +76,15 @@ Timer ticks never announce.
 ## Sidebar and All Runs
 
 - Section destinations expose labels and selection via native list semantics.
-- All Runs table columns expose concise values; missing device uses
-  “unavailable” wording rather than a silent zero.
+- All Runs table columns expose concise values. A missing device uses
+  “unavailable” wording, not a silent zero.
 - Result count is near the heading (`resultSummary`).
 - A custom date range is edited in a row under the controls, not in the
   Filters menu, where a `DatePicker` is drawn as a disabled item. Each bound
   is a "From" or "To" checkbox beside a date picker named "Custom range
   start" or "Custom range end". The only bound that is on has a disabled
   checkbox whose help text says why.
-- Tag chips combine into tag names; overflow uses the full tag list in the
+- Tag chips combine into tag names. Overflow uses the full tag list in the
   combined accessibility label.
 - Mixed bulk-tag state speaks “Mixed”, not colour alone.
 
@@ -93,7 +93,7 @@ Timer ticks never announce.
 - Manage Tags / Create Tag / Smart Collection sheets keep cancel and default
   actions.
 - Collection Modified badge has an explicit accessibility label.
-- Organise menu is reachable without the pointer.
+- The Organise menu is reachable without the pointer.
 
 ## Workout detail
 
@@ -108,10 +108,10 @@ Timer ticks never announce.
 - `ChartAccessibilityModel` builds summary text (range, average orientation,
   current value, gap count).
 - `MetricChartDescriptor` implements `AXChartDescriptorRepresentable` with
-  bounded, separately emitted continuous regions so audio graphs do not bridge
-  recording gaps.
+  bounded, separately emitted continuous regions. Thus audio graphs do not
+  bridge recording gaps.
 - Series aggregates and descriptor samples rebuild only when the selected
-  metric or route data changes; replay ticks update only the current value.
+  metric or route data changes. Replay ticks update only the current value.
 - Keyboard seek: Jump to distance field, stepper, and VoiceOver custom actions
   “Seek earlier” / “Seek later” (±100 m).
 
@@ -119,12 +119,12 @@ Timer ticks never announce.
 
 - Route map accessibility value: distance, segments, start/finish, replay
   position, colour mode, coverage.
-- Each workout, comparison, or heatmap map exposes its analytical summary once;
-  decorative siblings and child map content do not duplicate the same long
+- Each workout, comparison, or heatmap map exposes its analytical summary once.
+  Decorative siblings and child map content do not duplicate the same long
   VoiceOver value.
-- Metric legend already combines numeric ends and direction text.
-- Comparison summary uses Primary P / Comparison C text identity; when
-  Differentiate Without Colour is on, legend shows P/C symbols.
+- The metric legend combines numeric ends and direction text.
+- The comparison summary uses Primary P / Comparison C text identity. When
+  Differentiate Without Colour is on, the legend shows P/C symbols.
 - Heatmap summary: included runs, distance, max overlap, cell sizes, date
   filter, minimum repeats. Cells are not individual VoiceOver elements.
 - The route progression chart carries an `AXChartDescriptor`. Member rows read
@@ -137,16 +137,16 @@ Timer ticks never announce.
 - Legend, distance slider, and metrics row expose selected distance and deltas.
 - Warnings retain symbol + text.
 - End Comparison / Compare runs toolbar controls use clear spoken names.
-- Comparison alignment picker announces Distance vs Route-Aware; Route-Aware
-  summaries include quality, coverage, matched progress, mapped distances, and
-  spatial separation without exposing individual DTW anchors.
+- The comparison alignment picker announces Distance vs Route-Aware.
+  Route-Aware summaries include quality, coverage, matched progress, mapped
+  distances, and spatial separation. They do not expose individual DTW anchors.
 
 ## Import / export
 
 - File and Strava import remain on File menu and empty states.
 - Operation overlays expose combined accessibility labels.
 - Archive sheet phases keep candidate table, progress, and report primary
-  actions; cancellation and completion paths are keyboard reachable.
+  actions. Cancellation and completion paths are keyboard reachable.
 - PNG export preview remains one coherent accessibility description (existing
   view-model label tests).
 - Video export exposes full duration names, appearance and route-colour labels,
@@ -167,8 +167,8 @@ per-keystroke search.
 ## Reduce Motion
 
 - Map fit and pitch updates skip animation when Reduce Motion is enabled.
-- Empty-state decorative animation already respects the environment.
-- Replay content remains available; motion of the route marker is the product.
+- Empty-state decorative animation respects the environment.
+- Replay content stays available. The motion of the route marker is the product.
 
 ## Differentiate Without Colour
 
@@ -180,23 +180,23 @@ per-keystroke search.
 ## Increased Contrast and Reduce Transparency
 
 - Controls use system semantic colours and `AppDesign` tokens.
-- Map overlays use `.regularMaterial` / `.ultraThinMaterial` so Reduce
-  Transparency hardens materials via the system rather than custom hardcoded
-  fills.
+- Map overlays use `.regularMaterial` / `.ultraThinMaterial`. Thus Reduce
+  Transparency hardens materials through the system, not through custom
+  hardcoded fills.
 
 ## SwiftUI conventions
 
 - An icon-only button built from a bare `Image(systemName:)` gets both
   `.help()` and `.accessibilityLabel()`. A `Label`-based button already exposes
-  its title; do not repeat it in `.accessibilityLabel()`.
-- Buttons in empty states, overlays and recovery banners are met without their
-  surrounding context: give each a contextual `.help()`, and an
+  its title. Do not repeat it in `.accessibilityLabel()`.
+- Users meet buttons in empty states, overlays and recovery banners without
+  their surrounding context. Give each a contextual `.help()`, and an
   `.accessibilityLabel()` where the title alone is ambiguous. Share one control
   when the same recovery action appears in several states.
 - An empty state offers the action that resolves it inline, such as an import
   button.
 - A clickable custom view is a `Button` with `.buttonStyle(.plain)`, not
-  `.onTapGesture`, so it takes Tab focus and Space/Return.
+  `.onTapGesture`. Thus it takes Tab focus and Space/Return.
 - A required-name Create or Save control is disabled while the trimmed name is
   empty, on the same control that owns `.defaultAction`. Create and inline Edit
   keep separate drafts.
@@ -206,13 +206,13 @@ per-keystroke search.
 - A `Menu` with its own `.accessibilityLabel` puts the same label on its label
   view too (see the `PersonalHeatmapView` route filter).
 - Name each picker from one source. A picker with a visible label gets no
-  `.accessibilityLabel`; use `accessibilityLabel(_:isEnabled:)` when the label
-  comes and goes, and omit the label view instead of using `labelsHidden()`.
+  `.accessibilityLabel`. Use `accessibilityLabel(_:isEnabled:)` when the label
+  comes and goes. Omit the label view instead of using `labelsHidden()`.
 - A selectable menu row is a `Toggle`, so the menu draws the check mark and
   reports `AXMenuItemMarkChar` (see `WorkoutRouteColorMode.menuCheck`).
 
 Verify AX behaviour with the Item Chooser or an AX attribute dump on a packaged
-bundle; SwiftUI modifiers do not always reach AppKit menus.
+bundle. SwiftUI modifiers do not always reach AppKit menus.
 
 ## Automated tests
 
@@ -246,10 +246,10 @@ Head-specific results belong in the live PR testing section.
 
 ## Known limitations
 
-- Map basemap remains primarily visual; summaries convey analytical meaning only
+- The map basemap stays mainly visual. Summaries give only analytical meaning
   (no reverse geocoding / place names).
 - Heatmap cells are not individually accessible (by design).
-- Focus return to the exact invoking control after every sheet is best-effort
-  under SwiftUI.
+- Under SwiftUI, focus return to the exact invoking control after each sheet
+  is best-effort.
 - High-frequency metric readouts update values on focused controls without
   global announcements.

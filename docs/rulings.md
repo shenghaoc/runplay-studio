@@ -1,15 +1,15 @@
 # Rulings
 
 This page is the one register of the project rulings in force. Each entry
-states the rule, what it governs, the reason the sources give, and the live
-code, CI or configuration that enforces or embodies it. Other documents state
-a ruling in one line and link here.
+states the rule, what it governs, and the reason the sources give. It also
+lists the code, CI or configuration that enforces or embodies the rule. Other
+documents state a ruling in one line and link here.
 
 ## Pure-Swift engine
 
 **Rule.** The package has no C or C++ target and enables no C++
-interoperability. No target may set `.interoperabilityMode(.Cxx)`, the package
-must not set `cLanguageStandard` or `cxxLanguageStandard`, and no C-family
+interoperability. No target may set `.interoperabilityMode(.Cxx)`. The package
+must not set `cLanguageStandard` or `cxxLanguageStandard`. No C-family
 source file (`.c`, `.cc`, `.cpp`, `.cxx`, `.m`, `.mm`, `.h`, `.hpp`, `.hh`,
 `.s`, `.S`) may appear in a target directory or in `Tests/PackageConsumerSmoke`.
 `RunPlayEngine` is the pure Swift computational engine.
@@ -41,12 +41,12 @@ files may import `RunPlayEngine`: `RunPlayCore/Sources` with `internal import`,
 the engine's own tests (`RunPlayEngine/Tests`), and a `*GoldenTests.swift` file
 in `RunPlayCore/Tests/RunPlayCoreTests`. No file may `@_exported import` it.
 In the target graph, `RunPlayEngine` and `RunPlayEngineTestSupport` are regular
-targets with no dependencies; only `RunPlayCore` and `RunPlayEngineTests`
-depend on `RunPlayEngine`; only `RunPlayCoreTests` and `RunPlayEngineTests`
-depend on `RunPlayEngineTestSupport`; no product exposes either. `RunPlayPlatform`
+targets with no dependencies. Only `RunPlayCore` and `RunPlayEngineTests`
+depend on `RunPlayEngine`. Only `RunPlayCoreTests` and `RunPlayEngineTests`
+depend on `RunPlayEngineTestSupport`. No product exposes either. `RunPlayPlatform`
 and `RunPlayStudio` must not import `RunPlayEngine` directly. The Xcode
 project's `RunPlayStudio` target must link exactly `RunPlayCore` and
-`RunPlayPlatform`, and `RunPlayStudioTests` may link only those products.
+`RunPlayPlatform`. `RunPlayStudioTests` may link only those products.
 
 **Scope.** All Swift sources in `RunPlayEngine`, `RunPlayCore`,
 `RunPlayPlatform`, `RunPlayStudio` and `Tests/PackageConsumerSmoke`; the
@@ -79,7 +79,7 @@ RunPlayEngine dependency added to it would be invisible there"
   (`RouteMetricScaleBucketSwiftFinalizer`, which makes no engine call). This is
   mode-owned ownership, not an error-driven fallback.
 - Cross-workout personal heatmap aggregation. For each workout the engine
-  returns exactly the cells it found, and Core increments the counts
+  returns exactly the cells it found. Core increments the counts
   dictionary directly from that array.
 - The raw ascent fallback (`rawElevationGainMeters` /
   `rawElevationLossMeters` in `RunSummary`), an extraction-stage linear sum in
@@ -97,19 +97,20 @@ RunPlayEngine dependency added to it would be invisible there"
 - Corrected elevation: a production A/B showed an engine regression above the
   hard gate. The finalizer's doc comment names the gate: "same-machine production A/B of the former C++ kernel showed a regression
   above the 1.05× hard gate".
-- Heatmap aggregation, from profiling while the kernel was C++23: the
-  per-workout coverage kernel dominated every production-reachable
-  configuration; cross-workout counting was the largest remaining Core cost,
-  and that cost was Swift `Hasher` work plus dictionary growth rather than
-  algorithmic work; output allocation was too small to justify a new
-  boundary; sorting and materialization are capped by the rendered-cell
-  budget. The contract reasons hold for the Swift engine: a whole-pass engine
+- Heatmap aggregation: these results come from profiling while the kernel
+  was C++23. The per-workout coverage kernel dominated every
+  production-reachable configuration. Cross-workout counting was the largest
+  remaining Core cost. That cost was Swift `Hasher` work plus dictionary
+  growth, not algorithmic work. Output allocation was too small to justify a
+  new boundary. The rendered-cell budget caps sorting and materialization.
+  The contract reasons hold for the Swift engine. A whole-pass engine
   aggregation call would require a new arbitrary whole-library route-point
-  limit (`WorkoutImportResourceLimits` bounds a single workout, not a library)
-  and would run uninterruptibly across the whole library, losing per-workout
-  cancellation. A per-workout call would require either a retained engine
-  accumulator, which contradicts the contract that the engine retains nothing
-  between calls, or a Core-owned open-addressed table plus a rehash boundary.
+  limit (`WorkoutImportResourceLimits` bounds a single workout, not a library).
+  It would also run uninterruptibly across the whole library and lose
+  per-workout cancellation. A per-workout call would require one of two
+  things. One is a retained engine accumulator, which contradicts the contract
+  that the engine retains nothing between calls. The other is a Core-owned
+  open-addressed table plus a rehash boundary.
 - Raw ascent fallback: "it runs once per analysis, is never on a per-view
   path, and an engine boundary would add a kernel contract for no user-visible
   gain."
@@ -129,9 +130,9 @@ RunPlayEngine dependency added to it would be invisible there"
   already holds most of the analysis wall and is more reviewable as one
   phase."
 - Geometry stages migrated as one phase because each boundary crossing pays a
-  fixed conversion tax (roughly 0.9 ms of a bridge call on a 100,000-point
-  fixture, measured against the C++ kernel at the time); migrating them
-  together pays it once.
+  fixed conversion tax. The tax was roughly 0.9 ms of a bridge call on a
+  100,000-point fixture, measured against the C++ kernel at the time.
+  Migrating the stages together pays it once.
 
 **Evidence.** [`RouteMetricScaleBucketSwiftFinalizer`](../RunPlayCore/Sources/Services/RouteMetricScaleBucketSwiftFinalizer.swift),
 [`RouteMetricProfileBuilder`, scale and bucket finalization by mode](../RunPlayCore/Sources/Services/RouteMetricProfileBuilder.swift),
@@ -147,9 +148,9 @@ RunPlayEngine dependency added to it would be invisible there"
 
 **Rule.** Engine numerical code is a literal translation of the C++23 kernels
 it replaced, and stays one until a change of behaviour is explicitly decided.
-Preserve constants, operation order, and existing limitations, and keep each
+Preserve constants, operation order, and existing limitations. Keep each
 multiply and add in its own statement where the original did. The one decided
-difference is the equal-weight `+0`/`-0` scale-bucket tie: equal sort keys keep
+difference is the equal-weight `+0`/`-0` scale-bucket tie. Equal sort keys keep
 source order, so the tie has one result on every platform. Each kernel's golden
 digest test (`*GoldenTests.swift`, one FNV-1a-64 digest per CI platform) pins
 the outputs bit for bit. A change that moves a digest is a behaviour change and
@@ -184,20 +185,20 @@ C++ removed in [#314](https://github.com/shenghaoc/runplay-studio/pull/314).
 ## ZIPFoundation exact pin
 
 **Rule.** ZIPFoundation 0.9.20 is the package's only remote dependency. It is
-exact-pinned (`.package(url: "https://github.com/weichsel/ZIPFoundation", exact: "0.9.20")`),
-acquired by the resolver, and no copied (vendored) source is kept. Bumps are
-manual, reviewable edits to the pin in `Package.swift`. A version bump MUST
-re-check both ZIP64 cases in `AppleHealthArchiveServiceTests`: the
-local-header-offset defect pinned by
-`testZip64OffsetSentinelArchiveIsRefusedBecauseZIPFoundationListsNoEntries`,
-and the readable archive with data descriptors pinned by
+exact-pinned (`.package(url: "https://github.com/weichsel/ZIPFoundation", exact: "0.9.20")`).
+The resolver acquires it, and the repository keeps no copied (vendored) source.
+Bumps are manual, reviewable edits to the pin in `Package.swift`. A version
+bump MUST re-check both ZIP64 cases in `AppleHealthArchiveServiceTests`. One is
+the local-header-offset defect pinned by
+`testZip64OffsetSentinelArchiveIsRefusedBecauseZIPFoundationListsNoEntries`.
+The other is the readable archive with data descriptors pinned by
 `testZip64ArchiveWithDataDescriptorsImportsLikeAPlainArchive`
 ([Apple Health import](apple-health-import.md#limits-and-refusals)).
 The root `Package.resolved` and the Xcode project's `Package.resolved` must pin
-the same revision; a ZIPFoundation bump updates both in the same PR. The
-dependency entries are deliberately NOT platform-gated; only the target-level
+the same revision. A ZIPFoundation bump updates both in the same PR. The
+dependency entries are deliberately NOT platform-gated. Only the target-level
 product dependency sits inside `#if os(macOS)`. ZIP access is confined to
-`RunPlayPlatform` and is never imported by `RunPlayCore`. Do not add a
+`RunPlayPlatform`. `RunPlayCore` never imports ZIPFoundation. Do not add a
 third-party dependency without explicit owner approval and license review.
 
 **Scope.** `Package.swift`, `Package.resolved`,
@@ -205,10 +206,10 @@ third-party dependency without explicit owner approval and license review.
 `THIRD_PARTY_NOTICES.md`, `RunPlayPlatform`.
 
 **Reason.** PR #145: the vendored sources under `ThirdParty/ZIPFoundation`
-were copied from upstream's development branch while `THIRD_PARTY_NOTICES.md`
-claimed tag 0.9.20, an unverifiable provenance; the resolver now acquires the
-dependency from the exact pin and `Package.resolved` records the revision. Not
-platform-gated because "a manifest whose dependencies array differs per host
+were copied from upstream's development branch, but `THIRD_PARTY_NOTICES.md`
+claimed tag 0.9.20. That provenance was unverifiable. The resolver now acquires
+the dependency from the exact pin, and `Package.resolved` records the revision.
+The entries are not platform-gated because "a manifest whose dependencies array differs per host
 resolves differently on macOS and in the Linux container, and Package.resolved
 would churn between the two." CI runs `xcodebuild` with
 `-disableAutomaticPackageResolution`, "so a stale Xcode lockfile fails the
@@ -234,10 +235,11 @@ notarization path still exists in code:
   `--dry-run`; the script refuses to emit a `"dry_run": false` manifest for
   them. `--notarize` requires `--signing-mode developer-id`.
 - `release.yml` runs an ad-hoc dry-run package on `workflow_dispatch` with
-  `dry_run=true` (the default): no Developer ID, no notarization, no GitHub
-  Release. A push of a `v*` tag runs the production path: it imports a
-  Developer ID certificate from `release`-environment secrets, signs with
-  `--signing-mode developer-id --notarize`, and the publish job creates a
+  `dry_run=true` (the default). That path uses no Developer ID, no
+  notarization and no GitHub Release. A push of a `v*` tag runs the
+  production path. It imports a Developer ID certificate from
+  `release`-environment secrets and signs with
+  `--signing-mode developer-id --notarize`. The publish job creates a
   GitHub Release only for a manifest with `signing_mode == "developer-id"`,
   `notarization_status == "accepted"`, `stapling_status == "stapled"` and
   `gatekeeper_status == "accepted"`.
@@ -268,14 +270,14 @@ Developer ID identity exists.
 
 **Rule.** RunPlay Studio supports the local Health export archive. Direct
 HealthKit is not planned (owner decision: direct HealthKit is out). The project
-deliberately supplies no HealthKit entitlement or provisioning profile and does
-not pursue the capability-backed direct access path, regardless of membership
-eligibility or the unresolved native macOS availability discrepancy. The
-supported path is **Import Apple Health Export…**: read a user-selected archive
-locally, review running-workout candidates, and persist only selected runs and
-their supported route/HR data. A universal paid-membership requirement for
-HealthKit is not established by the current documentation and must not be
-asserted. No HealthKit importer is presented as support. See the
+deliberately supplies no HealthKit entitlement or provisioning profile. It does
+not pursue the capability-backed direct access path. This holds regardless of
+membership eligibility or the unresolved native macOS availability discrepancy.
+The supported path is **Import Apple Health Export…**: read a user-selected
+archive locally, review running-workout candidates, and persist only selected
+runs and their supported route/HR data. The current documentation does not
+establish a universal paid-membership requirement for HealthKit, and that
+requirement must not be asserted. No HealthKit importer is presented as support. See the
 [import guide](apple-health-import.md) and the
 [privacy policy](privacy.md#apple-health-export-import).
 
@@ -288,15 +290,15 @@ commands, user-facing documentation.
 - Project policy: no paid signing identity, provisioning profile or
   restricted entitlement.
 - Apple's documentation directs apps to enable the HealthKit capability to add
-  `com.apple.developer.healthkit`; with automatic signing that enables
-  HealthKit for the app's App ID, and capability setup involves team
+  `com.apple.developer.healthkit`. With automatic signing, that enables
+  HealthKit for the app's App ID. Capability setup involves team
   configuration and provisioning assets. Linking the framework from a SwiftPM
   target is not that configuration.
-- A restricted entitlement requires authorization by a provisioning profile;
-  an entitlement string alone is not that authorization.
+- A restricted entitlement requires authorization by a provisioning profile.
+  An entitlement string alone is not that authorization.
 - Apple's supported-capabilities table marks HealthKit available to ADP, ADEP
-  and free Apple Developer accounts, so the decision rests on the signing
-  policy, not on a membership claim. The macOS availability contradiction
+  and free Apple Developer accounts. The decision therefore rests on the
+  signing policy, not on a membership claim. The macOS availability contradiction
   between Apple's HealthKit reference and Configuring HealthKit access does
   not change the decision.
 
@@ -350,11 +352,11 @@ tool, not a package dependency.
 `RunPlayPlatform`, `RunPlayStudio` and `Tests`; the `lint` job on every pull
 request.
 
-**Reason.** CCN counts the linearly independent paths through a function, the
-number of test cases that basis-path testing needs; it indicates testing
-effort. A split helps only when each part can be understood alone; the
-exception exists because there "a split would increase what a reader must hold
-to follow the function". Rejected alternatives: a limit with no exceptions
+**Reason.** CCN counts the linearly independent paths through a function.
+That count is the number of test cases that basis-path testing needs, so it
+indicates testing effort. A split helps only when each part can be understood
+alone. The exception exists because there "a split would increase what a reader must hold
+to follow the function". The rejected alternatives are a limit with no exceptions
 ("some splits would serve the metric, not the reader"); an allowed count of
 warnings or a baseline of known violations ("a new violation could replace an
 old one without failing").
@@ -367,13 +369,13 @@ old one without failing").
 
 ## Linux CI in the pinned Swift container
 
-**Rule.** Linux CI is container-only by policy: every Linux job that needs
+**Rule.** Linux CI is container-only by policy. Every Linux job that needs
 Swift runs the one official Swift image pinned by the single `container:` line
 in `core-linux` (`swift:6.3.3@sha256:4f42306306fe7e5a773a8d47d7e2a24dc3a975d1feb77996297ecfd7c329b1e9`).
 RunPlayCore changes must verify the Linux build in a container on the final
-integrated tree, and local verification must use that exact image, read from
+integrated tree. Local verification must use that exact image, read from
 the same pin through `scripts/linux-container-verify.sh`. Do not reformat the
-`container:` line; bumping the image means editing that line and refreshing the
+`container:` line. To bump the image, edit that line and refresh the
 digest in the same change. Keep the image's Swift equal to the Swift in the
 Xcode that `setup-macos-build` selects (a convention, not a CI check).
 
@@ -381,8 +383,8 @@ Xcode that `setup-macos-build` selects (a convention, not a CI check).
 `scripts/linux-container-verify.sh`, local Linux verification.
 
 **Reason.** "so the tag lives in exactly one place and bumping it is a
-one-line change" (ci.yml); local verification reads the same pin so the two
-cannot drift; the image's Swift equals the Xcode Swift so both platforms test
+one-line change" (ci.yml). Local verification reads the same pin, so the two
+cannot drift. The image's Swift equals the Xcode Swift, so both platforms test
 one toolchain.
 
 **Evidence.** [`ci.yml`, `core-linux` job comment](../.github/workflows/ci.yml),

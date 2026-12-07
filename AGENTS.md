@@ -15,7 +15,7 @@ Read and follow the rules relevant to the task.
 - [Localization](docs/localization.md)
 - [Privacy](docs/privacy.md) and [private data](docs/private-data.md)
 - [Releasing](docs/releasing.md) and [demo assets](docs/demo-assets.md)
-- [Contributing](CONTRIBUTING.md)
+- [Contributing](CONTRIBUTING.md) and its [writing standard](CONTRIBUTING.md#writing)
 - [Phase plan](docs/phase-plan.md) (planning context, not executable truth)
 
 Source code, tests and CI are executable truth; fix documentation that
