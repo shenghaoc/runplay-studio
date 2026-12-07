@@ -13,7 +13,8 @@
 
 ## Validation
 
-List exact commands and results.
+List the exact commands run on the final integrated tree and their results
+([verification](https://github.com/shenghaoc/runplay-studio/blob/main/docs/verification.md)).
 
 ## Manual verification
 
@@ -21,9 +22,10 @@ State exactly what was and was not manually tested.
 
 ## Risk and rollback
 
-## Parallel work / conflicts
+## Related PRs
 
-List overlapping or dependent PRs, or state “None known.”
+List overlapping or dependent PRs, or state “None known.” A stacked PR names
+its direct parent PR and describes only its own diff.
 
 ## Privacy and repository hygiene
 

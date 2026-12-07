@@ -5,7 +5,7 @@
 
 An exit code alone is not evidence: `swift test --filter` exits 0 when the
 filter matches nothing, and a skipped test passes. So the run is reported as
-`Executed N, skipped S, ran N-S` (AGENTS.md, Validation), and this script
+`Executed N, skipped S, ran N-S` (docs/verification.md#validation), and this script
 fails when no test ran.
 
 A `swift test` log carries two kinds of summary. XCTest prints one per test

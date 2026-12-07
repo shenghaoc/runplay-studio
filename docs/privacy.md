@@ -100,9 +100,10 @@ snapshots, and personal exports are **never** part of packaging inputs or
 artifacts. Packaging verification fails if library-like or secret files appear
 in the bundle.
 
-When an official binary is **code-signed**, cryptographic signature metadata is
-processed by Apple tooling on the build machine. When an official binary is
-**notarized**, the app archive is uploaded to Apple for automated malware
+Releases are unsigned or ad-hoc signed; Developer ID signing and notarization
+are not planned. When a binary is **code-signed**, cryptographic signature
+metadata is processed by Apple tooling on the build machine. If the release
+scripts' unused Developer ID path **notarizes** a binary, the app archive is uploaded to Apple for automated malware
 scanning via `notarytool`. That upload is the application binary and its bundled
 resources — **not** the user's workout library. Notarization is not product
 telemetry, analytics, or cloud sync of fitness data.

@@ -9,7 +9,7 @@ workout files or generated exports.
 The app is the `RunPlayStudio` target of `RunPlayStudio.xcodeproj`. In Xcode,
 open the project, select the **RunPlayStudio** scheme and **My Mac**, and press
 ⌘R (not in the Xcode 26.6 IDE, which cannot build the local package; see
-AGENTS.md, Validation). From the command line, build the debug app and open it:
+[verification](verification.md#validation)). From the command line, build the debug app and open it:
 
 ```bash
 xcodebuild build -project RunPlayStudio.xcodeproj -scheme RunPlayStudio -configuration Debug -destination 'platform=macOS,arch=arm64' -derivedDataPath .build/xcode SWIFT_SUPPRESS_WARNINGS=NO && open .build/xcode/Build/Products/Debug/RunPlayStudio.app
@@ -47,7 +47,8 @@ codesign --force --sign - /tmp/dev/RunPlayStudio.app
 codesign --verify --strict /tmp/dev/RunPlayStudio.app
 ```
 
-Use the warning-clean SwiftPM and Xcode commands in `AGENTS.md` and live CI for
+Use the warning-clean SwiftPM and Xcode commands in
+[verification](verification.md#validation) and live CI for
 automated status. Dated manual GUI evidence is recorded with the relevant
 checklist below; unchecked items have not been manually verified.
 

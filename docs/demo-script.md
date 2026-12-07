@@ -8,7 +8,7 @@ bundled synthetic demo data.
 - macOS 26.0+
 - A newer Xcode than 26.6 to run from the IDE (the app builds only through
   `RunPlayStudio.xcodeproj`, and the Xcode 26.6 IDE cannot build its local
-  package; see AGENTS.md, Validation)
+  package; see [verification](verification.md#validation))
 - Clone the repository and build:
 
 ```bash

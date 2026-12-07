@@ -4,16 +4,21 @@ This document describes the **v0.1 release pipeline**: how versioning, packaging
 signing, notarization, and publication work. It does not authorize publishing a
 release by itself.
 
+Releases are unsigned or ad-hoc signed. Developer ID signing and notarization
+are not planned. `scripts/package-release.sh` and `release.yml` still contain a
+Developer ID and notarization path; the sections below describe it as the code
+stands, not as a future release step.
+
 **Status**
 
 | Item | State |
 |------|--------|
 | Release pipeline tooling | Ready (this repository) |
-| Official signed binary | Not yet published |
+| Official release | Not yet published |
 | Demo (unsigned) packaging | Available via `scripts/package-demo.sh` |
 
-Until an owner creates a matching `vX.Y.Z` tag with release-environment secrets
-configured, no official binary is produced.
+A `vX.Y.Z` tag push runs the Developer ID path in `release.yml`, which needs
+release-environment secrets; without them, no official binary is produced.
 
 ---
 
@@ -23,9 +28,10 @@ configured, no official binary is produced.
 - Xcode 26.6 / Swift 6.3.3 (CI's Xcode, the authority; a newer local Xcode
   builds too, but its bundle carries that Xcode's `DT*` keys and SDK)
 - Apple Silicon (`arm64`) only for this release train
-- For production: Apple Developer Program membership, Developer ID Application
-  certificate, App Store Connect API key with Notary access
-- For production CI: GitHub environment `release` with secrets listed below.
+- For the Developer ID path (not planned): Apple Developer Program membership,
+  Developer ID Application certificate, App Store Connect API key with Notary
+  access
+- For the Developer ID path in CI: GitHub environment `release` with secrets listed below.
   The repository has no environments yet. GitHub auto-creates an environment
   the first time a job references it, and an auto-created environment has **no**
   protection rules — an owner must create `release` deliberately and add the
@@ -341,7 +347,7 @@ Never commit `.p12` / `.p8` files. Never print decoded keys or passwords.
 Packaging is verified by the Release workflow, not by pull-request CI or the
 nightly: macOS runners are scarce, and few changes can break packaging. The
 pull-request lane itself runs only the lanes and test targets a change can
-reach (AGENTS.md, "Lane selection"); the nightly runs everything on `main`, so
+reach ([verification](verification.md#lane-selection)); the nightly runs everything on `main`, so
 a wrong selection shows up there. All of it is credential-free except the
 production path:
 

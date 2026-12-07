@@ -120,21 +120,20 @@
 - Parse-level import failure wording is shared with the manual path through one helper so the two cannot drift; only the two context-dependent cases are worded per caller
 - Watch Folders… File-menu item opens the Settings pane (registered command, no additional shortcut)
 
+### Apple Health Export Import ✅
+- Direct-access decision: export archives are supported; direct HealthKit is outside the signing policy ([decision record](healthkit-viability.md))
+- Preserve source distance/duration only for route-less analysis, with summary provenance and routed-snapshot compatibility
+- Single route-presence predicate, exclusive HR sources/accessor, and explicit route-less consumer decisions
+- Linux-tested streaming XML parser with guarded DTD elision, recorded offsets and bounded single-/two-pass HR indexing
+- Running candidates, HR window join, overlap flags unchecked by default and non-running exclusions counted by type
+- Local archive service, declared-size extraction guard, capacity fallback and temporary-file cleanup; ZIP64 limitation documented
+- Transactional import with independent route-window validation, small-overrun trimming and route-less mismatch fallback
+- Studio review/report and separate menu command
+- Heart rate on the run detail: summary average/maximum, header and sidebar; a stepped chart aligned by timestamp on a routed run's distance axis and a chart over time for a route-less run; a distance-provenance label; explicit no-GPS wording on the banner, Overview and Splits
+
 ---
 
 ## Active / Upcoming Phases
-
-### Phase: Apple Health export import
-- [x] Direct-access decision: export archives are supported; direct HealthKit is outside the signing policy ([decision record](healthkit-viability.md))
-- [x] Preserve source distance/duration only for route-less analysis, with summary provenance and routed-snapshot compatibility
-- [x] Single route-presence predicate, exclusive HR sources/accessor, and explicit route-less consumer decisions
-- [x] Linux-tested streaming XML parser with guarded DTD elision, recorded offsets and bounded single-/two-pass HR indexing
-- [x] Running candidates, HR window join, overlap flags unchecked by default and non-running exclusions counted by type
-- [x] Local archive service, declared-size extraction guard, capacity fallback and temporary-file cleanup; ZIP64 limitation documented
-- [x] Transactional import with independent route-window validation, small-overrun trimming and route-less mismatch fallback
-- [x] Studio review/report and separate menu command
-- [x] Heart rate on the run detail: summary average/maximum, header and sidebar; a stepped chart aligned by timestamp on a routed run's distance axis and a chart over time for a route-less run; a distance-provenance label; explicit no-GPS wording on the banner, Overview and Splits
-- [ ] Owner's manual GUI/keyboard/VoiceOver pass on the ad-hoc-signed bundle ([checklist](manual-testing.md#apple-health-export-acceptance))
 
 ### Phase: Advanced Export
 - [x] Dark mode PNG summary card variant
@@ -156,7 +155,6 @@
 - [x] FIT developer data: field_description/developer_data_id decode, name-based recognition with provenance, running power + dynamics on route points, per-field metadata/statistics retention (no per-point series, 16-field cap)
 - [x] Running power + dynamics surfaces: power chart, replay badge, split/segment means, Power map coloring (warm-yellow ramp), best 20-min power (segment-safe time window in Swift), dynamics detail panel, JSON/CSV export fields with explicit units
 - [x] Optional watch-folder import: security-scoped folder bookmarks, poll + DispatchSource detection, size/mtime settle, per-folder SHA-256 content ledger, non-modal recent-imports panel and review banner, per-folder default tag
-- [ ] iPhone companion exporter (future)
 
 ### Phase: Portable C++23 Engine Migration
 
@@ -329,7 +327,8 @@ Delivered as a thirteen-PR stack (engine → Core → Platform → Studio → do
 ### Phase: macOS v0.1 release readiness
 Tooling and documentation for a reproducible release pipeline. Items marked
 complete refer to **in-repo pipeline readiness**, not publication of an official
-binary.
+binary. Releases are unsigned or ad-hoc signed; Developer ID signing and
+notarization are not planned.
 
 - [x] Authoritative `VERSION` file and build-number policy
 - [x] Staged shared app-bundle assembly + Info.plist template (release, demo,
@@ -344,10 +343,8 @@ binary.
   path with `main` ancestry and downloaded-artifact validation)
 - [x] Credential-free packaging tests in PR CI
 - [x] `docs/releasing.md` and v0.1.0 release notes
-- [ ] Production Developer ID signing with owner credentials
-- [ ] Production notarization + staple with owner credentials
-- [ ] Production GitHub Release / official binary publication
-- [ ] Annotated `v0.1.0` tag created by owner
+- [ ] GitHub Release publication of v0.1.0
+- [ ] Annotated `v0.1.0` tag
 
 See [docs/releasing.md](releasing.md). This phase does not add iOS, HealthKit,
 Sparkle, DMG, or Intel builds.

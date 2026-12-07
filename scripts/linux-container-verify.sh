@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Single source of the local Linux container-verification invocation —
 # the keyed pin read, shape guard, runtime flags, and HOME/scratch
-# placement that AGENTS.md's Validation section documents. Run from
+# placement that docs/verification.md#validation documents. Run from
 # anywhere inside the repository (or one of its worktrees):
 #
 #   ./scripts/linux-container-verify.sh                    # full RunPlayCoreTests, warning-clean
@@ -19,7 +19,7 @@
 # arguments are forwarded to `swift test`, which always runs warning-clean
 # with the scratch tree at .build-linux (.build in native mode) (the two mandatory container
 # properties — a non-root user that owns the mounted sources, and a
-# writable HOME — are preserved; see AGENTS.md for why).
+# writable HOME — are preserved; see docs/verification.md#validation for why).
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
