@@ -247,21 +247,17 @@ final class FITImporterTests: XCTestCase {
         let url = writeTempFIT(data: data)
 
         let workout = try importer.importWorkout(from: url)
-        let projection = RouteProjectionService()
-        let scenePoints = projection.project(workout.routePoints)
+        let profile = try RouteMetricProfileBuilder().build(
+            workout: workout,
+            context: WorkoutAnalysisContext(workout: workout),
+            mode: .heartRate
+        )
 
-        let coloringService = RouteColoringService()
-        let hasHR = coloringService.hasHeartRateData(points: scenePoints)
-        XCTAssertTrue(hasHR, "FIT HR data should be usable for coloring")
-
-        if hasHR {
-            let scale = coloringService.computeHeartRateScale(points: scenePoints)
-            XCTAssertNotNil(scale)
-            if let scale = scale {
-                XCTAssertTrue(scale.lowHR.isFinite)
-                XCTAssertTrue(scale.highHR.isFinite)
-            }
-        }
+        let scale = try XCTUnwrap(profile.scale, "FIT HR data should be usable for coloring")
+        XCTAssertTrue(scale.lowerBound.isFinite)
+        XCTAssertTrue(scale.upperBound.isFinite)
+        XCTAssertLessThanOrEqual(scale.lowerBound, scale.upperBound)
+        XCTAssertTrue(profile.intervals.contains { $0.bucket != .noData })
     }
 
     // MARK: - No NaN/Infinity

@@ -431,7 +431,7 @@ To build a local `.app` bundle:
 
 RunPlay Studio uses one SwiftUI `Map` for both presentations. One in-map
 2D/3D control changes the same route map between a flat overhead view and a
-pitched 3D perspective; it does not switch to a custom SceneKit world.
+pitched 3D perspective; it does not switch to a separate 3D renderer.
 
 **What you see:**
 - Apple Maps roads, labels, points of interest, terrain, and buildings

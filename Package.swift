@@ -93,7 +93,7 @@ var products: [Product] = [
 // macOS-only layers are absent from the Linux package graph.
 #if os(macOS)
 targets.append(contentsOf: [
-    // macOS non-UI platform layer: SceneKit, AppKit value types, MapKit,
+    // macOS non-UI platform layer: AppKit value types, MapKit, ImageIO,
     // and Combine are allowed; SwiftUI, Charts, and presentation code are not.
     // ZIP access is confined here — never imported by RunPlayCore.
     // This target must not import RunPlayEngine.

@@ -6,7 +6,7 @@ import SwiftUI
 /// SwiftUI view designed for PNG export.
 ///
 /// Fixed-size card layout that renders consistently for image export.
-/// Does not depend on live MapKit/SceneKit window content.
+/// Does not depend on live MapKit window content.
 ///
 /// **Typography note:** This view intentionally uses inline `.system(size:)` calls
 /// instead of `AppDesign.Typography` tokens because the export card renders at a

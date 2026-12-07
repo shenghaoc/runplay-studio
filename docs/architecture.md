@@ -57,7 +57,7 @@ RunPlayCore/                   # Platform-neutral Swift facade (no UI frameworks
 └── Tests/
     └── RunPlayCoreTests/      # Platform-neutral tests (includes engine adapter and golden digest tests)
 
-RunPlayPlatform/               # macOS non-UI layer (MapKit, SceneKit, AppKit values, ImageIO DEM tiles)
+RunPlayPlatform/               # macOS non-UI layer (MapKit, AppKit values, ImageIO DEM tiles)
 ├── Sources/                   # Route/map data and rendering services
 └── Tests/                     # Platform integration tests
 
@@ -613,9 +613,6 @@ small to justify another engine boundary.
 for another engine boundary; importer parsers are not
 portable pure-numeric kernels; MetricSmoother alone is too small;
 SplitCalculator is modest once context is shared.
-
-Legacy SceneKit projection stays low priority unless it regains a shipped
-caller.
 
 Timings are machine-specific and live in benchmark and profile output, not in
 this document.
@@ -1571,7 +1568,6 @@ interpolates selected-distance markers without introducing another renderer.
 - **MapKit**: Platform route/map data and one SwiftUI map with top-down and pitched presentations
 - **AVFoundation**: File-backed H.264 route-replay encoding and validation
 - **Swift Charts**: Pace, elevation, heart rate charts
-- **SceneKit**: Legacy prototype utilities retained internally; not the shipped map surface
 - **UniformTypeIdentifiers**: File import
 - **Foundation**: Parsing and models
 

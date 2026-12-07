@@ -1203,9 +1203,9 @@ public struct RouteMetricProfileBuilder: Sendable {
             return altitude
         }
 
-        // Legacy SceneKit projection can filter invalid coordinates, leaving
-        // compact scene points whose source indices no longer match the
-        // elevation profile array. Fall back to identity-based alignment.
+        // A caller's route points need not match the elevation profile array
+        // index for index (for example, a filtered subset). Fall back to
+        // identity-based alignment.
         guard let sample = samplesByPointID[point.id] else { return nil }
         return alignedCorrectedAltitude(sample: sample, point: point)
     }

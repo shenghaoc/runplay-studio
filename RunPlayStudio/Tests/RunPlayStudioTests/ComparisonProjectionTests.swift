@@ -1,6 +1,5 @@
 import XCTest
 import RunPlayCore
-import RunPlayPlatform
 @testable import RunPlayStudio
 
 final class ComparisonProjectionTests: XCTestCase {
@@ -416,108 +415,6 @@ final class ComparisonProjectionTests: XCTestCase {
             XCTAssertTrue(point.yMeters.isFinite)
             XCTAssertTrue(point.zMeters.isFinite)
         }
-    }
-
-    // MARK: - Scene Builder Integration
-
-    func testComparisonSceneBuilderProducesScene() {
-        let primary = createRoute(startLat: 37.7749, startLon: -122.4194, count: 20)
-        let comparison = createRoute(startLat: 37.7750, startLon: -122.4195, count: 15)
-
-        let comparisonScene = service.project(primary: primary, comparison: comparison)
-        let builder = ComparisonSceneBuilder()
-        let scene = builder.buildScene(from: comparisonScene)
-
-        // Scene should have child nodes (routes, markers, grid, legend)
-        XCTAssertGreaterThan(scene.rootNode.childNodes.count, 0)
-    }
-
-    func testComparisonSceneBuilderBoundingBox() {
-        let primary = createRoute(startLat: 37.7749, startLon: -122.4194, count: 20)
-        let comparison = createRoute(startLat: 37.7750, startLon: -122.4195, count: 15)
-
-        let comparisonScene = service.project(primary: primary, comparison: comparison)
-        let builder = ComparisonSceneBuilder()
-        let bbox = builder.routeBoundingBox(for: comparisonScene)
-
-        XCTAssertTrue(bbox.center.x.isFinite)
-        XCTAssertTrue(bbox.center.y.isFinite)
-        XCTAssertTrue(bbox.center.z.isFinite)
-        XCTAssertTrue(bbox.extent.isFinite)
-        XCTAssertGreaterThan(bbox.extent, 0)
-    }
-
-    func testComparisonSceneBuilderTogglesGridAfterBuild() {
-        let primary = createRoute(startLat: 37.7749, startLon: -122.4194, count: 20)
-        let comparison = createRoute(startLat: 37.7750, startLon: -122.4195, count: 15)
-
-        let comparisonScene = service.project(primary: primary, comparison: comparison)
-        let builder = ComparisonSceneBuilder()
-        let scene = builder.buildScene(from: comparisonScene)
-
-        XCTAssertFalse(scene.rootNode.childNodes.contains { $0.isHidden })
-
-        builder.showGroundGrid = false
-
-        XCTAssertTrue(scene.rootNode.childNodes.contains { $0.isHidden })
-    }
-
-    func testComparisonSceneBuilderDistanceMarkers() {
-        let primary = createRoute(startLat: 37.7749, startLon: -122.4194, count: 20)
-        let comparison = createRoute(startLat: 37.7750, startLon: -122.4195, count: 15)
-
-        let comparisonScene = service.project(primary: primary, comparison: comparison)
-        let builder = ComparisonSceneBuilder()
-        let scene = builder.buildScene(from: comparisonScene)
-        let baseCount = scene.rootNode.childNodes.count
-
-        let primaryPoint = comparisonScene.primaryRoute[5]
-        let comparisonPoint = comparisonScene.comparisonRoute[3]
-
-        builder.updateDistanceMarkers(in: scene, primaryPoint: primaryPoint, comparisonPoint: comparisonPoint)
-
-        // Should add 2 marker nodes
-        XCTAssertEqual(scene.rootNode.childNodes.count, baseCount + 2)
-    }
-
-    func testComparisonSceneBuilderDistanceMarkersNil() {
-        let primary = createRoute(startLat: 37.7749, startLon: -122.4194, count: 20)
-        let comparison = createRoute(startLat: 37.7750, startLon: -122.4195, count: 15)
-
-        let comparisonScene = service.project(primary: primary, comparison: comparison)
-        let builder = ComparisonSceneBuilder()
-        let scene = builder.buildScene(from: comparisonScene)
-        let baseCount = scene.rootNode.childNodes.count
-
-        builder.updateDistanceMarkers(in: scene, primaryPoint: nil, comparisonPoint: nil)
-
-        // No markers added
-        XCTAssertEqual(scene.rootNode.childNodes.count, baseCount)
-    }
-
-    func testComparisonSceneBuilderDistanceMarkersUpdate() {
-        let primary = createRoute(startLat: 37.7749, startLon: -122.4194, count: 20)
-        let comparison = createRoute(startLat: 37.7750, startLon: -122.4195, count: 15)
-
-        let comparisonScene = service.project(primary: primary, comparison: comparison)
-        let builder = ComparisonSceneBuilder()
-        let scene = builder.buildScene(from: comparisonScene)
-
-        // First update
-        builder.updateDistanceMarkers(
-            in: scene,
-            primaryPoint: comparisonScene.primaryRoute[3],
-            comparisonPoint: comparisonScene.comparisonRoute[2]
-        )
-        let countAfterFirst = scene.rootNode.childNodes.count
-
-        // Second update should replace markers, not add more
-        builder.updateDistanceMarkers(
-            in: scene,
-            primaryPoint: comparisonScene.primaryRoute[10],
-            comparisonPoint: comparisonScene.comparisonRoute[8]
-        )
-        XCTAssertEqual(scene.rootNode.childNodes.count, countAfterFirst)
     }
 
     // MARK: - Helpers
