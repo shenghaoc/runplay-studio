@@ -188,8 +188,8 @@ not import `RunPlayEngine` directly.
   calculates diagnostics and quality, maintains the in-memory cache and task
   lifecycle, and publishes the public alignment models. Use `GeoDistance` for
   Core geodesy stages, not `CLLocation`.
-- **RunPlayPlatform** contains macOS non-SwiftUI adapters for SceneKit, AppKit,
-  MapKit, ImageIO (DEM tile decoding), and non-UI Combine. It must not depend
+- **RunPlayPlatform** contains macOS non-SwiftUI adapters for AppKit, MapKit,
+  ImageIO (DEM tile decoding), and non-UI Combine. It must not depend
   on `RunPlayStudio`.
 - **RunPlayStudio** owns SwiftUI, Charts, app lifecycle, GUI state, and UI
   export. It is not a SwiftPM target: it is the app target of the committed

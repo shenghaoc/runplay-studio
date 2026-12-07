@@ -2314,7 +2314,7 @@ Implementation checks:
 - [x] 2D uses a 0° camera pitch and 3D uses a pitched `MapCamera`.
 - [x] One in-map 2D/3D button controls the shared `MapCameraPosition`.
 - [x] Single-run and comparison maps reuse `RouteMapCanvas`.
-- [x] The discarded snapshot-on-SceneKit-plane code is removed.
+- [x] The map is the only route surface; no separate 3D renderer remains.
 
 ## Comparison Selected-Distance Dogfood Checklist
 
@@ -2537,12 +2537,7 @@ Latest delete UI notes (2026-07-08):
 - Comparison mode clears when the comparison workout is deleted.
 - Empty state appears when the last workout is deleted.
 
-## Legacy SceneKit Controls
-
-The former SceneKit-only pace/elevation/heart-rate coloring buttons are not part
-of the unified MapKit surface. Do not describe them as current product controls.
-
-Latest export notes:
+## Export notes
 
 - Test-level export smoke coverage uses `RunPlayStudio/Resources/sample_run.json`
   and generated segments from that synthetic workout.

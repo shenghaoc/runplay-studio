@@ -127,8 +127,8 @@ iOS-specific work is expected here.
 ## Apple-only paths
 
 - **`RunPlayPlatform`** — macOS non-UI adapters, gated out of the Linux graph
-  under `#if os(macOS)`. Framework usage: `AppKit` (7 files), `SceneKit` (3),
-  `MapKit` (3), `CoreGraphics` (2), plus `CryptoKit`, `zlib`, and the
+  under `#if os(macOS)`. Framework usage: `AppKit` (10 files), `MapKit` (5),
+  `CoreGraphics` (14), plus `CryptoKit`, `zlib`, and the
   exact-pinned remote `ZIPFoundation` dependency.
 - **`RunPlayStudio`** — SwiftUI, Charts, app lifecycle, GUI state, UI export.
 - **`RunPlayCore` geodesy in production Swift** uses `GeoDistance` (pure Swift),
@@ -136,19 +136,22 @@ iOS-specific work is expected here.
 
 ### What needs an iOS replacement
 
-`SceneKit`, `MapKit`, `CryptoKit`, `zlib`, and `ZIPFoundation` are all available
-on iOS. **`AppKit` is the real porting cost.** These seven files would need
-UIKit equivalents:
+`MapKit`, `CryptoKit`, `zlib`, and `ZIPFoundation` are all available on iOS.
+**`AppKit` is the real porting cost.** These ten files would need UIKit
+equivalents:
 
 | File | AppKit dependency |
 |---|---|
-| `3D/RouteSceneBuilder.swift` | `NSColor`/`NSImage` for scene materials |
-| `3D/ComparisonSceneBuilder.swift` | same, for the comparison scene |
-| `Services/RouteColoringService.swift` | `NSColor` route colouring |
 | `Services/RouteMetricPalette.swift` | `NSColor` palette definitions |
 | `Services/WorkoutMapSnapshotter.swift` | `NSImage` map snapshotting |
 | `Services/WorkoutMapSnapshotModels.swift` | `NSImage` snapshot models |
-| `Services/MapSnapshotOverlayComposer.swift` | `NSImage`/`NSGraphicsContext` overlay compositing |
+| `Services/MapSnapshotOverlayComposer.swift` | `NSColor`/`NSFont`/`NSAttributedString` overlay compositing |
+| `Services/VideoMapAttribution.swift` | `NSColor`/`NSFont` map credit drawing |
+| `Services/VideoHUDText.swift` | `NSFont`/`NSAttributedString` HUD text |
+| `Services/WorkoutVideoMapPreparation.swift` | `NSColor` route drawing on the video map |
+| `Services/WorkoutVideoFrameRenderer.swift` | `NSColor`/`NSFont` video frame drawing |
+| `Services/ComparisonVideoMapPreparation.swift` | `import AppKit` for the comparison video map |
+| `Services/ComparisonVideoFrameRenderer.swift` | `NSColor`/`NSFont`/`NSAttributedString` comparison frame drawing |
 
 The common shape is `NSColor` → `UIColor` and `NSImage` → `UIImage`, which is
 usually handled with a small platform-colour/image typealias layer rather than
