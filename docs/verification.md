@@ -31,10 +31,10 @@ macOS run of the PR lane runs them.
 
 | Changed path | Runs |
 |---|---|
-| `*.md` outside `RunPlay*/**` and `Tests/**`, `docs/**` (including `docs/assets/**`), `LICENSE`, the Lizard tool files (`pyproject.toml`, `uv.lock`, `uv.toml`, `.python-version`) | lint only |
-| `RunPlayStudio/**` (a `*.md` there too; the xcconfigs and `Info.plist` live there), `RunPlayStudio.xcodeproj/**` (the project, its shared scheme and its `Package.resolved`) | macOS: Studio tests (xcodebuild), no package tests; boundary validator |
+| `*.md` outside `RunPlay*/**` and `Tests/**`, `docs/**` (including `docs/assets/**`), `LICENSE`, `.github/ISSUE_TEMPLATE/**`, the Lizard tool files (`pyproject.toml`, `uv.lock`, `uv.toml`, `.python-version`) | lint only |
+| `RunPlayStudio/**` (a `*.md` there too; the xcconfigs and `Info.plist` live there), `RunPlayStudio.xcodeproj/**` (the project, its shared scheme and its `Package.resolved`), `scripts/build-app.sh` | macOS: Studio tests (xcodebuild) and `scripts/build-app.sh`, no package tests; boundary validator |
 | `RunPlayPlatform/**` | macOS: `swift test --filter RunPlayPlatformTests` and the Studio tests; boundary validator |
-| `RunPlayCore/**`, `RunPlayEngine/**`, `Tests/**`, `Package.swift`, `Package.resolved`, `scripts/**`, `.github/**`, `VERSION`, and any path not listed | everything |
+| `RunPlayCore/**`, `RunPlayEngine/**`, `Tests/**`, `Package.swift`, `Package.resolved`, `scripts/**`, `.github/**`, and any path not listed | everything |
 
 - Every path is classified, and the widest result wins. A renamed file counts
   under both its old and its new path.
@@ -56,9 +56,7 @@ macOS run of the PR lane runs them.
   skips all its steps. The engine tests, the Core gate, consumer smoke and the
   AddressSanitizer run need `linux`. Every macOS job runs the target-graph
   check of the validator (`--graph-only`), because the Linux package graph
-  omits the macOS-only Platform target. The release path runs the whole
-  validator through the `boundaries` input of `macos-verify.yml`. The Swift
-  image pin stays on the one `container:` line in `core-linux`.
+  omits the macOS-only Platform target. The Swift image pin stays on the one `container:` line in `core-linux`.
 - Every macOS run also checks the String Catalogs
   (`scripts/check-localization.sh`) without a second build. For Core and
   Platform, the one package `swift build` passes `-emit-localized-strings`,
@@ -67,9 +65,10 @@ macOS run of the PR lane runs them.
   (the project sets `SWIFT_EMIT_LOC_STRINGS = YES`). The check reads both with
   `--skip-build --scratch-path .build --stringsdata-dir <dir>
   --xcode-derived-data .build/xcode`. A Studio-only change still builds the
-  package products, without tests, for that extraction. The release path runs
-  the check too. A macOS-only change to the strings or catalog of a module
+  package products, without tests, for that extraction. A macOS-only change to the strings or catalog of a module
   selects the macOS lane through `RunPlay*/**`.
+- Every macOS run of the PR lane also runs `scripts/build-app.sh`, the build
+  that the README gives to users, so that path cannot break unnoticed.
 - The `CI` gate accepts a skipped lane only when the selector turned that
   lane off (`core-linux`: both `linux` and `macos` off). A lane that the
   selector turned on must succeed.
@@ -107,11 +106,18 @@ of the local package with `-suppress-warnings`. This clashes with the
 stops with "conflicting options". Xcode 27.2 does not suppress them. Every
 `xcodebuild` call therefore passes `SWIFT_SUPPRESS_WARNINGS=NO`. This setting
 is defined once for the scripts (`RUNPLAY_XCODEBUILD_PACKAGE_WARNINGS` in
-`scripts/lib/release-common.sh`) and once for CI (`XCODEBUILD_PACKAGE_WARNINGS`
-in `macos-verify.yml`). It lowers no warning level. A project cannot set build
-settings on package targets, so **building in the Xcode 26.6 IDE (⌘R, ⌘U) is
-not supported**. On 26.6, build from the command line, or use a newer Xcode in
-the IDE.
+`scripts/lib/xcodebuild-settings.sh`) and once for CI
+(`XCODEBUILD_PACKAGE_WARNINGS` in `macos-verify.yml`). It lowers no warning
+level.
+
+**User Xcode and CI Xcode.** `scripts/build-app.sh` needs Xcode 26.6 or
+later, because it passes the setting; CI runs it on 26.6. To run from the IDE,
+the README requires Xcode 27.2 or later, which is newer than CI's Xcode 26.6.
+A project cannot set build settings on package targets: with
+`SWIFT_SUPPRESS_WARNINGS` in `Shared.xcconfig`, `-suppress-warnings` reaches
+the app target but not `RunPlayCore` or `RunPlayPlatform`. So ⌘R and ⌘U in the
+Xcode 26.6 IDE fail with the clash above. Xcode 27.2 is the oldest Xcode
+tested with ⌘R; 27.0 and 27.1 were not tested.
 
 The Xcode project's format is "Xcode 16.0-compatible" (`objectVersion = 77`,
 `preferredProjectObjectVersion = 77`). A newer Xcode must not raise it. After
@@ -368,10 +374,9 @@ corelibs-foundation. The container catches them before they burn a CI cycle.
 
 Benchmark scripts need release-mode test builds. The nightly workflow
 (nightly.yml, via the reusable macos-verify.yml workflow) guards them with a
-release-mode test compile; the PR lane does not. Release packaging is not in
-CI or the nightly. `release.yml` verifies it, and a dry run of it
-(`dry_run=true`) on the tag commit is the pre-tag check
-([docs/releasing.md](releasing.md)).
+release-mode test compile; the PR lane does not. No binaries are published
+([ruling](rulings.md#distribution-build-from-source)). The macOS PR lane runs
+`scripts/build-app.sh`, the build that the README gives to users.
 
 A change to the app's UI is also checked in the running app. The PR's Results
 section states what was exercised and what was seen. There is no fixed

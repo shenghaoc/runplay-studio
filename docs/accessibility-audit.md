@@ -211,7 +211,7 @@ per-keystroke search.
 - A selectable menu row is a `Toggle`, so the menu draws the check mark and
   reports `AXMenuItemMarkChar` (see `WorkoutRouteColorMode.menuCheck`).
 
-Verify AX behaviour with the Item Chooser or an AX attribute dump on a packaged
+Verify AX behaviour with the Item Chooser or an AX attribute dump on a built app
 bundle. SwiftUI modifiers do not always reach AppKit menus.
 
 ## Automated tests

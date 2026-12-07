@@ -14,7 +14,7 @@ Read and follow the rules relevant to the task.
 - [Verification](docs/verification.md) and [manual testing](docs/manual-testing.md)
 - [Localization](docs/localization.md)
 - [Privacy](docs/privacy.md) and [private data](docs/private-data.md)
-- [Releasing](docs/releasing.md) and [demo assets](docs/demo-assets.md)
+- [Demo assets](docs/demo-assets.md)
 - [Contributing](CONTRIBUTING.md) and its [writing standard](CONTRIBUTING.md#writing)
 - [Phase plan](docs/phase-plan.md) (planning context, not executable truth)
 

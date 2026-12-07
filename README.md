@@ -26,6 +26,53 @@ regenerate the media, run the script or the manual Demo Assets workflow. CI
 does not touch them. See
 [docs/demo-assets.md](docs/demo-assets.md). Map imagery: Apple Maps.*
 
+## Build and run
+
+No binaries are published: you build RunPlay Studio from source on your own
+Mac ([ruling](docs/rulings.md#distribution-build-from-source)).
+
+**Requirements**
+
+- A Mac with Apple silicon (arm64). Intel Macs are not supported.
+- macOS 26.0 or later.
+- Xcode 26.6 or later for `./scripts/build-app.sh`. Xcode 27.2 or later to
+  run from the Xcode IDE (27.0 and 27.1 not tested). Select Xcode with
+  `xcode-select` and accept its licence. No Apple ID, team or certificate is
+  needed: the project signs the app ad hoc.
+
+**Option 1: Xcode**
+
+```bash
+git clone https://github.com/shenghaoc/runplay-studio.git
+cd runplay-studio
+open RunPlayStudio.xcodeproj
+```
+
+Select the **RunPlayStudio** scheme and **My Mac**, then press **⌘R**. Xcode
+resolves the local package and its pinned dependency, builds the app and
+opens it. The first ⌘R may ask for your password to let Xcode's debugger run;
+the script never does.
+
+**Option 2: one command**
+
+```bash
+git clone https://github.com/shenghaoc/runplay-studio.git
+cd runplay-studio
+./scripts/build-app.sh --open
+```
+
+The script checks the requirements and stops with one sentence that names the
+fix if one is missing. It builds the app in Release, puts it at
+`build/RunPlayStudio.app` and opens it. Add `--install` to copy the app to
+`~/Applications` and replace an older copy there.
+
+An app that you build yourself is not quarantined, so macOS opens it without a
+Gatekeeper prompt.
+
+The app opens with two bundled sample runs, so you can try comparison mode at
+once. To import more runs, use the import button in the sidebar. It supports
+JSON, GPX, TCX and FIT files.
+
 ## What It Is
 
 RunPlay Studio is a local-first desktop replay studio for GPS running workouts. Import completed runs from GPX, TCX, FIT, or JSON files. Explore them with an Apple Maps 2D/3D route view, synchronized charts, calculated kilometre splits, source-recorded laps, and segment highlights.
@@ -130,8 +177,6 @@ hardware.
 
 ## Demo
 
-See [docs/demo-script.md](docs/demo-script.md) for a 3–5 minute walkthrough using bundled synthetic data.
-
 The README media at the top are generated, not recorded:
 `./scripts/generate-demo-assets.sh` renders the PNG summary card, a Route
 Replay MP4, and a Comparison Replay MP4 in Light and Dark from the bundled
@@ -140,27 +185,6 @@ Route Replay with ImageIO. The manually triggered **Demo Assets** workflow does 
 runner image and uploads the files as an artifact. Only the summary cards,
 GIFs, and posters are committed. [docs/demo-assets.md](docs/demo-assets.md) covers the
 fixed settings, the size budget, and how to refresh `docs/assets/`.
-
-See [docs/release-notes/v0.1.0-demo.md](docs/release-notes/v0.1.0-demo.md) for the historical v0.1 demo notes, and
-[docs/release-notes/v0.1.0.md](docs/release-notes/v0.1.0.md) for product v0.1.0 release notes.
-
----
-
-## Distribution
-
-The **release pipeline is prepared**, but **no official release has been
-published yet**. Releases are unsigned or ad-hoc signed. Developer ID signing
-and notarization are not planned ([ruling](docs/rulings.md#release-signing)). See [docs/releasing.md](docs/releasing.md).
-
-| Channel | Signing | Notarized | Gatekeeper | Use |
-|---------|---------|-----------|------------|-----|
-| **Demo artifact** (`scripts/package-demo.sh`) | Unsigned (demo/testing only; linker ad-hoc may appear on arm64) | No | May block | Evaluation only |
-| **Release artifact** (`scripts/package-release.sh --signing-mode adhoc`) | Ad hoc | No | May block | Release builds |
-
-Do **not** treat an unsigned demo zip as an official binary.
-
-Authoritative marketing version: root [`VERSION`](VERSION) file (`0.1.0`).
-Architecture: **Apple Silicon (arm64) only** — not universal.
 
 ---
 
@@ -176,8 +200,8 @@ pass.
 | `xcodebuild build-for-testing` / `test-without-building` (app and Studio tests) | ✅ Pass |
 | Core tests (`swift test --filter RunPlayCoreTests`) | ✅ Pass (platform-neutral) |
 | CI | ✅ GitHub Actions macOS + Linux (Core) |
-| Release packaging dry-run tooling | ✅ In-repo (`scripts/package-release.sh`) |
-| Official release | ⏳ Not yet published (unsigned or ad-hoc signed; Developer ID not planned) |
+| `scripts/build-app.sh` (Release app, ad hoc signed) | ✅ Pass (CI) |
+| Published binaries | None: build from source |
 
 ### Core Testability
 
@@ -253,166 +277,12 @@ Core bounds the supported workout size with `WorkoutImportResourceLimits`
 `EngineRouteLimits.maxRouteInputSamples` is 25% above that limit, as an
 internal safety ceiling.
 
-The release benchmark and profile runners (`scripts/run-*-benchmark.sh`,
-`scripts/run-*-profile.sh`) are local tools that never run in CI.
-[docs/engine.md](docs/engine.md) lists each runner and what it measures.
-
-The package checks this boundary with:
-
-```bash
-# Engine import boundaries, the SwiftPM target graph and the Xcode
-# project's package links
-python3 scripts/validate-swift-engine-boundaries.py
-
-# Build the pure Swift engine and run its tests
-swift build --target RunPlayEngine
-swift test --filter RunPlayEngineTests
-
-# The engine tests under AddressSanitizer (Linux; LeakSanitizer suppressions
-# cover only corelibs XCTest's own test-discovery and suite setup)
-LSAN_OPTIONS=suppressions=$PWD/scripts/lsan-xctest-discovery.supp \
-  swift test --sanitize=address --filter RunPlayEngineTests
-
-# Verify RunPlayCore can be consumed by an external Swift package
-swift build --package-path Tests/PackageConsumerSmoke
-
-# Build core library (includes the engine adapters)
-swift build --target RunPlayCore
-
-# Run core tests only (includes the adapter and golden digest tests)
-swift test --filter RunPlayCoreTests
-```
-
 See [CONTRIBUTING.md](CONTRIBUTING.md) and the
 [constitution](docs/constitution.md) for repository rules,
 [docs/architecture.md](docs/architecture.md) for detailed architecture, and
 [docs/verification.md](docs/verification.md) for testing and verification.
 
 ---
-
-## Build Requirements
-
-- macOS 26.0+
-- Xcode 26.6+ (for the Swift 6.3.3 toolchain)
-- Swift 6.3.3+
-
----
-
-## How to Build
-
-The repository holds two things that build together:
-
-- a **Swift package** (`Package.swift`) with `RunPlayEngine`, `RunPlayCore` and
-  `RunPlayPlatform` and their tests;
-- an **Xcode project** (`RunPlayStudio.xcodeproj`) whose `RunPlayStudio` app
-  target and `RunPlayStudioTests` unit tests use that package as a local
-  package.
-
-The app is built only through the Xcode project. Use the Xcode that CI selects
-(Xcode 26.6) or a newer one. Select it with `xcode-select` or
-`DEVELOPER_DIR`. The command lines below pass `SWIFT_SUPPRESS_WARNINGS=NO`,
-which Xcode 26.6 needs to build the local package (see
-[verification](docs/verification.md#validation)). Building in the Xcode 26.6 IDE is not supported. Use a newer
-Xcode for ⌘R, or use the command line.
-
-### Xcode
-
-```bash
-git clone https://github.com/shenghaoc/runplay-studio.git
-cd runplay-studio
-open RunPlayStudio.xcodeproj
-```
-
-Xcode opens the project and resolves the local package and its pinned
-dependency. To run:
-1. Select the **RunPlayStudio** scheme in the toolbar
-2. Choose **My Mac** as the destination
-3. Press **⌘R** to build and run
-
-The app launches with two bundled sample runs pre-loaded, so you can try comparison mode immediately. To import more runs, use the sidebar import button (it supports JSON, GPX, TCX, and FIT files).
-
-### Command Line
-
-```bash
-# The package: build it and run its tests
-swift build
-swift test
-
-# The app: build it, then open it
-xcodebuild build -project RunPlayStudio.xcodeproj -scheme RunPlayStudio -configuration Debug -destination 'platform=macOS,arch=arm64' -derivedDataPath .build/xcode SWIFT_SUPPRESS_WARNINGS=NO && open .build/xcode/Build/Products/Debug/RunPlayStudio.app
-
-# The app's tests (Studio)
-xcodebuild test -project RunPlayStudio.xcodeproj -scheme RunPlayStudio -destination 'platform=macOS,arch=arm64' -derivedDataPath .build/xcode SWIFT_SUPPRESS_WARNINGS=NO
-```
-
-### Package vs Xcode project
-
-| Entry point | What it builds |
-|-------------|----------------|
-| `open RunPlayStudio.xcodeproj` / `xcodebuild` | The app, its unit tests, and the package products it links |
-| `swift build` / `swift test` | The package only: engine, Core and Platform, and their tests (also on Linux for Core) |
-
-The Xcode project is committed and is the source of truth for the app target.
-No project generator is used. Its source, localization and test folders are
-synchronized folders, and `Resources` is a folder reference. Thus adding or
-removing a file there does not change `project.pbxproj`.
-
----
-
-## CI and Demo Packaging
-
-### GitHub Actions CI
-
-Every PR runs lint and the lane selector. Then it runs only the lanes that its
-changed paths can reach (the table is in
-[verification](docs/verification.md#lane-selection)):
-
-- **macOS** — engine build + engine target-graph and Xcode-project link check + `swift test` for the package (narrowed to the Platform tests when only Platform changed, and skipped when only Studio changed) + `xcodebuild build-for-testing` and `test-without-building` for the app and the Studio tests
-- **Linux** — engine boundary validator (whenever a change can reach Linux or macOS) + engine build and tests + `swift test --filter RunPlayCoreTests` through the gate script (these when a change can reach Core)
-- **Linux sanitizers** — the engine tests under AddressSanitizer
-
-Test counts are reported in the GitHub Actions step summary.
-
-A nightly workflow (`.github/workflows/nightly.yml`) runs on `main` when
-`main` has moved. It runs the whole pull-request lane with every lane selected,
-plus the release-mode test compile. The Release workflow verifies release
-packaging. Before tagging, run a dry run (`dry_run=true`) on the tag commit. The README demo media tool is not part of CI.
-
-### README Demo Assets Artifact
-
-A manually-triggered **Demo Assets** workflow (`.github/workflows/demo-assets.yml`)
-renders the README demo media from the bundled synthetic sample runs and
-uploads them as the `runplay-demo-assets` artifact. It never commits. See
-[docs/demo-assets.md](docs/demo-assets.md) for refreshing `docs/assets/`.
-
-To trigger it, go to **Actions → Demo Assets → Run workflow**.
-
-### Demo App Artifact
-
-A manually-triggered **Package Demo** workflow (`.github/workflows/package-demo.yml`) builds an unsigned `.app` bundle and uploads it as a GitHub Actions artifact.
-
-To trigger it, go to **Actions → Package Demo → Run workflow**.
-
-GitHub downloads the artifact as an outer archive containing
-`RunPlayStudio.app.zip`. Unzip the downloaded archive, then unzip
-`RunPlayStudio.app.zip` and double-click the app to run it.
-
-#### Packaging Limitations
-
-| Limitation | Detail |
-|------------|--------|
-| **Unsigned** | The app has no distribution signature; only the linker's ad-hoc signature is on its executable. macOS Gatekeeper will block it by default. Right-click → Open to bypass. |
-| **Not notarized** | The app has not been submitted to Apple for notarization. |
-| **Bundled sample runs** | The bundle includes the synthetic sample runs from `RunPlayStudio/Resources/` for demo purposes. |
-| **arm64 only** | Built for Apple Silicon. Intel Macs are not supported. |
-| **For demo/testing only** | This artifact is intended for evaluation, not production use. |
-
-To build a local `.app` bundle:
-
-```bash
-./scripts/package-demo.sh
-# Output: .build/artifacts/RunPlayStudio.app
-```
 
 ## Supported Import Formats
 
@@ -551,6 +421,102 @@ Compare two completed runs side by side:
 ## Roadmap
 
 See [docs/phase-plan.md](docs/phase-plan.md) for detailed development phases.
+
+---
+
+## Development
+
+The repository holds two things that build together:
+
+- a **Swift package** (`Package.swift`) with `RunPlayEngine`, `RunPlayCore` and
+  `RunPlayPlatform` and their tests;
+- an **Xcode project** (`RunPlayStudio.xcodeproj`) whose `RunPlayStudio` app
+  target and `RunPlayStudioTests` unit tests use that package as a local
+  package.
+
+| Entry point | What it builds |
+|-------------|----------------|
+| `open RunPlayStudio.xcodeproj` / `xcodebuild` | The app, its unit tests, and the package products it links |
+| `scripts/build-app.sh` | The app only, in Release, and the package products it links. It does not build `RunPlayStudioTests`. |
+| `swift build` / `swift test` | The package only: engine, Core and Platform, and their tests (also on Linux for Core) |
+
+The Xcode project is committed and is the source of truth for the app target.
+No project generator is used. Its source, localization and test folders are
+synchronized folders, and `Resources` is a folder reference. Thus adding or
+removing a file there does not change `project.pbxproj`.
+
+The app version is `MARKETING_VERSION` in
+`RunPlayStudio/Configuration/Shared.xcconfig`, its one source.
+
+### Command line
+
+```bash
+# The package: build it and run its tests
+swift build
+swift test
+
+# The app's tests (Studio)
+xcodebuild test -project RunPlayStudio.xcodeproj -scheme RunPlayStudio -destination 'platform=macOS,arch=arm64' -derivedDataPath .build/xcode SWIFT_SUPPRESS_WARNINGS=NO
+```
+
+Every `xcodebuild` call passes `SWIFT_SUPPRESS_WARNINGS=NO`, which CI's
+Xcode 26.6 needs to build the local package
+([verification](docs/verification.md#validation)).
+
+The engine, its boundary and Core:
+
+```bash
+# Engine import boundaries, the SwiftPM target graph and the Xcode
+# project's package links
+python3 scripts/validate-swift-engine-boundaries.py
+
+# Build the pure Swift engine and run its tests
+swift build --target RunPlayEngine
+swift test --filter RunPlayEngineTests
+
+# The engine tests under AddressSanitizer (Linux; LeakSanitizer suppressions
+# cover only corelibs XCTest's own test-discovery and suite setup)
+LSAN_OPTIONS=suppressions=$PWD/scripts/lsan-xctest-discovery.supp \
+  swift test --sanitize=address --filter RunPlayEngineTests
+
+# Verify RunPlayCore can be consumed by an external Swift package
+swift build --package-path Tests/PackageConsumerSmoke
+
+# Build core library (includes the engine adapters)
+swift build --target RunPlayCore
+
+# Run core tests only (includes the adapter and golden digest tests)
+swift test --filter RunPlayCoreTests
+```
+
+The release benchmark and profile runners (`scripts/run-*-benchmark.sh`,
+`scripts/run-*-profile.sh`) are local tools that never run in CI.
+[docs/engine.md](docs/engine.md) lists each runner and what it measures.
+
+### GitHub Actions CI
+
+Every PR runs lint and the lane selector. Then it runs only the lanes that its
+changed paths can reach (the table is in
+[verification](docs/verification.md#lane-selection)):
+
+- **macOS** — engine build + engine target-graph and Xcode-project link check + `swift test` for the package (narrowed to the Platform tests when only Platform changed, and skipped when only Studio changed) + `xcodebuild build-for-testing` and `test-without-building` for the app and the Studio tests + `scripts/build-app.sh`
+- **Linux** — engine boundary validator (whenever a change can reach Linux or macOS) + engine build and tests + `swift test --filter RunPlayCoreTests` through the gate script (these when a change can reach Core)
+- **Linux sanitizers** — the engine tests under AddressSanitizer
+
+Test counts are reported in the GitHub Actions step summary.
+
+A nightly workflow (`.github/workflows/nightly.yml`) runs on `main` when
+`main` has moved. It runs the whole pull-request lane with every lane selected,
+plus the release-mode test compile. The README demo media tool is not part of CI.
+
+### README demo assets
+
+A manually-triggered **Demo Assets** workflow (`.github/workflows/demo-assets.yml`)
+renders the README demo media from the bundled synthetic sample runs and
+uploads them as the `runplay-demo-assets` artifact. It never commits. See
+[docs/demo-assets.md](docs/demo-assets.md) for refreshing `docs/assets/`.
+
+To trigger it, go to **Actions → Demo Assets → Run workflow**.
 
 ---
 

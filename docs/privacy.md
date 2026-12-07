@@ -90,24 +90,21 @@ on device, from distinct-workout cell traversal, not from raw GPS sample density
 There is no cloud sync, cloud storage, or cloud processing. All workout files
 and analysis results remain on your local Mac.
 
-## Release packaging and notarization
+## Builds and code signing
 
-Demo and release **application bundles** contain only application code and
-approved synthetic demo resources from the SwiftPM resource bundle. User
-libraries (`Application Support/RunPlayStudio/`), `session.json`, imported
-snapshots, and personal exports are **never** part of packaging inputs or
-artifacts. Packaging verification fails if library-like or secret files appear
-in the bundle.
+No binaries are published; you build the app from source
+([ruling](rulings.md#distribution-build-from-source)). The app bundle contains
+only application code and approved synthetic demo resources. User libraries
+(`Application Support/RunPlayStudio/`), `session.json` and imported snapshots
+are **never** build inputs and never go into the bundle. One folder in the
+repository is a build input: the build copies everything in
+`RunPlayStudio/Resources` into the bundle and does not check its contents.
+Personal data stays out of the bundle as long as you save no export or other
+personal file inside that folder.
 
-Releases are unsigned or ad-hoc signed; Developer ID signing and notarization
-are not planned ([ruling](rulings.md#release-signing)). When a binary is **code-signed**, Apple tooling on the build
-machine processes the cryptographic signature metadata. If the unused Developer
-ID path of the release scripts **notarizes** a binary, it uploads the app archive
-to Apple for automated malware scanning through `notarytool`. That upload is the
-application binary and its bundled resources, **not** the user's library.
-Notarization is not product telemetry, analytics, or cloud sync of fitness data.
-
-Unsigned demo artifacts are for evaluation only and are not notarized.
+The Xcode project signs the app ad hoc on your Mac. Signing processes the
+signature metadata locally. Nothing is uploaded to Apple: the app is not
+notarised.
 
 ## No Analytics
 

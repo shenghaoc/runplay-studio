@@ -27,7 +27,7 @@ sources record no reason for the original decision to remove the C++ engine.
 [`validate-swift-engine-boundaries.py`, `C_FAMILY_SUFFIXES`](../scripts/validate-swift-engine-boundaries.py),
 [`validate-swift-engine-boundaries.py`, `graph_violations` (language settings)](../scripts/validate-swift-engine-boundaries.py),
 [`ci.yml`, `core-linux` step "Validate Swift engine boundaries"](../.github/workflows/ci.yml),
-[`macos-verify.yml`, steps "Validate the engine target graph" and "Validate Swift engine boundaries"](../.github/workflows/macos-verify.yml).
+[`macos-verify.yml`, step "Validate the engine target graph (macOS targets)"](../.github/workflows/macos-verify.yml).
 C++ engine removed in
 [#314](https://github.com/shenghaoc/runplay-studio/pull/314).
 
@@ -224,47 +224,27 @@ build instead of re-resolving."
 [constitution: project invariants](constitution.md#project-invariants),
 [#145](https://github.com/shenghaoc/runplay-studio/pull/145).
 
-## Release signing
+## Distribution: build from source
 
-**Rule.** Releases are unsigned or ad-hoc signed. Developer ID signing and
-notarization are not planned (owner decision). The Developer ID and
-notarization path still exists in code:
+**Rule.** No binaries are published. Anyone who wants the app builds it
+locally from source. The Xcode project signs the app ad hoc
+(`CODE_SIGN_IDENTITY = -`) with no team, no App Sandbox, no hardened runtime
+and no entitlements file. A build needs no Apple ID, team or certificate.
+`scripts/build-app.sh` is the one-command build.
 
-- `scripts/package-release.sh` accepts `--signing-mode unsigned|adhoc|developer-id`.
-  Unsigned and ad-hoc output, and any non-notarized output, require
-  `--dry-run`; the script refuses to emit a `"dry_run": false` manifest for
-  them. `--notarize` requires `--signing-mode developer-id`.
-- `release.yml` runs an ad-hoc dry-run package on `workflow_dispatch` with
-  `dry_run=true` (the default). That path uses no Developer ID, no
-  notarization and no GitHub Release. A push of a `v*` tag runs the
-  production path. It imports a Developer ID certificate from
-  `release`-environment secrets and signs with
-  `--signing-mode developer-id --notarize`. The publish job creates a
-  GitHub Release only for a manifest with `signing_mode == "developer-id"`,
-  `notarization_status == "accepted"`, `stapling_status == "stapled"` and
-  `gatekeeper_status == "accepted"`.
-- The Xcode build signs ad hoc (`CODE_SIGN_IDENTITY = -`) with no team, no App
-  Sandbox, no hardened runtime and no entitlements file.
+**Scope.** `RunPlayStudio/Configuration/*.xcconfig`, `scripts/build-app.sh`,
+the README's build instructions, and any future packaging or release work.
 
-**Scope.** `scripts/package-release.sh`, `scripts/lib/release-common.sh`,
-`.github/workflows/release.yml`, `RunPlayStudio/Configuration/*.xcconfig`,
-release documentation.
-
-**Reason.** The owner will not pay for the Apple Developer Program, so no
-Developer ID identity exists.
+**Reason.** No Developer ID identity exists: the owner will not pay for the
+Apple Developer Program. Gatekeeper blocks a downloaded app that is not
+notarised. Homebrew's main cask tap no longer accepts apps that fail
+Gatekeeper. An app that a user builds on their own Mac is not quarantined, so
+Gatekeeper does not block it.
 
 **Evidence.** [`Shared.xcconfig`, signing settings](../RunPlayStudio/Configuration/Shared.xcconfig),
 [`RunPlayStudio.xcconfig`, `CODE_SIGN_ENTITLEMENTS`](../RunPlayStudio/Configuration/RunPlayStudio.xcconfig),
-[`package-release.sh`, header](../scripts/package-release.sh),
-[`package-release.sh`, `--signing-mode`](../scripts/package-release.sh),
-[`package-release.sh`, option validation](../scripts/package-release.sh),
-[`package-release.sh`, dry-run requirement](../scripts/package-release.sh),
-[`release.yml`, triggers](../.github/workflows/release.yml),
-[`release.yml`, step "Ad-hoc dry-run package"](../.github/workflows/release.yml),
-[`release.yml`, step "Import Developer ID certificate into temporary keychain"](../.github/workflows/release.yml),
-[`release.yml`, step "Production package (Developer ID + notarize + staple)"](../.github/workflows/release.yml),
-[`release.yml`, `publish` job](../.github/workflows/release.yml),
-[`release.yml`, `publish` manifest check](../.github/workflows/release.yml).
+[`build-app.sh`](../scripts/build-app.sh),
+[`macos-verify.yml`, step "Build the app as a user does"](../.github/workflows/macos-verify.yml).
 
 ## Apple Health export archive instead of direct HealthKit
 
