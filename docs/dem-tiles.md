@@ -28,7 +28,8 @@ normally 256 pixels. Height in metres is
 `(R × 256 + G + B / 256) − 32768`, as defined in the Tilezen
 [formats documentation](https://github.com/tilezen/joerd/blob/master/docs/formats.md).
 Buffered variants (260 or 516 pixels, with two pixels of overlap on each
-edge), GeoTIFF, WebP, and 16-bit or grayscale PNGs are not read.
+edge), GeoTIFF, WebP, and 16-bit or grayscale PNGs are not read
+([ruling](rulings.md#terrarium-png-dem-tiles-only)).
 
 One free source is **Terrain Tiles** on the
 [AWS Registry of Open Data](https://registry.opendata.aws/terrain-tiles/): the
@@ -138,7 +139,8 @@ lists what the correction did, including tile coverage. The JSON export's
   floor, so a shoreline route may dip.
 - Detail is limited by the source data, about 30 m in many places: a short,
   steep rise can be smoothed away.
-- Only Terrarium PNG is read. GeoTIFF and buffered tiles are not supported.
+- Only Terrarium PNG is read. GeoTIFF and buffered tiles are not supported
+  ([ruling](rulings.md#terrarium-png-dem-tiles-only)).
 
 ## Privacy
 

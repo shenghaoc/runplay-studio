@@ -5,7 +5,7 @@ signing, notarization, and publication work. It does not authorize publishing a
 release by itself.
 
 Releases are unsigned or ad-hoc signed. Developer ID signing and notarization
-are not planned. `scripts/package-release.sh` and `release.yml` still contain a
+are not planned ([ruling](rulings.md#release-signing)). `scripts/package-release.sh` and `release.yml` still contain a
 Developer ID and notarization path; the sections below describe it as the code
 stands, not as a future release step.
 
@@ -440,7 +440,8 @@ Binary distribution includes **ZIPFoundation 0.9.20** (MIT), the package's
 single remote SwiftPM dependency, exact-pinned in `Package.swift` with the
 resolved revision recorded in `Package.resolved`. See
 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md); the licence text lives
-in the upstream repository.
+in the upstream repository. The pin and bump rules are in the
+[rulings register](rulings.md#zipfoundation-exact-pin).
 
 ---
 

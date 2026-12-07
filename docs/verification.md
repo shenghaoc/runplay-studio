@@ -280,11 +280,11 @@ before and after the `package` subcommand (`show-dependencies`,
 Use `swift package --scratch-path X --cache-path Y <subcommand>`.
 
 RunPlayCore changes must verify the Linux build in a container on the final
-integrated tree. Linux CI is Docker-only by policy: the CI job runs inside the
+integrated tree. Linux CI is container-only by policy
+([ruling](rulings.md#linux-ci-in-the-pinned-swift-container)): the CI job runs inside the
 official Swift image pinned by the single `container:` line in
 [.github/workflows/ci.yml](../.github/workflows/ci.yml), and local
-verification must use that exact image, read from the same pin so the
-two cannot drift (currently `swift:6.3.3@sha256:4f4230…29b1e9`). The invocation is single-sourced in
+verification must use that exact image, read from the same pin (currently `swift:6.3.3@sha256:4f4230…29b1e9`). The invocation is single-sourced in
 [scripts/linux-container-verify.sh](../scripts/linux-container-verify.sh),
 which reads the pin by its `container:` key (the shape-documenting
 comment above the line matches a plain `swift:` grep — the same reason
@@ -347,11 +347,12 @@ mount, which is why Linux CI and rootless podman never needed it.
 `RunPlayStudio.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`
 (Xcode). They must pin the same revision. A ZIPFoundation bump updates both
 in the same PR. CI runs `xcodebuild` with `-disableAutomaticPackageResolution`,
-so a stale Xcode lockfile fails the build instead of re-resolving.
+so a stale Xcode lockfile fails the build instead of re-resolving. See the
+[ruling](rulings.md#zipfoundation-exact-pin).
 
 The Swift version in the Linux image must equal the Swift in the Xcode that
-`setup-macos-build` provides to the macOS jobs, so both platforms test one
-toolchain. This is a convention, not a CI check: bump the `container:` pin in
+`setup-macos-build` provides to the macOS jobs
+([ruling](rulings.md#linux-ci-in-the-pinned-swift-container)). This is a convention, not a CI check: bump the `container:` pin in
 [.github/workflows/ci.yml](../.github/workflows/ci.yml) and that Xcode in the
 same PR. An Xcode point release that changes the Swift patch version needs a
 matching image.
@@ -408,11 +409,8 @@ the Python that uv installs, and `uv.toml` sets the minimum uv version and
 lets uv use only the Python it manages. The repository's `python3` scripts
 keep using the system Python.
 
-CCN counts the linearly independent paths through a function: the number of
-test cases that basis-path testing needs. It indicates testing effort; it
-does not count the tests that are sufficient, and it does not show
-correctness. A split does not remove a path; it only spreads the paths over
-more functions. A split helps only when each part can be understood alone.
+The reasons for the limit, its exception and the rejected alternatives are in
+the [rulings register](rulings.md#complexity-limit).
 
 The one exception is a `#lizard forgives(cyclomatic_complexity)` comment
 inside the function, with a one-sentence reason:
@@ -422,8 +420,7 @@ inside the function, with a one-sentence reason:
 ```
 
 The reason is one of these: the function's paths are one ordered operation,
-an exhaustive mapping, or mutually exclusive implementations. In each case,
-a split would increase what a reader must hold to follow the function. The
+an exhaustive mapping, or mutually exclusive implementations. The
 comment waives only the function that contains it, and only CCN: the length
 and parameter backstops still apply to it.
 
@@ -432,10 +429,3 @@ the same order, each multiply and add still in its own statement, with
 `@inline(__always)` kept on a measured hot path. Every golden digest stays
 unchanged (see the [engine policy](engine.md#engine-policy)). An ordered numerical pass may
 be forgiven as one ordered operation instead.
-
-Two alternatives are rejected:
-
-- A limit with no exceptions: some splits would serve the metric, not the
-  reader.
-- An allowed count of warnings, or a baseline of known violations: a new
-  violation could replace an old one without failing.

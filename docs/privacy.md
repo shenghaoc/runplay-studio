@@ -101,7 +101,7 @@ artifacts. Packaging verification fails if library-like or secret files appear
 in the bundle.
 
 Releases are unsigned or ad-hoc signed; Developer ID signing and notarization
-are not planned. When a binary is **code-signed**, cryptographic signature
+are not planned ([ruling](rulings.md#release-signing)). When a binary is **code-signed**, cryptographic signature
 metadata is processed by Apple tooling on the build machine. If the release
 scripts' unused Developer ID path **notarizes** a binary, the app archive is uploaded to Apple for automated malware
 scanning via `notarytool`. That upload is the application binary and its bundled
@@ -159,7 +159,7 @@ personal activity files. See `docs/private-data.md` for the full policy.
 
 Direct HealthKit is not planned under this project's signing policy. Apple
 Health export archives use the local file import path below; see
-[the decision record](healthkit-viability.md).
+[the ruling](rulings.md#apple-health-export-archive-instead-of-direct-healthkit).
 
 
 ## Watch-folder import
