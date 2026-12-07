@@ -196,15 +196,46 @@ def promote_source_units(catalog):
                 unit["state"] = "translated"
 
 
+KEY_ORDER_HELPER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib", "xcstrings-key-order.swift")
+
+
+def xcode_key_order(keys):
+    """The keys in the order the Xcode IDE writes them (localizedStandardCompare)."""
+    result = subprocess.run(
+        ["xcrun", "swift", KEY_ORDER_HELPER],
+        input=json.dumps(list(keys)).encode("utf-8"),
+        capture_output=True,
+        check=True,
+    )
+    return json.loads(result.stdout)
+
+
+def sorted_object(value):
+    """Nested objects in code-point key order, as Xcode writes them."""
+    if isinstance(value, dict):
+        return {key: sorted_object(value[key]) for key in sorted(value)}
+    if isinstance(value, list):
+        return [sorted_object(item) for item in value]
+    return value
+
+
 def write_catalog(path, catalog):
-    """Write in xcstringstool's own layout so a later Xcode sync is a no-op:
-    two-space indent, " : " separators, code-point key order, raw UTF-8, and
-    empty objects opened over a blank line."""
-    text = json.dumps(catalog, ensure_ascii=False, indent=2, sort_keys=True, separators=(",", " : "))
+    """Write the catalog in the Xcode IDE's own form, so a later build in Xcode
+    leaves it unchanged: top-level keys in localizedStandardCompare order,
+    nested keys in code-point order, no "extracted_with_value" extraction
+    state (Xcode drops it), two-space indent, " : " separators, raw UTF-8,
+    empty objects opened over a blank line, and no newline at the end."""
+    strings = catalog.get("strings", {})
+    for entry in strings.values():
+        if entry.get("extractionState") == "extracted_with_value":
+            del entry["extractionState"]
+    ordered = sorted_object(catalog)
+    ordered["strings"] = {key: sorted_object(strings[key]) for key in xcode_key_order(strings)}
+    text = json.dumps(ordered, ensure_ascii=False, indent=2, separators=(",", " : "))
     text = re.sub(r"^( *)(.*)\{\}(,?)$", lambda m: f"{m.group(1)}{m.group(2)}{{\n\n{m.group(1)}}}{m.group(3)}",
                   text, flags=re.MULTILINE)
     with open(path, "w", encoding="utf-8") as handle:
-        handle.write(text + "\n")
+        handle.write(text)
 
 
 def main():
