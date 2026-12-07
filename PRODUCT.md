@@ -16,6 +16,18 @@ RunPlay Studio is a local-first desktop replay and analysis studio for GPS runni
 
 Success means: a runner opens the app, imports a workout, and within seconds sees their route on a map with meaningful metrics — no accounts, no cloud, no friction.
 
+## Scope
+
+RunPlay Studio is not:
+
+- a live run tracker;
+- a cloud service;
+- a social network or a Strava clone;
+- a generic fitness dashboard;
+- a web app;
+- an AI product;
+- a custom 3D globe or terrain renderer.
+
 ## Desktop continuity
 
 RunPlay Studio is a single-workspace macOS app rather than a document editor.
@@ -69,7 +81,7 @@ any smart collection), and precise segment detection. No feature-creep: if it do
 
 ## Accessibility & Inclusion
 
-- WCAG 2.1 AA equivalent where applicable on macOS (sufficient color contrast, keyboard navigation, VoiceOver compatibility). See [docs/accessibility-audit.md](docs/accessibility-audit.md) for the authoritative shortcut matrix and audit boundary.
+- WCAG 2.1 AA equivalent where applicable on macOS (sufficient color contrast, keyboard navigation, VoiceOver compatibility). See [docs/accessibility-audit.md](docs/accessibility-audit.md) for the accessibility conventions.
 - Semantic color usage ensures metrics remain distinguishable for common forms of color blindness (blue/orange/green/red are on distinct hue axes)
 - Reduced motion support via system `Reduce Motion` accessibility setting
 - Dynamic Type support for system font scaling

@@ -38,6 +38,10 @@ existing library. Check a flagged row only after reviewing it. Selected runs
 are staged and saved in one transaction; cancelling or failing the commit
 leaves the library unchanged. A later import skips exact library-window matches.
 
+A flagged row shows a warning icon in its Flag column. The line below the table
+shows the full reason for the one selected flagged row; otherwise it shows the
+flagged-row count, and it is absent when no row is flagged.
+
 The export provides no workout UUID used by this importer. Its candidate
 identity is derived locally from the workout window, activity identifier and
 source ordinal; a shared route filename is never a workout identity.
@@ -79,7 +83,10 @@ none. The run detail presents it according to whether the run has a route:
   is no GPS route. **Charts** opens on Heart Rate and charts the readings over
   elapsed time; there is no distance to plot them against, so the other metrics
   have no data. **Splits** says that splits need a GPS route and shows no table,
-  and **Segments** lists none.
+  and **Segments** lists none. Selecting a route-less run with heart rate after
+  a routed run moves the chart picker to Heart Rate. The banner names heart
+  rate only when the run has it and never mentions cadence; the Overview points
+  to the Charts tab only when the run has heart rate.
 - **A routed run.** Its route GPX holds no heart rate, so the readings come from
   the Health series. The Heart Rate chart stays on the distance axis: each route
   point takes the reading that applies at its own timestamp, held until the next
@@ -94,6 +101,15 @@ HR is left missing. The recorded start offset is retained separately from the
 UTC instant so Trends uses the workout's recorded local date.
 
 ## Report counters
+
+The report headline is "The import could not be saved", "Import cancelled",
+"Imported N runs", "No runs could be imported", or "Nothing new to add". A
+cancelled report begins with the notice that nothing was saved and the library
+was left unchanged. The Imported count appears only in the "Imported N runs"
+headline and has no report line. Each other nonzero counter adds one report
+line; a zero count adds none. The line for skipped non-running workouts has two
+sentences. The line for runs with no route counts only the runs whose route
+files could not be read: Without a route minus Route-window mismatch.
 
 | Counter | Meaning |
 | --- | --- |

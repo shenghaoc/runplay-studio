@@ -10,10 +10,8 @@ of the rules that `RunPlayEngine` and its Core adapters follow; the
 [architecture](architecture.md#module-structure) places the engine in the
 module graph.
 
-The engine replaced the C++23 target `RunPlayEngineCpp`. The package now has no
-C or C++ target and enables no C++ interoperability. Each kernel is a literal
-translation of the C++ kernel it replaced: the constants, the operation order,
-and the limitations are the same.
+The package has no C or C++ target and enables no C++ interoperability. Each
+kernel is a [literal translation](#literal-translation) of a C++23 kernel.
 
 ## Kernels
 
@@ -147,9 +145,8 @@ production operation above is one engine call, and
   row, cell, window, tile, or interval.
 - Cancellation is cooperative Core work, checked before and after the engine
   call and during conversion and output translation, never inside the call.
-- Allocation failure is not recoverable in Swift. The C++ kernels reported it
-  as a status; the engine has no such case. Core bounds every input before the
-  call (`WorkoutImportResourceLimits`, the alignment sample and band-cell
+- Allocation failure is not recoverable in Swift. Core bounds every input
+  before the call (`WorkoutImportResourceLimits`, the alignment sample and band-cell
   limits, the DEM tile budget).
 - Engine types have `package` access and Core imports the engine with
   `internal import`, so no engine type can appear in a public `RunPlayCore`
@@ -272,10 +269,8 @@ release builds contain no counter, no lock, and no mutable diagnostic state.
 | DEM planning and sampling | `DemElevationSamplingTests` | `DemElevationGoldenTests` | `RunPlayDemElevationBridgeTests` | `run-route-quality-benchmark.sh` (DEM section) |
 | Geodesy and route input | `GeodesyTests`, `RouteInputSampleTests` | `GeodesyGoldenTests` (also pins the engine against `GeoDistance`) | none | `run-geodesy-benchmark.sh` |
 
-- **Engine tests** are the C++ kernel tests, ported with the same case names.
-  Cases that only a pointer boundary could express (a null buffer with a
-  nonzero count, an output capacity below the result size) have no Swift form
-  and were removed with the C++ engine.
+- **Engine tests** exercise each kernel directly, in the `RunPlayEngine` test
+  target.
 - **Golden digests.** Each golden test runs a deterministic corpus through the
   engine, folds every output field into one FNV-1a-64 digest, and compares it
   with a constant pinned per CI platform (macOS arm64, Linux x86_64). The
@@ -290,12 +285,9 @@ release builds contain no counter, no lock, and no mutable diagnostic state.
   platform.
 - A change that moves a digest is a behaviour change and needs an explicit
   decision. Do not re-pin a digest to make a test pass.
-- **No Swift oracles.** During the migration the test target kept the
-  pre-migration Swift implementations as parity oracles. They were retired
-  once the golden digests pinned every kernel: the digests are now the only
-  output reference. The adapter tests assert behaviour directly (empty and
-  degenerate input, contract errors, cancellation, determinism, fixed expected
-  values).
+- **No Swift oracles.** The golden digests are the only output reference. The
+  adapter tests assert behaviour directly (empty and degenerate input,
+  contract errors, cancellation, determinism, fixed expected values).
 - **The boundary validator** (`python3 scripts/validate-swift-engine-boundaries.py`)
   scans every Swift source and reads the SwiftPM target graph. It fails when
   the engine imports anything other than the Swift standard library and the
@@ -323,11 +315,6 @@ on deterministic synthetic fixtures. The benchmarks are absolute Swift
 baselines: they time only the production Swift path, print no ratio, and have
 no ratio gate. Machine-specific results belong in the PR that ran them, not
 here.
-
-The 1.10 times gate (complete Swift path at most 1.10 times the complete C++
-path) was the migration gate. It is historical: the C++ kernels it compared
-against no longer exist, and neither do the Swift oracles that the earlier
-benchmarks also timed.
 
 The route-quality, DEM, personal heatmap coverage, constrained-DTW, segment
 detection and scale-bucket benchmarks print one stable line per case

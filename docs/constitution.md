@@ -1,10 +1,10 @@
 # Constitution
 
 RunPlay Studio is a native macOS application for local, post-run GPS workout
-visualization, replay, analysis, comparison, and export. It is not a live
-tracker, cloud service, social network, web app, or AI product.
-[PRODUCT.md](../PRODUCT.md) and [DESIGN.md](../DESIGN.md) describe the
-product and its design; this page states the rules every change follows.
+visualization, replay, analysis, comparison, and export.
+[PRODUCT.md](../PRODUCT.md#scope) states what the product is and is not, and
+[DESIGN.md](../DESIGN.md) describes its design; this page states the rules
+every change follows.
 
 ## Executable truth
 

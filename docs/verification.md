@@ -14,8 +14,8 @@ tree: the tree that will merge, after the change is combined with the current
 a check, the check runs again on the integrated tree. Successful CI on that
 tree satisfies the checks CI runs. A check that is missing, cancelled or
 skipped when it applies does not count as a pass. The checks that CI does not
-run, such as the manual checks in [manual-testing.md](manual-testing.md), run
-locally on that tree.
+run, such as a check of a UI change in the running app, run locally on that
+tree.
 
 ## Lane selection
 
@@ -366,8 +366,10 @@ cycle.
 
 Benchmark scripts need release-mode test builds; the nightly workflow (nightly.yml, via the reusable macos-verify.yml workflow) guards them with a release-mode test compile, not the PR lane. Release packaging is not in CI or the nightly: `release.yml` verifies it, and a dry run of it (`dry_run=true`) on the tag commit is the pre-tag check ([docs/releasing.md](releasing.md)).
 
-GUI changes additionally require the relevant honest manual check in
-[docs/manual-testing.md](manual-testing.md).
+A change to the app's UI is also checked in the running app. The PR's Results
+section states what was exercised and what was seen. There is no fixed
+checklist. [docs/manual-testing.md](manual-testing.md) has the build and launch
+procedures.
 
 A change that alters the PNG summary card should refresh the committed README
 cards in the same PR, as [docs/demo-assets.md](demo-assets.md) describes:

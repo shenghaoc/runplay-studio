@@ -151,7 +151,13 @@ caused it:
    `-poster.png` files, and
    `demo-assets-provenance.txt`. When you copy only the cards, keep the
    provenance file's `macos:` line in step with them.
-3. Open each file and look at it.
+3. Open each file and look at it. The GIF marker travels the
+   heart-rate-coloured route and the progress bar fills. The mid frames of
+   each MP4 show a real basemap and the HUD. The Route Replay MP4 shows one
+   marker; the Comparison Replay MP4 shows the `P`/`C` markers and the
+   Route-Aware deltas.
+   After step 4, check that the README on GitHub shows each `<picture>`
+   variant in Light and Dark.
 4. Stage the files by name (`git add docs/assets/<file>`), commit, and push.
 
 The cards are binary and cannot be merged. Two open PRs that both change the

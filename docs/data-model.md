@@ -378,6 +378,11 @@ have equal elapsed and active values. The compatibility names
 semantics; explicit elapsed variants are additive.
 Moving pace and speed are additive estimated fields and never replace canonical
 active pace/speed.
+`best20MinutePowerWatts` is the highest mean valid power over a 1,200 s window
+inside one route segment. The analyzer accepts a window only when its first and
+last samples are exactly 1,200 s apart. The value is therefore nil when no
+segment has such a pair of samples, even if a segment is longer than 1,200 s
+([#348](https://github.com/shenghaoc/runplay-studio/issues/348)).
 
 Elevation gain and loss come from the shared corrected profile. For backward
 compatibility the persisted numeric summary fields retain safe finite defaults;
@@ -496,6 +501,8 @@ alerts, and operation progress are intentionally absent.
 `WorkoutLibraryEntry` is a lightweight derived row (no route-point array) used
 for search, filters, sort, and the All Runs table. `WorkoutLibrarySearchDocument`
 is an in-memory, precomputed folded haystack. Search never scans GPS samples.
+Search matches the display name, name, notes, activity type, device, source,
+import provider, original filename, start-date tokens and assigned tag names.
 
 ### SegmentHighlight
 
@@ -538,6 +545,8 @@ route distance clamped to 100...1,000 m and evaluated every
 `elevationDeltaMeters` value and subtitle therefore describe corrected
 cumulative movement, not a raw endpoint-altitude subtraction. A missing or
 gap-crossing elevation window does not produce an elevation highlight.
+`averagePowerWatts` is the mean valid power across the segment's samples, when
+the route carries power; the segment card shows it when present.
 
 ## Comparison Types
 
@@ -759,6 +768,14 @@ struct ReplayState {
     static func formattedSpeedMultiplier(_ speed: Double) -> String  // "0.25", "1", "2.0"
 }
 ```
+
+`PlaybackEngine.speedOptions` is 0.25, 0.5, 1.0, 2.0, 4.0 and 8.0, labelled
+"0.25×", "0.5×", "1×", "2.0×", "4.0×" and "8.0×". The label is "1" at normal
+speed, otherwise one fraction digit when that reads back as the speed and two
+when it does not, followed by "×".
+
+At the end of the route, playback lands on the final route point and pauses.
+Play at the end restarts from the beginning.
 
 Replay uses the elapsed clock. During a recording gap the latest route point at
 or before `currentTime` remains selected until the exact resume timestamp.

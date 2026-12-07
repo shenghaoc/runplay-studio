@@ -144,7 +144,14 @@ bundles follow the main bundle's language. To run in Chinese, build and run the
 app from `RunPlayStudio.xcodeproj` (⌘R in Xcode, or the `xcodebuild … build`
 plus `open` line in the README) and set the language per app in System
 Settings → General → Language & Region → Applications, or launch it once with
-`-AppleLanguages '(zh-Hans)'` (see `docs/manual-testing.md`).
+a launch argument and a throwaway library:
+
+```bash
+RUNPLAY_LIBRARY_ROOT=/tmp/runplay-zh .build/xcode/Build/Products/Debug/RunPlayStudio.app/Contents/MacOS/RunPlayStudio -AppleLanguages '(zh-Hans)' -AppleLocale zh_CN
+```
+
+Repeat with `-AppleLanguages '(zh-Hant)' -AppleLocale zh_TW` for Traditional
+Chinese.
 
 ## Checking catalogs
 
