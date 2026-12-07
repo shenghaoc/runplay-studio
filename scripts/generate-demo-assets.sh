@@ -36,8 +36,8 @@ set -euo pipefail
 shopt -s nullglob
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=lib/release-common.sh
-source "$SCRIPT_DIR/lib/release-common.sh"
+# shellcheck source=lib/xcodebuild-settings.sh
+source "$SCRIPT_DIR/lib/xcodebuild-settings.sh"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 # docs/assets/ size budget in bytes, enforced on the generated curated set.

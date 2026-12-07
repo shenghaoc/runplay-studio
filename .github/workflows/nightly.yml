@@ -4,8 +4,6 @@ name: Nightly
 # night (only when main moved since the last green nightly):
 #   - pr-lane         the exact PR lane, by calling ci.yml (no copy)
 #   - release-compile every test target compiled in release configuration
-# Packaging is not here: the Release workflow (release.yml) verifies it, and a
-# dry run of it on the tag commit is the pre-tag check (docs/releasing.md).
 # A failure is reported by GitHub's default scheduled-run email; nothing here
 # writes to the repository or opens issues. Scheduled workflows run on the
 # default branch only.

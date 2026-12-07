@@ -64,54 +64,30 @@ jobs:
             ./scripts/ci-select-lanes.sh --event unreadable < /dev/null | tee -a "$GITHUB_OUTPUT"
           fi
 
-  # Free, runner-cheap lint lane: packaging script syntax, actionlint over
-  # the workflows, the selector's self-test, the Lizard complexity limit
-  # and the release version-helper checks. Always runs.
+  # Free, runner-cheap lint lane: shell script syntax, actionlint over the
+  # workflows, the selector's self-test and the Lizard complexity limit.
+  # Always runs.
   lint:
     name: Lint
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - name: Packaging tooling syntax
+      # A syntax slip in a script fails here for free, before a macOS
+      # runner starts. The test-count reporter's log parser is also checked
+      # against its fixtures.
+      - name: Script syntax
         run: |
-          # linux-container-verify, the SwiftPM crash-retry wrapper it
-          # shares with the Linux lane, and the README demo-asset generator
-          # are not packaging tooling, but the same syntax gate keeps them
-          # from rotting.
+          bash -n scripts/build-app.sh
+          bash -n scripts/lib/xcodebuild-settings.sh
           bash -n scripts/linux-container-verify.sh
           bash -n scripts/retry-swiftpm-libdispatch-crash.sh
           bash -n scripts/generate-demo-assets.sh
           bash -n scripts/ci-select-lanes.sh
-          bash -n scripts/lib/release-common.sh
-          bash -n scripts/package-demo.sh
-          bash -n scripts/package-release.sh
-          bash -n scripts/verify-app-bundle.sh
-          bash -n scripts/test-release-packaging.sh
-          # The localization check and the test-count reporter are not
-          # packaging tooling either, but they gate the macOS lane; catch a
-          # syntax slip here for free, and check the reporter's log parser
-          # against its fixtures.
           bash -n scripts/check-localization.sh
           python3 -m py_compile scripts/check-localization.py
           python3 -m py_compile scripts/report-test-counts.py
           python3 scripts/report-test-counts.py --self-test
-          # The release toolchain-version helpers, against stub tools: a
-          # producer SIGPIPE, a failing tool and a missing tool. No build, so
-          # it runs here; the full packaging suite is run by hand.
-          ./scripts/test-release-packaging.sh --version-helpers-only
-      # The app's MARKETING_VERSION lives in an xcconfig for IDE builds;
-      # packaging passes VERSION explicitly. The two must agree.
-      - name: App version matches VERSION
-        run: |
-          set -euo pipefail
-          want="$(tr -d '[:space:]' < VERSION)"
-          got="$(sed -nE 's/^MARKETING_VERSION = ([0-9.]+)$/\1/p' RunPlayStudio/Configuration/Shared.xcconfig)"
-          if [[ "${got}" != "${want}" ]]; then
-            echo "RunPlayStudio/Configuration/Shared.xcconfig has MARKETING_VERSION '${got}'; VERSION is '${want}'" >&2
-            exit 1
-          fi
-          echo "MARKETING_VERSION ${got} matches VERSION"
       # actionlint is third-party tooling: pinned by exact version with the
       # published tarball checksum verified, never a floating tag.
       - name: Install actionlint (pinned)
@@ -147,13 +123,13 @@ jobs:
   # Full stack: the package's macOS-only target (RunPlayPlatform), the engine
   # and the RunPlayStudio app from RunPlayStudio.xcodeproj, in one call of
   # the reusable macOS verification workflow (the same
-  # one the Release lane and the nightly call). macOS runners are the
+  # one the nightly calls). macOS runners are the
   # bottleneck (about two run at once), so a PR pays for at most one macOS
-  # job, and only when a changed path can reach it. The release-mode test
-  # compile is not here: nothing in a typical PR can break it, and the nightly
-  # (nightly.yml) and the Release workflow check it. Release packaging is not
-  # here or in the nightly: the Release workflow (release.yml) verifies it. The
-  # README media tool is not in CI at all.
+  # job, and only when a changed path can reach it. The job also runs
+  # scripts/build-app.sh, the documented way to build and run the app. The
+  # release-mode test compile is not here: nothing in a typical PR can break
+  # it, and the nightly (nightly.yml) checks it. The README media tool is not
+  # in CI at all.
   macos:
     name: macOS
     needs: changes
@@ -165,6 +141,7 @@ jobs:
       studio-tests: true
       release-compile: false
       localization: true
+      build-app: true
       test-filter: ${{ needs.changes.outputs.macos_test_filter }}
 
   # RunPlayCore + the pure Swift engine — test on Linux for cross-platform
