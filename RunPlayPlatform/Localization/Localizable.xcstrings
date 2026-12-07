@@ -181,6 +181,38 @@
         }
       }
     },
+    "activities.csv compressed size exceeds limit." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "activities.csv 的压缩大小超出限制。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "activities.csv 的壓縮大小超出限制。"
+          }
+        }
+      }
+    },
+    "activities.csv exceeds size limit." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "activities.csv 超出大小限制。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "activities.csv 超出大小限制。"
+          }
+        }
+      }
+    },
     "Already imported (identical file content)" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1189,6 +1221,118 @@
         }
       }
     },
+    "it contains a backslash separator" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它包含反斜杠分隔符"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它包含反斜線分隔符號"
+          }
+        }
+      }
+    },
+    "it contains a parent-directory segment" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它包含上级目录段"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它包含上層目錄區段"
+          }
+        }
+      }
+    },
+    "it has an empty path component" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它含有空的路径组成部分"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它含有空的路徑組成部分"
+          }
+        }
+      }
+    },
+    "it is an absolute path" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它是绝对路径"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它是絕對路徑"
+          }
+        }
+      }
+    },
+    "it is empty" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它为空"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它是空的"
+          }
+        }
+      }
+    },
+    "it is not under the route directory" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它不在路线目录下"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它不在路線目錄下"
+          }
+        }
+      }
+    },
+    "it is too long" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它太长"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它太長"
+          }
+        }
+      }
+    },
     "Map imagery unavailable: %@" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1815,60 +1959,6 @@
         }
       }
     },
-    "This ZIP does not appear to be a supported Strava bulk export." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此 ZIP 文件似乎不是受支持的 Strava 批量导出文件。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此 ZIP 檔案似乎不是支援的 Strava 批次匯出檔案。"
-          }
-        }
-      }
-    },
-    "This ZIP does not contain an Apple Health export. It should hold %@/export.xml." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此 ZIP 文件不包含 Apple 健康导出内容。它应包含 %@/export.xml。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此 ZIP 檔案不包含 Apple 健康匯出內容。它應包含 %@/export.xml。"
-          }
-        }
-      }
-    },
-    "This ZIP holds %lld possible Apple Health export documents. It should hold exactly one: %@/export.xml." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This ZIP holds %1$lld possible Apple Health export documents. It should hold exactly one: %2$@/export.xml."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此 ZIP 文件包含 %1$lld 个可能的 Apple 健康导出文档。它应只包含一个：%2$@/export.xml。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此 ZIP 檔案包含 %1$lld 個可能的 Apple 健康匯出文件。它應只包含一個：%2$@/export.xml。"
-          }
-        }
-      }
-    },
     "This archive exceeds the maximum supported size." : {
       "localizations" : {
         "zh-Hans" : {
@@ -1981,6 +2071,60 @@
         }
       }
     },
+    "This ZIP does not appear to be a supported Strava bulk export." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此 ZIP 文件似乎不是受支持的 Strava 批量导出文件。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此 ZIP 檔案似乎不是支援的 Strava 批次匯出檔案。"
+          }
+        }
+      }
+    },
+    "This ZIP does not contain an Apple Health export. It should hold %@/export.xml." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此 ZIP 文件不包含 Apple 健康导出内容。它应包含 %@/export.xml。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此 ZIP 檔案不包含 Apple 健康匯出內容。它應包含 %@/export.xml。"
+          }
+        }
+      }
+    },
+    "This ZIP holds %lld possible Apple Health export documents. It should hold exactly one: %@/export.xml." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This ZIP holds %1$lld possible Apple Health export documents. It should hold exactly one: %2$@/export.xml."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此 ZIP 文件包含 %1$lld 个可能的 Apple 健康导出文档。它应只包含一个：%2$@/export.xml。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此 ZIP 檔案包含 %1$lld 個可能的 Apple 健康匯出文件。它應只包含一個：%2$@/export.xml。"
+          }
+        }
+      }
+    },
     "Tie" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2029,22 +2173,6 @@
         }
       }
     },
-    "Unsupported GZIP compression method" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不支持的 GZIP 压缩方法"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不支援的 GZIP 壓縮方式"
-          }
-        }
-      }
-    },
     "Unsupported entry type" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2057,6 +2185,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "不支援的項目類型"
+          }
+        }
+      }
+    },
+    "Unsupported GZIP compression method" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不支持的 GZIP 压缩方法"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不支援的 GZIP 壓縮方式"
           }
         }
       }
@@ -2141,166 +2285,6 @@
         }
       }
     },
-    "Your library already has a run at this time" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你的资料库在这个时间已有一次跑步"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你的資料庫在這個時間已有一次跑步"
-          }
-        }
-      }
-    },
-    "activities.csv compressed size exceeds limit." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "activities.csv 的压缩大小超出限制。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "activities.csv 的壓縮大小超出限制。"
-          }
-        }
-      }
-    },
-    "activities.csv exceeds size limit." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "activities.csv 超出大小限制。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "activities.csv 超出大小限制。"
-          }
-        }
-      }
-    },
-    "it contains a backslash separator" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "它包含反斜杠分隔符"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "它包含反斜線分隔符號"
-          }
-        }
-      }
-    },
-    "it contains a parent-directory segment" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "它包含上级目录段"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "它包含上層目錄區段"
-          }
-        }
-      }
-    },
-    "it has an empty path component" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "它含有空的路径组成部分"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "它含有空的路徑組成部分"
-          }
-        }
-      }
-    },
-    "it is an absolute path" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "它是绝对路径"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "它是絕對路徑"
-          }
-        }
-      }
-    },
-    "it is empty" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "它为空"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "它是空的"
-          }
-        }
-      }
-    },
-    "it is not under the route directory" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "它不在路线目录下"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "它不在路線目錄下"
-          }
-        }
-      }
-    },
-    "it is too long" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "它太长"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "它太長"
-          }
-        }
-      }
-    },
     "vs" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2313,6 +2297,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "vs"
+          }
+        }
+      }
+    },
+    "Your library already has a run at this time" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的资料库在这个时间已有一次跑步"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的資料庫在這個時間已有一次跑步"
           }
         }
       }

@@ -171,6 +171,15 @@ data, and the check reads both with
 To change a string: edit the code, run `--update`, translate the new keys in
 Xcode's String Catalog editor (or the JSON), and rerun the check.
 
+The catalogs are committed in the form that the Xcode IDE writes, so a build
+in Xcode (⌘R) leaves a clean checkout clean. `--update` writes the same form:
+top-level keys in Foundation's `localizedStandardCompare` order (through
+`scripts/lib/xcstrings-key-order.swift`), nested keys in code-point order, no
+`"extractionState" : "extracted_with_value"`, and no newline at the end of the
+file. The check does not read `extractionState` from the committed catalogs. It
+reads only the `stale` marks that `xcstringstool sync` writes into its own
+temporary copy.
+
 ## Tests
 
 - `CatalogResolutionTests` (Core, Platform, Studio): every catalog key resolves
