@@ -24,7 +24,7 @@ interval exists only between adjacent points inside one route segment — a
 recording gap or a pause never contributes weight, matching the active-time
 policy used everywhere else in the app. Intervals with a missing heart rate
 on either endpoint count toward coverage but add no load. The computation is
-a single native engine pass over the whole workout.
+a single `RunPlayEngine` pass over the whole workout.
 
 ### The coefficient set
 
@@ -188,7 +188,7 @@ The honest fix is wearing the strap, not a better estimator.
 
 | Concern | Where |
 | --- | --- |
-| Interval TRIMP + zone buckets | native engine, one summary-only bulk call per measured pass |
+| Interval TRIMP + zone buckets | `RunPlayEngine`, one summary-only bulk call per measured pass |
 | Interval construction, measured/estimated policy, estimator | `RunPlayCore` `TrainingLoadCalculator` |
 | Profile derivation + persistence | `AthleteProfile`, `FileAthleteProfileStore` |
 | Daily rollup + CTL/ATL/TSB | `TrainingLoadRollup` (Swift, per-day scalar work) |

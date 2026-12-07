@@ -27,7 +27,7 @@ graph is
 `RunPlayEngine` → `RunPlayCore` → `RunPlayPlatform` → `RunPlayStudio`, and
 each change reaches its own module and the modules downstream. The package
 tests run through `swift test`; the Studio tests run through `xcodebuild`, and
-every macOS run runs them.
+every macOS run of the PR lane runs them.
 
 | Changed path | Runs |
 |---|---|
@@ -45,21 +45,20 @@ every macOS run runs them.
 - On a stacked PR the diff is against the parent PR's branch, so a child PR's
   selection covers only its own changes. Each PR below it is verified by its
   own CI.
-- The engine boundary validator
-  (`scripts/validate-swift-engine-boundaries.py`, a static source scan, a
-  check of the SwiftPM target graph, and a check that the Xcode project's two
-  targets link only `RunPlayCore` and `RunPlayPlatform` from the local
-  package) runs once per CI run, in the tests leg
-  of `core-linux`, which therefore runs when the selector turns on `linux` OR
+- The engine boundary validator (`scripts/validate-swift-engine-boundaries.py`,
+  a static source scan, a check of the SwiftPM target graph, and a check that
+  the Xcode project's two targets link only `RunPlayCore` and `RunPlayPlatform`
+  from the local package) runs once per CI run, in the tests leg of
+  `core-linux`, which therefore runs when the selector turns on `linux` OR
   `macos`: the validator scans Core, Platform and Studio, so a Studio-only PR
-  needs it. When only `macos` is on, that leg runs just the checkout and the
-  validator, and the sanitizers leg skips all its steps; the engine tests,
-  the Core gate, consumer smoke and the AddressSanitizer run need `linux`.
-  Every macOS job runs the validator's target-graph check (`--graph-only`),
-  because the Linux package graph omits the macOS-only Platform target; the
-  release path runs the whole validator through
-  `macos-verify.yml`'s `boundaries` input. The Swift image pin stays on the
-  one `container:` line in `core-linux`.
+  needs it. When only `macos` is on, that leg runs just the checkout, the
+  `python3` install and the validator, and the sanitizers leg skips all its
+  steps; the engine tests, the Core gate, consumer smoke and the
+  AddressSanitizer run need `linux`. Every macOS job runs the validator's
+  target-graph check (`--graph-only`), because the Linux package graph omits
+  the macOS-only Platform target; the release path runs the whole validator
+  through `macos-verify.yml`'s `boundaries` input. The Swift image pin stays on
+  the one `container:` line in `core-linux`.
 - Every macOS run also checks the String Catalogs
   (`scripts/check-localization.sh`) without a second build. Core and Platform:
   the one package `swift build` passes `-emit-localized-strings`, which only
@@ -219,10 +218,11 @@ count in the PR that adds Core tests once the headroom passes ~10%.
 The parser is itself tested: `./scripts/linux-container-verify.sh --self-test`
 runs `gate_log` over fixtures in `scripts/fixtures/linux-container-verify/`
 (two real CI logs from the negative control, plus one synthetic log per failure
-path) and asserts each verdict. Every gate run self-tests first on the image's
-`mawk`, and the macOS verification job runs it on BSD awk. A parser change that
-breaks a verdict fails there, not on a merge. A new skip shape or failure path
-gets a fixture in the same change.
+path) and asserts each verdict. Every gate run self-tests first on the awk it
+parses with: the image's `mawk` in CI (`native`), the host's awk in the docker
+and podman modes, and BSD awk in the macOS verification job. A parser change
+that breaks a verdict fails there, not on a merge. A new skip shape or failure
+path gets a fixture in the same change.
 
 **A failure means investigate, never bump.** A *drop* in executed tests or a
 *rise* in skips is a signal that something changed on the test side; find out
@@ -298,12 +298,12 @@ if the line moves:
 ./scripts/linux-container-verify.sh native                         # already inside the image, non-root (CI)
 ```
 
-Without a forced runtime the script probes the candidates rather than
-trusting their names: a `docker` binary that reports podman (Fedora's
-`podman-docker` shim) is driven with podman's flags, because the docker
-branch omits `--userns=keep-id` and the shim is rootless podman. The
-script always runs `swift test` warning-clean with the scratch tree at
-`.build-linux`, and preserves two mandatory properties:
+Without a forced runtime the script probes the candidates rather than trusting
+their names: a `docker` binary that reports podman (Fedora's `podman-docker`
+shim) is driven with podman's flags, because the docker branch omits
+`--userns=keep-id` and the shim is rootless podman. The script always runs
+`swift test` warning-clean with the scratch tree at `.build-linux` (`.build` in
+`native` mode), and preserves two mandatory properties:
 
 1. The container user must be non-root and must own the mounted sources.
    The default container user is root, and root bypasses POSIX permission

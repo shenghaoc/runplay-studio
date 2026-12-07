@@ -227,7 +227,7 @@ report. Nested batch review inside archive import is out of scope.
 ## Current Limitations
 
 - Import is file-based and local-only.
-- FIT support targets common running activity files, not the full FIT profile. It was implemented against Garmin FIT SDK Profile 21.205.0.
+- FIT support targets common running activity files, not the full FIT profile. Its message fields, scales and units are checked against Garmin FIT SDK Profile 21.214.0, and its `sport` enum against Profile 21.218.0.
 - FIT developer fields are decoded (see "FIT developer data"), but component accumulation, subfield expansion, and course/workout files remain unsupported. Course and workout FIT files remain unsupported.
 - All formats use route-derived clocks: elapsed is final timestamp minus initial timestamp, falling back to a normalized per-point elapsed series only when timestamps do not span. Active sums positive adjacent deltas within a continuous route segment; the fallback treats all elapsed time as active because it cannot infer pauses. Paused is elapsed minus active. Moving time is not estimated.
 - Every format passes through the same local, platform-neutral

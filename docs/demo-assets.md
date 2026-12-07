@@ -173,8 +173,8 @@ commit the new files in the same change.
   point. In debug builds, it sends a `--demo-assets` launch to the headless
   mode.
 - `RunPlayStudio/Sources/DemoAssets/`: the specification, environment pins,
-  bundled-data loading and rendering (`DemoAssetGenerator.swift`), and
-  argument parsing and exit codes (`DemoAssetCommand.swift`). The tool has no
-  tests: its guarantees are runtime checks that fail the render with a
-  message.
+  bundled-data loading and rendering (`DemoAssetGenerator.swift`), the GIF and
+  poster step (`DemoAssetReplayGIF.swift`), and argument parsing and exit codes
+  (`DemoAssetCommand.swift`). The tool has no tests: its guarantees are runtime
+  checks that fail the render with a message.
 - `.github/workflows/demo-assets.yml`: the manual workflow.
