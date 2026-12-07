@@ -155,9 +155,6 @@ private struct DemPixelFootprint {
     /// Weight of the second column / row; meaningful only when its count is two.
     var columnFraction: Double = 0
     var rowFraction: Double = 0
-
-    func column(_ index: Int) -> Int64 { index == 0 ? column0 : column1 }
-    func row(_ index: Int) -> Int64 { index == 0 ? row0 : row1 }
 }
 
 /// Distinct tiles holding the pixels of one footprint: at most four.
@@ -222,13 +219,6 @@ private struct DemTileGrid {
 
     @inline(__always)
     func localIndex(_ pixel: Int64) -> Int64 { shift >= 0 ? pixel & (size &- 1) : pixel % size }
-
-    /// Columns are wrapped and rows clamped into [0, world), so both indexes are
-    /// below 2^24 and fit in UInt32.
-    @inline(__always)
-    func tile(_ column: Int64, _ row: Int64) -> DemTileKey {
-        DemTileKey(x: UInt32(truncatingIfNeeded: tileIndex(column)), y: UInt32(truncatingIfNeeded: tileIndex(row)))
-    }
 }
 
 /// Classifies one coordinate and, when projectable, lists the pixels its bilinear

@@ -50,7 +50,6 @@ package struct PersonalHeatmapCoverageResult: Sendable {
 
 package enum PersonalHeatmapCoverage {
     package static let maximumLatitudeDegrees = 85.05112878
-    package static let defaultMaximumCellsPerInterval = 10_000
 
     private static let halfWorldMeters = Double.pi * EngineGeodesy.earthRadiusMeters
 

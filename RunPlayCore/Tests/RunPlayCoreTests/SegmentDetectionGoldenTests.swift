@@ -57,8 +57,6 @@ enum SegmentDetectionSwiftObserver {
             return .invalidConfiguration
         } catch SegmentDetectionError.invalidInputContract {
             return .invalidInputContract
-        } catch SegmentDetectionError.internalFailure {
-            throw RunPlaySegmentDetectorBridgeError.engineContractViolation
         }
     }
 }
