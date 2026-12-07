@@ -4,8 +4,8 @@ import RunPlayCore
 
 /// Explicit sequential palette stops for native route metric coloring.
 ///
-/// Platform owns NSColor tokens for SceneKit adapters. SwiftUI maps the same
-/// hex stops in Studio. Heatmap intensity colors are intentionally separate.
+/// Platform owns NSColor tokens for AppKit drawing (map snapshot overlays).
+/// SwiftUI maps the same hex stops in Studio. Heatmap intensity colors are intentionally separate.
 public enum RouteMetricPalette: Sendable {
     public static let policyBucketCount = RouteMetricColorPolicy.runningDefault.bucketCount
 
