@@ -787,7 +787,7 @@ and `isInRecordingGap`; active time and distance hold while elapsed advances.
 Native map metric coloring is presentation state, not part of the persisted
 workout snapshot. Core types include:
 
-- `WorkoutRouteColorMode` — `solid` | `pace` | `heartRate` | `correctedElevation`
+- `WorkoutRouteColorMode` — `solid` | `pace` | `heartRate` | `power` | `correctedElevation`
 - `RouteMetricColorPolicy` — validity ranges, quantiles, bucket count, line budget
 - `RouteMetricInterval` / `RouteMetricScale` / `RouteMetricProfile`
 - `RouteMetricProfileProbe` — availability plus reusable initial metric profiles

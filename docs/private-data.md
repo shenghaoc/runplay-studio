@@ -45,7 +45,7 @@ Do not use `git add -A` when private workout files are present.
 
 Committed fixtures and demo exports must be synthetic or anonymized:
 
-- Synthetic test fixtures belong under `RunPlayStudio/Resources/fixtures/`.
+- Synthetic test fixtures belong under `RunPlayStudio/Resources/fixtures/` or a test target's `Fixtures/` directory (`RunPlayCore/Tests/RunPlayCoreTests/Fixtures/`, `RunPlayPlatform/Tests/RunPlayPlatformTests/Fixtures/`).
 - Public demo screenshots and exports belong under `docs/assets/`. The README
   media there are generated from the bundled synthetic sample runs
   ([demo-assets.md](demo-assets.md)).

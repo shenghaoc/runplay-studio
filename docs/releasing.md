@@ -367,10 +367,10 @@ production path:
 `release.yml`) on the tag commit and wait for it to pass. A change that breaks
 packaging is caught at that pre-tag dry run, not at merge.
 
-It never signs with a Developer ID, never notarizes, never uploads app
-artifacts, and never creates a GitHub Release. The Developer ID → notarize →
-staple → Gatekeeper path has no PR coverage by construction: it needs `release`
-environment secrets and runs only on a `vX.Y.Z` tag push.
+Pull-request CI never signs with a Developer ID, never notarizes, never uploads
+app artifacts, and never creates a GitHub Release. The Developer ID → notarize
+→ staple → Gatekeeper path has no PR coverage by construction: it needs
+`release` environment secrets and runs only on a `vX.Y.Z` tag push.
 
 ---
 

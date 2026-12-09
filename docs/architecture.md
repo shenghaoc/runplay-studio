@@ -408,7 +408,7 @@ View models currently use Combine observation:
 
 ```swift
 @MainActor
-final class AppState: ObservableObject {
+class AppState: ObservableObject {
     @Published var workouts: [RunWorkout] = []
     @Published var selectedWorkout: RunWorkout?
     // ...
@@ -442,7 +442,10 @@ UI state. Neither `RunPlayPlatform` nor `RunPlayCore` imports it.
 
 | Type | Role |
 |------|------|
-| `AppState` | Central `@MainActor ObservableObject` coordinator. Owns `workouts`, `selectedWorkout`, `workspaceMode`, favourites, `replayController`, comparison state, `personalHeatmap`, `workoutLibrary`, and library operation state. |
+| `AppState` | Central `@MainActor ObservableObject` coordinator. Owns `workouts`, `selectedWorkout`, `workspaceMode`, `replayController` and library operation state. Holds one model per concern: `comparisonViewModel`, `libraryOrganization`, `imports`, `trainingLoad`, `elevationCorrection`, `navigation`, `libraryLoader`, `deletion`, `personalHeatmap`, `trends`, `personalRecords`, `routeGroupsViewModel` and `workoutLibrary`. |
+| `LibraryOrganizationModel` | Favourites, tags, smart collections, and workout name and notes, with their editor errors. |
+| `WorkoutImportModel` | Every way a workout enters the library: single files, watch folders, Strava archives, multi-session FIT files and Apple Health exports, with their review sheets. |
+| `TrainingLoadModel` | The local athlete profile and the training-load passes: the one-off library backfill and the explicit recompute. |
 | `AppWorkspaceMode` | Mutually exclusive top-level destinations; the cases are listed in [Workspace navigation](#workspace-navigation). |
 | `WorkoutLibraryViewModel` | All Runs search/filter/sort/tag state, smart-collection query context, multi-select, search documents, cancellable off-main queries, stale-result suppression. |
 | `WorkoutLibraryView` | All Runs table UI (Tags column), filters, tag/collection sheets, Modified/Revert/Update chrome, empty states, metadata editor. |
@@ -459,7 +462,7 @@ UI state. Neither `RunPlayPlatform` nor `RunPlayCore` imports it.
 | `RouteMapCanvas` | Shared SwiftUI `Map` surface for single-run, comparison, and heatmap maps. Owns `MapCameraPosition`, optional `RouteMapArea` fills, and the 2D/3D pitch toggle. |
 | `RouteMetricLegendView` | Focused numeric/no-data/accessibility legend for workout-relative route coloring. |
 | `MetricsChartView` | Pace, elevation, HR, speed charts. Drag-to-seek pauses playback and updates `ReplayController`. |
-| `CompareView` | Comparison host. Shows the comparison held in `AppState` (`comparisonWorkout`, `comparisonPair`), whose `WorkoutComparisonService` builds the results; Route-Aware alignment state comes from `AppState.comparisonViewModel` (`ComparisonViewModel`). |
+| `CompareView` | Comparison host. Shows the comparison held in `ComparisonViewModel` (`comparisonWorkout`, `comparisonPair`), which `AppState` holds as `comparisonViewModel`. `WorkoutComparisonService` builds the results; the Route-Aware alignment state is in the same model. |
 
 - `RunPlayStudioApp` holds `AppState` and `AppSessionController` as
   `@StateObject`; `ContentView` and dependent views use `@ObservedObject` for
@@ -480,12 +483,12 @@ UI state. Neither `RunPlayPlatform` nor `RunPlayCore` imports it.
   screenshots `RouteMapCanvas` or requires Screen Recording. The export sheet
   and `PNGSummaryExportViewModel` own configuration, preview, and cancellation;
   keep that workflow out of `AppState`.
-- FIT import routing through `AppState.importWorkout(from:)` is described in
+- FIT import routing through `WorkoutImportModel.importWorkout(from:)` is described in
   [Multi-session FIT import](#multi-session-fit-import).
 - Batch review sheets own their own progress. `LibraryOperationState`
   `.importingArchive` and `.importingFITSessions` deliberately do **not** disable
   the main window; `.scanningFITFile` does. `.scanningArchive` disables it
-  unless the Apple Health sheet owns the scan (`AppState.appleHealthScan` is
+  unless the Apple Health sheet owns the scan (`WorkoutImportModel.appleHealthScan` is
   set), because that sheet shows the progress and can cancel.
 - `AppState.isModalPresentationActive` is the app-owned half of modal command
   blocking; `ContentView` combines it with its view-local presentations.
@@ -800,7 +803,7 @@ rollup over the library is derived and never persisted.
 | **RunPlayEngine** | One summary-only engine call per measured pass: interval-weighted Banister TRIMP, five-zone seconds, and coverage aggregates |
 | **RunPlayCore** | `AthleteProfile` (optional birth year, resting/max HR, custom zone bounds, coefficient set) with `FileAthleteProfileStore` at `<library-root>/athlete-profile.json`; `EffectiveTrainingLoadProfile` derivation (measured max wins, else Tanaka `208 − 0.7 × age`, else population default — always disclosed); `TrainingLoadCalculator` interval construction and measured-vs-estimated policy; `TrainingLoadSnapshot` on `RunWorkout.trainingLoad`; the resumable store-actor backfill; `TrainingLoadRollup` daily aggregation and the CTL/ATL/TSB recursion; `TrainingLoadChartAccessibilitySummary` spoken disclosures |
 | **RunPlayPlatform** | None |
-| **RunPlayStudio** | `TrendsViewModel` training-load compute stage (scope-resolution reuse, range-anchored day slicing, revision-keyed cache with a per-snapshot training-load digest), `TrendsView` training-load panel with daily bars + fitness/fatigue/form lines, model preference controls, inline backfill banner, and `AppState` orchestration (profile ownership, import re-stamp, one-pass backfill trigger on first Trends open) |
+| **RunPlayStudio** | `TrendsViewModel` training-load compute stage (scope-resolution reuse, range-anchored day slicing, revision-keyed cache with a per-snapshot training-load digest), `TrendsView` training-load panel with daily bars + fitness/fatigue/form lines, model preference controls, inline backfill banner, and `TrainingLoadModel` orchestration (profile ownership, import re-stamp, one-pass backfill trigger on first Trends open) |
 
 Semantics:
 
@@ -1084,14 +1087,15 @@ reference until the committed in-memory state is available.
 
 ### Route metric coloring
 
-Single-workout Apple Maps routes can be colored by Solid, Pace, Heart Rate, or
-Corrected Elevation. `RouteMetricProfileBuilder` (Core) is the only source of
-interval metrics, distance-weighted relative scales, and palette-independent
-buckets. `RouteMetricMapLineBuilder` (Platform) coalesces buckets into a bounded
-set of `RouteMapLine`s. Studio’s `WorkoutRouteMapViewModel` caches results off
-the main actor and does not rebuild on replay ticks. Its initial availability
-probe returns reusable metric profiles, so the selected metric is not built
-twice; only lightweight availability remains cached for later mode switches.
+Single-workout Apple Maps routes can be colored by Solid, Pace, Heart Rate,
+Power, or Corrected Elevation. `RouteMetricProfileBuilder` (Core) is the only
+source of interval metrics, distance-weighted relative scales, and
+palette-independent buckets. `RouteMetricMapLineBuilder` (Platform) coalesces
+buckets into a bounded set of `RouteMapLine`s. Studio’s
+`WorkoutRouteMapViewModel` caches results off the main actor and does not
+rebuild on replay ticks. Its initial availability probe returns reusable metric
+profiles, so the selected metric is not built twice; only lightweight
+availability remains cached for later mode switches.
 
 For every non-solid profile, Core performs raw metric extraction and
 distance-domain smoothing. Pace, heart-rate, and power then make exactly one
@@ -1156,29 +1160,29 @@ Untrusted files are read defensively:
 ### FIT activity decoding
 
 `FITParser` independently decodes the FIT binary stream into ordered standard
-message values before `FITDecoder` interprets one running activity. The parser validates
-header/file CRCs, definition architecture and field types, compressed timestamp
-headers, invalid sentinels, and bounded resource use. It retains file-ID,
-record, event, lap, session, activity, and device-info messages in source order.
-`FITDecoder` selects one
-unambiguous GPS-bearing running session, filters its records and timer events,
-and assigns `routeSegmentIndex` values so normalization, analysis, replay, and
-map rendering do not bridge pause/resume gaps. The implementation targets common
-running activities from Garmin FIT SDK Profile 21.205.0. Developer data
-fields are decoded: `field_description` (206) and `developer_data_id` (207)
-messages are parsed with their official profile layouts, record developer
-payloads are captured raw and resolved after parse against the file-wide
-description table (so out-of-order descriptions resolve identically), and
-recognition is name-based with the application identity retained as
-provenance. Recognized running power and running dynamics map onto
-`RoutePoint` fields; unrecognised fields persist as metadata plus statistics
-(`WorkoutDeveloperFieldSummary`); component accumulation stays out of scope
-with accumulating fields decoded as instantaneous samples. Native record
-running dynamics (fields 39/41/83/84/85) and native power (field 7) also
-decode, under the same per-metric precedence — a developer value wins and
-the native field fills what the developer path left absent — with the
-summary recording which source supplied each. Other unsupported
-FIT profile features remain skipped rather than interpreted.
+message values before `FITDecoder` interprets one running activity. The parser
+validates header/file CRCs, definition architecture and field types, compressed
+timestamp headers, invalid sentinels, and bounded resource use. It retains
+file-ID, record, event, lap, session, activity, and device-info messages in
+source order. `FITDecoder` selects one unambiguous GPS-bearing running session,
+filters its records and timer events, and assigns `routeSegmentIndex` values so
+normalization, analysis, replay, and map rendering do not bridge pause/resume
+gaps. The implementation targets common running activities. Its message fields,
+scales and units are checked against Garmin FIT SDK Profile 21.214.0, and its
+`sport` enum against Profile 21.218.0. Developer data fields are decoded:
+`field_description` (206) and `developer_data_id` (207) messages are parsed
+with their official profile layouts, record developer payloads are captured raw
+and resolved after parse against the file-wide description table (so
+out-of-order descriptions resolve identically), and recognition is name-based
+with the application identity retained as provenance. Recognized running power
+and running dynamics map onto `RoutePoint` fields; unrecognised fields persist
+as metadata plus statistics (`WorkoutDeveloperFieldSummary`); component
+accumulation stays out of scope with accumulating fields decoded as
+instantaneous samples. Native record running dynamics (fields 39/41/83/84/85)
+and native power (field 7) also decode, under the same per-metric precedence —
+a developer value wins and the native field fills what the developer path left
+absent — with the summary recording which source supplied each. Other
+unsupported FIT profile features remain skipped rather than interpreted.
 Selected-session `total_elapsed_time` and `total_timer_time` are validation
 signals only. Route timestamps and timer-derived segment indexes remain the
 cross-format source of truth. A difference greater than five seconds or two
@@ -1304,7 +1308,7 @@ or one tenth of the window. It selects the largest threshold-confirmed
 ascent/descent only when the full window has continuous reliable elevation; it
 never uses raw endpoints or bridges a gap. UI and platform code receive the
 same immutable profile, with `AppState` retaining context values by workout
-rather than using a global mutable cache. Charts, route colouring/projection,
+(`WorkoutAnalysisContextCache`) rather than using a global mutable cache. Charts, route colouring/projection,
 comparison, replay metrics, and exports therefore use the same correction.
 
 ### MovementProfile
@@ -1386,11 +1390,12 @@ written into workout snapshots. Smart collections store `WorkoutLibrarySavedQuer
 `WorkoutLibraryStoreActor.setFavorite` and `updateWorkoutMetadata` persist
 favourites and editable name/notes without rerunning analysis.
 
-`WorkoutLibraryStoring`, `FileWorkoutLibraryStore`, and
-`WorkoutLibraryManifest` live in `RunPlayCore`. The store writes complete
+`WorkoutLibraryPersisting` (the store protocol; `WorkoutLibraryStoring` is an
+alias of it), `WorkoutBatchStaging` (batch-import staging),
+`FileWorkoutLibraryStore`, and `WorkoutLibraryManifest` live in `RunPlayCore`. The store writes complete
 normalized workout snapshots beneath Application Support using atomic writes.
-`RunPlayStudio` supplies the production root URL and applies background load
-results to `AppState`; bundled demos are app-bundle resources in
+`RunPlayStudio` supplies the production root URL, and `WorkoutLibraryLoadModel`
+applies background load results to `AppState`; bundled demos are app-bundle resources in
 `RunPlayStudio/Resources` (loaded through `Bundle.main`) rather than user
 library entries.
 
@@ -1626,7 +1631,7 @@ Direct HealthKit access is not planned; see the
   0.9.20 SwiftPM dependency,
   SHA-256 content hashing (CryptoKit), and `StravaArchiveService` (actor).
 - **RunPlayStudio** owns the file picker, review/progress/report sheet, and
-  AppState orchestration. Archive parsing never runs on `@MainActor`.
+  `WorkoutImportModel` orchestration. Archive parsing never runs on `@MainActor`.
 - Persistence uses a private `.staging/<batch-id>/` directory, then a single
   atomic manifest commit. The personal heatmap refreshes once after commit.
 
@@ -1651,7 +1656,7 @@ Direct HealthKit access is not planned; see the
   `RunPlayCore` must build on Linux where CryptoKit is unavailable and the
   repository forbids hand-rolled hashes.
 - **RunPlayStudio** owns `FITSessionImportSession` (main actor) and
-  `FITSessionImportView`. `AppState.importWorkout(from:)` sends only `.fit` URLs
+  `FITSessionImportView`. `WorkoutImportModel.importWorkout(from:)` sends only `.fit` URLs
   through the scanner; zero or one session message keeps the direct path, two or
   more open the review sheet. Scanning and importing never run on `@MainActor`.
 - Persistence reuses the same `beginBatchImport` → `stageWorkout` →
@@ -1733,14 +1738,14 @@ reversed.
   * **Recovery is folder state, not a file result.** A folder becoming
     available again clears its badge but adds no Recent Imports row, because a
     row there would falsely imply a workout was imported.
-  * `AppState+WatchFolderImport` bridges into the existing pipeline: it
+  * `WorkoutImportModel.performWatchFolderImport` bridges into the existing pipeline: it
     re-stamps training load, adds the workout through the store, refreshes the
     library, applies the per-folder default tag through the existing tag APIs,
     and returns a structured outcome with display detail. It deliberately never
     sets `operationState`, `errorMessage`, or `showingError`, so a background
     import cannot raise a modal alert over whatever the user is doing. The
     three parse-level failure messages live in one shared helper
-    (`AppState.parseLevelImportErrorMessage`) consumed by both entry points so
+    (`WorkoutImportModel.parseLevelImportErrorMessage`) consumed by both entry points so
     they cannot drift; only `.unsupportedFormat` and `.fileNotFound` are worded
     per caller, because "the selected file" and "import a file instead" are
     both wrong for a file that arrived by itself.
