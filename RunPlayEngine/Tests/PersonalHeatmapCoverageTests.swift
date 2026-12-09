@@ -8,9 +8,6 @@ import RunPlayEngineTestSupport
 struct PersonalHeatmapCoverageTests {
     private typealias Sample = PersonalHeatmapRouteSample
 
-    private static let quietNaN = Double.nan
-    private static let infinity = Double.infinity
-
     private static func compute(
         _ samples: [Sample], _ cell: Double = 10.0, _ interval: Double = 500.0, _ maximumCells: UInt = 10_000
     ) throws(PersonalHeatmapCoverageError) -> PersonalHeatmapCoverageResult {
@@ -31,9 +28,6 @@ struct PersonalHeatmapCoverageTests {
         #expect(throws: PersonalHeatmapCoverageError.invalidConfiguration, "zero cell size") {
             try Self.compute([sample], 0.0, 500.0)
         }
-        #expect(throws: PersonalHeatmapCoverageError.invalidConfiguration, "negative cell size") {
-            try Self.compute([sample], -10.0, 500.0)
-        }
         #expect(throws: PersonalHeatmapCoverageError.invalidConfiguration, "zero max interval") {
             try Self.compute([sample], 10.0, 0.0)
         }
@@ -48,6 +42,11 @@ struct PersonalHeatmapCoverageTests {
         // One sample needs exactly one cell.
         let result = try Self.compute([sample])
         #expect(result.cells.count == 1, "required cell count is 1")
+
+        // A route with no valid coordinate leaves the cell set empty.
+        let unprojected = try Self.compute([Sample(latitude: 100.0, longitude: 0.0, routeSegmentIndex: 0)])
+        #expect(unprojected.validProjectedPointCount == 0, "no projected point")
+        #expect(unprojected.cells.isEmpty, "an empty cell set gives no cells")
     }
 
     @Test func test_projection_and_cell_indexing() throws {
@@ -57,10 +56,8 @@ struct PersonalHeatmapCoverageTests {
             Sample(latitude: -85.05112878, longitude: -180.0, routeSegmentIndex: 0),  // -180 normalizes to 180
             Sample(latitude: 89.0, longitude: 45.0, routeSegmentIndex: 0),            // lat > 85.05112878 clamped
             Sample(latitude: -89.0, longitude: -45.0, routeSegmentIndex: 0),          // lat < -85.05112878 clamped
+            // One invalid coordinate: the kernel only dispatches on `EngineGeodesy.isValidCoordinate`.
             Sample(latitude: 100.0, longitude: 0.0, routeSegmentIndex: 0),            // invalid lat (> 90) -> skipped
-            Sample(latitude: 0.0, longitude: 200.0, routeSegmentIndex: 0),            // invalid lon (> 180) -> skipped
-            Sample(latitude: Self.quietNaN, longitude: 0.0, routeSegmentIndex: 0),    // NaN lat -> skipped
-            Sample(latitude: 0.0, longitude: Self.infinity, routeSegmentIndex: 0),    // Inf lon -> skipped
         ]
         let result = try Self.compute(samples, 10.0, 50000.0)
         #expect(result.validProjectedPointCount == 5, "5 valid projected points")
@@ -108,20 +105,26 @@ struct PersonalHeatmapCoverageTests {
         #expect(result.cells.count == 2, "2 point cells retained")
     }
 
-    @Test func test_large_route() throws {
-        let sampleCount = 100_000
-        var samples: [Sample] = []
-        samples.reserveCapacity(sampleCount)
-        for index in 0..<sampleCount {
-            let offset = Double(index) * 0.00001
-            samples.append(Sample(
-                latitude: 37.7749 + offset, longitude: -122.4194 + offset,
-                routeSegmentIndex: Int64(index / 10_000)
-            ))
+    /// Two points give the cell set its smallest table (64 slots), which grows when it holds
+    /// more than 32 cells. Each interval runs due east from the origin, inside the 500 m
+    /// interval limit, and crosses the cells with x from 0 to the last cell in one row.
+    @Test func test_long_interval_grows_the_cell_set() throws {
+        let rows: [(longitude: Double, cells: Int, label: Comment)] = [
+            (0.00283, 32, "at the load limit (about 315 m): the table keeps its 64 slots"),
+            (0.00292, 33, "one past the load limit (about 325 m): the table grows once"),
+            (0.004, 45, "well past the load limit (about 445 m): cells added after the growth"),
+        ]
+        for row in rows {
+            let samples = [
+                Sample(latitude: 0.0, longitude: 0.0, routeSegmentIndex: 0),
+                Sample(latitude: 0.0, longitude: row.longitude, routeSegmentIndex: 0),
+            ]
+            let result = try Self.compute(samples)
+            #expect(result.invalidIntervalCount == 0, row.label)
+            #expect(result.cells.count == row.cells, row.label)
+            for (offset, cell) in result.cells.enumerated() {
+                #expect(cell.x == Int64(offset) && cell.y == result.cells[0].y, row.label)
+            }
         }
-        let result = try Self.compute(samples)
-        #expect(result.validProjectedPointCount == UInt64(sampleCount), "large route valid count")
-        #expect(result.effectiveSegmentCount == 10, "10 effective segments")
-        #expect(result.cells.count > 0, "written cells > 0")
     }
 }

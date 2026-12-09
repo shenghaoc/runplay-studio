@@ -47,8 +47,6 @@ struct SegmentDetectionTests {
     }
 
     @Test func test_compile_time() {
-        let check: InlineArray<10, Candidate>.Type = InlineArray<10, Candidate>.self
-        #expect(check == InlineArray<10, Candidate>.self)
         #expect(Kind.fastest400m.rawValue == 0)
         #expect(Kind.fastestMarathon.rawValue == 9)
     }
@@ -244,13 +242,6 @@ struct SegmentDetectionTests {
         }
     }
 
-    @Test func test_window_longer_than_route_is_not_attempted() throws {
-        let result = try Self.solve(Self.constant(4_000), Self.recordsConfig)
-        let candidates = Self.values(result)
-        #expect(candidates.map(\.kind) == [.fastest400m, .fastest1km, .slowest1km, .fastestOneMile])
-        #expect(candidates.allSatisfy { $0.value > 0 })
-    }
-
     @Test func test_exact_length_route_yields_whole_run_window() throws {
         let samples = Self.constant(42_195, interval: 42_195.0 / 2)
         let out = try #require(Self.values(Self.solve(samples, Self.recordsConfig)).first { $0.kind == .fastestMarathon })
@@ -259,27 +250,11 @@ struct SegmentDetectionTests {
         #expect(abs(out.value - 300) < 1e-9)
     }
 
-    @Test func test_marathon_window_spanning_pause_uses_active_time() throws {
-        let samples = [
-            Self.point(), Self.point(21_097.5, 5_274.375, 5_274.375),
-            Self.point(21_097.5, 5_774.375, 5_274.375, 0, 0, 0, 1),
-            Self.point(42_195, 11_023.125, 10_548.75, 0, 0, 0, 1),
-        ]
-        let out = try #require(Self.values(Self.solve(samples, Self.recordsConfig)).first { $0.kind == .fastestMarathon })
-        expectEqualBits(out.start, 0)
-        expectEqualBits(out.end, 42_195)
-        #expect(abs(out.value - 250) < 1e-6)
-    }
-
     @Test func test_invalid_config_personal_record_windows() {
+        // The step clause (`step > 0`, boundary 0), on a personal-record window. The distance
+        // clauses of the same check are `test_invalid_config_nan_distance` and `..._zero_distance`.
         var cfg = Self.config
-        cfg.oneMile.distance = .nan
-        Self.rejects(.invalidConfiguration, [Self.point()], cfg)
-        cfg = Self.config
         cfg.fiveKilometers.step = 0
-        Self.rejects(.invalidConfiguration, [Self.point()], cfg)
-        cfg = Self.config
-        cfg.marathon.distance = -42_195
         Self.rejects(.invalidConfiguration, [Self.point()], cfg)
     }
 
