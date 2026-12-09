@@ -13,9 +13,10 @@ protocol AccessibilityAnnouncing: AnyObject {
 
 /// AppKit-backed announcer that posts to the system accessibility subsystem.
 @MainActor
+///
+/// The app creates exactly one instance at its composition root and passes it
+/// in, so duplicate suppression covers the whole process.
 final class AccessibilityAnnouncer: AccessibilityAnnouncing {
-    static let shared = AccessibilityAnnouncer()
-
     /// Last spoken message, exposed for tests and duplicate suppression.
     private(set) var lastAnnouncement: String?
     private var lastAnnouncementDate: Date?
@@ -211,7 +212,7 @@ final class AccessibilityAnnouncementPolicy {
     private let announcer: any AccessibilityAnnouncing
     private var lastQueryAnnouncementKey: String?
 
-    init(announcer: any AccessibilityAnnouncing = AccessibilityAnnouncer.shared) {
+    init(announcer: any AccessibilityAnnouncing) {
         self.announcer = announcer
     }
 

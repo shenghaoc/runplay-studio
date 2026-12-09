@@ -60,17 +60,10 @@ struct ComparisonVideoExportSheet: View {
     private var controls: some View {
         Form {
             Section("Video Length") {
-                Picker("Video Length", selection: $viewModel.configuration.duration) {
-                    ForEach(WorkoutVideoDuration.allCases, id: \.self) { duration in
-                        Text("\(duration.seconds) sec")
-                            .accessibilityLabel(duration.displayName)
-                            .tag(duration)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .disabled(viewModel.isExporting)
-                .accessibilityLabel("Video length")
+                VideoLengthPicker(
+                    duration: $viewModel.configuration.duration,
+                    isDisabled: viewModel.isExporting
+                )
             }
 
             Section("Appearance") {
@@ -130,62 +123,21 @@ struct ComparisonVideoExportSheet: View {
             }
 
             if let mapFailure = viewModel.mapFailureMessage {
-                Section("Map unavailable") {
-                    Text(mapFailure)
-                        .font(.callout)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Button("Retry") {
-                        viewModel.retryMap()
-                    }
-                    .disabled(viewModel.isExporting)
-                }
+                VideoExportMapFailureSection(message: mapFailure, model: viewModel)
             }
 
             if let error = viewModel.errorMessage {
-                Section(viewModel.isPreviewFailure ? "Preview failed" : "Export failed") {
-                    Text(error)
-                        .font(.callout)
-                        .foregroundStyle(.red)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if viewModel.isPreviewFailure {
-                        Button("Retry Preview") {
-                            viewModel.retryPreview()
-                        }
-                        .disabled(!viewModel.canRetryPreview)
-                    } else {
-                        Button("Try Again…") {
-                            presentSavePanel()
-                        }
-                        .disabled(!viewModel.canExport)
-                    }
+                VideoExportErrorSection(message: error, model: viewModel) {
+                    presentSavePanel()
                 }
             }
 
-            Section {
-                LabeledContent("Status") {
-                    HStack(spacing: 8) {
-                        if viewModel.isBusy {
-                            ProgressView()
-                                .controlSize(.small)
-                        }
-                        Text(statusText)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel(statusAccessibilityLabel)
-
-                if viewModel.isExporting, viewModel.progress.totalFrames > 0 {
-                    ProgressView(
-                        value: Double(viewModel.progress.completedFrames),
-                        total: Double(viewModel.progress.totalFrames)
-                    )
-                    .accessibilityLabel("Encoding comparison video")
-                    .accessibilityValue(
-                        "\(viewModel.progress.completedFrames) of \(viewModel.progress.totalFrames) frames, \(viewModel.progress.percentComplete) percent"
-                    )
-                }
-            }
+            VideoExportStatusSection(
+                model: viewModel,
+                statusText: statusText,
+                statusAccessibilityLabel: statusAccessibilityLabel,
+                progressLabel: Text("Encoding comparison video")
+            )
         }
         .formStyle(.grouped)
     }

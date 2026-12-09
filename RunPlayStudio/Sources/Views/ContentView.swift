@@ -39,6 +39,10 @@ extension UTType {
 struct ContentView: View {
     @ObservedObject var appState: AppState
     @ObservedObject var sessionController: AppSessionController
+    /// The sidebar lists smart collections and favourites.
+    @ObservedObject private var organization: LibraryOrganizationModel
+    /// The import sheets and their progress.
+    @ObservedObject private var imports: WorkoutImportModel
     @Environment(\.scenePhase) private var scenePhase
     @State private var sidebarSelection: SidebarSelection?
     @State private var showKeyboardShortcuts = false
@@ -48,7 +52,9 @@ struct ContentView: View {
     init(appState: AppState, sessionController: AppSessionController) {
         self.appState = appState
         self.sessionController = sessionController
-        self._sidebarSelection = State(initialValue: appState.sidebarSelection)
+        self.organization = appState.libraryOrganization
+        self.imports = appState.imports
+        self._sidebarSelection = State(initialValue: appState.navigation.sidebarSelection)
     }
 
     private var isSheetPresented: Bool {
@@ -113,7 +119,7 @@ struct ContentView: View {
             // Keep security-scoped access alive for the full async import.
             let scoped = SecurityScopedURL(url)
             Task {
-                await appState.importWorkout(from: url)
+                await imports.importWorkout(from: url)
                 _ = scoped // prevent early deallocation
             }
         case .failure(let error):
@@ -126,7 +132,7 @@ struct ContentView: View {
         switch result {
         case .success(let urls):
             guard let url = urls.first else { return }
-            appState.beginArchiveImport(from: url)
+            imports.beginArchiveImport(from: url)
         case .failure(let error):
             appState.errorMessage = error.localizedDescription
             appState.showingError = true
@@ -137,7 +143,7 @@ struct ContentView: View {
         switch result {
         case .success(let urls):
             guard let url = urls.first else { return }
-            appState.beginAppleHealthImport(from: url)
+            imports.beginAppleHealthImport(from: url)
         case .failure(let error):
             appState.errorMessage = error.localizedDescription
             appState.showingError = true
@@ -148,13 +154,13 @@ struct ContentView: View {
     /// closes the session.
     private var archiveSessionPresented: Binding<Bool> {
         Binding(
-            get: { appState.archiveSession != nil },
+            get: { imports.archiveSession != nil },
             set: { isPresented in
                 guard !isPresented else { return }
-                if appState.archiveSession?.phase == .importing {
-                    appState.cancelArchiveImport()
+                if imports.archiveSession?.phase == .importing {
+                    imports.cancelArchiveImport()
                 } else {
-                    appState.dismissArchiveSession()
+                    imports.dismissArchiveSession()
                 }
             }
         )
@@ -164,13 +170,13 @@ struct ContentView: View {
     /// closes the review.
     private var fitSessionImportPresented: Binding<Bool> {
         Binding(
-            get: { appState.fitSessionImportSession != nil },
+            get: { imports.fitSessionImportSession != nil },
             set: { isPresented in
                 guard !isPresented else { return }
-                if appState.fitSessionImportSession?.phase == .importing {
-                    appState.cancelFITSessionImport()
+                if imports.fitSessionImportSession?.phase == .importing {
+                    imports.cancelFITSessionImport()
                 } else {
-                    appState.dismissFITSessionImport()
+                    imports.dismissFITSessionImport()
                 }
             }
         )
@@ -180,13 +186,13 @@ struct ContentView: View {
     /// otherwise closes the review.
     private var appleHealthImportPresented: Binding<Bool> {
         Binding(
-            get: { appState.appleHealthScan != nil || appState.appleHealthSession != nil },
+            get: { imports.appleHealthScan != nil || imports.appleHealthSession != nil },
             set: { isPresented in
                 guard !isPresented else { return }
-                if appState.appleHealthScan != nil || appState.appleHealthSession?.phase == .importing {
-                    appState.cancelAppleHealthImport()
+                if imports.appleHealthScan != nil || imports.appleHealthSession?.phase == .importing {
+                    imports.cancelAppleHealthImport()
                 } else {
-                    appState.dismissAppleHealthSession()
+                    imports.dismissAppleHealthSession()
                 }
             }
         )
@@ -204,7 +210,7 @@ struct ContentView: View {
             return false
         case .scanningArchive:
             // The Health sheet owns scan progress and can still be cancelled.
-            return appState.appleHealthScan == nil
+            return imports.appleHealthScan == nil
         case .loadingLibrary, .importing, .deleting, .scanningFITFile:
             return true
         }
@@ -214,29 +220,30 @@ struct ContentView: View {
         NavigationSplitView(columnVisibility: sidebarVisibilityBinding) {
             SidebarView(
                 workouts: appState.workouts,
-                favoriteIDs: appState.favoriteWorkoutIDs,
-                smartCollections: appState.smartCollections,
+                favoriteIDs: organization.favoriteWorkoutIDs,
+                smartCollections: organization.smartCollections,
                 libraryCount: appState.workouts.count,
-                totalFavoriteCount: appState.favoriteWorkoutIDs.count,
+                totalFavoriteCount: organization.favoriteWorkoutIDs.count,
+                workoutWithID: appState.workout(id:),
                 selection: Binding(
                     get: { sidebarSelection },
                     set: {
                         sidebarSelection = $0
                         guard !sessionController.isRestoring else { return }
-                        appState.applySidebarSelection($0)
+                        appState.navigation.applySidebarSelection($0)
                     }
                 ),
                 onImport: { appState.showImporter = true },
                 onArchiveImport: { appState.showArchiveImporter = true },
-                watchFolderCoordinator: appState.watchFolderCoordinator,
+                watchFolderCoordinator: appState.imports.watchFolderCoordinator,
                 onDelete: { workout in
                     Task { await appState.deleteWorkout(workout) }
                 },
                 onShowAllFavorites: {
-                    appState.showAllFavoritesInLibrary()
+                    appState.navigation.showAllFavoritesInLibrary()
                 },
                 onManageSmartCollections: {
-                    appState.showWorkoutLibrary(restoreManualQuery: false)
+                    appState.navigation.showWorkoutLibrary(restoreManualQuery: false)
                     // The presentation request is shared state so it survives
                     // mounting the All Runs destination from another workspace.
                     appState.showSmartCollectionsManager = true
@@ -268,42 +275,42 @@ struct ContentView: View {
             handleAppleHealthImporterResult(result)
         }
         .sheet(isPresented: archiveSessionPresented) {
-            if let session = appState.archiveSession {
+            if let session = imports.archiveSession {
                 StravaArchiveImportView(
                     session: session,
-                    onImport: { appState.confirmArchiveImport() },
-                    onCancel: { appState.cancelArchiveImport() },
-                    onDone: { appState.dismissArchiveSession() },
-                    onViewImported: { appState.viewMostRecentImportedRun() },
-                    onOpenHeatmap: { appState.openHeatmapAfterArchiveImport() }
+                    onImport: { imports.confirmArchiveImport() },
+                    onCancel: { imports.cancelArchiveImport() },
+                    onDone: { imports.dismissArchiveSession() },
+                    onViewImported: { imports.viewMostRecentImportedRun() },
+                    onOpenHeatmap: { imports.openHeatmapAfterArchiveImport() }
                 )
                 .interactiveDismissDisabled(session.phase == .importing)
             }
         }
         .sheet(isPresented: fitSessionImportPresented) {
-            if let session = appState.fitSessionImportSession {
+            if let session = imports.fitSessionImportSession {
                 FITSessionImportView(
                     session: session,
-                    onImport: { appState.confirmFITSessionImport() },
-                    onCancel: { appState.cancelFITSessionImport() },
-                    onDone: { appState.dismissFITSessionImport() },
-                    onViewImported: { appState.viewMostRecentFITImportedRun() },
-                    onOpenAllRuns: { appState.showAllRunsAfterFITImport() }
+                    onImport: { imports.confirmFITSessionImport() },
+                    onCancel: { imports.cancelFITSessionImport() },
+                    onDone: { imports.dismissFITSessionImport() },
+                    onViewImported: { imports.viewMostRecentFITImportedRun() },
+                    onOpenAllRuns: { imports.showAllRunsAfterFITImport() }
                 )
                 .interactiveDismissDisabled(session.phase == .importing)
             }
         }
         .sheet(isPresented: appleHealthImportPresented) {
-            if let scan = appState.appleHealthScan {
-                AppleHealthScanView(filename: scan.filename, onCancel: appState.cancelAppleHealthImport)
+            if let scan = imports.appleHealthScan {
+                AppleHealthScanView(filename: scan.filename, onCancel: imports.cancelAppleHealthImport)
                     .interactiveDismissDisabled()
-            } else if let session = appState.appleHealthSession {
+            } else if let session = imports.appleHealthSession {
                 AppleHealthImportView(
                     session: session,
-                    onImport: { appState.confirmAppleHealthImport() },
-                    onCancel: { appState.cancelAppleHealthImport() },
-                    onDone: { appState.dismissAppleHealthSession() },
-                    onViewImported: { appState.viewMostRecentAppleHealthImportedRun() }
+                    onImport: { imports.confirmAppleHealthImport() },
+                    onCancel: { imports.cancelAppleHealthImport() },
+                    onDone: { imports.dismissAppleHealthSession() },
+                    onViewImported: { imports.viewMostRecentAppleHealthImportedRun() }
                 )
                 .interactiveDismissDisabled(session.phase == .importing)
             }
@@ -328,7 +335,7 @@ struct ContentView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             // Non-modal watch-folder review banner: never blocks the window;
             // sits above content only while a FIT review is queued.
-            if let coordinator = appState.watchFolderCoordinator {
+            if let coordinator = appState.imports.watchFolderCoordinator {
                 WatchFolderReviewBanner(coordinator: coordinator) {
                     coordinator.presentPendingReview()
                 }
@@ -336,11 +343,11 @@ struct ContentView: View {
             }
         }
         .focusedSceneValue(\.appWorkspaceActions, AppWorkspaceActions(
-            showPersonalHeatmap: { appState.showPersonalHeatmap() },
-            showTrends: { appState.showTrends() },
-            showPersonalRecords: { appState.showPersonalRecords() },
-            showRouteGroups: { appState.showRouteGroups() },
-            showAllRuns: { appState.showWorkoutLibrary(restoreManualQuery: true) },
+            showPersonalHeatmap: { appState.navigation.showPersonalHeatmap() },
+            showTrends: { appState.navigation.showTrends() },
+            showPersonalRecords: { appState.navigation.showPersonalRecords() },
+            showRouteGroups: { appState.navigation.showRouteGroups() },
+            showAllRuns: { appState.navigation.showWorkoutLibrary(restoreManualQuery: true) },
             importFile: { appState.showImporter = true },
             importStravaArchive: { appState.showArchiveImporter = true },
             importAppleHealthExport: { appState.showAppleHealthImporter = true }
@@ -357,9 +364,9 @@ struct ContentView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .runPlayWorkspaceCommand)) { notification in
             guard let command = notification.object as? AppWorkspaceCommand else { return }
-            appState.handleWorkspaceCommand(command)
+            appState.navigation.handleWorkspaceCommand(command)
         }
-        .onChange(of: appState.sidebarSelection) { _, selection in
+        .onChange(of: appState.navigation.sidebarSelection) { _, selection in
             sidebarSelection = selection
         }
         .onChange(of: scenePhase) { _, phase in
@@ -389,16 +396,16 @@ struct ContentView: View {
         case .personalHeatmap:
             PersonalHeatmapView(appState: appState, viewModel: appState.personalHeatmap)
         case .trends:
-            TrendsView(appState: appState, viewModel: appState.trends)
+            TrendsView(appState: appState, viewModel: appState.trends, organization: appState.libraryOrganization)
         case .personalRecords:
-            PersonalRecordsView(appState: appState, viewModel: appState.personalRecords)
+            PersonalRecordsView(appState: appState, viewModel: appState.personalRecords, organization: appState.libraryOrganization)
         case .routeGroups:
             RoutesView(appState: appState, viewModel: appState.routeGroupsViewModel)
         case .workoutLibrary:
-            WorkoutLibraryView(appState: appState, viewModel: appState.workoutLibrary)
+            WorkoutLibraryView(appState: appState, viewModel: appState.workoutLibrary, organization: appState.libraryOrganization)
         case .comparison:
             if appState.selectedWorkout != nil {
-                CompareView(appState: appState)
+                CompareView(appState: appState, comparison: appState.comparisonViewModel)
             } else {
                 EmptyStateView(onImport: { appState.showImporter = true }, onArchiveImport: { appState.showArchiveImporter = true })
             }
@@ -409,18 +416,18 @@ struct ContentView: View {
                     .toolbar {
                         ToolbarItemGroup(placement: .primaryAction) {
                             if appState.isComparing {
-                                Button(action: { appState.clearComparison() }) {
+                                Button(action: { appState.comparisonViewModel.clearComparison() }) {
                                     Label("End Comparison", systemImage: "arrow.left.arrow.right")
                                 }
                                 .help("Exit comparison mode")
-                            } else if !appState.availableForComparison.isEmpty {
-                                Button(action: { appState.setComparison(appState.availableForComparison.first) }) {
+                            } else if !appState.comparisonViewModel.availableForComparison.isEmpty {
+                                Button(action: { appState.comparisonViewModel.setComparison(appState.comparisonViewModel.availableForComparison.first) }) {
                                     Label("Compare", systemImage: "arrow.left.arrow.right")
                                 }
                                 .help("Compare with another run")
                                 .accessibilityLabel("Compare runs")
                             } else if appState.workouts.count < 2 {
-                                Button(action: { appState.enterEmptyComparisonMode() }) {
+                                Button(action: { appState.comparisonViewModel.enterEmptyComparisonMode() }) {
                                     Label("Compare", systemImage: "arrow.left.arrow.right")
                                 }
                                 .help("Import another run to compare")
@@ -431,6 +438,7 @@ struct ContentView: View {
                                 workout: workout,
                                 segments: appState.detectedSegments,
                                 analysisContext: appState.cachedAnalysisContext(for: workout),
+                                announcementPolicy: appState.announcementPolicy,
                                 commandRelay: exportCommandRelay
                             )
                         }
@@ -460,7 +468,7 @@ struct ContentView: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("Deleting stored workout copy")
         case .scanningArchive(let filename):
-            if appState.appleHealthScan == nil {
+            if imports.appleHealthScan == nil {
                 ProgressView("Scanning \(filename)…")
                     .padding()
                     .accessibilityElement(children: .combine)

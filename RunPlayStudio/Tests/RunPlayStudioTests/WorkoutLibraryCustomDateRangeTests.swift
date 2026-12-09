@@ -393,7 +393,7 @@ final class WorkoutLibraryCustomDateRangeTests: XCTestCase {
 
     private func openCollection(
         start: Date,
-        in vm: WorkoutLibraryViewModel = WorkoutLibraryViewModel(calendar: WorkoutLibraryCustomDateRangeTests.utc)
+        in vm: WorkoutLibraryViewModel = WorkoutLibraryViewModel(calendar: WorkoutLibraryCustomDateRangeTests.utc, announcementPolicy: .silent())
     ) -> (WorkoutLibraryViewModel, WorkoutSmartCollection) {
         let collection = WorkoutSmartCollection(
             name: "Since 2022",
@@ -411,7 +411,7 @@ final class WorkoutLibraryCustomDateRangeTests: XCTestCase {
     }
 
     func testTheRowShowsOnlyWhileACustomRangeIsActive() {
-        let vm = WorkoutLibraryViewModel(calendar: utc)
+        let vm = WorkoutLibraryViewModel(calendar: utc, announcementPolicy: .silent())
         XCTAssertNil(vm.customDateRange)
 
         vm.dateFilter = .last90Days
@@ -480,7 +480,7 @@ final class WorkoutLibraryCustomDateRangeTests: XCTestCase {
 
     /// A view model whose remembered custom dates do not depend on today.
     private func makeViewModel() -> WorkoutLibraryViewModel {
-        let vm = WorkoutLibraryViewModel(calendar: utc)
+        let vm = WorkoutLibraryViewModel(calendar: utc, announcementPolicy: .silent())
         vm.customDateStart = day(2026, 1, 1)
         vm.customDateEnd = day(2026, 12, 31)
         return vm
@@ -549,7 +549,7 @@ final class WorkoutLibraryCustomDateRangeTests: XCTestCase {
     }
 
     func testOpeningACollectionThatStartsAfterTheRememberedEndKeepsTheDatesInOrder() {
-        let vm = WorkoutLibraryViewModel(calendar: utc)
+        let vm = WorkoutLibraryViewModel(calendar: utc, announcementPolicy: .silent())
         vm.customDateStart = day(2026, 1, 1)
         vm.customDateEnd = day(2026, 1, 31)
         let (_, collection) = openCollection(start: day(2026, 3, 1), in: vm)
@@ -564,7 +564,7 @@ final class WorkoutLibraryCustomDateRangeTests: XCTestCase {
     }
 
     func testRestoringAOneSidedManualRangeKeepsTheDatesInOrder() {
-        let vm = WorkoutLibraryViewModel(calendar: utc)
+        let vm = WorkoutLibraryViewModel(calendar: utc, announcementPolicy: .silent())
         vm.customDateStart = day(2026, 1, 1)
         vm.customDateEnd = day(2026, 1, 31)
 
@@ -582,7 +582,7 @@ final class WorkoutLibraryCustomDateRangeTests: XCTestCase {
     }
 
     func testATrendsPeriodShowsItsLastDayInTheToPicker() throws {
-        let vm = WorkoutLibraryViewModel(calendar: utc)
+        let vm = WorkoutLibraryViewModel(calendar: utc, announcementPolicy: .silent())
 
         vm.applyTrendsPeriodFilter(start: day(2026, 9, 1), end: day(2026, 10, 1))
 

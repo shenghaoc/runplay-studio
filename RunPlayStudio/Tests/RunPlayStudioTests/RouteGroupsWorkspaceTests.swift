@@ -10,28 +10,28 @@ final class RouteGroupsWorkspaceTests: XCTestCase {
     // MARK: - Navigation
 
     func testShowRouteGroupsSetsWorkspaceAndSidebarSelection() {
-        let appState = AppState(storeActor: nil, importService: nil)
-        appState.showRouteGroups()
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
+        appState.navigation.showRouteGroups()
 
         XCTAssertEqual(appState.workspaceMode, .routeGroups)
-        XCTAssertEqual(appState.sidebarSelection, .routeGroups)
-        appState.applySidebarSelection(.routeGroups)
+        XCTAssertEqual(appState.navigation.sidebarSelection, .routeGroups)
+        appState.navigation.applySidebarSelection(.routeGroups)
         XCTAssertEqual(appState.workspaceMode, .routeGroups)
     }
 
     func testSelectingWorkoutLeavesRoutesWorkspace() {
-        let appState = AppState(storeActor: nil, importService: nil)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let workout = RunWorkout(routePoints: [])
         appState.workouts = [workout]
-        appState.showRouteGroups()
+        appState.navigation.showRouteGroups()
         appState.selectWorkout(workout)
 
         XCTAssertEqual(appState.workspaceMode, .workout)
     }
 
     func testWorkspaceCommandOpensRoutes() {
-        let appState = AppState(storeActor: nil, importService: nil)
-        appState.handleWorkspaceCommand(.showRouteGroups)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
+        appState.navigation.handleWorkspaceCommand(.showRouteGroups)
         XCTAssertEqual(appState.workspaceMode, .routeGroups)
     }
 
@@ -48,14 +48,14 @@ final class RouteGroupsWorkspaceTests: XCTestCase {
     }
 
     func testApplySessionSnapshotRestoresRoutesWorkspace() {
-        let appState = AppState(storeActor: nil, importService: nil)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         appState.applySessionSnapshot(AppSessionSnapshot(destination: .routeGroups))
         XCTAssertEqual(appState.workspaceMode, .routeGroups)
     }
 
     func testMakeSessionSnapshotCapturesRoutesDestination() {
-        let appState = AppState(storeActor: nil, importService: nil)
-        appState.showRouteGroups()
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
+        appState.navigation.showRouteGroups()
         let snapshot = appState.makeSessionSnapshot()
         XCTAssertEqual(snapshot.destination, .routeGroups)
     }
@@ -132,17 +132,6 @@ final class RouteGroupsWorkspaceTests: XCTestCase {
         // cannot detect direction — the coarse ordered-sequence probe must.
         XCTAssertTrue(RouteGroupingMatcher.memberRunsOppositeDirection(member: reversed, representative: forward))
         XCTAssertFalse(RouteGroupingMatcher.memberRunsOppositeDirection(member: forward, representative: forward))
-    }
-
-    func testRepresentativeLoopClosureDrivesDefaultName() {
-        let loop = RouteGroupsWorkspaceFixtures.loopRepeat(sideMeters: 1_250, index: 0)
-        XCTAssertTrue(RouteGroupsViewModel.representativeClosesLoop(loop))
-        let date = RouteGroupsWorkspaceFixtures.epoch
-        let line = RouteGroupsWorkspaceFixtures.workout(
-            points: RouteGroupsWorkspaceFixtures.straightLine(distanceMeters: 2_000, date: date),
-            date: date
-        )
-        XCTAssertFalse(RouteGroupsViewModel.representativeClosesLoop(line))
     }
 
     // MARK: - Derived-name adoption (#134 part 1)
@@ -322,11 +311,11 @@ final class RouteGroupsWorkspaceTests: XCTestCase {
     /// left the picker at "Any Route" alone while the All Runs filter listed
     /// fifteen groups.
     func testAssignmentPassResultReachesTheHeatmapPicker() {
-        let appState = AppState(storeActor: nil, importService: nil)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let group = RouteGroupsWorkspaceFixtures.namingGroup(bearingDegrees: 45, totalDistanceMeters: 1_200)
         let workoutID = UUID()
 
-        appState.applyRouteGroupPassResult(
+        appState.routeGroupsViewModel.applyRouteGroupPassResult(
             groups: [group],
             assignments: [
                 WorkoutRouteGroupAssignment(workoutID: workoutID, groupID: group.id, algorithmVersion: 1)

@@ -36,7 +36,7 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
     }
 
     func testReplaceLibraryBuildsEntriesAndReadyState() async {
-        let vm = WorkoutLibraryViewModel()
+        let vm = WorkoutLibraryViewModel(announcementPolicy: .silent())
         let a = makeWorkout(name: "Alpha")
         let b = makeWorkout(name: "Bravo")
         vm.replaceLibrary(workouts: [a, b], favoriteIDs: [a.id])
@@ -55,7 +55,7 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
     }
 
     func testSearchUpdateFiltersResults() async {
-        let vm = WorkoutLibraryViewModel()
+        let vm = WorkoutLibraryViewModel(announcementPolicy: .silent())
         let a = makeWorkout(name: "Morning Park")
         let b = makeWorkout(name: "Track")
         vm.replaceLibrary(workouts: [a, b], favoriteIDs: [])
@@ -75,7 +75,7 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
     }
 
     func testEmptySearchState() async {
-        let vm = WorkoutLibraryViewModel()
+        let vm = WorkoutLibraryViewModel(announcementPolicy: .silent())
         let a = makeWorkout(name: "Only")
         vm.replaceLibrary(workouts: [a], favoriteIDs: [])
         for _ in 0..<50 {
@@ -97,14 +97,14 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
     }
 
     func testEmptyLibraryState() {
-        let vm = WorkoutLibraryViewModel()
+        let vm = WorkoutLibraryViewModel(announcementPolicy: .silent())
         vm.replaceLibrary(workouts: [], favoriteIDs: [])
         XCTAssertEqual(vm.loadState, .emptyLibrary)
         XCTAssertEqual(vm.totalCount, 0)
     }
 
     func testSmartCollectionManualQueryRestorationAndModified() async {
-        let vm = WorkoutLibraryViewModel()
+        let vm = WorkoutLibraryViewModel(announcementPolicy: .silent())
         let a = makeWorkout(name: "Race Day")
         let b = makeWorkout(name: "Easy Jog")
         let tag = WorkoutTag(name: "Race", color: .red)
@@ -175,7 +175,7 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
     }
 
     func testSavedCollectionPreservesOneSidedCustomDateBounds() async {
-        let vm = WorkoutLibraryViewModel()
+        let vm = WorkoutLibraryViewModel(announcementPolicy: .silent())
         let workout = makeWorkout(name: "Recent")
         let start = Date(timeIntervalSince1970: 1_650_000_000)
         let collection = WorkoutSmartCollection(
@@ -203,7 +203,7 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
     }
 
     func testRenameWhileModifiedKeepsWorkingQueryAndModifiedFlag() async {
-        let vm = WorkoutLibraryViewModel()
+        let vm = WorkoutLibraryViewModel(announcementPolicy: .silent())
         let a = makeWorkout(name: "Race Day")
         let tag = WorkoutTag(name: "Race", color: .red)
         let collection = WorkoutSmartCollection(
@@ -256,7 +256,7 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
     }
 
     func testBulkTagChangeTriggersSingleReadyState() async {
-        let vm = WorkoutLibraryViewModel()
+        let vm = WorkoutLibraryViewModel(announcementPolicy: .silent())
         let a = makeWorkout(name: "A")
         let b = makeWorkout(name: "B")
         let tag = WorkoutTag(name: "Easy", color: .green)
@@ -283,7 +283,7 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
     }
 
     func testTableSelectionIsSetAndRepairedOnFilter() async {
-        let vm = WorkoutLibraryViewModel()
+        let vm = WorkoutLibraryViewModel(announcementPolicy: .silent())
         let a = makeWorkout(name: "Alpha")
         let b = makeWorkout(name: "Bravo")
         vm.replaceLibrary(workouts: [a, b], favoriteIDs: [])
@@ -301,7 +301,7 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
     }
 
     func testTagRenameUpdatesSearchDocument() async {
-        let vm = WorkoutLibraryViewModel()
+        let vm = WorkoutLibraryViewModel(announcementPolicy: .silent())
         let a = makeWorkout(name: "Morning")
         let tag = WorkoutTag(name: "Race", color: .red)
         vm.replaceLibrary(
@@ -382,7 +382,7 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
             )
         }
 
-        let vm = WorkoutLibraryViewModel(queryService: service)
+        let vm = WorkoutLibraryViewModel(queryService: service, announcementPolicy: .silent())
         let a = makeWorkout(name: "A")
         let b = makeWorkout(name: "B")
         vm.replaceLibrary(workouts: [a], favoriteIDs: [])
@@ -400,7 +400,7 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
     }
 
     func testFavoriteUpdateReindexes() async {
-        let vm = WorkoutLibraryViewModel()
+        let vm = WorkoutLibraryViewModel(announcementPolicy: .silent())
         let a = makeWorkout(name: "A")
         vm.replaceLibrary(workouts: [a], favoriteIDs: [])
         for _ in 0..<50 {
@@ -424,7 +424,7 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
     }
 
     func testShowAllFavoritesClearsPriorSearchAndFilters() async {
-        let vm = WorkoutLibraryViewModel()
+        let vm = WorkoutLibraryViewModel(announcementPolicy: .silent())
         let favorite = makeWorkout(name: "Favourite")
         let other = makeWorkout(name: "Other")
         vm.replaceLibrary(workouts: [favorite, other], favoriteIDs: [favorite.id])
@@ -454,7 +454,7 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
     }
 
     func testMetadataRenameInvalidatesSearchDocument() async {
-        let vm = WorkoutLibraryViewModel()
+        let vm = WorkoutLibraryViewModel(announcementPolicy: .silent())
         let a = makeWorkout(name: "Original")
         vm.replaceLibrary(workouts: [a], favoriteIDs: [])
         for _ in 0..<50 {
@@ -475,7 +475,7 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
     }
 
     func testDeletionRemovesEntry() async {
-        let vm = WorkoutLibraryViewModel()
+        let vm = WorkoutLibraryViewModel(announcementPolicy: .silent())
         let a = makeWorkout(name: "A")
         let b = makeWorkout(name: "B")
         vm.replaceLibrary(workouts: [a, b], favoriteIDs: [a.id])

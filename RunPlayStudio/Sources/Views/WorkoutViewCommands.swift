@@ -125,8 +125,8 @@ struct WorkoutViewCommands: Commands {
             .disabled(isSheetBlocking)
 
             // Settings is the standard ⌘, scene; the menu item routes there
-            // without a second shortcut (reserved, see
-            // CommandRegistry.reservedSystemShortcuts).
+            // without a second shortcut (reserved, see the reserved system
+            // shortcuts note in CommandRegistry).
             Button(CommandRegistry.definition(for: .watchFoldersSettings).menuTitle) {
                 Self.openWatchFolderSettings(selection: $settingsTab) { openSettings() }
             }

@@ -9,6 +9,8 @@ struct ExportView: View {
     let workout: RunWorkout
     let segments: [SegmentHighlight]
     let analysisContext: WorkoutAnalysisContext?
+    /// The app's announcement policy; export outcomes are spoken through it.
+    let announcementPolicy: AccessibilityAnnouncementPolicy
     /// Delivers File → Export menu-bar requests; nil keeps the toolbar menu only.
     var commandRelay: ExportCommandRelay? = nil
 
@@ -21,7 +23,6 @@ struct ExportView: View {
     @State private var showingSuccess = false
     @State private var pngViewModel: PNGSummaryExportViewModel?
     @State private var videoViewModel: WorkoutVideoExportViewModel?
-    @State private var announcementPolicy = AccessibilityAnnouncementPolicy()
     @State private var videoEligibility: VideoEligibilitySnapshot?
 
     private let exportService = ExportService()
@@ -191,7 +192,8 @@ struct ExportView: View {
         pngViewModel = PNGSummaryExportViewModel(
             workout: workout,
             segments: segments,
-            initialConfiguration: configuration
+            initialConfiguration: configuration,
+            announcementPolicy: announcementPolicy
         )
     }
 
@@ -207,7 +209,8 @@ struct ExportView: View {
         videoViewModel = WorkoutVideoExportViewModel(
             workout: workout,
             initialConfiguration: configuration,
-            analysisContext: analysisContext
+            analysisContext: analysisContext,
+            announcementPolicy: announcementPolicy
         )
     }
 

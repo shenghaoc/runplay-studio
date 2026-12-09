@@ -16,14 +16,7 @@ struct AppleHealthScan {
 /// Nothing here adds a second way for a workout to reach the library, and
 /// cancellation is cooperative — the sheet asks, the service stops between
 /// candidates, and a pass that does not commit is rolled back.
-extension AppState {
-
-    /// The importer for the configured reader, or nil when the sheet is
-    /// unavailable. The service is stateless beyond the reader it borrows, so it
-    /// is derived per pass rather than stored a second time.
-    var appleHealthImportService: AppleHealthImportService? {
-        appleHealthArchiveService.map(AppleHealthImportService.init(archiveService:))
-    }
+extension WorkoutImportModel {
 
     /// The runs the library actually holds.
     ///
@@ -31,7 +24,9 @@ extension AppState {
     /// demos are in `workouts` but not in the library, so they must neither flag
     /// a Health run as already imported nor make its import skip it.
     private var storedWorkouts: [RunWorkout] {
-        workouts.filter { libraryWorkoutIDs.contains($0.id) }
+        guard let host else { return [] }
+        let libraryWorkoutIDs = host.libraryWorkoutIDs
+        return host.workouts.filter { libraryWorkoutIDs.contains($0.id) }
     }
 
     /// Begin scanning a user-selected Apple Health `export.zip`.
@@ -43,15 +38,14 @@ extension AppState {
         // Mutual exclusion with the other batch sheets and with single-file
         // import: they all take the library's batch lock, and two reviews at
         // once would let a user commit one while cancelling the other.
-        guard operationState == .idle,
+        guard host?.operationState == .idle,
               appleHealthScan == nil,
               appleHealthSession == nil,
               archiveSession == nil,
               fitSessionImportSession == nil
         else { return }
-        guard let scanService = appleHealthArchiveService, storeActor != nil else {
-            errorMessage = studioLocalized("Apple Health import is unavailable in this session.")
-            showingError = true
+        guard let scanService = appleHealthScanner, storeActor != nil else {
+            host?.presentError(studioLocalized("Apple Health import is unavailable in this session."))
             return
         }
 
@@ -59,7 +53,7 @@ extension AppState {
         let scan = AppleHealthScan(filename: url.lastPathComponent)
         let existingRuns = AppleHealthLibraryRunWindow.windows(for: storedWorkouts)
         appleHealthScan = scan
-        operationState = .scanningArchive(filename: scan.filename)
+        host?.operationState = .scanningArchive(filename: scan.filename)
 
         appleHealthTask = Task { [weak self] in
             var accessTransferredToReview = false
@@ -93,7 +87,7 @@ extension AppState {
         if appleHealthScan?.id == scanID {
             appleHealthScan = nil
             appleHealthTask = nil
-            operationState = .idle
+            host?.operationState = .idle
         }
     }
 
@@ -102,8 +96,7 @@ extension AppState {
         guard !Task.isCancelled,
               appleHealthScan?.id == scanID
         else { return }
-        errorMessage = error.localizedDescription
-        showingError = true
+        host?.presentError(error.localizedDescription)
         announcementPolicy.handle(.importFailed(message: error.localizedDescription))
     }
 
@@ -127,7 +120,7 @@ extension AppState {
     /// Import the candidates currently checked in the review sheet.
     func confirmAppleHealthImport() {
         guard let session = appleHealthSession,
-              let importService = appleHealthImportService,
+              let importService = appleHealthImporter,
               let storeActor,
               session.phase == .reviewing,
               !session.selectedIDs.isEmpty
@@ -141,7 +134,7 @@ extension AppState {
         let completedName = session.archiveName
         let existing = storedWorkouts
 
-        operationState = .importingArchive
+        host?.operationState = .importingArchive
         session.phase = .importing
         session.progress = AppleHealthImportProgress(phase: .importing, totalCount: selection.count)
 
@@ -236,7 +229,7 @@ extension AppState {
             appleHealthScan = nil
             appleHealthTask?.cancel()
             appleHealthTask = nil
-            operationState = .idle
+            host?.operationState = .idle
             announcementPolicy.handle(.importCancelled)
             return
         }
@@ -256,18 +249,18 @@ extension AppState {
     /// Dismiss the Apple Health sheet after a completed report.
     func dismissAppleHealthSession() {
         appleHealthSession = nil
-        operationState = .idle
+        host?.operationState = .idle
     }
 
     /// Open the most recently imported workout from the Apple Health report.
     func viewMostRecentAppleHealthImportedRun() {
         guard let report = appleHealthSession?.report,
               let id = report.selectedWorkoutID,
-              let workout = workouts.first(where: { $0.id == id }) else {
+              let workout = host?.workout(id: id) else {
             dismissAppleHealthSession()
             return
         }
         dismissAppleHealthSession()
-        selectWorkout(workout, persistSelection: true)
+        host?.selectWorkout(workout, persistSelection: true)
     }
 }

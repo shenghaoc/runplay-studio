@@ -78,7 +78,7 @@ final class TrainingLoadTrendsTests: XCTestCase {
     }
 
     private func makeViewModel() -> TrendsViewModel {
-        let viewModel = TrendsViewModel(timeZone: utc)
+        let viewModel = TrendsViewModel(timeZone: utc, announcementPolicy: .silent())
         viewModel.range = .allTime
         return viewModel
     }
@@ -283,11 +283,11 @@ final class TrainingLoadTrendsTests: XCTestCase {
             selectedWorkoutID: pending.id
         ))
 
-        let appState = AppState(storeActor: storeActor)
+        let appState = AppState(storeActor: storeActor, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         appState.workouts = [pending]
         appState.hasPersistedLibrary = true
 
-        appState.showTrends()
+        appState.navigation.showTrends()
 
         // The pass is async; poll for the snapshot to appear in memory.
         let deadline = Date().addingTimeInterval(5)
@@ -327,7 +327,7 @@ final class TrainingLoadTrendsTests: XCTestCase {
             selectedWorkoutID: pending.id
         ))
 
-        let appState = AppState(storeActor: storeActor)
+        let appState = AppState(storeActor: storeActor, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         appState.workouts = [pending]
         appState.hasPersistedLibrary = true
 

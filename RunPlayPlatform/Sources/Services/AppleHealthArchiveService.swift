@@ -294,6 +294,18 @@ public struct AppleHealthArchiveScanResult: Sendable {
 
 // MARK: - Service
 
+/// Reads an Apple Health export far enough to offer its workouts for review:
+/// the one archive operation the app calls directly.
+public protocol AppleHealthArchiveScanning: Sendable {
+    /// Scan the archive and build candidates. A cancellation throws
+    /// `CancellationError` and returns nothing.
+    func scan(
+        archiveAt archiveURL: URL,
+        existingLibraryRuns: [AppleHealthLibraryRunWindow],
+        isCancelled: @Sendable () -> Bool
+    ) async throws -> AppleHealthArchiveScanResult
+}
+
 /// Reads an Apple Health `export.zip` into a scan and its candidates.
 ///
 /// This is the only type that opens the ZIP. `RunPlayCore` handles XML supplied
@@ -314,7 +326,7 @@ public struct AppleHealthArchiveScanResult: Sendable {
 /// thrown error, cancellation, and a ceiling refusal alike. A crash can outlive a
 /// `defer`, so each import first sweeps any stale extraction file a previous run
 /// left behind.
-public actor AppleHealthArchiveService {
+public actor AppleHealthArchiveService: AppleHealthArchiveScanning {
 
     /// Finite limits for untrusted archives.
     public let policy: WorkoutArchiveSecurityPolicy

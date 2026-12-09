@@ -167,11 +167,6 @@ class ReplayController: ObservableObject {
         engine.currentRoutePoint
     }
 
-    /// Get the current scene point index.
-    var currentSceneIndex: Int {
-        engine.currentSceneIndex
-    }
-
     var canStepBackward: Bool { engine.canStepBackward }
     var canStepForward: Bool { engine.canStepForward }
     var hasPlayableTimeline: Bool {

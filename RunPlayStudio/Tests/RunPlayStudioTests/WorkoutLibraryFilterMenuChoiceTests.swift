@@ -122,7 +122,7 @@ final class WorkoutLibraryFilterMenuChoiceTests: XCTestCase {
                 filter: WorkoutLibraryFilter(date: .custom(start: savedStart, end: nil))
             )
         )
-        let vm = WorkoutLibraryViewModel()
+        let vm = WorkoutLibraryViewModel(announcementPolicy: .silent())
         vm.replaceLibrary(
             workouts: [],
             favoriteIDs: [],

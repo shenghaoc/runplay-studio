@@ -30,12 +30,12 @@ final class PersonalHeatmapNavigationTests: XCTestCase {
     }
 
     func testEnteringHeatmapSetsWorkspaceMode() {
-        let appState = AppState(storeActor: nil, importService: nil)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let w = makeWorkout(name: "A")
         appState.workouts = [w]
         appState.selectWorkout(w)
 
-        appState.showPersonalHeatmap()
+        appState.navigation.showPersonalHeatmap()
 
         XCTAssertEqual(appState.workspaceMode, .personalHeatmap)
         XCTAssertFalse(appState.isComparing)
@@ -43,12 +43,12 @@ final class PersonalHeatmapNavigationTests: XCTestCase {
     }
 
     func testSelectingWorkoutExitsHeatmap() {
-        let appState = AppState(storeActor: nil, importService: nil)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let a = makeWorkout(name: "A")
         let b = makeWorkout(name: "B")
         appState.workouts = [a, b]
         appState.selectWorkout(a)
-        appState.showPersonalHeatmap()
+        appState.navigation.showPersonalHeatmap()
         XCTAssertEqual(appState.workspaceMode, .personalHeatmap)
 
         appState.selectWorkout(b)
@@ -58,14 +58,14 @@ final class PersonalHeatmapNavigationTests: XCTestCase {
     }
 
     func testEnteringComparisonExitsHeatmap() {
-        let appState = AppState(storeActor: nil, importService: nil)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let a = makeWorkout(name: "A")
         let b = makeWorkout(name: "B")
         appState.workouts = [a, b]
         appState.selectWorkout(a)
-        appState.showPersonalHeatmap()
+        appState.navigation.showPersonalHeatmap()
 
-        appState.setComparison(b)
+        appState.comparisonViewModel.setComparison(b)
 
         XCTAssertEqual(appState.workspaceMode, .comparison)
         XCTAssertTrue(appState.isComparing)
@@ -73,14 +73,14 @@ final class PersonalHeatmapNavigationTests: XCTestCase {
     }
 
     func testLeavingComparisonReturnsToWorkout() {
-        let appState = AppState(storeActor: nil, importService: nil)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let a = makeWorkout(name: "A")
         let b = makeWorkout(name: "B")
         appState.workouts = [a, b]
         appState.selectWorkout(a)
-        appState.setComparison(b)
+        appState.comparisonViewModel.setComparison(b)
 
-        appState.clearComparison()
+        appState.comparisonViewModel.clearComparison()
 
         XCTAssertEqual(appState.workspaceMode, .workout)
         XCTAssertFalse(appState.isComparing)
@@ -88,38 +88,38 @@ final class PersonalHeatmapNavigationTests: XCTestCase {
     }
 
     func testNoInvalidWorkspaceCombinations() {
-        let appState = AppState(storeActor: nil, importService: nil)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let a = makeWorkout(name: "A")
         let b = makeWorkout(name: "B")
         appState.workouts = [a, b]
         appState.selectWorkout(a)
-        appState.setComparison(b)
+        appState.comparisonViewModel.setComparison(b)
         XCTAssertTrue(appState.isComparing)
 
-        appState.showPersonalHeatmap()
+        appState.navigation.showPersonalHeatmap()
         XCTAssertEqual(appState.workspaceMode, .personalHeatmap)
         XCTAssertFalse(appState.isComparing)
-        XCTAssertNil(appState.comparisonWorkout)
+        XCTAssertNil(appState.comparisonViewModel.comparisonWorkout)
     }
 
     func testSelectedWorkoutRemainsWhileHeatmapVisible() {
-        let appState = AppState(storeActor: nil, importService: nil)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let a = makeWorkout(name: "A")
         appState.workouts = [a]
         appState.selectWorkout(a)
-        appState.showPersonalHeatmap()
+        appState.navigation.showPersonalHeatmap()
 
         XCTAssertEqual(appState.selectedWorkout?.id, a.id)
         XCTAssertEqual(appState.workspaceMode, .personalHeatmap)
     }
 
     func testDeletionWhileHeatmapVisibleStaysOnHeatmap() async {
-        let appState = AppState(storeActor: nil, importService: nil)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let a = makeWorkout(name: "A")
         let b = makeWorkout(name: "B")
         appState.workouts = [a, b]
         appState.selectWorkout(a)
-        appState.showPersonalHeatmap()
+        appState.navigation.showPersonalHeatmap()
 
         await appState.deleteWorkout(a)
 
@@ -128,67 +128,55 @@ final class PersonalHeatmapNavigationTests: XCTestCase {
         XCTAssertEqual(appState.selectedWorkout?.id, b.id)
     }
 
-    func testShowWorkoutWorkspaceLeavesHeatmap() {
-        let appState = AppState(storeActor: nil, importService: nil)
-        let a = makeWorkout(name: "A")
-        appState.workouts = [a]
-        appState.selectWorkout(a)
-        appState.showPersonalHeatmap()
-
-        appState.showWorkoutWorkspace()
-
-        XCTAssertEqual(appState.workspaceMode, .workout)
-    }
-
     func testHeatmapAndComparisonAreMutuallyExclusiveViaEmptyComparison() {
-        let appState = AppState(storeActor: nil, importService: nil)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let a = makeWorkout(name: "A")
         appState.workouts = [a]
         appState.selectWorkout(a)
-        appState.showPersonalHeatmap()
+        appState.navigation.showPersonalHeatmap()
 
-        appState.enterEmptyComparisonMode()
+        appState.comparisonViewModel.enterEmptyComparisonMode()
 
         XCTAssertEqual(appState.workspaceMode, .comparison)
         XCTAssertTrue(appState.isComparing)
     }
 
     func testSidebarSelectionReflectsHeatmapWorkspace() {
-        let appState = AppState(storeActor: nil, importService: nil)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let a = makeWorkout(name: "A")
         appState.workouts = [a]
         appState.selectWorkout(a)
-        XCTAssertEqual(appState.sidebarSelection, .workout(a.id))
+        XCTAssertEqual(appState.navigation.sidebarSelection, .workout(a.id))
 
-        appState.showPersonalHeatmap()
-        XCTAssertEqual(appState.sidebarSelection, .personalHeatmap)
+        appState.navigation.showPersonalHeatmap()
+        XCTAssertEqual(appState.navigation.sidebarSelection, .personalHeatmap)
 
-        appState.applySidebarSelection(.workout(a.id))
+        appState.navigation.applySidebarSelection(.workout(a.id))
         XCTAssertEqual(appState.workspaceMode, .workout)
         XCTAssertEqual(appState.selectedWorkout?.id, a.id)
-        XCTAssertEqual(appState.sidebarSelection, .workout(a.id))
+        XCTAssertEqual(appState.navigation.sidebarSelection, .workout(a.id))
     }
 
     func testApplySidebarSelectionOpensHeatmapWithoutClearingSelectedWorkout() {
-        let appState = AppState(storeActor: nil, importService: nil)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let a = makeWorkout(name: "A")
         appState.workouts = [a]
         appState.selectWorkout(a)
 
-        appState.applySidebarSelection(.personalHeatmap)
+        appState.navigation.applySidebarSelection(.personalHeatmap)
 
         XCTAssertEqual(appState.workspaceMode, .personalHeatmap)
         XCTAssertEqual(appState.selectedWorkout?.id, a.id)
-        XCTAssertEqual(appState.sidebarSelection, .personalHeatmap)
+        XCTAssertEqual(appState.navigation.sidebarSelection, .personalHeatmap)
     }
 
     func testWorkspaceMenuCommandOpensHeatmapWithoutClearingSelectedWorkout() {
-        let appState = AppState(storeActor: nil, importService: nil)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let a = makeWorkout(name: "A")
         appState.workouts = [a]
         appState.selectWorkout(a)
 
-        appState.handleWorkspaceCommand(.showPersonalHeatmap)
+        appState.navigation.handleWorkspaceCommand(.showPersonalHeatmap)
 
         XCTAssertEqual(appState.workspaceMode, .personalHeatmap)
         XCTAssertEqual(appState.selectedWorkout?.id, a.id)

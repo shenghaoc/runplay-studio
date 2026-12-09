@@ -6,6 +6,7 @@ import RunPlayCore
 struct WorkoutLibraryView: View {
     @ObservedObject var appState: AppState
     @ObservedObject var viewModel: WorkoutLibraryViewModel
+    @ObservedObject var organization: LibraryOrganizationModel
 
     @State private var workoutToDelete: RunWorkout?
     @State private var metadataEditorWorkout: RunWorkout?
@@ -51,7 +52,7 @@ struct WorkoutLibraryView: View {
             canEditTags: { !persistedSelection.isEmpty },
             editTags: {
                 guard !persistedSelection.isEmpty else { return }
-                appState.organizationEditError = nil
+                organization.organizationEditError = nil
                 tagEditorWorkoutIDs = persistedSelection
             }
         )
@@ -100,7 +101,7 @@ struct WorkoutLibraryView: View {
                 onCancel: { metadataEditorWorkout = nil },
                 onSave: { name, notes in
                     Task {
-                        let ok = await appState.updateWorkoutMetadata(
+                        let ok = await organization.updateWorkoutMetadata(
                             workoutID: workout.id,
                             name: name,
                             notes: notes
@@ -111,8 +112,8 @@ struct WorkoutLibraryView: View {
                     }
                 },
                 errorMessage: Binding(
-                    get: { appState.metadataEditError },
-                    set: { appState.metadataEditError = $0 }
+                    get: { organization.metadataEditError },
+                    set: { organization.metadataEditError = $0 }
                 )
             )
         }
@@ -124,26 +125,26 @@ struct WorkoutLibraryView: View {
         }
         .sheet(isPresented: $showManageTags) {
             ManageTagsSheet(
-                tags: appState.tags,
+                tags: organization.tags,
                 assignmentCounts: assignmentCounts,
                 onClose: { showManageTags = false },
                 onCreate: { name, color in
-                    let tag = await appState.createTag(name: name, color: color)
+                    let tag = await organization.createTag(name: name, color: color)
                     return tag != nil
                 },
                 onUpdate: { id, name, color in
-                    let tag = await appState.updateTag(id: id, name: name, color: color)
+                    let tag = await organization.updateTag(id: id, name: name, color: color)
                     return tag != nil
                 },
                 onDelete: { id in
-                    await appState.deleteTag(id: id)
+                    await organization.deleteTag(id: id)
                 },
                 onReorder: { ids in
-                    await appState.reorderTags(ids)
+                    await organization.reorderTags(ids)
                 },
                 errorMessage: Binding(
-                    get: { appState.organizationEditError },
-                    set: { appState.organizationEditError = $0 }
+                    get: { organization.organizationEditError },
+                    set: { organization.organizationEditError = $0 }
                 )
             )
         }
@@ -159,8 +160,8 @@ struct WorkoutLibraryView: View {
                 onCancel: { showSaveCollection = false },
                 onSave: { name in
                     Task {
-                        appState.organizationEditError = nil
-                        let created = await appState.createSmartCollection(
+                        organization.organizationEditError = nil
+                        let created = await organization.createSmartCollection(
                             name: name,
                             query: viewModel.currentSavedQuery()
                         )
@@ -170,24 +171,24 @@ struct WorkoutLibraryView: View {
                     }
                 },
                 errorMessage: Binding(
-                    get: { appState.organizationEditError },
-                    set: { appState.organizationEditError = $0 }
+                    get: { organization.organizationEditError },
+                    set: { organization.organizationEditError = $0 }
                 )
             )
         }
         .sheet(isPresented: $appState.showSmartCollectionsManager) {
             ManageSmartCollectionsSheet(
-                collections: appState.smartCollections,
+                collections: organization.smartCollections,
                 tagsByID: viewModel.tagsByID,
                 onClose: { appState.showSmartCollectionsManager = false },
                 onOpen: { id in
-                    appState.showSmartCollection(id: id)
+                    appState.navigation.showSmartCollection(id: id)
                 },
                 onRename: { id, name in
-                    guard let existing = appState.smartCollections.first(where: { $0.id == id }) else {
+                    guard let existing = organization.smartCollections.first(where: { $0.id == id }) else {
                         return false
                     }
-                    let updated = await appState.updateSmartCollection(
+                    let updated = await organization.updateSmartCollection(
                         id: id,
                         name: name,
                         query: existing.query
@@ -195,14 +196,14 @@ struct WorkoutLibraryView: View {
                     return updated != nil
                 },
                 onDelete: { id in
-                    await appState.deleteSmartCollection(id: id)
+                    await organization.deleteSmartCollection(id: id)
                 },
                 onReorder: { ids in
-                    await appState.reorderSmartCollections(ids)
+                    await organization.reorderSmartCollections(ids)
                 },
                 errorMessage: Binding(
-                    get: { appState.organizationEditError },
-                    set: { appState.organizationEditError = $0 }
+                    get: { organization.organizationEditError },
+                    set: { organization.organizationEditError = $0 }
                 )
             )
         }
@@ -215,9 +216,9 @@ struct WorkoutLibraryView: View {
                 guard let collection = collectionToDelete else { return }
                 collectionToDelete = nil
                 Task { @MainActor in
-                    let succeeded = await appState.deleteSmartCollection(id: collection.id)
+                    let succeeded = await organization.deleteSmartCollection(id: collection.id)
                     if !succeeded {
-                        collectionDeleteError = appState.organizationEditError
+                        collectionDeleteError = organization.organizationEditError
                             ?? studioLocalized("The smart collection could not be deleted.")
                     }
                 }
@@ -295,7 +296,7 @@ struct WorkoutLibraryView: View {
                 .help("Restore the saved collection query")
                 .accessibilityLabel("Restore the saved collection query")
                 Button("Update Collection") {
-                    Task { _ = await appState.updateActiveSmartCollectionFromCurrentQuery() }
+                    Task { _ = await organization.updateActiveSmartCollectionFromCurrentQuery() }
                 }
                 .help("Save the current search and filters to this collection")
                 .accessibilityLabel("Save the current search and filters to this collection")
@@ -358,18 +359,18 @@ struct WorkoutLibraryView: View {
 
                 Spacer()
 
-                if appState.canManageOrganization {
+                if organization.canManageOrganization {
                     Menu {
                         Button("Save as Smart Collection…") {
-                            appState.organizationEditError = nil
+                            organization.organizationEditError = nil
                             showSaveCollection = true
                         }
                         Button("Manage Tags…") {
-                            appState.organizationEditError = nil
+                            organization.organizationEditError = nil
                             showManageTags = true
                         }
                         Button("Manage Smart Collections…") {
-                            appState.organizationEditError = nil
+                            organization.organizationEditError = nil
                             appState.showSmartCollectionsManager = true
                         }
                     } label: {
@@ -590,19 +591,19 @@ struct WorkoutLibraryView: View {
             // submenus below mark the selection.
             Toggle("Any Tags", isOn: tagMenuCheck(.anyTags))
             Toggle("Untagged Only", isOn: tagMenuCheck(.untaggedOnly))
-            if !appState.tags.isEmpty {
+            if !organization.tags.isEmpty {
                 Divider()
                 // Toggles, not Buttons with a checkmark image: a macOS menu
                 // flattens an HStack label to its first Text and drops the
                 // image, but draws a Toggle row's check mark itself and
                 // exposes it as the item's AX mark character.
                 Menu("Match Any Selected") {
-                    ForEach(appState.tags) { tag in
+                    ForEach(organization.tags) { tag in
                         Toggle(tag.name, isOn: tagMenuCheck(tag, match: .any))
                     }
                 }
                 Menu("Match All Selected") {
-                    ForEach(appState.tags) { tag in
+                    ForEach(organization.tags) { tag in
                         Toggle(tag.name, isOn: tagMenuCheck(tag, match: .all))
                     }
                 }
@@ -809,21 +810,21 @@ struct WorkoutLibraryView: View {
         let persisted = ids.intersection(appState.libraryWorkoutIDs)
         if ids.count == 1, let id = ids.first,
            let entry = viewModel.entry(for: id),
-           let workout = appState.workouts.first(where: { $0.id == id }) {
-            Button("Open") { appState.openWorkoutFromLibrary(workout) }
+           let workout = appState.workout(id: id) {
+            Button("Open") { appState.navigation.openWorkoutFromLibrary(workout) }
             Divider()
-            if appState.canFavorite(workout) {
+            if organization.canFavorite(workout) {
                 Button(entry.isFavorite ? "Unfavourite" : "Favourite") {
-                    Task { await appState.setFavorite(!entry.isFavorite, workoutID: id) }
+                    Task { await organization.setFavorite(!entry.isFavorite, workoutID: id) }
                 }
             } else {
                 Button("Favourite") {}
                     .disabled(true)
                     .help("Favourites apply to imported library workouts, not bundled demos.")
             }
-            if appState.canEditLibraryMetadata(workout) {
+            if organization.canEditLibraryMetadata(workout) {
                 Button("Edit Details…") {
-                    appState.metadataEditError = nil
+                    organization.metadataEditError = nil
                     metadataEditorWorkout = workout
                 }
             } else {
@@ -831,9 +832,9 @@ struct WorkoutLibraryView: View {
                     .disabled(true)
                     .help("Details can only be edited for imported library workouts.")
             }
-            if appState.canTag(workout) {
+            if organization.canTag(workout) {
                 Button("Edit Tags…") {
-                    appState.organizationEditError = nil
+                    organization.organizationEditError = nil
                     tagEditorWorkoutIDs = [id]
                 }
             } else {
@@ -847,7 +848,7 @@ struct WorkoutLibraryView: View {
             }
         } else if persisted.count > 1 {
             Button("Edit Tags for \(persisted.count) Runs…") {
-                appState.organizationEditError = nil
+                organization.organizationEditError = nil
                 tagEditorWorkoutIDs = persisted
             }
         }
@@ -926,15 +927,15 @@ struct WorkoutLibraryView: View {
         } primaryAction: { ids in
             // Double-click opens the clicked workout even if multi-selected.
             if let id = ids.first,
-               let workout = appState.workouts.first(where: { $0.id == id }) {
-                appState.openWorkoutFromLibrary(workout)
+               let workout = appState.workout(id: id) {
+                appState.navigation.openWorkoutFromLibrary(workout)
             }
         }
         .onDeleteCommand {
             // Delete only when exactly one row is selected.
             guard viewModel.tableSelection.count == 1,
                   let id = viewModel.tableSelection.first,
-                  let workout = appState.workouts.first(where: { $0.id == id }) else {
+                  let workout = appState.workout(id: id) else {
                 return
             }
             workoutToDelete = workout
@@ -954,10 +955,10 @@ struct WorkoutLibraryView: View {
     private func openSelectedWorkout() {
         guard viewModel.tableSelection.count == 1,
               let id = viewModel.tableSelection.first,
-              let workout = appState.workouts.first(where: { $0.id == id }) else {
+              let workout = appState.workout(id: id) else {
             return
         }
-        appState.openWorkoutFromLibrary(workout)
+        appState.navigation.openWorkoutFromLibrary(workout)
     }
 
     // MARK: - Tag editor sheets
@@ -967,13 +968,13 @@ struct WorkoutLibraryView: View {
         if let ids = tagEditorWorkoutIDs {
             if ids.count == 1, let id = ids.first {
                 WorkoutTagEditorSheet(
-                    availableTags: appState.tags,
+                    availableTags: organization.tags,
                     initialSelected: viewModel.entry(for: id)?.tagIDs ?? [],
                     title: studioLocalized("Edit Tags"),
                     onCancel: { tagEditorWorkoutIDs = nil },
                     onSave: { selected in
                         Task {
-                            let ok = await appState.setTags(selected, forWorkoutID: id)
+                            let ok = await organization.setTags(selected, forWorkoutID: id)
                             if ok { tagEditorWorkoutIDs = nil }
                         }
                     },
@@ -992,20 +993,20 @@ struct WorkoutLibraryView: View {
                         showManageTags = true
                     },
                     errorMessage: Binding(
-                        get: { appState.organizationEditError },
-                        set: { appState.organizationEditError = $0 }
+                        get: { organization.organizationEditError },
+                        set: { organization.organizationEditError = $0 }
                     )
                 )
             } else {
                 let states = bulkStates(for: ids)
                 BulkWorkoutTagEditorSheet(
-                    availableTags: appState.tags,
+                    availableTags: organization.tags,
                     workoutCount: ids.count,
                     initialStates: states,
                     onCancel: { tagEditorWorkoutIDs = nil },
                     onSave: { add, remove in
                         Task {
-                            let ok = await appState.updateTags(
+                            let ok = await organization.updateTags(
                                 workoutIDs: ids,
                                 addTagIDs: add,
                                 removeTagIDs: remove
@@ -1014,8 +1015,8 @@ struct WorkoutLibraryView: View {
                         }
                     },
                     errorMessage: Binding(
-                        get: { appState.organizationEditError },
-                        set: { appState.organizationEditError = $0 }
+                        get: { organization.organizationEditError },
+                        set: { organization.organizationEditError = $0 }
                     )
                 )
             }
@@ -1024,7 +1025,7 @@ struct WorkoutLibraryView: View {
 
     private func bulkStates(for workoutIDs: Set<UUID>) -> [UUID: BulkTagState] {
         var result: [UUID: BulkTagState] = [:]
-        for tag in appState.tags {
+        for tag in organization.tags {
             var applied = 0
             for id in workoutIDs {
                 if viewModel.entry(for: id)?.tagIDs.contains(tag.id) == true {
@@ -1053,7 +1054,7 @@ struct WorkoutLibraryView: View {
                     Text(color.displayName).tag(color)
                 }
             }
-            if let error = appState.organizationEditError {
+            if let error = organization.organizationEditError {
                 Text(error)
                     .foregroundStyle(.red)
                     .font(.callout)
@@ -1067,7 +1068,7 @@ struct WorkoutLibraryView: View {
                 .keyboardShortcut(.cancelAction)
                 Button("Create") {
                     Task {
-                        let tag = await appState.createTag(name: createTagName, color: createTagColor)
+                        let tag = await organization.createTag(name: createTagName, color: createTagColor)
                         if tag != nil {
                             createTagName = ""
                             createTagColor = .default

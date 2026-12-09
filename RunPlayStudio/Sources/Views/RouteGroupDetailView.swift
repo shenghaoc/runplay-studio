@@ -215,7 +215,7 @@ struct RouteGroupDetailView: View {
                 if let id = selection.first, let member = viewModel.memberRows.first(where: { $0.id == id }) {
                     Button {
                         Task {
-                            await appState.pinRouteGroupRepresentative(groupID: groupID, workoutID: member.id)
+                            await viewModel.pinRouteGroupRepresentative(groupID: groupID, workoutID: member.id)
                         }
                     } label: {
                         Label("Pin as Representative", systemImage: "pin")
@@ -225,7 +225,7 @@ struct RouteGroupDetailView: View {
 
                     Button(role: .destructive) {
                         Task {
-                            await appState.removeWorkoutFromRouteGroup(workoutID: member.id)
+                            await viewModel.removeWorkoutFromRouteGroup(workoutID: member.id)
                         }
                     } label: {
                         Label("Remove from Route", systemImage: "minus.circle")
@@ -235,8 +235,8 @@ struct RouteGroupDetailView: View {
                     Divider()
 
                     Button {
-                        if let workout = appState.workouts.first(where: { $0.id == member.id }) {
-                            appState.openWorkoutFromLibrary(workout)
+                        if let workout = appState.workout(id: member.id) {
+                            appState.navigation.openWorkoutFromLibrary(workout)
                         }
                     } label: {
                         Label("Open Run", systemImage: "arrow.right.circle")
@@ -244,8 +244,8 @@ struct RouteGroupDetailView: View {
                 }
             } primaryAction: { selection in
                 if let id = selection.first,
-                   let workout = appState.workouts.first(where: { $0.id == id }) {
-                    appState.openWorkoutFromLibrary(workout)
+                   let workout = appState.workout(id: id) {
+                    appState.navigation.openWorkoutFromLibrary(workout)
                 }
             }
             .frame(minHeight: 160)

@@ -19,10 +19,11 @@ final class WatchFolderImportTagTests: XCTestCase {
         let library = root.appendingPathComponent("library", isDirectory: true)
         let appState = AppState(
             storeActor: WorkoutLibraryStoreActor(store: FileWorkoutLibraryStore(rootURL: library)),
-            importService: WorkoutImportService()
+            importService: WorkoutImportService(),
+            accessibilityAnnouncer: RecordingAccessibilityAnnouncer()
         )
 
-        let result = await appState.performWatchFolderImport(
+        let result = await appState.imports.performWatchFolderImport(
             from: try writeGPX(),
             configuration: WatchFolderConfiguration(
                 displayName: "Inbox", bookmarkData: Data(), defaultTagName: "\t Garmin \n"
@@ -30,17 +31,18 @@ final class WatchFolderImportTagTests: XCTestCase {
         )
 
         XCTAssertEqual(result.outcome, .imported)
-        XCTAssertEqual(appState.tags.map(\.name), ["Garmin"])
+        XCTAssertEqual(appState.libraryOrganization.tags.map(\.name), ["Garmin"])
     }
 
     func testABlankStoredTagAppliesNoTag() async throws {
         let library = root.appendingPathComponent("library", isDirectory: true)
         let appState = AppState(
             storeActor: WorkoutLibraryStoreActor(store: FileWorkoutLibraryStore(rootURL: library)),
-            importService: WorkoutImportService()
+            importService: WorkoutImportService(),
+            accessibilityAnnouncer: RecordingAccessibilityAnnouncer()
         )
 
-        let result = await appState.performWatchFolderImport(
+        let result = await appState.imports.performWatchFolderImport(
             from: try writeGPX(),
             configuration: WatchFolderConfiguration(
                 displayName: "Inbox", bookmarkData: Data(), defaultTagName: "  \t "
@@ -48,7 +50,7 @@ final class WatchFolderImportTagTests: XCTestCase {
         )
 
         XCTAssertEqual(result.outcome, .imported)
-        XCTAssertTrue(appState.tags.isEmpty)
+        XCTAssertTrue(appState.libraryOrganization.tags.isEmpty)
     }
 
     private func writeGPX() throws -> URL {

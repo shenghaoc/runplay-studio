@@ -8,6 +8,7 @@ import AppKit
 /// and improved spacing throughout.
 struct CompareView: View {
     @ObservedObject var appState: AppState
+    @ObservedObject var comparison: ComparisonViewModel
     @Environment(\.colorScheme) private var colorScheme
 
     @State private var comparisonVideoViewModel: ComparisonVideoExportViewModel?
@@ -19,9 +20,9 @@ struct CompareView: View {
             comparisonSelector
             Divider()
 
-            if let pair = appState.comparisonPair {
+            if let pair = comparison.comparisonPair {
                 VStack(spacing: AppDesign.Spacing.large) {
-                    if let summary = appState.comparisonSummary {
+                    if let summary = comparison.comparisonSummary {
                         ComparisonSummaryView(summary: summary)
                     }
 
@@ -31,20 +32,20 @@ struct CompareView: View {
                         ComparisonMapView(
                             primaryWorkout: pair.primary,
                             comparisonWorkout: pair.comparison,
-                            warnings: appState.comparisonDisplayWarnings,
-                            appState: appState
+                            warnings: comparison.comparisonDisplayWarnings,
+                            comparison: comparison
                         )
                         .layoutPriority(1)
                         .clipShape(RoundedRectangle(cornerRadius: AppDesign.Radius.large))
 
                         VStack(spacing: AppDesign.Spacing.large) {
                             SplitComparisonTableView(
-                                splits: appState.splitComparisons,
-                                isRouteAwareMode: appState.comparisonViewModel.alignmentMode == .routeAware
+                                splits: comparison.splitComparisons,
+                                isRouteAwareMode: comparison.alignmentMode == .routeAware
                             )
-                            if !appState.recordedLapComparisons.isEmpty {
+                            if !comparison.recordedLapComparisons.isEmpty {
                                 RecordedLapComparisonTableView(
-                                    comparisons: appState.recordedLapComparisons
+                                    comparisons: comparison.recordedLapComparisons
                                 )
                             }
                         }
@@ -55,10 +56,10 @@ struct CompareView: View {
                     .layoutPriority(1)
 
                     ComparisonChartView(
-                        metrics: appState.comparisonMetrics,
-                        alignedMetrics: appState.comparisonViewModel.alignedChartPoints,
-                        alignmentMode: appState.comparisonViewModel.alignmentMode,
-                        isRouteAwareReady: appState.comparisonViewModel.isRouteAwareReady,
+                        metrics: comparison.comparisonMetrics,
+                        alignedMetrics: comparison.alignedChartPoints,
+                        alignmentMode: comparison.alignmentMode,
+                        isRouteAwareReady: comparison.isRouteAwareReady,
                         primaryName: pair.primary.displayName,
                         comparisonName: pair.comparison.displayName
                     )
@@ -77,13 +78,13 @@ struct CompareView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(AppDesign.workspaceBackground)
-        .onChange(of: appState.selectedComparisonDistanceMeters) { _, _ in
+        .onChange(of: comparison.selectedComparisonDistanceMeters) { _, _ in
             appState.requestSessionSave()
         }
-        .onChange(of: appState.comparisonViewModel.selectedAlignedProgressMeters) { _, _ in
+        .onChange(of: comparison.selectedAlignedProgressMeters) { _, _ in
             appState.requestSessionSave()
         }
-        .onChange(of: appState.comparisonViewModel.alignmentMode) { _, _ in
+        .onChange(of: comparison.alignmentMode) { _, _ in
             appState.requestSessionSave()
         }
         .sheet(item: $comparisonVideoViewModel) { viewModel in
@@ -109,7 +110,7 @@ struct CompareView: View {
     // MARK: - Alignment controls
 
     private var alignmentControls: some View {
-        let vm = appState.comparisonViewModel
+        let vm = comparison
         return VStack(alignment: .leading, spacing: AppDesign.Spacing.small) {
             HStack(spacing: AppDesign.Spacing.large) {
                 Text("Alignment")
@@ -119,7 +120,7 @@ struct CompareView: View {
 
                 Picker("Alignment", selection: Binding(
                     get: { vm.alignmentMode },
-                    set: { appState.setComparisonAlignmentMode($0) }
+                    set: { comparison.setComparisonAlignmentMode($0) }
                 )) {
                     ForEach(ComparisonAlignmentMode.allCases, id: \.self) { mode in
                         Text(mode.displayName).tag(mode)
@@ -150,7 +151,7 @@ struct CompareView: View {
 
     @ViewBuilder
     private var routeAwareStatusPanel: some View {
-        let vm = appState.comparisonViewModel
+        let vm = comparison
         switch vm.routeAlignmentLoadState {
         case .idle:
             EmptyView()
@@ -214,7 +215,7 @@ struct CompareView: View {
     /// Kept in one place so both banners stay accessibility-parity.
     private var useDistanceAlignmentFallbackButton: some View {
         Button("Use Distance Alignment") {
-            appState.setComparisonAlignmentMode(.distance)
+            comparison.setComparisonAlignmentMode(.distance)
         }
         .buttonStyle(.bordered)
         .controlSize(.small)
@@ -302,17 +303,17 @@ struct CompareView: View {
     /// "0:00 /km", and a column sized for English cut the Δ column.
     private var splitTablesColumnWidth: (minimum: CGFloat, maximum: CGFloat) {
         let tables = max(
-            SplitComparisonTableView.columnWidths(for: appState.splitComparisons).tableWidth,
-            appState.recordedLapComparisons.isEmpty
+            SplitComparisonTableView.columnWidths(for: comparison.splitComparisons).tableWidth,
+            comparison.recordedLapComparisons.isEmpty
                 ? 0
-                : RecordedLapComparisonTableView.columnWidths(for: appState.recordedLapComparisons).tableWidth
+                : RecordedLapComparisonTableView.columnWidths(for: comparison.recordedLapComparisons).tableWidth
         )
         let minimum = max(380, tables + 2 * AppDesign.Spacing.large)
         return (minimum, max(480, minimum))
     }
 
     private var canExportComparisonVideo: Bool {
-        guard let pair = appState.comparisonPair else { return false }
+        guard let pair = comparison.comparisonPair else { return false }
         let assessment = ComparisonVideoExportEligibility.distanceAssessment(
             pair: pair,
             primaryContext: appState.analysisContext(for: pair.primary),
@@ -322,7 +323,7 @@ struct CompareView: View {
     }
 
     private var comparisonVideoExportHelp: String {
-        guard let pair = appState.comparisonPair else {
+        guard let pair = comparison.comparisonPair else {
             return studioLocalized("Select two workouts to export a comparison video.")
         }
         let assessment = ComparisonVideoExportEligibility.distanceAssessment(
@@ -355,7 +356,7 @@ struct CompareView: View {
     }
 
     private func openComparisonVideoSheet() {
-        guard let pair = appState.comparisonPair else { return }
+        guard let pair = comparison.comparisonPair else { return }
         let primaryContext = appState.analysisContext(for: pair.primary)
         let comparisonContext = appState.analysisContext(for: pair.comparison)
         let assessment = ComparisonVideoExportEligibility.distanceAssessment(
@@ -366,11 +367,11 @@ struct CompareView: View {
         guard assessment.canExportDistance else { return }
 
         let appearance: PNGSummaryExportAppearance = colorScheme == .dark ? .dark : .light
-        let liveMode = appState.comparisonViewModel.alignmentMode
+        let liveMode = comparison.alignmentMode
         let preferredMode: ComparisonAlignmentMode
         if liveMode == .routeAware,
-           appState.comparisonViewModel.isRouteAwareReady,
-           let snapshot = appState.comparisonViewModel.routeAlignmentSnapshot,
+           comparison.isRouteAwareReady,
+           let snapshot = comparison.routeAlignmentSnapshot,
            ComparisonVideoExportEligibility.assessment(
                pair: pair,
                primaryContext: primaryContext,
@@ -383,7 +384,7 @@ struct CompareView: View {
         }
 
         let seed: ComparisonVideoAlignmentSeed?
-        if let snapshot = appState.comparisonViewModel.routeAlignmentSnapshot {
+        if let snapshot = comparison.routeAlignmentSnapshot {
             let candidate = ComparisonVideoAlignmentSeed(
                 pair: pair,
                 primaryContext: primaryContext,
@@ -409,7 +410,8 @@ struct CompareView: View {
             primaryContext: primaryContext,
             comparisonContext: comparisonContext,
             initialConfiguration: configuration,
-            alignmentSeed: seed
+            alignmentSeed: seed,
+            announcementPolicy: appState.announcementPolicy
         )
     }
 
@@ -434,7 +436,7 @@ struct CompareView: View {
                 .foregroundStyle(.tertiary)
                 .textCase(.uppercase)
 
-            if appState.availableForComparison.isEmpty {
+            if comparison.availableForComparison.isEmpty {
                 if appState.workouts.count < 2 {
                     Button(action: { appState.showImporter = true }) {
                         Label("Import another run", systemImage: "doc.badge.plus")
@@ -451,11 +453,11 @@ struct CompareView: View {
                 }
             } else {
                 Picker("Compare With", selection: Binding(
-                    get: { appState.comparisonWorkout },
-                    set: { appState.setComparison($0) }
+                    get: { comparison.comparisonWorkout },
+                    set: { comparison.setComparison($0) }
                 )) {
                     Text("Select workout").tag(nil as RunWorkout?)
-                    ForEach(appState.availableForComparison) { workout in
+                    ForEach(comparison.availableForComparison) { workout in
                         Text(workout.displayName).tag(workout as RunWorkout?)
                     }
                 }
@@ -463,7 +465,7 @@ struct CompareView: View {
                 .help("Choose another run to compare")
             }
 
-            if let message = appState.comparisonSelectionMessage {
+            if let message = comparison.comparisonSelectionMessage {
                 Text(message)
                     .font(AppDesign.Typography.compactLabel)
                     .foregroundStyle(AppDesign.comparisonOrange)
@@ -475,7 +477,7 @@ struct CompareView: View {
         Group {
             if appState.isComparing {
                 Button("Clear") {
-                    appState.clearComparison()
+                    comparison.clearComparison()
                 }
                 .font(AppDesign.Typography.compactMetric)
                 .controlSize(.regular)

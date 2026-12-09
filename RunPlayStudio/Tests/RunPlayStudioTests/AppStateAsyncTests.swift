@@ -64,7 +64,7 @@ final class AppStateAsyncTests: XCTestCase {
     func testStartShowsLoadingState() async {
         let store = makeStore()
         let storeActor = WorkoutLibraryStoreActor(store: store)
-        let appState = AppState(storeActor: storeActor, importService: WorkoutImportService())
+        let appState = AppState(storeActor: storeActor, importService: WorkoutImportService(), accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
 
         // Before start, state is idle.
         XCTAssertEqual(appState.operationState, .idle)
@@ -87,25 +87,25 @@ final class AppStateAsyncTests: XCTestCase {
         ))
 
         let storeActor = WorkoutLibraryStoreActor(store: store)
-        let appState = AppState(storeActor: storeActor, importService: WorkoutImportService())
+        let appState = AppState(storeActor: storeActor, importService: WorkoutImportService(), accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         await appState.start()
 
         XCTAssertEqual(appState.selectedWorkout?.id, w2.id)
         XCTAssertEqual(appState.workouts.count, 2)
-        XCTAssertFalse(appState.isLoadingLibrary)
+        XCTAssertNotEqual(appState.operationState, .loadingLibrary)
     }
 
     func testLoadFailureShowsRecoveryWarning() async {
         let store = makeStore()
         // Don't create any manifest or workouts.
         let storeActor = WorkoutLibraryStoreActor(store: store)
-        let appState = AppState(storeActor: storeActor, importService: WorkoutImportService())
+        let appState = AppState(storeActor: storeActor, importService: WorkoutImportService(), accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
 
         await appState.start()
 
         // Should fall back to demos without crashing.
         XCTAssertGreaterThanOrEqual(appState.workouts.count, 1)
-        XCTAssertFalse(appState.isLoadingLibrary)
+        XCTAssertNotEqual(appState.operationState, .loadingLibrary)
     }
 
     func testDontFlashDemosDuringStartup() async throws {
@@ -118,7 +118,7 @@ final class AppStateAsyncTests: XCTestCase {
         ))
 
         let storeActor = WorkoutLibraryStoreActor(store: store)
-        let appState = AppState(storeActor: storeActor, importService: WorkoutImportService())
+        let appState = AppState(storeActor: storeActor, importService: WorkoutImportService(), accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
 
         // Before start(), no workouts should be loaded.
         XCTAssertTrue(appState.workouts.isEmpty)
@@ -136,12 +136,12 @@ final class AppStateAsyncTests: XCTestCase {
     func testImportShowsImportingState() async throws {
         let store = makeStore()
         let storeActor = WorkoutLibraryStoreActor(store: store)
-        let appState = AppState(storeActor: storeActor, importService: WorkoutImportService())
+        let appState = AppState(storeActor: storeActor, importService: WorkoutImportService(), accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
 
         let workout = makeWorkout(name: "Import State Test")
         let url = try writeImportFile(for: workout)
 
-        await appState.importWorkout(from: url)
+        await appState.imports.importWorkout(from: url)
 
         // After import completes, state should be idle.
         XCTAssertEqual(appState.operationState, .idle)
@@ -155,12 +155,13 @@ final class AppStateAsyncTests: XCTestCase {
         let workout = makeWorkout(name: "Imported Once")
         let appState = AppState(
             storeActor: storeActor,
-            importService: FixedWorkoutImportService(workout: workout)
+            importService: FixedWorkoutImportService(workout: workout),
+            accessibilityAnnouncer: RecordingAccessibilityAnnouncer()
         )
         let url = tempDir.appendingPathComponent("same-workout.json")
 
-        await appState.importWorkout(from: url)
-        await appState.importWorkout(from: url)
+        await appState.imports.importWorkout(from: url)
+        await appState.imports.importWorkout(from: url)
 
         XCTAssertEqual(appState.workouts.map(\.id), [workout.id])
         XCTAssertEqual(appState.selectedWorkout?.id, workout.id)
@@ -170,11 +171,11 @@ final class AppStateAsyncTests: XCTestCase {
     func testParseFailureDoesNotAddToUI() async throws {
         let store = makeStore()
         let storeActor = WorkoutLibraryStoreActor(store: store)
-        let appState = AppState(storeActor: storeActor, importService: WorkoutImportService())
+        let appState = AppState(storeActor: storeActor, importService: WorkoutImportService(), accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
 
         // Try to import a nonexistent file.
         let url = tempDir.appendingPathComponent("nonexistent.json")
-        await appState.importWorkout(from: url)
+        await appState.imports.importWorkout(from: url)
 
         XCTAssertTrue(appState.workouts.isEmpty)
         XCTAssertTrue(appState.showingError)
@@ -184,12 +185,12 @@ final class AppStateAsyncTests: XCTestCase {
     func testPersistenceFailureDoesNotAddToUI() async throws {
         let failingStore = TestManifestFailingStore()
         let storeActor = WorkoutLibraryStoreActor(store: failingStore)
-        let appState = AppState(storeActor: storeActor, importService: WorkoutImportService())
+        let appState = AppState(storeActor: storeActor, importService: WorkoutImportService(), accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
 
         let workout = makeWorkout(name: "No Persist")
         let url = try writeImportFile(for: workout)
 
-        await appState.importWorkout(from: url)
+        await appState.imports.importWorkout(from: url)
 
         XCTAssertTrue(appState.workouts.isEmpty)
         XCTAssertTrue(appState.showingError)
@@ -199,10 +200,10 @@ final class AppStateAsyncTests: XCTestCase {
     func testOperationStateReturnsToIdleAfterError() async throws {
         let store = makeStore()
         let storeActor = WorkoutLibraryStoreActor(store: store)
-        let appState = AppState(storeActor: storeActor, importService: WorkoutImportService())
+        let appState = AppState(storeActor: storeActor, importService: WorkoutImportService(), accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
 
         let url = tempDir.appendingPathComponent("doesnotexist.json")
-        await appState.importWorkout(from: url)
+        await appState.imports.importWorkout(from: url)
 
         XCTAssertEqual(appState.operationState, .idle)
     }
@@ -219,7 +220,7 @@ final class AppStateAsyncTests: XCTestCase {
         ))
 
         let storeActor = WorkoutLibraryStoreActor(store: store)
-        let appState = AppState(storeActor: storeActor, importService: WorkoutImportService())
+        let appState = AppState(storeActor: storeActor, importService: WorkoutImportService(), accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         await appState.start()
 
         await appState.deleteWorkout(workout)
@@ -232,7 +233,7 @@ final class AppStateAsyncTests: XCTestCase {
         let workout = makeWorkout(name: "Orphaned")
         let failingStore = TestFileDeleteFailingStore(workout: workout)
         let storeActor = WorkoutLibraryStoreActor(store: failingStore)
-        let appState = AppState(storeActor: storeActor, importService: WorkoutImportService())
+        let appState = AppState(storeActor: storeActor, importService: WorkoutImportService(), accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         appState.workouts = [workout]
         appState.selectedWorkout = workout
 
@@ -250,12 +251,12 @@ final class AppStateAsyncTests: XCTestCase {
     func testImportedWorkoutBecomesSelected() async throws {
         let store = makeStore()
         let storeActor = WorkoutLibraryStoreActor(store: store)
-        let appState = AppState(storeActor: storeActor, importService: WorkoutImportService())
+        let appState = AppState(storeActor: storeActor, importService: WorkoutImportService(), accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
 
         let workout = makeWorkout(name: "Auto Selected")
         let url = try writeImportFile(for: workout)
 
-        await appState.importWorkout(from: url)
+        await appState.imports.importWorkout(from: url)
 
         XCTAssertEqual(appState.selectedWorkout?.metadata.name, "Auto Selected")
         XCTAssertEqual(appState.workouts.count, 1)
@@ -275,16 +276,16 @@ final class AppStateAsyncTests: XCTestCase {
         ))
 
         let storeActor = WorkoutLibraryStoreActor(store: store)
-        let appState = AppState(storeActor: storeActor, importService: WorkoutImportService())
+        let appState = AppState(storeActor: storeActor, importService: WorkoutImportService(), accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         await appState.start()
 
-        appState.setComparison(comparison)
+        appState.comparisonViewModel.setComparison(comparison)
         XCTAssertTrue(appState.isComparing)
 
         await appState.deleteWorkout(comparison)
 
         XCTAssertFalse(appState.isComparing)
-        XCTAssertNil(appState.comparisonWorkout)
+        XCTAssertNil(appState.comparisonViewModel.comparisonWorkout)
     }
 
     // MARK: - Cancellation
@@ -297,9 +298,9 @@ final class AppStateAsyncTests: XCTestCase {
 
         // Use a slow import service that we can cancel before it completes.
         let slowService = SlowImportService(delaySeconds: 5.0)
-        let appState = AppState(storeActor: storeActor, importService: slowService)
+        let appState = AppState(storeActor: storeActor, importService: slowService, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
 
-        let task = Task { await appState.importWorkout(from: url) }
+        let task = Task { await appState.imports.importWorkout(from: url) }
 
         // Give the task time to start and set operationState.
         try await Task.sleep(nanoseconds: 50_000_000)
@@ -327,7 +328,7 @@ final class AppStateAsyncTests: XCTestCase {
             selectedWorkoutID: w1.id
         ))
 
-        let appState = AppState(storeActor: storeActor, importService: WorkoutImportService())
+        let appState = AppState(storeActor: storeActor, importService: WorkoutImportService(), accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         await appState.start()
 
         // Rapidly select w1 then w2. The first selection task should be cancelled.

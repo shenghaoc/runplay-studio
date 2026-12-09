@@ -43,9 +43,9 @@ final class AthleteProfileSettingsTests: XCTestCase {
             .appendingPathComponent("ProfileSettings-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: tempDir) }
         let profileStore = FileAthleteProfileStore(rootURL: tempDir)
-        let appState = AppState(storeActor: nil, profileStore: profileStore)
+        let appState = AppState(storeActor: nil, profileStore: profileStore, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
 
-        XCTAssertEqual(appState.athleteProfile, AthleteProfile())
+        XCTAssertEqual(appState.trainingLoad.athleteProfile, AthleteProfile())
 
         let profile = AthleteProfile(
             birthYear: 1990,
@@ -53,13 +53,13 @@ final class AthleteProfileSettingsTests: XCTestCase {
             maximumHeartRateBPM: 194,
             trimpCoefficientProfile: .standardFemale
         )
-        appState.updateAthleteProfile(profile)
-        XCTAssertEqual(appState.athleteProfile, profile)
+        appState.trainingLoad.updateAthleteProfile(profile)
+        XCTAssertEqual(appState.trainingLoad.athleteProfile, profile)
         XCTAssertEqual(profileStore.loadOrDefault(), profile)
     }
 
     func testStaleCountFollowsProfileRule() {
-        let appState = AppState(storeActor: nil)
+        let appState = AppState(storeActor: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let current = AthleteProfile(restingHeartRateBPM: 50)
         let start = Date(timeIntervalSince1970: 1_767_225_600)
         appState.workouts = [
@@ -78,14 +78,14 @@ final class AthleteProfileSettingsTests: XCTestCase {
             makeWorkout(start: start.addingTimeInterval(86_400), trainingLoad: nil),
         ]
 
-        appState.updateAthleteProfile(current)
+        appState.trainingLoad.updateAthleteProfile(current)
         // The never-computed snapshot counts; the matching one does not.
-        XCTAssertEqual(appState.staleTrainingLoadCount, 1)
+        XCTAssertEqual(appState.trainingLoad.staleTrainingLoadCount, 1)
 
         let changed = AthleteProfile(restingHeartRateBPM: 55)
-        appState.updateAthleteProfile(changed)
+        appState.trainingLoad.updateAthleteProfile(changed)
         // Both are stale now: one missing, one computed under the old rule.
-        XCTAssertEqual(appState.staleTrainingLoadCount, 2)
+        XCTAssertEqual(appState.trainingLoad.staleTrainingLoadCount, 2)
     }
 
     func testRecomputePassRefreshesSnapshotsUnderCurrentProfile() async throws {
@@ -105,25 +105,25 @@ final class AthleteProfileSettingsTests: XCTestCase {
             selectedWorkoutID: workout.id
         ))
 
-        let appState = AppState(storeActor: storeActor)
+        let appState = AppState(storeActor: storeActor, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         appState.workouts = [workout]
         appState.hasPersistedLibrary = true
 
-        XCTAssertEqual(appState.trainingLoadRecomputeState, .idle)
-        appState.recomputeTrainingLoads()
+        XCTAssertEqual(appState.trainingLoad.trainingLoadRecomputeState, .idle)
+        appState.trainingLoad.recomputeTrainingLoads()
 
         let deadline = Date().addingTimeInterval(5)
         while Date() < deadline {
-            if case .idle = appState.trainingLoadRecomputeState { break }
-            if case .failed = appState.trainingLoadRecomputeState { break }
+            if case .idle = appState.trainingLoad.trainingLoadRecomputeState { break }
+            if case .failed = appState.trainingLoad.trainingLoadRecomputeState { break }
             await Task.yield()
             try? await Task.sleep(nanoseconds: 20_000_000)
         }
 
-        guard case .idle = appState.trainingLoadRecomputeState else {
+        guard case .idle = appState.trainingLoad.trainingLoadRecomputeState else {
             return XCTFail("recompute did not finish cleanly")
         }
         XCTAssertNotNil(appState.workouts.first?.trainingLoad)
-        XCTAssertEqual(appState.staleTrainingLoadCount, 0)
+        XCTAssertEqual(appState.trainingLoad.staleTrainingLoadCount, 0)
     }
 }

@@ -18,9 +18,59 @@ enum DEMCorrectionPassState: Equatable {
     case finished(String)
 }
 
+/// What the elevation model needs from the application state.
+@MainActor
+protocol ElevationCorrectionHost: AnyObject {
+    var workouts: [RunWorkout] { get }
+    var hasPersistedLibrary: Bool { get }
+    var libraryWorkoutIDs: Set<UUID> { get }
+    func canEditLibraryMetadata(_ workout: RunWorkout) -> Bool
+    /// Replace one in-memory workout without rebuilding the library index.
+    func replaceInMemoryWorkout(_ workout: RunWorkout)
+    func forgetAnalysisContext(for workoutID: UUID)
+    /// Apply runs whose elevation changed to everything that shows elevation.
+    func applyElevationChanges(_ changed: [RunWorkout])
+    func presentError(_ message: String)
+}
+
 /// DEM elevation correction: the tile folder, correcting new imports, the
-/// manual library pass, and refreshing everything that shows elevation.
-extension AppState {
+/// manual library pass, and one-run corrections.
+@MainActor
+final class ElevationCorrectionModel: ObservableObject {
+    /// DEM tile folder and import setting (Settings → Elevation). Loaded once
+    /// at startup; changed only through this model.
+    @Published var demTileSettings = DEMTileSettings()
+    /// Whether the chosen tile folder is open for reading.
+    @Published var demFolderStatus: DEMFolderStatus = .notChosen
+    /// Settings-scene progress for the library-wide elevation pass.
+    @Published var demCorrectionPassState: DEMCorrectionPassState = .idle
+    /// The open tile folder; `nil` without a folder or when it cannot open.
+    var demFolderAccess: DEMTileFolderAccess?
+    /// Handle for the active library elevation pass.
+    var demCorrectionTask: Task<Void, Never>?
+
+    weak var host: (any ElevationCorrectionHost)?
+    private let store: (any WorkoutElevationCorrecting)?
+    private let demSettingsStore: (any DEMTileSettingsStoring)?
+    private let announcementPolicy: AccessibilityAnnouncementPolicy
+
+    init(
+        store: (any WorkoutElevationCorrecting)?,
+        settingsStore: (any DEMTileSettingsStoring)?,
+        announcementPolicy: AccessibilityAnnouncementPolicy
+    ) {
+        self.store = store
+        self.demSettingsStore = settingsStore
+        self.announcementPolicy = announcementPolicy
+        if let settingsStore {
+            demTileSettings = settingsStore.loadOrDefault()
+        }
+    }
+
+    deinit {
+        demCorrectionTask?.cancel()
+    }
+
     // MARK: - Tile folder
 
     /// Opens the folder saved in the settings, if any. Called at start and
@@ -111,8 +161,7 @@ extension AppState {
         do {
             try demSettingsStore.save(settings)
         } catch {
-            errorMessage = studioLocalized("Elevation settings could not be saved: \(error.localizedDescription)")
-            showingError = true
+            host?.presentError(studioLocalized("Elevation settings could not be saved: \(error.localizedDescription)"))
         }
     }
 
@@ -149,8 +198,9 @@ extension AppState {
     /// Library runs not yet corrected with the current tile set; opted-out
     /// runs are not counted.
     var demUncorrectedCount: Int {
-        guard let tileSet = demTileSettings.tileSet else { return 0 }
-        return workouts.count { workout in
+        guard let tileSet = demTileSettings.tileSet, let host else { return 0 }
+        let libraryWorkoutIDs = host.libraryWorkoutIDs
+        return host.workouts.count { workout in
             guard libraryWorkoutIDs.contains(workout.id) else { return false }
             guard let record = workout.demElevationCorrection else { return true }
             return record.outcome != .optedOut && record.tileSet != tileSet
@@ -163,19 +213,20 @@ extension AppState {
     /// that show elevation once at the end.
     func correctLibraryElevation() {
         guard demCorrectionTask == nil,
-              let storeActor,
-              hasPersistedLibrary,
+              let store,
+              let host,
+              host.hasPersistedLibrary,
               let access = demFolderAccess
         else {
             return
         }
-        demCorrectionPassState = .running(completedCount: 0, totalCount: workouts.count, currentWorkoutName: "")
+        demCorrectionPassState = .running(completedCount: 0, totalCount: host.workouts.count, currentWorkoutName: "")
         // The pass fills the inbox synchronously, so draining it once more at
         // the end applies every corrected run however the hops are ordered.
         let inbox = ElevationPassInbox()
         let source = access.directory
         demCorrectionTask = Task { [weak self] in
-            let result = await storeActor.correctElevation(using: source) { update in
+            let result = await store.correctElevation(using: source, corrector: DEMElevationCorrector()) { update in
                 inbox.push(update)
                 Task { @MainActor in self?.drainElevationPassInbox(inbox) }
             }
@@ -198,10 +249,8 @@ extension AppState {
             )
         }
         for corrected in drained.workouts {
-            if let index = workouts.firstIndex(where: { $0.id == corrected.id }) {
-                workouts[index] = corrected
-            }
-            analysisContextCache.removeValue(forKey: corrected.id)
+            host?.replaceInMemoryWorkout(corrected)
+            host?.forgetAnalysisContext(for: corrected.id)
         }
     }
 
@@ -212,7 +261,9 @@ extension AppState {
         drainElevationPassInbox(inbox)
         demCorrectionTask = nil
         let correctedIDs = inbox.correctedIDs
-        applyElevationChanges(workouts.filter { correctedIDs.contains($0.id) })
+        if let host {
+            host.applyElevationChanges(host.workouts.filter { correctedIDs.contains($0.id) })
+        }
         let summary = Self.demCorrectionPassSummary(result)
         demCorrectionPassState = .finished(summary)
         announcementPolicy.handle(.elevationCorrectionFinished(summary: summary))
@@ -240,7 +291,7 @@ extension AppState {
     /// Whether Workout ▸ Correct Elevation applies: a library run that has
     /// not chosen recorded elevation, an open tile folder, and no pass running.
     func canCorrectElevation(of workout: RunWorkout) -> Bool {
-        canEditLibraryMetadata(workout)
+        host?.canEditLibraryMetadata(workout) == true
             && demFolderAccess != nil
             && demCorrectionTask == nil
             && !usesRecordedElevation(workout)
@@ -248,7 +299,7 @@ extension AppState {
 
     /// Whether Workout ▸ Use Recorded Elevation can change for this run.
     func canChooseRecordedElevation(for workout: RunWorkout) -> Bool {
-        canEditLibraryMetadata(workout) && demCorrectionTask == nil
+        host?.canEditLibraryMetadata(workout) == true && demCorrectionTask == nil
     }
 
     func usesRecordedElevation(_ workout: RunWorkout) -> Bool {
@@ -258,10 +309,14 @@ extension AppState {
     /// Samples the tile folder for one run again, for example after adding
     /// tiles, and applies the result everywhere elevation shows.
     func correctElevation(of workout: RunWorkout) async {
-        guard canCorrectElevation(of: workout), let storeActor, let access = demFolderAccess else { return }
+        guard canCorrectElevation(of: workout), let store, let access = demFolderAccess else { return }
         do {
-            let updated = try await storeActor.correctElevation(ofWorkout: workout.id, using: access.directory)
-            applyElevationChanges([updated])
+            let updated = try await store.correctElevation(
+                ofWorkout: workout.id,
+                using: access.directory,
+                corrector: DEMElevationCorrector()
+            )
+            host?.applyElevationChanges([updated])
             if let summary = updated.demElevationCorrection?.importSummary(
                 recordedAltitudeSensor: updated.recordedAltitudeSensor
             ) {
@@ -270,22 +325,22 @@ extension AppState {
         } catch is CancellationError {
             return
         } catch {
-            errorMessage = studioLocalized("Elevation could not be corrected: \(error.localizedDescription)")
-            showingError = true
+            host?.presentError(studioLocalized("Elevation could not be corrected: \(error.localizedDescription)"))
         }
     }
 
     /// Chooses recorded altitude for one run, or undoes that choice (the run
     /// is corrected again when a tile folder is open).
     func setUsesRecordedElevation(_ usesRecorded: Bool, for workout: RunWorkout) async {
-        guard canChooseRecordedElevation(for: workout), let storeActor else { return }
+        guard canChooseRecordedElevation(for: workout), let store else { return }
         do {
-            let updated = try await storeActor.setUsesRecordedElevation(
+            let updated = try await store.setUsesRecordedElevation(
                 usesRecorded,
                 ofWorkout: workout.id,
-                source: demFolderAccess?.directory
+                source: demFolderAccess?.directory,
+                corrector: DEMElevationCorrector()
             )
-            applyElevationChanges([updated])
+            host?.applyElevationChanges([updated])
             let message = usesRecorded
                 ? studioLocalized("Using recorded elevation for this run.")
                 : updated.demElevationCorrection?.importSummary(recordedAltitudeSensor: updated.recordedAltitudeSensor)
@@ -294,55 +349,8 @@ extension AppState {
         } catch is CancellationError {
             return
         } catch {
-            errorMessage = studioLocalized("The elevation source could not be changed: \(error.localizedDescription)")
-            showingError = true
+            host?.presentError(studioLocalized("The elevation source could not be changed: \(error.localizedDescription)"))
         }
-    }
-
-    // MARK: - Refreshing elevation
-
-    /// Applies runs whose elevation changed — a correction written or removed
-    /// — to everything that shows elevation: the library and its entries, the
-    /// selected and comparison runs (keeping the replay position), cached
-    /// analysis contexts, and the biggest-ascent record behind the Overview
-    /// badges. Trends and Records refresh now only while on screen; their
-    /// caches key on each run's ascent, so they recompute when next opened.
-    func applyElevationChanges(_ changed: [RunWorkout]) {
-        guard !changed.isEmpty else { return }
-        for workout in changed {
-            if let index = workouts.firstIndex(where: { $0.id == workout.id }) {
-                workouts[index] = workout
-            }
-            analysisContextCache.removeValue(forKey: workout.id)
-            if comparisonWorkout?.id == workout.id {
-                comparisonWorkout = workout
-            }
-        }
-        if let selectedID = selectedWorkout?.id,
-           let updated = changed.last(where: { $0.id == selectedID }) {
-            let replay = replayController.state
-            selectedWorkout = updated
-            detectedSegments = updated.segments
-            selectedSegment = nil
-            replayController.restore(
-                workout: updated,
-                elapsedSeconds: replay.currentTime,
-                playbackSpeed: replay.playbackSpeed
-            )
-        }
-        workoutLibrary.replaceLibrary(
-            workouts: workouts,
-            favoriteIDs: favoriteWorkoutIDs,
-            organization: currentOrganizationSnapshot()
-        )
-        bumpPersonalRecordsLibraryRevision()
-        if workspaceMode == .trends {
-            refreshTrends()
-        }
-        if workspaceMode == .personalRecords {
-            refreshPersonalRecords()
-        }
-        requestSessionSave()
     }
 }
 

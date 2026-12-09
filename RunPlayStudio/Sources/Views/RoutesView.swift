@@ -46,7 +46,7 @@ struct RoutesView: View {
                 isUserNamed: row.userNamed
             ) { newName in
                 Task {
-                    await appState.renameRouteGroup(id: row.id, name: newName)
+                    await viewModel.renameRouteGroup(id: row.id, name: newName)
                 }
             }
         }
@@ -106,21 +106,21 @@ struct RoutesView: View {
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
                     Button("Cancel") {
-                        appState.cancelRouteGroupRecluster()
+                        viewModel.cancelRouteGroupRecluster()
                     }
                     .accessibilityHint("Stops the re-cluster and keeps the previous routes")
                 }
                 .accessibilityElement(children: .contain)
             } else {
                 Button {
-                    appState.reclusterRouteGroups()
+                    viewModel.reclusterRouteGroups()
                 } label: {
                     Label("Re-cluster Routes", systemImage: "arrow.triangle.2.circlepath")
                 }
                 .help("Recompute every route group from scratch with progress and cancellation")
                 .accessibilityLabel("Re-cluster routes")
                 .accessibilityHint("Recomputes every route group from scratch")
-                .disabled(!appState.hasPersistedLibrary || appState.workouts.isEmpty || appState.isRouteGroupPassRunning)
+                .disabled(!appState.hasPersistedLibrary || appState.workouts.isEmpty || viewModel.isRouteGroupPassRunning)
             }
 
             if let summary = viewModel.lastReclusterSummary {
@@ -152,14 +152,14 @@ struct RoutesView: View {
             .multilineTextAlignment(.center)
             if appState.hasPersistedLibrary && !appState.workouts.isEmpty {
                 Button {
-                    appState.reclusterRouteGroups()
+                    viewModel.reclusterRouteGroups()
                 } label: {
                     Label("Group Routes Now", systemImage: "wand.and.stars")
                         .padding(.horizontal, AppDesign.Spacing.xLarge)
                 }
                 .buttonStyle(.borderedProminent)
                 .accessibilityHint("Groups every library run onto routes")
-                .disabled(appState.isRouteGroupPassRunning)
+                .disabled(viewModel.isRouteGroupPassRunning)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -214,7 +214,7 @@ struct RoutesView: View {
                 ForEach(Array(others)) { other in
                     Button(other.displayName) {
                         Task {
-                            await appState.mergeRouteGroups(sourceID: row.id, into: other.id)
+                            await viewModel.mergeRouteGroups(sourceID: row.id, into: other.id)
                         }
                     }
                     .accessibilityHint("Merge this route into \(other.displayName)")

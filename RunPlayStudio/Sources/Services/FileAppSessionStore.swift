@@ -3,7 +3,6 @@ import Foundation
 protocol AppSessionStoring: Sendable {
     func load() async -> AppSessionSnapshot?
     func save(_ snapshot: AppSessionSnapshot) async throws
-    func clear() async throws
 }
 
 enum FileAppSessionStoreError: Error, Equatable, Sendable {
@@ -82,10 +81,5 @@ actor FileAppSessionStore: AppSessionStoring {
             try? fileManager.removeItem(at: temporaryURL)
             throw error
         }
-    }
-
-    func clear() async throws {
-        guard fileManager.fileExists(atPath: sessionURL.path) else { return }
-        try fileManager.removeItem(at: sessionURL)
     }
 }

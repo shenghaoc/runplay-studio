@@ -18,47 +18,47 @@ final class ImportErrorMessagesTests: XCTestCase {
     /// Unifying the shared cases must not change what a picker-based import
     /// tells the user.
     func testManualImportWordingIsUnchanged() {
-        let appState = AppState(storeActor: nil, importService: nil)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
 
         XCTAssertEqual(
-            appState.importErrorMessage(for: .unsupportedFormat("zip"), filename: "run.zip"),
+            appState.imports.importErrorMessage(for: .unsupportedFormat("zip"), filename: "run.zip"),
             "'run.zip' uses the .zip format, which isn't supported. Import a GPX, TCX, FIT, or JSON file instead."
         )
         XCTAssertEqual(
-            appState.importErrorMessage(for: .fileNotFound(fileNotFoundURL), filename: "run.gpx"),
+            appState.imports.importErrorMessage(for: .fileNotFound(fileNotFoundURL), filename: "run.gpx"),
             "Couldn't find the selected file. Try importing again."
         )
         XCTAssertEqual(
-            appState.importErrorMessage(for: .parsingError("bad XML"), filename: "run.gpx"),
+            appState.imports.importErrorMessage(for: .parsingError("bad XML"), filename: "run.gpx"),
             "'run.gpx' couldn't be parsed. bad XML"
         )
         XCTAssertEqual(
-            appState.importErrorMessage(for: .missingData("no trackpoints"), filename: "run.gpx"),
+            appState.imports.importErrorMessage(for: .missingData("no trackpoints"), filename: "run.gpx"),
             "'run.gpx' is missing required data. no trackpoints"
         )
         XCTAssertEqual(
-            appState.importErrorMessage(for: .invalidFormat("truncated"), filename: "run.fit"),
+            appState.imports.importErrorMessage(for: .invalidFormat("truncated"), filename: "run.fit"),
             "'run.fit' has an invalid format. truncated"
         )
     }
 
     func testSharedParseLevelWordingIsTheSingleSource() {
         XCTAssertEqual(
-            AppState.parseLevelImportErrorMessage(
+            WorkoutImportModel.parseLevelImportErrorMessage(
                 for: .parsingError("bad XML"),
                 filename: "run.gpx"
             ),
             "'run.gpx' couldn't be parsed. bad XML"
         )
         XCTAssertEqual(
-            AppState.parseLevelImportErrorMessage(
+            WorkoutImportModel.parseLevelImportErrorMessage(
                 for: .missingData("no trackpoints"),
                 filename: "run.gpx"
             ),
             "'run.gpx' is missing required data. no trackpoints"
         )
         XCTAssertEqual(
-            AppState.parseLevelImportErrorMessage(
+            WorkoutImportModel.parseLevelImportErrorMessage(
                 for: .invalidFormat("truncated"),
                 filename: "run.fit"
             ),
@@ -70,11 +70,11 @@ final class ImportErrorMessagesTests: XCTestCase {
     /// returns non-nil, the shared helper has taken over wording that only
     /// makes sense for one entry point.
     func testContextDependentCasesAreCallerOwned() {
-        XCTAssertNil(AppState.parseLevelImportErrorMessage(
+        XCTAssertNil(WorkoutImportModel.parseLevelImportErrorMessage(
             for: .unsupportedFormat("zip"),
             filename: "run.zip"
         ))
-        XCTAssertNil(AppState.parseLevelImportErrorMessage(
+        XCTAssertNil(WorkoutImportModel.parseLevelImportErrorMessage(
             for: .fileNotFound(fileNotFoundURL),
             filename: "run.gpx"
         ))
@@ -83,7 +83,7 @@ final class ImportErrorMessagesTests: XCTestCase {
     /// The manual path must keep delegating to the shared helper rather than
     /// growing its own second copy of the parse-level strings.
     func testManualPathDelegatesToSharedWording() {
-        let appState = AppState(storeActor: nil, importService: nil)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let cases: [WorkoutImportError] = [
             .parsingError("bad XML"),
             .missingData("no trackpoints"),
@@ -91,8 +91,8 @@ final class ImportErrorMessagesTests: XCTestCase {
         ]
         for error in cases {
             XCTAssertEqual(
-                appState.importErrorMessage(for: error, filename: "run.gpx"),
-                AppState.parseLevelImportErrorMessage(for: error, filename: "run.gpx")
+                appState.imports.importErrorMessage(for: error, filename: "run.gpx"),
+                WorkoutImportModel.parseLevelImportErrorMessage(for: error, filename: "run.gpx")
             )
         }
     }
@@ -151,12 +151,13 @@ final class ImportErrorMessagesTests: XCTestCase {
     ) -> AppState {
         AppState(
             storeActor: WorkoutLibraryStoreActor(store: FileWorkoutLibraryStore(rootURL: library)),
-            importService: importer
+            importService: importer,
+            accessibilityAnnouncer: RecordingAccessibilityAnnouncer()
         )
     }
 
     private func expectFailures(in app: AppState, importing file: URL, prefix: String) async {
-        let result = await app.performWatchFolderImport(
+        let result = await app.imports.performWatchFolderImport(
             from: file,
             configuration: WatchFolderConfiguration(displayName: "Inbox", bookmarkData: Data())
         )
@@ -164,7 +165,7 @@ final class ImportErrorMessagesTests: XCTestCase {
         XCTAssertTrue(result.failureDetail.hasPrefix(prefix), result.failureDetail)
         XCTAssertFalse(app.showingError, "watch-folder failures are non-modal")
 
-        await app.importWorkout(from: file)
+        await app.imports.importWorkout(from: file)
         XCTAssertTrue(app.showingError)
         XCTAssertTrue(app.errorMessage?.hasPrefix(prefix) == true, app.errorMessage ?? "no manual failure")
         XCTAssertEqual(app.operationState, .idle)

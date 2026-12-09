@@ -73,25 +73,25 @@ final class TrendsWorkspaceTests: XCTestCase {
     // MARK: - Workspace transitions
 
     func testEnteringTrendsSetsWorkspaceModeAndKeepsSelection() {
-        let appState = AppState(storeActor: nil, importService: nil)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let workout = makeWorkout(name: "A", start: utcDate(2026, 9, 2))
         appState.workouts = [workout]
         appState.selectWorkout(workout)
 
-        appState.showTrends()
+        appState.navigation.showTrends()
 
         XCTAssertEqual(appState.workspaceMode, .trends)
         XCTAssertEqual(appState.selectedWorkout?.id, workout.id)
-        XCTAssertEqual(appState.sidebarSelection, .trends)
+        XCTAssertEqual(appState.navigation.sidebarSelection, .trends)
     }
 
     func testSelectingWorkoutExitsTrends() {
-        let appState = AppState(storeActor: nil, importService: nil)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let a = makeWorkout(name: "A", start: utcDate(2026, 9, 2))
         let b = makeWorkout(name: "B", start: utcDate(2026, 8, 2))
         appState.workouts = [a, b]
         appState.selectWorkout(a)
-        appState.showTrends()
+        appState.navigation.showTrends()
 
         appState.selectWorkout(b)
 
@@ -99,38 +99,38 @@ final class TrendsWorkspaceTests: XCTestCase {
     }
 
     func testEnteringComparisonAndAllRunsExitTrends() {
-        let appState = AppState(storeActor: nil, importService: nil)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let a = makeWorkout(name: "A", start: utcDate(2026, 9, 2))
         let b = makeWorkout(name: "B", start: utcDate(2026, 8, 2))
         appState.workouts = [a, b]
         appState.selectWorkout(a)
-        appState.showTrends()
+        appState.navigation.showTrends()
 
-        appState.setComparison(b)
+        appState.comparisonViewModel.setComparison(b)
         XCTAssertEqual(appState.workspaceMode, .comparison)
 
-        appState.showTrends()
-        appState.showWorkoutLibrary()
+        appState.navigation.showTrends()
+        appState.navigation.showWorkoutLibrary()
         XCTAssertEqual(appState.workspaceMode, .workoutLibrary)
     }
 
     func testShowTrendsPreselectsActiveSmartCollectionScope() {
-        let appState = AppState(storeActor: nil, importService: nil)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let workout = makeWorkout(name: "A", start: utcDate(2026, 9, 2))
         appState.workouts = [workout]
         let collection = WorkoutSmartCollection(name: "Trail", query: WorkoutLibrarySavedQuery())
-        appState.smartCollections = [collection]
-        appState.showSmartCollection(id: collection.id)
+        appState.libraryOrganization.smartCollections = [collection]
+        appState.navigation.showSmartCollection(id: collection.id)
 
-        appState.showTrends()
+        appState.navigation.showTrends()
 
         XCTAssertEqual(appState.trends.scope, .smartCollection(collection.id))
 
         // An explicit user selection is never overwritten on re-entry.
         appState.trends.scope = .entireLibrary
-        appState.showWorkoutLibrary(restoreManualQuery: true)
-        appState.showSmartCollection(id: collection.id)
-        appState.showTrends()
+        appState.navigation.showWorkoutLibrary(restoreManualQuery: true)
+        appState.navigation.showSmartCollection(id: collection.id)
+        appState.navigation.showTrends()
         XCTAssertEqual(appState.trends.scope, .entireLibrary)
     }
 
@@ -138,26 +138,26 @@ final class TrendsWorkspaceTests: XCTestCase {
         // Startup restores a synthesized default session when no file exists.
         // That must not count as the user having opened Trends, or the
         // preselect is dead on every launch.
-        let appState = AppState(storeActor: nil, importService: nil)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let workout = makeWorkout(name: "A", start: utcDate(2026, 9, 2))
         appState.workouts = [workout]
         let collection = WorkoutSmartCollection(name: "Trail", query: WorkoutLibrarySavedQuery())
-        appState.smartCollections = [collection]
+        appState.libraryOrganization.smartCollections = [collection]
 
         appState.trends.restoreSessionState(AppSessionTrendsState())
         XCTAssertFalse(appState.trends.hasBeenOpened)
 
-        appState.showSmartCollection(id: collection.id)
-        appState.showTrends()
+        appState.navigation.showSmartCollection(id: collection.id)
+        appState.navigation.showTrends()
         XCTAssertEqual(appState.trends.scope, .smartCollection(collection.id))
     }
 
     func testPersistedSessionSuppressesTheSmartCollectionPreselect() {
-        let appState = AppState(storeActor: nil, importService: nil)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let workout = makeWorkout(name: "A", start: utcDate(2026, 9, 2))
         appState.workouts = [workout]
         let collection = WorkoutSmartCollection(name: "Trail", query: WorkoutLibrarySavedQuery())
-        appState.smartCollections = [collection]
+        appState.libraryOrganization.smartCollections = [collection]
 
         // A session carrying a real selection is an explicit user choice.
         appState.trends.restoreSessionState(
@@ -165,21 +165,21 @@ final class TrendsWorkspaceTests: XCTestCase {
         )
         XCTAssertTrue(appState.trends.hasBeenOpened)
 
-        appState.showSmartCollection(id: collection.id)
-        appState.showTrends()
+        appState.navigation.showSmartCollection(id: collection.id)
+        appState.navigation.showTrends()
         XCTAssertEqual(appState.trends.scope, .entireLibrary)
     }
 
     func testPeriodNavigationFiltersAllRuns() async {
-        let appState = AppState(storeActor: nil, importService: nil)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let inPeriod = makeWorkout(name: "Sep", start: utcDate(2026, 9, 2))
         let outOfPeriod = makeWorkout(name: "Jul", start: utcDate(2026, 7, 2))
         appState.workouts = [inPeriod, outOfPeriod]
         appState.selectWorkout(inPeriod)
-        appState.showTrends()
+        appState.navigation.showTrends()
 
         let key = WorkoutTrendsPeriodKey(kind: .month, year: 2026, ordinal: 9)
-        appState.showWorkoutsInTrendsPeriod(key)
+        appState.navigation.showWorkoutsInTrendsPeriod(key)
 
         XCTAssertEqual(appState.workspaceMode, .workoutLibrary)
         let expectedBounds = WorkoutTrendsAggregator.periodBounds(for: key, timeZone: .current)
@@ -201,14 +201,14 @@ final class TrendsWorkspaceTests: XCTestCase {
     }
 
     func testPeriodNavigationOverCollectionMarksModified() {
-        let appState = AppState(storeActor: nil, importService: nil)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let workout = makeWorkout(name: "A", start: utcDate(2026, 9, 2))
         appState.workouts = [workout]
         let collection = WorkoutSmartCollection(name: "All the runs", query: WorkoutLibrarySavedQuery())
-        appState.smartCollections = [collection]
-        appState.showSmartCollection(id: collection.id)
+        appState.libraryOrganization.smartCollections = [collection]
+        appState.navigation.showSmartCollection(id: collection.id)
 
-        appState.showWorkoutsInTrendsPeriod(
+        appState.navigation.showWorkoutsInTrendsPeriod(
             WorkoutTrendsPeriodKey(kind: .year, year: 2026, ordinal: 1)
         )
 
@@ -220,7 +220,8 @@ final class TrendsWorkspaceTests: XCTestCase {
     func testViewModelAggregatesAndDisclosesContributors() async throws {
         let viewModel = TrendsViewModel(
             calendar: Calendar(identifier: .iso8601),
-            timeZone: utc
+            timeZone: utc,
+            announcementPolicy: .silent()
         )
         viewModel.nowProvider = { self.utcDate(2026, 9, 14) }
         let workouts = [
@@ -252,7 +253,8 @@ final class TrendsWorkspaceTests: XCTestCase {
     func testViewModelSmartCollectionScopeFiltersRows() async throws {
         let viewModel = TrendsViewModel(
             calendar: Calendar(identifier: .iso8601),
-            timeZone: utc
+            timeZone: utc,
+            announcementPolicy: .silent()
         )
         viewModel.nowProvider = { self.utcDate(2026, 9, 14) }
         viewModel.range = .allTime
@@ -287,7 +289,7 @@ final class TrendsWorkspaceTests: XCTestCase {
     }
 
     func testViewModelEmptyLibraryShowsEmptyState() async throws {
-        let viewModel = TrendsViewModel(timeZone: utc)
+        let viewModel = TrendsViewModel(timeZone: utc, announcementPolicy: .silent())
         viewModel.refresh(inputs: .empty)
         let settled = await waitForTrendsReady(viewModel)
         XCTAssertTrue(settled)
@@ -297,13 +299,13 @@ final class TrendsWorkspaceTests: XCTestCase {
     // MARK: - Session persistence
 
     func testSessionRoundTripRestoresTrendsDestinationAndFilters() async throws {
-        let appState = AppState(storeActor: nil, importService: nil)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let workout = makeWorkout(name: "A", start: utcDate(2026, 9, 2))
         appState.workouts = [workout]
         appState.selectWorkout(workout)
         let collection = WorkoutSmartCollection(name: "Trail", query: WorkoutLibrarySavedQuery())
-        appState.smartCollections = [collection]
-        appState.showTrends()
+        appState.libraryOrganization.smartCollections = [collection]
+        appState.navigation.showTrends()
         appState.trends.period = .week
         appState.trends.range = .last6Months
         appState.trends.scope = .smartCollection(collection.id)
@@ -316,10 +318,10 @@ final class TrendsWorkspaceTests: XCTestCase {
         XCTAssertEqual(snapshot.trends.scopeSmartCollectionID, collection.id)
 
         // Apply to a fresh state mimicking relaunch restore.
-        let restored = AppState(storeActor: nil, importService: nil)
+        let restored = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         restored.workouts = [workout]
         restored.selectWorkout(workout)
-        restored.smartCollections = [collection]
+        restored.libraryOrganization.smartCollections = [collection]
         restored.applySessionSnapshot(snapshot)
         XCTAssertEqual(restored.workspaceMode, .trends)
         XCTAssertEqual(restored.trends.period, .week)
@@ -366,7 +368,8 @@ final class TrendsWorkspaceTests: XCTestCase {
     func testCachedResultRestoresScopeExcludedEmptyState() async throws {
         let viewModel = TrendsViewModel(
             calendar: Calendar(identifier: .iso8601),
-            timeZone: utc
+            timeZone: utc,
+            announcementPolicy: .silent()
         )
         viewModel.nowProvider = { self.utcDate(2026, 9, 14) }
         viewModel.range = .allTime
@@ -441,7 +444,8 @@ final class TrendsWorkspaceTests: XCTestCase {
         let viewModel = TrendsViewModel(
             queryService: service,
             calendar: Calendar(identifier: .iso8601),
-            timeZone: utc
+            timeZone: utc,
+            announcementPolicy: .silent()
         )
         viewModel.nowProvider = { self.utcDate(2026, 9, 14) }
         viewModel.scope = .currentLibraryFilter
@@ -491,7 +495,8 @@ final class TrendsWorkspaceTests: XCTestCase {
     func testContainsPeriodTracksTheAppliedWindow() async throws {
         let viewModel = TrendsViewModel(
             calendar: Calendar(identifier: .iso8601),
-            timeZone: utc
+            timeZone: utc,
+            announcementPolicy: .silent()
         )
         viewModel.nowProvider = { self.utcDate(2026, 9, 14) }
         viewModel.range = .allTime

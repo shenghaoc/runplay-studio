@@ -117,7 +117,7 @@ final class WorkoutDetailWidthBudgetTests: XCTestCase {
     }
 
     private func detailView(tab: WorkoutDetailView.ViewTab, workout: RunWorkout? = nil) -> some View {
-        let appState = AppState(storeActor: nil, importService: nil)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         appState.workoutDetailTabRaw = tab.rawValue
         return WorkoutDetailView(workout: workout ?? makeWorkout(), appState: appState)
     }

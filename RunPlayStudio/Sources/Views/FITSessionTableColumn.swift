@@ -9,7 +9,7 @@ import CoreGraphics
 /// arithmetic is testable without driving the GUI. A separately declared
 /// 940 pt sheet once held columns that needed 996 pt, and the Status column
 /// was clipped at the sheet's edge.
-enum FITSessionTableColumn: CaseIterable, Sendable {
+enum FITSessionTableColumn: InsetTableColumnLayout, Sendable {
     case include
     case session
     case date
@@ -53,35 +53,5 @@ enum FITSessionTableColumn: CaseIterable, Sendable {
         case .gpsPoints: return 60
         case .status: return 100
         }
-    }
-
-    /// Width an inset-style table adds around its columns: 17 pt between
-    /// neighbouring columns, and 16 pt at each outer edge (a 10 pt inset plus
-    /// 6 pt of cell padding). Measured from `NSTableView` on macOS 27.
-    static func chromeWidth(columnCount: Int) -> CGFloat {
-        17 * CGFloat(max(columnCount - 1, 0)) + 2 * 16
-    }
-
-    /// Width the table needs to show every column at its ideal width.
-    static var idealTableWidth: CGFloat {
-        allCases.reduce(0) { $0 + $1.idealWidth } + chromeWidth(columnCount: allCases.count)
-    }
-
-    /// Legacy vertical scrollbars use space outside the table's clip view;
-    /// reserve it before the table needs it so gaining rows cannot clip a column.
-    @MainActor
-    static func minimumSheetWidth(
-        scrollerStyle: NSScroller.Style,
-        visibleFrameWidth: CGFloat?
-    ) -> CGFloat {
-        let verticalReserve = scrollerStyle == .legacy
-            ? NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy)
-            : 0
-        let fullWidth = idealTableWidth + verticalReserve
-        return min(fullWidth, maximumSheetWidth(visibleFrameWidth: visibleFrameWidth) ?? fullWidth)
-    }
-
-    static func maximumSheetWidth(visibleFrameWidth: CGFloat?) -> CGFloat? {
-        visibleFrameWidth.map { max(1, $0 - 16) }
     }
 }

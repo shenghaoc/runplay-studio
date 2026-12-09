@@ -132,8 +132,6 @@ enum AppDesign {
         static let medium: CGFloat = 8
         /// 12pt — large cards, overlays
         static let large: CGFloat = 12
-        /// 16pt — hero cards
-        static let xLarge: CGFloat = 16
     }
 
     // MARK: - Typography
@@ -150,10 +148,6 @@ enum AppDesign {
         /// Display — largest hero numbers in export cards and key stat callouts.
         /// `.largeTitle` ~26pt on macOS.
         static let display = Font.system(.largeTitle, design: .rounded, weight: .bold)
-
-        /// Page / panel title — primary heading for a screen or major section.
-        /// `.title` ~22pt on macOS.
-        static let heading1 = Font.system(.title, design: .default, weight: .bold)
 
         /// Section heading — card titles, chart headers, detail view headers.
         /// `.title2` ~17pt on macOS.
@@ -197,10 +191,6 @@ enum AppDesign {
         /// `.caption2` ~10pt medium on macOS. Minimum readable size.
         static let compactLabel = Font.caption2.weight(.medium)
 
-        /// Monospaced number value — aligns digits in tables and comparison columns.
-        /// Uses `.body` design for readability at standard size; apply `.monospacedDigit()`.
-        static let monoValue = Font.body.monospacedDigit()
-
         /// Monospaced number caption — compact aligned digits.
         /// Uses `.caption`; apply `.monospacedDigit()`.
         static let monoCaption = Font.caption.monospacedDigit()
@@ -208,12 +198,6 @@ enum AppDesign {
         /// Empty-state icon — decorative symbol in empty views.
         /// `.largeTitle` weight .light for airy presence.
         static let emptyStateIcon = Font.system(size: 40, weight: .light)
-
-        /// Empty-state heading — what the user should do.
-        static let emptyStateHeading = Font.title2
-
-        /// Empty-state body — why the feature matters.
-        static let emptyStateBody = Font.subheadline
     }
 
     // MARK: - Background Treatments
@@ -223,12 +207,6 @@ enum AppDesign {
 
     /// Card background with subtle warmth.
     static let cardBackground = Color(nsColor: .underPageBackgroundColor)
-
-    /// Active/selected card background.
-    static let activeCardBackground = Color.accentColor.opacity(0.08)
-
-    /// Overlay backdrop for map controls.
-    static let overlayBackground = Color(nsColor: .controlBackgroundColor).opacity(0.85)
 
     /// The stable canvas behind every analysis workspace.
     static let workspaceBackground = Color(nsColor: .windowBackgroundColor)

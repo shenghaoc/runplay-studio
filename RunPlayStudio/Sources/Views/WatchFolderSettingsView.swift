@@ -11,7 +11,6 @@ import AppKit
 struct WatchFolderSettingsView: View {
     @ObservedObject var coordinator: WatchFolderCoordinator
 
-    @State private var newTagNameDraft: String = ""
 
     var body: some View {
         Form {
@@ -237,7 +236,6 @@ struct WatchFolderSettingsView: View {
 /// detail, and reveal-in-Finder.
 struct RecentImportRow: View {
     let record: WatchFolderImportRecord
-    @State private var revealFailed = false
 
     var body: some View {
         HStack(spacing: 8) {

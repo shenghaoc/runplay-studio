@@ -16,13 +16,11 @@ enum TrainingLoadRecomputeState: Equatable {
 /// saved, and a measured maximum heart rate always wins over the age
 /// estimate.
 struct AthleteProfileSettingsView: View {
+    /// Observed for the library the stale-load count reads.
     @ObservedObject var appState: AppState
+    @ObservedObject var trainingLoad: TrainingLoadModel
 
-    @State private var birthYearText = ""
-    @State private var restingHeartRateText = ""
-    @State private var maximumHeartRateText = ""
-    @State private var customZoneTexts: [String] = ["", "", "", "", ""]
-    @State private var coefficientProfile: AthleteProfile.TRIMPCoefficientProfile = .standardMale
+    @State private var draft = AthleteProfileDraft()
     @State private var hasLoadedDraft = false
 
     var body: some View {
@@ -42,12 +40,12 @@ struct AthleteProfileSettingsView: View {
 
     private var athleteSection: some View {
         Section {
-            TextField("Birth year (optional)", text: $birthYearText)
+            TextField("Birth year (optional)", text: $draft.birthYearText)
                 .help("Used only to estimate maximum heart rate when no measured value is entered")
-            TextField("Resting heart rate (optional, bpm)", text: $restingHeartRateText)
-            TextField("Maximum heart rate (optional, bpm)", text: $maximumHeartRateText)
+            TextField("Resting heart rate (optional, bpm)", text: $draft.restingHeartRateText)
+            TextField("Maximum heart rate (optional, bpm)", text: $draft.maximumHeartRateText)
                 .help("A measured value always wins over the age estimate")
-            if let estimate = derivedMaximumEstimate {
+            if let estimate = draft.maximumEstimateText(referenceYear: currentYear) {
                 Text(estimate)
                     .font(AppDesign.Typography.compactLabel)
                     .foregroundStyle(.secondary)
@@ -57,16 +55,6 @@ struct AthleteProfileSettingsView: View {
         } footer: {
             Text("Blank fields use population defaults (resting 60 bpm) and the Tanaka age estimate for maximum heart rate — both are estimates, clearly disclosed on every computed load. None of this is medical guidance.")
         }
-    }
-
-    private var derivedMaximumEstimate: String? {
-        if let measured = parse(maximumHeartRateText), measured > 0 {
-            return nil
-        }
-        guard let year = Int(birthYearText), year > 1900, year <= currentYear else { return nil }
-        let age = currentYear - year
-        let estimate = Int((208.0 - 0.7 * Double(age)).rounded())
-        return studioLocalized("Estimated maximum from age \(age): \(estimate) bpm (Tanaka) — entering a measured value is the upgrade.")
     }
 
     private var currentYear: Int {
@@ -79,7 +67,7 @@ struct AthleteProfileSettingsView: View {
         Section {
             HStack(spacing: AppDesign.Spacing.small) {
                 ForEach(0..<5, id: \.self) { index in
-                    TextField(zonePlaceholder(index), text: $customZoneTexts[index])
+                    TextField(zonePlaceholder(index), text: $draft.customZoneTexts[index])
                         .multilineTextAlignment(.trailing)
                 }
             }
@@ -102,7 +90,7 @@ struct AthleteProfileSettingsView: View {
     }
 
     private func zonePlaceholder(_ index: Int) -> String {
-        let derived = appState.athleteProfile
+        let derived = trainingLoad.athleteProfile
             .effectiveProfile(referenceYear: currentYear)
             .zoneLowerBoundsBPM
         let value = derived[index]
@@ -113,7 +101,7 @@ struct AthleteProfileSettingsView: View {
 
     private var coefficientSection: some View {
         Section {
-            Picker("Coefficient set", selection: $coefficientProfile) {
+            Picker("Coefficient set", selection: $draft.coefficientProfile) {
                 ForEach(AthleteProfile.TRIMPCoefficientProfile.allCases, id: \.self) { profile in
                     Text(coefficientTitle(profile)).tag(profile)
                 }
@@ -156,7 +144,7 @@ struct AthleteProfileSettingsView: View {
 
     @ViewBuilder
     private var staleLoadDisclosure: some View {
-        let staleCount = appState.staleTrainingLoadCount
+        let staleCount = trainingLoad.staleTrainingLoadCount
         if staleCount > 0 {
             Text("\(staleCount) runs would be recomputed under the saved profile.")
                 .font(AppDesign.Typography.compactLabel)
@@ -166,12 +154,12 @@ struct AthleteProfileSettingsView: View {
 
     @ViewBuilder
     private var recomputeControls: some View {
-        switch appState.trainingLoadRecomputeState {
+        switch trainingLoad.trainingLoadRecomputeState {
         case .idle:
             Button("Recompute Training Loads") {
-                appState.recomputeTrainingLoads()
+                trainingLoad.recomputeTrainingLoads()
             }
-            .disabled(appState.trainingLoadBackfillTaskActive)
+            .disabled(trainingLoad.trainingLoadBackfillTaskActive)
         case .running(let completed, let total, let name):
             VStack(alignment: .leading, spacing: AppDesign.Spacing.small) {
                 ProgressView(value: total > 0 ? Double(completed) / Double(total) : 0) {
@@ -182,7 +170,7 @@ struct AthleteProfileSettingsView: View {
                         .foregroundStyle(.secondary)
                 }
                 Button("Cancel") {
-                    appState.cancelTrainingLoadPass()
+                    trainingLoad.cancelTrainingLoadPass()
                 }
             }
         case .failed(let message):
@@ -205,55 +193,18 @@ struct AthleteProfileSettingsView: View {
     private func loadDraft() {
         guard !hasLoadedDraft else { return }
         hasLoadedDraft = true
-        let profile = appState.athleteProfile
-        birthYearText = profile.birthYear.map(String.init) ?? ""
-        restingHeartRateText = profile.restingHeartRateBPM
-            .map { String(Int($0.rounded())) } ?? ""
-        maximumHeartRateText = profile.maximumHeartRateBPM
-            .map { String(Int($0.rounded())) } ?? ""
-        customZoneTexts = profile.customZoneLowerBoundsBPM?
-            .map { String(Int($0.rounded())) } ?? ["", "", "", "", ""]
-        coefficientProfile = profile.trimpCoefficientProfile
+        draft = AthleteProfileDraft(profile: trainingLoad.athleteProfile)
     }
 
     private var draftProfile: AthleteProfile {
-        AthleteProfile(
-            birthYear: Int(birthYearText),
-            restingHeartRateBPM: parse(restingHeartRateText),
-            maximumHeartRateBPM: parse(maximumHeartRateText),
-            customZoneLowerBoundsBPM: parsedCustomZones(),
-            trimpCoefficientProfile: coefficientProfile
-        )
+        draft.profile(keepingZonesOf: trainingLoad.athleteProfile)
     }
 
     private var draftDiffers: Bool {
-        draftProfile != appState.athleteProfile
-    }
-
-    private func parsedCustomZones() -> [Double]? {
-        let texts = customZoneTexts
-        if texts.allSatisfy({ $0.trimmingCharacters(in: .whitespaces).isEmpty }) {
-            return nil
-        }
-        let values = texts.map { parse($0) }
-        // Partial or malformed input keeps the previously saved zones.
-        guard values.allSatisfy({ $0 != nil }),
-              let bounds = values.compactMap({ $0 }) as [Double]?,
-              zip(bounds, bounds.dropFirst()).allSatisfy({ $0 < $1 }) else {
-            return appState.athleteProfile.customZoneLowerBoundsBPM
-        }
-        return bounds
-    }
-
-    private func parse(_ text: String) -> Double? {
-        let trimmed = text.trimmingCharacters(in: .whitespaces)
-        guard !trimmed.isEmpty, let value = Double(trimmed), value.isFinite else {
-            return nil
-        }
-        return value
+        draftProfile != trainingLoad.athleteProfile
     }
 
     private func applyDraft() {
-        appState.updateAthleteProfile(draftProfile)
+        trainingLoad.updateAthleteProfile(draftProfile)
     }
 }

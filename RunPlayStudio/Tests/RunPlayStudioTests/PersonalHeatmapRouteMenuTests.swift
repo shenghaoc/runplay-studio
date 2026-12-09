@@ -11,7 +11,7 @@ final class PersonalHeatmapRouteMenuTests: XCTestCase {
     private let group = RouteGroupsWorkspaceFixtures.namingGroup(bearingDegrees: 45, totalDistanceMeters: 1_200)
 
     private func makeViewModel() -> PersonalHeatmapViewModel {
-        let vm = PersonalHeatmapViewModel()
+        let vm = PersonalHeatmapViewModel(announcementPolicy: .silent())
         vm.applyOrganization(RouteGroupsWorkspaceFixtures.organization(groups: [group]))
         return vm
     }

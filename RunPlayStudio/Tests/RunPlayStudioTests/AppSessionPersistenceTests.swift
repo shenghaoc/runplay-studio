@@ -275,7 +275,7 @@ final class AppSessionPersistenceTests: XCTestCase {
         XCTAssertEqual(result.snapshot.replay?.elapsedSeconds, 0)
     }
 
-    func testFileStoreSavesLoadsAndClearsAtomically() async throws {
+    func testFileStoreSavesAndLoadsAtomically() async throws {
         let store = FileAppSessionStore(rootURL: tempDir)
         let snapshot = AppSessionSnapshot(
             destination: .personalHeatmap,
@@ -295,10 +295,6 @@ final class AppSessionPersistenceTests: XCTestCase {
         ))
         let loaded = await store.load()
         XCTAssertEqual(loaded, snapshot)
-
-        try await store.clear()
-        let cleared = await store.load()
-        XCTAssertNil(cleared)
     }
 
     func testFileStoreReplacesAnExistingSnapshot() async throws {

@@ -16,6 +16,7 @@ final class ComparisonVideoExportViewModelTests: XCTestCase {
             comparisonContext: WorkoutAnalysisContext(workout: comparison),
             initialConfiguration: ComparisonVideoExportConfiguration(alignmentMode: .distance),
             exporter: client,
+            announcementPolicy: .silent(),
             policy: .unitTest,
             posterPolicy: .unitTest
         )
@@ -40,6 +41,7 @@ final class ComparisonVideoExportViewModelTests: XCTestCase {
             comparisonContext: WorkoutAnalysisContext(workout: comparison),
             initialConfiguration: ComparisonVideoExportConfiguration(alignmentMode: .distance),
             exporter: client,
+            announcementPolicy: .silent(),
             policy: .unitTest,
             posterPolicy: .unitTest
         )
@@ -70,6 +72,7 @@ final class ComparisonVideoExportViewModelTests: XCTestCase {
                 alignmentMode: .distance
             ),
             exporter: client,
+            announcementPolicy: .silent(),
             policy: .unitTest,
             posterPolicy: .unitTest
         )

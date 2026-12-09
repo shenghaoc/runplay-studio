@@ -39,11 +39,26 @@ struct RouteGroupProgressionPoint: Identifiable, Hashable {
     let paceSecondsPerKilometer: Double
 }
 
-/// View model for the Routes workspace: derived route-group rows, the
-/// selected group's members and progression, and feature-local pass
-/// progress. Task orchestration (incremental assignment, backfill,
-/// re-cluster) lives in `AppState`, following the Personal Records split;
-/// the library-wide route-groups revision bumps once per pass there.
+/// What the Routes workspace needs from the application state.
+@MainActor
+protocol RouteGroupsHost: AnyObject {
+    var workouts: [RunWorkout] { get }
+    var hasPersistedLibrary: Bool { get }
+    func currentOrganizationSnapshot() -> WorkoutLibraryOrganizationSnapshot
+    /// Rebuild the library index; returns the organization it applied.
+    func syncLibraryIndex() -> WorkoutLibraryOrganizationSnapshot
+    func applyHeatmapOrganization(_ organization: WorkoutLibraryOrganizationSnapshot)
+    /// Hand the current organization to the library and heatmap views.
+    func scheduleOrganizationRefresh()
+    func presentError(_ message: String)
+    func reportOrganizationEditError(_ message: String)
+}
+
+/// View model for the Routes workspace: the persisted route groups and
+/// assignments, derived route-group rows, the selected group's members and
+/// progression, the route-group passes (incremental assignment, backfill,
+/// re-cluster) and the manual route controls. The library-wide
+/// route-groups revision bumps once per pass.
 @MainActor
 final class RouteGroupsViewModel: ObservableObject {
     @Published private(set) var rows: [RouteGroupRow] = []
@@ -73,6 +88,22 @@ final class RouteGroupsViewModel: ObservableObject {
     @Published private(set) var reclusterCurrentName = ""
     @Published private(set) var lastReclusterSummary: String?
 
+    /// Persisted route groups, kept in step with the library manifest.
+    @Published var routeGroups: [WorkoutRouteGroup] = []
+    /// Persisted per-workout route-group assignments.
+    @Published var routeGroupAssignments: [WorkoutRouteGroupAssignment] = []
+    /// Bumps once per finished pass or manual route control.
+    @Published private(set) var libraryRevision = 0
+
+    weak var host: (any RouteGroupsHost)?
+    private let store: (any WorkoutRouteGroupStoring)?
+    /// Handle for the active post-import assignment pass.
+    private var routeGroupAssignmentTask: Task<Void, Never>?
+    /// Handle for the active full re-cluster pass.
+    private var routeGroupReclusterTask: Task<Void, Never>?
+    /// Handle for the one-off assignment backfill.
+    private var routeGroupBackfillTask: Task<Void, Never>?
+
     private var workouts: [RunWorkout] = []
     private var workoutsByID: [UUID: RunWorkout] = [:]
     private var groups: [WorkoutRouteGroup] = []
@@ -82,10 +113,19 @@ final class RouteGroupsViewModel: ObservableObject {
     private var reversalCacheKey: String?
     private var reversalTask: Task<Void, Never>?
 
-    init() {}
+    init(store: (any WorkoutRouteGroupStoring)? = nil) {
+        self.store = store
+    }
 
     deinit {
         reversalTask?.cancel()
+        routeGroupAssignmentTask?.cancel()
+        routeGroupReclusterTask?.cancel()
+        routeGroupBackfillTask?.cancel()
+    }
+
+    func bumpLibraryRevision() {
+        libraryRevision += 1
     }
 
     /// Re-derive every row (and the selected detail) from the current
@@ -373,28 +413,6 @@ final class RouteGroupsViewModel: ObservableObject {
 
     // MARK: - Geometry helpers
 
-    /// Whether the representative starts and finishes within the loop
-    /// closure distance — the derived name says "Loop" instead of "Route".
-    static func representativeClosesLoop(_ representative: RunWorkout) -> Bool {
-        let points = representative.routePoints
-        guard let start = points.first(where: { Self.isValid($0) }),
-              let finish = points.last(where: { Self.isValid($0) })
-        else {
-            return false
-        }
-        let separation = GeoDistance.distanceMeters(
-            fromLat: start.latitude,
-            lon: start.longitude,
-            toLat: finish.latitude,
-            lon: finish.longitude
-        )
-        return separation <= WorkoutRouteGroup.defaultLoopClosureDistanceMeters
-    }
-
-    private static func isValid(_ point: RoutePoint) -> Bool {
-        GeoDistance.isValidCoordinate(lat: point.latitude, lon: point.longitude)
-    }
-
     private static func median(of values: [Double]) -> Double? {
         guard !values.isEmpty else { return nil }
         let sorted = values.sorted()
@@ -414,5 +432,224 @@ final class RouteGroupsViewModel: ObservableObject {
             return (date, pace)
         }
         return dated.max { $0.0 < $1.0 }?.1
+    }
+}
+
+// MARK: - Route-group passes and manual controls
+
+extension RouteGroupsViewModel {
+    /// Re-derive route-group rows from the current library and organization.
+    func refreshRouteGroups() {
+        guard let host else { return }
+        refresh(
+            workouts: host.workouts,
+            organization: host.currentOrganizationSnapshot()
+        )
+    }
+
+    /// Asynchronously assign recently imported workouts to route groups.
+    ///
+    /// Runs after the import commit; an interrupted pass leaves those
+    /// workouts without assignment records (the nil marker), and the next
+    /// pass retries them. The library-wide route-groups revision bumps once,
+    /// when the pass finishes.
+    func startRouteGroupAssignment(for workoutIDs: [UUID]) {
+        guard routeGroupAssignmentTask == nil,
+              let store,
+              host?.hasPersistedLibrary == true,
+              !workoutIDs.isEmpty else {
+            return
+        }
+        assignmentStarted()
+        let progress = makeRouteGroupProgressHandler()
+        routeGroupAssignmentTask = Task { [weak self] in
+            let result = try? await store.assignRouteGroups(
+                for: workoutIDs,
+                policy: .default,
+                progress: progress
+            )
+            self?.finishRouteGroupAssignmentPass(result)
+        }
+    }
+
+    /// Start the one-off backfill for workouts whose assignment record is
+    /// missing (schema v4 libraries) or produced by an older algorithm
+    /// version. Auto-starts the first time Routes opens with pending work.
+    func startRouteGroupBackfillIfNeeded() {
+        guard routeGroupBackfillTask == nil,
+              routeGroupAssignmentTask == nil,
+              let store,
+              host?.hasPersistedLibrary == true,
+              pendingAssignmentCount > 0 else {
+            return
+        }
+        assignmentStarted()
+        let progress = makeRouteGroupProgressHandler()
+        routeGroupBackfillTask = Task { [weak self] in
+            let result = try? await store.backfillRouteGroupAssignments(policy: .default, progress: progress)
+            self?.routeGroupBackfillTask = nil
+            self?.finishRouteGroupAssignmentPass(result)
+        }
+    }
+
+    private func makeRouteGroupProgressHandler() -> @Sendable (RouteGroupingPassProgress) -> Void {
+        { [weak self] update in
+            guard let self else { return }
+            Task { @MainActor in
+                self.assignmentProgress(
+                    currentWorkoutName: update.currentWorkoutName
+                )
+            }
+        }
+    }
+
+    private func finishRouteGroupAssignmentPass(
+        _ result: WorkoutLibraryStoreActor.RouteGroupAssignmentPassResult?
+    ) {
+        routeGroupAssignmentTask = nil
+        assignmentFinished()
+        if let result {
+            applyRouteGroupPassResult(
+                groups: result.groups,
+                assignments: result.assignments
+            )
+        }
+        if !isRouteGroupPassRunning {
+            bumpLibraryRevision()
+            refreshRouteGroups()
+        }
+    }
+
+    /// Run a full re-cluster with progress and cancellation. A cancelled or
+    /// failed pass leaves the previous groups untouched on disk and in
+    /// memory; the visible list is only replaced on success.
+    func reclusterRouteGroups() {
+        guard routeGroupReclusterTask == nil,
+              let store,
+              let host,
+              host.hasPersistedLibrary,
+              !host.workouts.isEmpty else {
+            return
+        }
+        reclusterStarted(totalCount: host.workouts.count)
+        let progress: @Sendable (RouteGroupingPassProgress) -> Void = { [weak self] update in
+            guard let self else { return }
+            Task { @MainActor in
+                self.reclusterProgress(
+                    completedCount: update.completedCount,
+                    totalCount: update.totalCount,
+                    currentWorkoutName: update.currentWorkoutName
+                )
+            }
+        }
+        routeGroupReclusterTask = Task { [weak self] in
+            do {
+                let result = try await store.reclusterRouteGroups(policy: .default, progress: progress)
+                self?.applyRouteGroupPassResult(
+                    groups: result.groups,
+                    assignments: result.assignments
+                )
+                self?.reclusterFinished(summary: String(
+                    format: String(
+                        localized: "route_group.recluster.summary",
+                        defaultValue: "%d runs on %d routes",
+                        bundle: .main
+                    ),
+                    result.workoutCount,
+                    result.groups.count
+                ))
+                self?.bumpLibraryRevision()
+                self?.refreshRouteGroups()
+            } catch is CancellationError {
+                self?.reclusterFinished(summary: nil)
+            } catch {
+                self?.reclusterFinished(summary: nil)
+                self?.host?.presentError(studioLocalized("Could not re-cluster routes; the previous routes are unchanged: \(error.localizedDescription)"))
+            }
+            self?.routeGroupReclusterTask = nil
+        }
+    }
+
+    /// Whether a route-group pass is currently running.
+    var isRouteGroupPassRunning: Bool {
+        routeGroupAssignmentTask != nil
+            || routeGroupBackfillTask != nil
+            || routeGroupReclusterTask != nil
+    }
+
+    /// Cancel the active full re-cluster. The previous groups stay intact.
+    func cancelRouteGroupRecluster() {
+        routeGroupReclusterTask?.cancel()
+    }
+
+    /// Apply a pass result to in-memory organization state and rebuild the
+    /// All Runs entries that carry route membership.
+    func applyRouteGroupPassResult(
+        groups: [WorkoutRouteGroup],
+        assignments: [WorkoutRouteGroupAssignment]
+    ) {
+        routeGroups = groups
+        routeGroupAssignments = assignments
+        guard let host else { return }
+        let organization = host.syncLibraryIndex()
+        // The heatmap route picker reads the heatmap view model's own copy
+        // of the organization; without this hand-off a group created by the
+        // post-import pass (or a re-cluster) reached the All Runs filter but
+        // not the picker until the next relaunch or manual route control.
+        host.applyHeatmapOrganization(organization)
+    }
+
+    /// Reload route-group organization from the persisted manifest after the
+    /// actor mutated it (deletion, manual controls).
+    func refreshRouteGroupOrganization() async {
+        guard let store else { return }
+        guard let organization = await store.organizationSnapshot() else { return }
+        routeGroups = organization.routeGroups
+        routeGroupAssignments = organization.routeGroupAssignments
+        host?.scheduleOrganizationRefresh()
+        bumpLibraryRevision()
+        refreshRouteGroups()
+    }
+
+    // MARK: - Route group manual controls
+
+    func renameRouteGroup(id: UUID, name: String?) async {
+        guard let store else { return }
+        do {
+            try await store.renameRouteGroup(id: id, name: name)
+            await refreshRouteGroupOrganization()
+        } catch {
+            host?.reportOrganizationEditError(error.localizedDescription)
+        }
+    }
+
+    func mergeRouteGroups(sourceID: UUID, into targetID: UUID) async {
+        guard let store else { return }
+        do {
+            try await store.mergeRouteGroups(sourceID: sourceID, into: targetID)
+            await refreshRouteGroupOrganization()
+        } catch {
+            host?.reportOrganizationEditError(error.localizedDescription)
+        }
+    }
+
+    func removeWorkoutFromRouteGroup(workoutID: UUID) async {
+        guard let store else { return }
+        do {
+            try await store.removeWorkoutFromRouteGroup(workoutID: workoutID)
+            await refreshRouteGroupOrganization()
+        } catch {
+            host?.reportOrganizationEditError(error.localizedDescription)
+        }
+    }
+
+    func pinRouteGroupRepresentative(groupID: UUID, workoutID: UUID) async {
+        guard let store else { return }
+        do {
+            try await store.pinRouteGroupRepresentative(groupID: groupID, workoutID: workoutID)
+            await refreshRouteGroupOrganization()
+        } catch {
+            host?.reportOrganizationEditError(error.localizedDescription)
+        }
     }
 }

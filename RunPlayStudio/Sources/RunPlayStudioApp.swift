@@ -18,7 +18,12 @@ struct RunPlayStudioApp: App {
 
     init() {
         let libraryRoot = ContentView.defaultLibraryRoot
-        let appState = AppState(libraryRoot: libraryRoot)
+        // The one announcer of the process: every model and view that speaks
+        // receives it from here, so duplicate suppression is app-wide.
+        let appState = AppState(
+            libraryRoot: libraryRoot,
+            accessibilityAnnouncer: AccessibilityAnnouncer()
+        )
         let sessionController = AppSessionController(
             appState: appState,
             store: FileAppSessionStore(rootURL: libraryRoot)
@@ -53,17 +58,17 @@ struct RunPlayStudioApp: App {
         }
         Settings {
             TabView(selection: $settingsTab) {
-                AthleteProfileSettingsView(appState: appState)
+                AthleteProfileSettingsView(appState: appState, trainingLoad: appState.trainingLoad)
                     .tabItem {
                         Label("Athlete", systemImage: "figure.run")
                     }
                     .tag(StudioSettingsTab.athlete)
-                ElevationSettingsView(appState: appState)
+                ElevationSettingsView(appState: appState, elevation: appState.elevationCorrection)
                     .tabItem {
                         Label("Elevation", systemImage: "mountain.2")
                     }
                     .tag(StudioSettingsTab.elevation)
-                if let coordinator = appState.watchFolderCoordinator {
+                if let coordinator = appState.imports.watchFolderCoordinator {
                     WatchFolderSettingsView(coordinator: coordinator)
                         .tabItem {
                             Label("Watch Folders", systemImage: "folder.badge.gearshape")

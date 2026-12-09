@@ -32,10 +32,20 @@ final class WatchFolderCoordinatorTests: XCTestCase {
 
     // MARK: - Helpers
 
-    /// Deterministic digest so ledger hashes are predictable in assertions.
-    private struct CountingDigest: ContentDigesting {
+    /// Deterministic stand-in for SHA-256 that keeps `ContentDigesting`'s
+    /// contract: lowercase hex, 64 digits, a pure function of every byte.
+    /// FNV-1a-64 over the content, written four times with a different seed.
+    private struct ContentHexDigest: ContentDigesting {
         func sha256Hex(of data: Data) -> String {
-            "hash-\(data.count)-\(data.first.map(String.init(describing:)) ?? "empty")"
+            (0..<4).map { lane in
+                var hash: UInt64 = 0xcbf2_9ce4_8422_2325 ^ UInt64(lane)
+                for byte in data {
+                    hash ^= UInt64(byte)
+                    hash = hash &* 0x0000_0100_0000_01b3
+                }
+                let hex = String(hash, radix: 16)
+                return String(repeating: "0", count: 16 - hex.count) + hex
+            }.joined()
         }
     }
 
@@ -118,7 +128,7 @@ final class WatchFolderCoordinatorTests: XCTestCase {
         let coordinator = WatchFolderCoordinator(
             store: FileWatchFolderStore(rootURL: libraryRoot),
             watcherFactory: watcherFactory,
-            digest: CountingDigest(),
+            digest: ContentHexDigest(),
             policy: policy
         )
         let box = ImportRecorderBox(recorder: recorder)

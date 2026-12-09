@@ -117,7 +117,7 @@ final class WorkoutVideoExportViewModel: Identifiable {
         initialConfiguration: WorkoutVideoExportConfiguration,
         analysisContext: WorkoutAnalysisContext? = nil,
         exporter: (any WorkoutVideoExportClient)? = nil,
-        announcementPolicy: AccessibilityAnnouncementPolicy = AccessibilityAnnouncementPolicy(),
+        announcementPolicy: AccessibilityAnnouncementPolicy,
         policy: WorkoutVideoExportPolicy = .production,
         posterPolicy: WorkoutVideoExportPolicy = .poster
     ) {

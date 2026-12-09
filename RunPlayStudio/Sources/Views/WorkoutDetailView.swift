@@ -10,10 +10,18 @@ struct WorkoutDetailView: View {
     let workout: RunWorkout
     @ObservedObject var appState: AppState
     @ObservedObject private var replayController: ReplayController
+    /// The focused elevation commands read this model's pass state, and a
+    /// library pass that corrects no run publishes on no other observed
+    /// object, so the Workout menu refreshes only through this observation.
+    @ObservedObject private var elevationCorrection: ElevationCorrectionModel
 
     /// Owns metric route map lines; must not rebuild on replay ticks.
     @State private var routeMapViewModel = WorkoutRouteMapViewModel()
-    @State private var announcementPolicy = AccessibilityAnnouncementPolicy()
+
+    /// Replay announcements go through the app's one policy and announcer.
+    private var announcementPolicy: AccessibilityAnnouncementPolicy {
+        appState.announcementPolicy
+    }
     /// Whole-library standing records held by this workout, recomputed only
     /// when the library's record windows change — never on replay ticks.
     @State private var standingRecordBadges: [StandingRecordBadge] = []
@@ -25,6 +33,7 @@ struct WorkoutDetailView: View {
         self.workout = workout
         self.appState = appState
         self._replayController = ObservedObject(wrappedValue: appState.replayController)
+        self._elevationCorrection = ObservedObject(wrappedValue: appState.elevationCorrection)
     }
 
     enum ViewTab: String, CaseIterable, Identifiable {
@@ -109,12 +118,12 @@ struct WorkoutDetailView: View {
         }
         .focusedSceneValue(\.workoutTabSelection, selectedTabBinding)
         .focusedSceneValue(\.elevationActions, ElevationActions(
-            canCorrect: { appState.canCorrectElevation(of: workout) },
-            correct: { Task { await appState.correctElevation(of: workout) } },
-            canChooseRecorded: { appState.canChooseRecordedElevation(for: workout) },
-            usesRecordedElevation: { appState.usesRecordedElevation(workout) },
+            canCorrect: { elevationCorrection.canCorrectElevation(of: workout) },
+            correct: { Task { await elevationCorrection.correctElevation(of: workout) } },
+            canChooseRecorded: { elevationCorrection.canChooseRecordedElevation(for: workout) },
+            usesRecordedElevation: { elevationCorrection.usesRecordedElevation(workout) },
             setUsesRecordedElevation: { usesRecorded in
-                Task { await appState.setUsesRecordedElevation(usesRecorded, for: workout) }
+                Task { await elevationCorrection.setUsesRecordedElevation(usesRecorded, for: workout) }
             }
         ))
         .focusedSceneValue(\.replayActions, ReplayActions(
@@ -227,7 +236,7 @@ struct WorkoutDetailView: View {
     /// whose record was later beaten shows nothing here — its history lives
     /// in the Records workspace progression.
     private func refreshStandingRecordBadges() {
-        standingRecordBadges = StandingRecordBadge.standingBadges(
+        standingRecordBadges = PersonalRecordsViewModel.standingBadges(
             forWorkoutID: workout.id,
             workouts: appState.workouts
         )
@@ -416,86 +425,6 @@ struct WorkoutDetailView: View {
 }
 
 // MARK: - Extracted Static Subviews
-
-/// Segment-panel rows contributed by a run's long record windows (1 mile and
-/// up). Extracted as a pure function so the row identity and ordering rules
-/// are unit-testable without rendering the view.
-enum LongRecordSegmentRow {
-
-    /// Display priority of the first long record window, after the five
-    /// detected segment kinds (1...5).
-    static let firstDisplayPriority = 6
-
-    static func rows(for records: WorkoutPersonalRecords?) -> [SegmentHighlight] {
-        guard let records else { return [] }
-        // Shortest window first, one display priority each: a shared priority
-        // would leave their order to a sort that is not guaranteed stable.
-        let windows = records.windows
-            .filter(\.category.isLongRecordWindow)
-            .sorted {
-                ($0.category.nominalWindowDistanceMeters ?? 0)
-                    < ($1.category.nominalWindowDistanceMeters ?? 0)
-            }
-        return windows.enumerated().map { offset, window in
-            SegmentHighlight(
-                // The stored window id, so a row keeps one identity across
-                // body evaluations. A fresh UUID per evaluation re-creates
-                // the ForEach rows on every replay tick and drops the panel
-                // selection.
-                id: window.id,
-                type: .custom,
-                title: window.category.displayName,
-                subtitle: DisplayFormatter.formatPace(window.paceSecondsPerKilometer),
-                startDistanceMeters: window.startDistanceMeters,
-                endDistanceMeters: window.endDistanceMeters,
-                startElapsedSeconds: window.startElapsedSeconds,
-                endElapsedSeconds: window.endElapsedSeconds,
-                durationSeconds: window.activeSeconds,
-                distanceMeters: window.endDistanceMeters - window.startDistanceMeters,
-                paceSecondsPerKilometer: window.paceSecondsPerKilometer,
-                averageHeartRate: window.averageHeartRateBPM,
-                sourcePointRange: window.sourcePointRange,
-                displayPriority: firstDisplayPriority + offset
-            )
-        }
-    }
-}
-
-/// One whole-library standing record held by the shown workout.
-struct StandingRecordBadge: Identifiable, Equatable {
-    let category: PersonalRecordCategory
-    let valueText: String
-
-    var id: PersonalRecordCategory { category }
-
-    /// Whole-library standing records held by one workout, formatted for the
-    /// Overview chips. Extracted as a pure function so the chip semantics
-    /// (current holders only; equal-valued ties keep the earlier holder) are
-    /// unit-testable without rendering the view.
-    static func standingBadges(
-        forWorkoutID workoutID: UUID,
-        workouts: [RunWorkout]
-    ) -> [StandingRecordBadge] {
-        let snapshot = PersonalRecordsAggregator.aggregate(workouts: workouts)
-        var badges: [StandingRecordBadge] = []
-        for (category, effort) in snapshot.currentHolders
-        where effort.workoutID == workoutID {
-            let valueText: String
-            if category.isPaceWindow {
-                valueText = DisplayFormatter.formatPaceShort(effort.value)
-            } else if category == .biggestAscent {
-                valueText = DisplayFormatter.formatElevation(effort.value)
-            } else {
-                valueText = DisplayFormatter.formatDistanceKm(effort.value)
-            }
-            badges.append(StandingRecordBadge(
-                category: category,
-                valueText: valueText
-            ))
-        }
-        return badges.sorted { $0.category.rawValue < $1.category.rawValue }
-    }
-}
 
 /// Restrained, factual record chips shown under the workout header when this
 /// run currently holds a whole-library record. Analytical styling only —
