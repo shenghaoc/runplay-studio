@@ -57,6 +57,11 @@ public struct TrainingLoadSnapshot: Codable, Equatable, Hashable, Sendable {
     /// because absence of this snapshot means the same thing.
     public let profile: AthleteProfile
 
+    /// The `AthleteProfile.derivationVersion` this load was computed under.
+    /// A rule change that derives this load's profile differently makes the
+    /// load stale. A load stored before the field existed is version 0.
+    public let derivationVersion: Int
+
     public init(
         kind: Kind,
         banisterTRIMP: Double,
@@ -66,7 +71,8 @@ public struct TrainingLoadSnapshot: Codable, Equatable, Hashable, Sendable {
         coveredActiveSeconds: Double,
         estimateBasis: EstimateBasis? = nil,
         assumedHeartRateReserve: Double? = nil,
-        profile: AthleteProfile
+        profile: AthleteProfile,
+        derivationVersion: Int = AthleteProfile.derivationVersion
     ) {
         self.kind = kind
         self.banisterTRIMP = banisterTRIMP
@@ -77,13 +83,42 @@ public struct TrainingLoadSnapshot: Codable, Equatable, Hashable, Sendable {
         self.estimateBasis = estimateBasis
         self.assumedHeartRateReserve = assumedHeartRateReserve
         self.profile = profile
+        self.derivationVersion = derivationVersion
     }
 
-    /// Whether this snapshot is current for `profile`. One rule covers both
-    /// staleness cases: a load computed under different inputs, and a load
+    private enum CodingKeys: String, CodingKey {
+        case kind, banisterTRIMP, zoneSeconds, meanHeartRateBPM, validHeartRateSeconds
+        case coveredActiveSeconds, estimateBasis, assumedHeartRateReserve, profile, derivationVersion
+    }
+
+    /// `derivationVersion` is additive: a load written before it existed
+    /// decodes as version 0, the rules in force then.
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        kind = try container.decode(Kind.self, forKey: .kind)
+        banisterTRIMP = try container.decode(Double.self, forKey: .banisterTRIMP)
+        zoneSeconds = try container.decodeIfPresent([Double].self, forKey: .zoneSeconds)
+        meanHeartRateBPM = try container.decodeIfPresent(Double.self, forKey: .meanHeartRateBPM)
+        validHeartRateSeconds = try container.decode(Double.self, forKey: .validHeartRateSeconds)
+        coveredActiveSeconds = try container.decode(Double.self, forKey: .coveredActiveSeconds)
+        estimateBasis = try container.decodeIfPresent(EstimateBasis.self, forKey: .estimateBasis)
+        assumedHeartRateReserve = try container.decodeIfPresent(Double.self, forKey: .assumedHeartRateReserve)
+        profile = try container.decode(AthleteProfile.self, forKey: .profile)
+        derivationVersion = try container.decodeIfPresent(Int.self, forKey: .derivationVersion) ?? 0
+    }
+
+    /// Whether this snapshot is current for `profile` under the current
+    /// derivation rules. One rule covers every staleness case: a load
+    /// computed under different inputs, a load whose inputs a rule change
+    /// since then derives differently
+    /// (`AthleteProfile.derivationChanged(since:referenceYear:)`), and a load
     /// never computed at all (which this method never sees — that is the
     /// `nil` marker on the workout).
-    public func isCurrent(for profile: AthleteProfile) -> Bool {
+    public func isCurrent(
+        for profile: AthleteProfile,
+        referenceYear: Int = Calendar.current.component(.year, from: Date())
+    ) -> Bool {
         self.profile == profile
+            && !profile.derivationChanged(since: derivationVersion, referenceYear: referenceYear)
     }
 }

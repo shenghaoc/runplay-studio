@@ -33,7 +33,7 @@ struct AthleteProfileDraft: Equatable {
     /// the zones of `saved`.
     func profile(keepingZonesOf saved: AthleteProfile) -> AthleteProfile {
         AthleteProfile(
-            birthYear: Int(birthYearText),
+            birthYear: Int(trimmedBirthYearText),
             restingHeartRateBPM: Self.parse(restingHeartRateText),
             maximumHeartRateBPM: Self.parse(maximumHeartRateText),
             customZoneLowerBoundsBPM: customZones(keeping: saved.customZoneLowerBoundsBPM),
@@ -41,14 +41,32 @@ struct AthleteProfileDraft: Equatable {
         )
     }
 
-    /// Why the birth year cannot be saved, or `nil` when it can.
+    /// Why the birth year cannot be saved, or `nil` when it can: a blank
+    /// field, or a year that `AthleteProfile.isSupportedBirthYear` accepts.
     func birthYearError(referenceYear: Int) -> String? {
-        nil
+        if trimmedBirthYearText.isEmpty || supportedBirthYear(referenceYear: referenceYear) != nil {
+            return nil
+        }
+        let earliest = AthleteProfile.earliestSupportedBirthYear
+        // The years are plain numbers, not grouped like a count.
+        return studioLocalized("Enter a birth year from \(String(earliest)) to \(String(referenceYear)), or leave it blank.")
     }
 
     /// The profile Update Profile saves, or `nil` when a field refuses it.
     func savableProfile(keepingZonesOf saved: AthleteProfile, referenceYear: Int) -> AthleteProfile? {
-        profile(keepingZonesOf: saved)
+        guard birthYearError(referenceYear: referenceYear) == nil else { return nil }
+        return profile(keepingZonesOf: saved)
+    }
+
+    /// The entered birth year when the age estimate accepts it.
+    private func supportedBirthYear(referenceYear: Int) -> Int? {
+        guard let year = Int(trimmedBirthYearText),
+              AthleteProfile.isSupportedBirthYear(year, referenceYear: referenceYear) else { return nil }
+        return year
+    }
+
+    private var trimmedBirthYearText: String {
+        birthYearText.trimmingCharacters(in: .whitespaces)
     }
 
     /// The five custom zone lower bounds, `nil` when every field is blank,
@@ -67,13 +85,13 @@ struct AthleteProfileDraft: Equatable {
     }
 
     /// The age-estimate preview shown under the athlete fields: only when no
-    /// measured maximum is entered and the birth year lies after 1900 and not
-    /// after `referenceYear`.
+    /// measured maximum is entered and the birth year is one the save path
+    /// accepts.
     func maximumEstimateText(referenceYear: Int) -> String? {
         if let measured = Self.parse(maximumHeartRateText), measured > 0 {
             return nil
         }
-        guard let year = Int(birthYearText), year > 1900, year <= referenceYear else { return nil }
+        guard let year = supportedBirthYear(referenceYear: referenceYear) else { return nil }
         let effective = AthleteProfile(birthYear: year)
             .effectiveProfile(referenceYear: referenceYear)
         guard effective.maximumHeartRateOrigin == .ageEstimate,
