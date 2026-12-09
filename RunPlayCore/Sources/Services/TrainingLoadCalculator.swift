@@ -7,19 +7,19 @@ import Foundation
 /// enough absolute time and enough of the recorded active time. Below either
 /// threshold the load is an estimate, labelled as one, and kept out of the
 /// fitness/fatigue/form model by default.
-public enum TrainingLoadPolicy {
+enum TrainingLoadPolicy {
     /// Minimum absolute valid-heart-rate time for a measured load.
-    public static let minimumMeasuredValidHeartRateSeconds: Double = 300
+    static let minimumMeasuredValidHeartRateSeconds: Double = 300
 
     /// Minimum fraction of covered active time that must carry valid heart
     /// rate for a measured load.
-    public static let minimumMeasuredCoverageFraction: Double = 0.5
+    static let minimumMeasuredCoverageFraction: Double = 0.5
 
     /// Assumed heart-rate reserve bands for the pace/duration estimator, as
     /// (upper exclusive speed bound in m/s, assumed reserve). Deliberately
     /// conservative: the cap understates hard efforts rather than inflating
     /// load.
-    public static let estimatorReserveBands: [(maximumSpeedMetersPerSecond: Double, reserve: Double)] = [
+    static let estimatorReserveBands: [(maximumSpeedMetersPerSecond: Double, reserve: Double)] = [
         (6.0 / 3.6, 0.30),
         (8.0 / 3.6, 0.40),
         (10.0 / 3.6, 0.50),
@@ -29,7 +29,7 @@ public enum TrainingLoadPolicy {
     ]
 
     /// Assumed reserve when the run has duration but no usable pace either.
-    public static let durationOnlyAssumedReserve: Double = 0.50
+    static let durationOnlyAssumedReserve: Double = 0.50
 }
 
 /// Computes one workout's `TrainingLoadSnapshot`.

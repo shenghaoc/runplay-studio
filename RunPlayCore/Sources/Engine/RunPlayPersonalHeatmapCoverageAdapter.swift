@@ -21,7 +21,6 @@ struct RunPlayPersonalHeatmapWorkoutCoverage: Sendable {
 /// Errors raised by the personal heatmap coverage adapter.
 enum RunPlayPersonalHeatmapCoverageBridgeError: Error, Equatable {
     case invalidConfiguration
-    case allocationFailure
     case engineContractViolation
 }
 

@@ -2,14 +2,14 @@ import Foundation
 
 /// Derives canonical recorded-lap metrics from source boundaries and shared
 /// analysis context. Does not invent laps from calculated splits or segments.
-public struct RecordedLapAnalyzer: Sendable {
+struct RecordedLapAnalyzer: Sendable {
 
     /// Absolute and relative tolerances for material source/route mismatches.
-    public struct MismatchPolicy: Sendable {
-        public var absoluteTimeSeconds: Double
-        public var relativeTime: Double
-        public var absoluteDistanceMeters: Double
-        public var relativeDistance: Double
+    struct MismatchPolicy: Sendable {
+        var absoluteTimeSeconds: Double
+        var relativeTime: Double
+        var absoluteDistanceMeters: Double
+        var relativeDistance: Double
 
         public static let runningDefault = MismatchPolicy(
             absoluteTimeSeconds: 5,

@@ -1,7 +1,7 @@
 import Foundation
 
 /// Errors from the RFC 4180-style CSV parser.
-public enum WorkoutArchiveCSVError: Error, LocalizedError, Equatable, Sendable {
+enum WorkoutArchiveCSVError: Error, LocalizedError, Equatable, Sendable {
     case oversizedField
     case oversizedRow
     case tooManyRows

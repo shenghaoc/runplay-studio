@@ -14,30 +14,13 @@ public struct GPXImporter: WorkoutImporting, @unchecked Sendable {
     public var supportedExtensions: [String] { ["gpx"] }
 
     public func importWorkout(from url: URL) throws -> RunWorkout {
-        try validateLocalFile(url)
-        let data = try readBoundedSourceData(at: url)
-        return try importWorkout(
-            data: data,
-            suggestedName: url.deletingPathExtension().lastPathComponent
-        )
+        let source = try localFileSource(at: url)
+        return try importWorkout(data: source.data, suggestedName: source.suggestedName)
     }
 
     public func importWorkout(from input: WorkoutImportInput) throws -> RunWorkout {
-        try WorkoutImportResourceLimits.validateSourceByteCount(input.data.count)
-        return try importWorkout(
-            data: input.data,
-            suggestedName: input.suggestedName.isEmpty
-                ? coreLocalized("Imported Run")
-                : (input.suggestedName as NSString).deletingPathExtension
-        )
-    }
-
-    /// Entry point for raw Data (URL and in-memory paths share this).
-    func importWorkout(data: Data, sourceURL: URL) throws -> RunWorkout {
-        try importWorkout(
-            data: data,
-            suggestedName: sourceURL.deletingPathExtension().lastPathComponent
-        )
+        let source = try inMemorySource(input)
+        return try importWorkout(data: source.data, suggestedName: source.suggestedName)
     }
 
     func importWorkout(
@@ -323,27 +306,8 @@ private class GPXXMLParser: NSObject, XMLParserDelegate {
 
     // MARK: - Date Parsing
 
-    nonisolated(unsafe) private static let iso8601FractionalFormatter: ISO8601DateFormatter = {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return formatter
-    }()
-
-    nonisolated(unsafe) private static let iso8601StandardFormatter: ISO8601DateFormatter = {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime]
-        return formatter
-    }()
-
-    private static let iso8601Lock = NSLock()
-
     private func parseISO8601(_ string: String) -> Date? {
-        Self.iso8601Lock.lock()
-        defer { Self.iso8601Lock.unlock() }
-        if string.contains(".") {
-            return Self.iso8601FractionalFormatter.date(from: string) ?? Self.iso8601StandardFormatter.date(from: string)
-        }
-        return Self.iso8601StandardFormatter.date(from: string)
+        XMLWorkoutTimestampParser.date(from: string)
     }
 }
 

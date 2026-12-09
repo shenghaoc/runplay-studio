@@ -10,7 +10,7 @@ final class FITParserTests: XCTestCase {
         ])
 
         let decoded = try FITParser.parse(data: data)
-        let points = FITDecoder.decode(records: decoded.records)
+        let points = try FITDecoder.decode(decodedFile: decoded)
 
         XCTAssertEqual(points.count, 2)
         XCTAssertGreaterThan(points[0].latitude, 0)
@@ -167,7 +167,7 @@ final class FITParserTests: XCTestCase {
         ])
 
         let decoded = try FITParser.parse(data: data)
-        let points = FITDecoder.decode(records: decoded.records)
+        let points = try FITDecoder.decode(decodedFile: decoded)
 
         XCTAssertEqual(decoded.records.count, 2)
         XCTAssertEqual(points.count, 2)
@@ -207,18 +207,18 @@ final class FITParserTests: XCTestCase {
         XCTAssertEqual(cancellationChecks, 2)
     }
 
-    func testFITDecoderReturnsEmptyWhenGPSRecordsHaveNoTimestamps() {
+    func testFITDecoderReturnsEmptyWhenGPSRecordsHaveNoTimestamps() throws {
         let records = [
             Self.record(timestamp: nil, latDegrees: 37.7749, lonDegrees: -122.4194, distanceMeters: 0),
             Self.record(timestamp: nil, latDegrees: 37.7750, lonDegrees: -122.4195, distanceMeters: 20)
         ]
 
-        let points = FITDecoder.decode(records: records)
+        let points = try FITDecoder.decode(decodedFile: FITDecodedFile(records: records))
 
         XCTAssertTrue(points.isEmpty)
     }
 
-    func testFITDecoderInterpolatesPartialTimestamps() {
+    func testFITDecoderInterpolatesPartialTimestamps() throws {
         let records = [
             Self.record(timestamp: 1_000, latDegrees: 37.7749, lonDegrees: -122.4194, distanceMeters: 0),
             Self.record(timestamp: nil, latDegrees: 37.7750, lonDegrees: -122.4195, distanceMeters: 20),
@@ -226,7 +226,7 @@ final class FITParserTests: XCTestCase {
             Self.record(timestamp: nil, latDegrees: 37.7752, lonDegrees: -122.4197, distanceMeters: 60)
         ]
 
-        let points = FITDecoder.decode(records: records)
+        let points = try FITDecoder.decode(decodedFile: FITDecodedFile(records: records))
 
         XCTAssertEqual(points.count, 4)
         XCTAssertEqual(points[1].timestamp.timeIntervalSince(points[0].timestamp), 10, accuracy: 0.001)
@@ -902,7 +902,7 @@ final class FITParserTests: XCTestCase {
 
         // Verify enhanced altitude is retained as source data while the route
         // quality pipeline rejects an impossible device speed.
-        let points = FITDecoder.decode(records: decoded.records)
+        let points = try FITDecoder.decode(decodedFile: decoded)
         XCTAssertEqual(points.count, 1)
         // enhanced altitude: (100000 / 5.0) - 500 = 19500.0
         XCTAssertEqual(points[0].altitudeMeters ?? 0, 19_500.0, accuracy: 0.01)
@@ -910,7 +910,7 @@ final class FITParserTests: XCTestCase {
         XCTAssertNil(points[0].speedMetersPerSecond)
     }
 
-    func testInvalidEnhancedMetricFallsBackToLegacyValue() {
+    func testInvalidEnhancedMetricFallsBackToLegacyValue() throws {
         var record = Self.record(
             timestamp: 1_000,
             latDegrees: 37.7749,
@@ -922,7 +922,7 @@ final class FITParserTests: XCTestCase {
         record.enhancedSpeed = FITParser.invalidUint32
         record.speed = 3_500 // 3.5m/s
 
-        let points = FITDecoder.decode(records: [record])
+        let points = try FITDecoder.decode(decodedFile: FITDecodedFile(records: [record]))
 
         XCTAssertEqual(points[0].altitudeMeters, 10.0)
         XCTAssertEqual(points[0].speedMetersPerSecond, 3.5)

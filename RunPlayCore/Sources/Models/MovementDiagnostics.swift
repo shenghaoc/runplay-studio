@@ -36,9 +36,4 @@ public struct MovementDiagnostics: Codable, Hashable, Sendable {
         self.usedConservativeFallback = usedConservativeFallback
         self.analysedPointPairCount = max(0, analysedPointPairCount)
     }
-
-    /// A profile can produce reliable estimates (not a fallback).
-    public var isReliable: Bool {
-        !usedConservativeFallback && reliableIntervalCount > 0
-    }
 }

@@ -416,19 +416,14 @@ public struct WorkoutTimeline: Sendable {
             return nil
         }
 
-        let elapsed = Self.safeDifference(end.elapsedSeconds, start.elapsedSeconds)
-        let active = min(Self.safeDifference(end.activeSeconds, start.activeSeconds), elapsed)
-        let paused = Self.safeDifference(elapsed, active)
-        let lower = min(start.pointIndex, end.pointIndex)
-        let upper = max(start.pointIndex, end.pointIndex)
-
+        let span = Self.rangeSpan(from: start, to: end)
         return DistanceRange(
             start: start,
             end: end,
-            elapsedSeconds: elapsed,
-            activeSeconds: active,
-            pausedSeconds: paused,
-            sourcePointRange: lower..<(upper + 1)
+            elapsedSeconds: span.elapsedSeconds,
+            activeSeconds: span.activeSeconds,
+            pausedSeconds: span.pausedSeconds,
+            sourcePointRange: span.sourcePointRange
         )
     }
 
@@ -550,10 +545,6 @@ public struct WorkoutTimeline: Sendable {
     /// Signed elevation change accumulated only across continuous intervals.
     public func signedElevationChange(from startDistance: Double, to endDistance: Double) -> Double? {
         elevationProfile.signedChange(from: startDistance, to: endDistance)
-    }
-
-    public func elevationLoss(from startDistance: Double, to endDistance: Double) -> Double? {
-        elevationProfile.descent(from: startDistance, to: endDistance)
     }
 
     /// Latest source point whose elapsed time is at or before the replay clock.
@@ -707,19 +698,14 @@ public struct WorkoutTimeline: Sendable {
             return nil
         }
 
-        let elapsed = Self.safeDifference(end.elapsedSeconds, start.elapsedSeconds)
-        let active = min(Self.safeDifference(end.activeSeconds, start.activeSeconds), elapsed)
-        let paused = Self.safeDifference(elapsed, active)
-        let lower = min(start.pointIndex, end.pointIndex)
-        let upper = max(start.pointIndex, end.pointIndex)
-
+        let span = Self.rangeSpan(from: start, to: end)
         return TimeRange(
             start: start,
             end: end,
-            elapsedSeconds: elapsed,
-            activeSeconds: active,
-            pausedSeconds: paused,
-            sourcePointRange: lower..<(upper + 1)
+            elapsedSeconds: span.elapsedSeconds,
+            activeSeconds: span.activeSeconds,
+            pausedSeconds: span.pausedSeconds,
+            sourcePointRange: span.sourcePointRange
         )
     }
 
@@ -803,25 +789,7 @@ public struct WorkoutTimeline: Sendable {
             return role == .rangeEnd && last == routePoints.count - 1 ? last : first
         }
 
-        switch role {
-        case .rangeStart:
-            let resumedSegment = routePoints[last].routeSegmentIndex
-            var selected = last
-            while selected > first,
-                  routePoints[selected - 1].routeSegmentIndex == resumedSegment {
-                selected -= 1
-            }
-            return selected
-
-        case .rangeEnd:
-            let priorSegment = routePoints[first].routeSegmentIndex
-            var selected = first
-            while selected < last,
-                  routePoints[selected + 1].routeSegmentIndex == priorSegment {
-                selected += 1
-            }
-            return selected
-        }
+        return segmentBoundaryIndex(first: first, last: last, atRangeStart: role == .rangeStart)
     }
 
     // MARK: - Elapsed lookup
@@ -905,8 +873,17 @@ public struct WorkoutTimeline: Sendable {
             return role == .rangeEnd ? last : first
         }
 
-        switch role {
-        case .rangeStart:
+        return segmentBoundaryIndex(first: first, last: last, atRangeStart: role == .rangeStart)
+    }
+
+    // MARK: - Shared range rules
+
+    /// The boundary point inside a run of equal samples `first...last` that
+    /// crosses a route-segment boundary (a stop and resume). A range start
+    /// takes the first point of the resumed segment; a range end takes the
+    /// last point of the prior segment.
+    private func segmentBoundaryIndex(first: Int, last: Int, atRangeStart: Bool) -> Int {
+        if atRangeStart {
             let resumedSegment = routePoints[last].routeSegmentIndex
             var selected = last
             while selected > first,
@@ -914,16 +891,29 @@ public struct WorkoutTimeline: Sendable {
                 selected -= 1
             }
             return selected
-
-        case .rangeEnd:
-            let priorSegment = routePoints[first].routeSegmentIndex
-            var selected = first
-            while selected < last,
-                  routePoints[selected + 1].routeSegmentIndex == priorSegment {
-                selected += 1
-            }
-            return selected
         }
+        let priorSegment = routePoints[first].routeSegmentIndex
+        var selected = first
+        while selected < last,
+              routePoints[selected + 1].routeSegmentIndex == priorSegment {
+            selected += 1
+        }
+        return selected
+    }
+
+    /// The clocks and source points between two range boundaries: elapsed
+    /// time, active time capped at elapsed time, the paused remainder, and
+    /// every source point from the lower boundary point to the upper one.
+    private static func rangeSpan<Boundary: WorkoutTimelineRangeBoundary>(
+        from start: Boundary,
+        to end: Boundary
+    ) -> (elapsedSeconds: Double, activeSeconds: Double, pausedSeconds: Double, sourcePointRange: Range<Int>) {
+        let elapsed = safeDifference(end.elapsedSeconds, start.elapsedSeconds)
+        let active = min(safeDifference(end.activeSeconds, start.activeSeconds), elapsed)
+        let paused = safeDifference(elapsed, active)
+        let lower = min(start.pointIndex, end.pointIndex)
+        let upper = max(start.pointIndex, end.pointIndex)
+        return (elapsed, active, paused, lower..<(upper + 1))
     }
 
     // MARK: - Numeric safety
@@ -970,3 +960,14 @@ public struct WorkoutTimeline: Sendable {
         )
     }
 }
+
+/// A range boundary sample: both distance and elapsed-time ranges measure
+/// their clocks and source points between two of these.
+private protocol WorkoutTimelineRangeBoundary {
+    var elapsedSeconds: Double { get }
+    var activeSeconds: Double { get }
+    var pointIndex: Int { get }
+}
+
+extension WorkoutTimeline.DistanceSample: WorkoutTimelineRangeBoundary {}
+extension WorkoutTimeline.ElapsedSample: WorkoutTimelineRangeBoundary {}

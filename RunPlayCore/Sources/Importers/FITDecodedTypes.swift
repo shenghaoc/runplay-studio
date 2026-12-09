@@ -272,7 +272,7 @@ public struct FITDeviceInfoMessage: Sendable {
 // MARK: - FIT Profile Constants
 
 /// FIT global message numbers from the official profile.
-public enum FITGlobalMessage: UInt16, Sendable {
+enum FITGlobalMessage: UInt16, Sendable {
     case fileID = 0
     case session = 18
     case lap = 19
@@ -320,7 +320,7 @@ public enum FITBaseType: UInt8, Sendable {
 // MARK: - FIT Record Field Numbers
 
 /// Known field numbers for record messages (global message 20).
-public enum FITRecordField: UInt8 {
+enum FITRecordField: UInt8 {
     case timestamp = 253
     case positionLat = 0
     case positionLong = 1
@@ -343,7 +343,7 @@ public enum FITRecordField: UInt8 {
 
 /// Known field numbers for field_description messages (global message 206),
 /// from the official FIT profile.
-public enum FITFieldDescriptionField: UInt8 {
+enum FITFieldDescriptionField: UInt8 {
     case developerDataIndex = 0
     case fieldDefinitionNumber = 1
     case fitBaseTypeID = 2
@@ -362,7 +362,7 @@ public enum FITFieldDescriptionField: UInt8 {
 
 /// Known field numbers for developer_data_id messages (global message 207),
 /// from the official FIT profile.
-public enum FITDeveloperDataIDField: UInt8 {
+enum FITDeveloperDataIDField: UInt8 {
     case developerID = 0
     case applicationID = 1
     case manufacturerID = 2
@@ -371,7 +371,7 @@ public enum FITDeveloperDataIDField: UInt8 {
 }
 
 /// Known field numbers for event messages (global message 21).
-public enum FITEventField: UInt8 {
+enum FITEventField: UInt8 {
     case timestamp = 253
     case event = 0
     case eventType = 1
@@ -379,7 +379,7 @@ public enum FITEventField: UInt8 {
 }
 
 /// Known field numbers for session messages (global message 18).
-public enum FITSessionField: UInt8 {
+enum FITSessionField: UInt8 {
     case timestamp = 253
     case startTime = 2
     case startPositionLat = 3
@@ -409,7 +409,7 @@ public enum FITSessionField: UInt8 {
 }
 
 /// Known field numbers for lap messages (global message 19).
-public enum FITLapField: UInt8 {
+enum FITLapField: UInt8 {
     case messageIndex = 254
     case timestamp = 253
     case startTime = 2
@@ -438,7 +438,7 @@ public enum FITLapField: UInt8 {
 }
 
 /// Known field numbers for file_id messages (global message 0).
-public enum FITFileIDField: UInt8 {
+enum FITFileIDField: UInt8 {
     case type = 0
     case manufacturer = 1
     case product = 2
@@ -448,7 +448,7 @@ public enum FITFileIDField: UInt8 {
 }
 
 /// Known field numbers for device_info messages (global message 23).
-public enum FITDeviceInfoField: UInt8 {
+enum FITDeviceInfoField: UInt8 {
     case timestamp = 253
     case deviceIndex = 0
     case deviceType = 1
@@ -462,7 +462,7 @@ public enum FITDeviceInfoField: UInt8 {
 }
 
 /// Known field numbers for activity messages (global message 34).
-public enum FITActivityField: UInt8 {
+enum FITActivityField: UInt8 {
     case timestamp = 253
     case totalTimerTime = 0
     case localTimestamp = 1

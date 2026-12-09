@@ -1,19 +1,10 @@
 import Foundation
 
-/// Errors from library query execution.
-public enum WorkoutLibraryQueryError: Error, LocalizedError, Equatable, Sendable {
-    case cancelled
-
-    public var errorDescription: String? {
-        switch self {
-        case .cancelled:
-            return coreLocalized("Library query was cancelled.")
-        }
-    }
-}
-
 /// Protocol for injectable filtering/sorting of lightweight library entries.
 public protocol WorkoutLibraryQuerying: Sendable {
+    /// Filters and sorts `entries` by `query`. When the calling task is
+    /// cancelled, throws `CancellationError`; callers treat that as
+    /// cancellation, not as a failure.
     func execute(
         entries: [WorkoutLibraryEntry],
         documents: [UUID: WorkoutLibrarySearchDocument],

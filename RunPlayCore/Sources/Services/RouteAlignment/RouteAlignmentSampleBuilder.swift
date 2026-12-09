@@ -59,7 +59,7 @@ public struct RouteAlignmentSamplePair: Hashable, Sendable {
 }
 
 /// Errors raised while constructing alignment samples.
-public enum RouteAlignmentSampleError: Error, Equatable, Sendable {
+enum RouteAlignmentSampleError: Error, Equatable, Sendable {
     case cancelled
     case insufficientRouteData
     case unsupportedGeographicExtent

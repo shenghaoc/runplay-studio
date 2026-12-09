@@ -122,10 +122,6 @@ public struct RunSplit: Identifiable, Codable, Hashable, Sendable {
         DisplayFormatter.formatElapsed(movingSeconds)
     }
 
-    public var formattedStopped: String {
-        DisplayFormatter.formatElapsed(stoppedSeconds)
-    }
-
     public var formattedMovingPace: String {
         DisplayFormatter.formatPaceShort(movingPaceSecondsPerKilometer)
     }

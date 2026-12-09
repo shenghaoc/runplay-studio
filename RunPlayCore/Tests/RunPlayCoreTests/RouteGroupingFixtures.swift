@@ -1,5 +1,6 @@
 import Foundation
 @testable import RunPlayCore
+import RunPlayEngineTestSupport
 
 /// Shared synthetic route fixtures for route-grouping tests and benchmarks.
 ///
@@ -241,7 +242,7 @@ enum RouteGroupingFixtures {
         noiseMeters: Double,
         seed: UInt64
     ) -> [RoutePoint] {
-        var generator = SplitMix64RouteGrouping(seed: seed)
+        var generator = SplitMix64(seed: seed)
         return points.map { point in
             let latitudeNoise = generator.symmetric(noiseMeters) / metersPerDegreeLatitude
             let longitudeNoise = generator.symmetric(noiseMeters) / metersPerDegreeLongitude
@@ -330,7 +331,7 @@ enum RouteGroupingFixtures {
     /// Deterministic UUID from the seeded source — the derived-name
     /// property tests must never touch the system RNG (`UUID()`,
     /// `shuffled()`), so ids and permutations come from here.
-    static func uuid(from generator: inout SplitMix64RouteGrouping) -> UUID {
+    static func uuid(from generator: inout SplitMix64) -> UUID {
         let bytes = (0..<16).map { _ in UInt8(truncatingIfNeeded: generator.next()) }
         return UUID(uuid: (
             bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
@@ -422,7 +423,7 @@ enum RouteGroupingFixtures {
     /// the seeded source, so the population is reproducible from the seed
     /// alone.
     static func derivedNamePopulation(seed: UInt64, count: Int) -> [WorkoutRouteGroup] {
-        var generator = SplitMix64RouteGrouping(seed: seed)
+        var generator = SplitMix64(seed: seed)
         var groups: [WorkoutRouteGroup] = []
         groups.reserveCapacity(count)
         func nextDate() -> Date {
@@ -535,28 +536,5 @@ enum RouteGroupingFixtures {
         }
 
         return groups
-    }
-}
-
-/// Deterministic pseudo-random source for fixture jitter (SplitMix64, same
-/// constants as the aligner fixtures).
-struct SplitMix64RouteGrouping {
-    private var state: UInt64
-
-    init(seed: UInt64) {
-        state = seed
-    }
-
-    mutating func next() -> UInt64 {
-        state &+= 0x9E37_79B9_7F4A_7C15
-        var z = state
-        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
-        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
-        return z ^ (z >> 31)
-    }
-
-    mutating func symmetric(_ magnitude: Double) -> Double {
-        let unit = Double(next() >> 11) * (1.0 / 9_007_199_254_740_992.0)
-        return (unit * 2 - 1) * magnitude
     }
 }

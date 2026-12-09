@@ -120,14 +120,17 @@ public struct MovementProfile: Sendable {
 
         let before = boundary == .rangeStart ? sample.pointIndex - 1 : sample.pointIndex
         let after = boundary == .rangeStart ? sample.pointIndex : sample.pointIndex + 1
-        guard cumulative.indices.contains(before), cumulative.indices.contains(after),
-              let startActive = timeline.activeSeconds(atPointIndex: before),
-              let endActive = timeline.activeSeconds(atPointIndex: after),
-              endActive > startActive
+        guard cumulative.indices.contains(before), cumulative.indices.contains(after)
         else { return cumulative[sample.pointIndex] }
 
-        let fraction = min(1, max(0, (sample.activeSeconds - startActive) / (endActive - startActive)))
-        return cumulative[before] + (cumulative[after] - cumulative[before]) * fraction
+        return Self.activeTimeInterpolation(
+            cumulative,
+            before: before,
+            after: after,
+            activeSeconds: sample.activeSeconds,
+            fallbackIndex: sample.pointIndex,
+            timeline: timeline
+        )
     }
 
     /// Movement state at an elapsed replay time.
@@ -205,13 +208,35 @@ public struct MovementProfile: Sendable {
         }
         let (before, after) = interval
 
+        return Self.activeTimeInterpolation(
+            cumulative,
+            before: before,
+            after: after,
+            activeSeconds: sample.activeSeconds,
+            fallbackIndex: sample.pointIndex,
+            timeline: timeline
+        )
+    }
+
+    /// The cumulative value at `activeSeconds`, interpolated linearly on the
+    /// active clock between points `before` and `after`. When the active
+    /// clock does not increase across that pair, the value at
+    /// `fallbackIndex` instead.
+    private static func activeTimeInterpolation(
+        _ cumulative: [Double],
+        before: Int,
+        after: Int,
+        activeSeconds: Double,
+        fallbackIndex: Int,
+        timeline: WorkoutTimeline
+    ) -> Double {
         guard let startActive = timeline.activeSeconds(atPointIndex: before),
               let endActive = timeline.activeSeconds(atPointIndex: after),
               endActive > startActive
         else {
-            return cumulative[sample.pointIndex]
+            return cumulative[fallbackIndex]
         }
-        let fraction = min(1, max(0, (sample.activeSeconds - startActive) / (endActive - startActive)))
+        let fraction = min(1, max(0, (activeSeconds - startActive) / (endActive - startActive)))
         return cumulative[before] + (cumulative[after] - cumulative[before]) * fraction
     }
 

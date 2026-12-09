@@ -192,8 +192,6 @@ public struct RouteMetricProfile: Hashable, Sendable {
         return min(1, max(0, validCoverageDistanceMeters / totalRouteDistanceMeters))
     }
 
-    public var hasMeaningfulScale: Bool { scale != nil }
-
     public init(
         mode: WorkoutRouteColorMode,
         intervals: [RouteMetricInterval],

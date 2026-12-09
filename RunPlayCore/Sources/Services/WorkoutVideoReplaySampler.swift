@@ -171,11 +171,6 @@ public final class WorkoutVideoReplaySampler: @unchecked Sendable {
             recordedLapIndex: metrics.recordedLapIndex
         )
     }
-
-    /// Snapshot of the private engine state (for tests verifying isolation).
-    public var privateEngineState: ReplayState {
-        lock.withLock { engine.state }
-    }
 }
 
 // MARK: - Eligibility

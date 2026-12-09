@@ -1,10 +1,10 @@
 import Foundation
 
-/// Protocol for persisting workouts to a local library.
+/// Persists workouts and the manifest of a local library.
 ///
 /// All implementations must be platform-neutral (no SwiftUI, AppKit, etc.)
 /// so tests can run on Linux and in CI without macOS frameworks.
-public protocol WorkoutLibraryStoring: Sendable {
+public protocol WorkoutLibraryPersisting: Sendable {
     /// Load the persisted library manifest.
     func loadManifest() throws -> WorkoutLibraryManifest
 
@@ -22,17 +22,26 @@ public protocol WorkoutLibraryStoring: Sendable {
 
     /// Whether a persisted workout file exists for the given ID.
     func workoutExists(id: UUID) -> Bool
+}
 
-    // MARK: - Batch staging (optional; default no-ops for simple mocks)
-
-    /// Root of the library (for staging paths). Default implementations may throw.
-    var libraryRootURL: URL { get }
-
+/// Stages a batch import's workout snapshots outside the library until the
+/// batch commits.
+///
+/// A store that conforms to this as well as `WorkoutLibraryPersisting` backs
+/// a `WorkoutLibraryStoreActor` through `init(store:)`, whose batch import
+/// stages through it. A store with the persistence role alone backs the actor
+/// through `init(persistenceOnlyStore:)`; that actor's batch import throws at
+/// the first staged workout, and there is no staging to remove or recover.
+///
+/// Migration: the four requirements below were requirements of
+/// `WorkoutLibraryStoring`, with default implementations. A store that
+/// implemented staging under `WorkoutLibraryStoring` keeps its methods and
+/// must now declare conformance to `WorkoutBatchStaging` as well. Without the
+/// conformance it no longer satisfies `WorkoutLibraryStoreActor.init(store:)`,
+/// which is where the compiler reports it.
+public protocol WorkoutBatchStaging: Sendable {
     /// Stage a workout snapshot under a private batch directory (not visible in library).
     func stageWorkout(_ workout: RunWorkout, batchID: UUID) throws
-
-    /// Load a previously staged workout.
-    func loadStagedWorkout(id: UUID, batchID: UUID) throws -> RunWorkout
 
     /// Move staged snapshots to final workout paths (does not update manifest).
     func promoteStagedWorkouts(ids: [UUID], batchID: UUID) throws
@@ -42,31 +51,13 @@ public protocol WorkoutLibraryStoring: Sendable {
 
     /// Remove all stale staging directories (startup recovery).
     func cleanupStaleStaging() throws
-
-    /// Legacy recovery hook. A missing manifest reference alone does not justify deletion.
-    func cleanupUnreferencedWorkoutFiles(referencedIDs: Set<UUID>) throws
 }
 
-extension WorkoutLibraryStoring {
-    public var libraryRootURL: URL {
-        fatalError("libraryRootURL not implemented")
-    }
-
-    public func stageWorkout(_ workout: RunWorkout, batchID: UUID) throws {
-        throw WorkoutLibraryError.writeFailed(coreLocalized("Batch staging is not supported by this store"))
-    }
-
-    public func loadStagedWorkout(id: UUID, batchID: UUID) throws -> RunWorkout {
-        throw WorkoutLibraryError.workoutFileMissing(id)
-    }
-
-    public func promoteStagedWorkouts(ids: [UUID], batchID: UUID) throws {
-        throw WorkoutLibraryError.writeFailed(coreLocalized("Batch promote is not supported by this store"))
-    }
-
-    public func removeStaging(batchID: UUID) throws {}
-
-    public func cleanupStaleStaging() throws {}
-
-    public func cleanupUnreferencedWorkoutFiles(referencedIDs: Set<UUID>) throws {}
-}
+/// The persistence role alone, under the name the store protocol had before
+/// it was split into `WorkoutLibraryPersisting` and `WorkoutBatchStaging`.
+///
+/// This conformance alone does not stage batch imports:
+/// `WorkoutLibraryStoreActor.init(store:)` requires `WorkoutBatchStaging` as
+/// well, and a store with this role alone goes through
+/// `init(persistenceOnlyStore:)`.
+public typealias WorkoutLibraryStoring = WorkoutLibraryPersisting

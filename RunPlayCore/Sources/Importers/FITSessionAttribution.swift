@@ -95,10 +95,10 @@ public struct FITPreparedSessions: Sendable {
 /// - preparation: `O(s log s)`
 /// - attribution: `O(n + s)` when source order is chronological, otherwise
 ///   `O(n log n + s)` for one index sort.
-public enum FITSessionAttribution {
+enum FITSessionAttribution {
 
     /// Sentinel owner value meaning "not attributable to any session".
-    public static let unattributed: Int32 = -1
+    static let unattributed: Int32 = -1
 
     // MARK: - Boundary resolution
 
@@ -106,7 +106,7 @@ public enum FITSessionAttribution {
     /// derive it from the end timestamp and profile-scaled total elapsed time.
     /// Returning nil keeps imports fail-safe rather than merging records that
     /// cannot be attributed to one session.
-    public static func resolveStart(of session: FITSessionMessage) -> UInt32? {
+    static func resolveStart(of session: FITSessionMessage) -> UInt32? {
         if let startTime = FITParser.timestampIfValid(session.startTime) {
             return startTime
         }
@@ -135,7 +135,7 @@ public enum FITSessionAttribution {
     /// which already derives a missing start from the end and the same
     /// elapsed time. Returning nil when neither is usable keeps imports
     /// fail-safe rather than inventing a window.
-    public static func resolveDeclaredEnd(of session: FITSessionMessage) -> UInt32? {
+    static func resolveDeclaredEnd(of session: FITSessionMessage) -> UInt32? {
         let declared = FITParser.timestampIfValid(session.timestamp)
         guard let start = FITParser.timestampIfValid(session.startTime) else {
             // With no start to compare against, the declared end is all there
@@ -533,14 +533,6 @@ public enum FITSessionAttribution {
         return timestamps
     }
 
-    /// Lap membership anchors on `start_time`, falling back to the lap's end
-    /// timestamp, mirroring the single-session importer.
-    public static func lapTimestamps(_ laps: [FITLapMessage]) -> [UInt32?] {
-        laps.map { lap in
-            FITParser.timestampIfValid(lap.startTime) ?? FITParser.timestampIfValid(lap.timestamp)
-        }
-    }
-
     // MARK: - Lap association
 
     /// Associate laps with sessions, preferring FIT index metadata.
@@ -716,7 +708,7 @@ public enum FITSessionAttribution {
     // MARK: - Shared lap index metadata
 
     /// Lower-12-bit ordinal map of lap array indexes (profile `message_index`).
-    public static func lapsByOrdinalMap(_ laps: [FITLapMessage]) -> [Int: [Int]] {
+    static func lapsByOrdinalMap(_ laps: [FITLapMessage]) -> [Int: [Int]] {
         var lapsByOrdinal: [Int: [Int]] = [:]
         for (arrayIndex, lap) in laps.enumerated() {
             guard let rawIndex = lap.messageIndex, rawIndex != FITParser.invalidUint16 else {
@@ -732,7 +724,7 @@ public enum FITSessionAttribution {
     ///
     /// Used by multi-session `attributeLaps` and the single-session message
     /// index so both paths cannot diverge on the reliability rule.
-    public static func reliableIndexClaimedLaps(
+    static func reliableIndexClaimedLaps(
         session: FITSessionMessage,
         lapsByOrdinal: [Int: [Int]]
     ) -> [Int]? {
@@ -762,7 +754,7 @@ public enum FITSessionAttribution {
     }
 
     /// Whether the session declares a complete, non-duplicated lap ordinal range.
-    public static func hasReliableLapIndexMetadata(
+    static func hasReliableLapIndexMetadata(
         session: FITSessionMessage,
         laps: [FITLapMessage]
     ) -> Bool {

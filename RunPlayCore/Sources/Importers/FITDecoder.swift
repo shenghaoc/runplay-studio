@@ -25,12 +25,12 @@ public struct FITDecodedRouteResult: Sendable {
 ///
 /// Handles coordinate conversion, scaling, validation, session selection,
 /// timer-event-based route segmentation, and enhanced metric decoding.
-public struct FITDecoder {
+struct FITDecoder {
 
     public init() {}
 
     /// Session selection result.
-    public enum SessionSelection: Sendable {
+    enum SessionSelection: Sendable {
         /// Exactly one GPS-bearing running session found.
         case selected(FITSessionMessage, index: Int)
         /// No session messages but valid GPS records exist (legacy fallback).
@@ -97,24 +97,8 @@ public struct FITDecoder {
         )
     }
 
-    /// Explicit decode-by-index. Does not consult the selection policy and does
-    /// not mutate any shared decoder state.
-    ///
-    /// Prefer the `index:` overload when decoding several sessions from one
-    /// container: rebuilding the message index per session would reintroduce a
-    /// records × sessions scan.
-    public static func decodeRawResult(
-        decodedFile: FITDecodedFile,
-        sessionIndex: Int
-    ) throws -> FITDecodedRouteResult {
-        try decodeRawResult(
-            index: try FITSessionMessageIndex.build(decodedFile: decodedFile),
-            sessionIndex: sessionIndex
-        )
-    }
-
     /// Explicit decode-by-index against a message index built once per container.
-    public static func decodeRawResult(
+    static func decodeRawResult(
         index: FITSessionMessageIndex,
         sessionIndex: Int
     ) throws -> FITDecodedRouteResult {
@@ -150,7 +134,7 @@ public struct FITDecoder {
 
     /// Select a session and return both the session and its index.
     /// Returns nil if legacy fallback should be used.
-    public static func selectedSessionIndex(from decodedFile: FITDecodedFile) throws -> Int? {
+    static func selectedSessionIndex(from decodedFile: FITDecodedFile) throws -> Int? {
         let selection = try selectSession(from: decodedFile)
         switch selection {
         case .selected(_, let index):
@@ -158,75 +142,6 @@ public struct FITDecoder {
         case .legacyFallback:
             return nil
         }
-    }
-
-    /// Convert FIT record messages to RoutePoints (legacy API).
-    ///
-    /// Filters out records without valid GPS coordinates.
-    /// Delegates distance normalization and timestamp ordering to `RoutePointSanitizer`.
-    public static func decode(records: [FITRecordMessage]) -> [RoutePoint] {
-        guard !records.isEmpty else { return [] }
-
-        let validRecords = records.filter { record in
-            guard let lat = record.positionLat, let lon = record.positionLong else {
-                return false
-            }
-            return lat != FITParser.invalidCoordinate && lon != FITParser.invalidCoordinate
-        }
-
-        guard !validRecords.isEmpty else { return [] }
-
-        let resolvedTimestamps = RouteTimestampResolver.resolve(
-            validRecords.map { record in
-                guard let timestamp = FITParser.timestampIfValid(record.timestamp) else {
-                    return nil
-                }
-                return FITParser.timestampToDate(timestamp)
-            }
-        )
-        guard let resolvedTimestamps, let startDate = resolvedTimestamps.first else {
-            return []
-        }
-
-        var routePoints: [RoutePoint] = []
-        routePoints.reserveCapacity(validRecords.count)
-
-        for (index, record) in validRecords.enumerated() {
-            let lat = FITParser.semicirclesToDegrees(record.positionLat ?? FITParser.invalidCoordinate)
-            let lon = FITParser.semicirclesToDegrees(record.positionLong ?? FITParser.invalidCoordinate)
-            guard GeoDistance.isValidCoordinate(lat: lat, lon: lon) else {
-                continue
-            }
-
-            let altitude = decodeAltitude(record: record)
-            let speed = decodeSpeed(record: record)
-
-            let heartRate = validUInt8Value(record.heartRate)
-            let cadence = validUInt8Value(record.cadence)
-
-            let timestamp = resolvedTimestamps[index]
-            let distance = record.distance.flatMap { value -> Double? in
-                value == FITParser.invalidUint32 ? nil : FITParser.scaledDistanceToMeters(value)
-            } ?? .nan
-
-            let point = RoutePoint(
-                timestamp: timestamp,
-                latitude: lat,
-                longitude: lon,
-                altitudeMeters: altitude,
-                distanceFromStartMeters: distance,
-                elapsedSeconds: timestamp.timeIntervalSince(startDate),
-                speedMetersPerSecond: speed,
-                heartRateBPM: heartRate,
-                cadence: cadence
-            )
-            routePoints.append(point)
-        }
-
-        return RoutePointSanitizer.normalize(
-            routePoints,
-            distancePolicy: .useSuppliedDistancesPerSegment
-        )
     }
 
     /// A one-byte record value as a number, or nil when it is absent or the

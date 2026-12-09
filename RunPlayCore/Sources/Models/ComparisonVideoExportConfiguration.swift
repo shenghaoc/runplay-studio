@@ -51,39 +51,23 @@ public enum ComparisonVideoExportPhase: String, Hashable, Sendable {
     case cancelled
     case failed
 
+    /// Phases the single-workout export also has take its label; only the
+    /// alignment phases and the two-route preparation have their own.
     public var displayName: String {
         switch self {
-        case .idle: return coreLocalized("Idle")
+        case .idle: return WorkoutVideoExportPhase.idle.displayName
         case .preparingAlignment: return coreLocalized("Aligning routes")
         case .alignmentUnavailable: return coreLocalized("Route-Aware unavailable")
         case .preparingRoute: return coreLocalized("Preparing routes")
-        case .loadingMap: return coreLocalized("Loading map")
-        case .renderingPoster: return coreLocalized("Rendering preview")
-        case .awaitingDestination: return coreLocalized("Choose destination")
-        case .encoding: return coreLocalized("Encoding video")
-        case .cancelling: return coreLocalized("Cancelling")
-        case .finalizing: return coreLocalized("Finalizing")
-        case .completed: return coreLocalized("Completed")
-        case .cancelled: return coreLocalized("Cancelled")
-        case .failed: return coreLocalized("Failed")
-        }
-    }
-
-    /// Maps into the shared video progress phase used by the H.264 writer.
-    public var sharedVideoPhase: WorkoutVideoExportPhase {
-        switch self {
-        case .idle: return .idle
-        case .preparingAlignment, .preparingRoute: return .preparingRoute
-        case .alignmentUnavailable: return .failed
-        case .loadingMap: return .loadingMap
-        case .renderingPoster: return .renderingPoster
-        case .awaitingDestination: return .awaitingDestination
-        case .encoding: return .encoding
-        case .cancelling: return .cancelling
-        case .finalizing: return .finalizing
-        case .completed: return .completed
-        case .cancelled: return .cancelled
-        case .failed: return .failed
+        case .loadingMap: return WorkoutVideoExportPhase.loadingMap.displayName
+        case .renderingPoster: return WorkoutVideoExportPhase.renderingPoster.displayName
+        case .awaitingDestination: return WorkoutVideoExportPhase.awaitingDestination.displayName
+        case .encoding: return WorkoutVideoExportPhase.encoding.displayName
+        case .cancelling: return WorkoutVideoExportPhase.cancelling.displayName
+        case .finalizing: return WorkoutVideoExportPhase.finalizing.displayName
+        case .completed: return WorkoutVideoExportPhase.completed.displayName
+        case .cancelled: return WorkoutVideoExportPhase.cancelled.displayName
+        case .failed: return WorkoutVideoExportPhase.failed.displayName
         }
     }
 }
@@ -152,8 +136,6 @@ public enum ComparisonVideoExportEligibility: Sendable {
             self.routeAwareUnavailableHelp = routeAwareUnavailableHelp
             self.routeAwareUnavailableReason = routeAwareUnavailableReason
         }
-
-        public var canOpenSheet: Bool { canExportDistance }
     }
 
     /// True when the workout has at least one coordinate usable for a route map.

@@ -61,7 +61,7 @@ public struct ComparisonRouteProjectionService: Sendable {
         }
 
         // Compute shared origin from primary route center
-        guard let center = RouteProjectionService.boundingBoxCenter(of: validPrimary) else {
+        guard let center = Self.boundingBoxCenter(of: validPrimary) else {
             return ComparisonRouteScene(
                 primaryRoute: [], comparisonRoute: [],
                 combinedBounds: (min: SIMD3<Double>(0, 0, 0), max: SIMD3<Double>(0, 0, 0)),
@@ -113,6 +113,28 @@ public struct ComparisonRouteProjectionService: Sendable {
     }
 
     // MARK: - Private Helpers
+
+    /// The midpoint of the points' bounding box, or nil when a bound is not
+    /// finite. Both routes are centred on the primary route's box.
+    private static func boundingBoxCenter(
+        of validIndexedPoints: [(index: Int, point: RoutePoint)]
+    ) -> (lat: Double, lon: Double)? {
+        // ⚡ Bolt: Inline min/max tracking avoids intermediate O(N) array allocations
+        var minLat = Double.infinity, maxLat = -Double.infinity
+        var minLon = Double.infinity, maxLon = -Double.infinity
+        for item in validIndexedPoints {
+            let lat = item.point.latitude
+            let lon = item.point.longitude
+            if lat < minLat { minLat = lat }
+            if lat > maxLat { maxLat = lat }
+            if lon < minLon { minLon = lon }
+            if lon > maxLon { maxLon = lon }
+        }
+        guard minLat.isFinite, maxLat.isFinite, minLon.isFinite, maxLon.isFinite else { return nil }
+        let centerLat = (minLat + maxLat) / 2
+        let centerLon = (minLon + maxLon) / 2
+        return (centerLat, centerLon)
+    }
 
     /// Filter out points with invalid coordinates, preserving original indices.
     /// The lowest corrected altitude across both routes, or nil when neither

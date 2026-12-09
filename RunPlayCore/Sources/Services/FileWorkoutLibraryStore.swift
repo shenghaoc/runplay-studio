@@ -1,6 +1,7 @@
 import Foundation
 
-/// File-backed implementation of `WorkoutLibraryStoring`.
+/// File-backed implementation of `WorkoutLibraryPersisting` and
+/// `WorkoutBatchStaging`.
 ///
 /// Layout on disk:
 /// ```
@@ -18,7 +19,7 @@ import Foundation
 /// (typically a few KB each), so this is acceptable for the current
 /// use case. If large datasets or frequent concurrent access arise,
 /// consider moving to async I/O with structured concurrency.
-public final class FileWorkoutLibraryStore: WorkoutLibraryStoring, @unchecked Sendable {
+public final class FileWorkoutLibraryStore: WorkoutLibraryPersisting, WorkoutBatchStaging, @unchecked Sendable {
 
     private let rootURL: URL
     private let workoutsDirectory: URL
@@ -235,8 +236,6 @@ public final class FileWorkoutLibraryStore: WorkoutLibraryStoring, @unchecked Se
 // MARK: - Batch Staging
 
 extension FileWorkoutLibraryStore {
-    public var libraryRootURL: URL { rootURL }
-
     private var stagingRoot: URL {
         rootURL.appendingPathComponent(".staging", isDirectory: true)
     }
@@ -262,27 +261,6 @@ extension FileWorkoutLibraryStore {
             )
         }
         try atomicWrite(data, to: stagedWorkoutURL(id: workout.id, batchID: batchID))
-    }
-
-    public func loadStagedWorkout(id: UUID, batchID: UUID) throws -> RunWorkout {
-        let url = stagedWorkoutURL(id: id, batchID: batchID)
-        guard url.isFileURL else {
-            throw WorkoutLibraryError.workoutCorrupted(id, coreLocalized("Only local file URLs are supported"))
-        }
-        guard fileManager.fileExists(atPath: url.path) else {
-            throw WorkoutLibraryError.workoutFileMissing(id)
-        }
-        let data: Data
-        do {
-            data = try Data(contentsOf: url)
-        } catch {
-            throw WorkoutLibraryError.workoutCorrupted(id, coreLocalized("Cannot read staged file: \(error.localizedDescription)"))
-        }
-        do {
-            return try decoder.decode(RunWorkout.self, from: data)
-        } catch {
-            throw WorkoutLibraryError.workoutCorrupted(id, coreLocalized("Cannot decode staged file: \(error.localizedDescription)"))
-        }
     }
 
     public func promoteStagedWorkouts(ids: [UUID], batchID: UUID) throws {
@@ -355,10 +333,5 @@ extension FileWorkoutLibraryStore {
            remaining.isEmpty {
             try? fileManager.removeItem(at: stagingRoot)
         }
-    }
-
-    public func cleanupUnreferencedWorkoutFiles(referencedIDs: Set<UUID>) throws {
-        // Absence from the manifest does not establish that the file was
-        // abandoned during an import. Leave final snapshots untouched.
     }
 }

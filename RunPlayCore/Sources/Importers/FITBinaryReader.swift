@@ -3,7 +3,7 @@ import Foundation
 /// Low-level binary reader for FIT data streams.
 ///
 /// Reads typed values from byte data respecting FIT base types and endianness.
-public struct FITBinaryReader {
+struct FITBinaryReader {
     private let data: Data
     private(set) var offset: Int
     private let endOffset: Int
@@ -14,16 +14,6 @@ public struct FITBinaryReader {
         self.offset = offset
         self.endOffset = endOffset
         self.littleEndian = littleEndian
-    }
-
-    /// Whether there are remaining bytes to read.
-    var hasRemainingBytes: Bool {
-        offset < endOffset
-    }
-
-    /// Number of bytes remaining.
-    var remainingBytes: Int {
-        max(0, endOffset - offset)
     }
 
     // MARK: - Raw Byte Reading
@@ -281,7 +271,7 @@ public struct FITBinaryReader {
 }
 
 /// FIT field value decoded from binary data.
-public enum FITFieldValue: Sendable {
+enum FITFieldValue: Sendable {
     case uint8(UInt8)
     case int8(Int8)
     case uint16(UInt16)

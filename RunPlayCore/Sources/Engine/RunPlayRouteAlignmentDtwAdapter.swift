@@ -34,7 +34,6 @@ enum RunPlayRouteAlignmentDtwResult: Equatable, Sendable {
 enum RunPlayRouteAlignmentDtwBridgeError: Error, Equatable {
     case invalidPolicy
     case invalidInputContract
-    case allocationFailure
     case engineContractViolation
 }
 

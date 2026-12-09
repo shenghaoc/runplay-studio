@@ -1,10 +1,10 @@
 import Foundation
 
 /// JSON-serializable workout summary with explicit clock semantics.
-public struct WorkoutExportSummary: Codable, Sendable {
+struct WorkoutExportSummary: Codable, Sendable {
     public let appName: String
     public let exportVersion: String
-    public let exportDate: Date
+    let exportDate: Date
     public let privacyNote: String
     public let workoutTitle: String
     public let source: String
@@ -13,27 +13,27 @@ public struct WorkoutExportSummary: Codable, Sendable {
     public let routePointCount: Int
     public let normalizationVersion: Int
     public let routeDistanceSource: String
-    public let routeDistanceSegmentSources: [String]
+    let routeDistanceSegmentSources: [String]
     public let elevationAnalysis: String
     public let elevationAnalysisAvailable: Bool
     /// Which altitude the elevation figures were computed from.
     public let elevationSource: ElevationSourceExport
     public let qualityDiagnostics: RouteQualityDiagnostics
     public let analysisWarnings: [String]
-    public let movementDiagnostics: MovementDiagnostics
+    let movementDiagnostics: MovementDiagnostics
 
     public let totalDistanceMeters: Double
     public let totalElapsedSeconds: Double
     public let totalActiveSeconds: Double
     public let totalPausedSeconds: Double
-    public let totalMovingSeconds: Double
-    public let totalStoppedSeconds: Double
-    public let movingPaceSecondsPerKilometer: Double
-    public let movingAverageSpeedMetersPerSecond: Double
+    let totalMovingSeconds: Double
+    let totalStoppedSeconds: Double
+    let movingPaceSecondsPerKilometer: Double
+    let movingAverageSpeedMetersPerSecond: Double
     public let activePaceSecondsPerKilometer: Double
     public let elapsedPaceSecondsPerKilometer: Double
-    public let activeAverageSpeedMetersPerSecond: Double
-    public let elapsedAverageSpeedMetersPerSecond: Double
+    let activeAverageSpeedMetersPerSecond: Double
+    let elapsedAverageSpeedMetersPerSecond: Double
 
     /// Additive v1 compatibility aliases. Duration means elapsed; average pace
     /// and speed retain their active semantics.
@@ -50,9 +50,9 @@ public struct WorkoutExportSummary: Codable, Sendable {
     public let maxPowerWatts: Double?
     public let best20MinutePowerWatts: Double?
     /// Running-dynamics averages; nil when the source carried no dynamics.
-    public let runningDynamics: RunningDynamicsExport?
+    let runningDynamics: RunningDynamicsExport?
     /// FIT developer-field provenance and diagnostics, when present.
-    public let developerFields: WorkoutDeveloperFieldSummary?
+    let developerFields: WorkoutDeveloperFieldSummary?
     public let splits: [SplitExport]
     public let recordedLaps: [RecordedLapExport]
     public let recordedLapDiagnostics: RecordedLapDiagnostics

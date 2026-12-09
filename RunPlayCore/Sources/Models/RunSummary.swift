@@ -170,42 +170,33 @@ public struct RunSummary: Codable, Hashable, Sendable {
         self.elevationLossMeters = Self.nonNegativeFinite(elevationLossMeters)
         self.averageHeartRateBPM = Self.finiteOptional(averageHeartRateBPM)
         self.maxHeartRateBPM = Self.finiteOptional(maxHeartRateBPM)
-        self.caloriesEstimate = Self.nonNegativeFiniteOptional(caloriesEstimate)
-        self.averagePowerWatts = Self.nonNegativeFiniteOptional(averagePowerWatts)
-        self.maxPowerWatts = Self.nonNegativeFiniteOptional(maxPowerWatts)
-        self.best20MinutePowerWatts = Self.nonNegativeFiniteOptional(best20MinutePowerWatts)
-        self.averageGroundContactTimeMilliseconds = Self.nonNegativeFiniteOptional(
+        self.caloriesEstimate = Self.clampedNonNegativeFiniteOptional(caloriesEstimate)
+        self.averagePowerWatts = Self.clampedNonNegativeFiniteOptional(averagePowerWatts)
+        self.maxPowerWatts = Self.clampedNonNegativeFiniteOptional(maxPowerWatts)
+        self.best20MinutePowerWatts = Self.clampedNonNegativeFiniteOptional(best20MinutePowerWatts)
+        self.averageGroundContactTimeMilliseconds = Self.clampedNonNegativeFiniteOptional(
             averageGroundContactTimeMilliseconds
         )
-        self.averageVerticalOscillationMillimeters = Self.nonNegativeFiniteOptional(
+        self.averageVerticalOscillationMillimeters = Self.clampedNonNegativeFiniteOptional(
             averageVerticalOscillationMillimeters
         )
-        self.averageVerticalRatioPercent = Self.nonNegativeFiniteOptional(
+        self.averageVerticalRatioPercent = Self.clampedNonNegativeFiniteOptional(
             averageVerticalRatioPercent
         )
-        self.averageStanceTimeBalancePercent = Self.nonNegativeFiniteOptional(
+        self.averageStanceTimeBalancePercent = Self.clampedNonNegativeFiniteOptional(
             averageStanceTimeBalancePercent
         )
-        self.averageStepLengthMeters = Self.nonNegativeFiniteOptional(
+        self.averageStepLengthMeters = Self.clampedNonNegativeFiniteOptional(
             averageStepLengthMeters
         )
-        self.rawElevationGainMeters = Self.nonNegativeFiniteOptional(rawElevationGainMeters)
-        self.rawElevationLossMeters = Self.nonNegativeFiniteOptional(rawElevationLossMeters)
+        self.rawElevationGainMeters = Self.clampedNonNegativeFiniteOptional(rawElevationGainMeters)
+        self.rawElevationLossMeters = Self.clampedNonNegativeFiniteOptional(rawElevationLossMeters)
         self.distanceProvenance = distanceProvenance
-    }
-
-    /// Total distance in kilometers.
-    public var totalDistanceKilometers: Double {
-        totalDistanceMeters / 1000.0
     }
 
     /// Formatted active pace as MM:SS per km.
     public var formattedPace: String {
         DisplayFormatter.formatPace(averagePaceSecondsPerKilometer)
-    }
-
-    public var formattedElapsedPace: String {
-        DisplayFormatter.formatPace(elapsedPaceSecondsPerKilometer)
     }
 
     public var formattedElapsed: String {
@@ -224,17 +215,8 @@ public struct RunSummary: Codable, Hashable, Sendable {
         DisplayFormatter.formatDuration(totalMovingSeconds)
     }
 
-    public var formattedStopped: String {
-        DisplayFormatter.formatDuration(totalStoppedSeconds)
-    }
-
     public var formattedMovingPace: String {
         DisplayFormatter.formatPace(movingPaceSecondsPerKilometer)
-    }
-
-    /// Backward-compatible display alias. Duration means true elapsed time.
-    public var formattedDuration: String {
-        formattedElapsed
     }
 
     /// Formatted total distance.
@@ -364,7 +346,10 @@ public struct RunSummary: Codable, Hashable, Sendable {
         return value
     }
 
-    private static func nonNegativeFiniteOptional(_ value: Double?) -> Double? {
+    /// A finite value with a negative value raised to 0; nil when absent or
+    /// not finite. Unlike `ComparisonMetricSanitizing.nonNegativeFiniteOptional`,
+    /// a negative value is kept as 0, not rejected.
+    private static func clampedNonNegativeFiniteOptional(_ value: Double?) -> Double? {
         guard let value, value.isFinite else { return nil }
         return max(0, value)
     }

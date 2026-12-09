@@ -138,7 +138,45 @@ public enum WorkoutOrganizationNameFolding: Sendable {
                 locale: Locale(identifier: "en_US_POSIX")
             )
     }
+
+    /// The name rule tags and smart collections share. A raw name must hold
+    /// no NUL and no line break, must not be blank once trimmed, and must have
+    /// at most `maxNameScalars` Unicode scalars once trimmed. The first rule
+    /// broken, in that order, throws its `Failure` case. Returns the trimmed
+    /// name.
+    static func trimmedName<Failure: WorkoutOrganizationNameValidationError>(
+        _ raw: String,
+        maxNameScalars: Int,
+        failingWith _: Failure.Type
+    ) throws -> String {
+        if raw.unicodeScalars.contains(UnicodeScalar(0)) {
+            throw Failure.containsNUL
+        }
+        if raw.contains(where: { $0.isNewline }) {
+            throw Failure.containsLineBreak
+        }
+
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            throw Failure.emptyName
+        }
+        if trimmed.unicodeScalars.count > maxNameScalars {
+            throw Failure.nameTooLong(limit: maxNameScalars)
+        }
+        return trimmed
+    }
 }
+
+/// The name-rule cases a tag or smart-collection validation error has.
+protocol WorkoutOrganizationNameValidationError: Error {
+    static var emptyName: Self { get }
+    static var containsNUL: Self { get }
+    static var containsLineBreak: Self { get }
+    static func nameTooLong(limit: Int) -> Self
+}
+
+extension WorkoutTagPolicy.ValidationError: WorkoutOrganizationNameValidationError {}
+extension WorkoutSmartCollectionPolicy.ValidationError: WorkoutOrganizationNameValidationError {}
 
 // MARK: - Policy
 
@@ -218,20 +256,11 @@ public struct WorkoutTagPolicy: Hashable, Sendable {
 
     /// Validate and normalize a tag name without uniqueness checks.
     public func normalizeName(_ raw: String) throws -> NormalizedName {
-        if raw.unicodeScalars.contains(UnicodeScalar(0)) {
-            throw ValidationError.containsNUL
-        }
-        if raw.contains(where: { $0.isNewline }) {
-            throw ValidationError.containsLineBreak
-        }
-
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else {
-            throw ValidationError.emptyName
-        }
-        if trimmed.unicodeScalars.count > maxNameScalars {
-            throw ValidationError.nameTooLong(limit: maxNameScalars)
-        }
+        let trimmed = try WorkoutOrganizationNameFolding.trimmedName(
+            raw,
+            maxNameScalars: maxNameScalars,
+            failingWith: ValidationError.self
+        )
         return NormalizedName(
             display: trimmed,
             folded: WorkoutOrganizationNameFolding.fold(trimmed)

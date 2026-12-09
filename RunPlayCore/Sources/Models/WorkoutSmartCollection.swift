@@ -175,19 +175,11 @@ public struct WorkoutSmartCollectionPolicy: Hashable, Sendable {
     }
 
     public func normalizeName(_ raw: String) throws -> NormalizedName {
-        if raw.unicodeScalars.contains(UnicodeScalar(0)) {
-            throw ValidationError.containsNUL
-        }
-        if raw.contains(where: { $0.isNewline }) {
-            throw ValidationError.containsLineBreak
-        }
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else {
-            throw ValidationError.emptyName
-        }
-        if trimmed.unicodeScalars.count > maxNameScalars {
-            throw ValidationError.nameTooLong(limit: maxNameScalars)
-        }
+        let trimmed = try WorkoutOrganizationNameFolding.trimmedName(
+            raw,
+            maxNameScalars: maxNameScalars,
+            failingWith: ValidationError.self
+        )
         return NormalizedName(
             display: trimmed,
             folded: WorkoutOrganizationNameFolding.fold(trimmed)

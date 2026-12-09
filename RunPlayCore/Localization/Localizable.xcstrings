@@ -2259,22 +2259,6 @@
         }
       }
     },
-    "Cannot decode staged file: %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法解码暂存文件：%@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法解碼暫存檔案：%@"
-          }
-        }
-      }
-    },
     "Cannot decode: %@" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2417,22 +2401,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法讀取清單：%@"
-          }
-        }
-      }
-    },
-    "Cannot read staged file: %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法读取暂存文件：%@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法讀取暫存檔案：%@"
           }
         }
       }
@@ -5945,22 +5913,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "資料庫順序"
-          }
-        }
-      }
-    },
-    "Library query was cancelled." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "资料库查询已取消。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "資料庫查詢已取消。"
           }
         }
       }

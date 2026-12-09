@@ -20,27 +20,22 @@ import Foundation
 public enum PersonalHeatmapProjection {
 
     /// Maximum absolute latitude accepted by Web Mercator (degrees).
-    public static let maxLatitudeDegrees: Double = 85.051_128_78
+    static let maxLatitudeDegrees: Double = 85.051_128_78
 
     /// Projected half-world width in metres (`π * R`).
     public static var halfWorldMeters: Double {
         .pi * GeoDistance.earthRadiusMeters
     }
 
-    /// Full projected world width in metres (`2 * π * R`).
-    public static var worldWidthMeters: Double {
-        2 * halfWorldMeters
-    }
-
     // MARK: - Coordinate normalization
 
     /// Clamp latitude into the Web Mercator valid range.
-    public static func clampLatitude(_ latitude: Double) -> Double {
+    static func clampLatitude(_ latitude: Double) -> Double {
         min(max(latitude, -maxLatitudeDegrees), maxLatitudeDegrees)
     }
 
     /// Normalize longitude into (−180, 180].
-    public static func normalizeLongitude(_ longitude: Double) -> Double {
+    static func normalizeLongitude(_ longitude: Double) -> Double {
         guard longitude.isFinite else { return longitude }
         var lon = longitude.truncatingRemainder(dividingBy: 360)
         if lon <= -180 {
@@ -74,7 +69,7 @@ public enum PersonalHeatmapProjection {
     }
 
     /// Inverse-project Web Mercator metres to WGS84 degrees.
-    public static func unproject(x: Double, y: Double) -> (latitude: Double, longitude: Double)? {
+    static func unproject(x: Double, y: Double) -> (latitude: Double, longitude: Double)? {
         guard x.isFinite, y.isFinite else { return nil }
         let r = GeoDistance.earthRadiusMeters
         let lonRad = x / r
@@ -156,11 +151,11 @@ public enum PersonalHeatmapProjection {
 /// Visits every cell a projected line segment crosses without leaving holes.
 /// Does **not** bridge route segments; callers must only pass same-segment
 /// intervals.
-public enum PersonalHeatmapGridTraversal {
+enum PersonalHeatmapGridTraversal {
 
     /// Maximum cells a single interval may visit. Bounds attacker-controlled
     /// huge jumps that slip past the projected-length guard.
-    public static let defaultMaximumCellsPerInterval = 10_000
+    static let defaultMaximumCellsPerInterval = 10_000
 
     /// Visit every grid cell crossed by the line from `start` to `end` in
     /// projected metres.

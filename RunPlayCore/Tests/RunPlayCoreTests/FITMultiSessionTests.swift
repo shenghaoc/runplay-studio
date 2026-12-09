@@ -924,7 +924,7 @@ private final class TaskBox: @unchecked Sendable {
 }
 
 /// Store that stages successfully but always fails the final manifest write.
-private struct FailingManifestStore: WorkoutLibraryStoring {
+private struct FailingManifestStore: WorkoutLibraryPersisting, WorkoutBatchStaging {
     let wrapped: FileWorkoutLibraryStore
 
     func loadManifest() throws -> WorkoutLibraryManifest { try wrapped.loadManifest() }
@@ -935,19 +935,12 @@ private struct FailingManifestStore: WorkoutLibraryStoring {
     func saveWorkout(_ workout: RunWorkout) throws { try wrapped.saveWorkout(workout) }
     func deleteWorkout(id: UUID) throws { try wrapped.deleteWorkout(id: id) }
     func workoutExists(id: UUID) -> Bool { wrapped.workoutExists(id: id) }
-    var libraryRootURL: URL { wrapped.libraryRootURL }
     func stageWorkout(_ workout: RunWorkout, batchID: UUID) throws {
         try wrapped.stageWorkout(workout, batchID: batchID)
-    }
-    func loadStagedWorkout(id: UUID, batchID: UUID) throws -> RunWorkout {
-        try wrapped.loadStagedWorkout(id: id, batchID: batchID)
     }
     func promoteStagedWorkouts(ids: [UUID], batchID: UUID) throws {
         try wrapped.promoteStagedWorkouts(ids: ids, batchID: batchID)
     }
     func removeStaging(batchID: UUID) throws { try wrapped.removeStaging(batchID: batchID) }
     func cleanupStaleStaging() throws { try wrapped.cleanupStaleStaging() }
-    func cleanupUnreferencedWorkoutFiles(referencedIDs: Set<UUID>) throws {
-        try wrapped.cleanupUnreferencedWorkoutFiles(referencedIDs: referencedIDs)
-    }
 }

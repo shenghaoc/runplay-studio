@@ -4,7 +4,7 @@ import FoundationXML
 #endif
 
 /// Errors raised while streaming an Apple Health `export.xml`.
-public enum AppleHealthExportError: Error, Equatable, LocalizedError, Sendable {
+enum AppleHealthExportError: Error, Equatable, LocalizedError, Sendable {
 
     /// The DTD carried a construct that could supply a value, so eliding it
     /// would have silently dropped data.
@@ -305,7 +305,6 @@ public struct AppleHealthExportParser: Sendable {
         static let record = "Record"
         static let workout = "Workout"
         static let workoutStatistics = "WorkoutStatistics"
-        static let workoutRoute = "WorkoutRoute"
         static let fileReference = "FileReference"
     }
 

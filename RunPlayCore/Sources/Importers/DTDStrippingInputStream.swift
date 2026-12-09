@@ -137,7 +137,6 @@ final class DTDStrippingInputStream: InputStream {
 
     /// Sub-state for the DOCTYPE tag itself, before any internal subset.
     private var doctypeQuote: UInt8?
-    private var sawInternalSubsetOpen = false
 
     /// Sub-state while scanning the internal subset.
     private var subsetQuote: UInt8?
@@ -486,7 +485,6 @@ final class DTDStrippingInputStream: InputStream {
             case UInt8(ascii: "\""), UInt8(ascii: "'"):
                 doctypeQuote = c
             case UInt8(ascii: "["):
-                sawInternalSubsetOpen = true
                 state = .internalSubset
                 return
             case UInt8(ascii: ">"):
@@ -684,8 +682,4 @@ final class DTDStrippingInputStream: InputStream {
         policyViolation = DTDValueSupplyingScanner.findViolation(in: text)
         state = .passthrough
     }
-
-    // `sawInternalSubsetOpen` is retained for diagnostics and for the tests that
-    // assert a DOCTYPE with an external ID only never opens a subset.
-    var didOpenInternalSubset: Bool { sawInternalSubsetOpen }
 }

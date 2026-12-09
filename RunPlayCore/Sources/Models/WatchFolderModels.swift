@@ -185,7 +185,9 @@ public struct WatchFolderScanPolicy: Equatable, Sendable {
     /// stable across two probes separated by at least this interval.
     public var settleInterval: TimeInterval
 
-    /// Extensions eligible for import, lowercase, no dots.
+    /// Extensions eligible for import, lowercase, no dots. Defaults to every
+    /// extension an importer in `WorkoutImporterFactory` handles, so a new
+    /// importer is watched without editing this list.
     public var supportedExtensions: [String]
 
     /// Maximum bytes read per file for hashing and import.
@@ -200,7 +202,7 @@ public struct WatchFolderScanPolicy: Equatable, Sendable {
     public init(
         pollInterval: TimeInterval = 5,
         settleInterval: TimeInterval = 2,
-        supportedExtensions: [String] = ["gpx", "tcx", "fit", "json"],
+        supportedExtensions: [String] = WorkoutImporterFactory.supportedExtensions,
         maxFileBytes: Int = WorkoutImportResourceLimits.maxSourceFileBytes,
         maxRecentRecords: Int = 50,
         maxLedgerEntriesPerFolder: Int = 10_000

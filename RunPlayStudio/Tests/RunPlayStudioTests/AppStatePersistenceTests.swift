@@ -26,12 +26,12 @@ final class AppStatePersistenceTests: XCTestCase {
         FileWorkoutLibraryStore(rootURL: tempDir)
     }
 
-    private func makeStoreActor(store: WorkoutLibraryStoring? = nil) -> WorkoutLibraryStoreActor {
+    private func makeStoreActor(store: FileWorkoutLibraryStore? = nil) -> WorkoutLibraryStoreActor {
         WorkoutLibraryStoreActor(store: store ?? makeStore())
     }
 
     private func makeAppState(
-        store: WorkoutLibraryStoring? = nil,
+        store: FileWorkoutLibraryStore? = nil,
         loadSampleWorkout: Bool = true
     ) -> AppState {
         let storeActor = store.map { WorkoutLibraryStoreActor(store: $0) }
@@ -201,7 +201,7 @@ final class AppStatePersistenceTests: XCTestCase {
     func testFailedPersistenceDoesNotAddToMemory() async throws {
         let seed = makeWorkout(name: "Existing")
         let store = ManifestSaveFailingStore(workout: seed)
-        let storeActor = WorkoutLibraryStoreActor(store: store)
+        let storeActor = WorkoutLibraryStoreActor(persistenceOnlyStore: store)
         let importService = WorkoutImportService()
         let appState = AppState(storeActor: storeActor, importService: importService, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let url = try writeImportFile(for: makeWorkout(name: "Cannot Persist"))
@@ -248,7 +248,7 @@ final class AppStatePersistenceTests: XCTestCase {
     func testDeleteManifestFailureLeavesPublishedStateUnchanged() async {
         let workout = makeWorkout(name: "Cannot Delete")
         let store = ManifestSaveFailingStore(workout: workout)
-        let storeActor = WorkoutLibraryStoreActor(store: store)
+        let storeActor = WorkoutLibraryStoreActor(persistenceOnlyStore: store)
         let appState = AppState(storeActor: storeActor, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         appState.workouts = [workout]
         appState.selectedWorkout = workout
@@ -277,7 +277,7 @@ final class AppStatePersistenceTests: XCTestCase {
     func testDeleteFileFailureOrphansFileAndWarns() async throws {
         let workout = makeWorkout(name: "Orphaned")
         let store = WorkoutDeleteFailingStore(workout: workout)
-        let storeActor = WorkoutLibraryStoreActor(store: store)
+        let storeActor = WorkoutLibraryStoreActor(persistenceOnlyStore: store)
         let appState = AppState(storeActor: storeActor, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         appState.workouts = [workout]
         appState.selectedWorkout = workout
@@ -365,7 +365,7 @@ final class AppStatePersistenceTests: XCTestCase {
     func testSelectionPersistenceFailureIsReported() async {
         let workout = makeWorkout(name: "Selection")
         let store = ManifestSaveFailingStore(workout: workout)
-        let storeActor = WorkoutLibraryStoreActor(store: store)
+        let storeActor = WorkoutLibraryStoreActor(persistenceOnlyStore: store)
         let appState = AppState(storeActor: storeActor, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         appState.workouts = [workout]
 

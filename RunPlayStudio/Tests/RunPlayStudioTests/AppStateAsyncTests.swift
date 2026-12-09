@@ -184,7 +184,7 @@ final class AppStateAsyncTests: XCTestCase {
 
     func testPersistenceFailureDoesNotAddToUI() async throws {
         let failingStore = TestManifestFailingStore()
-        let storeActor = WorkoutLibraryStoreActor(store: failingStore)
+        let storeActor = WorkoutLibraryStoreActor(persistenceOnlyStore: failingStore)
         let appState = AppState(storeActor: storeActor, importService: WorkoutImportService(), accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
 
         let workout = makeWorkout(name: "No Persist")
@@ -232,7 +232,7 @@ final class AppStateAsyncTests: XCTestCase {
     func testDeleteOrphanedFileRemovesFromUIWithWarning() async throws {
         let workout = makeWorkout(name: "Orphaned")
         let failingStore = TestFileDeleteFailingStore(workout: workout)
-        let storeActor = WorkoutLibraryStoreActor(store: failingStore)
+        let storeActor = WorkoutLibraryStoreActor(persistenceOnlyStore: failingStore)
         let appState = AppState(storeActor: storeActor, importService: WorkoutImportService(), accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         appState.workouts = [workout]
         appState.selectedWorkout = workout

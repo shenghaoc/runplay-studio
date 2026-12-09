@@ -119,15 +119,6 @@ public struct WorkoutLibraryManifest: Codable, Equatable, Sendable {
         smartCollections.first { $0.id == id }
     }
 
-    public var tagIDsByWorkout: [UUID: Set<UUID>] {
-        var map: [UUID: Set<UUID>] = [:]
-        map.reserveCapacity(tagAssignments.count)
-        for assignment in tagAssignments {
-            map[assignment.workoutID] = assignment.tagIDSet
-        }
-        return map
-    }
-
     public func tagIDs(forWorkoutID workoutID: UUID) -> Set<UUID> {
         tagAssignments.first { $0.workoutID == workoutID }?.tagIDSet ?? []
     }

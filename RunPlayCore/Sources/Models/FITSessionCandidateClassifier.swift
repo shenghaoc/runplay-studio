@@ -4,7 +4,7 @@ import Foundation
 ///
 /// Kept separate from scan orchestration so the priority order is one scannable
 /// unit and can be unit-tested without opening a container.
-public enum FITSessionCandidateClassifier: Sendable {
+enum FITSessionCandidateClassifier: Sendable {
 
     /// Decide importability for one session, in fixed priority order.
     ///

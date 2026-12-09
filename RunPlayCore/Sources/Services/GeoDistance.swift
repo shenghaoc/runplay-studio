@@ -62,8 +62,8 @@ public enum GeoDistance {
     /// Convert latitude/longitude to local meter coordinates relative to a center point.
     ///
     /// Uses a simple equirectangular approximation, accurate for routes < 100km.
-    /// This is the shared implementation used by both `RouteProjectionService`
-    /// and `ComparisonRouteProjectionService`.
+    /// This is the shared implementation used by `ComparisonRouteProjectionService`,
+    /// route alignment, and route-group naming.
     ///
     /// - Parameters:
     ///   - lat: Latitude in degrees.

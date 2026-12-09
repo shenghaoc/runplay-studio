@@ -47,7 +47,7 @@ public protocol DEMTileSource: Sendable {
 
 // MARK: - Corrector
 
-public enum DEMElevationCorrectionError: Error, Equatable, Sendable {
+enum DEMElevationCorrectionError: Error, Equatable, Sendable {
     /// The tile set's zoom or tile size is outside what the engine samples.
     case unsupportedTileSet
     /// The route exceeds the supported workout size.

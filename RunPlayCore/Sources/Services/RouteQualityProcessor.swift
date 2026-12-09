@@ -157,7 +157,7 @@ public struct RouteQualityProcessor: Sendable {
     /// always coordinate-derived. Other formats preserve a valid supplied
     /// series only when it materially differs from raw coordinate geometry;
     /// otherwise recomputation repairs old coordinate-spike inflation.
-    public static func legacyDistancePolicy(
+    static func legacyDistancePolicy(
         for points: [RoutePoint],
         source: WorkoutSource,
         policy: RouteQualityPolicy = .runningDefault

@@ -62,20 +62,6 @@ enum EngineCallObserver {
         var trainingLoad = 0
         var demTilePlanning = 0
         var demSampling = 0
-
-        subscript(boundary: EngineCallBoundary) -> Int {
-            switch boundary {
-            case .routeQuality: return routeQuality
-            case .elevationProfile: return elevationProfile
-            case .segmentDetection: return segmentDetection
-            case .routeAlignmentDtw: return routeAlignmentDtw
-            case .personalHeatmapCoverage: return personalHeatmapCoverage
-            case .routeMetricScaleBucket: return routeMetricScaleBucket
-            case .trainingLoad: return trainingLoad
-            case .demTilePlanning: return demTilePlanning
-            case .demSampling: return demSampling
-            }
-        }
     }
 
     /// Mutable tally shared with any child task spawned inside a scope.

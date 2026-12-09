@@ -11,22 +11,13 @@ public struct FITImporter: WorkoutImporting {
     public var supportedExtensions: [String] { ["fit"] }
 
     public func importWorkout(from url: URL) throws -> RunWorkout {
-        try validateLocalFile(url)
-        let data = try readBoundedSourceData(at: url)
-        return try importWorkout(
-            data: data,
-            suggestedName: url.deletingPathExtension().lastPathComponent
-        )
+        let source = try localFileSource(at: url)
+        return try importWorkout(data: source.data, suggestedName: source.suggestedName)
     }
 
     public func importWorkout(from input: WorkoutImportInput) throws -> RunWorkout {
-        try WorkoutImportResourceLimits.validateSourceByteCount(input.data.count)
-        return try importWorkout(
-            data: input.data,
-            suggestedName: input.suggestedName.isEmpty
-                ? coreLocalized("Imported Run")
-                : (input.suggestedName as NSString).deletingPathExtension
-        )
+        let source = try inMemorySource(input)
+        return try importWorkout(data: source.data, suggestedName: source.suggestedName)
     }
 
     func importWorkout(data: Data, suggestedName: String) throws -> RunWorkout {
