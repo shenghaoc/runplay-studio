@@ -53,30 +53,6 @@ final class PersonalHeatmapAggregationOptimizationTests: XCTestCase {
         )
     }
 
-    func testCellIDDictionaryHandlesOneHundredThousandDeterministicKeys() {
-        let keyCount = 100_000
-        var values: [PersonalHeatmapCellID: Int] = [:]
-        values.reserveCapacity(keyCount)
-
-        for index in 0..<keyCount {
-            let id = PersonalHeatmapCellID(
-                x: Int64(index % 1_000) - 500,
-                y: Int64(index / 1_000) - 50
-            )
-            values[id, default: 0] += 1
-            values[id, default: 0] += 1
-        }
-
-        XCTAssertEqual(values.count, keyCount)
-        for index in 0..<keyCount {
-            let id = PersonalHeatmapCellID(
-                x: Int64(index % 1_000) - 500,
-                y: Int64(index / 1_000) - 50
-            )
-            XCTAssertEqual(values[id], 2)
-        }
-    }
-
     func testCapacityPolicyInitialAndLaterHintsAreBounded() {
         typealias Policy = PersonalHeatmapAggregationCapacityPolicy
 

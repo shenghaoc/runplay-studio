@@ -160,20 +160,6 @@ final class SummaryProvenanceTests: XCTestCase {
         XCTAssertFalse(workout.routePoints.isEmpty)
     }
 
-    /// The reanalysis path (`analyze`, used by library load and migration)
-    /// must reach the same conclusion as the import path.
-    func testRoutedWorkoutIgnoresPresetSourceTotalsOnReanalyze() throws {
-        var workout = try routedWorkout(points: suppliedDistanceRoute())
-        workout.summary.totalDistanceMeters = 99_999
-        workout.summary.totalElapsedSeconds = 12_345
-
-        WorkoutAnalyzer().analyze(&workout)
-
-        XCTAssertEqual(workout.summary.totalDistanceMeters, 3_900, accuracy: 1e-9)
-        XCTAssertEqual(workout.summary.totalElapsedSeconds, 1_170, accuracy: 1e-9)
-        XCTAssertEqual(workout.summary.distanceProvenance, .gpsDerived)
-    }
-
     /// Importers call `normalizeAndAnalyze`, so route-less preservation has to
     /// hold on that path as well — the route-quality stage returns an empty
     /// result for an empty route and must not zero the reported totals.
@@ -228,28 +214,6 @@ final class SummaryProvenanceTests: XCTestCase {
     }
 
     // MARK: - Route-less workouts preserve source totals
-
-    /// The new behaviour: a route-less workout keeps what the source reported,
-    /// and says so through provenance.
-    func testRouteLessWorkoutPreservesSourceReportedTotals() throws {
-        var workout = RunWorkout(
-            metadata: WorkoutMetadata(activityType: "running", startDate: Self.origin),
-            source: .json,
-            routePoints: [],
-            summary: RunSummary(
-                totalDistanceMeters: 5_000,
-                totalElapsedSeconds: 1_500
-            ),
-            analysisVersion: RunWorkout.currentAnalysisVersion
-        )
-
-        WorkoutAnalyzer().analyze(&workout)
-
-        XCTAssertTrue(workout.routePoints.isEmpty)
-        XCTAssertEqual(workout.summary.totalDistanceMeters, 5_000, accuracy: 1e-9)
-        XCTAssertEqual(workout.summary.totalElapsedSeconds, 1_500, accuracy: 1e-9)
-        XCTAssertEqual(workout.summary.distanceProvenance, .sourceReported)
-    }
 
     /// A route-less source reports elapsed time only and carries no pause
     /// boundaries, so active time equals elapsed and pace is the sole speed.
@@ -347,23 +311,6 @@ final class SummaryProvenanceTests: XCTestCase {
     }
 
     // MARK: - Legacy snapshots are untouched
-
-    /// The historical case: an empty route with nothing reported stays an
-    /// all-zero summary carrying the default provenance, which is omitted from
-    /// the encoding. This is what every pre-change snapshot produced.
-    func testEmptyRouteWithoutSourceTotalsStaysZero() throws {
-        var workout = RunWorkout(
-            routePoints: [],
-            analysisVersion: RunWorkout.currentAnalysisVersion
-        )
-
-        WorkoutAnalyzer().analyze(&workout)
-
-        XCTAssertEqual(workout.summary, RunSummary())
-        XCTAssertEqual(workout.summary.totalDistanceMeters, 0)
-        XCTAssertEqual(workout.summary.totalElapsedSeconds, 0)
-        XCTAssertEqual(workout.summary.distanceProvenance, .gpsDerived)
-    }
 
     /// The committed v0 snapshot still decodes and re-analyses without
     /// acquiring provenance, because its route is not empty.

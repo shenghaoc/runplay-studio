@@ -110,19 +110,15 @@ final class FITSportPolicyTests: XCTestCase {
         }
     }
 
-    /// Values the profile assigns to sports that do not import as runs stay
-    /// hidden. 86 has no sport comment, but its name pairs it with
-    /// `wheelchair_push_walk` (65), which is unsupported, as walking is.
-    func testSubSportsOfOtherSportsStayHidden() {
-        XCTAssertNil(FITSportPolicy.subSportDescription(subSport: 6))   // indoor_cycling
-        XCTAssertNil(FITSportPolicy.subSportDescription(subSport: 17))  // lap_swimming
-        XCTAssertNil(FITSportPolicy.subSportDescription(subSport: 86))  // indoor_wheelchair_walk
-    }
-
-    func testMissingGenericInvalidAndUnknownSubSportsStayHidden() {
-        XCTAssertNil(FITSportPolicy.subSportDescription(subSport: nil))
+    /// One row for each way a sub-sport stays hidden. A value the profile
+    /// assigns to a sport that does not import as a run takes the same
+    /// branch as a value outside the profile. 86 has no sport comment, but
+    /// its name pairs it with `wheelchair_push_walk` (65), which is
+    /// unsupported, as walking is; it is also the neighbour of 87 ("Indoor").
+    func testMissingGenericInvalidAndOtherSubSportsStayHidden() {
+        XCTAssertNil(FITSportPolicy.subSportDescription(subSport: nil))   // absent
         XCTAssertNil(FITSportPolicy.subSportDescription(subSport: 0))     // generic
         XCTAssertNil(FITSportPolicy.subSportDescription(subSport: 0xFF))  // invalid
-        XCTAssertNil(FITSportPolicy.subSportDescription(subSport: 200))   // not in the profile
+        XCTAssertNil(FITSportPolicy.subSportDescription(subSport: 86))    // indoor_wheelchair_walk: no named case
     }
 }

@@ -283,22 +283,6 @@ final class WatchFolderCoordinatorTests: XCTestCase {
         XCTAssertEqual(recorder.recordedURLs.map(\.lastPathComponent), [fresh.lastPathComponent])
     }
 
-    func testImportExistingNowImportsTheBaselinedFiles() async throws {
-        let existing = try writeJSON("existing.json")
-        let (coordinator, recorder, _) = makeCoordinator()
-        defer { coordinator.shutdown() }
-        XCTAssertTrue(coordinator.addFolder(url: watchedDir))
-        await waitForCondition(timeout: 1.0) { !recorder.recordedURLs.isEmpty }
-        XCTAssertTrue(recorder.recordedURLs.isEmpty)
-
-        coordinator.importExistingNow()
-        await waitForCondition(timeout: 3.0) { !recorder.recordedURLs.isEmpty }
-        XCTAssertEqual(
-            recorder.recordedURLs.map { $0.resolvingSymlinksInPath() },
-            [existing.resolvingSymlinksInPath()]
-        )
-    }
-
     // MARK: - Ledgering and dedupe
 
     func testImportedFileIsLedgeredAndNotReimported() async throws {
@@ -321,35 +305,24 @@ final class WatchFolderCoordinatorTests: XCTestCase {
         XCTAssertEqual(snapshot.states.first?.ledger.first?.outcome, .imported)
     }
 
-    func testRenamedDuplicateContentIsSkipped() async throws {
-        _ = try writeJSON("run.json")
-        let (coordinator, recorder, _) = makeCoordinator()
-        XCTAssertTrue(addFolderImportingExisting(coordinator, url: watchedDir))
-        await waitForCondition(timeout: 3.0) { !recorder.recordedURLs.isEmpty }
-        XCTAssertEqual(recorder.recordedURLs.count, 1)
-        let originalURL = watchedDir.appendingPathComponent("run.json")
-
-        // Same content, new name.
-        try FileManager.default.moveItem(at: originalURL, to: watchedDir.appendingPathComponent("renamed.json"))
-        coordinator.importExistingNow()
-        await waitForCondition(timeout: 3.0) {
-            coordinator.recentImports.contains { $0.status == .skippedDuplicate }
-        }
-        XCTAssertEqual(recorder.recordedURLs.count, 1, "renamed duplicate must not import")
-        XCTAssertTrue(coordinator.recentImports.contains { $0.status == .skippedDuplicate })
-    }
-
     func testFailedFileIsLedgeredSoItDoesNotRetryForever() async throws {
         _ = try writeJSON("bad.json")
         let (coordinator, recorder, _) = makeCoordinator(importResults: [.failed("bad file")])
-        XCTAssertTrue(coordinator.addFolder(url: watchedDir))
+        XCTAssertTrue(addFolderImportingExisting(coordinator, url: watchedDir))
         await waitForCondition(timeout: 3.0) { !recorder.recordedURLs.isEmpty }
+        XCTAssertEqual(recorder.recordedURLs.count, 1)
 
+        // Second scan pass: the file is still there, and the recorder would
+        // import it this time, but its content hash is ledgered as failed.
         coordinator.importExistingNow()
         try await Task.sleep(for: .milliseconds(500))
         XCTAssertEqual(recorder.recordedURLs.count, 1, "failed file must not retry")
         XCTAssertEqual(coordinator.recentImports.first?.status, .failed)
         XCTAssertFalse(coordinator.recentImports.first?.failureDetail.isEmpty ?? true)
+
+        let snapshot = FileWatchFolderStore(rootURL: libraryRoot).loadOrEmpty()
+        XCTAssertEqual(snapshot.states.first?.ledger.count, 1)
+        XCTAssertEqual(snapshot.states.first?.ledger.first?.outcome, .failed)
     }
 
     // MARK: - FIT review queue
@@ -572,6 +545,7 @@ final class WatchFolderCoordinatorTests: XCTestCase {
             first.recentImports.contains { $0.status == .skippedDuplicate }
         }
         XCTAssertEqual(first.recentImports.filter { $0.status == .skippedDuplicate }.count, 1)
+        XCTAssertEqual(recorder.recordedURLs.count, 1, "duplicate content under a new name must not import")
         first.shutdown()
 
         // A new file is the witness that the relaunch pass ran: it imports in
@@ -671,10 +645,11 @@ final class WatchFolderCoordinatorTests: XCTestCase {
 
     func testFolderRemovedWhileWatchingIsReportedOnceAndRecovers() async throws {
         _ = try writeJSON()
-        let (coordinator, recorder, _) = makeCoordinator()
+        let (coordinator, recorder, announcements) = makeCoordinator()
         XCTAssertTrue(addFolderImportingExisting(coordinator, url: watchedDir))
         await waitForCondition(timeout: 3.0) { !recorder.recordedURLs.isEmpty }
         let folderID = try XCTUnwrap(coordinator.folders.first?.id)
+        let folderName = watchedDir.lastPathComponent
         XCTAssertTrue(coordinator.unavailableFolderIDs.isEmpty)
 
         // Eject equivalent: the watched directory disappears with the app
@@ -699,6 +674,14 @@ final class WatchFolderCoordinatorTests: XCTestCase {
             coordinator.recentImports.filter { $0.status == .failed && $0.folderID == folderID }.count,
             1
         )
+        XCTAssertEqual(
+            announcements.collected.filter {
+                if case .watchFolderUnavailable = $0 { return true }
+                return false
+            },
+            [.watchFolderUnavailable(name: folderName)],
+            "unavailability is announced per transition, not per poll"
+        )
 
         // Remount equivalent: the directory returns and watching resumes
         // without re-adding the folder, picking up a new file.
@@ -713,8 +696,9 @@ final class WatchFolderCoordinatorTests: XCTestCase {
     func testPausedFolderIsNeverReportedUnavailable() async throws {
         _ = try writeJSON()
         let (coordinator, recorder, _) = makeCoordinator()
-        XCTAssertTrue(coordinator.addFolder(url: watchedDir))
+        XCTAssertTrue(addFolderImportingExisting(coordinator, url: watchedDir))
         await waitForCondition(timeout: 3.0) { !recorder.recordedURLs.isEmpty }
+        XCTAssertEqual(recorder.recordedURLs.count, 1)
         let folderID = coordinator.folders.first!.id
 
         // Pause, then remove the directory: unavailability is expected while
@@ -885,42 +869,6 @@ final class WatchFolderCoordinatorTests: XCTestCase {
         XCTAssertEqual(
             announcements.collected,
             [.watchFolderImportFailed(count: 1)]
-        )
-    }
-
-    func testUnavailabilityIsAnnouncedOncePerEdge() async throws {
-        _ = try writeJSON()
-        let (coordinator, recorder, announcements) = makeCoordinator()
-        XCTAssertTrue(coordinator.addFolder(url: watchedDir))
-        await waitForCondition(timeout: 3.0) { !recorder.recordedURLs.isEmpty }
-
-        try FileManager.default.removeItem(at: watchedDir)
-        coordinator.importExistingNow()
-        await waitForCondition(timeout: 3.0) { !coordinator.unavailableFolderIDs.isEmpty }
-        try await Task.sleep(for: .milliseconds(300))
-
-        let unavailableEvents = announcements.collected.filter {
-            if case .watchFolderUnavailable = $0 { return true }
-            return false
-        }
-        XCTAssertEqual(unavailableEvents.count, 1)
-        XCTAssertEqual(
-            unavailableEvents.first,
-            .watchFolderUnavailable(name: watchedDir.lastPathComponent)
-        )
-
-        // Repeated polls while still gone must not repeat the announcement.
-        coordinator.importExistingNow()
-        try await Task.sleep(for: .milliseconds(500))
-        coordinator.importExistingNow()
-        try await Task.sleep(for: .milliseconds(500))
-        XCTAssertEqual(
-            announcements.collected.filter {
-                if case .watchFolderUnavailable = $0 { return true }
-                return false
-            }.count,
-            1,
-            "unavailability is announced per transition, not per poll"
         )
     }
 

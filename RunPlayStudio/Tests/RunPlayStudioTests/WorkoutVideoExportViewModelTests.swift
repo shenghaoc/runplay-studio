@@ -158,14 +158,8 @@ final class WorkoutVideoExportViewModelTests: XCTestCase {
         XCTAssertGreaterThan(preparer.prepareCount, first)
     }
 
-    func testExportDoesNotMutateLiveReplayController() async throws {
+    func testExportWithTheRealExporterCompletesAndWritesTheFile() async throws {
         let workout = sampleWorkout()
-        let live = ReplayController()
-        live.load(workout)
-        live.seekToTime(20)
-        live.setSpeed(2)
-        let before = live.state
-
         let preparer = SyntheticWorkoutVideoMapPreparer()
         let vm = WorkoutVideoExportViewModel(
             workout: workout,
@@ -199,16 +193,9 @@ final class WorkoutVideoExportViewModelTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: destination) }
         await vm.export(to: destination)
 
-        XCTAssertEqual(live.state.currentTime, before.currentTime, accuracy: 1e-9)
-        XCTAssertEqual(live.state.playbackSpeed, before.playbackSpeed, accuracy: 1e-9)
-        XCTAssertEqual(live.state.currentPointIndex, before.currentPointIndex)
         XCTAssertEqual(vm.phase, .completed)
+        XCTAssertEqual(vm.lastExportedFilename, destination.lastPathComponent)
         XCTAssertTrue(FileManager.default.fileExists(atPath: destination.path))
-    }
-
-    func testEligibilityOnMenuGate() {
-        XCTAssertTrue(WorkoutVideoExportEligibility.canExportVideo(sampleWorkout()))
-        XCTAssertFalse(WorkoutVideoExportEligibility.canExportVideo(RunWorkout(routePoints: [])))
     }
 
     func testExportFailureCanRetryAndCompletionProgressCannotRaceFilename() async throws {

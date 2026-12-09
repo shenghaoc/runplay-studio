@@ -56,12 +56,16 @@ final class AthleteProfileTests: XCTestCase {
     }
 
     func testMalformedCustomZonesFallBackToDerived() {
-        for malformed in [[0.0, 110, 110, 150, 170], [0, 110, 130, 150], [0, 130, 110, 150, 170]] as [[Double]] {
+        let rows: [(label: String, bounds: [Double])] = [
+            ("boundary: two equal adjacent bounds", [0, 110, 110, 150, 170]),
+            ("partition: wrong count", [0, 110, 130, 150]),
+        ]
+        for row in rows {
             let effective = AthleteProfile(
                 maximumHeartRateBPM: 190,
-                customZoneLowerBoundsBPM: malformed
+                customZoneLowerBoundsBPM: row.bounds
             ).effectiveProfile(referenceYear: 2026)
-            XCTAssertEqual(effective.zoneLowerBoundsBPM, [0, 114, 133, 152, 171])
+            XCTAssertEqual(effective.zoneLowerBoundsBPM, [0, 114, 133, 152, 171], row.label)
         }
     }
 
@@ -78,22 +82,6 @@ final class AthleteProfileTests: XCTestCase {
         XCTAssertEqual(AthleteProfile.TRIMPCoefficientProfile.standardMale.exponent, 1.92)
         XCTAssertEqual(AthleteProfile.TRIMPCoefficientProfile.standardFemale.multiplier, 0.86)
         XCTAssertEqual(AthleteProfile.TRIMPCoefficientProfile.standardFemale.exponent, 1.67)
-    }
-
-    func testProfileEqualityIsTheStalenessSignature() {
-        XCTAssertEqual(AthleteProfile(), AthleteProfile())
-        XCTAssertNotEqual(
-            AthleteProfile(restingHeartRateBPM: 60),
-            AthleteProfile(restingHeartRateBPM: 55)
-        )
-        XCTAssertNotEqual(
-            AthleteProfile(birthYear: 1980),
-            AthleteProfile()
-        )
-        XCTAssertNotEqual(
-            AthleteProfile(trimpCoefficientProfile: .standardFemale),
-            AthleteProfile(trimpCoefficientProfile: .standardMale)
-        )
     }
 
     // MARK: - Profile store

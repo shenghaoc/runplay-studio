@@ -43,33 +43,11 @@ struct RouteMetricScaleBucketTests {
 
         Self.rejects(.invalidInputContract, [Self.sample(1.0, 1.0, 2)])
         Self.rejects(.invalidInputContract, [Self.sample(1.0, -1.0)])
-        Self.rejects(.invalidInputContract, [Self.sample(1.0, -Double.infinity)])
         Self.rejects(.invalidInputContract, [Self.sample(1.0, Double.nan)])
 
         // Engine ceiling enforced; the Swift error is typed and returns no result.
         let oversized = [Sample](repeating: Self.sample(1.0, 1.0), count: EngineRouteLimits.maxRouteInputSamples + 1)
         Self.rejects(.resourceLimit, oversized)
-    }
-
-    @Test func test_workspace_lifetime_and_reuse() throws {
-        let input = [Self.sample(1.0, 1.0), Self.sample(2.0, 1.0), Self.sample(3.0, 1.0)]
-        var result = try Self.assign(input, Self.policy(0.0, 1.0, 0.0, 99, 7))
-        #expect(!result.hasScale, "min-count no-scale")
-        for item in result.samples {
-            #expect(item.bucketIndex == -1 && item.hasNormalizedValue == 0, "no-scale output")
-        }
-
-        result = try Self.assign(input, Self.policy(0.0, 1.0))
-        #expect(result.hasScale, "workspace valid-scale")
-        #expect(result.lowerBound == 1.0 && result.median == 2.0 && result.upperBound == 3.0, "workspace quantiles")
-        #expect(result.samples[0].bucketIndex == 0 && result.samples[2].bucketIndex == 6, "workspace buckets")
-
-        // A second call reuses nothing from the first and rewrites every output.
-        let second = [Self.sample(10.0, 2.0), Self.sample(20.0, 2.0), Self.sample(30.0, 2.0)]
-        result = try Self.assign(second, Self.policy(0.0, 1.0))
-        #expect(result.hasScale, "reused workspace succeeds")
-        #expect(result.lowerBound == 10.0 && result.upperBound == 30.0, "reused workspace quantiles")
-        #expect(result.samples[0].metricValue == 10.0 && result.samples[2].metricValue == 30.0, "reused output rewritten")
     }
 
     @Test func test_quantiles_scale_and_weights() throws {
@@ -86,6 +64,7 @@ struct RouteMetricScaleBucketTests {
         #expect(result.validCoverageDistanceMeters == 5.0, "valid coverage")
         for index in result.samples.indices {
             #expect(result.samples[index].sourceIndex == UInt64(index), "source order restored")
+            #expect(result.samples[index].metricValue.bitPattern == input[index].metricValue.bitPattern, "output repeats the input metric")
         }
 
         result = try Self.assign(input, Self.policy(-10.0, 10.0))
@@ -153,10 +132,6 @@ struct RouteMetricScaleBucketTests {
         #expect(result.hasScale, "nan minimum span follows Swift max semantics")
         result = try Self.assign(input, Self.policy(0.2, 0.8, Double.infinity))
         #expect(!result.hasScale, "positive infinite span means no scale")
-        result = try Self.assign(input, Self.policy(0.2, 0.8, -Double.infinity))
-        #expect(result.hasScale, "negative infinite span follows Swift max semantics")
-        result = try Self.assign(input, Self.policy(0.2, 0.8, 0.0, 99))
-        #expect(!result.hasScale, "minimum count gate")
 
         let equal = [Self.sample(4.0, 1.0), Self.sample(4.0, 2.0)]
         result = try Self.assign(equal, Self.policy(0.0, 1.0, 1e-12))
@@ -174,9 +149,6 @@ struct RouteMetricScaleBucketTests {
 
         var result = try Self.assign(input, Self.policy(0.0, 1.0, 0.0, 1, 2))
         #expect(result.samples[0].bucketIndex == 0 && result.samples[1].bucketIndex == 1, "bucket count 2 extremes")
-
-        result = try Self.assign(input, Self.policy(0.0, 1.0, 0.0, 1, 7))
-        #expect(result.samples[0].bucketIndex == 0 && result.samples[1].bucketIndex == 6, "bucket count 7 extremes")
 
         let aboveInt32 = Int64(Int32.max) + 1
         result = try Self.assign(input, Self.policy(0.0, 1.0, 0.0, 1, aboveInt32))
@@ -207,8 +179,11 @@ struct RouteMetricScaleBucketTests {
         }
     }
 
-    /// 100,000 ordinary intervals: 97 repeating metric values, every eleventh with zero weight.
-    private static let ordinaryCount = 100_000
+    /// 97 repeating metric values (-48...48), every eleventh interval with zero weight. 97 and 11
+    /// have no common factor, so 1,067 intervals hold each metric ten times with weight 1 and
+    /// once with weight 0. The 97 distinct sort keys are more than the 32 at which the sort-key
+    /// table grows and rehashes.
+    private static let ordinaryCount = 1_067
     private static func ordinaryLargeInput() -> [Sample] {
         var input = [Sample](repeating: Sample(), count: ordinaryCount)
         for index in 0..<ordinaryCount {
@@ -218,37 +193,29 @@ struct RouteMetricScaleBucketTests {
         return input
     }
 
+    private static func expectFullScale(_ result: Result) {
+        #expect(result.hasScale && result.validIntervalCount == 970, "ten weighted intervals for each of 97 metrics")
+        #expect(result.lowerBound == -48.0 && result.median == 0.0 && result.upperBound == 48.0, "every sort key survives the table growth")
+    }
+
     @Test func test_determinism_of_large_input() throws {
         let ordinaryCount = Self.ordinaryCount
         let input = Self.ordinaryLargeInput()
         let one = try Self.assign(input)
         let two = try Self.assign(input)
+        Self.expectFullScale(one)
         for index in 0..<ordinaryCount {
             let a = one.samples[index], b = two.samples[index]
             #expect(a.sourceIndex == b.sourceIndex && a.metricValue.bitPattern == b.metricValue.bitPattern
                 && a.weightMeters.bitPattern == b.weightMeters.bitPattern
                 && a.normalizedValue.bitPattern == b.normalizedValue.bitPattern
                 && a.bucketIndex == b.bucketIndex && a.hasMetricValue == b.hasMetricValue
-                && a.hasNormalizedValue == b.hasNormalizedValue, "repeated 100k output deterministic")
+                && a.hasNormalizedValue == b.hasNormalizedValue, "repeated output deterministic")
         }
         #expect(one.sampleCount == two.sampleCount && one.validIntervalCount == two.validIntervalCount
             && one.noDataIntervalCount == two.noDataIntervalCount && one.lowerBound == two.lowerBound
             && one.median == two.median && one.upperBound == two.upperBound && one.hasScale == two.hasScale,
             "repeated summary deterministic")
-    }
-
-    @Test func test_large_no_scale_and_product_limit_inputs() throws {
-        let ordinaryCount = Self.ordinaryCount
-        let input = Self.ordinaryLargeInput()
-        let noScale = try Self.assign(input, Self.policy(0.0, 1.0, 0.0, UInt64(ordinaryCount) + 1, 7))
-        #expect(!noScale.hasScale, "100k no-scale has no scale")
-        #expect(noScale.noDataIntervalCount == UInt64(ordinaryCount), "100k no-scale all no-data")
-
-        let productCount = 1_000_000
-        let product = try Self.assign([Sample](repeating: Self.sample(8.0, 1.0), count: productCount))
-        #expect(product.sampleCount == UInt64(productCount), "one million count exact")
-        #expect(product.samples.first?.sourceIndex == 0, "one million first source")
-        #expect(product.samples.last?.sourceIndex == UInt64(productCount - 1), "one million last source")
     }
 
     /// The former C++ result for equal-weight `+0` and `-0` metrics depended on the

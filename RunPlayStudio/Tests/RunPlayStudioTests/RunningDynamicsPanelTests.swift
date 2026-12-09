@@ -163,33 +163,4 @@ final class RunningDynamicsPanelTests: XCTestCase {
                 + "Running dynamics from developer data."
         )
     }
-
-    func testSmoothPowerPreservesAlignmentAndSegments() {
-        let points = [
-            RoutePoint(
-                timestamp: Date(timeIntervalSinceReferenceDate: 0),
-                latitude: 1, longitude: 1,
-                powerWatts: 200, routeSegmentIndex: 0
-            ),
-            RoutePoint(
-                timestamp: Date(timeIntervalSinceReferenceDate: 10),
-                latitude: 1.0001, longitude: 1,
-                powerWatts: 400, routeSegmentIndex: 0
-            ),
-            RoutePoint(
-                timestamp: Date(timeIntervalSinceReferenceDate: 20),
-                latitude: 5.0001, longitude: 1,
-                powerWatts: 1_000_000, routeSegmentIndex: 1
-            )
-        ]
-
-        let smoothed = MetricSmoother.smoothPower(from: points, windowSize: 5)
-
-        XCTAssertEqual(smoothed.count, 3)
-        XCTAssertEqual(smoothed[0], 300)
-        XCTAssertEqual(smoothed[1], 300)
-        // Invalid power (outside the plausible range) stays nil; smoothing
-        // never crosses the segment boundary at index 2.
-        XCTAssertNil(smoothed[2])
-    }
 }

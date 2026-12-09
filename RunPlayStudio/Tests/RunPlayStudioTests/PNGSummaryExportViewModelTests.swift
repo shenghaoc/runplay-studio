@@ -46,28 +46,6 @@ final class PNGSummaryExportViewModelTests: XCTestCase {
         XCTAssertEqual(size.height, 1_600)
     }
 
-    func testMapInclusivePreviewUsesFakeSnapshotter() async throws {
-        let workout = sampleRouteWorkout()
-        let vm = PNGSummaryExportViewModel(
-            workout: workout,
-            segments: [],
-            initialConfiguration: PNGSummaryExportConfiguration(
-                includeMap: true,
-                appearance: .light,
-                routeColorMode: .solid
-            ),
-            mapSnapshotter: BlankMapSnapshotter(),
-            announcementPolicy: .silent()
-        )
-        vm.onAppear()
-        await waitForReady(vm)
-        XCTAssertEqual(vm.phase, .ready)
-        XCTAssertNotNil(vm.previewData)
-        let size = try XCTUnwrap(PNGExportRenderer.pngPixelSize(of: try XCTUnwrap(vm.previewData)))
-        XCTAssertEqual(size.width, 1_200)
-        XCTAssertEqual(size.height, 1_600)
-    }
-
     func testMapFailureExposesRetryAndExportWithoutMap() async {
         let workout = sampleRouteWorkout()
         let vm = PNGSummaryExportViewModel(
@@ -200,13 +178,17 @@ final class PNGSummaryExportViewModelTests: XCTestCase {
         )
         vm.onAppear()
         await waitForReady(vm)
+        let lightPreview = vm.previewData
         vm.configuration.appearance = .dark
         vm.configuration.appearance = .light
         vm.configuration.appearance = .dark
         await waitForReady(vm)
-        XCTAssertEqual(vm.configuration.appearance, .dark)
         XCTAssertEqual(vm.phase, .ready)
+        // The published preview is the one for the latest options: it is
+        // marked ready for them, and it is not the light render.
+        XCTAssertTrue(vm.canExportCurrentPreview)
         XCTAssertNotNil(vm.previewData)
+        XCTAssertNotEqual(vm.previewData, lightPreview)
     }
 
     func testCancellationDoesNotSurfaceAsError() async {

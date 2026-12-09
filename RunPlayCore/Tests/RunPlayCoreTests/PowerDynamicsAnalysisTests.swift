@@ -164,10 +164,10 @@ final class PowerDynamicsAnalysisTests: XCTestCase {
         let firstSplit = try XCTUnwrap(workout.splits.first)
         XCTAssertEqual(firstSplit.averagePowerWatts ?? 0, 240, accuracy: 0.5)
 
-        // Segment highlights carry power when any exist.
-        if let segment = workout.segments.first {
-            XCTAssertEqual(segment.averagePowerWatts ?? 0, 240, accuracy: 1.5)
-        }
+        // Segment highlights carry power. A 2.49 km run at 400 s/km has at
+        // least the fastest 400 m highlight.
+        let segment = try XCTUnwrap(workout.segments.first)
+        XCTAssertEqual(try XCTUnwrap(segment.averagePowerWatts), 240, accuracy: 1.5)
     }
 
     func testTimelineAveragePowerOverDistanceRange() throws {
@@ -321,8 +321,9 @@ final class PowerDynamicsAnalysisTests: XCTestCase {
 
         let combined = ExportService().generateCombinedCSV(workout: workout, segments: [])
         XCTAssertTrue(combined.contains("# Running Dynamics"))
-        XCTAssertTrue(combined.contains("Best 20 Minute Power"))
-        XCTAssertTrue(combined.contains("W"))
+        // Metric, value and unit in one row.
+        XCTAssertTrue(combined.contains("Average Power,240,W"))
+        XCTAssertTrue(combined.contains("Best 20 Minute Power,280,W"))
 
         // Without power the dynamics section is omitted entirely.
         var plain = RunWorkout(

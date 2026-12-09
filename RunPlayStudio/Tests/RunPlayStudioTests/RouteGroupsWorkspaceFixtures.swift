@@ -50,22 +50,6 @@ enum RouteGroupsWorkspaceFixtures {
         return points
     }
 
-    static func reversed(_ points: [RoutePoint], date: Date) -> [RoutePoint] {
-        let total = points.last?.distanceFromStartMeters ?? 0
-        let totalElapsed = points.last?.elapsedSeconds ?? 0
-        return points.reversed().enumerated().map { index, point in
-            RoutePoint(
-                timestamp: date.addingTimeInterval(Double(index) / 3),
-                latitude: point.latitude,
-                longitude: point.longitude,
-                distanceFromStartMeters: total - point.distanceFromStartMeters,
-                elapsedSeconds: totalElapsed - point.elapsedSeconds,
-                paceSecondsPerKilometer: point.paceSecondsPerKilometer,
-                routeSegmentIndex: 0
-            )
-        }
-    }
-
     static func straightLine(distanceMeters: Double, date: Date) -> [RoutePoint] {
         var points: [RoutePoint] = []
         var travelled = 0.0
@@ -116,11 +100,13 @@ enum RouteGroupsWorkspaceFixtures {
     /// A persisted-facts group for derived-name tests, mirroring
     /// `RouteGroupingFixtures.namingFacts`: `bearingDegrees` places the
     /// bounding-box centre relative to the start point, which is what the
-    /// compass token is derived from.
+    /// compass token is derived from. `finishNorthMeters` puts the finish that
+    /// many metres due north of the start, in place of `closesLoop`.
     static func namingGroup(
         bearingDegrees: Double,
         totalDistanceMeters: Double,
         closesLoop: Bool = true,
+        finishNorthMeters: Double? = nil,
         date: Date = epoch,
         name: String? = nil
     ) -> WorkoutRouteGroup {
@@ -130,8 +116,8 @@ enum RouteGroupsWorkspaceFixtures {
         let centreEast = centreMeters * sin(bearing)
         let centreNorth = centreMeters * cos(bearing)
         let half = extentMeters / 2
-        let finishEast = closesLoop ? 0.0 : 2 * centreEast
-        let finishNorth = closesLoop ? 0.0 : 2 * centreNorth
+        let finishEast = closesLoop || finishNorthMeters != nil ? 0.0 : 2 * centreEast
+        let finishNorth = finishNorthMeters ?? (closesLoop ? 0.0 : 2 * centreNorth)
         let id = UUID()
         let facts = RouteGroupingRouteFacts(
             minLatitude: baseLatitude + (centreNorth - half) / metersPerDegreeLatitude,

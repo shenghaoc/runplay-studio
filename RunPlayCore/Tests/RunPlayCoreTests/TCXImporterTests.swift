@@ -1,110 +1,65 @@
+import Foundation
 import XCTest
-import RunPlayCore
-@testable import RunPlayStudio
+@testable import RunPlayCore
 
+/// `TCXImporter` parsing: trackpoint distance and time, document shape, track
+/// and lap boundaries, recorded laps. The sample fixture is the committed file
+/// `RunPlayStudio/Resources/fixtures/sample-run.tcx`, read by path.
 final class TCXImporterTests: XCTestCase {
 
     let importer = TCXImporter()
 
     // MARK: - Fixture Loading
 
+    /// One import of the sample fixture. Every assertion reads that one
+    /// workout.
     func testTCXFixtureLoadsSuccessfully() throws {
         let url = try fixtureURL("sample-run")
-        let workout = try importer.importWorkout(from: url)
-        XCTAssertNotNil(workout)
-    }
-
-    func testTCXImporterReturnsRunWorkout() throws {
-        let url = try fixtureURL("sample-run")
-        let workout = try importer.importWorkout(from: url)
+        var workout = try importer.importWorkout(from: url)
         XCTAssertEqual(workout.source, .tcx)
-    }
-
-    func testTCXRoutePointCountAboveMinimum() throws {
-        let url = try fixtureURL("sample-run")
-        let workout = try importer.importWorkout(from: url)
-        XCTAssertGreaterThanOrEqual(workout.routePoints.count, 20, "Should have at least 20 trackpoints")
-    }
-
-    // MARK: - Distance and Duration
-
-    func testTCXDistanceIsNonzero() throws {
-        let url = try fixtureURL("sample-run")
-        let workout = try importer.importWorkout(from: url)
         XCTAssertGreaterThan(workout.summary.totalDistanceMeters, 0)
-    }
-
-    func testTCXDurationIsNonzero() throws {
-        let url = try fixtureURL("sample-run")
-        let workout = try importer.importWorkout(from: url)
         XCTAssertGreaterThan(workout.summary.totalElapsedSeconds, 0)
-    }
+        XCTAssertNotNil(workout.metadata.startDate)
+        XCTAssertFalse(workout.metadata.activityType.isEmpty)
 
-    // MARK: - Timestamps
-
-    func testTCXTimestampsAreMonotonic() throws {
-        let url = try fixtureURL("sample-run")
-        let workout = try importer.importWorkout(from: url)
+        // Route points: ordered and finite.
         let points = workout.routePoints
-
+        XCTAssertGreaterThanOrEqual(points.count, 20, "Should have at least 20 trackpoints")
         for i in 1..<points.count {
             XCTAssertGreaterThanOrEqual(
                 points[i].timestamp.timeIntervalSince1970,
                 points[i-1].timestamp.timeIntervalSince1970,
                 "Timestamps should be monotonic at index \(i)"
             )
-        }
-    }
-
-    func testTCXCumulativeDistanceIsNondecreasing() throws {
-        let url = try fixtureURL("sample-run")
-        let workout = try importer.importWorkout(from: url)
-        let points = workout.routePoints
-
-        for i in 1..<points.count {
             XCTAssertGreaterThanOrEqual(
                 points[i].distanceFromStartMeters,
                 points[i-1].distanceFromStartMeters,
                 "Cumulative distance should be nondecreasing at index \(i)"
             )
         }
-    }
+        for point in points {
+            XCTAssertTrue(point.latitude.isFinite, "Latitude should be finite")
+            XCTAssertTrue(point.longitude.isFinite, "Longitude should be finite")
+            XCTAssertTrue(point.distanceFromStartMeters.isFinite, "Distance should be finite")
+            XCTAssertTrue(point.elapsedSeconds.isFinite, "Elapsed should be finite")
 
-    // MARK: - Parsed Fields
+            if let alt = point.altitudeMeters {
+                XCTAssertTrue(alt.isFinite, "Altitude should be finite")
+            }
+            if let hr = point.heartRateBPM {
+                XCTAssertTrue(hr.isFinite, "HR should be finite")
+            }
+        }
 
-    func testTCXElevationIsParsed() throws {
-        let url = try fixtureURL("sample-run")
-        let workout = try importer.importWorkout(from: url)
-        let hasElevation = workout.routePoints.contains { $0.altitudeMeters != nil }
-        XCTAssertTrue(hasElevation, "Should have elevation data")
-    }
+        // Every trackpoint field of the fixture reaches the route points.
+        XCTAssertTrue(points.contains { $0.altitudeMeters != nil }, "Should have elevation data")
+        XCTAssertTrue(points.contains { $0.heartRateBPM != nil }, "Should have heart rate data")
+        XCTAssertTrue(points.contains { $0.cadence != nil }, "Should have cadence data")
 
-    func testTCXHeartRateIsParsed() throws {
-        let url = try fixtureURL("sample-run")
-        let workout = try importer.importWorkout(from: url)
-        let hasHR = workout.routePoints.contains { $0.heartRateBPM != nil }
-        XCTAssertTrue(hasHR, "Should have heart rate data")
-    }
+        // The imported workout feeds segment detection and split generation.
+        let segments = SegmentDetector.detectSegments(from: workout)
+        XCTAssertFalse(segments.isEmpty, "Should detect segments")
 
-    func testTCXCadenceIsParsed() throws {
-        let url = try fixtureURL("sample-run")
-        let workout = try importer.importWorkout(from: url)
-        let hasCadence = workout.routePoints.contains { $0.cadence != nil }
-        XCTAssertTrue(hasCadence, "Should have cadence data")
-    }
-
-    func testTCXMetadataIsExtracted() throws {
-        let url = try fixtureURL("sample-run")
-        let workout = try importer.importWorkout(from: url)
-        XCTAssertNotNil(workout.metadata.startDate)
-        XCTAssertFalse(workout.metadata.activityType.isEmpty)
-    }
-
-    // MARK: - Splits and Segments
-
-    func testTCXSplitGenerationWorks() throws {
-        let url = try fixtureURL("sample-run")
-        var workout = try importer.importWorkout(from: url)
         let analyzer = WorkoutAnalyzer()
         analyzer.analyze(&workout)
 
@@ -113,14 +68,6 @@ final class TCXImporterTests: XCTestCase {
             XCTAssertGreaterThan(split.paceSecondsPerKilometer, 0, "Split pace should be positive")
             XCTAssertTrue(split.paceSecondsPerKilometer.isFinite, "Split pace should be finite")
         }
-    }
-
-    func testTCXSegmentDetectionWorks() throws {
-        let url = try fixtureURL("sample-run")
-        let workout = try importer.importWorkout(from: url)
-        let segments = SegmentDetector.detectSegments(from: workout)
-
-        XCTAssertFalse(segments.isEmpty, "Should detect segments")
     }
 
     // MARK: - Edge Cases
@@ -319,25 +266,6 @@ final class TCXImporterTests: XCTestCase {
         }
     }
 
-    func testTCXNoNaNOrInfiniteMetrics() throws {
-        let url = try fixtureURL("sample-run")
-        let workout = try importer.importWorkout(from: url)
-
-        for point in workout.routePoints {
-            XCTAssertTrue(point.latitude.isFinite, "Latitude should be finite")
-            XCTAssertTrue(point.longitude.isFinite, "Longitude should be finite")
-            XCTAssertTrue(point.distanceFromStartMeters.isFinite, "Distance should be finite")
-            XCTAssertTrue(point.elapsedSeconds.isFinite, "Elapsed should be finite")
-
-            if let alt = point.altitudeMeters {
-                XCTAssertTrue(alt.isFinite, "Altitude should be finite")
-            }
-            if let hr = point.heartRateBPM {
-                XCTAssertTrue(hr.isFinite, "HR should be finite")
-            }
-        }
-    }
-
     // MARK: - Timestamp Parsing
 
     func testTCXStandardTimestampParses() throws {
@@ -436,52 +364,6 @@ final class TCXImporterTests: XCTestCase {
     }
 
     // MARK: - Segment-Aware Tests
-
-    func testTCXMultipleTracksGetDistinctSegmentIndexes() throws {
-        let tcx = """
-        <?xml version="1.0" encoding="UTF-8"?>
-        <TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2">
-          <Activities>
-            <Activity Sport="Running">
-              <Id>2026-07-05T07:30:00.000Z</Id>
-              <Lap StartTime="2026-07-05T07:30:00.000Z">
-                <Track>
-                  <Trackpoint>
-                    <Time>2026-07-05T07:30:00.000Z</Time>
-                    <Position><LatitudeDegrees>1.2966</LatitudeDegrees><LongitudeDegrees>103.7764</LongitudeDegrees></Position>
-                  </Trackpoint>
-                  <Trackpoint>
-                    <Time>2026-07-05T07:30:10.000Z</Time>
-                    <Position><LatitudeDegrees>1.2970</LatitudeDegrees><LongitudeDegrees>103.7770</LongitudeDegrees></Position>
-                  </Trackpoint>
-                </Track>
-                <Track>
-                  <Trackpoint>
-                    <Time>2026-07-05T07:40:00.000Z</Time>
-                    <Position><LatitudeDegrees>1.3000</LatitudeDegrees><LongitudeDegrees>103.7800</LongitudeDegrees></Position>
-                  </Trackpoint>
-                  <Trackpoint>
-                    <Time>2026-07-05T07:40:10.000Z</Time>
-                    <Position><LatitudeDegrees>1.3010</LatitudeDegrees><LongitudeDegrees>103.7810</LongitudeDegrees></Position>
-                  </Trackpoint>
-                </Track>
-              </Lap>
-            </Activity>
-          </Activities>
-        </TrainingCenterDatabase>
-        """
-
-        let tempURL = try createTempTCX(tcx)
-        let workout = try importer.importWorkout(from: tempURL)
-
-        XCTAssertEqual(workout.routePoints.count, 4)
-        // First track: segment 0
-        XCTAssertEqual(workout.routePoints[0].routeSegmentIndex, 0)
-        XCTAssertEqual(workout.routePoints[1].routeSegmentIndex, 0)
-        // Second track: segment 1
-        XCTAssertEqual(workout.routePoints[2].routeSegmentIndex, 1)
-        XCTAssertEqual(workout.routePoints[3].routeSegmentIndex, 1)
-    }
 
     func testTCXDistanceIsRebasedPerTrack() throws {
         let tcx = """
@@ -743,6 +625,8 @@ final class TCXImporterTests: XCTestCase {
         let workout = try importer.importWorkout(from: createTempTCX(tcx))
         let segments = Set(workout.routePoints.map(\.routeSegmentIndex))
         XCTAssertGreaterThan(segments.count, 1, "Long multi-track pause should create a route gap")
+        // First track: segment 0. Second track: segment 1.
+        XCTAssertEqual(workout.routePoints.map(\.routeSegmentIndex), [0, 0, 1, 1])
         XCTAssertEqual(workout.recordedLaps.count, 1)
         XCTAssertGreaterThan(workout.summary.totalPausedSeconds, 0)
     }
@@ -802,7 +686,7 @@ final class TCXImporterTests: XCTestCase {
                   </Trackpoint>
                 </Track>
               </Lap>
-              <Lap StartTime="2026-07-05T07:30:20.000Z">
+              <Lap>
                 <TotalTimeSeconds>10</TotalTimeSeconds>
                 <Track>
                   <Trackpoint>
@@ -822,7 +706,10 @@ final class TCXImporterTests: XCTestCase {
 
         let workout = try importer.importWorkout(from: createTempTCX(tcx))
 
+        // The second lap has no StartTime, so the first lap's end comes from its
+        // TotalTimeSeconds (20 s), not from its last trackpoint (10 s).
         XCTAssertEqual(workout.recordedLaps.count, 2)
+        XCTAssertEqual(workout.recordedLapDiagnostics.malformedLapCount, 0)
         XCTAssertEqual(workout.recordedLaps[0].endElapsedSeconds, 20, accuracy: 0.001)
         XCTAssertEqual(workout.recordedLaps[0].elapsedSeconds, 20, accuracy: 0.001)
     }
@@ -865,11 +752,12 @@ final class TCXImporterTests: XCTestCase {
     // MARK: - Helpers
 
     private func fixtureURL(_ name: String) throws -> URL {
-        let testFile = URL(filePath: #filePath)
-        let fixturesURL = testFile
-            .deletingLastPathComponent()  // TCXImporterTests
+        let fixturesURL = URL(filePath: #filePath)
+            .deletingLastPathComponent()  // RunPlayCoreTests
             .deletingLastPathComponent()  // Tests
-            .deletingLastPathComponent()  // RunPlayStudio
+            .deletingLastPathComponent()  // RunPlayCore
+            .deletingLastPathComponent()  // repository root
+            .appendingPathComponent("RunPlayStudio")
             .appendingPathComponent("Resources")
             .appendingPathComponent("fixtures")
             .appendingPathComponent("\(name).tcx")

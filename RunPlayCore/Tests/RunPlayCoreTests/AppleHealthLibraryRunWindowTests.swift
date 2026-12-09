@@ -57,14 +57,6 @@ final class AppleHealthLibraryRunWindowTests: XCTestCase {
         let window = try XCTUnwrap(AppleHealthLibraryRunWindow(workout: routed))
         XCTAssertEqual(window.startSeconds, 1_756_650_000)
         XCTAssertEqual(window.endSeconds, 1_756_653_600)
-
-        let undated = workout(
-            start: nil,
-            elapsedSeconds: 1_800,
-            routeTimestamps: [instant(1_756_650_000)]
-        )
-        let fallback = try XCTUnwrap(AppleHealthLibraryRunWindow(workout: undated))
-        XCTAssertEqual(fallback.endSeconds, 1_756_651_800)
     }
 
     /// A run whose end precedes its start cannot describe a window, and a

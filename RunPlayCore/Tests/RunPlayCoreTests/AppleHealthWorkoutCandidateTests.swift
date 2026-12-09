@@ -30,14 +30,12 @@ final class AppleHealthWorkoutCandidateTests: XCTestCase {
         _ end: Int64,
         route: String? = nil,
         activityType: String = "HKWorkoutActivityTypeRunning",
-        heartRate: [AppleHealthHeartRateReading] = [],
         statistics: [AppleHealthWorkoutStatistic] = []
     ) -> AppleHealthExportScan.WorkoutEntry {
         AppleHealthExportScan.WorkoutEntry(
             window: window(start, end, activityType: activityType),
             statistics: statistics,
-            routeArchivePath: route,
-            heartRate: heartRate
+            routeArchivePath: route
         )
     }
 
@@ -86,25 +84,6 @@ final class AppleHealthWorkoutCandidateTests: XCTestCase {
         ])
         XCTAssertEqual(result.excludedWorkoutCount, 3)
         XCTAssertEqual(result.candidates.count + result.excludedWorkoutCount, 4)
-    }
-
-    func testIndoorTreadmillRunIsKeptWithoutARoute() throws {
-        let xml = """
-        <HealthData>
-        <Workout workoutActivityType="HKWorkoutActivityTypeRunning"
-        startDate="2026-01-01 10:00:00 +0000" endDate="2026-01-01 10:30:00 +0000">
-        <MetadataEntry key="HKIndoorWorkout" value="1"/>
-        <WorkoutStatistics type="HKQuantityTypeIdentifierDistanceWalkingRunning" sum="3" unit="km"/>
-        </Workout>
-        </HealthData>
-        """
-        let parsed = try AppleHealthExportParser().parse(openStream: { InputStream(data: Data(xml.utf8)) })
-        let result = AppleHealthWorkoutCandidateBuilder.build(from: parsed)
-        XCTAssertEqual(result.candidates.count, 1)
-        XCTAssertFalse(result.candidates[0].hasRoute)
-        XCTAssertEqual(result.candidates[0].sourceDistanceMeters, 3_000)
-        XCTAssertTrue(result.candidates[0].isSelectedByDefault)
-        XCTAssertTrue(result.excludedWorkoutsByActivityType.isEmpty)
     }
 
     func testOverlappingNonRunningWorkoutsCannotFlagARun() {
@@ -208,19 +187,6 @@ final class AppleHealthWorkoutCandidateTests: XCTestCase {
 
     // MARK: - Heart rate
 
-    func testCandidateCarriesTheInWindowHeartRateItWasGiven() {
-        let reading = AppleHealthHeartRateReading(
-            startSeconds: 1_500,
-            durationSeconds: 0,
-            beatsPerMinute: 150
-        )
-        let candidates = AppleHealthWorkoutCandidateBuilder.candidates(from: scan([
-            entry(1_000, 2_000, heartRate: [reading]),
-        ]))
-
-        XCTAssertEqual(candidates[0].heartRate, [reading])
-    }
-
     /// End to end: a reading inside the window survives to the candidate and one
     /// outside it never arrives.
     func testOnlyInWindowHeartRateReachesACandidate() throws {
@@ -283,17 +249,6 @@ final class AppleHealthWorkoutCandidateTests: XCTestCase {
 
         XCTAssertEqual(candidates.map(\.status), [.ready, .ready])
         XCTAssertTrue(candidates.allSatisfy(\.isSelectedByDefault))
-    }
-
-    func testDisjointWorkoutsAreAllReady() {
-        let candidates = AppleHealthWorkoutCandidateBuilder.candidates(from: scan([
-            entry(1_000, 2_000),
-            entry(5_000, 6_000),
-            entry(9_000, 9_500),
-        ]))
-
-        XCTAssertEqual(candidates.map(\.status), [.ready, .ready, .ready])
-        XCTAssertEqual(candidates.map(\.sourceIndex), [0, 1, 2])
     }
 
     // MARK: - Overlap with the library

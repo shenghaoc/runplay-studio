@@ -166,6 +166,8 @@ final class VideoHUDLocalizationTests: XCTestCase {
             let simplified: String
             let traditional: String
         }
+        // Each phrase is compared whole, so it states one identity only: a
+        // formatter label leaking in ("C faster by 0:19 /km slower") fails here.
         let cases = [
             // Positive time delta: the primary took longer, so C is ahead.
             Expected(value: 42, kind: .time,

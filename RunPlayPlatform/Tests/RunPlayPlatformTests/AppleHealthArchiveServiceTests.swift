@@ -210,9 +210,15 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
         XCTAssertEqual(candidate.status, .ready)
     }
 
+    /// A route-less workout with one heart-rate record inside its window: the
+    /// candidate has no route, reports the export's distance, and carries the
+    /// heart rate the scan read.
     func testRouteLessWorkoutCarriesNoRouteAndReportsSourceDistance() async throws {
         let url = try writeZip(named: "export.zip", entries: [
-            (Self.exportPath, healthDocument(workouts: runningWorkout())),
+            (Self.exportPath, healthDocument(
+                records: heartRateRecord(value: 152),
+                workouts: runningWorkout()
+            )),
         ])
 
         let result = try await makeService().scan(archiveAt: url)
@@ -222,18 +228,7 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
         XCTAssertFalse(candidate.hasRoute)
         XCTAssertEqual(candidate.distanceProvenance, .sourceReported)
         XCTAssertEqual(result.report.routeEntryCount, 0)
-    }
-
-    /// A referenced route the archive does not hold is counted, not resolved away.
-    func testRouteReferenceWithNoMatchingEntryIsCounted() async throws {
-        let url = try writeZip(named: "export.zip", entries: [
-            (Self.exportPath, healthDocument(workouts: runningWorkout(route: "/workout-routes/route_1.gpx"))),
-        ])
-
-        let result = try await makeService().scan(archiveAt: url)
-
-        XCTAssertEqual(result.report.routeEntryCount, 0)
-        XCTAssertEqual(result.report.unmatchedRouteReferenceCount, 1)
+        XCTAssertEqual(candidate.heartRate.map(\.beatsPerMinute), [152])
     }
 
     /// Each candidate records whether the archive holds its route file, so the
@@ -267,6 +262,9 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
         XCTAssertFalse(missing.hasRoute)
         XCTAssertEqual(missing.distanceProvenance, .sourceReported)
 
+        // A referenced route the archive does not hold is counted, not
+        // resolved away; the one it holds is counted as an entry.
+        XCTAssertEqual(result.report.routeEntryCount, 1)
         XCTAssertEqual(result.report.unmatchedRouteReferenceCount, 1)
     }
 
@@ -308,20 +306,6 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
         XCTAssertEqual(result.report.excludedWorkoutCount, 3)
         XCTAssertEqual(result.report.workoutCount, result.report.candidateCount + result.report.excludedWorkoutCount)
         XCTAssertEqual(result.report.droppedWorkoutCount, 0)
-    }
-
-    func testHeartRateInsideTheWindowReachesTheCandidate() async throws {
-        let url = try writeZip(named: "export.zip", entries: [
-            (Self.exportPath, healthDocument(
-                records: heartRateRecord(value: 152),
-                workouts: runningWorkout()
-            )),
-        ])
-
-        let result = try await makeService().scan(archiveAt: url)
-
-        let candidate = try XCTUnwrap(result.candidates.first)
-        XCTAssertEqual(candidate.heartRate.map(\.beatsPerMinute), [152])
     }
 
     /// Duplicate flagging reaches the candidates without a second heart-rate path.
@@ -727,11 +711,16 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
     }
 
     func testCapacityPreferenceAndMissingValuesUseInjectedProvider() {
-        let cases: [(Int64?, Int64?, Int64?)] = [(5, 10, 5), (nil, 10, 10), (0, 0, 0), (0, nil, nil)]
-        for (important, plain, expected) in cases {
+        let cases: [(String, Int64?, Int64?, Int64?)] = [
+            ("important capacity above zero is preferred", 5, 10, 5),
+            ("no important capacity: plain capacity", nil, 10, 10),
+            ("important capacity zero: plain capacity, also zero", 0, 0, 0),
+            ("important capacity zero, no plain capacity", 0, nil, nil),
+        ]
+        for (name, important, plain, expected) in cases {
             XCTAssertEqual(AppleHealthArchiveService.availableCapacityOnDisk(
                 at: extractionRoot, capacityProvider: { _ in (important, plain) }
-            ), expected)
+            ), expected, name)
         }
     }
 
@@ -834,7 +823,8 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
     }
 
     /// A symlink under the route directory is refused: following one would let the
-    /// archive read outside itself.
+    /// archive read outside itself. It does not satisfy a workout's route
+    /// reference either, so the scan still reports the reference as unmatched.
     func testSymlinkRouteEntryIsRefused() async throws {
         let linkPath = "apple_health_export/workout-routes/link.gpx"
         let url = try writeArchive(named: "export.zip", entries: [
@@ -842,27 +832,16 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
             (linkPath, .symlink, Data("../export.xml".utf8)),
         ])
 
+        let result = try await makeService().scan(archiveAt: url)
+        XCTAssertEqual(result.report.routeEntryCount, 0)
+        XCTAssertEqual(result.report.unmatchedRouteReferenceCount, 1)
+
         await assertThrows(.routeEntryIsSymlink(path: linkPath)) {
             _ = try await makeService().routeGPXData(
                 forArchivePath: linkPath,
                 archiveAt: url
             )
         }
-    }
-
-    /// A symlink does not satisfy a workout's route reference, so the reference is
-    /// still reported as unmatched.
-    func testSymlinkRouteDoesNotSatisfyARouteReference() async throws {
-        let linkPath = "apple_health_export/workout-routes/link.gpx"
-        let url = try writeArchive(named: "export.zip", entries: [
-            (Self.exportPath, .file, healthDocument(workouts: runningWorkout(route: "/workout-routes/link.gpx"))),
-            (linkPath, .symlink, Data("../export.xml".utf8)),
-        ])
-
-        let result = try await makeService().scan(archiveAt: url)
-
-        XCTAssertEqual(result.report.routeEntryCount, 0)
-        XCTAssertEqual(result.report.unmatchedRouteReferenceCount, 1)
     }
 
     /// A root and route directory that differ only in case are still the export's:

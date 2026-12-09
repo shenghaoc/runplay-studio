@@ -339,28 +339,30 @@ final class AppleHealthImportServiceTests: XCTestCase {
     }
 
     func testSmallOverrunsTrimAndRecomputeGPSAnalysis() async throws {
-        for excess: Int64 in [61, 299, 300] {
-            let retained = Array(stride(from: Int64(-60), through: 660, by: 30))
-            let offsets: [Int64] = [-excess] + retained + [600 + excess]
-            let (report, workouts) = try await importTimedRoute(offsets)
-            let workout = try XCTUnwrap(workouts.first)
-            let expected = try GPXImporter().importWorkout(from: WorkoutImportInput(
-                data: timedGPX(retained),
-                fileExtension: "gpx", suggestedName: "trimmed.gpx"))
-            XCTAssertEqual(report.trimmedRouteCount, 1)
-            XCTAssertEqual(report.routeWindowMismatchCount, 0)
-            XCTAssertEqual(workout.routePoints.first?.timestamp, Date(timeIntervalSince1970: Double(Self.runStart - 60)))
-            XCTAssertEqual(workout.routePoints.last?.timestamp, Date(timeIntervalSince1970: Double(Self.runStart + 660)))
-            // The trimmed run carries the export's reading; apart from it, the
-            // summary is what the ordinary import of the retained points gives.
-            XCTAssertEqual(try XCTUnwrap(workout.summary.averageHeartRateBPM), 150, accuracy: 0.001)
-            var withoutHeartRate = workout.summary
-            withoutHeartRate.averageHeartRateBPM = nil
-            withoutHeartRate.maxHeartRateBPM = nil
-            XCTAssertEqual(withoutHeartRate, expected.summary)
-            XCTAssertEqual(workout.summary.distanceProvenance, .gpsDerived)
-            XCTAssertNotEqual(workout.summary.totalDistanceMeters, 6_000)
-        }
+        // One trimmed route, at the five-minute limit. Which overruns trim is
+        // the Core policy's rule (AppleHealthRouteWindowPolicyTests); this
+        // checks what the import does with a trim decision.
+        let excess: Int64 = 300
+        let retained = Array(stride(from: Int64(-60), through: 660, by: 30))
+        let offsets: [Int64] = [-excess] + retained + [600 + excess]
+        let (report, workouts) = try await importTimedRoute(offsets)
+        let workout = try XCTUnwrap(workouts.first)
+        let expected = try GPXImporter().importWorkout(from: WorkoutImportInput(
+            data: timedGPX(retained),
+            fileExtension: "gpx", suggestedName: "trimmed.gpx"))
+        XCTAssertEqual(report.trimmedRouteCount, 1)
+        XCTAssertEqual(report.routeWindowMismatchCount, 0)
+        XCTAssertEqual(workout.routePoints.first?.timestamp, Date(timeIntervalSince1970: Double(Self.runStart - 60)))
+        XCTAssertEqual(workout.routePoints.last?.timestamp, Date(timeIntervalSince1970: Double(Self.runStart + 660)))
+        // The trimmed run carries the export's reading; apart from it, the
+        // summary is what the ordinary import of the retained points gives.
+        XCTAssertEqual(try XCTUnwrap(workout.summary.averageHeartRateBPM), 150, accuracy: 0.001)
+        var withoutHeartRate = workout.summary
+        withoutHeartRate.averageHeartRateBPM = nil
+        withoutHeartRate.maxHeartRateBPM = nil
+        XCTAssertEqual(withoutHeartRate, expected.summary)
+        XCTAssertEqual(workout.summary.distanceProvenance, .gpsDerived)
+        XCTAssertNotEqual(workout.summary.totalDistanceMeters, 6_000)
     }
 
     func testTrimmingPreservesRecordingGapsInsteadOfJoiningAcrossThem() async throws {
@@ -380,20 +382,21 @@ final class AppleHealthImportServiceTests: XCTestCase {
             Set(retained.map(\.routeSegmentIndex)).count)
     }
 
-    func testOverFiveMinutesAtEitherEndFallsBackKeepingHRSourceTotalsAndOffset() async throws {
-        for offsets: [Int64] in [[-301, 0, 300, 600], [0, 300, 600, 901]] {
-            let (report, workouts) = try await importTimedRoute(offsets, recordedOffset: 19_800)
-            let workout = try XCTUnwrap(workouts.first)
-            XCTAssertEqual(report.routeWindowMismatchCount, 1)
-            XCTAssertEqual(report.trimmedRouteCount, 0)
-            XCTAssertEqual(report.items.first?.routeFallbackReason, .routeWindowMismatch)
-            XCTAssertFalse(workout.hasRoute)
-            XCTAssertEqual(workout.summary.distanceProvenance, .sourceReported)
-            XCTAssertEqual(workout.summary.totalDistanceMeters, 6_000)
-            XCTAssertEqual(workout.summary.totalElapsedSeconds, 600)
-            XCTAssertEqual(workout.metadata.recordedUTCOffsetSeconds, 19_800)
-            XCTAssertEqual(workout.heartRateSamples.map(\.heartRateBPM), [150])
-        }
+    func testRouteOverFiveMinutesOutsideFallsBackKeepingHRSourceTotalsAndOffset() async throws {
+        // One mismatched route: its first point is 301 s before the workout.
+        // Which routes are mismatches, at either end, is the Core policy's
+        // rule (AppleHealthRouteWindowPolicyTests); this checks the fallback.
+        let (report, workouts) = try await importTimedRoute([-301, 0, 300, 600], recordedOffset: 19_800)
+        let workout = try XCTUnwrap(workouts.first)
+        XCTAssertEqual(report.routeWindowMismatchCount, 1)
+        XCTAssertEqual(report.trimmedRouteCount, 0)
+        XCTAssertEqual(report.items.first?.routeFallbackReason, .routeWindowMismatch)
+        XCTAssertFalse(workout.hasRoute)
+        XCTAssertEqual(workout.summary.distanceProvenance, .sourceReported)
+        XCTAssertEqual(workout.summary.totalDistanceMeters, 6_000)
+        XCTAssertEqual(workout.summary.totalElapsedSeconds, 600)
+        XCTAssertEqual(workout.metadata.recordedUTCOffsetSeconds, 19_800)
+        XCTAssertEqual(workout.heartRateSamples.map(\.heartRateBPM), [150])
     }
 
     func testSharedRouteFitsOneWindowButNotTheOther() async throws {
@@ -402,20 +405,6 @@ final class AppleHealthImportServiceTests: XCTestCase {
         XCTAssertEqual(report.routeWindowMismatchCount, 1)
         XCTAssertEqual(workouts.filter(\.hasRoute).count, 1)
         XCTAssertEqual(workouts.filter { !$0.hasRoute }.count, 1)
-    }
-
-    func testSharedRouteFitsNeitherWindowCountsEachWorkoutAndKeepsHR() async throws {
-        let (report, workouts) = try await importTimedRoute([0, 300, 600], windows: [(2_000, 2_600), (4_000, 4_600)])
-        XCTAssertEqual(report.routeWindowMismatchCount, 2)
-        XCTAssertEqual(workouts.count, 2)
-        XCTAssertTrue(workouts.allSatisfy { !$0.hasRoute && $0.summary.distanceProvenance == .sourceReported })
-        XCTAssertTrue(workouts.allSatisfy { $0.heartRateSamples.map(\.heartRateBPM) == [150] })
-    }
-
-    func testNoOverlapEvenInsideToleranceFallsBack() async throws {
-        let (report, workouts) = try await importTimedRoute([-50, -10])
-        XCTAssertEqual(report.routeWindowMismatchCount, 1)
-        XCTAssertFalse(try XCTUnwrap(workouts.first).hasRoute)
     }
 
     // MARK: - Route provenance

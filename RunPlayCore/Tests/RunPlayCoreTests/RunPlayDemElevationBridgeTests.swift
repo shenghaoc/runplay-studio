@@ -4,7 +4,8 @@ import XCTest
 
 /// The Swift adapter over the two DEM engine calls: a synthetic 2×2 tile set
 /// crossed by a route, the loader contract, the tile budget, grid validation,
-/// cancellation, and the planner/sampler property through the bridge. The
+/// and cancellation. The kernel rules, the planner/sampler property included,
+/// are tested in `RunPlayEngine/Tests/DemElevationSamplingTests.swift`; the
 /// golden digest in `DemElevationGoldenTests` pins the full output.
 final class RunPlayDemElevationBridgeTests: XCTestCase {
     // MARK: - A synthetic 2×2 tile set crossed by a route
@@ -55,9 +56,6 @@ final class RunPlayDemElevationBridgeTests: XCTestCase {
         }
         return RunPlayDemDecodedTile(key: key, heightsMeters: heights)
     }
-
-    /// Web Mercator latitude limit, atan(sinh(pi)) in degrees.
-    private static let mercatorLatitudeLimit = 85.0511287798066
 
     private static var blockTiles: [RunPlayDemTileKey] {
         [
@@ -136,6 +134,9 @@ final class RunPlayDemElevationBridgeTests: XCTestCase {
         }
     }
 
+    /// The loader may skip a planned tile and return the rest in any order:
+    /// here it returns three of the four tiles reversed, and the bridge sorts
+    /// them into the (y, x) directory order the engine requires.
     func testMissingTileInTheBlockFallsBackPerPoint() throws {
         let route = Self.crossingRoute()
         let missing = RunPlayDemTileKey(x: Self.originTile.x + 1, y: Self.originTile.y + 1)
@@ -143,14 +144,14 @@ final class RunPlayDemElevationBridgeTests: XCTestCase {
             routePoints: route,
             grid: Self.blockGrid,
             cancellationCheckStride: 16,
-            loadTiles: { planned in planned.filter { $0 != missing }.map(Self.decodedTile) },
+            loadTiles: { planned in planned.filter { $0 != missing }.reversed().map(Self.decodedTile) },
             isCancelled: { false }
         )
         guard case .sampled(let result) = outcome else {
             return XCTFail("the 2×2 block fits the budget")
         }
 
-        XCTAssertEqual(result.loadedTileCount, 3)
+        XCTAssertEqual(result.loadedTileCount, 3, "reversed order is accepted and the skipped tile is missing")
         XCTAssertGreaterThan(result.missingTileCount, 0, "points in or next to the missing tile fall back")
         XCTAssertGreaterThan(result.sampledCount, 0, "points elsewhere are still sampled")
         XCTAssertEqual(result.sampledCount + result.missingTileCount, route.count)
@@ -172,22 +173,6 @@ final class RunPlayDemElevationBridgeTests: XCTestCase {
     }
 
     // MARK: - Loader contract
-
-    func testLoaderMaySkipAndReorderPlannedTiles() throws {
-        let route = Self.crossingRoute()
-        let outcome = try RunPlayDemElevationBridge.sampleElevations(
-            routePoints: route,
-            grid: Self.blockGrid,
-            cancellationCheckStride: 16,
-            loadTiles: { planned in planned.reversed().dropLast().map(Self.decodedTile) },
-            isCancelled: { false }
-        )
-        guard case .sampled(let result) = outcome else {
-            return XCTFail("the 2×2 block fits the budget")
-        }
-        XCTAssertEqual(result.loadedTileCount, 3, "reversed order is accepted and the skipped tile is missing")
-        XCTAssertGreaterThan(result.missingTileCount, 0)
-    }
 
     func testLoaderContractViolationsAreRejected() {
         let route = Self.crossingRoute()
@@ -244,17 +229,27 @@ final class RunPlayDemElevationBridgeTests: XCTestCase {
     }
 
     func testInvalidGridsAreRejectedBeforeAnyWork() {
-        let invalid: [RunPlayDemSamplingGrid] = [
-            .init(zoom: 25, tileSize: 256, maximumTileCount: 16, plausibleElevationMeters: -500...9_000),
-            .init(zoom: -1, tileSize: 256, maximumTileCount: 16, plausibleElevationMeters: -500...9_000),
-            .init(zoom: 12, tileSize: 1, maximumTileCount: 16, plausibleElevationMeters: -500...9_000),
-            .init(zoom: 12, tileSize: 4_097, maximumTileCount: 16, plausibleElevationMeters: -500...9_000),
-            .init(zoom: 12, tileSize: 256, maximumTileCount: 0, plausibleElevationMeters: -500...9_000),
-            .init(zoom: 12, tileSize: 256, maximumTileCount: 65_537, plausibleElevationMeters: -500...9_000),
-            .init(zoom: 12, tileSize: 256, maximumTileCount: 16, plausibleElevationMeters: 10...10),
-            .init(zoom: 12, tileSize: 256, maximumTileCount: 16, plausibleElevationMeters: -.infinity...9_000),
+        // One invalid field per row, each one step outside a bound of the
+        // bridge's own guard.
+        let invalid: [(String, RunPlayDemSamplingGrid)] = [
+            ("zoom above the maximum",
+             .init(zoom: 25, tileSize: 256, maximumTileCount: 16, plausibleElevationMeters: -500...9_000)),
+            ("zoom below the minimum",
+             .init(zoom: -1, tileSize: 256, maximumTileCount: 16, plausibleElevationMeters: -500...9_000)),
+            ("tile size below the minimum",
+             .init(zoom: 12, tileSize: 1, maximumTileCount: 16, plausibleElevationMeters: -500...9_000)),
+            ("tile size above the maximum",
+             .init(zoom: 12, tileSize: 4_097, maximumTileCount: 16, plausibleElevationMeters: -500...9_000)),
+            ("tile budget below the minimum",
+             .init(zoom: 12, tileSize: 256, maximumTileCount: 0, plausibleElevationMeters: -500...9_000)),
+            ("tile budget above the maximum",
+             .init(zoom: 12, tileSize: 256, maximumTileCount: 65_537, plausibleElevationMeters: -500...9_000)),
+            ("empty plausible range",
+             .init(zoom: 12, tileSize: 256, maximumTileCount: 16, plausibleElevationMeters: 10...10)),
+            ("non-finite plausible bound",
+             .init(zoom: 12, tileSize: 256, maximumTileCount: 16, plausibleElevationMeters: -.infinity...9_000)),
         ]
-        for grid in invalid {
+        for (name, grid) in invalid {
             XCTAssertThrowsError(
                 try RunPlayDemElevationBridge.sampleElevations(
                     routePoints: Self.crossingRoute(),
@@ -265,9 +260,10 @@ final class RunPlayDemElevationBridgeTests: XCTestCase {
                         return []
                     },
                     isCancelled: { false }
-                )
+                ),
+                name
             ) { error in
-                XCTAssertEqual(error as? RunPlayDemElevationBridgeError, .invalidGrid)
+                XCTAssertEqual(error as? RunPlayDemElevationBridgeError, .invalidGrid, name)
             }
         }
     }
@@ -310,6 +306,9 @@ final class RunPlayDemElevationBridgeTests: XCTestCase {
         }
         XCTAssertEqual(result.statuses, [.outsideProjection, .invalidCoordinate, .invalidCoordinate])
         XCTAssertEqual(result.elevationsMeters, [nil, nil, nil])
+        XCTAssertEqual(result.outsideProjectionCount, 1)
+        XCTAssertEqual(result.invalidCoordinateCount, 2)
+        XCTAssertEqual(result.sampledCount, 0)
     }
 
     // MARK: - Cancellation
@@ -319,9 +318,20 @@ final class RunPlayDemElevationBridgeTests: XCTestCase {
         // For this 66-point route with stride 16 the bridge checks 20 times:
         // once after grid validation, 5 times while converting, before and
         // after planning, after loading, once per packed tile (4), before and
-        // after sampling, and 5 times while translating. Cancelling at each
-        // check covers every phase.
-        for cancelOnCall in 1...20 {
+        // after sampling, and 5 times while translating. One row per check
+        // site: the first check of each loop stands for the loop.
+        let sites: [(cancelOnCall: Int, site: String)] = [
+            (1, "after grid validation"),
+            (2, "conversion loop"),
+            (7, "before planning"),
+            (8, "after planning"),
+            (9, "after loading"),
+            (10, "packing loop"),
+            (14, "before sampling"),
+            (15, "after sampling"),
+            (16, "translation loop"),
+        ]
+        for (cancelOnCall, site) in sites {
             let gate = DemCancellationGate(cancelOnCall: cancelOnCall)
             XCTAssertThrowsError(
                 try RunPlayDemElevationBridge.sampleElevations(
@@ -331,9 +341,9 @@ final class RunPlayDemElevationBridgeTests: XCTestCase {
                     loadTiles: { planned in planned.map(Self.decodedTile) },
                     isCancelled: { gate.shouldCancel() }
                 ),
-                "cancel on check \(cancelOnCall)"
+                "cancel on check \(cancelOnCall): \(site)"
             ) { error in
-                XCTAssertTrue(error is CancellationError, "cancel on check \(cancelOnCall)")
+                XCTAssertTrue(error is CancellationError, "cancel on check \(cancelOnCall): \(site)")
             }
         }
     }
@@ -350,107 +360,6 @@ final class RunPlayDemElevationBridgeTests: XCTestCase {
         ) { error in
             XCTAssertTrue(error is CancellationError)
         }
-    }
-
-    // MARK: - Seeded property
-
-    /// Every tile the sampler touches is in the planner's returned set: given
-    /// exactly the planned tiles, no point is missing one.
-    func testSamplingWithThePlannedTilesNeverMissesATile() throws {
-        var random = DemSplitMix64(seed: 0xD3A1)
-        for fixture in 0..<200 {
-            let grid = Self.randomGrid(&random, maximumTileCount: 4_096)
-            let route = Self.randomRoute(&random, grid: grid)
-            let outcome = try RunPlayDemElevationBridge.sampleElevations(
-                routePoints: route,
-                grid: grid,
-                cancellationCheckStride: 64,
-                loadTiles: { planned in planned.map { Self.randomTile($0, grid: grid, random: &random, defects: false) } },
-                isCancelled: { false }
-            )
-            guard case .sampled(let result) = outcome else {
-                return XCTFail("fixture \(fixture) fits a 4,096-tile budget")
-            }
-            XCTAssertEqual(result.missingTileCount, 0, "fixture \(fixture)")
-            XCTAssertEqual(
-                result.sampledCount + result.invalidCoordinateCount + result.outsideProjectionCount,
-                route.count,
-                "fixture \(fixture)"
-            )
-        }
-    }
-
-    // MARK: - Fixtures
-
-    private static func randomGrid(_ random: inout DemSplitMix64, maximumTileCount: Int) -> RunPlayDemSamplingGrid {
-        let zooms = [0, 1, 2, 3, 4, 6, 8, 10, 12, 16]
-        let tileSizes = [2, 3, 4, 8, 16]
-        return RunPlayDemSamplingGrid(
-            zoom: zooms[random.nextInt(below: zooms.count)],
-            tileSize: tileSizes[random.nextInt(below: tileSizes.count)],
-            maximumTileCount: maximumTileCount,
-            plausibleElevationMeters: -500...9_000
-        )
-    }
-
-    /// Routes mixing a local walk, exact tile edges and corners, the
-    /// antimeridian, the latitude limit, and coordinates that need no tile.
-    private static func randomRoute(_ random: inout DemSplitMix64, grid: RunPlayDemSamplingGrid) -> [RoutePoint] {
-        let world = Double((1 << grid.zoom) * grid.tileSize)
-        let tilesPerAxis = 1 << grid.zoom
-        var coordinates: [(latitude: Double, longitude: Double)] = []
-
-        var latitude = random.nextDouble(in: -70...70)
-        var longitude = random.nextDouble(in: -180...180)
-        let walkLength = 4 + random.nextInt(below: 24)
-        let step = 360 / world * 0.7
-        for _ in 0..<walkLength {
-            latitude = min(max(latitude + random.nextDouble(in: -step...step), -80), 80)
-            longitude += random.nextDouble(in: -step...step)
-            if longitude > 180 { longitude -= 360 }
-            if longitude < -180 { longitude += 360 }
-            coordinates.append((latitude, longitude))
-        }
-        for _ in 0..<(1 + random.nextInt(below: 6)) {
-            // Exact vertical tile edges, the equator (a tile-row edge when the
-            // zoom is positive), and exact pixel centres on edge pixels.
-            let edgeX = Double(random.nextInt(below: tilesPerAxis) * grid.tileSize)
-            coordinates.append((0, edgeX / world * 360 - 180))
-            coordinates.append((random.nextDouble(in: -60...60), edgeX / world * 360 - 180))
-            coordinates.append((0, (edgeX + 0.5) / world * 360 - 180))
-        }
-        let specials: [(latitude: Double, longitude: Double)] = [
-            (0, 180), (0, -180), (12.5, 179.99999), (-12.5, -179.99999),
-            (mercatorLatitudeLimit, 30),
-            (-mercatorLatitudeLimit, -30),
-            (85.06, 0), (-90, 0), (.nan, 0), (0, .infinity), (91, 0),
-        ]
-        for special in specials where random.nextBool(probability: 0.3) {
-            coordinates.append(special)
-        }
-        return coordinates.enumerated().map { index, coordinate in
-            makePoint(index: index, coordinate: coordinate)
-        }
-    }
-
-    private static func randomTile(
-        _ key: RunPlayDemTileKey,
-        grid: RunPlayDemSamplingGrid,
-        random: inout DemSplitMix64,
-        defects: Bool
-    ) -> RunPlayDemDecodedTile {
-        let count = grid.tileSize * grid.tileSize
-        var heights: [Float] = []
-        heights.reserveCapacity(count)
-        for _ in 0..<count {
-            if defects, random.nextBool(probability: 0.01) {
-                heights.append(random.nextBool(probability: 0.5) ? .nan : 9_500)
-            } else {
-                // Terrarium-representable values: multiples of 1/256 m.
-                heights.append(Float(random.nextInt(below: 400_000) - 100_000) / 256)
-            }
-        }
-        return RunPlayDemDecodedTile(key: key, heightsMeters: heights)
     }
 }
 

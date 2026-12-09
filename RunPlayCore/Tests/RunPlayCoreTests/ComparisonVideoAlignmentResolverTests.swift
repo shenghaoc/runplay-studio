@@ -34,9 +34,8 @@ final class ComparisonVideoAlignmentResolverTests: XCTestCase {
             primaryContext: primaryContext,
             comparisonContext: comparisonContext
         )
-        guard snapshot.availability.isAvailable else {
-            throw XCTSkip("Could not produce available seed snapshot")
-        }
+        // A seed that is not available must fail here, not skip the reuse case.
+        XCTAssertTrue(snapshot.availability.isAvailable, "Could not produce available seed snapshot")
 
         let seed = ComparisonVideoAlignmentSeed(
             pair: ComparisonPair(primary: primary, comparison: comparison),

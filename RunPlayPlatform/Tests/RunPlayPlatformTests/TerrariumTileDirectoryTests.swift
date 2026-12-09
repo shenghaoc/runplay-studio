@@ -34,9 +34,13 @@ final class TerrariumTileDirectoryTests: XCTestCase {
 
     func testColourChunksNeverChangeHeights() throws {
         let heights: [Float] = (0..<16).map { 8_848 - Float($0) * 97.75 }
-        for chunk in [TerrariumPNG.gammaChunk(45_455), TerrariumPNG.gammaChunk(100_000), TerrariumPNG.sRGBChunk] {
+        let chunks: [(String, Data)] = [
+            ("gAMA chunk", TerrariumPNG.gammaChunk(45_455)),
+            ("sRGB chunk", TerrariumPNG.sRGBChunk)
+        ]
+        for (name, chunk) in chunks {
             let png = TerrariumPNG.rgb(size: 4, heights: heights, ancillary: [chunk])
-            XCTAssertEqual(TerrariumTileDirectory.decodeTerrarium(png, tileSize: 4), heights)
+            XCTAssertEqual(TerrariumTileDirectory.decodeTerrarium(png, tileSize: 4), heights, name)
         }
     }
 

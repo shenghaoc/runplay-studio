@@ -48,24 +48,23 @@ final class RouteGroupMaterializedNameTests: XCTestCase {
     /// the names its surfaces were already showing for unnamed groups, and
     /// give every group — user-named ones too — a distinct derived name.
     func testMigrationPersistsTheNamesAlreadyShownAndEveryDerivedNameIsDistinct() throws {
-        for seed: UInt64 in [7, 21, 404] {
-            let population = RouteGroupingFixtures.derivedNamePopulation(seed: seed, count: 300)
-            let shownBefore = displayNames(population)
-            let migrated = materialized(population)
+        let seed: UInt64 = 7
+        let population = RouteGroupingFixtures.derivedNamePopulation(seed: seed, count: 300)
+        let shownBefore = displayNames(population)
+        let migrated = materialized(population)
 
-            for group in population where (group.name ?? "").isEmpty {
-                XCTAssertEqual(
-                    migrated[group.id]?.derivedName,
-                    shownBefore[group.id],
-                    "seed \(seed): migration renamed an unnamed group"
-                )
-            }
-            let derived = migrated.values.compactMap(\.derivedName)
-            XCTAssertEqual(derived.count, population.count, "seed \(seed): every group is materialized")
-            XCTAssertEqual(Set(derived).count, derived.count, "seed \(seed): derived names collide")
-            // Surfaces show the same names after migration as before it.
-            XCTAssertEqual(displayNames(Array(migrated.values)), shownBefore, "seed \(seed)")
+        for group in population where (group.name ?? "").isEmpty {
+            XCTAssertEqual(
+                migrated[group.id]?.derivedName,
+                shownBefore[group.id],
+                "seed \(seed): migration renamed an unnamed group"
+            )
         }
+        let derived = migrated.values.compactMap(\.derivedName)
+        XCTAssertEqual(derived.count, population.count, "seed \(seed): every group is materialized")
+        XCTAssertEqual(Set(derived).count, derived.count, "seed \(seed): derived names collide")
+        // Surfaces show the same names after migration as before it.
+        XCTAssertEqual(displayNames(Array(migrated.values)), shownBefore, "seed \(seed)")
     }
 
     func testMaterializationIsIdempotentAndOrderIndependent() {

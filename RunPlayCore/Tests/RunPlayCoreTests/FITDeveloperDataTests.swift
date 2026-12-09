@@ -510,14 +510,12 @@ final class FITDeveloperDataTests: XCTestCase {
     /// runs of spaces: a device encoder that writes tabs or a trailing
     /// newline inside the name still matches.
     func testNameMatchingCollapsesAllWhitespace() {
+        // Non-space whitespace is one partition: one row through `match`,
+        // one through `normalize` (a run of tabs, leading and trailing spaces).
         XCTAssertEqual(
             FITDeveloperMetric.match(fieldName: "\tGROUND\ttime\n"), .groundContactTime
         )
-        XCTAssertEqual(
-            FITDeveloperMetric.match(fieldName: " vertical\r\noscillation "), .verticalOscillation
-        )
         XCTAssertEqual(FITDeveloperMetric.normalize("  Step\t\tLength  "), "step length")
-        XCTAssertEqual(FITDeveloperMetric.normalize("stance\ntime\tbalance"), "stance time balance")
     }
 
     // MARK: - Native record power
@@ -717,7 +715,6 @@ final class FITDeveloperDataTests: XCTestCase {
                 fieldName: "mystery\(fieldNumber)"
             ))
         }
-        let valueCount = descriptions.count
         var records: [RecordSpec] = []
         for index in 0..<4 {
             records.append(RecordSpec(
@@ -743,9 +740,12 @@ final class FITDeveloperDataTests: XCTestCase {
 
         let summary = try XCTUnwrap(workout.developerFieldSummary)
         XCTAssertEqual(summary.fields.count, WorkoutDeveloperFieldSummary.maximumRetainedFieldCount)
-        XCTAssertTrue(summary.notes.contains { $0.contains("not retained") })
-        // All captured values still parsed; only persistence is capped.
-        XCTAssertEqual(valueCount, descriptions.count)
+        // The note counts every field beyond the cap: all of them were
+        // parsed; only persistence is capped.
+        XCTAssertTrue(
+            summary.notes.contains { $0.contains("3 additional developer fields not retained") },
+            "\(summary.notes)"
+        )
     }
 
     func testWorkoutWithoutDeveloperDataHasNoSummary() throws {
@@ -755,6 +755,9 @@ final class FITDeveloperDataTests: XCTestCase {
         XCTAssertNil(workout.developerFieldSummary)
     }
 
+    /// A workout without a summary writes no `developerFieldSummary` key, and
+    /// a snapshot without that key (every snapshot from before the field
+    /// existed) decodes to a workout without a summary.
     func testLegacySnapshotJSONDecodesWithoutDeveloperSummary() throws {
         let workout = RunWorkout(
             metadata: WorkoutMetadata(name: "Legacy"),
@@ -770,6 +773,10 @@ final class FITDeveloperDataTests: XCTestCase {
         )
         // The key is only written when a summary exists.
         XCTAssertNil(container["developerFieldSummary"])
+
+        let decoded = try JSONDecoder().decode(RunWorkout.self, from: encoded)
+        XCTAssertNil(decoded.developerFieldSummary)
+        XCTAssertEqual(decoded.routePoints.count, 1)
     }
 
     func testAccumulatingFieldDecodesInstantaneouslyWithNote() throws {

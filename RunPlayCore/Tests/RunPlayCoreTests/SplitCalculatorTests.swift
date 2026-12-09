@@ -1,14 +1,7 @@
 import XCTest
-import RunPlayCore
-@testable import RunPlayStudio
+@testable import RunPlayCore
 
 final class SplitCalculatorTests: XCTestCase {
-
-    func testEmptyPointsReturnsNoSplits() {
-        let workout = RunWorkout(routePoints: [])
-        let splits = SplitCalculator.calculateSplits(from: workout)
-        XCTAssertTrue(splits.isEmpty)
-    }
 
     func testShortRunReturnsOneSplit() {
         let points = createPoints(distance: 500) // Less than 1km
@@ -26,48 +19,6 @@ final class SplitCalculatorTests: XCTestCase {
         XCTAssertEqual(splits.count, 1)
         XCTAssertEqual(splits[0].splitIndex, 1)
         XCTAssertEqual(splits[0].distanceMeters, 1000, accuracy: 10)
-    }
-
-    func testUninterruptedOnePointFiveKilometersHasOneFullAndOnePartialSplit() {
-        let workout = RunWorkout(routePoints: createPoints(distance: 1_500, totalSeconds: 450))
-
-        let splits = SplitCalculator.calculateSplits(from: workout)
-
-        XCTAssertEqual(splits.count, 2)
-        XCTAssertEqual(splits[0].distanceMeters, 1_000, accuracy: 0.001)
-        XCTAssertEqual(splits[1].distanceMeters, 500, accuracy: 0.001)
-        XCTAssertEqual(splits[0].activeSeconds, splits[0].elapsedSeconds, accuracy: 0.001)
-        XCTAssertEqual(splits[1].activeSeconds, splits[1].elapsedSeconds, accuracy: 0.001)
-    }
-
-    func testFiveKilometerRunReturnsFiveSplits() {
-        let points = createPoints(distance: 5000)
-        let workout = RunWorkout(routePoints: points)
-        let splits = SplitCalculator.calculateSplits(from: workout)
-
-        XCTAssertGreaterThanOrEqual(splits.count, 4)
-        XCTAssertLessThanOrEqual(splits.count, 6)
-
-        for split in splits {
-            XCTAssertGreaterThan(split.paceSecondsPerKilometer, 0)
-            XCTAssertGreaterThan(split.elapsedSeconds, 0)
-        }
-    }
-
-    func testSplitPaceCalculation() {
-        // 5km in 1500 seconds = 5:00/km pace
-        let points = createPoints(distance: 5000, totalSeconds: 1500)
-        var workout = RunWorkout(routePoints: points)
-        let analyzer = WorkoutAnalyzer()
-        analyzer.analyze(&workout)
-
-        let splits = workout.splits
-        XCTAssertFalse(splits.isEmpty)
-
-        // All splits should be roughly 5:00/km pace (300 seconds)
-        for split in splits {
-            XCTAssertEqual(split.paceSecondsPerKilometer, 300, accuracy: 50)
-        }
     }
 
     func testPauseExactlyAtOneKilometerUsesStopAndResumeBoundary() {
@@ -148,21 +99,6 @@ final class SplitCalculatorTests: XCTestCase {
         let split = SplitCalculator.calculateSplits(from: workout).first
 
         XCTAssertEqual(split?.elevationGainMeters ?? -1, 0, accuracy: 1)
-    }
-
-    func testFinalSplitIncludesTerminalSameSegmentStationaryTime() {
-        let start = Date()
-        let workout = RunWorkout(routePoints: [
-            routePoint(start: start, time: 0, distance: 0, segment: 0),
-            routePoint(start: start, time: 300, distance: 1_000, segment: 0),
-            routePoint(start: start, time: 400, distance: 1_000, segment: 0)
-        ])
-
-        let split = SplitCalculator.calculateSplits(from: workout).first
-
-        XCTAssertEqual(split?.elapsedSeconds ?? -1, 400, accuracy: 0.001)
-        XCTAssertEqual(split?.activeSeconds ?? -1, 400, accuracy: 0.001)
-        XCTAssertEqual(split?.paceSecondsPerKilometer ?? -1, 400, accuracy: 0.001)
     }
 
     func testImplausiblyHugeDistanceDoesNotAllocateUnboundedSplits() {

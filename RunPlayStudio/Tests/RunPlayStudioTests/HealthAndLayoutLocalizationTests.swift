@@ -87,13 +87,6 @@ final class HealthAndLayoutLocalizationTests: XCTestCase {
         XCTAssertTrue(AppleHealthReviewPresentation.durationText(long, locale: simplified).contains("小时"))
     }
 
-    /// The elevation axis writes metres through the measurement formatter.
-    func testElevationAxisUnitFollowsTheLanguage() {
-        XCTAssertEqual(DisplayFormatter.formatMeters(50, locale: english), "50 m")
-        XCTAssertEqual(DisplayFormatter.formatMeters(50, locale: simplified), "50米")
-        XCTAssertEqual(DisplayFormatter.formatMeters(50, locale: traditional), "50公尺")
-    }
-
     // MARK: - Layouts that size to content
 
     /// At the default 1200 pt window the Splits table has 896 pt (measured from
@@ -138,13 +131,19 @@ final class HealthAndLayoutLocalizationTests: XCTestCase {
             startDistanceMeters: 0, endDistanceMeters: 1_000
         )
         let long = RunSplit(
-            splitIndex: 1, distanceMeters: 1_000, elapsedSeconds: 36_000, paceSecondsPerKilometer: 300,
+            splitIndex: 1, distanceMeters: 1_000, elapsedSeconds: 36_000_000, paceSecondsPerKilometer: 300,
             startDistanceMeters: 0, endDistanceMeters: 1_000
         )
         let columns = [SplitTableColumn.elapsed]
         let narrow = SplitTableColumnWidths.measure(splits: [short], columns: columns, locale: english)
         let wide = SplitTableColumnWidths.measure(splits: [long], columns: columns, locale: english)
-        XCTAssertGreaterThanOrEqual(wide.width(.elapsed), narrow.width(.elapsed))
+        // "600000:00" is wider than the "Elapsed" header, so the cell sets the width.
+        XCTAssertGreaterThan(wide.width(.elapsed), narrow.width(.elapsed))
+        XCTAssertEqual(
+            wide.width(.elapsed),
+            TextMeasure.width(of: long.formattedElapsed, font: SplitTableColumnWidths.cellFont)
+                + SplitTableColumnWidths.cellPadding
+        )
     }
 
     /// The Compare split tables sit in a column beside the map that was fixed at

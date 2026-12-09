@@ -95,6 +95,7 @@ final class AppStatePersistenceTests: XCTestCase {
         // With no manifest, it should load bundled demos.
         XCTAssertGreaterThanOrEqual(appState.workouts.count, 1)
         XCTAssertNotNil(appState.selectedWorkout)
+        XCTAssertEqual(appState.operationState, .idle)
     }
 
     func testStartupWithEmptyManifestLoadsDemos() async throws {
@@ -151,11 +152,19 @@ final class AppStatePersistenceTests: XCTestCase {
         ))
 
         let appState = makeAppState(store: store)
+
+        // Before start(), nothing is loaded: no demos flash during startup.
+        XCTAssertTrue(appState.workouts.isEmpty)
+        XCTAssertNil(appState.selectedWorkout)
+        XCTAssertEqual(appState.operationState, .idle)
+
         await appState.start()
 
         XCTAssertEqual(appState.workouts.count, 1)
         XCTAssertEqual(appState.workouts.first?.metadata.name, "My Persisted Run")
         XCTAssertEqual(appState.selectedWorkout?.id, workout.id)
+        // The restored selection is loaded into the replay controller.
+        XCTAssertEqual(appState.replayController.state.totalDistance, workout.routePoints.last?.distanceFromStartMeters ?? 0, accuracy: 0.001)
     }
 
     func testStartupRepairsStaleSelectedWorkoutID() async throws {
@@ -184,6 +193,7 @@ final class AppStatePersistenceTests: XCTestCase {
         await appState.imports.importWorkout(from: url)
 
         let importedID = try XCTUnwrap(appState.selectedWorkout?.id)
+        XCTAssertEqual(appState.operationState, .idle)
         XCTAssertEqual(appState.workouts.count, 1)
         XCTAssertEqual(appState.selectedWorkout?.metadata.name, "Imported Run")
         XCTAssertTrue(store.workoutExists(id: importedID))
@@ -211,6 +221,7 @@ final class AppStatePersistenceTests: XCTestCase {
         XCTAssertTrue(appState.workouts.isEmpty)
         XCTAssertNil(appState.selectedWorkout)
         XCTAssertTrue(appState.showingError)
+        XCTAssertEqual(appState.operationState, .idle)
         XCTAssertTrue(appState.errorMessage?.contains("could not be saved") == true
             || appState.errorMessage?.contains("Write failed") == true)
     }
@@ -234,6 +245,7 @@ final class AppStatePersistenceTests: XCTestCase {
 
         await appState.deleteWorkout(w1)
 
+        XCTAssertEqual(appState.operationState, .idle)
         XCTAssertEqual(appState.workouts.count, 1)
         XCTAssertEqual(appState.selectedWorkout?.id, w2.id)
 
@@ -285,8 +297,11 @@ final class AppStatePersistenceTests: XCTestCase {
         await appState.deleteWorkout(workout)
 
         // Manifest committed, file orphaned. Workout removed from UI with warning.
+        // It was the last workout, so nothing stays selected.
         XCTAssertTrue(appState.workouts.isEmpty)
+        XCTAssertNil(appState.selectedWorkout)
         XCTAssertTrue(appState.showingError)
+        XCTAssertEqual(appState.operationState, .idle)
     }
 
     // MARK: - Deleting Comparison Workout Clears Comparison State
@@ -311,24 +326,6 @@ final class AppStatePersistenceTests: XCTestCase {
 
         XCTAssertFalse(appState.isComparing)
         XCTAssertNil(appState.comparisonViewModel.comparisonWorkout)
-    }
-
-    // MARK: - Restored Selection Loads ReplayController
-
-    func testRestoredSelectionLoadsReplayController() async throws {
-        let store = makeStore()
-        let workout = makeWorkout(name: "Replay Test")
-        try store.saveWorkout(workout)
-        try store.saveManifest(WorkoutLibraryManifest(
-            workoutIDs: [workout.id],
-            selectedWorkoutID: workout.id
-        ))
-
-        let appState = makeAppState(store: store)
-        await appState.start()
-
-        XCTAssertNotNil(appState.selectedWorkout)
-        XCTAssertEqual(appState.replayController.state.totalDistance, workout.routePoints.last?.distanceFromStartMeters ?? 0, accuracy: 0.001)
     }
 
     // MARK: - Selection Persists Across App Restarts
@@ -471,13 +468,6 @@ final class AppStatePersistenceTests: XCTestCase {
         await appState.start()
         // With nil store, should load demos via loadSampleWorkouts.
         XCTAssertGreaterThanOrEqual(appState.workouts.count, 1)
-    }
-
-    func testNoStoreNoStartIsEmpty() {
-        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
-        // Without calling start(), state is empty.
-        XCTAssertTrue(appState.workouts.isEmpty)
-        XCTAssertNil(appState.selectedWorkout)
     }
 }
 

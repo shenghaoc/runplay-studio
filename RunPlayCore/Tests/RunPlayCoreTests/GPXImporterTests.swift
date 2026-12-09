@@ -1,65 +1,59 @@
+import Foundation
 import XCTest
-import RunPlayCore
-@testable import RunPlayStudio
+@testable import RunPlayCore
 
+/// `GPXImporter` parsing: trackpoints, elevation, timestamps, segments and
+/// tracks. The realistic fixture is the committed file
+/// `RunPlayStudio/Resources/fixtures/realistic_5k_run.gpx`, read by path.
 final class GPXImporterTests: XCTestCase {
 
     // MARK: - Realistic Fixture Tests
 
+    /// One import of the realistic fixture. Every assertion reads that one
+    /// workout.
     func testRealisticGPXFixtureLoads() throws {
         let url = try fixtureURL("realistic_5k_run")
         let workout = try GPXImporter().importWorkout(from: url)
+        let summary = workout.summary
 
         // Should have parsed all trackpoints (63 points in the fixture)
         XCTAssertGreaterThanOrEqual(workout.routePoints.count, 50, "Should parse at least 50 trackpoints")
-
-        // Should have nonzero distance
-        XCTAssertGreaterThan(workout.summary.totalDistanceMeters, 0, "Distance should be > 0")
-
-        // Should have nonzero duration
-        XCTAssertGreaterThan(workout.summary.totalElapsedSeconds, 0, "Duration should be > 0")
 
         // Should have splits (5K should produce at least 4-5 splits)
         XCTAssertGreaterThanOrEqual(workout.splits.count, 4, "5K run should have at least 4 splits")
 
         // Verify no NaN or infinity in key metrics
-        XCTAssertFalse(workout.summary.totalDistanceMeters.isNaN)
-        XCTAssertFalse(workout.summary.totalDistanceMeters.isInfinite)
-        XCTAssertFalse(workout.summary.averagePaceSecondsPerKilometer.isNaN)
-        XCTAssertFalse(workout.summary.averagePaceSecondsPerKilometer.isInfinite)
-    }
+        XCTAssertFalse(summary.totalDistanceMeters.isNaN)
+        XCTAssertFalse(summary.totalDistanceMeters.isInfinite)
+        XCTAssertFalse(summary.averagePaceSecondsPerKilometer.isNaN)
+        XCTAssertFalse(summary.averagePaceSecondsPerKilometer.isInfinite)
 
-    func testGPXRoutePointsHaveMonotonicElapsed() throws {
-        let url = try fixtureURL("realistic_5k_run")
-        let workout = try GPXImporter().importWorkout(from: url)
+        // Distance should be roughly 5K (4000-6000 meters acceptable for synthetic data)
+        XCTAssertGreaterThan(summary.totalDistanceMeters, 4000, "Distance should be > 4km")
+        XCTAssertLessThan(summary.totalDistanceMeters, 6000, "Distance should be < 6km")
 
-        // Elapsed time should be monotonically non-decreasing
+        // Duration should be roughly 15-25 minutes
+        XCTAssertGreaterThan(summary.totalElapsedSeconds, 900, "Duration should be > 15 min")
+        XCTAssertLessThan(summary.totalElapsedSeconds, 1500, "Duration should be < 25 min")
+
+        // Pace should be plausible (4:00-8:00 min/km = 240-480 sec/km)
+        let pace = summary.averagePaceSecondsPerKilometer
+        XCTAssertGreaterThan(pace, 240, "Pace should be > 4:00/km")
+        XCTAssertLessThan(pace, 480, "Pace should be < 8:00/km")
+
+        // Elapsed time and cumulative distance should be non-decreasing
         for i in 1..<workout.routePoints.count {
             XCTAssertGreaterThanOrEqual(
                 workout.routePoints[i].elapsedSeconds,
                 workout.routePoints[i - 1].elapsedSeconds,
                 "Elapsed time should be monotonically non-decreasing at index \(i)"
             )
-        }
-    }
-
-    func testGPXCumulativeDistanceIsNondecreasing() throws {
-        let url = try fixtureURL("realistic_5k_run")
-        let workout = try GPXImporter().importWorkout(from: url)
-
-        // Cumulative distance should be non-decreasing
-        for i in 1..<workout.routePoints.count {
             XCTAssertGreaterThanOrEqual(
                 workout.routePoints[i].distanceFromStartMeters,
                 workout.routePoints[i - 1].distanceFromStartMeters,
                 "Cumulative distance should be non-decreasing at index \(i)"
             )
         }
-    }
-
-    func testGPXRoutePointsHaveValidCoordinates() throws {
-        let url = try fixtureURL("realistic_5k_run")
-        let workout = try GPXImporter().importWorkout(from: url)
 
         for (i, point) in workout.routePoints.enumerated() {
             // Latitude should be in valid range
@@ -75,15 +69,8 @@ final class GPXImporterTests: XCTestCase {
             XCTAssertFalse(point.longitude.isNaN, "NaN longitude at index \(i)")
             XCTAssertFalse(point.latitude.isInfinite, "Infinite latitude at index \(i)")
             XCTAssertFalse(point.longitude.isInfinite, "Infinite longitude at index \(i)")
-        }
-    }
 
-    func testGPXRoutePointsHaveElevation() throws {
-        let url = try fixtureURL("realistic_5k_run")
-        let workout = try GPXImporter().importWorkout(from: url)
-
-        // All points should have elevation data
-        for (i, point) in workout.routePoints.enumerated() {
+            // All points should have elevation data
             XCTAssertNotNil(point.altitudeMeters, "Missing elevation at index \(i)")
             if let ele = point.altitudeMeters {
                 XCTAssertFalse(ele.isNaN, "NaN elevation at index \(i)")
@@ -93,30 +80,6 @@ final class GPXImporterTests: XCTestCase {
 
         // Should detect elevation changes
         XCTAssertTrue(workout.hasAltitudeData, "Workout should have altitude data")
-    }
-
-    func testGPXAnalyzerProducesValidSummary() throws {
-        let url = try fixtureURL("realistic_5k_run")
-        let workout = try GPXImporter().importWorkout(from: url)
-        let summary = workout.summary
-
-        // Distance should be roughly 5K (4000-6000 meters acceptable for synthetic data)
-        XCTAssertGreaterThan(summary.totalDistanceMeters, 4000, "Distance should be > 4km")
-        XCTAssertLessThan(summary.totalDistanceMeters, 6000, "Distance should be < 6km")
-
-        // Duration should be roughly 15-25 minutes
-        XCTAssertGreaterThan(summary.totalElapsedSeconds, 900, "Duration should be > 15 min")
-        XCTAssertLessThan(summary.totalElapsedSeconds, 1500, "Duration should be < 25 min")
-
-        // Pace should be plausible (4:00-8:00 min/km = 240-480 sec/km)
-        let pace = summary.averagePaceSecondsPerKilometer
-        XCTAssertGreaterThan(pace, 240, "Pace should be > 4:00/km")
-        XCTAssertLessThan(pace, 480, "Pace should be < 8:00/km")
-    }
-
-    func testGPXSplitCalculatorDoesNotCrash() throws {
-        let url = try fixtureURL("realistic_5k_run")
-        let workout = try GPXImporter().importWorkout(from: url)
 
         // Splits should be valid
         for (i, split) in workout.splits.enumerated() {
@@ -157,6 +120,8 @@ final class GPXImporterTests: XCTestCase {
         XCTAssertEqual(workout.routePoints[1].latitude, 1.2970, accuracy: 0.0001)
         XCTAssertEqual(workout.routePoints[0].altitudeMeters, 10.0)
         XCTAssertEqual(workout.routePoints[1].altitudeMeters, 15.0)
+        // Standard (no fractional seconds) timestamps give the duration.
+        XCTAssertEqual(workout.summary.totalElapsedSeconds, 300, accuracy: 1)
     }
 
     func testGPXImporterHandlesMissingElevation() throws {
@@ -264,31 +229,6 @@ final class GPXImporterTests: XCTestCase {
     }
 
     // MARK: - Timestamp Parsing
-
-    func testGPXStandardTimestampParses() throws {
-        let gpx = """
-        <?xml version="1.0" encoding="UTF-8"?>
-        <gpx xmlns="http://www.topografix.com/GPX/1/1" version="1.1">
-          <trk>
-            <trkseg>
-              <trkpt lat="1.2966" lon="103.7764">
-                <time>2026-07-05T07:00:00Z</time>
-              </trkpt>
-              <trkpt lat="1.2970" lon="103.7770">
-                <time>2026-07-05T07:05:00Z</time>
-              </trkpt>
-            </trkseg>
-          </trk>
-        </gpx>
-        """
-
-        let data = Data(gpx.utf8)
-        let tempURL = try writeTempFile(data: data, extension: "gpx")
-        let workout = try GPXImporter().importWorkout(from: tempURL)
-
-        XCTAssertEqual(workout.routePoints.count, 2)
-        XCTAssertEqual(workout.summary.totalElapsedSeconds, 300, accuracy: 1)
-    }
 
     func testGPXFractionalTimestampParses() throws {
         let gpx = """
@@ -493,59 +433,25 @@ final class GPXImporterTests: XCTestCase {
         XCTAssertEqual(workout.routePoints[3].routeSegmentIndex, 1)
     }
 
-    func testGPXBackwardCompatibleDecoding() throws {
-        // Simulate old persisted data without routeSegmentIndex.
-        // Must include all required fields including id.
-        let json = """
-        {"id":"550e8400-e29b-41d4-a716-446655440000","timestamp":683942400,"latitude":1.2966,"longitude":103.7764,"distanceFromStartMeters":0,"elapsedSeconds":0}
-        """
-        let data = Data(json.utf8)
-        let point = try JSONDecoder().decode(RoutePoint.self, from: data)
-        XCTAssertEqual(point.routeSegmentIndex, 0, "Missing routeSegmentIndex should default to 0")
-    }
-
-    func testRoutePointEncodeRoundTrip() throws {
-        // Encode a RoutePoint with non-zero routeSegmentIndex, then decode it back.
-        let original = RoutePoint(
-            timestamp: Date(timeIntervalSinceReferenceDate: 1000),
-            latitude: 37.0,
-            longitude: -122.0,
-            altitudeMeters: 50,
-            distanceFromStartMeters: 100,
-            elapsedSeconds: 60,
-            heartRateBPM: 140,
-            cadence: 170,
-            routeSegmentIndex: 3
-        )
-
-        let encoded = try JSONEncoder().encode(original)
-        let decoded = try JSONDecoder().decode(RoutePoint.self, from: encoded)
-
-        XCTAssertEqual(decoded.routeSegmentIndex, 3, "routeSegmentIndex must survive encode/decode")
-        XCTAssertEqual(decoded.latitude, 37.0)
-        XCTAssertEqual(decoded.longitude, -122.0)
-        XCTAssertEqual(decoded.altitudeMeters, 50)
-        XCTAssertEqual(decoded.heartRateBPM, 140)
-        XCTAssertEqual(decoded.cadence, 170)
-    }
-
     // MARK: - Helpers
 
     private func fixtureURL(_ name: String) throws -> URL {
-        let testFile = URL(filePath: #filePath)
-        let resourcesURL = testFile
-            .deletingLastPathComponent()  // GPXImporterTests
-            .deletingLastPathComponent()  // RunPlayStudioTests
+        let fixtureURL = URL(filePath: #filePath)
+            .deletingLastPathComponent()  // RunPlayCoreTests
             .deletingLastPathComponent()  // Tests
+            .deletingLastPathComponent()  // RunPlayCore
+            .deletingLastPathComponent()  // repository root
+            .appendingPathComponent("RunPlayStudio")
             .appendingPathComponent("Resources")
             .appendingPathComponent("fixtures")
             .appendingPathComponent("\(name).gpx")
 
-        guard FileManager.default.fileExists(atPath: resourcesURL.path) else {
-            throw XCTSkip("Fixture \(name).gpx not found at \(resourcesURL.path)")
+        guard FileManager.default.fileExists(atPath: fixtureURL.path) else {
+            XCTFail("Fixture \(name).gpx not found at \(fixtureURL.path)")
+            throw WorkoutImportError.fileNotFound(fixtureURL)
         }
 
-        return resourcesURL
+        return fixtureURL
     }
 
     private func writeTempFile(data: Data, extension ext: String) throws -> URL {

@@ -18,33 +18,15 @@ final class MovementProfileTests: XCTestCase {
         XCTAssertEqual(profile.totalStoppedSeconds, 0, accuracy: 0.001)
         XCTAssertEqual(profile.states.filter { $0 == .moving }.count, points.count - 1)
         XCTAssertEqual(profile.states.filter { $0 == .stopped }.count, 0)
+        // The last cumulative value is the total.
+        XCTAssertEqual(
+            profile.movingSecondsByPoint.last ?? 0,
+            profile.totalMovingSeconds,
+            accuracy: 0.001
+        )
     }
 
     // MARK: - Clear stop
-
-    func testStationaryPointsProduceStop() throws {
-        let policy = MovementDetectionPolicy.runningDefault
-        // Use a cadence inside the policy's reliable timing window.
-        var points: [RoutePoint] = []
-        // 5 moving points (5s apart, 111m displacement per step = clearly moving)
-        for i in 0..<5 {
-            points.append(point(time: Double(i) * 5, distance: Double(i) * 3, lat: 1 + Double(i) * 0.001, lon: 1))
-        }
-        // 10 stationary points (same location, same distance, 5 seconds apart)
-        let lastDistance = points.last!.distanceFromStartMeters
-        let lastLat = points.last!.latitude
-        for i in 0..<10 {
-            points.append(point(time: Double(25 + i * 5), distance: lastDistance, lat: lastLat, lon: 1))
-        }
-
-        let timeline = WorkoutTimeline(routePoints: points)
-        let profile = try MovementProfile(routePoints: points, timeline: timeline, policy: policy)
-
-        XCTAssertGreaterThan(profile.totalStoppedSeconds, 0)
-        XCTAssertGreaterThanOrEqual(profile.totalStoppedSeconds, policy.minimumStopDurationSeconds - 0.001)
-        XCTAssertLessThan(profile.totalMovingSeconds, timeline.totalActiveSeconds)
-        XCTAssertTrue(profile.diagnostics.analysedPointPairCount > 0)
-    }
 
     func testSparseTimingUsesConservativeFallback() throws {
         var points: [RoutePoint] = []
@@ -215,38 +197,6 @@ final class MovementProfileTests: XCTestCase {
         XCTAssertTrue(profile.states.isEmpty)
     }
 
-    // MARK: - Cumulative arrays
-
-    func testCumulativeArraysAreMonotonic() throws {
-        var points: [RoutePoint] = []
-        for i in 0..<10 {
-            points.append(point(time: Double(i), distance: Double(i) * 3, lat: 1 + Double(i) * 0.001, lon: 1))
-        }
-        let timeline = WorkoutTimeline(routePoints: points)
-        let profile = try MovementProfile(routePoints: points, timeline: timeline)
-
-        // Moving cumulative should be monotonically non-decreasing
-        for i in 1..<profile.movingSecondsByPoint.count {
-            XCTAssertGreaterThanOrEqual(
-                profile.movingSecondsByPoint[i],
-                profile.movingSecondsByPoint[i - 1]
-            )
-        }
-        // Stopped cumulative should be monotonically non-decreasing
-        for i in 1..<profile.stoppedSecondsByPoint.count {
-            XCTAssertGreaterThanOrEqual(
-                profile.stoppedSecondsByPoint[i],
-                profile.stoppedSecondsByPoint[i - 1]
-            )
-        }
-        // Final cumulative should equal total
-        XCTAssertEqual(
-            profile.movingSecondsByPoint.last ?? 0,
-            profile.totalMovingSeconds,
-            accuracy: 0.001
-        )
-    }
-
     // MARK: - Distance range queries
 
     func testMovingSecondsInDistanceRange() throws {
@@ -308,7 +258,7 @@ final class MovementProfileTests: XCTestCase {
 
     func testDiagnosticsArePopulated() throws {
         var points: [RoutePoint] = []
-        // Use 5s intervals so they fall in the reliable window (2-30s)
+        // Use 5s intervals so they fall in the reliable window (0.5-30s)
         for i in 0..<20 {
             points.append(point(time: Double(i) * 5, distance: Double(i) * 15, lat: 1 + Double(i) * 0.001, lon: 1))
         }

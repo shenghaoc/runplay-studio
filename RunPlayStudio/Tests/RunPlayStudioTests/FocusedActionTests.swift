@@ -5,126 +5,54 @@ import RunPlayCore
 @MainActor
 final class FocusedActionTests: XCTestCase {
 
-    func testReplayActionsDisabledWhenUnavailable() {
-        var played = false
-        let actions = ReplayActions(
-            isAvailable: { false },
-            togglePlayPause: { played = true }
-        )
+    func testReplayActionsAreUnavailableByDefault() {
+        let actions = ReplayActions()
         XCTAssertFalse(actions.isAvailable())
-        // Callers must gate on isAvailable; the closure itself is still invokable.
+        // The default actions are callable and do nothing.
         actions.togglePlayPause()
-        XCTAssertTrue(played)
+        actions.seekBackward()
+        actions.seekForward()
+        actions.stepBackward()
+        actions.stepForward()
+        actions.slower()
+        actions.faster()
+        actions.restart()
     }
 
-    func testReplayActionsInvokeControllerPaths() {
+    /// The controller calls the replay commands make, in one sequence. The
+    /// commands themselves are wired in `WorkoutDetailView`.
+    func testReplayCommandSequenceLeavesTheControllerStoppedAtTheStart() {
         let controller = ReplayController()
-        let workout = makeWorkout()
-        controller.load(workout)
+        controller.load(makeWorkout())
 
-        var toggled = false
-        var soughtBack = false
-        var soughtForward = false
-        var steppedBack = false
-        var steppedForward = false
-        var slower = false
-        var faster = false
-        var restarted = false
-
-        let actions = ReplayActions(
-            isAvailable: { true },
-            togglePlayPause: {
-                controller.togglePlayPause()
-                toggled = true
-            },
-            seekBackward: {
-                controller.seekBySeconds(-5)
-                soughtBack = true
-            },
-            seekForward: {
-                controller.seekBySeconds(5)
-                soughtForward = true
-            },
-            stepBackward: {
-                controller.stepBackward()
-                steppedBack = true
-            },
-            stepForward: {
-                controller.stepForward()
-                steppedForward = true
-            },
-            slower: {
-                controller.slower()
-                slower = true
-            },
-            faster: {
-                controller.faster()
-                faster = true
-            },
-            restart: {
-                controller.restart()
-                restarted = true
-            }
-        )
-
-        XCTAssertTrue(actions.isAvailable())
-        actions.togglePlayPause()
+        controller.togglePlayPause()
         XCTAssertTrue(controller.isPlaying)
-        actions.seekForward()
-        actions.seekBackward()
-        actions.stepForward()
-        actions.stepBackward()
-        actions.faster()
-        actions.slower()
-        actions.restart()
+        controller.seekBySeconds(5)
+        XCTAssertEqual(controller.state.currentTime, 5, accuracy: 0.01)
+        controller.seekBySeconds(-5)
+        controller.stepForward()
+        XCTAssertEqual(controller.state.currentPointIndex, 1)
+        controller.stepBackward()
+        XCTAssertEqual(controller.state.currentPointIndex, 0)
+        XCTAssertEqual(controller.faster(), 2.0)
+        XCTAssertEqual(controller.slower(), 1.0)
+        controller.restart()
         XCTAssertFalse(controller.isPlaying)
         XCTAssertEqual(controller.state.currentTime, 0, accuracy: 0.01)
-
-        XCTAssertTrue(toggled && soughtBack && soughtForward)
-        XCTAssertTrue(steppedBack && steppedForward)
-        XCTAssertTrue(slower && faster && restarted)
     }
 
-    func testLibraryActionsRequireSelectionForOpen() {
-        var opened = false
-        var selectionCount = 0
-        let actions = LibraryActions(
-            isAvailable: { true },
-            focusSearch: {},
-            canOpenSelection: { selectionCount == 1 },
-            openSelection: {
-                guard selectionCount == 1 else { return }
-                opened = true
-            },
-            canEditTags: { selectionCount > 0 },
-            editTags: {}
-        )
-
-        selectionCount = 2
+    func testLibraryActionsOfferNothingByDefault() {
+        let actions = LibraryActions()
+        XCTAssertFalse(actions.isAvailable())
         XCTAssertFalse(actions.canOpenSelection())
-        actions.openSelection()
-        XCTAssertFalse(opened)
-
-        selectionCount = 1
-        XCTAssertTrue(actions.canOpenSelection())
-        XCTAssertTrue(actions.canEditTags())
-        actions.openSelection()
-        XCTAssertTrue(opened)
+        XCTAssertFalse(actions.canEditTags())
     }
 
-    func testMapActionsTargetVisibleMapOnly() {
-        var fitCount = 0
-        var toggleCount = 0
-        let actions = MapActions(
-            isAvailable: { true },
-            fit: { fitCount += 1 },
-            togglePresentation: { toggleCount += 1 },
-            canTogglePresentation: { true }
-        )
-        actions.fit()
-        actions.togglePresentation()
-        XCTAssertEqual(fitCount, 1)
-        XCTAssertEqual(toggleCount, 1)
+    func testMapActionsAreUnavailableByDefault() {
+        let actions = MapActions()
+        XCTAssertFalse(actions.isAvailable())
+        XCTAssertTrue(actions.canTogglePresentation())
+        XCTAssertEqual(actions.routeColorMode(), .solid)
     }
 
     func testMapActionsDoNotOfferRouteColorByDefault() {
@@ -235,16 +163,6 @@ final class FocusedActionTests: XCTestCase {
         relay.canExportRouteReplay = true
         XCTAssertTrue(actions.canExportRouteReplay())
         XCTAssertFalse(actions.canExportRecordedLaps(), "fixture has no recorded laps")
-    }
-
-    func testSheetBlocksDestructiveBackgroundSemantics() {
-        // Mirrors WorkoutViewCommands: when a sheet is active, replay/library
-        // menu items are disabled even if action bundles exist.
-        let sheetActive = true
-        let replayAvailable = !sheetActive && true
-        let libraryAvailable = !sheetActive && true
-        XCTAssertFalse(replayAvailable)
-        XCTAssertFalse(libraryAvailable)
     }
 
     func testCommandBlockingPreferenceReducesAcrossPresentationHosts() {

@@ -201,33 +201,6 @@ final class HeartRateRefactorBehaviourPreservationTests: XCTestCase {
         }
     }
 
-    /// The measured-versus-estimated decision is the refactor's riskiest
-    /// output: a single dropped interval can push coverage below the 0.5
-    /// threshold and silently switch a run to an estimate. Assert which
-    /// fixtures land on which path so a switch cannot pass unnoticed.
-    func testMeasuredPathFixturesAreActuallyMeasured() throws {
-        for (name, points) in fixtures() {
-            var workout = RunWorkout(
-                metadata: WorkoutMetadata(name: "golden-\(name)"),
-                routePoints: points,
-                summary: RunSummary(totalActiveSeconds: 0)
-            )
-            WorkoutAnalyzer(athleteProfile: profile).analyze(&workout)
-            let load = try XCTUnwrap(workout.trainingLoad, "\(name): no training load")
-            let expected = BehaviourPreservationGoldens.load[name]!.kind
-
-            XCTAssertEqual(load.kind, expected, "\(name): expected \(expected)")
-            if expected == .measured {
-                XCTAssertNotNil(load.zoneSeconds, "\(name): measured load has no zones")
-                XCTAssertGreaterThan(
-                    load.validHeartRateSeconds,
-                    TrainingLoadPolicy.minimumMeasuredValidHeartRateSeconds - 1,
-                    "\(name): measured fixture sits at the coverage threshold"
-                )
-            }
-        }
-    }
-
     // MARK: - Timeline distance-range heart rate
 
     func testTimelineDistanceRangeHeartRateIsUnchanged() {

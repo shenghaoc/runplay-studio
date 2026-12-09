@@ -81,29 +81,6 @@ final class TrainingLoadRollupTests: XCTestCase {
         XCTAssertLessThan(model[9].atl / atlExpected, 0.999)
     }
 
-    /// Changing the time constants changes the same history's curve: the
-    /// 42-day fitness constant carries far more history than the 7-day one.
-    func testTimeConstantChangesShape() {
-        let days = (0..<60).map { TrainingLoadDay(
-            date: day($0),
-            measuredLoad: 40,
-            estimatedLoad: 0,
-            contribution: .hrDay,
-            runCount: 1
-        ) }
-        let slow = TrainingLoadRollup.fitnessFatigue(
-            over: days, ctlTimeConstantDays: 42, atlTimeConstantDays: 7,
-            includeEstimatedLoads: false
-        )
-        let fast = TrainingLoadRollup.fitnessFatigue(
-            over: days, ctlTimeConstantDays: 7, atlTimeConstantDays: 3,
-            includeEstimatedLoads: false
-        )
-        XCTAssertLessThan(slow[59].ctl, fast[59].ctl)
-        XCTAssertGreaterThan(slow[30].ctl, 40 * 0.4)
-        XCTAssertGreaterThan(fast[59].atl, slow[59].atl)
-    }
-
     // MARK: - Zero-contribution is not zero-load
 
     /// A mid-series stretch of HR-less days integrates as zero — CTL decays

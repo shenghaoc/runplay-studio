@@ -53,7 +53,10 @@ final class ElevationChartSourceTests: XCTestCase {
         )
     }
 
-    func testSpokenSummaryCountsOnlyRealGapsNotSourceSwitches() {
+    /// A source switch breaks the drawn line but is not a recording gap: the
+    /// series built without the split has none, and the split series would be
+    /// spoken as one. The chart view chooses between them.
+    func testUnsplitSeriesHaveNoGapAtASourceSwitch() {
         let values: [Double?] = [612, 612, 600, 600]
         let split = ElevationChartSourceSplit(sourceIsDEM: [true, true, false, false], fallbackIsDEM: false)
         let charted = MetricChartDataBuilder.build(routePoints: points(4), values: values, sourceSplit: split)
@@ -69,7 +72,18 @@ final class ElevationChartSourceTests: XCTestCase {
             currentValue: nil,
             totalDistanceMeters: 30
         )
+        XCTAssertEqual(model.gapCount, 0)
         XCTAssertFalse(model.spokenSummary.contains("gap"), model.spokenSummary)
+
+        let fromDrawnSeries = ChartAccessibilityModel.make(
+            metricName: "Elevation",
+            unit: "m",
+            values: charted.map(\.value),
+            seriesIDs: charted.map(\.seriesID),
+            currentValue: nil,
+            totalDistanceMeters: 30
+        )
+        XCTAssertEqual(fromDrawnSeries.gapCount, 1, "the drawn series would speak the switch as a gap")
     }
 
     func testLegendNamesTheDashedSource() {

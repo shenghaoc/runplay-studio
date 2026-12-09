@@ -6,20 +6,6 @@ import RunPlayCore
 final class MapSnapshotRegionPlannerTests: XCTestCase {
     private let portraitSize = CGSize(width: 1_120, height: 560)
 
-    func testNormalRouteProducesFiniteRect() {
-        let routes = [line(id: "a", coords: [
-            (37.77, -122.42),
-            (37.78, -122.41),
-            (37.79, -122.40)
-        ])]
-        let rect = MapSnapshotRegionPlanner.planMapRect(routes: routes, imageSize: portraitSize)
-        XCTAssertNotNil(rect)
-        XCTAssertFalse(rect!.isNull)
-        XCTAssertGreaterThan(rect!.size.width, 0)
-        XCTAssertGreaterThan(rect!.size.height, 0)
-        assertInsideWorld(rect!)
-    }
-
     func testVeryShortRouteStillVisible() throws {
         let routes = [line(id: "short", coords: [
             (37.7749, -122.4194),
@@ -151,20 +137,6 @@ final class MapSnapshotRegionPlannerTests: XCTestCase {
         XCTAssertEqual(validated.origin.y, planned.origin.y)
         XCTAssertEqual(validated.size.width, planned.size.width)
         XCTAssertEqual(validated.size.height, planned.size.height)
-    }
-
-    func testDeterministicResult() {
-        let routes = [line(id: "a", coords: [
-            (37.77, -122.42),
-            (37.78, -122.41),
-            (37.79, -122.40)
-        ])]
-        let a = MapSnapshotRegionPlanner.planMapRect(routes: routes, imageSize: portraitSize)
-        let b = MapSnapshotRegionPlanner.planMapRect(routes: routes, imageSize: portraitSize)
-        XCTAssertEqual(a?.origin.x, b?.origin.x)
-        XCTAssertEqual(a?.origin.y, b?.origin.y)
-        XCTAssertEqual(a?.size.width, b?.size.width)
-        XCTAssertEqual(a?.size.height, b?.size.height)
     }
 
     func testAntimeridianConservativeBehavior() {

@@ -150,6 +150,8 @@ final class AccessibilitySummaryTests: XCTestCase {
         )
         XCTAssertTrue(model.spokenSummary.contains("No data available"))
         XCTAssertTrue(model.series.missingData)
+        // No series: the gap count stays at zero, not minus one.
+        XCTAssertEqual(model.gapCount, 0)
     }
 
     func testChartModelSummaryAndGaps() {
@@ -161,6 +163,8 @@ final class AccessibilitySummaryTests: XCTestCase {
             currentValue: 300,
             totalDistanceMeters: 5000
         )
+        XCTAssertEqual(model.yAxisUnit, "s/km")
+        XCTAssertEqual(model.series.seriesCount, 2)
         XCTAssertEqual(model.gapCount, 1)
         XCTAssertFalse(model.series.missingData)
         XCTAssertEqual(model.series.minimum, 290)
@@ -184,6 +188,33 @@ final class AccessibilitySummaryTests: XCTestCase {
         XCTAssertEqual(model.series.minimum, 10)
         XCTAssertEqual(model.series.maximum, 20)
         XCTAssertNil(model.series.currentValue)
+    }
+
+    /// A rest day and an unknown-load day integrate identically but must not
+    /// read identically: one is a measured zero, the other an unmeasured one.
+    func testDayPhraseSeparatesRestDaysFromUnknownLoadDays() {
+        let rest = TrainingLoadChartAccessibilitySummary.dayPhrase(
+            contribution: .restDay,
+            load: 0,
+            estimatedLoad: false,
+            ctl: 30,
+            atl: 22,
+            tsb: 8
+        )
+        XCTAssertTrue(rest.contains("Rest day"))
+        XCTAssertFalse(rest.contains("No heart-rate load"))
+
+        let unknown = TrainingLoadChartAccessibilitySummary.dayPhrase(
+            contribution: .noHRData,
+            load: 0,
+            estimatedLoad: false,
+            ctl: 30,
+            atl: 22,
+            tsb: 8
+        )
+        XCTAssertTrue(unknown.contains("No heart-rate load, modelled as rest"))
+        XCTAssertTrue(unknown.contains("fitness 30"))
+        XCTAssertNotEqual(rest, unknown)
     }
 
     private func samplePoints(count: Int, segments: Int) -> [RoutePoint] {

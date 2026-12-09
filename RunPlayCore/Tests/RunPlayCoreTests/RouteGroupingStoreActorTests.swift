@@ -280,7 +280,7 @@ final class RouteGroupingStoreActorTests: XCTestCase {
                 workoutID: UUID()
             )
             XCTFail("expected invalidRouteGroup")
-        } catch {
+        } catch WorkoutLibraryStoreError.invalidRouteGroup {
             // Expected.
         }
     }

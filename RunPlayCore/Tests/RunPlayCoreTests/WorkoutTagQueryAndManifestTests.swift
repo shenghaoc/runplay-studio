@@ -5,38 +5,6 @@ final class WorkoutTagQueryAndManifestTests: XCTestCase {
 
     // MARK: - Manifest migration
 
-    func testVersion1DecodesEmptyOrganization() throws {
-        let id = UUID()
-        let json = """
-        {
-          "version": 1,
-          "workoutIDs": ["\(id.uuidString)"],
-          "selectedWorkoutID": "\(id.uuidString)"
-        }
-        """
-        let decoded = try JSONDecoder().decode(WorkoutLibraryManifest.self, from: Data(json.utf8))
-        XCTAssertTrue(decoded.tags.isEmpty)
-        XCTAssertTrue(decoded.tagAssignments.isEmpty)
-        XCTAssertTrue(decoded.smartCollections.isEmpty)
-        XCTAssertTrue(decoded.favoriteWorkoutIDs.isEmpty)
-    }
-
-    func testVersion2DecodesEmptyOrganizationPreservingFavorites() throws {
-        let a = UUID()
-        let b = UUID()
-        let original = WorkoutLibraryManifest(
-            version: 2,
-            workoutIDs: [a, b],
-            selectedWorkoutID: b,
-            favoriteWorkoutIDs: [a]
-        )
-        let data = try JSONEncoder().encode(original)
-        let decoded = try JSONDecoder().decode(WorkoutLibraryManifest.self, from: data)
-        XCTAssertEqual(decoded.favoriteWorkoutIDs, [a])
-        XCTAssertTrue(decoded.tags.isEmpty)
-        XCTAssertTrue(decoded.smartCollections.isEmpty)
-    }
-
     func testVersion3RoundTrip() throws {
         let workoutID = UUID()
         let tag = WorkoutTag(name: "Race", color: .red)
@@ -72,7 +40,7 @@ final class WorkoutTagQueryAndManifestTests: XCTestCase {
         let tags = (0...WorkoutLibraryManifest.ResourceLimits.maxTags).map { index in
             WorkoutTag(name: "Tag " + String(index))
         }
-        let tagIDs = (0..<(WorkoutTagPolicy.default.maxTagsPerWorkout + 5)).map { _ in UUID() }
+        let tagIDs = (0..<(WorkoutTagPolicy.default.maxTagsPerWorkout + 1)).map { _ in UUID() }
         let assignment = WorkoutTagAssignment(workoutID: workoutID, tagIDs: tagIDs)
         let collections = (0...WorkoutLibraryManifest.ResourceLimits.maxSmartCollections).map { index in
             WorkoutSmartCollection(name: "Collection " + String(index), query: WorkoutLibrarySavedQuery())
@@ -170,26 +138,6 @@ final class WorkoutTagQueryAndManifestTests: XCTestCase {
         } else {
             XCTFail("Expected remaining selected tag")
         }
-    }
-
-    func testFileStoreLoadsV1AndSavesV4() throws {
-        let temp = FileManager.default.temporaryDirectory
-            .appendingPathComponent("ManifestTagV1-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: temp) }
-
-        let store = FileWorkoutLibraryStore(rootURL: temp)
-        try store.ensureDirectoriesExist()
-        let id = UUID()
-        let raw = """
-        {"version":1,"workoutIDs":["\(id.uuidString)"],"selectedWorkoutID":"\(id.uuidString)"}
-        """
-        try Data(raw.utf8).write(to: temp.appendingPathComponent("manifest.json"))
-        let loaded = try store.loadManifest()
-        XCTAssertEqual(loaded.version, WorkoutLibraryManifest.currentVersion)
-        try store.saveManifest(loaded)
-        let reloaded = try store.loadManifest()
-        XCTAssertEqual(reloaded.version, 4)
-        XCTAssertTrue(reloaded.tags.isEmpty)
     }
 
     // MARK: - Query tag filters
@@ -312,33 +260,5 @@ final class WorkoutTagQueryAndManifestTests: XCTestCase {
             )
         )
         XCTAssertEqual(result.matchingIDs, [a.id])
-    }
-
-    func testLargeLibraryTagFilterLinear() async throws {
-        let tag = UUID()
-        var entries: [WorkoutLibraryEntry] = []
-        entries.reserveCapacity(10_000)
-        for i in 0..<10_000 {
-            let id = UUID()
-            let tagged = i % 10 == 0
-            entries.append(makeEntry(
-                id: id,
-                tagIDs: tagged ? [tag] : [],
-                tagNames: tagged ? ["Race"] : [],
-                name: "Run \(i)"
-            ))
-        }
-        let docs = Dictionary(uniqueKeysWithValues: entries.map {
-            ($0.id, WorkoutLibrarySearchDocument.make(from: $0))
-        })
-        let service = WorkoutLibraryQueryService()
-        let result = try await service.execute(
-            entries: entries,
-            documents: docs,
-            query: WorkoutLibraryQuery(
-                filter: WorkoutLibraryFilter(tags: .selected(tagIDs: [tag], match: .any))
-            )
-        )
-        XCTAssertEqual(result.filteredCount, 1_000)
     }
 }

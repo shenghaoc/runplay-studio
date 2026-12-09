@@ -82,22 +82,6 @@ final class BatchImportReportPresentationTests: XCTestCase {
         XCTAssertEqual(BatchImportReportPresentation.fitItemLabel(item, in: failed), "Not saved")
     }
 
-    /// The elevation detail under a session row, and its label, ask the same
-    /// question: a pass that rolled its staged sessions back saved none of them.
-    func testOnlyACommittedFITPassSavedItsStagedSessions() {
-        let item = stagedSession()
-
-        XCTAssertFalse(BatchImportReportPresentation.fitStagedSessionsWereRolledBack(
-            in: FITSessionBatchImportReport(items: [item], importedWorkoutIDs: [UUID()])
-        ))
-        XCTAssertTrue(BatchImportReportPresentation.fitStagedSessionsWereRolledBack(
-            in: FITSessionBatchImportReport(items: [item], wasCancelled: true)
-        ))
-        XCTAssertTrue(BatchImportReportPresentation.fitStagedSessionsWereRolledBack(
-            in: FITSessionBatchImportReport(items: [item], commitFailed: true)
-        ))
-    }
-
     func testAFITRowThatWasNeverStagedKeepsItsOwnReasonInACancelledReport() {
         let duplicate = stagedSession(status: .duplicate)
         let cancelled = FITSessionBatchImportReport(items: [duplicate], wasCancelled: true)

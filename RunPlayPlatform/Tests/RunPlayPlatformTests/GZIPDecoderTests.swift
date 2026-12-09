@@ -45,10 +45,10 @@ final class GZIPDecoderTests: XCTestCase {
     }
 
     func testInvalidMagic() {
-        let data = Data([0x00, 0x00, 0x00])
+        // 18 bytes pass the minimum-length guard, so the magic check decides.
+        let data = Data(repeating: 0x00, count: 18)
         XCTAssertThrowsError(try GZIPDecoder().decode(data)) { error in
-            let e = error as? GZIPDecoderError
-            XCTAssertTrue(e == .invalidMagic || e == .truncatedHeader)
+            XCTAssertEqual(error as? GZIPDecoderError, .invalidMagic)
         }
     }
 

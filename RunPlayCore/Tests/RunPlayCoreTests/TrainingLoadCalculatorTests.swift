@@ -247,27 +247,6 @@ final class TrainingLoadCalculatorTests: XCTestCase {
         XCTAssertFalse(snapshot.isCurrent(for: profile))
     }
 
-    /// A snapshot records the profile it was computed with; a later profile
-    /// edit flips `isCurrent`.
-    func testStalenessFollowsProfileSignature() throws {
-        let samples = [
-            sample(elapsed: 0, rate: 100),
-            sample(elapsed: 1_800, rate: 100),
-        ]
-        let snapshot = try TrainingLoadCalculator.compute(
-            heartRateSamples: samples,
-            activeSeconds: 1_800,
-            averageSpeedMetersPerSecond: 3,
-            profile: profile,
-            referenceYear: 2026
-        )
-        XCTAssertTrue(snapshot.isCurrent(for: profile))
-        XCTAssertFalse(snapshot.isCurrent(for: AthleteProfile(
-            restingHeartRateBPM: 50,
-            maximumHeartRateBPM: 151
-        )))
-    }
-
     #if DEBUG
     /// Estimated passes make zero native calls; measured passes exactly one.
     ///

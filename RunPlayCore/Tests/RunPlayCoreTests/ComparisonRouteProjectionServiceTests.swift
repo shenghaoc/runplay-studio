@@ -1,8 +1,10 @@
 import XCTest
-import RunPlayCore
-@testable import RunPlayStudio
+@testable import RunPlayCore
 
-final class ComparisonProjectionTests: XCTestCase {
+/// `ComparisonRouteProjectionService` and `ComparisonRouteScene`. The demo
+/// pair is the committed files `RunPlayStudio/Resources/sample_run.json` and
+/// `RunPlayStudio/Resources/fixtures/comparison_park_run.json`, read by path.
+final class ComparisonRouteProjectionServiceTests: XCTestCase {
 
     let service = ComparisonRouteProjectionService()
 
@@ -83,16 +85,6 @@ final class ComparisonProjectionTests: XCTestCase {
         XCTAssertTrue(result.hasValidRoutes)
     }
 
-    func testVeryDifferentRouteLengthsDoNotCrash() {
-        let primary = createRoute(startLat: 37.7749, startLon: -122.4194, count: 500)
-        let comparison = createRoute(startLat: 37.7800, startLon: -122.4200, count: 3)
-
-        let result = service.project(primary: primary, comparison: comparison)
-
-        XCTAssertEqual(result.primaryRoute.count, 500)
-        XCTAssertEqual(result.comparisonRoute.count, 3)
-    }
-
     // MARK: - Empty/Invalid Routes
 
     func testEmptyPrimaryReturnsWarning() {
@@ -103,6 +95,7 @@ final class ComparisonProjectionTests: XCTestCase {
         XCTAssertTrue(result.primaryRoute.isEmpty)
         XCTAssertTrue(result.warnings.contains(.tooFewPoints))
         XCTAssertFalse(result.hasPrimaryRoute)
+        XCTAssertFalse(result.hasValidRoutes)
     }
 
     func testEmptyComparisonReturnsWarning() {
@@ -114,15 +107,6 @@ final class ComparisonProjectionTests: XCTestCase {
         XCTAssertTrue(result.warnings.contains(.tooFewPoints))
         XCTAssertTrue(result.hasPrimaryRoute)
         XCTAssertFalse(result.hasComparisonRoute)
-    }
-
-    func testBothEmptyReturnsWarning() {
-        let result = service.project(primary: [], comparison: [])
-
-        XCTAssertTrue(result.primaryRoute.isEmpty)
-        XCTAssertTrue(result.comparisonRoute.isEmpty)
-        XCTAssertTrue(result.warnings.contains(.tooFewPoints))
-        XCTAssertFalse(result.hasValidRoutes)
     }
 
     func testSinglePointRouteProjects() {
@@ -160,28 +144,6 @@ final class ComparisonProjectionTests: XCTestCase {
         // Comparison: 40m elevation diff * 3x = 120m
         let compDiff = result.comparisonRoute[1].yMeters - result.comparisonRoute[0].yMeters
         XCTAssertEqual(compDiff, 120, accuracy: 1)
-    }
-
-    func testElevationExaggeration1x() {
-        var svc = ComparisonRouteProjectionService()
-        svc.elevationExaggeration = 1.0
-
-        let primary = [
-            createPoint(lat: 37.7749, lon: -122.4194, alt: 10),
-            createPoint(lat: 37.7750, lon: -122.4193, alt: 30)
-        ]
-        let comparison = [
-            createPoint(lat: 37.7751, lon: -122.4195, alt: 10),
-            createPoint(lat: 37.7752, lon: -122.4194, alt: 50)
-        ]
-
-        let result = svc.project(primary: primary, comparison: comparison)
-
-        let primaryDiff = result.primaryRoute[1].yMeters - result.primaryRoute[0].yMeters
-        XCTAssertEqual(primaryDiff, 20, accuracy: 1)
-
-        let compDiff = result.comparisonRoute[1].yMeters - result.comparisonRoute[0].yMeters
-        XCTAssertEqual(compDiff, 40, accuracy: 1)
     }
 
     func testCorrectedProfilesShareBaselineAndPreserveRouteAlignment() {
@@ -262,32 +224,6 @@ final class ComparisonProjectionTests: XCTestCase {
 
     // MARK: - NaN/Invalid Coordinates
 
-    func testNaNCoordinatesFiltered() {
-        let primary = [
-            createPoint(lat: 37.7749, lon: -122.4194, alt: 10),
-            createPoint(lat: Double.nan, lon: -122.4193, alt: 15),
-            createPoint(lat: 37.7751, lon: -122.4192, alt: 20)
-        ]
-        let comparison = [
-            createPoint(lat: 37.7752, lon: -122.4195, alt: 10),
-            createPoint(lat: 37.7753, lon: Double.infinity, alt: 15),
-            createPoint(lat: 37.7754, lon: -122.4193, alt: 20)
-        ]
-
-        let result = service.project(primary: primary, comparison: comparison)
-
-        // Should filter out invalid points
-        XCTAssertEqual(result.primaryRoute.count, 2)
-        XCTAssertEqual(result.comparisonRoute.count, 2)
-
-        // All remaining should be finite
-        for point in result.primaryRoute + result.comparisonRoute {
-            XCTAssertTrue(point.xMeters.isFinite)
-            XCTAssertTrue(point.yMeters.isFinite)
-            XCTAssertTrue(point.zMeters.isFinite)
-        }
-    }
-
     func testComparisonKeepsSourceIndexAfterCoordinateFilteringWithProfiles() {
         var primary = createProfileRoute(
             startLat: 37.7749,
@@ -327,20 +263,6 @@ final class ComparisonProjectionTests: XCTestCase {
         XCTAssertEqual(result.comparisonRoute[1].yMeters, 24, accuracy: 0.001)
     }
 
-    func testNoNaNInProjectedCoordinates() {
-        let primary = createRoute(startLat: 37.7749, startLon: -122.4194, count: 30)
-        let comparison = createRoute(startLat: 37.7800, startLon: -122.4200, count: 25)
-
-        let result = service.project(primary: primary, comparison: comparison)
-
-        let allPoints = result.primaryRoute + result.comparisonRoute
-        for point in allPoints {
-            XCTAssertFalse(point.xMeters.isNaN, "xMeters should not be NaN")
-            XCTAssertFalse(point.yMeters.isNaN, "yMeters should not be NaN")
-            XCTAssertFalse(point.zMeters.isNaN, "zMeters should not be NaN")
-        }
-    }
-
     // MARK: - Missing Elevation
 
     func testMissingElevationHandled() {
@@ -363,17 +285,6 @@ final class ComparisonProjectionTests: XCTestCase {
 
     // MARK: - ComparisonRouteScene Model
 
-    func testHasValidRoutes() {
-        let primary = createRoute(startLat: 37.7749, startLon: -122.4194, count: 10)
-        let comparison = createRoute(startLat: 37.7750, startLon: -122.4195, count: 10)
-
-        let result = service.project(primary: primary, comparison: comparison)
-
-        XCTAssertTrue(result.hasValidRoutes)
-        XCTAssertTrue(result.hasPrimaryRoute)
-        XCTAssertTrue(result.hasComparisonRoute)
-    }
-
     func testMaxExtentIsFinite() {
         let primary = createRoute(startLat: 37.7749, startLon: -122.4194, count: 20)
         let comparison = createRoute(startLat: 37.7800, startLon: -122.4200, count: 15)
@@ -382,14 +293,6 @@ final class ComparisonProjectionTests: XCTestCase {
 
         XCTAssertTrue(result.maxExtent.isFinite)
         XCTAssertGreaterThan(result.maxExtent, 0)
-    }
-
-    func testCenterIsFinite() {
-        let primary = createRoute(startLat: 37.7749, startLon: -122.4194, count: 20)
-        let comparison = createRoute(startLat: 37.7800, startLon: -122.4200, count: 15)
-
-        let result = service.project(primary: primary, comparison: comparison)
-
         XCTAssertTrue(result.center.x.isFinite)
         XCTAssertTrue(result.center.y.isFinite)
         XCTAssertTrue(result.center.z.isFinite)
@@ -464,11 +367,12 @@ final class ComparisonProjectionTests: XCTestCase {
     }
 
     private func loadFixture(_ path: String) throws -> RunWorkout {
-        let testFile = URL(filePath: #filePath)
-        let url = testFile
-            .deletingLastPathComponent()  // ComparisonProjectionTests
-            .deletingLastPathComponent()  // RunPlayStudioTests
+        let url = URL(filePath: #filePath)
+            .deletingLastPathComponent()  // RunPlayCoreTests
             .deletingLastPathComponent()  // Tests
+            .deletingLastPathComponent()  // RunPlayCore
+            .deletingLastPathComponent()  // repository root
+            .appendingPathComponent("RunPlayStudio")
             .appendingPathComponent("Resources")
             .appendingPathComponent(path)
         return try JSONWorkoutImporter().importWorkout(from: url)

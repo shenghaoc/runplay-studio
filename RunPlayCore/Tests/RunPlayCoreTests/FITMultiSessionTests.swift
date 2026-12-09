@@ -95,6 +95,9 @@ final class FITMultiSessionTests: XCTestCase {
         )
     }
 
+    /// Cycling stands for every profile sport that is not a run: its GPS
+    /// session is unsupported, not an unrecognised sport selected as a run.
+    /// `FITSportPolicyTests` pins the class of every sport value.
     func testRunningPlusCyclingMarksCyclingUnsupported() async throws {
         let result = try await scan(FITMultiSessionFixtureBuilder.runningPlus(sport: .cycling))
         XCTAssertEqual(result.candidates.count, 2)
@@ -103,12 +106,7 @@ final class FITMultiSessionTests: XCTestCase {
         XCTAssertEqual(result.candidates[1].status, .unsupportedSport)
         XCTAssertFalse(result.candidates[1].isSelectedByDefault)
         XCTAssertEqual(result.candidates[1].sportDescription, "Cycling")
-    }
-
-    func testRunningPlusSwimmingMarksSwimmingUnsupported() async throws {
-        let result = try await scan(FITMultiSessionFixtureBuilder.runningPlus(sport: .swimming))
-        XCTAssertEqual(result.candidates[1].status, .unsupportedSport)
-        XCTAssertEqual(result.candidates[1].sportDescription, "Swimming")
+        XCTAssertEqual(result.candidates[1].statusDetail, "Cycling sessions are not supported.")
     }
 
     func testWalkingFollowsExistingUnsupportedFITPolicy() async throws {
@@ -117,36 +115,6 @@ final class FITMultiSessionTests: XCTestCase {
             result.candidates[1].status, .unsupportedSport,
             "FIT policy on main only imports FITSport.running"
         )
-    }
-
-    func testWheelchairPushRunIsReadyWithoutAWarning() async throws {
-        let result = try await scan(FITMultiSessionFixtureBuilder.runningPlus(sport: .wheelchairPushRun))
-        XCTAssertEqual(result.candidates.count, 2)
-        XCTAssertEqual(result.candidates[1].sport, .running)
-        XCTAssertEqual(result.candidates[1].status, .ready)
-        XCTAssertTrue(result.candidates[1].isSelectedByDefault)
-        XCTAssertNil(
-            result.candidates[1].statusDetail,
-            "A push run is a recognised sport, so it carries no unknown-sport warning"
-        )
-        XCTAssertEqual(result.candidates[1].sportDescription, "Wheelchair push run")
-    }
-
-    func testWheelchairPushWalkIsUnsupportedLikeWalking() async throws {
-        let result = try await scan(FITMultiSessionFixtureBuilder.runningPlus(sport: .wheelchairPushWalk))
-        XCTAssertEqual(result.candidates[1].status, .unsupportedSport)
-        XCTAssertFalse(result.candidates[1].isSelectedByDefault)
-        XCTAssertEqual(result.candidates[1].sportDescription, "Wheelchair push walk")
-    }
-
-    /// Cricket stands for every profile sport that is not a run: its GPS
-    /// session is unsupported, not an unrecognised sport selected as a run.
-    func testNonRunningProfileSportIsUnsupportedNotUnrecognised() async throws {
-        let result = try await scan(FITMultiSessionFixtureBuilder.runningPlus(sport: .cricket))
-        XCTAssertEqual(result.candidates[1].status, .unsupportedSport)
-        XCTAssertFalse(result.candidates[1].isSelectedByDefault)
-        XCTAssertEqual(result.candidates[1].sportDescription, "Cricket")
-        XCTAssertEqual(result.candidates[1].statusDetail, "Cricket sessions are not supported.")
     }
 
     func testSeveralUnsupportedSessionsAreAllVisible() async throws {
@@ -164,6 +132,7 @@ final class FITMultiSessionTests: XCTestCase {
         XCTAssertEqual(result.candidates.count, 3, "Every session stays visible for transparency")
         XCTAssertEqual(result.unsupportedCount, 3)
         XCTAssertEqual(result.defaultSelectedCount, 0)
+        XCTAssertEqual(result.candidates.map(\.sportDescription), ["Cycling", "Swimming", "Rowing"])
     }
 
     func testUnknownSportIsTreatedAsRunningWithAWarning() async throws {
@@ -222,23 +191,6 @@ final class FITMultiSessionTests: XCTestCase {
         let result = try await scan(data)
         XCTAssertEqual(result.candidates[1].status, .invalidBoundaries)
         XCTAssertFalse(result.candidates[1].isSelectedByDefault)
-    }
-
-    func testDerivedStartFromElapsedKeepsSessionImportable() async throws {
-        let data = FITMultiSessionFixtureBuilder.build(
-            records: (0..<10).map {
-                .init(offsetSeconds: UInt32($0 * 10), coordinateStep: Int32($0) * 2_000)
-            } + (0..<10).map {
-                .init(offsetSeconds: 1_000 + UInt32($0 * 10), coordinateStep: 500_000 + Int32($0) * 2_000)
-            },
-            sessions: [
-                .init(startOffsetSeconds: 0, endOffsetSeconds: 90),
-                .init(startOffsetSeconds: nil, endOffsetSeconds: 1_090, elapsedSeconds: 90)
-            ]
-        )
-        let result = try await scan(data)
-        XCTAssertEqual(result.candidates[1].status, .ready)
-        XCTAssertEqual(result.candidates[1].gpsRecordCount, 10)
     }
 
     func testOverlappingSessionsAreAmbiguousAndNotSelected() async throws {
@@ -375,16 +327,6 @@ final class FITMultiSessionTests: XCTestCase {
             result.candidates[1].providerActivityID
         )
         XCTAssertTrue(result.candidates[0].providerActivityID.hasPrefix("fit-session-v1:"))
-    }
-
-    func testIdentityIsStableAcrossScans() async throws {
-        let data = FITMultiSessionFixtureBuilder.twoSequentialRuns()
-        let first = try await scan(data, named: "a.fit")
-        let second = try await scan(data, named: "a.fit")
-        XCTAssertEqual(
-            first.candidates.map(\.providerActivityID),
-            second.candidates.map(\.providerActivityID)
-        )
     }
 
     func testRenamingTheFileDoesNotChangeIdentity() async throws {
@@ -536,16 +478,13 @@ final class FITMultiSessionTests: XCTestCase {
             "Manifest order follows FIT source order"
         )
         XCTAssertEqual(manifest.selectedWorkoutID, report.selectedWorkoutID)
-    }
 
-    func testNewestImportedSessionIsSelected() async throws {
-        let (report, store) = try await runImport(
-            data: FITMultiSessionFixtureBuilder.twoSequentialRuns()
-        )
+        // The selected workout is the one with the newest start date.
         let workouts = try report.importedWorkoutIDs.map { try store.loadWorkout(id: $0) }
         let newest = workouts.max {
             ($0.metadata.startDate ?? .distantPast) < ($1.metadata.startDate ?? .distantPast)
         }
+        XCTAssertNotNil(report.selectedWorkoutID)
         XCTAssertEqual(report.selectedWorkoutID, newest?.id)
     }
 

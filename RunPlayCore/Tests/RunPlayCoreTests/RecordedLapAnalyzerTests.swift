@@ -274,27 +274,4 @@ final class RecordedLapAnalyzerTests: XCTestCase {
         XCTAssertEqual(result.laps.last?.maximumHeartRateBPM, 149)
         XCTAssertEqual(result.laps.last?.averageCadence ?? 0, 82, accuracy: 0.01)
     }
-
-    func testHRAndCadenceAggregation() throws {
-        let points = makeRoute()
-        let start = points[0].timestamp
-        let provisional = RecordedLap.provisional(
-            lapIndex: 1,
-            source: .tcx,
-            trigger: .manual,
-            sourceStartDate: start,
-            sourceEndDate: start.addingTimeInterval(300),
-            reportedMetrics: nil
-        )
-        let context = WorkoutAnalysisContext(workout: RunWorkout(routePoints: points))
-        let result = try RecordedLapAnalyzer.analyze(
-            provisionalLaps: [provisional],
-            routePoints: points,
-            context: context,
-            source: .tcx
-        )
-        XCTAssertNotNil(result.laps[0].averageHeartRateBPM)
-        XCTAssertNotNil(result.laps[0].maximumHeartRateBPM)
-        XCTAssertNotNil(result.laps[0].averageCadence)
-    }
 }

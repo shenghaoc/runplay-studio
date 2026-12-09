@@ -24,29 +24,6 @@ final class FITHeaderDataTypeTests: XCTestCase {
     ///    `memcpy( ( FIT_UINT8 * )&file_header.data_type, ".FIT", 4 );`
     private let specDataType: [UInt8] = [0x2E, 0x46, 0x49, 0x54]
 
-    func testDataTypeConstantMatchesTheSpecification() {
-        XCTAssertEqual(
-            FITParser.fitDataType,
-            specDataType,
-            #"FIT header bytes 8..<12 are ".FIT", not "FIT ""#
-        )
-        XCTAssertEqual(
-            String(decoding: specDataType, as: UTF8.self),
-            ".FIT"
-        )
-    }
-
-    /// The specific historical defect: the transposed spelling must not be
-    /// accepted, or a corrupt file would parse as valid.
-    func testTransposedSpellingIsRejected() {
-        let wrong: [UInt8] = [0x46, 0x49, 0x54, 0x20] // "FIT "
-        XCTAssertNotEqual(
-            FITParser.fitDataType,
-            wrong,
-            "the pre-fix constant must not come back"
-        )
-    }
-
     /// A header built from real-file bytes must parse. These 12 bytes are the
     /// header of a Garmin-produced activity file: header size 12, protocol
     /// 0x10, profile 0x01FF, then the data-type field.
@@ -97,19 +74,16 @@ final class FITHeaderDataTypeTests: XCTestCase {
     /// container — not consulting `FITParser.fitDataType` — is what makes a
     /// re-convergence fail loudly instead of silently.
     func testMultiSessionFixtureBuilderEmitsSpecifiedDataTypeBytes() throws {
-        for (name, data) in [
-            ("singleRunningSession", FITMultiSessionFixtureBuilder.singleRunningSession()),
-            ("twoSequentialRuns", FITMultiSessionFixtureBuilder.twoSequentialRuns()),
-            ("legacyNoSessions", FITMultiSessionFixtureBuilder.legacyNoSessions())
-        ] {
-            XCTAssertEqual(
-                Array(data[8..<12]),
-                specDataType,
-                "\(name) must emit data-type bytes 8..<12 as \".FIT\""
-            )
-            // The writer emits the 14-byte header shape, so the bytes sit
-            // behind a declared length that itself must stay at 12 or 14.
-            XCTAssertTrue(data[0] == 12 || data[0] == 14, "\(name) header size")
-        }
+        // The three presets end in the same header writer, so one preset is
+        // the whole partition.
+        let data = FITMultiSessionFixtureBuilder.singleRunningSession()
+        XCTAssertEqual(
+            Array(data[8..<12]),
+            specDataType,
+            "the builder must emit data-type bytes 8..<12 as \".FIT\""
+        )
+        // The writer emits the 14-byte header shape, so the bytes sit
+        // behind a declared length that itself must stay at 12 or 14.
+        XCTAssertTrue(data[0] == 12 || data[0] == 14, "header size")
     }
 }

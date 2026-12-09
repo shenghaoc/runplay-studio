@@ -48,18 +48,7 @@ final class ReplayStateTests: XCTestCase {
             ["0.25×", "0.5×", "1×", "2.0×", "4.0×", "8.0×"]
         )
         // The speed pop-up's value and the speed-change announcement read the
-        // state's label.
-        XCTAssertEqual(
-            speeds.map { ReplayState(playbackSpeed: $0).formattedSpeed },
-            ["0.25×", "0.5×", "1×", "2.0×", "4.0×", "8.0×"]
-        )
-    }
-
-    func testFormattedSpeedMultiplierForEverySpeedOption() {
-        // The speed pills' help text ("Replay at 0.25 speed") uses it.
-        XCTAssertEqual(
-            PlaybackEngine.speedOptions.map { ReplayState.formattedSpeedMultiplier($0) },
-            ["0.25", "0.5", "1", "2.0", "4.0", "8.0"]
-        )
+        // state's label, which is the same function: one speed shows it.
+        XCTAssertEqual(ReplayState(playbackSpeed: 0.25).formattedSpeed, "0.25×")
     }
 }

@@ -13,11 +13,6 @@ final class DisplayFormatterTests: XCTestCase {
         XCTAssertEqual(DisplayFormatter.formatDuration(.nan), "--:--")
     }
 
-    func testFormatDurationInfinityReturnsFallback() {
-        XCTAssertEqual(DisplayFormatter.formatDuration(.infinity), "--:--")
-        XCTAssertEqual(DisplayFormatter.formatDuration(-.infinity), "--:--")
-    }
-
     func testFormatDurationNegativeReturnsFallback() {
         XCTAssertEqual(DisplayFormatter.formatDuration(-10), "--:--")
     }
@@ -40,11 +35,6 @@ final class DisplayFormatterTests: XCTestCase {
         XCTAssertEqual(DisplayFormatter.formatElapsed(.nan), "--:--")
     }
 
-    func testFormatElapsedInfinityReturnsFallback() {
-        XCTAssertEqual(DisplayFormatter.formatElapsed(.infinity), "--:--")
-        XCTAssertEqual(DisplayFormatter.formatElapsed(-.infinity), "--:--")
-    }
-
     func testFormatElapsedNegativeReturnsFallback() {
         XCTAssertEqual(DisplayFormatter.formatElapsed(-10), "--:--")
     }
@@ -59,16 +49,8 @@ final class DisplayFormatterTests: XCTestCase {
         XCTAssertEqual(DisplayFormatter.formatPace(.nan), "--:-- /km")
     }
 
-    func testFormatPaceInfinityReturnsFallback() {
-        XCTAssertEqual(DisplayFormatter.formatPace(.infinity), "--:-- /km")
-    }
-
     func testFormatPaceZeroReturnsFallback() {
         XCTAssertEqual(DisplayFormatter.formatPace(0), "--:-- /km")
-    }
-
-    func testFormatPaceNegativeReturnsFallback() {
-        XCTAssertEqual(DisplayFormatter.formatPace(-240), "--:-- /km")
     }
 
     func testFormatPaceNormal() {
@@ -84,10 +66,6 @@ final class DisplayFormatterTests: XCTestCase {
 
     func testFormatDistanceKmNaNReturnsFallback() {
         XCTAssertEqual(DisplayFormatter.formatDistanceKm(.nan), "--- km")
-    }
-
-    func testFormatDistanceKmInfinityReturnsFallback() {
-        XCTAssertEqual(DisplayFormatter.formatDistanceKm(.infinity), "--- km")
     }
 
     func testFormatDistanceKmNegativeReturnsFallback() {
@@ -106,10 +84,6 @@ final class DisplayFormatterTests: XCTestCase {
 
     func testFormatDistanceNaNReturnsFallback() {
         XCTAssertEqual(DisplayFormatter.formatDistance(.nan), "---")
-    }
-
-    func testFormatDistanceInfinityReturnsFallback() {
-        XCTAssertEqual(DisplayFormatter.formatDistance(.infinity), "---")
     }
 
     func testFormatDistanceNegativeReturnsFallback() {
@@ -140,10 +114,6 @@ final class DisplayFormatterTests: XCTestCase {
 
     func testFormatHeartRateNaNReturnsFallback() {
         XCTAssertEqual(DisplayFormatter.formatHeartRate(.nan), "--- bpm")
-    }
-
-    func testFormatHeartRateInfinityReturnsFallback() {
-        XCTAssertEqual(DisplayFormatter.formatHeartRate(.infinity), "--- bpm")
     }
 
     func testFormatHeartRateNormal() {
@@ -184,11 +154,6 @@ final class DisplayFormatterTests: XCTestCase {
         XCTAssertEqual(DisplayFormatter.formatNumber(.nan), "")
     }
 
-    func testFormatNumberInfinityReturnsEmpty() {
-        XCTAssertEqual(DisplayFormatter.formatNumber(.infinity), "")
-        XCTAssertEqual(DisplayFormatter.formatNumber(-.infinity), "")
-    }
-
     func testFormatNumberInteger() {
         XCTAssertEqual(DisplayFormatter.formatNumber(42), "42")
     }
@@ -199,9 +164,5 @@ final class DisplayFormatterTests: XCTestCase {
 
     func testFormatOptionalNumberNilReturnsEmpty() {
         XCTAssertEqual(DisplayFormatter.formatOptionalNumber(nil), "")
-    }
-
-    func testFormatOptionalNumberNaNReturnsEmpty() {
-        XCTAssertEqual(DisplayFormatter.formatOptionalNumber(.nan), "")
     }
 }

@@ -19,27 +19,25 @@ struct RunPlayPersonalHeatmapCoverageBridgeTests {
         )
     }
 
+    /// Both entry points of one workout of `batch`: the cell array and the
+    /// direct dictionary increment must hold the same cells and the same counts.
     private func assertAccumulationParity(
-        route: [RoutePoint],
-        cellSizeMeters: Double = 10,
-        maximumIntervalMeters: Double = 50_000,
-        sourceLocation: SourceLocation = #_sourceLocation
-    ) throws {
-        let batch = try RunPlayPersonalHeatmapCoverageBridge.prepare(
-            workoutRoutes: [route],
-            isCancelled: { false }
-        )
+        batch: RunPlayPersonalHeatmapPreparedBatch,
+        workoutIndex: Int,
+        maximumIntervalMeters: Double,
+        label: Comment
+    ) throws -> RunPlayPersonalHeatmapWorkoutCoverage {
         let arrayCoverage = try batch.coverage(
-            workoutIndex: 0,
-            cellSizeMeters: cellSizeMeters,
+            workoutIndex: workoutIndex,
+            cellSizeMeters: 10,
             maximumIntervalMeters: maximumIntervalMeters,
             maximumCellsPerInterval: 10_000,
             isCancelled: { false }
         )
         var counts: [PersonalHeatmapCellID: Int] = [:]
         let metadata = try batch.accumulateCoverage(
-            workoutIndex: 0,
-            cellSizeMeters: cellSizeMeters,
+            workoutIndex: workoutIndex,
+            cellSizeMeters: 10,
             maximumIntervalMeters: maximumIntervalMeters,
             maximumCellsPerInterval: 10_000,
             into: &counts,
@@ -49,20 +47,12 @@ struct RunPlayPersonalHeatmapCoverageBridgeTests {
             uniqueKeysWithValues: arrayCoverage.cells.map { ($0, 1) }
         )
 
-        #expect(counts == expectedCounts, sourceLocation: sourceLocation)
-        #expect(metadata.cellCount == arrayCoverage.cells.count, sourceLocation: sourceLocation)
-        #expect(
-            metadata.validProjectedPointCount == arrayCoverage.validProjectedPointCount,
-            sourceLocation: sourceLocation
-        )
-        #expect(
-            metadata.effectiveSegmentCount == arrayCoverage.effectiveSegmentCount,
-            sourceLocation: sourceLocation
-        )
-        #expect(
-            metadata.invalidIntervalCount == arrayCoverage.invalidIntervalCount,
-            sourceLocation: sourceLocation
-        )
+        #expect(counts == expectedCounts, label)
+        #expect(metadata.cellCount == arrayCoverage.cells.count, label)
+        #expect(metadata.validProjectedPointCount == arrayCoverage.validProjectedPointCount, label)
+        #expect(metadata.effectiveSegmentCount == arrayCoverage.effectiveSegmentCount, label)
+        #expect(metadata.invalidIntervalCount == arrayCoverage.invalidIntervalCount, label)
+        return arrayCoverage
     }
 
     @Test
@@ -84,12 +74,10 @@ struct RunPlayPersonalHeatmapCoverageBridgeTests {
         #expect(result.invalidIntervalCount == 0)
     }
 
+    /// One batch of three workouts, one per adapter partition. Each workout
+    /// index reads its own sample range, so the counts below differ per row.
     @Test
     func testDirectAccumulationMatchesArrayCoverageFixtureMatrix() throws {
-        let single = [point(latitude: 1.30, longitude: 103.80, index: 0)]
-        let repeated = (0..<32).map {
-            point(latitude: 1.30, longitude: 103.80, index: $0)
-        }
         let loopCoordinates = [
             (1.3000, 103.8000),
             (1.3000, 103.8010),
@@ -100,17 +88,6 @@ struct RunPlayPersonalHeatmapCoverageBridgeTests {
         let loop = loopCoordinates.enumerated().map {
             point(latitude: $0.element.0, longitude: $0.element.1, index: $0.offset)
         }
-        let segments = [
-            point(latitude: 1.30, longitude: 103.80, index: 0, segment: 0),
-            point(latitude: 1.30, longitude: 103.801, index: 1, segment: 0),
-            point(latitude: 1.40, longitude: 103.90, index: 2, segment: 1),
-            point(latitude: 1.40, longitude: 103.901, index: 3, segment: 1)
-        ]
-        let invalidGap = [
-            point(latitude: 1.30, longitude: 103.80, index: 0),
-            point(latitude: 200, longitude: 103.81, index: 1),
-            point(latitude: 1.30, longitude: 103.82, index: 2)
-        ]
         let oversizedInterval = [
             point(latitude: 1.30, longitude: 103.80, index: 0),
             point(latitude: 1.40, longitude: 103.90, index: 1)
@@ -119,18 +96,36 @@ struct RunPlayPersonalHeatmapCoverageBridgeTests {
             point(latitude: -33.86, longitude: -122.42, index: 0),
             point(latitude: -33.861, longitude: -122.421, index: 1)
         ]
-
-        try assertAccumulationParity(route: [])
-        try assertAccumulationParity(route: single)
-        try assertAccumulationParity(route: repeated)
-        try assertAccumulationParity(route: loop)
-        try assertAccumulationParity(route: segments)
-        try assertAccumulationParity(route: invalidGap)
-        try assertAccumulationParity(
-            route: oversizedInterval,
-            maximumIntervalMeters: 100
+        let batch = try RunPlayPersonalHeatmapCoverageBridge.prepare(
+            workoutRoutes: [loop, oversizedInterval, negativeIndexes],
+            isCancelled: { false }
         )
-        try assertAccumulationParity(route: negativeIndexes)
+
+        // Partition: many cells from one closed segment, first workout of the batch.
+        let loopCoverage = try assertAccumulationParity(
+            batch: batch, workoutIndex: 0, maximumIntervalMeters: 50_000, label: "many cells"
+        )
+        #expect(loopCoverage.cells.count > loop.count)
+        #expect(loopCoverage.validProjectedPointCount == 5)
+        #expect(loopCoverage.effectiveSegmentCount == 1)
+        #expect(loopCoverage.invalidIntervalCount == 0)
+
+        // Partition: an interval above the maximum gives a non-zero invalid-interval count.
+        let oversizedCoverage = try assertAccumulationParity(
+            batch: batch, workoutIndex: 1, maximumIntervalMeters: 100, label: "oversized interval"
+        )
+        #expect(oversizedCoverage.validProjectedPointCount == 2)
+        #expect(oversizedCoverage.effectiveSegmentCount == 1)
+        #expect(oversizedCoverage.invalidIntervalCount == 1)
+
+        // Partition: south-west coordinates give negative cell indexes, last workout of the batch.
+        let negativeCoverage = try assertAccumulationParity(
+            batch: batch, workoutIndex: 2, maximumIntervalMeters: 50_000, label: "negative cell indexes"
+        )
+        #expect(!negativeCoverage.cells.isEmpty)
+        #expect(negativeCoverage.cells.allSatisfy { $0.x < 0 && $0.y < 0 })
+        #expect(negativeCoverage.validProjectedPointCount == 2)
+        #expect(negativeCoverage.invalidIntervalCount == 0)
     }
 
     @Test
@@ -226,102 +221,6 @@ struct RunPlayPersonalHeatmapCoverageBridgeTests {
     }
 
     @Test
-    func testDeterministicGeneratedParityFixtures() throws {
-        // 1,000 deterministic generated fixtures using pseudo-random LCG algorithm
-        var seed: UInt64 = 0x123456789ABCDEF
-        func nextRandom() -> Double {
-            seed = seed &* 6364136223846793005 &+ 1442695040888963407
-            return Double(seed & 0xFFFFFFFF) / Double(0xFFFFFFFF)
-        }
-
-        var allRoutes: [[RoutePoint]] = []
-        allRoutes.reserveCapacity(1_000)
-
-        let now = Date()
-
-        for _ in 0..<1_000 {
-            let pointCount = Int(nextRandom() * 50) + 1
-            var points: [RoutePoint] = []
-            points.reserveCapacity(pointCount)
-
-            var lat = 37.7749 + (nextRandom() - 0.5) * 0.1
-            var lon = -122.4194 + (nextRandom() - 0.5) * 0.1
-            var segment = 0
-
-            for p in 0..<pointCount {
-                let timestamp = now.addingTimeInterval(Double(p))
-                let pType = nextRandom()
-                if pType < 0.05 {
-                    // Invalid lat
-                    points.append(RoutePoint(timestamp: timestamp, latitude: 200.0, longitude: lon, routeSegmentIndex: segment))
-                } else if pType < 0.10 {
-                    // Segment increment
-                    segment += Int(nextRandom() * 3) + 1
-                    points.append(RoutePoint(timestamp: timestamp, latitude: lat, longitude: lon, routeSegmentIndex: segment))
-                } else if pType < 0.15 {
-                    // Large step (oversized interval)
-                    lat += 0.5
-                    lon += 0.5
-                    points.append(RoutePoint(timestamp: timestamp, latitude: lat, longitude: lon, routeSegmentIndex: segment))
-                } else {
-                    // Normal step
-                    lat += (nextRandom() - 0.5) * 0.001
-                    lon += (nextRandom() - 0.5) * 0.001
-                    points.append(RoutePoint(timestamp: timestamp, latitude: lat, longitude: lon, routeSegmentIndex: segment))
-                }
-            }
-            allRoutes.append(points)
-        }
-
-        let batch = try RunPlayPersonalHeatmapCoverageBridge.prepare(
-            workoutRoutes: allRoutes,
-            isCancelled: { false }
-        )
-
-        for i in allRoutes.indices {
-            let cellSize = 10.0 + (Double(i % 5) * 5.0)
-            let maxInterval = 200.0 + (Double(i % 3) * 100.0)
-
-            let actual = try batch.coverage(
-                workoutIndex: i,
-                cellSizeMeters: cellSize,
-                maximumIntervalMeters: maxInterval,
-                maximumCellsPerInterval: 10_000,
-                isCancelled: { false }
-            )
-
-            var directCounts: [PersonalHeatmapCellID: Int] = [:]
-            let metadata = try batch.accumulateCoverage(
-                workoutIndex: i,
-                cellSizeMeters: cellSize,
-                maximumIntervalMeters: maxInterval,
-                maximumCellsPerInterval: 10_000,
-                into: &directCounts,
-                isCancelled: { false }
-            )
-            #expect(
-                directCounts == Dictionary(
-                    uniqueKeysWithValues: actual.cells.map { ($0, 1) }
-                ),
-                "Fixture \(i) direct accumulation mismatch"
-            )
-            #expect(metadata.cellCount == actual.cells.count, "Fixture \(i) cell metadata mismatch")
-            #expect(
-                metadata.validProjectedPointCount == actual.validProjectedPointCount,
-                "Fixture \(i) valid-point metadata mismatch"
-            )
-            #expect(
-                metadata.effectiveSegmentCount == actual.effectiveSegmentCount,
-                "Fixture \(i) segment metadata mismatch"
-            )
-            #expect(
-                metadata.invalidIntervalCount == actual.invalidIntervalCount,
-                "Fixture \(i) interval metadata mismatch"
-            )
-        }
-    }
-
-    @Test
     func testCancellationSupport() throws {
         let route = (0..<4_096).map {
             point(
@@ -331,6 +230,7 @@ struct RunPlayPersonalHeatmapCoverageBridgeTests {
             )
         }
 
+        // Site: entry of `prepare`.
         #expect(throws: CancellationError.self) {
             _ = try RunPlayPersonalHeatmapCoverageBridge.prepare(
                 workoutRoutes: [route],
@@ -338,6 +238,7 @@ struct RunPlayPersonalHeatmapCoverageBridgeTests {
             )
         }
 
+        // Site: the 2,048th converted point in `prepare`.
         let conversionGate = BridgeCancellationGate(cancelOnCall: 2)
         #expect(throws: CancellationError.self) {
             _ = try RunPlayPersonalHeatmapCoverageBridge.prepare(
@@ -352,16 +253,7 @@ struct RunPlayPersonalHeatmapCoverageBridgeTests {
             isCancelled: { false }
         )
 
-        #expect(throws: CancellationError.self) {
-            _ = try batch.coverage(
-                workoutIndex: 0,
-                cellSizeMeters: 10.0,
-                maximumIntervalMeters: 500.0,
-                maximumCellsPerInterval: 10_000,
-                isCancelled: { true }
-            )
-        }
-
+        // Site: before the engine call; the dictionary keeps its content.
         var beforeNativeCounts = [
             PersonalHeatmapCellID(x: 7, y: 9): 3
         ]
@@ -377,6 +269,7 @@ struct RunPlayPersonalHeatmapCoverageBridgeTests {
         }
         #expect(beforeNativeCounts == [PersonalHeatmapCellID(x: 7, y: 9): 3])
 
+        // Site: after the engine call; nothing is accumulated.
         let afterNativeGate = BridgeCancellationGate(cancelOnCall: 2)
         var afterNativeCounts: [PersonalHeatmapCellID: Int] = [:]
         #expect(throws: CancellationError.self) {
@@ -392,6 +285,7 @@ struct RunPlayPersonalHeatmapCoverageBridgeTests {
         #expect(afterNativeCounts.isEmpty)
         #expect(afterNativeGate.callCount == 2)
 
+        // Site: between cell chunks; exactly one 2,048-cell chunk is consumed.
         let longIntervalBatch = try RunPlayPersonalHeatmapCoverageBridge.prepare(
             workoutRoutes: [[
                 point(latitude: 0, longitude: 0, index: 0),

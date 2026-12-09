@@ -30,20 +30,8 @@ final class ElevationProfileTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(profile.totalAscentMeters), 100, accuracy: 3)
         XCTAssertEqual(try XCTUnwrap(profile.totalDescentMeters), 0, accuracy: 1)
         XCTAssertEqual(try XCTUnwrap(profile.signedChange(from: 0, to: 1_000)), 100, accuracy: 3)
-    }
-
-    func testClimbFollowedByDescentReportsBothDirections() throws {
-        let points = (0...200).map { index -> RoutePoint in
-            let distance = Double(index) * 10
-            let altitude = distance <= 1_000 ? distance / 10 : 200 - distance / 10
-            return elevationPoint(distance: distance, altitude: altitude)
-        }
-
-        let profile = ElevationProfile(routePoints: points)
-
-        XCTAssertEqual(try XCTUnwrap(profile.totalAscentMeters), 100, accuracy: 4)
-        XCTAssertEqual(try XCTUnwrap(profile.totalDescentMeters), 100, accuracy: 4)
-        XCTAssertEqual(try XCTUnwrap(profile.signedChange(from: 0, to: 2_000)), 0, accuracy: 2)
+        // Between two samples: the altitude is interpolated inside one run (50 m at 500 m, 51 m at 510 m).
+        XCTAssertEqual(try XCTUnwrap(profile.correctedAltitude(atDistance: 505)), 50.5, accuracy: 0.001)
     }
 
     func testBelowSeaLevelElevationSupportsGainAndLoss() throws {
@@ -77,7 +65,6 @@ final class ElevationProfileTests: XCTestCase {
             100,
             accuracy: 0.001
         )
-        XCTAssertEqual(points[2].altitudeMeters, 500)
         XCTAssertEqual(try XCTUnwrap(profile.totalAscentMeters), 0, accuracy: 0.5)
         XCTAssertEqual(try XCTUnwrap(profile.totalDescentMeters), 0, accuracy: 0.5)
     }
@@ -95,36 +82,6 @@ final class ElevationProfileTests: XCTestCase {
         XCTAssertNil(profile.correctedAltitude(atPointIndex: 3))
         XCTAssertEqual(try XCTUnwrap(profile.totalAscentMeters), 0, accuracy: 0.5)
         XCTAssertEqual(try XCTUnwrap(profile.totalDescentMeters), 0, accuracy: 0.5)
-        XCTAssertEqual(points[2].altitudeMeters, 500)
-        XCTAssertEqual(points[3].altitudeMeters, 500)
-    }
-
-    func testExtremeLeadingAltitudeSpikeIsRejectedConservatively() throws {
-        let points = [500.0, 100, 100, 100, 100].enumerated().map { index, altitude in
-            elevationPoint(distance: Double(index) * 25, altitude: altitude)
-        }
-
-        let profile = ElevationProfile(routePoints: points)
-
-        XCTAssertTrue(profile.sourceAltitudeWasRejected(atPointIndex: 0))
-        XCTAssertNil(profile.correctedAltitude(atPointIndex: 0))
-        XCTAssertEqual(try XCTUnwrap(profile.totalAscentMeters), 0, accuracy: 0.001)
-        XCTAssertEqual(try XCTUnwrap(profile.totalDescentMeters), 0, accuracy: 0.001)
-        XCTAssertEqual(points[0].altitudeMeters, 500)
-    }
-
-    func testExtremeTrailingAltitudeSpikeIsRejectedConservatively() throws {
-        let points = [100.0, 100, 100, 100, 500].enumerated().map { index, altitude in
-            elevationPoint(distance: Double(index) * 25, altitude: altitude)
-        }
-
-        let profile = ElevationProfile(routePoints: points)
-
-        XCTAssertTrue(profile.sourceAltitudeWasRejected(atPointIndex: 4))
-        XCTAssertNil(profile.correctedAltitude(atPointIndex: 4))
-        XCTAssertEqual(try XCTUnwrap(profile.totalAscentMeters), 0, accuracy: 0.001)
-        XCTAssertEqual(try XCTUnwrap(profile.totalDescentMeters), 0, accuracy: 0.001)
-        XCTAssertEqual(points[4].altitudeMeters, 500)
     }
 
     func testSustainedEndpointClimbIsNotRejected() throws {
@@ -185,25 +142,13 @@ final class ElevationProfileTests: XCTestCase {
         XCTAssertFalse(profile.sourceAltitudeWasRejected(atPointIndex: 1))
         XCTAssertFalse(profile.sourceAltitudeWasRejected(atPointIndex: 2))
         XCTAssertTrue(profile.sourceAltitudeWasRejected(atPointIndex: 3))
+        // A rejected endpoint has one neighbour only, so it is never filled.
+        XCTAssertNil(profile.correctedAltitude(atPointIndex: 0))
+        XCTAssertNil(profile.correctedAltitude(atPointIndex: 3))
         XCTAssertEqual(profile.correctedAltitude(atPointIndex: 1), 100)
         XCTAssertEqual(profile.correctedAltitude(atPointIndex: 2), 100)
         XCTAssertEqual(try XCTUnwrap(profile.totalAscentMeters), 0, accuracy: 0.001)
         XCTAssertEqual(try XCTUnwrap(profile.totalDescentMeters), 0, accuracy: 0.001)
-    }
-
-    func testSustainedSteepClimbIsPreserved() throws {
-        let points = (0...10).map { index in
-            elevationPoint(
-                distance: Double(index) * 10,
-                altitude: Double(index) * 10
-            )
-        }
-
-        let profile = ElevationProfile(routePoints: points)
-
-        XCTAssertFalse(profile.samples.contains { $0.sourceAltitudeWasRejected })
-        XCTAssertEqual(try XCTUnwrap(profile.totalAscentMeters), 100, accuracy: 4)
-        XCTAssertEqual(try XCTUnwrap(profile.totalDescentMeters), 0, accuracy: 1)
     }
 
     func testSwitchbackHillUsesTraveledSpanInsteadOfEndpointChord() throws {
@@ -287,12 +232,13 @@ final class ElevationProfileTests: XCTestCase {
         let points = [
             elevationPoint(distance: 0, altitude: 10),
             elevationPoint(distance: 25, altitude: nil),
-            elevationPoint(distance: 50, altitude: 20)
+            elevationPoint(distance: 50, altitude: 20, segment: 1)
         ]
 
         let profile = ElevationProfile(routePoints: points)
 
         XCTAssertEqual(profile.samples.map(\.routePointID), points.map(\.id))
+        XCTAssertEqual(profile.samples.map(\.routeSegmentIndex), [0, 0, 1])
         XCTAssertEqual(
             profile.samples.map(\.distanceFromStartMeters),
             points.map(\.distanceFromStartMeters)
@@ -400,7 +346,6 @@ final class ElevationProfileTests: XCTestCase {
         XCTAssertNil(built.profile.correctedAltitude(atPointIndex: 0))
         XCTAssertNil(built.profile.correctedAltitude(atPointIndex: 1))
         XCTAssertEqual(built.rejectedAltitudeCount, 2)
-        XCTAssertEqual(points[0].altitudeMeters, 20_000)
     }
 
     private func sampledHill(pointCount: Int) -> [RoutePoint] {

@@ -21,6 +21,23 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
         }
     }
 
+    private final class CallCounter: @unchecked Sendable {
+        private let lock = NSLock()
+        private var count = 0
+
+        var value: Int {
+            lock.lock()
+            defer { lock.unlock() }
+            return count
+        }
+
+        func increment() {
+            lock.lock()
+            defer { lock.unlock() }
+            count += 1
+        }
+    }
+
     private func makeWorkout(
         id: UUID = UUID(),
         name: String,
@@ -52,26 +69,6 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
         XCTAssertTrue(vm.entries.first?.isFavorite == true)
         XCTAssertEqual(vm.loadState, .ready)
         XCTAssertEqual(Set(vm.resultIDs), [a.id, b.id])
-    }
-
-    func testSearchUpdateFiltersResults() async {
-        let vm = WorkoutLibraryViewModel(announcementPolicy: .silent())
-        let a = makeWorkout(name: "Morning Park")
-        let b = makeWorkout(name: "Track")
-        vm.replaceLibrary(workouts: [a, b], favoriteIDs: [])
-
-        for _ in 0..<50 {
-            if vm.loadState == .ready { break }
-            try? await Task.sleep(nanoseconds: 10_000_000)
-        }
-
-        vm.searchText = "park"
-        for _ in 0..<50 {
-            if vm.filteredCount == 1 { break }
-            try? await Task.sleep(nanoseconds: 10_000_000)
-        }
-
-        XCTAssertEqual(vm.resultIDs, [a.id])
     }
 
     func testEmptySearchState() async {
@@ -174,34 +171,6 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
         XCTAssertEqual(vm.searchText, "edited-manual")
     }
 
-    func testSavedCollectionPreservesOneSidedCustomDateBounds() async {
-        let vm = WorkoutLibraryViewModel(announcementPolicy: .silent())
-        let workout = makeWorkout(name: "Recent")
-        let start = Date(timeIntervalSince1970: 1_650_000_000)
-        let collection = WorkoutSmartCollection(
-            name: "Since 2022",
-            query: WorkoutLibrarySavedQuery(
-                filter: WorkoutLibraryFilter(
-                    date: .custom(start: start, end: nil)
-                )
-            )
-        )
-
-        vm.replaceLibrary(
-            workouts: [workout],
-            favoriteIDs: [],
-            organization: WorkoutLibraryOrganizationSnapshot(
-                smartCollections: [collection]
-            )
-        )
-        vm.openSmartCollection(id: collection.id)
-
-        XCTAssertEqual(
-            vm.currentSavedQuery().filter.date,
-            .custom(start: start, end: nil)
-        )
-    }
-
     func testRenameWhileModifiedKeepsWorkingQueryAndModifiedFlag() async {
         let vm = WorkoutLibraryViewModel(announcementPolicy: .silent())
         let a = makeWorkout(name: "Race Day")
@@ -255,8 +224,18 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
         XCTAssertEqual(vm.sourceFilter, .fit)
     }
 
-    func testBulkTagChangeTriggersSingleReadyState() async {
-        let vm = WorkoutLibraryViewModel(announcementPolicy: .silent())
+    func testBulkTagChangeUpdatesEveryEntryWithASingleQuery() async {
+        let queries = CallCounter()
+        let service = ControllableQueryService { entries, _, query in
+            queries.increment()
+            return WorkoutLibraryQueryResult(
+                matchingIDs: entries.map(\.id),
+                totalCount: entries.count,
+                filteredCount: entries.count,
+                query: query
+            )
+        }
+        let vm = WorkoutLibraryViewModel(queryService: service, announcementPolicy: .silent())
         let a = makeWorkout(name: "A")
         let b = makeWorkout(name: "B")
         let tag = WorkoutTag(name: "Easy", color: .green)
@@ -265,21 +244,29 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
             favoriteIDs: [],
             organization: WorkoutLibraryOrganizationSnapshot(tags: [tag])
         )
-        for _ in 0..<50 {
+        for _ in 0..<200 {
             if vm.loadState == .ready { break }
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
+        XCTAssertEqual(vm.loadState, .ready)
+        let queriesBeforeChange = queries.value
 
         vm.applyBulkWorkoutTagChange(changes: [
             a.id: [tag.id],
             b.id: [tag.id],
         ])
-        for _ in 0..<50 {
-            if vm.entry(for: a.id)?.tagIDs.contains(tag.id) == true { break }
-            try? await Task.sleep(nanoseconds: 10_000_000)
-        }
         XCTAssertEqual(vm.entry(for: a.id)?.tagNames, ["Easy"])
         XCTAssertEqual(vm.entry(for: b.id)?.tagNames, ["Easy"])
+
+        // One query for the whole change, not one for each workout.
+        for _ in 0..<200 {
+            if queries.value > queriesBeforeChange { break }
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+        // Let a second query start, if one was scheduled.
+        try? await Task.sleep(nanoseconds: 50_000_000)
+        XCTAssertEqual(queries.value, queriesBeforeChange + 1)
+        XCTAssertEqual(vm.loadState, .ready)
     }
 
     func testTableSelectionIsSetAndRepairedOnFilter() async {
@@ -357,22 +344,13 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
             }
         }
 
-        final class Counter: @unchecked Sendable {
-            private let lock = NSLock()
-            private var value = 0
-            func increment() -> Int {
-                lock.lock()
-                defer { lock.unlock() }
-                value += 1
-                return value
-            }
-        }
         let gate = Gate()
-        let counter = Counter()
+        let staleQueryReturns = CallCounter()
+        // Hold the superseded one-workout query until the test releases it.
         let service = ControllableQueryService { entries, _, query in
-            let count = counter.increment()
-            if count == 1 {
+            if entries.count == 1 {
                 await gate.waitUntilReleased()
+                staleQueryReturns.increment()
             }
             return WorkoutLibraryQueryResult(
                 matchingIDs: entries.map(\.id),
@@ -388,14 +366,27 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
         vm.replaceLibrary(workouts: [a], favoriteIDs: [])
         // Immediately supersede.
         vm.replaceLibrary(workouts: [a, b], favoriteIDs: [])
-        gate.release()
 
-        for _ in 0..<50 {
-            if vm.totalCount == 2, vm.loadState == .ready { break }
+        for _ in 0..<200 {
+            if vm.resultIDs.count == 2, vm.loadState == .ready { break }
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
+        XCTAssertEqual(vm.loadState, .ready)
+        XCTAssertEqual(Set(vm.resultIDs), [a.id, b.id])
+        XCTAssertEqual(staleQueryReturns.value, 0)
+
+        // The superseded query's result now arrives after the newer one.
+        gate.release()
+        for _ in 0..<200 {
+            if staleQueryReturns.value == 1 { break }
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTAssertEqual(staleQueryReturns.value, 1)
+        // Let a wrong publish of the late result land.
+        try? await Task.sleep(nanoseconds: 50_000_000)
 
         XCTAssertEqual(vm.totalCount, 2)
+        XCTAssertEqual(vm.filteredCount, 2)
         XCTAssertEqual(Set(vm.resultIDs), [a.id, b.id])
     }
 

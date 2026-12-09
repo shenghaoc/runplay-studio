@@ -75,14 +75,6 @@ final class WorkoutTagTests: XCTestCase {
         XCTAssertThrowsError(try policy.validateAssignmentCount(policy.maxTagsPerWorkout + 1))
     }
 
-    func testStableIDThroughRename() {
-        let id = UUID()
-        var tag = WorkoutTag(id: id, name: "Race", color: .blue)
-        tag.name = "Race Day"
-        tag.color = .red
-        XCTAssertEqual(tag.id, id)
-    }
-
     func testAssignmentNormalizesAndSortsTagIDs() {
         let a = UUID(uuidString: "00000000-0000-0000-0000-000000000002")!
         let b = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!

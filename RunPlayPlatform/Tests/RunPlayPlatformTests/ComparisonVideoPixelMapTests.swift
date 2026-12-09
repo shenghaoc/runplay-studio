@@ -40,8 +40,11 @@ final class ComparisonVideoPixelMapTests: XCTestCase {
             routeSegmentIndex: 1,
             distanceMeters: 150
         )
-        let pixel = map.pixel(for: position)
-        XCTAssertNotNil(pixel)
+        // 150 m lies between samples of two segments. The position prefers
+        // segment 1, so its nearest sample wins over the earlier boundary
+        // sample (20, 20) that a lookup with no preference returns.
+        XCTAssertEqual(map.pixel(for: position), CGPoint(x: 90, y: 90))
+        XCTAssertEqual(map.pixel(atDistanceMeters: 150), CGPoint(x: 20, y: 20))
     }
 
     func testEmptyMapReturnsNil() {

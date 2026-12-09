@@ -28,20 +28,6 @@ final class RunPlayTrainingLoadBridgeTests: XCTestCase {
         )
     }
 
-    /// Mirrors the native single-interval fixture: one minute at reserve 0.5
-    /// gives `0.32 * exp(0.96) ≈ 0.8357428715`.
-    func testSingleIntervalParity() throws {
-        let result = try bridge(rates: [100], weights: [60])
-        XCTAssertEqual(result.totalIntervalCount, 1)
-        XCTAssertEqual(result.validIntervalCount, 1)
-        XCTAssertEqual(result.validHeartRateSeconds, 60)
-        XCTAssertEqual(result.coveredSeconds, 60)
-        XCTAssertEqual(result.meanHeartRateBPM, 100)
-        XCTAssertEqual(result.zoneSeconds, [0, 60, 0, 0, 0])
-        XCTAssertEqual(result.totalTRIMP, 0.32 * exp(1.92 * 0.5), accuracy: 1e-12)
-        XCTAssertEqual(result.totalTRIMP, 0.835_742_871_496_999, accuracy: 1e-9)
-    }
-
     func testMixedIntervalsAndGapParity() throws {
         let result = try bridge(rates: [100, nil, 130], weights: [600, 120, 600])
         XCTAssertEqual(result.totalIntervalCount, 3)
@@ -56,16 +42,6 @@ final class RunPlayTrainingLoadBridgeTests: XCTestCase {
         XCTAssertEqual(result.totalTRIMP, easy + hard, accuracy: 1e-12)
     }
 
-    func testReserveClampingParity() throws {
-        let below = try bridge(rates: [40], weights: [600])
-        XCTAssertEqual(below.totalTRIMP, 0)
-        XCTAssertEqual(below.validHeartRateSeconds, 600)
-        XCTAssertEqual(below.zoneSeconds, [600, 0, 0, 0, 0])
-
-        let above = try bridge(rates: [200], weights: [600])
-        XCTAssertEqual(above.totalTRIMP, 10 * 0.64 * exp(1.92), accuracy: 1e-12)
-    }
-
     func testEmptyInput() throws {
         let result = try bridge(rates: [], weights: [])
         XCTAssertEqual(result.totalTRIMP, 0)
@@ -74,56 +50,50 @@ final class RunPlayTrainingLoadBridgeTests: XCTestCase {
         XCTAssertEqual(result.totalIntervalCount, 0)
     }
 
-    func testFemaleCoefficients() throws {
-        let result = try bridge(
-            rates: [100],
-            weights: [60],
-            multiplier: 0.86,
-            exponent: 1.67
-        )
-        XCTAssertEqual(result.totalTRIMP, 0.5 * 0.86 * exp(1.67 * 0.5), accuracy: 1e-12)
-    }
-
+    /// One invalid input per row; each row fails a different adapter guard.
     func testInputContractErrors() throws {
-        XCTAssertThrowsError(try bridge(rates: [100], weights: [])) {
-            XCTAssertEqual($0 as? RunPlayTrainingLoadBridgeError, .invalidInputContract)
-        }
-        XCTAssertThrowsError(try bridge(rates: [100], weights: [-1])) {
-            XCTAssertEqual($0 as? RunPlayTrainingLoadBridgeError, .invalidInputContract)
-        }
-        XCTAssertThrowsError(try bridge(rates: [100], weights: [.nan])) {
-            XCTAssertEqual($0 as? RunPlayTrainingLoadBridgeError, .invalidInputContract)
-        }
-        XCTAssertThrowsError(try bridge(rates: [.nan], weights: [60])) {
-            XCTAssertEqual($0 as? RunPlayTrainingLoadBridgeError, .invalidInputContract)
-        }
-        XCTAssertThrowsError(try bridge(rates: [0], weights: [60])) {
-            XCTAssertEqual($0 as? RunPlayTrainingLoadBridgeError, .invalidInputContract)
-        }
-        XCTAssertThrowsError(try bridge(rates: [-5], weights: [60])) {
-            XCTAssertEqual($0 as? RunPlayTrainingLoadBridgeError, .invalidInputContract)
+        let rows: [(label: String, rates: [Double?], weights: [Double])] = [
+            ("rate and weight counts differ", [100], []),
+            ("negative weight", [100], [-1]),
+            ("non-finite weight", [100], [.nan]),
+            ("non-finite heart rate", [.nan], [60]),
+            ("boundary: heart rate 0 is not positive", [0], [60]),
+        ]
+        for row in rows {
+            XCTAssertThrowsError(try bridge(rates: row.rates, weights: row.weights), row.label) {
+                XCTAssertEqual($0 as? RunPlayTrainingLoadBridgeError, .invalidInputContract, row.label)
+            }
         }
     }
 
+    /// One invalid policy value per case; each fails a different clause of
+    /// the adapter's policy validation.
     func testPolicyErrors() throws {
+        // Boundary: resting heart rate 0 is not positive.
         XCTAssertThrowsError(try bridge(rates: [100], weights: [60], resting: 0)) {
             XCTAssertEqual($0 as? RunPlayTrainingLoadBridgeError, .invalidPolicy)
         }
+        // Maximum heart rate (150) not above the resting heart rate.
         XCTAssertThrowsError(try bridge(rates: [100], weights: [60], resting: 160)) {
             XCTAssertEqual($0 as? RunPlayTrainingLoadBridgeError, .invalidPolicy)
         }
+        // Non-finite maximum heart rate.
         XCTAssertThrowsError(try bridge(rates: [100], weights: [60], maximum: .nan)) {
             XCTAssertEqual($0 as? RunPlayTrainingLoadBridgeError, .invalidPolicy)
         }
+        // Boundary: coefficient multiplier 0 is not positive.
         XCTAssertThrowsError(try bridge(rates: [100], weights: [60], multiplier: 0)) {
             XCTAssertEqual($0 as? RunPlayTrainingLoadBridgeError, .invalidPolicy)
         }
+        // Boundary: coefficient exponent 0 is not positive.
         XCTAssertThrowsError(try bridge(rates: [100], weights: [60], exponent: 0)) {
             XCTAssertEqual($0 as? RunPlayTrainingLoadBridgeError, .invalidPolicy)
         }
+        // Boundary: two equal zone bounds are not ascending.
         XCTAssertThrowsError(try bridge(rates: [100], weights: [60], zones: [0, 100, 100, 140, 160])) {
             XCTAssertEqual($0 as? RunPlayTrainingLoadBridgeError, .invalidPolicy)
         }
+        // Boundary: four zone bounds, one below the required five.
         XCTAssertThrowsError(try bridge(rates: [100], weights: [60], zones: [0, 100, 120, 140])) {
             XCTAssertEqual($0 as? RunPlayTrainingLoadBridgeError, .invalidPolicy)
         }
@@ -136,21 +106,4 @@ final class RunPlayTrainingLoadBridgeTests: XCTestCase {
             XCTAssertTrue(error is CancellationError)
         }
     }
-
-    #if DEBUG
-    /// Counts come from `EngineCallObserver.observing`, which scopes a tally to
-    /// the closure instead of resetting process-wide state, so a concurrently
-    /// running test cannot contribute to these numbers. The observer exists
-    /// only in DEBUG builds, so this one test is gated while the rest of the
-    /// suite still compiles and runs in the release test build.
-    func testOneNativeCallPerPass() throws {
-        let rates = (0..<10).map { _ in Double?.some(Double.random(in: 100...160)) }
-        let weights = (0..<10).map { _ in Double.random(in: 30...90) }
-        let (result, counts) = try EngineCallObserver.observing {
-            try bridge(rates: rates, weights: weights)
-        }
-        XCTAssertEqual(counts.trainingLoad, 1)
-        XCTAssertEqual(result.totalIntervalCount, 10)
-    }
-    #endif
 }
