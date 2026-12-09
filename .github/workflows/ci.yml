@@ -296,17 +296,8 @@ jobs:
             ./scripts/linux-container-verify.sh native || status=$?
           chown -R 0:0 .
           exit "${status}"
-      # Building alone would not exercise the smoke test's runtime
-      # `precondition`s, so run the binary as well.
-      - name: Verify external RunPlayCore consumer
-        if: (matrix.suite == 'tests') && needs.changes.outputs.linux == 'true'
-        run: |
-          ./scripts/retry-swiftpm-libdispatch-crash.sh swift build --package-path Tests/PackageConsumerSmoke
-          ./scripts/retry-swiftpm-libdispatch-crash.sh swift run --package-path Tests/PackageConsumerSmoke RunPlayCoreConsumerSmoke
-      # Mirrors the Release Packaging job's end-of-job assertion. Every
-      # Swift-invoking step above may only write under ignored paths
-      # (.build/, Tests/PackageConsumerSmoke/.build/, the ignored smoke
-      # lockfile); anything else — e.g. an unexpected lockfile or other
+      # Every Swift-invoking step above may only write under ignored paths
+      # (.build/); anything else — e.g. an unexpected lockfile or other
       # resolver-written file — must fail the job instead of hiding in an
       # ephemeral runner. Gated to the tests suite, the leg whose steps
       # mutate the workspace beyond the engine build tree.

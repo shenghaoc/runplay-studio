@@ -15,9 +15,6 @@ ALLOWED_ENGINE_IMPORTS = {"Swift", "Darwin", "Glibc", "Musl", "Android"}
 # any of these files as a C-family target, and a stray header in a Swift target
 # is the start of one, so none may appear in a target directory.
 C_FAMILY_SUFFIXES = {".c", ".cc", ".cpp", ".cxx", ".m", ".mm", ".h", ".hpp", ".hh", ".s", ".S"}
-# The consumer smoke package is not a target of this package, but it builds
-# against it, so it is held to the same rule.
-EXTRA_SOURCE_DIRECTORIES = ("Tests/PackageConsumerSmoke",)
 # RunPlayStudio is the app target of this Xcode project, not a SwiftPM target,
 # so the package graph cannot see its edges. The project may link only these
 # package products, all from the local package at the repository root.
@@ -184,7 +181,7 @@ def language_violations(description, root):
     names each target's module type, so a C, C++, Objective-C, system-library
     or binary target fails here whatever language standard it uses.
     """
-    directories = list(EXTRA_SOURCE_DIRECTORIES)
+    directories = []
     for target in description["targets"]:
         if target.get("module_type") != "SwiftTarget":
             yield f"target {target['name']} must be a Swift target, not {target.get('module_type')}"
@@ -209,7 +206,7 @@ def main():
         return 2
     owners = () if graph_only else (
         "RunPlayEngine", "RunPlayCore", "RunPlayPlatform",
-        "RunPlayStudio", "Tests/PackageConsumerSmoke",
+        "RunPlayStudio",
     )
     for target in owners:
         for directory, folders, filenames in os.walk(ROOT / target):

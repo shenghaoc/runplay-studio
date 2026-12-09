@@ -4,7 +4,7 @@
 # (#199). Every SwiftPM build in the Linux CI lane goes through this, including
 # the `swift test` inside scripts/linux-container-verify.sh:
 #
-#   ./scripts/retry-swiftpm-libdispatch-crash.sh swift build --package-path Tests/PackageConsumerSmoke
+#   ./scripts/retry-swiftpm-libdispatch-crash.sh swift build --target RunPlayEngine
 #
 # The crash: since Swift 6.4, SwiftPM builds through swift-build, which spawns
 # tool-discovery processes (`clang -v` and the like) in parallel while

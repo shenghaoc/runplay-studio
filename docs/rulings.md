@@ -11,11 +11,11 @@ documents state a ruling in one line and link here.
 interoperability. No target may set `.interoperabilityMode(.Cxx)`. The package
 must not set `cLanguageStandard` or `cxxLanguageStandard`. No C-family
 source file (`.c`, `.cc`, `.cpp`, `.cxx`, `.m`, `.mm`, `.h`, `.hpp`, `.hh`,
-`.s`, `.S`) may appear in a target directory or in `Tests/PackageConsumerSmoke`.
+`.s`, `.S`) may appear in a target directory.
 `RunPlayEngine` is the pure Swift computational engine.
 
-**Scope.** Every SwiftPM target in `Package.swift`, the consumer smoke package
-`Tests/PackageConsumerSmoke`, and `RunPlayEngine` in particular.
+**Scope.** Every SwiftPM target in `Package.swift`, and `RunPlayEngine` in
+particular.
 
 **Reason.** The validator gives the mechanism: "SwiftPM builds a target that
 holds any of these files as a C-family target, and a stray header in a Swift
@@ -49,7 +49,7 @@ project's `RunPlayStudio` target must link exactly `RunPlayCore` and
 `RunPlayPlatform`. `RunPlayStudioTests` may link only those products.
 
 **Scope.** All Swift sources in `RunPlayEngine`, `RunPlayCore`,
-`RunPlayPlatform`, `RunPlayStudio` and `Tests/PackageConsumerSmoke`; the
+`RunPlayPlatform` and `RunPlayStudio`; the
 SwiftPM target graph; `RunPlayStudio.xcodeproj/project.pbxproj`.
 
 **Reason.** Engine types have `package` access and Core imports the engine

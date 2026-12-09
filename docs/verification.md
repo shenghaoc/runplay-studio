@@ -52,7 +52,7 @@ macOS run of the PR lane runs them.
   Studio-only PR needs it. Therefore that lane runs when the selector turns
   on `linux` OR `macos`. When only `macos` is on, that leg runs only the
   checkout, the `python3` install and the validator, and the sanitizers leg
-  skips all its steps. The engine tests, the Core gate, consumer smoke and the
+  skips all its steps. The engine tests, the Core gate and the
   AddressSanitizer run need `linux`. Every macOS job runs the target-graph
   check of the validator (`--graph-only`), because the Linux package graph
   omits the macOS-only Platform target. The Swift image pin stays on the one `container:` line in `core-linux`.
@@ -80,8 +80,7 @@ macOS run of the PR lane runs them.
 
 Use the same warning-clean SwiftPM and xcodebuild commands that CI enforces.
 Warnings are errors in every Swift target we own. `Package.swift` sets
-`.treatAllWarnings(as: .error)` on them (and on `Tests/PackageConsumerSmoke`'s
-target). The Xcode project's `RunPlayStudio/Configuration/Shared.xcconfig`
+`.treatAllWarnings(as: .error)` on them. The Xcode project's `RunPlayStudio/Configuration/Shared.xcconfig`
 sets `SWIFT_TREAT_WARNINGS_AS_ERRORS` and `GCC_TREAT_WARNINGS_AS_ERRORS` for the
 app and its tests. So a plain `swift build`, `swift test` or `xcodebuild` is
 the gate. Do not pass `-Xswiftc -warnings-as-errors`. It also reaches
@@ -129,7 +128,6 @@ swift test --filter RunPlayEngineTests
 LSAN_OPTIONS=suppressions=$PWD/scripts/lsan-xctest-discovery.supp \
   swift test --sanitize=address --filter RunPlayEngineTests   # engine tests under ASan (Linux)
 swift test --filter RunPlayCoreTests
-swift build --package-path Tests/PackageConsumerSmoke
 swift test --filter RunPlayPlatformTests                               # macOS
 swift test                                                            # macOS: every package test
 # macOS: the app and its Studio tests, from RunPlayStudio.xcodeproj
@@ -232,17 +230,6 @@ CI and a local run measure the same thing. Both run non-root, so on one
 commit their `Executed N, skipped S` figures should match. Run as root, the
 same suite reports one more skip (measured in the pinned image: 17 skipped as
 root against 16 non-root, out of 1,096). The gate fails that skip by name.
-
-The smoke-consumer entry is platform-asymmetric, and the ignore rule that
-covers it is load-bearing. SwiftPM prunes unused package dependencies per
-product at build planning, but per package at resolution. The consumer uses
-only the `RunPlayCore` product. So on macOS,
-`swift build --package-path Tests/PackageConsumerSmoke` still resolves
-ZIPFoundation through the root path dependency. It writes an ignored
-`Tests/PackageConsumerSmoke/Package.resolved` that pins ZIPFoundation, but it
-never compiles the library itself. On Linux the same graph is pruned before
-resolution, and no lockfile is written. Testing on Linux alone therefore
-cannot show this rule working; do not remove it as dead code.
 
 One warning is expected and accepted. While SwiftPM compiles ZIPFoundation's
 own `Package@swift-5.9.swift` manifest, it emits a watchOS `.v4` deprecation

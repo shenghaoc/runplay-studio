@@ -150,8 +150,7 @@ production operation above is one engine call, and
   limits, the DEM tile budget).
 - Engine types have `package` access and Core imports the engine with
   `internal import`, so no engine type can appear in a public `RunPlayCore`
-  signature. `RunPlayPlatform`, `RunPlayStudio` and external package consumers
-  cannot import the engine.
+  signature. `RunPlayPlatform` and `RunPlayStudio` cannot import the engine.
 
 ## Engine policy
 
