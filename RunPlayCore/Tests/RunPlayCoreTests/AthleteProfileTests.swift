@@ -28,6 +28,28 @@ final class AthleteProfileTests: XCTestCase {
         XCTAssertEqual(effective.restingHeartRateBPM, AthleteProfile.defaultRestingHeartRateBPM)
     }
 
+    func testAStoredBirthYearOutsideTheRangeIsIgnored() {
+        // A year such as 200 gave age 1,826 and a maximum of −1,070.2 bpm;
+        // a future year gave age 0. Both now read as no birth year.
+        let population = AthleteProfile().effectiveProfile(referenceYear: 2026)
+        for year in [200, 1900, 2027] {
+            let effective = AthleteProfile(birthYear: year).effectiveProfile(referenceYear: 2026)
+            XCTAssertEqual(effective, population, "birth year \(year)")
+        }
+    }
+
+    func testTheRangeEndsKeepTheAgeEstimate() {
+        let oldest = AthleteProfile(birthYear: 1901).effectiveProfile(referenceYear: 2026)
+        XCTAssertEqual(oldest.maximumHeartRateBPM, 208.0 - 0.7 * 125.0)
+        XCTAssertEqual(oldest.maximumHeartRateOrigin, .ageEstimate)
+        XCTAssertEqual(oldest.ageYearsUsed, 125)
+
+        let newest = AthleteProfile(birthYear: 2026).effectiveProfile(referenceYear: 2026)
+        XCTAssertEqual(newest.maximumHeartRateBPM, 208.0)
+        XCTAssertEqual(newest.maximumHeartRateOrigin, .ageEstimate)
+        XCTAssertEqual(newest.ageYearsUsed, 0)
+    }
+
     func testPopulationDefaultWithoutAgeOrMaximum() {
         let effective = AthleteProfile().effectiveProfile(referenceYear: 2026)
         XCTAssertEqual(effective.maximumHeartRateBPM, AthleteProfile.defaultMaximumHeartRateBPM)

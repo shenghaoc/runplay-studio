@@ -30,6 +30,36 @@ final class AthleteProfileDraftTests: XCTestCase {
         XCTAssertNil(draft.maximumEstimateText(referenceYear: 2026))
     }
 
+    func testABirthYearOutsideTheRangeIsRefusedOnSave() throws {
+        var draft = AthleteProfileDraft()
+        draft.restingHeartRateText = "50"
+        for text in ["200", "1900", "2027", "abc"] {
+            draft.birthYearText = text
+            XCTAssertNil(
+                draft.savableProfile(keepingZonesOf: AthleteProfile(), referenceYear: 2026),
+                "birth year \(text) must not be saved"
+            )
+            let error = try XCTUnwrap(draft.birthYearError(referenceYear: 2026), "no reason shown for \(text)")
+            XCTAssertTrue(error.contains("1901"), error)
+            XCTAssertTrue(error.contains("2026"), error)
+        }
+    }
+
+    func testTheRangeEndsAndABlankYearAreSaved() {
+        var draft = AthleteProfileDraft()
+        for (text, year) in [("1901", 1901), ("2026", 2026), (" 1990 ", 1990), ("", nil), ("  ", nil)] as [(String, Int?)] {
+            draft.birthYearText = text
+            XCTAssertNil(draft.birthYearError(referenceYear: 2026), "birth year '\(text)'")
+            XCTAssertEqual(
+                draft.savableProfile(keepingZonesOf: AthleteProfile(), referenceYear: 2026)?.birthYear,
+                year,
+                "birth year '\(text)'"
+            )
+        }
+        draft.birthYearText = ""
+        XCTAssertNotNil(draft.savableProfile(keepingZonesOf: AthleteProfile(), referenceYear: 2026))
+    }
+
     func testZonesMustAllParseAndStrictlyIncrease() {
         let saved: [Double] = [100, 120, 140, 160, 180]
         var draft = AthleteProfileDraft()
