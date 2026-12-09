@@ -16,9 +16,9 @@ RunPlay Studio follows the rules in its [constitution](docs/constitution.md).
 ## Pull requests
 
 - One change equals one branch and one PR.
-- Open the PR as a draft. In the PR body, record the objective, scope,
-  non-goals, the validation that you ran, the remaining manual checks, and
-  the dependent or conflicting PRs.
+- Open the PR as a draft. Fill in the
+  [PR template](.github/pull_request_template.md), and report results as the
+  [reporting rule](docs/verification.md#reporting) says.
 - A stacked PR describes only its own diff and names its direct parent PR.
 - Do not store current commit hashes in committed documentation. `git log`,
   the live PR, and CI are the current-state sources.

@@ -384,6 +384,17 @@ Run `./scripts/generate-demo-assets.sh` or the manual Demo Assets workflow, and
 commit the curated files. CI does not compare or enforce them. The cards are
 binary, so serialize PRs that change the card.
 
+## Reporting
+
+A report gives the final results and the commands that reproduce them. Raw
+logs, captures, screenshots and intermediate output stay local. Do not commit,
+attach or paste them, unless the maintainer asks for specific material.
+Disclose a required check that failed or did not run as a limitation.
+
+Verification ends when the applicable checks pass. A rerun needs a changed
+input, a specific unresolved failure or a maintainer request. A wish for more
+evidence is not a reason to rerun.
+
 ## Complexity limit
 
 Every Swift function, in sources and tests, stays at or below Lizard
