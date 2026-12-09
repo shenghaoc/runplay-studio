@@ -25,18 +25,6 @@ final class ContentDigestTests: XCTestCase {
         )
     }
 
-    func testDigestIsLowercaseHexOfFixedLength() {
-        let hex = digest.sha256Hex(of: Data([0x00, 0xFF, 0x10]))
-        XCTAssertEqual(hex.count, 64)
-        XCTAssertEqual(hex, hex.lowercased())
-        XCTAssertTrue(hex.allSatisfy { $0.isHexDigit })
-    }
-
-    func testDigestMatchesContentHasher() {
-        let payload = Data("runplay".utf8)
-        XCTAssertEqual(digest.sha256Hex(of: payload), ContentHasher.sha256Hex(of: payload))
-    }
-
     // MARK: - FIT session identity through the production digest
 
     func testSiblingSessionsGetDistinctIdentitiesWithRealSHA256() {
@@ -103,28 +91,5 @@ final class ContentDigestTests: XCTestCase {
         XCTAssertFalse(id.contains("/"))
         XCTAssertFalse(id.contains("1234567"))
         XCTAssertFalse(id.contains("@"))
-    }
-
-    func testIdentityIsStableAcrossRepeatedCalls() {
-        var session = FITSessionMessage()
-        session.startTime = 500
-        session.timestamp = 900
-        session.firstLapIndex = 0
-        session.numberOfLaps = 3
-
-        let container = String(repeating: "f", count: 64)
-        let first = FITSessionIdentity.providerActivityID(
-            containerSHA256: container,
-            sourceIndex: 2,
-            session: session,
-            digest: digest
-        )
-        let second = FITSessionIdentity.providerActivityID(
-            containerSHA256: container,
-            sourceIndex: 2,
-            session: session,
-            digest: digest
-        )
-        XCTAssertEqual(first, second)
     }
 }

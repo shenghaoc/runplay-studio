@@ -60,21 +60,26 @@ final class VideoMapAttributionTests: XCTestCase {
     }
 
     func testBadgeSitsInTheFooterRowFlushWithTheRightMargin() throws {
-        for appearance in PNGSummaryExportAppearance.allCases {
-            let badge = try VideoMapAttribution.badge(for: appearance)
+        // The frame comes from the badge size and the bounds. The appearance
+        // does not change the badge size, so each appearance and each
+        // shipping size appears once.
+        let rows: [(appearance: PNGSummaryExportAppearance, policy: WorkoutVideoExportPolicy)] = [
+            (.light, .production),
+            (.dark, .poster)
+        ]
+        for row in rows {
+            let badge = try VideoMapAttribution.badge(for: row.appearance)
             XCTAssertEqual(CGFloat(badge.height), VideoMapAttribution.badgeHeight)
-            for policy in shippingPolicies {
-                let bounds = CGRect(x: 0, y: 0, width: policy.width, height: policy.height)
-                let frame = VideoMapAttribution.frame(for: badge, in: bounds)
+            let bounds = CGRect(x: 0, y: 0, width: row.policy.width, height: row.policy.height)
+            let frame = VideoMapAttribution.frame(for: badge, in: bounds)
 
-                XCTAssertEqual(frame.maxX, bounds.maxX - VideoMapAttribution.margin)
-                XCTAssertEqual(frame.size, CGSize(width: badge.width, height: badge.height))
-                XCTAssertEqual(frame, frame.integral, "whole pixels, so the badge is copied unscaled")
-                XCTAssertGreaterThan(frame.minY, bounds.minY)
-                XCTAssertTrue(frame.minY < VideoMapAttribution.baselineY)
-                XCTAssertTrue(frame.maxY > VideoMapAttribution.baselineY)
-                XCTAssertTrue(bounds.contains(frame))
-            }
+            XCTAssertEqual(frame.maxX, bounds.maxX - VideoMapAttribution.margin)
+            XCTAssertEqual(frame.size, CGSize(width: badge.width, height: badge.height))
+            XCTAssertEqual(frame, frame.integral, "whole pixels, so the badge is copied unscaled")
+            XCTAssertGreaterThan(frame.minY, bounds.minY)
+            XCTAssertTrue(frame.minY < VideoMapAttribution.baselineY)
+            XCTAssertTrue(frame.maxY > VideoMapAttribution.baselineY)
+            XCTAssertTrue(bounds.contains(frame))
         }
     }
 

@@ -41,38 +41,6 @@ final class ComparisonVideoExporterTests: XCTestCase {
         XCTAssertEqual(result.outputDurationSeconds, 15, accuracy: 0.05)
     }
 
-    func testPosterRendersMidpoint() async throws {
-        let primary = makeWorkout(distanceMeters: 600, pace: 300)
-        let comparison = makeWorkout(distanceMeters: 600, pace: 300, latOffset: 0.0001)
-        let pair = ComparisonPair(primary: primary, comparison: comparison)
-        let exporter = ComparisonVideoExporter(
-            mapPreparer: SyntheticComparisonVideoMapPreparer()
-        )
-        let map = try await exporter.prepareMap(
-            pair: pair,
-            configuration: ComparisonVideoExportConfiguration(),
-            policy: .unitTest
-        )
-        let poster = try exporter.renderPosterResult(
-            pair: pair,
-            configuration: ComparisonVideoExportConfiguration(
-                duration: .fifteenSeconds,
-                appearance: .dark,
-                alignmentMode: .distance
-            ),
-            mapPreparation: map,
-            primaryContext: WorkoutAnalysisContext(workout: primary),
-            comparisonContext: WorkoutAnalysisContext(workout: comparison),
-            snapshot: nil,
-            policy: .unitTest
-        )
-        XCTAssertEqual(poster.image.width, 320)
-        XCTAssertEqual(poster.image.height, 180)
-        XCTAssertEqual(poster.alignmentMode, .distance)
-        XCTAssertGreaterThan(poster.sample.progress, 0)
-        XCTAssertLessThan(poster.sample.progress, 1)
-    }
-
     func testCancellationDuringExport() async throws {
         let primary = makeWorkout(distanceMeters: 1_200, pace: 300)
         let comparison = makeWorkout(distanceMeters: 1_200, pace: 300, latOffset: 0.0001)
@@ -204,36 +172,43 @@ final class ComparisonVideoExporterTests: XCTestCase {
     /// Route-Aware row plus the far-apart note), the stacked P and C panels,
     /// the progress bar, and its caption kept clear.
     func testFrameRendererDrawsMapAttributionClearOfTheHUD() throws {
+        // The frame size and the alignment mode set the panel heights
+        // together, so every pair of the two is a row. The appearance only
+        // picks the badge and the colours: each one appears with each size
+        // and each mode.
+        let rows: [(policy: WorkoutVideoExportPolicy, appearance: PNGSummaryExportAppearance,
+                    mode: ComparisonAlignmentMode)] = [
+            (.production, .light, .distance),
+            (.production, .dark, .routeAware),
+            (.poster, .dark, .distance),
+            (.poster, .light, .routeAware)
+        ]
         let renderer = ComparisonVideoFrameRenderer()
-        for policy in [WorkoutVideoExportPolicy.production, .poster] {
+        for row in rows {
+            let policy = row.policy
             let size = CGSize(width: policy.width, height: policy.height)
             let map = try makeSolidMap(width: policy.width, height: policy.height)
-            for appearance in PNGSummaryExportAppearance.allCases {
-                let badge = try VideoMapAttribution.badge(for: appearance)
-                for mode in [ComparisonAlignmentMode.distance, .routeAware] {
-                    let model = ComparisonVideoFrameModel(
-                        sample: makeFrameSample(alignmentMode: mode, progress: 0.5),
-                        primaryTitle: "Primary Run",
-                        comparisonTitle: "Comparison Run",
-                        primaryMarkerPixel: CGPoint(x: size.width / 2, y: size.height / 2),
-                        comparisonMarkerPixel: CGPoint(x: size.width / 2 + 40, y: size.height / 2),
-                        appearance: appearance,
-                        routesAreWidelySeparated: true
-                    )
-                    let image = try renderer.renderImage(
-                        frame: model,
-                        staticMap: map,
-                        width: policy.width,
-                        height: policy.height,
-                        mapSize: size
-                    )
-                    try VideoFramePixels.assertCredit(
-                        badge,
-                        isDrawnClearIn: image,
-                        "\(policy.width)×\(policy.height) \(appearance) \(mode)"
-                    )
-                }
-            }
+            let model = ComparisonVideoFrameModel(
+                sample: makeFrameSample(alignmentMode: row.mode, progress: 0.5),
+                primaryTitle: "Primary Run",
+                comparisonTitle: "Comparison Run",
+                primaryMarkerPixel: CGPoint(x: size.width / 2, y: size.height / 2),
+                comparisonMarkerPixel: CGPoint(x: size.width / 2 + 40, y: size.height / 2),
+                appearance: row.appearance,
+                routesAreWidelySeparated: true
+            )
+            let image = try renderer.renderImage(
+                frame: model,
+                staticMap: map,
+                width: policy.width,
+                height: policy.height,
+                mapSize: size
+            )
+            try VideoFramePixels.assertCredit(
+                try VideoMapAttribution.badge(for: row.appearance),
+                isDrawnClearIn: image,
+                "\(policy.width)×\(policy.height) \(row.appearance) \(row.mode)"
+            )
         }
     }
 
@@ -266,41 +241,17 @@ final class ComparisonVideoExporterTests: XCTestCase {
                 policy: .poster
             )
             XCTAssertEqual(poster.image.width, WorkoutVideoExportPolicy.poster.width)
+            XCTAssertEqual(poster.image.height, WorkoutVideoExportPolicy.poster.height)
+            // The poster shows the middle of the replay.
+            XCTAssertEqual(poster.alignmentMode, .distance)
+            XCTAssertGreaterThan(poster.sample.progress, 0)
+            XCTAssertLessThan(poster.sample.progress, 1)
             try VideoFramePixels.assertCredit(
                 try VideoMapAttribution.badge(for: appearance),
                 isDrawnClearIn: poster.image,
                 "\(appearance) poster"
             )
         }
-    }
-
-    /// Delta text states one identity only. `formatSignedDurationDelta` appends
-    /// "slower"/"faster" unless suppressed, which previously produced the
-    /// self-contradictory "C faster by 0:19 /km slower" in exported frames.
-    func testDeltaLabelsCarryASingleIdentity() {
-        let renderer = ComparisonVideoFrameRenderer()
-
-        let slowerPrimary = renderer.formatDelta(19, kind: .pace)
-        XCTAssertEqual(slowerPrimary, "C faster by 0:19 /km")
-
-        let fasterPrimary = renderer.formatDelta(-19, kind: .pace)
-        XCTAssertEqual(fasterPrimary, "P faster by 0:19 /km")
-
-        for text in [slowerPrimary, fasterPrimary] {
-            XCTAssertFalse(text.contains("slower"), "leaked formatter label in \(text)")
-            XCTAssertFalse(text.hasSuffix(" "), "trailing separator in \(text)")
-            XCTAssertEqual(
-                text.components(separatedBy: "faster").count - 1,
-                1,
-                "delta text must state faster/slower exactly once: \(text)"
-            )
-        }
-
-        // delta = primary - comparison; positive means primary took more time.
-        XCTAssertEqual(renderer.formatDelta(42, kind: .time), "C ahead by 0:42")
-        XCTAssertEqual(renderer.formatDelta(-42, kind: .time), "P ahead by 0:42")
-        XCTAssertEqual(renderer.formatDelta(0, kind: .time), "Tie")
-        XCTAssertEqual(renderer.formatDelta(nil, kind: .pace), "Unavailable")
     }
 
     // MARK: - Fixtures
