@@ -30,7 +30,7 @@ compile into their package resource bundles. Studio is the app target of
   `.accessibilityLabel`, `TableColumn`, `.value(…)` in Charts) are
   `LocalizedStringKey`s that SwiftUI resolves against the **main** bundle, where
   Xcode compiles Studio's catalog into `Contents/Resources/<language>.lproj`
-  (see Packaging).
+  (see [App bundle and language selection](#app-bundle-and-language-selection)).
 - Core's catalog is a macOS-only resource. Linux has no `xcstringstool`, so on
   Linux the catalog sits outside the target, `coreLocalized` returns the English
   key, and no resource bundle is built. Count-bearing keys therefore read in
@@ -136,20 +136,20 @@ compile into their package resource bundles. Studio is the app target of
   label columns with the real font instead of fixed Latin widths. It ends
   overlong lines with an ellipsis instead of clipping mid-glyph.
 
-## Packaging and language selection
+## App bundle and language selection
 
 The app's `RunPlayStudio/Info.plist` declares `CFBundleLocalizations` (`en`,
 `zh-Hans`, `zh-Hant`). Xcode builds the app with Studio's compiled tables in
 `Contents/Resources/<language>.lproj` and embeds the Core and Platform package
-resource bundles. `scripts/verify-app-bundle.sh` checks all of it. Module
-bundles follow the main bundle's language. To run in Chinese, build and run the
-app from `RunPlayStudio.xcodeproj` (⌘R in Xcode, or the `xcodebuild … build`
-plus `open` line in the README). Then set the language per app in System
-Settings → General → Language & Region → Applications. Alternatively, launch
-it once with a launch argument and a throwaway library:
+resource bundles. Module bundles follow the main bundle's language. To run
+in Chinese, build and run the app from `RunPlayStudio.xcodeproj` (⌘R in
+Xcode, or `./scripts/build-app.sh --open`). Then set the language per app in System
+Settings → General → Language & Region → Applications. Alternatively, build
+the app with `./scripts/build-app.sh`, which writes `build/RunPlayStudio.app`.
+Then launch it once with a launch argument and a throwaway library:
 
 ```bash
-RUNPLAY_LIBRARY_ROOT=/tmp/runplay-zh .build/xcode/Build/Products/Debug/RunPlayStudio.app/Contents/MacOS/RunPlayStudio -AppleLanguages '(zh-Hans)' -AppleLocale zh_CN
+RUNPLAY_LIBRARY_ROOT=/tmp/runplay-zh build/RunPlayStudio.app/Contents/MacOS/RunPlayStudio -AppleLanguages '(zh-Hans)' -AppleLocale zh_CN
 ```
 
 Repeat with `-AppleLanguages '(zh-Hant)' -AppleLocale zh_TW` for Traditional
@@ -176,7 +176,7 @@ problems:
   specifiers match the English
 
 CI runs the script on every macOS pull-request run (and so in the nightly's PR
-lane) and in the release lane. In CI the script does not build again. The
+lane). In CI the script does not build again. The
 package `swift build` passes `-emit-localized-strings`, and the app's
 `xcodebuild build-for-testing` writes Studio's `.stringsdata` under its derived
 data. The check reads both with

@@ -7,7 +7,6 @@ name: macOS verification
 #                 and always the Studio tests (xcodebuild)
 #   - nightly.yml calls it with only the release compile (the rest of its
 #                 macOS work comes through ci.yml)
-#   - release.yml calls it with every suite enabled before packaging
 # Not triggered directly by any event.
 #
 # GitHub Actions constraint: a job that `uses:` a reusable workflow can
@@ -49,13 +48,10 @@ on:
         description: "Check the String Catalogs against the source (scripts/check-localization.sh)."
         type: boolean
         default: false
-      boundaries:
+      build-app:
         description: >-
-          Scan every Swift source for engine imports on this runner. The PR
-          lane and the nightly run the scan once, on Linux (ci.yml); only the
-          release path sets this, so a release still validates the
-          boundaries. The macOS target graph and the Xcode project's links
-          are checked on every run.
+          Build the app with scripts/build-app.sh, the documented way for
+          anyone to build and run it (Release, ad hoc signed).
         type: boolean
         default: false
       test-filter:
@@ -76,7 +72,7 @@ jobs:
     timeout-minutes: 60
     env:
       # The one build setting every xcodebuild call below passes (the scripts
-      # take it from scripts/lib/release-common.sh). Xcode 26.6 builds the
+      # take it from scripts/lib/xcodebuild-settings.sh). Xcode 26.6 builds the
       # local package's targets with -suppress-warnings, which clashes with the
       # -warnings-as-errors of Package.swift's .treatAllWarnings(as: .error);
       # Xcode 27.2 does not suppress them. It lowers no warning level.
@@ -95,14 +91,9 @@ jobs:
       # RunPlayStudio.xcodeproj: the app and its tests may link only the
       # RunPlayCore and RunPlayPlatform products. It parses the manifest and
       # the project only and takes seconds, so it runs on every call. The
-      # source scan is a static check that ci.yml runs on Linux; only the
-      # release path asks for it here.
+      # source scan is a static check that ci.yml runs on Linux.
       - name: Validate the engine target graph (macOS targets)
-        if: ${{ !inputs.boundaries }}
         run: python3 scripts/validate-swift-engine-boundaries.py --graph-only
-      - name: Validate Swift engine boundaries
-        if: inputs.boundaries
-        run: python3 scripts/validate-swift-engine-boundaries.py
 
       # The Linux Core gate's log parser and the SwiftPM crash-retry
       # classifier it runs `swift test` through are shell + awk. The Linux
@@ -293,3 +284,11 @@ jobs:
           ./scripts/check-localization.sh --skip-build --scratch-path .build \
             --stringsdata-dir "${RUNNER_TEMP}/stringsdata" \
             --xcode-derived-data .build/xcode
+
+      # The README tells anyone who wants the app to run this script. It
+      # checks the prerequisites, builds the app in Release for the host's
+      # architecture with ad-hoc signing, and puts it at build/RunPlayStudio.app.
+      # Running it here keeps that path from breaking unnoticed.
+      - name: Build the app as a user does (scripts/build-app.sh)
+        if: inputs.build-app
+        run: ./scripts/build-app.sh

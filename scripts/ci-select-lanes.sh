@@ -21,17 +21,19 @@
 # downstream of it. Every path is classified and the widest result wins:
 #
 #   *.md outside RunPlay*/** and Tests/**, docs/**, LICENSE,
-#   pyproject.toml, uv.lock, uv.toml, .python-version (the Lizard tool
-#   files: only the lint job reads them)
+#   .github/ISSUE_TEMPLATE/** (no job reads them), pyproject.toml,
+#   uv.lock, uv.toml, .python-version (the Lizard tool files: only the
+#   lint job reads them)
 #                                            nothing (lint still runs)
 #   RunPlayStudio/**  (any file, *.md too; the xcconfigs and Info.plist
 #   live there), RunPlayStudio.xcodeproj/** (the project, its scheme and
-#   its Package.resolved)                    macOS, Studio tests
+#   its Package.resolved), scripts/build-app.sh (the macOS job runs it)
+#                                            macOS, Studio tests
 #   RunPlayPlatform/**                       macOS, Platform + Studio tests
 #   RunPlayCore/**, RunPlayEngine/**, any other
 #   RunPlay*/**, Tests/**
 #   (Package.swift, Package.resolved, scripts/**, .github/**,
-#   VERSION, and every path not listed above)
+#   and every path not listed above)
 #                                            everything
 #
 # The selector fails open: an unlisted path, an empty or unreadable diff, or
@@ -48,12 +50,12 @@ FILTER_PLATFORM='^RunPlayPlatformTests\.'
 # The first matching pattern wins, so the module trees come before *.md.
 classify() {
   case "$1" in
-    RunPlayStudio/* | RunPlayStudio.xcodeproj/*) echo 1 ;;
+    RunPlayStudio/* | RunPlayStudio.xcodeproj/* | scripts/build-app.sh) echo 1 ;;
     RunPlayPlatform/*) echo 2 ;;
     RunPlayCore/* | RunPlayEngine/*) echo 3 ;;
     RunPlay*/*) echo 3 ;; # a module this script does not know yet
     Tests/*) echo 3 ;;
-    *.md | docs/* | LICENSE) echo 0 ;;
+    *.md | docs/* | LICENSE | .github/ISSUE_TEMPLATE/*) echo 0 ;;
     pyproject.toml | uv.lock | uv.toml | .python-version) echo 0 ;;
     *) echo 3 ;;
   esac
@@ -101,6 +103,8 @@ self_test() {
     "docs only|pull_request|0|README.md;docs/architecture.md;docs/assets/demo-summary-light.png;AGENTS.md"
     "docs, license|pull_request|0|LICENSE;docs/a/b.png"
     "md under .github|pull_request|0|.github/pull_request_template.md"
+    "issue template config|pull_request|0|.github/ISSUE_TEMPLATE/config.yml"
+    "issue template form|pull_request|0|.github/ISSUE_TEMPLATE/01-bug.yml"
     "Lizard tool files|pull_request|0|pyproject.toml;uv.lock;uv.toml;.python-version"
     "Lizard tool files plus docs|pull_request|0|uv.lock;docs/a.md"
     "Lizard tool files plus Studio gives Studio|pull_request|1|pyproject.toml;RunPlayStudio/Sources/A.swift"
@@ -132,8 +136,10 @@ self_test() {
     "Package.swift|pull_request|3|Package.swift"
     "Package.resolved|pull_request|3|Package.resolved"
     "scripts|pull_request|3|scripts/ci-select-lanes.sh"
+    "build-app script is Studio|pull_request|1|scripts/build-app.sh"
+    "build-app script settings give everything|pull_request|3|scripts/build-app.sh;scripts/lib/xcodebuild-settings.sh"
+    "workflow next to issue templates is not docs-only|pull_request|3|.github/ISSUE_TEMPLATE/config.yml;.github/workflows/ci.yml"
     "workflow|pull_request|3|.github/workflows/ci.yml"
-    "VERSION|pull_request|3|VERSION"
     "unknown top-level file|pull_request|3|.gitignore"
     "unknown module directory|pull_request|3|RunPlayFuture/Sources/a.swift"
     "rename Core to Studio counts both paths|pull_request|3|RunPlayCore/Sources/A.swift;RunPlayStudio/Sources/A.swift"

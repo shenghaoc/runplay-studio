@@ -39,8 +39,8 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=lib/release-common.sh
-source "$SCRIPT_DIR/lib/release-common.sh"
+# shellcheck source=lib/xcodebuild-settings.sh
+source "$SCRIPT_DIR/lib/xcodebuild-settings.sh"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 SCRATCH_PATH="$REPO_ROOT/.build-localization"
 STRINGSDATA_DIR=""

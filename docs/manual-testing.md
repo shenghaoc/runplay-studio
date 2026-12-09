@@ -11,9 +11,9 @@ exports.
 
 The app is the `RunPlayStudio` target of `RunPlayStudio.xcodeproj`. In Xcode,
 open the project, select the **RunPlayStudio** scheme and **My Mac**, and press
-⌘R. This does not work in the Xcode 26.6 IDE, which cannot build the local
-package (see [verification](verification.md#validation)). From the command
-line, build the debug app and open it:
+⌘R (Xcode 27.2 or later; see
+[verification](verification.md#validation)). For a manual check, build the
+debug app from the command line and open it:
 
 ```bash
 xcodebuild build -project RunPlayStudio.xcodeproj -scheme RunPlayStudio -configuration Debug -destination 'platform=macOS,arch=arm64' -derivedDataPath .build/xcode SWIFT_SUPPRESS_WARNINGS=NO && open .build/xcode/Build/Products/Debug/RunPlayStudio.app
