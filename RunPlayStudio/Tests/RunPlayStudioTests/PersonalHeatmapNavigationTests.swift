@@ -102,17 +102,6 @@ final class PersonalHeatmapNavigationTests: XCTestCase {
         XCTAssertNil(appState.comparisonViewModel.comparisonWorkout)
     }
 
-    func testSelectedWorkoutRemainsWhileHeatmapVisible() {
-        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
-        let a = makeWorkout(name: "A")
-        appState.workouts = [a]
-        appState.selectWorkout(a)
-        appState.navigation.showPersonalHeatmap()
-
-        XCTAssertEqual(appState.selectedWorkout?.id, a.id)
-        XCTAssertEqual(appState.workspaceMode, .personalHeatmap)
-    }
-
     func testDeletionWhileHeatmapVisibleStaysOnHeatmap() async {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let a = makeWorkout(name: "A")

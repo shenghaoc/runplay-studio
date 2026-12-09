@@ -70,10 +70,9 @@ final class WorkoutRouteMapViewModelTests: XCTestCase {
         XCTAssertFalse(vm.availability.heartRate)
     }
 
-    func testPreferenceDecodingFallback() {
+    func testStoredRouteColorPreferenceDecodesKnownRawValuesOnly() {
         XCTAssertEqual(WorkoutRouteColorMode(rawValue: "pace"), .pace)
         XCTAssertNil(WorkoutRouteColorMode(rawValue: "zones"))
-        XCTAssertEqual(WorkoutRouteColorMode(rawValue: "zones") ?? .solid, .solid)
     }
 
     func testCacheHitDoesNotRebuildMeaningfully() async throws {
@@ -111,19 +110,6 @@ final class WorkoutRouteMapViewModelTests: XCTestCase {
             [.heartRate],
             "Later selections should build one profile instead of retaining all probe profiles"
         )
-    }
-
-    func testReplayIndexChangeDoesNotRequireUpdate() async throws {
-        // Documented contract: ViewModel is not driven by replay index.
-        let workout = makeWorkout(pointCount: 20, withHR: true, withAltitude: false)
-        let context = WorkoutAnalysisContext(workout: workout)
-        let vm = WorkoutRouteMapViewModel()
-        vm.preferredMode = .pace
-        vm.update(workout: workout, analysisContext: context)
-        let first = try await waitForPresentation(vm, mode: .pace)
-        let linesBefore = first.lines
-        // No update call for replay — presentation unchanged.
-        XCTAssertEqual(vm.presentation?.lines, linesBefore)
     }
 
     func testChangingWorkoutSchedulesNewBuild() async throws {

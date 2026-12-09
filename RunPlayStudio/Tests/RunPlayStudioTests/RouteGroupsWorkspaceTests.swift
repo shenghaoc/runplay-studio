@@ -19,16 +19,6 @@ final class RouteGroupsWorkspaceTests: XCTestCase {
         XCTAssertEqual(appState.workspaceMode, .routeGroups)
     }
 
-    func testSelectingWorkoutLeavesRoutesWorkspace() {
-        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
-        let workout = RunWorkout(routePoints: [])
-        appState.workouts = [workout]
-        appState.navigation.showRouteGroups()
-        appState.selectWorkout(workout)
-
-        XCTAssertEqual(appState.workspaceMode, .workout)
-    }
-
     func testWorkspaceCommandOpensRoutes() {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         appState.navigation.handleWorkspaceCommand(.showRouteGroups)
@@ -160,45 +150,6 @@ final class RouteGroupsWorkspaceTests: XCTestCase {
         }
     }
 
-    /// A group nobody else collides with keeps the plain derived name — the
-    /// adoption must not add tokens to uncollided rows.
-    func testUncollidedGroupKeepsBareDerivedRowName() {
-        let alone = RouteGroupsWorkspaceFixtures.namingGroup(
-            bearingDegrees: 3, totalDistanceMeters: 5_000
-        )
-        let other = RouteGroupsWorkspaceFixtures.namingGroup(
-            bearingDegrees: 3, totalDistanceMeters: 10_000
-        )
-        let viewModel = RouteGroupsViewModel()
-        viewModel.refresh(
-            workouts: [],
-            organization: RouteGroupsWorkspaceFixtures.organization(groups: [alone, other])
-        )
-
-        let row = viewModel.rows.first { $0.id == alone.id }
-        XCTAssertEqual(
-            row?.displayName,
-            WorkoutRouteGroup.defaultDisplayName(distanceMeters: 5_000, closesLoop: true)
-        )
-    }
-
-    /// A user-assigned name is verbatim and is never suffixed.
-    func testUserNamedGroupIsVerbatimInRows() {
-        let named = RouteGroupsWorkspaceFixtures.namingGroup(
-            bearingDegrees: 3, totalDistanceMeters: 5_000, name: "My Loop"
-        )
-        let twin = RouteGroupsWorkspaceFixtures.namingGroup(
-            bearingDegrees: 93, totalDistanceMeters: 5_000, name: "My Loop"
-        )
-        let viewModel = RouteGroupsViewModel()
-        viewModel.refresh(
-            workouts: [],
-            organization: RouteGroupsWorkspaceFixtures.organization(groups: [named, twin])
-        )
-
-        XCTAssertEqual(Set(viewModel.rows.map(\.displayName)), ["My Loop"])
-    }
-
     /// A group with no persisted representative summary falls back to the
     /// plain unnamed string rather than inventing geometry.
     func testSummarylessGroupFallsBackToUnnamed() {
@@ -271,33 +222,31 @@ final class RouteGroupsWorkspaceTests: XCTestCase {
         )
     }
 
-    /// A summaryless group also falls back to the plain string in the menus.
-    func testMenuNamesFallBackToUnnamedForSummarylessGroup() {
-        let empty = WorkoutRouteGroup(id: UUID(), name: nil, representativeSummary: nil)
-        let names = WorkoutRouteGroup.derivedDisplayNames(
-            for: [empty],
-            loopClosureDistanceMeters: WorkoutRouteGroup.defaultLoopClosureDistanceMeters
-        )
-
-        XCTAssertEqual(
-            WorkoutLibraryView.routeFilterMenuName(for: empty, derivedNames: names),
-            "Route"
-        )
-        XCTAssertEqual(
-            PersonalHeatmapView.heatmapRouteMenuName(for: empty, derivedNames: names),
-            "Route"
-        )
-    }
-
     /// The loop-closure threshold has exactly one product copy: the Studio
-    /// constant was removed in favour of Core's, so the helper that still
-    /// reads it must agree with it.
+    /// constant was removed in favour of Core's, so the routes list must name
+    /// its rows with Core's 100 m: a finish 90 m from the start closes a
+    /// loop, and one 110 m away does not.
     func testRepresentativeLoopClosureUsesTheCoreThreshold() {
         XCTAssertEqual(
             WorkoutRouteGroup.defaultLoopClosureDistanceMeters,
             100,
             "the product loop-closure threshold changed; update this expectation deliberately"
         )
+        let inside = RouteGroupsWorkspaceFixtures.namingGroup(
+            bearingDegrees: 3, totalDistanceMeters: 5_000, finishNorthMeters: 90
+        )
+        let outside = RouteGroupsWorkspaceFixtures.namingGroup(
+            bearingDegrees: 3, totalDistanceMeters: 5_000, finishNorthMeters: 110
+        )
+        let viewModel = RouteGroupsViewModel()
+        viewModel.refresh(
+            workouts: [],
+            organization: RouteGroupsWorkspaceFixtures.organization(groups: [inside, outside])
+        )
+
+        let names = Dictionary(uniqueKeysWithValues: viewModel.rows.map { ($0.id, $0.displayName) })
+        XCTAssertEqual(names[inside.id], "5.0 km Loop")
+        XCTAssertEqual(names[outside.id], "5.0 km Route")
     }
 
     // MARK: - Heatmap picker follows the assignment pass

@@ -116,11 +116,13 @@ enum RouteGroupsWorkspaceFixtures {
     /// A persisted-facts group for derived-name tests, mirroring
     /// `RouteGroupingFixtures.namingFacts`: `bearingDegrees` places the
     /// bounding-box centre relative to the start point, which is what the
-    /// compass token is derived from.
+    /// compass token is derived from. `finishNorthMeters` puts the finish that
+    /// many metres due north of the start, in place of `closesLoop`.
     static func namingGroup(
         bearingDegrees: Double,
         totalDistanceMeters: Double,
         closesLoop: Bool = true,
+        finishNorthMeters: Double? = nil,
         date: Date = epoch,
         name: String? = nil
     ) -> WorkoutRouteGroup {
@@ -130,8 +132,8 @@ enum RouteGroupsWorkspaceFixtures {
         let centreEast = centreMeters * sin(bearing)
         let centreNorth = centreMeters * cos(bearing)
         let half = extentMeters / 2
-        let finishEast = closesLoop ? 0.0 : 2 * centreEast
-        let finishNorth = closesLoop ? 0.0 : 2 * centreNorth
+        let finishEast = closesLoop || finishNorthMeters != nil ? 0.0 : 2 * centreEast
+        let finishNorth = finishNorthMeters ?? (closesLoop ? 0.0 : 2 * centreNorth)
         let id = UUID()
         let facts = RouteGroupingRouteFacts(
             minLatitude: baseLatitude + (centreNorth - half) / metersPerDegreeLatitude,
