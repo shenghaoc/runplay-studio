@@ -53,8 +53,8 @@ final class ElevationCorrectionModel: ObservableObject {
     @Published var demFolderStatus: DEMFolderStatus = .notChosen
     /// Settings-scene progress for the library-wide elevation pass.
     @Published var demCorrectionPassState: DEMCorrectionPassState = .idle
-    /// The result of the last one-run correction, until it is dismissed or
-    /// the run's elevation source changes again.
+    /// The result of the last one-run correction, until it is dismissed or a
+    /// later correction, the library pass included, changes that run.
     @Published private(set) var singleRunCorrectionStatus: SingleRunElevationStatus?
     /// The open tile folder; `nil` without a folder or when it cannot open.
     var demFolderAccess: DEMTileFolderAccess?
@@ -263,6 +263,7 @@ final class ElevationCorrectionModel: ObservableObject {
         for corrected in drained.workouts {
             host?.replaceInMemoryWorkout(corrected)
             host?.forgetAnalysisContext(for: corrected.id)
+            clearSingleRunCorrectionStatus(for: corrected.id)
         }
     }
 
@@ -329,9 +330,13 @@ final class ElevationCorrectionModel: ObservableObject {
                 corrector: DEMElevationCorrector()
             )
             host?.applyElevationChanges([updated])
-            if let summary = updated.demElevationCorrection?.importSummary(
+            let summary = updated.demElevationCorrection?.importSummary(
                 recordedAltitudeSensor: updated.recordedAltitudeSensor
-            ) {
+            )
+            singleRunCorrectionStatus = summary.map {
+                SingleRunElevationStatus(workoutID: updated.id, message: $0)
+            }
+            if let summary {
                 announcementPolicy.handle(.elevationSourceChanged(message: summary))
             }
         } catch is CancellationError {
@@ -339,6 +344,25 @@ final class ElevationCorrectionModel: ObservableObject {
         } catch {
             host?.presentError(studioLocalized("Elevation could not be corrected: \(error.localizedDescription)"))
         }
+    }
+
+    /// The last one-run correction's result for `workoutID`'s detail view,
+    /// or `nil` when that run has none to show.
+    func singleRunCorrectionMessage(for workoutID: UUID) -> String? {
+        guard let status = singleRunCorrectionStatus, status.workoutID == workoutID else { return nil }
+        return status.message
+    }
+
+    /// Hides the one-run correction result.
+    func dismissSingleRunCorrectionStatus() {
+        singleRunCorrectionStatus = nil
+    }
+
+    /// Drops the one-run result when `workoutID`'s elevation was changed
+    /// after it, so the banner never describes a replaced result.
+    private func clearSingleRunCorrectionStatus(for workoutID: UUID) {
+        guard singleRunCorrectionStatus?.workoutID == workoutID else { return }
+        singleRunCorrectionStatus = nil
     }
 
     /// Chooses recorded altitude for one run, or undoes that choice (the run
@@ -353,6 +377,7 @@ final class ElevationCorrectionModel: ObservableObject {
                 corrector: DEMElevationCorrector()
             )
             host?.applyElevationChanges([updated])
+            clearSingleRunCorrectionStatus(for: updated.id)
             let message = usesRecorded
                 ? studioLocalized("Using recorded elevation for this run.")
                 : updated.demElevationCorrection?.importSummary(recordedAltitudeSensor: updated.recordedAltitudeSensor)

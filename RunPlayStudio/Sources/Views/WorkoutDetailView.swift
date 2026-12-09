@@ -90,6 +90,9 @@ struct WorkoutDetailView: View {
             if !workout.analysisWarnings.isEmpty {
                 analysisWarningBanner
             }
+            if let message = elevationCorrection.singleRunCorrectionMessage(for: workout.id) {
+                elevationCorrectionResultBanner(message)
+            }
 
             WorkoutHeaderView(
                 workout: workout,
@@ -275,6 +278,31 @@ struct WorkoutDetailView: View {
         .padding(.vertical, AppDesign.Spacing.small)
         .background(AppDesign.warmYellow.opacity(0.08))
         .accessibilityElement(children: .combine)
+    }
+
+    /// The result of Workout ▸ Correct Elevation, in the same strip as the
+    /// other detail banners, so it shows on every tab; dismissible like the
+    /// watch-folder review banner.
+    private func elevationCorrectionResultBanner(_ message: String) -> some View {
+        HStack(spacing: AppDesign.Spacing.small) {
+            Image(systemName: "mountain.2")
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            Text(message)
+                .font(AppDesign.Typography.secondary)
+            Spacer()
+            Button {
+                elevationCorrection.dismissSingleRunCorrectionStatus()
+            } label: {
+                Image(systemName: "xmark.circle.fill")
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel("Dismiss elevation correction result")
+        }
+        .padding(.horizontal, AppDesign.Spacing.xLarge)
+        .padding(.vertical, AppDesign.Spacing.small)
+        .background(Color.secondary.opacity(0.08))
+        .accessibilityElement(children: .contain)
     }
 
     // MARK: - Main Content
