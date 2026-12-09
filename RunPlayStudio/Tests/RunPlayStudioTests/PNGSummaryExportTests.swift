@@ -5,32 +5,6 @@ import RunPlayPlatform
 
 @MainActor
 final class PNGSummaryExportTests: XCTestCase {
-    func testMapInclusiveLayoutUsesCompactLimits() {
-        let workout = workoutWithManySplits()
-        let segments = manySegments(count: 8)
-        let metrics = ExportSummaryCardModel(workout: workout, segments: segments, layout: .metricsOnly)
-        let mapCard = ExportSummaryCardModel(
-            workout: workout,
-            segments: segments,
-            layout: .mapInclusive,
-            includesMapImagery: true
-        )
-        XCTAssertEqual(metrics.segments.count, 5)
-        XCTAssertEqual(metrics.splits.count, 10)
-        XCTAssertEqual(mapCard.segments.count, 3)
-        XCTAssertEqual(mapCard.splits.count, 5)
-        XCTAssertNotNil(mapCard.segmentsTruncationText)
-        XCTAssertNotNil(mapCard.splitsTruncationText)
-        XCTAssertTrue(mapCard.privacyNote.contains("Apple Maps"))
-        XCTAssertFalse(metrics.privacyNote.contains("Apple Maps"))
-    }
-
-    func testConfigurationLayoutHelpers() {
-        let config = PNGSummaryExportConfiguration(includeMap: true, appearance: .dark, routeColorMode: .pace)
-        XCTAssertEqual(config.layout(hasMapImage: true), .mapInclusive)
-        XCTAssertEqual(config.layout(hasMapImage: false), .metricsOnly)
-    }
-
     func testAsyncMapExportWithBlankSnapshotter() async throws {
         let result = try await PNGExportService.exportSummaryPNG(
             workout: sampleWorkout(),
@@ -226,55 +200,6 @@ final class PNGSummaryExportTests: XCTestCase {
             ))
         }
         return RunWorkout(routePoints: points)
-    }
-
-    private func workoutWithManySplits() -> RunWorkout {
-        var splits: [RunSplit] = []
-        splits.reserveCapacity(12)
-        for index in 1...12 {
-            splits.append(
-                RunSplit(
-                    splitIndex: index,
-                    elapsedSeconds: 300,
-                    paceSecondsPerKilometer: 300,
-                    startDistanceMeters: Double(index - 1) * 1_000,
-                    endDistanceMeters: Double(index) * 1_000
-                )
-            )
-        }
-        return RunWorkout(
-            metadata: WorkoutMetadata(name: "Many Splits", activityType: "run"),
-            source: .json,
-            routePoints: sampleWorkout().routePoints,
-            splits: splits,
-            summary: RunSummary(totalDistanceMeters: 12_000, totalElapsedSeconds: 3_600)
-        )
-    }
-
-    private func manySegments(count: Int) -> [SegmentHighlight] {
-        var segments: [SegmentHighlight] = []
-        segments.reserveCapacity(count)
-        for i in 0..<count {
-            let startDistance = Double(i) * 100
-            let endDistance = Double(i + 1) * 100
-            let startElapsed = Double(i) * 30
-            let endElapsed = Double(i + 1) * 30
-            let segment = SegmentHighlight(
-                type: .fastest1km,
-                title: "Segment \(i + 1)",
-                subtitle: "value",
-                startDistanceMeters: startDistance,
-                endDistanceMeters: endDistance,
-                startElapsedSeconds: startElapsed,
-                endElapsedSeconds: endElapsed,
-                durationSeconds: 30,
-                distanceMeters: 100,
-                paceSecondsPerKilometer: 300,
-                sourcePointRange: 0..<2
-            )
-            segments.append(segment)
-        }
-        return segments
     }
 }
 

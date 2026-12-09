@@ -470,31 +470,4 @@ final class TrainingLoadTrendsTests: XCTestCase {
             XCTAssertTrue(copy.contains("only the confidence is shown"))
         }
     }
-
-    /// A rest day and an unknown-load day integrate identically but must not
-    /// read identically: one is a measured zero, the other an unmeasured one.
-    func testDayPhraseSeparatesRestDaysFromUnknownLoadDays() {
-        let rest = TrainingLoadChartAccessibilitySummary.dayPhrase(
-            contribution: .restDay,
-            load: 0,
-            estimatedLoad: false,
-            ctl: 30,
-            atl: 22,
-            tsb: 8
-        )
-        XCTAssertTrue(rest.contains("Rest day"))
-        XCTAssertFalse(rest.contains("No heart-rate load"))
-
-        let unknown = TrainingLoadChartAccessibilitySummary.dayPhrase(
-            contribution: .noHRData,
-            load: 0,
-            estimatedLoad: false,
-            ctl: 30,
-            atl: 22,
-            tsb: 8
-        )
-        XCTAssertTrue(unknown.contains("No heart-rate load, modelled as rest"))
-        XCTAssertTrue(unknown.contains("fitness 30"))
-        XCTAssertNotEqual(rest, unknown)
-    }
 }

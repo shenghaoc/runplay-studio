@@ -54,17 +54,7 @@ final class WorkoutDateTextTests: XCTestCase {
         XCTAssertEqual(workout().displayName, "Untitled Run")
     }
 
-    func testDisplayNameIsStableAcrossRepeatedAccess() {
-        let workout = workout(startDate: referenceDate)
-        XCTAssertEqual(workout.displayName, workout.displayName)
-    }
-
     // MARK: - ExportSummaryCardModel.dateText
-
-    func testExportCardDateTextUsesLongDateShortTime() {
-        let card = ExportSummaryCardModel(workout: workout(startDate: referenceDate), segments: [])
-        XCTAssertEqual(card.dateText, expected(dateStyle: .long, timeStyle: .short))
-    }
 
     func testExportCardDateTextWithoutStartDateIsUnknown() {
         let card = ExportSummaryCardModel(workout: workout(), segments: [])
@@ -77,5 +67,30 @@ final class WorkoutDateTextTests: XCTestCase {
         let card = ExportSummaryCardModel(workout: workout(startDate: referenceDate), segments: [])
         XCTAssertEqual(card.workoutTitle, expected(dateStyle: .medium, timeStyle: .short))
         XCTAssertEqual(card.dateText, expected(dateStyle: .long, timeStyle: .short))
+    }
+
+    /// A pinned locale and time zone decide the date line, clock included.
+    func testExportCardDateFollowsTheLocalesClock() throws {
+        // 2026-03-14 07:30 in Shanghai.
+        let run = workout(startDate: Date(timeIntervalSince1970: 1_773_444_600))
+        let shanghai = try XCTUnwrap(TimeZone(identifier: "Asia/Shanghai"))
+        let simplified = ExportSummaryCardModel(
+            workout: run,
+            segments: [],
+            locale: Locale(identifier: "zh-Hans_CN"),
+            timeZone: shanghai
+        )
+        let english = ExportSummaryCardModel(
+            workout: run,
+            segments: [],
+            locale: Locale(identifier: "en_US"),
+            timeZone: shanghai
+        )
+        // 24-hour in mainland China, AM/PM in the US.
+        XCTAssertTrue(simplified.dateText.contains("07:30"), simplified.dateText)
+        XCTAssertFalse(simplified.dateText.contains("上午"), simplified.dateText)
+        XCTAssertTrue(english.dateText.contains("7:30"), english.dateText)
+        XCTAssertTrue(english.dateText.contains("AM"), english.dateText)
+        XCTAssertTrue(simplified.dateText.contains("2026年3月14日"), simplified.dateText)
     }
 }

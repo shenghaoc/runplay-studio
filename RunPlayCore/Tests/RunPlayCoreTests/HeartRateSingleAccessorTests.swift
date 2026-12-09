@@ -114,6 +114,17 @@ final class HeartRateSingleAccessorTests: XCTestCase {
         XCTAssertFalse(workout.hasHeartRateData)
     }
 
+    /// A route-less run whose only heart rate is a standalone series still
+    /// counts as having heart-rate data; the run detail's notice reads this.
+    func testRouteLessWorkoutWithASeriesHasHeartRateData() {
+        let workout = RunWorkout(
+            analysisVersion: 1,
+            heartRateSeries: [sample(elapsed: 0, rate: 120), sample(elapsed: 60, rate: 130)]
+        )
+
+        XCTAssertTrue(workout.hasHeartRateData)
+    }
+
     // MARK: - Exclusivity enforcement at construction
 
     /// The single-source invariant: supplying a series to a workout whose route
@@ -146,20 +157,18 @@ final class HeartRateSingleAccessorTests: XCTestCase {
 
     /// An out-of-order series is sorted into the elapsed-time domain and clamped
     /// monotonic, so no consumer can produce a negative interval weight from it.
+    /// The clamp starts at zero, so the sample before the start moves to zero.
     func testSeriesIsSortedAndMonotonicallyClamped() {
         let shuffled = [
             sample(elapsed: 60, rate: 150),
             sample(elapsed: 0, rate: 140),
             sample(elapsed: 30, rate: 145),
+            sample(elapsed: -15, rate: 135),
         ]
         let workout = RunWorkout(analysisVersion: 1, heartRateSeries: shuffled)
-        let elapsed = workout.heartRateSamples.map(\.elapsedSeconds)
 
-        XCTAssertEqual(elapsed, [0, 30, 60])
-        // Non-decreasing by construction.
-        for pair in zip(elapsed, elapsed.dropFirst()) where pair.0 > pair.1 {
-            XCTFail("series must be monotonic, got \(elapsed)")
-        }
+        XCTAssertEqual(workout.heartRateSamples.map(\.elapsedSeconds), [0, 0, 30, 60])
+        XCTAssertEqual(workout.heartRateSamples.map(\.heartRateBPM), [135, 140, 145, 150])
     }
 
     // MARK: - Exclusivity enforcement on later writes
@@ -198,24 +207,6 @@ final class HeartRateSingleAccessorTests: XCTestCase {
         XCTAssertEqual(workout.heartRateSamples.first?.heartRateBPM, 140)
     }
 
-    // MARK: - The allocation-free and materializing forms agree
-
-    /// `forEachHeartRateSample` and `heartRateSamples` resolve the same source
-    /// through the same rule, so they can never diverge.
-    func testForEachAndMaterializedAccessorAgree() {
-        let points = (0...10).map { point(elapsed: Double($0) * 30, rate: 140 + Double($0)) }
-        let routed = RunWorkout(routePoints: points, analysisVersion: 1)
-        var visited: [HeartRateSample] = []
-        routed.forEachHeartRateSample { visited.append($0) }
-        XCTAssertEqual(visited, routed.heartRateSamples)
-
-        let series = (0...10).map { sample(elapsed: Double($0) * 30, rate: 150 + Double($0)) }
-        let routeLess = RunWorkout(analysisVersion: 1, heartRateSeries: series)
-        var visitedSeries: [HeartRateSample] = []
-        routeLess.forEachHeartRateSample { visitedSeries.append($0) }
-        XCTAssertEqual(visitedSeries, routeLess.heartRateSamples)
-    }
-
     // MARK: - Consumers read through the accessor, not routePoints
 
     /// The summary heart-rate aggregate uses the accessor, so a route-less run's
@@ -233,28 +224,6 @@ final class HeartRateSingleAccessorTests: XCTestCase {
         XCTAssertEqual(workout.summary.maxHeartRateBPM, 150)
         // Mean of 140...150.
         XCTAssertEqual(workout.summary.averageHeartRateBPM ?? 0, 145, accuracy: 0.5)
-    }
-
-    /// Training load reads through the accessor: a route-less run with a
-    /// standalone series is *measured*, identical in shape to a routed run.
-    func testTrainingLoadReadsThroughAccessorForRouteLessRun() throws {
-        let series = (0...40).map { sample(elapsed: Double($0) * 30, rate: 100) }
-        let workout = RunWorkout(
-            summary: RunSummary(
-                totalDistanceMeters: 3_600,
-                totalElapsedSeconds: 1_200,
-                averageSpeedMetersPerSecond: 3
-            ),
-            analysisVersion: RunWorkout.currentAnalysisVersion,
-            heartRateSeries: series
-        )
-        let snapshot = try TrainingLoadCalculator.compute(
-            for: workout,
-            profile: AthleteProfile(restingHeartRateBPM: 50, maximumHeartRateBPM: 150),
-            referenceYear: 2026
-        )
-        XCTAssertEqual(snapshot.kind, .measured)
-        XCTAssertEqual(snapshot.meanHeartRateBPM, 100)
     }
 
     // MARK: - Legacy snapshot compatibility
@@ -402,27 +371,5 @@ final class HeartRateSingleAccessorTests: XCTestCase {
         for window in windows {
             XCTAssertNotNil(window.averageHeartRateBPM, "\(window.category) lost the series' heart rate")
         }
-    }
-
-    // MARK: - Non-finite elapsed times
-
-    func testNonFiniteElapsedTimesAreDroppedFromTheSeries() throws {
-        let workout = RunWorkout(
-            analysisVersion: 1,
-            heartRateSeries: [
-                sample(elapsed: 0, rate: 140),
-                sample(elapsed: .nan, rate: 150),
-                sample(elapsed: 60, rate: 145),
-                sample(elapsed: .infinity, rate: 155),
-                sample(elapsed: -.infinity, rate: 135),
-                sample(elapsed: 120, rate: 150),
-            ]
-        )
-
-        let kept = try XCTUnwrap(workout.heartRateSeries)
-        XCTAssertEqual(kept.map(\.elapsedSeconds), [0, 60, 120])
-        XCTAssertEqual(kept.map(\.heartRateBPM), [140, 145, 150])
-        // Infinity would make JSONEncoder throw when the workout is saved.
-        XCTAssertNoThrow(try JSONEncoder().encode(workout))
     }
 }

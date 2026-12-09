@@ -60,22 +60,6 @@ final class MovementClockInvariantTests: XCTestCase {
         XCTAssertEqual(decoded.movementDiagnostics, workout.movementDiagnostics)
     }
 
-    func testDefaultDistanceComparisonBuildsMovementProfiles() {
-        let primary = RunWorkout(routePoints: points(distanceOffset: 0))
-        let comparison = RunWorkout(routePoints: points(distanceOffset: 1))
-
-        let metrics = WorkoutComparisonService().metricsAtDistance(
-            300,
-            primary: primary,
-            comparison: comparison
-        )
-
-        XCTAssertNotNil(metrics.primaryMovingSeconds)
-        XCTAssertNotNil(metrics.comparisonMovingSeconds)
-        XCTAssertNotNil(metrics.primaryStoppedSeconds)
-        XCTAssertNotNil(metrics.comparisonStoppedSeconds)
-    }
-
     func testDistanceComparisonInterpolatesMovementClocksAtSelectedDistance() throws {
         let route = (0..<3).map { index in
             RoutePoint(
@@ -100,17 +84,12 @@ final class MovementClockInvariantTests: XCTestCase {
             accuracy: 0.001
         )
         XCTAssertEqual(try XCTUnwrap(metrics.primaryStoppedSeconds), 0, accuracy: 0.001)
-    }
-
-    private func points(distanceOffset: Double) -> [RoutePoint] {
-        (0..<12).map { index in
-            RoutePoint(
-                timestamp: start.addingTimeInterval(Double(index) * 5),
-                latitude: 1 + Double(index) * 0.001,
-                longitude: 1,
-                distanceFromStartMeters: Double(index) * 100 + distanceOffset,
-                elapsedSeconds: Double(index) * 5
-            )
-        }
+        // The overload with no contexts builds a movement profile for each side.
+        XCTAssertEqual(
+            try XCTUnwrap(metrics.comparisonMovingSeconds),
+            1_000.0 / 600.0 * 10,
+            accuracy: 0.001
+        )
+        XCTAssertEqual(try XCTUnwrap(metrics.comparisonStoppedSeconds), 0, accuracy: 0.001)
     }
 }

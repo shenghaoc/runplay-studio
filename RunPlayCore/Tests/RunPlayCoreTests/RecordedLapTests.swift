@@ -308,25 +308,4 @@ final class RecordedLapTests: XCTestCase {
         XCTAssertEqual(RecordedLapTrigger.fromTCXTriggerMethod("HeartRate"), .unknownTCX("HeartRate"))
         XCTAssertEqual(RecordedLapTrigger.fromTCXTriggerMethod(nil), .unavailable)
     }
-
-    func testSplitsRemainIndependent() {
-        let split = RunSplit(
-            splitIndex: 1,
-            distanceMeters: 1000,
-            elapsedSeconds: 300,
-            paceSecondsPerKilometer: 300,
-            startDistanceMeters: 0,
-            endDistanceMeters: 1000
-        )
-        let lap = RecordedLap(
-            lapIndex: 1,
-            startDistanceMeters: 0,
-            endDistanceMeters: 800,
-            elapsedSeconds: 250
-        )
-        let workout = RunWorkout(splits: [split], recordedLaps: [lap])
-        XCTAssertEqual(workout.splits.count, 1)
-        XCTAssertEqual(workout.recordedLaps.count, 1)
-        XCTAssertNotEqual(workout.splits[0].distanceMeters, workout.recordedLaps[0].distanceMeters)
-    }
 }

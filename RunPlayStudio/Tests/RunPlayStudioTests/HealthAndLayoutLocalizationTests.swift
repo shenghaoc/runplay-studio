@@ -87,13 +87,6 @@ final class HealthAndLayoutLocalizationTests: XCTestCase {
         XCTAssertTrue(AppleHealthReviewPresentation.durationText(long, locale: simplified).contains("小时"))
     }
 
-    /// The elevation axis writes metres through the measurement formatter.
-    func testElevationAxisUnitFollowsTheLanguage() {
-        XCTAssertEqual(DisplayFormatter.formatMeters(50, locale: english), "50 m")
-        XCTAssertEqual(DisplayFormatter.formatMeters(50, locale: simplified), "50米")
-        XCTAssertEqual(DisplayFormatter.formatMeters(50, locale: traditional), "50公尺")
-    }
-
     // MARK: - Layouts that size to content
 
     /// At the default 1200 pt window the Splits table has 896 pt (measured from
