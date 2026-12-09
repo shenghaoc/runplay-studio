@@ -363,7 +363,7 @@ public actor AppleHealthArchiveService: AppleHealthArchiveScanning {
         self.policy = policy
         self.sourcePayloadByteLimit = Int64(WorkoutImportResourceLimits.maxSourceFileBytes)
         self.extractionRootOverride = nil
-        self.staleExtractionAge = 3_600
+        self.staleExtractionAge = Self.defaultStaleExtractionAge
         self.availableCapacity = { Self.availableCapacityOnDisk(at: $0) }
     }
 

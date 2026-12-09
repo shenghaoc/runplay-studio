@@ -57,22 +57,6 @@ public struct ComparisonVideoPoster: @unchecked Sendable {
     }
 }
 
-// MARK: - Protocol
-
-public protocol ComparisonVideoExporting: Sendable {
-    func export(
-        pair: ComparisonPair,
-        configuration: ComparisonVideoExportConfiguration,
-        destinationURL: URL,
-        policy: WorkoutVideoExportPolicy,
-        primaryContext: WorkoutAnalysisContext,
-        comparisonContext: WorkoutAnalysisContext,
-        alignmentSeed: ComparisonVideoAlignmentSeed?,
-        mapPreparation: ComparisonVideoMapPreparation?,
-        progress: @Sendable (WorkoutVideoExportProgress) async -> Void
-    ) async throws -> ComparisonVideoExportResult
-}
-
 // MARK: - Frame provider
 
 private struct ComparisonVideoFrameProvider: OfflineVideoFrameProviding {
@@ -111,7 +95,7 @@ private struct ComparisonVideoFrameProvider: OfflineVideoFrameProviding {
 // MARK: - Implementation
 
 /// Offline comparison MP4 exporter using the shared H.264 writer.
-public struct ComparisonVideoExporter: ComparisonVideoExporting, Sendable {
+public struct ComparisonVideoExporter: Sendable {
     private let mapPreparer: any ComparisonVideoMapPreparing
     private let frameRenderer: ComparisonVideoFrameRenderer
     private let alignmentResolver: ComparisonVideoAlignmentResolver

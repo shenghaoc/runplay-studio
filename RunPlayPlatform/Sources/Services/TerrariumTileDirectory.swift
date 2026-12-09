@@ -60,9 +60,6 @@ public final class TerrariumTileDirectory: DEMTileSource, @unchecked Sendable {
             .appendingPathComponent("\(key.y).png", isDirectory: false)
     }
 
-    /// Decoded tiles served from memory rather than decoded from disk.
-    var cachedTileCount: Int { cache.count }
-
     // MARK: - Scanning a chosen folder
 
     /// Zoom levels the folder has a directory for, ascending: names that are

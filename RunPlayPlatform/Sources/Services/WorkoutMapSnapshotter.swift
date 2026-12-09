@@ -10,24 +10,11 @@ public struct MapKitWorkoutMapSnapshotter: WorkoutMapSnapshotting, Sendable {
     public func makeSnapshot(request: WorkoutMapSnapshotRequest) async throws -> WorkoutMapSnapshotResult {
         try Task.checkCancellation()
 
-        guard request.routes.contains(where: { !$0.coordinates.isEmpty })
-            || !request.markers.isEmpty else {
-            throw WorkoutMapSnapshotError.emptyRoute
-        }
-
-        let size = request.size
-        guard size.width.isFinite, size.height.isFinite,
-              size.width > 0, size.height > 0 else {
-            throw WorkoutMapSnapshotError.invalidRegion
-        }
-
-        guard let mapRect = MapSnapshotRegionPlanner.planMapRect(
+        let mapRect = try MapSnapshotRegionPlanner.validatedMapRect(
             routes: request.routes,
             markers: request.markers,
-            imageSize: size
-        ) else {
-            throw WorkoutMapSnapshotError.invalidRegion
-        }
+            imageSize: request.size
+        )
 
         let options = Self.makeSnapshotOptions(request: request, mapRect: mapRect)
 
@@ -272,11 +259,6 @@ public actor WorkoutMapSnapshotCache {
             insertionOrder.removeFirst()
             storage.removeValue(forKey: oldest)
         }
-    }
-
-    public func removeAll() {
-        storage.removeAll()
-        insertionOrder.removeAll()
     }
 }
 

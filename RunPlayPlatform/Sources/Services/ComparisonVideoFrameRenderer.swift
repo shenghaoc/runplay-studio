@@ -113,89 +113,57 @@ public struct ComparisonVideoFrameRenderer: Sendable {
         }
         let attribution = try VideoMapAttribution.badge(for: frame.appearance, locale: frame.locale)
 
-        let lockResult = CVPixelBufferLockBaseAddress(pixelBuffer, [])
-        guard lockResult == kCVReturnSuccess else {
-            throw WorkoutVideoExportError.frameRenderingFailed("Could not lock pixel buffer")
-        }
-        defer { CVPixelBufferUnlockBaseAddress(pixelBuffer, []) }
+        try VideoFrameBitmap.draw(into: pixelBuffer) { context, bounds in
+            let palette = Palette(appearance: frame.appearance)
 
-        guard let baseAddress = CVPixelBufferGetBaseAddress(pixelBuffer) else {
-            throw WorkoutVideoExportError.frameRenderingFailed("Pixel buffer has no base address")
-        }
+            context.setFillColor(palette.background.cgColor)
+            context.fill(bounds)
 
-        let bytesPerRow = CVPixelBufferGetBytesPerRow(pixelBuffer)
-        guard let colorSpace = CGColorSpace(name: CGColorSpace.sRGB) else {
-            throw WorkoutVideoExportError.frameRenderingFailed(
-                "Could not create the sRGB color space"
+            VideoHUDDrawing.drawMap(staticMap, in: context, bounds: bounds)
+
+            let scaleX = CGFloat(width) / max(mapSize.width, 1)
+            let scaleY = CGFloat(height) / max(mapSize.height, 1)
+            if let primary = frame.primaryMarkerPixel {
+                let scaled = CGPoint(x: primary.x * scaleX, y: primary.y * scaleY)
+                drawMarker(
+                    at: scaled,
+                    glyph: "P",
+                    fill: palette.primaryMarkerFill,
+                    border: palette.markerBorder,
+                    text: palette.markerGlyph,
+                    in: context
+                )
+            }
+            if let comparison = frame.comparisonMarkerPixel {
+                let scaled = CGPoint(x: comparison.x * scaleX, y: comparison.y * scaleY)
+                drawMarker(
+                    at: scaled,
+                    glyph: "C",
+                    fill: palette.comparisonMarkerFill,
+                    border: palette.markerBorder,
+                    text: palette.markerGlyph,
+                    in: context
+                )
+            }
+
+            drawHeader(frame: frame, in: context, bounds: bounds, palette: palette)
+            drawPanels(frame: frame, in: context, bounds: bounds, palette: palette)
+            let attributionFrame = VideoMapAttribution.frame(for: attribution, in: bounds)
+            VideoHUDDrawing.drawProgress(
+                frame.sample.progress,
+                caption: frame.progressCaption,
+                locale: frame.locale,
+                in: context,
+                bounds: bounds,
+                palette: palette.hud,
+                captionMaxWidth: VideoMapAttribution.captionMaxWidth(
+                    besideBadgeFrame: attributionFrame,
+                    in: bounds
+                )
             )
+            // Last, so nothing covers the Apple Maps credit.
+            context.draw(attribution, in: attributionFrame)
         }
-        let bitmapInfo = CGBitmapInfo.byteOrder32Little.rawValue
-            | CGImageAlphaInfo.premultipliedFirst.rawValue
-
-        guard let context = CGContext(
-            data: baseAddress,
-            width: width,
-            height: height,
-            bitsPerComponent: 8,
-            bytesPerRow: bytesPerRow,
-            space: colorSpace,
-            bitmapInfo: bitmapInfo
-        ) else {
-            throw WorkoutVideoExportError.frameRenderingFailed("Could not create graphics context")
-        }
-
-        context.setShouldAntialias(true)
-        context.setAllowsAntialiasing(true)
-        context.interpolationQuality = .high
-
-        let bounds = CGRect(x: 0, y: 0, width: width, height: height)
-        let palette = Palette(appearance: frame.appearance)
-
-        context.setFillColor(palette.background.cgColor)
-        context.fill(bounds)
-
-        drawMap(staticMap, in: context, bounds: bounds)
-
-        let scaleX = CGFloat(width) / max(mapSize.width, 1)
-        let scaleY = CGFloat(height) / max(mapSize.height, 1)
-        if let primary = frame.primaryMarkerPixel {
-            let scaled = CGPoint(x: primary.x * scaleX, y: primary.y * scaleY)
-            drawMarker(
-                at: scaled,
-                glyph: "P",
-                fill: palette.primaryMarkerFill,
-                border: palette.markerBorder,
-                text: palette.markerGlyph,
-                in: context
-            )
-        }
-        if let comparison = frame.comparisonMarkerPixel {
-            let scaled = CGPoint(x: comparison.x * scaleX, y: comparison.y * scaleY)
-            drawMarker(
-                at: scaled,
-                glyph: "C",
-                fill: palette.comparisonMarkerFill,
-                border: palette.markerBorder,
-                text: palette.markerGlyph,
-                in: context
-            )
-        }
-
-        drawHeader(frame: frame, in: context, bounds: bounds, palette: palette)
-        drawPanels(frame: frame, in: context, bounds: bounds, palette: palette)
-        let attributionFrame = VideoMapAttribution.frame(for: attribution, in: bounds)
-        drawProgress(
-            frame: frame,
-            in: context,
-            bounds: bounds,
-            palette: palette,
-            captionMaxWidth: VideoMapAttribution.captionMaxWidth(
-                besideBadgeFrame: attributionFrame,
-                in: bounds
-            )
-        )
-        // Last, so nothing covers the Apple Maps credit.
-        context.draw(attribution, in: attributionFrame)
     }
 
     public func renderImage(
@@ -205,37 +173,12 @@ public struct ComparisonVideoFrameRenderer: Sendable {
         height: Int,
         mapSize: CGSize
     ) throws -> CGImage {
-        guard width > 0, height > 0 else {
-            throw WorkoutVideoExportError.frameRenderingFailed("Invalid image size")
-        }
-        var pixelBuffer: CVPixelBuffer?
-        let attrs: [CFString: Any] = [
-            kCVPixelBufferCGImageCompatibilityKey: true,
-            kCVPixelBufferCGBitmapContextCompatibilityKey: true,
-            kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary,
-        ]
-        let status = CVPixelBufferCreate(
-            kCFAllocatorDefault,
-            width,
-            height,
-            kCVPixelFormatType_32BGRA,
-            attrs as CFDictionary,
-            &pixelBuffer
-        )
-        guard status == kCVReturnSuccess, let buffer = pixelBuffer else {
-            throw WorkoutVideoExportError.pixelBufferAllocationFailed
-        }
+        let buffer = try VideoFrameBitmap.makePixelBuffer(width: width, height: height)
         try render(frame: frame, staticMap: staticMap, into: buffer, mapSize: mapSize)
-        return try makeCGImage(from: buffer)
+        return try VideoFrameBitmap.makeImage(from: buffer)
     }
 
     // MARK: - Drawing
-
-    private func drawMap(_ map: CGImage, in context: CGContext, bounds: CGRect) {
-        context.saveGState()
-        context.draw(map, in: bounds)
-        context.restoreGState()
-    }
 
     private func drawMarker(
         at point: CGPoint,
@@ -285,7 +228,7 @@ public struct ComparisonVideoFrameRenderer: Sendable {
         let panelHeight: CGFloat = 72
         let panelY = bounds.height - margin - panelHeight
         let panelRect = CGRect(x: margin, y: panelY, width: panelWidth, height: panelHeight)
-        fillRoundedPanel(panelRect, in: context, color: palette.panelBackground, radius: 12)
+        VideoHUDDrawing.fillRoundedPanel(panelRect, in: context, color: palette.panelBackground, radius: 12)
 
         let titleFont = NSFont.systemFont(ofSize: 20, weight: .semibold)
         let metaFont = NSFont.systemFont(ofSize: 14, weight: .medium)
@@ -498,7 +441,7 @@ public struct ComparisonVideoFrameRenderer: Sendable {
         in context: CGContext,
         palette: Palette
     ) {
-        fillRoundedPanel(rect, in: context, color: palette.panelBackground, radius: 12)
+        VideoHUDDrawing.fillRoundedPanel(rect, in: context, color: palette.panelBackground, radius: 12)
 
         VideoHUDText.draw(
             title,
@@ -532,59 +475,6 @@ public struct ComparisonVideoFrameRenderer: Sendable {
             )
             y -= 24
         }
-    }
-
-    private func drawProgress(
-        frame: ComparisonVideoFrameModel,
-        in context: CGContext,
-        bounds: CGRect,
-        palette: Palette,
-        captionMaxWidth: CGFloat
-    ) {
-        let margin: CGFloat = 28
-        let barHeight: CGFloat = 10
-        let labelHeight: CGFloat = 22
-        let barY = margin + labelHeight + 6
-        let barWidth = bounds.width - margin * 2
-        let trackRect = CGRect(x: margin, y: barY, width: barWidth, height: barHeight)
-
-        context.saveGState()
-        let trackPath = CGPath(
-            roundedRect: trackRect,
-            cornerWidth: 5,
-            cornerHeight: 5,
-            transform: nil
-        )
-        context.addPath(trackPath)
-        context.setFillColor(palette.progressTrack.cgColor)
-        context.fillPath()
-
-        let progress = CGFloat(min(1, max(0, frame.sample.progress)))
-        if progress > 0 {
-            let fillWidth = max(barHeight, barWidth * progress)
-            let fillRect = CGRect(x: margin, y: barY, width: fillWidth, height: barHeight)
-            let fillPath = CGPath(
-                roundedRect: fillRect,
-                cornerWidth: 5,
-                cornerHeight: 5,
-                transform: nil
-            )
-            context.addPath(fillPath)
-            context.setFillColor(palette.progressFill.cgColor)
-            context.fillPath()
-        }
-        context.restoreGState()
-
-        let font = NSFont.systemFont(ofSize: 13, weight: .medium)
-        VideoHUDText.draw(
-            frame.progressCaption,
-            font: font,
-            color: palette.primaryText,
-            language: VideoHUDText.languageTag(for: frame.locale),
-            at: CGPoint(x: margin, y: margin),
-            maxWidth: captionMaxWidth,
-            in: context
-        )
     }
 
     enum DeltaKind { case time, pace }
@@ -643,96 +533,32 @@ public struct ComparisonVideoFrameRenderer: Sendable {
         return DisplayFormatter.formatElevation(meters, locale: locale)
     }
 
-    private func fillRoundedPanel(
-        _ rect: CGRect,
-        in context: CGContext,
-        color: NSColor,
-        radius: CGFloat
-    ) {
-        context.saveGState()
-        let path = CGPath(
-            roundedRect: rect,
-            cornerWidth: radius,
-            cornerHeight: radius,
-            transform: nil
-        )
-        context.addPath(path)
-        context.setFillColor(color.cgColor)
-        context.fillPath()
-        context.restoreGState()
-    }
-
-    private func makeCGImage(from pixelBuffer: CVPixelBuffer) throws -> CGImage {
-        let width = CVPixelBufferGetWidth(pixelBuffer)
-        let height = CVPixelBufferGetHeight(pixelBuffer)
-        let lock = CVPixelBufferLockBaseAddress(pixelBuffer, .readOnly)
-        guard lock == kCVReturnSuccess else {
-            throw WorkoutVideoExportError.frameRenderingFailed("Could not lock buffer for image")
-        }
-        defer { CVPixelBufferUnlockBaseAddress(pixelBuffer, .readOnly) }
-
-        guard let base = CVPixelBufferGetBaseAddress(pixelBuffer) else {
-            throw WorkoutVideoExportError.frameRenderingFailed("Missing base address")
-        }
-        let bytesPerRow = CVPixelBufferGetBytesPerRow(pixelBuffer)
-        guard let colorSpace = CGColorSpace(name: CGColorSpace.sRGB) else {
-            throw WorkoutVideoExportError.frameRenderingFailed(
-                "Could not create the sRGB color space"
-            )
-        }
-        let bitmapInfo = CGBitmapInfo.byteOrder32Little.rawValue
-            | CGImageAlphaInfo.premultipliedFirst.rawValue
-        guard let context = CGContext(
-            data: base,
-            width: width,
-            height: height,
-            bitsPerComponent: 8,
-            bytesPerRow: bytesPerRow,
-            space: colorSpace,
-            bitmapInfo: bitmapInfo
-        ), let image = context.makeImage() else {
-            throw WorkoutVideoExportError.frameRenderingFailed("Could not create CGImage from buffer")
-        }
-        return image
-    }
-
     // MARK: - Palette
 
+    @dynamicMemberLookup
     private struct Palette {
-        let background: NSColor
-        let panelBackground: NSColor
-        let primaryText: NSColor
-        let secondaryText: NSColor
+        let hud: VideoHUDPalette
         let primaryMarkerFill: NSColor
         let comparisonMarkerFill: NSColor
         let markerBorder: NSColor
         let markerGlyph: NSColor
-        let progressTrack: NSColor
-        let progressFill: NSColor
 
         init(appearance: PNGSummaryExportAppearance) {
+            hud = VideoHUDPalette(appearance: appearance)
             primaryMarkerFill = NSColor(calibratedRed: 0.04, green: 0.52, blue: 1.0, alpha: 1)
             comparisonMarkerFill = NSColor(calibratedRed: 1.0, green: 0.62, blue: 0.04, alpha: 1)
             switch appearance {
             case .light:
-                background = NSColor(calibratedWhite: 0.92, alpha: 1)
-                panelBackground = NSColor(calibratedWhite: 1.0, alpha: 0.88)
-                primaryText = NSColor(calibratedWhite: 0.08, alpha: 1)
-                secondaryText = NSColor(calibratedWhite: 0.28, alpha: 1)
                 markerBorder = NSColor.black
                 markerGlyph = NSColor.white
-                progressTrack = NSColor(calibratedWhite: 0.75, alpha: 0.9)
-                progressFill = NSColor(calibratedRed: 0.04, green: 0.52, blue: 1.0, alpha: 1)
             case .dark:
-                background = NSColor(calibratedWhite: 0.08, alpha: 1)
-                panelBackground = NSColor(calibratedWhite: 0.12, alpha: 0.88)
-                primaryText = NSColor(calibratedWhite: 0.96, alpha: 1)
-                secondaryText = NSColor(calibratedWhite: 0.72, alpha: 1)
                 markerBorder = NSColor.white
                 markerGlyph = NSColor.black
-                progressTrack = NSColor(calibratedWhite: 0.35, alpha: 0.9)
-                progressFill = NSColor(calibratedRed: 0.4, green: 0.72, blue: 1.0, alpha: 1)
             }
+        }
+
+        subscript<Value>(dynamicMember keyPath: KeyPath<VideoHUDPalette, Value>) -> Value {
+            hud[keyPath: keyPath]
         }
     }
 }

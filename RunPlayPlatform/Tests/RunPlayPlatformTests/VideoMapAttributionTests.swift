@@ -8,9 +8,9 @@ final class VideoMapAttributionTests: XCTestCase {
     private let shippingPolicies: [WorkoutVideoExportPolicy] = [.production, .poster]
 
     func testCreditMatchesTheSummaryCardWording() {
-        XCTAssertTrue(VideoMapAttribution.text.contains("Apple Maps"))
+        XCTAssertTrue(VideoMapAttribution.text(locale: nil).contains("Apple Maps"))
         XCTAssertTrue(
-            ExportSummaryCardModel.mapInclusivePrivacyNote.contains(VideoMapAttribution.text),
+            ExportSummaryCardModel.mapInclusivePrivacyNote.contains(VideoMapAttribution.text(locale: nil)),
             "the videos and the map-inclusive PNG card must credit Apple Maps alike"
         )
     }

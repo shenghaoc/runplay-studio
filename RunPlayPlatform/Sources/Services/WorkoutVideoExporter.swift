@@ -55,25 +55,10 @@ public struct WorkoutVideoPoster: @unchecked Sendable {
     }
 }
 
-// MARK: - Protocol
-
-/// Exports a deterministic offline workout route-replay MP4.
-public protocol WorkoutVideoExporting: Sendable {
-    func export(
-        workout: RunWorkout,
-        configuration: WorkoutVideoExportConfiguration,
-        destinationURL: URL,
-        policy: WorkoutVideoExportPolicy,
-        mapPreparation: WorkoutVideoMapPreparation?,
-        analysisContext: WorkoutAnalysisContext?,
-        progress: @Sendable (WorkoutVideoExportProgress) async -> Void
-    ) async throws -> WorkoutVideoExportResult
-}
-
 // MARK: - Implementation
 
 /// AVFoundation H.264 exporter with temporary-file transaction and validation.
-public struct WorkoutVideoExporter: WorkoutVideoExporting, Sendable {
+public struct WorkoutVideoExporter: Sendable {
     private let mapPreparer: any WorkoutVideoMapPreparing
     private let profileBuilder: RouteMetricProfileBuilder
     private let lineBuilder: RouteMetricMapLineBuilder
@@ -268,21 +253,6 @@ public struct WorkoutVideoExporter: WorkoutVideoExporting, Sendable {
             sample: sample,
             effectiveRouteColorMode: mapPreparation.effectiveRouteColorMode
         )
-    }
-
-    /// Compatibility convenience for callers that need only the image.
-    public func renderPoster(
-        workout: RunWorkout,
-        configuration: WorkoutVideoExportConfiguration,
-        mapPreparation: WorkoutVideoMapPreparation,
-        policy: WorkoutVideoExportPolicy = .poster
-    ) throws -> CGImage {
-        try renderPosterResult(
-            workout: workout,
-            configuration: configuration,
-            mapPreparation: mapPreparation,
-            policy: policy
-        ).image
     }
 
     // MARK: - Route prep (mirrors PNG export ownership)
