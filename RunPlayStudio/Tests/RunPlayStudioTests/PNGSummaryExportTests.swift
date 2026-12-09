@@ -31,22 +31,6 @@ final class PNGSummaryExportTests: XCTestCase {
         XCTAssertEqual(config.layout(hasMapImage: false), .metricsOnly)
     }
 
-    func testAsyncMetricsOnlyExportDimensions() async throws {
-        let result = try await PNGExportService.exportSummaryPNG(
-            workout: sampleWorkout(),
-            segments: [],
-            configuration: PNGSummaryExportConfiguration(
-                includeMap: false,
-                appearance: .light,
-                routeColorMode: .solid
-            ),
-            mapSnapshotter: nil
-        )
-        let size = try XCTUnwrap(PNGExportRenderer.pngPixelSize(of: result.data))
-        XCTAssertEqual(size.width, 1_200)
-        XCTAssertEqual(size.height, 1_600)
-    }
-
     func testAsyncMapExportWithBlankSnapshotter() async throws {
         let result = try await PNGExportService.exportSummaryPNG(
             workout: sampleWorkout(),
@@ -111,6 +95,9 @@ final class PNGSummaryExportTests: XCTestCase {
             mapSnapshotter: AlwaysFailSnapshotter()
         )
         XCTAssertFalse(metrics.data.isEmpty)
+        let size = try XCTUnwrap(PNGExportRenderer.pngPixelSize(of: metrics.data))
+        XCTAssertEqual(size.width, 1_200)
+        XCTAssertEqual(size.height, 1_600)
     }
 
     func testNoGPSFallsBackToMetricsOnlyEvenWhenIncludeMapTrue() async throws {
@@ -149,7 +136,10 @@ final class PNGSummaryExportTests: XCTestCase {
         XCTAssertTrue(routeLess.hasHeartRateData)
     }
 
-    func testRouteColorReuseUsesCanonicalBuilders() throws {
+    // MARK: - Helpers
+
+    /// Checks the profile and line builders only; it does not run the export.
+    func testCanonicalRouteBuildersProduceLinesAndKeepSegmentsSeparate() throws {
         let workout = sampleWorkout()
         let context = WorkoutAnalysisContext(workout: workout)
         let profile = try RouteMetricProfileBuilder().build(
@@ -163,7 +153,7 @@ final class PNGSummaryExportTests: XCTestCase {
             idPrefix: "export-route"
         )
         XCTAssertFalse(lines.lines.isEmpty)
-        // Export path uses the same builders; gap preservation: multi-segment should stay separate.
+        // Gap preservation: a multi-segment route stays as separate lines.
         let multi = multiSegmentWorkout()
         let multiContext = WorkoutAnalysisContext(workout: multi)
         let solidProfile = try RouteMetricProfileBuilder().build(
@@ -178,8 +168,6 @@ final class PNGSummaryExportTests: XCTestCase {
         )
         XCTAssertGreaterThanOrEqual(multiLines.lines.count, 2)
     }
-
-    // MARK: - Helpers
 
     private func sampleWorkout() -> RunWorkout {
         let start = Date(timeIntervalSince1970: 1_700_000_000)

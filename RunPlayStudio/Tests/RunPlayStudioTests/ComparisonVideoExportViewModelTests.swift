@@ -22,10 +22,11 @@ final class ComparisonVideoExportViewModelTests: XCTestCase {
         )
         vm.onAppear()
         // Wait for poster pipeline.
-        for _ in 0..<50 {
+        for _ in 0..<250 {
             if vm.canExport { break }
             try await Task.sleep(nanoseconds: 20_000_000)
         }
+        XCTAssertTrue(vm.canExport)
         XCTAssertTrue(vm.defaultFilename().hasSuffix("-comparison-replay.mp4"))
         XCTAssertTrue(vm.defaultFilename().contains("-vs-"))
         XCTAssertEqual(vm.configuration.alignmentMode, .distance)
