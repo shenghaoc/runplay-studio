@@ -122,9 +122,8 @@ selected workout, favourites, tags, assignments, and smart collections.
 Replay always returns paused. Import/export sheets, alerts, editors, map/cache
 data, table selections, query results, and in-progress operations are never
 restored. Missing or corrupt session data falls back to the manifest-selected
-workout and safe defaults. The packaged-app checklist in
-[`docs/manual-testing.md`](docs/manual-testing.md) records the desktop flows
-actually exercised; secondary-display placement requires matching hardware.
+workout and safe defaults. Secondary-display placement requires matching
+hardware.
 
 ---
 
@@ -167,7 +166,7 @@ Architecture: **Apple Silicon (arm64) only** — not universal.
 ## Current Status
 
 The package (SwiftPM) and the app (Xcode project) build, and both test suites
-pass. GUI verification notes are kept in `docs/manual-testing.md`.
+pass.
 
 | Check | Status |
 |-------|--------|
@@ -178,7 +177,6 @@ pass. GUI verification notes are kept in `docs/manual-testing.md`.
 | CI | ✅ GitHub Actions macOS + Linux (Core) |
 | Release packaging dry-run tooling | ✅ In-repo (`scripts/package-release.sh`) |
 | Official release | ⏳ Not yet published (unsigned or ad-hoc signed; Developer ID not planned) |
-| Manual GUI verification | See `docs/manual-testing.md` |
 
 ### Core Testability
 
@@ -462,12 +460,14 @@ pitched 3D perspective; it does not switch to a separate 3D renderer.
 - Pace, elevation, heart rate, and speed over distance
 - Interactive scrubbing synced to replay
 - Heart-rate chart shows an explicit no-data state when usable HR samples are unavailable
+- Power chart shows "No power data available" when the workout carries no power
 
 ### Split and Recorded-Lap Analysis
 - Automatic global kilometre **calculated splits** that continue through pauses
 - **Recorded laps** preserved from FIT lap messages and TCX `<Lap>` summaries (triggers, source totals, route-derived clocks)
 - Splits workspace mode selector: Distance Splits vs Recorded Laps when source laps exist
 - Per-split/lap elapsed, active, moving/stopped estimates, pace, elevation, and heart rate
+- Distance Splits Power column only when a split carries `averagePowerWatts` (the only conditional column); hidden and reordered columns persist across workouts and relaunch
 - Current calculated split and recorded lap highlighted during replay; seek to lap start
 - Fastest/slowest segment highlighting
 
@@ -501,10 +501,10 @@ segment highlights it in 3D and seeks the replay to its start.
 ### Export
 Export workout data as local files:
 - **JSON Summary** — Elapsed, active, paused, active/elapsed pace, calculated splits, recorded laps, and segments
-- **Distance Splits CSV** — Explicit elapsed/active duration and pace columns, elevation, and heart rate
-- **Recorded Laps CSV** — Source triggers, route-derived clocks, and source-reported totals (distinct from splits)
+- **Distance Splits CSV** — Explicit elapsed/active duration and pace columns, elevation, heart rate, and an `Avg_Power_W` column that is always present
+- **Recorded Laps CSV** — Source triggers, route-derived clocks, and source-reported totals (distinct from splits); filename suffix `recorded-laps`
 - **Segments CSV** — Active duration/pace with elapsed endpoints and metrics
-- **Combined CSV** — Splits and segments in one file
+- **Combined CSV** — `# Distance Splits`, `# Recorded Laps` (only when present), `# Segment Highlights`, then `# Running Dynamics` (only with power or dynamics) in one file
 - **PNG Summary Card** — Exact 1200×1600 pixel summary image with optional static Apple Maps region, Light/Dark appearance, and Solid/Pace/HR/Elevation route coloring (reuses live-map builders)
 - **Route Replay (MP4)** — Offline deterministic H.264 video at 1920×1080 / 30 fps (15, 30, or 60 second presets). Compresses the full source elapsed timeline (including pauses and recording gaps) into the selected length with a static top-down map, start/finish markers, moving position marker, and metric HUD. Does not record the screen or live replay.
 - **Comparison Replay (MP4)** — Same media contract for two-workout Distance or Route-Aware comparison. One combined top-down map with primary blue `P` and comparison orange `C` markers, dual metric panels, deltas, and matched clocks in Route-Aware mode. Opened from Compare when a valid pair exists; never records the live Compare view.

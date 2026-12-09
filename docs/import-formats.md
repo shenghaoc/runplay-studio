@@ -199,7 +199,9 @@ and before commit; it rolls staging back and returns a structured cancelled
 report rather than a parse error. Cancelling during the import keeps the sheet
 open on that report, titled **Import Cancelled**, which says nothing was saved
 and the library was left unchanged; it stays until dismissed. The Strava archive
-and Apple Health sheets share this lifecycle. Cancelling the review before an
+and Apple Health sheets share this lifecycle; the Strava archive report is also
+titled **Import Cancelled**, and the Apple Health report is headed
+**Import cancelled**. Cancelling the review before an
 import starts has staged nothing, so it simply closes the sheet.
 
 ### Accessibility
@@ -213,8 +215,6 @@ replay, delete, and import commands stay inert while it is visible.
 **Verification note:** The packaged app has been checked with Return-to-import
 and Escape-to-cancel. Its accessibility tree exposes the summary, every row's
 name/sport/timing/counts/status, selection state, and every actionable control.
-A spoken VoiceOver pass remains part of the broader release checklist; see
-[manual-testing.md](manual-testing.md).
 
 ### Known limitation: nested batch review
 
@@ -485,6 +485,16 @@ persisted summary distinguishes the origins
 (`dynamicsSourceIsNativeRecordField`, `powerSourceIsNativeRecordField`)
 so a native-only file — the most common hardware — reports its source
 as the watch itself.
+
+The Power & Running Dynamics panel appears only when the workout has power
+data or a developer-field summary, and it lists only the metrics present,
+with no zeroed row. Its provenance line names the power and dynamics origins
+independently, for example "Power from the watch's native power field." and
+"Running dynamics from the watch's native record fields." A developer power
+origin names the developer data index, and the application id when known. A
+developer dynamics origin never names an application id: it names the developer
+data index only when the power source has one, and otherwise reads "Running
+dynamics from developer data."
 
 ### Retention and diagnostics
 

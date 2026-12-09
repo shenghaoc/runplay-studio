@@ -1,20 +1,6 @@
-# Accessibility Audit — RunPlay Studio
+# Accessibility conventions — RunPlay Studio
 
 This document describes the durable keyboard and accessibility contract.
-Unchecked manual items are explicitly unverified; the live pull request and CI,
-not this document, record transient head-specific results.
-
-## Scope
-
-Audited workflows:
-
-- Launch and reopen the singleton main window
-- Sidebar navigation (All Runs, Heatmap, smart collections, favourites, recent)
-- All Runs search, filters, sort, selection, tags
-- Workout tabs, replay, charts, splits/laps, segments
-- Comparison and Personal Heatmap
-- File import, Strava archive import, metadata editing, PNG and video export surfaces
-- Alerts, confirmations, progress, empty states
 
 ## Command architecture
 
@@ -41,37 +27,6 @@ as its pull-down and reports its asynchronous MP4 eligibility back to the relay.
 
 NotificationCenter fallback remains only for All Runs / Heatmap workspace
 commands when scene focus is cleared after reopening the main window.
-
-## Final shortcut matrix
-
-| Command | Shortcut | Workspace | Notes |
-|---------|----------|-----------|-------|
-| Import File… | ⌘I | Any | File menu |
-| Import Strava Archive… | ⌘⇧I | Any | File menu |
-| Overview | ⌘1 | Workout | Disabled without workout tab focus |
-| Charts | ⌘2 | Workout | |
-| Splits | ⌘3 | Workout | |
-| Segments | ⌘4 | Workout | |
-| All Runs | ⌘⇧L | Any | Notification fallback if unfocused |
-| Personal Heatmap | ⌘⇧H | Any | Notification fallback if unfocused |
-| Find in All Runs | ⌘F | All Runs | Focuses search field |
-| Edit Tags… | ⌘⇧T | All Runs | Selection must include persisted workouts |
-| Play/Pause | Space | Workout | System suppresses while text editing |
-| Seek Backward 5 s | ⌥← | Workout | Clamped |
-| Seek Forward 5 s | ⌥→ | Workout | Clamped |
-| Slower | [ | Workout | Supported speed list only |
-| Faster | ] | Workout | Supported speed list only |
-| Restart | ⌘⇧← | Workout | Pauses at start |
-| Fit Map | ⌘0 | Visible map | Route / routes / heatmap |
-| Toggle 2D/3D | View menu | Visible map | No global chord; avoids the system Dock shortcut |
-| Route Color → Solid / Pace / Heart Rate / Power / Elevation | ⌥⌘0 – ⌥⌘4 | Workout map | View menu; checkmark on the active mode; unavailable metric modes disabled, Solid always enabled |
-| Export → Summary (JSON)… / Distance Splits (CSV)… / Segments (CSV)… / All (CSV)… | File menu | Workout | Same save panels as the toolbar Export pull-down |
-| Export → Recorded Laps (CSV)… | File menu | Workout | Disabled when the workout has no recorded laps |
-| Export → Summary Card (PNG)… | ⌘E | Workout | Opens the PNG options sheet |
-| Export → Route Replay (MP4)… | ⌘⇧E | Workout | Disabled until the video-eligibility check passes |
-| Keyboard Shortcuts | ⌘/ | Any | Help sheet from registry |
-| Open Selected Run | ↩ | All Runs table | Local; single selection only |
-| Step frame ± | ← / → | Replay controls focused | Local only; not global menu |
 
 ## Shortcut-conflict analysis
 
@@ -172,6 +127,10 @@ Timer ticks never announce.
   Differentiate Without Colour is on, legend shows P/C symbols.
 - Heatmap summary: included runs, distance, max overlap, cell sizes, date
   filter, minimum repeats. Cells are not individual VoiceOver elements.
+- The route progression chart carries an `AXChartDescriptor`. Member rows read
+  name, date, pace, "representative" and "run in the opposite direction", so
+  reversal is conveyed in words, not by the badge colour alone. The Routes view
+  and its view model post no announcements.
 
 ## Comparison accessibility
 
@@ -244,6 +203,8 @@ per-keystroke search.
 - A `Menu` with its own `.accessibilityLabel` copies the label icon's
   `NSImage.accessibilityDescription` into AXDescription; use
   `DecorativeMenuSymbol.image(systemName:)` for that icon.
+- A `Menu` with its own `.accessibilityLabel` puts the same label on its label
+  view too (see the `PersonalHeatmapView` route filter).
 - Name each picker from one source. A picker with a visible label gets no
   `.accessibilityLabel`; use `accessibilityLabel(_:isEnabled:)` when the label
   comes and goes, and omit the label view instead of using `labelsHidden()`.
@@ -283,58 +244,6 @@ xcodebuild test -project RunPlayStudio.xcodeproj -scheme RunPlayStudio \
 
 Head-specific results belong in the live PR testing section.
 
-## Keyboard-only verification
-
-**Status:** Completed on the packaged app on 25 July 2026 using only synthetic
-or repository-approved workouts. The pass covered:
-
-- All Runs navigation, Command-F search focus, Escape clear, empty/single
-  selection command availability, and Return opening the selected run.
-- Command-1 through Command-4 workout tabs; Space play/pause; Option-Left/Right
-  seek; restart; and speed changes through the keyboard-reachable Replay menu.
-- Bare Right leaving replay unchanged at scene scope while retaining the
-  timeline slider's native arrow adjustment when that slider owns focus.
-- Help → Keyboard Shortcuts, including the menu-only 2D/3D entry and absence of
-  the conflicting system Dock chord.
-- Tag, Help, and PNG export sheets blocking background workspace commands.
-- Workout, comparison, and heatmap map fit/presentation routing, including a
-  visible camera transition and comparison enter/exit.
-- PNG preview reaching Ready with one coherent labelled preview and keyboard
-  cancel action.
-
-Destructive deletion was not performed against the local library during this
-pass. Eligibility, confirmation, and failure behavior remain covered by the
-existing store, app-state, and library tests.
-
-### Video export verification boundary (3 August 2026)
-
-The packaged video-export flow was inspected with bundled demo data. The live
-accessibility hierarchy exposed full duration names, labelled appearance and
-route-colour controls, one poster summary, the native save panel, frame-count
-progress, the completion alert, and a settled Cancelled state whose controls
-were re-enabled after Escape. The 25 July spoken VoiceOver and full keyboard
-passes predate video export; no spoken VoiceOver session or complete
-keyboard-only traversal was performed for video export on 3 August.
-
-## Accessibility Inspector verification
-
-**Status:** Completed on 25 July 2026 against the packaged app. The standard
-macOS Accessibility Inspector audit completed with an empty warnings outline.
-Direct hierarchy inspection confirmed bounded chart groups; labelled replay
-controls; selection-aware disabled actions; and one analytical summary
-container each for workout, comparison, and heatmap maps.
-
-## Spoken VoiceOver verification status
-
-**Status:** Completed to the environment's observable boundary on 25 July 2026.
-macOS VoiceOver was started, the tutorial was dismissed, the caption panel
-setting was confirmed enabled, and VoiceOver-modifier navigation was exercised
-over the packaged app. The automation environment cannot record or transcribe
-speaker audio, so spoken strings were cross-checked against the live VoiceOver
-hierarchy and `AccessibilityAnnouncementTests`. VoiceOver and its tutorial were
-stopped after the pass. Replay/progress tick suppression is also enforced by
-the retained announcement policy tests rather than inferred from Inspector.
-
 ## Known limitations
 
 - Map basemap remains primarily visual; summaries convey analytical meaning only
@@ -344,9 +253,3 @@ the retained announcement policy tests rather than inferred from Inspector.
   under SwiftUI.
 - High-frequency metric readouts update values on focused controls without
   global announcements.
-
-## Manual verification boundary
-
-Automated tests prove models, command inventory, and controller semantics.
-They do not replace Full Keyboard Access or spoken VoiceOver on the packaged
-`.app`. Use synthetic or approved repository fixtures only.

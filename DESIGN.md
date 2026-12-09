@@ -96,7 +96,7 @@ The palette is vibrant and semantic — each color carries meaning about the dat
 - **Energetic Green** (#30D158): Positive deltas, elevation gain, start markers, success states. Signals improvement and upward movement.
 - **Alert Red** (#FF453A): Heart rate metrics, finish markers, negative deltas, destructive actions. High-impact, used sparingly.
 - **Soft Purple** (#BF5AF2): Elevation loss, descent segments, cadence. Cooler and calmer than the other accents.
-- **Warm Yellow** (#FFD60A): Current position marker, caution states. High visibility; never used as a background.
+- **Warm Yellow** (#FFD60A): Current position marker, caution states, power metric accent. High visibility; never used as a background.
 
 ### Neutral
 - **Duration Ice** (#64D2FF): Duration metrics. A lighter, cooler blue distinct from the primary.
@@ -204,6 +204,13 @@ Dark palettes are explicit. Source elapsed timeline is compressed into the
 selected video length; timing does not depend on machine speed or live replay.
 A **Map imagery via Apple Maps** badge sits bottom right, level with the
 progress caption, on every frame and on the poster.
+An unavailable metric route colour falls back to Solid, so a video is never
+labelled with a colour mode it cannot draw. During encoding the configuration
+controls are disabled and the footer button becomes **Cancel Export**. An
+encode or save failure offers **Try Again…**. A cancelled or failed export
+leaves no partial destination file. The app also deletes its `runplay-video-*`
+temporary file, but it ignores an error from that deletion, so the temporary
+file can remain when the deletion fails.
 
 ### Comparison Replay Video Export
 Same media contract as single-workout video. Dual-route static basemap with
@@ -211,6 +218,10 @@ primary blue `P` and comparison orange `C` markers (identity is not colour-only)
 Distance mode samples equal common cumulative distance; Route-Aware mode samples
 aligned progress from a reused or one-shot DTW snapshot with matched clocks and
 spatial separation. Entry is Compare-only; sheet configuration is not persisted.
+If Route-Aware alignment is unavailable, a Route-Aware export fails and writes
+no file; it never falls back to Distance under a Route-Aware label. During
+encoding the configuration controls are disabled and the footer button becomes
+**Cancel Export**. An encode or save failure offers **Try Again…**.
 
 ### PNG Summary Export Card
 Fixed **1200×1600** canvas for offline sharing. Uses **explicit Light and Dark export
@@ -226,6 +237,9 @@ palettes** (never ambient `windowBackgroundColor`). Map-inclusive hierarchy:
 Metrics-only layout retains up to 5 segments / 10 splits. Typography uses larger
 inline system sizes appropriate to the fixed canvas. Route metric hex stops match
 the live map palettes.
+The card draws start and finish markers, never a replay marker. A workout with
+no usable route has Include Map off and unavailable. Cancelling generation
+shows no error alert.
 
 ## 6. Do's and Don'ts
 

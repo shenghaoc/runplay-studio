@@ -93,6 +93,12 @@ removes its DEM elevation; library passes then leave it alone. Unchecking it
 corrects the run again. **Workout ▸ Correct Elevation** re-reads the folder for
 one run, for example after adding tiles.
 
+With no folder chosen, the pane reads "No tile folder chosen. Runs keep their
+recorded elevation." **Correct new imports**, the library button, and
+**Workout ▸ Correct Elevation** are disabled. A chosen folder that cannot be
+opened shows "The tile folder “<name>” could not be opened. If it moved,
+choose it again."
+
 ## How a run is corrected
 
 - Every route point is sampled bilinearly from the four nearest pixel centres

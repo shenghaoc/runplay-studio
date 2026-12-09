@@ -266,7 +266,7 @@ Timelines, splits, projection services, and file parsers remain in
 [ElevationProfile and WorkoutAnalysisContext](#elevationprofile-and-workoutanalysiscontext)).
 Per-workout personal heatmap
 route coverage runs in the engine, and cross-workout heatmap aggregation stays
-in Core by an explicit profiling-driven decision; see
+in Core by decision; see
 [Personal Heatmap](#personal-heatmap). The Route-Aware constrained-DTW path
 solve runs in the engine, while alignment sample construction, direction
 detection, blocks, diagnostics, quality, and aligned metrics remain in Core;
@@ -553,6 +553,21 @@ size is exposed in the snapshot and UI.
 loop bounds deterministic sorting and cell materialization to that budget in
 every shipping configuration.
 
+### Filters
+
+- Resolution presets are Fine (25 m), Standard (50 m), and Broad (100 m)
+  cells; minimum repeats are 1, 2, 3, or 5 runs. Date ranges are All Time,
+  Last 30 Days, Last 90 Days, This Year, and Custom.
+- A Custom range has its own row beneath the filter bar. Each From/To picker
+  is bounded by the other, so the range cannot be inverted.
+- The primary filter row uses the widest `ViewThatFits` arrangement that
+  fits. Only in the last arrangement can the route title truncate.
+- When the date range excludes every workout, the map shows a filter-empty
+  state with **All Time** and **Reset Filters**. Reset Filters also resets
+  the route filter to Any Route.
+- The map fits the heat cells when a new result arrives; **Fit Heatmap** fits
+  them on demand.
+
 ### Aggregation ownership
 
 Cross-workout aggregation stays in Core. The builder reserves its counts
@@ -568,16 +583,7 @@ identity: equality, ordering, geographic meaning, and keyed `Codable` continue
 to use the original coordinates. Reservation hints are capped Swift allocation
 advice only; they never truncate aggregation or become a product/library limit.
 
-The ownership decision was made by profiling while the coverage kernel was
-C++23 (`scripts/run-personal-heatmap-profile.sh`). Its findings at that time:
-
-- the per-workout coverage kernel dominated every production-reachable
-  configuration;
-- cross-workout counting was the largest remaining Core cost, and that cost was
-  Swift `Hasher` work plus dictionary growth rather than algorithmic work;
-- sorting and materialization are capped by the rendered-cell budget.
-
-The contract reasons hold for the Swift engine too. A whole-pass engine
+The contract reasons hold. A whole-pass engine
 aggregation call would require a new arbitrary
 whole-library route-point limit — `WorkoutImportResourceLimits` bounds a single
 workout, not a library — and would run uninterruptibly across the whole library,
@@ -593,29 +599,7 @@ production paths with production-equivalent Mode A/B decomposition, exact
 output digests, a 5% accounting-residue gate, and statistical release timings.
 Machine-specific milliseconds live only in profile output, not here.
 
-The conclusions below were reached while the kernels were C++23. The kernel
-boundaries they selected are unchanged in the Swift engine.
-
-**Completed boundary:** `SegmentDetector` performs its bounded window search
-through one engine call per invocation. Segment detection remains a material
-analysis phase.
-
-**Completed boundary:** `ElevationProfile` multi-pass construction runs in the
-engine. The golden digest and the elevation tests preserve gap, spike,
-excursion, smoothing, and deadband gain/loss semantics. SegmentDetector
-consumes the Core elevation snapshot after the engine elevation build.
-
-**Completed boundary:** route-metric numeric finalization performs
-deterministic distance-weighted lower/median/upper scale construction,
-normalization, bucket assignment, coverage accumulation, and numeric summary
-construction through one engine call per pace, heart-rate, or power profile.
-The engine returns the output samples in source order. Core retains raw metric
-extraction,
-distance-domain smoothing, localized labels, public profile models,
-availability and caching, cancellation, Platform line coalescing, UI state,
-diagnostics, and persistence.
-
-**Post-cutover decision:** no further kernel is selected.
+No further kernel is selected.
 MovementProfile remains in Core because its analysis share was too
 small to justify another engine boundary.
 
@@ -662,12 +646,10 @@ source of truth whose only job is defending against itself. Freshness comes
 from the same in-memory revision-keyed cache pattern the heatmap uses; the row
 revision is (id, analysis version, start date, recorded UTC offset).
 
-The one value that route summaries did not previously carry is the **raw
-ascent fallback**. That is persisted once at analysis time: `WorkoutAnalyzer`
+The **raw ascent fallback** is persisted once at analysis time: `WorkoutAnalyzer`
 adds `rawElevationGainMeters` / `rawElevationLossMeters` (sum of positive and
 negative adjacent altitude deltas within one route segment, skipping missing
-or non-finite samples) to `RunSummary`, and `analysisVersion` is now 6 so
-existing libraries recompute on load. This is an extraction-stage linear sum
+or non-finite samples) to `RunSummary`. This is an extraction-stage linear sum
 in Core, deliberately in the same ownership bucket as raw pace/heart-rate
 extraction rather than an engine kernel: it runs once per analysis, is never on a
 per-view path, and an engine boundary would add a kernel contract for no
@@ -709,6 +691,9 @@ user-visible gain.
   accessibility values, so sparse periods cannot be misread as trends.
 - Ascent per run uses corrected elevation when the summary carries a
   meaningful profile, else the persisted raw totals.
+- The workspace draws four charts: Distance, Active Pace, Heart Rate, and
+  Ascent. Each stretch of adjacent periods with a value is its own chart
+  series (`TrendsChartPoint.gapSplitSeries`), so a line breaks at a gap.
 
 #### Scoping and navigation
 
@@ -728,7 +713,8 @@ excludes it.
 Trends state (period, range, scope kind + collection) participates in session
 restoration as of session version 3; older sessions decode with default
 selections and the validator repairs raw values, dangling collections, and
-unknown destinations.
+unknown destinations. Restoring a session into Trends starts the
+training-load backfill, as opening Trends does.
 
 ### Personal Records
 
@@ -759,7 +745,8 @@ Semantics:
   newest, capped at the last 10), and the standing best is always its last
   event. Longest run uses summary distance; biggest single-run ascent uses
   corrected ascent with the raw adjacent-delta fallback — the same rule
-  Trends uses.
+  Trends uses. The Records inspector lists the history newest first, so the
+  standing record leads.
 - **Scoping.** Scope reuses `WorkoutTrendsScopeResolver` verbatim: entire
   library, the current All Runs query, or a smart collection, so a tagged
   subset such as "race" gets its own record tables. Entering Records while
@@ -797,7 +784,8 @@ Semantics:
   as a heavier same-hue route overlay (split per route segment, so it never
   bridges a pause geographically) and a translucent chart band. Whole-run
   records open the workout without a range. The highlight clears when
-  another workout is selected and is never persisted.
+  another workout is selected and is never persisted. Opening a record also
+  shows the workout's Overview tab.
 - **Segments panel.** The panel still lists the original five segment kinds
   first, then any long record window (1 mile and up) this run actually
   attempted, shortest window first; windows longer than the run are absent,
@@ -883,11 +871,10 @@ Two-stage matching, both owned by RunPlayCore:
    count, discarded-point count) are computed from stored route points. A
    pair is a candidate when the bounding boxes overlap with margin and one
    route's start is near either endpoint of the other (admitting reversed
-   traversals). A historical distance-ratio bound was removed by
-   measurement: with mutual coverage as the guard it is redundant for
-   correctness, and on the 2,000-workout benchmark library it saved 1 of
-   1,760 stage-2 solves — the bounding-box and endpoint tests do the
-   filtering work.
+   traversals). No distance-ratio bound: with mutual coverage as the guard
+   it is redundant for correctness, and on the 2,000-workout benchmark
+   library it saves 1 of 1,760 stage-2 solves — the bounding-box and
+   endpoint tests do the filtering work.
 2. **Stage 2 — shape confirmation over the existing constrained-DTW
    boundary.** The pair goes through `RouteAlignmentSampleBuilder` and the
    same one-kernel-call `RunPlayRouteAlignmentDtwAdapter` solve used by
@@ -905,6 +892,8 @@ existing solve. It is the discriminating axis and is deliberately stricter
 than comparison acceptance; separation stays at the comparison "good" band
 because it is dominated by GPS quality — a false merge silently corrupts a
 progression chart while a false split is visible and fixable with Merge.
+A run participates only when its route has at least 20 points
+(`minimumRoutePointCount`) and 500 m (`minimumRouteDistanceMeters`).
 
 **Containment.** A route that wholly contains another is not the same
 route, whether the extra distance is a spur, a warm-up, or a longer
@@ -913,8 +902,7 @@ contained side can be fully covered while the containing side covers at
 most shared/total, so containment pairs cap at their geometric ratio
 (1/length-ratio) no matter how cleanly the shared section aligns, and no
 budget or separation setting can lift them above it. This is a deliberate
-product decision that reverses the original plan's superset rule
-(loop-plus-spur grouping with the loop); the measured grid behind the
+product decision; the measured grid behind the
 (budget, threshold) pair is `RouteGroupingMeasurementTests`
 (`RUNPLAY_ROUTE_GROUPING_MEASURE=1`). At 100 m / 0.90 the margins are
 0.038 below the line (loop-plus-spur at 0.862, the closest reject) and
@@ -981,8 +969,7 @@ name*, not a shared sector: every member of a set of groups that emit the
 same string escalates together, to a fixpoint. That matters because a
 sixteen-point sector can straddle an eight-point boundary (NNE spans the
 N/NE boundary at 22.5°), so two groups from different coarse sectors can
-render the same fine-tier name; comparing buckets instead of strings let
-them share it. Every discriminator is intrinsic
+render the same fine-tier name. Every discriminator is intrinsic
 to the group (persisted facts or the persisted id): no rank, count, or
 sort order participates, so importing another colliding group — bulk
 historical imports included — never renames groups already named; a
@@ -1024,7 +1011,9 @@ the previous groups untouched), and carries over user names, derived names,
 and pins whose referenced workouts still cluster together. When several
 previous groups' reference workouts land in one new group, the previous
 group contributing the most members to it wins, then the one whose
-contributed members start earliest; the others' names are dropped.
+contributed members start earliest; the others' names are dropped. A merge
+moves the source route's members into the target, which keeps its own name
+and pin.
 
 The All Runs query filter and the Personal Heatmap filter row both gain a
 "route" restriction; the filter evaluates `WorkoutLibraryEntry.routeGroupID`
@@ -1035,6 +1024,12 @@ entries by `RouteGroupMenuDetail` — the same `routeGroupID` membership the
 filter evaluates — and never persisted. Routes
 state participates in session restoration as of session **v5**
 (destination only — the selected route is a transient table selection).
+
+The route detail shows best, median, and latest active pace over the members
+with a valid pace. The "Active Pace over Date" chart draws only when at least
+two members have an active pace. With no routes the workspace shows "No
+routes yet"; while runs wait for assignment the header reads "%d routes · %d
+runs awaiting analysis".
 
 `scripts/run-route-grouping-benchmark.sh` compares stage-1 candidate
 filtering against brute-force all-pairs matching on a 2,000-workout
@@ -1047,6 +1042,8 @@ synthetic library, asserting both produce identical groups.
 Runs) — mutually exclusive. Selecting a workout leaves heatmap; entering comparison leaves
 heatmap; heatmap calculation runs off the main actor and does not block normal
 library interaction beyond heatmap-local loading indicators.
+`ContentView` applies one `fillsWorkspace()` modifier to the detail column, so
+every workspace is pinned to the window height.
 
 ### Library-level revision discipline
 
@@ -1059,8 +1056,7 @@ A backfill that computes records for N workouts mutates the in-memory
 library N times but bumps the revision exactly once, when the pass
 finishes; a per-item bump would make a visible view re-derive the whole
 library once per completed workout — quadratic work during one pass and
-visible re-render churn. This shape has now been corrected twice (heatmap
-refresh coalescing, the records backfill bump); treat it as a rule, not a
+visible re-render churn. Treat it as a rule, not a
 per-feature decision. Progress a consumer must see per item (import counts,
 backfill progress) belongs to that feature's own published state, never to
 library-wide invalidation tokens.
@@ -1134,6 +1130,9 @@ median fill. Elevation uses `WorkoutAnalysisContext.elevationProfile` only and
 requires that profile to be meaningful. Single-point route segments remain as
 no-data map-fitting placeholders without being passed to `MapPolyline`.
 Preference storage is UI-only (`@AppStorage`); no workout migration.
+Solid is the default mode; the map and the export sheet share the
+`@AppStorage("routeColorMode")` key. A mode the workout cannot color stays in
+the menu as "<mode> — Unavailable", disabled, and its help gives the reason.
 
 ### WorkoutImporting Protocol
 
@@ -1376,9 +1375,17 @@ without iterating route points. `WorkoutLibraryQueryService` runs filtering and
 sorting off the main actor with cooperative cancellation and stale-result
 suppression. All Runs filters never change Personal Heatmap inputs.
 
-The sidebar no longer lists every workout. `WorkoutLibrarySidebarPolicy` caps
+In both sort directions, missing dates and missing or invalid pace sort after
+valid values. A custom range starts at the start of its From day and ends after
+the whole of its To day. A date picked beyond the other bound's day is clamped to
+that day. An off bound leaves that side open.
+
+`WorkoutLibrarySidebarPolicy` caps
 Favourites (8) and Recent (10, excluding all favourites), with a
 one-row Selected Run section when the selection is outside those bounds.
+**All Favourites…** clears the search and all other filters and shows the
+complete favourites collection as a manual All Runs query. **Delete Run** asks
+for confirmation. Deleting the comparison workout clears comparison mode.
 
 Manifest schema version **3** stores `favoriteWorkoutIDs`, ordered `tags`,
 `tagAssignments`, and `smartCollections`. Version-1/2 manifests decode with empty
@@ -1392,8 +1399,13 @@ favourites and editable name/notes without rerunning analysis.
 `WorkoutLibraryManifest` live in `RunPlayCore`. The store writes complete
 normalized workout snapshots beneath Application Support using atomic writes.
 `RunPlayStudio` supplies the production root URL and applies background load
-results to `AppState`; bundled demos remain SwiftPM resources rather than user
+results to `AppState`; bundled demos are app-bundle resources in
+`RunPlayStudio/Resources` (loaded through `Bundle.main`) rather than user
 library entries.
+
+When the user library is empty, the two bundled demo runs appear. They are not
+persisted, not inserted alongside the persisted library, and cannot be
+favourited. An empty persisted library keeps its tags and collections.
 
 `RunWorkout.normalizationVersion` versions route-point normalization separately
 from `analysisVersion`. Missing fields decode as legacy version `0`. During
@@ -1457,7 +1469,7 @@ preparation):
 
 ### GeoDistance
 
-Platform-neutral distance calculation using the Haversine formula, replacing CoreLocation:
+Platform-neutral distance calculation using the Haversine formula:
 
 ```swift
 public enum GeoDistance {
@@ -1490,7 +1502,8 @@ it does not maintain an independent raw-altitude delta algorithm.
 Distance-mode comparison remains equal cumulative distance. Route-Aware
 comparison is a separate optional path implemented by
 `ConstrainedDynamicTimeWarpingAligner` and owned at the UI boundary by
-`ComparisonViewModel`.
+`ComparisonViewModel`. The primary workout is never offered as its own
+comparison.
 
 ```swift
 public struct WorkoutComparisonService {
@@ -1597,6 +1610,10 @@ interpolates selected-distance markers without introducing another renderer.
 
 - **Foundation**: Parsing and models
 - **FoundationXML**: XML parsing on Linux (conditional import)
+
+`RunPlayCore` and its tests are the complete Swift-facing package graph on
+Linux; the macOS-only layers (`RunPlayPlatform` and its tests) are added only
+under `#if os(macOS)`. `Package.swift` declares only `.macOS(.v26)`.
 
 ### Third-Party Dependencies
 
@@ -1735,12 +1752,20 @@ reversed.
     they cannot drift; only `.unsupportedFormat` and `.fileNotFound` are worded
     per caller, because "the selected file" and "import a file instead" are
     both wrong for a file that arrived by itself.
+  * Files already in a folder when it is added are baselined, not imported;
+    **Import Existing Files Now** imports them. A file that arrives after the
+    folder was added imports in an ordinary pass. One case differs: a folder
+    that cannot be listed when it is added has no baseline yet
+    (`baselinePending`), and its first successful scan baselines every file
+    present then. A file that arrived before that scan is therefore not
+    imported by an ordinary pass; **Import Existing Files Now** imports it.
   * A multi-session `.fit` file is **queued** for the existing FIT review sheet
     behind a non-modal banner and is not ledgered until the user resolves it;
     single-session files take the direct path.
   * Results surface in a toolbar **Recent Imports** popover (per-file
     success/skip/error with reveal-in-Finder) and a Settings pane; there is no
     alert spam and no window blocking.
+    The popover keeps the 50 newest rows (`maxRecentRecords`).
   * **Speech is aggregated once per scan pass**, never per file and never per
     idle poll. Because the results are non-modal, a VoiceOver user has no other
     signal that a background import finished, so the coordinator emits at most

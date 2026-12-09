@@ -43,6 +43,9 @@ rate (zone 1 unbounded low); custom ascending bounds can be entered in
 Settings. Zone time exists only for measured loads — zone minutes without a
 strap would be invented data.
 
+Custom zones take five ascending lower bounds in bpm. Partial, malformed, or
+non-ascending input keeps the saved zones.
+
 ## Measured or estimated
 
 A run counts as **measured** when valid heart-rate time covers at least
@@ -69,6 +72,10 @@ Nothing in the profile is required. Blank fields derive:
 - **Zones**: custom bounds, else the default percentages above.
 
 The profile is stored as local JSON beside your workout library.
+
+Settings edits the profile as a draft. Only **Update Profile** saves it; while
+the draft differs from the saved profile, Settings shows "The profile shown
+above is not saved yet."
 
 ### Stale loads
 
@@ -150,6 +157,10 @@ Two things mitigate it, neither of which removes it:
   measurement does not make the day measured.
 - The heart-rate coverage percentage tells you how much of the window the
   curve is actually built on.
+
+A shaded span merges consecutive unknown-load days. A heart-rate day or a rest
+day between two unknown-load days ends the span, and a single unknown-load day
+still covers a full day of chart width.
 
 The bias also outlives the span. Once heart rate returns, the model is
 correct again day by day, but it restarts from a state the gap pushed down,

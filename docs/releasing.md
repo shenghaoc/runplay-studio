@@ -142,8 +142,7 @@ and `LSApplicationCategoryType = public.app-category.healthcare-fitness`
 `DTSDKName`, `DTXcode`, `DTXcodeBuild`).
 
 **Bundle identifier (distribution):** `com.shenghaoc.runplay-studio`
-Preserved from the historical demo packager. Do not change casually — it affects
-trust records and future upgrades. Application Support storage uses the fixed
+Do not change casually — it affects trust records and future upgrades. Application Support storage uses the fixed
 folder name `RunPlayStudio`, not a reverse-DNS derivation from this ID.
 
 There is one bundle-structure implementation: the Xcode project. No script
