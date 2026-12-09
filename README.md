@@ -479,9 +479,6 @@ swift test --filter RunPlayEngineTests
 LSAN_OPTIONS=suppressions=$PWD/scripts/lsan-xctest-discovery.supp \
   swift test --sanitize=address --filter RunPlayEngineTests
 
-# Verify RunPlayCore can be consumed by an external Swift package
-swift build --package-path Tests/PackageConsumerSmoke
-
 # Build core library (includes the engine adapters)
 swift build --target RunPlayCore
 
