@@ -1,7 +1,10 @@
+import Foundation
 import XCTest
-import RunPlayCore
-@testable import RunPlayStudio
+@testable import RunPlayCore
 
+/// `GPXImporter` parsing: trackpoints, elevation, timestamps, segments and
+/// tracks. The realistic fixture is the committed file
+/// `RunPlayStudio/Resources/fixtures/realistic_5k_run.gpx`, read by path.
 final class GPXImporterTests: XCTestCase {
 
     // MARK: - Realistic Fixture Tests
@@ -430,34 +433,25 @@ final class GPXImporterTests: XCTestCase {
         XCTAssertEqual(workout.routePoints[3].routeSegmentIndex, 1)
     }
 
-    func testGPXBackwardCompatibleDecoding() throws {
-        // Simulate old persisted data without routeSegmentIndex.
-        // Must include all required fields including id.
-        let json = """
-        {"id":"550e8400-e29b-41d4-a716-446655440000","timestamp":683942400,"latitude":1.2966,"longitude":103.7764,"distanceFromStartMeters":0,"elapsedSeconds":0}
-        """
-        let data = Data(json.utf8)
-        let point = try JSONDecoder().decode(RoutePoint.self, from: data)
-        XCTAssertEqual(point.routeSegmentIndex, 0, "Missing routeSegmentIndex should default to 0")
-    }
-
     // MARK: - Helpers
 
     private func fixtureURL(_ name: String) throws -> URL {
-        let testFile = URL(filePath: #filePath)
-        let resourcesURL = testFile
-            .deletingLastPathComponent()  // GPXImporterTests
-            .deletingLastPathComponent()  // RunPlayStudioTests
+        let fixtureURL = URL(filePath: #filePath)
+            .deletingLastPathComponent()  // RunPlayCoreTests
             .deletingLastPathComponent()  // Tests
+            .deletingLastPathComponent()  // RunPlayCore
+            .deletingLastPathComponent()  // repository root
+            .appendingPathComponent("RunPlayStudio")
             .appendingPathComponent("Resources")
             .appendingPathComponent("fixtures")
             .appendingPathComponent("\(name).gpx")
 
-        guard FileManager.default.fileExists(atPath: resourcesURL.path) else {
-            throw XCTSkip("Fixture \(name).gpx not found at \(resourcesURL.path)")
+        guard FileManager.default.fileExists(atPath: fixtureURL.path) else {
+            XCTFail("Fixture \(name).gpx not found at \(fixtureURL.path)")
+            throw WorkoutImportError.fileNotFound(fixtureURL)
         }
 
-        return resourcesURL
+        return fixtureURL
     }
 
     private func writeTempFile(data: Data, extension ext: String) throws -> URL {

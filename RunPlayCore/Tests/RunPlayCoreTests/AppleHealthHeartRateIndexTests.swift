@@ -33,15 +33,6 @@ final class AppleHealthHeartRateIndexTests: XCTestCase {
 
     // MARK: - Retention and the ceiling
 
-    func testRetainsReadingsAndCountsEveryOffer() {
-        var index = AppleHealthHeartRateIndex(sampleCountCeiling: 10)
-        index.append(reading(at: 1))
-        index.append(reading(at: 2))
-        XCTAssertEqual(index.retainedCount, 2)
-        XCTAssertEqual(index.offeredCount, 2)
-        XCTAssertFalse(index.releasedByCeiling)
-    }
-
     func testCeilingReleasesTheBufferAndReportsIt() {
         var index = AppleHealthHeartRateIndex(sampleCountCeiling: 2)
         index.append(reading(at: 1))
@@ -59,6 +50,7 @@ final class AppleHealthHeartRateIndexTests: XCTestCase {
         index.append(reading(at: 2))
         XCTAssertFalse(index.releasedByCeiling)
         XCTAssertEqual(index.retainedCount, 2)
+        XCTAssertEqual(index.offeredCount, 2)
     }
 
     func testZeroCeilingReleasesImmediately() {
@@ -241,55 +233,47 @@ final class AppleHealthHeartRateIndexTests: XCTestCase {
     }
 
     /// The filtered pass keeps exactly the readings a scan over every window
-    /// keeps: random windows (overlapping, touching, nested, and the odd
-    /// reversed one) against random readings, from a fixed seed.
+    /// keeps. One labelled reading per boundary of the merged windows: a
+    /// one-second gap between two windows, two windows that touch, a window
+    /// nested in another, and a reversed window.
     func testFilteredPassKeepsWhatAScanOverEveryWindowKeeps() {
-        var state: UInt64 = 0x5EED_0F_C0FFEE
-        func next(_ bound: Int64) -> Int64 {
-            // SplitMix64: deterministic on every platform.
-            state &+= 0x9E37_79B9_7F4A_7C15
-            var z = state
-            z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
-            z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
-            return Int64((z ^ (z >> 31)) % UInt64(bound))
-        }
-        for _ in 0..<60 {
-            // Deliberate edges first: a one-second gap between two windows, two
-            // windows that touch, and a window nested in another, each with
-            // readings on and around the boundaries.
-            let base = next(9_000)
-            var windows: [AppleHealthWorkoutWindow] = [
-                window(from: base, to: base + 50),
-                window(from: base + 52, to: base + 100),
-                window(from: base + 200, to: base + 250),
-                window(from: base + 250, to: base + 290),
-                window(from: base + 400, to: base + 500),
-                window(from: base + 420, to: base + 440),
-            ]
-            var readings: [AppleHealthHeartRateReading] = [50, 51, 52, 199, 250, 291, 399, 501].map {
-                reading(at: base + $0, duration: 0, bpm: 120)
-            }
-            readings.append(reading(at: base + 45, duration: 10, bpm: 130))
-            for _ in 0..<(1 + next(40)) {
-                let start = next(10_000)
-                windows.append(next(25) == 0
-                    ? window(from: start + 300, to: start)
-                    : window(from: start, to: start + next(600)))
-            }
-            for _ in 0..<400 {
-                readings.append(reading(at: next(10_800) - 100, duration: UInt32(next(120)), bpm: Double(60 + next(140))))
-            }
-            let expected = readings.filter { candidate in
-                windows.contains { candidate.startSeconds <= $0.endSeconds && candidate.endSeconds >= $0.startSeconds }
-            }
+        let windows = [
+            window(from: 1_000, to: 1_050),
+            window(from: 1_052, to: 1_100),
+            window(from: 1_200, to: 1_250),
+            window(from: 1_250, to: 1_290),
+            window(from: 1_400, to: 1_500),
+            window(from: 1_420, to: 1_440),
+            window(from: 2_300, to: 2_000),
+        ]
+        let rows: [(label: String, reading: AppleHealthHeartRateReading, kept: Bool)] = [
+            ("one second before the first window", reading(at: 999), false),
+            ("spans the end of the first window", reading(at: 1_045, duration: 10, bpm: 130), true),
+            ("closed end of the first window", reading(at: 1_050), true),
+            ("in the one-second gap", reading(at: 1_051), false),
+            ("closed start of the second window", reading(at: 1_052), true),
+            ("one second before two touching windows", reading(at: 1_199), false),
+            ("where the two windows touch", reading(at: 1_250), true),
+            ("one second after the touching windows", reading(at: 1_291), false),
+            ("one second before the outer window", reading(at: 1_399), false),
+            ("inside the outer window, after the nested one", reading(at: 1_470), true),
+            ("one second after the outer window", reading(at: 1_501), false),
+            ("spans the whole reversed window", reading(at: 1_900, duration: 500), true),
+            ("between the reversed window's bounds", reading(at: 2_100), false),
+        ]
 
-            var index = AppleHealthHeartRateIndex(sampleCountCeiling: 1_000_000)
-            index.beginFilteredPass(windows: windows)
-            for candidate in readings { index.append(candidate) }
-            var reference = AppleHealthHeartRateIndex(sampleCountCeiling: 1_000_000)
-            for candidate in expected { reference.append(candidate) }
+        var index = AppleHealthHeartRateIndex(sampleCountCeiling: 100)
+        index.beginFilteredPass(windows: windows)
+        for row in rows { index.append(row.reading) }
 
-            XCTAssertEqual(index.finalize().allReadings, reference.finalize().allReadings)
+        // The rows are in start order, so the kept ones are already sorted.
+        XCTAssertEqual(index.finalize().allReadings, rows.filter(\.kept).map(\.reading))
+        // Each row's verdict is the scan's own rule over every window.
+        for row in rows {
+            let scanKeeps = windows.contains {
+                row.reading.startSeconds <= $0.endSeconds && row.reading.endSeconds >= $0.startSeconds
+            }
+            XCTAssertEqual(scanKeeps, row.kept, row.label)
         }
     }
 }

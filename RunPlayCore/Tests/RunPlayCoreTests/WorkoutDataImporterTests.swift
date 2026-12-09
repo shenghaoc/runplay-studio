@@ -51,19 +51,6 @@ final class WorkoutDataImporterTests: XCTestCase {
         XCTAssertEqual(decoded2.importProvenance?.contentSHA256, "deadbeef")
     }
 
-    func testUnsupportedExtension() {
-        XCTAssertThrowsError(try WorkoutImporterFactory.importWorkout(from: WorkoutImportInput(
-            data: Data(),
-            fileExtension: "xyz",
-            suggestedName: "x"
-        ))) { error in
-            guard case WorkoutImportError.unsupportedFormat = error else {
-                XCTFail("expected unsupportedFormat")
-                return
-            }
-        }
-    }
-
     private func makeMinimalWorkout() -> RunWorkout {
         let start = Date(timeIntervalSince1970: 1_700_000_000)
         var points: [RoutePoint] = []

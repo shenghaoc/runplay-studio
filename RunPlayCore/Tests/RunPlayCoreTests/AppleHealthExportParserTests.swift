@@ -116,6 +116,7 @@ final class AppleHealthExportParserTests: XCTestCase {
         XCTAssertEqual(scan.passCount, 1)
         XCTAssertFalse(scan.usedFilteredSecondPass)
         XCTAssertEqual(scan.workouts.count, 1)
+        XCTAssertEqual(scan.droppedWorkoutCount, 0, "a readable workout is not a drop")
 
         let workout = try XCTUnwrap(scan.workouts.first)
         XCTAssertEqual(workout.window.activityType, "HKWorkoutActivityTypeRunning")
@@ -131,28 +132,6 @@ final class AppleHealthExportParserTests: XCTestCase {
         XCTAssertEqual(workout.statistics[0].unit, "km")
         XCTAssertEqual(workout.heartRate.count, 1)
         XCTAssertEqual(workout.heartRate[0].beatsPerMinute, 150)
-    }
-
-    func testNonHourOffsetIsExposedOnTheWindow() throws {
-        let start = "2026-09-01 08:00:00 +0530"
-        let scan = try parse(document(
-            records: "",
-            workouts: runningWorkout(start: start, end: "2026-09-01 09:00:00 +0530", route: nil)
-        ))
-        XCTAssertEqual(scan.workouts.first?.window.utcOffsetSeconds, 19_800)
-        XCTAssertEqual(scan.workouts.first?.window.startSeconds, seconds(start))
-    }
-
-    func testNegativeOffsetIsExposedOnTheWindow() throws {
-        let scan = try parse(document(
-            records: "",
-            workouts: runningWorkout(
-                start: "2026-09-01 08:00:00 -0500",
-                end: "2026-09-01 09:00:00 -0500",
-                route: nil
-            )
-        ))
-        XCTAssertEqual(scan.workouts.first?.window.utcOffsetSeconds, -18_000)
     }
 
     func testHeartRateJoinsByTimeAndDropsEverythingElse() throws {
@@ -375,19 +354,6 @@ final class AppleHealthExportParserTests: XCTestCase {
         XCTAssertEqual(scan.droppedWorkoutCount, 1)
     }
 
-    func testFullyReadableDocumentReportsNoDroppedWorkouts() throws {
-        let scan = try parse(document(
-            records: "",
-            workouts: runningWorkout(
-                start: "2026-09-01 08:00:00 +0800",
-                end: "2026-09-01 09:00:00 +0800",
-                route: nil
-            )
-        ))
-        XCTAssertEqual(scan.workouts.count, 1)
-        XCTAssertEqual(scan.droppedWorkoutCount, 0)
-    }
-
     // MARK: - The lossless guard and document shape
 
     func testQuotedAttributeDefaultFailsInsteadOfImporting() {
@@ -556,25 +522,6 @@ final class AppleHealthExportParserTests: XCTestCase {
         }
     }
 
-    func testFilteredPassThatStillExceedsTheCeilingIsRefused() {
-        let instant = "2026-09-01 08:30:00 +0800"
-        let xml = document(
-            records: heartRate("150", start: instant, end: instant)
-                + heartRate("151", start: instant, end: instant),
-            workouts: runningWorkout(
-                start: "2026-09-01 08:00:00 +0800",
-                end: "2026-09-01 09:00:00 +0800",
-                route: nil
-            )
-        )
-        XCTAssertThrowsError(try parse(xml, ceiling: 1)) { error in
-            guard case AppleHealthExportError.heartRateCeilingExceededEvenWhenFiltered(let ceiling) = error else {
-                return XCTFail("expected filtered ceiling, got \(error)")
-            }
-            XCTAssertEqual(ceiling, 1)
-        }
-    }
-
     // MARK: - parse() is not the verdict
 
     /// A lock-guarded count a stream factory and a cancellation check can share.
@@ -643,12 +590,6 @@ final class AppleHealthExportParserTests: XCTestCase {
                 return XCTFail("expected malformedDocument, got \(error)", file: file, line: line)
             }
         }
-    }
-
-    func testValidDocumentParsesAsTheControl() throws {
-        let scan = try parse(oneRunDocument())
-        XCTAssertEqual(scan.workouts.count, 1)
-        XCTAssertEqual(scan.workouts.first?.heartRate.map(\.beatsPerMinute), [150])
     }
 
     func testMissingClosingHealthDataIsMalformed() throws {

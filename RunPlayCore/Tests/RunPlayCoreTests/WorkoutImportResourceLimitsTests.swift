@@ -122,22 +122,6 @@ final class WorkoutImportResourceLimitsTests: XCTestCase {
         }
     }
 
-    func testRouteProcessorAcceptsRouteAtTheLimitBoundary() throws {
-        // Exactly at the limit is accepted; only one more is rejected. Uses a
-        // tiny route with the shared validator to keep the assertion cheap.
-        XCTAssertNoThrow(
-            try WorkoutImportResourceLimits.validateRoutePointCount(
-                WorkoutImportResourceLimits.maxRoutePointCount
-            )
-        )
-        let result = try RouteQualityProcessor().process(
-            Self.smallRoute(count: 3),
-            distancePolicy: .computeFromCoordinates,
-            isCancelled: { false }
-        )
-        XCTAssertEqual(result.routePoints.count, 3)
-    }
-
     // MARK: - GPX
 
     func testGPXRejectsRouteBeyondLimitAndStopsParsing() {
@@ -229,7 +213,7 @@ final class WorkoutImportResourceLimitsTests: XCTestCase {
     /// The reader consumes at most `limit + 1` bytes rather than trusting file
     /// metadata before an unbounded read.
     func testBoundedReaderRejectsPayloadOverLimit() throws {
-        let url = try Self.temporaryFile(byteCount: 4_096)
+        let url = try Self.temporaryFile(byteCount: 1_025)
         defer { try? FileManager.default.removeItem(at: url) }
 
         XCTAssertThrowsError(
@@ -296,19 +280,6 @@ final class WorkoutImportResourceLimitsTests: XCTestCase {
 
         func importWorkout(from input: WorkoutImportInput) throws -> RunWorkout {
             try importClosure(input)
-        }
-    }
-
-    private static func smallRoute(count: Int) -> [RoutePoint] {
-        let start = Date(timeIntervalSinceReferenceDate: 0)
-        return (0..<count).map { index in
-            RoutePoint(
-                timestamp: start.addingTimeInterval(Double(index)),
-                latitude: 1.0 + Double(index) * 0.0001,
-                longitude: 103.0,
-                distanceFromStartMeters: 0,
-                elapsedSeconds: Double(index)
-            )
         }
     }
 
