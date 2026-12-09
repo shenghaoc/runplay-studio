@@ -25,6 +25,9 @@ final class FITSessionImportSession: ObservableObject {
     /// Whether this import corrected elevation, so the report can tell a
     /// correction that could not finish from one that was never asked for.
     var correctsElevation = false
+    /// Whether the sheet reviews a file that a watch folder queued, so a
+    /// committed import takes that file off the watch folder's queue.
+    var isWatchFolderReview = false
 
     let fileURL: URL
     let fileName: String

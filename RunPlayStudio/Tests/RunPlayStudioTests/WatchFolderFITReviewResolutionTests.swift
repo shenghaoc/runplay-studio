@@ -63,6 +63,21 @@ final class WatchFolderFITReviewResolutionTests: XCTestCase {
         relaunched.shutdown()
     }
 
+    func testTheReviewIsDoneOnlyWhenItsImportCommits() {
+        let id = UUID()
+        typealias Model = WorkoutImportModel
+        XCTAssertEqual(Model.watchFolderReviewOutcome(of: .init(importedWorkoutIDs: [id, UUID()])), .imported, "every session")
+        XCTAssertEqual(Model.watchFolderReviewOutcome(of: .init(importedWorkoutIDs: [id])), .imported, "the chosen sessions")
+        XCTAssertEqual(
+            Model.watchFolderReviewOutcome(of: .init(importedWorkoutIDs: [id], wasCancelled: true)),
+            .imported,
+            "a cancel that lost the race to the commit"
+        )
+        XCTAssertEqual(Model.watchFolderReviewOutcome(of: .init()), .skippedDuplicate, "nothing new to import")
+        XCTAssertNil(Model.watchFolderReviewOutcome(of: .init(wasCancelled: true)), "rolled back")
+        XCTAssertNil(Model.watchFolderReviewOutcome(of: .init(commitFailed: true)), "not saved")
+    }
+
     // MARK: - Helpers
 
     private var watchStoreRoot: URL { tempDir.appendingPathComponent("watch") }
