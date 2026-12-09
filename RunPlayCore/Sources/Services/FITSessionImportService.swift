@@ -17,7 +17,7 @@ public protocol FITSessionBatchImporting: Sendable {
         _ selection: FITSessionImportSelection,
         from url: URL,
         existingWorkouts: [RunWorkout],
-        storeActor: WorkoutLibraryStoreActor,
+        storeActor: any WorkoutBatchImportStaging,
         elevationCorrection: DEMImportElevationCorrection?,
         progress: @Sendable (WorkoutBatchImportProgress) async -> Void
     ) async throws -> FITSessionBatchImportReport
@@ -104,7 +104,7 @@ public actor FITSessionImportService: FITFileScanning, FITSessionBatchImporting 
         _ selection: FITSessionImportSelection,
         from url: URL,
         existingWorkouts: [RunWorkout],
-        storeActor: WorkoutLibraryStoreActor,
+        storeActor: any WorkoutBatchImportStaging,
         elevationCorrection: DEMImportElevationCorrection? = nil,
         progress: @Sendable (WorkoutBatchImportProgress) async -> Void = { _ in }
     ) async throws -> FITSessionBatchImportReport {
@@ -129,7 +129,7 @@ public actor FITSessionImportService: FITFileScanning, FITSessionBatchImporting 
         _ selection: FITSessionImportSelection,
         from url: URL,
         existingWorkouts: [RunWorkout],
-        storeActor: WorkoutLibraryStoreActor,
+        storeActor: any WorkoutBatchImportStaging,
         elevationCorrection: DEMImportElevationCorrection?,
         progress: @Sendable (WorkoutBatchImportProgress) async -> Void
     ) async throws -> FITSessionBatchImportReport {

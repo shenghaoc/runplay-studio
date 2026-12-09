@@ -8,12 +8,12 @@ import Foundation
 /// runs). A historical distance-ratio bound was removed after measurement:
 /// mutual coverage subsumes it for correctness and it saved 1 solve in
 /// 1,760 on the benchmark library (see `RouteGroupingPolicy`).
-public enum RouteGroupCandidateFilter {
+enum RouteGroupCandidateFilter {
     /// Degrees of latitude per metre (equatorial approximation; the filter
     /// deliberately stays coarse).
     private static let metersPerDegreeLatitude = 111_000.0
 
-    public static func isCandidate(
+    static func isCandidate(
         _ a: RouteGroupingRouteFacts,
         _ b: RouteGroupingRouteFacts,
         policy: RouteGroupingPolicy

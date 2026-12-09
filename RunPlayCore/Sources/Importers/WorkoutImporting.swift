@@ -10,8 +10,9 @@ public protocol WorkoutImporting: Sendable {
 
     /// Import a workout from in-memory activity bytes.
     ///
-    /// Default implementation loads nothing from disk. Concrete importers
-    /// should parse `input.data` with the same logic as the URL path.
+    /// The default implementation throws `WorkoutImportError.unsupportedFormat`
+    /// with the input's file extension. Concrete importers should parse
+    /// `input.data` with the same logic as the URL path.
     func importWorkout(from input: WorkoutImportInput) throws -> RunWorkout
 }
 

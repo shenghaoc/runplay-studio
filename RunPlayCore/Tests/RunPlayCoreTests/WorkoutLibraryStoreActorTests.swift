@@ -332,7 +332,7 @@ final class WorkoutLibraryStoreActorTests: XCTestCase {
     func testMigrationWriteFailureKeepsUpgradedWorkoutVisibleAndLegacySnapshotRetryable() async throws {
         let legacy = try decodeLegacyPausedFixture()
         let failingStore = UpgradeWriteFailingStore(workout: legacy)
-        let actor = WorkoutLibraryStoreActor(store: failingStore)
+        let actor = WorkoutLibraryStoreActor(persistenceOnlyStore: failingStore)
 
         let result = await actor.loadLibrary()
 
@@ -417,7 +417,7 @@ final class WorkoutLibraryStoreActorTests: XCTestCase {
     func testCurrentSnapshotLoadsWithoutRewrite() async throws {
         let current = makeWorkout(name: "Already Current")
         let rewriteFailingStore = UpgradeWriteFailingStore(workout: current)
-        let actor = WorkoutLibraryStoreActor(store: rewriteFailingStore)
+        let actor = WorkoutLibraryStoreActor(persistenceOnlyStore: rewriteFailingStore)
 
         let result = await actor.loadLibrary()
 
@@ -503,7 +503,7 @@ final class WorkoutLibraryStoreActorTests: XCTestCase {
 
     func testAddRollbackOnManifestFailure() async throws {
         let failingStore = ManifestFailingStore()
-        let actor = WorkoutLibraryStoreActor(store: failingStore)
+        let actor = WorkoutLibraryStoreActor(persistenceOnlyStore: failingStore)
         let workout = makeWorkout(name: "Rollback")
 
         do {
@@ -523,7 +523,7 @@ final class WorkoutLibraryStoreActorTests: XCTestCase {
 
     func testAddPropagatesManifestCorruptedError() async throws {
         let corruptedStore = ManifestCorruptedStore()
-        let actor = WorkoutLibraryStoreActor(store: corruptedStore)
+        let actor = WorkoutLibraryStoreActor(persistenceOnlyStore: corruptedStore)
         let workout = makeWorkout(name: "Corrupted")
 
         do {
@@ -572,7 +572,7 @@ final class WorkoutLibraryStoreActorTests: XCTestCase {
         let failingStore = ManifestFailingOnDeleteStore(originalManifest:
             WorkoutLibraryManifest(workoutIDs: [workout.id], selectedWorkoutID: workout.id)
         )
-        let actor = WorkoutLibraryStoreActor(store: failingStore)
+        let actor = WorkoutLibraryStoreActor(persistenceOnlyStore: failingStore)
 
         do {
             try await actor.deleteWorkout(id: workout.id, newSelectedID: nil)
@@ -590,7 +590,7 @@ final class WorkoutLibraryStoreActorTests: XCTestCase {
     func testOrphanedFileThrowsError() async throws {
         let workout = makeWorkout(name: "Orphan")
         let fileFailingStore = FileDeleteFailingStore(workout: workout)
-        let actor = WorkoutLibraryStoreActor(store: fileFailingStore)
+        let actor = WorkoutLibraryStoreActor(persistenceOnlyStore: fileFailingStore)
 
         // Save workout file via real store first.
         try store.saveWorkout(workout)
@@ -964,6 +964,54 @@ final class WorkoutLibraryStoreActorTests: XCTestCase {
         XCTAssertTrue(persisted.tagAssignments.isEmpty)
         XCTAssertEqual(persisted.smartCollections.count, 1)
     }
+
+    // MARK: - Persistence-only store
+
+    func testPersistenceOnlyStoreLoadsSavesAndDeletes() async throws {
+        let persistenceOnly = PersistenceOnlyStore()
+        let actor = WorkoutLibraryStoreActor(persistenceOnlyStore: persistenceOnly)
+        let workout = makeWorkout(name: "Persistence only")
+
+        try await actor.addWorkout(workout, select: true)
+        XCTAssertTrue(persistenceOnly.workoutExists(id: workout.id))
+        XCTAssertEqual(try persistenceOnly.loadManifest().workoutIDs, [workout.id])
+
+        let result = await actor.loadLibrary()
+        guard case .workouts(let loaded, let selectedID, _, _, _) = result else {
+            XCTFail("Expected .workouts, got \(result)")
+            return
+        }
+        XCTAssertEqual(loaded.map(\.id), [workout.id])
+        XCTAssertEqual(selectedID, workout.id)
+
+        let deleted = try await actor.deleteWorkout(id: workout.id, newSelectedID: nil)
+        XCTAssertEqual(deleted, .deletedSelected)
+        XCTAssertFalse(persistenceOnly.workoutExists(id: workout.id))
+        XCTAssertEqual(try persistenceOnly.loadManifest().workoutIDs, [])
+    }
+
+    func testPersistenceOnlyStoreRefusesBatchStagingWithTheStoreError() async throws {
+        let persistenceOnly = PersistenceOnlyStore()
+        let actor = WorkoutLibraryStoreActor(persistenceOnlyStore: persistenceOnly)
+        let token = try await actor.beginBatchImport()
+
+        do {
+            try await actor.stageWorkout(makeWorkout(), in: token)
+            XCTFail("Expected the staging refusal")
+        } catch let error as WorkoutLibraryError {
+            // The error that the unsplit protocol's default stageWorkout threw.
+            XCTAssertEqual(error, .writeFailed(coreLocalized("Batch staging is not supported by this store")))
+        }
+
+        await actor.rollbackBatchImport(token)
+        let active = await actor.hasActiveBatch
+        XCTAssertFalse(active)
+        XCTAssertThrowsError(try persistenceOnly.loadManifest()) { error in
+            guard case WorkoutLibraryError.manifestMissing = error else {
+                return XCTFail("Expected manifestMissing, got \(error)")
+            }
+        }
+    }
 }
 
 // MARK: - Test Fakes
@@ -1100,4 +1148,41 @@ private final class UpgradeWriteFailingStore: WorkoutLibraryStoring, @unchecked 
     func deleteWorkout(id: UUID) throws {}
 
     func workoutExists(id: UUID) -> Bool { id == storedWorkout.id }
+}
+
+/// A store with the persistence role alone: a package consumer's store that
+/// never adopted `WorkoutBatchStaging`.
+private final class PersistenceOnlyStore: WorkoutLibraryPersisting, @unchecked Sendable {
+    private var manifest: WorkoutLibraryManifest?
+    private var workouts: [UUID: RunWorkout] = [:]
+
+    func loadManifest() throws -> WorkoutLibraryManifest {
+        guard let manifest else {
+            throw WorkoutLibraryError.manifestMissing("no manifest")
+        }
+        return manifest
+    }
+
+    func saveManifest(_ manifest: WorkoutLibraryManifest) throws {
+        self.manifest = manifest
+    }
+
+    func loadWorkout(id: UUID) throws -> RunWorkout {
+        guard let workout = workouts[id] else {
+            throw WorkoutLibraryError.workoutFileMissing(id)
+        }
+        return workout
+    }
+
+    func saveWorkout(_ workout: RunWorkout) throws {
+        workouts[workout.id] = workout
+    }
+
+    func deleteWorkout(id: UUID) throws {
+        workouts[id] = nil
+    }
+
+    func workoutExists(id: UUID) -> Bool {
+        workouts[id] != nil
+    }
 }

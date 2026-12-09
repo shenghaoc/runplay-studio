@@ -31,7 +31,7 @@ public enum FITSessionSportClassification: String, Codable, Hashable, Sendable, 
 /// deliberately differs from `StravaActivityTypePolicy`, whose walk/hike
 /// acceptance applies to Strava bulk-export metadata rows rather than to FIT
 /// session messages.
-public enum FITSportPolicy {
+enum FITSportPolicy {
 
     public static func classify(sport rawSport: UInt8?) -> FITSessionSportClassification {
         guard let rawSport else { return .unknownTreatedAsRunning }

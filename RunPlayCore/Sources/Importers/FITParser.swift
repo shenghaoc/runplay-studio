@@ -1,7 +1,7 @@
 import Foundation
 
 /// Errors that can occur during FIT parsing.
-public enum FITError: Error, LocalizedError, Sendable {
+enum FITError: Error, LocalizedError, Sendable {
     case emptyFile
     case invalidHeader
     case unsupportedProtocol(UInt8)
@@ -57,13 +57,13 @@ public struct FITFieldDefinition: Sendable {
 }
 
 /// FIT definition message for a local message type.
-public struct FITDefinitionMessage: Sendable {
+struct FITDefinitionMessage: Sendable {
     public let architecture: UInt8      // 0=little-endian, 1=big-endian
-    public let globalMessageNumber: UInt16
+    let globalMessageNumber: UInt16
     public let fields: [FITFieldDefinition]
-    public let developerFields: [FITDeveloperFieldDefinition]
+    let developerFields: [FITDeveloperFieldDefinition]
     /// Total data size in bytes for a data message using this definition.
-    public let totalDataSize: Int
+    let totalDataSize: Int
 
     public init(
         architecture: UInt8,
@@ -126,7 +126,6 @@ public struct FITParser {
     static let compressedLocalTypeMask: UInt8 = 0x60
     static let compressedLocalTypeShift: UInt8 = 5
     static let compressedTimeOffsetMask: UInt8 = 0x1F
-    static let compressedTimeOffsetBits: Int = 5
 
     // Sentinel values (legacy, kept for backward compatibility)
     static let invalidCoordinate: Int32 = 0x7FFFFFFF
@@ -897,15 +896,6 @@ public struct FITParser {
         }
     }
 
-    // MARK: - Legacy API (backward compatibility)
-
-    /// Parse FIT binary data and return only record messages.
-    /// This is the legacy API maintained for backward compatibility.
-    public static func parseRecords(data: Data) throws -> [FITRecordMessage] {
-        let decoded = try parse(data: data)
-        return decoded.records
-    }
-
     // MARK: - CRC-16 (FIT SDK)
 
     /// CRC-16 lookup table for FIT SDK polynomial 0x8005 (reflected: 0xA001).
@@ -944,10 +934,6 @@ public struct FITParser {
         } else {
             return (UInt16(bytes[0]) << 8) | UInt16(bytes[1])
         }
-    }
-
-    static func readInt32(data: Data.SubSequence, littleEndian: Bool) -> Int32 {
-        Int32(bitPattern: readUInt32(data: data, littleEndian: littleEndian))
     }
 
     static func readUInt32(data: Data.SubSequence, littleEndian: Bool) -> UInt32 {

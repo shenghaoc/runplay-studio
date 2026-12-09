@@ -36,9 +36,9 @@ public struct TCXRouteContinuityPolicy: Hashable, Sendable {
 }
 
 /// Deterministic continuity decisions for TCX track boundaries.
-public enum TCXRouteContinuityResolver: Sendable {
+enum TCXRouteContinuityResolver: Sendable {
 
-    public enum Decision: Equatable, Sendable {
+    enum Decision: Equatable, Sendable {
         /// Keep points in the same `routeSegmentIndex`.
         case continuous
         /// Start a new `routeSegmentIndex` (recording pause or relocation).
@@ -48,7 +48,7 @@ public enum TCXRouteContinuityResolver: Sendable {
     /// Decide continuity between the last point of one track chunk and the
     /// first point of the next. Lap boundaries are ignored; only track
     /// adjacency and temporal/geographic evidence matter.
-    public static func decide(
+    static func decide(
         previous: ContinuityPoint?,
         next: ContinuityPoint,
         policy: TCXRouteContinuityPolicy = .runningDefault
@@ -99,7 +99,7 @@ public enum TCXRouteContinuityResolver: Sendable {
         return .discontinuous
     }
 
-    public struct ContinuityPoint: Sendable {
+    struct ContinuityPoint: Sendable {
         public var latitude: Double
         public var longitude: Double
         public var timestamp: Date?

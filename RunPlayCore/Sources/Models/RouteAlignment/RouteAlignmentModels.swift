@@ -358,27 +358,27 @@ public struct ComparisonAlignedMetrics: Sendable {
         comparisonActivePaceSecondsPerKm: Double? = nil,
         activePaceDeltaSecondsPerKm: Double? = nil
     ) {
-        self.alignedProgressMeters = Self.nonNegativeFinite(alignedProgressMeters)
-        self.totalAlignedDistanceMeters = Self.nonNegativeFinite(totalAlignedDistanceMeters)
+        self.alignedProgressMeters = ComparisonMetricSanitizing.nonNegativeFinite(alignedProgressMeters)
+        self.totalAlignedDistanceMeters = ComparisonMetricSanitizing.nonNegativeFinite(totalAlignedDistanceMeters)
         self.blockIndex = max(0, blockIndex)
-        self.primaryDistanceMeters = Self.nonNegativeFinite(primaryDistanceMeters)
-        self.comparisonDistanceMeters = Self.nonNegativeFinite(comparisonDistanceMeters)
-        self.spatialSeparationMeters = Self.nonNegativeFinite(spatialSeparationMeters)
-        self.primaryElapsedSeconds = Self.nonNegativeFiniteOptional(primaryElapsedSeconds)
-        self.comparisonElapsedSeconds = Self.nonNegativeFiniteOptional(comparisonElapsedSeconds)
-        self.elapsedDeltaSeconds = Self.finiteOptional(elapsedDeltaSeconds)
-        self.primaryActiveSeconds = Self.nonNegativeFiniteOptional(primaryActiveSeconds)
-        self.comparisonActiveSeconds = Self.nonNegativeFiniteOptional(comparisonActiveSeconds)
-        self.activeDeltaSeconds = Self.finiteOptional(activeDeltaSeconds)
-        self.primaryMovingSeconds = Self.nonNegativeFiniteOptional(primaryMovingSeconds)
-        self.comparisonMovingSeconds = Self.nonNegativeFiniteOptional(comparisonMovingSeconds)
-        self.movingDeltaSeconds = Self.finiteOptional(movingDeltaSeconds)
-        self.primaryStoppedSeconds = Self.nonNegativeFiniteOptional(primaryStoppedSeconds)
-        self.comparisonStoppedSeconds = Self.nonNegativeFiniteOptional(comparisonStoppedSeconds)
-        self.stoppedDeltaSeconds = Self.finiteOptional(stoppedDeltaSeconds)
-        self.primaryActivePaceSecondsPerKm = Self.positiveFiniteOptional(primaryActivePaceSecondsPerKm)
-        self.comparisonActivePaceSecondsPerKm = Self.positiveFiniteOptional(comparisonActivePaceSecondsPerKm)
-        self.activePaceDeltaSecondsPerKm = Self.finiteOptional(activePaceDeltaSecondsPerKm)
+        self.primaryDistanceMeters = ComparisonMetricSanitizing.nonNegativeFinite(primaryDistanceMeters)
+        self.comparisonDistanceMeters = ComparisonMetricSanitizing.nonNegativeFinite(comparisonDistanceMeters)
+        self.spatialSeparationMeters = ComparisonMetricSanitizing.nonNegativeFinite(spatialSeparationMeters)
+        self.primaryElapsedSeconds = ComparisonMetricSanitizing.nonNegativeFiniteOptional(primaryElapsedSeconds)
+        self.comparisonElapsedSeconds = ComparisonMetricSanitizing.nonNegativeFiniteOptional(comparisonElapsedSeconds)
+        self.elapsedDeltaSeconds = ComparisonMetricSanitizing.finiteOptional(elapsedDeltaSeconds)
+        self.primaryActiveSeconds = ComparisonMetricSanitizing.nonNegativeFiniteOptional(primaryActiveSeconds)
+        self.comparisonActiveSeconds = ComparisonMetricSanitizing.nonNegativeFiniteOptional(comparisonActiveSeconds)
+        self.activeDeltaSeconds = ComparisonMetricSanitizing.finiteOptional(activeDeltaSeconds)
+        self.primaryMovingSeconds = ComparisonMetricSanitizing.nonNegativeFiniteOptional(primaryMovingSeconds)
+        self.comparisonMovingSeconds = ComparisonMetricSanitizing.nonNegativeFiniteOptional(comparisonMovingSeconds)
+        self.movingDeltaSeconds = ComparisonMetricSanitizing.finiteOptional(movingDeltaSeconds)
+        self.primaryStoppedSeconds = ComparisonMetricSanitizing.nonNegativeFiniteOptional(primaryStoppedSeconds)
+        self.comparisonStoppedSeconds = ComparisonMetricSanitizing.nonNegativeFiniteOptional(comparisonStoppedSeconds)
+        self.stoppedDeltaSeconds = ComparisonMetricSanitizing.finiteOptional(stoppedDeltaSeconds)
+        self.primaryActivePaceSecondsPerKm = ComparisonMetricSanitizing.positiveFiniteOptional(primaryActivePaceSecondsPerKm)
+        self.comparisonActivePaceSecondsPerKm = ComparisonMetricSanitizing.positiveFiniteOptional(comparisonActivePaceSecondsPerKm)
+        self.activePaceDeltaSecondsPerKm = ComparisonMetricSanitizing.finiteOptional(activePaceDeltaSecondsPerKm)
     }
 
     public static let empty = ComparisonAlignedMetrics()
@@ -430,22 +430,6 @@ public struct ComparisonAlignedMetrics: Sendable {
             ? "<" + DisplayFormatter.formatMeters(1)
             : DisplayFormatter.formatMeters(spatialSeparationMeters)
         return coreLocalized("\(separation) apart")
-    }
-
-    private static func nonNegativeFinite(_ value: Double) -> Double {
-        value.isFinite ? max(0, value) : 0
-    }
-    private static func finiteOptional(_ value: Double?) -> Double? {
-        guard let value, value.isFinite else { return nil }
-        return value
-    }
-    private static func nonNegativeFiniteOptional(_ value: Double?) -> Double? {
-        guard let value, value.isFinite, value >= 0 else { return nil }
-        return value
-    }
-    private static func positiveFiniteOptional(_ value: Double?) -> Double? {
-        guard let value, value.isFinite, value > 0 else { return nil }
-        return value
     }
 }
 

@@ -24,3 +24,28 @@ public struct WorkoutImportInput: Sendable {
         self.provenance = provenance
     }
 }
+
+extension WorkoutImporting {
+    /// The bytes and workout name of a local workout file, as every file
+    /// importer reads them: the URL is checked, the read stops at the source
+    /// byte limit, and the workout takes the file's name without its extension.
+    func localFileSource(at url: URL) throws -> (data: Data, suggestedName: String) {
+        try validateLocalFile(url)
+        let data = try readBoundedSourceData(at: url)
+        return (data, url.deletingPathExtension().lastPathComponent)
+    }
+
+    /// The bytes and workout name of an in-memory import, as every file
+    /// importer checks them: the byte count must be within the source limit,
+    /// and the workout takes the suggested name without its extension, or
+    /// "Imported Run" when the caller suggests none.
+    func inMemorySource(_ input: WorkoutImportInput) throws -> (data: Data, suggestedName: String) {
+        try WorkoutImportResourceLimits.validateSourceByteCount(input.data.count)
+        return (
+            input.data,
+            input.suggestedName.isEmpty
+                ? coreLocalized("Imported Run")
+                : (input.suggestedName as NSString).deletingPathExtension
+        )
+    }
+}

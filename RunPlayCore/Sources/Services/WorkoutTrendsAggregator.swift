@@ -113,13 +113,9 @@ public enum WorkoutTrendsAggregator {
         }
     }
 
-    /// Absolute interval of a nominal key in a zone.
-    public static func periodBounds(
-        for key: WorkoutTrendsPeriodKey,
-        timeZone: TimeZone,
-        weekConvention: WorkoutTrendsWeekConvention = .iso8601
-    ) -> (start: Date, end: Date) {
-        let calendar = weekConvention.calendar(in: timeZone)
+    /// The calendar components that start `key`'s period: the week of the
+    /// week-based year for a week, else the first day of the month or year.
+    private static func startComponents(of key: WorkoutTrendsPeriodKey) -> DateComponents {
         var components = DateComponents()
         switch key.kind {
         case .week:
@@ -134,13 +130,28 @@ public enum WorkoutTrendsAggregator {
             components.month = 1
             components.day = 1
         }
-        let start = calendar.date(from: components) ?? Date(timeIntervalSince1970: 0)
-        let unit: Calendar.Component
-        switch key.kind {
-        case .week: unit = .weekOfYear
-        case .month: unit = .month
-        case .year: unit = .year
+        return components
+    }
+
+    /// The calendar unit that one period of `kind` spans.
+    private static func calendarUnit(of kind: WorkoutTrendsPeriod) -> Calendar.Component {
+        switch kind {
+        case .week: return .weekOfYear
+        case .month: return .month
+        case .year: return .year
         }
+    }
+
+    /// Absolute interval of a nominal key in a zone.
+    public static func periodBounds(
+        for key: WorkoutTrendsPeriodKey,
+        timeZone: TimeZone,
+        weekConvention: WorkoutTrendsWeekConvention = .iso8601
+    ) -> (start: Date, end: Date) {
+        let calendar = weekConvention.calendar(in: timeZone)
+        let components = startComponents(of: key)
+        let start = calendar.date(from: components) ?? Date(timeIntervalSince1970: 0)
+        let unit = calendarUnit(of: key.kind)
         // The period's own interval, not the start plus one unit: a period
         // whose first midnight daylight saving skips starts at 01:00, and one
         // unit later is 01:00 on a day that starts at 00:00.
@@ -412,27 +423,9 @@ public enum WorkoutTrendsAggregator {
         weekConvention: WorkoutTrendsWeekConvention = .iso8601
     ) -> WorkoutTrendsPeriodKey {
         let calendar = weekConvention.calendar(in: TimeZone(secondsFromGMT: 0)!)
-        var components = DateComponents()
-        switch key.kind {
-        case .week:
-            components.yearForWeekOfYear = key.year
-            components.weekOfYear = key.ordinal
-        case .month:
-            components.year = key.year
-            components.month = key.ordinal
-            components.day = 1
-        case .year:
-            components.year = key.year
-            components.month = 1
-            components.day = 1
-        }
+        let components = startComponents(of: key)
         guard let start = calendar.date(from: components) else { return key }
-        let unit: Calendar.Component
-        switch key.kind {
-        case .week: unit = .weekOfYear
-        case .month: unit = .month
-        case .year: unit = .year
-        }
+        let unit = calendarUnit(of: key.kind)
         guard let next = calendar.date(byAdding: unit, value: 1, to: start) else { return key }
         return periodKey(for: next, period: key.kind, timeZone: calendar.timeZone, weekConvention: weekConvention)
     }
@@ -445,26 +438,8 @@ public enum WorkoutTrendsAggregator {
         weekConvention: WorkoutTrendsWeekConvention = .iso8601
     ) -> WorkoutTrendsPeriodKey {
         let calendar = weekConvention.calendar(in: TimeZone(secondsFromGMT: 0)!)
-        var components = DateComponents()
-        switch key.kind {
-        case .week:
-            components.yearForWeekOfYear = key.year
-            components.weekOfYear = key.ordinal
-        case .month:
-            components.year = key.year
-            components.month = key.ordinal
-            components.day = 1
-        case .year:
-            components.year = key.year
-            components.month = 1
-            components.day = 1
-        }
-        let unit: Calendar.Component
-        switch key.kind {
-        case .week: unit = .weekOfYear
-        case .month: unit = .month
-        case .year: unit = .year
-        }
+        let components = startComponents(of: key)
+        let unit = calendarUnit(of: key.kind)
         guard let start = calendar.date(from: components),
               let previous = calendar.date(byAdding: unit, value: -1, to: start)
         else { return key }

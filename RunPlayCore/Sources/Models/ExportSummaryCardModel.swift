@@ -76,11 +76,6 @@ public struct ExportSummaryCardModel: Sendable {
         return formatter
     }
 
-    /// Footer note for a metrics-only card, in the app's language.
-    public static var metricsOnlyPrivacyNote: String {
-        metricsOnlyPrivacyNote(locale: nil)
-    }
-
     /// Footer note for a card that embeds Apple Maps imagery, in the app's language.
     public static var mapInclusivePrivacyNote: String {
         mapInclusivePrivacyNote(locale: nil)

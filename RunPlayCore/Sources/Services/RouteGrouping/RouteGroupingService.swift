@@ -15,7 +15,7 @@ import Foundation
 /// (highest route quality, earliest canonical date tiebreak, user pin
 /// override), a chronologically imported library incremental-assigns into
 /// exactly the groups a full re-cluster produces.
-public struct RouteGroupingService: Sendable {
+struct RouteGroupingService: Sendable {
     private let matcher: RouteGroupingMatcher
 
     public init(matcher: RouteGroupingMatcher = RouteGroupingMatcher()) {
@@ -23,16 +23,16 @@ public struct RouteGroupingService: Sendable {
     }
 
     /// Result of one incremental assignment pass.
-    public struct AssignmentResult: Sendable, Equatable {
+    struct AssignmentResult: Sendable, Equatable {
         /// Complete updated group list (existing groups with refreshed
         /// summaries plus any newly created groups).
         public var groups: [WorkoutRouteGroup]
         /// Assignment records for the new workouts only.
         public var assignments: [WorkoutRouteGroupAssignment]
         /// How many new workouts joined an existing group.
-        public var joinedCount: Int
+        var joinedCount: Int
         /// How many new workouts founded a new (initially singleton) group.
-        public var createdCount: Int
+        var createdCount: Int
 
         public init(
             groups: [WorkoutRouteGroup],
@@ -48,7 +48,7 @@ public struct RouteGroupingService: Sendable {
     }
 
     /// Result of one full re-cluster pass.
-    public struct ReclusterResult: Sendable, Equatable {
+    struct ReclusterResult: Sendable, Equatable {
         public var groups: [WorkoutRouteGroup]
         /// Assignment records for every library workout.
         public var assignments: [WorkoutRouteGroupAssignment]
@@ -132,26 +132,19 @@ public struct RouteGroupingService: Sendable {
         var created = 0
 
         for (index, workout) in ordered.enumerated() {
-            if isCancelled() {
-                throw CancellationError()
-            }
-            progress?(RouteGroupingPassProgress(
-                completedCount: index,
+            guard let route = try Self.participatingRoute(
+                of: workout,
+                index: index,
                 totalCount: ordered.count,
-                currentWorkoutName: workout.displayName
-            ))
-
-            let facts = RouteGroupingRouteFacts(workout: workout)
-            let date = WorkoutLibraryEntry.canonicalStartDate(for: workout)
-
-            guard facts.canParticipate(policy: policy) else {
-                assignments.append(WorkoutRouteGroupAssignment(
-                    workoutID: workout.id,
-                    groupID: nil,
-                    algorithmVersion: policy.algorithmVersion
-                ))
+                policy: policy,
+                progress: progress,
+                isCancelled: isCancelled,
+                assignments: &assignments
+            ) else {
                 continue
             }
+            let facts = route.facts
+            let date = route.date
 
             // Stage 1 over representative summaries, then stage 2 against
             // loaded representative snapshots. Candidates are evaluated in a
@@ -178,13 +171,7 @@ public struct RouteGroupingService: Sendable {
                     isCancelled: isCancelled
                 )
                 guard outcome.matches else { continue }
-                if let current = best {
-                    if outcome.similarityScore > current.outcome.similarityScore {
-                        best = (groupIndex, outcome)
-                    }
-                } else {
-                    best = (groupIndex, outcome)
-                }
+                best = Self.betterMatch(best, or: (groupIndex, outcome))
             }
 
             if let best {
@@ -278,26 +265,19 @@ public struct RouteGroupingService: Sendable {
         assignments.reserveCapacity(ordered.count)
 
         for (index, workout) in ordered.enumerated() {
-            if isCancelled() {
-                throw CancellationError()
-            }
-            progress?(RouteGroupingPassProgress(
-                completedCount: index,
+            guard let route = try Self.participatingRoute(
+                of: workout,
+                index: index,
                 totalCount: ordered.count,
-                currentWorkoutName: workout.displayName
-            ))
-
-            let facts = RouteGroupingRouteFacts(workout: workout)
-            let date = WorkoutLibraryEntry.canonicalStartDate(for: workout)
-
-            guard facts.canParticipate(policy: policy) else {
-                assignments.append(WorkoutRouteGroupAssignment(
-                    workoutID: workout.id,
-                    groupID: nil,
-                    algorithmVersion: policy.algorithmVersion
-                ))
+                policy: policy,
+                progress: progress,
+                isCancelled: isCancelled,
+                assignments: &assignments
+            ) else {
                 continue
             }
+            let facts = route.facts
+            let date = route.date
 
             var best: (index: Int, outcome: RouteGroupingMatchOutcome)?
             for groupIndex in working.indices {
@@ -313,13 +293,7 @@ public struct RouteGroupingService: Sendable {
                     isCancelled: isCancelled
                 )
                 guard outcome.matches else { continue }
-                if let current = best {
-                    if outcome.similarityScore > current.outcome.similarityScore {
-                        best = (groupIndex, outcome)
-                    }
-                } else {
-                    best = (groupIndex, outcome)
-                }
+                best = Self.betterMatch(best, or: (groupIndex, outcome))
             }
 
             if let best {
@@ -379,6 +353,53 @@ public struct RouteGroupingService: Sendable {
     }
 
     // MARK: - Shared helpers
+
+    /// The per-workout prelude both passes share. Checks cancellation,
+    /// reports progress, and derives the workout's route facts and start
+    /// date. A workout that cannot take part in grouping gets an ungrouped
+    /// assignment and returns nil.
+    private static func participatingRoute(
+        of workout: RunWorkout,
+        index: Int,
+        totalCount: Int,
+        policy: RouteGroupingPolicy,
+        progress: (@Sendable (RouteGroupingPassProgress) -> Void)?,
+        isCancelled: @Sendable () -> Bool,
+        assignments: inout [WorkoutRouteGroupAssignment]
+    ) throws -> (facts: RouteGroupingRouteFacts, date: Date?)? {
+        if isCancelled() {
+            throw CancellationError()
+        }
+        progress?(RouteGroupingPassProgress(
+            completedCount: index,
+            totalCount: totalCount,
+            currentWorkoutName: workout.displayName
+        ))
+
+        let facts = RouteGroupingRouteFacts(workout: workout)
+        let date = WorkoutLibraryEntry.canonicalStartDate(for: workout)
+
+        guard facts.canParticipate(policy: policy) else {
+            assignments.append(WorkoutRouteGroupAssignment(
+                workoutID: workout.id,
+                groupID: nil,
+                algorithmVersion: policy.algorithmVersion
+            ))
+            return nil
+        }
+        return (facts, date)
+    }
+
+    /// The best match so far after one more matching candidate. Only a
+    /// strictly higher similarity score replaces the current best, so on a
+    /// tie the earlier candidate in evaluation order wins.
+    private static func betterMatch(
+        _ best: (index: Int, outcome: RouteGroupingMatchOutcome)?,
+        or candidate: (index: Int, outcome: RouteGroupingMatchOutcome)
+    ) -> (index: Int, outcome: RouteGroupingMatchOutcome) {
+        guard let best else { return candidate }
+        return candidate.outcome.similarityScore > best.outcome.similarityScore ? candidate : best
+    }
 
     private static func chronologicallyOrdered(_ workouts: [RunWorkout]) -> [RunWorkout] {
         workouts

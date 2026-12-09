@@ -59,9 +59,7 @@ public struct WorkoutComparisonSummary: Sendable {
     public let comparisonPointCount: Int
     public let warnings: [ComparisonWarning]
 
-    /// Compatibility aliases. Duration now always means true elapsed time.
-    public var primaryDurationSeconds: Double { primaryElapsedSeconds }
-    public var comparisonDurationSeconds: Double { comparisonElapsedSeconds }
+    /// Compatibility alias. Duration now always means true elapsed time.
     public var durationDeltaSeconds: Double { elapsedTimeDeltaSeconds }
 
     public var distanceDeltaFormatted: String {
@@ -125,10 +123,6 @@ public struct WorkoutComparisonSummary: Sendable {
 
     public var paceDeltaFormatted: String {
         DisplayFormatter.formatSignedDurationDelta(paceDeltaSecondsPerKm, suffix: DisplayFormatter.perKilometerSuffix())
-    }
-
-    public var elapsedPaceDeltaFormatted: String {
-        DisplayFormatter.formatSignedDurationDelta(elapsedPaceDeltaSecondsPerKm, suffix: DisplayFormatter.perKilometerSuffix())
     }
 
     public var elevationGainDeltaFormatted: String {
@@ -203,40 +197,6 @@ public struct SplitComparison: Identifiable, Sendable {
 
     public var durationDeltaSeconds: Double? { elapsedDurationDeltaSeconds }
 
-    public var formattedDurationDelta: String {
-        DisplayFormatter.formatSignedDurationDelta(
-            elapsedDurationDeltaSeconds,
-            positiveLabel: coreLocalized("longer"),
-            negativeLabel: coreLocalized("shorter")
-        )
-    }
-
-    public var formattedElapsedDurationDelta: String { formattedDurationDelta }
-
-    public var formattedActiveDurationDelta: String {
-        DisplayFormatter.formatSignedDurationDelta(
-            activeDurationDeltaSeconds,
-            positiveLabel: coreLocalized("longer"),
-            negativeLabel: coreLocalized("shorter")
-        )
-    }
-
-    public var formattedMovingDurationDelta: String {
-        DisplayFormatter.formatSignedDurationDelta(
-            movingDurationDeltaSeconds,
-            positiveLabel: coreLocalized("longer"),
-            negativeLabel: coreLocalized("shorter")
-        )
-    }
-
-    public var formattedStoppedDurationDelta: String {
-        DisplayFormatter.formatSignedDurationDelta(
-            stoppedDurationDeltaSeconds,
-            positiveLabel: coreLocalized("longer"),
-            negativeLabel: coreLocalized("shorter")
-        )
-    }
-
     public var formattedPaceDelta: String {
         DisplayFormatter.formatSignedDurationDelta(paceDeltaSecondsPerKm, suffix: DisplayFormatter.perKilometerSuffix())
     }
@@ -260,22 +220,8 @@ public struct RecordedLapComparison: Identifiable, Sendable {
     public let winner: ComparisonResult
     public let caveats: [String]
 
-    public var formattedDistanceDelta: String {
-        guard let distanceDeltaMeters, distanceDeltaMeters.isFinite else { return coreLocalized("N/A") }
-        let kilometers = distanceDeltaMeters / 1000
-        if abs(kilometers) < 0.005 {
-            let delta = DisplayFormatter.formatKilometers(0, fractionDigits: 2)
-            return coreLocalized("\(delta) even")
-        }
-        return DisplayFormatter.formatKilometers(distanceDeltaMeters, fractionDigits: 2, signed: true)
-    }
-
     public var formattedActivePaceDelta: String {
         DisplayFormatter.formatSignedDurationDelta(activePaceDeltaSecondsPerKm, suffix: DisplayFormatter.perKilometerSuffix())
-    }
-
-    public var formattedMovingPaceDelta: String {
-        DisplayFormatter.formatSignedDurationDelta(movingPaceDeltaSecondsPerKm, suffix: DisplayFormatter.perKilometerSuffix())
     }
 }
 
@@ -371,22 +317,22 @@ public struct ComparisonDistanceMetrics: Sendable {
         primaryScenePoint: RouteScenePoint?,
         comparisonScenePoint: RouteScenePoint?
     ) {
-        self.selectedDistanceMeters = Self.nonNegativeFinite(selectedDistanceMeters)
-        self.primaryElapsedSeconds = Self.nonNegativeFiniteOptional(primaryElapsedSeconds)
-        self.comparisonElapsedSeconds = Self.nonNegativeFiniteOptional(comparisonElapsedSeconds)
-        self.timeDeltaSeconds = Self.finiteOptional(timeDeltaSeconds)
-        self.primaryActiveSeconds = Self.nonNegativeFiniteOptional(primaryActiveSeconds)
-        self.comparisonActiveSeconds = Self.nonNegativeFiniteOptional(comparisonActiveSeconds)
-        self.activeTimeDeltaSeconds = Self.finiteOptional(activeTimeDeltaSeconds)
-        self.primaryMovingSeconds = Self.nonNegativeFiniteOptional(primaryMovingSeconds)
-        self.comparisonMovingSeconds = Self.nonNegativeFiniteOptional(comparisonMovingSeconds)
-        self.movingTimeDeltaSeconds = Self.finiteOptional(movingTimeDeltaSeconds)
-        self.primaryStoppedSeconds = Self.nonNegativeFiniteOptional(primaryStoppedSeconds)
-        self.comparisonStoppedSeconds = Self.nonNegativeFiniteOptional(comparisonStoppedSeconds)
-        self.stoppedTimeDeltaSeconds = Self.finiteOptional(stoppedTimeDeltaSeconds)
-        self.primaryPaceSecondsPerKm = Self.positiveFiniteOptional(primaryPaceSecondsPerKm)
-        self.comparisonPaceSecondsPerKm = Self.positiveFiniteOptional(comparisonPaceSecondsPerKm)
-        self.paceDeltaSecondsPerKm = Self.finiteOptional(paceDeltaSecondsPerKm)
+        self.selectedDistanceMeters = ComparisonMetricSanitizing.nonNegativeFinite(selectedDistanceMeters)
+        self.primaryElapsedSeconds = ComparisonMetricSanitizing.nonNegativeFiniteOptional(primaryElapsedSeconds)
+        self.comparisonElapsedSeconds = ComparisonMetricSanitizing.nonNegativeFiniteOptional(comparisonElapsedSeconds)
+        self.timeDeltaSeconds = ComparisonMetricSanitizing.finiteOptional(timeDeltaSeconds)
+        self.primaryActiveSeconds = ComparisonMetricSanitizing.nonNegativeFiniteOptional(primaryActiveSeconds)
+        self.comparisonActiveSeconds = ComparisonMetricSanitizing.nonNegativeFiniteOptional(comparisonActiveSeconds)
+        self.activeTimeDeltaSeconds = ComparisonMetricSanitizing.finiteOptional(activeTimeDeltaSeconds)
+        self.primaryMovingSeconds = ComparisonMetricSanitizing.nonNegativeFiniteOptional(primaryMovingSeconds)
+        self.comparisonMovingSeconds = ComparisonMetricSanitizing.nonNegativeFiniteOptional(comparisonMovingSeconds)
+        self.movingTimeDeltaSeconds = ComparisonMetricSanitizing.finiteOptional(movingTimeDeltaSeconds)
+        self.primaryStoppedSeconds = ComparisonMetricSanitizing.nonNegativeFiniteOptional(primaryStoppedSeconds)
+        self.comparisonStoppedSeconds = ComparisonMetricSanitizing.nonNegativeFiniteOptional(comparisonStoppedSeconds)
+        self.stoppedTimeDeltaSeconds = ComparisonMetricSanitizing.finiteOptional(stoppedTimeDeltaSeconds)
+        self.primaryPaceSecondsPerKm = ComparisonMetricSanitizing.positiveFiniteOptional(primaryPaceSecondsPerKm)
+        self.comparisonPaceSecondsPerKm = ComparisonMetricSanitizing.positiveFiniteOptional(comparisonPaceSecondsPerKm)
+        self.paceDeltaSecondsPerKm = ComparisonMetricSanitizing.finiteOptional(paceDeltaSecondsPerKm)
         self.primaryScenePoint = primaryScenePoint
         self.comparisonScenePoint = comparisonScenePoint
     }
@@ -435,22 +381,6 @@ public struct ComparisonDistanceMetrics: Sendable {
     public var comparisonPaceFormatted: String { DisplayFormatter.formatPace(comparisonPaceSecondsPerKm) }
     public var paceDeltaFormatted: String {
         DisplayFormatter.formatSignedDurationDelta(paceDeltaSecondsPerKm, suffix: DisplayFormatter.perKilometerSuffix())
-    }
-
-    private static func nonNegativeFinite(_ value: Double) -> Double {
-        value.isFinite ? max(0, value) : 0
-    }
-    private static func finiteOptional(_ value: Double?) -> Double? {
-        guard let value, value.isFinite else { return nil }
-        return value
-    }
-    private static func nonNegativeFiniteOptional(_ value: Double?) -> Double? {
-        guard let value, value.isFinite, value >= 0 else { return nil }
-        return value
-    }
-    private static func positiveFiniteOptional(_ value: Double?) -> Double? {
-        guard let value, value.isFinite, value > 0 else { return nil }
-        return value
     }
 }
 

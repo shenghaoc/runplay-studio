@@ -18,13 +18,6 @@ enum HotspotProfileClock {
     }
 
     @inline(__always)
-    static func measureNanoseconds(_ body: () throws -> Void) rethrows -> UInt64 {
-        let start = ContinuousClock.now
-        try body()
-        return nanoseconds(from: start, to: ContinuousClock.now)
-    }
-
-    @inline(__always)
     static func measureNanoseconds<T>(_ body: () throws -> T) rethrows -> (T, UInt64) {
         let start = ContinuousClock.now
         let value = try body()

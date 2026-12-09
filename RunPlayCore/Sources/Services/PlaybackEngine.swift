@@ -214,32 +214,6 @@ public class PlaybackEngine {
         }
     }
 
-    /// Replay-specific lookup: latest point at or before `time`.
-    public func findPointIndex(forTime time: Double, in points: [RoutePoint]) -> Int? {
-        WorkoutTimeline(routePoints: points).replayPointIndex(atElapsedTime: time)
-    }
-
-    /// Nearest-distance lookup retained for source compatibility.
-    public func findPointIndex(forDistance distance: Double, in points: [RoutePoint]) -> Int? {
-        guard !points.isEmpty, distance.isFinite else { return nil }
-        var low = 0
-        var high = points.count - 1
-
-        while low < high {
-            let middle = (low + high) / 2
-            if points[middle].distanceFromStartMeters < distance {
-                low = middle + 1
-            } else {
-                high = middle
-            }
-        }
-
-        guard low > 0 else { return low }
-        let previousDifference = abs(points[low - 1].distanceFromStartMeters - distance)
-        let currentDifference = abs(points[low].distanceFromStartMeters - distance)
-        return previousDifference < currentDifference ? low - 1 : low
-    }
-
     private func apply(_ sample: WorkoutTimeline.ReplaySample) {
         state.currentTime = sample.elapsedSeconds
         state.currentDistance = sample.distanceMeters

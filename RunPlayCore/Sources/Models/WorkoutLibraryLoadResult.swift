@@ -41,21 +41,6 @@ public struct WorkoutLibraryOrganizationSnapshot: Sendable, Equatable {
         Dictionary(uniqueKeysWithValues: tags.map { ($0.id, $0) })
     }
 
-    /// Group ID per evaluated workout; workouts with no record are absent
-    /// (assignment pending) and a `nil` value means deliberately ungrouped.
-    public var routeGroupIDByWorkout: [UUID: UUID?] {
-        var map: [UUID: UUID?] = [:]
-        map.reserveCapacity(routeGroupAssignments.count)
-        for assignment in routeGroupAssignments {
-            map[assignment.workoutID] = assignment.groupID
-        }
-        return map
-    }
-
-    public var routeGroupsByID: [UUID: WorkoutRouteGroup] {
-        Dictionary(uniqueKeysWithValues: routeGroups.map { ($0.id, $0) })
-    }
-
     public var isEmpty: Bool {
         tags.isEmpty && tagAssignments.isEmpty && smartCollections.isEmpty
             && routeGroups.isEmpty && routeGroupAssignments.isEmpty

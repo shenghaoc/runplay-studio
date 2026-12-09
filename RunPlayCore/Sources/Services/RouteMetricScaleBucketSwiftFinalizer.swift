@@ -30,10 +30,7 @@ enum RouteMetricScaleBucketSwiftFinalizer {
         let noDataIntervalCount: Int
     }
 
-    private struct WeightedSample {
-        let value: Double
-        let weight: Double
-    }
+    private typealias WeightedSample = DistanceWeightedStatistics.WeightedSample
 
     /// The intervals with a finite metric value and a positive weight, their
     /// total weight, and their count. A NaN or negative weight is refused.
@@ -70,9 +67,9 @@ enum RouteMetricScaleBucketSwiftFinalizer {
         lowerQuantile: Double, upperQuantile: Double, minimumScaleSpan: Double
     ) -> NumericScale? {
         if validCount >= minimumValidIntervalCount,
-           let lower = weightedQuantile(samples, quantile: lowerQuantile),
-           let median = weightedQuantile(samples, quantile: 0.5),
-           let upper = weightedQuantile(samples, quantile: upperQuantile),
+           let lower = DistanceWeightedStatistics.weightedQuantile(samples, quantile: lowerQuantile),
+           let median = DistanceWeightedStatistics.weightedQuantile(samples, quantile: 0.5),
+           let upper = DistanceWeightedStatistics.weightedQuantile(samples, quantile: upperQuantile),
            abs(upper - lower) + 1e-12 >= max(0, minimumScaleSpan) {
             return NumericScale(lowerBound: lower, median: median, upperBound: upper)
         } else {
@@ -145,42 +142,6 @@ enum RouteMetricScaleBucketSwiftFinalizer {
             validIntervalCount: validCount,
             noDataIntervalCount: noDataCount
         )
-    }
-
-    private static func weightedQuantile(
-        _ samples: [WeightedSample],
-        quantile: Double
-    ) -> Double? {
-        guard quantile.isFinite else { return nil }
-        let q = min(1.0, max(0.0, quantile))
-        var finite: [WeightedSample] = []
-        finite.reserveCapacity(samples.count)
-        var maximumWeight = 0.0
-        for sample in samples {
-            guard sample.value.isFinite,
-                  sample.weight.isFinite,
-                  sample.weight > 0
-            else { continue }
-            finite.append(sample)
-            maximumWeight = max(maximumWeight, sample.weight)
-        }
-        guard !finite.isEmpty, maximumWeight > 0 else { return nil }
-        if finite.count == 1 { return finite[0].value }
-        finite.sort { lhs, rhs in
-            if lhs.value != rhs.value { return lhs.value < rhs.value }
-            return lhs.weight < rhs.weight
-        }
-        var totalWeight = 0.0
-        for sample in finite {
-            totalWeight += sample.weight / maximumWeight
-        }
-        let target = q * totalWeight
-        var cumulative = 0.0
-        for sample in finite {
-            cumulative += sample.weight / maximumWeight
-            if cumulative + 1e-12 >= target { return sample.value }
-        }
-        return finite.last?.value
     }
 
     private static func normalize(value: Double, scale: NumericScale) -> Double {

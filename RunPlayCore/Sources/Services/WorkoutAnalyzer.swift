@@ -779,16 +779,6 @@ public struct WorkoutAnalyzer: Sendable {
         }
     }
 
-    static func heartRateAggregate(
-        in samples: [HeartRateSample]
-    ) -> HeartRateAggregate {
-        var accumulator = HeartRateAccumulator()
-        for sample in samples {
-            accumulator.add(sample)
-        }
-        return accumulator.aggregate
-    }
-
     /// Aggregates one workout's heart rate without copying its samples.
     ///
     /// The summary pass runs once per analysis over potentially a million
@@ -1016,15 +1006,6 @@ public struct WorkoutAnalyzer: Sendable {
         let value = distanceMeters / seconds
         guard value.isFinite, value <= maximumMetersPerSecond else { return 0 }
         return value
-    }
-
-    public func calculateDistance(from: RoutePoint, to: RoutePoint) -> Double {
-        GeoDistance.distanceMeters(
-            fromLat: from.latitude,
-            lon: from.longitude,
-            toLat: to.latitude,
-            lon: to.longitude
-        )
     }
 
     private static func uniqued(_ warnings: [WorkoutAnalysisWarning]) -> [WorkoutAnalysisWarning] {

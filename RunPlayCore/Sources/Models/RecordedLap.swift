@@ -541,10 +541,6 @@ public struct RecordedLap: Identifiable, Codable, Hashable, Sendable {
         DisplayFormatter.formatElapsed(movingSeconds)
     }
 
-    public var formattedStopped: String {
-        DisplayFormatter.formatElapsed(stoppedSeconds)
-    }
-
     public var formattedActivePace: String {
         DisplayFormatter.formatPaceShort(activePaceSecondsPerKilometer)
     }
@@ -552,11 +548,6 @@ public struct RecordedLap: Identifiable, Codable, Hashable, Sendable {
     public var formattedMovingPace: String {
         DisplayFormatter.formatPaceShort(movingPaceSecondsPerKilometer)
     }
-
-    public var formattedElapsedPace: String {
-        DisplayFormatter.formatPaceShort(elapsedPaceSecondsPerKilometer)
-    }
-
     private static func nonNegativeFinite(_ value: Double) -> Double {
         value.isFinite ? max(0, value) : 0
     }

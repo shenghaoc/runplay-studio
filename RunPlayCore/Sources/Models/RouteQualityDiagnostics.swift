@@ -23,14 +23,6 @@ public struct RouteQualityDiagnostics: Codable, Hashable, Sendable {
     }
 
     public static let empty = RouteQualityDiagnostics()
-
-    public var hasQualityEvents: Bool {
-        invalidCoordinatePointCount > 0
-            || discardedCoordinatePointCount > 0
-            || inferredRouteGapCount > 0
-            || discardedAltitudeSampleCount > 0
-            || invalidSourceSpeedSampleCount > 0
-    }
 }
 
 /// Records whether normalized cumulative distance came from coordinates or
