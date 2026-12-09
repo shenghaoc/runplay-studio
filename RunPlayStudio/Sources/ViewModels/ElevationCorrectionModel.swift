@@ -329,9 +329,13 @@ final class ElevationCorrectionModel: ObservableObject {
                 corrector: DEMElevationCorrector()
             )
             host?.applyElevationChanges([updated])
-            if let summary = updated.demElevationCorrection?.importSummary(
+            let summary = updated.demElevationCorrection?.importSummary(
                 recordedAltitudeSensor: updated.recordedAltitudeSensor
-            ) {
+            )
+            singleRunCorrectionStatus = summary.map {
+                SingleRunElevationStatus(workoutID: updated.id, message: $0)
+            }
+            if let summary {
                 announcementPolicy.handle(.elevationSourceChanged(message: summary))
             }
         } catch is CancellationError {
@@ -339,6 +343,18 @@ final class ElevationCorrectionModel: ObservableObject {
         } catch {
             host?.presentError(studioLocalized("Elevation could not be corrected: \(error.localizedDescription)"))
         }
+    }
+
+    /// The last one-run correction's result for `workoutID`'s detail view,
+    /// or `nil` when that run has none to show.
+    func singleRunCorrectionMessage(for workoutID: UUID) -> String? {
+        guard let status = singleRunCorrectionStatus, status.workoutID == workoutID else { return nil }
+        return status.message
+    }
+
+    /// Hides the one-run correction result.
+    func dismissSingleRunCorrectionStatus() {
+        singleRunCorrectionStatus = nil
     }
 
     /// Chooses recorded altitude for one run, or undoes that choice (the run
@@ -353,6 +369,9 @@ final class ElevationCorrectionModel: ObservableObject {
                 corrector: DEMElevationCorrector()
             )
             host?.applyElevationChanges([updated])
+            if singleRunCorrectionStatus?.workoutID == updated.id {
+                singleRunCorrectionStatus = nil
+            }
             let message = usesRecorded
                 ? studioLocalized("Using recorded elevation for this run.")
                 : updated.demElevationCorrection?.importSummary(recordedAltitudeSensor: updated.recordedAltitudeSensor)

@@ -234,6 +234,11 @@ final class AppStateElevationCorrectionTests: XCTestCase {
             appState.elevationCorrection.singleRunCorrectionStatus,
             SingleRunElevationStatus(workoutID: run.id, message: summary)
         )
+        XCTAssertEqual(appState.elevationCorrection.singleRunCorrectionMessage(for: run.id), summary)
+        XCTAssertNil(appState.elevationCorrection.singleRunCorrectionMessage(for: UUID()), "only that run shows it")
+
+        appState.elevationCorrection.dismissSingleRunCorrectionStatus()
+        XCTAssertNil(appState.elevationCorrection.singleRunCorrectionMessage(for: run.id))
     }
 
     func testCachedContextNeverOutlivesAnElevationChange() throws {
