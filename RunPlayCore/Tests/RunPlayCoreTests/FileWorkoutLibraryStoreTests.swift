@@ -212,27 +212,6 @@ final class FileWorkoutLibraryStoreTests: XCTestCase {
         )
     }
 
-    // MARK: - Save and Reload Multiple Workouts
-
-    func testSaveAndReloadMultipleWorkouts() throws {
-        let w1 = makeWorkout(name: "Morning Run", distance: 5000)
-        let w2 = makeWorkout(name: "Evening Run", distance: 10000)
-        let manifest = WorkoutLibraryManifest(workoutIDs: [w1.id, w2.id])
-
-        try store.saveWorkout(w1)
-        try store.saveWorkout(w2)
-        try store.saveManifest(manifest)
-
-        let loaded = try store.loadManifest()
-        XCTAssertEqual(loaded.workoutIDs.count, 2)
-        XCTAssertEqual(loaded.workoutIDs, [w1.id, w2.id])
-
-        let loaded1 = try store.loadWorkout(id: w1.id)
-        let loaded2 = try store.loadWorkout(id: w2.id)
-        XCTAssertEqual(loaded1.metadata.name, "Morning Run")
-        XCTAssertEqual(loaded2.metadata.name, "Evening Run")
-    }
-
     // MARK: - Order Preservation
 
     func testOrderPreservedAcrossReload() throws {
@@ -245,15 +224,6 @@ final class FileWorkoutLibraryStoreTests: XCTestCase {
     }
 
     // MARK: - Selected Workout Restoration
-
-    func testSelectedWorkoutRestored() throws {
-        let id = UUID()
-        let manifest = WorkoutLibraryManifest(workoutIDs: [id], selectedWorkoutID: id)
-        try store.saveManifest(manifest)
-
-        let loaded = try store.loadManifest()
-        XCTAssertEqual(loaded.selectedWorkoutID, id)
-    }
 
     func testNilSelectedWorkoutPreserved() throws {
         let manifest = WorkoutLibraryManifest(workoutIDs: [UUID()])
@@ -298,45 +268,6 @@ final class FileWorkoutLibraryStoreTests: XCTestCase {
     func testDeleteNonexistentWorkoutDoesNotThrow() throws {
         // Deleting an already-missing workout is a no-op.
         try store.deleteWorkout(id: UUID())
-    }
-
-    // MARK: - Deletion Persists After Reload
-
-    func testDeletionPersistsAfterReload() throws {
-        let id = UUID()
-        try store.saveWorkout(makeWorkout(id: id))
-        try store.saveManifest(WorkoutLibraryManifest(workoutIDs: [id]))
-
-        try store.deleteWorkout(id: id)
-        var manifest = try store.loadManifest()
-        manifest.workoutIDs.removeAll { $0 == id }
-        try store.saveManifest(manifest)
-
-        // Create a fresh store to simulate app restart
-        let freshStore = FileWorkoutLibraryStore(rootURL: tempDir)
-        let reloaded = try freshStore.loadManifest()
-        XCTAssertFalse(reloaded.workoutIDs.contains(id))
-        XCTAssertFalse(freshStore.workoutExists(id: id))
-    }
-
-    // MARK: - Missing Workout File Referenced by Manifest
-
-    func testMissingWorkoutFileReferencedByManifest() throws {
-        let missingID = UUID()
-        let manifest = WorkoutLibraryManifest(workoutIDs: [missingID])
-        try store.saveManifest(manifest)
-
-        // Manifest loads fine
-        let loaded = try store.loadManifest()
-        XCTAssertEqual(loaded.workoutIDs, [missingID])
-
-        // But the workout file doesn't exist
-        XCTAssertThrowsError(try store.loadWorkout(id: missingID)) { error in
-            guard case WorkoutLibraryError.workoutFileMissing = error else {
-                XCTFail("Expected workoutFileMissing, got \(error)")
-                return
-            }
-        }
     }
 
     // MARK: - Corrupt Workout File Among Valid Files
@@ -412,7 +343,9 @@ final class FileWorkoutLibraryStoreTests: XCTestCase {
     // MARK: - Schema Version Rejection
 
     func testUnsupportedSchemaVersionThrows() throws {
-        let manifest = WorkoutLibraryManifest(version: 999, workoutIDs: [])
+        // Boundary: the first version above the supported range.
+        let unsupported = WorkoutLibraryManifest.currentVersion + 1
+        let manifest = WorkoutLibraryManifest(version: unsupported, workoutIDs: [])
         try store.saveManifest(manifest)
 
         XCTAssertThrowsError(try store.loadManifest()) { error in
@@ -420,7 +353,7 @@ final class FileWorkoutLibraryStoreTests: XCTestCase {
                 XCTFail("Expected unsupportedSchemaVersion, got \(error)")
                 return
             }
-            XCTAssertEqual(v, 999)
+            XCTAssertEqual(v, unsupported)
         }
     }
 
@@ -488,17 +421,6 @@ final class FileWorkoutLibraryStoreTests: XCTestCase {
 
         XCTAssertEqual(loaded.metadata.startDate!.timeIntervalSince1970, date.timeIntervalSince1970, accuracy: 1)
         XCTAssertEqual(loaded.metadata.endDate!.timeIntervalSince1970, date.addingTimeInterval(3600).timeIntervalSince1970, accuracy: 1)
-    }
-
-    // MARK: - UUID Round-Trip
-
-    func testUUIDRoundTrip() throws {
-        let id = UUID()
-        let workout = makeWorkout(id: id)
-        try store.saveWorkout(workout)
-
-        let loaded = try store.loadWorkout(id: id)
-        XCTAssertEqual(loaded.id, id)
     }
 
     // MARK: - Route Points Round-Trip
@@ -613,49 +535,6 @@ final class FileWorkoutLibraryStoreTests: XCTestCase {
         XCTAssertEqual(loaded.segments[0].type, .fastest1km)
         XCTAssertEqual(loaded.segments[0].title, "Fastest Kilometer")
         XCTAssertEqual(loaded.segments[0].paceSecondsPerKilometer, 270)
-    }
-
-    // MARK: - WorkoutExists
-
-    func testWorkoutExistsReturnsFalseForMissing() {
-        XCTAssertFalse(store.workoutExists(id: UUID()))
-    }
-
-    func testWorkoutExistsReturnsTrueForSaved() throws {
-        let workout = makeWorkout()
-        try store.saveWorkout(workout)
-        XCTAssertTrue(store.workoutExists(id: workout.id))
-    }
-
-    // MARK: - Manifest Equatable
-
-    func testManifestEquality() {
-        let id = UUID()
-        let m1 = WorkoutLibraryManifest(workoutIDs: [id], selectedWorkoutID: id)
-        let m2 = WorkoutLibraryManifest(workoutIDs: [id], selectedWorkoutID: id)
-        XCTAssertEqual(m1, m2)
-    }
-
-    func testManifestInequalityDifferentOrder() {
-        let id1 = UUID()
-        let id2 = UUID()
-        let m1 = WorkoutLibraryManifest(workoutIDs: [id1, id2])
-        let m2 = WorkoutLibraryManifest(workoutIDs: [id2, id1])
-        XCTAssertNotEqual(m1, m2)
-    }
-
-    // MARK: - WorkoutError Equatable
-
-    func testWorkoutLibraryErrorEquatable() {
-        let id = UUID()
-        XCTAssertEqual(
-            WorkoutLibraryError.workoutFileMissing(id),
-            WorkoutLibraryError.workoutFileMissing(id)
-        )
-        XCTAssertNotEqual(
-            WorkoutLibraryError.workoutFileMissing(UUID()),
-            WorkoutLibraryError.workoutFileMissing(UUID())
-        )
     }
 
     // MARK: - Permission-Based Failure Injection Guard

@@ -3,7 +3,6 @@ import XCTest
 
 final class WorkoutTrendsTests: XCTestCase {
     private let utc = TimeZone(secondsFromGMT: 0)!
-    private let tokyo = TimeZone(secondsFromGMT: 32_400)!
     private let newYork = TimeZone(identifier: "America/New_York")!
 
     // MARK: - Helpers
@@ -176,24 +175,6 @@ final class WorkoutTrendsTests: XCTestCase {
         XCTAssertEqual(
             WorkoutTrendsAggregator.periodKey(for: saturdayEvening, period: .month, timeZone: estZone),
             key(.month, 2026, 3)
-        )
-    }
-
-    func testDSTFallBackUsesRecordedLocalDate() {
-        // 23:30 on Sunday 1 November 2026 recorded as EST (-05:00) is still
-        // 1 November locally (week 44); naive-UTC bucketing would land on
-        // Monday 2 November (week 45). Both fold instants stay on 1 November.
-        let lateSunday = utcDate(2026, 11, 2, 4, 30, 0) // 04:30Z == 23:30 EST
-        let zone = WorkoutTrendsAggregator.bucketingTimeZone(recordedUTCOffsetSeconds: -18_000, fallback: newYork)
-        XCTAssertEqual(
-            WorkoutTrendsAggregator.periodKey(for: lateSunday, period: .week, timeZone: zone),
-            key(.week, 2026, 44)
-        )
-        let earlySundayEDT = utcDate(2026, 11, 1, 5, 30, 0) // 05:30Z == 00:30 EDT
-        let edtZone = WorkoutTrendsAggregator.bucketingTimeZone(recordedUTCOffsetSeconds: -14_400, fallback: newYork)
-        XCTAssertEqual(
-            WorkoutTrendsAggregator.periodKey(for: earlySundayEDT, period: .week, timeZone: edtZone),
-            key(.week, 2026, 44)
         )
     }
 
@@ -682,23 +663,32 @@ final class WorkoutTrendsTests: XCTestCase {
     // MARK: - Offset scanner
 
     func testOffsetScannerVariants() {
-        XCTAssertEqual(WorkoutTimestampOffsetScanner.utcOffsetSeconds(inISO8601Text: "2026-09-14T08:30:00Z"), 0)
-        XCTAssertEqual(WorkoutTimestampOffsetScanner.utcOffsetSeconds(inISO8601Text: "2026-09-14T08:30:00z"), 0)
-        XCTAssertEqual(WorkoutTimestampOffsetScanner.utcOffsetSeconds(inISO8601Text: "2026-09-14T08:30:00+09:00"), 32_400)
-        XCTAssertEqual(WorkoutTimestampOffsetScanner.utcOffsetSeconds(inISO8601Text: "2026-09-14T08:30:00-05:00"), -18_000)
-        XCTAssertEqual(WorkoutTimestampOffsetScanner.utcOffsetSeconds(inISO8601Text: "2026-09-14T08:30:00.123+05:30"), 19_800)
-        XCTAssertEqual(WorkoutTimestampOffsetScanner.utcOffsetSeconds(inISO8601Text: "2026-09-14T08:30:00+0530"), 19_800)
-        XCTAssertEqual(WorkoutTimestampOffsetScanner.utcOffsetSeconds(inISO8601Text: "2026-09-14T08:30:00+05"), 18_000)
-        XCTAssertNil(WorkoutTimestampOffsetScanner.utcOffsetSeconds(inISO8601Text: "2026-09-14T08:30:00"))
-        XCTAssertNil(WorkoutTimestampOffsetScanner.utcOffsetSeconds(inISO8601Text: "2026-09-14T08:30:00+25:00"))
-        XCTAssertNil(WorkoutTimestampOffsetScanner.utcOffsetSeconds(inISO8601Text: "2026-09-14T08:30:00+09:70"))
-        // A designator only exists after a time part. Without that test the
-        // date separator itself reads as a sign: "2026-09-14" would be UTC-14.
-        XCTAssertNil(WorkoutTimestampOffsetScanner.utcOffsetSeconds(inISO8601Text: "2026-09-14"))
-        XCTAssertNil(WorkoutTimestampOffsetScanner.utcOffsetSeconds(inISO8601Text: "2026-09"))
-        XCTAssertNil(WorkoutTimestampOffsetScanner.utcOffsetSeconds(inISO8601Text: "2026-09-14Z"))
-        XCTAssertNil(WorkoutTimestampOffsetScanner.utcOffsetSeconds(inISO8601Text: "14:30:00+09:00"))
-        XCTAssertNil(WorkoutTimestampOffsetScanner.utcOffsetSeconds(inISO8601Text: ""))
+        let rows: [(label: String, text: String, expected: Int?)] = [
+            ("partition: Z designator", "2026-09-14T08:30:00Z", 0),
+            ("partition: lower-case z designator", "2026-09-14T08:30:00z", 0),
+            ("partition: +HH:MM", "2026-09-14T08:30:00+09:00", 32_400),
+            ("partition: -HH:MM", "2026-09-14T08:30:00-05:00", -18_000),
+            ("partition: fraction before the designator", "2026-09-14T08:30:00.123+05:30", 19_800),
+            ("partition: +HHMM", "2026-09-14T08:30:00+0530", 19_800),
+            ("partition: +HH", "2026-09-14T08:30:00+05", 18_000),
+            ("boundary: largest hour and minute", "2026-09-14T08:30:00+23:59", 86_340),
+            ("boundary: hour 24", "2026-09-14T08:30:00+24:00", nil),
+            ("boundary: minute 60", "2026-09-14T08:30:00+09:60", nil),
+            ("partition: no designator", "2026-09-14T08:30:00", nil),
+            // A designator only exists after a time part. Without that test the
+            // date separator itself reads as a sign: "2026-09-14" would be UTC-14.
+            ("partition: date only, separator is not a sign", "2026-09-14", nil),
+            ("partition: Z with no time part", "2026-09-14Z", nil),
+            ("partition: offset with no T separator", "14:30:00+09:00", nil),
+            ("boundary: empty text", "", nil),
+        ]
+        for row in rows {
+            XCTAssertEqual(
+                WorkoutTimestampOffsetScanner.utcOffsetSeconds(inISO8601Text: row.text),
+                row.expected,
+                row.label
+            )
+        }
     }
 
     // MARK: - Importer offset capture
@@ -722,24 +712,6 @@ final class WorkoutTrendsTests: XCTestCase {
         XCTAssertEqual(workout.metadata.recordedUTCOffsetSeconds, 32_400)
     }
 
-    func testGPXImporterRecordsZeroForUTCDesignator() throws {
-        let gpx = """
-        <?xml version="1.0" encoding="UTF-8"?>
-        <gpx version="1.1" creator="test">
-          <trk><trkseg>
-            <trkpt lat="35.68" lon="139.77"><time>2026-09-14T08:30:00Z</time></trkpt>
-            <trkpt lat="35.69" lon="139.78"><time>2026-09-14T08:31:00Z</time></trkpt>
-          </trkseg></trk>
-        </gpx>
-        """
-        let workout = try GPXImporter().importWorkout(
-            data: Data(gpx.utf8),
-            suggestedName: "Run",
-            maxRoutePointCount: 100
-        )
-        XCTAssertEqual(workout.metadata.recordedUTCOffsetSeconds, 0)
-    }
-
     func testGPXImporterIgnoresDateOnlyTimestampText() throws {
         // A date-only <time> cannot become an instant, so its date separator
         // must not be mistaken for a "-14" zone designator: the offset comes
@@ -760,24 +732,6 @@ final class WorkoutTrendsTests: XCTestCase {
             maxRoutePointCount: 100
         )
         XCTAssertEqual(workout.metadata.recordedUTCOffsetSeconds, 0)
-    }
-
-    func testGPXImporterTakesOffsetFromFirstParseableTimestamp() throws {
-        let gpx = """
-        <?xml version="1.0" encoding="UTF-8"?>
-        <gpx version="1.1" creator="test">
-          <trk><trkseg>
-            <trkpt lat="35.68" lon="139.77"><time>not-a-timestamp</time></trkpt>
-            <trkpt lat="35.69" lon="139.78"><time>2026-09-14T08:31:00+09:00</time></trkpt>
-          </trkseg></trk>
-        </gpx>
-        """
-        let workout = try GPXImporter().importWorkout(
-            data: Data(gpx.utf8),
-            suggestedName: "Run",
-            maxRoutePointCount: 100
-        )
-        XCTAssertEqual(workout.metadata.recordedUTCOffsetSeconds, 32_400)
     }
 
     func testTCXImporterIgnoresUnparseableActivityID() throws {

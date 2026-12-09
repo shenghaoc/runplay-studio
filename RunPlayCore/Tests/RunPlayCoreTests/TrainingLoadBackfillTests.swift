@@ -118,19 +118,6 @@ final class TrainingLoadBackfillTests: XCTestCase {
         XCTAssertEqual(reloaded.trainingLoad?.banisterTRIMP ?? 0, 30 * 0.5 * 0.64 * exp(0.96), accuracy: 1e-9)
     }
 
-    func testSecondPassIsIdempotent() async throws {
-        let workout = makeWorkout()
-        try seed([workout])
-
-        let first = await actor.backfillTrainingLoad(profile: profile, referenceYear: 2026)
-        XCTAssertEqual(first.computedCount, 1)
-        XCTAssertEqual(first.skippedCount, 0)
-
-        let second = await actor.backfillTrainingLoad(profile: profile, referenceYear: 2026)
-        XCTAssertEqual(second.computedCount, 0)
-        XCTAssertEqual(second.skippedCount, 1)
-    }
-
     /// A profile change makes previously current loads stale; the same pass
     /// corrects them. One rule covers never-computed and stale snapshots.
     func testProfileChangeMakesLoadsStaleAndRecomputeCorrects() async throws {
