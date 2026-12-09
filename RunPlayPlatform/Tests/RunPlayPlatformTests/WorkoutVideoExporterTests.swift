@@ -310,9 +310,9 @@ final class WorkoutVideoExporterTests: XCTestCase {
             ) { _ in }
             XCTFail("Expected eligibility failure")
         } catch let error as WorkoutVideoExportError {
-            XCTAssertTrue(
-                error == .noUsableRoute || error == .noPlayableTimeline
-            )
+            // No route point has a valid coordinate, so the route check
+            // answers before the timeline check.
+            XCTAssertEqual(error, .noUsableRoute)
         } catch {
             XCTFail("Unexpected \(error)")
         }

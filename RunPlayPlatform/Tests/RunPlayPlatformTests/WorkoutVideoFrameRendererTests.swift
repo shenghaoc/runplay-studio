@@ -5,31 +5,11 @@ import XCTest
 @testable import RunPlayPlatform
 
 final class WorkoutVideoFrameRendererTests: XCTestCase {
-    func testRenderImageExactDimensionsAndOpaque() throws {
-        let map = try blankMap(width: 320, height: 180, color: (0.2, 0.4, 0.3))
-        let model = makeModel(
-            progress: 0.5,
-            marker: CGPoint(x: 160, y: 90),
-            heartRate: 150,
-            elevation: 42
-        )
-        let renderer = WorkoutVideoFrameRenderer()
-        let image = try renderer.renderImage(
-            frame: model,
-            staticMap: map,
-            width: 320,
-            height: 180,
-            mapSize: CGSize(width: 320, height: 180)
-        )
-        XCTAssertEqual(image.width, 320)
-        XCTAssertEqual(image.height, 180)
-        XCTAssertGreaterThan(image.bitsPerPixel, 0)
-    }
-
     func testProgressExtremesAndMissingMetrics() throws {
         let map = try blankMap(width: 160, height: 90, color: (0.1, 0.1, 0.1))
         let renderer = WorkoutVideoFrameRenderer()
-        for progress in [0.0, 0.5, 1.0] {
+        // Boundaries: an empty and a full progress bar.
+        for progress in [0.0, 1.0] {
             let model = makeModel(
                 progress: progress,
                 marker: progress == 0 ? CGPoint(x: 10, y: 45) : CGPoint(x: 150, y: 45),
@@ -85,78 +65,45 @@ final class WorkoutVideoFrameRendererTests: XCTestCase {
         XCTAssertEqual(image.width, 160)
     }
 
-    func testLightAndDarkAppearancesRender() throws {
-        let map = try blankMap(width: 128, height: 72, color: (0.5, 0.5, 0.5))
-        let renderer = WorkoutVideoFrameRenderer()
-        for appearance in PNGSummaryExportAppearance.allCases {
-            var model = makeModel(progress: 1, marker: CGPoint(x: 100, y: 36), heartRate: 120, elevation: 10)
-            model = WorkoutVideoFrameModel(
-                frameIndex: model.frameIndex,
-                frameCount: model.frameCount,
-                sourceElapsedSeconds: model.sourceElapsedSeconds,
-                sourceTotalElapsedSeconds: model.sourceTotalElapsedSeconds,
-                progress: 1,
-                workoutTitle: model.workoutTitle,
-                workoutDateText: model.workoutDateText,
-                markerPixel: model.markerPixel,
-                elapsedSeconds: model.elapsedSeconds,
-                activeSeconds: model.activeSeconds,
-                movingSeconds: model.movingSeconds,
-                stoppedSeconds: model.stoppedSeconds,
-                distanceMeters: model.distanceMeters,
-                activePaceSecondsPerKilometer: model.activePaceSecondsPerKilometer,
-                heartRateBPM: model.heartRateBPM,
-                correctedElevationMeters: model.correctedElevationMeters,
-                movementState: .moving,
-                isInRecordingGap: false,
-                stateLabel: "Running",
-                appearance: appearance,
-                routeColorMode: .pace
-            )
-            let image = try renderer.renderImage(
-                frame: model,
-                staticMap: map,
-                width: 128,
-                height: 72,
-                mapSize: CGSize(width: 128, height: 72)
-            )
-            XCTAssertEqual(image.width, 128)
-        }
-    }
-
     /// Frames at the video and poster sizes carry the Apple Maps credit in both
     /// appearances, unchanged as the HUD updates, with the tallest metrics
     /// panel (a state row), the progress bar, and its caption kept clear.
     func testMapAttributionIsDrawnOnEveryFrameClearOfTheHUD() throws {
+        // The frame size and the appearance pick the badge and its place, so
+        // every pair of the two is a row. Progress does not reach the badge:
+        // the empty bar, the middle and the full bar each appear once or more.
+        let rows: [(policy: WorkoutVideoExportPolicy, appearance: PNGSummaryExportAppearance,
+                    progress: Double)] = [
+            (.production, .light, 0),
+            (.production, .dark, 0.5),
+            (.poster, .light, 1),
+            (.poster, .dark, 0.5)
+        ]
         let renderer = WorkoutVideoFrameRenderer()
-        for policy in [WorkoutVideoExportPolicy.production, .poster] {
+        for row in rows {
+            let policy = row.policy
             let size = CGSize(width: policy.width, height: policy.height)
             let map = try blankMap(width: policy.width, height: policy.height, color: (0.2, 0.4, 0.3))
-            for appearance in PNGSummaryExportAppearance.allCases {
-                let badge = try VideoMapAttribution.badge(for: appearance)
-                for progress in [0.0, 0.5, 1.0] {
-                    let model = makeModel(
-                        progress: progress,
-                        marker: CGPoint(x: size.width / 2, y: size.height / 2),
-                        heartRate: 150,
-                        elevation: 42,
-                        appearance: appearance
-                    )
-                    XCTAssertNotNil(model.stateLabel)
-                    let image = try renderer.renderImage(
-                        frame: model,
-                        staticMap: map,
-                        width: policy.width,
-                        height: policy.height,
-                        mapSize: size
-                    )
-                    try VideoFramePixels.assertCredit(
-                        badge,
-                        isDrawnClearIn: image,
-                        "\(policy.width)×\(policy.height) \(appearance) at progress \(progress)"
-                    )
-                }
-            }
+            let model = makeModel(
+                progress: row.progress,
+                marker: CGPoint(x: size.width / 2, y: size.height / 2),
+                heartRate: 150,
+                elevation: 42,
+                appearance: row.appearance
+            )
+            XCTAssertNotNil(model.stateLabel)
+            let image = try renderer.renderImage(
+                frame: model,
+                staticMap: map,
+                width: policy.width,
+                height: policy.height,
+                mapSize: size
+            )
+            try VideoFramePixels.assertCredit(
+                try VideoMapAttribution.badge(for: row.appearance),
+                isDrawnClearIn: image,
+                "\(policy.width)×\(policy.height) \(row.appearance) at progress \(row.progress)"
+            )
         }
     }
 

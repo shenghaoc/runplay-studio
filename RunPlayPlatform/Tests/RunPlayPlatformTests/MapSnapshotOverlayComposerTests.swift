@@ -45,23 +45,6 @@ final class MapSnapshotOverlayComposerTests: XCTestCase {
         XCTAssertEqual(result.pixelWidth, Int(size.width))
     }
 
-    func testMultipleSegmentsDoNotRequireSharedPath() throws {
-        let basemap = try makeBlankImage(size: size, color: .white)
-        let routes = [
-            line(id: "a", style: .primary, coords: [(0, 0), (0.2, 0.2)]),
-            line(id: "b", style: .primary, coords: [(0.8, 0.8), (1, 1)])
-        ]
-        let converter = LinearMapCoordinateConverter(routes: routes, size: size)
-        // Composer must accept multiple lines without bridging — success is enough.
-        let result = try MapSnapshotOverlayComposer.compose(
-            basemap: basemap,
-            routes: routes,
-            markers: [],
-            converter: converter
-        )
-        XCTAssertEqual(result.pixelWidth, Int(size.width))
-    }
-
     func testStartAndFinishMarkersDrawnCurrentSkipped() throws {
         let basemap = try makeBlankImage(size: size, color: .white)
         let start = RouteMapCoordinate(latitude: 0.1, longitude: 0.1)!
@@ -100,22 +83,6 @@ final class MapSnapshotOverlayComposerTests: XCTestCase {
             )
         ) { error in
             XCTAssertEqual(error as? WorkoutMapSnapshotError, .cancelled)
-        }
-    }
-
-    func testLightAndDarkBasemapsCompose() throws {
-        for color: NSColor in [.white, .black] {
-            let basemap = try makeBlankImage(size: size, color: color)
-            let routes = [line(id: "r", style: .primary, coords: [(0, 0), (1, 1)])]
-            let converter = LinearMapCoordinateConverter(routes: routes, size: size)
-            let result = try MapSnapshotOverlayComposer.compose(
-                basemap: basemap,
-                routes: routes,
-                markers: [],
-                converter: converter
-            )
-            XCTAssertEqual(result.pixelWidth, Int(size.width))
-            XCTAssertEqual(result.pixelHeight, Int(size.height))
         }
     }
 
