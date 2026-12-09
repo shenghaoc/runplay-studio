@@ -7351,6 +7351,28 @@
         }
       }
     },
+    "Enter a birth year from %@ to %@, or leave it blank." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter a birth year from %1$@ to %2$@, or leave it blank."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请输入 %1$@ 至 %2$@ 年之间的出生年份，或留空。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請輸入 %1$@ 至 %2$@ 年之間的出生年份，或留空。"
+          }
+        }
+      }
+    },
     "Entered comparison." : {
       "localizations" : {
         "zh-Hans" : {
