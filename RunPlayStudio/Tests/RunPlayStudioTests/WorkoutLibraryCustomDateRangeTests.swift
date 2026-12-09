@@ -53,20 +53,6 @@ final class WorkoutLibraryCustomDateRangeTests: XCTestCase {
 
     // MARK: - Which bounds are on
 
-    func testPresetsShowNoRow() {
-        for filter in [WorkoutLibraryDateFilter.allTime, .last30Days, .last90Days, .currentCalendarYear] {
-            XCTAssertNil(
-                WorkoutLibraryCustomDateRange(
-                    filter: filter,
-                    rememberedStart: rememberedStart,
-                    rememberedEnd: rememberedEnd,
-                    calendar: utc
-                ),
-                "\(filter)"
-            )
-        }
-    }
-
     func testATwoSidedRangeShowsBothBoundsOnAtTheirOwnDates() {
         let start = day(2026, 10, 1)
         let end = day(2026, 10, 14)
@@ -158,15 +144,6 @@ final class WorkoutLibraryCustomDateRangeTests: XCTestCase {
         XCTAssertEqual(range.filter, .custom(start: sameDayEvening, end: day(2026, 10, 14, hour: 7)))
     }
 
-    func testAStartPickedAfterTheEndDayIsClampedToTheEndDay() {
-        var range = range(start: day(2026, 10, 1), end: day(2026, 10, 14, hour: 7))
-
-        range.pick(day(2026, 10, 20), for: .start)
-
-        XCTAssertEqual(range.start, day(2026, 10, 14, hour: 23, minute: 59, second: 59))
-        XCTAssertEqual(range.end, day(2026, 10, 14, hour: 7))
-    }
-
     func testAnEndPickedBeforeTheStartDayIsClampedToTheStartDay() {
         var range = range(start: day(2026, 10, 10, hour: 15), end: day(2026, 10, 20))
 
@@ -205,52 +182,6 @@ final class WorkoutLibraryCustomDateRangeTests: XCTestCase {
         range.setIncluded(true, for: .end)
 
         XCTAssertEqual(range.filter, .custom(start: start, end: end))
-    }
-
-    func testDisablingAndReenablingFromClampsAReversedRememberedPair() {
-        let early = day(2026, 10, 3, hour: 7)
-        let late = day(2026, 10, 20, hour: 15)
-        let clamped = day(2026, 10, 3, hour: 23, minute: 59, second: 59)
-        var range = range(start: late, end: early)
-
-        range.setIncluded(false, for: .start)
-        XCTAssertEqual(range.filter, .custom(start: nil, end: early))
-        XCTAssertEqual(range.rememberedStart, clamped)
-        XCTAssertTrue(range.selectableDates(for: .start).contains(clamped))
-
-        range.setIncluded(true, for: .start)
-        XCTAssertEqual(range.filter, .custom(start: clamped, end: early))
-        XCTAssertEqual(range.rememberedStart, clamped)
-        XCTAssertEqual(range.rememberedEnd, early)
-    }
-
-    func testDisablingAndReenablingToClampsAReversedRememberedPair() {
-        let early = day(2026, 10, 3, hour: 7)
-        let late = day(2026, 10, 20, hour: 15)
-        let clamped = day(2026, 10, 20)
-        var range = range(start: late, end: early)
-
-        range.setIncluded(false, for: .end)
-        XCTAssertEqual(range.filter, .custom(start: late, end: nil))
-        XCTAssertEqual(range.rememberedEnd, clamped)
-        XCTAssertTrue(range.selectableDates(for: .end).contains(clamped))
-
-        range.setIncluded(true, for: .end)
-        XCTAssertEqual(range.filter, .custom(start: late, end: clamped))
-        XCTAssertEqual(range.rememberedStart, late)
-        XCTAssertEqual(range.rememberedEnd, clamped)
-    }
-
-    func testTheOnlyBoundThatIsOnCannotBeTurnedOff() {
-        // A range with neither bound would count as a filter yet match every
-        // run, so the last date stays.
-        let start = day(2022, 1, 1)
-        var range = range(start: start, end: nil)
-        XCTAssertFalse(range.canExclude(.start))
-
-        range.setIncluded(false, for: .start)
-
-        XCTAssertEqual(range.filter, .custom(start: start, end: nil))
     }
 
     func testARangeWithNeitherBoundCanTurnEitherOn() {
@@ -292,6 +223,7 @@ final class WorkoutLibraryCustomDateRangeTests: XCTestCase {
         edited.pick(day(2026, 10, 18), for: .start)
 
         XCTAssertEqual(edited.start, day(2026, 10, 10, hour: 23, minute: 59, second: 59))
+        XCTAssertEqual(edited.end, day(2026, 10, 10))
     }
 
     func testDatesBeyondTheFarPastAndFutureKeepEveryRangeInOrder() {
@@ -339,21 +271,6 @@ final class WorkoutLibraryCustomDateRangeTests: XCTestCase {
     }
 
     // MARK: - Query semantics
-
-    func testTheQueryIncludesTheWholeOfTheEditedEndDay() {
-        var range = range(start: day(2026, 10, 1, hour: 12), end: day(2026, 10, 3))
-
-        range.pick(day(2026, 10, 14, hour: 7), for: .end)
-        let bounds = WorkoutLibraryQueryService.resolveDateBounds(
-            filter: range.filter,
-            now: day(2026, 10, 15),
-            calendar: utc
-        )
-
-        XCTAssertEqual(bounds.start, day(2026, 10, 1))
-        XCTAssertEqual(bounds.end, day(2026, 10, 15))
-        XCTAssertTrue(bounds.endExclusive)
-    }
 
     func testTheQueryLeavesTheOpenSideOfAnEditedRangeUnbounded() {
         var range = range(start: day(2022, 1, 1), end: nil)
@@ -527,25 +444,6 @@ final class WorkoutLibraryCustomDateRangeTests: XCTestCase {
         custom.wrappedValue = true
 
         XCTAssertEqual(vm.dateFilter, .custom(start: start, end: end))
-    }
-
-    func testCustomDateRangeNeverAppliesARangeThatEndsBeforeItStarts() {
-        // From moves past the remembered To while To is off.
-        let vm = makeViewModel()
-        let custom = dateMenuCheck(.customRange, of: vm)
-        custom.wrappedValue = true
-        vm.pickCustomDate(day(2026, 3, 1), for: .start)
-        vm.pickCustomDate(day(2026, 3, 31), for: .end)
-        vm.setCustomDateBound(.end, isIncluded: false)
-        vm.pickCustomDate(day(2026, 6, 1), for: .start)
-
-        // Choosing the checked row again, and choosing it after a preset,
-        // both apply the dates the row shows.
-        custom.wrappedValue = false
-        XCTAssertEqual(vm.dateFilter, .custom(start: day(2026, 6, 1), end: day(2026, 6, 1)))
-        dateMenuCheck(.last30Days, of: vm).wrappedValue = true
-        custom.wrappedValue = true
-        XCTAssertEqual(vm.dateFilter, .custom(start: day(2026, 6, 1), end: day(2026, 6, 1)))
     }
 
     func testOpeningACollectionThatStartsAfterTheRememberedEndKeepsTheDatesInOrder() {

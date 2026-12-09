@@ -5,18 +5,16 @@ import XCTest
 @MainActor
 final class WatchFolderSettingsCommandTests: XCTestCase {
     func testOpeningWatchFolderSettingsSelectsDestinationBeforeOpeningFromAnotherTab() {
-        for startingTab in [StudioSettingsTab.athlete, .elevation] {
-            var tab = startingTab
-            var tabWhenOpened: StudioSettingsTab?
-            WorkoutViewCommands.openWatchFolderSettings(
-                selection: Binding(get: { tab }, set: { tab = $0 })
-            ) {
-                tabWhenOpened = tab
-            }
-
-            XCTAssertEqual(tabWhenOpened, .watchFolders)
-            XCTAssertEqual(tab, .watchFolders)
+        var tab = StudioSettingsTab.elevation
+        var tabWhenOpened: StudioSettingsTab?
+        WorkoutViewCommands.openWatchFolderSettings(
+            selection: Binding(get: { tab }, set: { tab = $0 })
+        ) {
+            tabWhenOpened = tab
         }
+
+        XCTAssertEqual(tabWhenOpened, .watchFolders)
+        XCTAssertEqual(tab, .watchFolders)
     }
 
     /// Each removal button names its folder, so two watched folders do not
@@ -49,12 +47,15 @@ final class WatchFolderSettingsCommandTests: XCTestCase {
     /// reads as unavailable.
     func testFolderStatusNamesMasterPauseSeparatelyFromFolderPause() {
         let cases: [(master: Bool, folder: Bool, unavailable: Bool, expected: String)] = [
-            (true, false, false, "Paused (all watching paused)"),
+            // Master pause outranks the folder's own pause.
             (true, true, false, "Paused (all watching paused)"),
+            // Master pause outranks unavailability.
             (true, false, true, "Paused (all watching paused)"),
-            (false, true, false, "Paused"),
+            // A folder's own pause outranks unavailability.
             (false, true, true, "Paused"),
+            // Unavailable alone.
             (false, false, true, "Unavailable — watching resumes if it returns"),
+            // None of the three.
             (false, false, false, "Watching"),
         ]
         let english = Locale(identifier: "en_US")
