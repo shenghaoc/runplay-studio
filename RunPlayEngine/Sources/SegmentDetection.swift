@@ -1,12 +1,12 @@
 /// The status failures segment detection can report with a borrowed input span and owned output.
 /// `invalid_input_buffer`, `invalid_output_buffer` and `insufficient_output_capacity` have no
 /// Swift counterpart: a `Span` cannot pair a positive count with null storage, and the engine
-/// owns its fixed-size output.
+/// owns its fixed-size output. No check in the Swift kernel reaches `internal_failure`, so it has
+/// no counterpart either.
 package enum SegmentDetectionError: Error, Equatable {
     case invalidConfiguration
     case invalidInputContract
     case resourceLimit
-    case internalFailure
 }
 
 /// Segment-search input, reduced to the timeline and elevation fields read by the kernel.

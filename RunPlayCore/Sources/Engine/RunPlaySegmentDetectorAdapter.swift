@@ -193,7 +193,6 @@ enum RunPlaySegmentDetectorAdapter {
             case .resourceLimit: throw RunPlaySegmentDetectorBridgeError.resourceLimit
             case .invalidConfiguration: throw RunPlaySegmentDetectorBridgeError.invalidConfiguration
             case .invalidInputContract: throw RunPlaySegmentDetectorBridgeError.invalidInputContract
-            default: throw RunPlaySegmentDetectorBridgeError.engineContractViolation
             }
         }
         if isCancelled() { throw CancellationError() }
