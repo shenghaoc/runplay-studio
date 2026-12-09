@@ -110,20 +110,6 @@ final class RouteGroupsWorkspaceTests: XCTestCase {
         XCTAssertEqual(viewModel.rows.count, 0)
     }
 
-    func testMemberReversalMarkerUsesCoarseDirectionProbe() {
-        let forward = RouteGroupsWorkspaceFixtures.loopRepeat(sideMeters: 1_250, index: 0)
-        let reversedPoints = RouteGroupsWorkspaceFixtures.reversed(
-            forward.routePoints,
-            date: RouteGroupsWorkspaceFixtures.epoch.addingTimeInterval(86_400)
-        )
-        let reversed = RouteGroupsWorkspaceFixtures.workout(points: reversedPoints, date: reversedPoints[0].timestamp)
-
-        // A closed loop's start and finish coincide, so endpoint proximity
-        // cannot detect direction — the coarse ordered-sequence probe must.
-        XCTAssertTrue(RouteGroupingMatcher.memberRunsOppositeDirection(member: reversed, representative: forward))
-        XCTAssertFalse(RouteGroupingMatcher.memberRunsOppositeDirection(member: forward, representative: forward))
-    }
-
     // MARK: - Derived-name adoption (#134 part 1)
 
     /// Two unrelated groups whose geometry rounds to the same base name must

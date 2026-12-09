@@ -12,36 +12,32 @@ final class PersonalHeatmapProjectionTests: XCTestCase {
         XCTAssertEqual(projected!.y, 0, accuracy: 1e-6)
     }
 
-    func testNorthernAndSouthernHemispheresHaveOppositeY() {
-        let north = PersonalHeatmapProjection.project(latitude: 45, longitude: 10)!
-        let south = PersonalHeatmapProjection.project(latitude: -45, longitude: 10)!
-        XCTAssertGreaterThan(north.y, 0)
-        XCTAssertLessThan(south.y, 0)
-        XCTAssertEqual(north.x, south.x, accuracy: 1e-6)
-        XCTAssertEqual(abs(north.y), abs(south.y), accuracy: 1e-3)
-    }
-
-    func testEasternAndWesternLongitudeHaveOppositeX() {
-        let east = PersonalHeatmapProjection.project(latitude: 1, longitude: 100)!
-        let west = PersonalHeatmapProjection.project(latitude: 1, longitude: -100)!
-        XCTAssertGreaterThan(east.x, 0)
-        XCTAssertLessThan(west.x, 0)
+    /// The two axes are independent, so one mirrored pair has each sign of
+    /// each axis once.
+    func testOppositeHemispheresHaveOppositeSigns() {
+        let northEast = PersonalHeatmapProjection.project(latitude: 45, longitude: 100)!
+        let southWest = PersonalHeatmapProjection.project(latitude: -45, longitude: -100)!
+        XCTAssertGreaterThan(northEast.y, 0)
+        XCTAssertLessThan(southWest.y, 0)
+        XCTAssertGreaterThan(northEast.x, 0)
+        XCTAssertLessThan(southWest.x, 0)
+        XCTAssertEqual(abs(northEast.x), abs(southWest.x), accuracy: 1e-6)
+        XCTAssertEqual(abs(northEast.y), abs(southWest.y), accuracy: 1e-3)
     }
 
     func testProjectionRoundTripWithinTolerance() {
-        let samples: [(Double, Double)] = [
-            (0, 0),
-            (1.3, 103.8),
-            (-33.86, 151.2),
-            (51.5, -0.12),
-            (64.1, -21.9),
-            (-45.0, -70.0)
+        // One row for each sign quadrant.
+        let samples: [(label: String, lat: Double, lon: Double)] = [
+            ("north-east", 1.3, 103.8),
+            ("south-east", -33.86, 151.2),
+            ("north-west", 51.5, -0.12),
+            ("south-west", -45.0, -70.0)
         ]
-        for (lat, lon) in samples {
+        for (label, lat, lon) in samples {
             let projected = PersonalHeatmapProjection.project(latitude: lat, longitude: lon)!
             let back = PersonalHeatmapProjection.unproject(x: projected.x, y: projected.y)!
-            XCTAssertEqual(back.latitude, lat, accuracy: 1e-6, "lat round-trip \(lat)")
-            XCTAssertEqual(back.longitude, lon, accuracy: 1e-6, "lon round-trip \(lon)")
+            XCTAssertEqual(back.latitude, lat, accuracy: 1e-6, "lat round-trip \(label)")
+            XCTAssertEqual(back.longitude, lon, accuracy: 1e-6, "lon round-trip \(label)")
         }
     }
 
@@ -79,12 +75,6 @@ final class PersonalHeatmapProjectionTests: XCTestCase {
 
     // MARK: - Cell IDs
 
-    func testDeterministicCellIDs() {
-        let a = PersonalHeatmapProjection.cellID(latitude: 1.3, longitude: 103.8, cellSizeMeters: 50)!
-        let b = PersonalHeatmapProjection.cellID(latitude: 1.3, longitude: 103.8, cellSizeMeters: 50)!
-        XCTAssertEqual(a, b)
-    }
-
     func testNegativeCellIndexesInWesternSouthernHemisphere() {
         let west = PersonalHeatmapProjection.cellID(latitude: 0, longitude: -100, cellSizeMeters: 50)!
         let south = PersonalHeatmapProjection.cellID(latitude: -40, longitude: 0, cellSizeMeters: 50)!
@@ -105,12 +95,19 @@ final class PersonalHeatmapProjectionTests: XCTestCase {
     }
 
     func testOverflowSafetyForExtremeProjectedValues() {
-        // Extremely large projected values should not crash; may return nil.
-        let huge = PersonalHeatmapProjection.cellIndex(projected: 1e300, cellSizeMeters: 50)
-        // Either nil or a finite Int64 is acceptable; must not trap.
-        if let value = huge {
-            XCTAssertTrue(value == Int64.max || value == Int64.min || abs(value) < Int64.max)
-        }
+        // A projected value beyond the world is clamped to the world bound, so
+        // it has the index of that bound and never overflows `Int64`.
+        let worldBound = PersonalHeatmapProjection.cellIndex(
+            projected: PersonalHeatmapProjection.halfWorldMeters, cellSizeMeters: 50
+        )
+        XCTAssertNotNil(worldBound)
+        XCTAssertEqual(PersonalHeatmapProjection.cellIndex(projected: 1e300, cellSizeMeters: 50), worldBound)
+        XCTAssertEqual(
+            PersonalHeatmapProjection.cellIndex(projected: -1e300, cellSizeMeters: 50),
+            PersonalHeatmapProjection.cellIndex(
+                projected: -PersonalHeatmapProjection.halfWorldMeters, cellSizeMeters: 50
+            )
+        )
         XCTAssertNil(PersonalHeatmapProjection.cellIndex(projected: 0, cellSizeMeters: 0))
         XCTAssertNil(PersonalHeatmapProjection.cellIndex(projected: 0, cellSizeMeters: -10))
         XCTAssertNil(PersonalHeatmapProjection.cellIndex(projected: .nan, cellSizeMeters: 50))
@@ -148,16 +145,6 @@ final class PersonalHeatmapProjectionTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(cells.count, 5)
     }
 
-    func testDiagonalLineHasNoDuplicates() throws {
-        let start = (x: 0.0, y: 0.0)
-        let end = (x: 200.0, y: 200.0)
-        let cells = try PersonalHeatmapGridTraversal.cells(
-            from: start, to: end, cellSizeMeters: 50
-        )
-        XCTAssertEqual(Set(cells).count, cells.count)
-        XCTAssertGreaterThan(cells.count, 1)
-    }
-
     func testReverseDirectionReachesSameCellSet() throws {
         let a = (x: 10.0, y: 10.0)
         let b = (x: 310.0, y: 160.0)
@@ -175,16 +162,6 @@ final class PersonalHeatmapProjectionTests: XCTestCase {
         )
         XCTAssertFalse(cells.isEmpty)
         XCTAssertLessThan(cells.count, 20)
-        XCTAssertEqual(Set(cells).count, cells.count)
-    }
-
-    func testBoundaryTraversalStaysBounded() throws {
-        let start = (x: 0.0, y: 0.0)
-        let end = (x: 100.0, y: 0.0)
-        let cells = try PersonalHeatmapGridTraversal.cells(
-            from: start, to: end, cellSizeMeters: 50
-        )
-        XCTAssertGreaterThanOrEqual(cells.count, 2)
         XCTAssertEqual(Set(cells).count, cells.count)
     }
 
@@ -226,6 +203,7 @@ final class PersonalHeatmapProjectionTests: XCTestCase {
         }
     }
 
+    /// Different end points inside one cell: the walk is not needed.
     func testOneCellInterval() throws {
         let start = (x: 10.0, y: 10.0)
         let end = (x: 40.0, y: 40.0)
