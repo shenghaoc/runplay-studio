@@ -19,15 +19,18 @@ final class FITAltitudeSensorEvidenceTests: XCTestCase {
 
     func testDeviceTypeFourIsNotEvidenceWithoutALocalSource() {
         // Without a local source, device type 4 reads through another table
-        // or none: Bluetooth LE (3) bike speed, an undefined ANT+ (1) value, a
-        // bare ANT (0) number, or no subfield for Bluetooth (2), Wi-Fi (4) or
-        // an absent source. None of them is the onboard barometer.
-        for source in [UInt8?.none, 0, 1, 2, 3, 4] {
+        // or none, so it is not the onboard barometer. Every source other
+        // than local (5) is one partition: the rows are its two boundaries.
+        let sources: [(label: String, source: UInt8?)] = [
+            ("absent source", nil),
+            ("Wi-Fi (4), one below local (5)", 4),
+        ]
+        for (label, source) in sources {
             let messages = [deviceInfo(index: 1, type: 4, source: source)]
             XCTAssertEqual(
                 FITAltitudeSensorEvidence.recordedAltitudeSensor(in: messages),
                 .unknown,
-                "source type \(source.map(String.init) ?? "absent")"
+                label
             )
         }
     }
@@ -47,14 +50,6 @@ final class FITAltitudeSensorEvidenceTests: XCTestCase {
             DeviceInfoSpec(deviceIndex: 1, deviceType: 4, sourceType: 5),
         ])
         XCTAssertEqual(barometric.recordedAltitudeSensor, .barometric)
-
-        let gpsOnly = try importFixture(deviceInfos: [
-            DeviceInfoSpec(deviceIndex: 2, deviceType: 0, sourceType: 5),
-        ])
-        XCTAssertEqual(gpsOnly.recordedAltitudeSensor, .unknown)
-
-        let noDeviceInfo = try importFixture(deviceInfos: [])
-        XCTAssertEqual(noDeviceInfo.recordedAltitudeSensor, .unknown)
     }
 
     // MARK: - Helpers

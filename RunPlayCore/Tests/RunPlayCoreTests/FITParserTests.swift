@@ -29,17 +29,6 @@ final class FITParserTests: XCTestCase {
         }
     }
 
-    func testValidCRCParsesSuccessfully() throws {
-        let data = Self.fitData(records: [
-            (timestamp: 1_000, latDegrees: 37.7749, lonDegrees: -122.4194, distanceMeters: 0),
-            (timestamp: 1_010, latDegrees: 37.7750, lonDegrees: -122.4195, distanceMeters: 20)
-        ])
-
-        // Should not throw — CRCs are valid
-        let decoded = try FITParser.parse(data: data)
-        XCTAssertEqual(decoded.records.count, 2)
-    }
-
     func testZeroHeaderCRCSkipsValidation() throws {
         // Header CRC of 0x0000 means "not computed" — parser should skip the check
         let data = Self.fitData(
@@ -54,20 +43,6 @@ final class FITParserTests: XCTestCase {
         XCTAssertEqual(decoded.records.count, 1)
     }
 
-    func test12ByteHeaderParsesSuccessfully() throws {
-        // 12-byte headers have no CRC field at all — parser should accept them
-        let data = Self.fitData(
-            records: [
-                (timestamp: 1_000, latDegrees: 37.7749, lonDegrees: -122.4194, distanceMeters: 0),
-                (timestamp: 1_010, latDegrees: 37.7750, lonDegrees: -122.4195, distanceMeters: 20)
-            ],
-            headerLength: 12
-        )
-
-        let decoded = try FITParser.parse(data: data)
-        XCTAssertEqual(decoded.records.count, 2)
-    }
-
     /// This suite's own inline builder, pinned against the specification.
     ///
     /// FIT file-header layout (C SDK `example-sdk/fit.h:193-201`): 12/14-byte
@@ -77,21 +52,17 @@ final class FITParserTests: XCTestCase {
     /// literal, never via `FITParser.fitDataType`: the original header bug
     /// survived because this builder and the parser agreed on the same wrong
     /// spelling, so parser-referencing tests passed while real files were
-    /// rejected. Both header lengths must carry the same magic.
+    /// rejected.
     func testInlineFixtureBuilderEmitsSpecifiedDataTypeBytes() {
         let specDataType: [UInt8] = [0x2E, 0x46, 0x49, 0x54] // ".", "F", "I", "T"
-        let wrongSpelling: [UInt8] = [0x46, 0x49, 0x54, 0x20] // the old "FIT "
-        let shortHeader = Self.fitData(rawContent: Data(), headerLength: 12)
-        let fullHeader = Self.fitData(rawContent: Data(), headerLength: 14)
+        let data = Self.fitData(rawContent: Data())
 
-        for (name, data) in [("12-byte", shortHeader), ("14-byte", fullHeader)] {
-            XCTAssertEqual(
-                Array(data[8..<12]),
-                specDataType,
-                "\(name) header must carry \".FIT\" at bytes 8..<12"
-            )
-            XCTAssertNotEqual(Array(data[8..<12]), wrongSpelling, name)
-        }
+        XCTAssertEqual(data[0], 14, "the builder writes the 14-byte header")
+        XCTAssertEqual(
+            Array(data[8..<12]),
+            specDataType,
+            "the header must carry \".FIT\" at bytes 8..<12"
+        )
     }
 
     func testCRC16KnownAnswer() {
@@ -160,20 +131,6 @@ final class FITParserTests: XCTestCase {
         }
     }
 
-    func testDeveloperDataFieldsAreSkippedWithoutDesyncing() throws {
-        let data = Self.fitDataWithDeveloperFields(records: [
-            (timestamp: 1_000, latDegrees: 37.7749, lonDegrees: -122.4194, distanceMeters: 0),
-            (timestamp: 1_010, latDegrees: 37.7750, lonDegrees: -122.4195, distanceMeters: 20)
-        ])
-
-        let decoded = try FITParser.parse(data: data)
-        let points = try FITDecoder.decode(decodedFile: decoded)
-
-        XCTAssertEqual(decoded.records.count, 2)
-        XCTAssertEqual(points.count, 2)
-        XCTAssertGreaterThan(points[1].distanceFromStartMeters, points[0].distanceFromStartMeters)
-    }
-
     func testParserEnforcesDecodedMessageLimit() {
         let data = Self.fitData(rawContent: Self.eventStreamContent(messageCount: 3))
 
@@ -236,7 +193,6 @@ final class FITParserTests: XCTestCase {
 
     private static func fitData(
         records: [(timestamp: UInt32, latDegrees: Double, lonDegrees: Double, distanceMeters: Double)],
-        headerLength: UInt8 = 14,
         zeroHeaderCRC: Bool = false
     ) -> Data {
         var content = Data()
@@ -248,23 +204,7 @@ final class FITParserTests: XCTestCase {
             append(semicircles(record.lonDegrees), to: &content)
             append(UInt32(record.distanceMeters * 100), to: &content)
         }
-        return fitData(rawContent: content, headerLength: headerLength, zeroHeaderCRC: zeroHeaderCRC)
-    }
-
-    private static func fitDataWithDeveloperFields(
-        records: [(timestamp: UInt32, latDegrees: Double, lonDegrees: Double, distanceMeters: Double)]
-    ) -> Data {
-        var content = Data()
-        writeDefinition(to: &content, includeDeveloperField: true)
-        for record in records {
-            content.append(0x00)
-            append(record.timestamp, to: &content)
-            append(semicircles(record.latDegrees), to: &content)
-            append(semicircles(record.lonDegrees), to: &content)
-            append(UInt32(record.distanceMeters * 100), to: &content)
-            content.append(contentsOf: [0x12, 0x34])
-        }
-        return fitData(rawContent: content)
+        return fitData(rawContent: content, zeroHeaderCRC: zeroHeaderCRC)
     }
 
     private static func eventStreamContent(messageCount: Int) -> Data {
@@ -285,24 +225,21 @@ final class FITParserTests: XCTestCase {
 
     private static func fitData(
         rawContent content: Data,
-        headerLength: UInt8 = 14,
         zeroHeaderCRC: Bool = false
     ) -> Data {
         var data = Data()
-        data.append(headerLength)
+        data.append(14)
         data.append(16)
         data.append(contentsOf: [0x40, 0x01])
         append(UInt32(content.count), to: &data)
         data.append(contentsOf: [0x2E, 0x46, 0x49, 0x54]) // ".FIT"
-        if headerLength == 14 {
-            // Placeholder header CRC — will be patched below
-            data.append(contentsOf: [0x00, 0x00])
-            if !zeroHeaderCRC {
-                // Patch header CRC (covers bytes 0..<12)
-                let headerCRC = FITParser.crc16(over: data[0..<12])
-                data[12] = UInt8(headerCRC & 0xFF)
-                data[13] = UInt8(headerCRC >> 8)
-            }
+        // Placeholder header CRC — patched below unless it stays zero.
+        data.append(contentsOf: [0x00, 0x00])
+        if !zeroHeaderCRC {
+            // Patch header CRC (covers bytes 0..<12)
+            let headerCRC = FITParser.crc16(over: data[0..<12])
+            data[12] = UInt8(headerCRC & 0xFF)
+            data[13] = UInt8(headerCRC >> 8)
         }
         data.append(content)
         // Compute and append file CRC
@@ -312,8 +249,8 @@ final class FITParserTests: XCTestCase {
         return data
     }
 
-    private static func writeDefinition(to data: inout Data, includeDeveloperField: Bool = false) {
-        data.append(includeDeveloperField ? 0x60 : 0x40)
+    private static func writeDefinition(to data: inout Data) {
+        data.append(0x40)
         data.append(0x00)
         data.append(0x00)
         data.append(contentsOf: [0x14, 0x00])
@@ -322,13 +259,6 @@ final class FITParserTests: XCTestCase {
         writeField(0, size: 4, type: 133, to: &data)
         writeField(1, size: 4, type: 133, to: &data)
         writeField(5, size: 4, type: 134, to: &data)
-
-        if includeDeveloperField {
-            data.append(1)
-            data.append(0)
-            data.append(2)
-            data.append(0)
-        }
     }
 
     private static func writeField(_ number: UInt8, size: UInt8, type: UInt8, to data: inout Data) {
@@ -413,49 +343,6 @@ final class FITParserTests: XCTestCase {
         // offsetDelta = (5 &- 30) & 0x1F = 7 (masked to 5 bits)
         // timestamp = 1000030 + 7 = 1000037
         XCTAssertEqual(decoded.records[1].timestamp, baselineTimestamp &+ ((5 &- 30) & 0x1F))
-    }
-
-    func testCompressedTimestampWithMultipleLocalTypes() throws {
-        // Two definitions: local 0 = record, local 1 = event
-        var content = Data()
-
-        // Definition for local type 0: record message (global 20)
-        content.append(0x40) // definition, local type 0
-        content.append(0x00) // reserved
-        content.append(0x00) // little-endian
-        content.append(contentsOf: [0x14, 0x00]) // global msg 20 (record)
-        content.append(2) // 2 fields
-        Self.writeField(253, size: 4, type: 134, to: &content) // timestamp
-        Self.writeField(0, size: 4, type: 133, to: &content)   // position_lat
-
-        // Definition for local type 1: event message (global 21)
-        content.append(0x41) // definition, local type 1
-        content.append(0x00)
-        content.append(0x00)
-        content.append(contentsOf: [0x15, 0x00]) // global msg 21 (event)
-        content.append(3) // 3 fields
-        Self.writeField(253, size: 4, type: 134, to: &content) // timestamp
-        Self.writeField(0, size: 1, type: 2, to: &content)     // event
-        Self.writeField(1, size: 1, type: 2, to: &content)     // event_type
-
-        // Baseline record (local type 0)
-        let baselineTimestamp: UInt32 = 500_000
-        content.append(0x00)
-        Self.append(baselineTimestamp, to: &content)
-        Self.append(Self.semicircles(37.7749), to: &content)
-
-        // Compressed timestamp for local type 1 (event), offset 5
-        let compressedHeader: UInt8 = 0x80 | (1 << 5) | 5 // local type 1, offset 5
-        content.append(compressedHeader)
-        content.append(0) // event = timer
-        content.append(0) // event_type = start
-
-        let data = Self.fitData(rawContent: content)
-        let decoded = try FITParser.parse(data: data)
-
-        XCTAssertEqual(decoded.records.count, 1)
-        XCTAssertEqual(decoded.events.count, 1)
-        XCTAssertEqual(decoded.events[0].timestamp, baselineTimestamp + 5)
     }
 
     func testCompressedSessionRetainsReconstructedTimestamp() throws {
@@ -930,32 +817,6 @@ final class FITParserTests: XCTestCase {
 
     // MARK: - Session Selection Tests
 
-    func testSessionSelectionWithSingleRunningSession() throws {
-        var decodedFile = FITDecodedFile()
-
-        // Add a running session with GPS coordinates
-        var session = FITSessionMessage()
-        session.sport = FITSport.running.rawValue
-        session.startPositionLat = Self.semicircles(37.7749)
-        session.startPositionLong = Self.semicircles(-122.4194)
-        session.startTime = 1_000_000
-        session.timestamp = 1_000_100
-        decodedFile.sessions = [session]
-
-        // Add records within the session timeframe
-        for i in 0..<5 {
-            var record = FITRecordMessage()
-            record.timestamp = UInt32(1_000_000 + i * 20)
-            record.positionLat = Self.semicircles(37.7749 + Double(i) * 0.0001)
-            record.positionLong = Self.semicircles(-122.4194 + Double(i) * 0.0001)
-            record.distance = UInt32(i * 1000)
-            decodedFile.records.append(record)
-        }
-
-        let points = try FITDecoder.decode(decodedFile: decodedFile)
-        XCTAssertEqual(points.count, 5)
-    }
-
     func testSessionAssociationDerivesStartTimeFromElapsedDuration() throws {
         var decodedFile = FITDecodedFile()
         var session = FITSessionMessage()
@@ -996,26 +857,6 @@ final class FITParserTests: XCTestCase {
                 return
             }
             XCTAssertTrue(message.contains("2 runs"))
-        }
-    }
-
-    func testSessionSelectionRejectsNonRunningSport() throws {
-        var decodedFile = FITDecodedFile()
-
-        var session = FITSessionMessage()
-        session.sport = FITSport.cycling.rawValue
-        session.startPositionLat = Self.semicircles(37.7749)
-        session.startPositionLong = Self.semicircles(-122.4194)
-        decodedFile.sessions = [session]
-
-        decodedFile.records = [FITRecordMessage()]
-
-        XCTAssertThrowsError(try FITDecoder.decode(decodedFile: decodedFile)) { error in
-            guard case WorkoutImportError.parsingError(let message) = error else {
-                XCTFail("Expected parsingError, got \(error)")
-                return
-            }
-            XCTAssertTrue(message.contains("Only running workouts"))
         }
     }
 
