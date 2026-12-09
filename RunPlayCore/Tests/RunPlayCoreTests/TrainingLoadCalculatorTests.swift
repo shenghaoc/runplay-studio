@@ -268,6 +268,68 @@ final class TrainingLoadCalculatorTests: XCTestCase {
         )))
     }
 
+    /// A rule change in `AthleteProfile.effectiveProfile` stales only the
+    /// loads it affects. Version 1 stopped feeding an unsupported birth year
+    /// to the age estimate, so a version-0 load for such a profile is stale,
+    /// a version-0 load whose derivation did not change stays current, and a
+    /// load computed under the current rules is current for the same profile.
+    func testADerivationRuleChangeStalesOnlyTheLoadsItAffects() {
+        func load(_ profile: AthleteProfile, version: Int) -> TrainingLoadSnapshot {
+            TrainingLoadSnapshot(
+                kind: .measured,
+                banisterTRIMP: 10,
+                zoneSeconds: [0, 1_800, 0, 0, 0],
+                meanHeartRateBPM: 100,
+                validHeartRateSeconds: 1_800,
+                coveredActiveSeconds: 1_800,
+                profile: profile,
+                derivationVersion: version
+            )
+        }
+
+        let ignoredYear = AthleteProfile(birthYear: 1900)
+        XCTAssertFalse(load(ignoredYear, version: 0).isCurrent(for: ignoredYear, referenceYear: 2026))
+        XCTAssertTrue(load(ignoredYear, version: 1).isCurrent(for: ignoredYear, referenceYear: 2026))
+        XCTAssertFalse(load(ignoredYear, version: 1).isCurrent(for: AthleteProfile(), referenceYear: 2026))
+
+        let unaffected = [
+            AthleteProfile(birthYear: 1990),
+            AthleteProfile(birthYear: 1900, maximumHeartRateBPM: 190),
+            AthleteProfile(),
+            profile,
+        ]
+        for current in unaffected {
+            XCTAssertTrue(load(current, version: 0).isCurrent(for: current, referenceYear: 2026), "\(current)")
+        }
+    }
+
+    /// A load stored before `derivationVersion` existed decodes as version 0;
+    /// a new load writes the current version and round-trips.
+    func testDerivationVersionDecodesAsZeroWhenAbsent() throws {
+        let snapshot = try TrainingLoadCalculator.compute(
+            heartRateSamples: [sample(elapsed: 0, rate: 100), sample(elapsed: 1_800, rate: 100)],
+            activeSeconds: 1_800,
+            averageSpeedMetersPerSecond: 3,
+            profile: profile,
+            referenceYear: 2026
+        )
+        XCTAssertEqual(snapshot.derivationVersion, AthleteProfile.derivationVersion)
+
+        let encoded = try JSONEncoder().encode(snapshot)
+        XCTAssertEqual(try JSONDecoder().decode(TrainingLoadSnapshot.self, from: encoded), snapshot)
+
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        XCTAssertEqual(json["derivationVersion"] as? Int, AthleteProfile.derivationVersion)
+        json.removeValue(forKey: "derivationVersion")
+        let legacy = try JSONDecoder().decode(
+            TrainingLoadSnapshot.self,
+            from: JSONSerialization.data(withJSONObject: json)
+        )
+        XCTAssertEqual(legacy.derivationVersion, 0)
+        XCTAssertEqual(legacy.profile, profile)
+        XCTAssertEqual(legacy.banisterTRIMP, snapshot.banisterTRIMP)
+    }
+
     #if DEBUG
     /// Estimated passes make zero native calls; measured passes exactly one.
     ///

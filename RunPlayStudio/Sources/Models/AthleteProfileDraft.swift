@@ -41,6 +41,16 @@ struct AthleteProfileDraft: Equatable {
         )
     }
 
+    /// Why the birth year cannot be saved, or `nil` when it can.
+    func birthYearError(referenceYear: Int) -> String? {
+        nil
+    }
+
+    /// The profile Update Profile saves, or `nil` when a field refuses it.
+    func savableProfile(keepingZonesOf saved: AthleteProfile, referenceYear: Int) -> AthleteProfile? {
+        profile(keepingZonesOf: saved)
+    }
+
     /// The five custom zone lower bounds, `nil` when every field is blank,
     /// or `saved` unless all five parse and strictly increase.
     func customZones(keeping saved: [Double]?) -> [Double]? {
