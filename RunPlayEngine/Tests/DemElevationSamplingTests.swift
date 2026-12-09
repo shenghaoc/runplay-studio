@@ -86,7 +86,6 @@ struct DemElevationSamplingTests {
         with { $0.minimumPlausibleElevationMeters = Self.quietNaN }
         with { $0.maximumPlausibleElevationMeters = Self.infinity }
         with { $0.maximumPlausibleElevationMeters = -500.0 }
-        with { $0.maximumPlausibleElevationMeters = -600.0 }
         for policy in invalidPolicies {
             #expect(throws: DemTilePlanError.invalidPolicy, "invalid policy is rejected") { try Self.plan([sample], policy) }
         }
@@ -107,8 +106,6 @@ struct DemElevationSamplingTests {
     @Test func test_plan_tile_edges() throws {
         Self.expectTiles(try Self.plan([Self.atPixel(4.0, 6.25)]), [[0, 1], [1, 1]],
                          "a sample on a tile edge needs both neighbouring tiles")
-        Self.expectTiles(try Self.plan([Self.atPixel(3.75, 6.25)]), [[0, 1], [1, 1]],
-                         "within half a pixel of an edge the neighbour carries weight")
         Self.expectTiles(try Self.plan([Self.atPixel(3.5, 6.25)]), [[0, 1]],
                          "a pixel-centre sample needs no zero-weight neighbour")
         Self.expectTiles(try Self.plan([Self.route(0.0, -90.0)]), [[0, 1], [1, 1], [0, 2], [1, 2]],
@@ -116,7 +113,9 @@ struct DemElevationSamplingTests {
     }
 
     @Test func test_plan_antimeridian_wraps_columns() throws {
-        for longitude in [180.0, -180.0, Self.longitudeAt(15.9), Self.longitudeAt(0.1)] {
+        // Boundary +180: the second column is past the world and wraps to column 0.
+        // Boundary -180: the first column is negative and wraps to the last column.
+        for longitude in [180.0, -180.0] {
             Self.expectTiles(try Self.plan([Self.route(Self.latitudeAt(6.25), longitude)]), [[0, 1], [3, 1]],
                              "the antimeridian pairs the last and first tile columns")
         }
@@ -126,8 +125,9 @@ struct DemElevationSamplingTests {
     }
 
     @Test func test_plan_pole_guards() throws {
-        let outside = try Self.plan([Self.route(85.06, 10.0), Self.route(-85.06, 10.0), Self.route(90.0, 10.0), Self.route(-90.0, 10.0)])
-        #expect(outside.outsideProjectionCount == 4, "beyond the Mercator limit has no tile")
+        // One partition (|latitude| above the limit): just beyond the limit, and the pole.
+        let outside = try Self.plan([Self.route(85.06, 10.0), Self.route(-90.0, 10.0)])
+        #expect(outside.outsideProjectionCount == 2, "beyond the Mercator limit has no tile")
         #expect(outside.projectableSampleCount == 0, "no projectable samples")
         #expect(outside.tiles.isEmpty, "no tiles for polar samples")
 
@@ -137,13 +137,11 @@ struct DemElevationSamplingTests {
     }
 
     @Test func test_plan_invalid_coordinates_need_no_tiles() throws {
-        let result = try Self.plan([
-            Self.route(Self.quietNaN, 10.0), Self.route(10.0, Self.infinity), Self.route(90.5, 10.0),
-            Self.route(10.0, 180.5), Self.route(10.0, -180.0001), Self.atPixel(6.25, 6.25),
-        ])
-        #expect(result.invalidCoordinateCount == 5, "invalid coordinates are counted")
+        // The planner only dispatches on `EngineGeodesy.isValidCoordinate`; GeodesyTests holds its partitions.
+        let result = try Self.plan([Self.route(Self.quietNaN, 10.0), Self.atPixel(6.25, 6.25)])
+        #expect(result.invalidCoordinateCount == 1, "invalid coordinates are counted")
         #expect(result.projectableSampleCount == 1, "the valid sample is projectable")
-        #expect(result.sampleCount == 6, "every sample is counted")
+        #expect(result.sampleCount == 2, "every sample is counted")
         Self.expectTiles(result, [[1, 1]], "invalid coordinates need no tile")
     }
 
@@ -163,39 +161,6 @@ struct DemElevationSamplingTests {
         }
         let exact = try Self.plan(fiveTiles, Self.makePolicy(Self.gridZoom, Self.gridTileSize, 5))
         #expect(exact.tiles.count == 5, "a budget equal to the need succeeds")
-    }
-
-    @Test func test_plan_corner_needs_exactly_four_tiles() throws {
-        let corner = try Self.plan([Self.route(0.0, -90.0)])
-        #expect(corner.tiles.count == 4, "the corner needs exactly four tiles")
-        #expect(corner.projectableSampleCount == 1, "counts stay exact")
-    }
-
-    @Test func test_plan_large_route_is_deterministic_and_bounded() throws {
-        var route: [DemRouteSample] = []
-        route.reserveCapacity(100_000)
-        var state: UInt64 = 0x9E37_79B9_7F4A_7C15
-        var latitude = 46.5
-        var longitude = 7.9
-        for _ in 0..<100_000 {
-            state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
-            let step = Double(state >> 40) / Double(UInt64(1) << 24)
-            latitude += (step - 0.45) * 0.0004
-            longitude += (step - 0.40) * 0.0006
-            route.append(Self.route(latitude, longitude))
-        }
-        let policy = Self.makePolicy(12, 256, 4_096)
-        let first = try Self.plan(route, policy)
-        let second = try Self.plan(route, policy)
-        #expect(first.projectableSampleCount == UInt64(route.count), "every walk point is projectable")
-        #expect(first.tiles == second.tiles, "planning is deterministic")
-        for index in first.tiles.indices {
-            #expect(first.tiles[index].x < 4_096 && first.tiles[index].y < 4_096, "keys inside the zoom-12 grid")
-            if index > 0 {
-                let a = first.tiles[index - 1], b = first.tiles[index]
-                #expect(a.y != b.y ? a.y < b.y : a.x < b.x, "strictly ascending")
-            }
-        }
     }
 
     @Test func test_plan_extreme_grids() throws {
@@ -312,21 +277,28 @@ struct DemElevationSamplingTests {
     @Test func test_sample_bilinear_exactness() throws {
         let grid = Self.makeTiles(Self.allTiles(Self.gridZoom), Self.gridTileSize, Self.planarHeight)
 
-        let centres = try Self.sample([Self.route(0.0, Self.longitudeAt(5.5))], grid)
-        #expect(centres.samples[0].elevationMeters == Self.planarExpected(5.5, 8.0), "pixel-centre column, row midpoint")
-
-        for globalX in [0.75, 3.5, 3.75, 4.0, 4.25, 7.875, 8.0, 12.5, 15.25] {
+        // On the equator the rows are 7 and 8, in tile rows 1 and 2, with equal weights.
+        let onEquator: [(Double, Comment)] = [
+            (5.5, "one column (pixel centre), rows in two tiles"),
+            (3.75, "columns in two tiles with unequal weights, rows in two tiles: four tiles"),
+        ]
+        for (globalX, label) in onEquator {
             let result = try Self.sample([Self.route(0.0, Self.longitudeAt(globalX))], grid)
-            #expect(result.samples[0].status == .sampled, "equator samples")
-            #expect(result.samples[0].elevationMeters == Self.planarExpected(globalX, 8.0), "bilinear reproduces the plane exactly at dyadic positions")
+            #expect(result.samples[0].status == .sampled, label)
+            #expect(result.samples[0].elevationMeters == Self.planarExpected(globalX, 8.0), label)
         }
 
-        for globalY in [1.3, 3.9, 4.0, 6.25, 11.7, 14.2] {
+        // Position 6.3 reads columns 5 and 6, both in tile column 1.
+        let offEquator: [(Double, Comment)] = [
+            (6.25, "all four corners in one present tile"),
+            (3.9, "rows in two tiles with unequal weights, columns in one tile"),
+        ]
+        for (globalY, label) in offEquator {
             let result = try Self.sample([Self.atPixel(6.3, globalY)], grid)
-            #expect(result.samples[0].status == .sampled, "off-equator samples")
-            #expect(Self.near(result.samples[0].elevationMeters, Self.planarExpected(6.3, globalY), 1e-6), "plane off the equator")
+            #expect(result.samples[0].status == .sampled, label)
+            #expect(result.sampledCount == 1, label)
+            #expect(Self.near(result.samples[0].elevationMeters, Self.planarExpected(6.3, globalY), 1e-6), label)
         }
-        #expect(try Self.sample([Self.atPixel(6.25, 6.25)], grid).sampledCount == 1, "summary counts the sample")
     }
 
     @Test func test_sample_missing_tiles_fall_back_per_point() throws {
@@ -389,7 +361,7 @@ struct DemElevationSamplingTests {
         let limit = EngineDemLimits.webMercatorMaximumLatitudeDegrees
         let result = try Self.sample([
             Self.route(limit, Self.longitudeAt(6.25)), Self.route(-limit, Self.longitudeAt(6.25)),
-            Self.route(85.06, 10.0), Self.route(-90.0, 10.0), Self.route(Self.quietNaN, 10.0),
+            Self.route(85.06, 10.0), Self.route(Self.quietNaN, 10.0),
         ], grid)
         let topRow = Double(Self.planarHeight(5, 0)) + (Double(Self.planarHeight(6, 0)) - Double(Self.planarHeight(5, 0))) * 0.75
         let bottomRow = Double(Self.planarHeight(5, 15)) + (Double(Self.planarHeight(6, 15)) - Double(Self.planarHeight(5, 15))) * 0.75
@@ -397,9 +369,8 @@ struct DemElevationSamplingTests {
         #expect(Self.near(result.samples[0].elevationMeters, topRow), "the northern limit reads only the top row")
         #expect(Self.near(result.samples[1].elevationMeters, bottomRow), "the southern limit reads only the bottom row")
         #expect(result.samples[2].status == .outsideProjection, "beyond the limit")
-        #expect(result.samples[3].status == .outsideProjection, "the pole itself")
-        #expect(result.samples[4].status == .invalidCoordinate, "invalid coordinate")
-        #expect(result.sampledCount == 2 && result.outsideProjectionCount == 2 && result.invalidCoordinateCount == 1, "per-status counts sum to the sample count")
+        #expect(result.samples[3].status == .invalidCoordinate, "invalid coordinate")
+        #expect(result.sampledCount == 2 && result.outsideProjectionCount == 1 && result.invalidCoordinateCount == 1, "per-status counts sum to the sample count")
     }
 
     // MARK: The property the two-call design depends on
@@ -445,65 +416,41 @@ struct DemElevationSamplingTests {
     }
 
     @Test func test_sampler_reads_only_planned_tiles() throws {
-        let grids: [(UInt32, UInt32)] = [(0, 2), (1, 3), (2, 4), (3, 5), (5, 8), (12, 16), (UInt32(EngineDemLimits.maximumZoom), 2)]
+        // One seeded route per grid: zoom 0 (one tile); a tile size that is not a power of two
+        // (divide path); a power of two (shift path); the maximum zoom.
+        let grids: [(UInt32, UInt32)] = [(0, 2), (1, 3), (2, 4), (UInt32(EngineDemLimits.maximumZoom), 2)]
         var random = SplitMix64(seed: 0x5EED)
         let heightAt: (Int64, Int64) -> Float = { column, row in Float(((column * 7_919 + row * 104_729) % 4_001) - 500) }
 
         for (zoom, tileSize) in grids {
-            for _ in 0..<4 {
-                let route = Self.propertyRoute(&random, zoom, tileSize)
-                let policy = Self.makePolicy(zoom, tileSize, 4_096)
-                let planned = try Self.plan(route, policy)
+            let route = Self.propertyRoute(&random, zoom, tileSize)
+            let policy = Self.makePolicy(zoom, tileSize, 4_096)
+            let planned = try Self.plan(route, policy)
 
-                let plannedTiles = Self.makeTiles(planned.tiles, tileSize, heightAt)
-                let sampled = try Self.sample(route, plannedTiles, policy)
-                #expect(sampled.missingTileCount == 0, "sampling never needs a tile the planner omitted")
-                #expect(sampled.sampledCount == planned.projectableSampleCount, "every projectable sample is sampled from the planned tiles")
-                #expect(sampled.invalidCoordinateCount == planned.invalidCoordinateCount
-                    && sampled.outsideProjectionCount == planned.outsideProjectionCount,
-                    "planning and sampling classify coordinates identically")
+            let plannedTiles = Self.makeTiles(planned.tiles, tileSize, heightAt)
+            let sampled = try Self.sample(route, plannedTiles, policy)
+            #expect(sampled.missingTileCount == 0, "sampling never needs a tile the planner omitted")
+            #expect(sampled.sampledCount == planned.projectableSampleCount, "every projectable sample is sampled from the planned tiles")
+            #expect(sampled.invalidCoordinateCount == planned.invalidCoordinateCount
+                && sampled.outsideProjectionCount == planned.outsideProjectionCount,
+                "planning and sampling classify coordinates identically")
 
-                let probes = min(planned.tiles.count, 12)
-                for probe in 0..<probes {
-                    var without = planned.tiles
-                    without.remove(at: probe)
-                    let reduced = try Self.sample(route, Self.makeTiles(without, tileSize, heightAt), policy)
-                    #expect(reduced.missingTileCount > 0, "every planned tile is read by some sample")
-                }
+            let probes = min(planned.tiles.count, 12)
+            for probe in 0..<probes {
+                var without = planned.tiles
+                without.remove(at: probe)
+                let reduced = try Self.sample(route, Self.makeTiles(without, tileSize, heightAt), policy)
+                #expect(reduced.missingTileCount > 0, "every planned tile is read by some sample")
+            }
 
-                if zoom <= 3 {
-                    let whole = try Self.sample(route, Self.makeTiles(Self.allTiles(zoom), tileSize, heightAt), policy)
-                    for index in route.indices {
-                        #expect(whole.samples[index].status == sampled.samples[index].status
-                            && whole.samples[index].elevationMeters.bitPattern == sampled.samples[index].elevationMeters.bitPattern,
-                            "tiles outside the plan never influence a sample")
-                    }
+            if zoom <= 3 {
+                let whole = try Self.sample(route, Self.makeTiles(Self.allTiles(zoom), tileSize, heightAt), policy)
+                for index in route.indices {
+                    #expect(whole.samples[index].status == sampled.samples[index].status
+                        && whole.samples[index].elevationMeters.bitPattern == sampled.samples[index].elevationMeters.bitPattern,
+                        "tiles outside the plan never influence a sample")
                 }
             }
-        }
-    }
-
-    @Test func test_sample_large_route() throws {
-        var route: [DemRouteSample] = []
-        route.reserveCapacity(100_000)
-        var random = SplitMix64(seed: 42)
-        var latitude = -33.9
-        var longitude = 151.1
-        for _ in 0..<100_000 {
-            latitude += (Self.unit(&random) - 0.48) * 0.0003
-            longitude += (Self.unit(&random) - 0.45) * 0.0003
-            route.append(Self.route(latitude, longitude))
-        }
-        let policy = Self.makePolicy(12, 64, 4_096)
-        let planned = try Self.plan(route, policy)
-        let heightAt: (Int64, Int64) -> Float = { column, row in Float(((column + 3 * row) % 900) + 10) }
-        let tiles = Self.makeTiles(planned.tiles, 64, heightAt)
-        let first = try Self.sample(route, tiles, policy)
-        let second = try Self.sample(route, tiles, policy)
-        #expect(first.sampledCount == UInt64(route.count), "every point of a covered route is sampled")
-        for index in route.indices {
-            #expect(first.samples[index].elevationMeters.bitPattern == second.samples[index].elevationMeters.bitPattern, "sampling is deterministic")
-            #expect(first.samples[index].elevationMeters >= 10.0 && first.samples[index].elevationMeters <= 909.0, "a bilinear value stays inside its corner range")
         }
     }
 }

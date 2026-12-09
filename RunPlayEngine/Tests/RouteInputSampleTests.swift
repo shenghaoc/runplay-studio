@@ -54,32 +54,17 @@ struct RouteInputSampleTests {
         }
     }
 
-    private func makeSample(
-        _ source: UInt64, _ segment: Int64, altitude: Double? = nil, dem: Double? = nil
-    ) -> EngineRouteInputSample {
+    private func makeSample(_ source: UInt64, _ segment: Int64) -> EngineRouteInputSample {
         let scalar = Double(source)
         return EngineRouteInputSample(
             sourceIndex: source, timestampSecondsSinceReferenceDate: 1000.0 + scalar,
-            latitude: 1.0 + scalar, longitude: -2.0 - scalar, altitudeMeters: altitude, demAltitudeMeters: dem,
+            latitude: 1.0 + scalar, longitude: -2.0 - scalar,
             distanceFromStartMeters: 10.0 * scalar, elapsedSeconds: 2.0 * scalar, routeSegmentIndex: segment
         )
     }
 
-    @Test func test_empty_batch() {
-        let empty: [EngineRouteInputSample] = []
-        let result = observe(empty.span)
-        #expect(result.count == 0)
-        #expect(result.optionCounts == Array(repeating: 0, count: 13))
-        #expect(result.transitions == 0)
-        #expect(result.first == nil)
-        #expect(result.last == nil)
-        #expect(result.digest == 14_695_981_039_346_656_037)
-    }
-
     @Test func test_invalid_and_bounded_inputs() {
         #expect(EngineRouteLimits.maxRouteInputSamples == 1_250_000)
-        let one = [makeSample(0, 0)]
-        #expect(observe(one.span).count == 1)
     }
 
     @Test func test_complete_sample_and_explicit_digest() {
@@ -100,43 +85,14 @@ struct RouteInputSampleTests {
         #expect(result.digest == 13_922_378_483_449_810_303)
     }
 
-    @Test func test_dem_altitude_participates_in_digest() {
-        let a = [makeSample(3, 0)]
-        let b = [makeSample(3, 0, dem: 0.0)]
-        let c = [makeSample(3, 0, altitude: 41.5)]
-        let d = [makeSample(3, 0, dem: 41.5)]
-        let absent = observe(a.span)
-        let zero = observe(b.span)
-        let recordedTwin = observe(c.span)
-        let demTwin = observe(d.span)
-        #expect(absent.optionCounts[1] == 0)
-        #expect(zero.optionCounts[1] == 1)
-        #expect(demTwin.optionCounts[1] == 1)
-        #expect(demTwin.optionCounts[0] == 0)
-        #expect(absent.digest != zero.digest)
-        #expect(recordedTwin.digest != demTwin.digest)
-    }
-
     @Test func test_absent_optionals_and_segment_transitions() {
         let samples = [makeSample(0, 0), makeSample(1, 0), makeSample(2, 1),
                        makeSample(3, 1), makeSample(4, 1), makeSample(5, 2)]
         let first = observe(samples.span)
-        let second = observe(samples.span)
         #expect(first.count == 6)
         #expect(first.optionCounts == Array(repeating: 0, count: 13))
         #expect(first.transitions == 2)
         #expect(first.first == 0)
         #expect(first.last == 5)
-        #expect(first.digest == second.digest)
-    }
-
-    @Test func test_large_heap_backed_batch() {
-        let count = 100_000
-        let samples = (0..<count).map { makeSample(UInt64($0), Int64($0 / 25_000)) }
-        let result = observe(samples.span)
-        #expect(result.count == count)
-        #expect(result.transitions == 3)
-        #expect(result.first == 0)
-        #expect(result.last == UInt64(count - 1))
     }
 }

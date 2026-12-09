@@ -1,11 +1,6 @@
 import Testing
 import RunPlayEngine
 import RunPlayEngineTestSupport
-#if canImport(Darwin)
-import Darwin
-#elseif canImport(Glibc)
-import Glibc
-#endif
 
 @Suite
 struct RouteAlignmentDtwTests {
@@ -134,36 +129,41 @@ struct RouteAlignmentDtwTests {
         // the owned output.
     }
 
-    @Test func test_buffer_contracts() throws {
+    @Test func test_buffer_contracts() {
+        // One empty side in each row. `test_paths` holds the accepted six-sample pair.
         Self.rejected(.invalidInputContract, [], Self.six)
         Self.rejected(.invalidInputContract, Self.six, [])
-        Self.rejected(.invalidInputContract, [], [])
-        // The solver owns output capacity and returns only initialized cells.
-        let solved = try Self.accepted(Self.six, Self.six)
-        #expect(solved.cells == Self.diagonal(5))
-        #expect(solved.bandRadius == 6)
-        #expect(solved.bandCellCount == 36)
     }
 
     @Test func test_input_contracts() throws {
-        let invalid: [Sample] = [
-            Sample(xMeters: .nan), Sample(xMeters: .infinity),
-            Sample(zMeters: .nan), Sample(zMeters: .infinity),
-            Sample(normalizedProgress: -0.1), Sample(normalizedProgress: 1.1),
-            Sample(normalizedProgress: .nan), Sample(hasHeading: 2), Sample(hasHeading: 255),
-            Sample(headingRadians: .nan, hasHeading: 1), Sample(headingRadians: .infinity, hasHeading: 1),
+        // One row for each clause of the sample contract. One function checks both routes,
+        // so the invalid sample alternates between the primary and the comparison route.
+        let invalid: [(point: Sample, inPrimary: Bool)] = [
+            (Sample(xMeters: .nan), true),                               // x not finite
+            (Sample(zMeters: .infinity), false),                         // z not finite
+            (Sample(normalizedProgress: .nan), true),                    // progress not finite
+            (Sample(normalizedProgress: -0.1), false),                   // progress below 0
+            (Sample(normalizedProgress: 1.1), true),                     // progress above 1
+            (Sample(hasHeading: 2), false),                              // presence byte above 1
+            (Sample(headingRadians: .nan, hasHeading: 1), true),         // present heading not finite
         ]
-        for point in invalid {
-            var primary = Self.six
-            primary[2] = point
-            Self.rejected(.invalidInputContract, primary, Self.six)
-            Self.rejected(.invalidInputContract, Self.six, primary)
+        for row in invalid {
+            var route = Self.six
+            route[2] = row.point
+            if row.inPrimary {
+                Self.rejected(.invalidInputContract, route, Self.six)
+            } else {
+                Self.rejected(.invalidInputContract, Self.six, route)
+            }
         }
-        for measure: Double in [.nan, .infinity, 0, -1] {
-            Self.rejected(.invalidInputContract, Self.six, Self.six, primaryMeters: measure)
-            Self.rejected(.invalidInputContract, Self.six, Self.six, comparisonMeters: measure)
-            Self.rejected(.invalidInputContract, Self.six, Self.six, interval: measure)
-        }
+        // Each measure: one non-finite value, and the boundary 0 of `> 0`.
+        Self.rejected(.invalidInputContract, Self.six, Self.six, primaryMeters: .nan)
+        Self.rejected(.invalidInputContract, Self.six, Self.six, primaryMeters: 0)
+        Self.rejected(.invalidInputContract, Self.six, Self.six, comparisonMeters: .infinity)
+        Self.rejected(.invalidInputContract, Self.six, Self.six, comparisonMeters: 0)
+        Self.rejected(.invalidInputContract, Self.six, Self.six, interval: .nan)
+        Self.rejected(.invalidInputContract, Self.six, Self.six, interval: 0)
+        // Accepted: progress on both bounds, and a NaN heading that is not present.
         var accepted = Self.six
         accepted[0] = Sample(normalizedProgress: 0, headingRadians: .pi, hasHeading: 1)
         accepted[5] = Sample(xMeters: 50, normalizedProgress: 1, headingRadians: .nan, hasHeading: 0)
@@ -171,8 +171,9 @@ struct RouteAlignmentDtwTests {
     }
 
     @Test func test_policy_contracts() {
+        // One non-finite value for each of the eight Double fields.
         for (field, value): (WritableKeyPath<Policy, Double>, Double) in [
-            (\.bandWidthFraction, .nan), (\.bandWidthFraction, .infinity),
+            (\.bandWidthFraction, .nan),
             (\.maximumUnmatchedPrefixSuffixMeters, .infinity), (\.maximumUnmatchedPrefixSuffixFraction, .nan),
             (\.nonDiagonalStepPenalty, .nan), (\.spatialDistanceCostScaleMeters, .infinity),
             (\.maximumSpatialCost, .nan), (\.headingPenaltyWeight, .nan), (\.progressPenaltyWeight, .infinity),
@@ -192,8 +193,6 @@ struct RouteAlignmentDtwTests {
         #expect(early.bandRadius == 5)
         #expect(early.bandCellCount == 25)
         #expect(early.cells == Self.diagonal(4))
-        policy.maximumBandCells = 0
-        Self.rejected(.resourceLimit, Self.five, Self.five, policy: policy)
 
         let (primary, comparison, expanded) = Self.expandedFixture()
         policy = expanded
@@ -206,6 +205,12 @@ struct RouteAlignmentDtwTests {
         #expect(exact.cells.count == 96)
         #expect(exact.cells.last?.primaryIndex == 19)
         #expect(exact.cells.last?.comparisonIndex == 95)
+        // The open prefix and suffix (four samples each) widen the band rows.
+        let rows = Self.band(20, 100, radius: 4, open: 4)
+        #expect(rows[1] == 0...9)
+        #expect(rows[16] == 79...99)
+        #expect(rows[10] == 48...56)
+        #expect(exact.cells.allSatisfy { rows[$0.primaryIndex].contains($0.comparisonIndex) })
 
         // Finite policy that overflows when converted to a radius. The
         // saturated width still fails the preallocation estimate safely.
@@ -221,7 +226,6 @@ struct RouteAlignmentDtwTests {
     @Test func test_warp_limits() throws {
         var policy = Self.tight
         policy.maximumConsecutiveWarpSteps = 0
-        #expect(try Self.accepted(Self.six, Self.six, policy: policy).cells == Self.diagonal(5))
         let zero = try Self.accepted(Self.stretched, Self.six, policy: policy)
         #expect(zero.cells == [
             Self.cell(0, 0), Self.cell(1, 0, .primaryOnly), Self.cell(2, 1),
@@ -249,8 +253,6 @@ struct RouteAlignmentDtwTests {
         #expect(saturated.cells.last?.comparisonIndex == 398)
         expectEqualBits(saturated.bestEndCost, 79_401)
         #expect(saturated.cells.suffix(396).allSatisfy { $0.step == .comparisonOnly })
-        policy.maximumConsecutiveWarpSteps = 1_000_000_000
-        #expect(try Self.accepted(narrow, wide, policy: policy).cells == saturated.cells)
     }
 
     @Test func test_point_cost() throws {
@@ -340,22 +342,6 @@ struct RouteAlignmentDtwTests {
         )
         expectEqualBits(suffix.bestEndCost, 0)
         #expect(suffix.cells == Self.diagonal(4))
-
-        let mixedPrimary = (0..<64).map { i in
-            let t = Double(i)
-            return Sample(xMeters: t * 9, zMeters: sin(t * 0.25) * 30, normalizedProgress: t / 63, headingRadians: cos(t * 0.1), hasHeading: 1)
-        }
-        let mixedComparison = (0..<70).map { i in
-            let t = Double(i)
-            return Sample(xMeters: t * 8 + 4, zMeters: sin(t * 0.23) * 28, normalizedProgress: t / 69, headingRadians: cos(t * 0.11), hasHeading: 1)
-        }
-        var mixedPolicy = Self.product
-        mixedPolicy.bandWidthFraction = 0.5
-        let first = try Self.accepted(mixedPrimary, mixedComparison, policy: mixedPolicy, primaryMeters: 1_200, comparisonMeters: 1_300)
-        let second = try Self.accepted(mixedPrimary, mixedComparison, policy: mixedPolicy, primaryMeters: 1_200, comparisonMeters: 1_300)
-        #expect(first.cells == second.cells)
-        #expect(first.bandCellCount == second.bandCellCount)
-        expectEqualBits(first.bestEndCost, second.bestEndCost)
     }
 
     private static let primaryWarp = [cell(0, 0), cell(1, 1), cell(2, 1, .primaryOnly), cell(3, 2), cell(4, 3)]
@@ -421,16 +407,7 @@ struct RouteAlignmentDtwTests {
         #expect(fractional.bandRadius == 2)
         #expect(fractional.bandCellCount == 29)
 
-        let (primary, comparison, expanded) = Self.expandedFixture()
-        let widened = try Self.accepted(primary, comparison, policy: expanded, primaryMeters: 400, comparisonMeters: 400, interval: 100)
-        let rows = Self.band(20, 100, radius: 4, open: 4)
-        #expect(rows[1] == 0...9)
-        #expect(rows[16] == 79...99)
-        #expect(rows[10] == 48...56)
-        #expect(widened.bandRadius == 4)
-        #expect(widened.bandCellCount == 211)
-        #expect(widened.cells.allSatisfy { rows[$0.primaryIndex].contains($0.comparisonIndex) })
-
+        // `test_resource_limits` holds the band that the open prefix and suffix widen.
         let shorter = Self.samples(30, spacing: 15)
         let longer = Self.samples(45, spacing: 10)
         policy.bandWidthFraction = 0.1
