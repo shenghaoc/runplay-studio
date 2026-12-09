@@ -17,12 +17,9 @@ import RunPlayCore
 /// Its sizes are output pixels, like the rest of the HUD: the same badge
 /// serves the 1920×1080 video and the 960×540 poster.
 enum VideoMapAttribution {
-    /// The credit in the app's language; the same wording as the map-inclusive
-    /// PNG card's footer.
-    static var text: String { text(locale: nil) }
-
     /// The credit in `locale`'s language, so an export in Chinese is credited in
-    /// Chinese like the rest of its HUD.
+    /// Chinese like the rest of its HUD. The wording is the same as the
+    /// map-inclusive PNG card's footer. A `nil` locale gives the app's language.
     static func text(locale: Locale?) -> String {
         platformLocalized("Map imagery via Apple Maps", locale: locale)
     }

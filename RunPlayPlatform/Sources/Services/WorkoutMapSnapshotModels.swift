@@ -14,13 +14,6 @@ public enum WorkoutMapSnapshotAppearance: String, Hashable, Sendable {
         case .dark: self = .dark
         }
     }
-
-    public var pngAppearance: PNGSummaryExportAppearance {
-        switch self {
-        case .light: return .light
-        case .dark: return .dark
-        }
-    }
 }
 
 /// Errors from map snapshot generation.

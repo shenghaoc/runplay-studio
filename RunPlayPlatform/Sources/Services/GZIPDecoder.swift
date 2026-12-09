@@ -3,7 +3,7 @@ import zlib
 import RunPlayCore
 
 /// Errors from the narrowly scoped GZIP envelope decoder.
-public enum GZIPDecoderError: Error, LocalizedError, Equatable, Sendable {
+enum GZIPDecoderError: Error, LocalizedError, Equatable, Sendable {
     case truncatedHeader
     case invalidMagic
     case unsupportedCompressionMethod
@@ -16,7 +16,7 @@ public enum GZIPDecoderError: Error, LocalizedError, Equatable, Sendable {
     case concatenatedMembersNotSupported
     case cancelled
 
-    public var errorDescription: String? {
+    var errorDescription: String? {
         switch self {
         case .truncatedHeader: return platformLocalized("GZIP header is truncated")
         case .invalidMagic: return platformLocalized("Not a GZIP stream")
@@ -39,12 +39,12 @@ public enum GZIPDecoderError: Error, LocalizedError, Equatable, Sendable {
 /// zlib, verifies CRC32 and ISIZE, enforces output limits, and supports
 /// cooperative cancellation. Does not recursively decompress. Concatenated
 /// members after the first are rejected.
-public struct GZIPDecoder: Sendable {
+struct GZIPDecoder: Sendable {
 
-    public var maxOutputBytes: Int
-    public var cancellationCheckStride: Int
+    var maxOutputBytes: Int
+    var cancellationCheckStride: Int
 
-    public init(
+    init(
         maxOutputBytes: Int = Int(WorkoutArchiveSecurityPolicy.default.maxUncompressedEntryBytes),
         cancellationCheckStride: Int = WorkoutArchiveSecurityPolicy.default.cancellationCheckStride
     ) {
@@ -53,7 +53,7 @@ public struct GZIPDecoder: Sendable {
     }
 
     /// Decompress a single GZIP member.
-    public func decode(
+    func decode(
         _ data: Data,
         isCancelled: () -> Bool = { Task.isCancelled }
     ) throws -> Data {

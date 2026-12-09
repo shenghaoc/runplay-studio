@@ -116,6 +116,43 @@ final class MapSnapshotRegionPlannerTests: XCTestCase {
         ))
     }
 
+    func testValidatedMapRectRefusesARequestWithNothingToDraw() {
+        XCTAssertThrowsError(try MapSnapshotRegionPlanner.validatedMapRect(
+            routes: [RouteMapLine(id: "empty", coordinates: [], style: .primary)],
+            markers: [],
+            imageSize: portraitSize
+        )) { error in
+            XCTAssertEqual(error as? WorkoutMapSnapshotError, .emptyRoute)
+        }
+    }
+
+    func testValidatedMapRectRefusesAnInvalidImageSize() {
+        let routes = [line(id: "a", coords: [(37.77, -122.42), (37.78, -122.41)])]
+        for size in [CGSize.zero, CGSize(width: CGFloat.infinity, height: 560)] {
+            XCTAssertThrowsError(try MapSnapshotRegionPlanner.validatedMapRect(
+                routes: routes,
+                markers: [],
+                imageSize: size
+            )) { error in
+                XCTAssertEqual(error as? WorkoutMapSnapshotError, .invalidRegion, "\(size)")
+            }
+        }
+    }
+
+    func testValidatedMapRectMatchesThePlannedRect() throws {
+        let routes = [line(id: "a", coords: [(37.77, -122.42), (37.78, -122.41)])]
+        let planned = try XCTUnwrap(MapSnapshotRegionPlanner.planMapRect(routes: routes, imageSize: portraitSize))
+        let validated = try MapSnapshotRegionPlanner.validatedMapRect(
+            routes: routes,
+            markers: [],
+            imageSize: portraitSize
+        )
+        XCTAssertEqual(validated.origin.x, planned.origin.x)
+        XCTAssertEqual(validated.origin.y, planned.origin.y)
+        XCTAssertEqual(validated.size.width, planned.size.width)
+        XCTAssertEqual(validated.size.height, planned.size.height)
+    }
+
     func testDeterministicResult() {
         let routes = [line(id: "a", coords: [
             (37.77, -122.42),

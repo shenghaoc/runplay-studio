@@ -26,7 +26,7 @@ public protocol WorkoutArchiveImporting: Sendable {
 }
 
 /// Errors raised by archive open / recognition.
-public enum WorkoutArchiveError: Error, LocalizedError, Equatable, Sendable {
+enum WorkoutArchiveError: Error, LocalizedError, Equatable, Sendable {
     case archiveTooLarge
     case cannotOpenArchive(String)
     case notSupportedExport
@@ -34,7 +34,7 @@ public enum WorkoutArchiveError: Error, LocalizedError, Equatable, Sendable {
     case cancelled
     case batchConflict
 
-    public var errorDescription: String? {
+    var errorDescription: String? {
         switch self {
         case .archiveTooLarge:
             return platformLocalized("This archive exceeds the maximum supported size.")

@@ -22,6 +22,36 @@ public enum MapSnapshotRegionPlanner: Sendable {
     /// Minimum geographic span in meters (matches live map fitting floor).
     public static let minimumSpanMeters: Double = 400
 
+    /// The map rect of one snapshot request, or the error that refuses it.
+    ///
+    /// A request with no route coordinates and no marker is an empty route. A
+    /// non-finite or empty image size, or a route the planner cannot frame, is
+    /// an invalid region.
+    static func validatedMapRect(
+        routes: [RouteMapLine],
+        markers: [RouteMapMarker],
+        imageSize size: CGSize
+    ) throws -> MKMapRect {
+        guard routes.contains(where: { !$0.coordinates.isEmpty })
+            || !markers.isEmpty else {
+            throw WorkoutMapSnapshotError.emptyRoute
+        }
+
+        guard size.width.isFinite, size.height.isFinite,
+              size.width > 0, size.height > 0 else {
+            throw WorkoutMapSnapshotError.invalidRegion
+        }
+
+        guard let mapRect = planMapRect(
+            routes: routes,
+            markers: markers,
+            imageSize: size
+        ) else {
+            throw WorkoutMapSnapshotError.invalidRegion
+        }
+        return mapRect
+    }
+
     /// Plan a snapshot map rect for the given routes/markers and image size.
     public static func planMapRect(
         routes: [RouteMapLine],

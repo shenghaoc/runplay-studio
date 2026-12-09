@@ -36,8 +36,6 @@ public struct ComparisonVideoRoutePixelMap: Sendable {
         self.samples = samples
     }
 
-    public var isEmpty: Bool { samples.isEmpty }
-
     /// Resolve a map pixel for the given route position / mapped distance.
     ///
     /// 1. Clamp to route distance range

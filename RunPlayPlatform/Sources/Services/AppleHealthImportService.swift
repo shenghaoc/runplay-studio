@@ -172,12 +172,12 @@ public struct AppleHealthImportReport: Sendable {
 
 // MARK: - Errors
 
-public enum AppleHealthImportError: Error, LocalizedError, Equatable, Sendable {
+enum AppleHealthImportError: Error, LocalizedError, Equatable, Sendable {
     case notALocalFile
     /// The library already has a batch import in progress.
     case batchConflict
 
-    public var errorDescription: String? {
+    var errorDescription: String? {
         switch self {
         case .notALocalFile:
             return platformLocalized("Only local files can be imported. Choose an export.zip saved on this Mac.")

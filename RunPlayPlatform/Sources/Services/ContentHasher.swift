@@ -5,12 +5,12 @@ import RunPlayCore
 /// SHA-256 content fingerprinting using Apple CryptoKit.
 ///
 /// Digests are lowercase hexadecimal. Do not implement a custom hash.
-public enum ContentHasher {
+enum ContentHasher {
     /// ASCII nibble table for lowercase hex (`0-9a-f`). Static so every digest
     /// shares one 16-byte table instead of rebuilding character storage.
     private static let hexDigits = Array("0123456789abcdef".utf8)
 
-    public static func sha256Hex(of data: Data) -> String {
+    static func sha256Hex(of data: Data) -> String {
         let digest = SHA256.hash(data: data)
         // ⚡ Bolt: Write both nibbles into one UTF-8 buffer — no intermediate
         // [String] from map/joined, no per-byte String(format:), no Character appends.
