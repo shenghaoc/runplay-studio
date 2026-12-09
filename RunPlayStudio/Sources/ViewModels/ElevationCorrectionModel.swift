@@ -18,6 +18,15 @@ enum DEMCorrectionPassState: Equatable {
     case finished(String)
 }
 
+/// The result of the last Workout ▸ Correct Elevation, for the detail view
+/// of the run it corrected.
+struct SingleRunElevationStatus: Equatable {
+    let workoutID: UUID
+    /// The same sentence VoiceOver announces
+    /// (`DEMElevationCorrection.importSummary`).
+    let message: String
+}
+
 /// What the elevation model needs from the application state.
 @MainActor
 protocol ElevationCorrectionHost: AnyObject {
@@ -44,6 +53,9 @@ final class ElevationCorrectionModel: ObservableObject {
     @Published var demFolderStatus: DEMFolderStatus = .notChosen
     /// Settings-scene progress for the library-wide elevation pass.
     @Published var demCorrectionPassState: DEMCorrectionPassState = .idle
+    /// The result of the last one-run correction, until it is dismissed or
+    /// the run's elevation source changes again.
+    @Published private(set) var singleRunCorrectionStatus: SingleRunElevationStatus?
     /// The open tile folder; `nil` without a folder or when it cannot open.
     var demFolderAccess: DEMTileFolderAccess?
     /// Handle for the active library elevation pass.
