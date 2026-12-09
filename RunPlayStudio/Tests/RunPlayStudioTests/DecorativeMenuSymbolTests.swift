@@ -9,21 +9,6 @@ import XCTest
 @MainActor
 final class DecorativeMenuSymbolTests: XCTestCase {
 
-    func testSymbolKeepsBlankDescriptionInsteadOfSynthesisedName() throws {
-        let image = try XCTUnwrap(
-            DecorativeMenuSymbol.nsImage(
-                systemName: "point.topleft.down.curvedto.point.bottomright.up"
-            )
-        )
-        // AppKit treats an empty description as missing and synthesises one
-        // from the symbol name; the blank must survive and speak nothing.
-        XCTAssertEqual(image.accessibilityDescription, " ")
-        XCTAssertTrue(
-            image.accessibilityDescription?
-                .trimmingCharacters(in: .whitespaces).isEmpty ?? false
-        )
-    }
-
     func testRouteColorSymbolResolvesWithBlankDescription() throws {
         // A missing symbol would fall back to `Image(systemName:)`, which
         // brings back the generated "Paint palette" description.
@@ -34,6 +19,9 @@ final class DecorativeMenuSymbolTests: XCTestCase {
             image.accessibilityDescription,
             DecorativeMenuSymbol.blankAccessibilityDescription
         )
+        // AppKit treats an empty description as missing and synthesises one
+        // from the symbol name; the blank must survive and speak nothing.
+        XCTAssertEqual(image.accessibilityDescription, " ")
     }
 
     func testUnknownSymbolHasNoImage() {

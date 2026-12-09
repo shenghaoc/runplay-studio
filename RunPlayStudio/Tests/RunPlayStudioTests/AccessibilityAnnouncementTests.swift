@@ -92,6 +92,14 @@ final class AccessibilityAnnouncementTests: XCTestCase {
     }
 
     func testEmptyMessageIsIgnored() {
+        // The app's announcer, not the recording double: a blank message
+        // returns before it is stored or posted.
+        let announcer = AccessibilityAnnouncer()
+        announcer.announce("   ")
+        XCTAssertNil(announcer.lastAnnouncement)
+
+        // The recording double follows the same rule, so the tests that use
+        // it cannot count a blank message.
         let recorder = RecordingAccessibilityAnnouncer()
         recorder.announce("   ")
         XCTAssertTrue(recorder.messages.isEmpty)
