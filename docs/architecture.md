@@ -35,11 +35,47 @@ Dependency direction:
 RunPlayStudio → RunPlayPlatform → RunPlayCore → RunPlayEngine
 ```
 
-`RunPlayEngine`, `RunPlayCore` and `RunPlayPlatform` are SwiftPM targets of
-`Package.swift`. `RunPlayStudio` is the app target of the committed Xcode
-project `RunPlayStudio.xcodeproj`, which uses the package at the repository
-root as a local package and links only its `RunPlayCore` and
-`RunPlayPlatform` products.
+Reverse dependencies are forbidden. `RunPlayPlatform` and `RunPlayStudio` must
+not import `RunPlayEngine` directly. `RunPlayEngine`, `RunPlayCore` and
+`RunPlayPlatform` are SwiftPM targets of [`Package.swift`](../Package.swift);
+`RunPlayStudio` is the app target of
+[`RunPlayStudio.xcodeproj`](../RunPlayStudio.xcodeproj).
+
+- **RunPlayEngine** is the pure Swift computational engine. The
+  [engine policy](engine.md#engine-policy) and the
+  [kernel ownership](engine.md#kernel-ownership) define its rules.
+- **RunPlayCore** is the stable Swift-facing core facade: domain models,
+  `Codable` compatibility, Swift errors/diagnostics, actors and concurrency
+  adaptation, filesystem persistence, schema migration, and translation
+  between Core models and engine values. Engine types must not appear in
+  public `RunPlayCore` APIs. Core remains cross-platform Foundation
+  logic with conditional `FoundationXML`; it must not import UI, map,
+  graphics, Core Location, or Combine. Core owns route-size
+  validation, basic field sanitization, sorting, initial source-segment
+  compaction, source-speed validation, diagnostics translation,
+  public models, and persistence. For Route-Aware comparison, Core
+  builds the compact alignment samples (at most 2,000 per route), detects
+  route direction, constructs alignment blocks from the returned index path,
+  calculates diagnostics and quality, maintains the in-memory cache and task
+  lifecycle, and publishes the public alignment models. Use `GeoDistance` for
+  Core geodesy stages, not `CLLocation`.
+- **RunPlayPlatform** contains macOS non-SwiftUI adapters for AppKit, MapKit,
+  ImageIO (DEM tile decoding), and non-UI Combine. It must not depend
+  on `RunPlayStudio`.
+- **RunPlayStudio** owns SwiftUI, Charts, app lifecycle, GUI state, and UI
+  export. It is not a SwiftPM target: it is the app target of the committed
+  Xcode project `RunPlayStudio.xcodeproj`, with its unit tests
+  (`RunPlayStudioTests`, hosted by the app) as that project's test target.
+  The project uses the package at the repository root as a local package and
+  links only its `RunPlayCore` and `RunPlayPlatform` products; `RunPlayEngine`
+  is not a product. Its build settings live in
+  `RunPlayStudio/Configuration/*.xcconfig`, not in `project.pbxproj`, and its
+  source, catalog and test folders are synchronized folders, so adding or
+  removing a file does not change `project.pbxproj`. `RunPlayStudio/Resources`
+  is a folder reference, copied as `Contents/Resources/Resources`. Studio's
+  resources and catalog are in `Bundle.main`. No project generator is used.
+  Studio is an Xcode app target outside the package, so any Core member
+  Studio uses must be `public`, never `package`.
 
 ```
 RunPlayEngine/                 # Pure Swift computational engine (non-product target)
@@ -85,12 +121,8 @@ RunPlayStudio.xcodeproj/       # Committed Xcode project (no generator), objectV
 
 ### Swift engine route and analysis kernels
 
-`RunPlayEngine` is the pure Swift computational engine. It uses only the Swift
-standard library and the platform C math module, builds with strict memory
-safety, and declares everything with `package` access. It is a non-product
-target. Only `RunPlayCore` imports it, with `internal import`, through the
-adapters in `RunPlayCore/Sources/Engine`. The package contains no C or C++
-target and enables no C++ interoperability.
+The [engine policy](engine.md#engine-policy) states the rules for
+`RunPlayEngine`; this section describes how Core uses each kernel.
 
 The engine provides the route input value (`EngineRouteInputSample`) and its
 sample ceiling (`EngineRouteLimits.maxRouteInputSamples`), scalar geodesy
@@ -140,18 +172,8 @@ exactly `Date.timeIntervalSinceReferenceDate` with no rounding. Optional values
 use `Double?` and never use numeric sentinels. The engine exposes no batch
 inspection, status, or digest call.
 
-Boundary ownership is explicit:
-
-- Core owns every input and keeps it alive for the call;
-- the engine borrows each input as a `Span` for one synchronous call, retains
-  nothing, and performs no callback;
-- the engine returns its output by value: an array holding exactly the entries
-  it produced, or a result struct. A per-sample kernel returns one entry per
-  input sample. No kernel negotiates capacity or asks for a retry;
-- a failed call throws the kernel's typed error (one error enum per kernel)
-  and returns nothing, so no partial output exists;
-- the Core adapter translates engine values to Core models. Engine types
-  never appear in a public `RunPlayCore` API.
+Every kernel follows the engine's
+[boundary contract](engine.md#boundary-contract).
 
 #### Geodesy primitives
 
@@ -331,8 +353,8 @@ Kernel boundaries:
 #### Swift engine policy defaults
 
 The allowed, justification-required, and forbidden constructs for
-`RunPlayEngine` are defined once in the root `AGENTS.md`, under "Swift engine
-policy (defaults)". This document does not repeat them.
+`RunPlayEngine` are defined once in the
+[engine policy](engine.md#engine-policy). This document does not repeat them.
 
 Boundary checks: `python3 scripts/validate-swift-engine-boundaries.py`.
 Engine tests: `swift test --filter RunPlayEngineTests`.
@@ -1578,11 +1600,12 @@ interpolates selected-distance markers without introducing another renderer.
 
 ### Third-Party Dependencies
 
-**None** — MVP uses only Apple-native frameworks.
+- **ZIPFoundation** (MIT), exact-pinned in `Package.swift`: ZIP archive access,
+  confined to `RunPlayPlatform`. See
+  [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
 
-## Future Considerations
-
-- HealthKit for direct Apple Health import
+Direct HealthKit access is not planned; see the
+[decision record](healthkit-viability.md).
 
 
 ## Strava bulk-export archive import

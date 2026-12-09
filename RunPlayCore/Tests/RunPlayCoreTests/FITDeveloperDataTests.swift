@@ -93,7 +93,8 @@ final class FITDeveloperDataTests: XCTestCase {
     /// `physical = raw / scale - offset`. Offset is SUBTRACTED.
     ///
     /// Derived from the official Garmin SDKs closest to this codebase (see
-    /// AGENTS.md "FIT reference implementations"), in order of authority.
+    /// docs/import-formats.md#fit-reference-implementations), in order of
+    /// authority.
     ///
     /// THE SIGN IS UNANIMOUS — no official binding adds the offset:
     ///  - C++ SDK, `src/fit_field_base.cpp:440`:

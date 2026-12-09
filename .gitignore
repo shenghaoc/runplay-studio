@@ -23,7 +23,8 @@ build/
 
 # Swift Package Manager
 .build/
-# Separate scratch path for the Linux container check (AGENTS.md), kept
+# Separate scratch path for the Linux container check
+# (docs/verification.md#validation), kept
 # apart from .build so container runs and host macOS builds do not
 # invalidate each other's caches.
 .build-linux/
@@ -63,7 +64,7 @@ Icon
 .idea/
 .vscode/
 
-# Local agent settings (shared instructions remain tracked)
+# Local Claude Code settings (never tracked)
 CLAUDE.local.md
 .claude/settings.local.json
 

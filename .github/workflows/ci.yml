@@ -137,7 +137,7 @@ jobs:
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           enable-cache: false
-      # Complexity limit (AGENTS.md "Complexity limit"): the command is
+      # Complexity limit (docs/verification.md#complexity-limit): the command is
       # stated once there; pyproject.toml and uv.lock name the Lizard
       # release. `-w` prints only the functions above CCN 15, and any one
       # of them fails the step.
@@ -211,7 +211,7 @@ jobs:
     # parse this line's exact text, both by this file's path: this job's
     # "Record Swift toolchain identity" step, and
     # scripts/linux-container-verify.sh — the local-verification
-    # entrypoint the AGENTS.md recipe invokes — which reads the line by its
+    # entrypoint docs/verification.md#validation invokes — which reads the line by its
     # `container:` key (then checks the @sha256: shape). Do not reformat
     # this line; keep the shape
     # `swift:<major>.<minor>.<patch>[-<codename>]@sha256:<digest>`.

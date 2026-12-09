@@ -148,16 +148,16 @@ See [docs/release-notes/v0.1.0-demo.md](docs/release-notes/v0.1.0-demo.md) for t
 
 ## Distribution
 
-The **release pipeline is prepared**, but **no official signed release has been
-published yet**. See [docs/releasing.md](docs/releasing.md).
+The **release pipeline is prepared**, but **no official release has been
+published yet**. Releases are unsigned or ad-hoc signed; Developer ID signing
+and notarization are not planned. See [docs/releasing.md](docs/releasing.md).
 
 | Channel | Signing | Notarized | Gatekeeper | Use |
 |---------|---------|-----------|------------|-----|
 | **Demo artifact** (`scripts/package-demo.sh`) | Unsigned (demo/testing only; linker ad-hoc may appear on arm64) | No | May block | Evaluation only |
-| **Official release artifact** (tag + `release` environment) | Developer ID Application, hardened runtime | Yes (notarytool + staple) | Assessed | Public distribution when published |
+| **Release artifact** (`scripts/package-release.sh --signing-mode adhoc`) | Ad hoc | No | May block | Release builds |
 
-Do **not** treat an unsigned demo zip as an official binary, and do not bypass
-Gatekeeper for anything described as an official release.
+Do **not** treat an unsigned demo zip as an official binary.
 
 Authoritative marketing version: root [`VERSION`](VERSION) file (`0.1.0`).
 Architecture: **Apple Silicon (arm64) only** — not universal.
@@ -177,7 +177,7 @@ pass. GUI verification notes are kept in `docs/manual-testing.md`.
 | Core tests (`swift test --filter RunPlayCoreTests`) | ✅ Pass (platform-neutral) |
 | CI | ✅ GitHub Actions macOS + Linux (Core) |
 | Release packaging dry-run tooling | ✅ In-repo (`scripts/package-release.sh`) |
-| Official notarized binary | ⏳ Not yet published |
+| Official release | ⏳ Not yet published (unsigned or ad-hoc signed; Developer ID not planned) |
 | Manual GUI verification | See `docs/manual-testing.md` |
 
 ### Core Testability
@@ -280,9 +280,10 @@ swift build --target RunPlayCore
 swift test --filter RunPlayCoreTests
 ```
 
-See [AGENTS.md](AGENTS.md) for repository and agent-working rules, and
-[docs/architecture.md](docs/architecture.md) for detailed architecture and
-testing guidance.
+See [CONTRIBUTING.md](CONTRIBUTING.md) and the
+[constitution](docs/constitution.md) for repository rules,
+[docs/architecture.md](docs/architecture.md) for detailed architecture, and
+[docs/verification.md](docs/verification.md) for testing and verification.
 
 ---
 
@@ -307,8 +308,8 @@ The repository holds two things that build together:
 The app is built only through the Xcode project. Use the Xcode that CI selects
 (Xcode 26.6) or a newer one; select it with `xcode-select` or
 `DEVELOPER_DIR`. The command lines below pass `SWIFT_SUPPRESS_WARNINGS=NO`,
-which Xcode 26.6 needs to build the local package (see AGENTS.md,
-Validation). Building in the Xcode 26.6 IDE is not supported; use a newer
+which Xcode 26.6 needs to build the local package (see
+[verification](docs/verification.md#validation)). Building in the Xcode 26.6 IDE is not supported; use a newer
 Xcode for ⌘R, or the command line.
 
 ### Xcode
@@ -360,7 +361,8 @@ synchronized folders, so adding or removing a file does not change
 ### GitHub Actions CI
 
 Every pull request runs lint and the lane selector, then only the lanes its
-changed paths can reach (the table is in AGENTS.md under "Lane selection"):
+changed paths can reach (the table is in
+[verification](docs/verification.md#lane-selection)):
 
 - **macOS** — engine build + engine target-graph and Xcode-project link check + `swift test` for the package (narrowed to the Platform tests when only Platform changed, and skipped when only Studio changed) + `xcodebuild build-for-testing` and `test-without-building` for the app and the Studio tests
 - **Linux** — engine boundary validator (whenever a change can reach Linux or macOS) + engine build and tests + `swift test --filter RunPlayCoreTests` through the gate script (these when a change can reach Core)

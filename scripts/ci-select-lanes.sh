@@ -20,7 +20,7 @@
 # xcodebuild. A change can reach only its own module and the modules
 # downstream of it. Every path is classified and the widest result wins:
 #
-#   *.md outside RunPlay*/** and Tests/**, docs/**, prompts/**, LICENSE,
+#   *.md outside RunPlay*/** and Tests/**, docs/**, LICENSE,
 #   pyproject.toml, uv.lock, uv.toml, .python-version (the Lizard tool
 #   files: only the lint job reads them)
 #                                            nothing (lint still runs)
@@ -53,7 +53,7 @@ classify() {
     RunPlayCore/* | RunPlayEngine/*) echo 3 ;;
     RunPlay*/*) echo 3 ;; # a module this script does not know yet
     Tests/*) echo 3 ;;
-    *.md | docs/* | prompts/* | LICENSE) echo 0 ;;
+    *.md | docs/* | LICENSE) echo 0 ;;
     pyproject.toml | uv.lock | uv.toml | .python-version) echo 0 ;;
     *) echo 3 ;;
   esac
@@ -99,7 +99,7 @@ self_test() {
   # name | event | expected level (0-3) | paths separated by ';'
   local cases=(
     "docs only|pull_request|0|README.md;docs/architecture.md;docs/assets/demo-summary-light.png;AGENTS.md"
-    "docs, prompts, license|pull_request|0|prompts/a.txt;LICENSE;docs/a/b.png"
+    "docs, license|pull_request|0|LICENSE;docs/a/b.png"
     "md under .github|pull_request|0|.github/pull_request_template.md"
     "Lizard tool files|pull_request|0|pyproject.toml;uv.lock;uv.toml;.python-version"
     "Lizard tool files plus docs|pull_request|0|uv.lock;docs/a.md"
