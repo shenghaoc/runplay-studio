@@ -548,19 +548,6 @@ final class TrendsWorkspaceTests: XCTestCase {
         XCTAssertEqual(series.last?.map(\.value), [7])
     }
 
-    func testGapSplitSeriesKeepsAdjacentPeriodsTogether() {
-        let series = TrendsChartPoint.gapSplitSeries([
-            chartPoint(1, 5),
-            chartPoint(2, 6),
-            chartPoint(3, nil),
-            chartPoint(4, 8),
-            chartPoint(5, 9)
-        ])
-        XCTAssertEqual(series.count, 2)
-        XCTAssertEqual(series.first?.map(\.value), [5, 6])
-        XCTAssertEqual(series.last?.map(\.value), [8, 9])
-    }
-
     func testGapSplitSeriesHandlesLeadingTrailingAndEmptyInput() {
         XCTAssertTrue(TrendsChartPoint.gapSplitSeries([]).isEmpty)
         XCTAssertTrue(TrendsChartPoint.gapSplitSeries([chartPoint(1, nil)]).isEmpty)

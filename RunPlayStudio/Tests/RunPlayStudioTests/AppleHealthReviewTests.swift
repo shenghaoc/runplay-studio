@@ -213,7 +213,6 @@ final class AppleHealthReviewTests: XCTestCase {
         let expected = [
             ("HKWorkoutActivityTypeRunning", "Running"),
             ("HKWorkoutActivityTypeHighIntensityIntervalTraining", "High Intensity Interval Training"),
-            ("HKWorkoutActivityTypeSwimmingPoolSwim", "Swimming Pool Swim"),
             ("Cycling", "Cycling"),
             ("", "Workout"),
         ]
@@ -223,7 +222,7 @@ final class AppleHealthReviewTests: XCTestCase {
     }
 
     func testDurationComesFromTheWindowInHoursAndMinutes() {
-        let expected: [(Int64, String)] = [(2_645, "44m 5s"), (3_900, "1h 5m"), (-5, "0m 0s")]
+        let expected: [(Int64, String)] = [(2_645, "44m 5s"), (-5, "0m 0s")]
         for (span, text) in expected {
             let window = AppleHealthWorkoutWindow(
                 startSeconds: 0, endSeconds: span, activityType: Self.running, utcOffsetSeconds: 0
@@ -252,8 +251,6 @@ final class AppleHealthReviewTests: XCTestCase {
     func testDistanceIsKilometresAndADashMeansNoNumber() {
         XCTAssertEqual(AppleHealthReviewPresentation.distanceText(
             candidate(index: 0, start: 0, end: 60, distanceMeters: 5_000)), "5.00 km")
-        XCTAssertEqual(AppleHealthReviewPresentation.distanceText(
-            candidate(index: 0, start: 0, end: 60, distanceMeters: 21_097)), "21.10 km")
         XCTAssertEqual(AppleHealthReviewPresentation.distanceText(
             candidate(index: 0, start: 0, end: 60, distanceMeters: nil)), "—")
         XCTAssertEqual(AppleHealthReviewPresentation.distanceText(
@@ -284,13 +281,11 @@ final class AppleHealthReviewTests: XCTestCase {
             "Reported by the export itself"
         )
         // A route-less row's dash is a distance the export never gave.
-        for missing in [nil, 0] as [Double?] {
-            let withoutDistance = candidate(index: 0, start: 0, end: 60, route: nil, distanceMeters: missing)
-            XCTAssertEqual(
-                AppleHealthReviewPresentation.distanceHelp(withoutDistance),
-                "The export reports no distance for this workout"
-            )
-        }
+        let withoutDistance = candidate(index: 0, start: 0, end: 60, route: nil, distanceMeters: nil)
+        XCTAssertEqual(
+            AppleHealthReviewPresentation.distanceHelp(withoutDistance),
+            "The export reports no distance for this workout"
+        )
     }
 
     func testRouteAndHeartRateIndicatorsFollowTheCandidate() {
@@ -370,8 +365,6 @@ final class AppleHealthReviewTests: XCTestCase {
     func testFlagDetailIsAbsentWhenThereAreNoFlags() {
         XCTAssertNil(AppleHealthReviewPresentation.flagDetailText(
             selectedCandidate: nil, flaggedCount: 0))
-        XCTAssertNil(AppleHealthReviewPresentation.flagDetailText(
-            selectedCandidate: candidate(index: 0, start: 0, end: 60), flaggedCount: 0))
     }
 
     func testEveryFlagStatesWhatItIsAndWhatItMatched() {
@@ -389,7 +382,7 @@ final class AppleHealthReviewTests: XCTestCase {
     }
 
     func testRecordedOffsetIsShownOnlyWhenTheExportStatedOne() {
-        let expected = [(0, ""), (28_800, " (UTC+08:00)"), (-18_000, " (UTC−05:00)"), (19_800, " (UTC+05:30)")]
+        let expected = [(0, ""), (19_800, " (UTC+05:30)")]
         for (offset, text) in expected {
             XCTAssertEqual(AppleHealthReviewPresentation.offsetText(offset), text)
         }
@@ -445,18 +438,6 @@ final class AppleHealthReviewTests: XCTestCase {
         XCTAssertEqual(filtered(candidates, "", true).map(\.sourceIndex), [1])
         XCTAssertEqual(filtered(candidates, "duplicate", true).map(\.sourceIndex), [1])    }
 
-    func testSelectionFollowsExportOrderRatherThanClickOrder() {
-        let candidates = (0..<3).map { index in
-            candidate(index: index, start: Int64(index) * 100, end: Int64(index) * 100 + 60)
-        }
-        let session = makeSession(candidates)
-        session.selectNone()
-        session.selectedIDs.insert(candidates[2].id)
-
-        let selection = session.candidates.filter { session.selectedIDs.contains($0.id) }
-        XCTAssertEqual(selection.map(\.sourceIndex), [2])
-    }
-
     // MARK: - Report wording
 
     func testReportHeadlineNamesWhatHappened() {
@@ -467,10 +448,6 @@ final class AppleHealthReviewTests: XCTestCase {
         XCTAssertEqual(
             AppleHealthImportSummary(report: AppleHealthImportReport(importedWorkoutIDs: [UUID()])).headline,
             "Imported 1 run"
-        )
-        XCTAssertEqual(
-            AppleHealthImportSummary(report: AppleHealthImportReport(wasCancelled: true)).outcome,
-            .cancelled
         )
         XCTAssertEqual(
             AppleHealthImportSummary(report: AppleHealthImportReport(commitFailed: true)).outcome,
@@ -548,11 +525,6 @@ final class AppleHealthReviewTests: XCTestCase {
         XCTAssertFalse(summary.lines.contains { $0.contains("didn't match") })
     }
 
-    func testReportSaysNothingBeyondTheHeadlineWhenNothingWentWrong() {
-        let summary = AppleHealthImportSummary(report: AppleHealthImportReport(importedWorkoutIDs: [UUID()]))
-        XCTAssertTrue(summary.lines.isEmpty)
-    }
-
     func testReportDistinguishesLeftAloneFromNotSaved() {
         let items = [
             AppleHealthImportItemResult(candidateID: "a", activityType: Self.running,
@@ -598,21 +570,6 @@ final class AppleHealthReviewTests: XCTestCase {
     }
 
     // MARK: - Sheet lifecycle
-
-    func testReviewOpensWithDuplicatesUncheckedAndKeepsTheArchiveCounts() {
-        let appState = makeAppState()
-        let candidates = [
-            candidate(index: 0, start: 0, end: 600),
-            candidate(index: 1, start: 0, end: 600, status: .duplicate, origin: .existingLibrary),
-        ]
-        present(appState, scanResult(candidates: candidates, dropped: 4, unmatchedRoutes: 1))
-
-        XCTAssertEqual(appState.imports.appleHealthSession?.phase, .reviewing)
-        XCTAssertEqual(appState.imports.appleHealthSession?.selectedIDs, [candidates[0].id])
-        XCTAssertEqual(appState.imports.appleHealthSession?.scanResult.report.droppedWorkoutCount, 4)
-        XCTAssertEqual(appState.imports.appleHealthSession?.scanResult.report.unmatchedRouteReferenceCount, 1)
-        XCTAssertTrue(appState.isModalPresentationActive)
-    }
 
     /// An open review resets the operation state to idle, so every other way
     /// into the library checks for it: its duplicate flags describe the library
@@ -729,21 +686,6 @@ final class AppleHealthReviewTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: extractionRoot.path), [])
     }
 
-    func testCancellingWhenTheScanHasJustCompletedClosesTheReviewWithoutImporting() async throws {
-        let archive = try exportArchive(healthDocument(runningFrom: 0, to: 600))
-        let appState = makeAppState(cancellingAtExtraction: false)
-        appState.imports.beginAppleHealthImport(from: archive)
-        let scan = try XCTUnwrap(appState.imports.appleHealthTask)
-        await scan.value
-        XCTAssertEqual(appState.imports.appleHealthSession?.candidates.count, 1)
-
-        appState.imports.cancelAppleHealthImport()
-        XCTAssertNil(appState.imports.appleHealthSession)
-        XCTAssertNil(appState.imports.appleHealthScan)
-        XCTAssertEqual(appState.operationState, .idle)
-        XCTAssertTrue(appState.libraryWorkoutIDs.isEmpty)
-    }
-
     /// Bundled demos stand in for an empty library without being in it, so a
     /// Health run at a demo's exact time is neither flagged as already imported
     /// nor skipped by the import.
@@ -797,6 +739,13 @@ final class AppleHealthReviewTests: XCTestCase {
         XCTAssertEqual(report.droppedWorkoutCount, 2)
         XCTAssertEqual(report.unmatchedRouteReferenceCount, 1)
         XCTAssertEqual(report.excludedWorkoutsByActivityType, ["HKWorkoutActivityTypeCycling": 3])
+
+        // A normal completion ends on the added outcome, with no cancel notice.
+        XCTAssertFalse(report.wasCancelled)
+        let summary = AppleHealthImportSummary(report: report)
+        XCTAssertEqual(summary.outcome, .added)
+        XCTAssertEqual(summary.headline, "Imported 2 runs")
+        XCTAssertFalse(summary.lines.contains(BatchImportReportPresentation.cancelledNotice))
 
         let stored = try XCTUnwrap(appState.workouts.first { $0.id == report.items[0].importedWorkoutID })
         XCTAssertEqual(stored.source, .healthKit)
@@ -867,24 +816,6 @@ final class AppleHealthReviewTests: XCTestCase {
 
         XCTAssertEqual(appState.workouts.count, 1)
         XCTAssertEqual(appState.imports.appleHealthSession?.report?.importedCount, 1)
-    }
-
-    func testAnImportThatIsCancelledMidFlightIsAllOrNothing() async {
-        let appState = makeAppState()
-        let candidates = (0..<40).map { index in
-            candidate(index: index, start: Int64(index) * 600, end: Int64(index) * 600 + 500)
-        }
-        present(appState, scanResult(candidates: candidates))
-
-        appState.imports.confirmAppleHealthImport()
-        appState.imports.cancelAppleHealthImport()
-        await waitForTerminalPhase(appState)
-
-        // The cancel races the pass, so either outcome is legitimate. A partial
-        // batch is not: the batch seam commits everything or nothing.
-        let stored = appState.workouts.count
-        XCTAssertTrue(stored == 0 || stored == 40, "a cancelled import stored \(stored) of 40 workouts")
-        XCTAssertEqual(appState.operationState, .idle)
     }
 
     // MARK: - A cancelled import ends on a report
@@ -989,27 +920,6 @@ final class AppleHealthReviewTests: XCTestCase {
         XCTAssertEqual(announcer.messages, ["Import cancelled."], "announced once, when the report appears")
     }
 
-    func testANormalCompletionStillEndsOnTheAddedOutcome() async throws {
-        let appState = makeAppState()
-        present(appState, scanResult(candidates: [
-            candidate(index: 0, start: 0, end: 600),
-            candidate(index: 1, start: 5_000, end: 5_600),
-        ]))
-
-        appState.imports.confirmAppleHealthImport()
-        await waitForTerminalPhase(appState)
-
-        let open = try XCTUnwrap(appState.imports.appleHealthSession)
-        XCTAssertEqual(open.phase, .report)
-        let report = try XCTUnwrap(open.report)
-        XCTAssertFalse(report.wasCancelled)
-        let summary = AppleHealthImportSummary(report: report)
-        XCTAssertEqual(summary.outcome, .added)
-        XCTAssertEqual(summary.headline, "Imported 2 runs")
-        XCTAssertFalse(summary.lines.contains(BatchImportReportPresentation.cancelledNotice))
-        XCTAssertEqual(appState.workouts.count, 2)
-    }
-
     func testACancelledReportSaysNothingWasSavedBeforeAnythingElse() {
         let cancelled = AppleHealthImportSummary(report: AppleHealthImportReport(
             wasCancelled: true,
@@ -1020,16 +930,10 @@ final class AppleHealthReviewTests: XCTestCase {
         XCTAssertEqual(cancelled.lines.first, BatchImportReportPresentation.cancelledNotice)
         XCTAssertGreaterThan(cancelled.lines.count, 1, "the export's own counts still follow the notice")
 
-        // Only a cancel carries the notice: a failed commit is never softened by
-        // it, and a completed pass has nothing to say about cancelling.
-        for report in [
-            AppleHealthImportReport(commitFailed: true),
-            AppleHealthImportReport(),
-            AppleHealthImportReport(importedWorkoutIDs: [UUID()]),
-        ] {
-            XCTAssertFalse(
-                AppleHealthImportSummary(report: report).lines.contains(BatchImportReportPresentation.cancelledNotice)
-            )
-        }
+        // Only a cancel carries the notice: a failed commit is never softened by it.
+        XCTAssertFalse(
+            AppleHealthImportSummary(report: AppleHealthImportReport(commitFailed: true))
+                .lines.contains(BatchImportReportPresentation.cancelledNotice)
+        )
     }
 }

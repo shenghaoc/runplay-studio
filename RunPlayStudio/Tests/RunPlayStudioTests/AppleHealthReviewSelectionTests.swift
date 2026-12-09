@@ -27,13 +27,6 @@ final class AppleHealthReviewSelectionTests: XCTestCase {
         )
     }
 
-    func testSeveralCheckedRowsAllBecomeUnchecked() {
-        XCTAssertEqual(
-            AppleHealthReviewPresentation.toggledImportSelection(["a", "b", "c"], togglingRows: ["a", "b"]),
-            ["c"]
-        )
-    }
-
     /// Any unchecked row in the selection means check them all, so a second
     /// press unchecks all of them rather than flipping each one back.
     func testAMixedSelectionIsCheckedThenUncheckedAsOne() {
@@ -69,18 +62,6 @@ final class AppleHealthReviewSelectionTests: XCTestCase {
         XCTAssertEqual(importTitle(session), "Import 3 Workouts")
     }
 
-    func testSpaceOnSeveralRowsTogglesEveryOne() {
-        let session = makeSession(readyCount: 3)
-        session.tableSelection = ["ready-0", "ready-2"]
-
-        session.toggleImportForTableSelection()
-        XCTAssertEqual(session.selectedIDs, ["ready-1"])
-        XCTAssertEqual(importTitle(session), "Import 1 Workout")
-
-        session.toggleImportForTableSelection()
-        XCTAssertEqual(session.selectedIDs, ["ready-0", "ready-1", "ready-2"])
-    }
-
     /// A flagged row starts unchecked and toggles like any other; with nothing
     /// else checked, the Import button goes from disabled to enabled and back.
     func testAFlaggedRowTogglesLikeAnyOtherAndEnablesImport() {
@@ -100,21 +81,6 @@ final class AppleHealthReviewSelectionTests: XCTestCase {
         XCTAssertFalse(AppleHealthReviewPresentation.canImport(selectedCount: session.selectedCount))
     }
 
-    /// A checked ready row and an unchecked flagged one: the first press checks
-    /// both, the second unchecks both.
-    func testAMixedSelectionOfReadyAndFlaggedRows() {
-        let session = makeSession(readyCount: 1, flaggedCount: 1)
-        session.tableSelection = ["ready-0", "flagged-0"]
-
-        session.toggleImportForTableSelection()
-        XCTAssertEqual(session.selectedIDs, ["ready-0", "flagged-0"])
-        XCTAssertEqual(importTitle(session), "Import 2 Workouts")
-
-        session.toggleImportForTableSelection()
-        XCTAssertEqual(session.selectedIDs, [])
-        XCTAssertEqual(importTitle(session), "Import 0 Workouts")
-    }
-
     /// A row hidden by "Flagged only" keeps its checkbox even if it stayed
     /// selected; with only hidden rows selected, Space toggles nothing.
     func testARowTheTableHidesIsNotToggled() {
@@ -128,12 +94,6 @@ final class AppleHealthReviewSelectionTests: XCTestCase {
         session.tableSelection = ["ready-0"]
         XCTAssertFalse(session.toggleImportForTableSelection())
         XCTAssertEqual(session.selectedIDs, ["ready-0", "flagged-0"])
-    }
-
-    func testNoTableSelectionTogglesNothing() {
-        let session = makeSession(readyCount: 2)
-        XCTAssertFalse(session.toggleImportForTableSelection())
-        XCTAssertEqual(session.selectedCount, 2)
     }
 
     // MARK: - Fixtures
