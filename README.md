@@ -499,7 +499,7 @@ Every PR runs lint and the lane selector. Then it runs only the lanes that its
 changed paths can reach (the table is in
 [verification](docs/verification.md#lane-selection)):
 
-- **macOS** — engine build + engine target-graph and Xcode-project link check + `swift test` for the package (narrowed to the Platform tests when only Platform changed, and skipped when only Studio changed) + `xcodebuild build-for-testing` and `test-without-building` for the app and the Studio tests + `scripts/build-app.sh`
+- **macOS** — engine target-graph and Xcode-project link check + `swift test` for the package (narrowed to the Platform tests when only Platform changed, and skipped when only Studio changed) + `xcodebuild build-for-testing` and `test-without-building` for the app and the Studio tests + `scripts/build-app.sh`
 - **Linux** — engine boundary validator (whenever a change can reach Linux or macOS) + engine build and tests + `swift test --filter RunPlayCoreTests` through the gate script (these when a change can reach Core)
 - **Linux sanitizers** — the engine tests under AddressSanitizer
 

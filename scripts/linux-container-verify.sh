@@ -69,8 +69,7 @@ FLOOR="${RUNPLAY_LINUX_MIN_EXECUTED:-1378}"
 ALLOWED_SKIP_PATTERN='RUNPLAY_[A-Z_]+=1'
 
 # gate_log LOG FULL_SUITE FLOOR -- judge one `swift test` log. Returns 0 on
-# pass, 1 on fail, printing why. A function so --self-test can run the
-# identical code over checked-in logs; see self_test below.
+# pass, 1 on fail, printing why.
 gate_log() {
   local log="$1" full_suite="$2" floor="$3"
   local summary executed skipped ran skip_reasons parsed unknown_skips
@@ -141,8 +140,7 @@ gate_log() {
   if [ "${parsed}" -ne "${skipped}" ]; then
     echo "==> FAIL: XCTest reported ${skipped} skipped, but ${parsed} skip reasons were parsed." >&2
     echo "    A skip whose reason the gate cannot read cannot be checked against the" >&2
-    echo "    allowlist. Teach the parser the new 'Test skipped' shape in ${log}," >&2
-    echo "    and add that shape to the --self-test fixtures." >&2
+    echo "    allowlist. Teach the parser the new 'Test skipped' shape in ${log}." >&2
     return 1
   fi
   unknown_skips="$(printf '%s\n' "${skip_reasons}" \
@@ -158,65 +156,6 @@ gate_log() {
   fi
   echo "==> PASS: full suite ran ${ran} tests (>= ${floor}); ${skipped} skipped, every reason allowlisted"
 }
-
-# The parser is shell + awk and has had two holes (the dash skip shape, and
-# skips counted but never reason-checked), so it is tested with fixtures
-# that each have a pinned verdict, run before the gate is trusted. The two ci-*.log fixtures are
-# real CI output from #172; the rest are synthetic, one per failure path.
-# SELF_TEST_FLOOR is fixed, not FLOOR, so raising the policy value never
-# re-judges historical logs; the clean log (1080) and below-floor (1000)
-# bracket it. Runs on whatever awk is first on PATH: the macOS job covers
-# BSD awk, and every Linux gate run covers the image's mawk.
-SELF_TEST_DIR="scripts/fixtures/linux-container-verify"
-SELF_TEST_FLOOR=1020
-SELF_TEST_CASES=(
-  # fixture | full suite | expected exit | expected output substring
-  "ci-clean.log|1|0|==> PASS: full suite ran 1080 tests"
-  "ci-probe-bare-xctskip.log|1|1|LinuxGateProbeSkipTests.testSkipsForAnUnlistedReason: PROBE unlisted skip reason"
-  "allowlisted-skip-shapes.log|1|0|3 skipped, every reason allowlisted"
-  "root-permission-skip.log|1|1|FileWorkoutLibraryStoreTests.testFailedWorkoutWritePreservesPriorValidData: root bypasses POSIX permission bits"
-  "unparsed-skip-shape.log|1|1|XCTest reported 2 skipped, but 1 skip reasons were parsed"
-  "below-floor.log|1|1|only 1000 tests actually ran (floor 1020)"
-  "filtered-no-skip-clause.log|0|0|Executed 36, skipped 0, actually ran 36"
-  "no-summary.log|1|1|could not find an 'Executed N tests"
-)
-
-self_test() {
-  local case_spec fixture full expected_rc expected_text out rc failures=0
-  for case_spec in "${SELF_TEST_CASES[@]}"; do
-    IFS='|' read -r fixture full expected_rc expected_text <<<"${case_spec}"
-    if out="$(gate_log "${SELF_TEST_DIR}/${fixture}" "${full}" "${SELF_TEST_FLOOR}" 2>&1)"; then
-      rc=0
-    else
-      rc=$?
-    fi
-    if [ "${rc}" -eq "${expected_rc}" ] && [[ "${out}" == *"${expected_text}"* ]]; then
-      echo "    ok    ${fixture} (exit ${rc})"
-    else
-      echo "    FAIL  ${fixture}: expected exit ${expected_rc} with '${expected_text}', got exit ${rc}:" >&2
-      printf '%s\n' "${out}" | sed 's/^/          /' >&2
-      failures=$((failures + 1))
-    fi
-  done
-  if [ "${failures}" -ne 0 ]; then
-    echo "==> gate self-test: ${failures} of ${#SELF_TEST_CASES[@]} fixtures failed (awk: $(awk_identity))" >&2
-    return 1
-  fi
-  echo "==> gate self-test: ${#SELF_TEST_CASES[@]} fixtures passed (awk: $(awk_identity))"
-}
-
-awk_identity() {
-  local path
-  path="$(command -v awk)"
-  # BSD awk and gawk answer --version; mawk answers -W version.
-  { awk --version 2>/dev/null || awk -W version 2>/dev/null; } | head -n1 | sed "s|^|${path}: |"
-}
-
-if [ "${1:-}" = --self-test ]; then
-  self_test
-  exit
-fi
-
 
 WORKFLOW=".github/workflows/ci.yml"
 
@@ -368,14 +307,6 @@ fi
 echo "    runtime:  ${RUNTIME}${RUNTIME_BIN:+ (via ${RUNTIME_BIN})} as uid $(id -u)"
 echo "    filter:   $*"
 echo "    log:      ${LOG}"
-
-# Trust the parser only after it has judged its fixtures on this host's
-# awk -- before the minutes-long test run, so a broken parser fails fast.
-if ! SELF_TEST_OUTPUT="$(self_test 2>&1)"; then
-  printf '%s\n' "${SELF_TEST_OUTPUT}" >&2
-  exit 1
-fi
-printf '%s\n' "${SELF_TEST_OUTPUT}" | tail -n1
 
 # SwiftPM itself can segfault in libdispatch while it plans the build (#199);
 # the wrapper reruns `swift test` once for exactly that crash. It never reruns

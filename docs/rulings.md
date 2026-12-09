@@ -352,18 +352,18 @@ old one without failing").
 **Rule.** Linux CI is container-only by policy. Every Linux job that needs
 Swift runs the one official Swift image pinned by the single `container:` line
 in `core-linux` (`swift:6.3.3@sha256:4f42306306fe7e5a773a8d47d7e2a24dc3a975d1feb77996297ecfd7c329b1e9`).
-RunPlayCore changes must verify the Linux build in a container on the final
-integrated tree. Local verification must use that exact image, read from
-the same pin through `scripts/linux-container-verify.sh`. Do not reformat the
+CI's Linux job is the Linux check for every change. Run
+`scripts/linux-container-verify.sh` locally only to reproduce or debug a Linux
+CI failure. It reads the same pin, so it runs that exact image. Do not reformat the
 `container:` line. To bump the image, edit that line and refresh the
 digest in the same change. Keep the image's Swift equal to the Swift in the
 Xcode that `setup-macos-build` selects (a convention, not a CI check).
 
 **Scope.** `.github/workflows/ci.yml` (`core-linux`),
-`scripts/linux-container-verify.sh`, local Linux verification.
+`scripts/linux-container-verify.sh`, local reproduction of a Linux CI failure.
 
 **Reason.** "so the tag lives in exactly one place and bumping it is a
-one-line change" (ci.yml). Local verification reads the same pin, so the two
+one-line change" (ci.yml). A local reproduction reads the same pin, so the two
 cannot drift. The image's Swift equals the Xcode Swift, so both platforms test
 one toolchain.
 

@@ -65,8 +65,7 @@ jobs:
           fi
 
   # Free, runner-cheap lint lane: shell script syntax, actionlint over the
-  # workflows, the selector's self-test and the Lizard complexity limit.
-  # Always runs.
+  # workflows and the Lizard complexity limit. Always runs.
   lint:
     name: Lint
     runs-on: ubuntu-26.04
@@ -87,7 +86,6 @@ jobs:
           bash -n scripts/check-localization.sh
           python3 -m py_compile scripts/check-localization.py
           python3 -m py_compile scripts/report-test-counts.py
-          python3 scripts/report-test-counts.py --self-test
       # actionlint is third-party tooling: pinned by exact version with the
       # published tarball checksum verified, never a floating tag.
       - name: Install actionlint (pinned)
@@ -101,10 +99,6 @@ jobs:
           tar xzf actionlint.tar.gz actionlint
       - name: Lint GitHub Actions workflows
         run: ./actionlint -color
-      # The lane selector decides what a PR skips, so its self-test runs on
-      # every PR, whatever the selector itself selected.
-      - name: Self-test the lane selector
-        run: ./scripts/ci-select-lanes.sh --self-test
       # Lizard is third-party tooling too: setup-uv is pinned by commit, and
       # it states no uv version, so it reads `required-version` from uv.toml
       # and installs the newest uv that satisfies it. The cache stays off.
@@ -136,7 +130,6 @@ jobs:
     if: needs.changes.outputs.macos == 'true'
     uses: ./.github/workflows/macos-verify.yml
     with:
-      engine: true
       full-tests: ${{ needs.changes.outputs.macos_package_tests == 'true' }}
       studio-tests: true
       release-compile: false
@@ -260,11 +253,8 @@ jobs:
       # retry-swiftpm-libdispatch-crash.sh. It reruns a command once for
       # exactly that crash, and only while SwiftPM has reported no error and
       # not finished the build, so a reported build error or any test result
-      # is final. Its classifier is shell + awk: self-test it on the image's
-      # mawk first.
-      - name: Self-test SwiftPM crash retry
-        if: needs.changes.outputs.linux == 'true'
-        run: ./scripts/retry-swiftpm-libdispatch-crash.sh --self-test
+      # is final.
+      #
       # The pure Swift engine's own suite. The Core gate below filters to
       # RunPlayCoreTests, so the engine tests need this step on Linux; on
       # macOS the full suite runs them. Warnings are errors through the

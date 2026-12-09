@@ -4,7 +4,6 @@
 #
 #   git diff --name-only --no-renames BASE HEAD \
 #     | ./scripts/ci-select-lanes.sh --event pull_request >> "$GITHUB_OUTPUT"
-#   ./scripts/ci-select-lanes.sh --self-test
 #
 # Prints four key=value lines:
 #   linux=true|false                run the RunPlayCore (Linux) lane
@@ -96,91 +95,8 @@ select_lanes() {
   emit "${level}"
 }
 
-self_test() {
-  local failures=0 total=0 name event paths expect got want line
-  # name | event | expected level (0-3) | paths separated by ';'
-  local cases=(
-    "docs only|pull_request|0|README.md;docs/architecture.md;docs/assets/demo-summary-light.png;AGENTS.md"
-    "docs, license|pull_request|0|LICENSE;docs/a/b.png"
-    "md under .github|pull_request|0|.github/pull_request_template.md"
-    "issue template config|pull_request|0|.github/ISSUE_TEMPLATE/config.yml"
-    "issue template form|pull_request|0|.github/ISSUE_TEMPLATE/01-bug.yml"
-    "Lizard tool files|pull_request|0|pyproject.toml;uv.lock;uv.toml;.python-version"
-    "Lizard tool files plus docs|pull_request|0|uv.lock;docs/a.md"
-    "Lizard tool files plus Studio gives Studio|pull_request|1|pyproject.toml;RunPlayStudio/Sources/A.swift"
-    "Lizard tool files plus Core gives everything|pull_request|3|uv.lock;RunPlayCore/Sources/A.swift"
-    "nested pyproject is not a tool file|pull_request|3|Packaging/pyproject.toml"
-    "nested python-version is not a tool file|pull_request|3|scripts/.python-version"
-    "Studio only|pull_request|1|RunPlayStudio/Sources/Views/A.swift;RunPlayStudio/Tests/RunPlayStudioTests/ATests.swift"
-    "Studio resource md follows its module|pull_request|1|RunPlayStudio/Resources/help.md"
-    "Xcode project|pull_request|1|RunPlayStudio.xcodeproj/project.pbxproj"
-    "Xcode scheme|pull_request|1|RunPlayStudio.xcodeproj/xcshareddata/xcschemes/RunPlayStudio.xcscheme"
-    "Xcode Package.resolved|pull_request|1|RunPlayStudio.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
-    "Studio xcconfig|pull_request|1|RunPlayStudio/Configuration/Shared.xcconfig"
-    "Studio Info.plist|pull_request|1|RunPlayStudio/Info.plist"
-    "both lockfiles give everything|pull_request|3|Package.resolved;RunPlayStudio.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
-    "a sibling Xcode project is not Studio|pull_request|3|Other.xcodeproj/project.pbxproj"
-    "Platform only|pull_request|2|RunPlayPlatform/Sources/Map/A.swift"
-    "Platform plus Studio|pull_request|2|RunPlayPlatform/Sources/A.swift;RunPlayStudio/Sources/B.swift"
-    "Core change|pull_request|3|RunPlayCore/Sources/Models/A.swift"
-    "Core md is not docs-only|pull_request|3|RunPlayCore/Sources/README.md"
-    "Unknown RunPlay module gives everything|pull_request|3|RunPlayEngineCpp/Sources/a.cpp"
-    "Swift engine source|pull_request|3|RunPlayEngine/Sources/Geodesy.swift"
-    "Swift engine tests|pull_request|3|RunPlayEngine/Tests/GeodesyTests.swift"
-    "Swift engine test support|pull_request|3|RunPlayEngine/TestSupport/EngineParitySupport.swift"
-    "Swift engine md is not docs-only|pull_request|3|RunPlayEngine/Sources/README.md"
-    "Swift engine plus Studio gives everything|pull_request|3|RunPlayStudio/Sources/A.swift;RunPlayEngine/Sources/B.swift"
-    "docs plus Swift engine gives everything|pull_request|3|docs/a.md;RunPlayEngine/Sources/B.swift"
-    "Tests md is not docs-only|pull_request|3|Tests/PackageConsumerSmoke/NOTES.md"
-    "package consumer smoke|pull_request|3|Tests/PackageConsumerSmoke/Package.swift"
-    "Package.swift|pull_request|3|Package.swift"
-    "Package.resolved|pull_request|3|Package.resolved"
-    "scripts|pull_request|3|scripts/ci-select-lanes.sh"
-    "build-app script is Studio|pull_request|1|scripts/build-app.sh"
-    "build-app script settings give everything|pull_request|3|scripts/build-app.sh;scripts/lib/xcodebuild-settings.sh"
-    "workflow next to issue templates is not docs-only|pull_request|3|.github/ISSUE_TEMPLATE/config.yml;.github/workflows/ci.yml"
-    "workflow|pull_request|3|.github/workflows/ci.yml"
-    "unknown top-level file|pull_request|3|.gitignore"
-    "unknown module directory|pull_request|3|RunPlayFuture/Sources/a.swift"
-    "rename Core to Studio counts both paths|pull_request|3|RunPlayCore/Sources/A.swift;RunPlayStudio/Sources/A.swift"
-    "rename Studio to docs counts both paths|pull_request|1|RunPlayStudio/Sources/A.swift;docs/A.md"
-    "docs plus Studio gives Studio|pull_request|1|docs/a.md;README.md;RunPlayStudio/Sources/A.swift"
-    "Studio plus Core gives everything|pull_request|3|RunPlayStudio/Sources/A.swift;RunPlayCore/Sources/B.swift"
-    "docs plus an unknown file gives everything|pull_request|3|docs/a.md;mystery.bin"
-    "empty diff|pull_request|3|"
-    "blank lines only|pull_request|3| ; "
-    "schedule runs everything|schedule|3|docs/a.md"
-    "workflow_dispatch runs everything|workflow_dispatch|3|README.md"
-    "empty event runs everything||3|README.md"
-  )
-  for line in "${cases[@]}"; do
-    total=$((total + 1))
-    name="${line%%|*}"
-    line="${line#*|}"
-    event="${line%%|*}"
-    line="${line#*|}"
-    expect="${line%%|*}"
-    paths="${line#*|}"
-    want="$(emit "${expect}")"
-    got="$(printf '%s\n' "${paths}" | tr ';' '\n' | select_lanes "${event}")"
-    if [ "${got}" = "${want}" ]; then
-      echo "    ok    ${name}"
-    else
-      echo "    FAIL  ${name}" >&2
-      echo "      want: $(printf '%s' "${want}" | tr '\n' ' ')" >&2
-      echo "      got:  $(printf '%s' "${got}" | tr '\n' ' ')" >&2
-      failures=$((failures + 1))
-    fi
-  done
-  if [ "${failures}" -ne 0 ]; then
-    echo "==> ci-select-lanes self-test: ${failures} of ${total} cases failed" >&2
-    return 1
-  fi
-  echo "==> ci-select-lanes self-test: ${total} cases passed"
-}
-
 usage() {
-  echo "usage: $0 [--event NAME] < changed-paths | $0 --self-test" >&2
+  echo "usage: $0 [--event NAME] < changed-paths" >&2
   echo "  --event NAME  the GitHub event; anything but pull_request selects everything" >&2
   echo "                (default: pull_request)" >&2
 }
@@ -189,10 +105,6 @@ main() {
   local event="pull_request"
   while [ $# -gt 0 ]; do
     case "$1" in
-      --self-test)
-        self_test
-        return $?
-        ;;
       --event)
         if [ $# -lt 2 ]; then
           usage

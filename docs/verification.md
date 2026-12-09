@@ -22,8 +22,7 @@ on that tree.
 A pull request runs only the lanes and test targets that its changed paths can
 reach. `scripts/ci-select-lanes.sh` holds the table. The `changes` job in
 [.github/workflows/ci.yml](../.github/workflows/ci.yml) runs it. The `lint` job
-self-tests it and runs the Lizard complexity limit on every PR. The module
-graph is
+runs the Lizard complexity limit on every PR. The module graph is
 `RunPlayEngine` → `RunPlayCore` → `RunPlayPlatform` → `RunPlayStudio`. Each
 change reaches its own module and the modules downstream. The package tests
 run through `swift test`. The Studio tests run through `xcodebuild`, and every
@@ -222,15 +221,6 @@ removes more tests lowers the floor deliberately and says why. When the
 headroom passes ~10%, raise the floor back to ~5% below the real count in the
 PR that adds Core tests.
 
-The parser is itself tested. `./scripts/linux-container-verify.sh --self-test`
-runs `gate_log` over fixtures in `scripts/fixtures/linux-container-verify/`
-and asserts each verdict. The fixtures are two real CI logs from the negative
-control, plus one synthetic log per failure path. Every gate run self-tests
-first on the awk that it parses with: the image's `mawk` in CI (`native`), the
-host's awk in the docker and podman modes, and BSD awk in the macOS
-verification job. A parser change that breaks a verdict fails there, not on a
-merge. A new skip shape or failure path gets a fixture in the same change.
-
 **A failure means investigate, never bump.** A *drop* in executed tests or a
 *rise* in skips is a signal that something changed on the test side. First
 find out what changed and why. Raising the floor or adding a reason to the
@@ -286,14 +276,15 @@ SwiftPM keeps the manifest cache under `--cache-path`, so a redirect of
 (`show-dependencies`, `resolve`), and as direct options of `swift build` and
 `swift test`. Use `swift package --scratch-path X --cache-path Y <subcommand>`.
 
-RunPlayCore changes must verify the Linux build in a container on the final
-integrated tree. Linux CI is container-only by policy
+CI's Linux job is the Linux check for every change. Linux CI is
+container-only by policy
 ([ruling](rulings.md#linux-ci-in-the-pinned-swift-container)). The CI job runs
 inside the official Swift image pinned by the single `container:` line in
-[.github/workflows/ci.yml](../.github/workflows/ci.yml). Local verification
-must use that exact image, read from the same pin (currently `swift:6.3.3@sha256:4f4230…29b1e9`).
-[scripts/linux-container-verify.sh](../scripts/linux-container-verify.sh) is
-the single source of the invocation. It reads the pin by its `container:` key
+[.github/workflows/ci.yml](../.github/workflows/ci.yml) (currently
+`swift:6.3.3@sha256:4f4230…29b1e9`). Run
+[scripts/linux-container-verify.sh](../scripts/linux-container-verify.sh)
+locally only to reproduce or debug a Linux CI failure. It runs that exact
+image, read from the same pin, and it is the single source of the invocation. It reads the pin by its `container:` key
 and fails fast if the line moves. The comment above the line documents its
 shape and matches a plain `swift:` grep; for the same reason, the CI identity
 step anchors on the key. Usage:
@@ -370,7 +361,7 @@ Container runs and host macOS builds then do not invalidate each other's
 caches; alternating them would otherwise force a full rebuild each time.
 Some platform APIs look correct on macOS
 (`String(localized:defaultValue:)`, Mach VM probes) but do not exist on
-corelibs-foundation. The container catches them before they burn a CI cycle.
+corelibs-foundation. The Linux CI job catches them.
 
 Benchmark scripts need release-mode test builds. The nightly workflow
 (nightly.yml, via the reusable macos-verify.yml workflow) guards them with a
