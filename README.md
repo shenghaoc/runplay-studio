@@ -77,7 +77,7 @@ irregular timing falls back safely to `moving = active`, `stopped = 0`.
 | TCX    | ✅ Full support | Training Center XML with recorded-lap summaries, HR, cadence, distance; seamless laps stay continuous; partial missing timestamps are interpolated |
 | FIT    | ✅ Common running activities | CRC-validated binary activity files with compressed timestamps, session selection, multi-session review and batch import, recorded-lap preservation, pause/resume boundaries, enhanced metrics, and developer data fields (running power and running dynamics with provenance); importing real device files landed in #143 — earlier builds rejected them at the header; see limitations below |
 | Apple Health export archive | Supported | Running workouts from `export.zip`, with route-less and HR support; use **Import Apple Health Export…**. See [the import guide](docs/apple-health-import.md). |
-| Direct HealthKit | Not planned | A provisioned HealthKit capability is outside this project's signing policy. See [the decision record](docs/healthkit-viability.md). |
+| Direct HealthKit | Not planned | A provisioned HealthKit capability is outside this project's signing policy. See [the ruling](docs/rulings.md#apple-health-export-archive-instead-of-direct-healthkit). |
 
 **File picker**: the macOS open panel allows generic file data so `.json`, `.gpx`, `.tcx`, and `.fit` files can be selected in the app. Unsupported extensions are rejected by importer validation with a clear error message. Apple Health archives use **Import Apple Health Export…**; ordinary file import does not sniff ZIP contents.
 
@@ -149,7 +149,7 @@ See [docs/release-notes/v0.1.0-demo.md](docs/release-notes/v0.1.0-demo.md) for t
 
 The **release pipeline is prepared**, but **no official release has been
 published yet**. Releases are unsigned or ad-hoc signed; Developer ID signing
-and notarization are not planned. See [docs/releasing.md](docs/releasing.md).
+and notarization are not planned ([ruling](docs/rulings.md#release-signing)). See [docs/releasing.md](docs/releasing.md).
 
 | Channel | Signing | Notarized | Gatekeeper | Use |
 |---------|---------|-----------|------------|-----|
@@ -183,14 +183,16 @@ pass.
 The `RunPlayCore` target is a platform-neutral Swift library with no Apple UI
 framework dependencies. It depends on `RunPlayEngine`, a pure Swift
 computational engine that uses only the Swift standard library and the platform
-C math module. The package has no C or C++ target. The engine provides route
+C math module. The package has no C or C++ target
+([ruling](docs/rulings.md#pure-swift-engine)). The engine provides route
 input values, geodesy primitives, and one kernel per production operation:
 combined route-quality geometry, per-workout personal heatmap coverage, the
 constrained-DTW path solve for Route-Aware comparison, the SegmentDetector
 window searches, the multi-pass ElevationProfile build, pace and heart-rate
 route-metric scale and bucket finalization, heart-rate training load, and DEM
 tile planning and bilinear sampling. Corrected-elevation scale/bucket
-finalization intentionally stays in Swift Core.
+finalization intentionally stays in Swift Core
+([ruling](docs/rulings.md#kernels-that-stay-in-swift-core)).
 
 ```text
 Core stage-1 ordered [RoutePoint]
@@ -209,7 +211,7 @@ Core `UUID` remains authoritative. Timestamps are copied exactly from
 inputs for one synchronous call, retains nothing, and returns its output by
 value. Route operations must use one engine call rather than per-point calls,
 and only `RunPlayCore` imports the engine: Platform and Studio never see an
-engine type.
+engine type ([ruling](docs/rulings.md#engine-import-boundary)).
 
 Route-metric extraction and distance-domain smoothing remain in Core. Core sends
 one optional numeric value and interval weight per finalized interval, then
@@ -220,7 +222,8 @@ cancellation, UI, diagnostics, and persistence are outside the engine.
 The engine's numerical code is a literal translation of the C++23 kernels it
 replaced: the 6,371,000 m Earth radius, the Haversine formula, projection
 coefficients, operation order, and existing limitations are all unchanged. A
-golden digest test per kernel pins the outputs bit for bit on each CI platform.
+golden digest test per kernel pins the outputs bit for bit on each CI platform
+([ruling](docs/rulings.md#literal-translation-and-golden-digests)).
 
 **Core performs route-size validation, basic field sanitization, sorting,
 initial source-segment compaction, source-speed validation, public elevation
@@ -419,7 +422,7 @@ To build a local `.app` bundle:
 | TCX    | ✅ Full support | Training Center XML with recorded-lap summaries, HR, cadence, distance; seamless laps stay continuous; partial missing timestamps are interpolated |
 | FIT    | ✅ Common running activities | CRC-validated binary activity files with compressed timestamps, session selection, multi-session review and batch import, recorded-lap preservation, pause/resume boundaries, enhanced metrics, and developer data fields (running power and running dynamics with provenance); importing real device files landed in #143 — earlier builds rejected them at the header; see limitations below |
 | Apple Health export archive | Supported | Running workouts from `export.zip`, with route-less and HR support; use **Import Apple Health Export…**. See [the import guide](docs/apple-health-import.md). |
-| Direct HealthKit | Not planned | A provisioned HealthKit capability is outside this project's signing policy. See [the decision record](docs/healthkit-viability.md). |
+| Direct HealthKit | Not planned | A provisioned HealthKit capability is outside this project's signing policy. See [the ruling](docs/rulings.md#apple-health-export-archive-instead-of-direct-healthkit). |
 
 **File picker**: the macOS open panel allows generic file data so `.json`, `.gpx`, `.tcx`, and `.fit` files can be selected in the app. Unsupported extensions are rejected by importer validation with a clear error message. Apple Health archives use **Import Apple Health Export…**; ordinary file import does not sniff ZIP contents.
 

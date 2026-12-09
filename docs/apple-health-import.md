@@ -162,7 +162,8 @@ whose first entry's local-header offset is stored as zero in a ZIP64 extra
 field. Such an archive is refused as lacking `export.xml`; it is not imported
 as an empty library. This does not affect every ZIP64 archive: generated tests
 cover readable ZIP64 archives with data descriptors as well as the offset-zero
-refusal. Changing the pin must recheck both cases.
+refusal. Changing the pin must recheck both cases
+([ruling](rulings.md#zipfoundation-exact-pin)).
 
 ## Local processing
 
@@ -173,4 +174,4 @@ cancelled; stale crash leftovers are cleaned on a later scan. Only selected
 running workouts reach the library. See [privacy](privacy.md#apple-health-export-import)
 and [private-data handling](private-data.md).
 Direct HealthKit is outside the project's signing policy; see
-[the decision record](healthkit-viability.md).
+[the ruling](rulings.md#apple-health-export-archive-instead-of-direct-healthkit).

@@ -36,7 +36,8 @@ RunPlayStudio → RunPlayPlatform → RunPlayCore → RunPlayEngine
 ```
 
 Reverse dependencies are forbidden. `RunPlayPlatform` and `RunPlayStudio` must
-not import `RunPlayEngine` directly. `RunPlayEngine`, `RunPlayCore` and
+not import `RunPlayEngine` directly
+([ruling](rulings.md#engine-import-boundary)). `RunPlayEngine`, `RunPlayCore` and
 `RunPlayPlatform` are SwiftPM targets of [`Package.swift`](../Package.swift);
 `RunPlayStudio` is the app target of
 [`RunPlayStudio.xcodeproj`](../RunPlayStudio.xcodeproj).
@@ -141,7 +142,8 @@ primitives (`EngineGeodesy`), and one kernel per production operation:
 | DEM bilinear sampling | `DemElevationSampling.sample` | correction pass |
 
 The engine is a literal translation of the C++23 kernels it replaced: same
-constants, same operation order, same limitations. Verification:
+constants, same operation order, same limitations
+([ruling](rulings.md#literal-translation-and-golden-digests)). Verification:
 
 - engine unit tests (`RunPlayEngineTests`), on macOS and Linux, and under
   AddressSanitizer on Linux CI;
@@ -210,7 +212,7 @@ the haversine term above 1 so the distance is NaN.
 Swift never contracts floating-point expressions, so a multiply and an add are
 always two rounded operations. As a literal-translation rule, each multiply and
 each add of an accumulation still stays in its own statement where the original
-kernel had it so, which keeps every intermediate rounded exactly as before.
+kernel had it so ([ruling](rulings.md#literal-translation-and-golden-digests)).
 Results can differ between macOS and Linux only through the platform math
 library; that is why each golden digest is recorded per CI platform.
 
@@ -266,7 +268,8 @@ Timelines, splits, projection services, and file parsers remain in
 [ElevationProfile and WorkoutAnalysisContext](#elevationprofile-and-workoutanalysiscontext)).
 Per-workout personal heatmap
 route coverage runs in the engine, and cross-workout heatmap aggregation stays
-in Core by decision; see
+in Core by decision
+([ruling](rulings.md#kernels-that-stay-in-swift-core)); see
 [Personal Heatmap](#personal-heatmap). The Route-Aware constrained-DTW path
 solve runs in the engine, while alignment sample construction, direction
 detection, blocks, diagnostics, quality, and aligned metrics remain in Core;
@@ -362,7 +365,8 @@ External package consumption:
 `swift build --package-path Tests/PackageConsumerSmoke`.
 
 The package enables no C++ interoperability: no target sets
-`.interoperabilityMode(.Cxx)` or a C++ language standard. Platform and Studio
+`.interoperabilityMode(.Cxx)` or a C++ language standard
+([ruling](rulings.md#pure-swift-engine)). Platform and Studio
 keep pure Swift public APIs and never import `RunPlayEngine`.
 
 ### Commands and accessibility
@@ -583,14 +587,8 @@ identity: equality, ordering, geographic meaning, and keyed `Codable` continue
 to use the original coordinates. Reservation hints are capped Swift allocation
 advice only; they never truncate aggregation or become a product/library limit.
 
-The contract reasons hold. A whole-pass engine
-aggregation call would require a new arbitrary
-whole-library route-point limit — `WorkoutImportResourceLimits` bounds a single
-workout, not a library — and would run uninterruptibly across the whole library,
-losing per-workout cancellation. A per-workout call would require either a
-retained engine accumulator, which contradicts the contract that the engine
-retains nothing between calls, or a Core-owned open-addressed table plus a
-rehash boundary. Keeping aggregation in Core adds none of those contracts. See [phase-plan.md](phase-plan.md).
+The reasons for keeping aggregation in Core are in the
+[rulings register](rulings.md#kernels-that-stay-in-swift-core).
 
 #### Remaining-core hotspot profile conclusion
 
@@ -599,9 +597,8 @@ production paths with production-equivalent Mode A/B decomposition, exact
 output digests, a 5% accounting-residue gate, and statistical release timings.
 Machine-specific milliseconds live only in profile output, not here.
 
-No further kernel is selected.
-MovementProfile remains in Core because its analysis share was too
-small to justify another engine boundary.
+No further kernel is selected; MovementProfile remains in Core
+([ruling](rulings.md#kernels-that-stay-in-swift-core)).
 
 **Intentional Core ownership:**
 
@@ -614,11 +611,6 @@ small to justify another engine boundary.
 - public elevation models, distance queries, and SegmentDetector snapshot
   materialization;
 - cancellation, identity, Codable models, and persistence.
-
-**Why other candidates stay in Core:** MovementProfile remains below the threshold
-for another engine boundary; importer parsers are not
-portable pure-numeric kernels; MetricSmoother alone is too small;
-SplitCalculator is modest once context is shared.
 
 Timings are machine-specific and live in benchmark and profile output, not in
 this document.
@@ -651,9 +643,8 @@ adds `rawElevationGainMeters` / `rawElevationLossMeters` (sum of positive and
 negative adjacent altitude deltas within one route segment, skipping missing
 or non-finite samples) to `RunSummary`. This is an extraction-stage linear sum
 in Core, deliberately in the same ownership bucket as raw pace/heart-rate
-extraction rather than an engine kernel: it runs once per analysis, is never on a
-per-view path, and an engine boundary would add a kernel contract for no
-user-visible gain.
+extraction rather than an engine kernel
+([ruling](rulings.md#kernels-that-stay-in-swift-core)).
 
 #### Bucketing, ranges, and gaps
 
@@ -1110,11 +1101,11 @@ numeric scale, normalizes values, assigns buckets, and returns the output
 samples and coverage/count summaries by value. Equal sort keys keep source
 order, so an equal-weight `+0`/`-0` metric tie has one result on every
 platform. This is the one decided difference from the C++23 kernel the engine
-replaced, whose result for that tie depended on the standard library.
+replaced ([ruling](rulings.md#literal-translation-and-golden-digests)).
 Corrected elevation intentionally finalizes scale and buckets
-in Core (`RouteMetricScaleBucketSwiftFinalizer`) because a same-machine
-production A/B showed a kernel regression above the hard gate; that is
-mode-owned ownership, not an error-driven fallback. Policy `bucketCount` and
+in Core (`RouteMetricScaleBucketSwiftFinalizer`); that is
+mode-owned ownership, not an error-driven fallback
+([ruling](rulings.md#kernels-that-stay-in-swift-core)). Policy `bucketCount` and
 output `bucketIndex` use `Int64` so the public Swift `Int` domain is
 preserved. Valid intervals may carry positive-infinite weights (coverage may
 be `+infinity`); only finite positive weights contribute to weighted quantiles.
@@ -1619,10 +1610,11 @@ under `#if os(macOS)`. `Package.swift` declares only `.macOS(.v26)`.
 
 - **ZIPFoundation** (MIT), exact-pinned in `Package.swift`: ZIP archive access,
   confined to `RunPlayPlatform`. See
-  [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
+  [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) and the
+  [ruling](rulings.md#zipfoundation-exact-pin).
 
 Direct HealthKit access is not planned; see the
-[decision record](healthkit-viability.md).
+[ruling](rulings.md#apple-health-export-archive-instead-of-direct-healthkit).
 
 
 ## Strava bulk-export archive import

@@ -7,7 +7,8 @@
   `22787ffb59de99e5dc1fbfe80b19c97a904ad48d` for that tag.
 - **Acquisition:** remote SwiftPM dependency of the root package — the
   package's only remote dependency. Dependency bumps are manual, reviewable
-  edits to the pin in `Package.swift`.
+  edits to the pin in `Package.swift`
+  ([ruling](docs/rulings.md#zipfoundation-exact-pin)).
 - **Upstream:** https://github.com/weichsel/ZIPFoundation
 - **License:** MIT (see the upstream repository's `LICENSE`).
 - **Purpose:** ZIP container read access for local Strava bulk-export archive import in `RunPlayPlatform` only.

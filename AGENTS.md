@@ -6,7 +6,7 @@ This file is the shared entry point for coding agents.
 The linked documents define the project's engineering rules.
 Read and follow the rules relevant to the task.
 
-- [Constitution](docs/constitution.md)
+- [Constitution](docs/constitution.md) and [rulings](docs/rulings.md)
 - [PRODUCT.md](PRODUCT.md) and [DESIGN.md](DESIGN.md)
 - [Architecture](docs/architecture.md) and [engine](docs/engine.md)
 - [Data model](docs/data-model.md)

@@ -10,7 +10,8 @@ of the rules that `RunPlayEngine` and its Core adapters follow; the
 [architecture](architecture.md#module-structure) places the engine in the
 module graph.
 
-The package has no C or C++ target and enables no C++ interoperability. Each
+The package has no C or C++ target and enables no C++ interoperability
+([ruling](rulings.md#pure-swift-engine)). Each
 kernel is a [literal translation](#literal-translation) of a C++23 kernel.
 
 ## Kernels
@@ -42,7 +43,8 @@ Swift standard library and the platform C math module (no Foundation, I/O,
 Apple frameworks, third-party dependencies, retained closures, or
 callbacks), builds with strict memory safety, and is a non-product target
 that only `RunPlayCore` imports, with `internal import`, through the
-adapters in `RunPlayCore/Sources/Engine`. The package contains no C or C++
+adapters in `RunPlayCore/Sources/Engine`
+([ruling](rulings.md#engine-import-boundary)). The package contains no C or C++
 target and enables no C++ interoperability. The engine provides the route
 input value and its sample ceiling, scalar geodesy primitives (coordinate
 validation, Haversine distance, local-metre projection), and one kernel per
@@ -96,8 +98,8 @@ production operation:
   equal-weight `+0`/`-0` metric tie has one result on every platform.
   Corrected-elevation scale/bucket finalization intentionally stays in
   Swift Core (`RouteMetricScaleBucketSwiftFinalizer`, which makes no engine
-  call): a production A/B showed an engine regression above the hard
-  gate; that is mode-owned ownership, not an error-driven fallback. Core
+  call); that is mode-owned ownership, not an error-driven fallback
+  ([ruling](rulings.md#kernels-that-stay-in-swift-core)). Core
   owns raw pace, heart-rate, and corrected-elevation extraction,
   distance-domain smoothing, scale direction, localized labels, public
   route-metric models, availability and caching, Platform line coalescing,
@@ -225,12 +227,12 @@ second copy of either number to an importer.
 Engine numerical code is a literal translation of the C++23 kernels it
 replaced, and stays one until a change of behaviour is explicitly decided.
 Preserve constants, operation order, and existing limitations, and keep each
-multiply and add in its own statement where the original did, so every
-intermediate is rounded exactly as before. The one decided difference is the
-`+0`/`-0` scale-bucket tie above. Each kernel's golden digest test
-(`*GoldenTests.swift`, one FNV-1a-64 digest per CI platform, derived from the
-C++ kernel before its removal) pins the outputs bit for bit: a change that
-moves a digest is a behaviour change and needs that decision.
+multiply and add in its own statement where the original did. The one decided
+difference is the `+0`/`-0` scale-bucket tie above. Each kernel's golden digest
+test (`*GoldenTests.swift`, one FNV-1a-64 digest per CI platform) pins the
+outputs bit for bit: a change that moves a digest is a behaviour change and
+needs that decision. The reasons are in the
+[rulings register](rulings.md#literal-translation-and-golden-digests).
 
 ## Call cardinality
 
@@ -274,12 +276,10 @@ release builds contain no counter, no lock, and no mutable diagnostic state.
 - **Golden digests.** Each golden test runs a deterministic corpus through the
   engine, folds every output field into one FNV-1a-64 digest, and compares it
   with a constant pinned per CI platform (macOS arm64, Linux x86_64). The
-  constants were captured while the C++ kernels still existed and a
-  differential test proved the Swift and C++ outputs equal bit for bit, so the
-  digests carry that proof forward. The scale-bucket constant is the one
-  exception: it comes from the Swift kernel, because an equal-weight `+0`/`-0`
-  tie is a decided difference (Swift's stable order gives one result on every
-  platform; the C++ result depended on its standard library). A golden test is
+  scale-bucket constant comes from the Swift kernel, because an equal-weight
+  `+0`/`-0` tie is a decided difference; the other constants carry forward the
+  bit-for-bit C++ parity proof
+  ([ruling](rulings.md#literal-translation-and-golden-digests)). A golden test is
   disabled on a platform with no pinned constant. Kernels that call the
   platform C math library (geodesy, DTW, DEM) have a different digest per
   platform.
