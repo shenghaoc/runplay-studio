@@ -45,6 +45,11 @@ struct AthleteProfileSettingsView: View {
             TextField("Resting heart rate (optional, bpm)", text: $draft.restingHeartRateText)
             TextField("Maximum heart rate (optional, bpm)", text: $draft.maximumHeartRateText)
                 .help("A measured value always wins over the age estimate")
+            if let birthYearError = draft.birthYearError(referenceYear: currentYear) {
+                Text(birthYearError)
+                    .font(AppDesign.Typography.compactLabel)
+                    .foregroundStyle(.secondary)
+            }
             if let estimate = draft.maximumEstimateText(referenceYear: currentYear) {
                 Text(estimate)
                     .font(AppDesign.Typography.compactLabel)
@@ -127,7 +132,7 @@ struct AthleteProfileSettingsView: View {
     private var trainingLoadSection: some View {
         Section {
             Button("Update Profile") { applyDraft() }
-                .disabled(!draftDiffers)
+                .disabled(!draftDiffers || savableDraftProfile == nil)
             if draftDiffers {
                 Text("The profile shown above is not saved yet.")
                     .font(AppDesign.Typography.compactLabel)
@@ -204,7 +209,13 @@ struct AthleteProfileSettingsView: View {
         draftProfile != trainingLoad.athleteProfile
     }
 
+    /// The profile Update Profile saves; `nil` while a field is refused.
+    private var savableDraftProfile: AthleteProfile? {
+        draft.savableProfile(keepingZonesOf: trainingLoad.athleteProfile, referenceYear: currentYear)
+    }
+
     private func applyDraft() {
-        trainingLoad.updateAthleteProfile(draftProfile)
+        guard let profile = savableDraftProfile else { return }
+        trainingLoad.updateAthleteProfile(profile)
     }
 }

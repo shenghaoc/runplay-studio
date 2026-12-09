@@ -78,6 +78,16 @@ public struct AthleteProfile: Codable, Equatable, Hashable, Sendable {
     /// model: zone 1 is unbounded low, then 60, 70, 80, and 90 percent.
     public static let defaultZoneFractionsOfMaximum: [Double] = [0, 0.60, 0.70, 0.80, 0.90]
 
+    /// The earliest birth year the age estimate accepts.
+    public static let earliestSupportedBirthYear = 1901
+
+    /// Whether the age estimate accepts `year`: from
+    /// `earliestSupportedBirthYear` to `referenceYear`. A stored year outside
+    /// that range reads as no birth year.
+    public static func isSupportedBirthYear(_ year: Int, referenceYear: Int) -> Bool {
+        year >= earliestSupportedBirthYear && year <= referenceYear
+    }
+
     /// Resolve the effective computation inputs, disclosing how the maximum
     /// heart rate was derived. `referenceYear` is injectable so derivation is
     /// testable; production passes the current calendar year.
@@ -87,7 +97,7 @@ public struct AthleteProfile: Codable, Equatable, Hashable, Sendable {
         if let measured = maximumHeartRateBPM, measured.isFinite, measured > 0 {
             maximum = measured
             maximumOrigin = .measured
-        } else if let year = birthYear {
+        } else if let year = birthYear, Self.isSupportedBirthYear(year, referenceYear: referenceYear) {
             let age = max(0, referenceYear - year)
             maximum = 208.0 - 0.7 * Double(age)
             maximumOrigin = .ageEstimate
