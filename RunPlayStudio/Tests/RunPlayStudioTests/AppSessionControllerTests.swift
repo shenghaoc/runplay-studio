@@ -18,16 +18,12 @@ private actor RecordingAppSessionStore: AppSessionStoring {
         storedSnapshot = snapshot
         saveCount += 1
     }
-
-    func clear() async throws {
-        storedSnapshot = nil
-    }
 }
 
 @MainActor
 final class AppSessionControllerTests: XCTestCase {
     func testWritesAreSuppressedBeforeRestorationIsActive() async {
-        let appState = AppState(storeActor: nil, importService: nil)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let store = RecordingAppSessionStore()
         let controller = AppSessionController(appState: appState, store: store)
         appState.sessionController = controller
@@ -41,7 +37,7 @@ final class AppSessionControllerTests: XCTestCase {
     }
 
     func testStartupActivatesAndFlushesALogicalSnapshot() async {
-        let appState = AppState(storeActor: nil, importService: nil)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let store = RecordingAppSessionStore()
         let controller = AppSessionController(appState: appState, store: store)
         appState.sessionController = controller
@@ -52,7 +48,7 @@ final class AppSessionControllerTests: XCTestCase {
 
         appState.workoutDetailTabRaw = "Charts"
         appState.workoutMapDisplayModeRaw = "3D"
-        appState.showWorkoutLibrary()
+        appState.navigation.showWorkoutLibrary()
         appState.workoutLibrary.searchText = "park"
         await controller.flush()
 
@@ -66,7 +62,7 @@ final class AppSessionControllerTests: XCTestCase {
     }
 
     func testStartupAppliesPersistedDestinationAfterLibraryLoad() async {
-        let appState = AppState(storeActor: nil, importService: nil)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let store = RecordingAppSessionStore(
             snapshot: AppSessionSnapshot(
                 destination: .allRuns,
@@ -85,7 +81,7 @@ final class AppSessionControllerTests: XCTestCase {
     }
 
     func testDebouncedSavePersistsAChangeAfterStartup() async {
-        let appState = AppState(storeActor: nil, importService: nil)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let store = RecordingAppSessionStore()
         let controller = AppSessionController(appState: appState, store: store)
         appState.sessionController = controller
@@ -110,7 +106,7 @@ final class AppSessionControllerTests: XCTestCase {
     }
 
     func testReplayTicksAreCoalescedAndPauseFlushesImmediately() async {
-        let appState = AppState(storeActor: nil, importService: nil)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let store = RecordingAppSessionStore()
         let controller = AppSessionController(appState: appState, store: store)
         appState.sessionController = controller
@@ -133,7 +129,7 @@ final class AppSessionControllerTests: XCTestCase {
     }
 
     func testContinuousReplayWritesPeriodicCheckpointsBeforePause() async {
-        let appState = AppState(storeActor: nil, importService: nil)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let store = RecordingAppSessionStore()
         let controller = AppSessionController(
             appState: appState,
@@ -165,7 +161,7 @@ final class AppSessionControllerTests: XCTestCase {
     }
 
     func testSnapshotBoundsSearchWithoutDroppingFiltersOrSort() {
-        let appState = AppState(storeActor: nil, importService: nil)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         appState.workoutLibrary.searchText = String(repeating: "x", count: 501)
         appState.workoutLibrary.favoriteFilter = .favoritesOnly
         appState.workoutLibrary.sort = .distanceLongest
@@ -178,7 +174,7 @@ final class AppSessionControllerTests: XCTestCase {
     }
 
     func testApplySessionSnapshotRestoresFiltersAndAlwaysPausesReplay() {
-        let appState = AppState(storeActor: nil, importService: nil)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let workout = makeWorkout()
         appState.workouts = [workout]
         appState.selectWorkout(workout, persistSelection: false)
@@ -214,7 +210,7 @@ final class AppSessionControllerTests: XCTestCase {
     }
 
     func testApplySessionSnapshotPreservesRouteAwareProgressUntilAlignmentIsReady() async {
-        let appState = AppState(storeActor: nil, importService: nil)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let primary = makeAlignmentWorkout(name: "Primary", elapsedScale: 1)
         let comparison = makeAlignmentWorkout(name: "Comparison", elapsedScale: 1.2)
         appState.workouts = [primary, comparison]
@@ -230,7 +226,7 @@ final class AppSessionControllerTests: XCTestCase {
         ))
         // SwiftUI's restored comparison picker may immediately write the
         // already-selected peer while the alignment is still loading.
-        appState.setComparison(comparison)
+        appState.comparisonViewModel.setComparison(comparison)
 
         XCTAssertEqual(appState.workspaceMode, .comparison)
         XCTAssertEqual(appState.comparisonViewModel.alignmentMode, .routeAware)
@@ -250,7 +246,7 @@ final class AppSessionControllerTests: XCTestCase {
         XCTAssertEqual(appState.comparisonViewModel.routeAlignmentLoadState, .ready)
         XCTAssertEqual(appState.comparisonViewModel.clampedAlignedProgressMeters, 1_000)
 
-        appState.setComparison(comparison)
+        appState.comparisonViewModel.setComparison(comparison)
 
         XCTAssertEqual(appState.comparisonViewModel.routeAlignmentLoadState, .ready)
         XCTAssertEqual(appState.comparisonViewModel.clampedAlignedProgressMeters, 1_000)

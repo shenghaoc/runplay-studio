@@ -20,6 +20,8 @@ struct SidebarView: View {
     let smartCollections: [WorkoutSmartCollection]
     let libraryCount: Int
     let totalFavoriteCount: Int
+    /// Looks up a workout by id in the library that owns the workouts.
+    let workoutWithID: (UUID) -> RunWorkout?
     @Binding var selection: SidebarSelection?
     var onImport: () -> Void
     var onArchiveImport: (() -> Void)? = nil
@@ -246,7 +248,7 @@ struct SidebarView: View {
         .navigationSplitViewColumnWidth(min: 220, ideal: 248, max: 320)
         .onDeleteCommand {
             if case .workout(let id) = selection,
-               let workout = workouts.first(where: { $0.id == id }) {
+               let workout = workoutWithID(id) {
                 workoutToDelete = workout
             }
         }

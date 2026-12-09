@@ -62,8 +62,8 @@ final class AccessibilityAnnouncementTests: XCTestCase {
         appState.workouts = [primary, comparison]
         appState.selectedWorkout = primary
 
-        appState.setComparison(comparison)
-        appState.clearComparison()
+        appState.comparisonViewModel.setComparison(comparison)
+        appState.comparisonViewModel.clearComparison()
 
         XCTAssertEqual(recorder.messages, [
             "Entered comparison.",

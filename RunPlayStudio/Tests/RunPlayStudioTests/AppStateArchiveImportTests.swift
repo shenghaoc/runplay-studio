@@ -85,14 +85,14 @@ final class AppStateArchiveImportTests: XCTestCase {
             ),
             securityScoped: false
         )
-        appState.archiveSession = session
+        appState.imports.archiveSession = session
         return session
     }
 
     /// Wait for the sheet to reach a terminal phase, or to be dismissed.
     private func waitForTerminalPhase(_ appState: AppState) async {
         for _ in 0..<400 {
-            guard let session = appState.archiveSession else { return }
+            guard let session = appState.imports.archiveSession else { return }
             if session.phase == .report { return }
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
@@ -129,15 +129,15 @@ final class AppStateArchiveImportTests: XCTestCase {
         // That fixes the cancel at a point of the pass, after staging and before
         // the commit, instead of racing it.
         let cancelOnceStaged = session.$progress.sink { progress in
-            if progress.stagedCount >= 1 { appState.cancelArchiveImport() }
+            if progress.stagedCount >= 1 { appState.imports.cancelArchiveImport() }
         }
         defer { cancelOnceStaged.cancel() }
 
-        appState.confirmArchiveImport()
+        appState.imports.confirmArchiveImport()
         await waitForTerminalPhase(appState)
 
         // The sheet stays open on a report until the user dismisses it.
-        let open = try XCTUnwrap(appState.archiveSession, "a cancelled import must not close the sheet")
+        let open = try XCTUnwrap(appState.imports.archiveSession, "a cancelled import must not close the sheet")
         XCTAssertEqual(open.phase, .report)
         let report = try XCTUnwrap(open.report)
         XCTAssertTrue(report.wasCancelled)
@@ -157,8 +157,8 @@ final class AppStateArchiveImportTests: XCTestCase {
         XCTAssertTrue(appState.isModalPresentationActive, "the report is the open sheet")
         XCTAssertEqual(announcer.messages, ["Import cancelled."], "announced once, when the report appears")
 
-        appState.dismissArchiveSession()
-        XCTAssertNil(appState.archiveSession)
+        appState.imports.dismissArchiveSession()
+        XCTAssertNil(appState.imports.archiveSession)
         XCTAssertFalse(appState.isModalPresentationActive)
     }
 
@@ -169,11 +169,11 @@ final class AppStateArchiveImportTests: XCTestCase {
 
         // The task has not started when the cancel arrives, so the service
         // stops before it opens the archive.
-        appState.confirmArchiveImport()
-        appState.cancelArchiveImport()
+        appState.imports.confirmArchiveImport()
+        appState.imports.cancelArchiveImport()
         await waitForTerminalPhase(appState)
 
-        let open = try XCTUnwrap(appState.archiveSession, "a cancelled import must not close the sheet")
+        let open = try XCTUnwrap(appState.imports.archiveSession, "a cancelled import must not close the sheet")
         XCTAssertEqual(open.phase, .report)
         let report = try XCTUnwrap(open.report)
         XCTAssertTrue(report.wasCancelled)
@@ -194,10 +194,10 @@ final class AppStateArchiveImportTests: XCTestCase {
         let appState = makeAppState(announcer: RecordingAccessibilityAnnouncer())
         _ = try presentArchiveReview(on: appState)
 
-        appState.confirmArchiveImport()
+        appState.imports.confirmArchiveImport()
         await waitForTerminalPhase(appState)
 
-        let open = try XCTUnwrap(appState.archiveSession)
+        let open = try XCTUnwrap(appState.imports.archiveSession)
         XCTAssertEqual(open.phase, .report)
         let report = try XCTUnwrap(open.report)
         XCTAssertFalse(report.wasCancelled)

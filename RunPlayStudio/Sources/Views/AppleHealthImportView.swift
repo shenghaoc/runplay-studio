@@ -80,29 +80,16 @@ struct AppleHealthImportView: View {
 
     private var summaryBar: some View {
         HStack(spacing: AppDesign.Spacing.large) {
-            summaryChip(studioLocalized("Workouts"), "\(session.candidates.count)")
-            summaryChip(studioLocalized("Ready"), "\(session.readyCount)")
-            summaryChip(studioLocalized("Selected"), "\(session.selectedCount)")
-            summaryChip(studioLocalized("Flagged"), "\(session.flaggedCount)")
-            summaryChip(studioLocalized("With a route"), "\(session.candidates.count { $0.hasRoute })")
-            summaryChip(studioLocalized("With heart rate"), "\(session.candidates.count { !$0.heartRate.isEmpty })")
+            ImportSummaryChip(title: studioLocalized("Workouts"), value: "\(session.candidates.count)")
+            ImportSummaryChip(title: studioLocalized("Ready"), value: "\(session.readyCount)")
+            ImportSummaryChip(title: studioLocalized("Selected"), value: "\(session.selectedCount)")
+            ImportSummaryChip(title: studioLocalized("Flagged"), value: "\(session.flaggedCount)")
+            ImportSummaryChip(title: studioLocalized("With a route"), value: "\(session.candidates.count { $0.hasRoute })")
+            ImportSummaryChip(title: studioLocalized("With heart rate"), value: "\(session.candidates.count { !$0.heartRate.isEmpty })")
             Spacer()
         }
         .padding(.horizontal)
         .padding(.vertical, AppDesign.Spacing.medium)
-    }
-
-    private func summaryChip(_ title: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: AppDesign.Spacing.xxSmall) {
-            Text(title)
-                .font(AppDesign.Typography.compactLabel)
-                .foregroundStyle(.secondary)
-            Text(value)
-                .font(AppDesign.Typography.bodySemibold)
-                .monospacedDigit()
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(title): \(value)")
     }
 
     private var filterBar: some View {
@@ -340,11 +327,11 @@ struct AppleHealthImportView: View {
                     }
 
                     HStack(spacing: AppDesign.Spacing.large) {
-                        reportStat(studioLocalized("Imported"), report.importedCount)
-                        reportStat(studioLocalized("Without a route"), report.importedWithoutRouteCount)
-                        reportStat(studioLocalized("Already in your library"), report.alreadyInLibraryCount)
-                        reportStat(studioLocalized("Could not be read"), report.failedCount)
-                        reportStat(studioLocalized("Not saved"), report.discardedCount)
+                        ImportReportStat(title: studioLocalized("Imported"), value: report.importedCount)
+                        ImportReportStat(title: studioLocalized("Without a route"), value: report.importedWithoutRouteCount)
+                        ImportReportStat(title: studioLocalized("Already in your library"), value: report.alreadyInLibraryCount)
+                        ImportReportStat(title: studioLocalized("Could not be read"), value: report.failedCount)
+                        ImportReportStat(title: studioLocalized("Not saved"), value: report.discardedCount)
                     }
 
                     // The two counts that come from the export rather than from
@@ -418,22 +405,6 @@ struct AppleHealthImportView: View {
         case .nothingNew: return .secondary
         case .cancelled, .failed: return .orange
         }
-    }
-
-    private func reportStat(_ title: String, _ value: Int) -> some View {
-        VStack(alignment: .leading, spacing: AppDesign.Spacing.xxSmall) {
-            Text(title)
-                .font(AppDesign.Typography.compactLabel)
-                .foregroundStyle(.secondary)
-            Text("\(value)")
-                .font(AppDesign.Typography.bodySemibold)
-                .monospacedDigit()
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(10)
-        .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 8))
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(title): \(value)")
     }
 }
 

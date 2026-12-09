@@ -3,13 +3,13 @@ import RunPlayCore
 import RunPlayPlatform
 import SwiftUI
 
-// Batch import (Strava archive + multi-session FIT + Apple Health export) lives
-// here so AppState.swift stays focused on library/workspace state. Members used
-// by these flows are module-internal so the per-source extensions can share one
-// lifecycle: the Apple Health sheet installs its state in
-// `AppState+AppleHealthImport.swift` and reuses the helpers below.
+// Batch import (Strava archive + multi-session FIT + Apple Health export).
+// Members used by these flows are module-internal so the per-source
+// extensions can share one lifecycle: the Apple Health sheet installs its
+// state in `WorkoutImportModel+AppleHealth.swift` and reuses the helpers
+// below.
 
-extension AppState {
+extension WorkoutImportModel {
 
     // MARK: - Strava Archive Import
 
@@ -19,17 +19,17 @@ extension AppState {
     private func finishArchiveScan(_ result: WorkoutArchiveScanResult, archiveURL url: URL, securityScoped accessing: Bool) {
         guard !Task.isCancelled else {
             if accessing { url.stopAccessingSecurityScopedResource() }
-            operationState = .idle
+            host?.operationState = .idle
             return
         }
         if !result.isRecognizedStravaExport {
             if accessing { url.stopAccessingSecurityScopedResource() }
-            operationState = .idle
-            errorMessage = result.rejectionMessage
+            host?.operationState = .idle
+            let message = result.rejectionMessage
                 ?? studioLocalized("This ZIP does not appear to be a supported Strava bulk export.")
-            showingError = true
+            host?.presentError(message)
             announcementPolicy.handle(
-                .importFailed(message: errorMessage ?? studioLocalized("Unsupported archive."))
+                .importFailed(message: host?.errorMessage ?? studioLocalized("Unsupported archive."))
             )
             return
         }
@@ -38,33 +38,32 @@ extension AppState {
             scanResult: result,
             securityScoped: accessing
         )
-        operationState = .idle
+        host?.operationState = .idle
     }
 
     /// Begin scanning a user-selected Strava bulk-export ZIP.
     func beginArchiveImport(from url: URL) {
         // Mutual exclusion with multi-session FIT review / import and with the
         // Apple Health review (same as `importWorkout` guarding `archiveSession`).
-        guard operationState == .idle,
+        guard host?.operationState == .idle,
               archiveSession == nil,
               fitSessionImportSession == nil,
               appleHealthSession == nil
         else { return }
         guard let archiveService, storeActor != nil else {
-            errorMessage = studioLocalized("Archive import is unavailable in this session.")
-            showingError = true
+            host?.presentError(studioLocalized("Archive import is unavailable in this session."))
             return
         }
 
         let accessing = url.startAccessingSecurityScopedResource()
         let filename = url.lastPathComponent
-        operationState = .scanningArchive(filename: filename)
+        host?.operationState = .scanningArchive(filename: filename)
 
         archiveTask?.cancel()
         archiveTask = Task { [weak self] in
             guard let self else { return }
             do {
-                let existing = self.workouts
+                let existing = self.host?.workouts ?? []
                 let result = try await archiveService.scanArchive(
                     at: url,
                     existingWorkouts: existing
@@ -72,12 +71,11 @@ extension AppState {
                 self.finishArchiveScan(result, archiveURL: url, securityScoped: accessing)
             } catch is CancellationError {
                 if accessing { url.stopAccessingSecurityScopedResource() }
-                self.operationState = .idle
+                self.host?.operationState = .idle
             } catch {
                 if accessing { url.stopAccessingSecurityScopedResource() }
-                self.operationState = .idle
-                self.errorMessage = error.localizedDescription
-                self.showingError = true
+                self.host?.operationState = .idle
+                self.host?.presentError(error.localizedDescription)
                 self.announcementPolicy.handle(
                     .importFailed(message: error.localizedDescription)
                 )
@@ -93,7 +91,7 @@ extension AppState {
               session.phase == .reviewing,
               !session.selectedIDs.isEmpty else { return }
 
-        operationState = .importingArchive
+        host?.operationState = .importingArchive
         session.phase = .importing
         session.progress = WorkoutBatchImportProgress(
             phase: .importing,
@@ -105,9 +103,9 @@ extension AppState {
             candidates: session.scanResult.candidates
         )
         let archiveURL = session.archiveURL
-        let existing = workouts
+        let existing = host?.workouts ?? []
         let completedName = session.archiveName
-        let elevationCorrection = demImportCorrection
+        let elevationCorrection = self.elevationCorrection.demImportCorrection
         session.correctsElevation = elevationCorrection != nil
 
         archiveTask?.cancel()
@@ -181,25 +179,25 @@ extension AppState {
     /// Dismiss the archive sheet after a completed report.
     func dismissArchiveSession() {
         archiveSession = nil
-        operationState = .idle
+        host?.operationState = .idle
     }
 
     /// Open the most recently imported workout from the archive report.
     func viewMostRecentImportedRun() {
         guard let report = archiveSession?.report,
               let id = report.selectedWorkoutID,
-              let workout = workouts.first(where: { $0.id == id }) else {
+              let workout = host?.workout(id: id) else {
             dismissArchiveSession()
             return
         }
         dismissArchiveSession()
-        selectWorkout(workout, persistSelection: true)
+        host?.selectWorkout(workout, persistSelection: true)
     }
 
     /// Open personal heatmap after archive import.
     func openHeatmapAfterArchiveImport() {
         dismissArchiveSession()
-        showPersonalHeatmap()
+        host?.showPersonalHeatmap()
     }
 
 
@@ -217,8 +215,8 @@ extension AppState {
         guard let fitSessionService else { return false }
 
         let filename = url.lastPathComponent
-        operationState = .scanningFITFile(filename: filename)
-        let existing = workouts
+        host?.operationState = .scanningFITFile(filename: filename)
+        let existing = host?.workouts ?? []
 
         do {
             let result = try await fitSessionService.scanFITFile(
@@ -230,7 +228,7 @@ extension AppState {
             guard result.routing == .review else {
                 // Legacy sessionless files and ordinary one-session files keep
                 // the existing direct-import flow — no sheet.
-                operationState = .idle
+                host?.operationState = .idle
                 return false
             }
 
@@ -241,22 +239,21 @@ extension AppState {
                 scanResult: result,
                 securityScoped: accessing
             )
-            operationState = .idle
+            host?.operationState = .idle
             return true
         } catch is CancellationError {
-            operationState = .idle
+            host?.operationState = .idle
             announcementPolicy.handle(.importCancelled)
             return true
         } catch let error as FITSessionImportError {
-            operationState = .idle
-            errorMessage = error.localizedDescription
-            showingError = true
+            host?.operationState = .idle
+            host?.presentError(error.localizedDescription)
             announcementPolicy.handle(.importFailed(message: error.localizedDescription))
             return true
         } catch {
             // Parsing problems fall through so the single-file importer reports
             // them with its established wording.
-            operationState = .idle
+            host?.operationState = .idle
             return false
         }
     }
@@ -272,7 +269,7 @@ extension AppState {
             return
         }
 
-        operationState = .importingFITSessions
+        host?.operationState = .importingFITSessions
         session.phase = .importing
         session.progress = WorkoutBatchImportProgress(
             phase: .importing,
@@ -281,9 +278,9 @@ extension AppState {
 
         let selection = session.makeSelection()
         let fileURL = session.fileURL
-        let existing = workouts
+        let existing = host?.workouts ?? []
         let completedName = session.fileName
-        let elevationCorrection = demImportCorrection
+        let elevationCorrection = self.elevationCorrection.demImportCorrection
         session.correctsElevation = elevationCorrection != nil
 
         fitImportTask?.cancel()
@@ -363,26 +360,26 @@ extension AppState {
     /// Dismiss the FIT sheet after a completed report.
     func dismissFITSessionImport() {
         fitSessionImportSession = nil
-        operationState = .idle
+        host?.operationState = .idle
     }
 
     /// Open the newest imported session from the FIT report.
     func viewMostRecentFITImportedRun() {
         guard let report = fitSessionImportSession?.report,
               let id = report.selectedWorkoutID,
-              let workout = workouts.first(where: { $0.id == id })
+              let workout = host?.workout(id: id)
         else {
             dismissFITSessionImport()
             return
         }
         dismissFITSessionImport()
-        selectWorkout(workout, persistSelection: true)
+        host?.selectWorkout(workout, persistSelection: true)
     }
 
     /// Open All Runs after a FIT session import.
     func showAllRunsAfterFITImport() {
         dismissFITSessionImport()
-        showWorkoutLibrary(restoreManualQuery: true)
+        host?.showWorkoutLibrary(restoreManualQuery: true)
     }
 
     // MARK: - Shared batch-sheet lifecycle
@@ -417,7 +414,7 @@ extension AppState {
             break
         case .reviewing, nil:
             dismissSession()
-            operationState = .idle
+            host?.operationState = .idle
             announcementPolicy.handle(.importCancelled)
         }
     }
@@ -443,13 +440,13 @@ extension AppState {
         // changed, so it is reported as the import it was.
         if wasCancelled, importedCount == 0, !commitFailed {
             applyReport(nil)
-            operationState = .idle
+            host?.operationState = .idle
             announcementPolicy.handle(.importCancelled)
             return
         }
 
         if commitFailed {
-            operationState = .idle
+            host?.operationState = .idle
             let message = errorMessage ?? commitFailedFallback
             applyReport(message)
             announcementPolicy.handle(.importFailed(message: message))
@@ -457,14 +454,11 @@ extension AppState {
         }
 
         if importedCount > 0 {
-            await reloadLibraryAfterBatchCommit(
-                storeActor: storeActor,
-                onLoadFailure: onLoadFailure
-            )
+            await host?.reloadLibraryAfterBatchCommit(onLoadFailure: onLoadFailure)
         }
 
         applyReport(nil)
-        operationState = .idle
+        host?.operationState = .idle
         if importedCount > 0 {
             announcementPolicy.handle(.importCompleted(name: completedName))
         }
@@ -474,7 +468,7 @@ extension AppState {
     /// the service could return a report of its own, ends the same way: a
     /// cancelled report on the open sheet.
     func finishBatchSheetTaskCancellation(applyReport: () -> Void) {
-        operationState = .idle
+        host?.operationState = .idle
         applyReport()
         announcementPolicy.handle(.importCancelled)
     }
@@ -483,72 +477,8 @@ extension AppState {
         message: String,
         applyReport: () -> Void
     ) {
-        operationState = .idle
+        host?.operationState = .idle
         applyReport()
         announcementPolicy.handle(.importFailed(message: message))
-    }
-
-    /// Reload the authoritative post-commit library state.
-    ///
-    /// Shared by the archive and FIT batch flows so both surface exactly the
-    /// same library, selection, and heatmap behaviour after a commit.
-    private func reloadLibraryAfterBatchCommit(
-        storeActor: WorkoutLibraryStoreActor,
-        onLoadFailure: (String) -> Void
-    ) async {
-        switch await storeActor.loadLibrary() {
-        case .workouts(let loaded, let selectedID, let favoriteIDs, let organization, let warning):
-            analysisContextCache.removeAll()
-            workouts = loaded
-            favoriteWorkoutIDs = favoriteIDs
-            tags = organization.tags
-            smartCollections = organization.smartCollections
-            routeGroups = organization.routeGroups
-            routeGroupAssignments = organization.routeGroupAssignments
-            personalHeatmap.applyOrganization(organization)
-            libraryWorkoutIDs = Set(loaded.map(\.id))
-            hasPersistedLibrary = true
-            bumpPersonalRecordsLibraryRevision()
-            workoutLibrary.replaceLibrary(
-                workouts: loaded,
-                favoriteIDs: favoriteIDs,
-                organization: organization
-            )
-            let selected = selectedID.flatMap { id in loaded.first(where: { $0.id == id }) }
-                ?? loaded.first
-            selectWorkout(selected, persistSelection: false)
-            if workspaceMode == .personalHeatmap {
-                personalHeatmap.refresh(workouts: loaded)
-            }
-            if workspaceMode == .trends {
-                refreshTrends()
-            }
-            if workspaceMode == .personalRecords {
-                refreshPersonalRecords()
-                startPersonalRecordsBackfillIfNeeded()
-            }
-            if workspaceMode == .routeGroups {
-                refreshRouteGroups()
-            }
-            // Assign the whole committed batch asynchronously, exactly like
-            // the single-import path: durable first, grouped shortly after.
-            // The pass skips workouts that already carry records, so only
-            // the newly committed runs are matched.
-            startRouteGroupAssignment(for: Array(libraryWorkoutIDs))
-            requestSessionSave()
-            if !organization.unloadableWorkoutIDs.isEmpty,
-               let message = workoutStorageWarning(warning, organization: organization) {
-                onLoadFailure(message)
-            }
-        case .demos(let message, let organization, let manifestPresent):
-            // Unexpected after a successful commit; fall back without wiping
-            // user organisation.
-            tags = organization.tags
-            smartCollections = organization.smartCollections
-            hasPersistedLibrary = manifestPresent
-            if let warning = workoutStorageWarning(message, organization: organization) {
-                onLoadFailure(warning)
-            }
-        }
     }
 }

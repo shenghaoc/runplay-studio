@@ -1,5 +1,13 @@
 import Foundation
 
+/// Loads and saves the athlete profile: the two operations the app uses.
+public protocol AthleteProfileStoring: Sendable {
+    /// The saved profile, or the default profile when none can be read.
+    func loadOrDefault() -> AthleteProfile
+    /// Persist the profile.
+    func save(_ profile: AthleteProfile) throws
+}
+
 /// File-backed persistence for the local-only athlete profile.
 ///
 /// Layout on disk: `<library-root>/athlete-profile.json`, beside the library
@@ -10,7 +18,7 @@ import Foundation
 ///
 /// `@unchecked Sendable` for the same reason as `FileWorkoutLibraryStore`:
 /// `FileManager` is documented thread-safe but not `Sendable`.
-public struct FileAthleteProfileStore: @unchecked Sendable {
+public struct FileAthleteProfileStore: AthleteProfileStoring, @unchecked Sendable {
     public enum LoadOutcome: Equatable, Sendable {
         /// A profile file was present and decoded.
         case loaded(AthleteProfile)

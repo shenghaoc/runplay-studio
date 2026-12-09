@@ -18,7 +18,7 @@ struct ComparisonMapView: View {
     let primaryWorkout: RunWorkout
     let comparisonWorkout: RunWorkout
     let warnings: [ComparisonWarning]
-    @ObservedObject var appState: AppState
+    @ObservedObject var comparison: ComparisonViewModel
 
     @State private var displayMode: RouteMapDisplayMode = .twoD
     @State private var fitRequest = 0
@@ -27,26 +27,26 @@ struct ComparisonMapView: View {
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
 
     private var commonDistance: Double {
-        appState.comparisonCommonDistanceMeters
+        comparison.comparisonCommonDistanceMeters
     }
 
     private var isRouteAware: Bool {
-        appState.comparisonViewModel.isRouteAwareReady
+        comparison.isRouteAwareReady
     }
 
     private var alignedMetrics: ComparisonAlignedMetrics {
-        appState.comparisonAlignedMetrics
+        comparison.comparisonAlignedMetrics
     }
 
     private var comparisonSummary: ComparisonAccessibilitySummary {
         if isRouteAware {
-            let snapshot = appState.comparisonViewModel.routeAlignmentSnapshot
+            let snapshot = comparison.routeAlignmentSnapshot
             let metrics = alignedMetrics
             return ComparisonAccessibilitySummary(
                 primaryName: primaryWorkout.displayName,
                 comparisonName: comparisonWorkout.displayName,
                 commonDistanceMeters: commonDistance,
-                selectedDistanceMeters: appState.clampedComparisonDistanceMeters,
+                selectedDistanceMeters: comparison.clampedComparisonDistanceMeters,
                 primaryTimeLabel: metrics.primaryElapsedFormatted,
                 comparisonTimeLabel: metrics.comparisonElapsedFormatted,
                 deltaLabel: metrics.elapsedDeltaFormatted,
@@ -56,18 +56,18 @@ struct ComparisonMapView: View {
                 matchedDistanceMeters: snapshot?.totalAlignedDistanceMeters,
                 primaryCoverageFraction: snapshot?.diagnostics.primaryCoverageFraction,
                 comparisonCoverageFraction: snapshot?.diagnostics.comparisonCoverageFraction,
-                alignedProgressMeters: appState.comparisonViewModel.clampedAlignedProgressMeters,
+                alignedProgressMeters: comparison.clampedAlignedProgressMeters,
                 mappedPrimaryDistanceMeters: metrics.primaryDistanceMeters,
                 mappedComparisonDistanceMeters: metrics.comparisonDistanceMeters,
                 spatialSeparationMeters: metrics.spatialSeparationMeters
             )
         }
-        let metrics = appState.comparisonDistanceMetrics
+        let metrics = comparison.comparisonDistanceMetrics
         return ComparisonAccessibilitySummary(
             primaryName: primaryWorkout.displayName,
             comparisonName: comparisonWorkout.displayName,
             commonDistanceMeters: commonDistance,
-            selectedDistanceMeters: appState.clampedComparisonDistanceMeters,
+            selectedDistanceMeters: comparison.clampedComparisonDistanceMeters,
             primaryTimeLabel: metrics.primaryElapsedFormatted,
             comparisonTimeLabel: metrics.comparisonElapsedFormatted,
             deltaLabel: metrics.elapsedTimeDeltaFormatted,
@@ -125,7 +125,7 @@ struct ComparisonMapView: View {
                 }
             }
         } else {
-            let distance = appState.clampedComparisonDistanceMeters
+            let distance = comparison.clampedComparisonDistanceMeters
             if distance > 0 {
                 if let marker = RouteMapContent.marker(
                     points: primaryWorkout.routePoints,
@@ -202,7 +202,7 @@ struct ComparisonMapView: View {
             canTogglePresentation: { true }
         ))
         .onAppear {
-            appState.clampComparisonDistance()
+            comparison.clampComparisonDistance()
         }
     }
 
@@ -283,7 +283,7 @@ struct ComparisonMapView: View {
                     .font(AppDesign.Typography.compactLabel)
                     .foregroundStyle(.tertiary)
                 Spacer()
-                Text(appState.comparisonDistanceMetrics.selectedDistanceFormatted)
+                Text(comparison.comparisonDistanceMetrics.selectedDistanceFormatted)
                     .font(AppDesign.Typography.compactMetric.monospacedDigit())
                 if commonDistance > 0 {
                     Text(verbatim: "/ \(DisplayFormatter.formatDistanceKm(commonDistance))")
@@ -294,7 +294,7 @@ struct ComparisonMapView: View {
 
             HStack(spacing: AppDesign.Spacing.small) {
                 Button {
-                    appState.selectedComparisonDistanceMeters = 0
+                    comparison.selectedComparisonDistanceMeters = 0
                 } label: {
                     Image(systemName: "backward.end.fill")
                         .font(.body)
@@ -307,17 +307,17 @@ struct ComparisonMapView: View {
                 .disabled(commonDistance <= 0)
 
                 Slider(
-                    value: $appState.selectedComparisonDistanceMeters,
+                    value: $comparison.selectedComparisonDistanceMeters,
                     in: 0...max(commonDistance, 1),
                     step: max(commonDistance / 500, 1)
                 )
                 .tint(AppDesign.comparisonOrange)
                 .accessibilityLabel("Distance along route")
-                .accessibilityValue(DisplayFormatter.formatDistanceKm(appState.clampedComparisonDistanceMeters))
+                .accessibilityValue(DisplayFormatter.formatDistanceKm(comparison.clampedComparisonDistanceMeters))
                 .disabled(commonDistance <= 0)
 
                 Button {
-                    appState.selectedComparisonDistanceMeters = commonDistance
+                    comparison.selectedComparisonDistanceMeters = commonDistance
                 } label: {
                     Image(systemName: "forward.end.fill")
                         .font(.body)
@@ -339,8 +339,8 @@ struct ComparisonMapView: View {
     }
 
     private var matchedRouteSliderBar: some View {
-        let total = appState.comparisonViewModel.totalAlignedDistanceMeters
-        let progress = appState.comparisonViewModel.clampedAlignedProgressMeters
+        let total = comparison.totalAlignedDistanceMeters
+        let progress = comparison.clampedAlignedProgressMeters
         let metrics = alignedMetrics
         let primaryDistance = DisplayFormatter.formatDistanceKm(metrics.primaryDistanceMeters)
         let comparisonDistance = DisplayFormatter.formatDistanceKm(metrics.comparisonDistanceMeters)
@@ -366,7 +366,7 @@ struct ComparisonMapView: View {
 
             HStack(spacing: AppDesign.Spacing.small) {
                 Button {
-                    appState.comparisonViewModel.selectedAlignedProgressMeters = 0
+                    comparison.selectedAlignedProgressMeters = 0
                 } label: {
                     Image(systemName: "backward.end.fill")
                         .font(.body)
@@ -380,8 +380,8 @@ struct ComparisonMapView: View {
 
                 Slider(
                     value: Binding(
-                        get: { appState.comparisonViewModel.clampedAlignedProgressMeters },
-                        set: { appState.comparisonViewModel.setAlignedProgressFromUser($0) }
+                        get: { comparison.clampedAlignedProgressMeters },
+                        set: { comparison.setAlignedProgressFromUser($0) }
                     ),
                     in: 0...max(total, 1),
                     step: max(total / 500, 1)
@@ -392,7 +392,7 @@ struct ComparisonMapView: View {
                 .disabled(total <= 0)
 
                 Button {
-                    appState.comparisonViewModel.selectedAlignedProgressMeters = total
+                    comparison.selectedAlignedProgressMeters = total
                 } label: {
                     Image(systemName: "forward.end.fill")
                         .font(.body)
@@ -413,7 +413,7 @@ struct ComparisonMapView: View {
     }
 
     private var comparisonDistanceMetricsRow: some View {
-        let metrics = appState.comparisonDistanceMetrics
+        let metrics = comparison.comparisonDistanceMetrics
         return Grid(horizontalSpacing: AppDesign.Spacing.large, verticalSpacing: AppDesign.Spacing.xSmall) {
             GridRow {
                 Text("")

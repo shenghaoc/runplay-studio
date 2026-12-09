@@ -279,7 +279,7 @@ final class TrendsViewModel: ObservableObject {
         queryService: any WorkoutLibraryQuerying = WorkoutLibraryQueryService(),
         calendar: Calendar = .current,
         timeZone: TimeZone = .current,
-        announcementPolicy: AccessibilityAnnouncementPolicy = AccessibilityAnnouncementPolicy()
+        announcementPolicy: AccessibilityAnnouncementPolicy
     ) {
         self.queryService = queryService
         self.calendar = calendar
@@ -298,6 +298,20 @@ final class TrendsViewModel: ObservableObject {
 
     func markOpened() {
         hasBeenOpened = true
+    }
+
+    /// The durable selections persisted in the application session.
+    func sessionState() -> AppSessionTrendsState {
+        var collectionID: UUID?
+        if case .smartCollection(let id) = scope {
+            collectionID = id
+        }
+        return AppSessionTrendsState(
+            periodRaw: period.rawValue,
+            rangeRaw: range.rawValue,
+            scopeKindRaw: scope.sessionKindRawValue,
+            scopeSmartCollectionID: collectionID
+        )
     }
 
     /// Apply durable selections without rebuilding. The visible Trends

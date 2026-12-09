@@ -391,9 +391,6 @@ struct ExportMetricTile: View {
     }
 }
 
-/// Back-compat alias used by older tests/code that referenced MetricTile.
-typealias MetricTile = ExportMetricTile
-
 /// Every fixed label on the summary card, resolved once in the card's
 /// language. `nil` follows the app; a pinned locale renders the same card in
 /// the app and in tests.

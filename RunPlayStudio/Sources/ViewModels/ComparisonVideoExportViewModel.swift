@@ -157,7 +157,7 @@ final class ComparisonVideoExportViewModel: Identifiable {
         alignmentSeed: ComparisonVideoAlignmentSeed? = nil,
         exporter: (any ComparisonVideoExportClient)? = nil,
         alignmentResolver: ComparisonVideoAlignmentResolver = ComparisonVideoAlignmentResolver(),
-        announcementPolicy: AccessibilityAnnouncementPolicy = AccessibilityAnnouncementPolicy(),
+        announcementPolicy: AccessibilityAnnouncementPolicy,
         policy: WorkoutVideoExportPolicy = .production,
         posterPolicy: WorkoutVideoExportPolicy = .poster
     ) {

@@ -83,7 +83,6 @@ final class WorkoutLibraryViewModel: ObservableObject {
 
     /// Multi-select table selection (Command/Shift-click).
     @Published var tableSelection: Set<UUID> = []
-    @Published var editorError: String?
 
     private var documents: [UUID: WorkoutLibrarySearchDocument] = [:]
     private var entryByID: [UUID: WorkoutLibraryEntry] = [:]
@@ -104,7 +103,7 @@ final class WorkoutLibraryViewModel: ObservableObject {
     init(
         queryService: any WorkoutLibraryQuerying = WorkoutLibraryQueryService(),
         calendar: Calendar = .current,
-        announcementPolicy: AccessibilityAnnouncementPolicy = AccessibilityAnnouncementPolicy()
+        announcementPolicy: AccessibilityAnnouncementPolicy
     ) {
         self.queryService = queryService
         self.calendar = calendar
@@ -545,6 +544,22 @@ final class WorkoutLibraryViewModel: ObservableObject {
             ),
             sort: manualQuerySnapshot.sort
         )
+    }
+
+    /// The All Runs query and active smart collection persisted in the
+    /// application session, with each query bounded.
+    func sessionState() -> AppSessionLibraryState {
+        var state = AppSessionLibraryState(
+            manualQuery: AppSessionPolicy.boundedQuery(sessionManualQuery())
+        )
+        if case .smartCollection(let id, let modified) = queryContext {
+            state.activeSmartCollectionID = id
+            state.activeSmartCollectionModified = modified
+            state.modifiedWorkingQuery = modified
+                ? AppSessionPolicy.boundedQuery(currentSavedQuery())
+                : nil
+        }
+        return state
     }
 
     /// Apply session-only All Runs and smart-collection state after the

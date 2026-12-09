@@ -620,22 +620,20 @@ enum CommandRegistry {
         }
     }
 
-    /// Known intentional non-conflicts with standard macOS commands.
-    ///
-    /// - Command-N/O/S/W/Q remain system/document defaults (unused here).
-    /// - Command-Comma remains system Settings (unused).
-    /// - Command-Plus/Minus are not bound (MapKit zoom owns zoom steppers).
-    /// - Bare Left/Right arrows are not global; they remain local to tables,
-    ///   lists, sliders, and focused replay step controls.
-    /// - Space play/pause is a menu command; the system suppresses it while
-    ///   text fields and text editors own first responder.
-    /// - Escape is not a global command; sheets use cancelAction and All Runs
-    ///   clears search only when the search field owns focus and is nonempty.
-    /// - Delete is not a global command; All Runs delete requires a single
-    ///   eligible selected persisted workout in the table context.
-    static let reservedSystemShortcuts: [String] = [
-        "⌘N", "⌘O", "⌘S", "⌘W", "⌘Q", "⌘,", "⌘+", "⌘-", "Esc", "Delete"
-    ]
+    // Reserved system shortcuts: intentional non-conflicts with standard
+    // macOS commands. No command in the registry binds these.
+    //
+    // - Command-N/O/S/W/Q remain system/document defaults (unused here).
+    // - Command-Comma remains system Settings (unused).
+    // - Command-Plus/Minus are not bound (MapKit zoom owns zoom steppers).
+    // - Bare Left/Right arrows are not global; they remain local to tables,
+    //   lists, sliders, and focused replay step controls.
+    // - Space play/pause is a menu command; the system suppresses it while
+    //   text fields and text editors own first responder.
+    // - Escape is not a global command; sheets use cancelAction and All Runs
+    //   clears search only when the search field owns focus and is nonempty.
+    // - Delete is not a global command; All Runs delete requires a single
+    //   eligible selected persisted workout in the table context.
 
     private static func shortcutKey(_ command: CommandDefinition) -> String {
         "\(command.modifiers.rawValue)|\(command.keyEquivalent.uppercased())"

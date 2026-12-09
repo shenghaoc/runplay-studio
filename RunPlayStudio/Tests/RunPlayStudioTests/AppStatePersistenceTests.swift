@@ -36,7 +36,7 @@ final class AppStatePersistenceTests: XCTestCase {
     ) -> AppState {
         let storeActor = store.map { WorkoutLibraryStoreActor(store: $0) }
         let importService = WorkoutImportService()
-        let state = AppState(storeActor: storeActor, importService: importService)
+        let state = AppState(storeActor: storeActor, importService: importService, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         if loadSampleWorkout {
             // For tests that need synchronous startup, call start() and wait.
             // But many tests set up state directly, so we handle that below.
@@ -130,10 +130,10 @@ final class AppStatePersistenceTests: XCTestCase {
 
         let appState = makeAppState(store: store)
         await appState.start()
-        appState.showSmartCollection(id: collection.id)
+        appState.navigation.showSmartCollection(id: collection.id)
         XCTAssertFalse(appState.workoutLibrary.isCollectionModified)
 
-        let deleted = await appState.deleteTag(id: tag.id)
+        let deleted = await appState.libraryOrganization.deleteTag(id: tag.id)
         XCTAssertTrue(deleted)
         XCTAssertFalse(appState.workoutLibrary.isCollectionModified)
         XCTAssertEqual(appState.workoutLibrary.tagFilter, .anyTags)
@@ -181,7 +181,7 @@ final class AppStatePersistenceTests: XCTestCase {
         let appState = makeAppState(store: store, loadSampleWorkout: false)
         let url = try writeImportFile(for: makeWorkout(name: "Imported Run"))
 
-        await appState.importWorkout(from: url)
+        await appState.imports.importWorkout(from: url)
 
         let importedID = try XCTUnwrap(appState.selectedWorkout?.id)
         XCTAssertEqual(appState.workouts.count, 1)
@@ -203,10 +203,10 @@ final class AppStatePersistenceTests: XCTestCase {
         let store = ManifestSaveFailingStore(workout: seed)
         let storeActor = WorkoutLibraryStoreActor(store: store)
         let importService = WorkoutImportService()
-        let appState = AppState(storeActor: storeActor, importService: importService)
+        let appState = AppState(storeActor: storeActor, importService: importService, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let url = try writeImportFile(for: makeWorkout(name: "Cannot Persist"))
 
-        await appState.importWorkout(from: url)
+        await appState.imports.importWorkout(from: url)
 
         XCTAssertTrue(appState.workouts.isEmpty)
         XCTAssertNil(appState.selectedWorkout)
@@ -249,7 +249,7 @@ final class AppStatePersistenceTests: XCTestCase {
         let workout = makeWorkout(name: "Cannot Delete")
         let store = ManifestSaveFailingStore(workout: workout)
         let storeActor = WorkoutLibraryStoreActor(store: store)
-        let appState = AppState(storeActor: storeActor, importService: nil)
+        let appState = AppState(storeActor: storeActor, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         appState.workouts = [workout]
         appState.selectedWorkout = workout
 
@@ -278,7 +278,7 @@ final class AppStatePersistenceTests: XCTestCase {
         let workout = makeWorkout(name: "Orphaned")
         let store = WorkoutDeleteFailingStore(workout: workout)
         let storeActor = WorkoutLibraryStoreActor(store: store)
-        let appState = AppState(storeActor: storeActor, importService: nil)
+        let appState = AppState(storeActor: storeActor, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         appState.workouts = [workout]
         appState.selectedWorkout = workout
 
@@ -304,13 +304,13 @@ final class AppStatePersistenceTests: XCTestCase {
 
         let appState = makeAppState(store: store)
         await appState.start()
-        appState.setComparison(comparison)
+        appState.comparisonViewModel.setComparison(comparison)
         XCTAssertTrue(appState.isComparing)
 
         await appState.deleteWorkout(comparison)
 
         XCTAssertFalse(appState.isComparing)
-        XCTAssertNil(appState.comparisonWorkout)
+        XCTAssertNil(appState.comparisonViewModel.comparisonWorkout)
     }
 
     // MARK: - Restored Selection Loads ReplayController
@@ -366,7 +366,7 @@ final class AppStatePersistenceTests: XCTestCase {
         let workout = makeWorkout(name: "Selection")
         let store = ManifestSaveFailingStore(workout: workout)
         let storeActor = WorkoutLibraryStoreActor(store: store)
-        let appState = AppState(storeActor: storeActor, importService: nil)
+        let appState = AppState(storeActor: storeActor, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         appState.workouts = [workout]
 
         appState.selectWorkout(workout)
@@ -467,14 +467,14 @@ final class AppStatePersistenceTests: XCTestCase {
     // MARK: - No Store (Legacy Test Behavior)
 
     func testNoStoreLoadsDemos() async {
-        let appState = AppState(storeActor: nil, importService: nil)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         await appState.start()
         // With nil store, should load demos via loadSampleWorkouts.
         XCTAssertGreaterThanOrEqual(appState.workouts.count, 1)
     }
 
     func testNoStoreNoStartIsEmpty() {
-        let appState = AppState(storeActor: nil, importService: nil)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         // Without calling start(), state is empty.
         XCTAssertTrue(appState.workouts.isEmpty)
         XCTAssertNil(appState.selectedWorkout)

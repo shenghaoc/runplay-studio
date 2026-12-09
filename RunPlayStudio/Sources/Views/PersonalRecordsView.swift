@@ -10,6 +10,7 @@ import RunPlayCore
 struct PersonalRecordsView: View {
     @ObservedObject var appState: AppState
     @ObservedObject var viewModel: PersonalRecordsViewModel
+    @ObservedObject var organization: LibraryOrganizationModel
 
     @State private var selectedCategory: PersonalRecordCategory?
 
@@ -21,10 +22,10 @@ struct PersonalRecordsView: View {
             content
         }
         .background(Color(nsColor: .controlBackgroundColor))
-        .onAppear { appState.refreshPersonalRecords() }
+        .onAppear { viewModel.refreshPersonalRecords() }
         .onChange(of: appState.workouts.count) {
-            appState.refreshPersonalRecords()
-            appState.startPersonalRecordsBackfillIfNeeded()
+            viewModel.refreshPersonalRecords()
+            viewModel.startPersonalRecordsBackfillIfNeeded()
         }
     }
 
@@ -71,7 +72,7 @@ struct PersonalRecordsView: View {
         Picker("Scope", selection: scopeBinding) {
             Text("All Workouts").tag(WorkoutTrendsScope.entireLibrary)
             Text("Current All Runs Filter").tag(WorkoutTrendsScope.currentLibraryFilter)
-            ForEach(appState.smartCollections) { collection in
+            ForEach(organization.smartCollections) { collection in
                 Text(collection.name).tag(WorkoutTrendsScope.smartCollection(collection.id))
             }
         }
@@ -86,11 +87,11 @@ struct PersonalRecordsView: View {
             get: { viewModel.scope },
             set: { newValue in
                 if case .smartCollection(let id) = newValue,
-                   !appState.smartCollections.contains(where: { $0.id == id }) {
+                   !organization.smartCollections.contains(where: { $0.id == id }) {
                     return
                 }
                 viewModel.scope = newValue
-                appState.refreshPersonalRecords()
+                viewModel.refreshPersonalRecords()
             }
         )
     }
@@ -118,7 +119,7 @@ struct PersonalRecordsView: View {
                 }
                 Spacer()
                 Button("Cancel") {
-                    appState.cancelPersonalRecordsBackfill()
+                    viewModel.cancelPersonalRecordsBackfill()
                 }
                 .accessibilityHint("Keeps every completed run; the pass resumes next time you open Records")
             }
@@ -247,7 +248,7 @@ struct PersonalRecordsView: View {
                         .font(AppDesign.Typography.sectionHeadline)
                     if let best = row.best {
                         Button {
-                            appState.openPersonalRecord(best)
+                            appState.navigation.openPersonalRecord(best)
                         } label: {
                             Label("View Workout", systemImage: "map")
                         }
@@ -263,7 +264,7 @@ struct PersonalRecordsView: View {
                     // Newest first: the standing record leads the list.
                     ForEach(row.history.reversed()) { effort in
                         Button {
-                            appState.openPersonalRecord(effort)
+                            appState.navigation.openPersonalRecord(effort)
                         } label: {
                             HStack(spacing: AppDesign.Spacing.large) {
                                 Text(Self.dateText(effort.date))

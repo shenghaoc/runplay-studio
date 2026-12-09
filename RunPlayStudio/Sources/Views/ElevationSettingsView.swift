@@ -7,7 +7,9 @@ import RunPlayCore
 /// the existing library. Keyboard-navigable; every status is text, never
 /// colour alone.
 struct ElevationSettingsView: View {
+    /// Observed for the library the uncorrected-run count reads.
     @ObservedObject var appState: AppState
+    @ObservedObject var elevation: ElevationCorrectionModel
     @State private var folderMessage: String?
 
     var body: some View {
@@ -25,9 +27,9 @@ struct ElevationSettingsView: View {
 
     private var folderSection: some View {
         Section {
-            if let folder = appState.demTileSettings.folder {
+            if let folder = elevation.demTileSettings.folder {
                 LabeledContent("Folder", value: folder.displayName)
-                if case .unavailable(let message) = appState.demFolderStatus {
+                if case .unavailable(let message) = elevation.demFolderStatus {
                     Text(message)
                         .font(AppDesign.Typography.compactLabel)
                         .foregroundStyle(.orange)
@@ -37,7 +39,7 @@ struct ElevationSettingsView: View {
                         Text("\(zoom)").tag(zoom)
                     }
                 }
-                .disabled(appState.demFolderStatus != .ready || passIsRunning)
+                .disabled(elevation.demFolderStatus != .ready || passIsRunning)
                 .help("Higher zooms hold finer detail but need more tiles per run")
                 LabeledContent("Tile size", value: studioLocalized("\(folder.tileSize) pixels"))
             } else {
@@ -46,14 +48,14 @@ struct ElevationSettingsView: View {
                     .foregroundStyle(.secondary)
             }
             HStack {
-                Button(appState.demTileSettings.folder == nil ? "Choose Folder…" : "Choose Another Folder…") {
+                Button(elevation.demTileSettings.folder == nil ? "Choose Folder…" : "Choose Another Folder…") {
                     chooseFolder()
                 }
                 .disabled(passIsRunning)
-                if appState.demTileSettings.folder != nil {
+                if elevation.demTileSettings.folder != nil {
                     Button("Stop Using Folder") {
                         folderMessage = nil
-                        appState.forgetDEMTileFolder()
+                        elevation.forgetDEMTileFolder()
                     }
                     .disabled(passIsRunning)
                 }
@@ -72,8 +74,8 @@ struct ElevationSettingsView: View {
 
     private func zoomBinding(for folder: DEMTileFolder) -> Binding<Int> {
         Binding(
-            get: { appState.demTileSettings.folder?.zoom ?? folder.zoom },
-            set: { folderMessage = appState.setDEMTileZoom($0) }
+            get: { elevation.demTileSettings.folder?.zoom ?? folder.zoom },
+            set: { folderMessage = elevation.setDEMTileZoom($0) }
         )
     }
 
@@ -85,7 +87,7 @@ struct ElevationSettingsView: View {
         panel.message = studioLocalized("Choose a folder of Terrarium PNG elevation tiles (z/x/y.png)")
         panel.prompt = studioLocalized("Use Folder")
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        folderMessage = appState.chooseDEMTileFolder(at: url)
+        folderMessage = elevation.chooseDEMTileFolder(at: url)
     }
 
     // MARK: - New imports
@@ -93,10 +95,10 @@ struct ElevationSettingsView: View {
     private var importSection: some View {
         Section {
             Toggle("Correct new imports", isOn: Binding(
-                get: { appState.demTileSettings.correctsNewImports },
-                set: { appState.setDEMCorrectsNewImports($0) }
+                get: { elevation.demTileSettings.correctsNewImports },
+                set: { elevation.setDEMCorrectsNewImports($0) }
             ))
-            .disabled(appState.demTileSettings.folder == nil)
+            .disabled(elevation.demTileSettings.folder == nil)
         } header: {
             Text("Imports")
         } footer: {
@@ -107,22 +109,22 @@ struct ElevationSettingsView: View {
     // MARK: - Library
 
     private var passIsRunning: Bool {
-        if case .running = appState.demCorrectionPassState { return true }
+        if case .running = elevation.demCorrectionPassState { return true }
         return false
     }
 
     private var librarySection: some View {
         Section {
-            switch appState.demCorrectionPassState {
+            switch elevation.demCorrectionPassState {
             case .idle, .finished:
-                let uncorrected = appState.demUncorrectedCount
+                let uncorrected = elevation.demUncorrectedCount
                 Button(uncorrected > 0
                     ? "Correct Elevation of \(uncorrected) Runs"
                     : "Correct Library Elevation") {
-                    appState.correctLibraryElevation()
+                    elevation.correctLibraryElevation()
                 }
-                .disabled(appState.demFolderStatus != .ready || !appState.hasPersistedLibrary)
-                if case .finished(let summary) = appState.demCorrectionPassState {
+                .disabled(elevation.demFolderStatus != .ready || !appState.hasPersistedLibrary)
+                if case .finished(let summary) = elevation.demCorrectionPassState {
                     Text(summary)
                         .font(AppDesign.Typography.compactLabel)
                         .foregroundStyle(.secondary)
@@ -137,7 +139,7 @@ struct ElevationSettingsView: View {
                             .foregroundStyle(.secondary)
                     }
                     Button("Cancel") {
-                        appState.cancelDEMCorrectionPass()
+                        elevation.cancelDEMCorrectionPass()
                     }
                 }
             }

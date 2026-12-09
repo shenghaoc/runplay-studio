@@ -23,11 +23,6 @@ enum PersonalRecordsBackfillState: Equatable {
     case idle
     case running(completedCount: Int, totalCount: Int, currentWorkoutName: String)
     case failed(String)
-
-    var isRunning: Bool {
-        if case .running = self { return true }
-        return false
-    }
 }
 
 /// Inputs captured per refresh: the whole library plus the lightweight query
@@ -99,18 +94,41 @@ final class PersonalRecordsViewModel: ObservableObject {
     /// Injectable clock for relative date filters in scope resolution (tests).
     var nowProvider: () -> Date = { Date() }
 
+    weak var host: (any PersonalRecordsHost)?
+    private let backfillStore: (any PersonalRecordsBackfilling)?
+    /// Handle for the active one-off records backfill.
+    private var personalRecordsBackfillTask: Task<Void, Never>?
+    /// Whether Records has been opened with a user-selected scope this
+    /// process. See `TrendsViewModel.hasBeenOpened` for the preselect rule.
+    private var hasBeenOpened = false
+
     init(
         queryService: any WorkoutLibraryQuerying = WorkoutLibraryQueryService(),
         calendar: Calendar = .current,
-        announcementPolicy: AccessibilityAnnouncementPolicy = AccessibilityAnnouncementPolicy()
+        backfillStore: (any PersonalRecordsBackfilling)? = nil,
+        announcementPolicy: AccessibilityAnnouncementPolicy
     ) {
         self.queryService = queryService
         self.calendar = calendar
+        self.backfillStore = backfillStore
         self.announcementPolicy = announcementPolicy
     }
 
     deinit {
         computeTask?.cancel()
+        personalRecordsBackfillTask?.cancel()
+    }
+
+    /// The durable scope selection persisted in the application session.
+    func sessionState() -> AppSessionPersonalRecordsState {
+        var collectionID: UUID?
+        if case .smartCollection(let id) = scope {
+            collectionID = id
+        }
+        return AppSessionPersonalRecordsState(
+            scopeKindRaw: scope.sessionKindRawValue,
+            scopeSmartCollectionID: collectionID
+        )
     }
 
     /// Apply durable scope selection without rebuilding. The visible Records
@@ -123,9 +141,8 @@ final class PersonalRecordsViewModel: ObservableObject {
         )
     }
 
-    /// Cancel in-flight work when leaving the Records workspace. The library
-    /// backfill is owned by `AppState`, not this view model, so leaving the
-    /// workspace does not cancel a resumable backfill.
+    /// Cancel in-flight work when leaving the Records workspace. Leaving the
+    /// workspace does not cancel a resumable library backfill.
     func cancel() {
         computeTask?.cancel()
         computeTask = nil
@@ -148,7 +165,7 @@ final class PersonalRecordsViewModel: ObservableObject {
         }
     }
 
-    // MARK: - Backfill progress (driven by AppState)
+    // MARK: - Backfill progress
 
     func backfillStarted(totalCount: Int) {
         backfillState = .running(
@@ -378,5 +395,189 @@ final class PersonalRecordsViewModel: ObservableObject {
             digest += ";"
         }
         return digest
+    }
+}
+
+/// What the Personal Records workspace needs from the application state.
+@MainActor
+protocol PersonalRecordsHost: AnyObject {
+    var workouts: [RunWorkout] { get }
+    var hasPersistedLibrary: Bool { get }
+    var isPersonalRecordsWorkspaceActive: Bool { get }
+    /// The smart collection All Runs shows, if any.
+    var activeLibrarySmartCollectionID: UUID? { get }
+    func personalRecordsRefreshInputs() -> PersonalRecordsRefreshInputs
+    /// Replace one in-memory workout without rebuilding the library index.
+    func replaceInMemoryWorkout(_ workout: RunWorkout)
+    func bumpPersonalRecordsLibraryRevision()
+    func requestSessionSave(replay: Bool)
+}
+
+// MARK: - Workspace opening, refresh and library backfill
+
+extension PersonalRecordsViewModel {
+    /// Called when the Records workspace opens.
+    ///
+    /// When All Runs currently shows a smart collection and Records is still
+    /// on the entire-library default, the scope preselects that collection so
+    /// records respect the active filter (same first-open rule as Trends).
+    func prepareForOpen() {
+        if !hasBeenOpened,
+           case .entireLibrary = scope,
+           let id = host?.activeLibrarySmartCollectionID {
+            scope = .smartCollection(id)
+        }
+        hasBeenOpened = true
+    }
+
+    /// Gather current library/query state and re-aggregate Personal Records.
+    func refreshPersonalRecords() {
+        guard let host else { return }
+        refresh(inputs: host.personalRecordsRefreshInputs())
+    }
+
+    /// Start the one-off library backfill for snapshots that predate record
+    /// computation. Auto-starts the first time the Records workspace opens
+    /// with pending work; never runs during library load. Each computed
+    /// snapshot is applied in memory as it arrives so no work is lost, and
+    /// the table re-aggregates once when the pass ends; cancellation keeps
+    /// every completed snapshot and the pass resumes on the next open.
+    func startPersonalRecordsBackfillIfNeeded() {
+        guard personalRecordsBackfillTask == nil,
+              let backfillStore,
+              let host,
+              host.hasPersistedLibrary,
+              host.workouts.contains(where: { $0.personalRecords == nil }) else {
+            return
+        }
+        // The pass walks the whole manifest, skipping snapshots that already
+        // carry records, and reports progress against that total. Seeding the
+        // banner with the pending count instead would make the first real
+        // update jump to a different denominator.
+        backfillStarted(totalCount: host.workouts.count)
+        let applyUpdate: @Sendable (
+            WorkoutLibraryStoreActor.PersonalRecordsBackfillUpdate
+        ) -> Void = { [weak self] update in
+            guard let self else { return }
+            Task { @MainActor in
+                self.applyPersonalRecordsBackfillUpdate(update)
+            }
+        }
+        personalRecordsBackfillTask = Task { [weak self] in
+            let result = await backfillStore.backfillPersonalRecords(
+                policy: .runningDefault,
+                progress: applyUpdate
+            )
+            self?.finishPersonalRecordsBackfill(result)
+        }
+    }
+
+    private func applyPersonalRecordsBackfillUpdate(
+        _ update: WorkoutLibraryStoreActor.PersonalRecordsBackfillUpdate
+    ) {
+        guard let host,
+              host.isPersonalRecordsWorkspaceActive || personalRecordsBackfillTask != nil else {
+            return
+        }
+        backfillProgress(
+            completedCount: update.completedCount,
+            totalCount: update.totalCount,
+            currentWorkoutName: update.currentWorkoutName
+        )
+        guard let computed = update.computedWorkout else {
+            return
+        }
+        host.replaceInMemoryWorkout(computed)
+        // No library rebuild here: library entries and search documents are
+        // derived from metadata and summaries, never from record windows, so
+        // a per-workout replaceLibrary would rebuild every entry and re-run
+        // the All Runs query once per backfilled run for no visible change.
+        //
+        // The records-library revision deliberately does not bump here
+        // either: a backfill updates workouts one at a time, and each bump
+        // would make the visible workout detail re-aggregate the whole
+        // library. The single bump in finishPersonalRecordsBackfill covers
+        // the pass.
+    }
+
+    private func finishPersonalRecordsBackfill(
+        _ result: WorkoutLibraryStoreActor.PersonalRecordsBackfillResult
+    ) {
+        personalRecordsBackfillTask = nil
+        let failureMessage = Self.personalRecordsBackfillFailureMessage(result)
+        backfillFinished(failureMessage: failureMessage)
+        host?.bumpPersonalRecordsLibraryRevision()
+        refreshPersonalRecords()
+        host?.requestSessionSave(replay: false)
+    }
+
+    /// The inline banner text for a finished pass, or `nil` when every
+    /// workout was analyzed and saved. Analysis failures are retried the next
+    /// time Records opens; a save failure leaves the in-memory snapshot
+    /// complete, so only a later launch re-reads the incomplete file.
+    static func personalRecordsBackfillFailureMessage(
+        _ result: WorkoutLibraryStoreActor.PersonalRecordsBackfillResult
+    ) -> String? {
+        // Each sentence is localized whole, terminal punctuation included, so
+        // a translation controls its own full stop.
+        var clauses: [String] = []
+        if result.failedCount > 0 {
+            clauses.append(
+                studioLocalized("\(result.failedCount) runs could not be analyzed; they will be retried the next time you open Records.")
+            )
+        }
+        if result.saveFailureCount > 0 {
+            clauses.append(
+                studioLocalized("\(result.saveFailureCount) runs were analyzed but could not be saved; they will be recomputed on the next launch.")
+            )
+        }
+        guard !clauses.isEmpty else { return nil }
+        return clauses.joined(separator: " ")
+    }
+
+    /// Cancel the active records backfill (Records-view Cancel button).
+    /// Completed snapshots stay saved; the pass resumes on the next open.
+    func cancelPersonalRecordsBackfill() {
+        personalRecordsBackfillTask?.cancel()
+    }
+}
+
+/// One whole-library standing record held by the shown workout.
+struct StandingRecordBadge: Identifiable, Equatable {
+    let category: PersonalRecordCategory
+    let valueText: String
+
+    var id: PersonalRecordCategory { category }
+}
+
+// MARK: - Standing records
+
+extension PersonalRecordsViewModel {
+    /// Whole-library standing records held by one workout, formatted for the
+    /// Overview chips. Extracted as a pure function so the chip semantics
+    /// (current holders only; equal-valued ties keep the earlier holder) are
+    /// unit-testable without rendering the view.
+    static func standingBadges(
+        forWorkoutID workoutID: UUID,
+        workouts: [RunWorkout]
+    ) -> [StandingRecordBadge] {
+        let snapshot = PersonalRecordsAggregator.aggregate(workouts: workouts)
+        var badges: [StandingRecordBadge] = []
+        for (category, effort) in snapshot.currentHolders
+        where effort.workoutID == workoutID {
+            let valueText: String
+            if category.isPaceWindow {
+                valueText = DisplayFormatter.formatPaceShort(effort.value)
+            } else if category == .biggestAscent {
+                valueText = DisplayFormatter.formatElevation(effort.value)
+            } else {
+                valueText = DisplayFormatter.formatDistanceKm(effort.value)
+            }
+            badges.append(StandingRecordBadge(
+                category: category,
+                valueText: valueText
+            ))
+        }
+        return badges.sorted { $0.category.rawValue < $1.category.rawValue }
     }
 }

@@ -120,7 +120,7 @@ final class AppleHealthReviewTests: XCTestCase {
     }
 
     private func makeAppState(
-        announcer: any AccessibilityAnnouncing = AccessibilityAnnouncer.shared
+        announcer: any AccessibilityAnnouncing = RecordingAccessibilityAnnouncer()
     ) -> AppState {
         AppState(
             storeActor: WorkoutLibraryStoreActor(
@@ -133,7 +133,7 @@ final class AppleHealthReviewTests: XCTestCase {
     }
 
     private func present(_ appState: AppState, _ result: AppleHealthArchiveScanResult) {
-        appState.presentAppleHealthReview(
+        appState.imports.presentAppleHealthReview(
             result,
             archiveURL: tempDir.appendingPathComponent("export.zip"),
             securityScoped: false
@@ -175,7 +175,8 @@ final class AppleHealthReviewTests: XCTestCase {
                     if cancellingAtExtraction { withUnsafeCurrentTask { $0?.cancel() } }
                     return nil
                 }
-            )
+            ),
+            accessibilityAnnouncer: RecordingAccessibilityAnnouncer()
         )
     }
 
@@ -199,7 +200,7 @@ final class AppleHealthReviewTests: XCTestCase {
     /// Wait for the sheet to reach a terminal phase, or to be dismissed.
     private func waitForTerminalPhase(_ appState: AppState) async {
         for _ in 0..<400 {
-            guard let session = appState.appleHealthSession else { return }
+            guard let session = appState.imports.appleHealthSession else { return }
             if session.phase == .report { return }
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
@@ -606,10 +607,10 @@ final class AppleHealthReviewTests: XCTestCase {
         ]
         present(appState, scanResult(candidates: candidates, dropped: 4, unmatchedRoutes: 1))
 
-        XCTAssertEqual(appState.appleHealthSession?.phase, .reviewing)
-        XCTAssertEqual(appState.appleHealthSession?.selectedIDs, [candidates[0].id])
-        XCTAssertEqual(appState.appleHealthSession?.scanResult.report.droppedWorkoutCount, 4)
-        XCTAssertEqual(appState.appleHealthSession?.scanResult.report.unmatchedRouteReferenceCount, 1)
+        XCTAssertEqual(appState.imports.appleHealthSession?.phase, .reviewing)
+        XCTAssertEqual(appState.imports.appleHealthSession?.selectedIDs, [candidates[0].id])
+        XCTAssertEqual(appState.imports.appleHealthSession?.scanResult.report.droppedWorkoutCount, 4)
+        XCTAssertEqual(appState.imports.appleHealthSession?.scanResult.report.unmatchedRouteReferenceCount, 1)
         XCTAssertTrue(appState.isModalPresentationActive)
     }
 
@@ -623,16 +624,17 @@ final class AppleHealthReviewTests: XCTestCase {
             ),
             importService: WorkoutImportService(),
             archiveService: StravaArchiveService(),
-            appleHealthArchiveService: AppleHealthArchiveService()
+            appleHealthArchiveService: AppleHealthArchiveService(),
+            accessibilityAnnouncer: RecordingAccessibilityAnnouncer()
         )
-        appState.attachWatchFolderCoordinator(
+        appState.imports.attachWatchFolderCoordinator(
             store: FileWatchFolderStore(rootURL: tempDir.appendingPathComponent("watch")),
             digest: CryptoKitContentDigest()
         )
         present(appState, scanResult(candidates: [candidate(index: 0, start: 1_000, end: 1_600)]))
         XCTAssertEqual(appState.operationState, .idle)
 
-        XCTAssertEqual(appState.watchFolderCoordinator?.canImportNow(), false)
+        XCTAssertEqual(appState.imports.watchFolderCoordinator?.canImportNow(), false)
 
         let gpx = tempDir.appendingPathComponent("run.gpx")
         try Data("""
@@ -643,11 +645,11 @@ final class AppleHealthReviewTests: XCTestCase {
         <trkpt lat="1.32" lon="103.80"><time>2026-09-01T08:10:00Z</time></trkpt>
         </trkseg></trk></gpx>
         """.utf8).write(to: gpx)
-        await appState.importWorkout(from: gpx)
+        await appState.imports.importWorkout(from: gpx)
         XCTAssertTrue(appState.workouts.isEmpty)
 
-        appState.beginArchiveImport(from: tempDir.appendingPathComponent("strava.zip"))
-        XCTAssertNil(appState.archiveSession)
+        appState.imports.beginArchiveImport(from: tempDir.appendingPathComponent("strava.zip"))
+        XCTAssertNil(appState.imports.archiveSession)
         XCTAssertEqual(appState.operationState, .idle)
     }
 
@@ -658,11 +660,11 @@ final class AppleHealthReviewTests: XCTestCase {
         let archive = try exportArchive("<NotHealthData/>")
         let appState = makeAppState(cancellingAtExtraction: true)
 
-        appState.beginAppleHealthImport(from: archive)
-        await appState.appleHealthTask?.value
+        appState.imports.beginAppleHealthImport(from: archive)
+        await appState.imports.appleHealthTask?.value
 
         XCTAssertFalse(appState.showingError, appState.errorMessage ?? "")
-        XCTAssertNil(appState.appleHealthSession)
+        XCTAssertNil(appState.imports.appleHealthSession)
         XCTAssertEqual(appState.operationState, .idle)
     }
 
@@ -689,10 +691,11 @@ final class AppleHealthReviewTests: XCTestCase {
                     _ = release.wait(timeout: .now() + 15)
                     return nil
                 }
-            )
+            ),
+            accessibilityAnnouncer: RecordingAccessibilityAnnouncer()
         )
-        appState.beginAppleHealthImport(from: archive)
-        let cancelled = try XCTUnwrap(appState.appleHealthTask)
+        appState.imports.beginAppleHealthImport(from: archive)
+        let cancelled = try XCTUnwrap(appState.imports.appleHealthTask)
         let began = await withCheckedContinuation { continuation in
             DispatchQueue.global().async {
                 continuation.resume(returning: entered.wait(timeout: .now() + 10) == .success)
@@ -701,26 +704,26 @@ final class AppleHealthReviewTests: XCTestCase {
         XCTAssertTrue(began)
         guard began else { return }
 
-        appState.cancelAppleHealthImport()
+        appState.imports.cancelAppleHealthImport()
         XCTAssertTrue(cancelled.isCancelled)
-        XCTAssertNil(appState.appleHealthSession)
+        XCTAssertNil(appState.imports.appleHealthSession)
         // Start again with the same URL while the cancelled task still owns
         // the reader. The second scan cannot finish without a second signal.
-        appState.beginAppleHealthImport(from: archive)
-        let replacement = try XCTUnwrap(appState.appleHealthTask)
+        appState.imports.beginAppleHealthImport(from: archive)
+        let replacement = try XCTUnwrap(appState.imports.appleHealthTask)
         release.signal()
         await cancelled.value
         XCTAssertEqual(
             appState.operationState, .scanningArchive(filename: archive.lastPathComponent),
             "a stale scan completion must not unlock the active replacement"
         )
-        XCTAssertNil(appState.appleHealthSession)
+        XCTAssertNil(appState.imports.appleHealthSession)
         XCTAssertTrue(appState.libraryWorkoutIDs.isEmpty)
 
         release.signal()
         await replacement.value
         XCTAssertEqual(appState.operationState, .idle)
-        XCTAssertEqual(appState.appleHealthSession?.candidates.count, 1)
+        XCTAssertEqual(appState.imports.appleHealthSession?.candidates.count, 1)
         XCTAssertFalse(appState.showingError)
         XCTAssertTrue(appState.libraryWorkoutIDs.isEmpty)
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: extractionRoot.path), [])
@@ -729,14 +732,14 @@ final class AppleHealthReviewTests: XCTestCase {
     func testCancellingWhenTheScanHasJustCompletedClosesTheReviewWithoutImporting() async throws {
         let archive = try exportArchive(healthDocument(runningFrom: 0, to: 600))
         let appState = makeAppState(cancellingAtExtraction: false)
-        appState.beginAppleHealthImport(from: archive)
-        let scan = try XCTUnwrap(appState.appleHealthTask)
+        appState.imports.beginAppleHealthImport(from: archive)
+        let scan = try XCTUnwrap(appState.imports.appleHealthTask)
         await scan.value
-        XCTAssertEqual(appState.appleHealthSession?.candidates.count, 1)
+        XCTAssertEqual(appState.imports.appleHealthSession?.candidates.count, 1)
 
-        appState.cancelAppleHealthImport()
-        XCTAssertNil(appState.appleHealthSession)
-        XCTAssertNil(appState.appleHealthScan)
+        appState.imports.cancelAppleHealthImport()
+        XCTAssertNil(appState.imports.appleHealthSession)
+        XCTAssertNil(appState.imports.appleHealthScan)
         XCTAssertEqual(appState.operationState, .idle)
         XCTAssertTrue(appState.libraryWorkoutIDs.isEmpty)
     }
@@ -746,28 +749,28 @@ final class AppleHealthReviewTests: XCTestCase {
     /// nor skipped by the import.
     func testBundledDemosAreNotTreatedAsLibraryRuns() async throws {
         let appState = makeAppState(cancellingAtExtraction: false)
-        appState.loadSampleWorkouts()
+        appState.libraryLoader.loadSampleWorkouts()
         XCTAssertTrue(appState.libraryWorkoutIDs.isEmpty)
         let demo = try XCTUnwrap(appState.workouts.first)
         let window = try XCTUnwrap(AppleHealthLibraryRunWindow(workout: demo))
         let archive = try exportArchive(healthDocument(runningFrom: window.startSeconds, to: window.endSeconds))
 
-        appState.beginAppleHealthImport(from: archive)
-        await appState.appleHealthTask?.value
-        XCTAssertEqual(appState.appleHealthSession?.candidates.map(\.status), [.ready])
+        appState.imports.beginAppleHealthImport(from: archive)
+        await appState.imports.appleHealthTask?.value
+        XCTAssertEqual(appState.imports.appleHealthSession?.candidates.map(\.status), [.ready])
 
-        appState.confirmAppleHealthImport()
+        appState.imports.confirmAppleHealthImport()
         await waitForTerminalPhase(appState)
-        XCTAssertEqual(appState.appleHealthSession?.report?.addedWorkoutCount, 1)
+        XCTAssertEqual(appState.imports.appleHealthSession?.report?.addedWorkoutCount, 1)
     }
 
     func testCancellingTheReviewClosesItAndLeavesTheLibraryUntouched() {
         let appState = makeAppState()
         present(appState, scanResult(candidates: [candidate(index: 0, start: 0, end: 600)]))
 
-        appState.cancelAppleHealthImport()
+        appState.imports.cancelAppleHealthImport()
 
-        XCTAssertNil(appState.appleHealthSession)
+        XCTAssertNil(appState.imports.appleHealthSession)
         XCTAssertEqual(appState.operationState, .idle)
         XCTAssertTrue(appState.workouts.isEmpty)
     }
@@ -781,14 +784,14 @@ final class AppleHealthReviewTests: XCTestCase {
         present(appState, scanResult(candidates: candidates, dropped: 2, unmatchedRoutes: 1,
                                      excluded: ["HKWorkoutActivityTypeCycling": 3]))
 
-        appState.confirmAppleHealthImport()
+        appState.imports.confirmAppleHealthImport()
         await waitForTerminalPhase(appState)
 
-        XCTAssertEqual(appState.appleHealthSession?.phase, .report)
-        XCTAssertEqual(appState.appleHealthSession?.progress.phase, .completed)
+        XCTAssertEqual(appState.imports.appleHealthSession?.phase, .report)
+        XCTAssertEqual(appState.imports.appleHealthSession?.progress.phase, .completed)
         XCTAssertEqual(appState.workouts.count, 2)
 
-        let report = try XCTUnwrap(appState.appleHealthSession?.report)
+        let report = try XCTUnwrap(appState.imports.appleHealthSession?.report)
         XCTAssertEqual(report.importedCount, 2)
         XCTAssertEqual(report.addedWorkoutCount, 2)
         XCTAssertEqual(report.droppedWorkoutCount, 2)
@@ -811,10 +814,10 @@ final class AppleHealthReviewTests: XCTestCase {
             candidate(index: 0, start: 1_000, end: 1_600, route: "apple_health_export/workout-routes/route_1.gpx"),
         ]))
 
-        appState.confirmAppleHealthImport()
+        appState.imports.confirmAppleHealthImport()
         await waitForTerminalPhase(appState)
 
-        let report = try XCTUnwrap(appState.appleHealthSession?.report)
+        let report = try XCTUnwrap(appState.imports.appleHealthSession?.report)
         XCTAssertEqual(report.importedWithoutRouteCount, 1)
         XCTAssertEqual(report.addedWorkoutCount, 1)
         XCTAssertEqual(appState.workouts.map(\.id), report.importedWorkoutIDs)
@@ -826,10 +829,10 @@ final class AppleHealthReviewTests: XCTestCase {
             candidate(index: 0, start: 1_000, end: 1_600),
             candidate(index: 1, start: 9_000, end: 9_600),
         ]))
-        appState.confirmAppleHealthImport()
+        appState.imports.confirmAppleHealthImport()
         await waitForTerminalPhase(appState)
         XCTAssertEqual(appState.workouts.count, 2)
-        appState.dismissAppleHealthSession()
+        appState.imports.dismissAppleHealthSession()
 
         // The same export read again arrives with every row flagged, so nothing
         // is checked and confirming is a no-op rather than a second copy.
@@ -837,12 +840,12 @@ final class AppleHealthReviewTests: XCTestCase {
             candidate(index: 0, start: 1_000, end: 1_600, status: .duplicate, origin: .existingLibrary),
             candidate(index: 1, start: 9_000, end: 9_600, status: .duplicate, origin: .existingLibrary),
         ]))
-        XCTAssertEqual(appState.appleHealthSession?.selectedIDs, [])
+        XCTAssertEqual(appState.imports.appleHealthSession?.selectedIDs, [])
 
-        appState.confirmAppleHealthImport()
+        appState.imports.confirmAppleHealthImport()
         try? await Task.sleep(nanoseconds: 100_000_000)
 
-        XCTAssertEqual(appState.appleHealthSession?.phase, .reviewing)
+        XCTAssertEqual(appState.imports.appleHealthSession?.phase, .reviewing)
         XCTAssertEqual(appState.workouts.count, 2)
         XCTAssertEqual(appState.operationState, .idle)
     }
@@ -854,16 +857,16 @@ final class AppleHealthReviewTests: XCTestCase {
             status: .possibleDuplicate, origin: .withinExport
         )
         present(appState, scanResult(candidates: [flagged]))
-        XCTAssertEqual(appState.appleHealthSession?.selectedCount, 0)
+        XCTAssertEqual(appState.imports.appleHealthSession?.selectedCount, 0)
 
         // Turning the row on by hand is the only way a flagged workout reaches
         // the library, and it must then import like any other.
-        appState.appleHealthSession?.selectedIDs.insert(flagged.id)
-        appState.confirmAppleHealthImport()
+        appState.imports.appleHealthSession?.selectedIDs.insert(flagged.id)
+        appState.imports.confirmAppleHealthImport()
         await waitForTerminalPhase(appState)
 
         XCTAssertEqual(appState.workouts.count, 1)
-        XCTAssertEqual(appState.appleHealthSession?.report?.importedCount, 1)
+        XCTAssertEqual(appState.imports.appleHealthSession?.report?.importedCount, 1)
     }
 
     func testAnImportThatIsCancelledMidFlightIsAllOrNothing() async {
@@ -873,8 +876,8 @@ final class AppleHealthReviewTests: XCTestCase {
         }
         present(appState, scanResult(candidates: candidates))
 
-        appState.confirmAppleHealthImport()
-        appState.cancelAppleHealthImport()
+        appState.imports.confirmAppleHealthImport()
+        appState.imports.cancelAppleHealthImport()
         await waitForTerminalPhase(appState)
 
         // The cancel races the pass, so either outcome is legitimate. A partial
@@ -912,21 +915,21 @@ final class AppleHealthReviewTests: XCTestCase {
             candidate(index: index, start: Int64(index) * 600, end: Int64(index) * 600 + 500)
         }
         present(appState, scanResult(candidates: candidates))
-        let session = try XCTUnwrap(appState.appleHealthSession)
+        let session = try XCTUnwrap(appState.imports.appleHealthSession)
 
         // Cancel from inside the progress stream once two workouts are staged.
         // That fixes the cancel at a point of the pass, after staging and before
         // the commit, instead of racing it.
         let cancelOnceTwoAreStaged = session.$progress.sink { progress in
-            if progress.stagedCount >= 2 { appState.cancelAppleHealthImport() }
+            if progress.stagedCount >= 2 { appState.imports.cancelAppleHealthImport() }
         }
         defer { cancelOnceTwoAreStaged.cancel() }
 
-        appState.confirmAppleHealthImport()
+        appState.imports.confirmAppleHealthImport()
         await waitForTerminalPhase(appState)
 
         // The sheet stays open on a report until the user dismisses it.
-        let open = try XCTUnwrap(appState.appleHealthSession, "a cancelled import must not close the sheet")
+        let open = try XCTUnwrap(appState.imports.appleHealthSession, "a cancelled import must not close the sheet")
         XCTAssertEqual(open.phase, .report)
         let report = try XCTUnwrap(open.report)
         XCTAssertTrue(report.wasCancelled)
@@ -944,8 +947,8 @@ final class AppleHealthReviewTests: XCTestCase {
         XCTAssertTrue(appState.isModalPresentationActive, "the report is the open sheet")
         XCTAssertEqual(announcer.messages, ["Import cancelled."], "announced once, when the report appears")
 
-        appState.dismissAppleHealthSession()
-        XCTAssertNil(appState.appleHealthSession)
+        appState.imports.dismissAppleHealthSession()
+        XCTAssertNil(appState.imports.appleHealthSession)
         XCTAssertFalse(appState.isModalPresentationActive)
     }
 
@@ -961,11 +964,11 @@ final class AppleHealthReviewTests: XCTestCase {
 
         // The task has not started when the cancel arrives, so the service
         // stops before it stages anything.
-        appState.confirmAppleHealthImport()
-        appState.cancelAppleHealthImport()
+        appState.imports.confirmAppleHealthImport()
+        appState.imports.cancelAppleHealthImport()
         await waitForTerminalPhase(appState)
 
-        let open = try XCTUnwrap(appState.appleHealthSession, "a cancelled import must not close the sheet")
+        let open = try XCTUnwrap(appState.imports.appleHealthSession, "a cancelled import must not close the sheet")
         XCTAssertEqual(open.phase, .report)
         let report = try XCTUnwrap(open.report)
         XCTAssertTrue(report.wasCancelled)
@@ -993,10 +996,10 @@ final class AppleHealthReviewTests: XCTestCase {
             candidate(index: 1, start: 5_000, end: 5_600),
         ]))
 
-        appState.confirmAppleHealthImport()
+        appState.imports.confirmAppleHealthImport()
         await waitForTerminalPhase(appState)
 
-        let open = try XCTUnwrap(appState.appleHealthSession)
+        let open = try XCTUnwrap(appState.imports.appleHealthSession)
         XCTAssertEqual(open.phase, .report)
         let report = try XCTUnwrap(open.report)
         XCTAssertFalse(report.wasCancelled)

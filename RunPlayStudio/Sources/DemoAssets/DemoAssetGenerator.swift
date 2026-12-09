@@ -186,7 +186,7 @@ struct DemoAssetSampleRuns: Sendable {
     let comparison: RunWorkout
 
     /// Loads the same resources, through the same importer, as
-    /// `AppState.loadSampleWorkouts`, without creating an `AppState`.
+    /// `BundledDemoWorkouts.load`, without creating an `AppState`.
     static func loadBundled(from bundle: Bundle = .main) throws -> DemoAssetSampleRuns {
         let runs = DemoAssetSampleRuns(
             primary: try load("sample_run", subdirectory: "Resources", bundle: bundle),

@@ -76,10 +76,20 @@ final class ComparisonViewModel: ObservableObject {
     @Published var selectedAlignedProgressMeters: Double = 0
     @Published private(set) var lastAnnouncement: String?
 
+    /// The workout compared with the host's selected workout.
+    @Published var comparisonWorkout: RunWorkout?
+    @Published var comparisonSelectionMessage: String?
+    @Published var selectedComparisonDistanceMeters: Double = 0
+
+    /// Supplies the primary workout, cached analysis contexts and session
+    /// saves. Weak: the host owns this model.
+    weak var host: (any ComparisonWorkspaceHost)?
+    let comparisonService = WorkoutComparisonService()
+
     private let aligner: any RouteComparisonAligning
     private let metricsService: RouteAlignmentMetricsService
     private let policy: RouteAlignmentPolicy
-    private let announcementPolicy: AccessibilityAnnouncementPolicy
+    let announcementPolicy: AccessibilityAnnouncementPolicy
 
     private var cache: [RouteAlignmentCacheKey: RouteAlignmentSnapshot] = [:]
     private var alignmentTask: Task<Void, Never>?
@@ -91,7 +101,7 @@ final class ComparisonViewModel: ObservableObject {
         aligner: any RouteComparisonAligning = ConstrainedDynamicTimeWarpingAligner(),
         metricsService: RouteAlignmentMetricsService = RouteAlignmentMetricsService(),
         policy: RouteAlignmentPolicy = .default,
-        announcementPolicy: AccessibilityAnnouncementPolicy = AccessibilityAnnouncementPolicy()
+        announcementPolicy: AccessibilityAnnouncementPolicy
     ) {
         self.aligner = aligner
         self.metricsService = metricsService
@@ -304,10 +314,6 @@ final class ComparisonViewModel: ObservableObject {
             primaryContext: primaryContext,
             comparisonContext: comparisonContext
         )
-    }
-
-    func useDistanceAlignment() {
-        setAlignmentMode(.distance, pair: nil, primaryContext: nil, comparisonContext: nil)
     }
 
     // MARK: - Private

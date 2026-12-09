@@ -180,7 +180,7 @@ final class PersonalHeatmapViewModel: ObservableObject {
         builder: any PersonalHeatmapBuilding = PersonalHeatmapBuilder(),
         calendar: Calendar = .current,
         now: Date = Date(),
-        announcementPolicy: AccessibilityAnnouncementPolicy = AccessibilityAnnouncementPolicy()
+        announcementPolicy: AccessibilityAnnouncementPolicy
     ) {
         self.builder = builder
         self.calendar = calendar
@@ -205,6 +205,22 @@ final class PersonalHeatmapViewModel: ObservableObject {
            !routeGroups.contains(where: { $0.id == groupID }) {
             routeFilter = .anyRoute
         }
+    }
+
+    /// The durable filter selections persisted in the application session.
+    func sessionState() -> AppSessionHeatmapState {
+        var routeGroupID: UUID?
+        if case .group(let id) = routeFilter {
+            routeGroupID = id
+        }
+        return AppSessionHeatmapState(
+            datePresetRaw: datePreset.rawValue,
+            customStartDate: customStartDate,
+            customEndDate: customEndDate,
+            resolutionRaw: resolution.rawValue,
+            minimumWorkoutCount: minimumWorkoutCount,
+            routeGroupID: routeGroupID
+        )
     }
 
     /// Apply durable filter selections without rebuilding generated map state.

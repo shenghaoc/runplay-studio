@@ -62,7 +62,7 @@ final class PNGSummaryExportViewModel: Identifiable {
         mapSnapshotter: any WorkoutMapSnapshotting = CachingWorkoutMapSnapshotter(),
         profileBuilder: RouteMetricProfileBuilding = DefaultRouteMetricProfileBuilder(),
         lineBuilder: RouteMetricMapLineBuilding = DefaultRouteMetricMapLineBuilder(),
-        announcementPolicy: AccessibilityAnnouncementPolicy = AccessibilityAnnouncementPolicy()
+        announcementPolicy: AccessibilityAnnouncementPolicy
     ) {
         self.workout = workout
         self.segments = segments

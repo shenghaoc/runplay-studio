@@ -9,6 +9,7 @@ import SwiftUI
 struct TrendsView: View {
     @ObservedObject var appState: AppState
     @ObservedObject var viewModel: TrendsViewModel
+    @ObservedObject var organization: LibraryOrganizationModel
 
     /// Period inspected through hover or the keyboard picker.
     @State private var inspectedKey: WorkoutTrendsPeriodKey?
@@ -43,34 +44,34 @@ struct TrendsView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .onAppear {
-            appState.refreshTrends()
+            appState.navigation.refreshTrends()
         }
         .onChange(of: libraryRevision) { _, _ in
-            appState.refreshTrends()
+            appState.navigation.refreshTrends()
         }
         .onChange(of: viewModel.period) { _, _ in
             inspectedKey = nil
-            appState.refreshTrends()
+            appState.navigation.refreshTrends()
             appState.requestSessionSave()
         }
         .onChange(of: viewModel.range) { _, _ in
             inspectedKey = nil
-            appState.refreshTrends()
+            appState.navigation.refreshTrends()
             appState.requestSessionSave()
         }
         .onChange(of: viewModel.scope) { _, _ in
             inspectedKey = nil
-            appState.refreshTrends()
+            appState.navigation.refreshTrends()
             appState.requestSessionSave()
         }
         .onChange(of: viewModel.ctlTimeConstantDays) { _, _ in
-            appState.refreshTrends()
+            appState.navigation.refreshTrends()
         }
         .onChange(of: viewModel.atlTimeConstantDays) { _, _ in
-            appState.refreshTrends()
+            appState.navigation.refreshTrends()
         }
         .onChange(of: viewModel.includeEstimatedLoads) { _, _ in
-            appState.refreshTrends()
+            appState.navigation.refreshTrends()
         }
         .onDisappear {
             viewModel.cancel()
@@ -169,7 +170,7 @@ struct TrendsView: View {
         Picker("Scope", selection: scopeBinding) {
             Text("All Workouts").tag(WorkoutTrendsScope.entireLibrary)
             Text("Current All Runs Filter").tag(WorkoutTrendsScope.currentLibraryFilter)
-            ForEach(appState.smartCollections) { collection in
+            ForEach(organization.smartCollections) { collection in
                 Text(collection.name).tag(WorkoutTrendsScope.smartCollection(collection.id))
             }
         }
@@ -184,7 +185,7 @@ struct TrendsView: View {
             get: { viewModel.scope },
             set: { newValue in
                 if case .smartCollection(let id) = newValue,
-                   !appState.smartCollections.contains(where: { $0.id == id }) {
+                   !organization.smartCollections.contains(where: { $0.id == id }) {
                     return
                 }
                 viewModel.scope = newValue
@@ -309,7 +310,7 @@ struct TrendsView: View {
               bucket.runCount > 0 else {
             return
         }
-        appState.showWorkoutsInTrendsPeriod(key)
+        appState.navigation.showWorkoutsInTrendsPeriod(key)
     }
 
     // MARK: - Training load

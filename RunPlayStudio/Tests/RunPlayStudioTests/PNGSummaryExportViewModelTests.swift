@@ -16,7 +16,8 @@ final class PNGSummaryExportViewModelTests: XCTestCase {
                 appearance: .light,
                 routeColorMode: .solid
             ),
-            mapSnapshotter: FailingMapSnapshotter()
+            mapSnapshotter: FailingMapSnapshotter(),
+            announcementPolicy: .silent()
         )
         XCTAssertFalse(vm.hasUsableRoute)
         XCTAssertFalse(vm.configuration.includeMap)
@@ -32,7 +33,8 @@ final class PNGSummaryExportViewModelTests: XCTestCase {
                 appearance: .dark,
                 routeColorMode: .solid
             ),
-            mapSnapshotter: FailingMapSnapshotter()
+            mapSnapshotter: FailingMapSnapshotter(),
+            announcementPolicy: .silent()
         )
         vm.onAppear()
         await waitForReady(vm)
@@ -54,7 +56,8 @@ final class PNGSummaryExportViewModelTests: XCTestCase {
                 appearance: .light,
                 routeColorMode: .solid
             ),
-            mapSnapshotter: BlankMapSnapshotter()
+            mapSnapshotter: BlankMapSnapshotter(),
+            announcementPolicy: .silent()
         )
         vm.onAppear()
         await waitForReady(vm)
@@ -75,7 +78,8 @@ final class PNGSummaryExportViewModelTests: XCTestCase {
                 appearance: .light,
                 routeColorMode: .solid
             ),
-            mapSnapshotter: FailingMapSnapshotter()
+            mapSnapshotter: FailingMapSnapshotter(),
+            announcementPolicy: .silent()
         )
         vm.onAppear()
         await waitForPhase(vm) { $0.phase == .failed || $0.mapFailureMessage != nil }
@@ -97,7 +101,8 @@ final class PNGSummaryExportViewModelTests: XCTestCase {
                 appearance: .light,
                 routeColorMode: .solid
             ),
-            mapSnapshotter: FailingMapSnapshotter()
+            mapSnapshotter: FailingMapSnapshotter(),
+            announcementPolicy: .silent()
         )
 
         vm.onAppear()
@@ -120,7 +125,8 @@ final class PNGSummaryExportViewModelTests: XCTestCase {
                 appearance: .light,
                 routeColorMode: .solid
             ),
-            mapSnapshotter: FailingMapSnapshotter()
+            mapSnapshotter: FailingMapSnapshotter(),
+            announcementPolicy: .silent()
         )
 
         vm.onAppear()
@@ -143,7 +149,8 @@ final class PNGSummaryExportViewModelTests: XCTestCase {
                 routeColorMode: .pace
             ),
             mapSnapshotter: BlankMapSnapshotter(),
-            profileBuilder: ProbeRecordingProfileBuilder(recorder: recorder)
+            profileBuilder: ProbeRecordingProfileBuilder(recorder: recorder),
+            announcementPolicy: .silent()
         )
 
         await vm.updateAvailabilityProbe()
@@ -166,7 +173,8 @@ final class PNGSummaryExportViewModelTests: XCTestCase {
                 appearance: .light,
                 routeColorMode: .solid
             ),
-            mapSnapshotter: CountingFailThenSucceedSnapshotter(counter: counter)
+            mapSnapshotter: CountingFailThenSucceedSnapshotter(counter: counter),
+            announcementPolicy: .silent()
         )
         vm.onAppear()
         await waitForPhase(vm) { $0.mapFailureMessage != nil }
@@ -187,7 +195,8 @@ final class PNGSummaryExportViewModelTests: XCTestCase {
                 appearance: .light,
                 routeColorMode: .solid
             ),
-            mapSnapshotter: BlankMapSnapshotter()
+            mapSnapshotter: BlankMapSnapshotter(),
+            announcementPolicy: .silent()
         )
         vm.onAppear()
         await waitForReady(vm)
@@ -210,7 +219,8 @@ final class PNGSummaryExportViewModelTests: XCTestCase {
                 appearance: .light,
                 routeColorMode: .solid
             ),
-            mapSnapshotter: SlowMapSnapshotter()
+            mapSnapshotter: SlowMapSnapshotter(),
+            announcementPolicy: .silent()
         )
         vm.onAppear()
         // Let generation start then cancel.
@@ -233,7 +243,8 @@ final class PNGSummaryExportViewModelTests: XCTestCase {
                 routeColorMode: .pace
             ),
             mapSnapshotter: BlankMapSnapshotter(),
-            profileBuilder: CancellationObservingProfileBuilder(recorder: recorder)
+            profileBuilder: CancellationObservingProfileBuilder(recorder: recorder),
+            announcementPolicy: .silent()
         )
 
         vm.onAppear()
@@ -259,7 +270,8 @@ final class PNGSummaryExportViewModelTests: XCTestCase {
                 routeColorMode: .solid
             ),
             mapSnapshotter: BlankMapSnapshotter(),
-            profileBuilder: CancellationObservingProfileBuilder(recorder: recorder)
+            profileBuilder: CancellationObservingProfileBuilder(recorder: recorder),
+            announcementPolicy: .silent()
         )
 
         let probeTask = Task { await vm.updateAvailabilityProbe() }
@@ -282,7 +294,8 @@ final class PNGSummaryExportViewModelTests: XCTestCase {
                 appearance: .light,
                 routeColorMode: .solid
             ),
-            mapSnapshotter: BlankMapSnapshotter()
+            mapSnapshotter: BlankMapSnapshotter(),
+            announcementPolicy: .silent()
         )
         vm.onAppear()
         await waitForReady(vm)
@@ -308,7 +321,8 @@ final class PNGSummaryExportViewModelTests: XCTestCase {
                 appearance: .dark,
                 routeColorMode: .pace
             ),
-            mapSnapshotter: BlankMapSnapshotter()
+            mapSnapshotter: BlankMapSnapshotter(),
+            announcementPolicy: .silent()
         )
         let label = vm.previewAccessibilityLabel()
         XCTAssertTrue(label.contains("Dark") || label.lowercased().contains("dark"))

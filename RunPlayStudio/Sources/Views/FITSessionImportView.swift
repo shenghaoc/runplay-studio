@@ -55,62 +55,6 @@ struct FITSessionImportView: View {
         }
     }
 
-    /// Follow the actual presenting window, not whichever display is primary.
-    private struct SheetScreenProbe: NSViewRepresentable {
-        var reportWidth: (CGFloat) -> Void
-
-        func makeNSView(context: Context) -> ScreenView {
-            let view = ScreenView()
-            view.reportWidth = reportWidth
-            return view
-        }
-
-        func updateNSView(_ view: ScreenView, context: Context) {
-            view.reportWidth = reportWidth
-            view.publishWidth()
-        }
-
-        final class ScreenView: NSView {
-            var reportWidth: ((CGFloat) -> Void)?
-            private var lastWidth: CGFloat?
-
-            override func viewDidMoveToWindow() {
-                super.viewDidMoveToWindow()
-                NotificationCenter.default.removeObserver(self)
-                guard window != nil else { return }
-                let center = NotificationCenter.default
-                center.addObserver(
-                    self, selector: #selector(screenChanged),
-                    name: NSWindow.didChangeScreenNotification, object: nil
-                )
-                center.addObserver(
-                    self, selector: #selector(screenChanged),
-                    name: NSApplication.didChangeScreenParametersNotification, object: nil
-                )
-                publishWidth()
-            }
-
-            @objc private func screenChanged(_ notification: Notification) {
-                if let changedWindow = notification.object as? NSWindow,
-                   changedWindow !== window && changedWindow !== window?.sheetParent {
-                    return
-                }
-                publishWidth()
-            }
-
-            func publishWidth() {
-                guard let width = (window?.sheetParent ?? window)?.screen?.visibleFrame.width,
-                      width != lastWidth else { return }
-                lastWidth = width
-                // SwiftUI may be attaching or updating this representable.
-                Task { @MainActor [weak self] in
-                    guard let self, self.window != nil, self.lastWidth == width else { return }
-                    self.reportWidth?(width)
-                }
-            }
-        }
-    }
-
     private typealias Column = FITSessionTableColumn
 
     private var header: some View {
@@ -147,31 +91,18 @@ struct FITSessionImportView: View {
     private var summaryBar: some View {
         let result = session.scanResult
         return HStack(spacing: AppDesign.Spacing.large) {
-            summaryChip(studioLocalized("Sessions"), value: "\(result.candidates.count)")
-            summaryChip(studioLocalized("Importable"), value: "\(result.readyCount)")
-            summaryChip(studioLocalized("Selected"), value: "\(session.selectedCount)")
-            summaryChip(studioLocalized("Already imported"), value: "\(result.duplicateCount)")
-            summaryChip(studioLocalized("Unsupported"), value: "\(result.unsupportedCount)")
-            summaryChip(studioLocalized("Ambiguous"), value: "\(result.ambiguousCount)")
+            ImportSummaryChip(title: studioLocalized("Sessions"), value: "\(result.candidates.count)")
+            ImportSummaryChip(title: studioLocalized("Importable"), value: "\(result.readyCount)")
+            ImportSummaryChip(title: studioLocalized("Selected"), value: "\(session.selectedCount)")
+            ImportSummaryChip(title: studioLocalized("Already imported"), value: "\(result.duplicateCount)")
+            ImportSummaryChip(title: studioLocalized("Unsupported"), value: "\(result.unsupportedCount)")
+            ImportSummaryChip(title: studioLocalized("Ambiguous"), value: "\(result.ambiguousCount)")
             Spacer()
         }
         .padding(.horizontal)
         .padding(.vertical, AppDesign.Spacing.medium)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Session summary")
-    }
-
-    private func summaryChip(_ title: String, value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title)
-                .font(AppDesign.Typography.compactLabel)
-                .foregroundStyle(.secondary)
-            Text(value)
-                .font(AppDesign.Typography.bodySemibold)
-                .monospacedDigit()
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(title): \(value)")
     }
 
     private var selectionBar: some View {
@@ -424,14 +355,14 @@ struct FITSessionImportView: View {
                 }
 
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
-                    reportStat(studioLocalized("Imported"), report.importedCount)
-                    reportStat(studioLocalized("Already imported"), report.count(for: .duplicate))
-                    reportStat(studioLocalized("Unsupported"), report.count(for: .unsupportedSport))
-                    reportStat(studioLocalized("No GPS"), report.count(for: .noGPSRoute))
-                    reportStat(studioLocalized("Ambiguous"), report.count(for: .ambiguousAttribution))
-                    reportStat(studioLocalized("Missing boundaries"), report.count(for: .invalidBoundaries))
-                    reportStat(studioLocalized("Over limit"), report.count(for: .exceedsResourceLimit))
-                    reportStat(studioLocalized("Failed"), report.count(for: .parseFailed))
+                    ImportReportStat(title: studioLocalized("Imported"), value: report.importedCount)
+                    ImportReportStat(title: studioLocalized("Already imported"), value: report.count(for: .duplicate))
+                    ImportReportStat(title: studioLocalized("Unsupported"), value: report.count(for: .unsupportedSport))
+                    ImportReportStat(title: studioLocalized("No GPS"), value: report.count(for: .noGPSRoute))
+                    ImportReportStat(title: studioLocalized("Ambiguous"), value: report.count(for: .ambiguousAttribution))
+                    ImportReportStat(title: studioLocalized("Missing boundaries"), value: report.count(for: .invalidBoundaries))
+                    ImportReportStat(title: studioLocalized("Over limit"), value: report.count(for: .exceedsResourceLimit))
+                    ImportReportStat(title: studioLocalized("Failed"), value: report.count(for: .parseFailed))
                 }
                 .padding(.horizontal)
 
@@ -497,22 +428,6 @@ struct FITSessionImportView: View {
               !BatchImportReportPresentation.fitStagedSessionsWereRolledBack(in: report)
         else { return nil }
         return DEMImportReportText.itemDetail(item.elevationCorrection, correctsElevation: session.correctsElevation)
-    }
-
-    private func reportStat(_ title: String, _ value: Int) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title)
-                .font(AppDesign.Typography.compactLabel)
-                .foregroundStyle(.secondary)
-            Text("\(value)")
-                .font(AppDesign.Typography.bodySemibold)
-                .monospacedDigit()
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(10)
-        .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 8))
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(title): \(value)")
     }
 
     // MARK: - Helpers

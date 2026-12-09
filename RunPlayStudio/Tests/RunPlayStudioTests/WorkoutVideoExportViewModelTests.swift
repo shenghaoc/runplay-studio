@@ -19,7 +19,8 @@ final class WorkoutVideoExportViewModelTests: XCTestCase {
                 appearance: .dark,
                 routeColorMode: .solid
             ),
-            exporter: WorkoutVideoExporter(mapPreparer: SyntheticWorkoutVideoMapPreparer())
+            exporter: WorkoutVideoExporter(mapPreparer: SyntheticWorkoutVideoMapPreparer()),
+            announcementPolicy: .silent()
         )
         XCTAssertEqual(vm.configuration.duration, .thirtySeconds)
         XCTAssertEqual(vm.configuration.appearance, .dark)
@@ -54,6 +55,7 @@ final class WorkoutVideoExportViewModelTests: XCTestCase {
                 routeColorMode: .solid
             ),
             exporter: WorkoutVideoExporter(mapPreparer: preparer),
+            announcementPolicy: .silent(),
             policy: smallPolicy,
             posterPolicy: posterPolicy
         )
@@ -85,6 +87,7 @@ final class WorkoutVideoExportViewModelTests: XCTestCase {
             ),
             analysisContext: WorkoutAnalysisContext(workout: workout),
             exporter: WorkoutVideoExporter(mapPreparer: preparer),
+            announcementPolicy: .silent(),
             policy: WorkoutVideoExportPolicy(
                 width: 320,
                 height: 180,
@@ -127,6 +130,7 @@ final class WorkoutVideoExportViewModelTests: XCTestCase {
                 routeColorMode: .solid
             ),
             exporter: WorkoutVideoExporter(mapPreparer: preparer),
+            announcementPolicy: .silent(),
             policy: WorkoutVideoExportPolicy(
                 width: 320,
                 height: 180,
@@ -171,6 +175,7 @@ final class WorkoutVideoExportViewModelTests: XCTestCase {
                 routeColorMode: .solid
             ),
             exporter: WorkoutVideoExporter(mapPreparer: preparer),
+            announcementPolicy: .silent(),
             policy: WorkoutVideoExportPolicy(
                 width: 320,
                 height: 180,
@@ -299,7 +304,8 @@ final class WorkoutVideoExportViewModelTests: XCTestCase {
                 routeColorMode: .heartRate
             ),
             analysisContext: WorkoutAnalysisContext(workout: sparse),
-            exporter: TestVideoExportClient.succeeding
+            exporter: TestVideoExportClient.succeeding,
+            announcementPolicy: .silent()
         )
         vm.onAppear()
         await vm.updateAvailabilityProbe()
@@ -372,7 +378,7 @@ final class WorkoutVideoExportViewModelTests: XCTestCase {
     private func makeViewModel(
         workout: RunWorkout,
         exporter: any WorkoutVideoExportClient,
-        announcementPolicy: AccessibilityAnnouncementPolicy = AccessibilityAnnouncementPolicy()
+        announcementPolicy: AccessibilityAnnouncementPolicy = .silent()
     ) -> WorkoutVideoExportViewModel {
         WorkoutVideoExportViewModel(
             workout: workout,

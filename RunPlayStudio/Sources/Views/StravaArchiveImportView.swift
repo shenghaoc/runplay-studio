@@ -50,62 +50,6 @@ struct StravaArchiveImportView: View {
         }
     }
 
-    /// Follow the actual presenting window, not whichever display is primary.
-    private struct SheetScreenProbe: NSViewRepresentable {
-        var reportWidth: (CGFloat) -> Void
-
-        func makeNSView(context: Context) -> ScreenView {
-            let view = ScreenView()
-            view.reportWidth = reportWidth
-            return view
-        }
-
-        func updateNSView(_ view: ScreenView, context: Context) {
-            view.reportWidth = reportWidth
-            view.publishWidth()
-        }
-
-        final class ScreenView: NSView {
-            var reportWidth: ((CGFloat) -> Void)?
-            private var lastWidth: CGFloat?
-
-            override func viewDidMoveToWindow() {
-                super.viewDidMoveToWindow()
-                NotificationCenter.default.removeObserver(self)
-                guard window != nil else { return }
-                let center = NotificationCenter.default
-                center.addObserver(
-                    self, selector: #selector(screenChanged),
-                    name: NSWindow.didChangeScreenNotification, object: nil
-                )
-                center.addObserver(
-                    self, selector: #selector(screenChanged),
-                    name: NSApplication.didChangeScreenParametersNotification, object: nil
-                )
-                publishWidth()
-            }
-
-            @objc private func screenChanged(_ notification: Notification) {
-                if let changedWindow = notification.object as? NSWindow,
-                   changedWindow !== window && changedWindow !== window?.sheetParent {
-                    return
-                }
-                publishWidth()
-            }
-
-            func publishWidth() {
-                guard let width = (window?.sheetParent ?? window)?.screen?.visibleFrame.width,
-                      width != lastWidth else { return }
-                lastWidth = width
-                // SwiftUI may be attaching or updating this representable.
-                Task { @MainActor [weak self] in
-                    guard let self, self.window != nil, self.lastWidth == width else { return }
-                    self.reportWidth?(width)
-                }
-            }
-        }
-    }
-
     private typealias Column = StravaArchiveTableColumn
 
     private var header: some View {
@@ -143,11 +87,11 @@ struct StravaArchiveImportView: View {
     private var summaryBar: some View {
         let d = session.scanResult
         return HStack(spacing: AppDesign.Spacing.large) {
-            summaryChip(studioLocalized("Activities"), value: "\(d.candidates.count)")
-            summaryChip(studioLocalized("Ready"), value: "\(d.readyCount)")
-            summaryChip(studioLocalized("Selected"), value: "\(session.selectedCount)")
-            summaryChip(studioLocalized("Duplicates"), value: "\(d.duplicateCount)")
-            summaryChip(studioLocalized("Other sports"), value: "\(d.unsupportedActivityTypeCount)")
+            ImportSummaryChip(title: studioLocalized("Activities"), value: "\(d.candidates.count)")
+            ImportSummaryChip(title: studioLocalized("Ready"), value: "\(d.readyCount)")
+            ImportSummaryChip(title: studioLocalized("Selected"), value: "\(session.selectedCount)")
+            ImportSummaryChip(title: studioLocalized("Duplicates"), value: "\(d.duplicateCount)")
+            ImportSummaryChip(title: studioLocalized("Other sports"), value: "\(d.unsupportedActivityTypeCount)")
             Spacer()
             Text(byteCount(d.diagnostics.estimatedTotalSourceBytes))
                 .font(AppDesign.Typography.compactLabel)
@@ -156,19 +100,6 @@ struct StravaArchiveImportView: View {
         }
         .padding(.horizontal)
         .padding(.vertical, AppDesign.Spacing.medium)
-    }
-
-    private func summaryChip(_ title: String, value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title)
-                .font(AppDesign.Typography.compactLabel)
-                .foregroundStyle(.secondary)
-            Text(value)
-                .font(AppDesign.Typography.bodySemibold)
-                .monospacedDigit()
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(title): \(value)")
     }
 
     private var filterBar: some View {
@@ -350,14 +281,14 @@ struct StravaArchiveImportView: View {
                 }
 
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 12)], spacing: 12) {
-                    reportStat(studioLocalized("Imported"), report.importedCount)
-                    reportStat(studioLocalized("Duplicates"), report.count(for: .duplicate))
-                    reportStat(studioLocalized("Other sports"), report.count(for: .unsupportedActivityType))
-                    reportStat(studioLocalized("Unsupported format"), report.count(for: .unsupportedFormat))
-                    reportStat(studioLocalized("No GPS"), report.count(for: .noGPSRoute))
-                    reportStat(studioLocalized("Parse failed"), report.count(for: .parseFailed))
-                    reportStat(studioLocalized("Unsafe entries"), report.count(for: .unsafeArchiveEntry))
-                    reportStat(studioLocalized("Provider conflicts"), report.count(for: .providerConflict))
+                    ImportReportStat(title: studioLocalized("Imported"), value: report.importedCount)
+                    ImportReportStat(title: studioLocalized("Duplicates"), value: report.count(for: .duplicate))
+                    ImportReportStat(title: studioLocalized("Other sports"), value: report.count(for: .unsupportedActivityType))
+                    ImportReportStat(title: studioLocalized("Unsupported format"), value: report.count(for: .unsupportedFormat))
+                    ImportReportStat(title: studioLocalized("No GPS"), value: report.count(for: .noGPSRoute))
+                    ImportReportStat(title: studioLocalized("Parse failed"), value: report.count(for: .parseFailed))
+                    ImportReportStat(title: studioLocalized("Unsafe entries"), value: report.count(for: .unsafeArchiveEntry))
+                    ImportReportStat(title: studioLocalized("Provider conflicts"), value: report.count(for: .providerConflict))
                 }
                 .padding(.horizontal)
 
@@ -411,22 +342,6 @@ struct StravaArchiveImportView: View {
                     .padding()
             }
         }
-    }
-
-    private func reportStat(_ title: String, _ value: Int) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title)
-                .font(AppDesign.Typography.compactLabel)
-                .foregroundStyle(.secondary)
-            Text("\(value)")
-                .font(AppDesign.Typography.bodySemibold)
-                .monospacedDigit()
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(10)
-        .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 8))
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(title): \(value)")
     }
 
     // MARK: - Helpers

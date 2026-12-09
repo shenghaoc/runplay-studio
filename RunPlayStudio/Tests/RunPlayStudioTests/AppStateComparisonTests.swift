@@ -6,85 +6,85 @@ import RunPlayCore
 final class AppStateComparisonTests: XCTestCase {
 
     func testSetComparisonRejectsSelectedWorkout() {
-        let appState = AppState(storeActor: nil, importService: nil)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let workout = makeWorkout(name: "Primary")
         appState.workouts = [workout]
         appState.selectWorkout(workout)
 
-        appState.setComparison(workout)
+        appState.comparisonViewModel.setComparison(workout)
 
-        XCTAssertNil(appState.comparisonWorkout)
-        XCTAssertNil(appState.comparisonPair)
+        XCTAssertNil(appState.comparisonViewModel.comparisonWorkout)
+        XCTAssertNil(appState.comparisonViewModel.comparisonPair)
         XCTAssertFalse(appState.isComparing)
-        XCTAssertEqual(appState.comparisonSelectionMessage, "Choose a different run to compare.")
+        XCTAssertEqual(appState.comparisonViewModel.comparisonSelectionMessage, "Choose a different run to compare.")
     }
 
     func testAvailableForComparisonExcludesSelectedWorkout() {
-        let appState = AppState(storeActor: nil, importService: nil)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let primary = makeWorkout(name: "Primary")
         let comparison = makeWorkout(name: "Comparison")
         appState.workouts = [primary, comparison]
         appState.selectWorkout(primary)
 
-        XCTAssertEqual(appState.availableForComparison.map(\.id), [comparison.id])
+        XCTAssertEqual(appState.comparisonViewModel.availableForComparison.map(\.id), [comparison.id])
     }
 
     func testComparisonPairRejectsSameWorkoutEvenIfStateIsMutatedDirectly() {
-        let appState = AppState(storeActor: nil, importService: nil)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let workout = makeWorkout(name: "Primary")
         appState.workouts = [workout]
         appState.selectedWorkout = workout
-        appState.comparisonWorkout = workout
+        appState.comparisonViewModel.comparisonWorkout = workout
 
-        XCTAssertNil(appState.comparisonPair)
+        XCTAssertNil(appState.comparisonViewModel.comparisonPair)
     }
 
     func testSetComparisonAcceptsDifferentWorkout() {
-        let appState = AppState(storeActor: nil, importService: nil)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let primary = makeWorkout(name: "Primary")
         let comparison = makeWorkout(name: "Comparison")
         appState.workouts = [primary, comparison]
         appState.selectWorkout(primary)
 
-        appState.setComparison(comparison)
+        appState.comparisonViewModel.setComparison(comparison)
 
-        XCTAssertEqual(appState.comparisonWorkout?.id, comparison.id)
-        XCTAssertNotNil(appState.comparisonPair)
+        XCTAssertEqual(appState.comparisonViewModel.comparisonWorkout?.id, comparison.id)
+        XCTAssertNotNil(appState.comparisonViewModel.comparisonPair)
         XCTAssertTrue(appState.isComparing)
-        XCTAssertNil(appState.comparisonSelectionMessage)
+        XCTAssertNil(appState.comparisonViewModel.comparisonSelectionMessage)
     }
 
     func testSetComparisonClampsSelectionToShorterReplacement() {
-        let appState = AppState(storeActor: nil, importService: nil)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let primary = makeWorkout(name: "Primary", distanceMeters: 10_000)
         let longComparison = makeWorkout(name: "Long", distanceMeters: 8_000)
         let shortComparison = makeWorkout(name: "Short", distanceMeters: 3_000)
         appState.workouts = [primary, longComparison, shortComparison]
         appState.selectWorkout(primary)
-        appState.setComparison(longComparison)
-        appState.selectedComparisonDistanceMeters = 7_000
+        appState.comparisonViewModel.setComparison(longComparison)
+        appState.comparisonViewModel.selectedComparisonDistanceMeters = 7_000
 
-        appState.setComparison(shortComparison)
+        appState.comparisonViewModel.setComparison(shortComparison)
 
-        XCTAssertEqual(appState.selectedComparisonDistanceMeters, 3_000, accuracy: 0.001)
-        XCTAssertEqual(appState.clampedComparisonDistanceMeters, 3_000, accuracy: 0.001)
-        XCTAssertEqual(appState.comparisonDistanceMetrics.selectedDistanceMeters, 3_000, accuracy: 0.001)
+        XCTAssertEqual(appState.comparisonViewModel.selectedComparisonDistanceMeters, 3_000, accuracy: 0.001)
+        XCTAssertEqual(appState.comparisonViewModel.clampedComparisonDistanceMeters, 3_000, accuracy: 0.001)
+        XCTAssertEqual(appState.comparisonViewModel.comparisonDistanceMetrics.selectedDistanceMeters, 3_000, accuracy: 0.001)
     }
 
     func testDefaultAppStateLoadsDemoComparisonWorkouts() async {
-        let appState = AppState(storeActor: nil, importService: nil)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         await appState.start()
 
         XCTAssertGreaterThanOrEqual(appState.workouts.count, 2)
         XCTAssertEqual(appState.selectedWorkout?.displayName, "Morning Park Run")
         XCTAssertTrue(appState.workouts.contains { $0.displayName == "Morning Park Progression Run" })
-        XCTAssertFalse(appState.availableForComparison.isEmpty)
+        XCTAssertFalse(appState.comparisonViewModel.availableForComparison.isEmpty)
     }
 
     // MARK: - Delete Tests
 
     func testDeleteWorkoutRemovesFromList() async {
-        let appState = AppState(storeActor: nil, importService: nil)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let w1 = makeWorkout(name: "A")
         let w2 = makeWorkout(name: "B")
         appState.workouts = [w1, w2]
@@ -97,7 +97,7 @@ final class AppStateComparisonTests: XCTestCase {
     }
 
     func testDeleteSelectedWorkoutSelectsNext() async {
-        let appState = AppState(storeActor: nil, importService: nil)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let w1 = makeWorkout(name: "A")
         let w2 = makeWorkout(name: "B")
         appState.workouts = [w1, w2]
@@ -109,21 +109,21 @@ final class AppStateComparisonTests: XCTestCase {
     }
 
     func testDeleteComparisonWorkoutClearsComparison() async {
-        let appState = AppState(storeActor: nil, importService: nil)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let primary = makeWorkout(name: "Primary")
         let comparison = makeWorkout(name: "Comparison")
         appState.workouts = [primary, comparison]
         appState.selectWorkout(primary)
-        appState.setComparison(comparison)
+        appState.comparisonViewModel.setComparison(comparison)
 
         await appState.deleteWorkout(comparison)
 
-        XCTAssertNil(appState.comparisonWorkout)
+        XCTAssertNil(appState.comparisonViewModel.comparisonWorkout)
         XCTAssertFalse(appState.isComparing)
     }
 
     func testDeleteLastWorkoutLeavesEmptyState() async {
-        let appState = AppState(storeActor: nil, importService: nil)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let w1 = makeWorkout(name: "Only")
         appState.workouts = [w1]
         appState.selectWorkout(w1)
@@ -136,7 +136,7 @@ final class AppStateComparisonTests: XCTestCase {
     }
 
     func testDeleteNonSelectedWorkoutDoesNotChangeSelection() async {
-        let appState = AppState(storeActor: nil, importService: nil)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let w1 = makeWorkout(name: "A")
         let w2 = makeWorkout(name: "B")
         appState.workouts = [w1, w2]
@@ -151,53 +151,53 @@ final class AppStateComparisonTests: XCTestCase {
     // MARK: - Delete + Comparison Combo
 
     func testDeleteSelectedWorkoutWhileComparingClearsComparison() async {
-        let appState = AppState(storeActor: nil, importService: nil)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let w1 = makeWorkout(name: "A")
         let w2 = makeWorkout(name: "B")
         appState.workouts = [w1, w2]
         appState.selectWorkout(w1)
-        appState.setComparison(w2)
+        appState.comparisonViewModel.setComparison(w2)
 
         await appState.deleteWorkout(w1)
 
         XCTAssertEqual(appState.selectedWorkout?.id, w2.id)
         XCTAssertFalse(appState.isComparing)
-        XCTAssertNil(appState.comparisonWorkout)
+        XCTAssertNil(appState.comparisonViewModel.comparisonWorkout)
         XCTAssertNil(appState.selectedSegment)
     }
 
     func testDeleteSelectedWorkoutWhileComparingDoesNotCarryComparisonToReplacementSelection() async {
-        let appState = AppState(storeActor: nil, importService: nil)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let w1 = makeWorkout(name: "A")
         let w2 = makeWorkout(name: "B")
         let w3 = makeWorkout(name: "C")
         appState.workouts = [w1, w2, w3]
         appState.selectWorkout(w1)
-        appState.setComparison(w3)
-        appState.selectedComparisonDistanceMeters = 500
+        appState.comparisonViewModel.setComparison(w3)
+        appState.comparisonViewModel.selectedComparisonDistanceMeters = 500
 
         await appState.deleteWorkout(w1)
 
         XCTAssertEqual(appState.selectedWorkout?.id, w2.id)
         XCTAssertFalse(appState.isComparing)
-        XCTAssertNil(appState.comparisonWorkout)
-        XCTAssertNil(appState.comparisonPair)
-        XCTAssertEqual(appState.selectedComparisonDistanceMeters, 0)
+        XCTAssertNil(appState.comparisonViewModel.comparisonWorkout)
+        XCTAssertNil(appState.comparisonViewModel.comparisonPair)
+        XCTAssertEqual(appState.comparisonViewModel.selectedComparisonDistanceMeters, 0)
     }
 
     func testDeleteSelectedWorkoutCollisionWithComparison() async {
-        let appState = AppState(storeActor: nil, importService: nil)
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let w1 = makeWorkout(name: "A")
         let w2 = makeWorkout(name: "B")
         appState.workouts = [w1, w2]
         appState.selectWorkout(w1)
-        appState.setComparison(w2)
+        appState.comparisonViewModel.setComparison(w2)
 
         // Delete w1 — new selection is w2, which equals comparisonWorkout
         await appState.deleteWorkout(w1)
 
         XCTAssertFalse(appState.isComparing)
-        XCTAssertNil(appState.comparisonWorkout)
+        XCTAssertNil(appState.comparisonViewModel.comparisonWorkout)
     }
 
     private func makeWorkout(name: String, distanceMeters: Double = 0) -> RunWorkout {
