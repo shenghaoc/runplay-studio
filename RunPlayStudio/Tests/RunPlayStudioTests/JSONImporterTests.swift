@@ -4,18 +4,6 @@ import RunPlayCore
 
 final class JSONImporterTests: XCTestCase {
 
-    func testSampleFixtureLoads() throws {
-        let resourcesURL = resourceURL("sample_run.json")
-
-        guard FileManager.default.fileExists(atPath: resourcesURL.path) else {
-            XCTFail("sample_run.json not found at \(resourcesURL.path)")
-            return
-        }
-
-        let workout = try JSONWorkoutImporter().importWorkout(from: resourcesURL)
-        validateWorkout(workout)
-    }
-
     /// The bundled demo run states its timing three ways: timestamps,
     /// `elapsedSeconds`, and `speedMetersPerSecond`. They must describe one
     /// run, because analysis rebuilds elapsed time from the timestamps while
@@ -62,6 +50,7 @@ final class JSONImporterTests: XCTestCase {
     /// from the timeline. Past the first minute's pick-up they must agree.
     func testSampleFixtureReplayPaceMatchesItsSummaryPace() throws {
         let workout = try JSONWorkoutImporter().importWorkout(from: resourceURL("sample_run.json"))
+        validateWorkout(workout)
         XCTAssertEqual(workout.qualityDiagnostics.invalidSourceSpeedSampleCount, 0)
 
         let summaryPace = workout.summary.averagePaceSecondsPerKilometer
@@ -143,20 +132,6 @@ final class JSONImporterTests: XCTestCase {
         let workout = try JSONWorkoutImporter().importWorkout(from: data)
 
         XCTAssertGreaterThan(workout.summary.totalDistanceMeters, 0)
-    }
-
-    func testPaceCalculationReturnsPlausibleValues() throws {
-        let json = """
-        {
-            "routePoints": [
-                { "timestamp": "2026-01-01T00:00:00Z", "latitude": 37.7749, "longitude": -122.4194 },
-                { "timestamp": "2026-01-01T00:05:00Z", "latitude": 37.7759, "longitude": -122.4184 }
-            ]
-        }
-        """
-
-        let data = Data(json.utf8)
-        let workout = try JSONWorkoutImporter().importWorkout(from: data)
 
         // Pace should be positive and finite
         let pace = workout.summary.averagePaceSecondsPerKilometer

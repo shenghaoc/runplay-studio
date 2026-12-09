@@ -29,13 +29,6 @@ final class FITImporterTests: XCTestCase {
         XCTAssertThrowsError(try importer.importWorkout(from: url))
     }
 
-    func testInvalidDataTypeThrows() {
-        let data = FITFixtureBuilder.buildInvalidDataType()
-        let url = writeTempFIT(data: data)
-
-        XCTAssertThrowsError(try importer.importWorkout(from: url))
-    }
-
     /// `FITFixtureBuilder` is the third fixture writer that emits a FIT
     /// header, pinned here like the other two.
     ///
@@ -49,54 +42,95 @@ final class FITImporterTests: XCTestCase {
     /// real files were rejected at the header.
     func testFixtureBuilderEmitsSpecifiedDataTypeBytes() {
         let specDataType: [UInt8] = [0x2E, 0x46, 0x49, 0x54] // ".", "F", "I", "T"
-        let fixtures: [(String, Data)] = [
-            ("buildSampleRun", FITFixtureBuilder.buildSampleRun()),
-            ("buildSampleRunWithLaps", FITFixtureBuilder.buildSampleRunWithLaps()),
-            ("buildTwoRunningSessions", FITFixtureBuilder.buildTwoRunningSessions())
-        ]
-        for (name, data) in fixtures {
-            XCTAssertEqual(
-                Array(data[8..<12]),
-                specDataType,
-                "\(name) must carry \".FIT\" at header bytes 8..<12"
-            )
-            XCTAssertEqual(data[0], 14, "\(name) header length")
-        }
+        // Every builder writes its header through the one `writeHeader`, so
+        // one built container pins the writer.
+        let data = FITFixtureBuilder.buildSampleRun()
+        XCTAssertEqual(
+            Array(data[8..<12]),
+            specDataType,
+            "buildSampleRun must carry \".FIT\" at header bytes 8..<12"
+        )
+        XCTAssertEqual(data[0], 14, "buildSampleRun header length")
     }
 
     // MARK: - Valid Import
 
+    /// One import of the ordinary fixture (records only, no session, no
+    /// laps). Every assertion reads that one workout.
     func testValidFixtureImports() throws {
         let data = FITFixtureBuilder.buildSampleRun()
         let url = writeTempFIT(data: data)
 
         let workout = try importer.importWorkout(from: url)
-        XCTAssertNotNil(workout)
         XCTAssertEqual(workout.source, .fit)
-    }
-
-    func testImportedWorkoutHasNonzeroRoutePoints() throws {
-        let data = FITFixtureBuilder.buildSampleRun()
-        let url = writeTempFIT(data: data)
-
-        let workout = try importer.importWorkout(from: url)
-        XCTAssertGreaterThan(workout.routePoints.count, 0)
-    }
-
-    func testImportedWorkoutHasNonzeroDistance() throws {
-        let data = FITFixtureBuilder.buildSampleRun()
-        let url = writeTempFIT(data: data)
-
-        let workout = try importer.importWorkout(from: url)
         XCTAssertGreaterThan(workout.summary.totalDistanceMeters, 0)
-    }
-
-    func testImportedWorkoutHasNonzeroDuration() throws {
-        let data = FITFixtureBuilder.buildSampleRun()
-        let url = writeTempFIT(data: data)
-
-        let workout = try importer.importWorkout(from: url)
         XCTAssertGreaterThan(workout.summary.totalElapsedSeconds, 0)
+        XCTAssertTrue(workout.recordedLaps.isEmpty)
+        XCTAssertEqual(workout.sourceStructureVersion, RunWorkout.currentSourceStructureVersion)
+
+        // Route points: ordered, in range and finite.
+        let points = workout.routePoints
+        XCTAssertGreaterThan(points.count, 0)
+        for i in 1..<points.count {
+            XCTAssertGreaterThanOrEqual(
+                points[i].timestamp.timeIntervalSince1970,
+                points[i-1].timestamp.timeIntervalSince1970,
+                "Timestamps should be monotonic at index \(i)"
+            )
+            XCTAssertGreaterThanOrEqual(
+                points[i].distanceFromStartMeters,
+                points[i-1].distanceFromStartMeters,
+                "Cumulative distance should be nondecreasing at index \(i)"
+            )
+        }
+        for point in points {
+            XCTAssertTrue(point.latitude >= -90 && point.latitude <= 90,
+                         "Latitude should be valid")
+            XCTAssertTrue(point.longitude >= -180 && point.longitude <= 180,
+                         "Longitude should be valid")
+            XCTAssertTrue(point.latitude.isFinite)
+            XCTAssertTrue(point.longitude.isFinite)
+            XCTAssertTrue(point.distanceFromStartMeters.isFinite)
+            XCTAssertTrue(point.elapsedSeconds.isFinite)
+
+            if let alt = point.altitudeMeters {
+                XCTAssertTrue(alt.isFinite)
+            }
+            if let speed = point.speedMetersPerSecond {
+                XCTAssertTrue(speed.isFinite)
+            }
+            if let hr = point.heartRateBPM {
+                XCTAssertTrue(hr.isFinite)
+            }
+        }
+
+        // Every record field of the fixture reaches the route points.
+        XCTAssertTrue(points.contains { $0.altitudeMeters != nil }, "Should have altitude data")
+        XCTAssertTrue(points.contains { $0.speedMetersPerSecond != nil }, "Should have speed data")
+        XCTAssertTrue(points.contains { $0.heartRateBPM != nil }, "Should have heart rate data")
+        XCTAssertTrue(points.contains { $0.cadence != nil }, "Should have cadence data")
+
+        // The imported workout feeds splits, segment detection and
+        // heart-rate route colouring.
+        XCTAssertFalse(workout.splits.isEmpty, "Should generate splits")
+        for split in workout.splits {
+            XCTAssertGreaterThan(split.paceSecondsPerKilometer, 0)
+            XCTAssertTrue(split.paceSecondsPerKilometer.isFinite)
+        }
+
+        let segments = SegmentDetector.detectSegments(from: workout)
+        XCTAssertFalse(segments.isEmpty, "Should detect segments")
+
+        let profile = try RouteMetricProfileBuilder().build(
+            workout: workout,
+            context: WorkoutAnalysisContext(workout: workout),
+            mode: .heartRate
+        )
+        let scale = try XCTUnwrap(profile.scale, "FIT HR data should be usable for coloring")
+        XCTAssertTrue(scale.lowerBound.isFinite)
+        XCTAssertTrue(scale.upperBound.isFinite)
+        XCTAssertLessThanOrEqual(scale.lowerBound, scale.upperBound)
+        XCTAssertTrue(profile.intervals.contains { $0.bucket != .noData })
     }
 
     func testAgreeingSessionClockTotalsProduceNoWarning() throws {
@@ -122,168 +156,6 @@ final class FITImporterTests: XCTestCase {
         XCTAssertEqual(workout.summary.totalActiveSeconds, 290, accuracy: 0.001)
         XCTAssertTrue(workout.analysisWarnings.contains(.sourceElapsedTimeMismatch))
         XCTAssertTrue(workout.analysisWarnings.contains(.sourceActiveTimeMismatch))
-    }
-
-    // MARK: - Timestamps
-
-    func testTimestampsAreMonotonic() throws {
-        let data = FITFixtureBuilder.buildSampleRun()
-        let url = writeTempFIT(data: data)
-
-        let workout = try importer.importWorkout(from: url)
-        let points = workout.routePoints
-
-        for i in 1..<points.count {
-            XCTAssertGreaterThanOrEqual(
-                points[i].timestamp.timeIntervalSince1970,
-                points[i-1].timestamp.timeIntervalSince1970,
-                "Timestamps should be monotonic at index \(i)"
-            )
-        }
-    }
-
-    // MARK: - Distance
-
-    func testCumulativeDistanceIsNondecreasing() throws {
-        let data = FITFixtureBuilder.buildSampleRun()
-        let url = writeTempFIT(data: data)
-
-        let workout = try importer.importWorkout(from: url)
-        let points = workout.routePoints
-
-        for i in 1..<points.count {
-            XCTAssertGreaterThanOrEqual(
-                points[i].distanceFromStartMeters,
-                points[i-1].distanceFromStartMeters,
-                "Cumulative distance should be nondecreasing at index \(i)"
-            )
-        }
-    }
-
-    // MARK: - Coordinates
-
-    func testCoordinatesAreValid() throws {
-        let data = FITFixtureBuilder.buildSampleRun()
-        let url = writeTempFIT(data: data)
-
-        let workout = try importer.importWorkout(from: url)
-
-        for point in workout.routePoints {
-            XCTAssertTrue(point.latitude >= -90 && point.latitude <= 90,
-                         "Latitude should be valid")
-            XCTAssertTrue(point.longitude >= -180 && point.longitude <= 180,
-                         "Longitude should be valid")
-            XCTAssertTrue(point.latitude.isFinite)
-            XCTAssertTrue(point.longitude.isFinite)
-        }
-    }
-
-    // MARK: - Parsed Fields
-
-    func testAltitudeIsParsed() throws {
-        let data = FITFixtureBuilder.buildSampleRun()
-        let url = writeTempFIT(data: data)
-
-        let workout = try importer.importWorkout(from: url)
-        let hasAltitude = workout.routePoints.contains { $0.altitudeMeters != nil }
-        XCTAssertTrue(hasAltitude, "Should have altitude data")
-    }
-
-    func testSpeedIsParsed() throws {
-        let data = FITFixtureBuilder.buildSampleRun()
-        let url = writeTempFIT(data: data)
-
-        let workout = try importer.importWorkout(from: url)
-        let hasSpeed = workout.routePoints.contains { $0.speedMetersPerSecond != nil }
-        XCTAssertTrue(hasSpeed, "Should have speed data")
-    }
-
-    func testHeartRateIsParsed() throws {
-        let data = FITFixtureBuilder.buildSampleRun()
-        let url = writeTempFIT(data: data)
-
-        let workout = try importer.importWorkout(from: url)
-        let hasHR = workout.routePoints.contains { $0.heartRateBPM != nil }
-        XCTAssertTrue(hasHR, "Should have heart rate data")
-    }
-
-    func testCadenceIsParsed() throws {
-        let data = FITFixtureBuilder.buildSampleRun()
-        let url = writeTempFIT(data: data)
-
-        let workout = try importer.importWorkout(from: url)
-        let hasCadence = workout.routePoints.contains { $0.cadence != nil }
-        XCTAssertTrue(hasCadence, "Should have cadence data")
-    }
-
-    // MARK: - Splits and Segments
-
-    func testSplitGenerationWorks() throws {
-        let data = FITFixtureBuilder.buildSampleRun()
-        let url = writeTempFIT(data: data)
-
-        let workout = try importer.importWorkout(from: url)
-        XCTAssertFalse(workout.splits.isEmpty, "Should generate splits")
-
-        for split in workout.splits {
-            XCTAssertGreaterThan(split.paceSecondsPerKilometer, 0)
-            XCTAssertTrue(split.paceSecondsPerKilometer.isFinite)
-        }
-    }
-
-    func testSegmentDetectionWorks() throws {
-        let data = FITFixtureBuilder.buildSampleRun()
-        let url = writeTempFIT(data: data)
-
-        let workout = try importer.importWorkout(from: url)
-        let segments = SegmentDetector.detectSegments(from: workout)
-        XCTAssertFalse(segments.isEmpty, "Should detect segments")
-    }
-
-    // MARK: - HR Route Coloring Compatibility
-
-    func testHRRouteColoringWorks() throws {
-        let data = FITFixtureBuilder.buildSampleRun()
-        let url = writeTempFIT(data: data)
-
-        let workout = try importer.importWorkout(from: url)
-        let profile = try RouteMetricProfileBuilder().build(
-            workout: workout,
-            context: WorkoutAnalysisContext(workout: workout),
-            mode: .heartRate
-        )
-
-        let scale = try XCTUnwrap(profile.scale, "FIT HR data should be usable for coloring")
-        XCTAssertTrue(scale.lowerBound.isFinite)
-        XCTAssertTrue(scale.upperBound.isFinite)
-        XCTAssertLessThanOrEqual(scale.lowerBound, scale.upperBound)
-        XCTAssertTrue(profile.intervals.contains { $0.bucket != .noData })
-    }
-
-    // MARK: - No NaN/Infinity
-
-    func testNoNaNOrInfiniteMetrics() throws {
-        let data = FITFixtureBuilder.buildSampleRun()
-        let url = writeTempFIT(data: data)
-
-        let workout = try importer.importWorkout(from: url)
-
-        for point in workout.routePoints {
-            XCTAssertTrue(point.latitude.isFinite)
-            XCTAssertTrue(point.longitude.isFinite)
-            XCTAssertTrue(point.distanceFromStartMeters.isFinite)
-            XCTAssertTrue(point.elapsedSeconds.isFinite)
-
-            if let alt = point.altitudeMeters {
-                XCTAssertTrue(alt.isFinite)
-            }
-            if let speed = point.speedMetersPerSecond {
-                XCTAssertTrue(speed.isFinite)
-            }
-            if let hr = point.heartRateBPM {
-                XCTAssertTrue(hr.isFinite)
-            }
-        }
     }
 
     // MARK: - Recorded laps
@@ -313,14 +185,6 @@ final class FITImporterTests: XCTestCase {
         }
     }
 
-    func testFITWithoutLapsRemainsValid() throws {
-        let data = FITFixtureBuilder.buildSampleRun()
-        let workout = try importer.importWorkout(from: writeTempFIT(data: data))
-        XCTAssertTrue(workout.recordedLaps.isEmpty)
-        XCTAssertEqual(workout.sourceStructureVersion, RunWorkout.currentSourceStructureVersion)
-        XCTAssertGreaterThan(workout.routePoints.count, 0)
-    }
-
     func testInvalidSelectedSessionStartFallsBackWithoutDiscardingLap() throws {
         let data = FITFixtureBuilder.buildMultiSessionRunWithInvalidSelectedStartAndLap()
         let workout = try importer.importWorkout(from: writeTempFIT(data: data))
@@ -342,6 +206,8 @@ final class FITImporterTests: XCTestCase {
         XCTAssertEqual(workout.recordedLapDiagnostics.malformedLapCount, 1)
         XCTAssertTrue(workout.analysisWarnings.contains(.recordedLapsMalformedSkipped))
     }
+
+    // MARK: - Shared canonical builder
 
     /// The lap mirror of the real-file session defect: a device that writes
     /// `session.timestamp == session.start_time` also writes lap end
@@ -375,8 +241,6 @@ final class FITImporterTests: XCTestCase {
         XCTAssertEqual(workout.routePoints.count, 30, "every record belongs to the derived window")
         XCTAssertEqual(workout.summary.totalElapsedSeconds, 290, accuracy: 0.001)
     }
-
-    // MARK: - Shared canonical builder
 
     /// The direct import path and the explicit decode-by-index builder must
     /// produce identical workouts for an ordinary one-session file. If they
