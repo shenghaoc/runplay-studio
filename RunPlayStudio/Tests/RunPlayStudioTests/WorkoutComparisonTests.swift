@@ -114,16 +114,6 @@ final class WorkoutComparisonTests: XCTestCase {
         XCTAssertEqual(metrics.activeTimeDeltaSeconds ?? -1, 50, accuracy: 0.001)
     }
 
-    func testFasterRunGivesCorrectPaceDelta() {
-        let faster = createSampleWorkout(distance: 5000, pace: 270) // 4:30/km
-        let slower = createSampleWorkout(distance: 5000, pace: 330) // 5:30/km
-        let summary = service.compare(primary: faster, comparison: slower)
-
-        // Primary is faster, so pace delta should be negative
-        XCTAssertLessThan(summary.paceDeltaSecondsPerKm, 0)
-        XCTAssertEqual(summary.paceDeltaSecondsPerKm, -60, accuracy: 5)
-    }
-
     func testSummaryDeltaFormattingShowsDirection() {
         let faster = createSampleWorkout(distance: 5000, pace: 270)
         let slower = createSampleWorkout(distance: 5000, pace: 330)
@@ -142,6 +132,7 @@ final class WorkoutComparisonTests: XCTestCase {
 
         XCTAssertEqual(summary.distanceDeltaMeters, 5000, accuracy: 10)
         XCTAssertEqual(summary.distanceDeltaFormatted, "+5.00 km longer")
+        XCTAssertTrue(summary.warnings.contains(.differentDistances))
     }
 
     func testWinnerIsCorrect() {
@@ -184,23 +175,16 @@ final class WorkoutComparisonTests: XCTestCase {
         let metrics = service.compareMetricsOverDistance(primary: primary, comparison: comparison)
 
         XCTAssertNotEqual(primary.id, comparison.id)
+        XCTAssertFalse(summary.primaryTitle.isEmpty)
+        XCTAssertFalse(summary.comparisonTitle.isEmpty)
         XCTAssertFalse(summary.warnings.contains(.differentRouteShape))
         XCTAssertFalse(summary.warnings.contains(.differentDistances))
         XCTAssertGreaterThanOrEqual(splits.count, 7)
-        XCTAssertFalse(metrics.isEmpty)
+        XCTAssertGreaterThan(metrics.count, 10, "Demo fixtures should produce enough chart points")
         XCTAssertLessThanOrEqual(metrics.last?.distanceMeters ?? .infinity, min(primary.summary.totalDistanceMeters, comparison.summary.totalDistanceMeters))
     }
 
     // MARK: - Split Comparison
-
-    func testSplitComparisonAlignsByIndex() {
-        let primary = createSampleWorkout(distance: 5000, pace: 300)
-        let comparison = createSampleWorkout(distance: 5000, pace: 330)
-        let splits = service.compareSplits(primary: primary, comparison: comparison)
-
-        XCTAssertFalse(splits.isEmpty)
-        XCTAssertEqual(splits[0].splitIndex, 1)
-    }
 
     func testDifferentSplitCountHandled() {
         let primary = createSampleWorkout(distance: 5000, pace: 300)
@@ -234,6 +218,7 @@ final class WorkoutComparisonTests: XCTestCase {
 
         let split = service.compareSplits(primary: primary, comparison: comparison)[0]
 
+        XCTAssertEqual(split.splitIndex, 1)
         XCTAssertEqual(split.formattedPaceDelta, "-1:00 /km faster")
     }
 
@@ -301,47 +286,6 @@ final class WorkoutComparisonTests: XCTestCase {
 
     // MARK: - Metric Series
 
-    func testMetricSeriesClampsToCommonDistance() {
-        let primary = createSampleWorkout(distance: 10000, pace: 300)
-        let comparison = createSampleWorkout(distance: 5000, pace: 300)
-        let metrics = service.compareMetricsOverDistance(primary: primary, comparison: comparison)
-
-        XCTAssertFalse(metrics.isEmpty)
-        // Last point should not exceed the shorter workout's distance
-        if let last = metrics.last {
-            XCTAssertLessThanOrEqual(last.distanceMeters, 5100) // Allow small margin
-        }
-    }
-
-    func testMetricSeriesHandlesEmptyRoute() {
-        let primary = RunWorkout(routePoints: [])
-        let comparison = createSampleWorkout(distance: 5000, pace: 300)
-        let metrics = service.compareMetricsOverDistance(primary: primary, comparison: comparison)
-
-        XCTAssertTrue(metrics.isEmpty)
-    }
-
-    func testMetricSeriesNoNaN() {
-        let primary = createSampleWorkout(distance: 5000, pace: 300)
-        let comparison = createSampleWorkout(distance: 5000, pace: 330)
-        let metrics = service.compareMetricsOverDistance(primary: primary, comparison: comparison)
-
-        for point in metrics {
-            if let pace = point.primaryPace {
-                XCTAssertTrue(pace.isFinite, "Primary pace should be finite")
-                XCTAssertFalse(pace.isNaN, "Primary pace should not be NaN")
-            }
-            if let pace = point.comparisonPace {
-                XCTAssertTrue(pace.isFinite, "Comparison pace should be finite")
-                XCTAssertFalse(pace.isNaN, "Comparison pace should not be NaN")
-            }
-            if let delta = point.paceDelta {
-                XCTAssertTrue(delta.isFinite, "Pace delta should be finite")
-                XCTAssertFalse(delta.isNaN, "Pace delta should not be NaN")
-            }
-        }
-    }
-
     func testMetricSeriesFiltersNonFiniteValues() {
         var primary = createSampleWorkout(distance: 5000, pace: 300)
         var comparison = createSampleWorkout(distance: 5000, pace: 330)
@@ -389,14 +333,6 @@ final class WorkoutComparisonTests: XCTestCase {
     }
 
     // MARK: - Warnings
-
-    func testDifferentDistancesWarning() {
-        let primary = createSampleWorkout(distance: 10000, pace: 300)
-        let comparison = createSampleWorkout(distance: 5000, pace: 300)
-        let summary = service.compare(primary: primary, comparison: comparison)
-
-        XCTAssertTrue(summary.warnings.contains(.differentDistances))
-    }
 
     func testMissingHRWarning() {
         let primary = createSampleWorkout(distance: 5000, pace: 300, includeHR: false)
@@ -471,7 +407,11 @@ final class WorkoutComparisonTests: XCTestCase {
         let comparison = RunWorkout(routePoints: [])
         let summary = service.compare(primary: primary, comparison: comparison)
 
-        XCTAssertNotNil(summary)
+        XCTAssertEqual(summary.primaryPointCount, 0)
+        XCTAssertEqual(summary.comparisonPointCount, 0)
+        XCTAssertTrue(summary.warnings.contains(.differentDistances))
+        XCTAssertTrue(summary.warnings.contains(.insufficientOverlap))
+        XCTAssertTrue(summary.warnings.contains(.tooFewPoints))
     }
 
     func testOnePointRouteDoesNotCrash() {
@@ -483,7 +423,10 @@ final class WorkoutComparisonTests: XCTestCase {
         let comparison = createSampleWorkout(distance: 5000, pace: 300)
 
         let summary = service.compare(primary: primary, comparison: comparison)
-        XCTAssertNotNil(summary)
+        XCTAssertEqual(summary.primaryPointCount, 1)
+        XCTAssertTrue(summary.warnings.contains(.differentDistances))
+        XCTAssertTrue(summary.warnings.contains(.insufficientOverlap))
+        XCTAssertTrue(summary.warnings.contains(.tooFewPoints))
     }
 
     // MARK: - Common Distance
@@ -559,17 +502,6 @@ final class WorkoutComparisonTests: XCTestCase {
         }
     }
 
-    func testMetricsAtDistanceClampsBeyondRoute() {
-        let primary = createSampleWorkout(distance: 5000, pace: 300)
-        let comparison = createSampleWorkout(distance: 3000, pace: 300)
-
-        let metrics = service.metricsAtDistance(4000, primary: primary, comparison: comparison)
-
-        // Should clamp comparison to 3000m
-        XCTAssertNotNil(metrics.comparisonElapsedSeconds)
-        XCTAssertNotNil(metrics.primaryElapsedSeconds)
-    }
-
     func testMetricsAtDistanceEmptyRoute() {
         let primary = RunWorkout(routePoints: [])
         let comparison = createSampleWorkout(distance: 5000, pace: 300)
@@ -620,20 +552,6 @@ final class WorkoutComparisonTests: XCTestCase {
         let metrics0 = service.metricsAtDistance(0, primary: primary, comparison: comparison)
         XCTAssertNotNil(metrics0.primaryElapsedSeconds)
         XCTAssertNotNil(metrics0.comparisonElapsedSeconds)
-    }
-
-    func testMetricsAtDistanceNoNaN() {
-        let primary = createSampleWorkout(distance: 5000, pace: 300)
-        let comparison = createSampleWorkout(distance: 5000, pace: 330)
-
-        let metrics = service.metricsAtDistance(2500, primary: primary, comparison: comparison)
-
-        if let t = metrics.primaryElapsedSeconds { XCTAssertTrue(t.isFinite) }
-        if let t = metrics.comparisonElapsedSeconds { XCTAssertTrue(t.isFinite) }
-        if let d = metrics.timeDeltaSeconds { XCTAssertTrue(d.isFinite); XCTAssertFalse(d.isNaN) }
-        if let p = metrics.primaryPaceSecondsPerKm { XCTAssertTrue(p.isFinite) }
-        if let p = metrics.comparisonPaceSecondsPerKm { XCTAssertTrue(p.isFinite) }
-        if let d = metrics.paceDeltaSecondsPerKm { XCTAssertTrue(d.isFinite); XCTAssertFalse(d.isNaN) }
     }
 
     func testMetricsAtNegativeDistance() {
@@ -717,56 +635,6 @@ final class WorkoutComparisonTests: XCTestCase {
         XCTAssertNil(metrics.comparisonScenePoint)
     }
 
-    // MARK: - Demo Fixtures Distance Selection
-
-    func testDemoComparisonFixturesDistanceSelection() throws {
-        let primary = try loadFixture("sample_run.json")
-        let comparison = try loadFixture("fixtures/comparison_park_run.json")
-
-        let common = service.commonDistance(primary: primary, comparison: comparison)
-        XCTAssertGreaterThan(common, 0)
-
-        let midMetrics = service.metricsAtDistance(common / 2, primary: primary, comparison: comparison)
-        XCTAssertNotNil(midMetrics.primaryElapsedSeconds)
-        XCTAssertNotNil(midMetrics.comparisonElapsedSeconds)
-        XCTAssertNotNil(midMetrics.timeDeltaSeconds)
-
-        if let t = midMetrics.primaryElapsedSeconds { XCTAssertTrue(t.isFinite) }
-        if let t = midMetrics.comparisonElapsedSeconds { XCTAssertTrue(t.isFinite) }
-        if let d = midMetrics.timeDeltaSeconds { XCTAssertTrue(d.isFinite); XCTAssertFalse(d.isNaN) }
-    }
-
-    func testDemoComparisonFixturesScenePointMarkers() throws {
-        let primary = try loadFixture("sample_run.json")
-        let comparison = try loadFixture("fixtures/comparison_park_run.json")
-
-        let projService = ComparisonRouteProjectionService()
-        let scene = projService.project(primary: primary.routePoints, comparison: comparison.routePoints)
-        let common = service.commonDistance(primary: primary, comparison: comparison)
-
-        let metrics = service.metricsAtDistance(
-            common / 2,
-            primary: primary,
-            comparison: comparison,
-            primaryScenePoints: scene.primaryRoute,
-            comparisonScenePoints: scene.comparisonRoute
-        )
-
-        XCTAssertNotNil(metrics.primaryScenePoint)
-        XCTAssertNotNil(metrics.comparisonScenePoint)
-
-        if let pp = metrics.primaryScenePoint {
-            XCTAssertTrue(pp.xMeters.isFinite)
-            XCTAssertTrue(pp.yMeters.isFinite)
-            XCTAssertTrue(pp.zMeters.isFinite)
-        }
-        if let cp = metrics.comparisonScenePoint {
-            XCTAssertTrue(cp.xMeters.isFinite)
-            XCTAssertTrue(cp.yMeters.isFinite)
-            XCTAssertTrue(cp.zMeters.isFinite)
-        }
-    }
-
     // MARK: - ComparisonDistanceMetrics Formatting
 
     func testComparisonDistanceMetricsFormatting() {
@@ -834,6 +702,9 @@ final class WorkoutComparisonTests: XCTestCase {
                 XCTAssertTrue(p.isFinite, "Comparison pace must be finite at \(point.distanceMeters)m")
                 XCTAssertGreaterThan(p, 0, "Comparison pace must be positive")
             }
+            if let delta = point.paceDelta {
+                XCTAssertTrue(delta.isFinite, "Pace delta must be finite at \(point.distanceMeters)m")
+            }
         }
     }
 
@@ -850,22 +721,6 @@ final class WorkoutComparisonTests: XCTestCase {
                 XCTAssertTrue(d.isFinite, "Pace delta must be finite at \(point.distanceKm) km")
             }
         }
-    }
-
-    func testDemoFixturesStillLoad() throws {
-        let primary = try loadFixture("sample_run.json")
-        let comparison = try loadFixture("fixtures/comparison_park_run.json")
-
-        XCTAssertFalse(primary.routePoints.isEmpty)
-        XCTAssertFalse(comparison.routePoints.isEmpty)
-        XCTAssertNotEqual(primary.id, comparison.id)
-
-        let summary = service.compare(primary: primary, comparison: comparison)
-        XCTAssertFalse(summary.primaryTitle.isEmpty)
-        XCTAssertFalse(summary.comparisonTitle.isEmpty)
-
-        let metrics = service.compareMetricsOverDistance(primary: primary, comparison: comparison)
-        XCTAssertGreaterThan(metrics.count, 10, "Demo fixtures should produce enough chart points")
     }
 
     func testSplitDeltaFormattingEvenSplit() {

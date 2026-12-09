@@ -11,28 +11,6 @@ final class ComparisonViewModelTests: XCTestCase {
         XCTAssertEqual(vm.routeAlignmentLoadState, .idle)
     }
 
-    func testSwitchToRouteAwareLoadsAlignment() async {
-        let primary = makeWorkout(distanceMeters: 3_000)
-        let comparison = makeWorkout(distanceMeters: 3_000)
-        let pair = ComparisonPair(primary: primary, comparison: comparison)
-        let vm = ComparisonViewModel(announcementPolicy: .silent())
-        vm.setAlignmentMode(
-            .routeAware,
-            pair: pair,
-            primaryContext: WorkoutAnalysisContext(workout: primary),
-            comparisonContext: WorkoutAnalysisContext(workout: comparison)
-        )
-        await waitUntil(timeout: 5) {
-            if case .ready = vm.routeAlignmentLoadState { return true }
-            if case .unavailable = vm.routeAlignmentLoadState { return true }
-            if case .failed = vm.routeAlignmentLoadState { return true }
-            return false
-        }
-        XCTAssertEqual(vm.alignmentMode, .routeAware)
-        XCTAssertNotEqual(vm.routeAlignmentLoadState, .loading)
-        XCTAssertNotEqual(vm.routeAlignmentLoadState, .idle)
-    }
-
     func testCacheHitAvoidsReload() async {
         let primary = makeWorkout(distanceMeters: 2_500)
         let comparison = makeWorkout(distanceMeters: 2_500)
@@ -83,17 +61,20 @@ final class ComparisonViewModelTests: XCTestCase {
                 return false
             }()
         }
+        XCTAssertEqual(vm.routeAlignmentLoadState, .ready, "precondition: first pair aligned")
+        XCTAssertNotNil(vm.routeAlignmentSnapshot, "precondition: first pair published a snapshot")
+        vm.selectedAlignedProgressMeters = 100
         vm.pairDidChange(
             pair: ComparisonPair(primary: a, comparison: c),
             primaryContext: WorkoutAnalysisContext(workout: a),
             comparisonContext: WorkoutAnalysisContext(workout: c)
         )
-        // Immediately after pair change, previous ready snapshot must not linger as stale ready.
-        // Loading or idle/unavailable for the new pair is acceptable.
-        if case .ready = vm.routeAlignmentLoadState {
-            // Ready is only OK if it already finished for the new pair (cache miss usually loads).
-            XCTAssertEqual(vm.routeAlignmentSnapshot?.diagnostics.comparisonRouteDistanceMeters ?? 0, 2_800, accuracy: 50)
-        }
+        // Immediately after the pair change the previous pair's ready snapshot is gone.
+        // The new pair is a cache miss, so its alignment is loading.
+        XCTAssertNil(vm.routeAlignmentSnapshot)
+        XCTAssertEqual(vm.routeAlignmentLoadState, .loading)
+        XCTAssertTrue(vm.alignedChartPoints.isEmpty)
+        XCTAssertEqual(vm.selectedAlignedProgressMeters, 0)
     }
 
     func testSliderMovementDoesNotChangeLoadState() async {
@@ -110,6 +91,7 @@ final class ComparisonViewModelTests: XCTestCase {
         await waitUntil(timeout: 5) {
             vm.routeAlignmentLoadState == .ready
         }
+        XCTAssertEqual(vm.alignmentMode, .routeAware)
         XCTAssertEqual(vm.routeAlignmentLoadState, .ready, "precondition: alignment ready before slider stress")
         let before = vm.routeAlignmentLoadState
         for i in 0..<100 {

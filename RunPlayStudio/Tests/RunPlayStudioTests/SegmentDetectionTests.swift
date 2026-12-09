@@ -20,20 +20,6 @@ final class SegmentDetectionTests: XCTestCase {
         }
     }
 
-    // MARK: - Fastest 1km
-
-    func testFastest1kmDetection() {
-        let workout = createWorkoutWithVaryingPace()
-        let segments = SegmentDetector.detectSegments(from: workout)
-
-        let fastest1km = segments.first { $0.type == .fastest1km }
-        XCTAssertNotNil(fastest1km, "Should detect fastest 1km")
-        if let seg = fastest1km {
-            XCTAssertEqual(seg.distanceMeters, 1000, accuracy: 60)
-            XCTAssertGreaterThan(seg.paceSecondsPerKilometer ?? 0, 0)
-        }
-    }
-
     // MARK: - Slowest 1km
 
     func testSlowest1kmDetection() {
@@ -45,32 +31,6 @@ final class SegmentDetectionTests: XCTestCase {
         if let seg = slowest1km {
             XCTAssertEqual(seg.distanceMeters, 1000, accuracy: 60)
             XCTAssertGreaterThan(seg.paceSecondsPerKilometer ?? 0, 0)
-        }
-    }
-
-    func testFastestSlowerThanSlowest() {
-        let workout = createWorkoutWithVaryingPace()
-        let segments = SegmentDetector.detectSegments(from: workout)
-
-        let fastest = segments.first { $0.type == .fastest1km }
-        let slowest = segments.first { $0.type == .slowest1km }
-
-        if let f = fastest, let s = slowest {
-            XCTAssertLessThan(f.paceSecondsPerKilometer!, s.paceSecondsPerKilometer!,
-                             "Fastest should have lower pace than slowest")
-        }
-    }
-
-    // MARK: - Biggest Climb
-
-    func testBiggestClimbDetection() {
-        let workout = createWorkoutWithElevation()
-        let segments = SegmentDetector.detectSegments(from: workout)
-
-        let climb = segments.first { $0.type == .biggestClimb }
-        XCTAssertNotNil(climb, "Should detect biggest climb")
-        if let seg = climb {
-            XCTAssertGreaterThan(seg.elevationDeltaMeters ?? 0, 0, "Climb should be positive")
         }
     }
 
@@ -158,6 +118,7 @@ final class SegmentDetectionTests: XCTestCase {
 
         XCTAssertEqual(fastest.startDistanceMeters, 0, accuracy: 0.001)
         XCTAssertEqual(fastest.endDistanceMeters, 1_000, accuracy: 0.001)
+        XCTAssertEqual(fastest.distanceMeters, 1_000, accuracy: 0.001)
         XCTAssertEqual(fastest.activeDurationSeconds, 300, accuracy: 0.001)
         XCTAssertEqual(fastest.elapsedDurationSeconds, 1_300, accuracy: 0.001)
         XCTAssertEqual(fastest.paceSecondsPerKilometer ?? -1, 300, accuracy: 0.001)
@@ -177,6 +138,13 @@ final class SegmentDetectionTests: XCTestCase {
         XCTAssertTrue(segments.count <= 2, "Short route should have at most elevation segments")
     }
 
+    func testSinglePointRouteReturnsNoSegments() {
+        let points = [makePoint(distance: 0)]
+        let workout = RunWorkout(routePoints: points)
+        let segments = SegmentDetector.detectSegments(from: workout)
+        XCTAssertTrue(segments.isEmpty, "Single point route should return no segments")
+    }
+
     func testRepeatedPointsDoNotCrash() {
         let points = (0..<20).map { i in
             RoutePoint(
@@ -191,8 +159,8 @@ final class SegmentDetectionTests: XCTestCase {
         let workout = RunWorkout(routePoints: points)
         let segments = SegmentDetector.detectSegments(from: workout)
 
-        // Should not crash
-        XCTAssertNotNil(segments)
+        // Should not crash. A route with no distance is shorter than every search window.
+        XCTAssertTrue(segments.isEmpty)
     }
 
     func testZeroDurationPointsDoNotCrash() {
@@ -209,8 +177,9 @@ final class SegmentDetectionTests: XCTestCase {
         let workout = RunWorkout(routePoints: points)
         let segments = SegmentDetector.detectSegments(from: workout)
 
-        // Should not crash
-        XCTAssertNotNil(segments)
+        // Should not crash. A window with almost no time has a pace below the valid range.
+        let paceTypes: [SegmentType] = [.fastest400m, .fastest1km, .slowest1km]
+        XCTAssertFalse(segments.contains { paceTypes.contains($0.type) })
     }
 
     func testSegmentPointRangesAreValid() {
@@ -224,21 +193,6 @@ final class SegmentDetectionTests: XCTestCase {
                              "End index should be within bounds")
             XCTAssertLessThan(segment.sourcePointRange.lowerBound, segment.sourcePointRange.upperBound,
                              "Start should be less than end")
-        }
-    }
-
-    func testSegmentDistancesWithinBounds() {
-        let workout = createWorkoutWithVaryingPace()
-        let totalDistance = workout.routePoints.last?.distanceFromStartMeters ?? 0
-        let segments = SegmentDetector.detectSegments(from: workout)
-
-        for segment in segments {
-            XCTAssertGreaterThanOrEqual(segment.startDistanceMeters, 0,
-                                       "Start distance should be >= 0")
-            XCTAssertLessThanOrEqual(segment.endDistanceMeters, totalDistance + 1,
-                                   "End distance should be within total distance")
-            XCTAssertLessThan(segment.startDistanceMeters, segment.endDistanceMeters,
-                             "Start distance should be less than end")
         }
     }
 
@@ -295,28 +249,6 @@ final class SegmentDetectionTests: XCTestCase {
     func testLastIndexAtOrBeforeDuplicateDistanceReturnsLastMatch() {
         let points = [0, 100, 200, 200, 400].map { makePoint(distance: Double($0)) }
         XCTAssertEqual(RoutePointInterpolator.lastIndex(atOrBefore: 200, in: points), 3)
-    }
-
-    func testEmptyRouteReturnsNoSegments() {
-        let workout = RunWorkout(routePoints: [])
-        let segments = SegmentDetector.detectSegments(from: workout)
-        XCTAssertTrue(segments.isEmpty, "Empty route should return no segments")
-    }
-
-    func testSinglePointRouteReturnsNoSegments() {
-        let points = [makePoint(distance: 0)]
-        let workout = RunWorkout(routePoints: points)
-        let segments = SegmentDetector.detectSegments(from: workout)
-        XCTAssertTrue(segments.isEmpty, "Single point route should return no segments")
-    }
-
-    func testIrregularSpacingBinarySearch() {
-        // Points with irregular GPS spacing
-        let points = [0, 30, 200, 250, 500].map { makePoint(distance: Double($0)) }
-        let workout = RunWorkout(routePoints: points)
-        // Should not crash — binary search handles irregular spacing
-        let segments = SegmentDetector.detectSegments(from: workout)
-        XCTAssertNotNil(segments)
     }
 
     // MARK: - Helpers
