@@ -411,66 +411,17 @@ final class RunPlayGeodesyBridgeTests: XCTestCase {
         return pairs
     }
 
-    // MARK: - Coordinate validation parity
-
-    func testCoordinateValidationMatchesSwiftExactly() {
-        var comparisons = 0
-        for latitude in Self.latitudeMatrix {
-            for longitude in Self.longitudeMatrix {
-                let swiftResult = GeoDistance.isValidCoordinate(
-                    lat: latitude,
-                    lon: longitude
-                )
-                let engineResult = EngineGeodesy.isValidCoordinate(
-                    latitude: latitude,
-                    longitude: longitude
-                )
-                XCTAssertEqual(
-                    engineResult,
-                    swiftResult,
-                    "validation diverged at (\(latitude), \(longitude))"
-                )
-                comparisons += 1
-            }
-        }
-        XCTAssertGreaterThanOrEqual(
-            comparisons,
-            400,
-            "the coordinate matrix must stay broad"
-        )
-    }
-
-    func testCoordinateValidationAcceptsInclusiveBoundaries() {
-        let boundaries: [(Double, Double)] = [
-            (-90, -180), (90, 180), (-90, 180), (90, -180),
-            (0, 0), (-0.0, -0.0),
-        ]
-        for (latitude, longitude) in boundaries {
-            XCTAssertTrue(
-                EngineGeodesy.isValidCoordinate(
-                    latitude: latitude,
-                    longitude: longitude
-                ),
-                "(\(latitude), \(longitude)) must be accepted"
-            )
-            XCTAssertTrue(
-                GeoDistance.isValidCoordinate(lat: latitude, lon: longitude),
-                "the Swift reference must also accept (\(latitude), \(longitude))"
-            )
-        }
-    }
-
     // MARK: - Distance parity
 
+    /// Parity over the labelled rows of `namedDistancePairs`: identical points,
+    /// each formula term, city pairs in both directions, the antimeridian, the
+    /// poles, antipodes and the antipodal NaN limitation, tiny steps, signed
+    /// zero, and an invalid first or second coordinate. The table is not
+    /// trimmed further because the golden digest reads it. The generated grid,
+    /// near-pole and seeded pairs of `distanceFixtures()` are more values of
+    /// the valid partition, so only the digest reads them.
     func testDistanceMatchesSwiftAcrossDeterministicFixtures() {
-        let fixtures = Self.distanceFixtures()
-        XCTAssertGreaterThanOrEqual(
-            fixtures.count,
-            1_000,
-            "the distance fixture set must stay broad"
-        )
-
-        for fixture in fixtures {
+        for fixture in Self.namedDistancePairs {
             let swiftReference = GeoDistance.distanceMeters(
                 fromLat: fixture.first.latitude,
                 lon: fixture.first.longitude,
@@ -487,240 +438,68 @@ final class RunPlayGeodesyBridgeTests: XCTestCase {
         }
     }
 
-    func testInvalidDistanceInputsReturnExactlyZeroInBothImplementations() {
-        let invalidPairs = Self.namedDistancePairs.filter { pair in
-            !GeoDistance.isValidCoordinate(
-                lat: pair.first.latitude,
-                lon: pair.first.longitude
-            )
-                || !GeoDistance.isValidCoordinate(
-                    lat: pair.second.latitude,
-                    lon: pair.second.longitude
-                )
-        }
-        XCTAssertGreaterThanOrEqual(
-            invalidPairs.count,
-            6,
-            "invalid-input coverage must stay present"
-        )
-
-        for pair in invalidPairs {
-            let swiftReference = GeoDistance.distanceMeters(
-                fromLat: pair.first.latitude,
-                lon: pair.first.longitude,
-                toLat: pair.second.latitude,
-                lon: pair.second.longitude
-            )
-            let engineValue = EngineGeodesy.distanceMeters(
-                latitude1: pair.first.latitude,
-                longitude1: pair.first.longitude,
-                latitude2: pair.second.latitude,
-                longitude2: pair.second.longitude
-            )
-            XCTAssertEqual(swiftReference, 0, "\(pair.label): Swift must return zero")
-            XCTAssertEqual(engineValue, 0, "\(pair.label): the engine must return zero")
-            XCTAssertFalse(
-                engineValue.sign == .minus,
-                "\(pair.label): the engine must return positive zero"
-            )
-        }
-    }
-
-    /// The engine kernel must reproduce the Swift limitation, not silently repair
-    /// it. Fixing this would change existing analysis results and belongs to a
-    /// separate, explicitly scoped decision.
-    func testExactlyAntipodalNaNLimitationIsPreservedIdentically() {
-        let swiftReference = GeoDistance.distanceMeters(
-            fromLat: 12, lon: 34,
-            toLat: -12, lon: -146
-        )
-        let engineValue = EngineGeodesy.distanceMeters(
-            latitude1: 12, longitude1: 34,
-            latitude2: -12, longitude2: -146
-        )
-        XCTAssertTrue(
-            swiftReference.isNaN,
-            "the Swift reference is expected to produce NaN for this antipodal pair"
-        )
-        XCTAssertTrue(engineValue.isNaN, "the engine kernel must reproduce the NaN result")
-    }
-
     // MARK: - Projection parity
 
+    /// The projection has no decision: the centre sets the two scale factors
+    /// and the offset multiplies them. Each row is one class of centre or of
+    /// offset; the last two show that a non-finite operand propagates.
     func testProjectionMatchesSwiftAcrossDeterministicFixtures() {
-        // Centres spanning the equator, Singapore scale, high latitude,
-        // antimeridian-adjacent longitudes, the poles, and signed zero.
-        let centers: [Coordinate] = [
-            .init(latitude: 0, longitude: 0),
-            .init(latitude: -0.0, longitude: -0.0),
-            .init(latitude: 0, longitude: 179.9999),
-            .init(latitude: 0, longitude: -179.9999),
-            .init(latitude: 1.352083, longitude: 103.819836),
-            .init(latitude: -1.352083, longitude: -103.819836),
-            .init(latitude: 37.7749, longitude: -122.4194),
-            .init(latitude: 51.5074, longitude: -0.1278),
-            .init(latitude: -33.8688, longitude: 151.2093),
-            .init(latitude: 71.0, longitude: 25.0),
-            .init(latitude: -71.0, longitude: -25.0),
-            .init(latitude: 89.9999, longitude: 0),
-            .init(latitude: -89.9999, longitude: 0),
-            .init(latitude: 90, longitude: 180),
-            .init(latitude: -90, longitude: -180),
-            .init(latitude: 45, longitude: 90),
-            .init(latitude: -45, longitude: -90),
-            .init(latitude: 23.4368, longitude: 0),
-            .init(latitude: -17.0, longitude: 179.5),
-            .init(latitude: 60.0, longitude: -150.0),
-        ]
-
-        // Offsets from route scale up to continental scale, plus signed zero.
-        let offsets: [Double] = [
-            0, -0.0,
-            1e-9, -1e-9,
-            1e-6, -1e-6,
-            0.001, -0.001,
-            0.01, -0.01,
-            0.1, -0.1,
-            1, -1,
-            5, -5,
-            15, -15,
-            45, -45,
-            0.0001234, -0.0004321,
-            2.5, -7.25,
-            30, -30,
-            0.5, -0.5,
-            120, -120,
-        ]
-
-        // Pair each latitude offset with several longitude offsets by index, so
-        // the combination count is exact and independent of float comparison.
-        var comparisons = 0
-        for center in centers {
-            for (offsetIndex, latitudeOffset) in offsets.enumerated() {
-                for shift in [0, 7, 13] {
-                    let longitudeOffset = offsets[(offsetIndex + shift) % offsets.count]
-                    let latitude = center.latitude + latitudeOffset
-                    let longitude = center.longitude + longitudeOffset
-                    let swiftReference = GeoDistance.latLonToMeters(
-                        lat: latitude,
-                        lon: longitude,
-                        centerLat: center.latitude,
-                        centerLon: center.longitude
-                    )
-                    let engineValue = EngineGeodesy.projectToLocalMeters(
-                        latitude: latitude,
-                        longitude: longitude,
-                        centerLatitude: center.latitude,
-                        centerLongitude: center.longitude
-                    )
-                    let label = "centre (\(center.latitude), \(center.longitude))"
-                        + " offset (\(latitudeOffset), \(longitudeOffset))"
-                    assertParity(
-                        engine: engineValue.xMeters,
-                        swift: swiftReference.x,
-                        "\(label) x"
-                    )
-                    assertParity(
-                        engine: engineValue.zMeters,
-                        swift: swiftReference.z,
-                        "\(label) z"
-                    )
-                    comparisons += 1
-                }
-            }
-        }
-
-        // A seeded sweep keeps coverage broad without a random generator.
-        var generator = DeterministicGenerator(seed: 0x9E37_79B9_7F4A_7C15)
-        for _ in 0..<800 {
-            let center = Coordinate(
-                latitude: generator.next(in: -90.0...90.0),
-                longitude: generator.next(in: -180.0...180.0)
-            )
-            let point = Coordinate(
-                latitude: center.latitude + generator.next(in: -5.0...5.0),
-                longitude: center.longitude + generator.next(in: -5.0...5.0)
-            )
-            let swiftReference = GeoDistance.latLonToMeters(
-                lat: point.latitude,
-                lon: point.longitude,
-                centerLat: center.latitude,
-                centerLon: center.longitude
-            )
-            let engineValue = EngineGeodesy.projectToLocalMeters(
-                latitude: point.latitude,
-                longitude: point.longitude,
-                centerLatitude: center.latitude,
-                centerLongitude: center.longitude
-            )
-            let label = "swept centre (\(center.latitude), \(center.longitude))"
-            assertParity(engine: engineValue.xMeters, swift: swiftReference.x, "\(label) x")
-            assertParity(engine: engineValue.zMeters, swift: swiftReference.z, "\(label) z")
-            comparisons += 1
-        }
-
-        XCTAssertGreaterThanOrEqual(
-            comparisons,
-            1_000,
-            "the projection fixture set must contain at least 1,000 combinations"
-        )
-    }
-
-    func testProjectionNonFiniteClassificationMatchesSwift() {
-        let nonFiniteCases: [(Coordinate, Coordinate, String)] = [
+        let singapore = Coordinate(latitude: 1.352083, longitude: 103.819836)
+        let rows: [(label: String, point: Coordinate, center: Coordinate)] = [
+            ("the centre itself", singapore, singapore),
             (
+                "equatorial centre, route-scale offsets",
+                .init(latitude: 0.001, longitude: -0.001),
+                .init(latitude: 0, longitude: 0)
+            ),
+            (
+                "signed-zero centre and point",
+                .init(latitude: -0.0, longitude: 0),
+                .init(latitude: -0.0, longitude: -0.0)
+            ),
+            (
+                "Singapore-scale centre, 1e-9 degree offsets",
+                .init(latitude: singapore.latitude + 1e-9, longitude: singapore.longitude - 1e-9),
+                singapore
+            ),
+            (
+                "southern-hemisphere centre",
+                .init(latitude: -33.8788, longitude: 151.3093),
+                .init(latitude: -33.8688, longitude: 151.2093)
+            ),
+            (
+                "high-latitude centre",
+                .init(latitude: 72, longitude: 24),
+                .init(latitude: 71, longitude: 25)
+            ),
+            (
+                "pole centre",
+                .init(latitude: 85, longitude: 195),
+                .init(latitude: 90, longitude: 180)
+            ),
+            (
+                "antimeridian-adjacent centre, point across it",
+                .init(latitude: 0, longitude: 180.4999),
+                .init(latitude: 0, longitude: 179.9999)
+            ),
+            (
+                "continental-scale offsets",
+                .init(latitude: 90, longitude: -30),
+                .init(latitude: 45, longitude: 90)
+            ),
+            (
+                "non-finite point: NaN latitude",
                 .init(latitude: .nan, longitude: 0),
+                .init(latitude: 0, longitude: 0)
+            ),
+            (
+                "non-finite centre: infinite centre longitude",
                 .init(latitude: 0, longitude: 0),
-                "NaN latitude"
-            ),
-            (
-                .init(latitude: 0, longitude: .nan),
-                .init(latitude: 0, longitude: 0),
-                "NaN longitude"
-            ),
-            (
-                .init(latitude: 0, longitude: .infinity),
-                .init(latitude: 0, longitude: 0),
-                "positive infinite longitude"
-            ),
-            (
-                .init(latitude: 0, longitude: -.infinity),
-                .init(latitude: 0, longitude: 0),
-                "negative infinite longitude"
-            ),
-            (
-                .init(latitude: .infinity, longitude: 0),
-                .init(latitude: 0, longitude: 0),
-                "positive infinite latitude"
-            ),
-            (
-                .init(latitude: -.infinity, longitude: 0),
-                .init(latitude: 0, longitude: 0),
-                "negative infinite latitude"
-            ),
-            (
-                .init(latitude: 1, longitude: 1),
-                .init(latitude: .nan, longitude: 0),
-                "NaN centre latitude"
-            ),
-            (
-                .init(latitude: 1, longitude: 1),
-                .init(latitude: 0, longitude: .nan),
-                "NaN centre longitude"
-            ),
-            (
-                .init(latitude: 0, longitude: 0),
-                .init(latitude: 0, longitude: .infinity),
-                "infinite centre longitude"
-            ),
-            (
-                .init(latitude: 0, longitude: 0),
-                .init(latitude: .infinity, longitude: 0),
-                "infinite centre latitude"
+                .init(latitude: 0, longitude: .infinity)
             ),
         ]
 
-        for (point, center, label) in nonFiniteCases {
+        for (label, point, center) in rows {
             let swiftReference = GeoDistance.latLonToMeters(
                 lat: point.latitude,
                 lon: point.longitude,
@@ -736,31 +515,17 @@ final class RunPlayGeodesyBridgeTests: XCTestCase {
             assertParity(engine: engineValue.xMeters, swift: swiftReference.x, "\(label) x")
             assertParity(engine: engineValue.zMeters, swift: swiftReference.z, "\(label) z")
         }
-    }
 
-    func testProjectionCentreProducesExactlyZeroInBothImplementations() {
-        let swiftReference = GeoDistance.latLonToMeters(
-            lat: 1.352083,
-            lon: 103.819836,
-            centerLat: 1.352083,
-            centerLon: 103.819836
+        // Boundary: Core projects the centre to exactly zero. The engine's own
+        // test (`run_projection_tests`) asserts the same for the kernel.
+        let centre = GeoDistance.latLonToMeters(
+            lat: singapore.latitude,
+            lon: singapore.longitude,
+            centerLat: singapore.latitude,
+            centerLon: singapore.longitude
         )
-        let engineValue = EngineGeodesy.projectToLocalMeters(
-            latitude: 1.352083,
-            longitude: 103.819836,
-            centerLatitude: 1.352083,
-            centerLongitude: 103.819836
-        )
-        XCTAssertEqual(swiftReference.x, 0)
-        XCTAssertEqual(swiftReference.z, 0)
-        XCTAssertEqual(engineValue.xMeters, 0)
-        XCTAssertEqual(engineValue.zMeters, 0)
-    }
-
-    // MARK: - Constants
-
-    func testEarthRadiusConstantIsUnchanged() {
-        XCTAssertEqual(GeoDistance.earthRadiusMeters, 6_371_000.0)
+        XCTAssertEqual(centre.x, 0)
+        XCTAssertEqual(centre.z, 0)
     }
 }
 

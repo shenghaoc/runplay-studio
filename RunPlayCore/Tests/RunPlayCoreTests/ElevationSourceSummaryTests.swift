@@ -8,30 +8,35 @@ final class ElevationSourceSummaryTests: XCTestCase {
     private let tileSet = DEMTileSetIdentity(folderID: UUID(), zoom: 13, tileSize: 256)
 
     func testLabelsNameEverySourceAndSensor() {
+        // One row per label. Only `.recorded` and `.demAndRecorded` read the
+        // sensor, so each has a row per sensor.
         let cases: [(ElevationSourceSummary.Source, RecordedAltitudeSensor, String)] = [
             (.none, .unknown, "No elevation data"),
             (.recorded, .barometric, "Barometric altimeter"),
             (.recorded, .unknown, "Recorded altitude (sensor unknown)"),
             (.dem, .unknown, "DEM tiles"),
-            (.dem, .barometric, "DEM tiles"),
             (.demAndRecorded, .barometric, "Barometric altimeter and DEM tiles"),
             (.demAndRecorded, .unknown, "DEM tiles and recorded altitude"),
         ]
         for (source, sensor, label) in cases {
             let summary = ElevationSourceSummary(source: source, recordedAltitudeSensor: sensor, correction: nil)
-            XCTAssertEqual(summary.label, label)
+            XCTAssertEqual(summary.label, label, "\(source), \(sensor)")
             XCTAssertTrue(summary.notes.isEmpty, "never corrected: nothing to add")
         }
     }
 
     func testSourceFollowsTheProfileCounts() throws {
         let workout = RunWorkout(routePoints: [])
-        let cases: [(Int, Int, ElevationSourceSummary.Source)] = [
-            (0, 0, .none), (0, 5, .recorded), (5, 0, .dem), (3, 2, .demAndRecorded),
+        // One decision reads both counts, so every pair of zero and non-zero.
+        let cases: [(String, Int, Int, ElevationSourceSummary.Source)] = [
+            ("no DEM, no recorded", 0, 0, .none),
+            ("recorded only", 0, 5, .recorded),
+            ("DEM only", 5, 0, .dem),
+            ("DEM and recorded", 3, 2, .demAndRecorded),
         ]
-        for (dem, recorded, source) in cases {
+        for (name, dem, recorded, source) in cases {
             let counts = ElevationSourceCounts(demPointCount: dem, recordedPointCount: recorded)
-            XCTAssertEqual(ElevationSourceSummary(workout: workout, sourceCounts: counts).source, source)
+            XCTAssertEqual(ElevationSourceSummary(workout: workout, sourceCounts: counts).source, source, name)
         }
     }
 
@@ -104,12 +109,12 @@ final class ElevationSourceSummaryTests: XCTestCase {
     }
 
     func testPercentagesNeverOverstateCoverage() {
-        XCTAssertEqual(ElevationSourceSummary.percent(1), "100%")
-        XCTAssertEqual(ElevationSourceSummary.percent(0.999), "99%")
-        XCTAssertEqual(ElevationSourceSummary.percent(0.004), "less than 1%")
-        XCTAssertEqual(ElevationSourceSummary.percent(0), "0%")
-        XCTAssertEqual(ElevationSourceSummary.percent(.nan), "0%")
-        XCTAssertEqual(ElevationSourceSummary.percent(3, of: 0), "0%")
+        XCTAssertEqual(ElevationSourceSummary.percent(1), "100%", "the whole")
+        XCTAssertEqual(ElevationSourceSummary.percent(0.999), "99%", "just below the whole rounds down")
+        XCTAssertEqual(ElevationSourceSummary.percent(0.004), "less than 1%", "above zero, below one percent")
+        XCTAssertEqual(ElevationSourceSummary.percent(0), "0%", "zero")
+        XCTAssertEqual(ElevationSourceSummary.percent(.nan), "0%", "not a number")
+        XCTAssertEqual(ElevationSourceSummary.percent(3, of: 0), "0%", "zero denominator")
     }
 
     func testImportSummaries() {

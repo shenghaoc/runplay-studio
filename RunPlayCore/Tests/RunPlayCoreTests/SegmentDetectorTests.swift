@@ -1,8 +1,7 @@
 import XCTest
-import RunPlayCore
-@testable import RunPlayStudio
+@testable import RunPlayCore
 
-final class SegmentDetectionTests: XCTestCase {
+final class SegmentDetectorTests: XCTestCase {
 
     // MARK: - Fastest 400m
 
@@ -196,7 +195,7 @@ final class SegmentDetectionTests: XCTestCase {
         }
     }
 
-    // MARK: - Binary Search Helpers
+    // MARK: - RoutePointInterpolator index search
 
     func testFirstIndexAtOrAfterEmptyArray() {
         let points: [RoutePoint] = []
