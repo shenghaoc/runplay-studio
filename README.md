@@ -21,22 +21,23 @@ A native macOS post-run 2D/3D route replay and analysis app for runners.
 *Generated from the bundled synthetic sample runs — no private workout data,
 no screen recording. [`scripts/generate-demo-assets.sh`](scripts/generate-demo-assets.sh)
 renders the summary card and the Route Replay video through the app's own
-exporters, then makes the looping GIF and still poster with ImageIO. Regenerate
-it by running the script or the manual Demo Assets workflow; CI does not
-touch it. See
+exporters. It then makes the looping GIF and still poster with ImageIO. To
+regenerate the media, run the script or the manual Demo Assets workflow. CI
+does not touch them. See
 [docs/demo-assets.md](docs/demo-assets.md). Map imagery: Apple Maps.*
 
 ## What It Is
 
-RunPlay Studio is a local-first desktop replay studio for GPS running workouts. Import completed runs from GPX, TCX, FIT, or JSON files and explore them with an Apple Maps 2D/3D route view, synchronized charts, calculated kilometre splits, source-recorded laps, and segment highlights.
+RunPlay Studio is a local-first desktop replay studio for GPS running workouts. Import completed runs from GPX, TCX, FIT, or JSON files. Explore them with an Apple Maps 2D/3D route view, synchronized charts, calculated kilometre splits, source-recorded laps, and segment highlights.
 
 Time labels are pause-aware: **Elapsed** includes recording gaps, **Active**
 excludes gaps between continuous route segments, and **Pace** uses active time.
 **Moving** and **Stopped** are conservative GPS-derived estimates within active
-time: `active = moving + stopped`. Uncertain active intervals count as moving;
-explicit pauses remain paused and are never inferred as stops. **Moving Pace
-(est.)** is separate—canonical **Pace** remains active-time based. Sparse or
-irregular timing falls back safely to `moving = active`, `stopped = 0`.
+time: `active = moving + stopped`. Uncertain active intervals count as moving.
+Explicit pauses remain paused, and the app never infers them as stops. **Moving
+Pace (est.)** is a separate value. Canonical **Pace** remains based on active
+time. Sparse or irregular timing falls back safely to `moving = active`,
+`stopped = 0`.
 
 ---
 
@@ -45,24 +46,24 @@ irregular timing falls back safely to `moving = active`, `stopped = 0`.
 - Automatic route grouping: cluster runs that follow the same route and watch your pace progress on each one
 - **Apple Maps 2D/3D replay** — One route map with a native pitch toggle and synchronized timeline controls
 - **Route metric coloring** — Color the single-workout map by solid, relative pace, relative heart rate, relative power, or corrected elevation (not HR zones; comparison and heatmap palettes stay separate)
-- **Personal heatmap** — Local density map of places you run most often across the workout library (distinct workouts per cell, not GPS sample density)
+- **Personal heatmap** — Local density map of places you run most often across the library (distinct workouts per cell, not GPS sample density)
 - **Trends** — Whole-library trends by week (starting on your first weekday), month, or year: distance, active time, run count, active pace, heart rate, and ascent, with smart-collection scoping and click-through to the runs behind each period
 - **Training load** — Per-workout Banister TRIMP from heart rate (one `RunPlayEngine` pass), clearly-labelled conservative estimates for runs without a strap, and a fitness/fatigue/form (CTL/ATL/TSB) chart in Trends. Local-only athlete profile with Tanaka-derived defaults; estimated loads stay out of the model unless you opt in. See [docs/training-load.md](docs/training-load.md)
-- **DEM elevation correction** — Correct elevation from Terrarium DEM tiles you download yourself (the app never downloads them): barometric altitude is kept and only its gaps are filled, other recorded altitude is replaced where tiles cover the route, missing tiles fall back per point, and a switch between sources is never counted as climb. Per-run Use Recorded Elevation, a manual library pass, and tile coverage in every import summary. See [docs/dem-tiles.md](docs/dem-tiles.md)
-- **Personal records** — Cross-library records for fastest 400 m / 1 km / 1 mile / 5 km / 10 km / half marathon / marathon windows, longest run, and biggest single-run ascent, scoped to the whole library or any All Runs filter, with per-record improvement history and click-through that opens the workout at the record window highlighted on map and charts
-- **All Runs library** — Search, filter, sort, favourite, tag, and rename runs; save smart collections as dynamic queries; the sidebar shows bounded Favourites, Recent, and Smart Collections instead of every workout
+- **DEM elevation correction** — Correct elevation from Terrarium DEM tiles that you download yourself. The app never downloads them. Barometric altitude is kept, and only its gaps are filled. Other recorded altitude is replaced where tiles cover the route. Missing tiles fall back per point. A switch between sources is never counted as climb. Per-run Use Recorded Elevation, a manual library pass, and tile coverage in every import summary. See [docs/dem-tiles.md](docs/dem-tiles.md)
+- **Personal records** — Cross-library records for fastest 400 m / 1 km / 1 mile / 5 km / 10 km / half marathon / marathon windows, longest run, and biggest single-run ascent. Scope them to the whole library or any All Runs filter. Each record has an improvement history, and click-through opens the workout with the record window highlighted on map and charts
+- **All Runs library** — Search, filter, sort, favourite, tag, and rename runs. Save smart collections as dynamic queries. The sidebar shows bounded Favourites, Recent, and Smart Collections instead of every workout
 - **Synchronized views** — Map and charts stay in sync with the timeline
 - **Route comparison** — Distance or Route-Aware (constrained DTW) alignment, elapsed/active deltas, active-pace chart, and a shared 2D/3D Apple Maps overlay
 - **Segment detection** — Auto-identify active-pace fastest/slowest windows and biggest climb/descent
-- **Native session restoration** — One coordinated macOS window restores bounded logical workspace state on relaunch without restoring transient UI; macOS separately owns frame and display placement
-- **Chart click/drag to seek** — Click or drag on charts to navigate the run; keyboard Jump to distance and VoiceOver seek actions provide non-pointer equivalents
-- **Keyboard and VoiceOver** — Native menus for File, Workout, Replay, Library, View, and Help → Keyboard Shortcuts; chart descriptors, map summaries, and deliberate announcements without 30 fps spam
+- **Native session restoration** — One coordinated macOS window restores bounded logical workspace state on relaunch without restoring transient UI. macOS separately owns frame and display placement
+- **Chart click/drag to seek** — Click or drag on charts to navigate the run. Keyboard Jump to distance and VoiceOver seek actions provide non-pointer equivalents
+- **Keyboard and VoiceOver** — Native menus for File, Workout, Replay, Library, View, and Help → Keyboard Shortcuts. Chart descriptors, map summaries, and deliberate announcements without 30 fps spam
 - **English, 简体中文, 繁體中文** — The whole app, VoiceOver, PNG summary card, and MP4 replay HUD in English, Simplified Chinese, and Traditional Chinese, with units, dates, 12/24-hour time, and week start from your locale. CSV and JSON exports stay a language-neutral schema. See [docs/localization.md](docs/localization.md)
 - **Local-only privacy** — No app-operated cloud backend, account, telemetry, analytics, or AI API
 - **Strava bulk archive import** — Import running activities from a local Strava export ZIP (no login or network)
-- **Apple Health export review** — Keeps running workouts, including indoor and treadmill runs, counts skipped non-running activities, and leaves duplicate or overlapping runs unchecked by default; warning icons expose full flag reasons through tooltips and VoiceOver, with a wrapping detail line for the selected flagged row. Headings and controls have separate accessibility labels.
+- **Apple Health export review** — Keeps running workouts, including indoor and treadmill runs. Counts skipped non-running activities. Leaves duplicate or overlapping runs unchecked by default. Warning icons expose the full flag reasons through tooltips and VoiceOver. The selected flagged row has a wrapping detail line. Headings and controls have separate accessibility labels.
 - **Multi-session FIT import** — Review every session in a multi-session `.fit` file and import the supported runs as separate workouts in one transaction
-- **Watch-folder import** — Optionally watch one or more local folders and import new GPX, TCX, FIT, and JSON files automatically: a settle check never imports a file being written, a per-folder SHA-256 ledger never imports the same content twice, and results appear in a non-modal toolbar panel with per-file success/skip/error and Reveal in Finder
+- **Watch-folder import** — Optionally watch one or more local folders and import new GPX, TCX, FIT, and JSON files automatically. A settle check never imports a file that is still being written. A per-folder SHA-256 ledger never imports the same content twice. Results appear in a non-modal toolbar panel with per-file success/skip/error and Reveal in Finder
 
 ---
 
@@ -79,7 +80,7 @@ irregular timing falls back safely to `moving = active`, `stopped = 0`.
 | Apple Health export archive | Supported | Running workouts from `export.zip`, with route-less and HR support; use **Import Apple Health Export…**. See [the import guide](docs/apple-health-import.md). |
 | Direct HealthKit | Not planned | A provisioned HealthKit capability is outside this project's signing policy. See [the ruling](docs/rulings.md#apple-health-export-archive-instead-of-direct-healthkit). |
 
-**File picker**: the macOS open panel allows generic file data so `.json`, `.gpx`, `.tcx`, and `.fit` files can be selected in the app. Unsupported extensions are rejected by importer validation with a clear error message. Apple Health archives use **Import Apple Health Export…**; ordinary file import does not sniff ZIP contents.
+**File picker**: the macOS open panel allows generic file data, so you can select `.json`, `.gpx`, `.tcx`, and `.fit` files in the app. Importer validation rejects unsupported extensions with a clear error message. Apple Health archives use **Import Apple Health Export…**. Ordinary file import does not sniff ZIP contents.
 
 ### Export
 
@@ -95,10 +96,10 @@ irregular timing falls back safely to `moving = active`, `stopped = 0`.
 
 RunPlay Studio is a **local-only** application:
 
-- **Local workout processing** — Workout data is processed on your Mac. Imported workouts are stored locally in the app's `Application Support/RunPlayStudio/` directory. The original imported file is not modified; the normalized workout snapshot remains available even if the original file is moved or deleted.
+- **Local workout processing** — The app processes workout data on your Mac. It stores imported workouts locally in the app's `Application Support/RunPlayStudio/` directory. It does not modify the original imported file. The normalized workout snapshot remains available even if the original file is moved or deleted.
 - **No app-operated cloud, accounts, or telemetry** — The app has no backend service, sign-up/login, usage tracking, or phone-home behavior.
 - **No AI APIs** — No external AI services are used.
-- **MapKit map content** — Apple MapKit loads map content from Apple services over the network. Requests cover the map region derived from your route coordinates, so the general area of your route is visible to Apple Maps. No workout file data or metrics are sent by the app.
+- **MapKit map content** — Apple MapKit loads map content from Apple services over the network. Requests cover the map region derived from your route coordinates, so the general area of your route is visible to Apple Maps. The app sends no workout file data or metrics.
 - **DEM elevation tiles** — Elevation tiles are read from a folder you choose on your Mac. The app downloads nothing and remembers the folder only as a local bookmark.
 - **Deleting a workout** removes the stored library copy, not the original imported file.
 
@@ -109,7 +110,7 @@ and demo assets must be synthetic or anonymized.
 ## Application session restoration
 
 RunPlay Studio uses one app-owned main window and one app-owned `AppState` for
-the coordinated workspace. macOS owns native window frame restoration; the
+the coordinated workspace. macOS owns native window frame restoration. The
 app supplies a display-aware default near 1200×800 only when no restorable
 frame exists.
 
@@ -134,10 +135,10 @@ See [docs/demo-script.md](docs/demo-script.md) for a 3–5 minute walkthrough us
 The README media at the top are generated, not recorded:
 `./scripts/generate-demo-assets.sh` renders the PNG summary card, a Route
 Replay MP4, and a Comparison Replay MP4 in Light and Dark from the bundled
-synthetic sample runs, and makes a GIF and reduced-motion poster from each
+synthetic sample runs. It then makes a GIF and reduced-motion poster from each
 Route Replay with ImageIO. The manually triggered **Demo Assets** workflow does the same on CI's
 runner image and uploads the files as an artifact. Only the summary cards,
-GIFs, and posters are committed; [docs/demo-assets.md](docs/demo-assets.md) covers the
+GIFs, and posters are committed. [docs/demo-assets.md](docs/demo-assets.md) covers the
 fixed settings, the size budget, and how to refresh `docs/assets/`.
 
 See [docs/release-notes/v0.1.0-demo.md](docs/release-notes/v0.1.0-demo.md) for the historical v0.1 demo notes, and
@@ -148,7 +149,7 @@ See [docs/release-notes/v0.1.0-demo.md](docs/release-notes/v0.1.0-demo.md) for t
 ## Distribution
 
 The **release pipeline is prepared**, but **no official release has been
-published yet**. Releases are unsigned or ad-hoc signed; Developer ID signing
+published yet**. Releases are unsigned or ad-hoc signed. Developer ID signing
 and notarization are not planned ([ruling](docs/rulings.md#release-signing)). See [docs/releasing.md](docs/releasing.md).
 
 | Channel | Signing | Notarized | Gatekeeper | Use |
@@ -205,12 +206,12 @@ Core stage-1 ordered [RoutePoint]
     → Core ElevationProfile + public distance queries
 ```
 
-The engine receives each point's original array offset as its source index; the
+The engine receives each point's original array offset as its source index. The
 Core `UUID` remains authoritative. Timestamps are copied exactly from
 `Date.timeIntervalSinceReferenceDate` without rounding. The engine borrows its
 inputs for one synchronous call, retains nothing, and returns its output by
-value. Route operations must use one engine call rather than per-point calls,
-and only `RunPlayCore` imports the engine: Platform and Studio never see an
+value. Route operations must use one engine call rather than per-point calls.
+Only `RunPlayCore` imports the engine: Platform and Studio never see an
 engine type ([ruling](docs/rulings.md#engine-import-boundary)).
 
 Route-metric extraction and distance-domain smoothing remain in Core. Core sends
@@ -241,15 +242,16 @@ alignment samples, detects route direction, constructs alignment blocks,
 calculates diagnostics and quality, maintains the in-memory cache and task
 lifecycle, and publishes the public alignment models. Alignment is bounded
 in Core at 2,000 samples per route and in the policy at 4,000,000 band cells.
-One engine call occurs per alignment attempt; none occurs per
+One engine call occurs per alignment attempt. No engine call occurs per
 dynamic-programming row or cell. A failed solve throws a typed error and
-returns no path. Cancellation is checked before and after the engine call and
-during conversion and output translation, never inside it.
+returns no path. Cancellation is checked before and after the engine call, and
+during conversion and output translation. It is never checked inside the
+engine call.
 
-Supported workout size is bounded in Core by `WorkoutImportResourceLimits`
+Core bounds the supported workout size with `WorkoutImportResourceLimits`
 (1,000,000 route points per workout, 100 MiB source payload). The engine's
-`EngineRouteLimits.maxRouteInputSamples` sits 25% above that as an internal
-safety ceiling.
+`EngineRouteLimits.maxRouteInputSamples` is 25% above that limit, as an
+internal safety ceiling.
 
 The release benchmark and profile runners (`scripts/run-*-benchmark.sh`,
 `scripts/run-*-profile.sh`) are local tools that never run in CI.
@@ -307,11 +309,11 @@ The repository holds two things that build together:
   package.
 
 The app is built only through the Xcode project. Use the Xcode that CI selects
-(Xcode 26.6) or a newer one; select it with `xcode-select` or
+(Xcode 26.6) or a newer one. Select it with `xcode-select` or
 `DEVELOPER_DIR`. The command lines below pass `SWIFT_SUPPRESS_WARNINGS=NO`,
 which Xcode 26.6 needs to build the local package (see
-[verification](docs/verification.md#validation)). Building in the Xcode 26.6 IDE is not supported; use a newer
-Xcode for ⌘R, or the command line.
+[verification](docs/verification.md#validation)). Building in the Xcode 26.6 IDE is not supported. Use a newer
+Xcode for ⌘R, or use the command line.
 
 ### Xcode
 
@@ -327,7 +329,7 @@ dependency. To run:
 2. Choose **My Mac** as the destination
 3. Press **⌘R** to build and run
 
-The app will launch with two bundled sample runs pre-loaded so comparison mode can be tried immediately. Import additional runs via the sidebar import button (supports JSON, GPX, TCX, and FIT files).
+The app launches with two bundled sample runs pre-loaded, so you can try comparison mode immediately. To import more runs, use the sidebar import button (it supports JSON, GPX, TCX, and FIT files).
 
 ### Command Line
 
@@ -350,9 +352,9 @@ xcodebuild test -project RunPlayStudio.xcodeproj -scheme RunPlayStudio -destinat
 | `open RunPlayStudio.xcodeproj` / `xcodebuild` | The app, its unit tests, and the package products it links |
 | `swift build` / `swift test` | The package only: engine, Core and Platform, and their tests (also on Linux for Core) |
 
-The Xcode project is committed and is the source of truth for the app target;
-no project generator is used. Its source, localization and test folders are
-synchronized folders and `Resources` is a folder reference, so adding or
+The Xcode project is committed and is the source of truth for the app target.
+No project generator is used. Its source, localization and test folders are
+synchronized folders, and `Resources` is a folder reference. Thus adding or
 removing a file there does not change `project.pbxproj`.
 
 ---
@@ -361,7 +363,7 @@ removing a file there does not change `project.pbxproj`.
 
 ### GitHub Actions CI
 
-Every pull request runs lint and the lane selector, then only the lanes its
+Every PR runs lint and the lane selector. Then it runs only the lanes that its
 changed paths can reach (the table is in
 [verification](docs/verification.md#lane-selection)):
 
@@ -371,26 +373,25 @@ changed paths can reach (the table is in
 
 Test counts are reported in the GitHub Actions step summary.
 
-A nightly workflow (`.github/workflows/nightly.yml`) runs the whole
-pull-request lane, with every lane selected, on `main` when `main` has moved,
-plus the release-mode test compile. Release packaging is verified by the
-Release workflow: run a dry run (`dry_run=true`) on the tag commit before
-tagging. The README demo media tool is not part of CI.
+A nightly workflow (`.github/workflows/nightly.yml`) runs on `main` when
+`main` has moved. It runs the whole pull-request lane with every lane selected,
+plus the release-mode test compile. The Release workflow verifies release
+packaging. Before tagging, run a dry run (`dry_run=true`) on the tag commit. The README demo media tool is not part of CI.
 
 ### README Demo Assets Artifact
 
 A manually-triggered **Demo Assets** workflow (`.github/workflows/demo-assets.yml`)
 renders the README demo media from the bundled synthetic sample runs and
-uploads them as the `runplay-demo-assets` artifact. It never commits; see
+uploads them as the `runplay-demo-assets` artifact. It never commits. See
 [docs/demo-assets.md](docs/demo-assets.md) for refreshing `docs/assets/`.
 
-To trigger it: go to **Actions → Demo Assets → Run workflow**.
+To trigger it, go to **Actions → Demo Assets → Run workflow**.
 
 ### Demo App Artifact
 
 A manually-triggered **Package Demo** workflow (`.github/workflows/package-demo.yml`) builds an unsigned `.app` bundle and uploads it as a GitHub Actions artifact.
 
-To trigger it: go to **Actions → Package Demo → Run workflow**.
+To trigger it, go to **Actions → Package Demo → Run workflow**.
 
 GitHub downloads the artifact as an outer archive containing
 `RunPlayStudio.app.zip`. Unzip the downloaded archive, then unzip
@@ -424,9 +425,7 @@ To build a local `.app` bundle:
 | Apple Health export archive | Supported | Running workouts from `export.zip`, with route-less and HR support; use **Import Apple Health Export…**. See [the import guide](docs/apple-health-import.md). |
 | Direct HealthKit | Not planned | A provisioned HealthKit capability is outside this project's signing policy. See [the ruling](docs/rulings.md#apple-health-export-archive-instead-of-direct-healthkit). |
 
-**File picker**: the macOS open panel allows generic file data so `.json`, `.gpx`, `.tcx`, and `.fit` files can be selected in the app. Unsupported extensions are rejected by importer validation with a clear error message. Apple Health archives use **Import Apple Health Export…**; ordinary file import does not sniff ZIP contents.
-
-**FIT scope**: Common running activity files validate header and file CRCs, decode compressed timestamps, and retain standard file-ID, record, event, lap, session, activity, and device-info messages in source order. A file with zero or one session message imports directly; a file with several session messages opens the **Import FIT Sessions** review sheet, where supported running sessions become separate workouts committed in one transaction. Timer boundaries preserve route gaps, and supplied distance is used per valid segment. Developer data fields (running power and running dynamics) and native record running dynamics are decoded with provenance; component accumulation, subfield expansion, and course/workout files remain unsupported. Real-device-file import landed in #143: before it, the parser required the wrong header data-type magic and rejected every genuine FIT file at the header, and a device writing `session.timestamp == start_time` collapsed a whole run to a single route point.
+**FIT scope**: For common running activity files, the importer validates header and file CRCs, decodes compressed timestamps, and retains standard file-ID, record, event, lap, session, activity, and device-info messages in source order. A file with zero or one session message imports directly. A file with several session messages opens the **Import FIT Sessions** review sheet. There, supported running sessions become separate workouts committed in one transaction. Timer boundaries preserve route gaps, and supplied distance is used per valid segment. Developer data fields (running power and running dynamics) and native record running dynamics are decoded with provenance. Component accumulation, subfield expansion, and course/workout files remain unsupported. Real-device-file import landed in #143. Before it, the parser required the wrong header data-type magic and rejected every genuine FIT file at the header. Also, a device that wrote `session.timestamp == start_time` collapsed a whole run to a single route point.
 
 ## App Features
 
@@ -434,7 +433,7 @@ To build a local `.app` bundle:
 
 RunPlay Studio uses one SwiftUI `Map` for both presentations. One in-map
 2D/3D control changes the same route map between a flat overhead view and a
-pitched 3D perspective; it does not switch to a separate 3D renderer.
+pitched 3D perspective. It does not switch to a separate 3D renderer.
 
 **What you see:**
 - Apple Maps roads, labels, points of interest, terrain, and buildings
@@ -465,8 +464,8 @@ pitched 3D perspective; it does not switch to a separate 3D renderer.
 - **Recorded laps** preserved from FIT lap messages and TCX `<Lap>` summaries (triggers, source totals, route-derived clocks)
 - Splits workspace mode selector: Distance Splits vs Recorded Laps when source laps exist
 - Per-split/lap elapsed, active, moving/stopped estimates, pace, elevation, and heart rate
-- Distance Splits Power column only when a split carries `averagePowerWatts` (the only conditional column); hidden and reordered columns persist across workouts and relaunch
-- Current calculated split and recorded lap highlighted during replay; seek to lap start
+- Distance Splits Power column only when a split carries `averagePowerWatts` (the only conditional column). Hidden and reordered columns persist across workouts and relaunch
+- Current calculated split and recorded lap highlighted during replay. Seek to lap start
 - Fastest/slowest segment highlighting
 
 ### Synchronized Replay
@@ -478,7 +477,7 @@ All views stay in sync with the replay position:
 - Timeline slider drives all views
 
 Replay runs on elapsed time. During a recording gap its clock advances while
-the marker, distance, and active time hold at the pre-pause endpoint; the marker
+the marker, distance, and active time hold at the pre-pause endpoint. The marker
 jumps to the real resume point only at the resume timestamp.
 
 Chart drag behavior: dragging on any chart pauses playback and seeks to the selected position. Visual feedback shows an orange indicator during drag.
@@ -491,9 +490,9 @@ Automatically identifies key run segments:
 - Biggest climb
 - Biggest descent
 
-Segments are detected using distance-based sliding windows and active time for
-pace. Windows may continue across a pause in cumulative distance, while
-elevation and geographic interpolation never bridge the gap. Selecting a
+Segment detection uses distance-based sliding windows, and it uses active time
+for pace. Windows may continue across a pause in cumulative distance.
+Elevation and geographic interpolation never bridge the gap. Selecting a
 segment highlights it on the map and seeks the replay to its start.
 
 ### Export
@@ -505,9 +504,9 @@ Export workout data as local files:
 - **Combined CSV** — `# Distance Splits`, `# Recorded Laps` (only when present), `# Segment Highlights`, then `# Running Dynamics` (only with power or dynamics) in one file
 - **PNG Summary Card** — Exact 1200×1600 pixel summary image with optional static Apple Maps region, Light/Dark appearance, and Solid/Pace/HR/Power/Elevation route coloring (reuses live-map builders)
 - **Route Replay (MP4)** — Offline deterministic H.264 video at 1920×1080 / 30 fps (15, 30, or 60 second presets). Compresses the full source elapsed timeline (including pauses and recording gaps) into the selected length with a static top-down map, start/finish markers, moving position marker, and metric HUD. Does not record the screen or live replay.
-- **Comparison Replay (MP4)** — Same media contract for two-workout Distance or Route-Aware comparison. One combined top-down map with primary blue `P` and comparison orange `C` markers, dual metric panels, deltas, and matched clocks in Route-Aware mode. Opened from Compare when a valid pair exists; never records the live Compare view.
+- **Comparison Replay (MP4)** — Same media contract for two-workout Distance or Route-Aware comparison. One combined top-down map with primary blue `P` and comparison orange `C` markers, dual metric panels, deltas, and matched clocks in Route-Aware mode. Opens from Compare when a valid pair exists. It never records the live Compare view.
 
-All exports are local-only. No data is uploaded to a RunPlay Studio service.
+All exports are local-only. The app uploads no data to a RunPlay Studio service.
 PNG export opens a configuration sheet, generates a deterministic card with
 `ImageRenderer` at scale 1.0 (GUI context required), and optionally composites
 MapKit basemap imagery with custom route overlays. Map failure offers Retry or
@@ -547,7 +546,7 @@ Compare two completed runs side by side:
 - No cloud sync, accounts, or web interface
 - macOS only (requires SwiftUI and MapKit)
 - PNG export requires GUI context (`ImageRenderer`); map-inclusive export needs MapKit network access for basemap tiles
-- Video export needs a usable GPS route and playable elapsed timeline; MapKit network access for one basemap snapshot per preparation; encoding is offline and does not depend on live replay
+- Video export needs a usable GPS route, a playable elapsed timeline, and MapKit network access for one basemap snapshot per preparation. Encoding is offline and does not depend on live replay
 
 ## Roadmap
 

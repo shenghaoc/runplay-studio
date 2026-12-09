@@ -1,14 +1,14 @@
 # Engine
 
-`RunPlayEngine` is the pure Swift computational engine. This document is the
-inventory of its kernels, the contract every kernel boundary follows, how each
-kernel is verified, and what each benchmark and profile runner measures. It is
-a durable reference. Executable truth is the engine source, the tests, and
-`scripts/validate-swift-engine-boundaries.py`; if this document disagrees with
-them, they win. The [engine policy](#engine-policy) below is the one statement
-of the rules that `RunPlayEngine` and its Core adapters follow; the
-[architecture](architecture.md#module-structure) places the engine in the
-module graph.
+`RunPlayEngine` is the pure Swift computational engine. This document lists
+its kernels and the contract that every kernel boundary follows. It also
+describes how each kernel is verified and what each benchmark and profile
+runner measures. It is a durable reference. Executable truth is the engine
+source, the tests, and `scripts/validate-swift-engine-boundaries.py`. If this
+document disagrees with them, they win. The [engine policy](#engine-policy)
+below is the one statement of the rules that `RunPlayEngine` and its Core
+adapters follow. The [architecture](architecture.md#module-structure) places
+the engine in the module graph.
 
 The package has no C or C++ target and enables no C++ interoperability
 ([ruling](rulings.md#pure-swift-engine)). Each
@@ -38,14 +38,12 @@ limits. `EngineCallObserver` counts engine calls for the cardinality tests.
 
 ### Kernel ownership
 
-`RunPlayEngine` is the pure Swift computational engine. It uses only the
-Swift standard library and the platform C math module (no Foundation, I/O,
-Apple frameworks, third-party dependencies, retained closures, or
-callbacks), builds with strict memory safety, and is a non-product target
-that only `RunPlayCore` imports, with `internal import`, through the
-adapters in `RunPlayCore/Sources/Engine`
-([ruling](rulings.md#engine-import-boundary)). The package contains no C or C++
-target and enables no C++ interoperability. The engine provides the route
+The engine uses only the Swift standard library and the platform C math
+module (no Foundation, I/O, Apple frameworks, third-party dependencies,
+retained closures, or callbacks). It builds with strict memory safety. It is a
+non-product target that only `RunPlayCore` imports, with `internal import`,
+through the adapters in `RunPlayCore/Sources/Engine`
+([ruling](rulings.md#engine-import-boundary)). The engine provides the route
 input value and its sample ceiling, scalar geodesy primitives (coordinate
 validation, Haversine distance, local-metre projection), and one kernel per
 production operation:
@@ -61,10 +59,10 @@ production operation:
   and deterministic cell ordering, in one engine call per workout per
   adaptive attempt. The engine returns exactly the cells it found. Core
   owns date filtering, the adaptive resolution loop, cross-workout
-  aggregation, the minimum-workout-count filter, and snapshot finalization;
-  it increments the cross-workout dictionary directly from the returned
+  aggregation, the minimum-workout-count filter, and snapshot finalization.
+  Core increments the cross-workout dictionary directly from the returned
   cells. The dictionary uses bounded reservation hints, not a product
-  limit, and `PersonalHeatmapCellID` equality and `Codable` identity remain
+  limit. `PersonalHeatmapCellID` equality and `Codable` identity remain
   the original X/Y pair.
 - the constrained-DTW path solve for Route-Aware comparison
   (`RouteAlignmentDtw`): band radius, packed row layout, band-cell budget
@@ -98,7 +96,7 @@ production operation:
   equal-weight `+0`/`-0` metric tie has one result on every platform.
   Corrected-elevation scale/bucket finalization intentionally stays in
   Swift Core (`RouteMetricScaleBucketSwiftFinalizer`, which makes no engine
-  call); that is mode-owned ownership, not an error-driven fallback
+  call). That is mode-owned ownership, not an error-driven fallback
   ([ruling](rulings.md#kernels-that-stay-in-swift-core)). Core
   owns raw pace, heart-rate, and corrected-elevation extraction,
   distance-domain smoothing, scale direction, localized labels, public
@@ -113,20 +111,20 @@ production operation:
   bounds), the measured-versus-estimated decision, the pace/duration
   estimator, public models, cancellation, and persistence.
 - DEM tile planning and bilinear sampling (`DemTilePlanning`,
-  `DemElevationSampling`): the planner lists the exact set of XYZ Web
-  Mercator tiles that bilinear samples of a route read — neighbours within
-  half a pixel of a tile edge and across the antimeridian included,
-  coordinates beyond the projection limit needing none — and the sampler
-  bilinearly samples Core-decoded tile heights at every coordinate,
-  returning a per-point status (sampled, invalid coordinate, outside
-  projection, missing tile, implausible height), in one engine call each
-  per correction pass. Both calls share one footprint rule, so sampling
-  never reads a tile planning did not list. Core and Platform own tile
+  `DemElevationSampling`), in one engine call each per correction pass. The
+  planner lists the exact set of XYZ Web Mercator tiles that bilinear
+  samples of a route read. That set includes neighbours within half a pixel
+  of a tile edge and across the antimeridian. Coordinates beyond the
+  projection limit need no tile. The sampler bilinearly samples
+  Core-decoded tile heights at every coordinate. It returns a per-point
+  status (sampled, invalid coordinate, outside projection, missing tile,
+  implausible height). Both calls share one footprint rule, so sampling
+  never reads a tile that planning did not list. Core and Platform own tile
   discovery, file reading and image decoding, the tile budget, elevation
-  precedence, public models, cancellation, and persistence; no engine
+  precedence, public models, cancellation, and persistence. No engine
   source performs file I/O.
 
-No scalar per-point engine calls are allowed in production: every
+No scalar per-point engine calls are allowed in production. Every
 production operation above is one engine call, and
 `EngineCallCardinalityTests` enforces it.
 
@@ -167,12 +165,12 @@ caller-visible output as the working buffer, typed `throws` with one error
 enum per kernel, `@inline(__always)` on measured hot helpers, and standard
 library algorithms.
 
-Requires explicit justification: an `unsafe` expression (strict memory safety
-makes each one visible; keep it to buffer initialization and measured
-unchecked span access, each with a `SAFETY:` comment that says why it is
-sound), classes or reference semantics, `@unchecked Sendable`, mutable global
-state, generics on a hot path, a `fatalError`/`precondition` that input data
-can reach.
+Requires explicit justification: an `unsafe` expression, classes or reference
+semantics, `@unchecked Sendable`, mutable global state, generics on a hot path,
+a `fatalError`/`precondition` that input data can reach. Strict memory safety
+makes each unsafe expression visible. Keep these expressions to buffer
+initialization and measured unchecked span access, each with a `SAFETY:`
+comment that says why it is sound.
 
 Forbidden: imports other than the Swift standard library and the platform C
 math module, Foundation, I/O, retained closures, callbacks into Core,
@@ -182,56 +180,57 @@ signature, engine imports outside `RunPlayCore`, and test-only code in
 
 ### Kernel-specific bounds
 
-- Constrained DTW: alignment sample count is bounded in Core
-  (`RouteAlignmentPolicy.maximumSamplesPerRoute`, 2,000 per route) and the
-  solve is bounded by `maximumBandCells` (4,000,000), checked both as an
-  estimate before allocation and exactly after the packed row layout is
-  built. A valid path never exceeds
+- Constrained DTW: Core bounds the alignment sample count
+  (`RouteAlignmentPolicy.maximumSamplesPerRoute`, 2,000 per route).
+  `maximumBandCells` (4,000,000) bounds the solve. That bound is checked
+  twice: as an estimate before allocation, and exactly after the packed row
+  layout is built. A valid path never exceeds
   `primary_sample_count + comparison_sample_count + 1` cells.
 - Segment detection returns at most ten candidates: the five
   segment-highlight kinds plus one candidate per personal-record window that
   the route actually covers. The eight internal searches (fastest 400m,
   combined one-kilometre pace, five personal-record windows, and combined
   elevation) each keep their per-search evaluation bound.
-- Elevation profile: the output array is the route-sized workspace; the build
+- Elevation profile: the output array is the route-sized workspace. The build
   makes no other route-sized allocation.
 - Training load is summary-only: every product of the pass (Banister TRIMP,
   five-zone seconds, valid and covered time, interval counts) returns in one
   summary value.
-- DEM tile planning returns the tiles strictly ascending by (y, x). It is
-  bounded by the tile budget Core passes: a route needing more tiles throws
-  the budget error, which Core treats as "keep recorded elevation for this
+- DEM tile planning returns the tiles strictly ascending by (y, x). The tile
+  budget that Core passes bounds it. A route that needs more tiles throws
+  the budget error. Core treats that error as "keep recorded elevation for this
   workout", not as a retry signal.
 - DEM sampling takes the tiles present as a directory, strictly ascending by
-  (y, x) and within the tile budget, with exactly `tile_count * tile_size^2`
-  single-precision heights in directory order; the engine validates that
-  whole contract before it produces any output. A tile absent from the
-  directory is not an error: each affected coordinate reports the
-  missing-tile status and falls back on its own. The engine never reads a
+  (y, x) and within the tile budget. The input holds exactly
+  `tile_count * tile_size^2` single-precision heights in directory order. The
+  engine validates that whole contract before it produces any output. A tile
+  absent from the directory is not an error. Each affected coordinate reports
+  the missing-tile status and falls back on its own. The engine never reads a
   file, decodes an image, or calls back for a tile.
 
 ### Workout size limits
 
 Supported workout size is bounded in Core, never at the engine boundary.
-`WorkoutImportResourceLimits` defines the product limits once — 1,000,000 route
-points per resulting workout and a 100 MB source payload — and every importer
-plus the `RouteQualityProcessor` preflight reads them from there. The engine's
+`WorkoutImportResourceLimits` defines the product limits once: 1,000,000 route
+points per resulting workout and a 100 MB source payload. Every importer and
+the `RouteQualityProcessor` preflight read them from there. The engine's
 `EngineRouteLimits.maxRouteInputSamples` is an internal safety ceiling 25%
-above the product limit, so a route the app accepts can never be rejected by
-the engine. Raising the product limit requires raising that ceiling to
-preserve the margin; a parity test enforces the relationship. Do not add a
+above the product limit. The engine therefore can never reject a route that
+the app accepts. Raising the product limit requires raising that ceiling to
+preserve the margin. A parity test enforces the relationship. Do not add a
 second copy of either number to an importer.
 
 ### Literal translation
 
 Engine numerical code is a literal translation of the C++23 kernels it
 replaced, and stays one until a change of behaviour is explicitly decided.
-Preserve constants, operation order, and existing limitations, and keep each
+Preserve constants, operation order, and existing limitations. Keep each
 multiply and add in its own statement where the original did. The one decided
 difference is the `+0`/`-0` scale-bucket tie above. Each kernel's golden digest
 test (`*GoldenTests.swift`, one FNV-1a-64 digest per CI platform) pins the
-outputs bit for bit: a change that moves a digest is a behaviour change and
-needs that decision. The reasons are in the
+outputs bit for bit. A change that moves a digest is a behaviour change and
+needs an explicit decision. Do not re-pin a digest to make a test pass. The
+reasons are in the
 [rulings register](rulings.md#literal-translation-and-golden-digests).
 
 ## Call cardinality
@@ -252,10 +251,10 @@ needs that decision. The reasons are in the
 
 `EngineCallCardinalityTests` and
 `RouteMetricScaleBucketParityTests.testNativeCallCountsByMode` assert these
-counts. Both use `EngineCallObserver.observing`, which binds a tally to a
+counts. Both use `EngineCallObserver.observing`. It binds a tally to a
 task-local for the duration of the measured closure, so each assertion sees
-only the calls its own operation made. The observer is `#if DEBUG` only:
-release builds contain no counter, no lock, and no mutable diagnostic state.
+only the calls its own operation made. The observer is `#if DEBUG` only.
+Release builds contain no counter, no lock, and no mutable diagnostic state.
 
 ## Verification
 
@@ -277,42 +276,45 @@ release builds contain no counter, no lock, and no mutable diagnostic state.
   engine, folds every output field into one FNV-1a-64 digest, and compares it
   with a constant pinned per CI platform (macOS arm64, Linux x86_64). The
   scale-bucket constant comes from the Swift kernel, because an equal-weight
-  `+0`/`-0` tie is a decided difference; the other constants carry forward the
+  `+0`/`-0` tie is a decided difference. The other constants carry forward the
   bit-for-bit C++ parity proof
   ([ruling](rulings.md#literal-translation-and-golden-digests)). A golden test is
   disabled on a platform with no pinned constant. Kernels that call the
   platform C math library (geodesy, DTW, DEM) have a different digest per
   platform.
-- A change that moves a digest is a behaviour change and needs an explicit
-  decision. Do not re-pin a digest to make a test pass.
 - **No Swift oracles.** The golden digests are the only output reference. The
   adapter tests assert behaviour directly (empty and degenerate input,
   contract errors, cancellation, determinism, fixed expected values).
 - **The boundary validator** (`python3 scripts/validate-swift-engine-boundaries.py`)
-  scans every Swift source and reads the SwiftPM target graph. It fails when
-  the engine imports anything other than the Swift standard library and the
-  platform C module; when a file other than Core sources (with
-  `internal import`), the engine's tests, or a `*GoldenTests.swift` file in
-  `RunPlayCoreTests` imports the engine; when a target other than Core and the
-  engine tests depends on it; when a product exposes it; or when any target
-  enables C++ interoperability. CI runs it on Linux, and its target-graph check
+  scans every Swift source and reads the SwiftPM target graph. It fails in
+  these cases:
+  - The engine imports anything other than the Swift standard library and the
+    platform C module.
+  - A file other than Core sources (with `internal import`), the engine's
+    tests, or a `*GoldenTests.swift` file in `RunPlayCoreTests` imports the
+    engine.
+  - A target other than Core and the engine tests depends on the engine.
+  - A product exposes the engine.
+  - Any target enables C++ interoperability.
+
+  CI runs the validator on Linux. CI also runs its target-graph check
   (`--graph-only`) on every macOS run, because only macOS declares the
   Platform and Studio targets.
 - **AddressSanitizer.** The Linux CI sanitizers leg runs
   `swift test --sanitize=address --filter RunPlayEngineTests` with
   LeakSanitizer on. `scripts/lsan-xctest-discovery.supp` suppresses only the
   structures that corelibs XCTest keeps until exit (its test-discovery tables
-  and suite setup); a leak from code under test still fails the run. The
+  and suite setup). A leak from code under test still fails the run. The
   engine holds every `unsafe` expression in the package (buffer
   initialization, and the unchecked span access in the elevation-profile
-  stages), and strict memory safety makes each one visible in source.
+  stages). Strict memory safety makes each one visible in source.
 
 ## Benchmark and profile runners
 
-Every runner is opt-in and local: CI never sets its environment variable, so
+Every runner is opt-in and local. CI never sets its environment variable, so
 the underlying tests skip. Each runner uses a release build and reports medians
 on deterministic synthetic fixtures. The benchmarks are absolute Swift
-baselines: they time only the production Swift path, print no ratio, and have
+baselines. They time only the production Swift path, print no ratio, and have
 no ratio gate. Machine-specific results belong in the PR that ran them, not
 here.
 
@@ -343,7 +345,7 @@ benchmarks keep their own single-line formats
 | `scripts/run-route-quality-benchmark.sh` | `RUNPLAY_BENCHMARK=1` | route quality on a 100,000-point mixed fixture (complete adapter, complete `RouteQualityProcessor.process`), then DEM planning and sampling on a 100,000-point route over synthetic zoom-12 tiles; `RUNPLAY_BENCHMARK_PRODUCT_LIMIT=1` adds a 1,000,000-point probe for each |
 | `scripts/run-segment-detector-benchmark.sh` | `RUNPLAY_BENCHMARK=1` | the complete `SegmentDetector` path and the complete adapter on a 100,000-point fixture, asserting only that repeated runs give identical results; `RUNPLAY_BENCHMARK_PRODUCT_LIMIT=1` adds the 1,000,000-point probe |
 
-The product-limit probe is not gated uniformly: the elevation runner's
-1,000,000-point case has no environment gate, and the other runners gate
+The product-limit probe is not gated uniformly. The elevation runner's
+1,000,000-point case has no environment gate. The other runners gate
 theirs behind `RUNPLAY_BENCHMARK_PRODUCT_LIMIT=1`. Default-mode runtimes are
 therefore not comparable across runners.

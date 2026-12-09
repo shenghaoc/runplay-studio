@@ -13,7 +13,7 @@
 
 ## Validation
 
-List the exact commands run on the final integrated tree and their results
+List the exact commands that you ran on the final integrated tree, and their results
 ([verification](https://github.com/shenghaoc/runplay-studio/blob/main/docs/verification.md)).
 
 ## Manual verification
