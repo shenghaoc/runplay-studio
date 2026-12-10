@@ -71,7 +71,7 @@ public enum GeoDistance {
     ///   - centerLat: Center latitude in degrees.
     ///   - centerLon: Center longitude in degrees.
     /// - Returns: (x, z) coordinates in meters.
-    public static func latLonToMeters(
+    static func latLonToMeters(
         lat: Double,
         lon: Double,
         centerLat: Double,

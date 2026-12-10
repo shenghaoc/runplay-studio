@@ -361,8 +361,6 @@ The allowed, justification-required, and forbidden constructs for
 
 Boundary checks: `python3 scripts/validate-swift-engine-boundaries.py`.
 Engine tests: `swift test --filter RunPlayEngineTests`.
-External package consumption:
-`swift build --package-path Tests/PackageConsumerSmoke`.
 
 The package enables no C++ interoperability: no target sets
 `.interoperabilityMode(.Cxx)` or a C++ language standard

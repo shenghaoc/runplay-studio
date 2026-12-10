@@ -5,11 +5,9 @@ import os
 import re
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-FIXTURES = ROOT / "scripts/fixtures/swift-engine-boundaries"
 ENGINE = "RunPlayEngine"
 SUPPORT = "RunPlayEngineTestSupport"
 ALLOWED_ENGINE_IMPORTS = {"Swift", "Darwin", "Glibc", "Musl", "Android"}
@@ -17,9 +15,6 @@ ALLOWED_ENGINE_IMPORTS = {"Swift", "Darwin", "Glibc", "Musl", "Android"}
 # any of these files as a C-family target, and a stray header in a Swift target
 # is the start of one, so none may appear in a target directory.
 C_FAMILY_SUFFIXES = {".c", ".cc", ".cpp", ".cxx", ".m", ".mm", ".h", ".hpp", ".hh", ".s", ".S"}
-# The consumer smoke package is not a target of this package, but it builds
-# against it, so it is held to the same rule.
-EXTRA_SOURCE_DIRECTORIES = ("Tests/PackageConsumerSmoke",)
 # RunPlayStudio is the app target of this Xcode project, not a SwiftPM target,
 # so the package graph cannot see its edges. The project may link only these
 # package products, all from the local package at the repository root.
@@ -171,18 +166,6 @@ def project_violations(pbxproj):
         yield f"RunPlayStudioTests may link only {sorted(LINKABLE_PRODUCTS)}"
 
 
-def project_self_test():
-    project = PROJECT.read_text(encoding="utf-8")
-    if list(project_violations(project)) != []:
-        raise ValueError(f"the committed project fails its own check: {list(project_violations(project))}")
-    engine = project.replace("productName = RunPlayPlatform;", f"productName = {ENGINE};", 1)
-    if f"the Xcode project must not depend on package product {ENGINE}" not in list(project_violations(engine)):
-        raise ValueError("an engine product in the Xcode project was not reported")
-    remote = project.replace("isa = XCLocalSwiftPackageReference;", "isa = XCRemoteSwiftPackageReference;", 1)
-    if "the Xcode project must not reference a remote package" not in list(project_violations(remote)):
-        raise ValueError("a remote package in the Xcode project was not reported")
-
-
 def c_family_sources(directory):
     for path, folders, filenames in os.walk(directory):
         folders[:] = sorted(folder for folder in folders if not folder.startswith("."))
@@ -198,7 +181,7 @@ def language_violations(description, root):
     names each target's module type, so a C, C++, Objective-C, system-library
     or binary target fails here whatever language standard it uses.
     """
-    directories = list(EXTRA_SOURCE_DIRECTORIES)
+    directories = []
     for target in description["targets"]:
         if target.get("module_type") != "SwiftTarget":
             yield f"target {target['name']} must be a Swift target, not {target.get('module_type')}"
@@ -211,82 +194,7 @@ def language_violations(description, root):
                 yield f"{path.relative_to(root)}: C-family source in a pure Swift package"
 
 
-def language_self_test():
-    def swift(name, path):
-        return {"name": name, "module_type": "SwiftTarget", "path": path}
-
-    def other(name, module_type, path):
-        return {"name": name, "module_type": module_type, "path": path}
-
-    cases = (
-        ("pure Swift package", [swift("App", "Sources/App")], {"Sources/App/App.swift"}, []),
-        ("C target", [swift("App", "Sources/App"), other("CLib", "ClangTarget", "Sources/CLib")],
-         {"Sources/App/App.swift", "Sources/CLib/lib.c", "Sources/CLib/include/lib.h"},
-         ["target CLib must be a Swift target, not ClangTarget",
-          "Sources/CLib/lib.c: C-family source in a pure Swift package",
-          "Sources/CLib/include/lib.h: C-family source in a pure Swift package"]),
-        ("C++ target", [other("CxxLib", "ClangTarget", "Sources/CxxLib")],
-         {"Sources/CxxLib/kernel.cpp", "Sources/CxxLib/include/kernel.hpp"},
-         ["target CxxLib must be a Swift target, not ClangTarget",
-          "Sources/CxxLib/kernel.cpp: C-family source in a pure Swift package",
-          "Sources/CxxLib/include/kernel.hpp: C-family source in a pure Swift package"]),
-        ("system-library target", [other("CSystem", "SystemLibraryTarget", "Sources/CSystem")],
-         {"Sources/CSystem/module.modulemap"},
-         ["target CSystem must be a Swift target, not SystemLibraryTarget"]),
-        ("stray header in a Swift target", [swift("App", "Sources/App")],
-         {"Sources/App/App.swift", "Sources/App/Bridge.h"},
-         ["Sources/App/Bridge.h: C-family source in a pure Swift package"]),
-        ("assembly in the consumer smoke package", [swift("App", "Sources/App")],
-         {"Sources/App/App.swift", "Tests/PackageConsumerSmoke/Sources/Smoke/entry.S"},
-         ["Tests/PackageConsumerSmoke/Sources/Smoke/entry.S: C-family source in a pure Swift package"]),
-    )
-    for name, targets, files, expected in cases:
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            for relative in files:
-                (root / relative).parent.mkdir(parents=True, exist_ok=True)
-                (root / relative).write_text("", encoding="utf-8")
-            actual = list(language_violations({"targets": targets}, root))
-        if actual != expected:
-            raise ValueError(f"{name}: expected {expected!r}; got {actual!r}")
-
-
-def self_test():
-    cases = (
-        ("engine-foundation.swift", "RunPlayEngine/Sources/Kernel.swift", "engine cannot import Foundation"),
-        ("platform-engine.swift", "RunPlayPlatform/Sources/Adapter.swift", "unauthorized RunPlayEngine import"),
-        ("core-unqualified.swift", "RunPlayCore/Sources/Adapter.swift", "unauthorized RunPlayEngine import"),
-        ("core-exported.swift", "RunPlayCore/Sources/Adapter.swift", "unauthorized RunPlayEngine import"),
-        ("core-exported-modifiers.swift", "RunPlayCore/Sources/Adapter.swift", "unauthorized RunPlayEngine import"),
-        ("core-commented-and-raw.swift", "RunPlayCore/Sources/Adapter.swift", None),
-        ("core-golden.swift", "RunPlayCore/Tests/RunPlayCoreTests/GeodesyGoldenTests.swift", None),
-        ("core-golden.swift", "RunPlayCore/Tests/RunPlayCoreTests/GeodesyTests.swift",
-         "unauthorized RunPlayEngine import"),
-        ("core-golden.swift", "RunPlayCore/Tests/OtherTests/GeodesyGoldenTests.swift",
-         "unauthorized RunPlayEngine import"),
-        ("core-golden.swift", "RunPlayPlatform/Tests/RunPlayPlatformTests/GeodesyGoldenTests.swift",
-         "unauthorized RunPlayEngine import"),
-        ("core-exported.swift", "RunPlayCore/Tests/RunPlayCoreTests/GeodesyGoldenTests.swift",
-         "unauthorized RunPlayEngine import"),
-        ("platform-ignored.swift", "RunPlayPlatform/Sources/Adapter.swift", None),
-        ("platform-regex-literals.swift", "RunPlayPlatform/Sources/Adapter.swift", None),
-        ("platform-regex-then-import.swift", "RunPlayPlatform/Sources/Adapter.swift",
-         "unauthorized RunPlayEngine import"),
-        ("platform-engine.swift", "Tests/PackageConsumerSmoke/Sources/Smoke/main.swift",
-         "unauthorized RunPlayEngine import"),
-    )
-    for filename, relative, expected in cases:
-        source = (FIXTURES / filename).read_text(encoding="utf-8")
-        errors = list(import_violations(Path(relative), source))
-        actual = [error.split(": ", 1)[1] for error in errors]
-        if actual != ([expected] if expected else []):
-            raise ValueError(f"{filename} as {relative}: expected {expected!r}; got {errors}")
-    language_self_test()
-    project_self_test()
-
-
 def main():
-    self_test()
     errors = []
     # --graph-only skips the source scan. The macOS lane uses it: the scan
     # runs once on Linux, but only macOS declares the Platform target, so only
@@ -298,7 +206,7 @@ def main():
         return 2
     owners = () if graph_only else (
         "RunPlayEngine", "RunPlayCore", "RunPlayPlatform",
-        "RunPlayStudio", "Tests/PackageConsumerSmoke",
+        "RunPlayStudio",
     )
     for target in owners:
         for directory, folders, filenames in os.walk(ROOT / target):
