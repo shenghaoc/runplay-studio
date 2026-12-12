@@ -236,7 +236,10 @@ final class WorkoutLibraryLoadModel {
     /// same library, selection, and heatmap behaviour after a commit.
     func reloadLibraryAfterBatchCommit(onLoadFailure: (String) -> Void) async {
         guard let storeActor else { return }
-        switch await storeActor.loadLibrary() {
+        let signpost = Signposts.library.beginInterval("loadLibrary")
+        let result = await storeActor.loadLibrary()
+        Signposts.library.endInterval("loadLibrary", signpost)
+        switch result {
         case .workouts(let loaded, let selectedID, let favoriteIDs, let organization, let warning):
             adoptLoadedLibrary(
                 loaded,

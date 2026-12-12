@@ -2,6 +2,7 @@ import AVFoundation
 import CoreMedia
 import CoreVideo
 import Foundation
+import os
 import RunPlayCore
 
 /// Renders frames on demand into a caller-owned BGRA pixel buffer.
@@ -46,6 +47,10 @@ public struct OfflineH264VideoAssetEncoder: Sendable {
         }
 
         let temporaryURL = makeTemporaryURL(near: destinationURL)
+        let signpost = Signposts.export.beginInterval(
+            "export", id: Signposts.export.makeSignpostID(), "\(frameCount) frames"
+        )
+        defer { Signposts.export.endInterval("export", signpost) }
 
         do {
             try await encode(
@@ -182,20 +187,28 @@ public struct OfflineH264VideoAssetEncoder: Sendable {
 
         let timescale = CMTimeScale(policy.framesPerSecond)
         let pool = adaptor.pixelBufferPool
+        // One ID per export keeps two concurrent exports' frame intervals apart.
+        let signpostID = Signposts.export.makeSignpostID()
         for frameIndex in 0..<frameCount {
             try Task.checkCancellation()
             try await waitUntilReady(
                 input: input,
                 writer: writer,
-                frameIndex: frameIndex
+                frameIndex: frameIndex,
+                signpostID: signpostID
             )
             try Task.checkCancellation()
 
             let buffer = try Self.makePixelBuffer(pool: pool, policy: policy, sourceAttributes: sourceAttributes)
-            try Self.render(frameAt: frameIndex, into: buffer, provider: provider)
+            try Signposts.export.withIntervalSignpost("render", id: signpostID) {
+                try Self.render(frameAt: frameIndex, into: buffer, provider: provider)
+            }
 
             let time = CMTime(value: CMTimeValue(frameIndex), timescale: timescale)
-            guard adaptor.append(buffer, withPresentationTime: time) else {
+            let appended = Signposts.export.withIntervalSignpost("append", id: signpostID) {
+                adaptor.append(buffer, withPresentationTime: time)
+            }
+            guard appended else {
                 let detail = writer.error?.localizedDescription ?? "append failed"  // l10n-exempt: AVFoundation fallback detail for the export error, a developer diagnostic
                 throw WorkoutVideoExportError.frameAppendFailed(frameIndex, detail)
             }
@@ -298,8 +311,11 @@ public struct OfflineH264VideoAssetEncoder: Sendable {
     private func waitUntilReady(
         input: AVAssetWriterInput,
         writer: AVAssetWriter,
-        frameIndex: Int
+        frameIndex: Int,
+        signpostID: OSSignpostID
     ) async throws {
+        let signpost = Signposts.export.beginInterval("waitUntilReady", id: signpostID)
+        defer { Signposts.export.endInterval("waitUntilReady", signpost) }
         while !input.isReadyForMoreMediaData {
             try Task.checkCancellation()
             if writer.status == .failed {
