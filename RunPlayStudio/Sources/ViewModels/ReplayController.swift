@@ -191,6 +191,7 @@ class ReplayController: ObservableObject {
     /// Extracted from the timer path so tests can exercise the tick logic
     /// deterministically without waiting for real `Timer` fires.
     func advancePlayback(by interval: TimeInterval) {
+        Signposts.replay.emitEvent("tick")
         engine.advancePlayback(by: interval)
         syncFromEngine()
         if !engine.isPlaying {
@@ -205,6 +206,8 @@ class ReplayController: ObservableObject {
     }
 
     private func syncFromEngine(notifyState: Bool, notifyPause: Bool) {
+        let signpost = Signposts.replay.beginInterval("syncFromEngine")
+        defer { Signposts.replay.endInterval("syncFromEngine", signpost) }
         let wasPlaying = isPlaying
         state = engine.state
         isPlaying = engine.isPlaying

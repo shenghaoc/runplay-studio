@@ -417,7 +417,9 @@ class AppState: ObservableObject {
             imports.startWatchFolders()
         }
 
+        let signpost = Signposts.library.beginInterval("loadLibrary")
         let result = await storeActor.loadLibrary()
+        Signposts.library.endInterval("loadLibrary", signpost)
         libraryLoader.applyLibraryLoadResult(result)
         announcementPolicy.handle(.libraryLoaded(count: workouts.count))
     }
