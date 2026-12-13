@@ -197,7 +197,7 @@ public struct ComparisonRouteProjectionService: Sendable {
 
         for item in indexedPoints {
             let point = item.point
-            let (x, z) = latLonToMeters(
+            let (x, z) = GeoDistance.latLonToMeters(
                 lat: point.latitude,
                 lon: point.longitude,
                 centerLat: centerLat,
@@ -258,18 +258,6 @@ public struct ComparisonRouteProjectionService: Sendable {
             return nil
         }
         return altitude
-    }
-
-    /// Convert latitude/longitude to local meter coordinates.
-    ///
-    /// Delegates to `GeoDistance.latLonToMeters` for the equirectangular approximation.
-    public func latLonToMeters(
-        lat: Double,
-        lon: Double,
-        centerLat: Double,
-        centerLon: Double
-    ) -> (x: Double, z: Double) {
-        GeoDistance.latLonToMeters(lat: lat, lon: lon, centerLat: centerLat, centerLon: centerLon)
     }
 
     /// Compute the combined bounding box of both projected routes.

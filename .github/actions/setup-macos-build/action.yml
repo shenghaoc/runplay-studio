@@ -1,8 +1,8 @@
 name: "Set up macOS build"
 description: >-
   The shared step sequence of every macOS CI job after checkout: the Xcode
-  selection, the Swift toolchain identity probe, and the SwiftPM dependency
-  cache restore. The macos-26 runner image carries several Xcode 26.x
+  selection, the Swift toolchain identity probe (which also prints `swift
+  --version`), and the SwiftPM dependency cache restore. The macos-26 runner image carries several Xcode 26.x
   releases, and its default can move on an image roll, so the first step
   selects one by path.
 
@@ -27,10 +27,11 @@ runs:
       shell: bash
       run: |
         set -euo pipefail
-        VERSION="$(swift --version | grep -oE 'Swift version [0-9]+(\.[0-9]+)+' | head -n1 | grep -oE '[0-9]+(\.[0-9]+)+' | tail -n1)"
+        SWIFT_VERSION_TEXT="$(swift --version)"
+        printf '%s\n' "${SWIFT_VERSION_TEXT}"
+        VERSION="$(printf '%s\n' "${SWIFT_VERSION_TEXT}" | grep -oE 'Swift version [0-9]+(\.[0-9]+)+' | head -n1 | grep -oE '[0-9]+(\.[0-9]+)+' | tail -n1)"
         if [[ -z "${VERSION}" ]]; then
           echo "could not read a Swift marketing version from 'swift --version'" >&2
-          swift --version >&2 || true
           exit 1
         fi
         # The marketing version alone is not a toolchain identity: Xcode
@@ -40,7 +41,7 @@ runs:
         # `xcodebuild -version` (which carries the Xcode build number) — and
         # append a short digest to the key. The marketing version stays in
         # the key for legibility only.
-        ID="$( { swift --version; xcodebuild -version; } | shasum -a 256 | cut -c1-12 )"
+        ID="$( { printf '%s\n' "${SWIFT_VERSION_TEXT}"; xcodebuild -version; } | shasum -a 256 | cut -c1-12 )"
         echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
         echo "id=${ID}" >> "$GITHUB_OUTPUT"
 
@@ -51,9 +52,3 @@ runs:
         key: ${{ runner.os }}-${{ runner.arch }}-swift-${{ steps.toolchain.outputs.version }}-${{ steps.toolchain.outputs.id }}-spm-${{ hashFiles('Package.resolved') }}
         restore-keys: |
           ${{ runner.os }}-${{ runner.arch }}-swift-${{ steps.toolchain.outputs.version }}-${{ steps.toolchain.outputs.id }}-spm-
-
-    - name: Print toolchain versions
-      shell: bash
-      run: |
-        xcodebuild -version
-        swift --version

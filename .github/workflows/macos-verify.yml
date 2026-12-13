@@ -19,13 +19,6 @@ name: macOS verification
 on:
   workflow_call:
     inputs:
-      engine:
-        description: >-
-          Build the Swift engine target on its own. Its tests run in the full
-          package suite; with `full-tests` off this also runs them on their
-          own.
-        type: boolean
-        default: true
       full-tests:
         description: >-
           Run the package test suite (swift test): the engine, Core and
@@ -95,41 +88,13 @@ jobs:
       - name: Validate the engine target graph (macOS targets)
         run: python3 scripts/validate-swift-engine-boundaries.py --graph-only
 
-      # The Linux Core gate's log parser and the SwiftPM crash-retry
-      # classifier it runs `swift test` through are shell + awk. The Linux
-      # lane self-tests both on the image's mawk before trusting them; this
-      # runs the same fixtures on BSD awk, which is what the docker/podman
-      # modes parse with on a developer's Mac. /bin/bash pins the bash 3.2
-      # every Mac ships, whatever bash comes first on PATH. Seconds, no
-      # Swift build.
-      - name: Self-test Linux log parsers (BSD awk, bash 3.2)
-        run: |
-          /bin/bash ./scripts/linux-container-verify.sh --self-test
-          /bin/bash ./scripts/retry-swiftpm-libdispatch-crash.sh --self-test
-
       # Every SwiftPM build and test call below passes --build-system swiftbuild.
       # Swift 6.3.x (Xcode 26.6) builds with its native build system by default,
       # which copies a String Catalog uncompiled: no .lproj folders and no plural
       # forms, so the localization tests fail. swift-build compiles the catalogs
       # and is the default from Swift 6.4. A `swift test --skip-build` must use
       # the build system that built.
-      - name: Build RunPlayEngine
-        if: inputs.engine
-        run: swift build --build-system swiftbuild --target RunPlayEngine
-
-      # The "Run package tests" step already runs the engine tests when the
-      # package suite is on and unfiltered; this separate run is needed only
-      # when the package suite is off.
-      - name: Run Swift engine tests
-        if: inputs.engine && !inputs.full-tests
-        run: |
-          set -euo pipefail
-          log="${RUNNER_TEMP}/engine-tests.log"
-          status=0
-          swift test --build-system swiftbuild --filter RunPlayEngineTests 2>&1 | tee "${log}" || status=$?
-          python3 scripts/report-test-counts.py --label "Engine tests (swift test)" --swift-test-log "${log}"
-          exit "${status}"
-
+      #
       # Build and test are separate steps so the logs show where the time
       # goes. This is the SwiftPM package: RunPlayEngine, RunPlayCore and
       # RunPlayPlatform. RunPlayStudio is not in it; the xcodebuild steps

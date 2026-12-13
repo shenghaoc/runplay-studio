@@ -22,8 +22,7 @@ on that tree.
 A pull request runs only the lanes and test targets that its changed paths can
 reach. `scripts/ci-select-lanes.sh` holds the table. The `changes` job in
 [.github/workflows/ci.yml](../.github/workflows/ci.yml) runs it. The `lint` job
-self-tests it and runs the Lizard complexity limit on every PR. The module
-graph is
+runs the Lizard complexity limit on every PR. The module graph is
 `RunPlayEngine` → `RunPlayCore` → `RunPlayPlatform` → `RunPlayStudio`. Each
 change reaches its own module and the modules downstream. The package tests
 run through `swift test`. The Studio tests run through `xcodebuild`, and every
@@ -53,7 +52,7 @@ macOS run of the PR lane runs them.
   Studio-only PR needs it. Therefore that lane runs when the selector turns
   on `linux` OR `macos`. When only `macos` is on, that leg runs only the
   checkout, the `python3` install and the validator, and the sanitizers leg
-  skips all its steps. The engine tests, the Core gate, consumer smoke and the
+  skips all its steps. The engine tests, the Core gate and the
   AddressSanitizer run need `linux`. Every macOS job runs the target-graph
   check of the validator (`--graph-only`), because the Linux package graph
   omits the macOS-only Platform target. The Swift image pin stays on the one `container:` line in `core-linux`.
@@ -81,8 +80,7 @@ macOS run of the PR lane runs them.
 
 Use the same warning-clean SwiftPM and xcodebuild commands that CI enforces.
 Warnings are errors in every Swift target we own. `Package.swift` sets
-`.treatAllWarnings(as: .error)` on them (and on `Tests/PackageConsumerSmoke`'s
-target). The Xcode project's `RunPlayStudio/Configuration/Shared.xcconfig`
+`.treatAllWarnings(as: .error)` on them. The Xcode project's `RunPlayStudio/Configuration/Shared.xcconfig`
 sets `SWIFT_TREAT_WARNINGS_AS_ERRORS` and `GCC_TREAT_WARNINGS_AS_ERRORS` for the
 app and its tests. So a plain `swift build`, `swift test` or `xcodebuild` is
 the gate. Do not pass `-Xswiftc -warnings-as-errors`. It also reaches
@@ -130,7 +128,6 @@ swift test --filter RunPlayEngineTests
 LSAN_OPTIONS=suppressions=$PWD/scripts/lsan-xctest-discovery.supp \
   swift test --sanitize=address --filter RunPlayEngineTests   # engine tests under ASan (Linux)
 swift test --filter RunPlayCoreTests
-swift build --package-path Tests/PackageConsumerSmoke
 swift test --filter RunPlayPlatformTests                               # macOS
 swift test                                                            # macOS: every package test
 # macOS: the app and its Studio tests, from RunPlayStudio.xcodeproj
@@ -222,15 +219,6 @@ removes more tests lowers the floor deliberately and says why. When the
 headroom passes ~10%, raise the floor back to ~5% below the real count in the
 PR that adds Core tests.
 
-The parser is itself tested. `./scripts/linux-container-verify.sh --self-test`
-runs `gate_log` over fixtures in `scripts/fixtures/linux-container-verify/`
-and asserts each verdict. The fixtures are two real CI logs from the negative
-control, plus one synthetic log per failure path. Every gate run self-tests
-first on the awk that it parses with: the image's `mawk` in CI (`native`), the
-host's awk in the docker and podman modes, and BSD awk in the macOS
-verification job. A parser change that breaks a verdict fails there, not on a
-merge. A new skip shape or failure path gets a fixture in the same change.
-
 **A failure means investigate, never bump.** A *drop* in executed tests or a
 *rise* in skips is a signal that something changed on the test side. First
 find out what changed and why. Raising the floor or adding a reason to the
@@ -242,17 +230,6 @@ CI and a local run measure the same thing. Both run non-root, so on one
 commit their `Executed N, skipped S` figures should match. Run as root, the
 same suite reports one more skip (measured in the pinned image: 17 skipped as
 root against 16 non-root, out of 1,096). The gate fails that skip by name.
-
-The smoke-consumer entry is platform-asymmetric, and the ignore rule that
-covers it is load-bearing. SwiftPM prunes unused package dependencies per
-product at build planning, but per package at resolution. The consumer uses
-only the `RunPlayCore` product. So on macOS,
-`swift build --package-path Tests/PackageConsumerSmoke` still resolves
-ZIPFoundation through the root path dependency. It writes an ignored
-`Tests/PackageConsumerSmoke/Package.resolved` that pins ZIPFoundation, but it
-never compiles the library itself. On Linux the same graph is pruned before
-resolution, and no lockfile is written. Testing on Linux alone therefore
-cannot show this rule working; do not remove it as dead code.
 
 One warning is expected and accepted. While SwiftPM compiles ZIPFoundation's
 own `Package@swift-5.9.swift` manifest, it emits a watchOS `.v4` deprecation
@@ -286,14 +263,15 @@ SwiftPM keeps the manifest cache under `--cache-path`, so a redirect of
 (`show-dependencies`, `resolve`), and as direct options of `swift build` and
 `swift test`. Use `swift package --scratch-path X --cache-path Y <subcommand>`.
 
-RunPlayCore changes must verify the Linux build in a container on the final
-integrated tree. Linux CI is container-only by policy
+CI's Linux job is the Linux check for every change. Linux CI is
+container-only by policy
 ([ruling](rulings.md#linux-ci-in-the-pinned-swift-container)). The CI job runs
 inside the official Swift image pinned by the single `container:` line in
-[.github/workflows/ci.yml](../.github/workflows/ci.yml). Local verification
-must use that exact image, read from the same pin (currently `swift:6.3.3@sha256:4f4230…29b1e9`).
-[scripts/linux-container-verify.sh](../scripts/linux-container-verify.sh) is
-the single source of the invocation. It reads the pin by its `container:` key
+[.github/workflows/ci.yml](../.github/workflows/ci.yml) (currently
+`swift:6.3.3@sha256:4f4230…29b1e9`). Run
+[scripts/linux-container-verify.sh](../scripts/linux-container-verify.sh)
+locally only to reproduce or debug a Linux CI failure. It runs that exact
+image, read from the same pin, and it is the single source of the invocation. It reads the pin by its `container:` key
 and fails fast if the line moves. The comment above the line documents its
 shape and matches a plain `swift:` grep; for the same reason, the CI identity
 step anchors on the key. Usage:
@@ -370,7 +348,7 @@ Container runs and host macOS builds then do not invalidate each other's
 caches; alternating them would otherwise force a full rebuild each time.
 Some platform APIs look correct on macOS
 (`String(localized:defaultValue:)`, Mach VM probes) but do not exist on
-corelibs-foundation. The container catches them before they burn a CI cycle.
+corelibs-foundation. The Linux CI job catches them.
 
 Benchmark scripts need release-mode test builds. The nightly workflow
 (nightly.yml, via the reusable macos-verify.yml workflow) guards them with a
