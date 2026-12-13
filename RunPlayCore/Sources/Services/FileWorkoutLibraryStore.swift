@@ -45,7 +45,7 @@ public final class FileWorkoutLibraryStore: WorkoutLibraryPersisting, WorkoutBat
         self.encoder = enc
 
         let dec = JSONDecoder()
-        dec.dateDecodingStrategy = .iso8601
+        dec.dateDecodingStrategy = LibraryDateParser.decodingStrategy
         self.decoder = dec
     }
 

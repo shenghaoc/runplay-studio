@@ -90,6 +90,11 @@ public actor WorkoutLibraryStoreActor {
     /// read and their final write; gates `routeGroupMergeJournal`.
     private var inFlightRouteGroupAssignmentPassCount = 0
 
+    /// Counts changes to the library's workout files. `loadLibrary` decodes
+    /// outside the actor; a change while it does so makes it drop what it
+    /// decoded and read the files again.
+    private var workoutWriteGeneration = 0
+
     /// Installs the representative-loader suspension test seam. Internal
     /// test access to the stored property above; production never calls it.
     func setRouteGroupRepresentativeLoaderSuspension(_ hook: (@Sendable () async -> Void)?) {
@@ -129,15 +134,75 @@ public actor WorkoutLibraryStoreActor {
     /// Load readable workouts without removing unreadable snapshots or their entries.
     ///
     /// This replaces the synchronous `WorkoutLibraryLoader` with actor-isolated logic.
-    public func loadLibrary() -> WorkoutLibraryLoadResult {
+    ///
+    /// Workout files are decoded concurrently. Everything that depends on
+    /// order (upgrading, re-saving, warnings, the returned list) runs serially
+    /// in manifest order, so the result and the files written are those of a
+    /// serial load. While the decode is in flight the actor serves other
+    /// calls; if one of them changes a workout file, the decoded workouts are
+    /// dropped and the files are read again, serially.
+    public func loadLibrary() async -> WorkoutLibraryLoadResult {
+        await loadLibrary(decodeWidth: Self.defaultDecodeWidth)
+    }
+
+    /// `loadLibrary()` with an explicit number of concurrent decodes; 1 loads
+    /// serially. Internal so tests can compare the two.
+    func loadLibrary(decodeWidth: Int) async -> WorkoutLibraryLoadResult {
         recoverStaleState()
+        let prefetched = await prefetchWorkouts(width: decodeWidth)
+        return finishLoad(prefetched: prefetched)
+    }
+
+    /// Decode the manifest's workouts concurrently, or return nothing when
+    /// there is nothing to decode that way or a file changed meanwhile.
+    private func prefetchWorkouts(width: Int) async -> [UUID: DecodedWorkout] {
+        // A manifest that cannot be read is reported by `finishLoad`.
+        guard width > 1, let ids = try? store.loadManifest().workoutIDs, ids.count > 1 else { return [:] }
+        let generation = workoutWriteGeneration
+        let decoded = await Self.decodeConcurrently(ids, from: store, width: width)
+        return generation == workoutWriteGeneration ? decoded : [:]
+    }
+
+    private typealias DecodedWorkout = Result<RunWorkout, any Error>
+
+    private static var defaultDecodeWidth: Int {
+        max(1, min(8, ProcessInfo.processInfo.activeProcessorCount))
+    }
+
+    /// Read `ids` with at most `width` reads in flight.
+    private nonisolated static func decodeConcurrently(
+        _ ids: [UUID],
+        from store: any WorkoutLibraryPersisting,
+        width: Int
+    ) async -> [UUID: DecodedWorkout] {
+        await withTaskGroup(of: (UUID, DecodedWorkout).self) { group in
+            var decoded = [UUID: DecodedWorkout](minimumCapacity: ids.count)
+            var pending = ids.makeIterator()
+            func addNext() {
+                guard let id = pending.next() else { return }
+                group.addTask { (id, Result { try store.loadWorkout(id: id) }) }
+            }
+            for _ in 0..<width {
+                addNext()
+            }
+            while let (id, result) = await group.next() {
+                decoded[id] = result
+                addNext()
+            }
+            return decoded
+        }
+    }
+
+    /// The part of `loadLibrary` that reads and repairs the manifest, without
+    /// suspending.
+    private func finishLoad(prefetched: [UUID: DecodedWorkout]) -> WorkoutLibraryLoadResult {
         do {
             let manifest = try store.loadManifest()
             guard !manifest.workoutIDs.isEmpty else {
                 return loadEmptyLibrary(manifest)
             }
 
-            let read = loadWorkouts(ids: manifest.workoutIDs)
+            let read = loadWorkouts(ids: manifest.workoutIDs, prefetched: prefetched)
             let loaded = read.loaded
             let unloadableIDs = read.unloadableIDs
             var warnings = read.warnings
@@ -234,8 +299,10 @@ public actor WorkoutLibraryStoreActor {
     /// one. A workout that cannot be read is kept in the manifest: its ID is
     /// listed as unloadable, with its error as a warning.
     private func loadWorkouts(
-        ids: [UUID]
+        ids: [UUID],
+        prefetched: [UUID: DecodedWorkout]
     ) -> (loaded: [RunWorkout], loadedIDs: [UUID], unloadableIDs: [UUID], warnings: [String]) {
+        var prefetched = prefetched
         var loaded: [RunWorkout] = []
         var loadedIDs: [UUID] = []
         var unloadableIDs: [UUID] = []
@@ -244,19 +311,26 @@ public actor WorkoutLibraryStoreActor {
         for id in ids {
             let shortID = String(id.uuidString.prefix(8))
             do {
-                var workout = try store.loadWorkout(id: id)
+                // Taken out, so an ID listed twice is read again after a
+                // possible re-save, as a serial load reads it.
+                var workout = try prefetched.removeValue(forKey: id)?.get() ?? store.loadWorkout(id: id)
                 loadedIDs.append(id)
 
                 let upgraded = WorkoutLibraryLoadRepair.upgradeIfNeeded(&workout, shortID: shortID, warnings: &warnings)
                 loaded.append(workout)
 
                 if upgraded {
+                    // The save replaces the file under the workout's own
+                    // ID, which a snapshot filed under another ID shares
+                    // with a later entry. Read that file again, as a serial
+                    // load does, rather than return its prefetched copy.
+                    prefetched.removeValue(forKey: workout.id)
                     // FileWorkoutLibraryStore replaces each snapshot
                     // atomically. A failed rewrite leaves the original
                     // legacy file intact and the upgraded workout visible
                     // in memory; migration is retried on the next launch.
                     do {
-                        try store.saveWorkout(workout)
+                        try saveWorkoutFile(workout)
                     } catch {
                         warnings.append(
                             coreLocalized("Workout \(shortID)… was upgraded in memory but could not be saved: \(error.localizedDescription)")
@@ -269,6 +343,18 @@ public actor WorkoutLibraryStoreActor {
             }
         }
         return (loaded, loadedIDs, unloadableIDs, warnings)
+    }
+
+    // MARK: - Workout Files
+
+    private func saveWorkoutFile(_ workout: RunWorkout) throws {
+        workoutWriteGeneration += 1
+        try store.saveWorkout(workout)
+    }
+
+    private func deleteWorkoutFile(id: UUID) throws {
+        workoutWriteGeneration += 1
+        try store.deleteWorkout(id: id)
     }
 
     // MARK: - Add Workout
@@ -302,7 +388,7 @@ public actor WorkoutLibraryStoreActor {
         guard !store.workoutExists(id: workout.id) else {
             throw WorkoutLibraryStoreError.duplicateWorkoutID(workout.id)
         }
-        try store.saveWorkout(workout)
+        try saveWorkoutFile(workout)
 
         manifest.workoutIDs.append(workout.id)
         if select {
@@ -314,7 +400,7 @@ public actor WorkoutLibraryStoreActor {
         } catch {
             // Rollback: remove the workout file we just wrote.
             do {
-                try store.deleteWorkout(id: workout.id)
+                try deleteWorkoutFile(id: workout.id)
             } catch let cleanupError {
                 throw WorkoutLibraryError.writeFailed(
                     coreLocalized("Could not update the manifest (\(error.localizedDescription)); cleanup of the saved workout also failed (\(cleanupError.localizedDescription))")
@@ -367,7 +453,7 @@ public actor WorkoutLibraryStoreActor {
         try store.saveManifest(manifest)
 
         do {
-            try store.deleteWorkout(id: id)
+            try deleteWorkoutFile(id: id)
         } catch {
             // Manifest already committed. The file is orphaned.
             throw WorkoutLibraryStoreError.orphanedFile(
@@ -517,6 +603,7 @@ public actor WorkoutLibraryStoreActor {
             guard let staging else {
                 throw WorkoutLibraryError.writeFailed(coreLocalized("Batch promote is not supported by this store"))
             }
+            workoutWriteGeneration += 1
             try staging.promoteStagedWorkouts(ids: stagedIDs, batchID: batch.id)
         } catch {
             try? staging?.removeStaging(batchID: batch.id)
@@ -537,7 +624,7 @@ public actor WorkoutLibraryStoreActor {
         } catch {
             // Rollback: delete every newly moved snapshot; preserve original manifest.
             for id in stagedIDs {
-                try? store.deleteWorkout(id: id)
+                try? deleteWorkoutFile(id: id)
             }
             try? staging?.removeStaging(batchID: batch.id)
             activeBatch = nil
@@ -707,7 +794,7 @@ public actor WorkoutLibraryStoreActor {
     ) throws -> RunWorkout {
         var workout = try loadLibraryWorkout(workoutID)
         try corrector.correct(&workout, using: source, isCancelled: { Task.isCancelled })
-        try store.saveWorkout(workout)
+        try saveWorkoutFile(workout)
         return workout
     }
 
@@ -735,7 +822,7 @@ public actor WorkoutLibraryStoreActor {
         } else {
             workout.demElevationCorrection = nil
         }
-        try store.saveWorkout(workout)
+        try saveWorkoutFile(workout)
         return workout
     }
 
@@ -817,7 +904,7 @@ public actor WorkoutLibraryStoreActor {
             }
 
             do {
-                try store.saveWorkout(workout)
+                try saveWorkoutFile(workout)
             } catch {
                 totals.saveFailures += 1
             }
@@ -1235,7 +1322,7 @@ public actor WorkoutLibraryStoreActor {
 
         workout.metadata.name = normalized.name
         workout.metadata.notes = normalized.notes
-        try store.saveWorkout(workout)
+        try saveWorkoutFile(workout)
         return workout
     }
 
