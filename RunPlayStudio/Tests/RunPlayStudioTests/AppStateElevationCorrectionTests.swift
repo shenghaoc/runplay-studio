@@ -217,6 +217,43 @@ final class AppStateElevationCorrectionTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(appState.workouts.first).routePoints.allSatisfy { $0.demAltitudeMeters == 700 })
     }
 
+    /// Workout ▸ Correct Elevation from the Overview tab: the result shows
+    /// in the run's detail view, not only in a VoiceOver announcement.
+    func testCorrectingOneRunPublishesItsResultForTheDetailView() async throws {
+        let (appState, _, recorder) = try makeLibraryAppState()
+        await appState.imports.importWorkout(from: try writeGPX())
+        let run = try XCTUnwrap(appState.workouts.first)
+        XCTAssertNil(appState.elevationCorrection.chooseDEMTileFolder(at: try writeTileAwayFromTheRoute()))
+        XCTAssertTrue(appState.elevationCorrection.canCorrectElevation(of: run))
+
+        await appState.elevationCorrection.correctElevation(of: run)
+
+        let summary = "Elevation not corrected: no DEM tile covers this route."
+        XCTAssertEqual(recorder.messages.last, summary, "the announcement is unchanged")
+        XCTAssertEqual(
+            appState.elevationCorrection.singleRunCorrectionStatus,
+            SingleRunElevationStatus(workoutID: run.id, message: summary)
+        )
+    }
+
+    /// A library pass that corrects the run again supersedes the one-run
+    /// result, so the detail view stops showing it.
+    func testLibraryPassThatCorrectsTheRunClearsItsOneRunResult() async throws {
+        let (appState, _, _) = try makeLibraryAppState()
+        await appState.imports.importWorkout(from: try writeGPX())
+        let run = try XCTUnwrap(appState.workouts.first)
+        XCTAssertNil(appState.elevationCorrection.chooseDEMTileFolder(at: try writeTileAwayFromTheRoute()))
+        await appState.elevationCorrection.correctElevation(of: run)
+        XCTAssertEqual(appState.elevationCorrection.singleRunCorrectionStatus?.workoutID, run.id)
+
+        XCTAssertNil(appState.elevationCorrection.chooseDEMTileFolder(at: try writeTileBlock(height: 612)))
+        appState.elevationCorrection.correctLibraryElevation()
+        try await waitForPass(appState)
+
+        XCTAssertEqual(appState.workouts.first?.demElevationCorrection?.outcome, .applied, "the pass changed this run")
+        XCTAssertNil(appState.elevationCorrection.singleRunCorrectionStatus)
+    }
+
     func testCachedContextNeverOutlivesAnElevationChange() throws {
         let appState = AppState(accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let points = (0..<20).map { index in
@@ -298,6 +335,16 @@ final class AppStateElevationCorrectionTests: XCTestCase {
                 try terrariumPNG(height: height).write(to: column.appendingPathComponent("\(y).png"))
             }
         }
+        return folder
+    }
+
+    /// One tile at zoom 12 far from the route, so a correction finds no
+    /// covering tile.
+    private func writeTileAwayFromTheRoute() throws -> URL {
+        let folder = root.appendingPathComponent("far-tiles", isDirectory: true)
+        let column = folder.appendingPathComponent("12/100", isDirectory: true)
+        try FileManager.default.createDirectory(at: column, withIntermediateDirectories: true)
+        try terrariumPNG(height: 500).write(to: column.appendingPathComponent("100.png"))
         return folder
     }
 
