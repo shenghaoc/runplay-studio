@@ -187,9 +187,12 @@ when the load ends, before any other scenario.
   such as view updates and map drawing.
 - **Metric switch:** on the Charts tab with replay stopped, switch the metric
   between Active Pace, Heart Rate and Elevation three times, and move the
-  pointer out of the window after each click. Report `refreshChartData` per
-  switch, the main thread's CPU time in the 2.5 s after each switch and, from
-  the SwiftUI recording, the hang duration.
+  pointer out of the window after each click. The figure is how long the app
+  stops responding: record with `xctrace record --instrument Hitches
+  --instrument os_signpost --attach <pid>` and take the longest hitch in the
+  `hitches` table around each `refreshChartData`. The hang table lists only
+  delays from about 250 ms. Beside it, report `refreshChartData` per switch and
+  the main thread's CPU time in the 2.5 s after each switch.
 - **Export:** File → Route Replay (MP4)…, 30 s, Export Video…, save. Report the
   `export` interval and the sums of `render`, `waitUntilReady` and `append`.
   For memory, report the footprint before, at the peak and after.

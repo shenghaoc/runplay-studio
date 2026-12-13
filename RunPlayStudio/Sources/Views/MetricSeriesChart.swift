@@ -13,13 +13,23 @@ enum MetricChartXDomain {
     }
 }
 
+extension MetricChartDataPoint {
+    /// How the line through this point is drawn. It is the same for every
+    /// point of a series.
+    var strokeStyle: StrokeStyle {
+        StrokeStyle(lineWidth: 2, dash: dashed ? [5, 3] : [])
+    }
+}
+
 /// The metric's series over distance, without the replay position.
 ///
 /// Every input is a value that changes with the data, the metric or the
 /// highlight, never with a replay tick, so a tick does not run this body and
-/// Swift Charts keeps the series it has laid out. The position is drawn over
-/// the chart by `MetricChartCursor`.
+/// Swift Charts keeps the series it has laid out. The series is thinned to the
+/// chart's width here for the same reason. The position is drawn over the
+/// chart by `MetricChartCursor`.
 struct MetricSeriesChart: View, Equatable {
+    /// The whole series.
     let points: [MetricChartDataPoint]
     let metric: MetricsChartView.MetricType
     /// Held heart-rate readings are drawn as the steps the source reported.
@@ -29,35 +39,43 @@ struct MetricSeriesChart: View, Equatable {
     let highlightedRangeMeters: ClosedRange<Double>?
 
     var body: some View {
+        MetricChartColumnsReader { columns in
+            chart(MetricChartDownsampler.downsample(points, xDomain: xDomain, columns: columns))
+        }
+    }
+
+    private func chart(_ plotted: [MetricChartDataPoint]) -> some View {
         // Resolved once per pass: the chart reads it for every plotted point.
         let metricName = metric.displayName
         let color = metric.chartColor
         let interpolation: InterpolationMethod = usesStepInterpolation ? .stepEnd : .catmullRom
         return Chart {
-            ForEach(points) { point in
-                AreaMark(
-                    x: .value("Distance (km)", point.distanceKm),
-                    y: .value(metricName, point.value),
-                    series: .value("Continuous route", point.seriesID)
+            // Vectorized plots: one area and one line for the whole series,
+            // split into the continuous runs by `seriesID`.
+            AreaPlot(
+                plotted,
+                x: .value("Distance (km)", \.distanceKm),
+                y: .value(metricName, \.value),
+                series: .value("Continuous route", \.seriesID)
+            )
+            .foregroundStyle(
+                LinearGradient(
+                    colors: [color.opacity(0.15), color.opacity(0.02)],
+                    startPoint: .top,
+                    endPoint: .bottom
                 )
-                .foregroundStyle(
-                    LinearGradient(
-                        colors: [color.opacity(0.15), color.opacity(0.02)],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                )
-                .interpolationMethod(interpolation)
+            )
+            .interpolationMethod(interpolation)
 
-                LineMark(
-                    x: .value("Distance (km)", point.distanceKm),
-                    y: .value(metricName, point.value),
-                    series: .value("Continuous route", point.seriesID)
-                )
-                .foregroundStyle(color)
-                .interpolationMethod(interpolation)
-                .lineStyle(StrokeStyle(lineWidth: 2, dash: point.dashed ? [5, 3] : []))
-            }
+            LinePlot(
+                plotted,
+                x: .value("Distance (km)", \.distanceKm),
+                y: .value(metricName, \.value),
+                series: .value("Continuous route", \.seriesID)
+            )
+            .lineStyle(\.strokeStyle)
+            .foregroundStyle(color)
+            .interpolationMethod(interpolation)
 
             // Highlighted record-window band. Decorative emphasis of a
             // distance range; the spoken summary and current-value readout
@@ -108,6 +126,21 @@ struct MetricSeriesChart: View, Equatable {
         }
         let padding = (maximum - minimum) * 0.05
         return (minimum - padding)...(maximum + padding)
+    }
+}
+
+/// Gives `content` the number of columns the chart is wide enough to show.
+private struct MetricChartColumnsReader<Content: View>: View {
+    @ViewBuilder let content: (Int) -> Content
+    @State private var columns = MetricChartDownsampler.defaultColumns
+
+    var body: some View {
+        content(columns)
+            .onGeometryChange(for: Int.self) { geometry in
+                MetricChartDownsampler.columns(forWidth: geometry.size.width)
+            } action: { newColumns in
+                columns = newColumns
+            }
     }
 }
 
