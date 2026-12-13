@@ -202,6 +202,31 @@ struct MetricsChartView: View {
             }
         }
 
+        var chartColor: Color {
+            switch self {
+            case .elevation: return AppDesign.MetricColor.elevation
+            case .pace: return AppDesign.MetricColor.pace
+            case .heartRate: return AppDesign.MetricColor.heartRate
+            case .power: return AppDesign.MetricColor.power
+            case .speed: return AppDesign.MetricColor.speed
+            }
+        }
+
+        /// A y-axis tick label.
+        func axisLabel(_ value: Double) -> String {
+            switch self {
+            // Metres through the measurement formatter: "50 m", "50米" (zh-Hans), "50公尺" (zh-Hant).
+            case .elevation: return DisplayFormatter.formatMeters(Double(Int(value)))
+            case .pace:
+                let mins = Int(value) / 60
+                let secs = Int(value) % 60
+                return "\(mins):\(String(format: "%02d", secs))"
+            case .heartRate: return "\(Int(value))"
+            case .power: return "\(Int(value))"
+            case .speed: return String(format: "%.1f", value)
+            }
+        }
+
         var unit: String {
             switch self {
             case .elevation: return "m"
@@ -233,42 +258,19 @@ struct MetricsChartView: View {
             if currentDistance > 0, !chartData.isEmpty {
                 HStack(spacing: AppDesign.Spacing.xxSmall) {
                     Circle()
-                        .fill(chartColor)
+                        .fill(selectedMetric.chartColor)
                         .frame(width: 6, height: 6)
                     Text(formatValue(valueForDistance(currentDistance)))
                         .font(AppDesign.Typography.compactMetric.monospacedDigit())
-                        .foregroundStyle(chartColor)
+                        .foregroundStyle(selectedMetric.chartColor)
                 }
             }
         }
         .padding(.horizontal)
     }
 
-    /// The replay or drag position as a dashed rule with its value.
-    @ChartContentBuilder
-    private var currentPositionMark: some ChartContent {
-        let displayDistance = isDragging ? (dragDistance ?? currentDistance) : currentDistance
-        if displayDistance > 0 {
-            RuleMark(x: .value("Current", displayDistance / 1000))
-                .foregroundStyle(isDragging ? AppDesign.comparisonOrange : AppDesign.warmYellow)
-                .lineStyle(StrokeStyle(lineWidth: isDragging ? 2.5 : 1.5, dash: [6, 4]))
-                .annotation(position: .top, alignment: .center) {
-                    Text(formatValue(valueForDistance(displayDistance)))
-                        .font(AppDesign.Typography.compactMetric)
-                        .padding(.horizontal, AppDesign.Spacing.small)
-                        .padding(.vertical, AppDesign.Spacing.xxSmall)
-                        .background(
-                            Capsule()
-                                .fill(.ultraThinMaterial)
-                        )
-                }
-        }
-    }
-
     var body: some View {
         let accessibilityModel = chartAccessibilityModel
-        // Resolved once per pass: the chart reads it for every plotted point.
-        let metricName = selectedMetric.displayName
         return VStack(spacing: AppDesign.Spacing.medium) {
             // Metric picker with semantic color indicator
             metricPickerRow
@@ -278,87 +280,17 @@ struct MetricsChartView: View {
             } else {
                 // Chart
                 ZStack {
-                    Chart {
-                        ForEach(chartData) { point in
-                            AreaMark(
-                                x: .value("Distance (km)", point.distanceKm),
-                                y: .value(metricName, point.value),
-                                series: .value("Continuous route", point.seriesID)
-                            )
-                            .foregroundStyle(
-                                LinearGradient(
-                                    colors: [chartColor.opacity(0.15), chartColor.opacity(0.02)],
-                                    startPoint: .top,
-                                    endPoint: .bottom
-                                )
-                            )
-                            .interpolationMethod(chartInterpolation)
-
-                            LineMark(
-                                x: .value("Distance (km)", point.distanceKm),
-                                y: .value(metricName, point.value),
-                                series: .value("Continuous route", point.seriesID)
-                            )
-                            .foregroundStyle(chartColor)
-                            .interpolationMethod(chartInterpolation)
-                            .lineStyle(StrokeStyle(lineWidth: 2, dash: point.dashed ? [5, 3] : []))
-                        }
-
-                        // Highlighted record-window band. Decorative emphasis of a
-                        // distance range; the spoken summary and current-value
-                        // readout remain the accessibility surface.
-                        if let highlight = highlightedRangeMeters,
-                           let yRange = highlightYRange {
-                            RectangleMark(
-                                xStart: .value("Highlight start", highlight.lowerBound / 1000),
-                                xEnd: .value("Highlight end", highlight.upperBound / 1000),
-                                yStart: .value("Highlight y start", yRange.lowerBound),
-                                yEnd: .value("Highlight y end", yRange.upperBound)
-                            )
-                            .foregroundStyle(AppDesign.primaryBlue.opacity(0.08))
-                            .accessibilityHidden(true)
-                        }
-
-                        // Current position indicator
-                        currentPositionMark
-                    }
-                    .chartOverlay { proxy in
-                        GeometryReader { geometry in
-                            Rectangle()
-                                .fill(Color.clear)
-                                .contentShape(Rectangle())
-                                .gesture(
-                                    DragGesture(minimumDistance: 0)
-                                        .onChanged { value in
-                                            handleChartDrag(at: value.location, proxy: proxy, geometry: geometry)
-                                        }
-                                        .onEnded { _ in
-                                            handleChartDragEnd()
-                                        }
-                                )
-                        }
-                    }
-                    .chartXAxis {
-                        AxisMarks(values: .automatic(desiredCount: 6)) { value in
-                            AxisValueLabel {
-                                if let km = value.as(Double.self) {
-                                    Text("\(Int(km)) km")
-                                }
-                            }
-                            AxisGridLine()
-                                .foregroundStyle(.quaternary)
-                        }
-                    }
-                    .chartYScale(domain: .automatic(includesZero: false))
-                    .chartYAxis {
-                        AxisMarks(values: .automatic(desiredCount: 5)) { value in
-                            AxisValueLabel {
-                                Text(formatAxisValue(value.as(Double.self) ?? 0))
-                            }
-                            AxisGridLine()
-                                .foregroundStyle(.quaternary)
-                        }
-                    }
+                    MetricSeriesChart(
+                        points: chartData,
+                        metric: selectedMetric,
+                        usesStepInterpolation: usesStepInterpolation,
+                        xDomain: MetricChartXDomain.kilometers(
+                            totalDistanceMeters: routePoints.last?.distanceFromStartMeters ?? 0
+                        ),
+                        highlightedRangeMeters: highlightedRangeMeters
+                    )
+                    .equatable()
+                    .chartOverlay { proxy in chartInteractionLayer(proxy) }
                     .accessibilityChartDescriptor(MetricChartDescriptor(
                         model: accessibilityModel,
                         samples: downsampledChartSamples,
@@ -430,6 +362,34 @@ struct MetricsChartView: View {
                 commitSeekDistance(totalKm)
             }
         }
+    }
+
+    // MARK: - Position And Drag
+
+    /// The position cursor and the drag-to-seek surface over the chart.
+    @ViewBuilder
+    private func chartInteractionLayer(_ proxy: ChartProxy) -> some View {
+        let displayDistance = isDragging ? (dragDistance ?? currentDistance) : currentDistance
+        GeometryReader { geometry in
+            Rectangle()
+                .fill(Color.clear)
+                .contentShape(Rectangle())
+                .gesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { value in
+                            handleChartDrag(at: value.location, proxy: proxy, geometry: geometry)
+                        }
+                        .onEnded { _ in
+                            handleChartDragEnd()
+                        }
+                )
+        }
+        MetricChartCursor(
+            proxy: proxy,
+            distanceMeters: displayDistance,
+            isDragging: isDragging,
+            label: formatValue(valueForDistance(displayDistance))
+        )
     }
 
     // MARK: - Seek Distance Control
@@ -668,32 +628,8 @@ struct MetricsChartView: View {
     /// readings would show values nothing measured, and the smoothing the
     /// route-point metrics get would average readings into numbers the source
     /// never produced.
-    private var chartInterpolation: InterpolationMethod {
+    private var usesStepInterpolation: Bool {
         selectedMetric == .heartRate && heartRate.heldValuesByRoutePoint != nil
-            ? .stepEnd
-            : .catmullRom
-    }
-
-    private var chartColor: Color {
-        switch selectedMetric {
-        case .elevation: return AppDesign.MetricColor.elevation
-        case .pace: return AppDesign.MetricColor.pace
-        case .heartRate: return AppDesign.MetricColor.heartRate
-        case .power: return AppDesign.MetricColor.power
-        case .speed: return AppDesign.MetricColor.speed
-        }
-    }
-
-    /// Vertical span for the highlight band: the current metric's data range
-    /// padded so the band always covers the plotted area without distorting
-    /// the y domain.
-    private var highlightYRange: ClosedRange<Double>? {
-        let values = chartData.map(\.value).filter { $0.isFinite }
-        guard let minimum = values.min(), let maximum = values.max(), maximum > minimum else {
-            return nil
-        }
-        let padding = (maximum - minimum) * 0.05
-        return (minimum - padding)...(maximum + padding)
     }
 
     private var noDataMessage: String {
@@ -744,20 +680,6 @@ struct MetricsChartView: View {
             return DisplayFormatter.formatHeartRate(Double(Int(value)))
         case .power: return DisplayFormatter.formatPower(Double(Int(value)))
         case .speed: return DisplayFormatter.formatSpeed(value)
-        }
-    }
-
-    private func formatAxisValue(_ value: Double) -> String {
-        switch selectedMetric {
-        // Metres through the measurement formatter: "50 m", "50米" (zh-Hans), "50公尺" (zh-Hant).
-        case .elevation: return DisplayFormatter.formatMeters(Double(Int(value)))
-        case .pace:
-            let mins = Int(value) / 60
-            let secs = Int(value) % 60
-            return "\(mins):\(String(format: "%02d", secs))"
-        case .heartRate: return "\(Int(value))"
-        case .power: return "\(Int(value))"
-        case .speed: return String(format: "%.1f", value)
         }
     }
 }

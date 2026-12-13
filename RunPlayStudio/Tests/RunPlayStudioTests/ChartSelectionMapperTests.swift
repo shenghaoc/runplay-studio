@@ -63,4 +63,20 @@ final class ChartSelectionMapperTests: XCTestCase {
             )
         }
     }
+
+    // MARK: - Chart Domain
+
+    /// The drag reads its position from the chart's fixed domain, so every
+    /// position the plot can report is a distance on the route.
+    func testEveryPositionInTheChartDomainIsADistanceOnTheRoute() throws {
+        let total = 41_970.0
+        let domain = MetricChartXDomain.kilometers(totalDistanceMeters: total)
+        for positionKm in stride(from: domain.lowerBound, through: domain.upperBound, by: domain.upperBound / 8) {
+            let distance = try XCTUnwrap(ChartSelectionMapper.distanceForChartPosition(
+                positionKm: positionKm,
+                totalDistanceMeters: total
+            ))
+            XCTAssertEqual(distance, positionKm * 1_000, accuracy: 0.001)
+        }
+    }
 }

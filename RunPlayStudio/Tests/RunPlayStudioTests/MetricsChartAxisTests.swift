@@ -17,6 +17,22 @@ final class MetricsChartAxisTests: XCTestCase {
         }
     }
 
+    func testTheXDomainIsTheWholeWorkout() {
+        XCTAssertEqual(MetricChartXDomain.kilometers(totalDistanceMeters: 41_970), 0...41.97)
+        XCTAssertEqual(MetricChartXDomain.kilometers(totalDistanceMeters: 0), 0...0.001)
+        XCTAssertEqual(MetricChartXDomain.kilometers(totalDistanceMeters: .nan), 0...0.001)
+    }
+
+    func testTheCursorLabelStaysInsideThePlot() {
+        func leading(_ ruleX: CGFloat) -> CGFloat {
+            MetricChartCursor.labelLeading(ruleX: ruleX, labelWidth: 40, plotWidth: 500)
+        }
+        XCTAssertEqual(leading(0), 0)
+        XCTAssertEqual(leading(250), 230)
+        XCTAssertEqual(leading(500), 460)
+        XCTAssertEqual(MetricChartCursor.labelLeading(ruleX: 5, labelWidth: 40, plotWidth: 20), 0)
+    }
+
     // MARK: - Rendering
 
     /// 40 km of rolling elevation.
