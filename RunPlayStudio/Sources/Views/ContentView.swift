@@ -63,26 +63,34 @@ struct ContentView: View {
             || descendantPresentationActive
     }
 
-    /// Default library root in Application Support.
+    /// Library root of this launch: the default folder in Application Support
+    /// unless the environment overrides it.
     static var defaultLibraryRoot: URL {
         libraryRoot(environment: ProcessInfo.processInfo.environment)
     }
 
-    /// Library root for one environment. `RUNPLAY_LIBRARY_ROOT` overrides the
-    /// Application Support location.
+    /// Library root for one environment. The default is `RunPlayStudio` in
+    /// Application Support, or `RunPlayStudio-Debug` in a Debug build, so a
+    /// Debug app never opens the Release app's library by itself.
+    /// `RUNPLAY_LIBRARY_ROOT` overrides both.
     ///
     /// Manual GUI checks need a throwaway library, and `HOME` cannot provide
     /// one: Application Support resolves through the OS rather than the
-    /// environment, so a test launch otherwise opens — and, on an analysis
-    /// version bump, rewrites — the real dogfood library. The override is opt
-    /// in and absent from normal launches.
+    /// environment, so a Release test launch otherwise opens — and, on an
+    /// analysis version bump, rewrites — the real dogfood library. The override
+    /// is opt in and absent from normal launches.
     static func libraryRoot(environment: [String: String]) -> URL {
         if let override = environment["RUNPLAY_LIBRARY_ROOT"],
            !override.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return URL(fileURLWithPath: override, isDirectory: true)
         }
         let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        return appSupport.appendingPathComponent("RunPlayStudio", isDirectory: true)
+        #if DEBUG
+        let folder = "RunPlayStudio-Debug"
+        #else
+        let folder = "RunPlayStudio"
+        #endif
+        return appSupport.appendingPathComponent(folder, isDirectory: true)
     }
 
     private var sidebarVisibilityBinding: Binding<NavigationSplitViewVisibility> {

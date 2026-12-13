@@ -23,6 +23,14 @@ A check that needs launch arguments or environment variables launches the
 executable of that bundle directly:
 `.build/xcode/Build/Products/Debug/RunPlayStudio.app/Contents/MacOS/RunPlayStudio`.
 
+### Debug and Release identity
+
+A Debug app has the bundle identifier `com.shenghaoc.runplay-studio.debug`, the
+name "RunPlay Studio (Debug)" and the library
+`~/Library/Application Support/RunPlayStudio-Debug`. A Release app keeps
+`com.shenghaoc.runplay-studio` and `RunPlayStudio`. The two share no
+preferences and no library.
+
 ### A dev app with its own identifier
 
 Some checks launch a copy of the app with a `dev.local.runplay.*`
@@ -58,13 +66,16 @@ conventions are in [accessibility-audit.md](accessibility-audit.md).
 ## Running a check against a throwaway library
 
 Set `RUNPLAY_LIBRARY_ROOT` to point the app at a scratch library instead of
-`~/Library/Application Support/RunPlayStudio`:
+its default folder in `~/Library/Application Support/`:
 
 ```bash
 RUNPLAY_LIBRARY_ROOT=/tmp/runplay-check .build/xcode/Build/Products/Debug/RunPlayStudio.app/Contents/MacOS/RunPlayStudio
 ```
 
 `HOME` does not do this. Application Support resolves through the OS, not the
-environment. A launch without the override opens the real library. On an
-analysis-version bump, that launch also migrates and rewrites every workout in
-the library. Use the override for any check that imports, deletes or migrates.
+environment. Without the override, a Release app opens the real library and a
+Debug app opens the Debug library. On an analysis-version bump, that launch also
+migrates and rewrites every workout in the library it opens. A re-signed Release
+copy still opens the real library: its identifier separates only preferences. Use
+the override for any check that imports, deletes or migrates. To run a Debug
+build on the real library on purpose, set the override to it.

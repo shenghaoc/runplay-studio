@@ -351,9 +351,21 @@ final class LibraryRootOverrideTests: XCTestCase {
         XCTAssertEqual(root.path, "/tmp/runplay-check")
     }
 
-    func testAbsentOrBlankOverrideFallsBackToApplicationSupport() {
+    func testOverrideWinsOverTheReleaseAndDebugFolders() throws {
         let fallback = ContentView.libraryRoot(environment: [:])
-        XCTAssertTrue(fallback.path.hasSuffix("/Application Support/RunPlayStudio"))
+        let release = fallback.deletingLastPathComponent()
+            .appendingPathComponent("RunPlayStudio", isDirectory: true)
+        // Naming either default folder is how a Debug build is pointed at it.
+        for folder in [release, fallback] {
+            let root = ContentView.libraryRoot(environment: ["RUNPLAY_LIBRARY_ROOT": folder.path])
+            XCTAssertEqual(root.path, folder.path)
+        }
+    }
+
+    func testAbsentOrBlankOverrideFallsBackToTheDebugFolder() {
+        let fallback = ContentView.libraryRoot(environment: [:])
+        // Tests build as Debug, which has its own folder.
+        XCTAssertTrue(fallback.path.hasSuffix("/Application Support/RunPlayStudio-Debug"))
         // A blank value is an unset variable, not a request to use "".
         let blank = ContentView.libraryRoot(environment: ["RUNPLAY_LIBRARY_ROOT": "   "])
         XCTAssertEqual(blank.path, fallback.path)
