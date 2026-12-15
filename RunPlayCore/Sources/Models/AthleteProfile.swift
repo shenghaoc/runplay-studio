@@ -6,10 +6,10 @@ import Foundation
 /// is not provided derives conservatively — maximum heart rate from birth year
 /// through the Tanaka estimate (`208 − 0.7 × age`) or, without a birth year,
 /// a population default — and the derivation that produced each stored load
-/// is disclosed through `EffectiveTrainingLoadProfile`. The profile itself is
-/// the staleness marker: a stored training-load snapshot records the profile
-/// it was computed with, and a mismatch against the current profile is the
-/// signal to recompute.
+/// is disclosed through `EffectiveTrainingLoadProfile`. The profile, with the
+/// version of these derivation rules, is the staleness marker: a stored
+/// training-load snapshot records both, and a mismatch against the current
+/// profile or a rule change that affects it is the signal to recompute.
 public struct AthleteProfile: Codable, Equatable, Hashable, Sendable {
     /// Population fallback when neither a measured maximum nor a birth year is
     /// available. An estimate, never presented as a measurement.
@@ -78,6 +78,39 @@ public struct AthleteProfile: Codable, Equatable, Hashable, Sendable {
     /// model: zone 1 is unbounded low, then 60, 70, 80, and 90 percent.
     public static let defaultZoneFractionsOfMaximum: [Double] = [0, 0.60, 0.70, 0.80, 0.90]
 
+    /// The earliest birth year the age estimate accepts.
+    public static let earliestSupportedBirthYear = 1901
+
+    /// Whether the age estimate accepts `year`: from
+    /// `earliestSupportedBirthYear` to `referenceYear`. A stored year outside
+    /// that range reads as no birth year.
+    public static func isSupportedBirthYear(_ year: Int, referenceYear: Int) -> Bool {
+        year >= earliestSupportedBirthYear && year <= referenceYear
+    }
+
+    /// The version of the rules in `effectiveProfile(referenceYear:)`. A
+    /// `TrainingLoadSnapshot` records the version it was computed under. Bump
+    /// it when a rule change derives different inputs from the same raw
+    /// profile, and teach `derivationChanged(since:referenceYear:)` which
+    /// profiles the change affects, so that only their stored loads recompute.
+    ///
+    /// - Version 0: the age estimate used any birth year.
+    /// - Version 1: the age estimate uses only a year that
+    ///   `isSupportedBirthYear(_:referenceYear:)` accepts.
+    public static let derivationVersion = 1
+
+    /// Whether the current rules derive this profile's inputs differently
+    /// from the rules of `version`. A stored load computed under `version`
+    /// is stale when they do, even though the raw profile is unchanged.
+    public func derivationChanged(since version: Int, referenceYear: Int) -> Bool {
+        guard version < Self.derivationVersion else { return false }
+        // Version 0 to 1 moved a profile whose birth year the age estimate no
+        // longer accepts to the population default. Every other profile,
+        // including one with a measured maximum, derives as before.
+        return birthYear != nil
+            && effectiveProfile(referenceYear: referenceYear).maximumHeartRateOrigin == .populationDefault
+    }
+
     /// Resolve the effective computation inputs, disclosing how the maximum
     /// heart rate was derived. `referenceYear` is injectable so derivation is
     /// testable; production passes the current calendar year.
@@ -87,7 +120,7 @@ public struct AthleteProfile: Codable, Equatable, Hashable, Sendable {
         if let measured = maximumHeartRateBPM, measured.isFinite, measured > 0 {
             maximum = measured
             maximumOrigin = .measured
-        } else if let year = birthYear {
+        } else if let year = birthYear, Self.isSupportedBirthYear(year, referenceYear: referenceYear) {
             let age = max(0, referenceYear - year)
             maximum = 208.0 - 0.7 * Double(age)
             maximumOrigin = .ageEstimate

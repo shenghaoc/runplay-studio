@@ -612,9 +612,10 @@ public actor WorkoutLibraryStoreActor {
     /// Compute and persist the heart-rate training load for every library
     /// workout whose snapshot is missing one or carries a stale profile.
     ///
-    /// One rule covers both targets: a snapshot is current when its stored
-    /// `trainingLoad.profile` equals `profile`; absence and a profile
-    /// mismatch both mean recompute. New imports and re-analyzed snapshots
+    /// One rule covers both targets: a snapshot is current when
+    /// `TrainingLoadSnapshot.isCurrent(for:referenceYear:)` holds; absence,
+    /// a profile mismatch and a derivation rule change that affects the
+    /// profile all mean recompute. New imports and re-analyzed snapshots
     /// already carry a load from the analysis pass (computed with the
     /// analyzer's profile), so after a profile change those loads are stale
     /// by exactly this rule and the pass corrects them. It is idempotent,

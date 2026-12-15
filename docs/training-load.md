@@ -80,10 +80,15 @@ above is not saved yet."
 
 ### Stale loads
 
-Every stored load records the profile it was computed with. A snapshot is
-stale when that profile differs from the current one. The same rule covers a
-load that was never computed. A profile change never starts silent background
-work. Settings shows how many runs would be recomputed, and
+Every stored load records the profile it was computed with and the version
+of the derivation rules it used. A snapshot is stale when that profile differs
+from the current one, or when a later rule version derives that profile's
+inputs differently. The same rule covers a load that was never computed. A
+rule change marks stale only the loads it affects: version 1 stopped feeding a
+birth year outside 1901 to the current year to the age estimate, so a load
+computed before it for a profile with such a year recomputes once, and every
+other stored load stays current. A profile change never starts silent
+background work. Settings shows how many runs would be recomputed, and
 "Recompute Training Loads" runs the same resumable, cancellable pass as the
 one-time backfill.
 

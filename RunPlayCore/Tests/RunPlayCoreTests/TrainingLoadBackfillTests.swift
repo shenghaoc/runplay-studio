@@ -118,6 +118,50 @@ final class TrainingLoadBackfillTests: XCTestCase {
         XCTAssertEqual(reloaded.trainingLoad?.banisterTRIMP ?? 0, 30 * 0.5 * 0.64 * exp(0.96), accuracy: 1e-9)
     }
 
+    /// A stored load computed before a derivation rule change recomputes
+    /// once when the change affects its profile. The profile is unchanged;
+    /// only the rule version moved. The load it produces is current, so the
+    /// next pass skips it.
+    func testBackfillRecomputesALoadWhoseDerivationRuleChangedOnce() async throws {
+        let ignoredYear = AthleteProfile(birthYear: 1900)
+        var legacy = makeWorkout(id: UUID())
+        legacy.trainingLoad = TrainingLoadSnapshot(
+            kind: .measured,
+            banisterTRIMP: -1,
+            zoneSeconds: [1_800, 0, 0, 0, 0],
+            meanHeartRateBPM: 100,
+            validHeartRateSeconds: 1_800,
+            coveredActiveSeconds: 1_800,
+            profile: ignoredYear,
+            derivationVersion: 0
+        )
+        var fresh = makeWorkout(id: UUID())
+        fresh.trainingLoad = try TrainingLoadCalculator.compute(
+            heartRateSamples: fresh.heartRateSamples,
+            activeSeconds: fresh.summary.totalActiveSeconds,
+            averageSpeedMetersPerSecond: 3,
+            profile: ignoredYear,
+            referenceYear: 2026
+        )
+        try seed([legacy, fresh])
+
+        let first = await actor.backfillTrainingLoad(profile: ignoredYear, referenceYear: 2026)
+        XCTAssertEqual(first.computedCount, 1)
+        XCTAssertEqual(first.skippedCount, 1)
+        XCTAssertEqual(first.failedCount, 0)
+
+        let reloaded = try store.loadWorkout(id: legacy.id)
+        XCTAssertEqual(
+            reloaded.trainingLoad,
+            fresh.trainingLoad,
+            "the same route recomputes to the same load under the current rules"
+        )
+
+        let second = await actor.backfillTrainingLoad(profile: ignoredYear, referenceYear: 2026)
+        XCTAssertEqual(second.computedCount, 0)
+        XCTAssertEqual(second.skippedCount, 2)
+    }
+
     func testSecondPassIsIdempotent() async throws {
         let workout = makeWorkout()
         try seed([workout])
