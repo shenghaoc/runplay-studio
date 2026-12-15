@@ -355,7 +355,11 @@ extension WorkoutImportModel {
     /// sheet was presented.
     @discardableResult
     func presentWatchFolderFITReview(for url: URL) async -> Bool {
-        await presentFITSessionReviewIfNeeded(from: url)
+        let presented = await presentFITSessionReviewIfNeeded(from: url)
+        if let session = fitSessionImportSession, session.fileURL == url {
+            session.isWatchFolderReview = true
+        }
+        return presented
     }
 
     /// Create and wire the watch-folder coordinator. Split from init so the
