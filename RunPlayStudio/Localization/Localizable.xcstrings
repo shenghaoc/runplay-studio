@@ -6337,6 +6337,22 @@
         }
       }
     },
+    "Dismiss elevation correction result" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭海拔校正结果"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關閉海拔校正結果"
+          }
+        }
+      }
+    },
     "Dismiss multi-session review banner" : {
       "localizations" : {
         "zh-Hans" : {
