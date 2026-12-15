@@ -7,8 +7,8 @@ import Foundation
 public struct WorkoutLibraryEntry: Identifiable, Hashable, Sendable {
     public let id: UUID
     /// Position in the library manifest (`workoutIDs` order).
-    public let manifestIndex: Int
-    public let isFavorite: Bool
+    public private(set) var manifestIndex: Int
+    public private(set) var isFavorite: Bool
 
     public let displayName: String
     public let metadataName: String?
@@ -35,16 +35,16 @@ public struct WorkoutLibraryEntry: Identifiable, Hashable, Sendable {
     public let nameNotesRevision: String
 
     /// Assigned tag IDs (empty when untagged).
-    public let tagIDs: Set<UUID>
+    public private(set) var tagIDs: Set<UUID>
     /// Deterministically ordered display names for assigned tags.
-    public let tagNames: [String]
+    public private(set) var tagNames: [String]
     /// Revision of tag IDs + names for search-document invalidation.
-    public let tagRevision: String
+    public private(set) var tagRevision: String
 
     /// Route group this workout belongs to, when route assignment has placed
     /// it on one. `nil` covers both pending assignment and deliberately
     /// ungrouped workouts.
-    public let routeGroupID: UUID?
+    public private(set) var routeGroupID: UUID?
 
     /// Maximum chips shown in compact table cells before `+N`.
     public static let visibleTagChipLimit = 3
@@ -158,31 +158,7 @@ public struct WorkoutLibraryEntry: Identifiable, Hashable, Sendable {
     /// Copy with a different route-group membership (organisation-only
     /// update; identity and every other field are unchanged).
     public func withRouteGroupID(_ routeGroupID: UUID?) -> WorkoutLibraryEntry {
-        WorkoutLibraryEntry(
-            id: id,
-            manifestIndex: manifestIndex,
-            isFavorite: isFavorite,
-            displayName: displayName,
-            metadataName: metadataName,
-            notes: notes,
-            activityType: activityType,
-            deviceName: deviceName,
-            source: source,
-            importProvider: importProvider,
-            originalFilename: originalFilename,
-            startDate: startDate,
-            totalDistanceMeters: totalDistanceMeters,
-            activePaceSecondsPerKilometer: activePaceSecondsPerKilometer,
-            totalElapsedSeconds: totalElapsedSeconds,
-            hasHeartRate: hasHeartRate,
-            hasCorrectedElevation: hasCorrectedElevation,
-            hasRecordedLaps: hasRecordedLaps,
-            nameNotesRevision: nameNotesRevision,
-            tagIDs: tagIDs,
-            tagNames: tagNames,
-            tagRevision: tagRevision,
-            routeGroupID: routeGroupID
-        )
+        copy { $0.routeGroupID = routeGroupID }
     }
 
     public static func orderedTagNames(
@@ -202,84 +178,29 @@ public struct WorkoutLibraryEntry: Identifiable, Hashable, Sendable {
 
     /// Copy with updated favourite flag.
     public func withFavorite(_ isFavorite: Bool) -> WorkoutLibraryEntry {
-        WorkoutLibraryEntry(
-            id: id,
-            manifestIndex: manifestIndex,
-            isFavorite: isFavorite,
-            displayName: displayName,
-            metadataName: metadataName,
-            notes: notes,
-            activityType: activityType,
-            deviceName: deviceName,
-            source: source,
-            importProvider: importProvider,
-            originalFilename: originalFilename,
-            startDate: startDate,
-            totalDistanceMeters: totalDistanceMeters,
-            activePaceSecondsPerKilometer: activePaceSecondsPerKilometer,
-            totalElapsedSeconds: totalElapsedSeconds,
-            hasHeartRate: hasHeartRate,
-            hasCorrectedElevation: hasCorrectedElevation,
-            hasRecordedLaps: hasRecordedLaps,
-            nameNotesRevision: nameNotesRevision,
-            tagIDs: tagIDs,
-            tagNames: tagNames,
-            tagRevision: tagRevision
-        )
+        copy { $0.isFavorite = isFavorite }
     }
 
     /// Copy with updated tag assignment / names.
     public func withTags(tagIDs: Set<UUID>, tagNames: [String]) -> WorkoutLibraryEntry {
-        WorkoutLibraryEntry(
-            id: id,
-            manifestIndex: manifestIndex,
-            isFavorite: isFavorite,
-            displayName: displayName,
-            metadataName: metadataName,
-            notes: notes,
-            activityType: activityType,
-            deviceName: deviceName,
-            source: source,
-            importProvider: importProvider,
-            originalFilename: originalFilename,
-            startDate: startDate,
-            totalDistanceMeters: totalDistanceMeters,
-            activePaceSecondsPerKilometer: activePaceSecondsPerKilometer,
-            totalElapsedSeconds: totalElapsedSeconds,
-            hasHeartRate: hasHeartRate,
-            hasCorrectedElevation: hasCorrectedElevation,
-            hasRecordedLaps: hasRecordedLaps,
-            nameNotesRevision: nameNotesRevision,
-            tagIDs: tagIDs,
-            tagNames: tagNames
-        )
+        copy {
+            $0.tagIDs = tagIDs
+            $0.tagNames = tagNames
+            $0.tagRevision = Self.makeTagRevision(tagIDs: tagIDs, tagNames: tagNames)
+        }
     }
 
     /// Copy with updated manifest index.
     public func withManifestIndex(_ index: Int) -> WorkoutLibraryEntry {
-        WorkoutLibraryEntry(
-            id: id,
-            manifestIndex: index,
-            isFavorite: isFavorite,
-            displayName: displayName,
-            metadataName: metadataName,
-            notes: notes,
-            activityType: activityType,
-            deviceName: deviceName,
-            source: source,
-            importProvider: importProvider,
-            originalFilename: originalFilename,
-            startDate: startDate,
-            totalDistanceMeters: totalDistanceMeters,
-            activePaceSecondsPerKilometer: activePaceSecondsPerKilometer,
-            totalElapsedSeconds: totalElapsedSeconds,
-            hasHeartRate: hasHeartRate,
-            hasCorrectedElevation: hasCorrectedElevation,
-            hasRecordedLaps: hasRecordedLaps,
-            nameNotesRevision: nameNotesRevision,
-            tagIDs: tagIDs,
-            tagNames: tagNames,
-            tagRevision: tagRevision
-        )
+        copy { $0.manifestIndex = index }
+    }
+
+    /// The one copy path of every `with…` method. It starts from `self`, so
+    /// each stored property, including one added later, reaches the copy
+    /// unless the change sets it.
+    private func copy(_ change: (inout WorkoutLibraryEntry) -> Void) -> WorkoutLibraryEntry {
+        var entry = self
+        change(&entry)
+        return entry
     }
 }
