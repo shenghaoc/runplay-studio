@@ -1758,7 +1758,12 @@ reversed.
     imported by an ordinary pass. **Import Existing Files Now** imports it.
   * A multi-session `.fit` file is **queued** for the existing FIT review sheet
     behind a non-modal banner and is not ledgered until the user resolves it.
-    Single-session files take the direct path.
+    The review resolves it when its import saves a session, or finds every
+    selected session already in the library. A cancelled review, a failed
+    commit, or an import that saved nothing keeps it queued. Resolution
+    matches the queued entry by path as well as by content hash, so a file
+    rewritten while queued leaves the queue too, and ledgers the content the
+    sheet reviewed. Single-session files take the direct path.
   * Results surface in a toolbar **Recent Imports** popover (per-file
     success/skip/error with reveal-in-Finder) and a Settings pane. There is no
     alert spam and no window blocking.

@@ -314,6 +314,10 @@ extension WorkoutImportModel {
                     },
                     onLoadFailure: { message in session.errorMessage = message }
                 )
+                if session.isWatchFolderReview,
+                   let outcome = Self.watchFolderReviewOutcome(of: report) {
+                    self.watchFolderCoordinator?.resolvePendingReview(fileURL: fileURL, outcome: outcome)
+                }
             } catch is CancellationError {
                 // Cancelled before the service could return its own report.
                 self.finishBatchSheetTaskCancellation(applyReport: {
@@ -334,6 +338,27 @@ extension WorkoutImportModel {
                 )
             }
         }
+    }
+
+    /// When a watch folder's queued review is done, and how the watch folder
+    /// records it. The review is done once its import saves a session,
+    /// whether every session or only the ones the user chose, and when every
+    /// selected session was already in the library, which the watch folder
+    /// records as a duplicate. It returns `nil` when nothing was saved for
+    /// another reason: a cancelled import (the batch rolls back), a failed
+    /// commit, or selected sessions that could not be imported. The file then
+    /// stays queued and the banner offers it again, as after a cancelled
+    /// review, so a staging failure that is fixed later can be retried.
+    static func watchFolderReviewOutcome(of report: FITSessionBatchImportReport) -> WatchFolderImportOutcome? {
+        if report.importedCount > 0 {
+            return .imported
+        }
+        guard !report.commitFailed, !report.wasCancelled, !report.items.isEmpty,
+              report.items.allSatisfy({ $0.status == .duplicate })
+        else {
+            return nil
+        }
+        return .skippedDuplicate
     }
 
     /// Cancel an in-progress FIT session import, or dismiss the review sheet.

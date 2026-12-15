@@ -1055,39 +1055,35 @@ final class WatchFolderCoordinator: ObservableObject {
         }
     }
 
-    /// Called after the FIT review sheet resolves a queued file: the pending
-    /// entry is removed and the content is ledgered so it never requeues.
+    /// Called after the FIT review sheet resolves a queued file: every
+    /// pending entry for the file is removed, and the content the sheet
+    /// reviewed is ledgered so it never requeues. An entry matches by the
+    /// file's current content hash or by its path. The path matters because
+    /// the file may have been rewritten since it was queued, which leaves its
+    /// entry under the old content's hash; that content was never reviewed,
+    /// so it is not ledgered. A file that is unreadable now (moved or
+    /// deleted) matches by path alone and ledgers nothing.
     func resolvePendingReview(fileURL: URL, outcome: WatchFolderImportOutcome) {
         let normalizedTarget = fileURL.resolvingSymlinksInPath()
-        guard let hash = try? scanner.contentHash(for: fileURL), !hash.isEmpty else {
-            // Unreadable now (moved/deleted): drop every pending entry that
-            // references this path so it cannot requeue either.
-            for (folderID, var state) in folderStates {
-                let before = state.pendingReview.count
-                state.pendingReview = state.pendingReview.filter {
-                    URL(fileURLWithPath: $0.value.filePath).resolvingSymlinksInPath() != normalizedTarget
-                }
-                if state.pendingReview.count != before {
-                    folderStates[folderID] = state
-                }
-            }
-            if pendingReviewBanner?.fileURL.resolvingSymlinksInPath() == normalizedTarget {
-                pendingReviewBanner = nil
-                surfaceNextPendingReview()
-            }
-            persist()
-            return
-        }
+        let hash = (try? scanner.contentHash(for: fileURL)).flatMap { $0.isEmpty ? nil : $0 }
         for (folderID, var state) in folderStates {
-            guard state.pendingReview.removeValue(forKey: hash) != nil else { continue }
-            state.ledger.removeAll { $0.contentSHA256 == hash }
-            state.ledger.append(WatchFolderLedgerEntry(
-                contentSHA256: hash,
-                fileName: fileURL.lastPathComponent,
-                outcome: outcome,
-                processedAt: Date()
-            ))
-            trimLedger(&state)
+            let keys = state.pendingReview.filter { key, entry in
+                key == hash || URL(fileURLWithPath: entry.filePath).resolvingSymlinksInPath() == normalizedTarget
+            }.keys
+            guard !keys.isEmpty else { continue }
+            for key in keys {
+                state.pendingReview.removeValue(forKey: key)
+            }
+            if let hash {
+                state.ledger.removeAll { $0.contentSHA256 == hash }
+                state.ledger.append(WatchFolderLedgerEntry(
+                    contentSHA256: hash,
+                    fileName: fileURL.lastPathComponent,
+                    outcome: outcome,
+                    processedAt: Date()
+                ))
+                trimLedger(&state)
+            }
             folderStates[folderID] = state
         }
         if pendingReviewBanner?.fileURL.resolvingSymlinksInPath() == normalizedTarget {
