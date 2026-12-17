@@ -1,4 +1,5 @@
 import CoreGraphics
+import os
 import XCTest
 @testable import RunPlayPlatform
 import RunPlayCore
@@ -77,45 +78,50 @@ final class ComparisonVideoExporterTests: XCTestCase {
         let primary = makeWorkout(distanceMeters: 1_200, pace: 300)
         let comparison = makeWorkout(distanceMeters: 1_200, pace: 300, latOffset: 0.0001)
         let pair = ComparisonPair(primary: primary, comparison: comparison)
-        let exporter = ComparisonVideoExporter(
-            mapPreparer: SyntheticComparisonVideoMapPreparer()
-        )
-        let destination = FileManager.default.temporaryDirectory
-            .appendingPathComponent("comparison-cancel-\(UUID().uuidString).mp4")
-        defer { try? FileManager.default.removeItem(at: destination) }
+        // Each row cancels the export at one fixed point, and each point has
+        // its own handler: the map overlay stops with a snapshot error, the
+        // encoder with a video error.
+        let rows: [(name: String, mapPreparer: any ComparisonVideoMapPreparing, cancelsWhileEncoding: Bool)] = [
+            ("map overlay", CancellingComparisonVideoMapPreparer(), false),
+            ("first encoded frames", SyntheticComparisonVideoMapPreparer(), true)
+        ]
+        for row in rows {
+            let exporter = ComparisonVideoExporter(mapPreparer: row.mapPreparer)
+            let destination = FileManager.default.temporaryDirectory
+                .appendingPathComponent("comparison-cancel-\(UUID().uuidString).mp4")
+            let original = Data("preserve me".utf8)
+            try original.write(to: destination)
+            defer { try? FileManager.default.removeItem(at: destination) }
 
-        let task = Task {
-            try await exporter.export(
-                pair: pair,
-                configuration: ComparisonVideoExportConfiguration(
-                    duration: .sixtySeconds,
-                    appearance: .light,
-                    alignmentMode: .distance
-                ),
-                destinationURL: destination,
-                policy: .unitTest,
-                primaryContext: WorkoutAnalysisContext(workout: primary),
-                comparisonContext: WorkoutAnalysisContext(workout: comparison)
-            )
-        }
-        // Cancel promptly so encode cannot finish all frames.
-        try await Task.sleep(nanoseconds: 5_000_000)
-        task.cancel()
+            // The export runs in its own task, so cancelling it leaves the
+            // test's task alone. The progress callback cancels that task
+            // through the box, whichever task the exporter calls it on.
+            let exportTask = ExportTaskBox()
+            let task = Task {
+                try await exporter.export(
+                    pair: pair,
+                    configuration: ComparisonVideoExportConfiguration(
+                        duration: .fifteenSeconds,
+                        appearance: .light,
+                        alignmentMode: .distance
+                    ),
+                    destinationURL: destination,
+                    policy: .unitTest,
+                    primaryContext: WorkoutAnalysisContext(workout: primary),
+                    comparisonContext: WorkoutAnalysisContext(workout: comparison)
+                ) { progress in
+                    if row.cancelsWhileEncoding, progress.phase == .encoding, progress.completedFrames > 0 {
+                        exportTask.cancel()
+                    }
+                }
+            }
+            exportTask.hold(task)
+            let outcome = await task.result
 
-        do {
-            _ = try await task.value
-            // May finish if cancel lost the race on a tiny encode — still must not leave corrupt dest.
-        } catch let error as ComparisonVideoExportError {
-            XCTAssertTrue(error.isCancellation)
-        } catch is CancellationError {
-            // ok
-        }
-
-        if FileManager.default.fileExists(atPath: destination.path) {
-            // Destination may exist only if export completed before cancel was observed.
-            let attrs = try FileManager.default.attributesOfItem(atPath: destination.path)
-            let size = (attrs[.size] as? NSNumber)?.int64Value ?? 0
-            XCTAssertGreaterThan(size, 0)
+            XCTAssertThrowsError(try outcome.get(), row.name) { error in
+                XCTAssertEqual(error as? ComparisonVideoExportError, .cancelled, "\(row.name): \(error)")
+            }
+            XCTAssertEqual(try Data(contentsOf: destination), original, row.name)
         }
     }
 
@@ -386,5 +392,55 @@ final class ComparisonVideoExporterTests: XCTestCase {
         context.setFillColor(CGColor(red: 0.2, green: 0.3, blue: 0.4, alpha: 1))
         context.fill(CGRect(x: 0, y: 0, width: width, height: height))
         return context.makeImage() ?? image
+    }
+}
+
+/// Holds the task of one export, so that code on any task can cancel it.
+/// A cancel that arrives before the task is held applies when it is held.
+private final class ExportTaskBox: Sendable {
+    private struct State {
+        var task: Task<ComparisonVideoExportResult, any Error>?
+        var isCancelRequested = false
+    }
+
+    private let state = OSAllocatedUnfairLock(initialState: State())
+
+    func hold(_ task: Task<ComparisonVideoExportResult, any Error>) {
+        let isCancelRequested = state.withLock { state in
+            state.task = task
+            return state.isCancelRequested
+        }
+        if isCancelRequested {
+            task.cancel()
+        }
+    }
+
+    func cancel() {
+        let task = state.withLock { state in
+            state.isCancelRequested = true
+            return state.task
+        }
+        task?.cancel()
+    }
+}
+
+/// A stand-in for the map preparer that cancels the running export at the
+/// overlay step. It is not the production map preparer: it takes the
+/// synthetic basemap, cancels, then draws an empty overlay with
+/// `MapSnapshotOverlayComposer`, which reports the cancel.
+private struct CancellingComparisonVideoMapPreparer: ComparisonVideoMapPreparing {
+    func prepare(
+        request: ComparisonVideoMapPreparationRequest
+    ) async throws -> ComparisonVideoMapPreparation {
+        let map = try await SyntheticComparisonVideoMapPreparer().prepare(request: request)
+        withUnsafeCurrentTask { $0?.cancel() }
+        _ = try MapSnapshotOverlayComposer.compose(
+            basemap: map.staticMapImage,
+            routes: [],
+            markers: [],
+            converter: LinearMapCoordinateConverter(routes: [], size: request.size),
+            isCancelled: { Task.isCancelled }
+        )
+        return map
     }
 }
