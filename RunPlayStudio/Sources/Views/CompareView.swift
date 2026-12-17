@@ -453,12 +453,12 @@ struct CompareView: View {
                 }
             } else {
                 Picker("Compare With", selection: Binding(
-                    get: { comparison.comparisonWorkout },
-                    set: { comparison.setComparison($0) }
+                    get: { comparison.openingWorkoutID ?? comparison.comparisonWorkout?.id },
+                    set: { comparison.openComparison(id: $0) }
                 )) {
-                    Text("Select workout").tag(nil as RunWorkout?)
+                    Text("Select workout").tag(nil as UUID?)
                     ForEach(comparison.availableForComparison) { workout in
-                        Text(workout.displayName).tag(workout as RunWorkout?)
+                        Text(workout.displayName).tag(workout.id as UUID?)
                     }
                 }
                 .frame(minWidth: 160, idealWidth: 220, maxWidth: 280)

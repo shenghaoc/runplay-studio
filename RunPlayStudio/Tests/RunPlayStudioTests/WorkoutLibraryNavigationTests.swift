@@ -33,11 +33,11 @@ final class WorkoutLibraryNavigationTests: XCTestCase {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let a = makeWorkout(name: "A")
         let b = makeWorkout(name: "B")
-        appState.workouts = [a, b]
+        appState.showLibrary([a, b])
         appState.selectWorkout(a)
         appState.navigation.showWorkoutLibrary()
 
-        appState.navigation.openWorkoutFromLibrary(b)
+        appState.navigation.openWorkoutFromLibrary(WorkoutSummary(b))
 
         XCTAssertEqual(appState.workspaceMode, .workout)
         XCTAssertEqual(appState.selectedWorkout?.id, b.id)
@@ -47,7 +47,7 @@ final class WorkoutLibraryNavigationTests: XCTestCase {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let a = makeWorkout(name: "A")
         let b = makeWorkout(name: "B")
-        appState.workouts = [a, b]
+        appState.showLibrary([a, b])
         appState.selectWorkout(a)
         appState.navigation.showWorkoutLibrary()
 
@@ -61,11 +61,11 @@ final class WorkoutLibraryNavigationTests: XCTestCase {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let a = makeWorkout(name: "A")
         let b = makeWorkout(name: "B")
-        appState.workouts = [a, b]
+        appState.showLibrary([a, b])
         appState.selectWorkout(a)
         appState.navigation.showWorkoutLibrary()
 
-        await appState.deleteWorkout(a)
+        await appState.deleteWorkout(id: a.id)
 
         XCTAssertEqual(appState.workspaceMode, .workoutLibrary)
         XCTAssertEqual(appState.workouts.count, 1)
@@ -75,7 +75,7 @@ final class WorkoutLibraryNavigationTests: XCTestCase {
     func testApplySidebarSelectionAllRuns() {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let a = makeWorkout(name: "A")
-        appState.workouts = [a]
+        appState.showLibrary([a])
         appState.selectWorkout(a)
 
         appState.navigation.applySidebarSelection(.allRuns)
@@ -88,7 +88,7 @@ final class WorkoutLibraryNavigationTests: XCTestCase {
     func testWorkspaceMenuCommandOpensAllRuns() {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let a = makeWorkout(name: "A")
-        appState.workouts = [a]
+        appState.showLibrary([a])
         appState.selectWorkout(a)
 
         appState.navigation.handleWorkspaceCommand(.showAllRuns)
@@ -100,7 +100,7 @@ final class WorkoutLibraryNavigationTests: XCTestCase {
     func testDemoFavoriteDisabledWithoutPersistedLibrary() async {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let a = makeWorkout(name: "Demo")
-        appState.workouts = [a]
+        appState.showLibrary([a])
         XCTAssertFalse(appState.libraryOrganization.canFavorite(a))
         XCTAssertFalse(appState.libraryOrganization.canEditLibraryMetadata(a))
         let ok = await appState.libraryOrganization.setFavorite(true, workoutID: a.id)
@@ -114,8 +114,8 @@ final class WorkoutLibraryNavigationTests: XCTestCase {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let a = makeWorkout(name: "A")
         let b = makeWorkout(name: "B")
-        appState.workouts = [a, b]
-        appState.workoutLibrary.replaceLibrary(workouts: [a, b], favoriteIDs: [])
+        appState.showLibrary([a, b])
+        appState.workoutLibrary.replaceLibrary(workouts: [a, b].summaries, favoriteIDs: [])
         appState.workoutLibrary.searchText = "A"
         appState.workoutLibrary.favoriteFilter = .favoritesOnly
 

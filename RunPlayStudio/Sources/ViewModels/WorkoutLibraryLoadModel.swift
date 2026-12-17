@@ -4,7 +4,7 @@ import RunPlayCore
 /// What library loading needs from the application state.
 @MainActor
 protocol WorkoutLibraryLoadHost: AnyObject {
-    var workouts: [RunWorkout] { get set }
+    var workouts: [WorkoutSummary] { get set }
     var libraryWorkoutIDs: Set<UUID> { get set }
     var hasPersistedLibrary: Bool { get set }
     var detectedSegments: [SegmentHighlight] { get set }
@@ -12,6 +12,8 @@ protocol WorkoutLibraryLoadHost: AnyObject {
     var errorMessage: String? { get }
     func workoutIndex(id: UUID) -> Int?
     func selectWorkout(_ workout: RunWorkout?, persistSelection: Bool)
+    /// Load a workout and select it; returns when that is done.
+    func openWorkoutAndWait(id: UUID, persistSelection: Bool) async
     func bumpPersonalRecordsLibraryRevision()
     @discardableResult
     func syncLibraryIndex() -> WorkoutLibraryOrganizationSnapshot
@@ -28,6 +30,7 @@ final class WorkoutLibraryLoadModel {
 
     /// The store actor for persistence. Nil only in tests without persistence.
     private let storeActor: WorkoutLibraryStoreActor?
+    private let workoutDetails: WorkoutDetailLoader
     private let analysisContexts: WorkoutAnalysisContextCache
     private let libraryOrganization: LibraryOrganizationModel
     private let routeGroupsViewModel: RouteGroupsViewModel
@@ -38,6 +41,7 @@ final class WorkoutLibraryLoadModel {
 
     init(
         storeActor: WorkoutLibraryStoreActor?,
+        workoutDetails: WorkoutDetailLoader,
         analysisContexts: WorkoutAnalysisContextCache,
         libraryOrganization: LibraryOrganizationModel,
         routeGroupsViewModel: RouteGroupsViewModel,
@@ -47,6 +51,7 @@ final class WorkoutLibraryLoadModel {
         navigation: WorkspaceNavigationModel
     ) {
         self.storeActor = storeActor
+        self.workoutDetails = workoutDetails
         self.analysisContexts = analysisContexts
         self.libraryOrganization = libraryOrganization
         self.routeGroupsViewModel = routeGroupsViewModel
@@ -56,7 +61,7 @@ final class WorkoutLibraryLoadModel {
         self.navigation = navigation
     }
 
-    private var workouts: [RunWorkout] {
+    private var workouts: [WorkoutSummary] {
         get { host?.workouts ?? [] }
         set { host?.workouts = newValue }
     }
@@ -84,6 +89,10 @@ final class WorkoutLibraryLoadModel {
         host?.selectWorkout(workout, persistSelection: persistSelection)
     }
 
+    private func openWorkout(id: UUID) async {
+        await host?.openWorkoutAndWait(id: id, persistSelection: false)
+    }
+
     private func bumpPersonalRecordsLibraryRevision() {
         host?.bumpPersonalRecordsLibraryRevision()
     }
@@ -96,7 +105,7 @@ final class WorkoutLibraryLoadModel {
         host?.requestSessionSave(replay: false)
     }
 
-    func applyLibraryLoadResult(_ result: WorkoutLibraryLoadResult) {
+    func applyLibraryLoadResult(_ result: WorkoutLibraryLoadResult) async {
         switch result {
         case .demos(let loadErrorMessage, let organization, let manifestPresent):
             analysisContexts.removeAll()
@@ -114,7 +123,7 @@ final class WorkoutLibraryLoadModel {
                 host?.presentError(message)
             }
         case .workouts(let loaded, let selectedWorkoutID, let favoriteIDs, let organization, let warning):
-            adoptLoadedLibrary(
+            await adoptLoadedLibrary(
                 loaded,
                 selectedID: selectedWorkoutID,
                 favoriteIDs: favoriteIDs,
@@ -129,12 +138,13 @@ final class WorkoutLibraryLoadModel {
     /// Replace the in-memory library with a persisted load result and
     /// select its stored selection (or the first workout).
     func adoptLoadedLibrary(
-        _ loaded: [RunWorkout],
+        _ loaded: [WorkoutSummary],
         selectedID: UUID?,
         favoriteIDs: Set<UUID>,
         organization: WorkoutLibraryOrganizationSnapshot
-    ) {
+    ) async {
         analysisContexts.removeAll()
+        workoutDetails.forgetUnsaved()
         workouts = loaded
         libraryOrganization.favoriteWorkoutIDs = favoriteIDs
         libraryOrganization.tags = organization.tags
@@ -152,7 +162,11 @@ final class WorkoutLibraryLoadModel {
         )
         let selected = selectedID.flatMap { id in loaded.first(where: { $0.id == id }) }
             ?? loaded.first
-        selectWorkout(selected, persistSelection: false)
+        if let selected {
+            await openWorkout(id: selected.id)
+        } else {
+            selectWorkout(nil, persistSelection: false)
+        }
     }
 
     func workoutStorageWarning(_ diagnostic: String?, organization: WorkoutLibraryOrganizationSnapshot) -> String? {
@@ -167,9 +181,9 @@ final class WorkoutLibraryLoadModel {
     /// - Parameter resetOrganization: When true (default), clear tags/collections and
     ///   mark the library as non-persisted. Empty-library loads keep organisation.
     func loadSampleWorkouts(resetOrganization: Bool = true) {
-        let initialCount = workouts.count
         let demos = BundledDemoWorkouts.load()
-        workouts.append(contentsOf: demos)
+        workoutDetails.keepUnsaved(demos)
+        workouts.append(contentsOf: demos.map(WorkoutSummary.init))
         if let lastDemo = demos.last {
             // Use persisted segments from the analyzed workout.
             detectedSegments = lastDemo.segments
@@ -195,8 +209,8 @@ final class WorkoutLibraryLoadModel {
             )
         }
 
-        if workouts.count > initialCount {
-            selectWorkout(workouts[initialCount], persistSelection: false)
+        if let firstDemo = demos.first {
+            selectWorkout(firstDemo, persistSelection: false)
         } else if host?.errorMessage == nil {
             host?.presentError(studioLocalized("Bundled demo workouts are unavailable. You can still import a GPX, TCX, FIT, or JSON file."))
         }
@@ -206,17 +220,20 @@ final class WorkoutLibraryLoadModel {
     /// import after demos drops the non-persisted demos so favourites and
     /// metadata cannot target IDs missing from the manifest.
     func adoptImportedWorkout(_ workout: RunWorkout) {
+        let summary = WorkoutSummary(workout)
+        defer { workoutDetails.workoutDidChange(workout) }
         // First successful import after demos: drop non-persisted demos so
         // favourites/metadata cannot target IDs missing from the manifest.
         if !hasPersistedLibrary || libraryWorkoutIDs.isEmpty {
             analysisContexts.removeAll()
-            workouts = [workout]
+            workoutDetails.forgetUnsaved()
+            workouts = [summary]
             libraryWorkoutIDs = [workout.id]
         } else if let existingIndex = workoutIndex(id: workout.id) {
-            workouts[existingIndex] = workout
+            workouts[existingIndex] = summary
             libraryWorkoutIDs.insert(workout.id)
         } else {
-            workouts.append(workout)
+            workouts.append(summary)
             libraryWorkoutIDs.insert(workout.id)
         }
     }
@@ -241,7 +258,7 @@ final class WorkoutLibraryLoadModel {
         Signposts.library.endInterval("loadLibrary", signpost)
         switch result {
         case .workouts(let loaded, let selectedID, let favoriteIDs, let organization, let warning):
-            adoptLoadedLibrary(
+            await adoptLoadedLibrary(
                 loaded,
                 selectedID: selectedID,
                 favoriteIDs: favoriteIDs,

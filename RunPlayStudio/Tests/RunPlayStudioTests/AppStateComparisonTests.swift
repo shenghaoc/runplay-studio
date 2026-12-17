@@ -8,7 +8,7 @@ final class AppStateComparisonTests: XCTestCase {
     func testSetComparisonRejectsSelectedWorkout() {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let workout = makeWorkout(name: "Primary")
-        appState.workouts = [workout]
+        appState.showLibrary([workout])
         appState.selectWorkout(workout)
 
         appState.comparisonViewModel.setComparison(workout)
@@ -23,7 +23,7 @@ final class AppStateComparisonTests: XCTestCase {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let primary = makeWorkout(name: "Primary")
         let comparison = makeWorkout(name: "Comparison")
-        appState.workouts = [primary, comparison]
+        appState.showLibrary([primary, comparison])
         appState.selectWorkout(primary)
 
         XCTAssertEqual(appState.comparisonViewModel.availableForComparison.map(\.id), [comparison.id])
@@ -32,7 +32,7 @@ final class AppStateComparisonTests: XCTestCase {
     func testComparisonPairRejectsSameWorkoutEvenIfStateIsMutatedDirectly() {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let workout = makeWorkout(name: "Primary")
-        appState.workouts = [workout]
+        appState.showLibrary([workout])
         appState.selectedWorkout = workout
         appState.comparisonViewModel.comparisonWorkout = workout
 
@@ -43,7 +43,7 @@ final class AppStateComparisonTests: XCTestCase {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let primary = makeWorkout(name: "Primary")
         let comparison = makeWorkout(name: "Comparison")
-        appState.workouts = [primary, comparison]
+        appState.showLibrary([primary, comparison])
         appState.selectWorkout(primary)
 
         appState.comparisonViewModel.setComparison(comparison)
@@ -59,7 +59,7 @@ final class AppStateComparisonTests: XCTestCase {
         let primary = makeWorkout(name: "Primary", distanceMeters: 10_000)
         let longComparison = makeWorkout(name: "Long", distanceMeters: 8_000)
         let shortComparison = makeWorkout(name: "Short", distanceMeters: 3_000)
-        appState.workouts = [primary, longComparison, shortComparison]
+        appState.showLibrary([primary, longComparison, shortComparison])
         appState.selectWorkout(primary)
         appState.comparisonViewModel.setComparison(longComparison)
         appState.comparisonViewModel.selectedComparisonDistanceMeters = 7_000
@@ -87,10 +87,10 @@ final class AppStateComparisonTests: XCTestCase {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let w1 = makeWorkout(name: "A")
         let w2 = makeWorkout(name: "B")
-        appState.workouts = [w1, w2]
+        appState.showLibrary([w1, w2])
         appState.selectWorkout(w1)
 
-        await appState.deleteWorkout(w1)
+        await appState.deleteWorkout(id: w1.id)
 
         XCTAssertEqual(appState.workouts.count, 1)
         XCTAssertEqual(appState.workouts.first?.id, w2.id)
@@ -101,11 +101,11 @@ final class AppStateComparisonTests: XCTestCase {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let primary = makeWorkout(name: "Primary")
         let comparison = makeWorkout(name: "Comparison")
-        appState.workouts = [primary, comparison]
+        appState.showLibrary([primary, comparison])
         appState.selectWorkout(primary)
         appState.comparisonViewModel.setComparison(comparison)
 
-        await appState.deleteWorkout(comparison)
+        await appState.deleteWorkout(id: comparison.id)
 
         XCTAssertNil(appState.comparisonViewModel.comparisonWorkout)
         XCTAssertFalse(appState.isComparing)
@@ -114,10 +114,10 @@ final class AppStateComparisonTests: XCTestCase {
     func testDeleteLastWorkoutLeavesEmptyState() async {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let w1 = makeWorkout(name: "Only")
-        appState.workouts = [w1]
+        appState.showLibrary([w1])
         appState.selectWorkout(w1)
 
-        await appState.deleteWorkout(w1)
+        await appState.deleteWorkout(id: w1.id)
 
         XCTAssertTrue(appState.workouts.isEmpty)
         XCTAssertNil(appState.selectedWorkout)
@@ -128,10 +128,10 @@ final class AppStateComparisonTests: XCTestCase {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let w1 = makeWorkout(name: "A")
         let w2 = makeWorkout(name: "B")
-        appState.workouts = [w1, w2]
+        appState.showLibrary([w1, w2])
         appState.selectWorkout(w1)
 
-        await appState.deleteWorkout(w2)
+        await appState.deleteWorkout(id: w2.id)
 
         XCTAssertEqual(appState.selectedWorkout?.id, w1.id)
         XCTAssertEqual(appState.workouts.count, 1)
@@ -143,11 +143,11 @@ final class AppStateComparisonTests: XCTestCase {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let w1 = makeWorkout(name: "A")
         let w2 = makeWorkout(name: "B")
-        appState.workouts = [w1, w2]
+        appState.showLibrary([w1, w2])
         appState.selectWorkout(w1)
         appState.comparisonViewModel.setComparison(w2)
 
-        await appState.deleteWorkout(w1)
+        await appState.deleteWorkout(id: w1.id)
 
         XCTAssertEqual(appState.selectedWorkout?.id, w2.id)
         XCTAssertFalse(appState.isComparing)
@@ -160,12 +160,12 @@ final class AppStateComparisonTests: XCTestCase {
         let w1 = makeWorkout(name: "A")
         let w2 = makeWorkout(name: "B")
         let w3 = makeWorkout(name: "C")
-        appState.workouts = [w1, w2, w3]
+        appState.showLibrary([w1, w2, w3])
         appState.selectWorkout(w1)
         appState.comparisonViewModel.setComparison(w3)
         appState.comparisonViewModel.selectedComparisonDistanceMeters = 500
 
-        await appState.deleteWorkout(w1)
+        await appState.deleteWorkout(id: w1.id)
 
         XCTAssertEqual(appState.selectedWorkout?.id, w2.id)
         XCTAssertFalse(appState.isComparing)

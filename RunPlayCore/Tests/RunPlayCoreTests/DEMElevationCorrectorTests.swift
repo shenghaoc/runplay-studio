@@ -75,16 +75,16 @@ final class DEMElevationCorrectorTests: XCTestCase {
         XCTAssertGreaterThan(try XCTUnwrap(workout.summary.rawElevationGainMeters), 50, "the noise the raw sum keeps")
 
         XCTAssertTrue(workout.hasCorrectedElevationTotals)
-        XCTAssertEqual(WorkoutTrendsSummaryRow.make(from: workout)?.ascentMeters, 0)
+        XCTAssertEqual(WorkoutTrendsSummaryRow.make(from: WorkoutSummary(workout))?.ascentMeters, 0)
         XCTAssertNil(
-            PersonalRecordsAggregator.aggregate(workouts: [workout]).row(for: .biggestAscent)?.best,
+            PersonalRecordsAggregator.aggregate(workouts: [workout].summaries).row(for: .biggestAscent)?.best,
             "0 m is not a climb record"
         )
-        XCTAssertTrue(WorkoutLibraryEntry.make(from: workout, manifestIndex: 0, isFavorite: false).hasCorrectedElevation)
+        XCTAssertTrue(WorkoutLibraryEntry.make(from: WorkoutSummary(workout), manifestIndex: 0, isFavorite: false).hasCorrectedElevation)
 
         try DEMElevationCorrector().useRecordedElevation(&workout, at: date)
         XCTAssertEqual(
-            WorkoutTrendsSummaryRow.make(from: workout)?.ascentMeters,
+            WorkoutTrendsSummaryRow.make(from: WorkoutSummary(workout))?.ascentMeters,
             workout.summary.elevationGainMeters,
             "recorded elevation again: its corrected profile is back"
         )

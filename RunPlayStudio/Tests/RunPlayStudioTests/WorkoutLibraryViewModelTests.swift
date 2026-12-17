@@ -56,7 +56,7 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
         let vm = WorkoutLibraryViewModel(announcementPolicy: .silent())
         let a = makeWorkout(name: "Alpha")
         let b = makeWorkout(name: "Bravo")
-        vm.replaceLibrary(workouts: [a, b], favoriteIDs: [a.id])
+        vm.replaceLibrary(workouts: [a, b].summaries, favoriteIDs: [a.id])
 
         // Allow async query to publish.
         for _ in 0..<50 {
@@ -74,7 +74,7 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
     func testEmptySearchState() async {
         let vm = WorkoutLibraryViewModel(announcementPolicy: .silent())
         let a = makeWorkout(name: "Only")
-        vm.replaceLibrary(workouts: [a], favoriteIDs: [])
+        vm.replaceLibrary(workouts: [a].summaries, favoriteIDs: [])
         for _ in 0..<50 {
             if vm.loadState == .ready { break }
             try? await Task.sleep(nanoseconds: 10_000_000)
@@ -120,7 +120,7 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
             tagAssignments: [WorkoutTagAssignment(workoutID: a.id, tagIDs: [tag.id])],
             smartCollections: [collection]
         )
-        vm.replaceLibrary(workouts: [a, b], favoriteIDs: [], organization: org)
+        vm.replaceLibrary(workouts: [a, b].summaries, favoriteIDs: [], organization: org)
 
         for _ in 0..<50 {
             if vm.loadState == .ready { break }
@@ -186,7 +186,7 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
             )
         )
         vm.replaceLibrary(
-            workouts: [a],
+            workouts: [a].summaries,
             favoriteIDs: [],
             organization: WorkoutLibraryOrganizationSnapshot(
                 tags: [tag],
@@ -240,7 +240,7 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
         let b = makeWorkout(name: "B")
         let tag = WorkoutTag(name: "Easy", color: .green)
         vm.replaceLibrary(
-            workouts: [a, b],
+            workouts: [a, b].summaries,
             favoriteIDs: [],
             organization: WorkoutLibraryOrganizationSnapshot(tags: [tag])
         )
@@ -273,7 +273,7 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
         let vm = WorkoutLibraryViewModel(announcementPolicy: .silent())
         let a = makeWorkout(name: "Alpha")
         let b = makeWorkout(name: "Bravo")
-        vm.replaceLibrary(workouts: [a, b], favoriteIDs: [])
+        vm.replaceLibrary(workouts: [a, b].summaries, favoriteIDs: [])
         for _ in 0..<50 {
             if vm.loadState == .ready { break }
             try? await Task.sleep(nanoseconds: 10_000_000)
@@ -292,7 +292,7 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
         let a = makeWorkout(name: "Morning")
         let tag = WorkoutTag(name: "Race", color: .red)
         vm.replaceLibrary(
-            workouts: [a],
+            workouts: [a].summaries,
             favoriteIDs: [],
             organization: WorkoutLibraryOrganizationSnapshot(
                 tags: [tag],
@@ -363,9 +363,9 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
         let vm = WorkoutLibraryViewModel(queryService: service, announcementPolicy: .silent())
         let a = makeWorkout(name: "A")
         let b = makeWorkout(name: "B")
-        vm.replaceLibrary(workouts: [a], favoriteIDs: [])
+        vm.replaceLibrary(workouts: [a].summaries, favoriteIDs: [])
         // Immediately supersede.
-        vm.replaceLibrary(workouts: [a, b], favoriteIDs: [])
+        vm.replaceLibrary(workouts: [a, b].summaries, favoriteIDs: [])
 
         for _ in 0..<200 {
             if vm.resultIDs.count == 2, vm.loadState == .ready { break }
@@ -393,7 +393,7 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
     func testFavoriteUpdateReindexes() async {
         let vm = WorkoutLibraryViewModel(announcementPolicy: .silent())
         let a = makeWorkout(name: "A")
-        vm.replaceLibrary(workouts: [a], favoriteIDs: [])
+        vm.replaceLibrary(workouts: [a].summaries, favoriteIDs: [])
         for _ in 0..<50 {
             if vm.loadState == .ready { break }
             try? await Task.sleep(nanoseconds: 10_000_000)
@@ -418,7 +418,7 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
         let vm = WorkoutLibraryViewModel(announcementPolicy: .silent())
         let favorite = makeWorkout(name: "Favourite")
         let other = makeWorkout(name: "Other")
-        vm.replaceLibrary(workouts: [favorite, other], favoriteIDs: [favorite.id])
+        vm.replaceLibrary(workouts: [favorite, other].summaries, favoriteIDs: [favorite.id])
         for _ in 0..<50 {
             if vm.loadState == .ready { break }
             try? await Task.sleep(nanoseconds: 10_000_000)
@@ -447,7 +447,7 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
     func testMetadataRenameInvalidatesSearchDocument() async {
         let vm = WorkoutLibraryViewModel(announcementPolicy: .silent())
         let a = makeWorkout(name: "Original")
-        vm.replaceLibrary(workouts: [a], favoriteIDs: [])
+        vm.replaceLibrary(workouts: [a].summaries, favoriteIDs: [])
         for _ in 0..<50 {
             if vm.loadState == .ready { break }
             try? await Task.sleep(nanoseconds: 10_000_000)
@@ -455,7 +455,7 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
 
         var updated = a
         updated.metadata.name = "Renamed Unique"
-        vm.applyWorkoutUpdate(updated)
+        vm.applyWorkoutUpdate(WorkoutSummary(updated))
 
         vm.searchText = "Unique"
         for _ in 0..<50 {
@@ -469,7 +469,7 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
         let vm = WorkoutLibraryViewModel(announcementPolicy: .silent())
         let a = makeWorkout(name: "A")
         let b = makeWorkout(name: "B")
-        vm.replaceLibrary(workouts: [a, b], favoriteIDs: [a.id])
+        vm.replaceLibrary(workouts: [a, b].summaries, favoriteIDs: [a.id])
         for _ in 0..<50 {
             if vm.totalCount == 2 { break }
             try? await Task.sleep(nanoseconds: 10_000_000)

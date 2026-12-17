@@ -8,8 +8,8 @@ struct WorkoutLibraryView: View {
     @ObservedObject var viewModel: WorkoutLibraryViewModel
     @ObservedObject var organization: LibraryOrganizationModel
 
-    @State private var workoutToDelete: RunWorkout?
-    @State private var metadataEditorWorkout: RunWorkout?
+    @State private var workoutToDelete: WorkoutSummary?
+    @State private var metadataEditorWorkout: WorkoutSummary?
     @State private var tagEditorWorkoutIDs: Set<UUID>?
     @State private var showManageTags = false
     @State private var showCreateTag = false
@@ -86,7 +86,7 @@ struct WorkoutLibraryView: View {
             Button("Cancel", role: .cancel) { workoutToDelete = nil }
             Button("Delete", role: .destructive) {
                 if let workout = workoutToDelete {
-                    Task { await appState.deleteWorkout(workout) }
+                    Task { await appState.deleteWorkout(id: workout.id) }
                 }
                 workoutToDelete = nil
             }
@@ -1128,7 +1128,7 @@ struct WorkoutLibraryView: View {
 // MARK: - Metadata editor
 
 struct WorkoutMetadataEditorSheet: View {
-    let workout: RunWorkout
+    let workout: WorkoutSummary
     let onCancel: () -> Void
     let onSave: (String?, String?) -> Void
     @Binding var errorMessage: String?
@@ -1142,7 +1142,7 @@ struct WorkoutMetadataEditorSheet: View {
     private let policy = WorkoutMetadataEditingPolicy.default
 
     init(
-        workout: RunWorkout,
+        workout: WorkoutSummary,
         onCancel: @escaping () -> Void,
         onSave: @escaping (String?, String?) -> Void,
         errorMessage: Binding<String?>

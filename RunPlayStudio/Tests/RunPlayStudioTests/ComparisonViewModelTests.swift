@@ -124,7 +124,7 @@ final class ComparisonViewModelTests: XCTestCase {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let primary = makeWorkout(distanceMeters: 5_000)
         let comparison = makeWorkout(distanceMeters: 4_000)
-        appState.workouts = [primary, comparison]
+        appState.showLibrary([primary, comparison])
         appState.selectWorkout(primary)
         appState.comparisonViewModel.setComparison(comparison)
         appState.comparisonViewModel.selectedComparisonDistanceMeters = 2_500

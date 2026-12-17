@@ -29,7 +29,7 @@ enum PersonalRecordsBackfillState: Equatable {
 /// surface used for scope resolution. Same shape as the Trends inputs because
 /// both workspaces resolve scopes identically.
 struct PersonalRecordsRefreshInputs: Sendable {
-    let workouts: [RunWorkout]
+    let workouts: [WorkoutSummary]
     let entries: [WorkoutLibraryEntry]
     let documents: [UUID: WorkoutLibrarySearchDocument]
     let smartCollections: [WorkoutSmartCollection]
@@ -203,7 +203,7 @@ final class PersonalRecordsViewModel: ObservableObject {
                 PersonalRecordsRequestKey.WorkoutRevision(
                     id: $0.id,
                     analysisVersion: $0.analysisVersion,
-                    startDate: $0.metadata.startDate ?? $0.routePoints.first?.timestamp,
+                    startDate: WorkoutLibraryEntry.canonicalStartDate(for: $0),
                     recordWindowsDigest: Self.recordWindowsDigest($0.personalRecords),
                     ascentMeters: Self.ascentRevision($0)
                 )
@@ -301,7 +301,7 @@ final class PersonalRecordsViewModel: ObservableObject {
         )
 
         try Task.checkCancellation()
-        let workouts: [RunWorkout]
+        let workouts: [WorkoutSummary]
         if let matching = resolution.matchingWorkoutIDs {
             workouts = inputs.workouts.filter { matching.contains($0.id) }
         } else {
@@ -313,7 +313,7 @@ final class PersonalRecordsViewModel: ObservableObject {
                     PersonalRecordsRequestKey.WorkoutRevision(
                         id: $0.id,
                         analysisVersion: $0.analysisVersion,
-                        startDate: $0.metadata.startDate ?? $0.routePoints.first?.timestamp,
+                        startDate: WorkoutLibraryEntry.canonicalStartDate(for: $0),
                         recordWindowsDigest: recordWindowsDigest($0.personalRecords),
                         ascentMeters: ascentRevision($0)
                     )
@@ -358,7 +358,7 @@ final class PersonalRecordsViewModel: ObservableObject {
     // MARK: - Digests
 
     /// The ascent `PersonalRecordsAggregator` ranks for this run.
-    private nonisolated static func ascentRevision(_ workout: RunWorkout) -> Double? {
+    private nonisolated static func ascentRevision(_ workout: WorkoutSummary) -> Double? {
         workout.hasCorrectedElevationTotals
             ? workout.summary.elevationGainMeters
             : workout.summary.rawElevationGainMeters
@@ -401,14 +401,15 @@ final class PersonalRecordsViewModel: ObservableObject {
 /// What the Personal Records workspace needs from the application state.
 @MainActor
 protocol PersonalRecordsHost: AnyObject {
-    var workouts: [RunWorkout] { get }
+    var workouts: [WorkoutSummary] { get }
     var hasPersistedLibrary: Bool { get }
     var isPersonalRecordsWorkspaceActive: Bool { get }
     /// The smart collection All Runs shows, if any.
     var activeLibrarySmartCollectionID: UUID? { get }
     func personalRecordsRefreshInputs() -> PersonalRecordsRefreshInputs
     /// Replace one in-memory workout without rebuilding the library index.
-    func replaceInMemoryWorkout(_ workout: RunWorkout)
+    /// `isSaved` is false when the workout is newer than its file.
+    func replaceInMemoryWorkout(_ workout: RunWorkout, isSaved: Bool)
     func bumpPersonalRecordsLibraryRevision()
     func requestSessionSave(replay: Bool)
 }
@@ -487,7 +488,7 @@ extension PersonalRecordsViewModel {
         guard let computed = update.computedWorkout else {
             return
         }
-        host.replaceInMemoryWorkout(computed)
+        host.replaceInMemoryWorkout(computed, isSaved: update.isSaved)
         // No library rebuild here: library entries and search documents are
         // derived from metadata and summaries, never from record windows, so
         // a per-workout replaceLibrary would rebuild every entry and re-run
@@ -559,7 +560,7 @@ extension PersonalRecordsViewModel {
     /// unit-testable without rendering the view.
     static func standingBadges(
         forWorkoutID workoutID: UUID,
-        workouts: [RunWorkout]
+        workouts: [WorkoutSummary]
     ) -> [StandingRecordBadge] {
         let snapshot = PersonalRecordsAggregator.aggregate(workouts: workouts)
         var badges: [StandingRecordBadge] = []

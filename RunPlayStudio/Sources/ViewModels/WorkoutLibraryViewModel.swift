@@ -118,7 +118,7 @@ final class WorkoutLibraryViewModel: ObservableObject {
 
     /// Replace the full library used by All Runs (import, load, batch commit).
     func replaceLibrary(
-        workouts: [RunWorkout],
+        workouts: [WorkoutSummary],
         favoriteIDs: Set<UUID>,
         organization: WorkoutLibraryOrganizationSnapshot = .empty
     ) {
@@ -144,7 +144,7 @@ final class WorkoutLibraryViewModel: ObservableObject {
     }
 
     /// Apply a single workout mutation (metadata) without full rebuild of unrelated documents.
-    func applyWorkoutUpdate(_ workout: RunWorkout) {
+    func applyWorkoutUpdate(_ workout: WorkoutSummary) {
         guard let index = entries.firstIndex(where: { $0.id == workout.id }) else {
             return
         }
@@ -748,7 +748,7 @@ final class WorkoutLibraryViewModel: ObservableObject {
         scheduleQuery()
     }
 
-    private func rebuildEntries(from workouts: [RunWorkout]) {
+    private func rebuildEntries(from workouts: [WorkoutSummary]) {
         var built: [WorkoutLibraryEntry] = []
         built.reserveCapacity(workouts.count)
         var docs: [UUID: WorkoutLibrarySearchDocument] = [:]

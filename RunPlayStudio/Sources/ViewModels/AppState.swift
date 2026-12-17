@@ -9,8 +9,11 @@ import UniformTypeIdentifiers
 /// Main application state manager.
 @MainActor
 class AppState: ObservableObject {
-    @Published var workouts: [RunWorkout] = []
+    @Published var workouts: [WorkoutSummary] = []
+    /// The open workout, with its route.
     @Published var selectedWorkout: RunWorkout?
+    /// The workout being loaded to become `selectedWorkout`.
+    @Published private(set) var openingWorkoutID: UUID?
     @Published var showImporter = false
     @Published var showArchiveImporter = false
     /// Whether the Apple Health export file picker is on screen.
@@ -108,7 +111,7 @@ class AppState: ObservableObject {
     }
 
     /// The in-memory workout with this id, if the collection holds it.
-    func workout(id: UUID) -> RunWorkout? {
+    func workout(id: UUID) -> WorkoutSummary? {
         workouts.first { $0.id == id }
     }
 
@@ -134,6 +137,9 @@ class AppState: ObservableObject {
     let libraryLoader: WorkoutLibraryLoadModel
     /// Owns the DEM tile folder and elevation corrections.
     let elevationCorrection: ElevationCorrectionModel
+
+    /// Loads the route of a workout that a view opens.
+    let workoutDetails: WorkoutDetailLoader
 
     /// Main-actor-owned immutable contexts avoid rebuilding 100k-point
     /// elevation profiles from multiple SwiftUI computed properties.
@@ -163,6 +169,8 @@ class AppState: ObservableObject {
     /// Retained, injectable policy shared by app-owned transition models.
     let announcementPolicy: AccessibilityAnnouncementPolicy
 
+    /// The load behind `openingWorkoutID`.
+    private var openingTask: Task<Void, Never>?
     /// Handle for the current selection persistence task.
     private var selectionTask: Task<Void, Never>?
 
@@ -188,6 +196,8 @@ class AppState: ObservableObject {
             announcer: accessibilityAnnouncer
         )
         self.storeActor = storeActor
+        let workoutDetails = WorkoutDetailLoader(store: storeActor)
+        self.workoutDetails = workoutDetails
         self.elevationCorrection = ElevationCorrectionModel(
             store: storeActor,
             settingsStore: demSettingsStore,
@@ -195,6 +205,7 @@ class AppState: ObservableObject {
         )
         self.announcementPolicy = announcementPolicy
         self.personalHeatmap = PersonalHeatmapViewModel(
+            workoutDetails: workoutDetails,
             announcementPolicy: announcementPolicy
         )
         let trends = TrendsViewModel(
@@ -235,7 +246,7 @@ class AppState: ObservableObject {
             announcementPolicy: announcementPolicy
         )
         self.comparisonViewModel = comparisonViewModel
-        self.routeGroupsViewModel = RouteGroupsViewModel(store: storeActor)
+        self.routeGroupsViewModel = RouteGroupsViewModel(store: storeActor, workoutDetails: workoutDetails)
         self.navigation = WorkspaceNavigationModel(
             comparisonViewModel: comparisonViewModel,
             personalHeatmap: personalHeatmap,
@@ -249,6 +260,7 @@ class AppState: ObservableObject {
         )
         self.libraryLoader = WorkoutLibraryLoadModel(
             storeActor: storeActor,
+            workoutDetails: workoutDetails,
             analysisContexts: analysisContexts,
             libraryOrganization: libraryOrganization,
             routeGroupsViewModel: routeGroupsViewModel,
@@ -292,6 +304,7 @@ class AppState: ObservableObject {
     }
 
     deinit {
+        openingTask?.cancel()
         selectionTask?.cancel()
     }
 
@@ -350,7 +363,11 @@ class AppState: ObservableObject {
 
     /// Apply validated session context after the manifest-selected workout is
     /// already published. This never changes selectedWorkout from disk.
-    func applySessionSnapshot(_ snapshot: AppSessionSnapshot) {
+    ///
+    /// - Returns: False when a run of the session is in the library but could
+    ///   not be read, so the session was not restored completely.
+    @discardableResult
+    func applySessionSnapshot(_ snapshot: AppSessionSnapshot) async -> Bool {
         workoutDetailTabRaw = snapshot.workout.tabRaw
         workoutMapDisplayModeRaw = snapshot.workout.mapDisplayModeRaw
         sidebarVisibilityRaw = snapshot.sidebarVisibilityRaw
@@ -375,8 +392,9 @@ class AppState: ObservableObject {
                 && snapshot.library.activeSmartCollectionModified,
             modifiedWorkingQuery: collectionID != nil ? snapshot.library.modifiedWorkingQuery : nil
         )
-        navigation.restoreWorkspace(snapshot.destination, comparison: snapshot.comparison)
+        let restored = await navigation.restoreWorkspace(snapshot.destination, comparison: snapshot.comparison)
         restoreReplay(snapshot.replay)
+        return restored
     }
 
     /// Restores the persisted replay of the selected workout, or loads the
@@ -420,13 +438,74 @@ class AppState: ObservableObject {
         let signpost = Signposts.library.beginInterval("loadLibrary")
         let result = await storeActor.loadLibrary()
         Signposts.library.endInterval("loadLibrary", signpost)
-        libraryLoader.applyLibraryLoadResult(result)
+        await libraryLoader.applyLibraryLoadResult(result)
         announcementPolicy.handle(.libraryLoaded(count: workouts.count))
     }
 
     // MARK: - Selection
 
-    /// Select a workout for viewing.
+    /// Open a library workout: load it, then select it.
+    ///
+    /// The previous selection stays on screen until the load ends, and
+    /// `openingWorkoutID` names the workout meanwhile. Another selection or a
+    /// workspace change cancels the load. A workout that cannot be read is
+    /// reported and the selection stays.
+    ///
+    /// - Parameter then: Runs once the workout is selected.
+    func openWorkout(
+        id: UUID,
+        persistSelection: Bool = true,
+        then: (() -> Void)? = nil
+    ) {
+        if let workout = workoutDetails.workoutInMemory(id: id) {
+            selectWorkout(workout, persistSelection: persistSelection)
+            then?()
+            return
+        }
+        openingTask?.cancel()
+        openingWorkoutID = id
+        let signpost = Signposts.library.beginInterval("openWorkout")
+        openingTask = Task { [weak self] in
+            defer { Signposts.library.endInterval("openWorkout", signpost) }
+            let workout = await self?.loadWorkout(id: id)
+            guard let self, !Task.isCancelled else { return }
+            cancelOpening()
+            if let workout {
+                selectWorkout(workout, persistSelection: persistSelection)
+                then?()
+            }
+        }
+    }
+
+    /// `openWorkout(id:)`, returning when the workout is selected.
+    func openWorkoutAndWait(id: UUID, persistSelection: Bool) async {
+        openWorkout(id: id, persistSelection: persistSelection)
+        await openingTask?.value
+    }
+
+    /// Abandon the workout being opened; the selection stays.
+    func cancelOpening() {
+        openingTask?.cancel()
+        openingTask = nil
+        if openingWorkoutID != nil {
+            openingWorkoutID = nil
+        }
+    }
+
+    /// The workout with its route. A failure is reported, except when the
+    /// calling task was cancelled.
+    func loadWorkout(id: UUID) async -> RunWorkout? {
+        do {
+            return try await workoutDetails.workout(id: id)
+        } catch {
+            if !Task.isCancelled {
+                presentError(studioLocalized("The run could not be opened: \(error.localizedDescription)"))
+            }
+            return nil
+        }
+    }
+
+    /// Select a loaded workout for viewing.
     ///
     /// Selecting a workout exits heatmap and, when the selected workout is the
     /// comparison peer, clears comparison. Selection persistence is unchanged.
@@ -434,6 +513,12 @@ class AppState: ObservableObject {
     /// UI state updates immediately. If `persistSelection` is true, the
     /// manifest write is asynchronous with last-write-wins semantics.
     func selectWorkout(_ workout: RunWorkout?, persistSelection: Bool = true) {
+        cancelOpening()
+        if workout?.id != selectedWorkout?.id {
+            // A run being read for comparison was asked for with the previous
+            // selection.
+            comparisonViewModel.cancelOpening()
+        }
         selectedWorkout = workout
         selectedSegment = nil
         if workout?.id != highlightedWorkoutRange?.workoutID {
@@ -484,34 +569,43 @@ class AppState: ObservableObject {
     ///
     /// The manifest transaction runs off the main actor. UI state updates
     /// only after the logical deletion commits.
-    func deleteWorkout(_ workout: RunWorkout) async {
+    func deleteWorkout(id: UUID) async {
         guard operationState == .idle else { return }
-        let deletingSelectedWorkout = selectedWorkout?.id == workout.id
-        let deletingComparisonWorkout = comparisonViewModel.comparisonWorkout?.id == workout.id
-        let newSelectedID = deletingSelectedWorkout
-            ? workouts.first(where: { $0.id != workout.id })?.id
-            : nil
+        cancelOpenings(of: id)
 
         // Cancel pending selection persistence to prevent a stale write
         // from saving the deleted workout as selected after removal.
         selectionTask?.cancel()
 
         if deletion.persists {
-            operationState = .deleting(workoutID: workout.id)
+            operationState = .deleting(workoutID: id)
         }
-        let outcome = await deletion.delete(workoutID: workout.id, newSelectedID: newSelectedID)
+        // The next selection is read before the deletion commits, so the
+        // manifest never names a run that cannot be shown, and the deleted
+        // workout gives way to it and not to an empty workspace.
+        var successor: RunWorkout?
+        if selectedWorkout?.id == id, let next = workouts.first(where: { $0.id != id }) {
+            successor = await loadWorkout(id: next.id)
+        }
+        let newSelectedID = successor?.id
+        let outcome = await deletion.delete(workoutID: id, newSelectedID: newSelectedID)
         switch outcome {
         case .deleted, .deletedWithWarning:
             // Always use the UI-level selection snapshot. With a warning the
             // manifest committed but the file is orphaned: remove and warn.
-            workouts.removeAll { $0.id == workout.id }
-            libraryOrganization.favoriteWorkoutIDs.remove(workout.id)
-            libraryWorkoutIDs.remove(workout.id)
-            analysisContexts.remove(workout.id)
-            workoutLibrary.removeWorkout(id: workout.id)
+            // A read of the workout that began before the deletion must not
+            // show it afterwards.
+            cancelOpenings(of: id)
+            workoutDetails.forget(id)
+            workouts.removeAll { $0.id == id }
+            libraryOrganization.favoriteWorkoutIDs.remove(id)
+            libraryWorkoutIDs.remove(id)
+            analysisContexts.remove(id)
+            workoutLibrary.removeWorkout(id: id)
             applyDeletionSelection(
-                deletingSelectedWorkout: deletingSelectedWorkout,
-                deletingComparisonWorkout: deletingComparisonWorkout
+                deletingSelectedWorkout: selectedWorkout?.id == id,
+                deletingComparisonWorkout: comparisonViewModel.comparisonWorkout?.id == id,
+                successor: successor
             )
             if case .deletedWithWarning(let message) = outcome {
                 presentError(message)
@@ -531,9 +625,21 @@ class AppState: ObservableObject {
         requestSessionSave()
     }
 
+    /// Abandons the workout when it is being read to become the selection or
+    /// the compared run.
+    private func cancelOpenings(of id: UUID) {
+        if openingWorkoutID == id {
+            cancelOpening()
+        }
+        if comparisonViewModel.openingWorkoutID == id {
+            comparisonViewModel.cancelOpening()
+        }
+    }
+
     private func applyDeletionSelection(
         deletingSelectedWorkout: Bool,
-        deletingComparisonWorkout: Bool
+        deletingComparisonWorkout: Bool,
+        successor: RunWorkout?
     ) {
         // A library-level workspace stays visible across a deletion; the
         // workout workspace instead follows the selection.
@@ -547,7 +653,7 @@ class AppState: ObservableObject {
         if deletingSelectedWorkout {
             comparisonViewModel.clearComparison()
             if let libraryWorkspace {
-                selectedWorkout = workouts.first
+                selectedWorkout = successor
                 selectedSegment = nil
                 if let selectedWorkout {
                     replayController.load(selectedWorkout)
@@ -558,7 +664,7 @@ class AppState: ObservableObject {
                 workspaceMode = libraryWorkspace
                 navigation.refreshLibraryWorkspace()
             } else {
-                selectWorkout(workouts.first, persistSelection: false)
+                selectWorkout(successor, persistSelection: false)
             }
         } else if deletingComparisonWorkout {
             comparisonViewModel.clearComparison()
@@ -602,6 +708,10 @@ extension AppState: ComparisonWorkspaceHost {
         workspaceMode == .comparison
     }
 
+    func workoutInMemory(id: UUID) -> RunWorkout? {
+        workoutDetails.workoutInMemory(id: id)
+    }
+
     func showComparisonWorkspace(_ shown: Bool) {
         workspaceMode = shown ? .comparison : .workout
     }
@@ -635,9 +745,7 @@ extension AppState: RouteGroupsHost {
 
 extension AppState: LibraryOrganizationHost {
     func applyEditedWorkout(_ workout: RunWorkout) {
-        if let index = workoutIndex(id: workout.id) {
-            workouts[index] = workout
-        }
+        replaceInMemoryWorkout(workout, isSaved: true)
         if selectedWorkout?.id == workout.id {
             selectedWorkout = workout
         }
@@ -670,9 +778,10 @@ extension AppState: PersonalRecordsHost {
         )
     }
 
-    func replaceInMemoryWorkout(_ workout: RunWorkout) {
+    func replaceInMemoryWorkout(_ workout: RunWorkout, isSaved: Bool) {
+        workoutDetails.workoutDidChange(workout, isSaved: isSaved)
         if let index = workoutIndex(id: workout.id) {
-            workouts[index] = workout
+            workouts[index] = WorkoutSummary(workout)
         }
     }
 }
@@ -705,9 +814,27 @@ extension AppState: ElevationCorrectionHost {
     func applyElevationChanges(_ changed: [RunWorkout]) {
         guard !changed.isEmpty else { return }
         for workout in changed {
-            if let index = self.workoutIndex(id: workout.id) {
-                workouts[index] = workout
+            replaceInMemoryWorkout(workout, isSaved: true)
+        }
+        showElevationChanges(open: changed)
+    }
+
+    /// Ends a library pass, whose corrected runs are in memory as summaries:
+    /// the runs on screen are read again with their corrected route.
+    func finishElevationPass(correctedIDs: Set<UUID>) async {
+        guard !correctedIDs.isEmpty else { return }
+        var open: [RunWorkout] = []
+        for id in Set([selectedWorkout?.id, comparisonViewModel.comparisonWorkout?.id].compactMap { $0 })
+        where correctedIDs.contains(id) {
+            if let workout = await loadWorkout(id: id) {
+                open.append(workout)
             }
+        }
+        showElevationChanges(open: open)
+    }
+
+    private func showElevationChanges(open changed: [RunWorkout]) {
+        for workout in changed {
             analysisContexts.remove(workout.id)
             if comparisonViewModel.comparisonWorkout?.id == workout.id {
                 comparisonViewModel.comparisonWorkout = workout

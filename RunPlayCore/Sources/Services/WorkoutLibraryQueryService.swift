@@ -435,13 +435,13 @@ public enum WorkoutLibrarySidebarPolicy: Sendable {
 
     /// Favourites (manifest order), recent non-favourites (date desc), optional selected overflow.
     public static func sidebarSections(
-        workouts: [RunWorkout],
+        workouts: [WorkoutSummary],
         favoriteIDs: Set<UUID>,
         selectedWorkoutID: UUID?
     ) -> (
-        favorites: [RunWorkout],
-        recent: [RunWorkout],
-        selectedOverflow: RunWorkout?
+        favorites: [WorkoutSummary],
+        recent: [WorkoutSummary],
+        selectedOverflow: WorkoutSummary?
     ) {
         let favoriteOrder = workouts.filter { favoriteIDs.contains($0.id) }
         let favorites = Array(favoriteOrder.prefix(favoriteCap))
@@ -467,7 +467,7 @@ public enum WorkoutLibrarySidebarPolicy: Sendable {
         let recent = Array(recentCandidates.prefix(recentCap))
         let recentShown = Set(recent.map(\.id))
 
-        var selectedOverflow: RunWorkout?
+        var selectedOverflow: WorkoutSummary?
         if let selectedWorkoutID,
            let selected = workouts.first(where: { $0.id == selectedWorkoutID }),
            !favoriteShown.contains(selectedWorkoutID),

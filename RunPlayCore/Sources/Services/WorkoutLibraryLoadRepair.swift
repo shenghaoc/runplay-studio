@@ -43,6 +43,13 @@ enum WorkoutLibraryLoadRepair {
         return (repaired, needsPersist)
     }
 
+    /// Whether `upgradeIfNeeded` has anything to do for this workout.
+    static func needsUpgrade(_ workout: RunWorkout) -> Bool {
+        workout.normalizationVersion < RunWorkout.currentNormalizationVersion
+            || (workout.normalizationVersion == RunWorkout.currentNormalizationVersion
+                && workout.analysisVersion < RunWorkout.currentAnalysisVersion)
+    }
+
     /// Re-normalizes a workout below the current normalization version, or
     /// reanalyzes one below the current analysis version. Returns whether it
     /// was upgraded; a failed normalization keeps the workout with a warning.

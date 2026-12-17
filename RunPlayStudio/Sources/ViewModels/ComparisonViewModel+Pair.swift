@@ -6,12 +6,16 @@ import RunPlayCore
 protocol ComparisonWorkspaceHost: AnyObject {
     /// The primary workout of the pair.
     var selectedWorkout: RunWorkout? { get }
-    var workouts: [RunWorkout] { get }
+    var workouts: [WorkoutSummary] { get }
     var isComparisonWorkspaceActive: Bool { get }
     /// Cancel the background work of the workspace being left.
     func cancelActiveWorkspaceWork()
     /// Show the comparison workspace, or the selected workout.
     func showComparisonWorkspace(_ shown: Bool)
+    /// The workout when it is in memory already.
+    func workoutInMemory(id: UUID) -> RunWorkout?
+    /// The workout with its route; a failure is reported.
+    func loadWorkout(id: UUID) async -> RunWorkout?
     func analysisContext(for workout: RunWorkout) -> WorkoutAnalysisContext
     func requestSessionSave(replay: Bool)
 }
@@ -20,6 +24,7 @@ protocol ComparisonWorkspaceHost: AnyObject {
 extension ComparisonViewModel {
     /// Forget the compared workout, its message, distance and alignment.
     func resetPair() {
+        cancelOpening()
         comparisonWorkout = nil
         comparisonSelectionMessage = nil
         selectedComparisonDistanceMeters = 0

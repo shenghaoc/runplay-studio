@@ -6,7 +6,7 @@ import RunPlayCore
 protocol LibraryOrganizationHost: AnyObject {
     var hasPersistedLibrary: Bool { get }
     var libraryWorkoutIDs: Set<UUID> { get }
-    func workout(id: UUID) -> RunWorkout?
+    func workout(id: UUID) -> WorkoutSummary?
     /// Put an edited workout everywhere the application holds a copy.
     func applyEditedWorkout(_ workout: RunWorkout)
     func requestSessionSave(replay: Bool)
@@ -48,12 +48,12 @@ final class LibraryOrganizationModel: ObservableObject {
     }
 
     /// Whether favourite actions apply (imported library workouts only).
-    func canFavorite(_ workout: RunWorkout) -> Bool {
+    func canFavorite(_ workout: some Identifiable<UUID>) -> Bool {
         canEditLibraryMetadata(workout)
     }
 
     /// Whether name/notes editing applies (persisted library IDs only, never demos).
-    func canEditLibraryMetadata(_ workout: RunWorkout) -> Bool {
+    func canEditLibraryMetadata(_ workout: some Identifiable<UUID>) -> Bool {
         guard let host else { return false }
         return store != nil
             && host.hasPersistedLibrary
@@ -91,7 +91,7 @@ final class LibraryOrganizationModel: ObservableObject {
     }
 
     /// Whether tags can be assigned (persisted library workouts only, never demos).
-    func canTag(_ workout: RunWorkout) -> Bool {
+    func canTag(_ workout: some Identifiable<UUID>) -> Bool {
         canEditLibraryMetadata(workout)
     }
 
@@ -411,7 +411,7 @@ final class LibraryOrganizationModel: ObservableObject {
                 policy: .default
             )
             host.applyEditedWorkout(updated)
-            workoutLibrary.applyWorkoutUpdate(updated)
+            workoutLibrary.applyWorkoutUpdate(WorkoutSummary(updated))
             host.requestSessionSave(replay: false)
             return true
         } catch {

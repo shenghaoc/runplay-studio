@@ -106,7 +106,7 @@ public enum PersonalRecordsAggregator {
     public static let defaultHistoryLimit = 10
 
     public static func aggregate(
-        workouts: [RunWorkout],
+        workouts: [WorkoutSummary],
         historyLimit: Int = defaultHistoryLimit
     ) -> PersonalRecordsSnapshot {
         // Chronological, deterministic effort order shared by every category.
@@ -142,7 +142,7 @@ public enum PersonalRecordsAggregator {
     /// the Trends row-derivation rule.
     private static func efforts(
         for category: PersonalRecordCategory,
-        in workouts: [RunWorkout]
+        in workouts: [WorkoutSummary]
     ) -> [PersonalRecordEffort] {
         var efforts: [PersonalRecordEffort] = []
         efforts.reserveCapacity(workouts.count)
@@ -160,7 +160,7 @@ public enum PersonalRecordsAggregator {
 
     private static func effort(
         for category: PersonalRecordCategory,
-        workout: RunWorkout,
+        workout: WorkoutSummary,
         date: Date
     ) -> PersonalRecordEffort? {
         if category.isPaceWindow {

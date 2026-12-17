@@ -56,12 +56,12 @@ struct PersonalHeatmapRequestKey: Hashable, Sendable {
         let lastPointID: UUID?
         let startDate: Date?
 
-        init(_ workout: RunWorkout) {
+        init(_ workout: WorkoutSummary) {
             self.id = workout.id
             self.normalizationVersion = workout.normalizationVersion
-            self.pointCount = workout.routePoints.count
-            self.firstPointID = workout.routePoints.first?.id
-            self.lastPointID = workout.routePoints.last?.id
+            self.pointCount = workout.pointCount
+            self.firstPointID = workout.firstPointID
+            self.lastPointID = workout.lastPointID
             self.startDate = workout.metadata.startDate
         }
     }
@@ -77,7 +77,7 @@ struct PersonalHeatmapRequestKey: Hashable, Sendable {
     let now: Date
 
     init(
-        workouts: [RunWorkout],
+        workouts: [WorkoutSummary],
         datePreset: PersonalHeatmapDatePreset,
         customStart: Date?,
         customEnd: Date?,
@@ -98,7 +98,7 @@ struct PersonalHeatmapRequestKey: Hashable, Sendable {
 /// Protocol for injectable heatmap building (production + tests).
 protocol PersonalHeatmapBuilding: Sendable {
     func build(
-        workouts: [RunWorkout],
+        routes: PersonalHeatmapRoutes,
         configuration: PersonalHeatmapConfiguration,
         isCancelled: @Sendable () -> Bool
     ) throws -> PersonalHeatmapSnapshot
@@ -153,6 +153,7 @@ final class PersonalHeatmapViewModel: ObservableObject {
     /// Fit-request counter for the map canvas.
     @Published var fitRequest: Int = 0
 
+    private let workoutDetails: WorkoutDetailLoader
     private let builder: any PersonalHeatmapBuilding
     private let calendar: Calendar
     private let announcementPolicy: AccessibilityAnnouncementPolicy
@@ -177,11 +178,13 @@ final class PersonalHeatmapViewModel: ObservableObject {
     var customEndRange: PartialRangeFrom<Date> { customStartDate... }
 
     init(
+        workoutDetails: WorkoutDetailLoader,
         builder: any PersonalHeatmapBuilding = PersonalHeatmapBuilder(),
         calendar: Calendar = .current,
         now: Date = Date(),
         announcementPolicy: AccessibilityAnnouncementPolicy
     ) {
+        self.workoutDetails = workoutDetails
         self.builder = builder
         self.calendar = calendar
         self.announcementPolicy = announcementPolicy
@@ -270,7 +273,7 @@ final class PersonalHeatmapViewModel: ObservableObject {
     /// `force` rebuilds even when the key is unchanged, for callers that have
     /// invalidated something the key cannot see — `retry` after dropping the
     /// cache entry.
-    func refresh(workouts: [RunWorkout], force: Bool = false) {
+    func refresh(workouts: [WorkoutSummary], force: Bool = false) {
         let now = nowProvider()
         let inputWorkouts = routeFiltered(workouts)
         // Ordered the same way `makeConfiguration` orders them, so a range and
@@ -320,21 +323,30 @@ final class PersonalHeatmapViewModel: ObservableObject {
 
         let configuration = makeConfiguration(now: now)
         let builder = self.builder
-        let library = inputWorkouts
+        let workoutDetails = self.workoutDetails
+        // The summaries decide which files are read: a run outside the date
+        // range, or one without a route, cannot fail the build.
+        let selection = PersonalHeatmapRoutes(workouts: inputWorkouts, dateFilter: configuration.dateFilter)
 
         computeTask = Task { [weak self] in
-            let result: Result<PersonalHeatmapSnapshot, Error> = await Task.detached(priority: .userInitiated) {
-                do {
-                    let snapshot = try builder.build(
-                        workouts: library,
+            let result: Result<PersonalHeatmapSnapshot, Error>
+            do {
+                let library = try await workoutDetails.workouts(ids: selection.workoutIDsToRead)
+                let snapshot = try await Task.detached(priority: .userInitiated) {
+                    var routes = selection
+                    for workout in library {
+                        try routes.append(workout) { flag.isCancelled || Task.isCancelled }
+                    }
+                    return try builder.build(
+                        routes: routes,
                         configuration: configuration,
                         isCancelled: { flag.isCancelled || Task.isCancelled }
                     )
-                    return .success(snapshot)
-                } catch {
-                    return .failure(error)
-                }
-            }.value
+                }.value
+                result = .success(snapshot)
+            } catch {
+                result = .failure(error)
+            }
 
             guard let self else { return }
             // Ignore superseded or cancelled requests — do not publish stale work.
@@ -345,7 +357,7 @@ final class PersonalHeatmapViewModel: ObservableObject {
     }
 
     /// The workouts the route filter keeps.
-    private func routeFiltered(_ workouts: [RunWorkout]) -> [RunWorkout] {
+    private func routeFiltered(_ workouts: [WorkoutSummary]) -> [WorkoutSummary] {
         switch routeFilter {
         case .anyRoute:
             return workouts
@@ -383,7 +395,7 @@ final class PersonalHeatmapViewModel: ObservableObject {
         }
     }
 
-    func retry(workouts: [RunWorkout]) {
+    func retry(workouts: [WorkoutSummary]) {
         if let key = lastKey {
             cache.removeValue(forKey: key)
         }
@@ -394,7 +406,7 @@ final class PersonalHeatmapViewModel: ObservableObject {
         fitRequest += 1
     }
 
-    func resetFilters(workouts: [RunWorkout]) {
+    func resetFilters(workouts: [WorkoutSummary]) {
         datePreset = .allTime
         resolution = .standard
         minimumWorkoutCount = 1

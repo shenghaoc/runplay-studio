@@ -713,7 +713,7 @@ final class AppleHealthImportServiceTests: XCTestCase {
             second.candidates,
             from: second,
             archiveAt: zip,
-            existingWorkouts: try libraryWorkouts(store),
+            existingWorkouts: try libraryWorkouts(store).summaries,
             storeActor: storeActor
         )
 
@@ -747,7 +747,7 @@ final class AppleHealthImportServiceTests: XCTestCase {
             result.candidates,
             from: result,
             archiveAt: zip,
-            existingWorkouts: [Self.libraryRun(startSeconds: Self.runStart + 300, endSeconds: Self.runEnd + 300)],
+            existingWorkouts: [Self.libraryRun(startSeconds: Self.runStart + 300, endSeconds: Self.runEnd + 300)].summaries,
             storeActor: storeActor
         )
 

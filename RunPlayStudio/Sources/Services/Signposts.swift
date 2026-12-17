@@ -20,7 +20,8 @@ enum Signposts {
     /// Chart data rebuilds (`refreshChartData` intervals).
     static let charts = OSSignposter(subsystem: subsystem, category: "charts")
 
-    /// Library loads from the store actor (`loadLibrary` intervals) and batch
+    /// Library loads from the store actor (`loadLibrary` intervals), single runs
+    /// read from it (`openWorkout` intervals), and batch
     /// imports into it (`batchImport` intervals).
     static let library = OSSignposter(subsystem: subsystem, category: "library")
 

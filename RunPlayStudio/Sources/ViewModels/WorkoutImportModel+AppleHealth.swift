@@ -23,7 +23,7 @@ extension WorkoutImportModel {
     /// While the app shows bundled demos in place of an empty library, those
     /// demos are in `workouts` but not in the library, so they must neither flag
     /// a Health run as already imported nor make its import skip it.
-    private var storedWorkouts: [RunWorkout] {
+    private var storedWorkouts: [WorkoutSummary] {
         guard let host else { return [] }
         let libraryWorkoutIDs = host.libraryWorkoutIDs
         return host.workouts.filter { libraryWorkoutIDs.contains($0.id) }
@@ -258,11 +258,11 @@ extension WorkoutImportModel {
     func viewMostRecentAppleHealthImportedRun() {
         guard let report = appleHealthSession?.report,
               let id = report.selectedWorkoutID,
-              let workout = host?.workout(id: id) else {
+              host?.workout(id: id) != nil else {
             dismissAppleHealthSession()
             return
         }
         dismissAppleHealthSession()
-        host?.selectWorkout(workout, persistSelection: true)
+        host?.openWorkout(id: id, persistSelection: true, then: nil)
     }
 }

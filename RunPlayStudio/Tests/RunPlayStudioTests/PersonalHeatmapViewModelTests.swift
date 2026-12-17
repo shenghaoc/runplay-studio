@@ -48,7 +48,7 @@ private final class ControllableHeatmapBuilder: PersonalHeatmapBuilding, @unchec
     }
 
     func build(
-        workouts: [RunWorkout],
+        routes: PersonalHeatmapRoutes,
         configuration: PersonalHeatmapConfiguration,
         isCancelled: @Sendable () -> Bool
     ) throws -> PersonalHeatmapSnapshot {
@@ -91,9 +91,9 @@ private final class ControllableHeatmapBuilder: PersonalHeatmapBuilding, @unchec
 
         if let snapshot { return snapshot }
 
-        // Default: empty or simple snapshot based on workouts with points.
-        let withRoute = workouts.filter { !$0.routePoints.isEmpty }
-        if withRoute.isEmpty {
+        // Default: empty or simple snapshot based on the workouts with points.
+        let withRoute = routes.appendedCount
+        if withRoute == 0 {
             return .empty(configuration: configuration)
         }
         let cellID = PersonalHeatmapCellID(x: 0, y: 0)
@@ -105,20 +105,20 @@ private final class ControllableHeatmapBuilder: PersonalHeatmapBuilding, @unchec
             cells: [
                 PersonalHeatmapCell(
                     id: cellID,
-                    workoutCount: withRoute.count,
+                    workoutCount: withRoute,
                     normalizedIntensity: 1,
                     bounds: bounds
                 )
             ],
             statistics: PersonalHeatmapStatistics(
-                includedWorkoutCount: withRoute.count,
-                totalDistanceMeters: withRoute.reduce(0) { $0 + $1.summary.totalDistanceMeters },
-                maximumOverlap: withRoute.count,
+                includedWorkoutCount: withRoute,
+                totalDistanceMeters: 0,
+                maximumOverlap: withRoute,
                 requestedCellSizeMeters: configuration.cellSizeMeters,
                 effectiveCellSizeMeters: configuration.cellSizeMeters,
                 resolutionWasAdjusted: false,
                 excludedUndatedWorkoutCount: 0,
-                excludedNoRouteWorkoutCount: workouts.count - withRoute.count
+                excludedNoRouteWorkoutCount: routes.candidateCount - withRoute
             ),
             diagnostics: .empty,
             configuration: configuration,
@@ -142,6 +142,13 @@ private final class ControllableHeatmapBuilder: PersonalHeatmapBuilding, @unchec
 final class PersonalHeatmapViewModelTests: XCTestCase {
 
     private let fixedNow = Date(timeIntervalSince1970: 1_700_000_000)
+    private let details = WorkoutDetailLoader(store: nil)
+
+    /// Summaries of workouts whose routes the view model can load.
+    private func kept(_ workouts: [RunWorkout]) -> [WorkoutSummary] {
+        details.keepUnsaved(workouts)
+        return workouts.summaries
+    }
 
     private func makeWorkout(name: String, hasRoute: Bool = true, startDate: Date? = nil) -> RunWorkout {
         let startDate = startDate ?? fixedNow
@@ -204,11 +211,11 @@ final class PersonalHeatmapViewModelTests: XCTestCase {
 
     func testSuccessfulResult() async {
         let builder = ControllableHeatmapBuilder()
-        let vm = PersonalHeatmapViewModel(builder: builder, now: fixedNow, announcementPolicy: .silent())
+        let vm = PersonalHeatmapViewModel(workoutDetails: details, builder: builder, now: fixedNow, announcementPolicy: .silent())
         vm.nowProvider = { self.fixedNow }
 
         let workouts = [makeWorkout(name: "A"), makeWorkout(name: "B")]
-        vm.refresh(workouts: workouts)
+        vm.refresh(workouts: kept(workouts))
 
         await waitUntil { vm.loadState == .ready && vm.snapshot != nil }
         XCTAssertEqual(vm.snapshot?.statistics.includedWorkoutCount, 2)
@@ -219,18 +226,18 @@ final class PersonalHeatmapViewModelTests: XCTestCase {
     func testStaleRequestDoesNotOverwriteNewerResult() async {
         let builder = ControllableHeatmapBuilder()
         builder.setShouldWait(true)
-        let vm = PersonalHeatmapViewModel(builder: builder, now: fixedNow, announcementPolicy: .silent())
+        let vm = PersonalHeatmapViewModel(workoutDetails: details, builder: builder, now: fixedNow, announcementPolicy: .silent())
         vm.nowProvider = { self.fixedNow }
 
         let first = [makeWorkout(name: "A")]
-        vm.refresh(workouts: first)
+        vm.refresh(workouts: kept(first))
         // The first build is in flight and held by the builder.
         await waitUntil { builder.buildCount == 1 && vm.isComputing }
 
         // A newer request for a different key supersedes it.
         vm.minimumWorkoutCount = 2
         let second = [makeWorkout(name: "A"), makeWorkout(name: "B")]
-        vm.refresh(workouts: second)
+        vm.refresh(workouts: kept(second))
         builder.setShouldWait(false)
 
         await waitUntil { !vm.isComputing && vm.snapshot != nil }
@@ -245,17 +252,17 @@ final class PersonalHeatmapViewModelTests: XCTestCase {
 
     func testAbsoluteDatePresetsIgnoreWallClockForCacheKeys() async {
         let builder = ControllableHeatmapBuilder()
-        let vm = PersonalHeatmapViewModel(builder: builder, now: fixedNow, announcementPolicy: .silent())
+        let vm = PersonalHeatmapViewModel(workoutDetails: details, builder: builder, now: fixedNow, announcementPolicy: .silent())
         var currentNow = fixedNow
         vm.nowProvider = { currentNow }
         let workouts = [makeWorkout(name: "A")]
 
-        vm.refresh(workouts: workouts)
+        vm.refresh(workouts: kept(workouts))
         await waitUntil { vm.loadState == .ready }
         let allTimeBuildCount = builder.buildCount
 
         currentNow = currentNow.addingTimeInterval(3_600)
-        vm.refresh(workouts: workouts)
+        vm.refresh(workouts: kept(workouts))
         XCTAssertEqual(builder.buildCount, allTimeBuildCount)
         // A changed key would start loading at once; the build itself is async.
         XCTAssertFalse(vm.isComputing)
@@ -264,12 +271,12 @@ final class PersonalHeatmapViewModelTests: XCTestCase {
         vm.datePreset = .custom
         vm.customStartDate = fixedNow.addingTimeInterval(-86_400)
         vm.customEndDate = fixedNow
-        vm.refresh(workouts: workouts)
+        vm.refresh(workouts: kept(workouts))
         await waitUntil { builder.buildCount == allTimeBuildCount + 1 && !vm.isComputing }
         let customBuildCount = builder.buildCount
 
         currentNow = currentNow.addingTimeInterval(3_600)
-        vm.refresh(workouts: workouts)
+        vm.refresh(workouts: kept(workouts))
         XCTAssertEqual(builder.buildCount, customBuildCount)
         XCTAssertFalse(vm.isComputing)
         XCTAssertEqual(vm.loadState, .ready)
@@ -277,12 +284,12 @@ final class PersonalHeatmapViewModelTests: XCTestCase {
 
     func testCacheHitCancelsSupersededBuild() async {
         let builder = ControllableHeatmapBuilder()
-        let vm = PersonalHeatmapViewModel(builder: builder, now: fixedNow, announcementPolicy: .silent())
+        let vm = PersonalHeatmapViewModel(workoutDetails: details, builder: builder, now: fixedNow, announcementPolicy: .silent())
         vm.nowProvider = { self.fixedNow }
         let workouts = [makeWorkout(name: "A")]
 
         // Populate the All Time cache first.
-        vm.refresh(workouts: workouts)
+        vm.refresh(workouts: kept(workouts))
         await waitUntil { vm.loadState == .ready }
         let cachedBuildCount = builder.buildCount
 
@@ -290,11 +297,11 @@ final class PersonalHeatmapViewModelTests: XCTestCase {
         // cached result before the first build can complete.
         builder.setShouldWait(true)
         vm.datePreset = .last30Days
-        vm.refresh(workouts: workouts)
+        vm.refresh(workouts: kept(workouts))
         await waitUntil { builder.buildCount == cachedBuildCount + 1 && vm.isComputing }
 
         vm.datePreset = .allTime
-        vm.refresh(workouts: workouts)
+        vm.refresh(workouts: kept(workouts))
 
         await waitUntil { builder.cancellationCount == 1 }
         XCTAssertEqual(vm.loadState, .ready)
@@ -304,16 +311,16 @@ final class PersonalHeatmapViewModelTests: XCTestCase {
 
     func testLibraryChangeInvalidatesCache() async {
         let builder = ControllableHeatmapBuilder()
-        let vm = PersonalHeatmapViewModel(builder: builder, now: fixedNow, announcementPolicy: .silent())
+        let vm = PersonalHeatmapViewModel(workoutDetails: details, builder: builder, now: fixedNow, announcementPolicy: .silent())
         vm.nowProvider = { self.fixedNow }
 
         let a = makeWorkout(name: "A")
-        vm.refresh(workouts: [a])
+        vm.refresh(workouts: kept([a]))
         await waitUntil { vm.loadState == .ready }
         let countAfterFirst = builder.buildCount
 
         let b = makeWorkout(name: "B")
-        vm.refresh(workouts: [a, b])
+        vm.refresh(workouts: kept([a, b]))
         await waitUntil { builder.buildCount > countAfterFirst }
         XCTAssertEqual(vm.snapshot?.statistics.includedWorkoutCount, 2)
     }
@@ -321,10 +328,10 @@ final class PersonalHeatmapViewModelTests: XCTestCase {
     func testCancelStopsLoadingWithoutPublishingFailure() async {
         let builder = ControllableHeatmapBuilder()
         builder.setShouldWait(true)
-        let vm = PersonalHeatmapViewModel(builder: builder, now: fixedNow, announcementPolicy: .silent())
+        let vm = PersonalHeatmapViewModel(workoutDetails: details, builder: builder, now: fixedNow, announcementPolicy: .silent())
         vm.nowProvider = { self.fixedNow }
 
-        vm.refresh(workouts: [makeWorkout(name: "A")])
+        vm.refresh(workouts: kept([makeWorkout(name: "A")]))
         await waitUntil { vm.isComputing }
         vm.cancel()
         XCTAssertFalse(vm.isComputing)
@@ -338,18 +345,18 @@ final class PersonalHeatmapViewModelTests: XCTestCase {
 
     func testRepeatedRefreshForSettledKeyDoesNotRebuild() async {
         let builder = ControllableHeatmapBuilder()
-        let vm = PersonalHeatmapViewModel(builder: builder, now: fixedNow, announcementPolicy: .silent())
+        let vm = PersonalHeatmapViewModel(workoutDetails: details, builder: builder, now: fixedNow, announcementPolicy: .silent())
         vm.nowProvider = { self.fixedNow }
         let workouts = [makeWorkout(name: "A")]
 
-        vm.refresh(workouts: workouts)
+        vm.refresh(workouts: kept(workouts))
         await waitUntil { vm.loadState == .ready }
         XCTAssertEqual(builder.buildCount, 1)
 
         // The workspace view refreshes from `onChange` as well as from the
         // control that made the change; neither should restart settled work.
-        vm.refresh(workouts: workouts)
-        vm.refresh(workouts: workouts)
+        vm.refresh(workouts: kept(workouts))
+        vm.refresh(workouts: kept(workouts))
         XCTAssertEqual(builder.buildCount, 1)
         XCTAssertEqual(vm.loadState, .ready)
     }
@@ -357,22 +364,22 @@ final class PersonalHeatmapViewModelTests: XCTestCase {
     func testRepeatedRefreshForEmptyResultAnnouncesOnce() async {
         let builder = ControllableHeatmapBuilder()
         let recorder = RecordingAccessibilityAnnouncer()
-        let vm = PersonalHeatmapViewModel(
+        let vm = PersonalHeatmapViewModel(workoutDetails: details,
             builder: builder,
             now: fixedNow,
             announcementPolicy: AccessibilityAnnouncementPolicy(announcer: recorder)
         )
         vm.nowProvider = { self.fixedNow }
 
-        vm.refresh(workouts: [])
+        vm.refresh(workouts: kept([]))
         await waitUntil { vm.loadState == .empty(.noGPSWorkouts) }
         XCTAssertEqual(builder.buildCount, 1)
 
         // Each duplicate used to take the cache-hit path and re-announce
         // "0 runs", because only `.ready` counted as settled.
-        vm.refresh(workouts: [])
-        vm.refresh(workouts: [])
-        vm.refresh(workouts: [])
+        vm.refresh(workouts: kept([]))
+        vm.refresh(workouts: kept([]))
+        vm.refresh(workouts: kept([]))
 
         XCTAssertEqual(builder.buildCount, 1)
         XCTAssertEqual(vm.loadState, .empty(.noGPSWorkouts))
@@ -381,31 +388,31 @@ final class PersonalHeatmapViewModelTests: XCTestCase {
 
     func testRefreshAfterFailedRetryRebuilds() async {
         let builder = ControllableHeatmapBuilder()
-        let vm = PersonalHeatmapViewModel(builder: builder, now: fixedNow, announcementPolicy: .silent())
+        let vm = PersonalHeatmapViewModel(workoutDetails: details, builder: builder, now: fixedNow, announcementPolicy: .silent())
         vm.nowProvider = { self.fixedNow }
         let workouts = [makeWorkout(name: "A")]
 
-        vm.refresh(workouts: workouts)
+        vm.refresh(workouts: kept(workouts))
         await waitUntil { vm.loadState == .ready }
 
         // The failed retry leaves the old snapshot and fit in place for the
         // same key; that must not make the failure look settled.
         builder.setError(PersonalHeatmapError.invalidConfiguration)
-        vm.retry(workouts: workouts)
+        vm.retry(workouts: kept(workouts))
         await waitUntil {
             if case .failed = vm.loadState { return true }
             return false
         }
 
         builder.setError(nil)
-        vm.refresh(workouts: workouts)
+        vm.refresh(workouts: kept(workouts))
         await waitUntil { builder.buildCount == 3 }
         await waitUntil { vm.loadState == .ready }
     }
 
     func testBulkFilterChangeBuildsOnce() async {
         let builder = ControllableHeatmapBuilder()
-        let vm = PersonalHeatmapViewModel(builder: builder, now: fixedNow, announcementPolicy: .silent())
+        let vm = PersonalHeatmapViewModel(workoutDetails: details, builder: builder, now: fixedNow, announcementPolicy: .silent())
         vm.nowProvider = { self.fixedNow }
         let workouts = [makeWorkout(name: "A")]
         vm.datePreset = .last30Days
@@ -414,13 +421,13 @@ final class PersonalHeatmapViewModelTests: XCTestCase {
 
         // `resetFilters` refreshes, and the view then delivers one `onChange`
         // per mutated filter — four requests for one user action.
-        vm.resetFilters(workouts: workouts)
+        vm.resetFilters(workouts: kept(workouts))
         XCTAssertEqual(vm.datePreset, .allTime)
         XCTAssertEqual(vm.resolution, .standard)
         XCTAssertEqual(vm.minimumWorkoutCount, 1)
-        vm.refresh(workouts: workouts)
-        vm.refresh(workouts: workouts)
-        vm.refresh(workouts: workouts)
+        vm.refresh(workouts: kept(workouts))
+        vm.refresh(workouts: kept(workouts))
+        vm.refresh(workouts: kept(workouts))
 
         await waitUntil { vm.loadState == .ready }
         XCTAssertEqual(builder.buildCount, 1)
@@ -429,25 +436,25 @@ final class PersonalHeatmapViewModelTests: XCTestCase {
 
     func testReentryAfterCancelRefits() async {
         let builder = ControllableHeatmapBuilder()
-        let vm = PersonalHeatmapViewModel(builder: builder, now: fixedNow, announcementPolicy: .silent())
+        let vm = PersonalHeatmapViewModel(workoutDetails: details, builder: builder, now: fixedNow, announcementPolicy: .silent())
         vm.nowProvider = { self.fixedNow }
         let workouts = [makeWorkout(name: "A")]
 
-        vm.refresh(workouts: workouts)
+        vm.refresh(workouts: kept(workouts))
         await waitUntil { vm.loadState == .ready }
         let fitsAfterFirst = vm.fitRequest
 
         // Leaving and re-entering recreates the map surface, so the unchanged
         // key must still re-fit rather than be coalesced away.
         vm.cancel()
-        vm.refresh(workouts: workouts)
+        vm.refresh(workouts: kept(workouts))
         await waitUntil { vm.fitRequest > fitsAfterFirst }
     }
 
     // MARK: - Custom range
 
     func testCustomRangePickerBoundsPreventInversion() {
-        let vm = PersonalHeatmapViewModel(builder: ControllableHeatmapBuilder(), now: fixedNow, announcementPolicy: .silent())
+        let vm = PersonalHeatmapViewModel(workoutDetails: details, builder: ControllableHeatmapBuilder(), now: fixedNow, announcementPolicy: .silent())
         vm.customStartDate = fixedNow.addingTimeInterval(-86_400 * 10)
         vm.customEndDate = fixedNow
 
@@ -457,7 +464,7 @@ final class PersonalHeatmapViewModelTests: XCTestCase {
 
     func testInvertedCustomRangeSharesKeyWithOrderedRange() async {
         let builder = ControllableHeatmapBuilder()
-        let vm = PersonalHeatmapViewModel(builder: builder, now: fixedNow, announcementPolicy: .silent())
+        let vm = PersonalHeatmapViewModel(workoutDetails: details, builder: builder, now: fixedNow, announcementPolicy: .silent())
         vm.nowProvider = { self.fixedNow }
         let workouts = [makeWorkout(name: "A")]
         let early = fixedNow.addingTimeInterval(-86_400 * 10)
@@ -465,7 +472,7 @@ final class PersonalHeatmapViewModelTests: XCTestCase {
         vm.datePreset = .custom
         vm.customStartDate = fixedNow
         vm.customEndDate = early
-        vm.refresh(workouts: workouts)
+        vm.refresh(workouts: kept(workouts))
         await waitUntil { vm.loadState == .ready }
         XCTAssertEqual(builder.buildCount, 1)
 
@@ -473,7 +480,7 @@ final class PersonalHeatmapViewModelTests: XCTestCase {
         // filter and must not build a second time.
         vm.customStartDate = early
         vm.customEndDate = fixedNow
-        vm.refresh(workouts: workouts)
+        vm.refresh(workouts: kept(workouts))
         XCTAssertEqual(builder.buildCount, 1)
         // A different key would start loading at once; the build itself is
         // async, so the count alone cannot show it.
@@ -541,12 +548,12 @@ final class PersonalHeatmapViewModelTests: XCTestCase {
         calendar: Calendar,
         workouts: [RunWorkout]
     ) async throws -> PersonalHeatmapSnapshot {
-        let vm = PersonalHeatmapViewModel(calendar: calendar, now: fixedNow, announcementPolicy: .silent())
+        let vm = PersonalHeatmapViewModel(workoutDetails: details, calendar: calendar, now: fixedNow, announcementPolicy: .silent())
         vm.nowProvider = { self.fixedNow }
         vm.datePreset = .custom
         vm.customStartDate = day
         vm.customEndDate = day
-        vm.refresh(workouts: workouts)
+        vm.refresh(workouts: kept(workouts))
         await waitUntil { !vm.isComputing && vm.snapshot != nil }
         return try XCTUnwrap(vm.snapshot)
     }
@@ -558,12 +565,12 @@ final class PersonalHeatmapViewModelTests: XCTestCase {
         let withoutRoute = makeWorkout(name: "A", hasRoute: false)
 
         XCTAssertEqual(
-            PersonalHeatmapRequestKey.WorkoutRevision(withRoute),
-            PersonalHeatmapRequestKey.WorkoutRevision(withRoute)
+            PersonalHeatmapRequestKey.WorkoutRevision(WorkoutSummary(withRoute)),
+            PersonalHeatmapRequestKey.WorkoutRevision(WorkoutSummary(withRoute))
         )
         XCTAssertNotEqual(
-            PersonalHeatmapRequestKey.WorkoutRevision(withRoute),
-            PersonalHeatmapRequestKey.WorkoutRevision(withoutRoute)
+            PersonalHeatmapRequestKey.WorkoutRevision(WorkoutSummary(withRoute)),
+            PersonalHeatmapRequestKey.WorkoutRevision(WorkoutSummary(withoutRoute))
         )
     }
 

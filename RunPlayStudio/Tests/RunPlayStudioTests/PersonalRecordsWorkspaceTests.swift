@@ -79,7 +79,7 @@ final class PersonalRecordsWorkspaceTests: XCTestCase {
     func testEnteringRecordsSetsWorkspaceModeAndKeepsSelection() {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let workout = makeWorkout(name: "A", daysAgo: 3)
-        appState.workouts = [workout]
+        appState.showLibrary([workout])
         appState.selectWorkout(workout)
 
         appState.navigation.showPersonalRecords()
@@ -92,7 +92,7 @@ final class PersonalRecordsWorkspaceTests: XCTestCase {
     func testShowRecordsPreselectsActiveSmartCollectionScope() {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let workout = makeWorkout(name: "A", daysAgo: 3)
-        appState.workouts = [workout]
+        appState.showLibrary([workout])
         let collection = WorkoutSmartCollection(name: "Races", query: WorkoutLibrarySavedQuery())
         appState.libraryOrganization.smartCollections = [collection]
         appState.navigation.showSmartCollection(id: collection.id)
@@ -118,12 +118,12 @@ final class PersonalRecordsWorkspaceTests: XCTestCase {
         let workout = makeWorkout(
             name: "Holder", daysAgo: 1, distanceMeters: 10_000, pace5k: 280, windowStartMeters: 2_000
         )
-        appState.workouts = [workout]
+        appState.showLibrary([workout])
         appState.navigation.showPersonalRecords()
         _ = await waitForReady(appState.personalRecords)
 
         let effort = PersonalRecordsAggregator
-            .aggregate(workouts: [workout])
+            .aggregate(workouts: [workout].summaries)
             .currentHolders[.fastest5km]
         XCTAssertNotNil(effort)
         guard let effort else { return }
@@ -142,7 +142,7 @@ final class PersonalRecordsWorkspaceTests: XCTestCase {
 
         // Selecting a different workout clears the highlight.
         let other = makeWorkout(name: "Other", daysAgo: 10)
-        appState.workouts.append(other)
+        appState.showLibrary([workout, other])
         appState.selectWorkout(other)
         XCTAssertNil(appState.highlightedWorkoutRange)
     }
@@ -150,12 +150,12 @@ final class PersonalRecordsWorkspaceTests: XCTestCase {
     func testOpenWholeRunRecordSelectsWorkoutWithoutRange() async {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let workout = makeWorkout(name: "Longest", daysAgo: 1, distanceMeters: 12_000)
-        appState.workouts = [workout]
+        appState.showLibrary([workout])
         appState.navigation.showPersonalRecords()
         _ = await waitForReady(appState.personalRecords)
 
         guard let effort = PersonalRecordsAggregator
-            .aggregate(workouts: [workout])
+            .aggregate(workouts: [workout].summaries)
             .currentHolders[.longestRun] else {
             return XCTFail("longest-run holder missing")
         }
@@ -174,7 +174,7 @@ final class PersonalRecordsWorkspaceTests: XCTestCase {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let inFilter = makeWorkout(name: "Race", id: UUID(), daysAgo: 2, pace5k: 300)
         let outOfFilter = makeWorkout(name: "Training", id: UUID(), daysAgo: 1, pace5k: 250)
-        appState.workouts = [inFilter, outOfFilter]
+        appState.showLibrary([inFilter, outOfFilter])
         appState.navigation.showWorkoutLibrary()
         appState.workoutLibrary.searchText = "Race"
 
@@ -192,7 +192,7 @@ final class PersonalRecordsWorkspaceTests: XCTestCase {
 
     // MARK: - Session
 
-    func testSessionRoundTripsRecordsDestinationAndScope() {
+    func testSessionRoundTripsRecordsDestinationAndScope() async {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let collection = WorkoutSmartCollection(name: "Races", query: WorkoutLibrarySavedQuery())
         appState.libraryOrganization.smartCollections = [collection]
@@ -208,8 +208,8 @@ final class PersonalRecordsWorkspaceTests: XCTestCase {
         // scope; the workspace reopens Records.
         let restored = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         restored.libraryOrganization.smartCollections = [collection]
-        restored.workouts = [makeWorkout(name: "A", daysAgo: 1, pace5k: 300)]
-        restored.applySessionSnapshot(snapshot)
+        restored.showLibrary([makeWorkout(name: "A", daysAgo: 1, pace5k: 300)])
+        await restored.applySessionSnapshot(snapshot)
         XCTAssertEqual(restored.workspaceMode, .personalRecords)
         XCTAssertEqual(restored.personalRecords.scope, .smartCollection(collection.id))
     }
@@ -239,7 +239,7 @@ final class PersonalRecordsWorkspaceTests: XCTestCase {
 
     func testWorkspaceCommandOpensRecords() {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
-        appState.workouts = [makeWorkout(name: "A", daysAgo: 1)]
+        appState.showLibrary([makeWorkout(name: "A", daysAgo: 1)])
         appState.navigation.handleWorkspaceCommand(.showPersonalRecords)
         XCTAssertEqual(appState.workspaceMode, .personalRecords)
     }
@@ -443,7 +443,7 @@ final class StandingRecordBadgeTests: XCTestCase {
 
         let fasterBadges = PersonalRecordsViewModel.standingBadges(
             forWorkoutID: faster.id,
-            workouts: workouts
+            workouts: workouts.summaries
         )
         XCTAssertTrue(fasterBadges.contains {
             $0.category == .fastest5km && $0.valueText == "4:30"
@@ -451,7 +451,7 @@ final class StandingRecordBadgeTests: XCTestCase {
 
         let firstBadges = PersonalRecordsViewModel.standingBadges(
             forWorkoutID: first.id,
-            workouts: workouts
+            workouts: workouts.summaries
         )
         XCTAssertFalse(firstBadges.contains { $0.category == .fastest5km },
                        "a beaten record shows no chip by design")
@@ -463,7 +463,7 @@ final class StandingRecordBadgeTests: XCTestCase {
         let allWorkouts = workouts + [elsewhere]
         XCTAssertTrue(PersonalRecordsViewModel.standingBadges(
             forWorkoutID: elsewhere.id,
-            workouts: allWorkouts
+            workouts: allWorkouts.summaries
         ).isEmpty)
     }
 }

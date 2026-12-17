@@ -18,7 +18,7 @@ final class RouteGroupMenuDetailTests: XCTestCase {
         var workout = RunWorkout(routePoints: [])
         workout.metadata.startDate = start
         return WorkoutLibraryEntry.make(
-            from: workout,
+            from: WorkoutSummary(workout),
             manifestIndex: 0,
             isFavorite: false,
             routeGroupID: group

@@ -4,11 +4,12 @@ import RunPlayCore
 /// What the training-load model needs from the application state.
 @MainActor
 protocol TrainingLoadHost: AnyObject {
-    var workouts: [RunWorkout] { get }
+    var workouts: [WorkoutSummary] { get }
     var hasPersistedLibrary: Bool { get }
     var isTrendsWorkspaceActive: Bool { get }
     /// Replace one in-memory workout without rebuilding the library index.
-    func replaceInMemoryWorkout(_ workout: RunWorkout)
+    /// `isSaved` is false when the workout is newer than its file.
+    func replaceInMemoryWorkout(_ workout: RunWorkout, isSaved: Bool)
     func refreshTrends()
     func requestSessionSave(replay: Bool)
     func presentError(_ message: String)
@@ -103,7 +104,7 @@ final class TrainingLoadModel: ObservableObject {
         guard let computed = update.computedWorkout else {
             return
         }
-        host.replaceInMemoryWorkout(computed)
+        host.replaceInMemoryWorkout(computed, isSaved: update.isSaved)
         // No library rebuild and no revision bump per workout: entries and
         // search documents derive from metadata and summaries, never from
         // training loads. The single refresh after the pass covers Trends,

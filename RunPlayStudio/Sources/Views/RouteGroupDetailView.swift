@@ -134,12 +134,12 @@ struct RouteGroupDetailView: View {
 
     @ViewBuilder
     private var mapSection: some View {
-        if let representative = viewModel.representativeWorkout(for: groupID) {
+        if let representative = viewModel.representativeWorkout(for: groupID), !viewModel.representativeRoute.isEmpty {
             VStack(alignment: .leading, spacing: AppDesign.Spacing.medium) {
                 Text("Representative Route")
                     .font(AppDesign.Typography.sectionHeadline)
                 MapReferenceView(
-                    routePoints: representative.routePoints,
+                    routePoints: viewModel.representativeRoute,
                     showAnnotations: true,
                     displayMode: $mapDisplayMode
                 )

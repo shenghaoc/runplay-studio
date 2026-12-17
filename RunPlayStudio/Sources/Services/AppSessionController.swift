@@ -22,6 +22,10 @@ final class AppSessionController: ObservableObject {
     private let replayCheckpointInterval: UInt64
     private var structuralSaveTask: Task<Void, Never>?
     private var replayCheckpointTask: Task<Void, Never>?
+    /// True from a restore that could not finish, because a run of the saved
+    /// session could not be read, until the user changes the session. The
+    /// saved session is kept meanwhile: a later launch can still restore it.
+    private(set) var keepsSavedSession = false
 
     init(
         appState: AppState,
@@ -68,7 +72,11 @@ final class AppSessionController: ObservableObject {
             rawSnapshot,
             context: appState.sessionValidationContext()
         )
-        appState.applySessionSnapshot(validation.snapshot)
+        // The library lists runs but none is selected: the selected run could
+        // not be read, and the validation above saw no selection.
+        let selectionWasRead = appState.selectedWorkout != nil || appState.libraryWorkoutIDs.isEmpty
+        let workspaceWasRestored = await appState.applySessionSnapshot(validation.snapshot)
+        keepsSavedSession = persisted != nil && !(selectionWasRead && workspaceWasRestored)
         // Let SwiftUI reconcile the restored selection before accepting any
         // binding callbacks emitted by the initial view tree.
         await Task.yield()
@@ -77,7 +85,8 @@ final class AppSessionController: ObservableObject {
         // Repair a corrupt/obsolete session after the UI has become active.
         // A missing file is also materialized so the next launch has a stable
         // baseline, but this is still debounced and never blocks startup.
-        if persisted == nil || validation.usedFallback {
+        // A restore that could not finish is not a repair.
+        if !keepsSavedSession, persisted == nil || validation.usedFallback {
             requestSave()
         }
     }
@@ -88,7 +97,7 @@ final class AppSessionController: ObservableObject {
     func requestSave(replay: Bool = false) {
         guard phase == .active, appState != nil else { return }
         if replay {
-            guard replayCheckpointTask == nil else { return }
+            guard !keepsSavedSession, replayCheckpointTask == nil else { return }
             replayCheckpointTask = Task { [weak self] in
                 guard let self else { return }
                 do {
@@ -103,6 +112,8 @@ final class AppSessionController: ObservableObject {
             return
         }
 
+        // A structural change is the user's: the session is theirs again.
+        keepsSavedSession = false
         structuralSaveTask?.cancel()
         structuralSaveTask = Task { [weak self] in
             guard let self else { return }
@@ -127,7 +138,7 @@ final class AppSessionController: ObservableObject {
     }
 
     private func persistCurrentSnapshot() async {
-        guard phase == .active, let appState else { return }
+        guard phase == .active, !keepsSavedSession, let appState else { return }
 
         do {
             try await store.save(appState.makeSessionSnapshot())

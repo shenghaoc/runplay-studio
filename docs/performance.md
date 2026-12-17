@@ -24,6 +24,7 @@ bundle identifier), also in a re-signed copy with another bundle identifier.
 | `export` | `render` | interval | per frame: `provider.renderFrame(at:into:)` |
 | `export` | `append` | interval | per frame: `adaptor.append(_:withPresentationTime:)` |
 | `library` | `loadLibrary` | interval | each `WorkoutLibraryStoreActor.loadLibrary()` call from Studio |
+| `library` | `openWorkout` | interval | `AppState.openWorkout(id:)`, from the request until the loaded run is selected |
 | `library` | `batchImport` | interval | each Strava archive, Apple Health or multi-session FIT import from its review sheet, message `<n> items` |
 
 Studio's names are in `RunPlayStudio/Sources/Services/Signposts.swift`;
@@ -189,6 +190,9 @@ when the load ends, before any other scenario.
   workout files concurrently, up to eight at a time and no more than the active
   processor count, so name the Mac's core count with the figure. Upgrading and
   re-saving stay serial, in manifest order.
+- **Open a run:** select runs in the sidebar, one at a time. The figure is the
+  `openWorkout` interval, which holds the file read and the selection. Report
+  the marathon apart from the shorter runs.
 - **Replay:** 10 s of 1× playback from the start of the marathon, on the
   Overview tab and on the Charts tab. Press Play, then leave the app alone until
   the sample ends. Ticks per second is the `tick` count over its time span.

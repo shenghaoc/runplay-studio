@@ -188,12 +188,12 @@ extension WorkoutImportModel {
     func viewMostRecentImportedRun() {
         guard let report = archiveSession?.report,
               let id = report.selectedWorkoutID,
-              let workout = host?.workout(id: id) else {
+              host?.workout(id: id) != nil else {
             dismissArchiveSession()
             return
         }
         dismissArchiveSession()
-        host?.selectWorkout(workout, persistSelection: true)
+        host?.openWorkout(id: id, persistSelection: true, then: nil)
     }
 
     /// Open personal heatmap after archive import.
@@ -396,13 +396,13 @@ extension WorkoutImportModel {
     func viewMostRecentFITImportedRun() {
         guard let report = fitSessionImportSession?.report,
               let id = report.selectedWorkoutID,
-              let workout = host?.workout(id: id)
+              host?.workout(id: id) != nil
         else {
             dismissFITSessionImport()
             return
         }
         dismissFITSessionImport()
-        host?.selectWorkout(workout, persistSelection: true)
+        host?.openWorkout(id: id, persistSelection: true, then: nil)
     }
 
     /// Open All Runs after a FIT session import.

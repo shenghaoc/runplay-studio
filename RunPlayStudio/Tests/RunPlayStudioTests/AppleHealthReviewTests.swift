@@ -747,7 +747,8 @@ final class AppleHealthReviewTests: XCTestCase {
         XCTAssertEqual(summary.headline, "Imported 2 runs")
         XCTAssertFalse(summary.lines.contains(BatchImportReportPresentation.cancelledNotice))
 
-        let stored = try XCTUnwrap(appState.workouts.first { $0.id == report.items[0].importedWorkoutID })
+        let stored = try await appState.workoutDetails.workout(id: XCTUnwrap(report.items[0].importedWorkoutID))
+        XCTAssertTrue(appState.workouts.contains(WorkoutSummary(stored)))
         XCTAssertEqual(stored.source, .healthKit)
         XCTAssertEqual(stored.summary.distanceProvenance, .sourceReported)
         XCTAssertTrue(stored.routePoints.isEmpty)

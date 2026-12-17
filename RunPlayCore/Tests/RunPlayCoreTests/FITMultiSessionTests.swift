@@ -43,7 +43,7 @@ final class FITMultiSessionTests: XCTestCase {
         let url = try write(data, named: name)
         return try await makeService(policy: policy).scanFITFile(
             at: url,
-            existingWorkouts: existing
+            existingWorkouts: existing.summaries
         ) { _ in }
     }
 
@@ -541,7 +541,7 @@ final class FITMultiSessionTests: XCTestCase {
                 candidates: scanResult.candidates
             ),
             from: url,
-            existingWorkouts: [alreadyImported],
+            existingWorkouts: [alreadyImported].summaries,
             storeActor: storeActor
         ) { _ in }
 

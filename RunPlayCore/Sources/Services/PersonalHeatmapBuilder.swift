@@ -117,35 +117,43 @@ public struct PersonalHeatmapBuilder: Sendable {
         configuration: PersonalHeatmapConfiguration,
         isCancelled: @Sendable () -> Bool = { false }
     ) throws -> PersonalHeatmapSnapshot {
-        guard configuration.cellSizeMeters.isFinite,
-              configuration.cellSizeMeters > 0,
-              configuration.minimumWorkoutCount >= 1,
-              configuration.maximumRenderedCellCount >= 1,
-              configuration.maximumIntervalMeters.isFinite,
-              configuration.maximumIntervalMeters > 0 else {
-            throw PersonalHeatmapError.invalidConfiguration
-        }
-
+        try validate(configuration)
         if isCancelled() { throw CancellationError() }
 
-        // Pre-filter date policy once so adaptive retries do not re-evaluate date policy.
-        let dateFiltered = try filterDateEligibleWorkouts(
-            workouts,
-            configuration: configuration,
-            isCancelled: isCancelled
-        )
+        // Appended by position: two workouts with one ID stay two workouts.
+        var routes = PersonalHeatmapRoutes(workouts: workouts, dateFilter: configuration.dateFilter)
+        for index in routes.selectedIndices {
+            try routes.append(workouts[index], isCancelled: isCancelled)
+        }
+        return try build(routes: routes, configuration: configuration, isCancelled: isCancelled)
+    }
+
+    /// Build a heatmap snapshot from the routes that the date filter keeps.
+    ///
+    /// The result equals `build(workouts:configuration:isCancelled:)` for the
+    /// same workouts, when `routes` was created with the configuration's date
+    /// filter and every workout of `routes.workoutIDsToRead` was appended.
+    ///
+    /// - Throws: `CancellationError` when cancelled; never wraps cancellation
+    ///   as a generic failure.
+    public func build(
+        routes: PersonalHeatmapRoutes,
+        configuration: PersonalHeatmapConfiguration,
+        isCancelled: @Sendable () -> Bool = { false }
+    ) throws -> PersonalHeatmapSnapshot {
+        try validate(configuration)
+        if isCancelled() { throw CancellationError() }
 
         let preparedBatch = try RunPlayPersonalHeatmapCoverageBridge.prepare(
-            workoutRoutes: dateFiltered.workouts.map { $0.routePoints },
+            workoutRoutes: routes.routePoints,
             isCancelled: isCancelled
         )
-
         var cellSize = configuration.cellSizeMeters
         var adaptiveRetries = 0
         let maxRetries = 16
         var capacityHint = PersonalHeatmapAggregationCapacityPolicy.initialHint(
             cappedTotalRoutePointCount: PersonalHeatmapAggregationCapacityPolicy.cappedRoutePointCount(
-                in: dateFiltered.workouts
+                routePointCounts: routes.routePoints.lazy.map(\.count)
             ),
             maximumRenderedCellCount: configuration.maximumRenderedCellCount
         )
@@ -154,7 +162,7 @@ public struct PersonalHeatmapBuilder: Sendable {
             if isCancelled() { throw CancellationError() }
 
             let pass = try aggregatePass(
-                workouts: dateFiltered.workouts,
+                distances: routes.distances,
                 preparedBatch: preparedBatch,
                 cellSizeMeters: cellSize,
                 maximumIntervalMeters: configuration.maximumIntervalMeters,
@@ -168,17 +176,16 @@ public struct PersonalHeatmapBuilder: Sendable {
                 return finalizeSnapshot(
                     counts: pass.counts,
                     filteredCounts: filteredCounts,
-                    totalCandidates: workouts.count,
+                    totalCandidates: routes.candidateCount,
                     includedWorkouts: pass.includedWorkoutCount,
                     totalDistanceMeters: pass.totalDistanceMeters,
-                    excludedUndated: dateFiltered.excludedUndated,
-                    // Route-less workouts are held out before the engine pass,
-                    // so they no longer appear in `dateFiltered.workouts`. Add
-                    // them back here to keep the reported exclusion total equal
-                    // to what the pre-`hasRoute` code computed from
-                    // `cellCount == 0` alone.
-                    excludedNoRoute: dateFiltered.excludedNoRoute
-                        + (dateFiltered.workouts.count - pass.includedWorkoutCount),
+                    excludedUndated: routes.excludedUndated,
+                    // Route-less workouts are held out before the engine pass.
+                    // Add the routes that gave no cell, so the reported
+                    // exclusion total equals what the pre-`hasRoute` code
+                    // computed from `cellCount == 0` alone.
+                    excludedNoRoute: routes.excludedNoRoute
+                        + (routes.appendedCount - pass.includedWorkoutCount),
                     requestedCellSize: configuration.cellSizeMeters,
                     effectiveCellSize: cellSize,
                     adaptiveRetries: adaptiveRetries,
@@ -197,82 +204,15 @@ public struct PersonalHeatmapBuilder: Sendable {
         }
     }
 
-    // MARK: - Preparation
-
-    private struct DateFilterResult: Sendable {
-        let workouts: [RunWorkout]
-        let excludedUndated: Int
-        /// Route-less workouts held out before the engine coverage pass.
-        ///
-        /// A workout with no coordinates cannot contribute a cell, so the
-        /// aggregate pass would have skipped it anyway. Filtering here makes
-        /// that an explicit `hasRoute` decision instead of a side effect of
-        /// `cellCount == 0`, and avoids handing empty routes to the engine
-        /// batch at all.
-        let excludedNoRoute: Int
-    }
-
-    private func filterDateEligibleWorkouts(
-        _ workouts: [RunWorkout],
-        configuration: PersonalHeatmapConfiguration,
-        isCancelled: @Sendable () -> Bool
-    ) throws -> DateFilterResult {
-        var eligible: [RunWorkout] = []
-        eligible.reserveCapacity(workouts.count)
-        var excludedUndated = 0
-        var excludedNoRoute = 0
-
-        for (index, workout) in workouts.enumerated() {
-            if index % 32 == 0, isCancelled() {
-                throw CancellationError()
-            }
-
-            // Date policy. Deliberately evaluated before route presence so a
-            // workout that fails both is counted as it always was — undated —
-            // and the two exclusion counters keep their existing meaning.
-            let date = trustworthyDate(for: workout)
-            switch configuration.dateFilter {
-            case .allTime:
-                break
-            case .range(let start, let end):
-                guard let date else {
-                    excludedUndated += 1
-                    continue
-                }
-                if date < start || date > end {
-                    continue
-                }
-            }
-
-            // Route presence. A heatmap is coverage of ground actually run, so
-            // a route-less workout — including an Apple Health export run with
-            // summary and heart rate but no GPX — can never contribute a cell.
-            // Holding it out here makes that an explicit `hasRoute` decision
-            // rather than a side effect of `cellCount == 0` discovered after
-            // the engine coverage pass, and keeps empty routes out of that
-            // pass entirely.
-            guard workout.hasRoute else {
-                excludedNoRoute += 1
-                continue
-            }
-
-            eligible.append(workout)
+    private func validate(_ configuration: PersonalHeatmapConfiguration) throws {
+        guard configuration.cellSizeMeters.isFinite,
+              configuration.cellSizeMeters > 0,
+              configuration.minimumWorkoutCount >= 1,
+              configuration.maximumRenderedCellCount >= 1,
+              configuration.maximumIntervalMeters.isFinite,
+              configuration.maximumIntervalMeters > 0 else {
+            throw PersonalHeatmapError.invalidConfiguration
         }
-
-        return DateFilterResult(
-            workouts: eligible,
-            excludedUndated: excludedUndated,
-            excludedNoRoute: excludedNoRoute
-        )
-    }
-
-    /// Prefer metadata.startDate; fall back to first route-point timestamp.
-    /// Returns nil when neither is trustworthy (missing / distant epoch sentinel).
-    private func trustworthyDate(for workout: RunWorkout) -> Date? {
-        if let start = workout.metadata.startDate {
-            return start
-        }
-        return workout.routePoints.first?.timestamp
     }
 
     // MARK: - Aggregation
@@ -285,7 +225,7 @@ public struct PersonalHeatmapBuilder: Sendable {
     }
 
     private func aggregatePass(
-        workouts: [RunWorkout],
+        distances: [Double],
         preparedBatch: RunPlayPersonalHeatmapPreparedBatch,
         cellSizeMeters: Double,
         maximumIntervalMeters: Double,
@@ -298,7 +238,7 @@ public struct PersonalHeatmapBuilder: Sendable {
         var includedWorkoutCount = 0
         var totalDistanceMeters = 0.0
 
-        for (index, workout) in workouts.enumerated() {
+        for (index, distance) in distances.enumerated() {
             if isCancelled() { throw CancellationError() }
 
             let metadata = try preparedBatch.accumulateCoverage(
@@ -315,7 +255,6 @@ public struct PersonalHeatmapBuilder: Sendable {
             }
 
             includedWorkoutCount += 1
-            let distance = workout.summary.totalDistanceMeters
             totalDistanceMeters += (distance.isFinite && distance >= 0 ? distance : 0)
             invalidIntervals += metadata.invalidIntervalCount
         }
