@@ -435,6 +435,35 @@ final class GPXImporterTests: XCTestCase {
 
     // MARK: - Helpers
 
+    // MARK: - Cancellation
+
+    /// A parse in a cancelled task stops and throws cancellation, so a
+    /// cancelled batch import does not wait for its files. The same file
+    /// parses outside a cancelled task.
+    func testGPXParseInACancelledTaskThrowsCancellation() async throws {
+        let xml = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <gpx version="1.1" creator="RunPlayTest"><trk><trkseg>
+          <trkpt lat="37.0" lon="-122.0"><time>2024-01-01T08:00:00Z</time></trkpt>
+          <trkpt lat="37.001" lon="-122.0"><time>2024-01-01T08:00:30Z</time></trkpt>
+          <trkpt lat="37.002" lon="-122.0"><time>2024-01-01T08:01:00Z</time></trkpt>
+        </trkseg></trk></gpx>
+        """
+        let input = WorkoutImportInput(data: Data(xml.utf8), fileExtension: "gpx", suggestedName: "Run")
+        XCTAssertEqual(try GPXImporter().importWorkout(from: input).routePoints.count, 3)
+
+        let task = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try GPXImporter().importWorkout(from: input)
+        }
+        do {
+            _ = try await task.value
+            XCTFail("a cancelled parse must not return a workout")
+        } catch {
+            XCTAssertTrue(error is CancellationError, "\(error)")
+        }
+    }
+
     private func fixtureURL(_ name: String) throws -> URL {
         let fixtureURL = URL(filePath: #filePath)
             .deletingLastPathComponent()  // RunPlayCoreTests

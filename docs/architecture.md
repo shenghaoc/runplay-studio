@@ -1662,6 +1662,11 @@ Direct HealthKit access is not planned. See the
   `WorkoutImportModel` orchestration. Archive parsing never runs on `@MainActor`.
 - Persistence uses a private `.staging/<batch-id>/` directory, then a single
   atomic manifest commit. The personal heatmap refreshes once after commit.
+- `StravaArchiveService` reads and deduplicates the selected candidates in
+  order on the actor, parses up to
+  `WorkoutArchiveSecurityPolicy.parsingConcurrency` of them at a time outside
+  it (`parseWindow`; two by default, one makes the import serial), and records and stages them in selection order, so the
+  report, the progress and the library are those of a serial import.
 
 
 ## Multi-session FIT import

@@ -21,6 +21,13 @@ struct WatchFolderExecutionResult: Sendable {
     }
 
     static let awaitingReview = WatchFolderExecutionResult(outcome: .awaitingReview, failureDetail: "")
+
+    /// True when the import's task was cancelled before the file was
+    /// imported. That is no outcome of the file: the coordinator records and
+    /// ledgers nothing, so a later pass takes the file again.
+    var wasCancelled = false
+
+    static let cancelled = WatchFolderExecutionResult(outcome: .failed, failureDetail: "", wasCancelled: true)
 }
 
 /// Orchestrates watch-folder scanning, settling, dedupe, and import hand-off.
@@ -1009,6 +1016,8 @@ final class WatchFolderCoordinator: ObservableObject {
               !isEffectivelyPaused(configuration), let importExecutor
         else { return nil }
         let execution = await importExecutor(file.url, configuration)
+        // A cancelled import is not a failed file: no row, no ledger entry.
+        guard !execution.wasCancelled else { return nil }
 
         switch execution.outcome {
         case .awaitingReview:

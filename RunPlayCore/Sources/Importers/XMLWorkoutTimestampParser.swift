@@ -39,3 +39,9 @@ enum XMLWorkoutTimestampParser {
         return standardFormatter.date(from: string)
     }
 }
+
+/// How often a GPX or TCX parse looks for cancellation of its task.
+enum XMLWorkoutParseCancellation {
+    /// Trackpoints between two checks. The first trackpoint is checked.
+    static let trackpointStride = 1_024
+}

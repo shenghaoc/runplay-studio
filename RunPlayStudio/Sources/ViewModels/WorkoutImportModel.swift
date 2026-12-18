@@ -252,6 +252,8 @@ extension WorkoutImportModel {
     /// - Duplicate workout identity: skipped, matching the manual path's
     ///   behaviour through `addWorkout`'s replace-by-id semantics — but the
     ///   watch path records a skip instead of silently replacing.
+    /// - A cancelled task: `.cancelled`, which the coordinator neither records
+    ///   nor ledgers, so the file is taken again by a later pass.
     /// - Any failure: a structured failed record and no alert. Speech is owned
     ///   by the coordinator, which announces one aggregate result per scan
     ///   pass — this extension deliberately never announces per file.
@@ -306,7 +308,7 @@ extension WorkoutImportModel {
                 recordedAltitudeSensor: workout.recordedAltitudeSensor
             ))
         } catch is CancellationError {
-            return .failed(studioLocalized("Import was cancelled."))
+            return .cancelled
         } catch {
             let importError = error as? WorkoutImportError ?? .parsingError(error.localizedDescription)
             return .failed(Self.watchFolderFailureMessage(for: importError, filename: filename))

@@ -479,6 +479,9 @@ private class TCXXMLParser: NSObject, XMLParserDelegate {
     // once the activity is chosen.
     private var activityTrackpointCount = 0
     private var limitError: WorkoutResourceLimitError?
+    /// The task that parses was cancelled; the parse was aborted.
+    private var wasCancelled = false
+    private var startedTrackpointCount = 0
     private let maxRoutePointCount: Int
 
     /// UTC offset of the first timestamp text/attribute that carries one,
@@ -518,6 +521,9 @@ private class TCXXMLParser: NSObject, XMLParserDelegate {
         parser.shouldResolveExternalEntities = false
 
         let parsed = parser.parse()
+        if wasCancelled {
+            throw CancellationError()
+        }
         if let limitError {
             throw limitError
         }
@@ -567,6 +573,14 @@ private class TCXXMLParser: NSObject, XMLParserDelegate {
             inTrack = true
             currentTrackPoints = []
         case "Trackpoint":
+            // A cancelled import stops here and not at the end of the file.
+            // Outside a task nothing is ever cancelled.
+            if startedTrackpointCount.isMultiple(of: XMLWorkoutParseCancellation.trackpointStride), Task.isCancelled {
+                wasCancelled = true
+                parser.abortParsing()
+                return
+            }
+            startedTrackpointCount += 1
             inTrackpoint = true
             currentTime = nil
             currentLat = nil

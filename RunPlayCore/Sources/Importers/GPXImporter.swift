@@ -171,6 +171,9 @@ private class GPXXMLParser: NSObject, XMLParserDelegate {
     // first point past the limit so an oversized route is never fully built.
     private var trackpointCount = 0
     private var limitError: WorkoutResourceLimitError?
+    /// The task that parses was cancelled; the parse was aborted.
+    private var wasCancelled = false
+    private var startedTrackpointCount = 0
 
     /// UTC offset of the first `<time>` text that carries one.
     private(set) var firstUTCOffsetSeconds: Int?
@@ -190,6 +193,9 @@ private class GPXXMLParser: NSObject, XMLParserDelegate {
         parser.shouldResolveExternalEntities = false
 
         let parsed = parser.parse()
+        if wasCancelled {
+            throw CancellationError()
+        }
         if let limitError {
             throw limitError
         }
@@ -225,6 +231,14 @@ private class GPXXMLParser: NSObject, XMLParserDelegate {
             inTrackSegment = true
             currentSegmentPoints = []
         case "trkpt":
+            // A cancelled import stops here and not at the end of the file.
+            // Outside a task nothing is ever cancelled.
+            if startedTrackpointCount.isMultiple(of: XMLWorkoutParseCancellation.trackpointStride), Task.isCancelled {
+                wasCancelled = true
+                parser.abortParsing()
+                return
+            }
+            startedTrackpointCount += 1
             inTrackpoint = true
             currentLat = attributes["lat"].flatMap(Double.init)
             currentLon = attributes["lon"].flatMap(Double.init)
