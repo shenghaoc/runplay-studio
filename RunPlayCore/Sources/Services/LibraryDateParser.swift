@@ -10,7 +10,8 @@ import Foundation
 ///
 /// Only the form that `JSONEncoder`'s `.iso8601` strategy writes,
 /// `2026-12-17T05:30:00Z`, is read here. Every other string goes to Foundation,
-/// so the accepted strings and their dates are those of `.iso8601`.
+/// so the accepted strings and their dates are those of `.iso8601`. GPX and
+/// TCX import read the same form with it; see `XMLWorkoutTimestampParser`.
 enum LibraryDateParser {
     static let decodingStrategy = JSONDecoder.DateDecodingStrategy.custom { decoder in
         let container = try decoder.singleValueContainer()
