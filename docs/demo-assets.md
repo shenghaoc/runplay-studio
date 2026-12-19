@@ -60,7 +60,7 @@ existing debug build.
 
 Requirements:
 
-- macOS with Xcode (CI's Xcode 26.6 or newer) selected. The app builds only
+- macOS 27 with Xcode (CI's Xcode 27.2 or newer) selected. The app builds only
   through `xcodebuild`.
 - Network access for the MapKit basemaps. The videos need it; the summary
   cards do not.

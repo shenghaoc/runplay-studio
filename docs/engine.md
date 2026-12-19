@@ -266,7 +266,7 @@ Release builds contain no counter, no lock, and no mutable diagnostic state.
 | Elevation profile | `ElevationProfileTests` | `ElevationProfileGoldenTests` | `RunPlayElevationProfileBridgeTests` | `run-elevation-profile-benchmark.sh` |
 | Scale buckets | `RouteMetricScaleBucketTests` | `RouteMetricScaleBucketGoldenTests` | `RunPlayRouteMetricScaleBucketBridgeTests` | `run-route-metric-scale-bucket-benchmark.sh` |
 | Training load | `TrainingLoadTests` | `TrainingLoadGoldenTests` | `RunPlayTrainingLoadBridgeTests` | none |
-| DEM planning and sampling | `DemElevationSamplingTests` | `DemElevationGoldenTests` | `RunPlayDemElevationBridgeTests` | `run-route-quality-benchmark.sh` (DEM section) |
+| DEM planning and sampling | `DemElevationSamplingTests` | none | `RunPlayDemElevationBridgeTests` | `run-route-quality-benchmark.sh` (DEM section) |
 | Geodesy and route input | `GeodesyTests`, `RouteInputSampleTests` | `GeodesyGoldenTests` (also pins the engine against `GeoDistance`) | none | `run-geodesy-benchmark.sh` |
 
 - **Engine tests** exercise each kernel directly, in the `RunPlayEngine` test
@@ -279,7 +279,7 @@ Release builds contain no counter, no lock, and no mutable diagnostic state.
   bit-for-bit C++ parity proof
   ([ruling](rulings.md#literal-translation-and-golden-digests)). A golden test is
   disabled on a platform with no pinned constant. Kernels that call the
-  platform C math library (geodesy, DTW, DEM) have a different digest per
+  platform C math library (geodesy, DTW) have a different digest per
   platform.
 - **No Swift oracles.** The golden digests are the only output reference. The
   adapter tests assert behaviour directly (empty and degenerate input,

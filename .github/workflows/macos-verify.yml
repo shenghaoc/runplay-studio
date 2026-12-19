@@ -61,14 +61,15 @@ permissions:
 jobs:
   verify:
     name: Verify (macOS)
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 60
     env:
       # The one build setting every xcodebuild call below passes (the scripts
-      # take it from scripts/lib/xcodebuild-settings.sh). Xcode 26.6 builds the
+      # take it from scripts/lib/xcodebuild-settings.sh). Xcode 26.6 built the
       # local package's targets with -suppress-warnings, which clashes with the
       # -warnings-as-errors of Package.swift's .treatAllWarnings(as: .error);
-      # Xcode 27.2 does not suppress them. It lowers no warning level.
+      # Xcode 27.2 does not suppress them, so the setting changes nothing
+      # there. It lowers no warning level.
       XCODEBUILD_PACKAGE_WARNINGS: SWIFT_SUPPRESS_WARNINGS=NO
     steps:
       # A local action resolves from the workspace, so checkout must precede
@@ -89,11 +90,12 @@ jobs:
         run: python3 scripts/validate-swift-engine-boundaries.py --graph-only
 
       # Every SwiftPM build and test call below passes --build-system swiftbuild.
-      # Swift 6.3.x (Xcode 26.6) builds with its native build system by default,
+      # Swift 6.3.x (Xcode 26.6) built with its native build system by default,
       # which copies a String Catalog uncompiled: no .lproj folders and no plural
       # forms, so the localization tests fail. swift-build compiles the catalogs
-      # and is the default from Swift 6.4. A `swift test --skip-build` must use
-      # the build system that built.
+      # and is the default from Swift 6.4, which CI's Xcode 27.2 bundles, so the
+      # flag only names the default. A `swift test --skip-build` must use the
+      # build system that built.
       #
       # Build and test are separate steps so the logs show where the time
       # goes. This is the SwiftPM package: RunPlayEngine, RunPlayCore and

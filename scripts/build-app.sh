@@ -25,9 +25,9 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 # Keep these in step with RunPlayStudio/Configuration/Shared.xcconfig
 # (MACOSX_DEPLOYMENT_TARGET, ARCHS) and docs/verification.md.
-MIN_MACOS="26.0"
+MIN_MACOS="27.0"
 # The oldest Xcode that builds the app from the command line (CI's Xcode).
-MIN_XCODE="26.6"
+MIN_XCODE="27.2"
 ARCH="arm64"
 
 APP_NAME="RunPlayStudio.app"

@@ -1,4 +1,4 @@
-// swift-tools-version:6.3
+// swift-tools-version:6.4
 import PackageDescription
 
 // Remote dependencies, exact-pinned; bumps are manual, reviewable edits.
@@ -129,7 +129,7 @@ let package = Package(
     name: "RunPlayStudio",
     defaultLocalization: "en",
     platforms: [
-        .macOS(.v26),
+        .macOS(.v27),
     ],
     products: products,
     dependencies: remoteDependencies,

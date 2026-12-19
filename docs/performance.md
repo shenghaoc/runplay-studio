@@ -20,9 +20,8 @@ bundle identifier), also in a re-signed copy with another bundle identifier.
 | `replay` | `syncFromEngine` | interval | `ReplayController.syncFromEngine` |
 | `charts` | `refreshChartData` | interval | `MetricsChartView.refreshChartData()` |
 | `export` | `export` | interval | one `OfflineH264VideoAssetEncoder.export` call, message `<n> frames` |
-| `export` | `waitUntilReady` | interval | per frame: wait for the writer input |
 | `export` | `render` | interval | per frame: `provider.renderFrame(at:into:)` |
-| `export` | `append` | interval | per frame: `adaptor.append(_:withPresentationTime:)` |
+| `export` | `append` | interval | per frame: `PixelBufferReceiver.append(_:with:)`, including the wait for the writer input |
 | `library` | `loadLibrary` | interval | each `WorkoutLibraryStoreActor.loadLibrary()` call from Studio |
 | `library` | `openWorkout` | interval | `AppState.openWorkout(id:)`, from the request until the run is selected, message `read` or `in memory` |
 | `library` | `buildHeatmap` | interval | one Personal Heatmap build: reading the routes and building, message `<n> runs` |
@@ -234,7 +233,7 @@ when the load ends, before any other scenario.
   delays from about 250 ms. Beside it, report `refreshChartData` per switch and
   the main thread's CPU time in the 2.5 s after each switch.
 - **Export:** File → Route Replay (MP4)…, 30 s, Export Video…, save. Report the
-  `export` interval and the sums of `render`, `waitUntilReady` and `append`.
+  `export` interval and the sums of `render` and `append`.
   For memory, report the footprint before, at the peak and after.
 - **Batch import:** start on an empty library root (the fixture library already
   holds these runs). File → Import Strava Archive…, choose `batch-import.zip`,
@@ -326,8 +325,15 @@ chart updates cost about 40% more for the life of the process.
 
 ### Export wait
 
-`OfflineH264VideoAssetEncoder.waitUntilReady` polls with a 2 ms sleep. A scratch
-build tried two other waits, three exports each, interleaved. Times are in seconds:
+These measurements predate the encoder's move to the receiver API. It then waited in
+`OfflineH264VideoAssetEncoder.waitUntilReady`, which polled with a 2 ms sleep,
+and the tables above show that wait as its own `waitUntilReady` interval. The
+encoder now appends through `AVAssetWriterInput.PixelBufferReceiver`, whose
+async `append` suspends until the input is ready, so the wait is inside the
+`append` interval and there is no poll. The export has not been measured since.
+
+A scratch build tried two other waits, three exports each, interleaved. Times
+are in seconds:
 
 | Wait | `export` | `render` sum | `waitUntilReady` sum | `append` sum |
 |---|---|---|---|---|
