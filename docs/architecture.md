@@ -1169,7 +1169,8 @@ Untrusted files are read defensively:
 `FITParser` reads the file with Garmin's FIT SDK (`FITSwiftSDK`) and maps the
 messages it needs into ordered standard message values before `FITDecoder`
 interprets one running activity. Before the SDK decodes, the parser checks the
-header, the file size and both CRCs; a listener (`FITMessageCollector`)
+header and the file size, and the SDK's `Decoder.checkIntegrity()` checks
+both CRCs; a listener (`FITMessageCollector`)
 enforces the resource limits and cancellation during the decode. Files with
 compressed-timestamp record headers are refused: the SDK does not read them.
 It retains

@@ -46,7 +46,8 @@ depend on `RunPlayEngine`. Only `RunPlayCoreTests` and `RunPlayEngineTests`
 depend on `RunPlayEngineTestSupport`. No product exposes either. `RunPlayPlatform`
 and `RunPlayStudio` must not import `RunPlayEngine` directly. The Xcode
 project's `RunPlayStudio` target must link exactly `RunPlayCore` and
-`RunPlayPlatform`. `RunPlayStudioTests` may link only those products.
+`RunPlayPlatform`. `RunPlayStudioTests` may link only those products and
+the test-only `RunPlayFITTestSupport`.
 
 **Scope.** All Swift sources in `RunPlayEngine`, `RunPlayCore`,
 `RunPlayPlatform` and `RunPlayStudio`; the

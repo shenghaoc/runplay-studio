@@ -114,9 +114,15 @@ targets.append(contentsOf: [
         ],
         swiftSettings: strictWarnings
     ),
+    // Test-only FIT fixture support shared by the Platform and Studio suites.
+    .target(
+        name: "RunPlayFITTestSupport",
+        path: "RunPlayPlatform/TestSupport",
+        swiftSettings: strictWarnings
+    ),
     .testTarget(
         name: "RunPlayPlatformTests",
-        dependencies: ["RunPlayCore", "RunPlayPlatform"],
+        dependencies: ["RunPlayCore", "RunPlayPlatform", "RunPlayFITTestSupport"],
         path: "RunPlayPlatform/Tests/RunPlayPlatformTests",
         // `Fixtures` holds one generated archive plus the script that wrote it.
         // Copied rather than processed so the bytes are exactly what the
@@ -128,6 +134,7 @@ targets.append(contentsOf: [
     ),
 ])
 products.append(.library(name: "RunPlayPlatform", targets: ["RunPlayPlatform"]))
+products.append(.library(name: "RunPlayFITTestSupport", targets: ["RunPlayFITTestSupport"]))
 #endif
 
 let package = Package(

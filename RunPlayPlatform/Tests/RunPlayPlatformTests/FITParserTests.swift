@@ -1,6 +1,7 @@
 import XCTest
 @testable import RunPlayCore
 @testable import RunPlayPlatform
+import RunPlayFITTestSupport
 
 final class FITParserTests: XCTestCase {
 
@@ -33,13 +34,6 @@ final class FITParserTests: XCTestCase {
         XCTAssertEqual(decoded.records.count, 1)
     }
 
-    func testCRC16KnownAnswer() {
-        // Standard CRC-16/ARC test vector: "123456789" = 0xBB3D
-        let input: [UInt8] = Array("123456789".utf8)
-        let result = FITParser.crc16(over: input)
-        XCTAssertEqual(result, 0xBB3D, "CRC-16/ARC of '123456789' should be 0xBB3D")
-    }
-
     func testCorruptHeaderCRCThrows() {
         var data = Self.fitData(records: [
             (timestamp: 1_000, latDegrees: 37.7749, lonDegrees: -122.4194, distanceMeters: 0)
@@ -48,8 +42,8 @@ final class FITParserTests: XCTestCase {
         data[12] ^= 0xFF
 
         XCTAssertThrowsError(try FITParser.parse(data: data)) { error in
-            guard case FITError.headerCRCMismatch = error else {
-                XCTFail("Expected headerCRCMismatch, got \(error)")
+            guard case FITError.crcMismatch = error else {
+                XCTFail("Expected crcMismatch, got \(error)")
                 return
             }
         }
@@ -63,8 +57,8 @@ final class FITParserTests: XCTestCase {
         data[data.count - 1] ^= 0xFF
 
         XCTAssertThrowsError(try FITParser.parse(data: data)) { error in
-            guard case FITError.fileCRCMismatch = error else {
-                XCTFail("Expected fileCRCMismatch, got \(error)")
+            guard case FITError.crcMismatch = error else {
+                XCTFail("Expected crcMismatch, got \(error)")
                 return
             }
         }
@@ -205,13 +199,13 @@ final class FITParserTests: XCTestCase {
         data.append(contentsOf: [0x00, 0x00])
         if !zeroHeaderCRC {
             // Patch header CRC (covers bytes 0..<12)
-            let headerCRC = FITParser.crc16(over: data[0..<12])
+            let headerCRC = FITTestCRC.crc16(over: data[0..<12])
             data[12] = UInt8(headerCRC & 0xFF)
             data[13] = UInt8(headerCRC >> 8)
         }
         data.append(content)
         // Compute and append file CRC
-        let fileCRC = FITParser.crc16(over: data)
+        let fileCRC = FITTestCRC.crc16(over: data)
         data.append(UInt8(fileCRC & 0xFF))
         data.append(UInt8(fileCRC >> 8))
         return data

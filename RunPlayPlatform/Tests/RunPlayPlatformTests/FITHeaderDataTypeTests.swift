@@ -2,6 +2,7 @@ import Foundation
 import XCTest
 @testable import RunPlayCore
 @testable import RunPlayPlatform
+import RunPlayFITTestSupport
 
 /// The FIT file header's data-type field, pinned against the specification
 /// rather than against this repo's own fixtures.
@@ -34,7 +35,7 @@ final class FITHeaderDataTypeTests: XCTestCase {
         data.append(contentsOf: [0x00, 0x00, 0x00, 0x00]) // data size 0
         data.append(contentsOf: specDataType)
         // A zero-length body still needs its trailing file CRC.
-        let crc = FITParser.crc16(over: data[0..<12])
+        let crc = FITTestCRC.crc16(over: data[0..<12])
         data.append(UInt8(crc & 0xFF))
         data.append(UInt8((crc >> 8) & 0xFF))
 
@@ -47,7 +48,7 @@ final class FITHeaderDataTypeTests: XCTestCase {
         var data = Data([0x0C, 0x10, 0xFF, 0x01])
         data.append(contentsOf: [0x00, 0x00, 0x00, 0x00])
         data.append(contentsOf: [0x46, 0x49, 0x54, 0x20]) // "FIT "
-        let crc = FITParser.crc16(over: data[0..<12])
+        let crc = FITTestCRC.crc16(over: data[0..<12])
         data.append(UInt8(crc & 0xFF))
         data.append(UInt8((crc >> 8) & 0xFF))
 
