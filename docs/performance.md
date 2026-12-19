@@ -66,6 +66,16 @@ Drive the app with input events instead: find its window with
 program that posts them needs the Accessibility permission, but it sends the
 app no Accessibility request.
 
+## With an Accessibility client attached
+
+Some rows ask for the figure with a client attached, because that is what a
+VoiceOver user pays. Run the same scenario with a second process that walks the
+app's Accessibility tree once after launch, then stays attached until the sample
+ends: it registers an `AXObserver` for the application's value, title, layout,
+creation, destruction and focus notifications, and reads each element that one
+names. Say in the report that the client was attached. This is a stand-in, not
+VoiceOver, which sends other requests.
+
 ## Procedure
 
 1. Build the app with `./scripts/build-app.sh` (Release).

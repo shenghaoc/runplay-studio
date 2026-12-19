@@ -36,6 +36,8 @@ struct TimeDomainHeartRateChart: View {
                     }
                 }
             }
+            // The whole recording, as the distance charts fix the whole route.
+            .chartXScale(domain: 0...max(model.durationMinutes, 0.001))
             .chartYScale(domain: .automatic(includesZero: false))
             .chartXAxis {
                 AxisMarks(values: .automatic(desiredCount: 6)) { value in
