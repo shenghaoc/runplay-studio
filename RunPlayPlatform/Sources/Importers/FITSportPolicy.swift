@@ -36,7 +36,7 @@ enum FITSportPolicy {
 
     public static func classify(sport rawSport: UInt8?) -> FITSessionSportClassification {
         guard let rawSport else { return .unknownTreatedAsRunning }
-        guard let sport = FITSport(rawValue: rawSport) else { return .unknownTreatedAsRunning }
+        guard let sport = FITSport(rawValue: rawSport), sport != .invalid else { return .unknownTreatedAsRunning }
         return sport.isRunning ? .running : .unsupported
     }
 
@@ -48,7 +48,7 @@ enum FITSportPolicy {
     /// numeric profile internals for values the profile enum recognises.
     public static func displayName(sport rawSport: UInt8?) -> String {
         guard let rawSport else { return platformLocalized("Unspecified") }
-        guard let sport = FITSport(rawValue: rawSport) else { return platformLocalized("Unrecognised") }
+        guard let sport = FITSport(rawValue: rawSport), sport != .invalid else { return platformLocalized("Unrecognised") }
         return displayName(sport)
     }
 
@@ -78,7 +78,7 @@ enum FITSportPolicy {
 
     /// Activity type string stored on `WorkoutMetadata`.
     public static func activityType(sport rawSport: UInt8?) -> String {
-        guard let rawSport, let sport = FITSport(rawValue: rawSport) else { return "running" }
+        guard let rawSport, let sport = FITSport(rawValue: rawSport), sport != .invalid else { return "running" }
         switch sport {
         case .running, .wheelchairPushRun: return "running"
         case .walking: return "walking"
@@ -176,6 +176,7 @@ enum FITSportPolicy {
         case .geocaching: return platformLocalized("Geocaching")
         case .canoeing: return platformLocalized("Canoeing")
         case .all: return platformLocalized("All sports")
+        case .invalid: return platformLocalized("Unrecognised")
         }
     }
 }

@@ -78,7 +78,8 @@ public enum WatchFolderImportOutcome: String, Codable, Equatable, Sendable {
     /// Content hash already in the ledger — deliberately skipped.
     case skippedDuplicate
     /// Parsing or persistence failed; the failure is ledgered so the file is
-    /// not retried on every scan.
+    /// not retried on every scan. It is retried once by a build with another
+    /// decoder version (`WatchFolderLedgerEntry.decoderVersion`).
     case failed
     /// A multi-session FIT container waiting for the user's review. Not
     /// ledgered until the review resolves.
@@ -104,16 +105,24 @@ public struct WatchFolderLedgerEntry: Codable, Equatable, Sendable {
     /// When the outcome was recorded.
     public let processedAt: Date
 
+    /// The importers' decoder version when the outcome was recorded. A
+    /// `.failed` outcome is final only for that version: a build that reads
+    /// more files tries the content again. Nil in entries written before the
+    /// field existed, so those failures are tried once more too.
+    public let decoderVersion: String?
+
     public init(
         contentSHA256: String,
         fileName: String,
         outcome: WatchFolderImportOutcome,
-        processedAt: Date
+        processedAt: Date,
+        decoderVersion: String? = nil
     ) {
         self.contentSHA256 = contentSHA256
         self.fileName = fileName
         self.outcome = outcome
         self.processedAt = processedAt
+        self.decoderVersion = decoderVersion
     }
 }
 

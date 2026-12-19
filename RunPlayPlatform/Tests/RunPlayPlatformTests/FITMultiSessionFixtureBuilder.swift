@@ -133,6 +133,8 @@ enum FITMultiSessionFixtureBuilder {
     /// events → laps → sessions, which is the usual device layout (summary
     /// messages trail their samples). Set `descriptionsFollowRecords` to
     /// build the out-of-order case where descriptions trail their users.
+    /// `redescribed` writes more descriptions after the records, then a new
+    /// record definition and its records: a field described again.
     static func build(
         records: [RecordSpec],
         events: [EventSpec] = [],
@@ -141,6 +143,7 @@ enum FITMultiSessionFixtureBuilder {
         developerDataIDs: [DeveloperDataIDSpec] = [],
         fieldDescriptions: [FieldDescriptionSpec] = [],
         descriptionsFollowRecords: Bool = false,
+        redescribed: (fieldDescriptions: [FieldDescriptionSpec], records: [RecordSpec])? = nil,
         includeNativePowerField: Bool = false,
         includeNativeDynamicsFields: Bool = false,
         deviceInfos: [DeviceInfoSpec] = []
@@ -156,9 +159,16 @@ enum FITMultiSessionFixtureBuilder {
 
         let developerDefinitions = recordDeveloperDefinitions(from: records)
 
-        if !developerDataIDs.isEmpty {
+        // A field description needs its developer_data_id first (FIT
+        // protocol; Garmin's SDK drops the description otherwise), so a spec
+        // that names none gets a bare identity per developer data index.
+        let identities = developerDataIDs.isEmpty
+            ? Array(Set(fieldDescriptions.map(\.developerDataIndex))).sorted()
+                .map { DeveloperDataIDSpec(developerDataIndex: $0) }
+            : developerDataIDs
+        if !identities.isEmpty {
             writeDeveloperDataIDDefinition(to: &content)
-            for identity in developerDataIDs {
+            for identity in identities {
                 writeDeveloperDataID(identity, to: &content)
             }
         }
@@ -176,6 +186,16 @@ enum FITMultiSessionFixtureBuilder {
 
         if descriptionsFollowRecords {
             writeFieldDescriptions(fieldDescriptions, to: &content)
+        }
+        if let redescribed {
+            writeFieldDescriptions(redescribed.fieldDescriptions, to: &content)
+            writeRecords(
+                redescribed.records,
+                developerDefinitions: recordDeveloperDefinitions(from: redescribed.records),
+                includePower: includeNativePowerField,
+                includeDynamics: includeNativeDynamicsFields,
+                to: &content
+            )
         }
         writeSummaryMessages(events: events, laps: laps, sessions: sessions, to: &content)
 
@@ -258,7 +278,7 @@ enum FITMultiSessionFixtureBuilder {
                 definitions.append(RecordDeveloperDefinition(
                     developerDataIndex: value.developerDataIndex,
                     fieldNumber: value.fieldNumber,
-                    size: UInt8(value.baseType.byteSize),
+                    size: UInt8(developerValueBytes(value.value).count),
                     baseType: value.baseType.rawValue
                 ))
             }

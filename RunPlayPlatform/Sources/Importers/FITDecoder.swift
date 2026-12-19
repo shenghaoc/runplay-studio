@@ -477,7 +477,8 @@ struct FITDecoder {
         }
 
         // Developer fields resolve against the file-wide description table
-        // after parsing, so out-of-order descriptions are handled uniformly.
+        // after parsing; the latest description per field wins, and each
+        // value keeps the scale and offset it was decoded with.
         let developerResolution = FITDeveloperFieldResolver.resolve(
             records: validRecords.map { $0.record },
             descriptions: developerContext.descriptions

@@ -951,7 +951,8 @@ final class WatchFolderCoordinator: ObservableObject {
         let result = scanner.classify(
             files: hashedFiles,
             state: state,
-            contentHashes: hashes
+            contentHashes: hashes,
+            decoderVersion: WorkoutImporterFactory.decoderVersion
         )
 
         // Ledgered content whose file is unchanged needs no new record and
@@ -1089,7 +1090,8 @@ final class WatchFolderCoordinator: ObservableObject {
                     contentSHA256: hash,
                     fileName: fileURL.lastPathComponent,
                     outcome: outcome,
-                    processedAt: Date()
+                    processedAt: Date(),
+                    decoderVersion: WorkoutImporterFactory.decoderVersion
                 ))
                 trimLedger(&state)
             }
@@ -1132,7 +1134,8 @@ final class WatchFolderCoordinator: ObservableObject {
             contentSHA256: hash,
             fileName: file.url.lastPathComponent,
             outcome: outcome,
-            processedAt: Date()
+            processedAt: Date(),
+            decoderVersion: WorkoutImporterFactory.decoderVersion
         ))
         trimLedger(&state)
         folderStates[folderID] = state

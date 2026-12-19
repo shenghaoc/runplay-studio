@@ -37,10 +37,7 @@ final class FITHeaderDataTypeTests: XCTestCase {
         data.append(UInt8(crc & 0xFF))
         data.append(UInt8((crc >> 8) & 0xFF))
 
-        var offset = 0
-        let end = try FITParser.parseHeader(data: data, offset: &offset)
-        XCTAssertEqual(offset, 12)
-        XCTAssertEqual(end, 12)
+        XCTAssertNoThrow(try FITParser.validateHeaderAndCRC(data: data))
     }
 
     /// And a header carrying the old wrong spelling must be refused, so a
@@ -53,8 +50,7 @@ final class FITHeaderDataTypeTests: XCTestCase {
         data.append(UInt8(crc & 0xFF))
         data.append(UInt8((crc >> 8) & 0xFF))
 
-        var offset = 0
-        XCTAssertThrowsError(try FITParser.parseHeader(data: data, offset: &offset)) { error in
+        XCTAssertThrowsError(try FITParser.validateHeaderAndCRC(data: data)) { error in
             guard case FITError.invalidDataType = error else {
                 return XCTFail("expected .invalidDataType, got \(error)")
             }

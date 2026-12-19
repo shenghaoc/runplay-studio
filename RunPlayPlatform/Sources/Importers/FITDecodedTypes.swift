@@ -1,3 +1,4 @@
+import FITSwiftSDK
 import Foundation
 import RunPlayCore
 
@@ -125,9 +126,9 @@ public struct FITRecordMessage: Sendable {
     public var stanceTimeBalance: UInt16?
     public var stepLength: UInt16?
     public var temperature: Int8?
-    /// Raw developer field payloads captured from this record. Values are
-    /// resolved against `FITDecodedFile.fieldDescriptions` after parsing
-    /// because descriptions may appear after the records that use them.
+    /// Raw developer field values captured from this record. Scale, offset
+    /// and the field's meaning are applied after parsing from
+    /// `FITDecodedFile.fieldDescriptions`.
     public var developerFields: [FITRecordDeveloperFieldValue]
 
     public init() {
@@ -272,19 +273,6 @@ public struct FITDeviceInfoMessage: Sendable {
 
 // MARK: - FIT Profile Constants
 
-/// FIT global message numbers from the official profile.
-enum FITGlobalMessage: UInt16, Sendable {
-    case fileID = 0
-    case session = 18
-    case lap = 19
-    case record = 20
-    case event = 21
-    case deviceInfo = 23
-    case activity = 34
-    case fieldDescription = 206
-    case developerDataId = 207
-}
-
 /// FIT base type encoding values from the protocol spec.
 public enum FITBaseType: UInt8, Sendable {
     case `enum` = 0
@@ -304,269 +292,14 @@ public enum FITBaseType: UInt8, Sendable {
     case sint64 = 0x8E
     case uint64 = 0x8F
     case uint64z = 0x90
-
-    /// Number of bytes for a single element of this base type.
-    public var byteSize: Int {
-        switch self {
-        case .enum, .sint8, .uint8, .uint8z, .byte: return 1
-        case .sint16, .uint16, .uint16z: return 2
-        case .sint32, .uint32, .uint32z, .float32: return 4
-        case .sint64, .uint64, .uint64z, .float64: return 8
-        case .string: return 1 // variable length
-        }
-    }
-
-}
-
-// MARK: - FIT Record Field Numbers
-
-/// Known field numbers for record messages (global message 20).
-enum FITRecordField: UInt8 {
-    case timestamp = 253
-    case positionLat = 0
-    case positionLong = 1
-    case altitude = 2
-    case heartRate = 3
-    case cadence = 4
-    case distance = 5
-    case speed = 6
-    case power = 7
-    case verticalOscillation = 39
-    case stanceTimePercent = 40
-    case stanceTime = 41
-    case verticalRatio = 83
-    case stanceTimeBalance = 84
-    case stepLength = 85
-    case enhancedAltitude = 78
-    case enhancedSpeed = 73
-    case temperature = 13
-}
-
-/// Known field numbers for field_description messages (global message 206),
-/// from the official FIT profile.
-enum FITFieldDescriptionField: UInt8 {
-    case developerDataIndex = 0
-    case fieldDefinitionNumber = 1
-    case fitBaseTypeID = 2
-    case fieldName = 3
-    case array = 4
-    case components = 5
-    case scale = 6
-    case offset = 7
-    case units = 8
-    case bits = 9
-    case accumulate = 10
-    case fitBaseUnitID = 13
-    case nativeMesgNum = 14
-    case nativeFieldNum = 15
-}
-
-/// Known field numbers for developer_data_id messages (global message 207),
-/// from the official FIT profile.
-enum FITDeveloperDataIDField: UInt8 {
-    case developerID = 0
-    case applicationID = 1
-    case manufacturerID = 2
-    case developerDataIndex = 3
-    case applicationVersion = 4
-}
-
-/// Known field numbers for event messages (global message 21).
-enum FITEventField: UInt8 {
-    case timestamp = 253
-    case event = 0
-    case eventType = 1
-    case eventGroup = 2
-}
-
-/// Known field numbers for session messages (global message 18).
-enum FITSessionField: UInt8 {
-    case timestamp = 253
-    case startTime = 2
-    case startPositionLat = 3
-    case startPositionLong = 4
-    case sport = 5
-    case subSport = 6
-    case totalElapsedTime = 7
-    case totalTimerTime = 8
-    case totalDistance = 9
-    case totalAscent = 22
-    case totalDescent = 23
-    case averageSpeed = 14
-    case maximumSpeed = 15
-    case averageHeartRate = 16
-    case maximumHeartRate = 17
-    case averageCadence = 18
-    case event = 0
-    case eventType = 1
-    case firstLapIndex = 25
-    case numberOfLaps = 26
-    case eventGroup = 27
-    case trigger = 28
-    case necLat = 29
-    case necLong = 30
-    case swcLat = 31
-    case swcLong = 32
-}
-
-/// Known field numbers for lap messages (global message 19).
-enum FITLapField: UInt8 {
-    case messageIndex = 254
-    case timestamp = 253
-    case startTime = 2
-    case startPositionLat = 3
-    case startPositionLong = 4
-    case endPositionLat = 5
-    case endPositionLong = 6
-    case totalElapsedTime = 7
-    case totalTimerTime = 8
-    case totalDistance = 9
-    case totalCalories = 11
-    case totalAscent = 21
-    case totalDescent = 22
-    case averageSpeed = 13
-    case maximumSpeed = 14
-    case averageHeartRate = 15
-    case maximumHeartRate = 16
-    case averageCadence = 17
-    case event = 0
-    case eventType = 1
-    case lapTrigger = 24
-    case sport = 25
-    case eventGroup = 26
-    case enhancedAverageSpeed = 110
-    case enhancedMaximumSpeed = 111
-}
-
-/// Known field numbers for file_id messages (global message 0).
-enum FITFileIDField: UInt8 {
-    case type = 0
-    case manufacturer = 1
-    case product = 2
-    case serialNumber = 3
-    case timeCreated = 4
-    case number = 5
-}
-
-/// Known field numbers for device_info messages (global message 23).
-enum FITDeviceInfoField: UInt8 {
-    case timestamp = 253
-    case deviceIndex = 0
-    case deviceType = 1
-    case manufacturer = 2
-    case serialNumber = 3
-    case product = 4
-    case softwareVersion = 5
-    case hardwareVersion = 6
-    case sourceType = 25
-    case productName = 27
-}
-
-/// Known field numbers for activity messages (global message 34).
-enum FITActivityField: UInt8 {
-    case timestamp = 253
-    case totalTimerTime = 0
-    case localTimestamp = 1
-    case numSessions = 2
-    case type = 3
-    case event = 4
-    case eventType = 5
-    case eventGroup = 6
 }
 
 // MARK: - FIT Sport Values
 
-/// The FIT profile `sport` enum: all 82 values of Garmin FIT SDK Profile
-/// 21.218.0, named as Garmin's Swift SDK names them. The three SDKs agree on
-/// every value: C++ `src/fit_profile.hpp:524-605` (`FIT_SPORT_*`), C
-/// `example-sdk/fit_example.h:525-606`, and Swift
-/// `Sources/FITSwiftSDK/Profile/Types/Sport.swift:13-94`. `invalid` (0xFF) is
-/// left out, so it reads as an unrecognised sport, like any value outside the
-/// profile.
-public enum FITSport: UInt8, Sendable {
-    case generic = 0
-    case running = 1
-    case cycling = 2
-    case transition = 3
-    case fitnessEquipment = 4
-    case swimming = 5
-    case basketball = 6
-    case soccer = 7
-    case tennis = 8
-    case americanFootball = 9
-    case training = 10
-    case walking = 11
-    case crossCountrySkiing = 12
-    case alpineSkiing = 13
-    case snowboarding = 14
-    case rowing = 15
-    case mountaineering = 16
-    case hiking = 17
-    case multisport = 18
-    case paddling = 19
-    case flying = 20
-    case eBiking = 21
-    case motorcycling = 22
-    case boating = 23
-    case driving = 24
-    case golf = 25
-    case hangGliding = 26
-    case horsebackRiding = 27
-    case hunting = 28
-    case fishing = 29
-    case inlineSkating = 30
-    case rockClimbing = 31
-    case sailing = 32
-    case iceSkating = 33
-    case skyDiving = 34
-    case snowshoeing = 35
-    case snowmobiling = 36
-    case standUpPaddleboarding = 37
-    case surfing = 38
-    case wakeboarding = 39
-    case waterSkiing = 40
-    case kayaking = 41
-    case rafting = 42
-    case windsurfing = 43
-    case kitesurfing = 44
-    case tactical = 45
-    case jumpmaster = 46
-    case boxing = 47
-    case floorClimbing = 48
-    case baseball = 49
-    case diving = 53
-    case shooting = 56
-    case winterSport = 58
-    case grinding = 59
-    case hiit = 62
-    case videoGaming = 63
-    case racket = 64
-    case wheelchairPushWalk = 65
-    case wheelchairPushRun = 66
-    case meditation = 67
-    case paraSport = 68
-    case discGolf = 69
-    case teamSport = 70
-    case cricket = 71
-    case rugby = 72
-    case hockey = 73
-    case lacrosse = 74
-    case volleyball = 75
-    case waterTubing = 76
-    case wakesurfing = 77
-    case waterSport = 78
-    case archery = 79
-    case mixedMartialArts = 80
-    case motorSports = 81
-    case snorkeling = 82
-    case dance = 83
-    case jumpRope = 84
-    case poolApnea = 85
-    case mobility = 86
-    case geocaching = 87
-    case canoeing = 88
-    case all = 254
+/// The FIT profile `sport` enum, as Garmin's FIT SDK defines it.
+public typealias FITSport = Sport
 
+extension Sport {
     /// Whether the product imports this sport as a run: `running` and
     /// `wheelchair_push_run`. `wheelchair_push_walk` is unsupported, as
     /// walking is.

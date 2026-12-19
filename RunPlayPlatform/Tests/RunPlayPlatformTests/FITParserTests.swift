@@ -19,17 +19,6 @@ final class FITParserTests: XCTestCase {
         XCTAssertGreaterThan(points[1].distanceFromStartMeters, points[0].distanceFromStartMeters)
     }
 
-    func testCompressedTimestampHeaderFailsWithoutBaseline() {
-        let data = Self.fitData(rawContent: Data([0x80]))
-
-        XCTAssertThrowsError(try FITParser.parse(data: data)) { error in
-            guard case FITError.compressedTimestampWithoutBaseline = error else {
-                XCTFail("Expected compressedTimestampWithoutBaseline, got \(error)")
-                return
-            }
-        }
-    }
-
     func testZeroHeaderCRCSkipsValidation() throws {
         // Header CRC of 0x0000 means "not computed" — parser should skip the check
         let data = Self.fitData(
@@ -288,137 +277,24 @@ final class FITParserTests: XCTestCase {
 
     // MARK: - Compressed Timestamp Tests
 
-    func testCompressedTimestampParsesCorrectly() throws {
-        // Build a FIT file with: definition, baseline record, compressed-timestamp record
+    /// Garmin's FIT SDK does not read compressed-timestamp record headers,
+    /// so a file that uses one is refused with its own error.
+    func testCompressedTimestampRecordIsRefused() {
         var content = Data()
-        // Definition for local type 0: record with 4 fields (same as writeDefinition)
         Self.writeDefinition(to: &content)
-
-        // Baseline record (local type 0, normal header)
-        let baselineTimestamp: UInt32 = 1_000_000
         content.append(0x00) // normal data message, local type 0
-        Self.append(baselineTimestamp, to: &content)
-        Self.append(Self.semicircles(37.7749), to: &content)
-        Self.append(Self.semicircles(-122.4194), to: &content)
-        Self.append(UInt32(0), to: &content) // distance
-
-        // Compressed timestamp record: bit 7=1, bits 5-6=local type (0), bits 0-4=time offset (10)
-        let compressedHeader: UInt8 = 0x80 | (0 << 5) | 10 // local type 0, offset 10
-        content.append(compressedHeader)
-        Self.append(Self.semicircles(37.7750), to: &content)
-        Self.append(Self.semicircles(-122.4195), to: &content)
-        Self.append(UInt32(2000), to: &content) // distance
-
-        let data = Self.fitData(rawContent: content)
-        let decoded = try FITParser.parse(data: data)
-
-        XCTAssertEqual(decoded.records.count, 2)
-        XCTAssertEqual(decoded.records[0].timestamp, baselineTimestamp)
-        XCTAssertEqual(decoded.records[1].timestamp, baselineTimestamp + 10)
-    }
-
-    func testCompressedTimestampWrapHandling() throws {
-        var content = Data()
-        Self.writeDefinition(to: &content)
-
-        // Baseline record near the top of the 5-bit window
-        let baselineTimestamp: UInt32 = 1_000_030
-        content.append(0x00)
-        Self.append(baselineTimestamp, to: &content)
+        Self.append(UInt32(1_000_000), to: &content)
         Self.append(Self.semicircles(37.7749), to: &content)
         Self.append(Self.semicircles(-122.4194), to: &content)
         Self.append(UInt32(0), to: &content)
-
-        // Compressed timestamp with offset 5 — wraps past 32
-        let compressedHeader: UInt8 = 0x80 | (0 << 5) | 5
-        content.append(compressedHeader)
+        content.append(0x80 | 10) // compressed header: local type 0, offset 10
         Self.append(Self.semicircles(37.7750), to: &content)
         Self.append(Self.semicircles(-122.4195), to: &content)
-        Self.append(UInt32(1000), to: &content)
-
-        let data = Self.fitData(rawContent: content)
-        let decoded = try FITParser.parse(data: data)
-
-        XCTAssertEqual(decoded.records.count, 2)
-        // lastTimestamp & 0x1F = 30, timeOffset = 5
-        // offsetDelta = (5 &- 30) & 0x1F = 7 (masked to 5 bits)
-        // timestamp = 1000030 + 7 = 1000037
-        XCTAssertEqual(decoded.records[1].timestamp, baselineTimestamp &+ ((5 &- 30) & 0x1F))
-    }
-
-    func testCompressedSessionRetainsReconstructedTimestamp() throws {
-        var content = Data()
-
-        // Local type 0 establishes the compressed-timestamp baseline.
-        content.append(0x40)
-        content.append(0x00)
-        content.append(0x00)
-        content.append(contentsOf: [0x14, 0x00]) // record
-        content.append(2)
-        Self.writeField(253, size: 4, type: 134, to: &content)
-        Self.writeField(0, size: 4, type: 133, to: &content)
-
-        // Local type 1 is a session whose timestamp will be compressed.
-        content.append(0x41)
-        content.append(0x00)
-        content.append(0x00)
-        content.append(contentsOf: [0x12, 0x00]) // session
-        content.append(3)
-        Self.writeField(253, size: 4, type: 134, to: &content)
-        Self.writeField(2, size: 4, type: 134, to: &content)
-        Self.writeField(5, size: 1, type: 2, to: &content)
-
-        let baselineTimestamp: UInt32 = 1_000
-        content.append(0x00)
-        Self.append(baselineTimestamp, to: &content)
-        Self.append(Self.semicircles(37.7749), to: &content)
-
-        // Baseline's low five bits are 8, so offset 18 reconstructs +10 seconds.
-        content.append(0x80 | (1 << 5) | 18)
-        Self.append(UInt32(900), to: &content)
-        content.append(FITSport.running.rawValue)
-
-        let decoded = try FITParser.parse(data: Self.fitData(rawContent: content))
-
-        XCTAssertEqual(decoded.sessions.count, 1)
-        XCTAssertEqual(decoded.sessions[0].timestamp, 1_010)
-        XCTAssertEqual(decoded.sessions[0].startTime, 900)
-        XCTAssertEqual(decoded.sessions[0].sport, FITSport.running.rawValue)
-        guard case .session(let session) = decoded.orderedMessages.last else {
-            return XCTFail("Expected compressed session to be retained in source order")
-        }
-        XCTAssertEqual(session.timestamp, 1_010)
-    }
-
-    func testCompressedHeaderRejectsDefinitionWithoutLeadingTimestamp() {
-        var content = Data()
-
-        // Local type 0 establishes a timestamp baseline.
-        content.append(0x40)
-        content.append(0x00)
-        content.append(0x00)
-        content.append(contentsOf: [0x14, 0x00])
-        content.append(2)
-        Self.writeField(253, size: 4, type: 134, to: &content)
-        Self.writeField(0, size: 4, type: 133, to: &content)
-
-        // Local type 1 has no timestamp field and cannot use a compressed header.
-        content.append(0x41)
-        content.append(0x00)
-        content.append(0x00)
-        content.append(contentsOf: [0x15, 0x00])
-        content.append(1)
-        Self.writeField(0, size: 1, type: 2, to: &content)
-
-        content.append(0x00)
-        Self.append(UInt32(1_000), to: &content)
-        Self.append(Self.semicircles(37.7749), to: &content)
-
-        content.append(0x80 | (1 << 5) | 10)
+        Self.append(UInt32(2000), to: &content)
 
         XCTAssertThrowsError(try FITParser.parse(data: Self.fitData(rawContent: content))) { error in
-            guard case FITError.invalidCompressedDefinition = error else {
-                return XCTFail("Expected invalidCompressedDefinition, got \(error)")
+            guard case FITError.unsupportedCompressedTimestamp = error else {
+                return XCTFail("expected .unsupportedCompressedTimestamp, got \(error)")
             }
         }
     }
@@ -549,8 +425,9 @@ final class FITParserTests: XCTestCase {
         content.append(4)
         Self.writeField(253, size: 4, type: 134, to: &content)
         Self.writeField(0, size: 4, type: 134, to: &content)
-        Self.writeField(2, size: 2, type: 132, to: &content)
-        Self.writeField(3, size: 1, type: 0, to: &content)
+        // Profile activity fields: 1 num_sessions (uint16), 2 type (enum).
+        Self.writeField(1, size: 2, type: 132, to: &content)
+        Self.writeField(2, size: 1, type: 0, to: &content)
 
         content.append(0x00)
         Self.append(UInt32(1_000_100), to: &content)
@@ -673,84 +550,6 @@ final class FITParserTests: XCTestCase {
         XCTAssertEqual(decoded.deviceInfo[0].sourceType, 5)
         XCTAssertNil(decoded.deviceInfo[1].deviceType, "0xFF is the uint8 invalid value")
         XCTAssertNil(decoded.deviceInfo[1].sourceType, "0xFF is the enum invalid value")
-    }
-
-    func testLapMessageUsesOfficialProfileFieldNumbers() throws {
-        var content = Data()
-        content.append(0x40)
-        content.append(0x00)
-        content.append(0x00)
-        content.append(contentsOf: [0x13, 0x00]) // global msg 19 (lap)
-        content.append(6)
-        Self.writeField(254, size: 2, type: 132, to: &content) // message_index
-        Self.writeField(21, size: 2, type: 132, to: &content) // total_ascent
-        Self.writeField(22, size: 2, type: 132, to: &content) // total_descent
-        Self.writeField(24, size: 1, type: 0, to: &content)   // lap_trigger
-        Self.writeField(25, size: 1, type: 0, to: &content)   // sport
-        Self.writeField(26, size: 1, type: 2, to: &content)   // event_group
-
-        content.append(0x00)
-        let messageIndex: UInt16 = 7
-        let ascent: UInt16 = 432
-        let descent: UInt16 = 123
-        content.append(contentsOf: withUnsafeBytes(of: messageIndex.littleEndian) { Array($0) })
-        content.append(contentsOf: withUnsafeBytes(of: ascent.littleEndian) { Array($0) })
-        content.append(contentsOf: withUnsafeBytes(of: descent.littleEndian) { Array($0) })
-        content.append(2)
-        content.append(FITSport.running.rawValue)
-        content.append(4)
-
-        let decoded = try FITParser.parse(data: Self.fitData(rawContent: content))
-
-        XCTAssertEqual(decoded.laps.count, 1)
-        XCTAssertEqual(decoded.laps[0].messageIndex, messageIndex)
-        XCTAssertEqual(decoded.laps[0].totalAscent, ascent)
-        XCTAssertEqual(decoded.laps[0].totalDescent, descent)
-        XCTAssertEqual(decoded.laps[0].lapTrigger, 2)
-        XCTAssertEqual(decoded.laps[0].sport, FITSport.running.rawValue)
-        XCTAssertEqual(decoded.laps[0].eventGroup, 4)
-    }
-
-    func testSessionMessageUsesOfficialProfileFieldNumbers() throws {
-        var content = Data()
-        content.append(0x40)
-        content.append(0x00)
-        content.append(0x00)
-        content.append(contentsOf: [0x12, 0x00]) // global msg 18 (session)
-        content.append(8)
-        Self.writeField(23, size: 2, type: 132, to: &content) // total_descent
-        Self.writeField(25, size: 2, type: 132, to: &content) // first_lap_index
-        Self.writeField(26, size: 2, type: 132, to: &content) // num_laps
-        Self.writeField(27, size: 1, type: 2, to: &content)   // event_group
-        Self.writeField(28, size: 1, type: 0, to: &content)   // trigger
-        Self.writeField(29, size: 4, type: 133, to: &content) // nec_lat
-        Self.writeField(30, size: 4, type: 133, to: &content) // nec_long
-        Self.writeField(31, size: 4, type: 133, to: &content) // swc_lat
-
-        content.append(0x00)
-        let descent: UInt16 = 321
-        let firstLapIndex: UInt16 = 4
-        let numberOfLaps: UInt16 = 6
-        content.append(contentsOf: withUnsafeBytes(of: descent.littleEndian) { Array($0) })
-        content.append(contentsOf: withUnsafeBytes(of: firstLapIndex.littleEndian) { Array($0) })
-        content.append(contentsOf: withUnsafeBytes(of: numberOfLaps.littleEndian) { Array($0) })
-        content.append(3)
-        content.append(1)
-        Self.append(Self.semicircles(40.0), to: &content)
-        Self.append(Self.semicircles(-75.0), to: &content)
-        Self.append(Self.semicircles(39.0), to: &content)
-
-        let decoded = try FITParser.parse(data: Self.fitData(rawContent: content))
-
-        XCTAssertEqual(decoded.sessions.count, 1)
-        XCTAssertEqual(decoded.sessions[0].totalDescent, descent)
-        XCTAssertEqual(decoded.sessions[0].firstLapIndex, firstLapIndex)
-        XCTAssertEqual(decoded.sessions[0].numberOfLaps, numberOfLaps)
-        XCTAssertEqual(decoded.sessions[0].eventGroup, 3)
-        XCTAssertEqual(decoded.sessions[0].trigger, 1)
-        XCTAssertEqual(decoded.sessions[0].necLat, Self.semicircles(40.0))
-        XCTAssertEqual(decoded.sessions[0].necLong, Self.semicircles(-75.0))
-        XCTAssertEqual(decoded.sessions[0].swcLat, Self.semicircles(39.0))
     }
 
     // MARK: - Enhanced Metrics Tests

@@ -49,18 +49,19 @@ final class FITDeveloperDataTests: XCTestCase {
         XCTAssertTrue(decoded.records.allSatisfy { $0.developerFields.count == 4 })
     }
 
-    func testOutOfOrderDescriptionsStillResolve() throws {
-        // Descriptions trail the records that reference them; resolution
-        // happens after the whole file is parsed.
+    func testValuesReadBeforeTheirDescriptionAreSkipped() throws {
+        // Garmin's SDK decodes a developer value with the description known
+        // when the record is read, so descriptions that trail their records
+        // leave those values out. The route itself still imports.
         let data = FITMultiSessionFixtureBuilder
             .singleRunningSessionWithDeveloperFields(descriptionsFollowRecords: true)
         let workout = try importFixture(data)
 
-        XCTAssertEqual(workout.routePoints.first?.powerWatts, 200)
-        XCTAssertEqual(workout.routePoints.last?.powerWatts, 200 + Double(workout.routePoints.count - 1) * 5)
+        XCTAssertFalse(workout.routePoints.isEmpty)
+        XCTAssertTrue(workout.routePoints.allSatisfy { $0.powerWatts == nil })
     }
 
-    func testMissingFieldDescriptionCountsSkippedValues() throws {
+    func testValueWithoutFieldDescriptionIsSkipped() throws {
         let data = FITMultiSessionFixtureBuilder.build(
             records: [
                 RecordSpec(
@@ -81,11 +82,9 @@ final class FITDeveloperDataTests: XCTestCase {
         )
         let workout = try importFixture(data)
 
-        // The route remains valid; the undescribed value is counted, not guessed.
+        // The route remains valid, and the undescribed value is not guessed.
         XCTAssertEqual(workout.routePoints.count, 2)
         XCTAssertNil(workout.routePoints.first?.powerWatts)
-        let summary = try XCTUnwrap(workout.developerFieldSummary)
-        XCTAssertTrue(summary.notes.contains { $0.contains("no field_description") })
     }
 
     // MARK: - Value conversion
@@ -342,6 +341,53 @@ final class FITDeveloperDataTests: XCTestCase {
             summary.notes.contains { $0.contains("non-default scale or offset") },
             "scale 1 / offset 0 must not emit a diagnostic: \(summary.notes)"
         )
+    }
+
+    /// A field described again with another base type, scale and offset:
+    /// each value is scaled with the description the SDK decoded it with.
+    /// Bytes `01 80` are 32769 as uint16 and -32767 as sint16; `FF FF` is
+    /// uint16's invalid value but -1 as sint16.
+    func testRedescribedFieldScalesEachValueWithItsDecodingDescription() throws {
+        func record(_ offset: UInt32, _ raw: UInt16, as baseType: FITBaseType) -> RecordSpec {
+            let value: FITMultiSessionFixtureBuilder.DeveloperRawValue = baseType == .sint16
+                ? .sint16(Int16(bitPattern: raw)) : .uint16(raw)
+            return RecordSpec(
+                offsetSeconds: offset,
+                coordinateStep: 0,
+                developerFields: [
+                    DeveloperValueSpec(developerDataIndex: 0, fieldNumber: 0, baseType: baseType, value: value)
+                ]
+            )
+        }
+        let data = FITMultiSessionFixtureBuilder.build(
+            records: [record(0, 0x8001, as: .uint16), record(1, 0xFFFF, as: .uint16)],
+            sessions: [SessionSpec(startOffsetSeconds: 0, endOffsetSeconds: 3)],
+            fieldDescriptions: [
+                FieldDescriptionSpec(
+                    developerDataIndex: 0, fieldDefinitionNumber: 0, baseType: .uint16,
+                    fieldName: "power", scale: 100
+                )
+            ],
+            redescribed: (
+                fieldDescriptions: [
+                    FieldDescriptionSpec(
+                        developerDataIndex: 0, fieldDefinitionNumber: 0, baseType: .sint16,
+                        fieldName: "power", scale: 10, offset: 5
+                    )
+                ],
+                records: [record(2, 0x8001, as: .sint16), record(3, 0xFFFF, as: .sint16)]
+            )
+        )
+        let decoded = try FITParser.parse(data: data)
+        let resolution = FITDeveloperFieldResolver.resolve(
+            records: decoded.records, descriptions: decoded.fieldDescriptions
+        )
+        let power = resolution.pointValues.map(\.powerWatts)
+        XCTAssertEqual(power.count, 4)
+        XCTAssertEqual(try XCTUnwrap(power[0]), 327.69, accuracy: 1e-9)
+        XCTAssertNil(power[1])
+        XCTAssertEqual(try XCTUnwrap(power[2]), -3_281.7, accuracy: 1e-9)
+        XCTAssertEqual(try XCTUnwrap(power[3]), -5.1, accuracy: 1e-9)
     }
 
     func testSignedAndFloatBaseTypesDecode() throws {
@@ -821,39 +867,6 @@ final class FITDeveloperDataTests: XCTestCase {
     // MARK: - Helpers
 
     // MARK: - Profile parity
-
-    /// Pins the `field_description` (206) and `developer_data_id` (207) field
-    /// numbers against the official Garmin SDK Profile sources
-    /// (Profile 21.214.0), verified in both bindings:
-    ///  - C SDK `example-sdk/fit_example.h`, e.g.
-    ///    `#define FIT_FIELD_DESCRIPTION_FIELD_NUM_OFFSET (FIT_CAST(FIT_FIELD_DESCRIPTION_FIELD_NUM, 7))`
-    ///  - Swift SDK `Sources/FITSwiftSDK/Profile/Mesgs/FieldDescriptionMesg.swift:14-27`
-    ///    and `DeveloperDataIdMesg.swift:14-18`.
-    ///
-    /// These numbers are wire format: a drift here silently misreads every
-    /// developer field in every file, so they are pinned rather than trusted.
-    func testFieldDescriptionAndDeveloperDataIDFieldNumbersMatchProfile() {
-        XCTAssertEqual(FITFieldDescriptionField.developerDataIndex.rawValue, 0)
-        XCTAssertEqual(FITFieldDescriptionField.fieldDefinitionNumber.rawValue, 1)
-        XCTAssertEqual(FITFieldDescriptionField.fitBaseTypeID.rawValue, 2)
-        XCTAssertEqual(FITFieldDescriptionField.fieldName.rawValue, 3)
-        XCTAssertEqual(FITFieldDescriptionField.array.rawValue, 4)
-        XCTAssertEqual(FITFieldDescriptionField.components.rawValue, 5)
-        XCTAssertEqual(FITFieldDescriptionField.scale.rawValue, 6)
-        XCTAssertEqual(FITFieldDescriptionField.offset.rawValue, 7)
-        XCTAssertEqual(FITFieldDescriptionField.units.rawValue, 8)
-        XCTAssertEqual(FITFieldDescriptionField.bits.rawValue, 9)
-        XCTAssertEqual(FITFieldDescriptionField.accumulate.rawValue, 10)
-        XCTAssertEqual(FITFieldDescriptionField.fitBaseUnitID.rawValue, 13)
-        XCTAssertEqual(FITFieldDescriptionField.nativeMesgNum.rawValue, 14)
-        XCTAssertEqual(FITFieldDescriptionField.nativeFieldNum.rawValue, 15)
-
-        XCTAssertEqual(FITDeveloperDataIDField.developerID.rawValue, 0)
-        XCTAssertEqual(FITDeveloperDataIDField.applicationID.rawValue, 1)
-        XCTAssertEqual(FITDeveloperDataIDField.manufacturerID.rawValue, 2)
-        XCTAssertEqual(FITDeveloperDataIDField.developerDataIndex.rawValue, 3)
-        XCTAssertEqual(FITDeveloperDataIDField.applicationVersion.rawValue, 4)
-    }
 
     /// `fit_base_unit`, verified against the Swift SDK's generated
     /// `Profile/Types/FitBaseUnit.swift` (Profile 21.214.0):

@@ -8,28 +8,18 @@ import XCTest
 /// profile name.
 final class FITSportPolicyTests: XCTestCase {
 
-    /// The 82 values of SDK 21.218.0's `sport` enum (`FIT_SPORT_COUNT`).
-    private static let profileSports = Set<UInt8>(0...49)
-        .union([53, 56, 58, 59])
-        .union(62...88)
-        .union([254])
-
-    /// `FITSport` models exactly the profile's sports. Only `running` and
-    /// `wheelchair_push_run` import as runs; every other profile sport is
-    /// unsupported. A value outside the profile, `invalid` (0xFF) included,
-    /// is an unrecognised sport treated as running.
-    func testFITSportModelsExactlyTheProfileSports() {
-        XCTAssertEqual(Self.profileSports.count, 82)
+    /// Only `running` and `wheelchair_push_run` import as runs; every other
+    /// sport of Garmin's profile is unsupported. A value outside the profile,
+    /// `invalid` (0xFF) included, is an unrecognised sport treated as running.
+    func testOnlyRunningSportsImportAndUnknownValuesAreTreatedAsRunning() {
         for rawValue in UInt8.min...UInt8.max {
-            if Self.profileSports.contains(rawValue) {
-                XCTAssertNotNil(FITSport(rawValue: rawValue), "sport \(rawValue)")
+            if let sport = FITSport(rawValue: rawValue), sport != .invalid {
                 XCTAssertEqual(
                     FITSportPolicy.classify(sport: rawValue),
                     (rawValue == 1 || rawValue == 66) ? .running : .unsupported,
                     "sport \(rawValue)"
                 )
             } else {
-                XCTAssertNil(FITSport(rawValue: rawValue), "sport \(rawValue)")
                 XCTAssertEqual(
                     FITSportPolicy.classify(sport: rawValue), .unknownTreatedAsRunning,
                     "sport \(rawValue)"
@@ -42,9 +32,8 @@ final class FITSportPolicyTests: XCTestCase {
         }
     }
 
-    /// The 26 sports that complete `FITSport` (56, 58, 59, 63, 65–75, 78–88).
-    /// Without a case, a profile sport reads as "Unrecognised" and imports as
-    /// a run, so each one pins its own name and classification.
+    /// Sports whose names were added with the full profile enum (56, 58, 59,
+    /// 63, 65–75, 78–88) pin their names and classifications.
     func testSportsAddedFromTheProfileHaveNamesAndClassifications() {
         let expected: [(rawValue: UInt8, name: String, classification: FITSessionSportClassification)] = [
             (56, "Sport shooting", .unsupported),        // shooting

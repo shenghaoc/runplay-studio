@@ -1,3 +1,4 @@
+import FITSwiftSDK
 import Foundation
 import RunPlayCore
 
@@ -31,6 +32,12 @@ public struct WorkoutImporterFactory {
     public static var supportedExtensions: [String] {
         importers.flatMap { $0.supportedExtensions }
     }
+
+    /// Names what the importers can read, for the watch-folder ledger: a
+    /// failure ledgered under another version is tried again. Raise the
+    /// revision when an importer learns to read files it used to refuse; a
+    /// new FIT SDK pin changes the profile part on its own.
+    public static let decoderVersion = "1+fit\(FIT.PROFILE_VERSION)"
 
     /// Import a workout from any supported file format (local URL path).
     public static func importWorkout(from url: URL) throws -> RunWorkout {
