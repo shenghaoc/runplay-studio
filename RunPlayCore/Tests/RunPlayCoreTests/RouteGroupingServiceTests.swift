@@ -188,8 +188,8 @@ final class RouteGroupingServiceTests: XCTestCase {    private let service = Rou
     // MARK: - Representative derivation
 
     func testRepresentativePrefersCleanestGPSThenDensestThenEarliest() async throws {
-        // Same loop; the earliest run is clean, a later run carries a
-        // discarded-point count, and a third is clean but sparser.
+        // Same loop through the service: the earlier run is clean and a
+        // later run carries a discarded-point count.
         let clean = RouteGroupingFixtures.loopRepeat(sideMeters: 1_250, index: 0, noiseMeters: 0)
         let noisyDate = RouteGroupingFixtures.epoch.addingTimeInterval(2 * 86_400)
         let noisy = RouteGroupingFixtures.workout(
@@ -212,6 +212,48 @@ final class RouteGroupingServiceTests: XCTestCase {    private let service = Rou
 
         XCTAssertEqual(result.groups.count, 1)
         XCTAssertEqual(result.groups[0].representativeSummary?.workoutID, clean.id)
+
+        // The ranking rule itself, one row for each rule. In each row the
+        // winner loses on every later rule, so only the named rule decides.
+        let early = RouteGroupingFixtures.epoch
+        let late = early.addingTimeInterval(86_400)
+        XCTAssertTrue(
+            rankingFacts(points: 100, discarded: 0)
+                .ranksAbove(rankingFacts(points: 200, discarded: 1), earlierDate: late, otherEarlierDate: early),
+            "cleanest GPS: fewer discarded points win over density and date"
+        )
+        XCTAssertTrue(
+            rankingFacts(points: 200, discarded: 1)
+                .ranksAbove(rankingFacts(points: 100, discarded: 1), earlierDate: late, otherEarlierDate: early),
+            "densest: with equal discards, more route points win over date"
+        )
+        XCTAssertTrue(
+            rankingFacts(points: 100, discarded: 1)
+                .ranksAbove(rankingFacts(points: 100, discarded: 1), earlierDate: early, otherEarlierDate: late),
+            "earliest: with equal discards and density, the earlier start wins"
+        )
+        XCTAssertFalse(
+            rankingFacts(points: 100, discarded: 1)
+                .ranksAbove(rankingFacts(points: 100, discarded: 1), earlierDate: late, otherEarlierDate: early),
+            "earliest: the later start does not win"
+        )
+        XCTAssertFalse(
+            rankingFacts(points: 100, discarded: 1)
+                .ranksAbove(rankingFacts(points: 100, discarded: 1), earlierDate: early, otherEarlierDate: early),
+            "boundary: a full tie ranks neither above the other"
+        )
+    }
+
+    private func rankingFacts(points: Int, discarded: Int) -> RouteGroupingRouteFacts {
+        RouteGroupingRouteFacts(
+            minLatitude: 0, maxLatitude: 0,
+            minLongitude: 0, maxLongitude: 0,
+            startLatitude: 0, startLongitude: 0,
+            finishLatitude: 0, finishLongitude: 0,
+            totalDistanceMeters: 5_000,
+            routePointCount: points,
+            discardedCoordinatePointCount: discarded
+        )
     }
 
     private func workoutWithDiscardedCoordinatePoints(
@@ -248,7 +290,7 @@ final class RouteGroupingServiceTests: XCTestCase {    private let service = Rou
         XCTAssertEqual(reclustered.groups[0].representativeSummary?.workoutID, runs[1].id)
     }
 
-    func testReclusterDropsPinWhenPinnedRunClustersElsewhere() async throws {
+    func testReclusterKeepsNameAndPinWithThePinnedRunsGroup() async throws {
         let loopRun = RouteGroupingFixtures.loopRepeat(sideMeters: 1_250, index: 0)
         let farDate = RouteGroupingFixtures.epoch.addingTimeInterval(86_400)
         let farPoints = RouteGroupingFixtures.squareLoop(sideMeters: 1_250, date: farDate).map { point in

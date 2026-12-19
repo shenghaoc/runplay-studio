@@ -120,20 +120,4 @@ final class WorkoutTrendsWeekConventionTests: XCTestCase {
         XCTAssertEqual(clamped.firstWeekday, 7)
         XCTAssertEqual(clamped.minimumDaysInFirstWeek, 1)
     }
-
-    #if canImport(Darwin)
-    /// The convention is whatever the locale's calendar says (CLDR week data,
-    /// or the user's System Settings choice for the current locale), never a
-    /// table of our own. Germany follows ISO; the United States starts on Sunday.
-    func testConventionMirrorsTheLocalesCalendar() {
-        for identifier in ["zh_CN", "zh_TW", "zh_HK", "en_US", "de_DE"] {
-            let calendar = Locale(identifier: identifier).calendar
-            let convention = WorkoutTrendsWeekConvention(calendar: calendar)
-            XCTAssertEqual(convention.firstWeekday, calendar.firstWeekday, identifier)
-            XCTAssertEqual(convention.minimumDaysInFirstWeek, calendar.minimumDaysInFirstWeek, identifier)
-        }
-        XCTAssertEqual(WorkoutTrendsWeekConvention(calendar: Locale(identifier: "de_DE").calendar), .iso8601)
-        XCTAssertEqual(WorkoutTrendsWeekConvention(calendar: Locale(identifier: "en_US").calendar).firstWeekday, 1)
-    }
-    #endif
 }

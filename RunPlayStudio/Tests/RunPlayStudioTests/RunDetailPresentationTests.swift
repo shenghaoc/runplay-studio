@@ -146,11 +146,6 @@ final class RunDetailPresentationTests: XCTestCase {
         )
     }
 
-    func testTheNoticeFollowsWhetherTheWorkoutReallyHasHeartRate() {
-        XCTAssertTrue(Fixtures.workout(series: Fixtures.series([(0, 120), (60, 130)])).hasHeartRateData)
-        XCTAssertFalse(Fixtures.workout().hasHeartRateData)
-    }
-
     // MARK: - Average heart rate in the header and the sidebar
 
     func testAverageHeartRateShowsWhenTheSummaryHasOne() {

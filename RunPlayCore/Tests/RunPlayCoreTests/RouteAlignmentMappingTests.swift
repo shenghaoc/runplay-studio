@@ -73,32 +73,39 @@ final class RouteAlignmentMappingTests: XCTestCase {
             primaryContext: WorkoutAnalysisContext(workout: base),
             comparisonContext: WorkoutAnalysisContext(workout: offset)
         )
-        guard snapshot.availability.isAvailable else {
-            // Spatial offset of whole route may be unavailable; still exercise metrics API.
-            let metrics = metricsService.metrics(
-                atAlignedProgress: 0,
-                snapshot: snapshot,
-                primary: base,
-                comparison: offset,
-                primaryContext: WorkoutAnalysisContext(workout: base),
-                comparisonContext: WorkoutAnalysisContext(workout: offset)
-            )
-            XCTAssertEqual(metrics.alignedProgressMeters, 0)
-            return
-        }
+        // The route runs north, so this is the same line started about 80 m
+        // further along: the pair of
+        // `DynamicTimeWarpingRouteAlignerTests.testModestPrefixOffsetStillAligns`.
+        XCTAssertTrue(snapshot.availability.isAvailable, "availability=\(snapshot.availability)")
+        let progress = snapshot.totalAlignedDistanceMeters * 0.5
+        let position = try XCTUnwrap(snapshot.positions(atAlignedProgress: progress))
+        let block = try XCTUnwrap(
+            snapshot.blocks.indices.contains(position.blockIndex) ? snapshot.blocks[position.blockIndex] : nil
+        )
+        let blockStart = try XCTUnwrap(block.anchors.first)
         let metrics = metricsService.metrics(
-            atAlignedProgress: snapshot.totalAlignedDistanceMeters * 0.5,
+            atAlignedProgress: progress,
             snapshot: snapshot,
             primary: base,
             comparison: offset,
             primaryContext: WorkoutAnalysisContext(workout: base),
             comparisonContext: WorkoutAnalysisContext(workout: offset)
         )
-        XCTAssertNotNil(metrics.primaryElapsedSeconds)
-        XCTAssertNotNil(metrics.comparisonElapsedSeconds)
-        if let pe = metrics.primaryElapsedSeconds {
-            XCTAssertGreaterThanOrEqual(pe, 0)
-        }
+        // Each run covers 3 m each second, so a matched clock is the distance
+        // matched since the block start, divided by 3. It includes neither
+        // the time before the block start nor the 60 s at which the
+        // comparison's recorded clock starts.
+        XCTAssertGreaterThan(position.primaryDistanceMeters, blockStart.primaryDistanceMeters)
+        XCTAssertEqual(
+            try XCTUnwrap(metrics.primaryElapsedSeconds),
+            (position.primaryDistanceMeters - blockStart.primaryDistanceMeters) / 3,
+            accuracy: 0.01
+        )
+        XCTAssertEqual(
+            try XCTUnwrap(metrics.comparisonElapsedSeconds),
+            (position.comparisonDistanceMeters - blockStart.comparisonDistanceMeters) / 3,
+            accuracy: 0.01
+        )
     }
 
     func testChartPointsAreBoundedAndBlockAware() throws {
@@ -115,27 +122,10 @@ final class RouteAlignmentMappingTests: XCTestCase {
             comparison: workout,
             policy: .default
         )
+        XCTAssertTrue(snapshot.availability.isAvailable, "availability=\(snapshot.availability)")
         XCTAssertLessThanOrEqual(points.count, RouteAlignmentPolicy.default.maximumChartSampleCount)
-        if snapshot.availability.isAvailable {
-            XCTAssertFalse(points.isEmpty)
-            XCTAssertTrue(points.allSatisfy { $0.alignedProgressMeters.isFinite })
-        }
-    }
-
-    func testSliderLookupsDoNotRequireRecompute() throws {
-        let workout = makeWorkout(distanceMeters: 2_500)
-        let snapshot = try aligner.align(
-            primary: workout,
-            comparison: workout,
-            primaryContext: WorkoutAnalysisContext(workout: workout),
-            comparisonContext: WorkoutAnalysisContext(workout: workout)
-        )
-        guard snapshot.availability.isAvailable else { return }
-        let total = snapshot.totalAlignedDistanceMeters
-        for i in 0..<1_000 {
-            let progress = total * Double(i) / 999
-            XCTAssertNotNil(snapshot.positions(atAlignedProgress: progress))
-        }
+        XCTAssertFalse(points.isEmpty)
+        XCTAssertTrue(points.allSatisfy { $0.alignedProgressMeters.isFinite })
     }
 
     private func makeWorkout(distanceMeters: Double) -> RunWorkout {

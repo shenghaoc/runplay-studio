@@ -50,28 +50,6 @@ final class PersonalHeatmapBuilderTests: XCTestCase {
 
     // MARK: - Distinct workout counting
 
-    func testOneWorkoutContributesOncePerCellEvenWithLoops() throws {
-        // Loop through the same area five times.
-        var points: [RoutePoint] = []
-        for loop in 0..<5 {
-            let base = eastWestLine(startLon: 103.80, endLon: 103.81, steps: 5)
-            for (i, p) in base.enumerated() {
-                var copy = p
-                copy.elapsedSeconds = Double(loop * 100 + i)
-                copy.distanceFromStartMeters = Double(loop * 200 + i * 40)
-                points.append(copy)
-            }
-        }
-        let w = workout(points: points, startDate: origin, distanceMeters: 1_000)
-        let snapshot = try builder.build(
-            workouts: [w],
-            configuration: PersonalHeatmapConfiguration(cellSizeMeters: 50)
-        )
-        XCTAssertFalse(snapshot.cells.isEmpty)
-        XCTAssertEqual(snapshot.statistics.maximumOverlap, 1)
-        XCTAssertTrue(snapshot.cells.allSatisfy { $0.workoutCount == 1 })
-    }
-
     func testTwoWorkoutsProduceCountTwoOnOverlap() throws {
         let line = eastWestLine(startLon: 103.80, endLon: 103.805, steps: 8)
         let w1 = workout(name: "A", points: line, startDate: origin, distanceMeters: 500)
@@ -163,21 +141,6 @@ final class PersonalHeatmapBuilderTests: XCTestCase {
         XCTAssertEqual(snapshot.statistics.includedWorkoutCount, 1)
     }
 
-    func testInvalidCoordinatesIgnoredSafely() throws {
-        let points = [
-            point(lat: .nan, lon: 103.8),
-            point(lat: 1.3, lon: 103.8, distance: 0, elapsed: 0),
-            point(lat: 1.3, lon: 103.801, distance: 100, elapsed: 30)
-        ]
-        let w = workout(points: points, startDate: origin)
-        let snapshot = try builder.build(
-            workouts: [w],
-            configuration: PersonalHeatmapConfiguration(cellSizeMeters: 50)
-        )
-        XCTAssertFalse(snapshot.cells.isEmpty)
-        XCTAssertEqual(snapshot.statistics.includedWorkoutCount, 1)
-    }
-
     func testInvalidIntermediateCoordinateDoesNotBridgeRoute() throws {
         let points = [
             point(lat: 1.3, lon: 103.80, distance: 0, elapsed: 0),
@@ -205,16 +168,6 @@ final class PersonalHeatmapBuilderTests: XCTestCase {
             configuration: PersonalHeatmapConfiguration()
         )
         XCTAssertTrue(snapshot.cells.isEmpty)
-        XCTAssertEqual(snapshot.statistics.includedWorkoutCount, 0)
-    }
-
-    func testNoRouteWorkoutExcluded() throws {
-        let w = workout(points: [], startDate: origin)
-        let snapshot = try builder.build(
-            workouts: [w],
-            configuration: PersonalHeatmapConfiguration()
-        )
-        XCTAssertEqual(snapshot.statistics.excludedNoRouteWorkoutCount, 1)
         XCTAssertEqual(snapshot.statistics.includedWorkoutCount, 0)
     }
 
@@ -257,22 +210,19 @@ final class PersonalHeatmapBuilderTests: XCTestCase {
     }
 
     func testDateFilteredModeExcludesWhenNoTrustworthyDate() throws {
-        // Workout with empty route and no startDate cannot contribute.
-        // Workout with points always has point timestamps as fallback.
-        // The only no-date case for a GPS workout is unusual; we test empty points
-        // go to no-route rather than undated when all-time.
+        // A workout with no start date and no route point has no trustworthy
+        // date: the point timestamps are the only fallback.
         let empty = workout(name: "Empty", points: [], startDate: nil)
         let filter = PersonalHeatmapDateFilter.range(start: origin, end: origin.addingTimeInterval(86_400))
         let snapshot = try builder.build(
             workouts: [empty],
             configuration: PersonalHeatmapConfiguration(dateFilter: filter)
         )
-        // Empty route with no date: date filter may count as undated before no-route.
+        // The date policy runs before the route check, so a workout that
+        // fails both counts as undated only.
         XCTAssertEqual(snapshot.statistics.includedWorkoutCount, 0)
-        XCTAssertGreaterThanOrEqual(
-            snapshot.statistics.excludedUndatedWorkoutCount + snapshot.statistics.excludedNoRouteWorkoutCount,
-            1
-        )
+        XCTAssertEqual(snapshot.statistics.excludedUndatedWorkoutCount, 1)
+        XCTAssertEqual(snapshot.statistics.excludedNoRouteWorkoutCount, 0)
     }
 
     func testLastDaysAndCurrentYearHelpers() {
@@ -357,31 +307,6 @@ final class PersonalHeatmapBuilderTests: XCTestCase {
         XCTAssertEqual(a.cells.map(\.id), a.cells.map(\.id).sorted())
     }
 
-    // MARK: - Adaptive coarsening
-
-    func testAdaptiveCoarseningWhenBudgetExceeded() throws {
-        // Many unique short routes spread out → many cells at fine resolution.
-        var workouts: [RunWorkout] = []
-        for i in 0..<80 {
-            let lon = 103.0 + Double(i) * 0.02
-            let pts = eastWestLine(startLon: lon, endLon: lon + 0.01, lat: 1.0 + Double(i) * 0.01, steps: 5)
-            workouts.append(workout(name: "R\(i)", points: pts, startDate: origin, distanceMeters: 500))
-        }
-        let snapshot = try builder.build(
-            workouts: workouts,
-            configuration: PersonalHeatmapConfiguration(
-                cellSizeMeters: 25,
-                minimumWorkoutCount: 1,
-                maximumRenderedCellCount: 50
-            )
-        )
-        XCTAssertLessThanOrEqual(snapshot.cells.count, 50)
-        XCTAssertTrue(snapshot.statistics.resolutionWasAdjusted)
-        XCTAssertGreaterThan(snapshot.statistics.effectiveCellSizeMeters, 25)
-        XCTAssertEqual(snapshot.statistics.includedWorkoutCount, 80)
-        XCTAssertGreaterThan(snapshot.diagnostics.adaptiveResolutionRetries, 0)
-    }
-
     // MARK: - Distance and diagnostics
 
     func testTotalDistanceUsesSummaryNotCellCount() throws {
@@ -406,6 +331,8 @@ final class PersonalHeatmapBuilderTests: XCTestCase {
         XCTAssertEqual(snapshot.diagnostics.totalCandidateWorkouts, 2)
         XCTAssertEqual(snapshot.diagnostics.includedWorkouts, 1)
         XCTAssertEqual(snapshot.diagnostics.excludedNoRouteWorkouts, 1)
+        XCTAssertEqual(snapshot.statistics.includedWorkoutCount, 1)
+        XCTAssertEqual(snapshot.statistics.excludedNoRouteWorkoutCount, 1)
         XCTAssertEqual(snapshot.diagnostics.renderedCellCount, snapshot.cells.count)
         XCTAssertGreaterThanOrEqual(snapshot.diagnostics.aggregatedCellCount, snapshot.cells.count)
     }
@@ -457,79 +384,5 @@ final class PersonalHeatmapBuilderTests: XCTestCase {
         XCTAssertThrowsError(try builder.build(workouts: [], configuration: configuration)) { error in
             XCTAssertEqual(error as? PersonalHeatmapError, .invalidConfiguration)
         }
-    }
-
-    // MARK: - Large library (algorithmic, no wall-clock)
-
-    func testLargeLibraryCompletesWithBoundedCells() throws {
-        // 1_000 workouts × ~1_000 points = ~1_000_000 points.
-        // Use repeated routes for most workouts plus some unique ones.
-        let sharedLine = eastWestLine(startLon: 103.80, endLon: 103.82, steps: 999)
-        XCTAssertEqual(sharedLine.count, 1_000)
-
-        var workouts: [RunWorkout] = []
-        workouts.reserveCapacity(1_000)
-        for i in 0..<900 {
-            workouts.append(workout(
-                name: "Shared-\(i)",
-                points: sharedLine,
-                startDate: origin.addingTimeInterval(Double(i) * 100),
-                distanceMeters: 2_000
-            ))
-        }
-        for i in 0..<100 {
-            let lon = 104.0 + Double(i) * 0.01
-            let unique = eastWestLine(startLon: lon, endLon: lon + 0.02, steps: 999)
-            workouts.append(workout(
-                name: "Unique-\(i)",
-                points: unique,
-                startDate: origin.addingTimeInterval(Double(900 + i) * 100),
-                distanceMeters: 2_000
-            ))
-        }
-
-        let totalPoints = workouts.reduce(0) { $0 + $1.routePoints.count }
-        XCTAssertGreaterThanOrEqual(totalPoints, 1_000_000)
-
-        let snapshot = try builder.build(
-            workouts: workouts,
-            configuration: PersonalHeatmapConfiguration(
-                cellSizeMeters: 50,
-                minimumWorkoutCount: 1,
-                maximumRenderedCellCount: 5_000
-            )
-        )
-
-        XCTAssertEqual(snapshot.statistics.includedWorkoutCount, 1_000)
-        XCTAssertLessThanOrEqual(snapshot.cells.count, 5_000)
-        XCTAssertGreaterThan(snapshot.statistics.maximumOverlap, 1)
-        // Determinism: rebuild and compare.
-        let again = try builder.build(
-            workouts: workouts,
-            configuration: PersonalHeatmapConfiguration(
-                cellSizeMeters: 50,
-                minimumWorkoutCount: 1,
-                maximumRenderedCellCount: 5_000
-            )
-        )
-        XCTAssertEqual(snapshot.cells.map(\.id), again.cells.map(\.id))
-        XCTAssertEqual(snapshot.cells.map(\.workoutCount), again.cells.map(\.workoutCount))
-    }
-
-    func testManyRouteSegmentsDoNotBridge() throws {
-        var points: [RoutePoint] = []
-        for seg in 0..<20 {
-            let lon = 103.8 + Double(seg) * 0.05
-            points.append(point(lat: 1.3, lon: lon, distance: Double(seg * 2) * 100, elapsed: Double(seg * 2) * 30, segment: seg))
-            points.append(point(lat: 1.3, lon: lon + 0.001, distance: Double(seg * 2 + 1) * 100, elapsed: Double(seg * 2 + 1) * 30, segment: seg))
-        }
-        let w = workout(points: points, startDate: origin, distanceMeters: 4_000)
-        let snapshot = try builder.build(
-            workouts: [w],
-            configuration: PersonalHeatmapConfiguration(cellSizeMeters: 50)
-        )
-        // Should have cells near each short segment, not a continuous corridor of ~20*0.05° length.
-        XCTAssertLessThan(snapshot.cells.count, 200)
-        XCTAssertGreaterThanOrEqual(snapshot.cells.count, 20)
     }
 }

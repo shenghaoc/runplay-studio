@@ -1,8 +1,10 @@
 import XCTest
-import RunPlayCore
-@testable import RunPlayStudio
+@testable import RunPlayCore
 
-final class WorkoutComparisonTests: XCTestCase {
+/// `WorkoutComparisonService` and the `WorkoutComparison` models. The demo
+/// pair is the committed files `RunPlayStudio/Resources/sample_run.json` and
+/// `RunPlayStudio/Resources/fixtures/comparison_park_run.json`, read by path.
+final class WorkoutComparisonServiceTests: XCTestCase {
 
     let service = WorkoutComparisonService()
 
@@ -745,11 +747,12 @@ final class WorkoutComparisonTests: XCTestCase {
     // MARK: - Helpers
 
     private func loadFixture(_ path: String) throws -> RunWorkout {
-        let testFile = URL(filePath: #filePath)
-        let url = testFile
-            .deletingLastPathComponent()  // WorkoutComparisonTests
-            .deletingLastPathComponent()  // RunPlayStudioTests
+        let url = URL(filePath: #filePath)
+            .deletingLastPathComponent()  // RunPlayCoreTests
             .deletingLastPathComponent()  // Tests
+            .deletingLastPathComponent()  // RunPlayCore
+            .deletingLastPathComponent()  // repository root
+            .appendingPathComponent("RunPlayStudio")
             .appendingPathComponent("Resources")
             .appendingPathComponent(path)
         return try JSONWorkoutImporter().importWorkout(from: url)

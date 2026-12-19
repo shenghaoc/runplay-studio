@@ -50,22 +50,6 @@ enum RouteGroupsWorkspaceFixtures {
         return points
     }
 
-    static func reversed(_ points: [RoutePoint], date: Date) -> [RoutePoint] {
-        let total = points.last?.distanceFromStartMeters ?? 0
-        let totalElapsed = points.last?.elapsedSeconds ?? 0
-        return points.reversed().enumerated().map { index, point in
-            RoutePoint(
-                timestamp: date.addingTimeInterval(Double(index) / 3),
-                latitude: point.latitude,
-                longitude: point.longitude,
-                distanceFromStartMeters: total - point.distanceFromStartMeters,
-                elapsedSeconds: totalElapsed - point.elapsedSeconds,
-                paceSecondsPerKilometer: point.paceSecondsPerKilometer,
-                routeSegmentIndex: 0
-            )
-        }
-    }
-
     static func straightLine(distanceMeters: Double, date: Date) -> [RoutePoint] {
         var points: [RoutePoint] = []
         var travelled = 0.0

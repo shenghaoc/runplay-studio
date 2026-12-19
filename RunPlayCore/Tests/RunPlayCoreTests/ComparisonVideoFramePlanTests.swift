@@ -3,18 +3,19 @@ import XCTest
 
 final class ComparisonVideoFramePlanTests: XCTestCase {
     func testPresetFrameCountsMatchSingleWorkoutContract() throws {
+        // `make` passes the duration to the shared frame count. The count for
+        // each preset is in WorkoutVideoFramePlanTests.testPresetFrameCounts.
         let policy = WorkoutVideoExportPolicy.production
-        for duration in WorkoutVideoDuration.allCases {
-            let plan = try ComparisonVideoFramePlan.make(
-                duration: duration,
-                policy: policy,
-                domainLength: 5_000,
-                domain: .commonDistance
-            )
-            XCTAssertEqual(plan.frameCount, try policy.frameCount(for: duration))
-            XCTAssertEqual(plan.framesPerSecond, 30)
-            XCTAssertEqual(plan.outputDurationSeconds, Double(duration.seconds), accuracy: 1e-12)
-        }
+        let duration = WorkoutVideoDuration.thirtySeconds
+        let plan = try ComparisonVideoFramePlan.make(
+            duration: duration,
+            policy: policy,
+            domainLength: 5_000,
+            domain: .commonDistance
+        )
+        XCTAssertEqual(plan.frameCount, try policy.frameCount(for: duration))
+        XCTAssertEqual(plan.framesPerSecond, 30)
+        XCTAssertEqual(plan.outputDurationSeconds, Double(duration.seconds), accuracy: 1e-12)
     }
 
     func testFirstMidFinalDomainPositions() throws {
@@ -34,26 +35,6 @@ final class ComparisonVideoFramePlanTests: XCTestCase {
         XCTAssertEqual(plan.progress(atFrameIndex: 899), 1, accuracy: 1e-12)
     }
 
-    func testMonotonicProgressAndDomain() throws {
-        let plan = try ComparisonVideoFramePlan(
-            frameCount: 450,
-            framesPerSecond: 30,
-            domainLength: 3_200,
-            domain: .alignedProgress
-        )
-        var previousProgress = -1.0
-        var previousDomain = -1.0
-        for index in 0..<plan.frameCount {
-            let progress = plan.progress(atFrameIndex: index)
-            let domain = plan.domainPosition(atFrameIndex: index)
-            XCTAssertGreaterThanOrEqual(progress, previousProgress)
-            XCTAssertGreaterThanOrEqual(domain, previousDomain)
-            XCTAssertTrue(domain.isFinite)
-            previousProgress = progress
-            previousDomain = domain
-        }
-    }
-
     func testRejectsZeroAndNonFiniteDomain() {
         XCTAssertThrowsError(
             try ComparisonVideoFramePlan(
@@ -69,16 +50,6 @@ final class ComparisonVideoFramePlanTests: XCTestCase {
                 framesPerSecond: 30,
                 domainLength: .nan,
                 domain: .commonDistance
-            )
-        )
-    }
-
-    func testFrameCountOverflowUsesSharedArithmetic() {
-        XCTAssertThrowsError(
-            try WorkoutVideoFramePlan.frameCount(
-                durationSeconds: Int.max,
-                framesPerSecond: 30,
-                maximumFrameCount: 1_800
             )
         )
     }

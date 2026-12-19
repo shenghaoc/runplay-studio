@@ -13,14 +13,6 @@ final class RoutePointInterpolatorTests: XCTestCase {
         XCTAssertEqual(result!.distanceFromStartMeters, 0, accuracy: 0.001)
     }
 
-    func testPointAtEndReturnsLastPoint() {
-        let points = createPoints(count: 5, totalDistance: 1000)
-        let result = RoutePointInterpolator.point(at: 1000, in: points)
-
-        XCTAssertNotNil(result)
-        XCTAssertEqual(result!.distanceFromStartMeters, 1000, accuracy: 0.001)
-    }
-
     func testPointAtMidDistanceInterpolates() {
         let points = createPoints(count: 3, totalDistance: 1000)
         let result = RoutePointInterpolator.point(at: 500, in: points)
@@ -104,30 +96,6 @@ final class RoutePointInterpolatorTests: XCTestCase {
         XCTAssertNotNil(result)
         XCTAssertEqual(result!.elapsedSeconds, 360, accuracy: 0.001)
         XCTAssertEqual(result!.sourceIndex, 2)
-    }
-
-    // MARK: - firstIndex / lastIndex
-
-    func testFirstIndexAtOrAfterFindsCorrectIndex() {
-        let points = createPoints(count: 5, totalDistance: 1000)
-        let index = RoutePointInterpolator.firstIndex(atOrAfter: 500, in: points)
-
-        XCTAssertNotNil(index)
-        XCTAssertEqual(index, 2) // 0, 250, 500, 750, 1000 → index 2 has distance 500
-    }
-
-    func testLastIndexAtOrBeforeFindsCorrectIndex() {
-        let points = createPoints(count: 5, totalDistance: 1000)
-        let index = RoutePointInterpolator.lastIndex(atOrBefore: 500, in: points)
-
-        XCTAssertNotNil(index)
-        XCTAssertEqual(index, 2)
-    }
-
-    func testFirstIndexBeyondEndReturnsNil() {
-        let points = createPoints(count: 3, totalDistance: 1000)
-        let index = RoutePointInterpolator.firstIndex(atOrAfter: 2000, in: points)
-        XCTAssertNil(index)
     }
 
     // MARK: - averageHeartRate

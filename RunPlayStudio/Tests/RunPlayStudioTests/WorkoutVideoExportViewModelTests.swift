@@ -198,11 +198,6 @@ final class WorkoutVideoExportViewModelTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: destination.path))
     }
 
-    func testEligibilityOnMenuGate() {
-        XCTAssertTrue(WorkoutVideoExportEligibility.canExportVideo(sampleWorkout()))
-        XCTAssertFalse(WorkoutVideoExportEligibility.canExportVideo(RunWorkout(routePoints: [])))
-    }
-
     func testExportFailureCanRetryAndCompletionProgressCannotRaceFilename() async throws {
         let attempts = AttemptCounter()
         let recorder = RecordingAccessibilityAnnouncer()

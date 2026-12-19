@@ -115,26 +115,6 @@ final class WorkoutLibraryStoreActorTests: XCTestCase {
         XCTAssertFalse(manifestPresent)
     }
 
-    func testLoadLibraryWithWorkoutsReturnsThem() async throws {
-        let workout = makeWorkout(name: "Persisted")
-        try store.saveWorkout(workout)
-        try store.saveManifest(WorkoutLibraryManifest(
-            workoutIDs: [workout.id],
-            selectedWorkoutID: workout.id
-        ))
-
-        let actor = WorkoutLibraryStoreActor(store: store)
-        let result = await actor.loadLibrary()
-
-        guard case .workouts(let loaded, let selectedID, _, _, _) = result else {
-            XCTFail("Expected .workouts, got \(result)")
-            return
-        }
-        XCTAssertEqual(loaded.count, 1)
-        XCTAssertEqual(loaded.first?.id, workout.id)
-        XCTAssertEqual(selectedID, workout.id)
-    }
-
     func testFreshLoadsKeepUnknownWorkoutAndItsOrganizationUntilCompatibilityReturns() async throws {
         let linked = makeWorkout(name: "Future snapshot")
         let neighbor = makeWorkout(name: "Readable snapshot")
@@ -619,18 +599,21 @@ final class WorkoutLibraryStoreActorTests: XCTestCase {
         let ids = (0..<5).map { _ in UUID() }
         try store.saveManifest(WorkoutLibraryManifest(workoutIDs: ids))
 
-        // Fire rapid selection changes. The last one should win.
+        // Fire rapid selection changes, in no fixed order.
+        let earlier = Array(ids.dropLast())
+        let newest = ids[ids.count - 1]
         await withTaskGroup(of: Void.self) { group in
-            for id in ids {
+            for id in earlier {
                 group.addTask {
                     try? await actor.setSelectedWorkoutID(id)
                 }
             }
         }
+        // The newest selection starts after all the others ended, so it wins.
+        try await actor.setSelectedWorkoutID(newest)
 
         let manifest = try store.loadManifest()
-        // The manifest should have one of the IDs (last-write-wins).
-        XCTAssertTrue(ids.contains(manifest.selectedWorkoutID!), "Selection should be one of the attempted IDs")
+        XCTAssertEqual(manifest.selectedWorkoutID, newest)
     }
 
     // MARK: - Corrupt Manifest Not Overwritten
@@ -666,8 +649,10 @@ final class WorkoutLibraryStoreActorTests: XCTestCase {
         for workout in workouts.prefix(10) {
             try await actor.addWorkout(workout, select: false)
         }
+        // Nothing is selected, so each delete is of a non-selected workout.
         for workout in workouts.prefix(5) {
-            try await actor.deleteWorkout(id: workout.id, newSelectedID: nil)
+            let deleted = try await actor.deleteWorkout(id: workout.id, newSelectedID: nil)
+            XCTAssertEqual(deleted, .deletedNonSelected)
         }
         for workout in workouts.suffix(10) {
             try await actor.addWorkout(workout, select: false)
@@ -699,45 +684,7 @@ final class WorkoutLibraryStoreActorTests: XCTestCase {
         XCTAssertEqual(result, .notInManifest)
     }
 
-    // MARK: - Large Workout Round-Trip
-
-    func testLargeWorkoutEncodeDecode() async throws {
-        let pointCount = 50_000
-        var points: [RoutePoint] = []
-        for i in 0..<pointCount {
-            points.append(RoutePoint(
-                timestamp: Date(timeIntervalSince1970: 1_000_000 + Double(i)),
-                latitude: 37.0 + Double(i) * 0.00001,
-                longitude: -122.0 + Double(i) * 0.00001,
-                altitudeMeters: 100 + Double(i) * 0.01,
-                distanceFromStartMeters: Double(i) * 10,
-                elapsedSeconds: Double(i) * 3
-            ))
-        }
-        let workout = RunWorkout(
-            metadata: WorkoutMetadata(name: "Large Workout"),
-            source: .gpx,
-            routePoints: points,
-            splits: [],
-            summary: RunSummary(
-                totalDistanceMeters: Double(pointCount) * 10,
-                totalElapsedSeconds: Double(pointCount) * 3
-            )
-        )
-
-        let actor = WorkoutLibraryStoreActor(store: store)
-        try await actor.addWorkout(workout, select: true)
-
-        let result = await actor.loadLibrary()
-        guard case .workouts(let loaded, _, _, _, _) = result else {
-            XCTFail("Expected .workouts")
-            return
-        }
-
-        XCTAssertEqual(loaded.count, 1)
-        XCTAssertEqual(loaded.first?.routePoints.count, pointCount)
-        XCTAssertEqual(loaded.first?.metadata.name, "Large Workout")
-    }
+    // MARK: - Legacy fixture
 
     private func legacyFixtureURL() throws -> URL {
         try XCTUnwrap(

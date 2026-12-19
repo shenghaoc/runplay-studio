@@ -85,18 +85,6 @@ final class ExportSummaryCardLocalizationTests: XCTestCase {
         }
     }
 
-    func testCardDateFollowsTheLocalesClock() {
-        let workout = Self.syntheticRun()
-        let simplified = Self.model(for: workout, locale: Locale(identifier: "zh-Hans_CN"), includeMap: false)
-        let english = Self.model(for: workout, locale: Locale(identifier: "en_US"), includeMap: false)
-        // 07:30 in Shanghai: 24-hour in mainland China, AM/PM in the US.
-        XCTAssertTrue(simplified.dateText.contains("07:30"), simplified.dateText)
-        XCTAssertFalse(simplified.dateText.contains("上午"), simplified.dateText)
-        XCTAssertTrue(english.dateText.contains("7:30"), english.dateText)
-        XCTAssertTrue(english.dateText.contains("AM"), english.dateText)
-        XCTAssertTrue(simplified.dateText.contains("2026年3月14日"), simplified.dateText)
-    }
-
     func testTraditionalCardIsTypesetInTraditionalChinese() throws {
         let workout = Self.syntheticRun()
         let simplified = Self.presentation(

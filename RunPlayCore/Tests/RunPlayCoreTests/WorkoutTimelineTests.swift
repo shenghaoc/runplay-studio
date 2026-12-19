@@ -27,21 +27,6 @@ final class WorkoutTimelineTests: XCTestCase {
         XCTAssertEqual(timeline.activeElapsedSecondsByPoint, [0, 180, 180, 300])
     }
 
-    func testMultiplePausesAccumulateActiveIntervals() {
-        let timeline = WorkoutTimeline(routePoints: [
-            point(time: 0, distance: 0, segment: 0),
-            point(time: 10, distance: 100, segment: 0),
-            point(time: 40, distance: 100, segment: 1),
-            point(time: 50, distance: 200, segment: 1),
-            point(time: 100, distance: 200, segment: 2),
-            point(time: 110, distance: 300, segment: 2)
-        ])
-
-        XCTAssertEqual(timeline.totalElapsedSeconds, 110, accuracy: 0.001)
-        XCTAssertEqual(timeline.totalActiveSeconds, 30, accuracy: 0.001)
-        XCTAssertEqual(timeline.totalPausedSeconds, 80, accuracy: 0.001)
-    }
-
     func testZeroDurationSegmentBoundaryDoesNotCreatePauseTime() {
         let timeline = WorkoutTimeline(routePoints: [
             point(time: 0, distance: 0, segment: 0),
@@ -384,7 +369,8 @@ final class WorkoutTimelineTests: XCTestCase {
             point(time: 10, distance: 100),
             point(time: 20, distance: 200)
         ])
-        XCTAssertEqual(timeline.distance(atElapsedTime: 10, boundary: .rangeEnd) ?? -1, 100, accuracy: 0.001)
+        // The wrapper returns the distance of `elapsedSample`; the sample's
+        // partitions have their own tests above.
         XCTAssertEqual(timeline.distance(atElapsedTime: 15, boundary: .rangeStart) ?? -1, 150, accuracy: 0.001)
     }
 
