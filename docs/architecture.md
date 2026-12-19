@@ -49,11 +49,10 @@ not import `RunPlayEngine` directly
   models, `Codable` compatibility, Swift errors/diagnostics, actors and
   concurrency adaptation, filesystem persistence, schema migration, and
   translation between Core models and engine values. Engine types must not
-  appear in public `RunPlayCore` APIs. Core remains cross-platform Foundation
-  logic that needs no Apple framework. Code that has a natural Apple API,
-  such as the file importers on `XMLParser`, lives in `RunPlayPlatform`
-  instead. Core must not import UI, map,
-  graphics, Core Location, or Combine. Core owns route-size
+  appear in public `RunPlayCore` APIs. Core uses the Apple frameworks that
+  need no UI, such as Core Location for route distance
+  ([ruling](rulings.md#apple-frameworks-first)). File importers live in
+  `RunPlayPlatform`. Core must not import UI, map, graphics, or Combine. Core owns route-size
   validation, basic field sanitization, sorting, initial source-segment
   compaction, source-speed validation, diagnostics translation,
   public models, and persistence. For Route-Aware comparison, Core
@@ -61,7 +60,7 @@ not import `RunPlayEngine` directly
   route direction. It constructs alignment blocks from the returned index path
   and calculates diagnostics and quality. It maintains the in-memory cache and
   task lifecycle and publishes the public alignment models. Use `GeoDistance`
-  for Core geodesy stages, not `CLLocation`.
+  for Core geodesy stages: it measures distance with Core Location.
 - **RunPlayPlatform** contains macOS non-SwiftUI adapters for AppKit, MapKit,
   ImageIO (DEM tile decoding), and non-UI Combine. It must not depend
   on `RunPlayStudio`.
@@ -148,11 +147,10 @@ The engine is a literal translation of the C++23 kernels it replaced: same
 constants, same operation order, same limitations
 ([ruling](rulings.md#literal-translation-and-golden-digests)). Verification:
 
-- engine unit tests (`RunPlayEngineTests`), on macOS and Linux, and under
-  AddressSanitizer on Linux CI;
+- engine unit tests (`RunPlayEngineTests`);
 - a golden digest test in `RunPlayCoreTests` (`*GoldenTests.swift`) for each
   kernel that does not call the platform math library (DTW, segment detection,
-  scale buckets): one FNV-1a-64 digest per CI platform, derived from
+  scale buckets): one FNV-1a-64 digest, derived from
   the C++ kernel before its removal, pins the outputs bit for bit;
 - adapter behaviour tests in `RunPlayCoreTests` (`RunPlay*BridgeTests`);
 - `EngineCallCardinalityTests`, which enforces one engine call per production
@@ -183,8 +181,10 @@ Every kernel follows the engine's
 
 #### Geodesy primitives
 
-`EngineGeodesy` provides allocation-free primitives. Core's `GeoDistance`
-is a thin adapter over them:
+`EngineGeodesy` provides allocation-free coordinate validation and the
+local-metre projection. It has no distance function: route quality takes one
+as an `EngineDistanceMeters` argument, and Core passes Core Location's
+(`GeoDistance`). The heatmap's Web Mercator grid keeps the sphere radius.
 
 ```swift
 package struct EngineLocalMeters: Equatable, Sendable {
@@ -196,30 +196,26 @@ package enum EngineGeodesy {
     package static let earthRadiusMeters = 6_371_000.0
 
     package static func isValidCoordinate(latitude: Double, longitude: Double) -> Bool
-    package static func distanceMeters(
-        latitude1: Double, longitude1: Double, latitude2: Double, longitude2: Double
-    ) -> Double
     package static func projectToLocalMeters(
         latitude: Double, longitude: Double, centerLatitude: Double, centerLongitude: Double
     ) -> EngineLocalMeters
 }
 ```
 
-These are a literal translation, not an accuracy redesign. The Earth radius,
-Haversine formula, projection coefficients, and operation order are unchanged,
-including `degrees * pi / 180` evaluated left to right. There is no longitude
-wrapping, ellipsoid, clamping, or third-party geodesic library. Existing
-limitations are preserved. The projection does not validate, clamp, or wrap its
-inputs, and it propagates non-finite values. Some exactly antipodal pairs round
-the haversine term above 1, so the distance is NaN.
+The projection is a literal translation, not an accuracy redesign. Its
+coefficients and operation order are unchanged, including `degrees * pi / 180`
+evaluated left to right. It does not validate, clamp, or wrap its inputs, and
+it propagates non-finite values. Distance is the one exception to literal
+translation: it comes from Core Location on the WGS-84 ellipsoid
+([ruling](rulings.md#apple-frameworks-first)).
 
 Swift never contracts floating-point expressions, so a multiply and an add are
 always two rounded operations. As a literal-translation rule, each multiply and
 each add of an accumulation still stays in its own statement where the original
 kernel had it so ([ruling](rulings.md#literal-translation-and-golden-digests)).
-Results can differ between macOS and Linux only through the platform math
-library. For this reason, kernels that call it have no golden digest, and the
-remaining digests are recorded per CI platform.
+Results can differ between toolchains only through the platform math library.
+For this reason, kernels that call it have no golden digest, and the remaining
+digests are recorded for the macOS arm64 CI platform.
 
 #### Production combined route-quality geometry
 
@@ -378,8 +374,8 @@ keep pure Swift public APIs and never import `RunPlayEngine`.
 
 Menu shortcuts are owned by `CommandRegistry` and `WorkoutViewCommands`, with
 focused action bundles (`ReplayActions`, `LibraryActions`, `MapActions`) published
-from the active workspace. Pure summary text lives in RunPlayCore so Linux CI can
-test spoken semantics without AppKit. See
+from the active workspace. Pure summary text lives in RunPlayCore so its tests
+cover spoken semantics without AppKit. See
 [accessibility-audit.md](accessibility-audit.md).
 
 
@@ -1269,7 +1265,7 @@ when the importer can establish it. It is rebased at every compact segment
 boundary and is never allowed to decrease. FIT evaluates supplied distance per
 segment. TCX and JSON preserve it only when the complete supplied series is
 valid. GPX derives distance from retained coordinates. Invalid or missing
-series fall back to Haversine geometry after spike removal, and neither path
+series fall back to coordinate distances after spike removal, and neither path
 adds a jump across a gap.
 
 `RouteDistanceSource` records the normalized workout as coordinate-derived,
@@ -1497,8 +1493,8 @@ preparation):
 - Precompute a reduction that depends only on immutable construction inputs
   (for example `FITDefinitionMessage.totalDataSize`) once in `init`.
 - Cache `DateFormatter` and `ISO8601DateFormatter` as `static let`, never one
-  per parse, cell or render. `DateFormatter` is `Sendable` under Swift 6.3 on
-  Darwin and Linux. `ISO8601DateFormatter` still needs `nonisolated(unsafe)`.
+  per parse, cell or render. `DateFormatter` is `Sendable` under Swift 6.3.
+  `ISO8601DateFormatter` still needs `nonisolated(unsafe)`.
   `Date.formatted(date:time:)` is slower than a cached formatter and has no
   `.medium` date style, so it is not a drop-in replacement on model paths.
   Measure before replacing a cached formatter, and test the style against a
@@ -1506,8 +1502,9 @@ preparation):
 
 ### GeoDistance
 
-Haversine distance and local projection for Core, as a thin adapter over the
-engine's `EngineGeodesy`:
+Distance from Core Location's `CLLocation.distance(from:)` on the WGS-84
+ellipsoid, and coordinate validation and local projection from the engine's
+`EngineGeodesy`:
 
 ```swift
 public enum GeoDistance {
@@ -1642,13 +1639,13 @@ interpolates selected-distance markers without introducing another renderer.
 - **UniformTypeIdentifiers**: File import
 - **Foundation**: Parsing and models
 
-### Platform-Neutral (RunPlayCore)
+### Core (RunPlayCore)
 
 - **Foundation**: Models, analysis and persistence
+- **Core Location**: Route distances (`GeoDistance`)
 
-`RunPlayCore` and its tests are the complete Swift-facing package graph on
-Linux. The macOS-only layers (`RunPlayPlatform` and its tests) are added only
-under `#if os(macOS)`. `Package.swift` declares only `.macOS(.v27)`.
+`Package.swift` declares only `.macOS(.v27)`, and every package target is
+unconditional.
 
 ### Third-Party Dependencies
 
@@ -1697,9 +1694,9 @@ Direct HealthKit access is not planned. See the
   is the explicit decode-by-index entry point. No global decoder selection state
   exists.
 - **RunPlayPlatform** gains no FIT semantics. It supplies only
-  `CryptoKitContentDigest`, a `ContentDigesting` conformance, because
-  `RunPlayCore` must build on Linux where CryptoKit is unavailable and the
-  repository forbids hand-rolled hashes.
+  `CryptoKitContentDigest`, a `ContentDigesting` conformance, so Core tests
+  can inject a deterministic stand-in. The repository forbids hand-rolled
+  hashes.
 - **RunPlayStudio** owns `FITSessionImportSession` (main actor) and
   `FITSessionImportView`. `WorkoutImportModel.importWorkout(from:)` sends only `.fit` URLs
   through the scanner. Zero or one session message keeps the direct path. Two or
@@ -1721,8 +1718,8 @@ kernel. It adds no `RunPlayEngine` surface, and nothing in the
 `RunPlayStudio → RunPlayPlatform → RunPlayCore` dependency direction is
 reversed.
 
-- **RunPlayCore** owns the platform-neutral pieces so the ledger and settle
-  logic test on Linux with a temporary directory:
+- **RunPlayCore** owns the pieces that need no Platform API, so the ledger
+  and settle logic test with a temporary directory:
   * `WatchFolderConfiguration` (a folder's `UUID` identity, display name,
     **opaque** security-scoped bookmark bytes, optional default tag name, and
     paused flag), `WatchFolderState` (per-folder ledger plus the pending-FIT-review

@@ -30,7 +30,7 @@ access. Core calls each one from exactly one adapter in
 | `RouteMetricScaleBuckets.assign` | `RunPlayRouteMetricScaleBucketBridge` (`RunPlayRouteMetricScaleBucketAdapter.swift`) | `RouteMetricProfileBuilder` |
 | `TrainingLoadKernel.compute` | `RunPlayTrainingLoadBridge` (`RunPlayTrainingLoadAdapter.swift`) | `TrainingLoadCalculator` |
 | `DemTilePlanning.plan`, `DemElevationSampling.sample` | `RunPlayDemElevationBridge` (`RunPlayDemElevationAdapter.swift`) | `DEMElevationCorrector` |
-| `EngineGeodesy` (coordinate validation, Haversine distance, local-metre projection) | `GeoDistance` (`GeoDistance.swift`) | route quality, comparison projection, route alignment, route grouping and the importers |
+| `EngineGeodesy` (coordinate validation, local-metre projection) | `GeoDistance` (`GeoDistance.swift`), which adds Core Location distance | route quality, comparison projection, route alignment, route grouping and the importers |
 
 `RunPlayEngineLimits` projects the engine constants that Core reads: the route
 input ceiling (`EngineRouteLimits.maxRouteInputSamples`) and the DEM grid
@@ -39,14 +39,15 @@ tests; it does not count geodesy calls.
 
 ### Kernel ownership
 
-The engine uses only the Swift standard library and the platform C math
-module (no Foundation, I/O, Apple frameworks, third-party dependencies,
-retained closures, or callbacks). It builds with strict memory safety. It is a
+The engine uses the Swift standard library and Apple system frameworks (no
+I/O, third-party dependencies, retained closures, or callbacks). It builds with strict memory safety. It is a
 non-product target that only `RunPlayCore` imports, with `internal import`,
 through the adapters in `RunPlayCore/Sources/Engine`
-([ruling](rulings.md#engine-import-boundary)). The engine provides the route
-input value and its sample ceiling, scalar geodesy primitives (coordinate
-validation, Haversine distance, local-metre projection), and one kernel per
+([ruling](rulings.md#engine-import-boundary)). It has no distance function:
+route quality takes one as a non-escaping `EngineDistanceMeters` argument, and
+Core passes Core Location's ([ruling](rulings.md#apple-frameworks-first)). The
+engine provides the route input value and its sample ceiling, scalar geodesy
+primitives (coordinate validation, local-metre projection), and one kernel per
 production operation:
 
 - combined route-quality geometry (`EngineRouteQuality`): outlier evidence,
@@ -126,8 +127,9 @@ production operation:
   source performs file I/O.
 
 The scalar geodesy primitives are the only per-point engine calls in
-production: `GeoDistance` forwards coordinate validation, distance and
-projection to `EngineGeodesy` for each point it is given. Every other
+production: `GeoDistance` forwards coordinate validation and projection to
+`EngineGeodesy` for each point it is given, and measures distance with Core
+Location. Every other
 production operation above is one engine call, and
 `EngineCallCardinalityTests` enforces that for the kernels listed under
 [Call cardinality](#call-cardinality).
@@ -175,8 +177,7 @@ makes each unsafe expression visible. Keep these expressions to buffer
 initialization and measured unchecked span access, each with a `SAFETY:`
 comment that says why it is sound.
 
-Forbidden: imports other than the Swift standard library and the platform C
-math module, Foundation, I/O, retained closures, callbacks into Core,
+Forbidden: third-party dependencies, I/O, retained closures, callbacks into Core,
 per-element engine calls from Core, engine types in a public `RunPlayCore`
 signature, engine imports outside `RunPlayCore`, and test-only code in
 `RunPlayCore/Sources`.
@@ -271,21 +272,20 @@ Release builds contain no counter, no lock, and no mutable diagnostic state.
 | Scale buckets | `RouteMetricScaleBucketTests` | `RouteMetricScaleBucketGoldenTests` | `RunPlayRouteMetricScaleBucketBridgeTests` | `run-route-metric-scale-bucket-benchmark.sh` |
 | Training load | `TrainingLoadTests` | none | `RunPlayTrainingLoadBridgeTests` | none |
 | DEM planning and sampling | `DemElevationSamplingTests` | none | `RunPlayDemElevationBridgeTests` | `run-route-quality-benchmark.sh` (DEM section) |
-| Geodesy and route input | `GeodesyTests`, `RouteInputSampleTests` | none | none: `GeoDistance` is a thin adapter over `EngineGeodesy` | none |
+| Geodesy and route input | `GeodesyTests`, `RouteInputSampleTests` | none | `GeoDistanceTests` pin the Core Location distances | none |
 
 - **Engine tests** exercise each kernel directly, in the `RunPlayEngine` test
   target.
 - **Golden digests.** Each golden test runs a deterministic corpus through the
   engine, folds every output field into one FNV-1a-64 digest, and compares it
-  with a constant pinned per CI platform (macOS arm64, Linux x86_64). The
+  with a constant pinned for the macOS arm64 CI platform. The
   scale-bucket constant comes from the Swift kernel, because an equal-weight
   `+0`/`-0` tie is a decided difference. The other constants carry forward the
   bit-for-bit C++ parity proof
   ([ruling](rulings.md#literal-translation-and-golden-digests)). A golden test is
   disabled on a platform with no pinned constant. Kernels that call the
   platform C math library have no golden digest
-  ([ruling](rulings.md#literal-translation-and-golden-digests)). The DTW digest
-  differs per platform.
+  ([ruling](rulings.md#literal-translation-and-golden-digests)).
 - **No Swift oracles.** Where a kernel has a golden digest, it is the only
   output reference. The
   adapter tests assert behaviour directly (empty and degenerate input,
@@ -293,8 +293,6 @@ Release builds contain no counter, no lock, and no mutable diagnostic state.
 - **The boundary validator** (`python3 scripts/validate-swift-engine-boundaries.py`)
   scans every Swift source and reads the SwiftPM target graph. It fails in
   these cases:
-  - The engine imports anything other than the Swift standard library and the
-    platform C module.
   - A file other than Core sources (with `internal import`), the engine's
     tests or a `*GoldenTests.swift` file in `RunPlayCoreTests` imports the
     engine.
@@ -302,17 +300,11 @@ Release builds contain no counter, no lock, and no mutable diagnostic state.
   - A product exposes the engine.
   - Any target enables C++ interoperability.
 
-  CI runs the validator on Linux. CI also runs its target-graph check
-  (`--graph-only`) on every macOS run, because only macOS declares the
-  Platform and Studio targets.
-- **AddressSanitizer.** The Linux CI sanitizers leg runs
-  `swift test --sanitize=address --filter RunPlayEngineTests` with
-  LeakSanitizer on. `scripts/lsan-xctest-discovery.supp` suppresses only the
-  structures that corelibs XCTest keeps until exit (its test-discovery tables
-  and suite setup). A leak from code under test still fails the run. The
-  engine holds every `unsafe` expression in the package (buffer
-  initialization, and the unchecked span access in the elevation-profile
-  stages). Strict memory safety makes each one visible in source.
+  CI runs the validator on every macOS run.
+- **Unsafe code.** The engine holds every `unsafe` expression in the package
+  (buffer initialization, and the unchecked span access in the
+  elevation-profile stages). Strict memory safety makes each one visible in
+  source.
 
 ## Benchmark and profile runners
 

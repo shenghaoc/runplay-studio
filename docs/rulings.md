@@ -26,17 +26,15 @@ sources record no reason for the original decision to remove the C++ engine.
 **Evidence.** [`Package.swift`, `RunPlayEngine` target](../Package.swift),
 [`validate-swift-engine-boundaries.py`, `C_FAMILY_SUFFIXES`](../scripts/validate-swift-engine-boundaries.py),
 [`validate-swift-engine-boundaries.py`, `graph_violations` (language settings)](../scripts/validate-swift-engine-boundaries.py),
-[`ci.yml`, `core-linux` step "Validate Swift engine boundaries"](../.github/workflows/ci.yml),
-[`macos-verify.yml`, step "Validate the engine target graph (macOS targets)"](../.github/workflows/macos-verify.yml).
+[`macos-verify.yml`, step "Validate the engine boundaries"](../.github/workflows/macos-verify.yml).
 C++ engine removed in
 [#314](https://github.com/shenghaoc/runplay-studio/pull/314).
 
 ## Engine import boundary
 
-**Rule.** `RunPlayEngine` sources may import only the modules in
-`ALLOWED_ENGINE_IMPORTS` (`Swift`, `Darwin`, `Glibc`, `Musl`, `Android`): the
-Swift standard library and the platform C math module. Imports of Foundation,
-I/O, Apple frameworks and third-party dependencies are forbidden. Only these
+**Rule.** `RunPlayEngine` has no target dependencies, so its sources import
+only the Swift standard library and Apple system frameworks (for example
+Accelerate). It does no I/O. Only these
 files may import `RunPlayEngine`: `RunPlayCore/Sources` with `internal import`,
 the engine's own tests (`RunPlayEngine/Tests`), and, in
 `RunPlayCore/Tests/RunPlayCoreTests`, a `*GoldenTests.swift` file. No file may `@_exported import` it.
@@ -57,20 +55,17 @@ SwiftPM target graph; `RunPlayStudio.xcodeproj/project.xcproj`.
 with `internal import`, "so no engine type can appear in a public `RunPlayCore`
 signature" (docs/engine.md, Boundary contract). A golden digest test "hashes
 engine output directly, so it is the one kind of Core test file that may
-import the engine" (validator comment). The target-graph check runs on macOS
-because "the SwiftPM graph on Linux omits RunPlayPlatform ... so a forbidden
-RunPlayEngine dependency added to it would be invisible there"
+import the engine" (validator comment). The validator also reads the target
+graph, because "a source scan misses a manifest edge without an import"
 (macos-verify.yml comment).
 
-**Evidence.** [`validate-swift-engine-boundaries.py`, `ALLOWED_ENGINE_IMPORTS`](../scripts/validate-swift-engine-boundaries.py),
-[`validate-swift-engine-boundaries.py`, `PROJECT` package-link rule](../scripts/validate-swift-engine-boundaries.py),
+**Evidence.** [`validate-swift-engine-boundaries.py`, `PROJECT` package-link rule](../scripts/validate-swift-engine-boundaries.py),
 [`validate-swift-engine-boundaries.py`, `import_violations`](../scripts/validate-swift-engine-boundaries.py),
 [`validate-swift-engine-boundaries.py`, `graph_violations`](../scripts/validate-swift-engine-boundaries.py),
 [`validate-swift-engine-boundaries.py`, `project_violations`](../scripts/validate-swift-engine-boundaries.py),
 [`Package.swift`, `RunPlayCore` target](../Package.swift),
 [`Package.swift`, `RunPlayPlatform` target](../Package.swift),
-[`ci.yml`, `core-linux` step "Validate Swift engine boundaries"](../.github/workflows/ci.yml),
-[`macos-verify.yml`, engine boundary validator steps](../.github/workflows/macos-verify.yml).
+[`macos-verify.yml`, step "Validate the engine boundaries"](../.github/workflows/macos-verify.yml).
 
 ## Kernels that stay in Swift Core
 
@@ -149,10 +144,13 @@ RunPlayEngine dependency added to it would be invisible there"
 **Rule.** Engine numerical code is a literal translation of the C++23 kernels
 it replaced, and stays one until a change of behaviour is explicitly decided.
 Preserve constants, operation order, and existing limitations. Keep each
-multiply and add in its own statement where the original did. The one decided
-difference is the equal-weight `+0`/`-0` scale-bucket tie. Equal sort keys keep
-source order, so the tie has one result on every platform. Each golden
-digest test (`*GoldenTests.swift`, one FNV-1a-64 digest per CI platform) pins
+multiply and add in its own statement where the original did. Two differences
+are decided. One is the equal-weight `+0`/`-0` scale-bucket tie: equal sort
+keys keep source order, so the tie has one result. The other is route
+distance, which Core Location supplies on the WGS-84 ellipsoid in place of the
+spherical haversine ([Apple frameworks first](#apple-frameworks-first)). Each
+golden digest test (`*GoldenTests.swift`, one FNV-1a-64 digest for the macOS
+arm64 CI platform) pins
 the outputs bit for bit. A change that moves a digest is a behaviour change and
 needs an explicit decision. Do not re-pin a digest to make a test pass. A
 kernel whose outputs depend on the platform math library has no golden digest;
@@ -190,6 +188,34 @@ libm-dependent goldens were removed: `DemElevation` in
 [#284](https://github.com/shenghaoc/runplay-studio/pull/284)–[#309](https://github.com/shenghaoc/runplay-studio/pull/309),
 C++ removed in [#314](https://github.com/shenghaoc/runplay-studio/pull/314).
 
+## Apple frameworks first
+
+**Rule.** When an Apple framework does a job, use it, and remove the
+hand-rolled or Linux-only code that did it. The app and its package build for
+macOS only: there is no Linux build and no Linux CI. Every target, the engine
+included, may use Apple frameworks
+([engine import boundary](#engine-import-boundary)). Route distance is the
+first case: `GeoDistance` measures it with `CLLocation.distance(from:)` on the
+WGS-84 ellipsoid, and `EngineRouteQuality.process` takes it as an
+`EngineDistanceMeters` argument. A change that moves stored results bumps the
+version that re-derives them on load.
+
+**Scope.** Every target; `Package.swift`; `.github/workflows`.
+
+**Reason.** The owner's rule (2026-12-19): "if there's an apple library for it
+that is not available on linux. Remove the code from linux." The owner then
+approved the ellipsoid switch and chose to drop Linux completely ("Drop Linux
+now"), which retired the engine's Swift-and-C-math import allowlist. Core Location's
+ellipsoidal distance differs from the 6,371 km sphere by about −5.6 to
++3.6 m/km on 10 km test tracks. The bump of `currentNormalizationVersion` to 2
+re-normalizes every stored route on first launch, and route-grouping
+`algorithmVersion` 2 reassigns every group.
+
+**Evidence.** [`GeoDistance.swift`](../RunPlayCore/Sources/Engine/GeoDistance.swift),
+[`RouteQuality.swift`, `EngineDistanceMeters`](../RunPlayEngine/Sources/RouteQuality.swift),
+[`RunWorkout.swift`, `currentNormalizationVersion`](../RunPlayCore/Sources/Models/RunWorkout.swift),
+[`ci.yml`, `gate` job](../.github/workflows/ci.yml).
+
 ## Third-party dependencies
 
 **Rule.** Use Apple's frameworks first. When no Apple framework does the job
@@ -221,9 +247,7 @@ The other is the readable archive with data descriptors pinned by
 `testZip64ArchiveWithDataDescriptorsImportsLikeAPlainArchive`
 ([Apple Health import](apple-health-import.md#limits-and-refusals)).
 The root `Package.resolved` and the Xcode project's `Package.resolved` must pin
-the same revision. A ZIPFoundation bump updates both in the same PR. The
-dependency entries are deliberately NOT platform-gated. Only the target-level
-product dependency sits inside `#if os(macOS)`. ZIP access is confined to
+the same revision. A ZIPFoundation bump updates both in the same PR. ZIP access is confined to
 `RunPlayPlatform`. `RunPlayCore` never imports ZIPFoundation.
 
 **Scope.** `Package.swift`, `Package.resolved`,
@@ -234,9 +258,7 @@ product dependency sits inside `#if os(macOS)`. ZIP access is confined to
 were copied from upstream's development branch, but `THIRD_PARTY_NOTICES.md`
 claimed tag 0.9.20. That provenance was unverifiable. The resolver now acquires
 the dependency from the exact pin, and `Package.resolved` records the revision.
-The entries are not platform-gated because "a manifest whose dependencies array differs per host
-resolves differently on macOS and in the Linux container, and Package.resolved
-would churn between the two." CI runs `xcodebuild` with
+CI runs `xcodebuild` with
 `-disableAutomaticPackageResolution`, "so a stale Xcode lockfile fails the
 build instead of re-resolving."
 
@@ -410,28 +432,3 @@ old one without failing").
 `.python-version`, ten `#lizard forgives` sites (for example
 [`RouteAlignmentDtw.swift`](../RunPlayEngine/Sources/RouteAlignmentDtw.swift)),
 [#329](https://github.com/shenghaoc/runplay-studio/pull/329).
-
-## Linux CI in the pinned Swift container
-
-**Rule.** Linux CI is container-only by policy. Every Linux job that needs
-Swift runs the one official Swift image pinned by the single `container:` line
-in `core-linux` (`swift:6.4.2`). The tag has no digest and no OS suffix.
-CI's Linux job is the Linux check for every change. Run
-`scripts/linux-container-verify.sh` locally only to reproduce or debug a Linux
-CI failure. It reads the same pin, so it runs the same tag. Do not reformat the
-`container:` line. Keep the tag's Swift equal to the Swift in the Xcode that
-`setup-macos-build` selects, and change the two together (a convention, not a
-CI check).
-
-**Scope.** `.github/workflows/ci.yml` (`core-linux`),
-`scripts/linux-container-verify.sh`, local reproduction of a Linux CI failure.
-
-**Reason.** "so the tag lives in exactly one place and bumping it is a
-one-line change" (ci.yml). A local reproduction reads the same pin, so the two
-cannot drift. The image's Swift equals the Xcode Swift, so both platforms test
-one toolchain.
-
-**Evidence.** [`ci.yml`, `core-linux` job comment](../.github/workflows/ci.yml),
-[`ci.yml`, `core-linux` `container:` line](../.github/workflows/ci.yml),
-[`linux-container-verify.sh`, container pin lookup](../scripts/linux-container-verify.sh),
-[#144](https://github.com/shenghaoc/runplay-studio/pull/144).
