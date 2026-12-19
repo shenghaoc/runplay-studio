@@ -16,7 +16,7 @@ open the project, select the **RunPlayStudio** scheme and **My Mac**, and press
 debug app from the command line and open it:
 
 ```bash
-xcodebuild build -project RunPlayStudio.xcodeproj -scheme RunPlayStudio -configuration Debug -destination 'platform=macOS,arch=arm64' -derivedDataPath .build/xcode SWIFT_SUPPRESS_WARNINGS=NO && open .build/xcode/Build/Products/Debug/RunPlayStudio.app
+xcodebuild build -project RunPlayStudio.xcodeproj -scheme RunPlayStudio -configuration Debug -destination 'platform=macOS,arch=arm64' -derivedDataPath .build/xcode && open .build/xcode/Build/Products/Debug/RunPlayStudio.app
 ```
 
 A check that needs launch arguments or environment variables launches the
@@ -50,7 +50,7 @@ release build at `/tmp/dev/RunPlayStudio.app` with identifier
 ```bash
 xcodebuild build -project RunPlayStudio.xcodeproj -scheme RunPlayStudio \
   -configuration Release -destination 'platform=macOS,arch=arm64' \
-  -derivedDataPath .build/xcode-dev SWIFT_SUPPRESS_WARNINGS=NO
+  -derivedDataPath .build/xcode-dev
 rm -rf /tmp/dev/RunPlayStudio.app && mkdir -p /tmp/dev
 ditto .build/xcode-dev/Build/Products/Release/RunPlayStudio.app /tmp/dev/RunPlayStudio.app
 /usr/libexec/PlistBuddy -c 'Set :CFBundleIdentifier dev.local.runplay.example' \

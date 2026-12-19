@@ -192,10 +192,7 @@ package enum SegmentDetection {
         if start {
             let group = samples[last].continuityGroup
             var selected = last
-            // The span is read outside `&&`: a span read inside that autoclosure
-            // crashes Swift 6.3.3 in an optimized build (CopyPropagation).
-            while selected > first {
-                guard samples[selected - 1].continuityGroup == group else { break }
+            while selected > first && samples[selected - 1].continuityGroup == group {
                 selected -= 1
             }
             return Location(exact: selected)

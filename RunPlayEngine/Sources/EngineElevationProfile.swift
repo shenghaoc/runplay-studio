@@ -147,11 +147,8 @@ extension EngineElevationProfile {
             let group = unsafe samples[unchecked: cursor].continuityGroup
             let start = cursor
             cursor += 1
-            // The span is read outside `&&`: a span read inside that autoclosure
-            // crashes Swift 6.3.3 in an optimized build (CopyPropagation).
-            while cursor < count {
-                guard unsafe samples[unchecked: cursor].continuityGroup == group else { break }
-                guard unsafe output[unchecked: cursor].hasCorrectedAltitude else { break }
+            while unsafe cursor < count && samples[unchecked: cursor].continuityGroup == group
+                && output[unchecked: cursor].hasCorrectedAltitude {
                 cursor += 1
             }
             let end = cursor
@@ -284,14 +281,10 @@ extension EngineElevationProfile {
         // SAFETY: `rejectExcursions` passes `start + 1 < count`, and its spans
         // have the same count; `end` is read only while `end + 1 < count`.
         var end = start + 1
-        // The span is read outside `&&`: a span read inside that autoclosure
-        // crashes Swift 6.3.3 in an optimized build (CopyPropagation).
-        while end + 1 < count {
-            guard UInt64(end - start) < maxExcursion else { break }
-            guard unsafe samples[unchecked: end].continuityGroup == samples[unchecked: start].continuityGroup else { break }
-            guard unsafe output[unchecked: end].hasCorrectedAltitude else { break }
-            let neighborDifference = unsafe abs(output[unchecked: end].correctedAltitudeMeters - first)
-            guard neighborDifference <= policy.spikeMaximumNeighborDifferenceMeters else { break }
+        while unsafe end + 1 < count && UInt64(end - start) < maxExcursion
+            && samples[unchecked: end].continuityGroup == samples[unchecked: start].continuityGroup
+            && output[unchecked: end].hasCorrectedAltitude
+            && abs(output[unchecked: end].correctedAltitudeMeters - first) <= policy.spikeMaximumNeighborDifferenceMeters {
             end += 1
         }
         return end
@@ -387,11 +380,8 @@ extension EngineElevationProfile {
             let segment = unsafe samples[unchecked: cursor].continuityGroup
             let start = cursor
             cursor += 1
-            // The span is read outside `&&`: a span read inside that autoclosure
-            // crashes Swift 6.3.3 in an optimized build (CopyPropagation).
-            while cursor < count {
-                guard unsafe samples[unchecked: cursor].continuityGroup == segment else { break }
-                guard unsafe output[unchecked: cursor].hasCorrectedAltitude else { break }
+            while unsafe cursor < count && samples[unchecked: cursor].continuityGroup == segment
+                && output[unchecked: cursor].hasCorrectedAltitude {
                 cursor += 1
             }
             let end = cursor
@@ -429,10 +419,7 @@ extension EngineElevationProfile {
         for index in start..<end {
             let center = unsafe samples[unchecked: index].distanceMeters
             let upper = center + radius
-            // The span is read outside `&&`: a span read inside that autoclosure
-            // crashes Swift 6.3.3 in an optimized build (CopyPropagation).
-            while right < end {
-                guard unsafe samples[unchecked: right].distanceMeters <= upper else { break }
+            while unsafe right < end && samples[unchecked: right].distanceMeters <= upper {
                 sum += unsafe output[unchecked: right].cumulativeDescentMeters
                 windowCount += 1
                 right += 1
@@ -477,10 +464,7 @@ extension EngineElevationProfile {
                 unsafe output[unchecked: start].setCumulative(ascent: ascent, descent: descent, signed: signed, intervals: intervals)
                 continue
             }
-            // The span is read outside `&&`: a span read inside that autoclosure
-            // crashes Swift 6.3.3 in an optimized build (CopyPropagation).
-            while cursor < count {
-                guard unsafe output[unchecked: cursor].runIdentifier == runID else { break }
+            while unsafe cursor < count && output[unchecked: cursor].runIdentifier == runID {
                 cursor += 1
             }
             let end = cursor

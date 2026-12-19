@@ -456,12 +456,8 @@ swift build
 swift test
 
 # The app's tests (Studio)
-xcodebuild test -project RunPlayStudio.xcodeproj -scheme RunPlayStudio -destination 'platform=macOS,arch=arm64' -derivedDataPath .build/xcode SWIFT_SUPPRESS_WARNINGS=NO
+xcodebuild test -project RunPlayStudio.xcodeproj -scheme RunPlayStudio -destination 'platform=macOS,arch=arm64' -derivedDataPath .build/xcode
 ```
-
-Every `xcodebuild` call passes `SWIFT_SUPPRESS_WARNINGS=NO`, which
-Xcode 26.6 needed to build the local package
-([verification](docs/verification.md#validation)).
 
 The engine, its boundary and Core:
 

@@ -99,26 +99,12 @@ The cause can be a newer language feature, an SDK-only API, or a warning that
 only one toolchain emits. Fix the code to build on both, never by lowering the
 warning level.
 
-**Xcode 26.6 and the local package's warnings.** No supported Xcode needs
-this any more: `scripts/build-app.sh` needs Xcode 27.2. Xcode 26.6 built the
-targets of the local package with `-suppress-warnings`. This clashed with the
-`-warnings-as-errors` that `.treatAllWarnings(as: .error)` adds, and the build
-stopped with "conflicting options". Xcode 27.2 does not suppress them. Every
-`xcodebuild` call still passes `SWIFT_SUPPRESS_WARNINGS=NO`. This setting
-is defined once for the scripts (`RUNPLAY_XCODEBUILD_PACKAGE_WARNINGS` in
-`scripts/lib/xcodebuild-settings.sh`) and once for CI
-(`XCODEBUILD_PACKAGE_WARNINGS` in `macos-verify.yml`). It lowers no warning
-level.
-
 **User Xcode and CI Xcode.** The deployment target is macOS 27.0
 (`Package.swift` `.macOS(.v27)`, which needs `swift-tools-version:6.4`, and
 `MACOSX_DEPLOYMENT_TARGET` in `Shared.xcconfig`). `scripts/build-app.sh` and
 the README both require Xcode 27.2 or later, which is CI's Xcode.
-A project cannot set build settings on package targets: with
-`SWIFT_SUPPRESS_WARNINGS` in `Shared.xcconfig`, `-suppress-warnings` reaches
-the app target but not `RunPlayCore` or `RunPlayPlatform`. So ⌘R and ⌘U in the
-Xcode 26.6 IDE failed with the clash above. Xcode 27.2 is the oldest Xcode
-tested with ⌘R; 27.0 and 27.1 were not tested.
+Xcode 27.2 is the oldest Xcode tested with ⌘R; 27.0 and 27.1 were not
+tested.
 
 The Xcode project's format is "Xcode 16.0-compatible" (`objectVersion = 77`,
 `preferredProjectObjectVersion = 77`). A newer Xcode must not raise it. After
@@ -136,7 +122,7 @@ swift test                                                            # macOS: e
 # macOS: the app and its Studio tests, from RunPlayStudio.xcodeproj
 xcodebuild build-for-testing -project RunPlayStudio.xcodeproj -scheme RunPlayStudio \
   -configuration Debug -destination 'platform=macOS,arch=arm64' \
-  -derivedDataPath .build/xcode -disableAutomaticPackageResolution SWIFT_SUPPRESS_WARNINGS=NO
+  -derivedDataPath .build/xcode -disableAutomaticPackageResolution
 xcodebuild test-without-building -project RunPlayStudio.xcodeproj -scheme RunPlayStudio \
   -destination 'platform=macOS,arch=arm64' -derivedDataPath .build/xcode \
   -disableAutomaticPackageResolution -resultBundlePath .build/xcode-results/studio.xcresult
@@ -153,8 +139,7 @@ from Swift 6.4. CI (`macos-verify.yml`) and `check-localization.sh` pass the
 flag to every SwiftPM call. A `swift test --skip-build` must use the build
 system that built. `xcodebuild` builds the app and compiles the catalogs
 itself. On Linux the native system stays. It builds Core without catalogs (the
-Core catalog is declared on macOS only). `retry-swiftpm-libdispatch-crash.sh`
-handles swift-build's libdispatch crash on Linux.
+Core catalog is declared on macOS only).
 
 Studio's tests run in an `xcodebuild` result bundle. Read its counts with
 `xcrun xcresulttool get test-results summary` (`totalTestCount`,
@@ -242,20 +227,6 @@ in cold workspaces: every fresh CI runner, not local warm builds. The
 manifest's `treatAllWarnings(as: .error)` cannot catch it, because it is a
 dependency-manifest diagnostic, not target compilation. The fix is upstream's;
 do not re-investigate.
-
-One crash is known and retried. On Linux, SwiftPM 6.4 itself can die of
-SIGSEGV (exit 139) in libdispatch's `_dispatch_event_loop_drain` while
-swift-build pre-plans a build. This is an upstream epoll use-after-free
-(swiftlang/swift#87033, swiftlang/swift-corelibs-libdispatch#949), not a
-package bug. Every SwiftPM build in the Linux CI lane runs through
-`scripts/retry-swiftpm-libdispatch-crash.sh`, including the `swift test`
-inside `scripts/linux-container-verify.sh`. The wrapper reruns a command once
-for exactly that crash signature. It does this only while SwiftPM has reported
-no error and has not yet printed `Build complete!`. So a reported build error
-or any test result is final. `-q`/`--quiet` and `--skip-build` hide that line,
-so they turn the retry off. Each retry leaves a warning annotation on the run.
-Do not widen the wrapper to other failures. Delete it when the pinned image
-ships the libdispatch fix.
 
 For isolated verification runs, note that SwiftPM has no
 `--manifest-cache-path`. On 6.3.3, `swift build`, `swift test` and
