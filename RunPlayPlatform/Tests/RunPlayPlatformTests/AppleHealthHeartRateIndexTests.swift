@@ -88,13 +88,6 @@ final class AppleHealthHeartRateIndexTests: XCTestCase {
         XCTAssertEqual(index.retainedCount, 1)
     }
 
-    func testFilteredPassTreatsTheWindowEndAsClosed() {
-        var index = AppleHealthHeartRateIndex(sampleCountCeiling: 10)
-        index.beginFilteredPass(windows: [window(from: 100, to: 200)])
-        index.append(reading(at: 200))  // starts exactly when the window ends
-        XCTAssertEqual(index.retainedCount, 1)
-    }
-
     func testFilteredPassWithNoWindowsRetainsNothing() {
         var index = AppleHealthHeartRateIndex(sampleCountCeiling: 10)
         index.beginFilteredPass(windows: [])

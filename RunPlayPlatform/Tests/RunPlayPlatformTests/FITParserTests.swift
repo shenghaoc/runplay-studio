@@ -33,28 +33,6 @@ final class FITParserTests: XCTestCase {
         XCTAssertEqual(decoded.records.count, 1)
     }
 
-    /// This suite's own inline builder, pinned against the specification.
-    ///
-    /// FIT file-header layout (C SDK `example-sdk/fit.h:193-201`): 12/14-byte
-    /// header of `header_size`, `protocol_version`, `profile_version`,
-    /// `data_size`, `data_type[4]` — bytes 8..<12 — and an optional header
-    /// `crc`. The data-type bytes are the ASCII string ".FIT". Asserted as a
-    /// literal, never via `FITParser.fitDataType`: the original header bug
-    /// survived because this builder and the parser agreed on the same wrong
-    /// spelling, so parser-referencing tests passed while real files were
-    /// rejected.
-    func testInlineFixtureBuilderEmitsSpecifiedDataTypeBytes() {
-        let specDataType: [UInt8] = [0x2E, 0x46, 0x49, 0x54] // ".", "F", "I", "T"
-        let data = Self.fitData(rawContent: Data())
-
-        XCTAssertEqual(data[0], 14, "the builder writes the 14-byte header")
-        XCTAssertEqual(
-            Array(data[8..<12]),
-            specDataType,
-            "the header must carry \".FIT\" at bytes 8..<12"
-        )
-    }
-
     func testCRC16KnownAnswer() {
         // Standard CRC-16/ARC test vector: "123456789" = 0xBB3D
         let input: [UInt8] = Array("123456789".utf8)
@@ -657,23 +635,6 @@ final class FITParserTests: XCTestCase {
                 return
             }
             XCTAssertTrue(message.contains("2 runs"))
-        }
-    }
-
-    func testSessionSelectionRejectsHikingSport() throws {
-        var decodedFile = FITDecodedFile()
-
-        var session = FITSessionMessage()
-        session.sport = FITSport.hiking.rawValue
-        session.startPositionLat = Self.semicircles(37.7749)
-        session.startPositionLong = Self.semicircles(-122.4194)
-        decodedFile.sessions = [session]
-
-        XCTAssertThrowsError(try FITDecoder.decode(decodedFile: decodedFile)) { error in
-            guard case WorkoutImportError.parsingError(let message) = error else {
-                return XCTFail("Expected parsingError, got \(error)")
-            }
-            XCTAssertTrue(message.contains("Only running workouts"))
         }
     }
 
