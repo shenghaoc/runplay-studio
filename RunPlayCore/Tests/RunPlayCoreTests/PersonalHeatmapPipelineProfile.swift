@@ -530,7 +530,7 @@ final class PersonalHeatmapPipelineProfile: XCTestCase {
                     workoutIndex: index,
                     cellSizeMeters: cellSize,
                     maximumIntervalMeters: configuration.maximumIntervalMeters,
-                    maximumCellsPerInterval: PersonalHeatmapGridTraversal.defaultMaximumCellsPerInterval,
+                    maximumCellsPerInterval: PersonalHeatmapBuilder.maximumCellsPerInterval,
                     into: &counts,
                     isCancelled: { false }
                 )
