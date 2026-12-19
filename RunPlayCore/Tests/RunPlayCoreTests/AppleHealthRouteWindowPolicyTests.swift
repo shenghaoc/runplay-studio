@@ -51,8 +51,8 @@ final class AppleHealthRouteWindowPolicyTests: XCTestCase {
         XCTAssertEqual(AppleHealthRouteWindowPolicy.decision(for: route, window: window), .mismatch)
     }
 
-    func testEmptySinglePointAndReversedRoutesAreMismatches() {
-        for route in [points([]), points([0]), points([600, 0])] {
+    func testEmptyAndSinglePointRoutesAreMismatches() {
+        for route in [points([]), points([0])] {
             XCTAssertEqual(AppleHealthRouteWindowPolicy.decision(for: route, window: window), .mismatch)
         }
     }

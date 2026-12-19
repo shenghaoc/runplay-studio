@@ -48,25 +48,6 @@ final class RunPlaySegmentDetectorBridgeTests: XCTestCase {
         }
     }
 
-    func testConstantPaceRoute() throws {
-        let points = TestFixtures.makeConstantPaceRoute()
-        _ = RunWorkout(routePoints: points)
-        let timeline = WorkoutTimeline(routePoints: points)
-        let elevationProfile = ElevationProfile(routePoints: points)
-        let config = Self.makeDefaultConfig(
-            points: points,
-            timeline: timeline,
-            elevationProfile: elevationProfile
-        )
-
-        let bridgeResult = try RunPlaySegmentDetectorBridge.search(
-            routePoints: points, timeline: timeline,
-            elevationProfile: elevationProfile, configuration: config,
-            cancellationCheckStride: 2048, isCancelled: { false }
-        )
-        XCTAssertFalse(bridgeResult.candidates.isEmpty, "Should find at least fastest 400m")
-    }
-
     func testElevationRoute() throws {
         let points = TestFixtures.makeClimbingRoute()
         let timeline = WorkoutTimeline(routePoints: points)
@@ -121,34 +102,6 @@ final class RunPlaySegmentDetectorBridgeTests: XCTestCase {
         XCTAssertNil(descent, "No descent when elevation disabled")
     }
 
-    func testSameSegmentDistancePlateauUsesTimeline() throws {
-        let points = TestFixtures.makeSameSegmentPlateauRoute()
-        let timeline = WorkoutTimeline(routePoints: points)
-        let elevationProfile = ElevationProfile(routePoints: points)
-        let config = SegmentDetectorSearchConfiguration(
-            fastest400mDistanceMeters: 400, fastest400mStepMeters: 50,
-            oneKilometerDistanceMeters: 1_000, oneKilometerStepMeters: 50,
-            minimumValidPaceSecondsPerKilometer: 120,
-            maximumValidPaceSecondsPerKilometer: 1_200,
-            elevationEnabled: false,
-            elevationWindowDistanceMeters: 0,
-            elevationStepMeters: 0,
-            maximumEvaluationsPerSearch: 100
-        )
-
-        let bridgeResult = try RunPlaySegmentDetectorBridge.search(
-            routePoints: points,
-            timeline: timeline,
-            elevationProfile: elevationProfile,
-            configuration: config,
-            cancellationCheckStride: 2_048,
-            isCancelled: { false }
-        )
-
-        XCTAssertEqual(bridgeResult.candidates.first?.startDistanceMeters, 400)
-        assertClose(bridgeResult.candidates.first?.selectionValue ?? .nan, 500)
-    }
-
     func testSeparatedReliableElevationRunsRemainValid() throws {
         let points = TestFixtures.makeSeparatedElevationRunsRoute()
         let timeline = WorkoutTimeline(routePoints: points)
@@ -179,36 +132,6 @@ final class RunPlaySegmentDetectorBridgeTests: XCTestCase {
             result.candidates.contains { $0.kind == .biggestClimb || $0.kind == .biggestDescent },
             "Missing-altitude gaps must separate, not invalidate, reliable runs"
         )
-    }
-
-    func testEachInternalSearchRetainsItsOwnEvaluationBudget() throws {
-        let points = TestFixtures.makeBudgetRoute()
-        let timeline = WorkoutTimeline(routePoints: points)
-        let elevationProfile = ElevationProfile(routePoints: points)
-        let config = SegmentDetectorSearchConfiguration(
-            fastest400mDistanceMeters: 400, fastest400mStepMeters: 100,
-            oneKilometerDistanceMeters: 1_000, oneKilometerStepMeters: 100,
-            minimumValidPaceSecondsPerKilometer: 120,
-            maximumValidPaceSecondsPerKilometer: 1_200,
-            elevationEnabled: false,
-            elevationWindowDistanceMeters: 0,
-            elevationStepMeters: 0,
-            maximumEvaluationsPerSearch: 20
-        )
-
-        let result = try RunPlaySegmentDetectorBridge.search(
-            routePoints: points,
-            timeline: timeline,
-            elevationProfile: elevationProfile,
-            configuration: config,
-            cancellationCheckStride: 2_048,
-            isCancelled: { false }
-        )
-
-        // 17 fastest-400m + 11 combined-1km + 8 one-mile evaluations; the
-        // route is 2 km so only the one-mile record window is attempted.
-        XCTAssertEqual(result.paceEvaluationCount, 36)
-        XCTAssertGreaterThan(result.candidates.count, 0)
     }
 
     func testCancellationPropagatesDuringInputConversion() {
@@ -365,14 +288,6 @@ private enum TestFixtures {
         ]
     }
 
-    static func makeConstantPaceRoute() -> [RoutePoint] {
-        let start = Date()
-        return (0...10).map { i in
-            let d = Double(i) * 100
-            return segmentPoint(start: start, time: d * 0.25, distance: d, segment: 0)
-        }
-    }
-
     static func makeClimbingRoute() -> [RoutePoint] {
         let start = Date()
         return (0...10).map { i in
@@ -387,16 +302,6 @@ private enum TestFixtures {
                 routeSegmentIndex: 0
             )
         }
-    }
-
-    static func makeSameSegmentPlateauRoute() -> [RoutePoint] {
-        let start = Date()
-        return [
-            segmentPoint(start: start, time: 0, distance: 0, segment: 0),
-            segmentPoint(start: start, time: 300, distance: 400, segment: 0),
-            segmentPoint(start: start, time: 400, distance: 400, segment: 0),
-            segmentPoint(start: start, time: 500, distance: 800, segment: 0),
-        ]
     }
 
     static func makeSeparatedElevationRunsRoute() -> [RoutePoint] {

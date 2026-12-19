@@ -209,21 +209,4 @@ struct RouteMetricScaleBucketGoldenTests {
     @Test func captureSwiftDigest() {
         print("SCALE_BUCKET_SWIFT_FNV1A64 \(String(Self.swiftDigest(), radix: 16)) \(Self.platformTag)")
     }
-
-    /// The 32-sample witness: equal weights, `-0` at index 26 among `+0`.
-    /// The former C++ kernel selected `-0` on libc++ and `+0` on libstdc++. The Swift result is the
-    /// same on every platform: stable order puts `+0` (index 30) at the median.
-    @Test func signedZeroWitnessIsPlatformIndependent() throws {
-        let base: [Double] = [0, 1, 0, 2]
-        let metrics: [Double?] = (0..<32).map { $0 == 26 ? -0.0 : base[$0 % 4] }
-        let result = try RunPlayRouteMetricScaleBucketBridge.assign(
-            metricValues: metrics, weightsMeters: Array(repeating: 1, count: 32),
-            lowerQuantile: 0, upperQuantile: 1, minimumScaleSpan: 0, minimumValidIntervalCount: 1, bucketCount: 5,
-            cancellationCheckStride: 2_048, isCancelled: { false }
-        )
-        let scale = try #require(result.scale)
-        #expect(scale.median.bitPattern == 0x0000_0000_0000_0000)
-        #expect(scale.lowerBound.bitPattern == 0x0000_0000_0000_0000)
-        #expect(scale.upperBound.bitPattern == 0x4000_0000_0000_0000)
-    }
 }

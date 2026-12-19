@@ -73,10 +73,10 @@ final class DEMTileSettingsStoreTests: XCTestCase {
     }
 
     func testDefaultZoomIsTheFinestUpToFourteen() {
-        XCTAssertEqual(DEMTileFolder.defaultZoom(from: [10, 12, 13, 14, 15, 16]), 14)
-        XCTAssertEqual(DEMTileFolder.defaultZoom(from: [9, 11]), 11)
+        XCTAssertEqual(DEMTileFolder.defaultZoom(from: [10, 12, 13, 14, 15, 16]), 14, "fourteen present, fifteen above it")
+        XCTAssertEqual(DEMTileFolder.defaultZoom(from: [9, 11]), 11, "only coarser zooms: the finest of them")
         XCTAssertEqual(DEMTileFolder.defaultZoom(from: [15, 17]), 15, "only finer zooms: the coarsest of them")
-        XCTAssertNil(DEMTileFolder.defaultZoom(from: []))
+        XCTAssertNil(DEMTileFolder.defaultZoom(from: []), "no zoom")
     }
 
     func testDecodingToleratesLaterAndPartialFiles() throws {

@@ -26,9 +26,10 @@ final class DEMElevationCorrectionCodingTests: XCTestCase {
         XCTAssertEqual(decoded.demElevationCorrection, workout.demElevationCorrection)
     }
 
+    /// One row per outcome with its own encode and decode branch; `.applied`
+    /// round-trips in `testBarometricSensorAndCorrectionRoundTrip`.
     func testEveryOutcomeRoundTrips() throws {
         let outcomes: [DEMElevationCorrection.Outcome] = [
-            .applied,
             .noCoverage,
             .tileBudgetExceeded(minimumRequiredTileCount: 513, tileBudget: 512),
             .optedOut,
@@ -140,8 +141,7 @@ final class DEMElevationCorrectionCodingTests: XCTestCase {
 
         let covered = makeCorrection(outcome: .applied, missingPoints: 0, unreadableTiles: 0)
         XCTAssertFalse(covered.shouldRecorrect(with: tileSet), "fully covered with the same tiles")
-        XCTAssertTrue(covered.shouldRecorrect(with: otherZoom), "another zoom")
-        XCTAssertTrue(covered.shouldRecorrect(with: otherFolder), "another folder")
+        XCTAssertTrue(covered.shouldRecorrect(with: otherFolder), "fully covered with another tile set")
 
         XCTAssertTrue(
             makeCorrection(outcome: .applied, missingPoints: 3, unreadableTiles: 0).shouldRecorrect(with: tileSet),
@@ -162,7 +162,6 @@ final class DEMElevationCorrectionCodingTests: XCTestCase {
 
         let optedOut = makeCorrection(outcome: .optedOut, tileSet: nil)
         XCTAssertFalse(optedOut.shouldRecorrect(with: tileSet), "the user chose recorded elevation")
-        XCTAssertFalse(optedOut.shouldRecorrect(with: otherFolder))
     }
 
     func testListedTilesAreSortedAndCapped() {

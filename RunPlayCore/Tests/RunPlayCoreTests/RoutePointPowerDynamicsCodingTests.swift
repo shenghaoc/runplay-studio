@@ -33,6 +33,16 @@ final class RoutePointPowerDynamicsCodingTests: XCTestCase {
         XCTAssertEqual(point.routeSegmentIndex, 1)
     }
 
+    /// A point stored before route segments existed carries no
+    /// `routeSegmentIndex` key. It decodes into segment 0.
+    func testSnapshotWithoutRouteSegmentIndexDecodesAsSegmentZero() throws {
+        let json = """
+        {"id":"550e8400-e29b-41d4-a716-446655440000","timestamp":683942400,"latitude":1.2966,"longitude":103.7764,"distanceFromStartMeters":0,"elapsedSeconds":0}
+        """
+        let point = try JSONDecoder().decode(RoutePoint.self, from: Data(json.utf8))
+        XCTAssertEqual(point.routeSegmentIndex, 0, "Missing routeSegmentIndex should default to 0")
+    }
+
     func testPowerAndDynamicsFieldsRoundTripThroughCodable() throws {
         let point = RoutePoint(
             timestamp: Date(timeIntervalSinceReferenceDate: 700_000_100.5),

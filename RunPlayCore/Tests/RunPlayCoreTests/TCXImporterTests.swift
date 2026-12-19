@@ -1,7 +1,10 @@
+import Foundation
 import XCTest
-import RunPlayCore
-@testable import RunPlayStudio
+@testable import RunPlayCore
 
+/// `TCXImporter` parsing: trackpoint distance and time, document shape, track
+/// and lap boundaries, recorded laps. The sample fixture is the committed file
+/// `RunPlayStudio/Resources/fixtures/sample-run.tcx`, read by path.
 final class TCXImporterTests: XCTestCase {
 
     let importer = TCXImporter()
@@ -749,11 +752,12 @@ final class TCXImporterTests: XCTestCase {
     // MARK: - Helpers
 
     private func fixtureURL(_ name: String) throws -> URL {
-        let testFile = URL(filePath: #filePath)
-        let fixturesURL = testFile
-            .deletingLastPathComponent()  // TCXImporterTests
+        let fixturesURL = URL(filePath: #filePath)
+            .deletingLastPathComponent()  // RunPlayCoreTests
             .deletingLastPathComponent()  // Tests
-            .deletingLastPathComponent()  // RunPlayStudio
+            .deletingLastPathComponent()  // RunPlayCore
+            .deletingLastPathComponent()  // repository root
+            .appendingPathComponent("RunPlayStudio")
             .appendingPathComponent("Resources")
             .appendingPathComponent("fixtures")
             .appendingPathComponent("\(name).tcx")

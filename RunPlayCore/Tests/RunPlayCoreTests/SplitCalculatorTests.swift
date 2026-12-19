@@ -1,6 +1,5 @@
 import XCTest
-import RunPlayCore
-@testable import RunPlayStudio
+@testable import RunPlayCore
 
 final class SplitCalculatorTests: XCTestCase {
 
