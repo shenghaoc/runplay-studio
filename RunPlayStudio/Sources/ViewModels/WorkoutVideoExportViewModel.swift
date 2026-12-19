@@ -263,7 +263,7 @@ final class WorkoutVideoExportViewModel: Identifiable {
         let workout = self.workout
         let context = analysisContext
 
-        let task = Task { [weak self] in
+        let task = Task(name: "exportVideo") { [weak self] in
             guard let self else { return }
             do {
                 let resolvedContext: WorkoutAnalysisContext
@@ -368,7 +368,7 @@ final class WorkoutVideoExportViewModel: Identifiable {
         let workout = self.workout
         let existingMap = forceMapRefresh ? nil : mapPreparation
 
-        previewTask = Task { [weak self] in
+        previewTask = Task(name: "previewVideo") { [weak self] in
             guard let self else { return }
             do {
                 let context = await self.resolvedAnalysisContext()
@@ -386,7 +386,7 @@ final class WorkoutVideoExportViewModel: Identifiable {
                     if let activeTask = self.mapPreparationTask {
                         mapTask = activeTask
                     } else {
-                        let newTask = Task {
+                        let newTask = Task(name: "prepareVideoMap") {
                             try await exporter.prepareMap(
                                 workout: workout,
                                 configuration: config,
@@ -407,7 +407,7 @@ final class WorkoutVideoExportViewModel: Identifiable {
                 }
 
                 try Task.checkCancellation()
-                let posterTask = Task.detached(priority: .userInitiated) {
+                let posterTask = Task.detached(name: "renderVideoPoster", priority: .userInitiated) {
                     try Task.checkCancellation()
                     return try exporter.renderPosterResult(
                         workout: workout,
@@ -458,7 +458,7 @@ final class WorkoutVideoExportViewModel: Identifiable {
         }
 
         let workout = self.workout
-        let task = Task.detached(priority: .userInitiated) {
+        let task = Task.detached(name: "buildVideoAnalysisContext", priority: .userInitiated) {
             WorkoutAnalysisContext(workout: workout)
         }
         analysisContextTask = task
@@ -480,7 +480,7 @@ final class WorkoutVideoExportViewModel: Identifiable {
         let workout = self.workout
         let context = await resolvedAnalysisContext()
         let builder = RouteMetricProfileBuilder()
-        let task = Task.detached(priority: .utility) {
+        let task = Task.detached(name: "probeVideoRouteProfile", priority: .utility) {
             try builder.probe(
                 routePoints: workout.routePoints,
                 context: context,

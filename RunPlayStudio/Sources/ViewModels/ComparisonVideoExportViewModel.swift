@@ -308,7 +308,7 @@ final class ComparisonVideoExportViewModel: Identifiable {
         let primaryContext = self.primaryContext
         let comparisonContext = self.comparisonContext
 
-        let task = Task { [weak self] in
+        let task = Task(name: "exportComparisonVideo") { [weak self] in
             guard let self else { return }
             do {
                 let result = try await exporter.export(
@@ -389,10 +389,10 @@ final class ComparisonVideoExportViewModel: Identifiable {
         let resolver = alignmentResolver
         let serial = requestSerial
 
-        alignmentTask = Task { [weak self] in
+        alignmentTask = Task(name: "alignComparisonVideo") { [weak self] in
             guard let self else { return }
             do {
-                let resolution = try await Task.detached(priority: .userInitiated) {
+                let resolution = try await Task.detached(name: "resolveComparisonAlignment", priority: .userInitiated) {
                     try resolver.resolve(
                         pair: pair,
                         primaryContext: primaryContext,
@@ -542,7 +542,7 @@ final class ComparisonVideoExportViewModel: Identifiable {
         let existingMap = forceMapRefresh ? nil : mapPreparation
         let snapshot = resolvedSnapshot
 
-        previewTask = Task { [weak self] in
+        previewTask = Task(name: "previewComparisonVideo") { [weak self] in
             guard let self else { return }
             do {
                 let map: ComparisonVideoMapPreparation

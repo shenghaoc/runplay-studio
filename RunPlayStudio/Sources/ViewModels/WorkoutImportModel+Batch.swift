@@ -60,7 +60,7 @@ extension WorkoutImportModel {
         host?.operationState = .scanningArchive(filename: filename)
 
         archiveTask?.cancel()
-        archiveTask = Task { [weak self] in
+        archiveTask = Task(name: "scanArchive") { [weak self] in
             guard let self else { return }
             do {
                 let existing = self.host?.workouts ?? []
@@ -109,7 +109,7 @@ extension WorkoutImportModel {
         session.correctsElevation = elevationCorrection != nil
 
         archiveTask?.cancel()
-        archiveTask = Task { [weak self] in
+        archiveTask = Task(name: "importArchive") { [weak self] in
             guard let self else { return }
             do {
                 let report = try await Signposts.batchImport(itemCount: selection.selectedCandidates.count) {
@@ -286,7 +286,7 @@ extension WorkoutImportModel {
         session.correctsElevation = elevationCorrection != nil
 
         fitImportTask?.cancel()
-        fitImportTask = Task { [weak self] in
+        fitImportTask = Task(name: "importFITSessions") { [weak self] in
             guard let self else { return }
             do {
                 let report = try await Signposts.batchImport(itemCount: selection.selectedCandidateIDs.count) {
