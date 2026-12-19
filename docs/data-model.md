@@ -729,15 +729,14 @@ struct ReplayState {
     var formattedSpeed: String
 
     // Speed labels for every replay speed control and announcement
-    static func formattedSpeed(_ speed: Double) -> String            // "0.25×", "1×", "2.0×"
-    static func formattedSpeedMultiplier(_ speed: Double) -> String  // "0.25", "1", "2.0"
+    static func formattedSpeed(_ speed: Double) -> String            // "0.25×", "1×", "2×"
+    static func formattedSpeedMultiplier(_ speed: Double) -> String  // "0.25", "1", "2"
 }
 ```
 
 `PlaybackEngine.speedOptions` is 0.25, 0.5, 1.0, 2.0, 4.0 and 8.0, labelled
-"0.25×", "0.5×", "1×", "2.0×", "4.0×" and "8.0×". The number in the label
-is "1" at normal speed. Otherwise it has one fraction digit when that reads back
-as the speed, and two when it does not. A "×" follows the number.
+"0.25×", "0.5×", "1×", "2×", "4×" and "8×". The number has at most two
+fraction digits and no trailing zeros. A "×" follows the number.
 
 At the end of the route, playback lands on the final route point and pauses.
 Play at the end restarts from the beginning.

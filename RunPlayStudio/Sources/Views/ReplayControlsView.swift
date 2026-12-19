@@ -51,12 +51,9 @@ struct ReplayControlsView: View {
             HStack(spacing: AppDesign.Spacing.xLarge) {
                 Button(action: controller.stepBackward) {
                     Image(systemName: "backward.frame.fill")
-                        .font(.body)
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
+                .buttonStyle(.borderless)
+                .controlSize(.large)
                 .help("Step backward one route point when replay controls are focused")
                 .accessibilityLabel("Step backward")
                 .accessibilityHint("Moves to the previous route point")
@@ -64,15 +61,12 @@ struct ReplayControlsView: View {
                 .focused($controlsFocused)
 
                 Button(action: controller.togglePlayPause) {
-                    Image(systemName: controller.isPlaying ? "pause.fill" : "play.fill")
-                        .font(AppDesign.Typography.heading3)
-                        .frame(width: 44, height: 44)
-                        .background(
-                            Circle()
-                                .fill(.ultraThinMaterial)
-                        )
+                    Image(systemName: controller.isPlaying ? "pause.circle.fill" : "play.circle.fill")
+                        .imageScale(.large)
+                        .font(AppDesign.Typography.heading2)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.borderless)
+                .controlSize(.large)
                 .help(controller.isPlaying ? "Pause (Space)" : "Play (Space)")
                 .accessibilityLabel(controller.isPlaying ? "Pause replay" : "Play replay")
                 .accessibilityHint(controller.isPlaying ? "Pauses route playback" : "Starts route playback")
@@ -80,12 +74,9 @@ struct ReplayControlsView: View {
 
                 Button(action: controller.stepForward) {
                     Image(systemName: "forward.frame.fill")
-                        .font(.body)
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
+                .buttonStyle(.borderless)
+                .controlSize(.large)
                 .help("Step forward one route point when replay controls are focused")
                 .accessibilityLabel("Step forward")
                 .accessibilityHint("Moves to the next route point")
@@ -100,9 +91,19 @@ struct ReplayControlsView: View {
                             .font(AppDesign.Typography.compactLabel)
                             .foregroundStyle(.secondary)
 
-                        ForEach(ReplayController.speedOptions, id: \.self) { speed in
-                            speedPill(speed)
+                        // The "Speed" text is the visible label, as below.
+                        Picker(selection: speedSelection) {
+                            ForEach(ReplayController.speedOptions, id: \.self) { speed in
+                                Text(ReplayState.formattedSpeed(speed))
+                                    .help(speedHelp(speed))
+                                    .tag(speed)
+                            }
+                        } label: {
+                            EmptyView()
                         }
+                        .pickerStyle(.segmented)
+                        .fixedSize()
+                        .accessibilityLabel("Replay speed")
                     }
 
                     HStack(spacing: AppDesign.Spacing.xxSmall) {
@@ -114,10 +115,7 @@ struct ReplayControlsView: View {
                         // the picker has no label view. Omitting it, rather than
                         // hiding it with `labelsHidden()`, keeps it out of the
                         // accessibility description ("Speed, Replay speed").
-                        Picker(selection: Binding(
-                            get: { controller.state.playbackSpeed },
-                            set: { controller.setSpeed($0) }
-                        )) {
+                        Picker(selection: speedSelection) {
                             ForEach(ReplayController.speedOptions, id: \.self) { speed in
                                 Text(ReplayState.formattedSpeed(speed))
                                     .tag(speed)
@@ -159,32 +157,16 @@ struct ReplayControlsView: View {
         .accessibilityLabel("Replay controls")
     }
 
-    private func speedPill(_ speed: Double) -> some View {
-        let isSelected = controller.state.playbackSpeed == speed
-        let label = ReplayState.formattedSpeed(speed)
-        return Button(action: { controller.setSpeed(speed) }) {
-            Text(label)
-                .font(AppDesign.Typography.compactMetric)
-                .padding(.horizontal, AppDesign.Spacing.small)
-                .padding(.vertical, AppDesign.Spacing.medium)
-                .frame(minHeight: 44)
-                .contentShape(Capsule())
-                .background(
-                    Capsule()
-                        .fill(isSelected ? AppDesign.primaryBlue.opacity(0.15) : Color.clear)
-                )
-                .overlay(
-                    Capsule()
-                        .strokeBorder(
-                            isSelected ? AppDesign.primaryBlue.opacity(0.3) : Color.clear,
-                            lineWidth: 1
-                        )
-                )
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(isSelected ? AppDesign.primaryBlue : .secondary)
-        .help(speed == 1.0 ? "Replay at normal speed" : "Replay at \(ReplayState.formattedSpeedMultiplier(speed)) speed")
-        .accessibilityLabel("Replay speed \(label)")
-        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+    private var speedSelection: Binding<Double> {
+        Binding(
+            get: { controller.state.playbackSpeed },
+            set: { controller.setSpeed($0) }
+        )
+    }
+
+    private func speedHelp(_ speed: Double) -> String {
+        speed == 1.0
+            ? studioLocalized("Replay at normal speed")
+            : studioLocalized("Replay at \(ReplayState.formattedSpeedMultiplier(speed)) speed")
     }
 }

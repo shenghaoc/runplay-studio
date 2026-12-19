@@ -97,27 +97,10 @@ struct MapReferenceView: View {
         .accessibilityLabel("Workout route map")
         .accessibilityValue(routeSummary.spokenSummary)
         .overlay(alignment: .topLeading) {
-            VStack(alignment: .leading, spacing: AppDesign.Spacing.small) {
-                mapModeBadge
-                if mapViewModel != nil {
-                    routeColorControl
-                }
+            if mapViewModel != nil {
+                routeColorControl
+                    .padding()
             }
-            .padding()
-        }
-        .overlay(alignment: .topTrailing) {
-            Button {
-                fitRequest += 1
-            } label: {
-                Label("Fit Route", systemImage: "viewfinder")
-                    .font(AppDesign.Typography.compactMetric)
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
-            .help("Zoom and center the map to show the full route")
-            .accessibilityLabel("Fit Route")
-            .accessibilityHint("Zooms and centers the map on the full route")
-            .padding()
         }
         .overlay(alignment: .bottomLeading) {
             if mapViewModel != nil {
@@ -183,13 +166,6 @@ struct MapReferenceView: View {
         return 96
     }
 
-    private var mapModeBadge: some View {
-        MapModeBadge(displayMode: displayMode)
-            .padding(.horizontal, AppDesign.Spacing.medium)
-            .padding(.vertical, AppDesign.Spacing.small)
-            .background(.regularMaterial)
-            .clipShape(Capsule())
-    }
 
     /// Icon of the Route Color pull-down, drawn through `DecorativeMenuSymbol`.
     static let routeColorSymbolName = "paintpalette"
