@@ -322,7 +322,7 @@ struct WorkoutViewCommands: Commands {
 
             // Mirrors the map's Route Color pull-down, which Tab does not reach
             // while Full Keyboard Access is off (the macOS default).
-            Menu(studioLocalized("Route Color")) {
+            Menu {
                 ForEach(WorkoutRouteColorMode.allCases, id: \.self) { mode in
                     let command = CommandRegistry.definition(
                         for: CommandRegistry.routeColorCommand(for: mode)
@@ -339,6 +339,11 @@ struct WorkoutViewCommands: Commands {
                         !routeColorAvailable
                             || !(mapActions?.canSelectRouteColor(mode) ?? false)
                     )
+                }
+            } label: {
+                Text(studioLocalized("Route Color"))
+                if let mode = mapActions?.routeColorMode() {
+                    Text(mode.displayName)
                 }
             }
             .disabled(!routeColorAvailable)

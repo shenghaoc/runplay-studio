@@ -171,6 +171,73 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
         XCTAssertEqual(vm.searchText, "edited-manual")
     }
 
+    /// A tag deleted while a smart collection is open is still named by
+    /// the stashed manual query. Returning to All Runs drops it, as deleting
+    /// a tag does for the live filter, so the Tags subtitle and the results
+    /// agree.
+    func testReturningToAllRunsDropsATagDeletedMeanwhile() {
+        let vm = WorkoutLibraryViewModel(announcementPolicy: .silent())
+        let run = makeWorkout(name: "Hill Run")
+        let hills = WorkoutTag(name: "Hills", color: .green)
+        let race = WorkoutTag(name: "Race", color: .red)
+        let collection = WorkoutSmartCollection(
+            name: "Races",
+            query: WorkoutLibrarySavedQuery(filter: WorkoutLibraryFilter(tags: .selected(tagIDs: [race.id], match: .any)))
+        )
+        vm.replaceLibrary(
+            workouts: [run].summaries,
+            favoriteIDs: [],
+            organization: WorkoutLibraryOrganizationSnapshot(tags: [hills, race], smartCollections: [collection])
+        )
+        vm.tagFilter = .selected(tagIDs: [hills.id, race.id], match: .all)
+
+        vm.openSmartCollection(id: collection.id)
+        vm.applyTagDefinitions([race])
+        vm.returnToManualQuery(clearSnapshot: true)
+        XCTAssertEqual(vm.tagFilter, .selected(tagIDs: [race.id], match: .all))
+
+        vm.openSmartCollection(id: collection.id)
+        vm.applyTagDefinitions([])
+        vm.returnToManualQuery(clearSnapshot: true)
+        XCTAssertEqual(vm.tagFilter, .anyTags)
+    }
+
+    /// A smart collection saved on a route group that was since merged or
+    /// removed opens on Any Route, so the Route subtitle and the results
+    /// agree. The collection stays unmodified.
+    func testOpeningACollectionOnARemovedGroupShowsAnyRoute() {
+        let vm = WorkoutLibraryViewModel(announcementPolicy: .silent())
+        let collection = WorkoutSmartCollection(
+            name: "Old Loop",
+            query: WorkoutLibrarySavedQuery(filter: WorkoutLibraryFilter(route: .group(UUID())))
+        )
+        vm.replaceLibrary(
+            workouts: [makeWorkout(name: "Loop")].summaries,
+            favoriteIDs: [],
+            organization: WorkoutLibraryOrganizationSnapshot(smartCollections: [collection])
+        )
+
+        vm.openSmartCollection(id: collection.id)
+        XCTAssertEqual(vm.routeFilter, .anyRoute)
+        XCTAssertEqual(vm.queryContext, .smartCollection(id: collection.id, isModified: false))
+    }
+
+    /// A route group merged or removed while a smart collection is open is
+    /// reset in the restored filter, as the live route filter is.
+    func testRestoredRouteFilterOnARemovedGroupResets() {
+        let kept = WorkoutRouteGroup(id: UUID(), name: "Lake", representativeSummary: nil)
+        let removedID = UUID()
+        XCTAssertEqual(
+            WorkoutLibraryViewModel.droppingRemovedGroup(from: .group(removedID), known: [kept]),
+            .anyRoute
+        )
+        XCTAssertEqual(
+            WorkoutLibraryViewModel.droppingRemovedGroup(from: .group(kept.id), known: [kept]),
+            .group(kept.id)
+        )
+        XCTAssertEqual(WorkoutLibraryViewModel.droppingRemovedGroup(from: .ungroupedOnly, known: []), .ungroupedOnly)
+    }
+
     func testRenameWhileModifiedKeepsWorkingQueryAndModifiedFlag() async {
         let vm = WorkoutLibraryViewModel(announcementPolicy: .silent())
         let a = makeWorkout(name: "Race Day")

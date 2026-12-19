@@ -155,3 +155,47 @@ enum WorkoutLibraryRouteMenuChoice: CaseIterable {
         )
     }
 }
+
+/// The current choice that a Filters submenu shows under its title, so the
+/// active filter reads without opening the submenu (macOS 27 menu subtitles).
+enum WorkoutLibraryFilterMenuSubtitle {
+    static func date(_ filter: WorkoutLibraryDateFilter) -> String {
+        filter.displayName
+    }
+
+    /// Selected tags are listed in `tags` order, joined with "and" for Match
+    /// All and "or" for Match Any. The conjunction uses the language the
+    /// app's strings resolve in, not the formatting locale, so the subtitle
+    /// never mixes two languages; `locale` pins it for tests.
+    static func tags(
+        _ filter: WorkoutLibraryTagFilter,
+        tags: [WorkoutTag],
+        locale: Locale? = nil
+    ) -> String {
+        switch filter {
+        case .anyTags:
+            return studioLocalized("Any Tags", locale: locale)
+        case .untaggedOnly:
+            return studioLocalized("Untagged Only", locale: locale)
+        case .selected(let tagIDs, let match):
+            let names = tags.filter { tagIDs.contains($0.id) }.map(\.name)
+            guard !names.isEmpty else { return studioLocalized("Any Tags", locale: locale) }
+            let listLocale = locale ?? Locale(identifier: Bundle.main.preferredLocalizations.first ?? "en")
+            return names.formatted(.list(type: match == .all ? .and : .or).locale(listLocale))
+        }
+    }
+
+    /// `name` gives a route group's menu name. The library resets a filter
+    /// on a group that no longer exists, so the fallback only covers the
+    /// moment before that reset.
+    static func route(_ filter: WorkoutLibraryRouteFilter, name: (UUID) -> String?) -> String {
+        switch filter {
+        case .anyRoute:
+            return studioLocalized("Any Route")
+        case .ungroupedOnly:
+            return studioLocalized("Not on a Route")
+        case .group(let id):
+            return name(id) ?? studioLocalized("Any Route")
+        }
+    }
+}

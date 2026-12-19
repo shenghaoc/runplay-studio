@@ -675,9 +675,32 @@ final class WorkoutLibraryViewModel: ObservableObject {
             customDateStart = snapshot.customDateStart
             customDateEnd = snapshot.customDateEnd
             dataFilters = snapshot.dataFilters
-            tagFilter = snapshot.tagFilter
-            routeFilter = snapshot.routeFilter
+            tagFilter = Self.droppingDeletedTags(from: snapshot.tagFilter, known: tags)
+            routeFilter = Self.droppingRemovedGroup(from: snapshot.routeFilter, known: routeGroups)
         }
+    }
+
+    /// A snapshot taken before a tag was deleted still names it. Drop the
+    /// deleted IDs as deleting a tag does for the live filter, so the
+    /// restored filter and its menu subtitle agree.
+    static func droppingDeletedTags(
+        from filter: WorkoutLibraryTagFilter,
+        known tags: [WorkoutTag]
+    ) -> WorkoutLibraryTagFilter {
+        guard case .selected(let tagIDs, let match) = filter else { return filter }
+        let remaining = tagIDs.filter { id in tags.contains { $0.id == id } }
+        return remaining.isEmpty ? .anyTags : .selected(tagIDs: remaining, match: match)
+    }
+
+    /// A snapshot or saved collection made before a route group was merged
+    /// or removed still names it. Reset it as the live route filter is reset.
+    static func droppingRemovedGroup(
+        from filter: WorkoutLibraryRouteFilter,
+        known groups: [WorkoutRouteGroup]
+    ) -> WorkoutLibraryRouteFilter {
+        guard case .group(let groupID) = filter,
+              !groups.contains(where: { $0.id == groupID }) else { return filter }
+        return .anyRoute
     }
 
     private func makeManualSnapshot(from query: WorkoutLibrarySavedQuery) -> ManualQuerySnapshot {
@@ -727,7 +750,9 @@ final class WorkoutLibraryViewModel: ObservableObject {
         sourceFilter = query.filter.source
         dataFilters = query.filter.data
         tagFilter = query.filter.tags
-        routeFilter = query.filter.route
+        // A collection saved on a group since merged or removed keeps its ID;
+        // only tag deletion repairs saved collections.
+        routeFilter = Self.droppingRemovedGroup(from: query.filter.route, known: routeGroups)
         if case .custom = query.filter.date {
             let remembered = rememberedCustomDates(for: query.filter.date)
             customDateStart = remembered.start
