@@ -1,3 +1,4 @@
+import Testing
 import XCTest
 @testable import RunPlayCore
 @testable import RunPlayPlatform
@@ -120,21 +121,6 @@ final class WorkoutTrendsTests: XCTestCase {
         let week = WorkoutTrendsAggregator.periodBounds(for: key(.week, 2021, 12), timeZone: tehran)
         XCTAssertEqual(week.start, utcDate(2021, 3, 21, 20, 30)) // 01:00 +04:30 on 22 March
         XCTAssertEqual(week.end, utcDate(2021, 3, 28, 19, 30)) // 00:00 +04:30 on 29 March
-    }
-
-    func testNextKeyRollsOverYearBoundaries() {
-        XCTAssertEqual(
-            WorkoutTrendsAggregator.nextKey(after: key(.week, 2026, 53)),
-            key(.week, 2027, 1)
-        )
-        XCTAssertEqual(
-            WorkoutTrendsAggregator.nextKey(after: key(.month, 2026, 12)),
-            key(.month, 2027, 1)
-        )
-        XCTAssertEqual(
-            WorkoutTrendsAggregator.nextKey(after: key(.year, 2026, 1)),
-            key(.year, 2027, 1)
-        )
     }
 
     // MARK: - Recorded-offset and DST bucketing
@@ -327,21 +313,6 @@ final class WorkoutTrendsTests: XCTestCase {
         XCTAssertEqual(aggregation.includedRunCount, 1)
         XCTAssertEqual(aggregation.outOfWindowRunCount, 0)
         XCTAssertEqual(aggregation.currentPeriodKey, key(.week, 2026, 38))
-    }
-
-    func testPreviousKeyMirrorsNextKeyAcrossYearBoundaries() {
-        XCTAssertEqual(
-            WorkoutTrendsAggregator.previousKey(before: key(.week, 2027, 1)),
-            key(.week, 2026, 53)
-        )
-        XCTAssertEqual(
-            WorkoutTrendsAggregator.previousKey(before: key(.month, 2027, 1)),
-            key(.month, 2026, 12)
-        )
-        XCTAssertEqual(
-            WorkoutTrendsAggregator.previousKey(before: key(.year, 2027, 1)),
-            key(.year, 2026, 1)
-        )
     }
 
     // MARK: - Aggregation semantics
@@ -826,5 +797,39 @@ private extension RunWorkout {
             segments: segments
         )
         return copy
+    }
+}
+
+@Suite struct WorkoutTrendsCaseTests {
+    enum Direction: Sendable { case next, previous }
+
+    struct AdjacentKeyRow: Sendable, CustomTestStringConvertible {
+        let testDescription: String
+        let direction: Direction
+        /// Each period kind with the key it starts from and the key it should reach.
+        let checks: [(kind: WorkoutTrendsPeriod, from: (year: Int, ordinal: Int), to: (year: Int, ordinal: Int))]
+    }
+
+    @Test(arguments: [
+        AdjacentKeyRow(testDescription: "testNextKeyRollsOverYearBoundaries", direction: .next, checks: [
+            (.week, (2026, 53), (2027, 1)),
+            (.month, (2026, 12), (2027, 1)),
+            (.year, (2026, 1), (2027, 1)),
+        ]),
+        AdjacentKeyRow(testDescription: "testPreviousKeyMirrorsNextKeyAcrossYearBoundaries", direction: .previous, checks: [
+            (.week, (2027, 1), (2026, 53)),
+            (.month, (2027, 1), (2026, 12)),
+            (.year, (2027, 1), (2026, 1)),
+        ]),
+    ])
+    func adjacentKeysAcrossYearBoundaries(_ row: AdjacentKeyRow) {
+        for check in row.checks {
+            let from = WorkoutTrendsPeriodKey(kind: check.kind, year: check.from.year, ordinal: check.from.ordinal)
+            let to = WorkoutTrendsPeriodKey(kind: check.kind, year: check.to.year, ordinal: check.to.ordinal)
+            switch row.direction {
+            case .next: #expect(WorkoutTrendsAggregator.nextKey(after: from) == to)
+            case .previous: #expect(WorkoutTrendsAggregator.previousKey(before: from) == to)
+            }
+        }
     }
 }

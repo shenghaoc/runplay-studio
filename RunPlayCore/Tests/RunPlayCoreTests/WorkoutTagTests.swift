@@ -1,3 +1,4 @@
+import Testing
 import XCTest
 @testable import RunPlayCore
 
@@ -36,30 +37,6 @@ final class WorkoutTagTests: XCTestCase {
                 .nameTooLong(limit: policy.maxNameScalars)
             )
         }
-    }
-
-    func testCaseInsensitiveDuplicate() throws {
-        let existing = [WorkoutTag(name: "Race", color: .blue)]
-        let normalized = try policy.normalizeName("race")
-        XCTAssertThrowsError(
-            try policy.validateUniqueName(normalized, existing: existing)
-        ) { error in
-            XCTAssertEqual(error as? WorkoutTagPolicy.ValidationError, .duplicateName("Race"))
-        }
-    }
-
-    func testDiacriticInsensitiveDuplicate() throws {
-        let existing = [WorkoutTag(name: "café", color: .green)]
-        let normalized = try policy.normalizeName("CAFE")
-        XCTAssertThrowsError(try policy.validateUniqueName(normalized, existing: existing))
-    }
-
-    func testWidthInsensitiveDuplicate() throws {
-        // Fullwidth LATIN CAPITAL LETTER A vs ASCII A
-        let existing = [WorkoutTag(name: "A", color: .gray)]
-        let fullwidthA = "\u{FF21}"
-        let normalized = try policy.normalizeName(fullwidthA)
-        XCTAssertThrowsError(try policy.validateUniqueName(normalized, existing: existing))
     }
 
     func testTagLimit() {
@@ -109,6 +86,48 @@ final class WorkoutTagTests: XCTestCase {
             // ok
         } else {
             XCTFail("Expected untaggedOnly")
+        }
+    }
+}
+
+@Suite struct WorkoutTagCaseTests {
+    struct DuplicateRow: Sendable, CustomTestStringConvertible {
+        let testDescription: String
+        let existing: String
+        let color: WorkoutTagColor
+        let candidate: String
+        /// The error the former test checked, or nil when it checked only that one was thrown.
+        let expectedError: WorkoutTagPolicy.ValidationError?
+    }
+
+    @Test(arguments: [
+        DuplicateRow(
+            testDescription: "testCaseInsensitiveDuplicate",
+            existing: "Race", color: .blue, candidate: "race",
+            expectedError: .duplicateName("Race")
+        ),
+        DuplicateRow(
+            testDescription: "testDiacriticInsensitiveDuplicate",
+            existing: "café", color: .green, candidate: "CAFE", expectedError: nil
+        ),
+        // Fullwidth LATIN CAPITAL LETTER A vs ASCII A
+        DuplicateRow(
+            testDescription: "testWidthInsensitiveDuplicate",
+            existing: "A", color: .gray, candidate: "\u{FF21}", expectedError: nil
+        ),
+    ])
+    func foldedDuplicateNamesRejected(_ row: DuplicateRow) throws {
+        let policy = WorkoutTagPolicy.default
+        let existing = [WorkoutTag(name: row.existing, color: row.color)]
+        let normalized = try policy.normalizeName(row.candidate)
+        if let expectedError = row.expectedError {
+            #expect(throws: expectedError) {
+                try policy.validateUniqueName(normalized, existing: existing)
+            }
+        } else {
+            #expect(throws: (any Error).self) {
+                try policy.validateUniqueName(normalized, existing: existing)
+            }
         }
     }
 }

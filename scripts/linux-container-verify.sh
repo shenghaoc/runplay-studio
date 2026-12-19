@@ -30,21 +30,25 @@ cd "$(dirname "$0")/.."
 # executed almost nothing. Assert the arithmetic instead: XCTest's
 # `Executed N tests, with S skipped` counts skipped tests inside N (probed,
 # not inferred: five test methods, three skipped, reports `Executed 5 tests,
-# with 3 tests skipped`), so N - S is the number that genuinely ran.
+# with 3 tests skipped`), so N - S is the number that genuinely ran. Swift
+# Testing's own count is added to it (see gate_log).
 #
-# FLOOR provenance: 889, about 5% below an expected 936. The first Swift
-# 6.4.2 run ran 1460 (Executed 1480, skipped 20, run 50485268627); moving
-# the importers and their tests to RunPlayPlatform and deleting the
-# Linux-only DTD workaround took 524 Core test methods with them. The floor exists to catch tests that vanish WITHOUT printing a skip
+# FLOOR provenance: 978, about 5% below an expected 1029: 871 XCTest and
+# 158 Swift Testing tests. The first Swift 6.4.2 run ran 1460 XCTest tests
+# (Executed 1480, skipped 20, run 50485268627); moving the importers and
+# their tests to RunPlayPlatform and deleting the Linux-only DTD workaround
+# took 524 Core test methods with them, and the consolidation pass's
+# dead-code removal and test audit took about 65 more. The floor exists to
+# catch tests that vanish WITHOUT printing a skip
 # (a class compiled out under `#if os(macOS)` or a `canImport` guard false on
 # corelibs, or dropped from the target), which the allowlist below cannot
 # see. So it is tight on purpose: the headroom is room for a PR that
 # legitimately deletes a few tests, not tolerance for drift. A PR that
 # removes more than that lowers it deliberately and says why; never lower it
 # to make a disappearance you have not explained pass. Raise it in the PR
-# that adds Core tests once the headroom passes ~10% (RAN > ~988 today),
+# that adds Core tests once the headroom passes ~10% (RAN > ~1087 today),
 # back to ~5% below the new count.
-FLOOR="${RUNPLAY_LINUX_MIN_EXECUTED:-889}"
+FLOOR="${RUNPLAY_LINUX_MIN_EXECUTED:-978}"
 
 # SKIP REASONS ARE ALLOWLISTED, NOT COUNTED. A ceiling on the skip count
 # (`64`) was the first design and was rejected: it does not catch
@@ -74,6 +78,7 @@ ALLOWED_SKIP_PATTERN='RUNPLAY_[A-Z_]+=1'
 gate_log() {
   local log="$1" full_suite="$2" floor="$3"
   local summary executed skipped ran skip_reasons parsed unknown_skips
+  local testing_executed testing_skipped
 
   # Anchor on the aggregate summary line, not the first block: with a --filter,
   # `swift test` still runs every bundle, and a filtered-out bundle prints
@@ -93,9 +98,16 @@ gate_log() {
   fi
   executed="${summary% *}"
   skipped="${summary#* }"
-  ran="$((executed - skipped))"
+  # Swift Testing prints its own `Test run with N tests` per run (N counts
+  # skips) and one `Test ... skipped` line per skip; add them, as
+  # scripts/report-test-counts.py does, so a test moved to Swift Testing
+  # still counts toward the floor.
+  testing_executed="$(grep -oE 'Test run with [0-9]+ tests?' "${log}" \
+    | grep -oE '[0-9]+' | awk '{ total += $1 } END { print total + 0 }')"
+  testing_skipped="$(grep -cE '^[^ ]+ Test .* skipped' "${log}" || true)"
+  ran="$((executed - skipped + testing_executed - testing_skipped))"
 
-  echo "==> Executed ${executed}, skipped ${skipped}, actually ran ${ran}"
+  echo "==> XCTest executed ${executed}, skipped ${skipped}; Swift Testing executed ${testing_executed}, skipped ${testing_skipped}; actually ran ${ran}"
 
   if [ "${full_suite}" -ne 1 ]; then
     echo "==> filter given: floor not applied (this run is a subset by request)"
