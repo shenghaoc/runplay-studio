@@ -225,10 +225,9 @@ final class RouteQualityPipelineBenchmark: XCTestCase {
         return sorted[mid]
     }
 
-    /// Peak resident size via the Mach task API. RunPlayCore is cross-platform,
-    /// so the probe reports `nil` where that API does not exist.
+    /// Peak resident size from the Mach task API, or `nil` when the call
+    /// fails.
     private static func peakResidentMemoryBytes() -> UInt64? {
-        #if canImport(Darwin)
         var info = mach_task_basic_info()
         var count = mach_msg_type_number_t(MemoryLayout<mach_task_basic_info>.size) / 4
         let result = withUnsafeMutablePointer(to: &info) {
@@ -238,8 +237,5 @@ final class RouteQualityPipelineBenchmark: XCTestCase {
         }
         guard result == KERN_SUCCESS else { return nil }
         return info.resident_size
-        #else
-        return nil
-        #endif
     }
 }

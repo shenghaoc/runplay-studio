@@ -4,8 +4,8 @@ import Foundation
 ///
 /// The security-scoped bookmark is opaque bytes here. `RunPlayCore` never
 /// resolves or interprets bookmark data — resolution requires the macOS
-/// Platform layer, and keeping the payload opaque keeps Core buildable on
-/// Linux with Foundation only. The persistence identity of a folder is its
+/// Platform layer, and keeping the payload opaque keeps that API out of
+/// Core. The persistence identity of a folder is its
 /// `id`, not its path: paths move, ids do not.
 public struct WatchFolderConfiguration: Codable, Equatable, Identifiable, Sendable {
 

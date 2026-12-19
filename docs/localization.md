@@ -31,11 +31,6 @@ compile into their package resource bundles. Studio is the app target of
   `LocalizedStringKey`s that SwiftUI resolves against the **main** bundle, where
   Xcode compiles Studio's catalog into `Contents/Resources/<language>.lproj`
   (see [App bundle and language selection](#app-bundle-and-language-selection)).
-- Core's catalog is a macOS-only resource. Linux has no `xcstringstool`, so on
-  Linux the catalog sits outside the target, `coreLocalized` returns the English
-  key, and no resource bundle is built. Count-bearing keys therefore read in
-  their plural English form on Linux ("1 runs"). Tests that assert a singular
-  form say so and stay platform-neutral.
 
 ## Writing a localisable string
 
@@ -110,8 +105,7 @@ compile into their package resource bundles. Studio is the app target of
   German. Metres are 米 in zh-Hans and 公尺 in zh-Hant (Taiwan). Pace is the
   locale-neutral M:SS plus `perKilometerSuffix()` ("5:30 /公里"). Foundation
   does not model beats and steps per minute, so they come from Core's catalog
-  (次/分, 步/分). Values round half away from zero ("10.05 km" shows "10.1 km"). On Linux the formatters keep
-  their fixed English output.
+  (次/分, 步/分). Values round half away from zero ("10.05 km" shows "10.1 km").
 - **Dates and times:** dates use `DateFormatter` styles or templates, never fixed
   patterns. The locale therefore orders the fields. The time of day follows the
   locale's and the user's 12/24-hour setting ("14:30" in zh_CN, "下午2:30" in

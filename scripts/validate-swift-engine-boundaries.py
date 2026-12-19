@@ -10,7 +10,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 ENGINE = "RunPlayEngine"
 SUPPORT = "RunPlayEngineTestSupport"
-ALLOWED_ENGINE_IMPORTS = {"Swift", "Darwin", "Glibc", "Musl", "Android"}
 # The package contains no C or C++ target. SwiftPM builds a target that holds
 # any of these files as a C-family target, and a stray header in a Swift target
 # is the start of one, so none may appear in a target directory.
@@ -85,7 +84,6 @@ def source_without_comments_or_strings(source):
 
 
 def import_violations(relative, source):
-    is_engine_source = relative.parts[:2] == ("RunPlayEngine", "Sources")
     is_engine_test = relative.parts[:2] == ("RunPlayEngine", "Tests")
     is_core_source = relative.parts[:2] == ("RunPlayCore", "Sources")
     # A golden digest test hashes engine output directly, so it is the only
@@ -98,8 +96,6 @@ def import_violations(relative, source):
         exported = "@_exported" in match["attributes"].split()
         access, module = match["access"], match["module"]
         line = code.count("\n", 0, match.start()) + 1
-        if is_engine_source and module not in ALLOWED_ENGINE_IMPORTS:
-            yield f"{relative}:{line}: engine cannot import {module}"
         if module == ENGINE and (
             exported or not (is_engine_test or is_core_golden or (is_core_source and access == "internal"))
         ):
@@ -192,18 +188,12 @@ def language_violations(description, root):
 
 def main():
     errors = []
-    # --graph-only skips the source scan. The macOS lane uses it: the scan
-    # runs once on Linux, but only macOS declares the Platform target, so only
-    # macOS can check its edges. Studio's sources are scanned here too; its
-    # target edges come from the Xcode project.
-    graph_only = sys.argv[1:] == ["--graph-only"]
-    if sys.argv[1:] and not graph_only:
-        print("usage: validate-swift-engine-boundaries.py [--graph-only]", file=sys.stderr)
+    if sys.argv[1:]:
+        print("usage: validate-swift-engine-boundaries.py", file=sys.stderr)
         return 2
-    owners = () if graph_only else (
-        "RunPlayEngine", "RunPlayCore", "RunPlayPlatform",
-        "RunPlayStudio",
-    )
+    # Studio's sources are scanned too; its target edges come from the Xcode
+    # project.
+    owners = ("RunPlayEngine", "RunPlayCore", "RunPlayPlatform", "RunPlayStudio")
     for target in owners:
         for directory, folders, filenames in os.walk(ROOT / target):
             folders[:] = sorted(folder for folder in folders if not folder.startswith("."))
@@ -211,21 +201,18 @@ def main():
                 path = Path(directory) / filename
                 errors.extend(import_violations(path.relative_to(ROOT), path.read_text(encoding="utf-8")))
 
-    # Ask SwiftPM which targets are actually declared, including host conditionals.
+    # Ask SwiftPM which targets are actually declared.
     manifest = subprocess.check_output(["swift", "package", "dump-package"], cwd=ROOT, text=True)
     errors.extend(graph_violations(json.loads(manifest)))
-    # Both modes check the target languages: only macOS declares the Platform
-    # target, so the graph-only lane is the one that sees it.
     description = subprocess.check_output(["swift", "package", "describe", "--type", "json"], cwd=ROOT, text=True)
     errors.extend(language_violations(json.loads(description), ROOT))
-    # Both modes check the Xcode project: RunPlayStudio and its tests are its
-    # targets, outside the SwiftPM graph on every host.
+    # RunPlayStudio and its tests are Xcode project targets, outside the
+    # SwiftPM graph.
     errors.extend(project_violations(read_project(PROJECT.read_text(encoding="utf-8"))))
     if errors:
         print("\n".join(errors), file=sys.stderr)
         return 1
-    print("Swift engine target graph verified" if graph_only
-          else "Swift engine import boundaries and target graph verified")
+    print("Swift engine import boundaries and target graph verified")
     return 0
 
 

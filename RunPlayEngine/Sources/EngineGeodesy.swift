@@ -1,8 +1,4 @@
-#if canImport(Darwin)
 import Darwin
-#elseif canImport(Glibc)
-import Glibc
-#endif
 
 package struct EngineLocalMeters: Equatable, Sendable {
     package let xMeters: Double

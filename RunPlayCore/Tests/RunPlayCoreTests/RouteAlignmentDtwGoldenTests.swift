@@ -159,8 +159,6 @@ import Testing
     private static var golden: UInt64? {
         #if os(macOS) && arch(arm64)
         0x9fc7_5d5e_35cb_3762
-        #elseif os(Linux) && arch(x86_64)
-        0x8a94_d3cb_d385_aa8c
         #else
         nil
         #endif

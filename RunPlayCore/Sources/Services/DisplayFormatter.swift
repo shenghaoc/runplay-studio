@@ -17,9 +17,7 @@ import Foundation
 /// Values round half away from zero ("10.05 km" shows "10.1 km"), the rule
 /// readers expect; Foundation's default would round half to even.
 ///
-/// Swift Foundation on Linux lacks the measurement format styles, so there the
-/// formatters keep their original fixed English output. `formatNumber` is the
-/// locale-invariant CSV number format on every platform.
+/// `formatNumber` is the locale-invariant CSV number format.
 public enum DisplayFormatter {
 
     // MARK: - Duration
@@ -125,11 +123,7 @@ public enum DisplayFormatter {
         guard let value = meters, value.isFinite else {
             return placeholder(UnitLength.kilometers, fallback: "--- km", locale: locale)
         }
-        #if canImport(Darwin)
         return measurement(value / 1000.0, UnitLength.kilometers, fractionDigits: fractionDigits, signed: signed, locale: locale)
-        #else
-        return String(format: "%\(signed ? "+" : "").\(fractionDigits)f km", value / 1000.0)
-        #endif
     }
 
     /// Format a length in whole (or `fractionDigits`) meters, signed when
@@ -143,11 +137,7 @@ public enum DisplayFormatter {
         guard let value = meters, value.isFinite else {
             return placeholder(UnitLength.meters, fallback: "--- m", locale: locale)
         }
-        #if canImport(Darwin)
         return measurement(value, UnitLength.meters, fractionDigits: fractionDigits, signed: signed, locale: locale)
-        #else
-        return String(format: "%\(signed ? "+" : "").\(fractionDigits)f m", value)
-        #endif
     }
 
     /// A plain number with `fractionDigits` decimals in the locale's digits
@@ -155,14 +145,10 @@ public enum DisplayFormatter {
     /// once elsewhere ("1.23 / 5.00 km").
     public static func formatDecimal(_ value: Double, fractionDigits: Int, locale: Locale? = nil) -> String {
         guard value.isFinite else { return "---" }
-        #if canImport(Darwin)
         return value.formatted(
             .number.precision(.fractionLength(fractionDigits)).rounded(rule: .toNearestOrAwayFromZero)
                 .locale(locale ?? .autoupdatingCurrent)
         )
-        #else
-        return String(format: "%.\(fractionDigits)f", value)
-        #endif
     }
 
     /// Format distance in meters, showing km for >= 1000m and m otherwise.
@@ -187,12 +173,7 @@ public enum DisplayFormatter {
     /// Format elevation delta with +/- sign.
     public static func formatElevationDelta(_ meters: Double?, locale: Locale? = nil) -> String {
         guard let value = meters, value.isFinite else { return "" }
-        #if canImport(Darwin)
         return measurement(value, UnitLength.meters, fractionDigits: 0, signed: true, locale: locale)
-        #else
-        let sign = value >= 0 ? "+" : ""
-        return "\(sign)\(String(format: "%.0f", value)) m"
-        #endif
     }
 
     // MARK: - Heart Rate
@@ -208,14 +189,10 @@ public enum DisplayFormatter {
         guard let value = bpm, value.isFinite else {
             return coreLocalized("\("---") bpm", locale: locale)
         }
-        #if canImport(Darwin)
         let number = value.formatted(
             .number.precision(.fractionLength(0)).rounded(rule: .toNearestOrAwayFromZero)
                 .sign(strategy: .always()).locale(locale ?? .autoupdatingCurrent)
         )
-        #else
-        let number = String(format: "%+.0f", value)
-        #endif
         return coreLocalized("\(number) bpm", locale: locale)
     }
 
@@ -340,26 +317,18 @@ public enum DisplayFormatter {
     /// Percent with one decimal ("7.5%").
     private static func formatPercent(_ percent: Double?, locale: Locale?) -> String {
         guard let value = percent, value.isFinite, value >= 0 else { return "--- %" }
-        #if canImport(Darwin)
         return (value / 100).formatted(
             .percent.precision(.fractionLength(1)).rounded(rule: .toNearestOrAwayFromZero)
                 .locale(locale ?? .autoupdatingCurrent)
         )
-        #else
-        return String(format: "%.1f %%", value)
-        #endif
     }
 
     /// A whole number in the locale's digits and grouping ("146", "1,234").
     private static func wholeNumber(_ value: Double, locale: Locale?) -> String {
-        #if canImport(Darwin)
         return value.formatted(
             .number.precision(.fractionLength(0)).rounded(rule: .toNearestOrAwayFromZero)
                 .locale(locale ?? .autoupdatingCurrent)
         )
-        #else
-        return String(format: "%.0f", value)
-        #endif
     }
 
     /// A measurement with a fixed number of fraction digits and the locale's
@@ -372,7 +341,6 @@ public enum DisplayFormatter {
         fallbackFormat: String = "",
         locale: Locale?
     ) -> String {
-        #if canImport(Darwin)
         var number = FloatingPointFormatStyle<Double>.number
             .precision(.fractionLength(fractionDigits))
             .rounded(rule: .toNearestOrAwayFromZero)
@@ -383,9 +351,6 @@ public enum DisplayFormatter {
             .measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: number)
                 .locale(locale ?? .autoupdatingCurrent)
         )
-        #else
-        return String(format: fallbackFormat, value)
-        #endif
     }
 
     /// The locale's placeholder for a missing measurement: its unit pattern
@@ -395,7 +360,6 @@ public enum DisplayFormatter {
         fallback: String,
         locale: Locale?
     ) -> String {
-        #if canImport(Darwin)
         let resolved = locale ?? .autoupdatingCurrent
         let zero = Measurement(value: 0, unit: unit).formatted(
             .measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(0)))
@@ -404,9 +368,6 @@ public enum DisplayFormatter {
         let digit = 0.formatted(.number.locale(resolved))
         guard let range = zero.range(of: digit) else { return fallback }
         return zero.replacingCharacters(in: range, with: "---")
-        #else
-        return fallback
-        #endif
     }
 
     /// The locale's abbreviated symbol for `unit` ("km", "公里").
@@ -415,7 +376,6 @@ public enum DisplayFormatter {
         fallback: String,
         locale: Locale?
     ) -> String {
-        #if canImport(Darwin)
         let resolved = locale ?? .autoupdatingCurrent
         let zero = Measurement(value: 0, unit: unit).formatted(
             .measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(0)))
@@ -426,8 +386,5 @@ public enum DisplayFormatter {
         let symbol = zero.replacingCharacters(in: range, with: "")
             .trimmingCharacters(in: .whitespacesAndNewlines)
         return symbol.isEmpty ? fallback : symbol
-        #else
-        return fallback
-        #endif
     }
 }

@@ -2,8 +2,7 @@ import Foundation
 
 /// Monotonic nanosecond accounting shared by opt-in Core profiling paths.
 ///
-/// Uses `ContinuousClock` so `RunPlayCore` stays on the Swift standard library
-/// and remains valid on Linux. Production entry points never call this unless
+/// Uses the standard library's `ContinuousClock`. Production entry points never call this unless
 /// a test-only `collectProfile` / profiled path is active.
 enum HotspotProfileClock {
     @inline(__always)
