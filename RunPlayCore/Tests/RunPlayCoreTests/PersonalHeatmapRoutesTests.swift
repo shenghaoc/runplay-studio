@@ -2,8 +2,8 @@ import Foundation
 import XCTest
 @testable import RunPlayCore
 
-/// A build from the routes that the summaries select gives the snapshot that
-/// a build from the workouts in memory gives.
+/// A build from routes read one workout at a time gives the snapshot that a
+/// build from the workouts in memory gives.
 final class PersonalHeatmapRoutesTests: XCTestCase {
     private let start = Date(timeIntervalSince1970: 1_780_000_000)
 
@@ -105,6 +105,17 @@ final class PersonalHeatmapRoutesTests: XCTestCase {
 
         let all = PersonalHeatmapRoutes(workouts: workouts.map(WorkoutSummary.init), dateFilter: .allTime)
         XCTAssertEqual(all.workoutIDsToRead.count, workouts.count - 2)
+    }
+
+    func testCancellationWhileAppendingThrows() {
+        let workouts = makeLibrary()
+        var routes = PersonalHeatmapRoutes(workouts: workouts.map(WorkoutSummary.init), dateFilter: .allTime)
+        var long = workouts[0]
+        long.routePoints = Array(repeating: long.routePoints[0], count: 4_096)
+        let first = long
+        XCTAssertThrowsError(try routes.append(first) { true }) { error in
+            XCTAssertTrue(error is CancellationError)
+        }
     }
 
     /// Two workouts can carry one ID (an edited copy). Both are covered, each

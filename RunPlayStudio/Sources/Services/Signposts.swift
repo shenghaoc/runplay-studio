@@ -21,8 +21,8 @@ enum Signposts {
     static let charts = OSSignposter(subsystem: subsystem, category: "charts")
 
     /// Library loads from the store actor (`loadLibrary` intervals), single runs
-    /// read from it (`openWorkout` intervals), and batch
-    /// imports into it (`batchImport` intervals).
+    /// read from it (`openWorkout` intervals), heatmap builds (`buildHeatmap`
+    /// intervals), and batch imports into it (`batchImport` intervals).
     static let library = OSSignposter(subsystem: subsystem, category: "library")
 
     /// Runs one batch import inside a `batchImport` interval.

@@ -530,7 +530,7 @@ library manifest versions.
 | Layer | Responsibility |
 | --- | --- |
 | **RunPlayEngine** | Per-workout coverage kernel: Web Mercator projection, grid-cell quantization, effective-segment gap breaking, Amanatides–Woo supercover traversal, per-workout de-duplication, deterministic cell ordering |
-| **RunPlayCore** | `PersonalHeatmap*` models, the heatmap coverage adapter (`RunPlayPersonalHeatmapCoverageAdapter.swift`), `PersonalHeatmapBuilder` date filtering, adaptive resolution, cross-workout aggregation, and snapshot finalization. The adapter increments the Core counts dictionary directly from the cell array the engine returns, without a production per-workout `[PersonalHeatmapCellID]`. `PersonalHeatmapProjection` / `PersonalHeatmapGridTraversal` remain as the public Swift reference implementation |
+| **RunPlayCore** | `PersonalHeatmap*` models, the heatmap coverage adapter (`RunPlayPersonalHeatmapCoverageAdapter.swift`), `PersonalHeatmapRoutes` date filtering and compact route collection, `PersonalHeatmapBuilder` adaptive resolution, cross-workout aggregation, and snapshot finalization. The adapter increments the Core counts dictionary directly from the cell array the engine returns, without a production per-workout `[PersonalHeatmapCellID]`. `PersonalHeatmapProjection` / `PersonalHeatmapGridTraversal` remain as the public Swift reference implementation |
 | **RunPlayPlatform** | `RouteMapArea` polygons and map-rect fitting for areas |
 | **RunPlayStudio** | `PersonalHeatmapViewModel`, workspace mode, sidebar/menu entry, SwiftUI map fills |
 
@@ -1372,8 +1372,11 @@ duplicate checks of the importers work on summaries. `WorkoutSummary` has no
 route, so code that needs one must load the `RunWorkout`.
 `AppState.openWorkout(id:)` and `ComparisonViewModel.openComparison(id:)` do
 that through `WorkoutDetailLoader`. The previous run stays on screen until the
-load ends. A heatmap build and a route group load the runs they draw. Bundled
-demo runs are not in the library, so `WorkoutDetailLoader` holds them.
+load ends. A route group loads the runs it draws. A heatmap build streams its
+routes: `PersonalHeatmapRoutes` lists the runs that the date filter keeps, the
+view model reads them in batches of eight, three batches at a time, and each run
+is released once a compact copy of its coordinates is appended. Bundled demo runs are not in the library,
+so `WorkoutDetailLoader` holds them.
 
 `WorkoutDetailLoader` keeps the last six runs that a view opened, and
 `WorkoutAnalysisContextCache` the contexts of the last six runs it served, both

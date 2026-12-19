@@ -1,12 +1,13 @@
 import Foundation
 
-/// The routes of one heatmap build.
+/// The routes of one heatmap build, read one workout at a time.
 ///
 /// Create it from the library's summaries. It applies the date filter and lists
-/// in `workoutIDsToRead` the workouts whose routes the build needs: a workout
-/// outside the date range, or one without a route, is counted here and its
-/// file is never read. Append each listed workout in that order, then pass
-/// the routes to `PersonalHeatmapBuilder.build(routes:configuration:isCancelled:)`.
+/// in `workoutIDsToRead` the workouts whose routes the build needs. Append
+/// each of those workouts in that order, then pass the routes to
+/// `PersonalHeatmapBuilder.build(routes:configuration:isCancelled:)`. Only a
+/// compact copy of each route's coordinates is kept, so the caller can release
+/// a workout as soon as it is appended.
 public struct PersonalHeatmapRoutes: Sendable {
     /// The workouts to append, in order.
     public let workoutIDsToRead: [UUID]
@@ -20,8 +21,7 @@ public struct PersonalHeatmapRoutes: Sendable {
     let selectedIndices: [Int]
     /// The total distance of each appended workout.
     private(set) var distances: [Double] = []
-    /// The route of each appended workout.
-    private(set) var routePoints: [[RoutePoint]] = []
+    private(set) var samples: RunPlayPersonalHeatmapSampleCollector
 
     /// - Parameters:
     ///   - workouts: The workouts the heatmap covers.
@@ -50,14 +50,15 @@ public struct PersonalHeatmapRoutes: Sendable {
     /// Appends the next workout of `workoutIDsToRead`.
     ///
     /// - Throws: `CancellationError` when cancelled; the workout is then not
-    ///   appended.
+    ///   appended. Cancellation is checked before the workout, whatever its
+    ///   length, and every 2,048 points of the build.
     public mutating func append(_ workout: RunWorkout, isCancelled: @Sendable () -> Bool = { false }) throws {
         precondition(
             appendedCount < workoutIDsToRead.count && workoutIDsToRead[appendedCount] == workout.id,
             "append the workouts of workoutIDsToRead in order"
         )
         if isCancelled() { throw CancellationError() }
-        routePoints.append(workout.routePoints)
+        try samples.append(workout.routePoints, isCancelled: isCancelled)
         distances.append(workout.summary.totalDistanceMeters)
     }
 
@@ -75,6 +76,7 @@ public struct PersonalHeatmapRoutes: Sendable {
         var indices: [Int] = []
         eligible.reserveCapacity(candidates.count)
         indices.reserveCapacity(candidates.count)
+        var expectedPointCount = 0
         var excludedUndated = 0
         var excludedNoRoute = 0
         for (index, candidate) in candidates.enumerated() {
@@ -101,11 +103,16 @@ public struct PersonalHeatmapRoutes: Sendable {
             }
             eligible.append(candidate.id)
             indices.append(index)
+            expectedPointCount += candidate.pointCount
         }
         workoutIDsToRead = eligible
         selectedIndices = indices
         candidateCount = candidates.count
         self.excludedUndated = excludedUndated
         self.excludedNoRoute = excludedNoRoute
+        samples = RunPlayPersonalHeatmapSampleCollector(
+            expectedPointCount: expectedPointCount,
+            workoutCount: eligible.count
+        )
     }
 }
