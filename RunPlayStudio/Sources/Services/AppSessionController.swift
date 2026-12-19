@@ -98,7 +98,7 @@ final class AppSessionController: ObservableObject {
         guard phase == .active, appState != nil else { return }
         if replay {
             guard !keepsSavedSession, replayCheckpointTask == nil else { return }
-            replayCheckpointTask = Task { [weak self] in
+            replayCheckpointTask = Task(name: "saveReplayCheckpoint") { [weak self] in
                 guard let self else { return }
                 do {
                     try await Task.sleep(nanoseconds: replayCheckpointInterval)
@@ -115,7 +115,7 @@ final class AppSessionController: ObservableObject {
         // A structural change is the user's: the session is theirs again.
         keepsSavedSession = false
         structuralSaveTask?.cancel()
-        structuralSaveTask = Task { [weak self] in
+        structuralSaveTask = Task(name: "saveSessionStructure") { [weak self] in
             guard let self else { return }
             do {
                 try await Task.sleep(nanoseconds: structuralSaveDelay)

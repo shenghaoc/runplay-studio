@@ -249,7 +249,7 @@ final class PersonalRecordsViewModel: ObservableObject {
         isComputing = true
         loadState = .loading
 
-        computeTask = Task { [weak self] in
+        computeTask = Task(name: "computePersonalRecords") { [weak self] in
             do {
                 let result = try await Self.computeResult(
                     inputs: inputs,
@@ -464,7 +464,7 @@ extension PersonalRecordsViewModel {
                 self.applyPersonalRecordsBackfillUpdate(update)
             }
         }
-        personalRecordsBackfillTask = Task { [weak self] in
+        personalRecordsBackfillTask = Task(name: "backfillPersonalRecords") { [weak self] in
             let result = await backfillStore.backfillPersonalRecords(
                 policy: .runningDefault,
                 progress: applyUpdate

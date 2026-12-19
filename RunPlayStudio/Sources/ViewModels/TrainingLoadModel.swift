@@ -79,7 +79,7 @@ final class TrainingLoadModel: ObservableObject {
             }
         }
         let profile = athleteProfile
-        trainingLoadBackfillTask = Task { [weak self] in
+        trainingLoadBackfillTask = Task(name: "backfillTrainingLoad") { [weak self] in
             let result = await store.backfillTrainingLoad(
                 profile: profile,
                 referenceYear: Calendar.current.component(.year, from: Date()),
