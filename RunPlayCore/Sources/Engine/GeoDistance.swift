@@ -1,16 +1,20 @@
+import CoreLocation
 internal import RunPlayEngine
 
 /// Geographic distance and local projection for RunPlayCore.
 ///
-/// A thin adapter over the engine's `EngineGeodesy`, so the app and the engine
-/// share one haversine and one local projection, with identical results.
+/// Distance comes from Core Location, which measures on the WGS-84 ellipsoid.
+/// The engine takes these distances as input (`EngineDistanceMeters`), so the
+/// app and the engine measure a route the same way. Coordinate validation and
+/// the local projection stay in the engine.
 public enum GeoDistance {
 
-    /// Earth's approximate spherical mean radius in meters.
+    /// The sphere radius of the personal heatmap's Web Mercator grid, in
+    /// meters. Route distances do not use it.
     public static let earthRadiusMeters: Double = EngineGeodesy.earthRadiusMeters
 
-    /// The great-circle distance between two coordinates in meters, by the
-    /// haversine formula on a sphere of `earthRadiusMeters`.
+    /// The distance between two coordinates in meters, from
+    /// `CLLocation.distance(from:)` on the WGS-84 ellipsoid.
     ///
     /// Returns 0 when either coordinate is invalid
     /// (see `isValidCoordinate(lat:lon:)`).
@@ -18,9 +22,16 @@ public enum GeoDistance {
         fromLat lat1: Double, lon lon1: Double,
         toLat lat2: Double, lon lon2: Double
     ) -> Double {
-        EngineGeodesy.distanceMeters(
-            latitude1: lat1, longitude1: lon1, latitude2: lat2, longitude2: lon2
-        )
+        guard isValidCoordinate(lat: lat1, lon: lon1), isValidCoordinate(lat: lat2, lon: lon2) else {
+            return 0
+        }
+        return CLLocation(latitude: lat2, longitude: lon2)
+            .distance(from: CLLocation(latitude: lat1, longitude: lon1))
+    }
+
+    /// `distanceMeters(fromLat:lon:toLat:lon:)` in the engine's argument order.
+    static func engineDistanceMeters(_ lat1: Double, _ lon1: Double, _ lat2: Double, _ lon2: Double) -> Double {
+        distanceMeters(fromLat: lat1, lon: lon1, toLat: lat2, lon: lon2)
     }
 
     /// Whether a coordinate is finite, with latitude in -90...90 and longitude

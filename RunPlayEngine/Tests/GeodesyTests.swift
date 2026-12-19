@@ -21,10 +21,6 @@ private func valid(_ latitude: Double, _ longitude: Double) -> Bool {
     EngineGeodesy.isValidCoordinate(latitude: latitude, longitude: longitude)
 }
 
-private func distance(_ lat1: Double, _ lon1: Double, _ lat2: Double, _ lon2: Double) -> Double {
-    EngineGeodesy.distanceMeters(latitude1: lat1, longitude1: lon1, latitude2: lat2, longitude2: lon2)
-}
-
 private func project(_ lat: Double, _ lon: Double, _ centerLat: Double, _ centerLon: Double) -> EngineLocalMeters {
     EngineGeodesy.projectToLocalMeters(latitude: lat, longitude: lon, centerLatitude: centerLat, centerLongitude: centerLon)
 }
@@ -66,103 +62,6 @@ private func project(_ lat: Double, _ lon: Double, _ centerLat: Double, _ center
     #expect(
         !valid(0.0, negativeInfinity),
         "negative infinity longitude must be rejected")
-}
-
-@Test func run_distance_tests() {
-    // Identical coordinates.
-    #expect(
-        distance(37.7749, -122.4194, 37.7749, -122.4194) == 0.0,
-        "distance between identical coordinates must be exactly zero")
-
-    // Symmetry.
-    let forward =
-        distance(37.7749, -122.4194, 34.0522, -118.2437)
-    let reverse =
-        distance(34.0522, -118.2437, 37.7749, -122.4194)
-    #expect(forward == reverse, "distance must be symmetric in its arguments")
-
-    // One degree of arc on a 6,371 km sphere is 2*pi*R/360 ~= 111,195 m.
-    #expect(
-        within(distance(0.0, 0.0, 1.0, 0.0), 111_100.0, 111_300.0),
-        "one degree of latitude at the equator must be about 111.2 km")
-    #expect(
-        within(distance(0.0, 0.0, 0.0, 1.0), 111_100.0, 111_300.0),
-        "one degree of longitude at the equator must be about 111.2 km")
-
-    // An independent published great-circle reference, not engine output.
-    #expect(
-        within(
-            distance(37.7749, -122.4194, 34.0522, -118.2437),
-            555_000.0,
-            565_000.0),
-        "San Francisco to Los Angeles must be about 559 km")
-
-    // Crossing the antimeridian. The formula squares sin(dLon / 2), so a
-    // 359.999 degree raw delta collapses to the true 0.001 degree separation
-    // without any explicit longitude wrapping.
-    #expect(
-        within(
-            distance(0.0, 179.9995, 0.0, -179.9995),
-            111.0,
-            111.4),
-        "a 0.001 degree antimeridian crossing must be about 111 m, not the long way")
-
-    // Pole boundaries.
-    #expect(
-        within(distance(90.0, 0.0, 89.0, 0.0), 111_100.0, 111_300.0),
-        "one degree south of the north pole must be about 111.2 km")
-    let acrossNorthPole = distance(90.0, 45.0, 90.0, -135.0)
-    #expect(
-        (acrossNorthPole).isFinite && acrossNorthPole >= 0.0
-            && acrossNorthPole < 1.0e-6,
-        "two longitudes at the north pole must describe the same location")
-
-    // Antipodal points. Half the circumference of a 6,371 km sphere is
-    // pi * R ~= 20,015,087 m.
-    #expect(
-        within(
-            distance(0.0, 0.0, 0.0, 180.0),
-            20_015_080.0,
-            20_015_095.0),
-        "equatorial antipodes must be half the circumference apart")
-    #expect(
-        within(
-            distance(90.0, 0.0, -90.0, 0.0),
-            20_015_080.0,
-            20_015_095.0),
-        "pole to pole must be half the circumference apart")
-
-    // Preserved limitation, not an improvement target: for some exactly
-    // antipodal pairs the rounded haversine term exceeds 1, so sqrt(1 - a)
-    // is NaN. The production Swift implementation returns NaN for the same
-    // input, and the Swift parity tests assert that both agree.
-    #expect(
-        (distance(12.0, 34.0, -12.0, -146.0)).isNaN,
-        "an exactly antipodal pair must reproduce the Swift NaN result")
-
-    // Nearly antipodal points stay finite and just under half the circumference.
-    let nearlyAntipodal = distance(0.0, 0.0, 0.0001, 180.0)
-    #expect(
-        within(nearlyAntipodal, 20_015_070.0, 20_015_086.0),
-        "a nearly antipodal pair must stay just under half the circumference")
-
-    // A tiny coordinate delta must remain strictly positive and sub-millimetre.
-    let tinyStep = distance(1.35, 103.8, 1.350000001, 103.8)
-    #expect(
-        (tinyStep).isFinite && tinyStep > 0.0 && tinyStep < 0.001,
-        "a 1e-9 degree latitude step must be a positive sub-millimetre distance")
-
-    // Invalid inputs return exactly positive zero: one row for each guard (first coordinate,
-    // second coordinate). Which values are invalid is `isValidCoordinate`'s rule, tested above.
-    #expect(
-        distance(91.0, 0.0, 0.0, 0.0) == 0.0,
-        "an out-of-range first latitude must return zero")
-    #expect(
-        distance(0.0, 0.0, 0.0, 181.0) == 0.0,
-        "an out-of-range second longitude must return zero")
-    #expect(
-        (distance(91.0, 0.0, 0.0, 0.0)).sign == .plus,
-        "the invalid-input result must be positive zero")
 }
 
 @Test func run_projection_tests() {

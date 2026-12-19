@@ -375,9 +375,11 @@ final class AppleHealthImportServiceTests: XCTestCase {
         let trimmed = try XCTUnwrap(workouts.first)
         XCTAssertEqual(report.trimmedRouteCount, 1)
         XCTAssertEqual(trimmed.summary.totalPausedSeconds, original.summary.totalPausedSeconds)
+        // Joining across a gap would add hundreds of metres. A millimetre allows
+        // for equal latitude steps whose ellipsoidal lengths differ by latitude.
         XCTAssertEqual(trimmed.summary.totalDistanceMeters,
             retained.last!.distanceFromStartMeters - retained.first!.distanceFromStartMeters,
-            accuracy: 0.000001)
+            accuracy: 0.001)
         XCTAssertEqual(Set(trimmed.routePoints.map(\.routeSegmentIndex)).count,
             Set(retained.map(\.routeSegmentIndex)).count)
     }

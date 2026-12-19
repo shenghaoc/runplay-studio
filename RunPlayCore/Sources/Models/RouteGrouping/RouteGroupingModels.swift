@@ -107,7 +107,8 @@ public struct RouteGroupingPolicy: Hashable, Sendable {
         boundingBoxOverlapMarginMeters: Double = 150,
         endpointProximityMeters: Double = 300,
         matchesOppositeDirection: Bool = true,
-        algorithmVersion: Int = 1
+        // 2: distances come from Core Location's ellipsoid, so groups are reassigned.
+        algorithmVersion: Int = 2
     ) {
         self.alignment = alignment
         self.minimumMutualCoverageFraction = minimumMutualCoverageFraction

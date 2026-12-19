@@ -9,7 +9,9 @@ public struct RunWorkout: Identifiable, Codable, Hashable, Sendable {
     public static let currentAnalysisVersion = 6
     /// Snapshots without this version predate route-quality normalization.
     public static let legacyNormalizationVersion = 0
-    public static let currentNormalizationVersion = 1
+    /// Version 2 measures coordinate distances on the WGS-84 ellipsoid with
+    /// Core Location instead of a sphere, so every stored route re-normalizes.
+    public static let currentNormalizationVersion = 2
     /// Snapshots without this version predate recorded-lap source preservation.
     /// Version 0: source FIT/TCX lap messages may have been discarded.
     /// Version 1: importers preserve source-recorded laps (possibly empty).
