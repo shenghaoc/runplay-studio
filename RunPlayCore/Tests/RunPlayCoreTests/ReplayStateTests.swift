@@ -42,10 +42,10 @@ final class ReplayStateTests: XCTestCase {
     func testFormattedSpeedLabelsEverySpeedOption() {
         let speeds = PlaybackEngine.speedOptions
 
-        // `%.1f` alone labelled 0.25 "0.2×".
+        // `%.1f` alone labelled 0.25 "0.2×"; no label keeps a trailing zero.
         XCTAssertEqual(
             speeds.map { ReplayState.formattedSpeed($0) },
-            ["0.25×", "0.5×", "1×", "2.0×", "4.0×", "8.0×"]
+            ["0.25×", "0.5×", "1×", "2×", "4×", "8×"]
         )
         // The speed pop-up's value and the speed-change announcement read the
         // state's label, which is the same function: one speed shows it.

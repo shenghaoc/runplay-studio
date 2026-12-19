@@ -130,21 +130,17 @@ struct RouteMapCanvas: View {
         .mapStyle(.standard(elevation: .realistic))
         .mapScope(mapScope)
         .overlay(alignment: .bottomTrailing) {
-            VStack(spacing: AppDesign.Spacing.small) {
-                Button(displayMode == .threeD ? "2D" : "3D") {
-                    let nextMode: RouteMapDisplayMode = displayMode == .threeD ? .twoD : .threeD
-                    displayMode = nextMode
-                    updatePitch(nextMode, animated: shouldAnimateCamera)
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.regular)
-                .help(displayMode == .threeD ? "Switch to 2D" : "Switch to 3D")
-                .accessibilityLabel(displayMode == .threeD ? "Switch to 2D" : "Switch to 3D")
-                .accessibilityValue(displayMode == .threeD ? "3D" : "2D")
+            // MapKit's own controls, scoped to this map. The pitch toggle shows
+            // the current 2D/3D state; tilting it ends in onMapCameraChange,
+            // which updates `displayMode` like any other pitch change. One row
+            // keeps them inside the map at the 720 × 552 pt window minimum,
+            // where a column was taller than the map.
+            HStack(alignment: .bottom, spacing: AppDesign.Spacing.small) {
+                MapPitchToggle(scope: mapScope)
+                MapCompass(scope: mapScope)
                 MapZoomStepper(scope: mapScope)
-                    .controlSize(.regular)
-                    .accessibilityLabel("Map zoom")
             }
+            .controlSize(.regular)
             .padding()
             .padding(.bottom, controlBottomInset)
         }

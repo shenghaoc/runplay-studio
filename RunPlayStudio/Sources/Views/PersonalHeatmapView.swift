@@ -142,8 +142,6 @@ struct PersonalHeatmapView: View {
                 resolutionPicker(labelled: true)
                 minimumRepeatsPicker(labelled: true)
                 routePicker(truncating: false)
-                Spacer(minLength: 0)
-                fitButton(iconOnly: false)
             }
             VStack(alignment: .leading, spacing: AppDesign.Spacing.medium) {
                 HStack(spacing: AppDesign.Spacing.large) {
@@ -151,7 +149,7 @@ struct PersonalHeatmapView: View {
                     resolutionPicker(labelled: true)
                     minimumRepeatsPicker(labelled: true)
                 }
-                routeAndFitRow(truncating: false)
+                routePicker(truncating: false)
             }
             // Below this the static labels are dropped; each value still reads
             // on its own ("Last 90 Days", "Standard (50 m cells)", "At least
@@ -165,11 +163,8 @@ struct PersonalHeatmapView: View {
                     resolutionPicker(labelled: false)
                     minimumRepeatsPicker(labelled: false)
                 }
-                routeAndFitRow(truncating: false)
+                routePicker(truncating: false)
             }
-            // At the 720 pt minimum the Fit button gives up its title first,
-            // which leaves room for a collision-suffixed route name such as
-            // "1.0 km Loop (NE·aed)"; only a longer name then truncates.
             narrowFilterRows(routeTruncates: false)
             narrowFilterRows(routeTruncates: true)
         }
@@ -184,17 +179,7 @@ struct PersonalHeatmapView: View {
             HStack(spacing: AppDesign.Spacing.large) {
                 minimumRepeatsPicker(labelled: false)
                 routePicker(truncating: routeTruncates)
-                Spacer(minLength: 0)
-                fitButton(iconOnly: true)
             }
-        }
-    }
-
-    private func routeAndFitRow(truncating: Bool) -> some View {
-        HStack(spacing: AppDesign.Spacing.large) {
-            routePicker(truncating: truncating)
-            Spacer(minLength: 0)
-            fitButton(iconOnly: false)
         }
     }
 
@@ -244,19 +229,6 @@ struct PersonalHeatmapView: View {
         .fixedSize()
         .help("Hide cells visited by fewer than this many distinct workouts")
         .accessibilityLabel("Minimum repeats", isEnabled: !labelled)
-    }
-
-    private func fitButton(iconOnly: Bool) -> some View {
-        Button {
-            viewModel.requestFit()
-        } label: {
-            Label("Fit Heatmap", systemImage: "viewfinder")
-                .labelStyle(FitButtonLabelStyle(iconOnly: iconOnly))
-        }
-        .fixedSize()
-        .help("Zoom and center the map to show all heat cells")
-        .accessibilityLabel("Fit Heatmap")
-        .disabled(viewModel.mapAreas.isEmpty)
     }
 
     /// Route restriction for the heatmap. Menu style (not a plain Picker) so
@@ -712,16 +684,3 @@ private extension View {
     }
 }
 
-/// Title-and-icon or icon-only, chosen per filter arrangement. The button
-/// keeps its "Fit Heatmap" accessibility label and help either way.
-private struct FitButtonLabelStyle: LabelStyle {
-    let iconOnly: Bool
-
-    func makeBody(configuration: Configuration) -> some View {
-        if iconOnly {
-            configuration.icon
-        } else {
-            Label(configuration)
-        }
-    }
-}

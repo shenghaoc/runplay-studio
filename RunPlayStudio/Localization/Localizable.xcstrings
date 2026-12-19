@@ -2050,38 +2050,6 @@
         }
       }
     },
-    "2D" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "2D"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "2D"
-          }
-        }
-      }
-    },
-    "3D" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "3D"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "3D"
-          }
-        }
-      }
-    },
     "A custom name for this route; leave empty to use the derived default" : {
       "localizations" : {
         "zh-Hans" : {
@@ -8577,22 +8545,6 @@
         }
       }
     },
-    "Fit Heatmap" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "完整显示热力图"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "完整顯示熱力圖"
-          }
-        }
-      }
-    },
     "Fit Map" : {
       "localizations" : {
         "zh-Hans" : {
@@ -8605,38 +8557,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "完整顯示地圖內容"
-          }
-        }
-      }
-    },
-    "Fit Route" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "完整显示路线"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "完整顯示路線"
-          }
-        }
-      }
-    },
-    "Fit Routes" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "完整显示路线"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "完整顯示路線"
           }
         }
       }
@@ -11853,22 +11773,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "地圖不可用"
-          }
-        }
-      }
-    },
-    "Map zoom" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "地图缩放"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "地圖縮放"
           }
         }
       }
@@ -16123,22 +16027,6 @@
         }
       }
     },
-    "Replay speed %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "回放速度 %@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "回放速度 %@"
-          }
-        }
-      }
-    },
     "Replay speed %@." : {
       "localizations" : {
         "zh-Hans" : {
@@ -19822,38 +19710,6 @@
         }
       }
     },
-    "Switch to 2D" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "切换到 2D"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "切換至 2D"
-          }
-        }
-      }
-    },
-    "Switch to 3D" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "切换到 3D"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "切換至 3D"
-          }
-        }
-      }
-    },
     "Switch to Charts tab" : {
       "localizations" : {
         "zh-Hans" : {
@@ -22498,70 +22354,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "縮放層級"
-          }
-        }
-      }
-    },
-    "Zoom and center the map to show all heat cells" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "缩放并居中地图以显示所有热力图网格"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "縮放並置中地圖以顯示所有熱力圖網格"
-          }
-        }
-      }
-    },
-    "Zoom and center the map to show both routes" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "缩放并居中地图以显示两条路线"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "縮放並置中地圖以顯示兩條路線"
-          }
-        }
-      }
-    },
-    "Zoom and center the map to show the full route" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "缩放并居中地图以显示完整路线"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "縮放並置中地圖以顯示完整路線"
-          }
-        }
-      }
-    },
-    "Zooms and centers the map on the full route" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "将地图缩放并居中到完整路线"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "將地圖縮放並置中至完整路線"
           }
         }
       }

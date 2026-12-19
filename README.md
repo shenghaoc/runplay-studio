@@ -313,10 +313,11 @@ pitched 3D perspective. It does not switch to a separate 3D renderer.
 - The same route overlays and replay state in both modes
 
 **Controls:**
-- **2D/3D** — One in-map toggle bound to the MapKit camera pitch
+- **Pitch, compass and zoom** — MapKit's own map controls; the pitch toggle
+  switches between 2D and 3D
 - **Pan/rotate/zoom** — Standard Apple Maps interactions
-- **Fit Route** — Reframes the route without changing to another view
-- **Zoom stepper** — Native MapKit zoom control
+- **Fit Map** — A toolbar item (and View ▸ Fit Map, ⌘0) that reframes the
+  route, both compared routes or the heatmap
 
 ### Overview (Default)
 - Map with route overlay as the default landing view
