@@ -48,33 +48,32 @@ final class RouteMetricMapLineBuilderTests: XCTestCase {
     }
 
     func testAdjacentDifferentBucketsShareBoundaryCoordinate() throws {
-        let points = makeGradientPacePoints(count: 40)
-        let workout = RunWorkout(routePoints: points)
-        let context = WorkoutAnalysisContext(workout: workout)
-        let profile = try profileBuilder.build(workout: workout, context: context, mode: .pace)
+        // Nine contiguous intervals in one segment: 0...4 in the lowest
+        // bucket, 5...8 in the highest. Runs longer than one interval are
+        // not flicker, so hysteresis leaves them and two runs coalesce.
+        let points = makeConstantPacePoints(count: 10)
+        let profile = makeProfile(points: points, mode: .pace) { index in
+            index < 5 ? .level(0) : .level(6)
+        }
         let result = try lineBuilder.build(
             routePoints: points,
             profile: profile,
             idPrefix: "route"
         )
-        guard result.lines.count >= 2 else {
-            // May coalesce heavily for smooth gradient — still valid.
-            return
-        }
-        // Consecutive lines within same segment that are adjacent in ID space
-        // should share endpoint coordinates when they represent contiguous runs.
-        for i in 0..<(result.lines.count - 1) {
-            let a = result.lines[i]
-            let b = result.lines[i + 1]
-            guard let aLast = a.coordinates.last, let bFirst = b.coordinates.first else { continue }
-            // If same segment and contiguous IDs, endpoints match.
-            if a.id.contains("-m-0-"), b.id.contains("-m-0-") {
-                // Soft check: either shared boundary or intentional gap for no-data.
-                _ = aLast
-                _ = bFirst
-            }
-        }
-        XCTAssertGreaterThan(result.lines.count, 0)
+
+        XCTAssertEqual(result.lines.map(\.id), ["route-m-0-0-4", "route-m-0-5-8"])
+        XCTAssertEqual(result.lines.map(\.style), [
+            .metric(mode: .pace, bucket: .level(0)),
+            .metric(mode: .pace, bucket: .level(6))
+        ])
+        guard result.lines.count == 2 else { return }
+        // The first run ends on the point where the second run starts.
+        let boundary = try XCTUnwrap(RouteMapCoordinate(points[5]))
+        XCTAssertEqual(result.lines[0].coordinates.last, boundary)
+        XCTAssertEqual(result.lines[1].coordinates.first, boundary)
+        XCTAssertEqual(result.lines[0].coordinates.count, 6)
+        XCTAssertEqual(result.lines[1].coordinates.count, 5)
+        XCTAssertFalse(result.diagnostics.usedAdaptiveChunking)
     }
 
     func testNoCrossSegmentLine() throws {
@@ -242,44 +241,9 @@ final class RouteMetricMapLineBuilderTests: XCTestCase {
 
     func testAlternatingNoDataStillRespectsLineBudget() throws {
         let points = makeConstantPacePoints(count: 240)
-        let intervals = points.indices.dropLast().map { index in
-            let bucket: RouteMetricColorBucket = index.isMultiple(of: 2)
-                ? .noData
-                : .level(index % 7)
-            return RouteMetricInterval(
-                startPointIndex: index,
-                endPointIndex: index + 1,
-                routeSegmentIndex: 0,
-                startDistanceMeters: points[index].distanceFromStartMeters,
-                endDistanceMeters: points[index + 1].distanceFromStartMeters,
-                metricValue: bucket == .noData ? nil : 150,
-                normalizedValue: bucket == .noData ? nil : 0.5,
-                bucket: bucket
-            )
+        let profile = makeProfile(points: points, mode: .heartRate) { index in
+            index.isMultiple(of: 2) ? .noData : .level(index % 7)
         }
-        let profile = RouteMetricProfile(
-            mode: .heartRate,
-            intervals: intervals,
-            scale: RouteMetricScale(
-                lowerBound: 120,
-                median: 150,
-                upperBound: 180,
-                lowerLabel: "120 bpm",
-                medianLabel: "150 bpm",
-                upperLabel: "180 bpm",
-                direction: .higherIsMore
-            ),
-            validCoverageDistanceMeters: points.last?.distanceFromStartMeters ?? 0,
-            totalRouteDistanceMeters: points.last?.distanceFromStartMeters ?? 0,
-            diagnostics: RouteMetricDiagnostics(
-                intervalCount: intervals.count,
-                validIntervalCount: intervals.count / 2,
-                noDataIntervalCount: intervals.count - intervals.count / 2,
-                validCoverageFraction: 0.5,
-                bucketCount: 7,
-                policyVersion: 1
-            )
-        )
         let policy = RouteMetricColorPolicy(
             maximumStyledLineCount: 8,
             preferredMinimumColorRunDistanceMeters: 1
@@ -380,8 +344,9 @@ final class RouteMetricMapLineBuilderTests: XCTestCase {
         XCTAssertEqual(RouteMetricPalette.paceHexStops.count, RouteMetricPalette.policyBucketCount)
         XCTAssertEqual(RouteMetricPalette.heartRateHexStops.count, RouteMetricPalette.policyBucketCount)
         XCTAssertEqual(RouteMetricPalette.elevationHexStops.count, RouteMetricPalette.policyBucketCount)
+        XCTAssertEqual(RouteMetricPalette.powerHexStops.count, RouteMetricPalette.policyBucketCount)
 
-        for mode in [WorkoutRouteColorMode.pace, .heartRate, .correctedElevation] {
+        for mode in [WorkoutRouteColorMode.pace, .heartRate, .power, .correctedElevation] {
             _ = RouteMetricPalette.nsColor(mode: mode, bucket: .noData)
             for i in 0..<RouteMetricPalette.policyBucketCount {
                 let color = RouteMetricPalette.nsColor(mode: mode, bucket: .level(i))
@@ -391,6 +356,53 @@ final class RouteMetricMapLineBuilderTests: XCTestCase {
     }
 
     // MARK: - Fixtures
+
+    /// A hand-built profile with one interval per adjacent point pair in
+    /// segment 0, each in the bucket `bucketAt` gives for its index.
+    private func makeProfile(
+        points: [RoutePoint],
+        mode: WorkoutRouteColorMode,
+        bucketAt: (Int) -> RouteMetricColorBucket
+    ) -> RouteMetricProfile {
+        let intervals = points.indices.dropLast().map { index in
+            let bucket = bucketAt(index)
+            return RouteMetricInterval(
+                startPointIndex: index,
+                endPointIndex: index + 1,
+                routeSegmentIndex: 0,
+                startDistanceMeters: points[index].distanceFromStartMeters,
+                endDistanceMeters: points[index + 1].distanceFromStartMeters,
+                metricValue: bucket == .noData ? nil : 150,
+                normalizedValue: bucket == .noData ? nil : 0.5,
+                bucket: bucket
+            )
+        }
+        let noDataCount = intervals.filter { $0.bucket == .noData }.count
+        return RouteMetricProfile(
+            mode: mode,
+            intervals: intervals,
+            scale: RouteMetricScale(
+                lowerBound: 120,
+                median: 150,
+                upperBound: 180,
+                lowerLabel: "120",
+                medianLabel: "150",
+                upperLabel: "180",
+                direction: .higherIsMore
+            ),
+            validCoverageDistanceMeters: points.last?.distanceFromStartMeters ?? 0,
+            totalRouteDistanceMeters: points.last?.distanceFromStartMeters ?? 0,
+            diagnostics: RouteMetricDiagnostics(
+                intervalCount: intervals.count,
+                validIntervalCount: intervals.count - noDataCount,
+                noDataIntervalCount: noDataCount,
+                validCoverageFraction: intervals.isEmpty
+                    ? 0 : Double(intervals.count - noDataCount) / Double(intervals.count),
+                bucketCount: 7,
+                policyVersion: 1
+            )
+        )
+    }
 
     private func makeConstantPacePoints(count: Int) -> [RoutePoint] {
         makeGradientPacePoints(count: count, startPace: 300, endPace: 300)

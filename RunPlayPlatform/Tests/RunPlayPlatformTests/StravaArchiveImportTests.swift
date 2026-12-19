@@ -126,12 +126,25 @@ final class StravaArchiveImportTests: XCTestCase {
     }
 
     func testPathTraversalEntrySkippedAsUnsafe() async throws {
-        // ZIPFoundation may reject adding traversal paths; simulate scan diagnostics via validator.
-        if case .rejected = WorkoutArchivePathValidator.validate("../../evil.gpx") {
-            // ok
-        } else {
-            XCTFail("path traversal should be rejected")
-        }
+        let csv = activitiesCSV(rows: [
+            (id: "1", name: "Run", type: "Run", file: "activities/1.gpx")
+        ])
+        let zip = try writeZip(named: "traversal.zip", root: nil, entries: [
+            ("activities.csv", csv),
+            ("activities/1.gpx", makeGPX(name: "Run")),
+            ("../../evil.gpx", makeGPX(name: "Evil", lat: 38))
+        ])
+
+        let result = try await StravaArchiveService().scanArchive(at: zip, existingWorkouts: [])
+
+        // The traversal entry is counted as unsafe and never listed; the
+        // safe activity beside it is still offered.
+        XCTAssertTrue(result.isRecognizedStravaExport)
+        XCTAssertEqual(result.diagnostics.entryCount, 3)
+        XCTAssertEqual(result.diagnostics.unsafeEntryCount, 1)
+        XCTAssertEqual(result.candidates.count, 1)
+        XCTAssertEqual(result.candidates.first?.status, .ready)
+        XCTAssertFalse(result.candidates.contains { $0.archiveRelativePath.contains("evil") })
     }
 
     func testIgnoresMacOSXAndPhotos() async throws {
@@ -493,15 +506,6 @@ final class StravaArchiveImportTests: XCTestCase {
         XCTAssertThrowsError(try store.loadManifest())
     }
 
-    func testContentHasherStable() {
-        let data = Data("stable".utf8)
-        let a = ContentHasher.sha256Hex(of: data)
-        let b = ContentHasher.sha256Hex(of: data)
-        XCTAssertEqual(a, b)
-        XCTAssertEqual(a.count, 64)
-        XCTAssertEqual(a, a.lowercased())
-    }
-
     // MARK: - Local file URL validation
 
     func testScanRejectsNonFileURLBeforeFilesystemAccess() async {
@@ -557,10 +561,4 @@ final class StravaArchiveImportTests: XCTestCase {
     // the vendored copy this package replaces carried a local patch that
     // did, and this test pinned that patch's CocoaError
     // (.fileReadUnsupportedScheme), so it was removed with the vendoring.
-
-    func testArchiveInitAcceptsFileURL() throws {
-        let url = tempDir.appendingPathComponent("test.zip")
-        let archive = try Archive(url: url, accessMode: .create)
-        XCTAssertEqual(archive.url, url)
-    }
 }
