@@ -5,17 +5,19 @@ import RunPlayPlatform
 /// What the import model needs from the application state.
 @MainActor
 protocol WorkoutImportHost: AnyObject {
-    var workouts: [RunWorkout] { get }
+    var workouts: [WorkoutSummary] { get }
     var libraryWorkoutIDs: Set<UUID> { get }
     var operationState: LibraryOperationState { get set }
     var errorMessage: String? { get }
-    func workout(id: UUID) -> RunWorkout?
+    func workout(id: UUID) -> WorkoutSummary?
     /// Adopt a workout the store has just saved: the library, the records
     /// revision, the library index and route-group assignment.
     func adoptCommittedImport(_ workout: RunWorkout)
     /// Reload the authoritative library after a batch commit.
     func reloadLibraryAfterBatchCommit(onLoadFailure: (String) -> Void) async
     func selectWorkout(_ workout: RunWorkout?, persistSelection: Bool)
+    /// Load a workout and select it, then run `then`.
+    func openWorkout(id: UUID, persistSelection: Bool, then: (() -> Void)?)
     func showWorkoutLibrary(restoreManualQuery: Bool)
     func showPersonalHeatmap()
     func requestSessionSave(replay: Bool)

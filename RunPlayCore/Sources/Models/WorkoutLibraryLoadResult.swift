@@ -58,7 +58,7 @@ public enum WorkoutLibraryLoadResult: Sendable {
     )
     /// A valid library was loaded (possibly empty after recovery of missing files).
     case workouts(
-        [RunWorkout],
+        [WorkoutSummary],
         selectedWorkoutID: UUID?,
         favoriteWorkoutIDs: Set<UUID>,
         organization: WorkoutLibraryOrganizationSnapshot,

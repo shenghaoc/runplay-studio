@@ -120,7 +120,7 @@ final class TrainingLoadTrendsTests: XCTestCase {
             makeWorkout(name: "M2", start: utcDate(2026, 7, 3), trainingLoad: measured(50)),
         ]
         viewModel.refresh(inputs: TrendsRefreshInputs(
-            workouts: workouts,
+            workouts: workouts.summaries,
             entries: [],
             documents: [:],
             smartCollections: [],
@@ -142,7 +142,7 @@ final class TrainingLoadTrendsTests: XCTestCase {
 
         viewModel.includeEstimatedLoads = true
         viewModel.refresh(inputs: TrendsRefreshInputs(
-            workouts: workouts,
+            workouts: workouts.summaries,
             entries: [],
             documents: [:],
             smartCollections: [],
@@ -166,7 +166,7 @@ final class TrainingLoadTrendsTests: XCTestCase {
             )
         }
         let inputs = TrendsRefreshInputs(
-            workouts: workouts,
+            workouts: workouts.summaries,
             entries: [],
             documents: [:],
             smartCollections: [],
@@ -244,7 +244,7 @@ final class TrainingLoadTrendsTests: XCTestCase {
         ))
 
         let appState = AppState(storeActor: storeActor, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
-        appState.workouts = [pending]
+        appState.showLibrary([pending])
         appState.hasPersistedLibrary = true
 
         appState.navigation.showTrends()
@@ -288,11 +288,11 @@ final class TrainingLoadTrendsTests: XCTestCase {
         ))
 
         let appState = AppState(storeActor: storeActor, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
-        appState.workouts = [pending]
+        appState.showLibrary([pending])
         appState.hasPersistedLibrary = true
 
         // Restore, not navigate.
-        appState.applySessionSnapshot(AppSessionSnapshot(destination: .trends))
+        await appState.applySessionSnapshot(AppSessionSnapshot(destination: .trends))
         XCTAssertEqual(appState.workspaceMode, .trends)
 
         let deadline = Date().addingTimeInterval(5)

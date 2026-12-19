@@ -69,7 +69,7 @@ public enum WorkoutArchiveCandidateBuilder {
         metadataRows: [StravaActivityMetadataRow],
         entryPaths: [String],
         entrySizes: [String: (compressed: Int64?, uncompressed: Int64?)],
-        existingWorkouts: [RunWorkout],
+        existingWorkouts: [WorkoutSummary],
         hasFilenameColumn: Bool,
         policy: WorkoutArchiveSecurityPolicy = .default
     ) -> (candidates: [WorkoutArchiveCandidate], diagnosticsExtras: [String]) {
@@ -229,7 +229,7 @@ public enum WorkoutArchiveCandidateBuilder {
     private static func applyDuplicateCheck(
         _ row: StravaActivityMetadataRow,
         seenProviderIDs: inout Set<String>,
-        existingByProviderID: [String: RunWorkout],
+        existingByProviderID: [String: WorkoutSummary],
         to state: inout RowState
     ) {
         if let pid = row.activityID, !pid.isEmpty {
@@ -299,8 +299,8 @@ public enum WorkoutArchiveCandidateBuilder {
         return candidates
     }
 
-    private static func indexProviderIDs(_ workouts: [RunWorkout]) -> [String: RunWorkout] {
-        var map: [String: RunWorkout] = [:]
+    private static func indexProviderIDs(_ workouts: [WorkoutSummary]) -> [String: WorkoutSummary] {
+        var map: [String: WorkoutSummary] = [:]
         for workout in workouts {
             guard let prov = workout.importProvenance,
                   prov.provider == .stravaBulkExport || prov.provider == .singleFile,
@@ -324,7 +324,7 @@ public enum WorkoutArchiveCandidateBuilder {
     public static func refineStatus(
         for candidate: WorkoutArchiveCandidate,
         contentSHA256: String,
-        existingWorkouts: [RunWorkout],
+        existingWorkouts: [WorkoutSummary],
         seenHashesInBatch: inout Set<String>
     ) -> (WorkoutArchiveCandidateStatus, String?) {
         let hash = contentSHA256.lowercased()

@@ -29,20 +29,20 @@ final class AppleHealthLibraryRunWindowTests: XCTestCase {
 
     func testWindowRoundTripsWholeSecondsStartAndEnd() throws {
         let run = workout(start: instant(1_756_650_000), end: instant(1_756_653_600))
-        let window = try XCTUnwrap(AppleHealthLibraryRunWindow(workout: run))
+        let window = try XCTUnwrap(AppleHealthLibraryRunWindow(workout: WorkoutSummary(run)))
         XCTAssertEqual(window.startSeconds, 1_756_650_000)
         XCTAssertEqual(window.endSeconds, 1_756_653_600)
     }
 
     func testWindowFallsBackToElapsedSecondsWhenEndIsMissing() throws {
         let run = workout(start: instant(1_756_650_000), end: nil, elapsedSeconds: 1_800)
-        let window = try XCTUnwrap(AppleHealthLibraryRunWindow(workout: run))
+        let window = try XCTUnwrap(AppleHealthLibraryRunWindow(workout: WorkoutSummary(run)))
         XCTAssertEqual(window.startSeconds, 1_756_650_000)
         XCTAssertEqual(window.endSeconds, 1_756_651_800)
     }
 
     func testWindowIsNilWithoutAStart() {
-        XCTAssertNil(AppleHealthLibraryRunWindow(workout: workout(start: nil, end: instant(1_756_653_600))))
+        XCTAssertNil(AppleHealthLibraryRunWindow(workout: WorkoutSummary(workout(start: nil, end: instant(1_756_653_600)))))
     }
 
     /// A run imported without a recorded start is dated by its first route
@@ -54,7 +54,7 @@ final class AppleHealthLibraryRunWindowTests: XCTestCase {
             end: instant(1_756_653_600),
             routeTimestamps: [instant(1_756_650_000), instant(1_756_651_000)]
         )
-        let window = try XCTUnwrap(AppleHealthLibraryRunWindow(workout: routed))
+        let window = try XCTUnwrap(AppleHealthLibraryRunWindow(workout: WorkoutSummary(routed)))
         XCTAssertEqual(window.startSeconds, 1_756_650_000)
         XCTAssertEqual(window.endSeconds, 1_756_653_600)
     }
@@ -63,15 +63,15 @@ final class AppleHealthLibraryRunWindowTests: XCTestCase {
     /// window that ran backwards would flag unrelated runs as overlapping.
     func testWindowIsNilWhenTheEndPrecedesTheStart() {
         let run = workout(start: instant(1_756_653_600), end: instant(1_756_650_000))
-        XCTAssertNil(AppleHealthLibraryRunWindow(workout: run))
+        XCTAssertNil(AppleHealthLibraryRunWindow(workout: WorkoutSummary(run)))
     }
 
     func testWindowIsNilWhenElapsedTimeIsUnusable() {
         XCTAssertNil(AppleHealthLibraryRunWindow(
-            workout: workout(start: instant(1_756_650_000), end: nil, elapsedSeconds: .nan)
+            workout: WorkoutSummary(workout(start: instant(1_756_650_000), end: nil, elapsedSeconds: .nan))
         ))
         XCTAssertNil(AppleHealthLibraryRunWindow(
-            workout: workout(start: instant(1_756_650_000), end: nil, elapsedSeconds: -1)
+            workout: WorkoutSummary(workout(start: instant(1_756_650_000), end: nil, elapsedSeconds: -1))
         ))
     }
 
@@ -84,7 +84,7 @@ final class AppleHealthLibraryRunWindowTests: XCTestCase {
             workout(start: instant(1_700_001_000), end: instant(1_700_001_600)),
         ]
 
-        let windows = AppleHealthLibraryRunWindow.windows(for: runs)
+        let windows = AppleHealthLibraryRunWindow.windows(for: runs.summaries)
 
         XCTAssertEqual(windows.count, 2)
         XCTAssertEqual(windows.map(\.startSeconds), [1_700_000_000, 1_700_001_000])
@@ -132,7 +132,7 @@ final class AppleHealthLibraryRunWindowTests: XCTestCase {
             analysisVersion: RunWorkout.currentAnalysisVersion,
             importProvenance: provenance
         )
-        let entry = WorkoutLibraryEntry.make(from: run, manifestIndex: 0, isFavorite: false)
+        let entry = WorkoutLibraryEntry.make(from: WorkoutSummary(run), manifestIndex: 0, isFavorite: false)
         XCTAssertEqual(entry.importProvider, .appleHealthExport)
 
         let document = WorkoutLibrarySearchDocument.make(from: entry)

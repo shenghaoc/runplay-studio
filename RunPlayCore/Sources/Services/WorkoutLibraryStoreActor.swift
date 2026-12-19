@@ -131,9 +131,14 @@ public actor WorkoutLibraryStoreActor {
 
     // MARK: - Load Library
 
-    /// Load readable workouts without removing unreadable snapshots or their entries.
+    /// Load the summaries of readable workouts without removing unreadable
+    /// snapshots or their entries.
     ///
     /// This replaces the synchronous `WorkoutLibraryLoader` with actor-isolated logic.
+    ///
+    /// Each workout is decoded in full and reduced to its `WorkoutSummary` at
+    /// once, so the library's routes are never in memory together. Views that
+    /// need a route load the workout with `loadWorkout(id:)`.
     ///
     /// Workout files are decoded concurrently. Everything that depends on
     /// order (upgrading, re-saving, warnings, the returned list) runs serially
@@ -159,28 +164,46 @@ public actor WorkoutLibraryStoreActor {
         // A manifest that cannot be read is reported by `finishLoad`.
         guard width > 1, let ids = try? store.loadManifest().workoutIDs, ids.count > 1 else { return [:] }
         let generation = workoutWriteGeneration
-        let decoded = await Self.decodeConcurrently(ids, from: store, width: width)
+        let store = store
+        let decoded = await Self.decodeConcurrently(ids, width: width) {
+            try Self.decode(id: $0, from: store)
+        }
         return generation == workoutWriteGeneration ? decoded : [:]
     }
 
-    private typealias DecodedWorkout = Result<RunWorkout, any Error>
+    /// What loading keeps of a decoded file.
+    private enum DecodedSnapshot: Sendable {
+        case current(WorkoutSummary)
+        /// Upgraded and saved again before it is summarized.
+        case outdated(RunWorkout)
+    }
+
+    private typealias DecodedWorkout = Result<DecodedSnapshot, any Error>
+
+    private nonisolated static func decode(
+        id: UUID,
+        from store: any WorkoutLibraryPersisting
+    ) throws -> DecodedSnapshot {
+        let workout = try store.loadWorkout(id: id)
+        return WorkoutLibraryLoadRepair.needsUpgrade(workout) ? .outdated(workout) : .current(WorkoutSummary(workout))
+    }
 
     private static var defaultDecodeWidth: Int {
         max(1, min(8, ProcessInfo.processInfo.activeProcessorCount))
     }
 
     /// Read `ids` with at most `width` reads in flight.
-    private nonisolated static func decodeConcurrently(
+    private nonisolated static func decodeConcurrently<Value: Sendable>(
         _ ids: [UUID],
-        from store: any WorkoutLibraryPersisting,
-        width: Int
-    ) async -> [UUID: DecodedWorkout] {
-        await withTaskGroup(of: (UUID, DecodedWorkout).self) { group in
-            var decoded = [UUID: DecodedWorkout](minimumCapacity: ids.count)
+        width: Int,
+        read: @escaping @Sendable (UUID) throws -> Value
+    ) async -> [UUID: Result<Value, any Error>] {
+        await withTaskGroup(of: (UUID, Result<Value, any Error>).self) { group in
+            var decoded = [UUID: Result<Value, any Error>](minimumCapacity: ids.count)
             var pending = ids.makeIterator()
             func addNext() {
                 guard let id = pending.next() else { return }
-                group.addTask { (id, Result { try store.loadWorkout(id: id) }) }
+                group.addTask { (id, Result { try read(id) }) }
             }
             for _ in 0..<width {
                 addNext()
@@ -295,15 +318,15 @@ public actor WorkoutLibraryStoreActor {
         )
     }
 
-    /// The workouts read from the store, upgrading and re-saving an outdated
-    /// one. A workout that cannot be read is kept in the manifest: its ID is
+    /// The summaries of the workouts in the store, upgrading and re-saving an
+    /// outdated workout. A workout that cannot be read is kept in the manifest: its ID is
     /// listed as unloadable, with its error as a warning.
     private func loadWorkouts(
         ids: [UUID],
         prefetched: [UUID: DecodedWorkout]
-    ) -> (loaded: [RunWorkout], loadedIDs: [UUID], unloadableIDs: [UUID], warnings: [String]) {
+    ) -> (loaded: [WorkoutSummary], loadedIDs: [UUID], unloadableIDs: [UUID], warnings: [String]) {
         var prefetched = prefetched
-        var loaded: [RunWorkout] = []
+        var loaded: [WorkoutSummary] = []
         var loadedIDs: [UUID] = []
         var unloadableIDs: [UUID] = []
         var warnings: [String] = []
@@ -313,11 +336,15 @@ public actor WorkoutLibraryStoreActor {
             do {
                 // Taken out, so an ID listed twice is read again after a
                 // possible re-save, as a serial load reads it.
-                var workout = try prefetched.removeValue(forKey: id)?.get() ?? store.loadWorkout(id: id)
+                let decoded = try prefetched.removeValue(forKey: id)?.get() ?? Self.decode(id: id, from: store)
                 loadedIDs.append(id)
 
+                guard case .outdated(var workout) = decoded else {
+                    if case .current(let summary) = decoded { loaded.append(summary) }
+                    continue
+                }
                 let upgraded = WorkoutLibraryLoadRepair.upgradeIfNeeded(&workout, shortID: shortID, warnings: &warnings)
-                loaded.append(workout)
+                loaded.append(WorkoutSummary(workout))
 
                 if upgraded {
                     // The save replaces the file under the workout's own
@@ -343,6 +370,47 @@ public actor WorkoutLibraryStoreActor {
             }
         }
         return (loaded, loadedIDs, unloadableIDs, warnings)
+    }
+
+    // MARK: - Full Workouts
+
+    /// Reads the file outside the actor: opening a workout does not wait for a
+    /// library pass. A file is replaced atomically, so the read sees a
+    /// complete workout.
+    public nonisolated func loadWorkout(id: UUID) async throws -> RunWorkout {
+        try Self.readUpgraded(id: id, from: store)
+    }
+
+    public nonisolated func loadWorkouts(ids: [UUID]) async throws -> [RunWorkout] {
+        let store = store
+        // Each file is read once; an ID listed twice gets the same workout at
+        // both positions.
+        var seen = Set<UUID>()
+        let distinct = ids.filter { seen.insert($0).inserted }
+        let read = await Self.decodeConcurrently(distinct, width: Self.defaultDecodeWidth) {
+            try Task.checkCancellation()
+            return try Self.readUpgraded(id: $0, from: store)
+        }
+        return try ids.map { id in
+            guard let result = read[id] else { throw WorkoutLibraryError.workoutFileMissing(id) }
+            return try result.get()
+        }
+    }
+
+    private nonisolated static func readUpgraded(
+        id: UUID,
+        from store: any WorkoutLibraryPersisting
+    ) throws -> RunWorkout {
+        var workout = try store.loadWorkout(id: id)
+        // `loadLibrary` reported these warnings and retries the save at the
+        // next launch.
+        var reported: [String] = []
+        _ = WorkoutLibraryLoadRepair.upgradeIfNeeded(
+            &workout,
+            shortID: String(id.uuidString.prefix(8)),
+            warnings: &reported
+        )
+        return workout
     }
 
     // MARK: - Workout Files
@@ -677,12 +745,13 @@ public actor WorkoutLibraryStoreActor {
         let totals = await runWorkoutPass(
             workoutIDs: workoutIDs,
             step: { try WorkoutLibraryPassSteps.personalRecords(&$0, policy: policy) },
-            report: { completed, name, workout in
+            report: { completed, name, workout, isSaved in
                 progress?(PersonalRecordsBackfillUpdate(
                     completedCount: completed,
                     totalCount: workoutIDs.count,
                     currentWorkoutName: name,
-                    computedWorkout: workout
+                    computedWorkout: workout,
+                    isSaved: isSaved
                 ))
             }
         )
@@ -723,12 +792,13 @@ public actor WorkoutLibraryStoreActor {
             step: {
                 try WorkoutLibraryPassSteps.trainingLoad(&$0, profile: profile, referenceYear: referenceYear)
             },
-            report: { completed, name, workout in
+            report: { completed, name, workout, isSaved in
                 progress?(TrainingLoadBackfillUpdate(
                     completedCount: completed,
                     totalCount: workoutIDs.count,
                     currentWorkoutName: name,
-                    computedWorkout: workout
+                    computedWorkout: workout,
+                    isSaved: isSaved
                 ))
             }
         )
@@ -768,12 +838,13 @@ public actor WorkoutLibraryStoreActor {
                     &$0, source: source, tileSet: tileSet, corrector: corrector
                 )
             },
-            report: { completed, name, workout in
+            report: { completed, name, workout, isSaved in
                 progress?(DEMElevationPassUpdate(
                     completedCount: completed,
                     totalCount: workoutIDs.count,
                     currentWorkoutName: name,
-                    correctedWorkout: workout
+                    correctedWorkout: workout,
+                    isSaved: isSaved
                 ))
             }
         )
@@ -867,12 +938,12 @@ public actor WorkoutLibraryStoreActor {
     /// it, so the in-memory update applies; the next pass retries the
     /// snapshot on disk. The loop yields between workouts so other library
     /// operations are never starved. `report` receives the completed count,
-    /// the workout's display name, and the changed workout (`nil` when the
-    /// step skipped it).
+    /// the workout's display name, the changed workout (`nil` when the step
+    /// skipped it), and whether that workout's file was written.
     private func runWorkoutPass(
         workoutIDs: [UUID],
         step: (inout RunWorkout) throws -> WorkoutLibraryPassSteps.Outcome,
-        report: (_ completedCount: Int, _ name: String, _ workout: RunWorkout?) -> Void
+        report: (_ completedCount: Int, _ name: String, _ workout: RunWorkout?, _ isSaved: Bool) -> Void
     ) async -> WorkoutPassTotals {
         var totals = WorkoutPassTotals()
         for (index, workoutID) in workoutIDs.enumerated() {
@@ -899,17 +970,19 @@ public actor WorkoutLibraryStoreActor {
             }
             if outcome == .skipped {
                 totals.skipped += 1
-                report(index + 1, name, nil)
+                report(index + 1, name, nil, true)
                 continue
             }
 
+            var isSaved = true
             do {
                 try saveWorkoutFile(workout)
             } catch {
                 totals.saveFailures += 1
+                isSaved = false
             }
             totals.changed += 1
-            report(index + 1, name, workout)
+            report(index + 1, name, workout, isSaved)
         }
         return totals
     }

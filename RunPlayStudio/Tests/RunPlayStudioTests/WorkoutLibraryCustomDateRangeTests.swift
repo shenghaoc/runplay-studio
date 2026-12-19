@@ -495,7 +495,7 @@ final class WorkoutLibraryCustomDateRangeTests: XCTestCase {
         let firstDay = makeWorkout(name: "First day", start: day(2026, 3, 1, hour: 0, minute: 10))
         let lastDay = makeWorkout(name: "Last day", start: day(2026, 3, 31, hour: 23, minute: 30))
         let dayAfter = makeWorkout(name: "Day after", start: day(2026, 4, 1, hour: 0, minute: 30))
-        vm.replaceLibrary(workouts: [dayBefore, firstDay, lastDay, dayAfter], favoriteIDs: [])
+        vm.replaceLibrary(workouts: [dayBefore, firstDay, lastDay, dayAfter].summaries, favoriteIDs: [])
         vm.dateFilter = .custom(start: vm.customDateStart, end: vm.customDateEnd)
 
         vm.pickCustomDate(day(2026, 3, 1, hour: 12), for: .start)

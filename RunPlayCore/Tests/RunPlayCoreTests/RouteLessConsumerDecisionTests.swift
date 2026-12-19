@@ -112,7 +112,7 @@ final class RouteLessConsumerDecisionTests: XCTestCase {
     /// Trends rows are built from summary values only, so route-less runs are
     /// included in period totals.
     func testTrendsIncludesRouteLessRun() throws {
-        let row = try XCTUnwrap(WorkoutTrendsSummaryRow.make(from: routeLessWorkout()))
+        let row = try XCTUnwrap(WorkoutTrendsSummaryRow.make(from: WorkoutSummary(routeLessWorkout())))
         XCTAssertEqual(row.distanceMeters, 10_000)
         XCTAssertEqual(row.activeSeconds, 3_000)
         XCTAssertEqual(row.averageHeartRateBPM, 150)
@@ -146,7 +146,7 @@ final class RouteLessConsumerDecisionTests: XCTestCase {
             startDate: origin.addingTimeInterval(-86_400)
         )
 
-        let snapshot = PersonalRecordsAggregator.aggregate(workouts: [routed, routeLess])
+        let snapshot = PersonalRecordsAggregator.aggregate(workouts: [routed, routeLess].summaries)
         let row = try XCTUnwrap(snapshot.rows.first { $0.category == .longestRun })
         XCTAssertEqual(row.best?.workoutID, routeLess.id)
         XCTAssertEqual(row.best?.value, 21_000)

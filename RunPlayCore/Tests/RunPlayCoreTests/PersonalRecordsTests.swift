@@ -266,7 +266,7 @@ final class PersonalRecordsTests: XCTestCase {
             makeAggregationWorkout(name: "B", daysAgo: 20, pace5k: 280),
             makeAggregationWorkout(name: "C", daysAgo: 10, pace5k: 290)
         ]
-        let snapshot = PersonalRecordsAggregator.aggregate(workouts: workouts)
+        let snapshot = PersonalRecordsAggregator.aggregate(workouts: workouts.summaries)
         let row = snapshot.row(for: .fastest5km)
         XCTAssertEqual(row?.best?.workoutName, "B")
         XCTAssertEqual(row?.history.map(\.workoutName), ["A", "B"],
@@ -282,7 +282,7 @@ final class PersonalRecordsTests: XCTestCase {
             makeAggregationWorkout(name: "First", daysAgo: 20, pace5k: 280),
             makeAggregationWorkout(name: "Equal", daysAgo: 10, pace5k: 280)
         ]
-        let row = PersonalRecordsAggregator.aggregate(workouts: workouts).row(for: .fastest5km)
+        let row = PersonalRecordsAggregator.aggregate(workouts: workouts.summaries).row(for: .fastest5km)
         XCTAssertEqual(row?.best?.workoutName, "First",
                        "an exactly equal effort never replaces the earlier holder")
         XCTAssertEqual(row?.history.count, 1)
@@ -299,7 +299,7 @@ final class PersonalRecordsTests: XCTestCase {
                 ascentCorrected: 500, ascentRaw: nil
             )
         ]
-        let snapshot = PersonalRecordsAggregator.aggregate(workouts: workouts)
+        let snapshot = PersonalRecordsAggregator.aggregate(workouts: workouts.summaries)
         XCTAssertEqual(snapshot.row(for: .longestRun)?.best?.workoutName, "Long Flat")
         XCTAssertEqual(snapshot.row(for: .longestRun)?.best?.value, 15_000)
         XCTAssertEqual(snapshot.row(for: .biggestAscent)?.best?.workoutName, "Long Flat")
@@ -312,7 +312,7 @@ final class PersonalRecordsTests: XCTestCase {
 
     func testNeverAttemptedCategoryHasNoBestAndEmptyHistory() {
         let snapshot = PersonalRecordsAggregator.aggregate(
-            workouts: [makeAggregationWorkout(name: "A", daysAgo: 1, pace5k: 300)]
+            workouts: [makeAggregationWorkout(name: "A", daysAgo: 1, pace5k: 300)].summaries
         )
         let marathon = snapshot.row(for: .fastestMarathon)
         XCTAssertNil(marathon?.best)
@@ -328,7 +328,7 @@ final class PersonalRecordsTests: XCTestCase {
                 pace5k: 400 - Double(index) * 5
             )
         }
-        let row = PersonalRecordsAggregator.aggregate(workouts: workouts).row(for: .fastest5km)
+        let row = PersonalRecordsAggregator.aggregate(workouts: workouts.summaries).row(for: .fastest5km)
         XCTAssertEqual(row?.history.count, 10)
         XCTAssertEqual(row?.best?.workoutName, "Run 10",
                        "capping history never drops the current holder")
@@ -340,7 +340,7 @@ final class PersonalRecordsTests: XCTestCase {
             makeAggregationWorkout(name: "B", daysAgo: 2, pace5k: nil, hasRecords: false),
             makeAggregationWorkout(name: "C", daysAgo: 3, pace5k: 320, hasRecords: false)
         ]
-        let snapshot = PersonalRecordsAggregator.aggregate(workouts: workouts)
+        let snapshot = PersonalRecordsAggregator.aggregate(workouts: workouts.summaries)
         XCTAssertEqual(snapshot.includedWorkoutCount, 3)
         XCTAssertEqual(snapshot.pendingBackfillWorkoutCount, 2)
         XCTAssertEqual(snapshot.currentHolders[.fastest5km]?.workoutName, "A")
@@ -350,7 +350,7 @@ final class PersonalRecordsTests: XCTestCase {
 
     func testAccessibilitySummaryAnnouncesStandingRecords() {
         let snapshot = PersonalRecordsAggregator.aggregate(
-            workouts: [makeAggregationWorkout(name: "A", daysAgo: 1, pace5k: 300)]
+            workouts: [makeAggregationWorkout(name: "A", daysAgo: 1, pace5k: 300)].summaries
         )
         let summary = PersonalRecordsAccessibilitySummary(
             scopeDescription: "entire library",

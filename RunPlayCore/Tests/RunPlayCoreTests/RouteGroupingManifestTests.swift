@@ -175,7 +175,7 @@ final class RouteGroupingManifestTests: XCTestCase {
 final class RouteGroupingQueryFilterTests: XCTestCase {
     private func entry(_ id: UUID, groupID: UUID?) -> WorkoutLibraryEntry {
         WorkoutLibraryEntry.make(
-            from: RunWorkout(id: id, routePoints: []),
+            from: WorkoutSummary(RunWorkout(id: id, routePoints: [])),
             manifestIndex: 0,
             isFavorite: false,
             routeGroupID: groupID

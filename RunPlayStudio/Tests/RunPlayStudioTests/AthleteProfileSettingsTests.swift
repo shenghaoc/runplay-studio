@@ -62,7 +62,7 @@ final class AthleteProfileSettingsTests: XCTestCase {
         let appState = AppState(storeActor: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let current = AthleteProfile(restingHeartRateBPM: 50)
         let start = Date(timeIntervalSince1970: 1_767_225_600)
-        appState.workouts = [
+        appState.showLibrary([
             makeWorkout(
                 start: start,
                 trainingLoad: TrainingLoadSnapshot(
@@ -76,7 +76,7 @@ final class AthleteProfileSettingsTests: XCTestCase {
                 )
             ),
             makeWorkout(start: start.addingTimeInterval(86_400), trainingLoad: nil),
-        ]
+        ])
 
         appState.trainingLoad.updateAthleteProfile(current)
         // The never-computed snapshot counts; the matching one does not.
@@ -107,13 +107,13 @@ final class AthleteProfileSettingsTests: XCTestCase {
                 derivationVersion: version
             )
         }
-        appState.workouts = [
+        appState.showLibrary([
             makeWorkout(start: start, trainingLoad: load(version: 0)),
             makeWorkout(
                 start: start.addingTimeInterval(86_400),
                 trainingLoad: load(version: AthleteProfile.derivationVersion)
             ),
-        ]
+        ])
 
         appState.trainingLoad.updateAthleteProfile(ignoredYear)
         XCTAssertEqual(appState.trainingLoad.staleTrainingLoadCount, 1)
@@ -137,7 +137,7 @@ final class AthleteProfileSettingsTests: XCTestCase {
         ))
 
         let appState = AppState(storeActor: storeActor, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
-        appState.workouts = [workout]
+        appState.showLibrary([workout])
         appState.hasPersistedLibrary = true
 
         XCTAssertEqual(appState.trainingLoad.trainingLoadRecomputeState, .idle)

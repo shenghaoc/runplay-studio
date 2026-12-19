@@ -245,7 +245,7 @@ struct ContentView: View {
                 onArchiveImport: { appState.showArchiveImporter = true },
                 watchFolderCoordinator: appState.imports.watchFolderCoordinator,
                 onDelete: { workout in
-                    Task { await appState.deleteWorkout(workout) }
+                    Task { await appState.deleteWorkout(id: workout.id) }
                 },
                 onShowAllFavorites: {
                     appState.navigation.showAllFavoritesInLibrary()
@@ -429,7 +429,7 @@ struct ContentView: View {
                                 }
                                 .help("Exit comparison mode")
                             } else if !appState.comparisonViewModel.availableForComparison.isEmpty {
-                                Button(action: { appState.comparisonViewModel.setComparison(appState.comparisonViewModel.availableForComparison.first) }) {
+                                Button(action: { appState.comparisonViewModel.openComparison(id: appState.comparisonViewModel.availableForComparison.first?.id) }) {
                                     Label("Compare", systemImage: "arrow.left.arrow.right")
                                 }
                                 .help("Compare with another run")

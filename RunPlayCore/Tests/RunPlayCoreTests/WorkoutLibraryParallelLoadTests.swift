@@ -116,14 +116,13 @@ final class WorkoutLibraryParallelLoadTests: XCTestCase {
             XCTFail("Expected .workouts, got \(result)")
             throw CancellationError()
         }
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys]
+        for workout in workouts {
+            let opened = try await actor.loadWorkout(id: workout.id)
+            XCTAssertEqual(WorkoutSummary(opened), workout)
+        }
         return Loaded(
             workouts: try workouts.map { workout in
-                try maskingNewIdentifiers(
-                    in: String(decoding: encoder.encode(workout), as: UTF8.self),
-                    known: known
-                )
+                try maskingNewIdentifiers(in: String(describing: workout), known: known)
             },
             warning: warning,
             unloadable: organization.unloadableWorkoutIDs,
@@ -188,7 +187,7 @@ final class WorkoutLibraryParallelLoadTests: XCTestCase {
         _ library: URL,
         holding heldID: UUID,
         change: (WorkoutLibraryStoreActor) async throws -> Void
-    ) async throws -> [RunWorkout] {
+    ) async throws -> [WorkoutSummary] {
         // The held read blocks one worker thread. The change needs another.
         try XCTSkipIf(ProcessInfo.processInfo.activeProcessorCount < 2, "needs two worker threads")
         let store = HeldReadStore(rootURL: library, holding: heldID)

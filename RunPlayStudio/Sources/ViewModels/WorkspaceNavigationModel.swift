@@ -4,13 +4,19 @@ import RunPlayCore
 /// What workspace navigation needs from the application state.
 @MainActor
 protocol WorkspaceNavigationHost: AnyObject {
-    var workouts: [RunWorkout] { get }
+    var workouts: [WorkoutSummary] { get }
     var selectedWorkout: RunWorkout? { get }
+    /// The workout being loaded to become the selection.
+    var openingWorkoutID: UUID? { get }
     var workspaceMode: AppWorkspaceMode { get set }
     var highlightedWorkoutRange: HighlightedWorkoutRange? { get set }
     var workoutDetailTabRaw: String { get set }
-    func workout(id: UUID) -> RunWorkout?
-    func selectWorkout(_ workout: RunWorkout?, persistSelection: Bool)
+    func workout(id: UUID) -> WorkoutSummary?
+    /// Load a workout and select it, then run `then`.
+    func openWorkout(id: UUID, persistSelection: Bool, then: (() -> Void)?)
+    func cancelOpening()
+    /// The workout with its route; a failure is reported.
+    func loadWorkout(id: UUID) async -> RunWorkout?
     @discardableResult
     func syncLibraryIndex() -> WorkoutLibraryOrganizationSnapshot
     func requestSessionSave(replay: Bool)
@@ -62,7 +68,7 @@ final class WorkspaceNavigationModel {
         set { host?.workspaceMode = newValue }
     }
 
-    private var workouts: [RunWorkout] {
+    private var workouts: [WorkoutSummary] {
         host?.workouts ?? []
     }
 
@@ -70,12 +76,12 @@ final class WorkspaceNavigationModel {
         host?.selectedWorkout
     }
 
-    private func workout(id: UUID) -> RunWorkout? {
+    private func workout(id: UUID) -> WorkoutSummary? {
         host?.workout(id: id)
     }
 
-    private func selectWorkout(_ workout: RunWorkout?) {
-        host?.selectWorkout(workout, persistSelection: true)
+    private func openWorkout(id: UUID, then: (() -> Void)? = nil) {
+        host?.openWorkout(id: id, persistSelection: true, then: then)
     }
 
     private func syncLibraryIndex() {
@@ -88,6 +94,9 @@ final class WorkspaceNavigationModel {
 
     /// Native sidebar selection derived from workspace mode and selected workout.
     var sidebarSelection: SidebarSelection? {
+        if let id = host?.openingWorkoutID {
+            return .workout(id)
+        }
         switch workspaceMode {
         case .personalHeatmap:
             return .personalHeatmap
@@ -126,8 +135,8 @@ final class WorkspaceNavigationModel {
         case .smartCollection(let id):
             showSmartCollection(id: id)
         case .workout(let id):
-            if let workout = workout(id: id) {
-                selectWorkout(workout)
+            if workout(id: id) != nil {
+                openWorkout(id: id)
             }
         case .none:
             break
@@ -160,10 +169,16 @@ final class WorkspaceNavigationModel {
     }
 
     /// Opens the restored workspace and starts the work it owns.
+    ///
+    /// - Returns: False when the restore could not finish: the compared run is
+    ///   in the library but could not be read. The saved session then still
+    ///   describes what the user left, and must not be replaced by the
+    ///   workspace shown instead.
+    @discardableResult
     func restoreWorkspace(
         _ destination: AppSessionDestination,
         comparison: AppSessionComparisonState?
-    ) {
+    ) async -> Bool {
         switch destination {
         case .workout:
             workspaceMode = .workout
@@ -192,16 +207,35 @@ final class WorkspaceNavigationModel {
             routeGroupsViewModel.refreshRouteGroups()
             routeGroupsViewModel.startRouteGroupBackfillIfNeeded()
         case .comparison:
-            if let peerID = comparison?.peerWorkoutID,
-               let peer = workout(id: peerID),
-               comparisonViewModel.canCompare(peer) {
-                workspaceMode = .comparison
-                comparisonViewModel.restorePair(with: peer, from: comparison)
-            } else {
-                comparisonViewModel.clearComparison()
-                workspaceMode = .workout
-            }
+            return await restoreComparison(comparison)
         }
+        return true
+    }
+
+    private func restoreComparison(_ comparison: AppSessionComparisonState?) async -> Bool {
+        guard let peerID = comparison?.peerWorkoutID,
+              workout(id: peerID) != nil,
+              comparisonViewModel.canCompare(peerID) else {
+            comparisonViewModel.clearComparison()
+            workspaceMode = .workout
+            return true
+        }
+        let modeBefore = workspaceMode
+        let primaryID = selectedWorkout?.id
+        let peer = await host?.loadWorkout(id: peerID)
+        // A command accepted while the run was read is newer than the saved
+        // session: it keeps its workspace.
+        guard workspaceMode == modeBefore, selectedWorkout?.id == primaryID else {
+            return true
+        }
+        guard let peer else {
+            comparisonViewModel.clearComparison()
+            workspaceMode = .workout
+            return false
+        }
+        workspaceMode = .comparison
+        comparisonViewModel.restorePair(with: peer, from: comparison)
+        return true
     }
 
     /// Re-derive the visible library-level workspace after the library changed.
@@ -271,8 +305,8 @@ final class WorkspaceNavigationModel {
     }
 
     /// Open a workout from All Runs (enters `.workout`).
-    func openWorkoutFromLibrary(_ workout: RunWorkout) {
-        selectWorkout(workout)
+    func openWorkoutFromLibrary(_ workout: WorkoutSummary) {
+        openWorkout(id: workout.id)
     }
 
     /// Cancel the background work owned by the workspace being left.
@@ -282,6 +316,7 @@ final class WorkspaceNavigationModel {
     /// work in flight, so one switch covers them all and the next workspace
     /// added needs one case, not a guard at every transition.
     func cancelActiveWorkspaceWork() {
+        host?.cancelOpening()
         switch workspaceMode {
         case .personalHeatmap:
             personalHeatmap.cancel()
@@ -367,20 +402,22 @@ final class WorkspaceNavigationModel {
     /// Whole-run records (longest run, biggest ascent) open the workout
     /// without a range highlight.
     func openPersonalRecord(_ effort: PersonalRecordEffort) {
-        guard let workout = workout(id: effort.workoutID) else {
+        guard workout(id: effort.workoutID) != nil else {
             return
         }
-        host?.highlightedWorkoutRange = effort.window.map {
-            HighlightedWorkoutRange(
-                workoutID: effort.workoutID,
-                startDistanceMeters: $0.startDistanceMeters,
-                endDistanceMeters: $0.endDistanceMeters
-            )
-        }
-        selectWorkout(workout)
-        host?.workoutDetailTabRaw = "Overview"
-        if let window = effort.window {
-            replayController.seekToDistance(window.startDistanceMeters)
+        openWorkout(id: effort.workoutID) { [weak self] in
+            guard let self else { return }
+            host?.highlightedWorkoutRange = effort.window.map {
+                HighlightedWorkoutRange(
+                    workoutID: effort.workoutID,
+                    startDistanceMeters: $0.startDistanceMeters,
+                    endDistanceMeters: $0.endDistanceMeters
+                )
+            }
+            host?.workoutDetailTabRaw = "Overview"
+            if let window = effort.window {
+                replayController.seekToDistance(window.startDistanceMeters)
+            }
         }
     }
 

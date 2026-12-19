@@ -4,7 +4,7 @@ import Foundation
 public protocol FITFileScanning: Sendable {
     func scanFITFile(
         at url: URL,
-        existingWorkouts: [RunWorkout],
+        existingWorkouts: [WorkoutSummary],
         progress: @Sendable (WorkoutBatchImportProgress) async -> Void
     ) async throws -> FITSessionScanResult
 }
@@ -16,7 +16,7 @@ public protocol FITSessionBatchImporting: Sendable {
     func importSessions(
         _ selection: FITSessionImportSelection,
         from url: URL,
-        existingWorkouts: [RunWorkout],
+        existingWorkouts: [WorkoutSummary],
         storeActor: any WorkoutBatchImportStaging,
         elevationCorrection: DEMImportElevationCorrection?,
         progress: @Sendable (WorkoutBatchImportProgress) async -> Void
@@ -48,7 +48,7 @@ public actor FITSessionImportService: FITFileScanning, FITSessionBatchImporting 
 
     public func scanFITFile(
         at url: URL,
-        existingWorkouts: [RunWorkout],
+        existingWorkouts: [WorkoutSummary],
         progress: @Sendable (WorkoutBatchImportProgress) async -> Void = { _ in }
     ) async throws -> FITSessionScanResult {
         await progress(WorkoutBatchImportProgress(phase: .openingArchive))
@@ -103,7 +103,7 @@ public actor FITSessionImportService: FITFileScanning, FITSessionBatchImporting 
     public func importSessions(
         _ selection: FITSessionImportSelection,
         from url: URL,
-        existingWorkouts: [RunWorkout],
+        existingWorkouts: [WorkoutSummary],
         storeActor: any WorkoutBatchImportStaging,
         elevationCorrection: DEMImportElevationCorrection? = nil,
         progress: @Sendable (WorkoutBatchImportProgress) async -> Void = { _ in }
@@ -128,7 +128,7 @@ public actor FITSessionImportService: FITFileScanning, FITSessionBatchImporting 
     private func performImport(
         _ selection: FITSessionImportSelection,
         from url: URL,
-        existingWorkouts: [RunWorkout],
+        existingWorkouts: [WorkoutSummary],
         storeActor: any WorkoutBatchImportStaging,
         elevationCorrection: DEMImportElevationCorrection?,
         progress: @Sendable (WorkoutBatchImportProgress) async -> Void
@@ -447,7 +447,7 @@ public actor FITSessionImportService: FITFileScanning, FITSessionBatchImporting 
         index: FITSessionMessageIndex,
         containerSHA256: String,
         fileName: String,
-        existingWorkouts: [RunWorkout]
+        existingWorkouts: [WorkoutSummary]
     ) throws -> FITSessionScanResult {
         let decodedFile = index.decodedFile
         let sessions = decodedFile.sessions

@@ -59,7 +59,7 @@ final class AccessibilityAnnouncementTests: XCTestCase {
         let appState = AppState(accessibilityAnnouncer: recorder)
         let primary = RunWorkout(metadata: WorkoutMetadata(name: "Primary"))
         let comparison = RunWorkout(metadata: WorkoutMetadata(name: "Comparison"))
-        appState.workouts = [primary, comparison]
+        appState.showLibrary([primary, comparison])
         appState.selectedWorkout = primary
 
         appState.comparisonViewModel.setComparison(comparison)
@@ -77,7 +77,7 @@ final class AccessibilityAnnouncementTests: XCTestCase {
         let viewModel = WorkoutLibraryViewModel(announcementPolicy: policy)
         let workout = RunWorkout(metadata: WorkoutMetadata(name: "Synthetic"))
 
-        viewModel.replaceLibrary(workouts: [workout], favoriteIDs: [])
+        viewModel.replaceLibrary(workouts: [workout].summaries, favoriteIDs: [])
         for _ in 0..<100 where viewModel.loadState != .ready {
             try? await Task.sleep(for: .milliseconds(10))
         }

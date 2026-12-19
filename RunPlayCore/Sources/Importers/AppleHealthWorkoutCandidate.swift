@@ -77,7 +77,7 @@ public struct AppleHealthLibraryRunWindow: Hashable, Sendable {
     /// which is the same span every other consumer derives from those two
     /// fields. The result is rounded to whole seconds because that is the
     /// resolution both sides of the comparison are recorded at.
-    public init?(workout: RunWorkout) {
+    public init?(workout: WorkoutSummary) {
         guard let start = WorkoutLibraryEntry.canonicalStartDate(for: workout) else { return nil }
         let startSeconds = Int64(start.timeIntervalSince1970.rounded())
 
@@ -99,7 +99,7 @@ public struct AppleHealthLibraryRunWindow: Hashable, Sendable {
     ///
     /// Order follows the input and runs that cannot state a window are dropped,
     /// so the caller can compare counts without matching up indices.
-    public static func windows(for workouts: [RunWorkout]) -> [AppleHealthLibraryRunWindow] {
+    public static func windows(for workouts: [WorkoutSummary]) -> [AppleHealthLibraryRunWindow] {
         workouts.compactMap(AppleHealthLibraryRunWindow.init(workout:))
     }
 }

@@ -75,7 +75,7 @@ final class TrendsWorkspaceTests: XCTestCase {
     func testEnteringTrendsSetsWorkspaceModeAndKeepsSelection() {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let workout = makeWorkout(name: "A", start: utcDate(2026, 9, 2))
-        appState.workouts = [workout]
+        appState.showLibrary([workout])
         appState.selectWorkout(workout)
 
         appState.navigation.showTrends()
@@ -89,7 +89,7 @@ final class TrendsWorkspaceTests: XCTestCase {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let a = makeWorkout(name: "A", start: utcDate(2026, 9, 2))
         let b = makeWorkout(name: "B", start: utcDate(2026, 8, 2))
-        appState.workouts = [a, b]
+        appState.showLibrary([a, b])
         appState.selectWorkout(a)
         appState.navigation.showTrends()
 
@@ -102,7 +102,7 @@ final class TrendsWorkspaceTests: XCTestCase {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let a = makeWorkout(name: "A", start: utcDate(2026, 9, 2))
         let b = makeWorkout(name: "B", start: utcDate(2026, 8, 2))
-        appState.workouts = [a, b]
+        appState.showLibrary([a, b])
         appState.selectWorkout(a)
         appState.navigation.showTrends()
 
@@ -117,7 +117,7 @@ final class TrendsWorkspaceTests: XCTestCase {
     func testShowTrendsPreselectsActiveSmartCollectionScope() {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let workout = makeWorkout(name: "A", start: utcDate(2026, 9, 2))
-        appState.workouts = [workout]
+        appState.showLibrary([workout])
         let collection = WorkoutSmartCollection(name: "Trail", query: WorkoutLibrarySavedQuery())
         appState.libraryOrganization.smartCollections = [collection]
         appState.navigation.showSmartCollection(id: collection.id)
@@ -140,7 +140,7 @@ final class TrendsWorkspaceTests: XCTestCase {
         // preselect is dead on every launch.
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let workout = makeWorkout(name: "A", start: utcDate(2026, 9, 2))
-        appState.workouts = [workout]
+        appState.showLibrary([workout])
         let collection = WorkoutSmartCollection(name: "Trail", query: WorkoutLibrarySavedQuery())
         appState.libraryOrganization.smartCollections = [collection]
 
@@ -155,7 +155,7 @@ final class TrendsWorkspaceTests: XCTestCase {
     func testPersistedSessionSuppressesTheSmartCollectionPreselect() {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let workout = makeWorkout(name: "A", start: utcDate(2026, 9, 2))
-        appState.workouts = [workout]
+        appState.showLibrary([workout])
         let collection = WorkoutSmartCollection(name: "Trail", query: WorkoutLibrarySavedQuery())
         appState.libraryOrganization.smartCollections = [collection]
 
@@ -174,7 +174,7 @@ final class TrendsWorkspaceTests: XCTestCase {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let inPeriod = makeWorkout(name: "Sep", start: utcDate(2026, 9, 2))
         let outOfPeriod = makeWorkout(name: "Jul", start: utcDate(2026, 7, 2))
-        appState.workouts = [inPeriod, outOfPeriod]
+        appState.showLibrary([inPeriod, outOfPeriod])
         appState.selectWorkout(inPeriod)
         appState.navigation.showTrends()
 
@@ -203,7 +203,7 @@ final class TrendsWorkspaceTests: XCTestCase {
     func testPeriodNavigationOverCollectionMarksModified() {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let workout = makeWorkout(name: "A", start: utcDate(2026, 9, 2))
-        appState.workouts = [workout]
+        appState.showLibrary([workout])
         let collection = WorkoutSmartCollection(name: "All the runs", query: WorkoutLibrarySavedQuery())
         appState.libraryOrganization.smartCollections = [collection]
         appState.navigation.showSmartCollection(id: collection.id)
@@ -232,9 +232,9 @@ final class TrendsWorkspaceTests: XCTestCase {
         viewModel.range = .allTime
 
         viewModel.refresh(inputs: TrendsRefreshInputs(
-            workouts: workouts,
+            workouts: workouts.summaries,
             entries: workouts.map {
-                WorkoutLibraryEntry.make(from: $0, manifestIndex: 0, isFavorite: false)
+                WorkoutLibraryEntry.make(from: WorkoutSummary($0), manifestIndex: 0, isFavorite: false)
             },
             documents: [:],
             smartCollections: [],
@@ -272,10 +272,10 @@ final class TrendsWorkspaceTests: XCTestCase {
         viewModel.scope = .smartCollection(collection.id)
 
         viewModel.refresh(inputs: TrendsRefreshInputs(
-            workouts: workouts,
+            workouts: workouts.summaries,
             entries: [
-                WorkoutLibraryEntry.make(from: tagged, manifestIndex: 0, isFavorite: false, tagIDs: [tagID], tagsByID: [tagID: tag]),
-                WorkoutLibraryEntry.make(from: untagged, manifestIndex: 1, isFavorite: false)
+                WorkoutLibraryEntry.make(from: WorkoutSummary(tagged), manifestIndex: 0, isFavorite: false, tagIDs: [tagID], tagsByID: [tagID: tag]),
+                WorkoutLibraryEntry.make(from: WorkoutSummary(untagged), manifestIndex: 1, isFavorite: false)
             ],
             documents: [:],
             smartCollections: [collection],
@@ -301,7 +301,7 @@ final class TrendsWorkspaceTests: XCTestCase {
     func testSessionRoundTripRestoresTrendsDestinationAndFilters() async throws {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let workout = makeWorkout(name: "A", start: utcDate(2026, 9, 2))
-        appState.workouts = [workout]
+        appState.showLibrary([workout])
         appState.selectWorkout(workout)
         let collection = WorkoutSmartCollection(name: "Trail", query: WorkoutLibrarySavedQuery())
         appState.libraryOrganization.smartCollections = [collection]
@@ -319,10 +319,10 @@ final class TrendsWorkspaceTests: XCTestCase {
 
         // Apply to a fresh state mimicking relaunch restore.
         let restored = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
-        restored.workouts = [workout]
+        restored.showLibrary([workout])
         restored.selectWorkout(workout)
         restored.libraryOrganization.smartCollections = [collection]
-        restored.applySessionSnapshot(snapshot)
+        await restored.applySessionSnapshot(snapshot)
         XCTAssertEqual(restored.workspaceMode, .trends)
         XCTAssertEqual(restored.trends.period, .week)
         XCTAssertEqual(restored.trends.range, .last6Months)
@@ -382,8 +382,8 @@ final class TrendsWorkspaceTests: XCTestCase {
         )
         viewModel.scope = .smartCollection(collection.id)
         let inputs = TrendsRefreshInputs(
-            workouts: [workout],
-            entries: [WorkoutLibraryEntry.make(from: workout, manifestIndex: 0, isFavorite: false)],
+            workouts: [workout].summaries,
+            entries: [WorkoutLibraryEntry.make(from: WorkoutSummary(workout), manifestIndex: 0, isFavorite: false)],
             documents: [:],
             smartCollections: [collection],
             currentQuery: nil
@@ -452,8 +452,8 @@ final class TrendsWorkspaceTests: XCTestCase {
         let workout = makeWorkout(name: "A", start: utcDate(2026, 9, 2))
 
         viewModel.refresh(inputs: TrendsRefreshInputs(
-            workouts: [workout],
-            entries: [WorkoutLibraryEntry.make(from: workout, manifestIndex: 0, isFavorite: false)],
+            workouts: [workout].summaries,
+            entries: [WorkoutLibraryEntry.make(from: WorkoutSummary(workout), manifestIndex: 0, isFavorite: false)],
             documents: [:],
             smartCollections: [],
             currentQuery: WorkoutLibraryQuery(
@@ -502,7 +502,7 @@ final class TrendsWorkspaceTests: XCTestCase {
         viewModel.range = .allTime
         let workout = makeWorkout(name: "A", start: utcDate(2026, 9, 2))
         viewModel.refresh(inputs: TrendsRefreshInputs(
-            workouts: [workout],
+            workouts: [workout].summaries,
             entries: [],
             documents: [:],
             smartCollections: [],

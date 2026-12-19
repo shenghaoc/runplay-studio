@@ -2,8 +2,8 @@ import Foundation
 
 /// Lightweight library row used for search, filter, sort, and table display.
 ///
-/// Built once per library revision from `RunWorkout` summaries and metadata.
-/// Does **not** retain route-point arrays, so ordinary queries never iterate GPS.
+/// Built once per library revision from a `WorkoutSummary`, so ordinary
+/// queries never iterate GPS.
 public struct WorkoutLibraryEntry: Identifiable, Hashable, Sendable {
     public let id: UUID
     /// Position in the library manifest (`workoutIDs` order).
@@ -101,9 +101,9 @@ public struct WorkoutLibraryEntry: Identifiable, Hashable, Sendable {
         self.routeGroupID = routeGroupID
     }
 
-    /// Build a search/filter entry without copying route-point storage.
+    /// Build a search/filter entry.
     public static func make(
-        from workout: RunWorkout,
+        from workout: WorkoutSummary,
         manifestIndex: Int,
         isFavorite: Bool,
         tagIDs: Set<UUID> = [],
@@ -139,7 +139,7 @@ public struct WorkoutLibraryEntry: Identifiable, Hashable, Sendable {
             totalElapsedSeconds: workout.summary.totalElapsedSeconds,
             hasHeartRate: hasHeartRate,
             hasCorrectedElevation: hasCorrectedElevation,
-            hasRecordedLaps: !workout.recordedLaps.isEmpty,
+            hasRecordedLaps: workout.hasRecordedLaps,
             nameNotesRevision: "\(name ?? "")|\(notes ?? "")",
             tagIDs: tagIDs,
             tagNames: orderedTagNames,
@@ -153,6 +153,11 @@ public struct WorkoutLibraryEntry: Identifiable, Hashable, Sendable {
             return start
         }
         return workout.routePoints.first?.timestamp
+    }
+
+    /// `canonicalStartDate(for:)` of the summarized workout.
+    public static func canonicalStartDate(for workout: WorkoutSummary) -> Date? {
+        workout.metadata.startDate ?? workout.firstPointTimestamp
     }
 
     /// Copy with a different route-group membership (organisation-only

@@ -71,7 +71,7 @@ final class AppStateElevationCorrectionTests: XCTestCase {
 
         await appState.imports.importWorkout(from: try writeGPX())
 
-        let workout = try XCTUnwrap(appState.workouts.first)
+        let workout = try XCTUnwrap(appState.selectedWorkout)
         XCTAssertEqual(workout.demElevationCorrection?.outcome, .applied)
         XCTAssertTrue(workout.routePoints.allSatisfy { $0.demAltitudeMeters == 612 })
         XCTAssertEqual(try store.loadWorkout(id: workout.id).demElevationCorrection?.outcome, .applied)
@@ -104,7 +104,7 @@ final class AppStateElevationCorrectionTests: XCTestCase {
     func testLibraryPassCorrectsEarlierImportsAndRefreshesTheSelectedRun() async throws {
         let (appState, store, recorder) = try makeLibraryAppState()
         await appState.imports.importWorkout(from: try writeGPX())
-        let imported = try XCTUnwrap(appState.workouts.first)
+        let imported = try XCTUnwrap(appState.selectedWorkout)
         XCTAssertNil(imported.demElevationCorrection, "no folder at import time")
         let staleContext = appState.analysisContext(for: imported)
         XCTAssertEqual(staleContext.elevationProfile.sourceCounts.demPointCount, 0)
@@ -119,9 +119,11 @@ final class AppStateElevationCorrectionTests: XCTestCase {
         }
         XCTAssertEqual(summary, "Corrected 1 run; 0 runs needed no change.")
         XCTAssertEqual(recorder.messages.last, "Elevation correction finished. Corrected 1 run; 0 runs needed no change.")
-        let corrected = try XCTUnwrap(appState.workouts.first)
+        let corrected = try XCTUnwrap(appState.selectedWorkout)
         XCTAssertEqual(corrected.demElevationCorrection?.outcome, .applied)
-        XCTAssertEqual(appState.selectedWorkout?.demElevationCorrection, corrected.demElevationCorrection)
+        let listed = try XCTUnwrap(appState.workouts.first)
+        XCTAssertEqual(listed.demElevationCorrection?.coverage, corrected.demElevationCorrection?.coverage)
+        XCTAssertEqual(listed.summary, corrected.summary)
         XCTAssertEqual(appState.elevationCorrection.demUncorrectedCount, 0)
         XCTAssertEqual(
             appState.analysisContext(for: corrected).elevationProfile.sourceCounts.demPointCount,
@@ -140,15 +142,15 @@ final class AppStateElevationCorrectionTests: XCTestCase {
         XCTAssertEqual(appState.personalRecordsLibraryRevision, revision + 1, "nothing changed, nothing refreshed")
     }
 
-    /// A library pass that corrects nothing hands `applyElevationChanges` an
-    /// empty list, so `AppState` publishes nothing: the pass end reaches the
+    /// A library pass that corrects nothing hands `finishElevationPass` an
+    /// empty set, so `AppState` publishes nothing: the pass end reaches the
     /// focused Workout-menu commands only if the detail view observes the
     /// elevation model itself.
     func testSkippedPassPublishesOnTheModelTheDetailViewObserves() async throws {
         let (appState, _, _) = try makeLibraryAppState()
         XCTAssertNil(appState.elevationCorrection.chooseDEMTileFolder(at: try writeTileBlock(height: 612)))
         await appState.imports.importWorkout(from: try writeGPX())
-        let workout = try XCTUnwrap(appState.workouts.first)
+        let workout = try XCTUnwrap(appState.selectedWorkout)
         XCTAssertEqual(workout.demElevationCorrection?.outcome, .applied, "corrected at import, so the pass skips it")
 
         let view = WorkoutDetailView(workout: workout, appState: appState)
@@ -189,17 +191,17 @@ final class AppStateElevationCorrectionTests: XCTestCase {
         let (appState, store, recorder) = try makeLibraryAppState()
         XCTAssertNil(appState.elevationCorrection.chooseDEMTileFolder(at: try writeTileBlock(height: 612)))
         await appState.imports.importWorkout(from: try writeGPX())
-        let corrected = try XCTUnwrap(appState.workouts.first)
+        let corrected = try XCTUnwrap(appState.selectedWorkout)
         XCTAssertTrue(appState.elevationCorrection.canCorrectElevation(of: corrected))
         XCTAssertFalse(appState.elevationCorrection.usesRecordedElevation(corrected))
 
         await appState.elevationCorrection.setUsesRecordedElevation(true, for: corrected)
 
-        let recorded = try XCTUnwrap(appState.workouts.first)
+        let recorded = try XCTUnwrap(appState.selectedWorkout)
         XCTAssertTrue(appState.elevationCorrection.usesRecordedElevation(recorded))
         XCTAssertFalse(appState.elevationCorrection.canCorrectElevation(of: recorded), "Correct Elevation is off while recorded is chosen")
         XCTAssertTrue(recorded.routePoints.allSatisfy { $0.demAltitudeMeters == nil })
-        XCTAssertEqual(appState.selectedWorkout?.demElevationCorrection?.outcome, .optedOut)
+        XCTAssertEqual(appState.workouts.first?.demElevationCorrection?.outcome, .optedOut)
         XCTAssertEqual(try store.loadWorkout(id: recorded.id).demElevationCorrection?.outcome, .optedOut)
         XCTAssertEqual(recorder.messages.last, "Using recorded elevation for this run.")
         XCTAssertEqual(
@@ -209,12 +211,12 @@ final class AppStateElevationCorrectionTests: XCTestCase {
         )
 
         await appState.elevationCorrection.setUsesRecordedElevation(false, for: recorded)
-        let again = try XCTUnwrap(appState.workouts.first)
+        let again = try XCTUnwrap(appState.selectedWorkout)
         XCTAssertEqual(again.demElevationCorrection?.outcome, .applied, "corrected again while the folder is open")
 
         XCTAssertNil(appState.elevationCorrection.chooseDEMTileFolder(at: try writeTileBlock(height: 700)))
         await appState.elevationCorrection.correctElevation(of: again)
-        XCTAssertTrue(try XCTUnwrap(appState.workouts.first).routePoints.allSatisfy { $0.demAltitudeMeters == 700 })
+        XCTAssertTrue(try XCTUnwrap(appState.selectedWorkout).routePoints.allSatisfy { $0.demAltitudeMeters == 700 })
     }
 
     /// Workout ▸ Correct Elevation from the Overview tab: the result shows
@@ -222,7 +224,7 @@ final class AppStateElevationCorrectionTests: XCTestCase {
     func testCorrectingOneRunPublishesItsResultForTheDetailView() async throws {
         let (appState, _, recorder) = try makeLibraryAppState()
         await appState.imports.importWorkout(from: try writeGPX())
-        let run = try XCTUnwrap(appState.workouts.first)
+        let run = try XCTUnwrap(appState.selectedWorkout)
         XCTAssertNil(appState.elevationCorrection.chooseDEMTileFolder(at: try writeTileAwayFromTheRoute()))
         XCTAssertTrue(appState.elevationCorrection.canCorrectElevation(of: run))
 
@@ -246,7 +248,7 @@ final class AppStateElevationCorrectionTests: XCTestCase {
     func testLibraryPassThatCorrectsTheRunClearsItsOneRunResult() async throws {
         let (appState, _, _) = try makeLibraryAppState()
         await appState.imports.importWorkout(from: try writeGPX())
-        let run = try XCTUnwrap(appState.workouts.first)
+        let run = try XCTUnwrap(appState.selectedWorkout)
         XCTAssertNil(appState.elevationCorrection.chooseDEMTileFolder(at: try writeTileAwayFromTheRoute()))
         await appState.elevationCorrection.correctElevation(of: run)
         XCTAssertEqual(appState.elevationCorrection.singleRunCorrectionStatus?.workoutID, run.id)

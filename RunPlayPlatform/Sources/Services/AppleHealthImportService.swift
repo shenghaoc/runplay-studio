@@ -223,7 +223,7 @@ public actor AppleHealthImportService {
         _ selectedCandidates: [AppleHealthWorkoutCandidate],
         from scan: AppleHealthArchiveScanResult,
         archiveAt archiveURL: URL,
-        existingWorkouts: [RunWorkout] = [],
+        existingWorkouts: [WorkoutSummary] = [],
         storeActor: WorkoutLibraryStoreActor,
         progress: @Sendable (AppleHealthImportProgress) async -> Void = { _ in },
         isCancelled: @escaping @Sendable () -> Bool = { false }

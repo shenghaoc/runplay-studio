@@ -173,10 +173,10 @@ final class AppSessionControllerTests: XCTestCase {
         XCTAssertEqual(query.sort, .distanceLongest)
     }
 
-    func testApplySessionSnapshotRestoresFiltersAndAlwaysPausesReplay() {
+    func testApplySessionSnapshotRestoresFiltersAndAlwaysPausesReplay() async {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let workout = makeWorkout()
-        appState.workouts = [workout]
+        appState.showLibrary([workout])
         appState.selectWorkout(workout, persistSelection: false)
 
         let snapshot = AppSessionSnapshot(
@@ -195,7 +195,7 @@ final class AppSessionControllerTests: XCTestCase {
             )
         )
 
-        appState.applySessionSnapshot(snapshot)
+        await appState.applySessionSnapshot(snapshot)
 
         XCTAssertEqual(appState.workspaceMode, .personalHeatmap)
         XCTAssertEqual(appState.sidebarVisibilityRaw, "detailOnly")
@@ -213,10 +213,10 @@ final class AppSessionControllerTests: XCTestCase {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let primary = makeAlignmentWorkout(name: "Primary", elapsedScale: 1)
         let comparison = makeAlignmentWorkout(name: "Comparison", elapsedScale: 1.2)
-        appState.workouts = [primary, comparison]
+        appState.showLibrary([primary, comparison])
         appState.selectWorkout(primary, persistSelection: false)
 
-        appState.applySessionSnapshot(AppSessionSnapshot(
+        await appState.applySessionSnapshot(AppSessionSnapshot(
             destination: .comparison,
             comparison: AppSessionComparisonState(
                 peerWorkoutID: comparison.id,

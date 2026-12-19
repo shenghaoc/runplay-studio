@@ -549,7 +549,7 @@ final class WorkoutLibraryQueryTests: XCTestCase {
         let favoriteIDs = Set(favorites.map(\.id))
 
         let sections = WorkoutLibrarySidebarPolicy.sidebarSections(
-            workouts: workouts,
+            workouts: workouts.summaries,
             favoriteIDs: favoriteIDs,
             selectedWorkoutID: old.id
         )
@@ -584,7 +584,7 @@ final class WorkoutLibraryQueryTests: XCTestCase {
         let favoriteIDs = Set(favorites.map(\.id))
 
         let sections = WorkoutLibrarySidebarPolicy.sidebarSections(
-            workouts: favorites + nonFavorites,
+            workouts: (favorites + nonFavorites).summaries,
             favoriteIDs: favoriteIDs,
             selectedWorkoutID: nil
         )

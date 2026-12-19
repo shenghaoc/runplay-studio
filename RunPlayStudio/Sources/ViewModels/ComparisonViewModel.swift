@@ -78,6 +78,9 @@ final class ComparisonViewModel: ObservableObject {
 
     /// The workout compared with the host's selected workout.
     @Published var comparisonWorkout: RunWorkout?
+    /// The run being loaded to become the compared one.
+    @Published private(set) var openingWorkoutID: UUID?
+    private var openingTask: Task<Void, Never>?
     @Published var comparisonSelectionMessage: String?
     @Published var selectedComparisonDistanceMeters: Double = 0
 
@@ -107,6 +110,38 @@ final class ComparisonViewModel: ObservableObject {
         self.metricsService = metricsService
         self.policy = policy
         self.announcementPolicy = announcementPolicy
+    }
+
+    /// Load a library workout and compare it with the selection; `nil` ends
+    /// the comparison. The current pair stays until the load ends.
+    func openComparison(id: UUID?) {
+        cancelOpening()
+        guard let id, let host else {
+            setComparison(nil)
+            return
+        }
+        if let workout = host.workoutInMemory(id: id) {
+            setComparison(workout)
+            return
+        }
+        openingWorkoutID = id
+        openingTask = Task { [weak self] in
+            let workout = await self?.host?.loadWorkout(id: id)
+            guard let self, !Task.isCancelled else { return }
+            cancelOpening()
+            if let workout {
+                setComparison(workout)
+            }
+        }
+    }
+
+    /// Abandon the run being loaded for comparison.
+    func cancelOpening() {
+        openingTask?.cancel()
+        openingTask = nil
+        if openingWorkoutID != nil {
+            openingWorkoutID = nil
+        }
     }
 
     var totalAlignedDistanceMeters: Double {

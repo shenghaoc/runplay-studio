@@ -24,13 +24,18 @@ extension WorkoutLibraryStoreActor {
         /// The freshly computed snapshot to apply in memory, or `nil` when
         /// this workout already carried records and was only counted.
         public let computedWorkout: RunWorkout?
+        /// False when `computedWorkout` could not be written: it is newer than
+        /// its file until a later pass saves it.
+        public let isSaved: Bool
 
         public init(
             completedCount: Int,
             totalCount: Int,
             currentWorkoutName: String,
-            computedWorkout: RunWorkout?
+            computedWorkout: RunWorkout?,
+            isSaved: Bool = true
         ) {
+            self.isSaved = isSaved
             self.completedCount = completedCount
             self.totalCount = totalCount
             self.currentWorkoutName = currentWorkoutName
@@ -70,13 +75,18 @@ extension WorkoutLibraryStoreActor {
         /// The freshly computed snapshot to apply in memory, or `nil` when
         /// this workout already carried a current load and was only counted.
         public let computedWorkout: RunWorkout?
+        /// False when `computedWorkout` could not be written: it is newer than
+        /// its file until a later pass saves it.
+        public let isSaved: Bool
 
         public init(
             completedCount: Int,
             totalCount: Int,
             currentWorkoutName: String,
-            computedWorkout: RunWorkout?
+            computedWorkout: RunWorkout?,
+            isSaved: Bool = true
         ) {
+            self.isSaved = isSaved
             self.completedCount = completedCount
             self.totalCount = totalCount
             self.currentWorkoutName = currentWorkoutName
@@ -111,15 +121,20 @@ extension WorkoutLibraryStoreActor {
         public let completedCount: Int
         public let totalCount: Int
         public let currentWorkoutName: String?
-        /// The corrected workout as saved; `nil` when it was skipped.
+        /// The corrected workout; `nil` when it was skipped.
         public let correctedWorkout: RunWorkout?
+        /// False when `correctedWorkout` could not be written: it is newer
+        /// than its file until a later pass saves it.
+        public let isSaved: Bool
 
         public init(
             completedCount: Int,
             totalCount: Int,
             currentWorkoutName: String?,
-            correctedWorkout: RunWorkout?
+            correctedWorkout: RunWorkout?,
+            isSaved: Bool = true
         ) {
+            self.isSaved = isSaved
             self.completedCount = completedCount
             self.totalCount = totalCount
             self.currentWorkoutName = currentWorkoutName

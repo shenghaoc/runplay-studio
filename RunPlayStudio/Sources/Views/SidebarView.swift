@@ -15,27 +15,27 @@ enum SidebarSelection: Hashable {
 
 /// Sidebar showing library destinations and bounded workout sections.
 struct SidebarView: View {
-    let workouts: [RunWorkout]
+    let workouts: [WorkoutSummary]
     let favoriteIDs: Set<UUID>
     let smartCollections: [WorkoutSmartCollection]
     let libraryCount: Int
     let totalFavoriteCount: Int
     /// Looks up a workout by id in the library that owns the workouts.
-    let workoutWithID: (UUID) -> RunWorkout?
+    let workoutWithID: (UUID) -> WorkoutSummary?
     @Binding var selection: SidebarSelection?
     var onImport: () -> Void
     var onArchiveImport: (() -> Void)? = nil
     var watchFolderCoordinator: WatchFolderCoordinator? = nil
-    var onDelete: ((RunWorkout) -> Void)?
+    var onDelete: ((WorkoutSummary) -> Void)?
     var onShowAllFavorites: (() -> Void)? = nil
     var onManageSmartCollections: (() -> Void)? = nil
 
-    @State private var workoutToDelete: RunWorkout?
+    @State private var workoutToDelete: WorkoutSummary?
 
     private var sections: (
-        favorites: [RunWorkout],
-        recent: [RunWorkout],
-        selectedOverflow: RunWorkout?
+        favorites: [WorkoutSummary],
+        recent: [WorkoutSummary],
+        selectedOverflow: WorkoutSummary?
     ) {
         let selectedID: UUID? = {
             if case .workout(let id) = selection { return id }
@@ -278,7 +278,7 @@ struct SidebarView: View {
 // MARK: - Workout Row
 
 struct WorkoutRow: View {
-    let workout: RunWorkout
+    let workout: WorkoutSummary
     var showsFavorite: Bool = false
 
     var body: some View {

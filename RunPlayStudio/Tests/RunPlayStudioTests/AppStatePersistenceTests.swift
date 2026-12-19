@@ -243,7 +243,7 @@ final class AppStatePersistenceTests: XCTestCase {
         await appState.start()
         XCTAssertEqual(appState.workouts.count, 2)
 
-        await appState.deleteWorkout(w1)
+        await appState.deleteWorkout(id: w1.id)
 
         XCTAssertEqual(appState.operationState, .idle)
         XCTAssertEqual(appState.workouts.count, 1)
@@ -262,10 +262,10 @@ final class AppStatePersistenceTests: XCTestCase {
         let store = ManifestSaveFailingStore(workout: workout)
         let storeActor = WorkoutLibraryStoreActor(persistenceOnlyStore: store)
         let appState = AppState(storeActor: storeActor, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
-        appState.workouts = [workout]
+        appState.showLibrary([workout])
         appState.selectedWorkout = workout
 
-        await appState.deleteWorkout(workout)
+        await appState.deleteWorkout(id: workout.id)
 
         XCTAssertEqual(appState.workouts.map(\.id), [workout.id])
         XCTAssertEqual(appState.selectedWorkout?.id, workout.id)
@@ -280,7 +280,7 @@ final class AppStatePersistenceTests: XCTestCase {
         let demo = appState.workouts[0]
         let initialCount = appState.workouts.count
 
-        await appState.deleteWorkout(demo)
+        await appState.deleteWorkout(id: demo.id)
 
         XCTAssertEqual(appState.workouts.count, initialCount - 1)
         XCTAssertFalse(appState.showingError)
@@ -291,10 +291,10 @@ final class AppStatePersistenceTests: XCTestCase {
         let store = WorkoutDeleteFailingStore(workout: workout)
         let storeActor = WorkoutLibraryStoreActor(persistenceOnlyStore: store)
         let appState = AppState(storeActor: storeActor, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
-        appState.workouts = [workout]
+        appState.showLibrary([workout])
         appState.selectedWorkout = workout
 
-        await appState.deleteWorkout(workout)
+        await appState.deleteWorkout(id: workout.id)
 
         // Manifest committed, file orphaned. Workout removed from UI with warning.
         // It was the last workout, so nothing stays selected.
@@ -322,7 +322,7 @@ final class AppStatePersistenceTests: XCTestCase {
         appState.comparisonViewModel.setComparison(comparison)
         XCTAssertTrue(appState.isComparing)
 
-        await appState.deleteWorkout(comparison)
+        await appState.deleteWorkout(id: comparison.id)
 
         XCTAssertFalse(appState.isComparing)
         XCTAssertNil(appState.comparisonViewModel.comparisonWorkout)
@@ -364,7 +364,7 @@ final class AppStatePersistenceTests: XCTestCase {
         let store = ManifestSaveFailingStore(workout: workout)
         let storeActor = WorkoutLibraryStoreActor(persistenceOnlyStore: store)
         let appState = AppState(storeActor: storeActor, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
-        appState.workouts = [workout]
+        appState.showLibrary([workout])
 
         appState.selectWorkout(workout)
 

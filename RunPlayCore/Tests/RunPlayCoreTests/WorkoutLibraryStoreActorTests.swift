@@ -287,7 +287,8 @@ final class WorkoutLibraryStoreActorTests: XCTestCase {
         XCTAssertNil(warning)
         XCTAssertEqual(loaded.map(\.id), [legacy.id, second.id])
         XCTAssertEqual(selectedID, legacy.id)
-        let migrated = try XCTUnwrap(loaded.first)
+        XCTAssertEqual(loaded.first?.analysisVersion, RunWorkout.currentAnalysisVersion)
+        let migrated = try await actor.loadWorkout(id: XCTUnwrap(loaded.first).id)
         XCTAssertEqual(migrated.id, legacy.id)
         XCTAssertEqual(migrated.metadata, legacy.metadata)
         XCTAssertEqual(migrated.source, legacy.source)
@@ -333,6 +334,12 @@ final class WorkoutLibraryStoreActorTests: XCTestCase {
             RunWorkout.legacyNormalizationVersion
         )
 
+        // Opening the workout upgrades the old file again, without a save.
+        let opened = try await actor.loadWorkout(id: legacy.id)
+        XCTAssertEqual(opened.normalizationVersion, RunWorkout.currentNormalizationVersion)
+        XCTAssertEqual(WorkoutSummary(opened).summary, migrated.summary)
+        XCTAssertEqual(failingStore.saveWorkoutCallCount, 1)
+
         let retryResult = await actor.loadLibrary()
         guard case .workouts(let retried, _, _, _, _) = retryResult else {
             XCTFail("Expected the original snapshot to remain retryable, got \(retryResult)")
@@ -364,7 +371,8 @@ final class WorkoutLibraryStoreActorTests: XCTestCase {
         XCTAssertEqual(loaded.map(\.id), [current.id, legacy.id])
         XCTAssertEqual(selectedID, legacy.id)
 
-        let migrated = try XCTUnwrap(loaded.last)
+        let migrated = try await actor.loadWorkout(id: XCTUnwrap(loaded.last).id)
+        XCTAssertEqual(loaded.last, WorkoutSummary(migrated))
         XCTAssertEqual(migrated.id, legacy.id)
         XCTAssertEqual(migrated.metadata, legacy.metadata)
         XCTAssertEqual(migrated.source, legacy.source)
@@ -405,7 +413,7 @@ final class WorkoutLibraryStoreActorTests: XCTestCase {
             XCTFail("Expected current workout, got \(result)")
             return
         }
-        XCTAssertEqual(loaded, [current])
+        XCTAssertEqual(loaded, [WorkoutSummary(current)])
         XCTAssertEqual(selectedID, current.id)
         XCTAssertNil(warning)
         XCTAssertEqual(rewriteFailingStore.saveWorkoutCallCount, 0)

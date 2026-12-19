@@ -20224,6 +20224,22 @@
         }
       }
     },
+    "The run could not be opened: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法打开这次跑步：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法打開這次跑步：%@"
+          }
+        }
+      }
+    },
     "The selected scope matches no workouts. Try All Workouts or another collection." : {
       "localizations" : {
         "zh-Hans" : {

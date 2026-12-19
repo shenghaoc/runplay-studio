@@ -30,15 +30,18 @@ struct SingleRunElevationStatus: Equatable {
 /// What the elevation model needs from the application state.
 @MainActor
 protocol ElevationCorrectionHost: AnyObject {
-    var workouts: [RunWorkout] { get }
+    var workouts: [WorkoutSummary] { get }
     var hasPersistedLibrary: Bool { get }
     var libraryWorkoutIDs: Set<UUID> { get }
     func canEditLibraryMetadata(_ workout: RunWorkout) -> Bool
     /// Replace one in-memory workout without rebuilding the library index.
-    func replaceInMemoryWorkout(_ workout: RunWorkout)
+    /// `isSaved` is false when the workout is newer than its file.
+    func replaceInMemoryWorkout(_ workout: RunWorkout, isSaved: Bool)
     func forgetAnalysisContext(for workoutID: UUID)
     /// Apply runs whose elevation changed to everything that shows elevation.
     func applyElevationChanges(_ changed: [RunWorkout])
+    /// Show the runs a library pass corrected, each already replaced in memory.
+    func finishElevationPass(correctedIDs: Set<UUID>) async
     func presentError(_ message: String)
 }
 
@@ -242,7 +245,7 @@ final class ElevationCorrectionModel: ObservableObject {
                 inbox.push(update)
                 Task { @MainActor in self?.drainElevationPassInbox(inbox) }
             }
-            self?.finishDEMCorrectionPass(result, inbox: inbox)
+            await self?.finishDEMCorrectionPass(result, inbox: inbox)
         }
     }
 
@@ -260,8 +263,8 @@ final class ElevationCorrectionModel: ObservableObject {
                 currentWorkoutName: progress.currentWorkoutName ?? ""
             )
         }
-        for corrected in drained.workouts {
-            host?.replaceInMemoryWorkout(corrected)
+        for (corrected, isSaved) in drained.workouts {
+            host?.replaceInMemoryWorkout(corrected, isSaved: isSaved)
             host?.forgetAnalysisContext(for: corrected.id)
             clearSingleRunCorrectionStatus(for: corrected.id)
         }
@@ -270,13 +273,10 @@ final class ElevationCorrectionModel: ObservableObject {
     private func finishDEMCorrectionPass(
         _ result: WorkoutLibraryStoreActor.DEMElevationPassResult,
         inbox: ElevationPassInbox
-    ) {
+    ) async {
         drainElevationPassInbox(inbox)
+        await host?.finishElevationPass(correctedIDs: inbox.correctedIDs)
         demCorrectionTask = nil
-        let correctedIDs = inbox.correctedIDs
-        if let host {
-            host.applyElevationChanges(host.workouts.filter { correctedIDs.contains($0.id) })
-        }
         let summary = Self.demCorrectionPassSummary(result)
         demCorrectionPassState = .finished(summary)
         announcementPolicy.handle(.elevationCorrectionFinished(summary: summary))
@@ -396,14 +396,15 @@ final class ElevationCorrectionModel: ObservableObject {
 /// of many runs at once.
 final class ElevationPassInbox: @unchecked Sendable {
     private let lock = NSLock()
-    private var pending: [RunWorkout] = []
+    /// Each corrected run, and whether its file was written.
+    private var pending: [(workout: RunWorkout, isSaved: Bool)] = []
     private var latest: WorkoutLibraryStoreActor.DEMElevationPassUpdate?
     private var corrected: Set<UUID> = []
 
     func push(_ update: WorkoutLibraryStoreActor.DEMElevationPassUpdate) {
         lock.withLock {
             if let workout = update.correctedWorkout {
-                pending.append(workout)
+                pending.append((workout, update.isSaved))
                 corrected.insert(workout.id)
             }
             latest = WorkoutLibraryStoreActor.DEMElevationPassUpdate(
@@ -415,7 +416,10 @@ final class ElevationPassInbox: @unchecked Sendable {
         }
     }
 
-    func drain() -> (progress: WorkoutLibraryStoreActor.DEMElevationPassUpdate?, workouts: [RunWorkout]) {
+    func drain() -> (
+        progress: WorkoutLibraryStoreActor.DEMElevationPassUpdate?,
+        workouts: [(workout: RunWorkout, isSaved: Bool)]
+    ) {
         lock.withLock {
             defer { pending = [] }
             return (latest, pending)

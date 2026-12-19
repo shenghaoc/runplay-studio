@@ -74,11 +74,19 @@ final class TrainingLoadBackfillTests: XCTestCase {
     private final class UpdateRecorder: @unchecked Sendable {
         private let lock = NSLock()
         private var countStorage = 0
+        private var updateStorage: [WorkoutLibraryStoreActor.TrainingLoadBackfillUpdate] = []
 
         func append(_ update: WorkoutLibraryStoreActor.TrainingLoadBackfillUpdate) {
             lock.lock()
             defer { lock.unlock() }
             countStorage += 1
+            updateStorage.append(update)
+        }
+
+        var updates: [WorkoutLibraryStoreActor.TrainingLoadBackfillUpdate] {
+            lock.lock()
+            defer { lock.unlock() }
+            return updateStorage
         }
 
         var count: Int {
@@ -116,6 +124,29 @@ final class TrainingLoadBackfillTests: XCTestCase {
         let reloaded = try store.loadWorkout(id: missing.id)
         XCTAssertEqual(reloaded.trainingLoad?.kind, .measured)
         XCTAssertEqual(reloaded.trainingLoad?.banisterTRIMP ?? 0, 30 * 0.5 * 0.64 * exp(0.96), accuracy: 1e-9)
+    }
+
+    /// A computed load whose file could not be written is still reported,
+    /// and says that it is newer than its file.
+    func testUpdateSaysWhenTheComputedWorkoutCouldNotBeSaved() async throws {
+        let workout = makeWorkout()
+        let failing = WorkoutSaveFailingStore(workout: workout)
+        let actor = WorkoutLibraryStoreActor(persistenceOnlyStore: failing)
+
+        let recorder = UpdateRecorder()
+        let result = await actor.backfillTrainingLoad(profile: profile, referenceYear: 2026) { update in
+            recorder.append(update)
+        }
+
+        XCTAssertEqual(result.saveFailureCount, 1)
+        XCTAssertEqual(recorder.updates.map(\.isSaved), [false])
+        XCTAssertEqual(recorder.updates.first?.computedWorkout?.trainingLoad?.kind, .measured)
+
+        // The next pass can write it.
+        failing.failsSaves = false
+        let again = UpdateRecorder()
+        _ = await actor.backfillTrainingLoad(profile: profile, referenceYear: 2026) { again.append($0) }
+        XCTAssertEqual(again.updates.map(\.isSaved), [true])
     }
 
     /// A stored load computed before a derivation rule change recomputes
@@ -225,4 +256,33 @@ final class TrainingLoadBackfillTests: XCTestCase {
         XCTAssertEqual(result.skippedCount, 0)
         XCTAssertEqual(result.failedCount, 0)
     }
+}
+
+/// One workout whose file can be read; writing it fails while `failsSaves`.
+private final class WorkoutSaveFailingStore: WorkoutLibraryPersisting, @unchecked Sendable {
+    private var workout: RunWorkout
+    var failsSaves = true
+
+    init(workout: RunWorkout) {
+        self.workout = workout
+    }
+
+    func loadManifest() throws -> WorkoutLibraryManifest {
+        WorkoutLibraryManifest(workoutIDs: [workout.id], selectedWorkoutID: workout.id)
+    }
+
+    func saveManifest(_ manifest: WorkoutLibraryManifest) throws {}
+
+    func loadWorkout(id: UUID) throws -> RunWorkout { workout }
+
+    func saveWorkout(_ workout: RunWorkout) throws {
+        if failsSaves {
+            throw WorkoutLibraryError.writeFailed("simulated write failure")
+        }
+        self.workout = workout
+    }
+
+    func deleteWorkout(id: UUID) throws {}
+
+    func workoutExists(id: UUID) -> Bool { id == workout.id }
 }

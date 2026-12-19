@@ -37,9 +37,9 @@ final class RouteGroupsWorkspaceTests: XCTestCase {
         XCTAssertEqual(decoded.destination, .routeGroups)
     }
 
-    func testApplySessionSnapshotRestoresRoutesWorkspace() {
+    func testApplySessionSnapshotRestoresRoutesWorkspace() async {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
-        appState.applySessionSnapshot(AppSessionSnapshot(destination: .routeGroups))
+        await appState.applySessionSnapshot(AppSessionSnapshot(destination: .routeGroups))
         XCTAssertEqual(appState.workspaceMode, .routeGroups)
     }
 
@@ -73,8 +73,8 @@ final class RouteGroupsWorkspaceTests: XCTestCase {
 
     func testViewModelDerivesRowsStatsAndProgression() {
         let runs = (0..<3).map { RouteGroupsWorkspaceFixtures.loopRepeat(sideMeters: 1_250, index: $0) }
-        let viewModel = RouteGroupsViewModel()
-        viewModel.refresh(workouts: runs, organization: groupedOrganization(for: runs))
+        let viewModel = RouteGroupsViewModel(workoutDetails: WorkoutDetailLoader(store: nil))
+        viewModel.refresh(workouts: runs.summaries, organization: groupedOrganization(for: runs))
 
         XCTAssertEqual(viewModel.rows.count, 1)
         let row = viewModel.rows[0]
@@ -103,9 +103,9 @@ final class RouteGroupsWorkspaceTests: XCTestCase {
 
     func testViewModelCountsPendingAssignments() {
         let runs = (0..<3).map { RouteGroupsWorkspaceFixtures.loopRepeat(sideMeters: 1_250, index: $0) }
-        let viewModel = RouteGroupsViewModel()
+        let viewModel = RouteGroupsViewModel(workoutDetails: WorkoutDetailLoader(store: nil))
         // No organization at all: every workout is pending (nil marker).
-        viewModel.refresh(workouts: runs, organization: .empty)
+        viewModel.refresh(workouts: runs.summaries, organization: .empty)
         XCTAssertEqual(viewModel.pendingAssignmentCount, 3)
         XCTAssertEqual(viewModel.rows.count, 0)
     }
@@ -122,7 +122,7 @@ final class RouteGroupsWorkspaceTests: XCTestCase {
         let east = RouteGroupsWorkspaceFixtures.namingGroup(
             bearingDegrees: 93, totalDistanceMeters: 5_000
         )
-        let viewModel = RouteGroupsViewModel()
+        let viewModel = RouteGroupsViewModel(workoutDetails: WorkoutDetailLoader(store: nil))
         viewModel.refresh(
             workouts: [],
             organization: RouteGroupsWorkspaceFixtures.organization(groups: [north, east])
@@ -140,7 +140,7 @@ final class RouteGroupsWorkspaceTests: XCTestCase {
     /// plain unnamed string rather than inventing geometry.
     func testSummarylessGroupFallsBackToUnnamed() {
         let empty = WorkoutRouteGroup(id: UUID(), name: nil, representativeSummary: nil)
-        let viewModel = RouteGroupsViewModel()
+        let viewModel = RouteGroupsViewModel(workoutDetails: WorkoutDetailLoader(store: nil))
         viewModel.refresh(
             workouts: [],
             organization: RouteGroupsWorkspaceFixtures.organization(groups: [empty])
@@ -167,7 +167,7 @@ final class RouteGroupsWorkspaceTests: XCTestCase {
                 date: RouteGroupsWorkspaceFixtures.epoch.addingTimeInterval(Double(index) * 86_400)
             )
         }
-        let viewModel = RouteGroupsViewModel()
+        let viewModel = RouteGroupsViewModel(workoutDetails: WorkoutDetailLoader(store: nil))
         viewModel.refresh(
             workouts: [],
             organization: RouteGroupsWorkspaceFixtures.organization(groups: groups)
@@ -224,7 +224,7 @@ final class RouteGroupsWorkspaceTests: XCTestCase {
         let outside = RouteGroupsWorkspaceFixtures.namingGroup(
             bearingDegrees: 3, totalDistanceMeters: 5_000, finishNorthMeters: 110
         )
-        let viewModel = RouteGroupsViewModel()
+        let viewModel = RouteGroupsViewModel(workoutDetails: WorkoutDetailLoader(store: nil))
         viewModel.refresh(
             workouts: [],
             organization: RouteGroupsWorkspaceFixtures.organization(groups: [inside, outside])

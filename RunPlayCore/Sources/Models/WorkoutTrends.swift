@@ -138,7 +138,7 @@ public struct WorkoutTrendsSummaryRow: Identifiable, Hashable, Sendable {
     }
 
     /// Builds a row from a stored snapshot. Returns `nil` for undated workouts.
-    public static func make(from workout: RunWorkout) -> WorkoutTrendsSummaryRow? {
+    public static func make(from workout: WorkoutSummary) -> WorkoutTrendsSummaryRow? {
         guard let startDate = WorkoutLibraryEntry.canonicalStartDate(for: workout) else {
             return nil
         }
@@ -151,7 +151,7 @@ public struct WorkoutTrendsSummaryRow: Identifiable, Hashable, Sendable {
         }
         // Corrected elevation availability mirrors the All Runs table signal
         // (summary metrics only, plus DEM correction; see
-        // `RunWorkout.hasCorrectedElevationTotals`).
+        // `WorkoutSummary.hasCorrectedElevationTotals`).
         let ascent: Double?
         if workout.hasCorrectedElevationTotals {
             ascent = summary.elevationGainMeters

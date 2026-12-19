@@ -6,7 +6,7 @@ import RunPlayCore
 public protocol WorkoutArchiveScanning: Sendable {
     func scanArchive(
         at url: URL,
-        existingWorkouts: [RunWorkout],
+        existingWorkouts: [WorkoutSummary],
         progress: @Sendable (WorkoutBatchImportProgress) async -> Void
     ) async throws -> WorkoutArchiveScanResult
 }
@@ -18,7 +18,7 @@ public protocol WorkoutArchiveImporting: Sendable {
     func importCandidates(
         _ selection: WorkoutBatchImportSelection,
         from archiveURL: URL,
-        existingWorkouts: [RunWorkout],
+        existingWorkouts: [WorkoutSummary],
         storeActor: WorkoutLibraryStoreActor,
         elevationCorrection: DEMImportElevationCorrection?,
         progress: @Sendable (WorkoutBatchImportProgress) async -> Void
@@ -74,7 +74,7 @@ public actor StravaArchiveService: WorkoutArchiveScanning, WorkoutArchiveImporti
 
     public func scanArchive(
         at url: URL,
-        existingWorkouts: [RunWorkout],
+        existingWorkouts: [WorkoutSummary],
         progress: @Sendable (WorkoutBatchImportProgress) async -> Void = { _ in }
     ) async throws -> WorkoutArchiveScanResult {
         await progress(WorkoutBatchImportProgress(phase: .openingArchive))
@@ -325,7 +325,7 @@ public actor StravaArchiveService: WorkoutArchiveScanning, WorkoutArchiveImporti
     public func importCandidates(
         _ selection: WorkoutBatchImportSelection,
         from archiveURL: URL,
-        existingWorkouts: [RunWorkout],
+        existingWorkouts: [WorkoutSummary],
         storeActor: WorkoutLibraryStoreActor,
         elevationCorrection: DEMImportElevationCorrection? = nil,
         progress: @Sendable (WorkoutBatchImportProgress) async -> Void = { _ in }
@@ -546,7 +546,7 @@ public actor StravaArchiveService: WorkoutArchiveScanning, WorkoutArchiveImporti
         for candidate: WorkoutArchiveCandidate,
         archive: Archive,
         entryIndex: ArchiveEntryIndex,
-        existingWorkouts: [RunWorkout],
+        existingWorkouts: [WorkoutSummary],
         seenHashes: Set<String>,
         batchHashes: inout Set<String>
     ) throws -> (workout: RunWorkout, hash: String) {

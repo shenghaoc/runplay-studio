@@ -456,36 +456,36 @@ final class WorkoutTrendsTests: XCTestCase {
 
     func testRowPrefersCorrectedAscentFallsBackToRaw() {
         let corrected = WorkoutTrendsSummaryRow.make(
-            from: summaryWorkout(startDate: utcDate(2026, 9, 2), gain: 120, loss: 80, rawGain: 45)
+            from: WorkoutSummary(summaryWorkout(startDate: utcDate(2026, 9, 2), gain: 120, loss: 80, rawGain: 45))
         )
         XCTAssertEqual(corrected?.ascentMeters ?? 0, 120)
 
         let rawOnly = WorkoutTrendsSummaryRow.make(
-            from: summaryWorkout(startDate: utcDate(2026, 9, 2), rawGain: 45)
+            from: WorkoutSummary(summaryWorkout(startDate: utcDate(2026, 9, 2), rawGain: 45))
         )
         XCTAssertEqual(rawOnly?.ascentMeters ?? 0, 45)
 
         let neither = WorkoutTrendsSummaryRow.make(
-            from: summaryWorkout(startDate: utcDate(2026, 9, 2))
+            from: WorkoutSummary(summaryWorkout(startDate: utcDate(2026, 9, 2)))
         )
         XCTAssertNil(neither?.ascentMeters)
     }
 
     func testRowFiltersHeartRateAndCarriesOffset() {
         let valid = WorkoutTrendsSummaryRow.make(
-            from: summaryWorkout(startDate: utcDate(2026, 9, 2), heartRate: 152, offset: 32_400)
+            from: WorkoutSummary(summaryWorkout(startDate: utcDate(2026, 9, 2), heartRate: 152, offset: 32_400))
         )
         XCTAssertEqual(valid?.averageHeartRateBPM, 152)
         XCTAssertEqual(valid?.recordedUTCOffsetSeconds, 32_400)
 
         let zero = WorkoutTrendsSummaryRow.make(
-            from: summaryWorkout(startDate: utcDate(2026, 9, 2), heartRate: 0)
+            from: WorkoutSummary(summaryWorkout(startDate: utcDate(2026, 9, 2), heartRate: 0))
         )
         XCTAssertNil(zero?.averageHeartRateBPM)
     }
 
     func testUndatedWorkoutProducesNoRow() {
-        XCTAssertNil(WorkoutTrendsSummaryRow.make(from: summaryWorkout(startDate: nil)))
+        XCTAssertNil(WorkoutTrendsSummaryRow.make(from: WorkoutSummary(summaryWorkout(startDate: nil))))
         // A route-point timestamp is a valid fallback date.
         let datedByPoint = summaryWorkout(
             startDate: nil,
@@ -495,7 +495,7 @@ final class WorkoutTrendsTests: XCTestCase {
                 longitude: 103.8
             )]
         )
-        XCTAssertEqual(WorkoutTrendsSummaryRow.make(from: datedByPoint)?.startDate, utcDate(2026, 9, 2, 8))
+        XCTAssertEqual(WorkoutTrendsSummaryRow.make(from: WorkoutSummary(datedByPoint))?.startDate, utcDate(2026, 9, 2, 8))
     }
 
     // MARK: - Scope resolution
@@ -506,7 +506,7 @@ final class WorkoutTrendsTests: XCTestCase {
         let tag = WorkoutTag(id: taggedTagID, name: "Trail")
         func entry(_ id: UUID, tagIDs: Set<UUID>) -> WorkoutLibraryEntry {
             WorkoutLibraryEntry.make(
-                from: summaryWorkout(startDate: utcDate(2026, 9, 2)).withID(id),
+                from: WorkoutSummary(summaryWorkout(startDate: utcDate(2026, 9, 2)).withID(id)),
                 manifestIndex: 0,
                 isFavorite: false,
                 tagIDs: tagIDs,
@@ -563,12 +563,12 @@ final class WorkoutTrendsTests: XCTestCase {
         let recent = UUID()
         let entries = [
             WorkoutLibraryEntry.make(
-                from: summaryWorkout(startDate: utcDate(2020, 1, 2)).withID(old),
+                from: WorkoutSummary(summaryWorkout(startDate: utcDate(2020, 1, 2)).withID(old)),
                 manifestIndex: 0,
                 isFavorite: false
             ),
             WorkoutLibraryEntry.make(
-                from: summaryWorkout(startDate: utcDate(2026, 9, 2)).withID(recent),
+                from: WorkoutSummary(summaryWorkout(startDate: utcDate(2026, 9, 2)).withID(recent)),
                 manifestIndex: 1,
                 isFavorite: false
             )

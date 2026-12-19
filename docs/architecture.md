@@ -407,7 +407,7 @@ View models use Combine observation:
 ```swift
 @MainActor
 class AppState: ObservableObject {
-    @Published var workouts: [RunWorkout] = []
+    @Published var workouts: [WorkoutSummary] = []
     @Published var selectedWorkout: RunWorkout?
     // ...
 }
@@ -441,6 +441,7 @@ UI state. Neither `RunPlayPlatform` nor `RunPlayCore` imports it.
 | Type | Role |
 |------|------|
 | `AppState` | Central `@MainActor ObservableObject` coordinator. Owns `workouts`, `selectedWorkout`, `workspaceMode`, `replayController` and library operation state. Holds one model per concern: `comparisonViewModel`, `libraryOrganization`, `imports`, `trainingLoad`, `elevationCorrection`, `navigation`, `libraryLoader`, `deletion`, `personalHeatmap`, `trends`, `personalRecords`, `routeGroupsViewModel` and `workoutLibrary`. |
+| `WorkoutDetailLoader` | Reads the full `RunWorkout` of a listed summary from the library. Holds the workouts that the library does not. |
 | `LibraryOrganizationModel` | Favourites, tags, smart collections, and workout name and notes, with their editor errors. |
 | `WorkoutImportModel` | Every way a workout enters the library: single files, watch folders, Strava archives, multi-session FIT files and Apple Health exports, with their review sheets. |
 | `TrainingLoadModel` | The local athlete profile and the training-load passes: the one-off library backfill and the explicit recompute. |
@@ -634,7 +635,7 @@ Rows derive only from stored snapshot summaries and metadata. They never
 derive from route points and never re-parse source files. Thus building rows
 for the whole library is linear in workout count. There is deliberately **no
 disk sidecar**. `AppState` already holds
-every stored snapshot in memory, so a parallel cache file would be a second
+a summary of every stored snapshot in memory, so a parallel cache file would be a second
 source of truth whose only job is defending against itself. Freshness comes
 from the same in-memory revision-keyed cache pattern that the heatmap uses. The
 row revision is (id, analysis version, start date, recorded UTC offset).
@@ -1360,6 +1361,19 @@ sample is created. A split may aggregate corrected ascent from multiple
 continuous runs while interpolation remains confined to each run.
 
 ### Workout library persistence
+
+`WorkoutLibraryStoreActor.loadLibrary()` decodes every workout file and keeps a
+`WorkoutSummary` of each: its metadata, totals, records, training load, and a
+few facts about its route. The route points are released with the decoded
+`RunWorkout`. Nothing derived from them is written to disk.
+
+`AppState.workouts`, All Runs, the sidebar, Trends, Personal Records and the
+duplicate checks of the importers work on summaries. `WorkoutSummary` has no
+route, so code that needs one must load the `RunWorkout`.
+`AppState.openWorkout(id:)` and `ComparisonViewModel.openComparison(id:)` do
+that through `WorkoutDetailLoader`. The previous run stays on screen until the
+load ends. A heatmap build and a route group load the runs they draw. Bundled
+demo runs are not in the library, so `WorkoutDetailLoader` holds them.
 
 ### All Runs library browser
 

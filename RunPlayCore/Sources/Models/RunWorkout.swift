@@ -249,6 +249,10 @@ public struct RunWorkout: Identifiable, Codable, Hashable, Sendable {
 
     /// Display name for the workout.
     public var displayName: String {
+        Self.displayName(for: metadata)
+    }
+
+    static func displayName(for metadata: WorkoutMetadata) -> String {
         if let name = metadata.name, !name.isEmpty {
             return name
         }
@@ -288,7 +292,14 @@ public struct RunWorkout: Identifiable, Codable, Hashable, Sendable {
     /// removed. Otherwise the summary keeps no availability flag, so a zero
     /// pair still reads as "no meaningful corrected elevation".
     public var hasCorrectedElevationTotals: Bool {
-        if let correction = demElevationCorrection,
+        Self.hasCorrectedElevationTotals(summary: summary, correction: demElevationCorrection)
+    }
+
+    static func hasCorrectedElevationTotals(
+        summary: RunSummary,
+        correction: DEMElevationCorrection?
+    ) -> Bool {
+        if let correction,
            correction.outcome == .applied,
            correction.coverage.appliedPointCount > 0 {
             return true

@@ -117,7 +117,7 @@ enum TrendsMetric: CaseIterable, Identifiable {
 /// Inputs captured per refresh: the whole library plus the lightweight query
 /// surface used for scope resolution.
 struct TrendsRefreshInputs: Sendable {
-    let workouts: [RunWorkout]
+    let workouts: [WorkoutSummary]
     let entries: [WorkoutLibraryEntry]
     let documents: [UUID: WorkoutLibrarySearchDocument]
     let smartCollections: [WorkoutSmartCollection]
@@ -364,7 +364,7 @@ final class TrendsViewModel: ObservableObject {
                 TrendsRequestKey.WorkoutRevision(
                     id: $0.id,
                     analysisVersion: $0.analysisVersion,
-                    startDate: $0.metadata.startDate ?? $0.routePoints.first?.timestamp,
+                    startDate: WorkoutLibraryEntry.canonicalStartDate(for: $0),
                     recordedUTCOffsetSeconds: $0.metadata.recordedUTCOffsetSeconds,
                     trainingLoadRevision: $0.trainingLoad.map(\.hashValue),
                     elevationGainMeters: $0.summary.elevationGainMeters,
@@ -550,7 +550,7 @@ final class TrendsViewModel: ObservableObject {
     /// Daily load series + fitness/fatigue model over the scoped workouts,
     /// sliced to the range anchor day for month-count ranges.
     private nonisolated static func trainingLoadSeries(
-        workouts: [RunWorkout],
+        workouts: [WorkoutSummary],
         range: WorkoutTrendsRange,
         now: Date,
         displayTimeZone: TimeZone,
