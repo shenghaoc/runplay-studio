@@ -691,55 +691,12 @@ struct ComparisonDistanceMetrics {
     let primaryPaceSecondsPerKm: Double?
     let comparisonPaceSecondsPerKm: Double?
     let paceDeltaSecondsPerKm: Double?
-    let primaryScenePoint: RouteScenePoint?
-    let comparisonScenePoint: RouteScenePoint?
 }
 ```
 
 Selected-distance clocks use `WorkoutTimeline` and the same explicit duplicate
 boundary rule as splits. Active pace is cumulative active time divided by the
 covered distance.
-
-## 3D Types
-
-### ComparisonRouteScene
-
-Result of projecting two routes into a shared 3D coordinate space.
-
-```swift
-struct ComparisonRouteScene {
-    let primaryRoute: [RouteScenePoint]
-    let comparisonRoute: [RouteScenePoint]
-    let combinedBounds: (min: SIMD3<Double>, max: SIMD3<Double>)
-    let warnings: [ComparisonWarning]
-    var hasValidRoutes: Bool
-    var maxExtent: Double
-    var center: SIMD3<Double>
-}
-```
-
-### RouteScenePoint
-
-A route point projected into 3D local coordinates.
-
-```swift
-struct RouteScenePoint: Identifiable {
-    let id: UUID
-    var xMeters: Double
-    var yMeters: Double         // elevation
-    var zMeters: Double
-    var sourceIndex: Int        // index into RoutePoint array
-    var distanceFromStartMeters: Double
-    var elapsedSeconds: Double
-    var paceSecondsPerKilometer: Double?
-    var heartRateBPM: Double?
-}
-```
-
-When elevation is requested, route projection receives the aligned corrected
-profile. A missing or insufficient profile uses a flat presentation baseline
-and does not invent an elevation scale. Separate route segments remain
-separate geometry.
 
 ## State Types
 

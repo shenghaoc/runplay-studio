@@ -432,24 +432,6 @@ final class WorkoutComparisonServiceTests: XCTestCase {
         XCTAssertTrue(summary.warnings.contains(.tooFewPoints))
     }
 
-    // MARK: - Common Distance
-
-    func testCommonDistanceClampsToShorterRoute() {
-        let primary = createSampleWorkout(distance: 10000, pace: 300)
-        let comparison = createSampleWorkout(distance: 5000, pace: 300)
-        let common = service.commonDistance(primary: primary, comparison: comparison)
-
-        XCTAssertEqual(common, 5000, accuracy: 10)
-    }
-
-    func testCommonDistanceIsZeroForEmptyRoute() {
-        let primary = RunWorkout(routePoints: [])
-        let comparison = createSampleWorkout(distance: 5000, pace: 300)
-        let common = service.commonDistance(primary: primary, comparison: comparison)
-
-        XCTAssertEqual(common, 0, accuracy: 0.1)
-    }
-
     // MARK: - Distance Selection Interpolation
 
     func testMetricsAtDistanceStart() {
@@ -567,77 +549,6 @@ final class WorkoutComparisonServiceTests: XCTestCase {
         XCTAssertEqual(metrics.selectedDistanceMeters, 0)
     }
 
-    // MARK: - Scene Point Interpolation
-
-    func testMetricsAtDistanceWithScenePoints() {
-        let primary = createSampleWorkout(distance: 5000, pace: 300)
-        let comparison = createSampleWorkout(distance: 5000, pace: 330)
-
-        let projService = ComparisonRouteProjectionService()
-        let scene = projService.project(primary: primary.routePoints, comparison: comparison.routePoints)
-
-        let metrics = service.metricsAtDistance(
-            2500,
-            primary: primary,
-            comparison: comparison,
-            primaryScenePoints: scene.primaryRoute,
-            comparisonScenePoints: scene.comparisonRoute
-        )
-
-        XCTAssertNotNil(metrics.primaryScenePoint)
-        XCTAssertNotNil(metrics.comparisonScenePoint)
-
-        if let pp = metrics.primaryScenePoint {
-            XCTAssertTrue(pp.xMeters.isFinite)
-            XCTAssertTrue(pp.yMeters.isFinite)
-            XCTAssertTrue(pp.zMeters.isFinite)
-            XCTAssertEqual(pp.distanceFromStartMeters, 2500, accuracy: 10)
-        }
-
-        if let cp = metrics.comparisonScenePoint {
-            XCTAssertTrue(cp.xMeters.isFinite)
-            XCTAssertTrue(cp.yMeters.isFinite)
-            XCTAssertTrue(cp.zMeters.isFinite)
-            XCTAssertEqual(cp.distanceFromStartMeters, 2500, accuracy: 10)
-        }
-    }
-
-    func testMetricsAtDistanceScenePointAtStart() {
-        let primary = createSampleWorkout(distance: 5000, pace: 300)
-        let comparison = createSampleWorkout(distance: 5000, pace: 330)
-
-        let projService = ComparisonRouteProjectionService()
-        let scene = projService.project(primary: primary.routePoints, comparison: comparison.routePoints)
-
-        let metrics = service.metricsAtDistance(
-            0,
-            primary: primary,
-            comparison: comparison,
-            primaryScenePoints: scene.primaryRoute,
-            comparisonScenePoints: scene.comparisonRoute
-        )
-
-        if let pp = metrics.primaryScenePoint {
-            XCTAssertEqual(pp.distanceFromStartMeters, 0, accuracy: 1)
-        }
-    }
-
-    func testMetricsAtDistanceScenePointEmptyScenePoints() {
-        let primary = createSampleWorkout(distance: 5000, pace: 300)
-        let comparison = createSampleWorkout(distance: 5000, pace: 330)
-
-        let metrics = service.metricsAtDistance(
-            2500,
-            primary: primary,
-            comparison: comparison,
-            primaryScenePoints: [],
-            comparisonScenePoints: []
-        )
-
-        XCTAssertNil(metrics.primaryScenePoint)
-        XCTAssertNil(metrics.comparisonScenePoint)
-    }
-
     // MARK: - ComparisonDistanceMetrics Formatting
 
     func testComparisonDistanceMetricsFormatting() {
@@ -648,9 +559,7 @@ final class WorkoutComparisonServiceTests: XCTestCase {
             timeDeltaSeconds: -75,
             primaryPaceSecondsPerKm: 300,
             comparisonPaceSecondsPerKm: 330,
-            paceDeltaSecondsPerKm: -60,
-            primaryScenePoint: nil,
-            comparisonScenePoint: nil
+            paceDeltaSecondsPerKm: -60
         )
 
         XCTAssertEqual(metrics.selectedDistanceFormatted, "2.50 km")
@@ -670,9 +579,7 @@ final class WorkoutComparisonServiceTests: XCTestCase {
             timeDeltaSeconds: nil,
             primaryPaceSecondsPerKm: nil,
             comparisonPaceSecondsPerKm: nil,
-            paceDeltaSecondsPerKm: nil,
-            primaryScenePoint: nil,
-            comparisonScenePoint: nil
+            paceDeltaSecondsPerKm: nil
         )
 
         XCTAssertEqual(metrics.primaryElapsedFormatted, "--:--")
