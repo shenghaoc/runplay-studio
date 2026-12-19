@@ -260,6 +260,9 @@ struct ContentView: View {
         } detail: {
             workspaceDetail
                 .fillsWorkspace()
+                .overlay {
+                    WorkspaceOpeningRunIndicator(appState: appState, comparison: appState.comparisonViewModel)
+                }
         }
         .fileImporter(
             isPresented: $appState.showImporter,

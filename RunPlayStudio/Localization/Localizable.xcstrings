@@ -14077,6 +14077,38 @@
         }
       }
     },
+    "Opening run" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在打开跑步"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在打開跑步"
+          }
+        }
+      }
+    },
+    "Opening run…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在打开跑步…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在打開跑步…"
+          }
+        }
+      }
+    },
     "Opens options for offline H.264 comparison replay export" : {
       "localizations" : {
         "zh-Hans" : {

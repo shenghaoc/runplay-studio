@@ -144,7 +144,7 @@ final class WorkoutLibraryLoadModel {
         organization: WorkoutLibraryOrganizationSnapshot
     ) async {
         analysisContexts.removeAll()
-        workoutDetails.forgetUnsaved()
+        workoutDetails.forgetAll()
         workouts = loaded
         libraryOrganization.favoriteWorkoutIDs = favoriteIDs
         libraryOrganization.tags = organization.tags
@@ -226,7 +226,7 @@ final class WorkoutLibraryLoadModel {
         // favourites/metadata cannot target IDs missing from the manifest.
         if !hasPersistedLibrary || libraryWorkoutIDs.isEmpty {
             analysisContexts.removeAll()
-            workoutDetails.forgetUnsaved()
+            workoutDetails.forgetAll()
             workouts = [summary]
             libraryWorkoutIDs = [workout.id]
         } else if let existingIndex = workoutIndex(id: workout.id) {

@@ -86,6 +86,28 @@ final class WorkoutReadFailureTests: XCTestCase {
         XCTAssertFalse(appState.isComparing)
     }
 
+    /// The first read of a comparison happens before the Compare workspace
+    /// exists: the indicator over the whole workspace names it. The sidebar
+    /// selection, which follows `AppState.openingWorkoutID`, stays.
+    func testWorkspaceIndicatorNamesTheRunReadForComparison() async throws {
+        let workouts = [makeWorkout("A"), makeWorkout("B")]
+        let appState = try await startedAppState(workouts)
+        let comparison = appState.comparisonViewModel
+        XCTAssertNil(WorkspaceOpeningRunIndicator.openingRunID(selection: appState, comparison: comparison))
+
+        comparison.openComparison(id: workouts[1].id)
+        XCTAssertFalse(appState.isComparing)
+        XCTAssertEqual(
+            WorkspaceOpeningRunIndicator.openingRunID(selection: appState, comparison: comparison),
+            workouts[1].id
+        )
+        XCTAssertNil(appState.openingWorkoutID)
+
+        try await wait { comparison.openingWorkoutID == nil }
+        XCTAssertNil(WorkspaceOpeningRunIndicator.openingRunID(selection: appState, comparison: comparison))
+        XCTAssertTrue(appState.isComparing)
+    }
+
     /// Selecting the run that is already selected is not a new selection.
     func testSelectingTheSameRunKeepsTheComparisonRead() async throws {
         let workouts = [makeWorkout("A"), makeWorkout("B")]
