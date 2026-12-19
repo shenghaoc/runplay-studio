@@ -242,24 +242,12 @@ struct BulkWorkoutTagEditorSheet: View {
 
             List {
                 ForEach(availableTags) { tag in
-                    let state = states[tag.id] ?? .noneApplied
-                    Button {
-                        cycle(tagID: tag.id)
-                    } label: {
-                        HStack {
-                            Image(systemName: icon(for: state))
-                                .foregroundStyle(state == .noneApplied ? Color.secondary : Color.accentColor)
-                                .frame(width: 18)
-                                .accessibilityHidden(true)
-                            WorkoutTagChip(name: tag.name, color: tag.color, isCompact: false)
-                            Spacer()
-                            Text(label(for: state))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
+                    // A native checkbox draws and announces the mixed state.
+                    Toggle(sources: checkboxSources(for: tag.id), isOn: \.self) {
+                        WorkoutTagChip(name: tag.name, color: tag.color, isCompact: false)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("\(tag.name), \(label(for: state))")
+                    .toggleStyle(.checkbox)
+                    .accessibilityLabel(tag.name)
                     .accessibilityHint("Activate to change assignment for all selected runs")
                 }
             }
@@ -284,15 +272,18 @@ struct BulkWorkoutTagEditorSheet: View {
         .frame(minWidth: 440, minHeight: 420)
     }
 
-    private func cycle(tagID: UUID) {
-        let current = states[tagID] ?? .noneApplied
-        // all → none; none → all; mixed → all (documented rule).
-        switch current {
-        case .allApplied:
-            states[tagID] = .noneApplied
-        case .noneApplied, .mixed:
-            states[tagID] = .allApplied
-        }
+    /// Two bindings whose agreement is the tag's state: both on for all
+    /// runs, both off for none, one of each for mixed. `Toggle(sources:)`
+    /// shows that as checked, unchecked or mixed, and writes every source,
+    /// so choosing a mixed tag applies it to all runs.
+    private func checkboxSources(for tagID: UUID) -> [Binding<Bool>] {
+        let state = states[tagID] ?? .noneApplied
+        // Binding wants a Sendable setter; a main-actor closure is one.
+        let set: @MainActor (Bool) -> Void = { states[tagID] = $0 ? .allApplied : .noneApplied }
+        return [
+            Binding(get: { state != .noneApplied }, set: set),
+            Binding(get: { state == .allApplied }, set: set),
+        ]
     }
 
     private func commit() {
@@ -312,22 +303,6 @@ struct BulkWorkoutTagEditorSheet: View {
             }
         }
         onSave(add, remove)
-    }
-
-    private func icon(for state: BulkTagState) -> String {
-        switch state {
-        case .allApplied: return "checkmark.square.fill"
-        case .noneApplied: return "square"
-        case .mixed: return "minus.square.fill"
-        }
-    }
-
-    private func label(for state: BulkTagState) -> String {
-        switch state {
-        case .allApplied: return studioLocalized("All")
-        case .noneApplied: return studioLocalized("None")
-        case .mixed: return studioLocalized("Mixed")
-        }
     }
 }
 
