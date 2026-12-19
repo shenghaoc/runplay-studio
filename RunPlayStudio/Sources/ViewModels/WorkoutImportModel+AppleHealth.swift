@@ -142,21 +142,23 @@ extension WorkoutImportModel {
         appleHealthTask = Task { [weak self] in
             guard let self else { return }
             do {
-                let report = try await importService.importSelection(
-                    selection,
-                    from: scan,
-                    archiveAt: archiveURL,
-                    existingWorkouts: existing,
-                    storeActor: storeActor,
-                    progress: { progress in
-                        await MainActor.run { self.appleHealthSession?.progress = progress }
-                    },
-                    // The Cancel button cancels this task, so the service's own
-                    // probe is the task's own state. Passing it explicitly lets
-                    // the loop stop between candidates even when an actor hop
-                    // delays the next cooperative check.
-                    isCancelled: { Task.isCancelled }
-                )
+                let report = try await Signposts.batchImport(itemCount: selection.count) {
+                    try await importService.importSelection(
+                        selection,
+                        from: scan,
+                        archiveAt: archiveURL,
+                        existingWorkouts: existing,
+                        storeActor: storeActor,
+                        progress: { progress in
+                            await MainActor.run { self.appleHealthSession?.progress = progress }
+                        },
+                        // The Cancel button cancels this task, so the service's own
+                        // probe is the task's own state. Passing it explicitly lets
+                        // the loop stop between candidates even when an actor hop
+                        // delays the next cooperative check.
+                        isCancelled: { Task.isCancelled }
+                    )
+                }
 
                 await self.finishBatchSheetImport(
                     wasCancelled: report.wasCancelled,
