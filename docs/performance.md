@@ -73,6 +73,8 @@ app no Accessibility request.
    and sign it ad hoc with the `com.apple.security.get-task-allow` entitlement,
    so its preferences stay apart from your own copy of the app and Instruments
    can attach to it.
+   Debug builds have their own bundle ID and library by default; a Release copy
+   does not.
 3. Clone the fixture library (`cp -cR`) and launch the copy once on it. Let the
    first-launch work finish, then quit. Measure on that warm library.
 4. Start the exact executable, not the bundle:

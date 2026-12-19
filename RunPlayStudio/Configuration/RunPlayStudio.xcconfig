@@ -4,9 +4,12 @@
 PRODUCT_NAME = RunPlayStudio
 PRODUCT_MODULE_NAME = RunPlayStudio
 EXECUTABLE_NAME = RunPlayStudio
-PRODUCT_BUNDLE_IDENTIFIER = com.shenghaoc.runplay-studio
+// The suffix is .debug in Debug.xcconfig and empty in Release, so a Debug app
+// has its own defaults domain and Launch Services treats it as a different app.
+PRODUCT_BUNDLE_IDENTIFIER = com.shenghaoc.runplay-studio$(RUNPLAY_BUNDLE_ID_SUFFIX)
 // Shown in Finder and the menu bar; CFBundleDisplayName in Info.plist.
 RUNPLAY_DISPLAY_NAME = RunPlay Studio
+RUNPLAY_DISPLAY_NAME[config=Debug] = RunPlay Studio (Debug)
 
 // A real Info.plist, not a generated one, so its keys are reviewable.
 GENERATE_INFOPLIST_FILE = NO

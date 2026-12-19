@@ -2,6 +2,9 @@
 // DEBUG condition (it enables the --demo-assets mode), and testability.
 #include "Shared.xcconfig"
 
+// Keeps a Debug app apart from a Release app (RunPlayStudio.xcconfig). The
+// library folder is separated in ContentView.libraryRoot(environment:).
+RUNPLAY_BUNDLE_ID_SUFFIX = .debug
 SWIFT_OPTIMIZATION_LEVEL = -Onone
 SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG $(inherited)
 GCC_OPTIMIZATION_LEVEL = 0
