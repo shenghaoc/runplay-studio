@@ -95,6 +95,17 @@ public actor WorkoutLibraryStoreActor {
     /// decoded and read the files again.
     private var workoutWriteGeneration = 0
 
+    /// Writes to each workout file. An upgrade prepared off the actor is
+    /// dropped when its file was written meanwhile.
+    private var workoutFileWrites: [UUID: Int] = [:]
+
+    /// Outdated workouts that a deferred load left for
+    /// `upgradeOutdatedWorkouts`, in manifest order.
+    private var pendingUpgradeIDs: [UUID] = []
+
+    /// Whether an `upgradeOutdatedWorkouts` pass is running.
+    private var isUpgradingOutdatedWorkouts = false
+
     /// Installs the representative-loader suspension test seam. Internal
     /// test access to the stored property above; production never calls it.
     func setRouteGroupRepresentativeLoaderSuspension(_ hook: (@Sendable () async -> Void)?) {
@@ -150,12 +161,191 @@ public actor WorkoutLibraryStoreActor {
         await loadLibrary(decodeWidth: Self.defaultDecodeWidth)
     }
 
+    /// `loadLibrary()`, optionally leaving outdated workouts as they are.
+    ///
+    /// With `deferringUpgrades`, an outdated workout's summary is the stored
+    /// one, nothing is rewritten, and `upgradeOutdatedWorkouts(progress:)`
+    /// upgrades the workouts afterwards. `loadWorkout(id:)` upgrades a
+    /// workout in memory meanwhile.
+    public func loadLibrary(deferringUpgrades: Bool) async -> WorkoutLibraryLoadResult {
+        await loadLibrary(decodeWidth: Self.defaultDecodeWidth, deferringUpgrades: deferringUpgrades)
+    }
+
     /// `loadLibrary()` with an explicit number of concurrent decodes; 1 loads
     /// serially. Internal so tests can compare the two.
-    func loadLibrary(decodeWidth: Int) async -> WorkoutLibraryLoadResult {
+    func loadLibrary(decodeWidth: Int, deferringUpgrades: Bool = false) async -> WorkoutLibraryLoadResult {
         recoverStaleState()
-        let prefetched = await prefetchWorkouts(width: decodeWidth)
-        return finishLoad(prefetched: prefetched)
+        let prefetched = await prefetchWorkouts(width: decodeWidth, upgrading: !deferringUpgrades)
+        return finishLoad(prefetched: prefetched, deferringUpgrades: deferringUpgrades)
+    }
+
+    // MARK: - Deferred upgrades
+
+    /// How many outdated workouts the last deferred load left to upgrade.
+    public var outdatedWorkoutCount: Int {
+        pendingUpgradeIDs.count
+    }
+
+    /// Upgrades this workout next, when it is still waiting.
+    public func prioritizeUpgrade(of workoutID: UUID) {
+        guard let index = pendingUpgradeIDs.firstIndex(of: workoutID), index > 0 else { return }
+        pendingUpgradeIDs.remove(at: index)
+        pendingUpgradeIDs.insert(workoutID, at: 0)
+    }
+
+    /// One round of `upgradeOutdatedWorkouts`.
+    public struct UpgradeProgress: Sendable, Equatable {
+        /// Workouts done so far, including ones deleted meanwhile.
+        public let completed: Int
+        /// `completed` plus the workouts still waiting.
+        public let total: Int
+        /// The summaries of the workouts this round upgraded.
+        public let upgraded: [WorkoutSummary]
+    }
+
+    /// Upgrades the workouts a deferred load left outdated, a few at a time.
+    ///
+    /// At most `width` workouts are decoded and upgraded at once, off the
+    /// actor. Each is saved on the actor as soon as it is done, and the next
+    /// workout in the queue starts, so a prioritized workout starts next and
+    /// other library operations run between saves. A workout whose file
+    /// another operation wrote meanwhile goes back into the queue; one
+    /// deleted meanwhile is skipped. A failed save leaves the file for the
+    /// next launch. Cancelling the calling task starts no further workouts.
+    /// Progress is reported every 32 workouts and at the end. Returns the
+    /// warnings the upgrades raised. A second call while a pass runs returns
+    /// at once.
+    public func upgradeOutdatedWorkouts(
+        progress: @Sendable (UpgradeProgress) async -> Void
+    ) async -> [String] {
+        await upgradeOutdatedWorkouts(width: Self.defaultDecodeWidth, progress: progress)
+    }
+
+    func upgradeOutdatedWorkouts(
+        width: Int,
+        reportEvery: Int = 32,
+        progress: @Sendable (UpgradeProgress) async -> Void
+    ) async -> [String] {
+        guard !isUpgradingOutdatedWorkouts else { return [] }
+        isUpgradingOutdatedWorkouts = true
+        defer { isUpgradingOutdatedWorkouts = false }
+        let store = store
+        var pass = await withTaskGroup(of: (UUID, Int, DecodedWorkout).self) { group in
+            var pass = UpgradePass(listed: listedWorkoutIDs())
+            var inFlight = 0
+            func startNext() {
+                while inFlight < max(1, width), !Task.isCancelled, let id = nextUpgradeID(listed: &pass.listed) {
+                    let written = workoutFileWrites[id, default: 0]
+                    group.addTask(name: "upgradeLibraryWorkout") {
+                        (id, written, Result { try Self.decodeUpgrading(id: id, from: store) })
+                    }
+                    inFlight += 1
+                }
+            }
+            startNext()
+            while let (id, written, result) = await group.next() {
+                inFlight -= 1
+                finishUpgrade(of: id, written: written, result: result, pass: &pass)
+                startNext()
+                if pass.unreported.count >= max(1, reportEvery) || inFlight == 0 {
+                    await progress(pass.report(waiting: pendingUpgradeIDs.count + inFlight))
+                }
+            }
+            return pass
+        }
+        if !pass.unreported.isEmpty {
+            await progress(pass.report(waiting: pendingUpgradeIDs.count))
+        }
+        return pass.warnings
+    }
+
+    /// The running state of one `upgradeOutdatedWorkouts` pass.
+    private struct UpgradePass {
+        var listed: Set<UUID>
+        var completed = 0
+        var warnings: [String] = []
+        var upgraded: [WorkoutSummary] = []
+        var unreported: [UUID] = []
+
+        mutating func report(waiting: Int) -> UpgradeProgress {
+            defer {
+                upgraded = []
+                unreported = []
+            }
+            return UpgradeProgress(completed: completed, total: completed + waiting, upgraded: upgraded)
+        }
+    }
+
+    private func listedWorkoutIDs() -> Set<UUID> {
+        Set((try? store.loadManifest().workoutIDs) ?? [])
+    }
+
+    /// The next queued workout that the library still lists. The listing is
+    /// read again for an ID it lacks, which a reload may have added.
+    private func nextUpgradeID(listed: inout Set<UUID>) -> UUID? {
+        while !pendingUpgradeIDs.isEmpty {
+            let id = pendingUpgradeIDs.removeFirst()
+            if !listed.contains(id) {
+                listed = listedWorkoutIDs()
+            }
+            if listed.contains(id) {
+                return id
+            }
+        }
+        return nil
+    }
+
+    private func finishUpgrade(
+        of id: UUID,
+        written: Int,
+        result: DecodedWorkout,
+        pass: inout UpgradePass
+    ) {
+        guard workoutFileWrites[id, default: 0] == written else {
+            pass.listed = listedWorkoutIDs()
+            if pass.listed.contains(id), !pendingUpgradeIDs.contains(id) {
+                pendingUpgradeIDs.append(id)
+            } else {
+                pass.completed += 1
+                pass.unreported.append(id)
+            }
+            return
+        }
+        pass.completed += 1
+        pass.unreported.append(id)
+        if let summary = commitUpgrade(result, of: id, warnings: &pass.warnings) {
+            pass.upgraded.append(summary)
+        }
+    }
+
+    /// Saves one upgrade of `upgradeOutdatedWorkouts` and returns the
+    /// upgraded summary, or `nil` when the workout was current or unreadable.
+    private func commitUpgrade(
+        _ result: DecodedWorkout,
+        of id: UUID,
+        warnings: inout [String]
+    ) -> WorkoutSummary? {
+        let decoded: DecodedSnapshot
+        do {
+            decoded = try result.get()
+        } catch {
+            warnings.append(error.localizedDescription)
+            return nil
+        }
+        guard case .upgraded(let summary, let save, let upgradeWarnings) = decoded else { return nil }
+        warnings.append(contentsOf: upgradeWarnings)
+        if let save {
+            var prefetched: [UUID: DecodedWorkout] = [:]
+            finishUpgradeSave(
+                of: summary.id,
+                shortID: String(id.uuidString.prefix(8)),
+                prefetched: &prefetched,
+                warnings: &warnings
+            ) {
+                try commitPreparedSave(save.get())
+            }
+        }
+        return summary
     }
 
     /// Decode the manifest's workouts concurrently, or return nothing when
@@ -163,13 +353,13 @@ public actor WorkoutLibraryStoreActor {
     /// task also upgrades an outdated workout, the costly part of a load
     /// after a version bump, so upgrades run in parallel; `loadWorkouts`
     /// still saves them one by one on the actor.
-    private func prefetchWorkouts(width: Int) async -> [UUID: DecodedWorkout] {
+    private func prefetchWorkouts(width: Int, upgrading: Bool) async -> [UUID: DecodedWorkout] {
         // A manifest that cannot be read is reported by `finishLoad`.
         guard width > 1, let ids = try? store.loadManifest().workoutIDs, ids.count > 1 else { return [:] }
         let generation = workoutWriteGeneration
         let store = store
         let decoded = await Self.decodeConcurrently(ids, width: width, taskName: "decodeLibraryWorkout") {
-            try Self.decodeUpgrading(id: $0, from: store)
+            upgrading ? try Self.decodeUpgrading(id: $0, from: store) : try Self.decode(id: $0, from: store)
         }
         return generation == workoutWriteGeneration ? decoded : [:]
     }
@@ -245,14 +435,24 @@ public actor WorkoutLibraryStoreActor {
 
     /// The part of `loadLibrary` that reads and repairs the manifest, without
     /// suspending.
-    private func finishLoad(prefetched: [UUID: DecodedWorkout]) -> WorkoutLibraryLoadResult {
+    private func finishLoad(
+        prefetched: [UUID: DecodedWorkout],
+        deferringUpgrades: Bool
+    ) -> WorkoutLibraryLoadResult {
+        pendingUpgradeIDs = []
         do {
             let manifest = try store.loadManifest()
             guard !manifest.workoutIDs.isEmpty else {
                 return loadEmptyLibrary(manifest)
             }
 
-            let read = loadWorkouts(ids: manifest.workoutIDs, prefetched: prefetched)
+            let read = loadWorkouts(
+                ids: manifest.workoutIDs,
+                prefetched: prefetched,
+                deferringUpgrades: deferringUpgrades
+            )
+            var seenOutdated = Set<UUID>()
+            pendingUpgradeIDs = read.outdatedIDs.filter { seenOutdated.insert($0).inserted }
             let loaded = read.loaded
             let unloadableIDs = read.unloadableIDs
             var warnings = read.warnings
@@ -345,18 +545,27 @@ public actor WorkoutLibraryStoreActor {
         )
     }
 
-    /// The summaries of the workouts in the store, upgrading and re-saving an
-    /// outdated workout. A workout that cannot be read is kept in the manifest: its ID is
-    /// listed as unloadable, with its error as a warning.
-    private func loadWorkouts(
-        ids: [UUID],
-        prefetched: [UUID: DecodedWorkout]
-    ) -> (loaded: [WorkoutSummary], loadedIDs: [UUID], unloadableIDs: [UUID], warnings: [String]) {
-        var prefetched = prefetched
+    /// What `loadWorkouts` read.
+    private struct LoadedWorkouts {
         var loaded: [WorkoutSummary] = []
         var loadedIDs: [UUID] = []
         var unloadableIDs: [UUID] = []
+        /// Outdated workouts a deferred load left as they are.
+        var outdatedIDs: [UUID] = []
         var warnings: [String] = []
+    }
+
+    /// The summaries of the workouts in the store, upgrading and re-saving an
+    /// outdated workout unless `deferringUpgrades`. A workout that cannot be
+    /// read is kept in the manifest: its ID is listed as unloadable, with its
+    /// error as a warning.
+    private func loadWorkouts(
+        ids: [UUID],
+        prefetched: [UUID: DecodedWorkout],
+        deferringUpgrades: Bool
+    ) -> LoadedWorkouts {
+        var prefetched = prefetched
+        var read = LoadedWorkouts()
 
         // Files this load rewrote. A save prepared against one of them is
         // stale, so that workout is decoded and upgraded again.
@@ -371,34 +580,37 @@ public actor WorkoutLibraryStoreActor {
                 if case .upgraded(_, .success(let save)?, _) = decoded, rewrittenIDs.contains(save.workoutID) {
                     decoded = try Self.decode(id: id, from: store)
                 }
-                loadedIDs.append(id)
+                read.loadedIDs.append(id)
 
                 switch decoded {
                 case .current(let summary):
-                    loaded.append(summary)
+                    read.loaded.append(summary)
+                case .outdated(let workout) where deferringUpgrades:
+                    read.loaded.append(WorkoutSummary(workout))
+                    read.outdatedIDs.append(id)
                 case .outdated(var workout):
-                    let upgraded = WorkoutLibraryLoadRepair.upgradeIfNeeded(&workout, shortID: shortID, warnings: &warnings)
-                    loaded.append(WorkoutSummary(workout))
+                    let upgraded = WorkoutLibraryLoadRepair.upgradeIfNeeded(&workout, shortID: shortID, warnings: &read.warnings)
+                    read.loaded.append(WorkoutSummary(workout))
                     guard upgraded else { continue }
-                    finishUpgradeSave(of: workout.id, shortID: shortID, prefetched: &prefetched, warnings: &warnings) {
+                    finishUpgradeSave(of: workout.id, shortID: shortID, prefetched: &prefetched, warnings: &read.warnings) {
                         try saveWorkoutFile(workout)
                     }
                     rewrittenIDs.insert(workout.id)
                 case .upgraded(let summary, let save, let upgradeWarnings):
-                    warnings.append(contentsOf: upgradeWarnings)
-                    loaded.append(summary)
+                    read.warnings.append(contentsOf: upgradeWarnings)
+                    read.loaded.append(summary)
                     guard let save else { continue }
-                    finishUpgradeSave(of: summary.id, shortID: shortID, prefetched: &prefetched, warnings: &warnings) {
+                    finishUpgradeSave(of: summary.id, shortID: shortID, prefetched: &prefetched, warnings: &read.warnings) {
                         try commitPreparedSave(save.get())
                     }
                     rewrittenIDs.insert(summary.id)
                 }
             } catch {
-                unloadableIDs.append(id)
-                warnings.append(error.localizedDescription)
+                read.unloadableIDs.append(id)
+                read.warnings.append(error.localizedDescription)
             }
         }
-        return (loaded, loadedIDs, unloadableIDs, warnings)
+        return read
     }
 
     // MARK: - Full Workouts
@@ -445,13 +657,30 @@ public actor WorkoutLibraryStoreActor {
     // MARK: - Workout Files
 
     private func saveWorkoutFile(_ workout: RunWorkout) throws {
-        workoutWriteGeneration += 1
+        noteWrite(to: workout.id)
         try store.saveWorkout(workout)
     }
 
     private func commitPreparedSave(_ save: PreparedWorkoutSave) throws {
-        workoutWriteGeneration += 1
+        noteWrite(to: save.workoutID)
         try store.commitPreparedWorkoutSave(save)
+    }
+
+    private func noteWrite(to workoutID: UUID) {
+        workoutWriteGeneration += 1
+        workoutFileWrites[workoutID, default: 0] += 1
+    }
+
+    private func noteWrites(to workoutIDs: [UUID]) {
+        for id in workoutIDs {
+            noteWrite(to: id)
+        }
+    }
+
+    /// The workout in its file, upgraded in memory when outdated, so an edit
+    /// never saves a workout in an older format over a pending upgrade.
+    private func loadUpgradedWorkout(id: UUID) throws -> RunWorkout {
+        try Self.readUpgraded(id: id, from: store)
     }
 
     /// Writes an upgraded workout during a load. The save replaces the file
@@ -478,7 +707,7 @@ public actor WorkoutLibraryStoreActor {
     }
 
     private func deleteWorkoutFile(id: UUID) throws {
-        workoutWriteGeneration += 1
+        noteWrite(to: id)
         try store.deleteWorkout(id: id)
     }
 
@@ -728,7 +957,7 @@ public actor WorkoutLibraryStoreActor {
             guard let staging else {
                 throw WorkoutLibraryError.writeFailed(coreLocalized("Batch promote is not supported by this store"))
             }
-            workoutWriteGeneration += 1
+            noteWrites(to: stagedIDs)
             try staging.promoteStagedWorkouts(ids: stagedIDs, batchID: batch.id)
         } catch {
             try? staging?.removeStaging(batchID: batch.id)
@@ -969,7 +1198,7 @@ public actor WorkoutLibraryStoreActor {
         guard manifest.workoutIDs.contains(workoutID) else {
             throw WorkoutLibraryStoreError.workoutNotInLibrary(workoutID)
         }
-        return try store.loadWorkout(id: workoutID)
+        return try loadUpgradedWorkout(id: workoutID)
     }
 
     // MARK: - Library passes
@@ -1011,7 +1240,7 @@ public actor WorkoutLibraryStoreActor {
             await Task.yield()
             if Task.isCancelled { break }
 
-            guard var workout = try? store.loadWorkout(id: workoutID) else {
+            guard var workout = try? loadUpgradedWorkout(id: workoutID) else {
                 totals.failed += 1
                 continue
             }
@@ -1120,7 +1349,7 @@ public actor WorkoutLibraryStoreActor {
             progress: progress,
             isCancelled: { Task.isCancelled },
             representativeLoader: { [store, representativeLoaderSuspension] workoutID in
-                let workout = try store.loadWorkout(id: workoutID)
+                let workout = try Self.readUpgraded(id: workoutID, from: store)
                 await representativeLoaderSuspension?()
                 return workout
             }
@@ -1207,7 +1436,7 @@ public actor WorkoutLibraryStoreActor {
                !existing.needsReassignment(atVersion: policy.algorithmVersion) {
                 continue
             }
-            guard let workout = try? store.loadWorkout(id: workoutID) else {
+            guard let workout = try? Self.readUpgraded(id: workoutID, from: store) else {
                 failed += 1
                 continue
             }
@@ -1227,13 +1456,27 @@ public actor WorkoutLibraryStoreActor {
     /// This is the one-off migration for existing libraries (schema v4 adds
     /// no records on decode); new imports instead go through
     /// `assignRouteGroups(for:)` right after their commit. Idempotent by the
-    /// same record-version rule.
+    /// same record-version rule. While a deferred load's upgrades are
+    /// pending or running it changes nothing; every route-group pass also
+    /// reads workouts upgraded in memory.
     public func backfillRouteGroupAssignments(
         policy: RouteGroupingPolicy = .default,
         progress: (@Sendable (RouteGroupingPassProgress) -> Void)? = nil
     ) async throws -> RouteGroupAssignmentPassResult {
         try Task.checkCancellation()
         var manifest = try loadOrCreateManifest()
+        // Outdated workouts still carry the previous distances. Grouping
+        // them now would stamp records of the current algorithm version
+        // that are never recomputed, so the backfill waits for the upgrade.
+        guard pendingUpgradeIDs.isEmpty, !isUpgradingOutdatedWorkouts else {
+            return RouteGroupAssignmentPassResult(
+                groups: manifest.routeGroups,
+                assignments: manifest.routeGroupAssignments,
+                joinedCount: 0,
+                createdCount: 0,
+                failedCount: 0
+            )
+        }
         let pendingIDs = manifest.workoutIDs.filter { workoutID in
             manifest.routeGroupAssignment(forWorkoutID: workoutID)?
                 .needsReassignment(atVersion: policy.algorithmVersion) ?? true
@@ -1292,7 +1535,7 @@ public actor WorkoutLibraryStoreActor {
         var failed = 0
         for workoutID in manifest.workoutIDs {
             if Task.isCancelled { throw CancellationError() }
-            if let workout = try? store.loadWorkout(id: workoutID) {
+            if let workout = try? Self.readUpgraded(id: workoutID, from: store) {
                 workouts.append(workout)
             } else {
                 failed += 1
@@ -1372,7 +1615,7 @@ public actor WorkoutLibraryStoreActor {
                 coreLocalized("Only a member of the route can be its representative.")
             )
         }
-        guard let workout = try? store.loadWorkout(id: workoutID) else {
+        guard let workout = try? Self.readUpgraded(id: workoutID, from: store) else {
             throw WorkoutLibraryStoreError.workoutNotInLibrary(workoutID)
         }
 
@@ -1394,7 +1637,7 @@ public actor WorkoutLibraryStoreActor {
     ) -> WorkoutRouteGroupSummary? {
         var best: WorkoutRouteGroupSummary?
         for workoutID in workoutIDs {
-            guard let workout = try? store.loadWorkout(id: workoutID) else { continue }
+            guard let workout = try? Self.readUpgraded(id: workoutID, from: store) else { continue }
             let summary = WorkoutRouteGroupSummary(
                 workoutID: workoutID,
                 startDate: WorkoutLibraryEntry.canonicalStartDate(for: workout),
@@ -1478,7 +1721,7 @@ public actor WorkoutLibraryStoreActor {
             throw WorkoutLibraryStoreError.invalidMetadata(error.localizedDescription)
         }
 
-        var workout = try store.loadWorkout(id: workoutID)
+        var workout = try loadUpgradedWorkout(id: workoutID)
         if workout.metadata.name == normalized.name, workout.metadata.notes == normalized.notes {
             return workout
         }

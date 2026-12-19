@@ -40,6 +40,9 @@ class AppState: ObservableObject {
 
     @Published var operationState: LibraryOperationState = .idle
 
+    /// The background upgrade of outdated runs, while it runs.
+    @Published var libraryUpgradeProgress: LibraryUpgradeProgress?
+
     /// Requests the All Runs view to present the collection manager. This is
     /// shared workspace state so a sidebar action survives the destination
     /// transition instead of relying on a notification that a new view may
@@ -441,10 +444,11 @@ class AppState: ObservableObject {
         }
 
         let signpost = Signposts.library.beginInterval("loadLibrary")
-        let result = await storeActor.loadLibrary()
+        let result = await storeActor.loadLibrary(deferringUpgrades: true)
         Signposts.library.endInterval("loadLibrary", signpost)
         await libraryLoader.applyLibraryLoadResult(result)
         announcementPolicy.handle(.libraryLoaded(count: workouts.count))
+        await libraryLoader.startLibraryUpgradeIfNeeded()
     }
 
     // MARK: - Selection
@@ -473,6 +477,7 @@ class AppState: ObservableObject {
         }
         openingTask?.cancel()
         openingWorkoutID = id
+        libraryLoader.prioritizeUpgrade(of: id)
         let signpost = Signposts.library.beginInterval(
             "openWorkout", id: Signposts.library.makeSignpostID(), "read"  // l10n-exempt: signpost message
         )

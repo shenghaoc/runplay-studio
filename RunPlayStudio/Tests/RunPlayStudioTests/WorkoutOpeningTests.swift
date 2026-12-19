@@ -102,6 +102,70 @@ final class WorkoutOpeningTests: XCTestCase {
         XCTAssertEqual(assignments.map(\.algorithmVersion), [2, 2])
     }
 
+    /// After an update the library opens at once on the stored summaries,
+    /// with the window usable, and the outdated runs are upgraded behind it.
+    func testOutdatedRunsAreUpgradedInTheBackgroundAfterStart() async throws {
+        var workouts = [makeWorkout("A"), makeWorkout("B"), makeWorkout("C")]
+        for index in workouts.indices {
+            workouts[index].normalizationVersion = RunWorkout.legacyNormalizationVersion
+        }
+        let appState = try await startedAppState(workouts)
+
+        XCTAssertEqual(appState.operationState, .idle, "the window is usable during the upgrade")
+        XCTAssertEqual(appState.libraryUpgradeProgress, LibraryUpgradeProgress(completed: 0, total: 3))
+        XCTAssertEqual(appState.workouts, workouts.summaries, "the stored summaries show first")
+        XCTAssertEqual(appState.selectedWorkout?.normalizationVersion, RunWorkout.currentNormalizationVersion,
+                       "an opened run is upgraded in memory")
+
+        await appState.libraryLoader.waitForLibraryUpgrade()
+
+        XCTAssertNil(appState.libraryUpgradeProgress)
+        let saved = try workouts.map { try store.loadWorkout(id: $0.id) }
+        XCTAssertEqual(saved.map(\.normalizationVersion), Array(repeating: RunWorkout.currentNormalizationVersion, count: 3))
+        XCTAssertEqual(appState.workouts, saved.summaries, "each row shows its upgraded summary")
+        XCTAssertNil(appState.errorMessage)
+    }
+
+    /// Routes opened during the upgrade keeps the existing groups and waits:
+    /// grouping a run before its upgrade would stamp a current record from
+    /// its previous distances. Once the upgrade ends the backfill reassigns
+    /// the records of the older algorithm version.
+    func testRoutesWaitForTheUpgradeBeforeRegrouping() async throws {
+        var workouts = [makeWorkout("A"), makeWorkout("B")]
+        for index in workouts.indices {
+            workouts[index].normalizationVersion = RunWorkout.legacyNormalizationVersion
+            try store.saveWorkout(workouts[index])
+        }
+        var manifest = WorkoutLibraryManifest(workoutIDs: workouts.map(\.id), selectedWorkoutID: workouts[0].id)
+        let group = WorkoutRouteGroup(representativeSummary: WorkoutRouteGroupSummary(
+            workoutID: workouts[0].id,
+            startDate: workouts[0].metadata.startDate,
+            facts: RouteGroupingRouteFacts(workout: workouts[0])
+        ))
+        manifest.routeGroups = [group]
+        manifest.routeGroupAssignments = workouts.map {
+            WorkoutRouteGroupAssignment(workoutID: $0.id, groupID: group.id, algorithmVersion: 1)
+        }
+        try store.saveManifest(manifest)
+        let appState = AppState(
+            storeActor: WorkoutLibraryStoreActor(store: store),
+            accessibilityAnnouncer: RecordingAccessibilityAnnouncer()
+        )
+        await appState.start()
+        let routes = appState.routeGroupsViewModel
+
+        appState.navigation.showRouteGroups()
+        XCTAssertTrue(routes.isWaitingForLibraryUpgrade)
+        XCTAssertEqual(routes.pendingAssignmentCount, 2, "older-version records are pending")
+        XCTAssertFalse(routes.isRouteGroupPassRunning, "no regroup while runs are outdated")
+
+        await appState.libraryLoader.waitForLibraryUpgrade()
+        XCTAssertFalse(routes.isWaitingForLibraryUpgrade)
+        try await wait { !routes.isRouteGroupPassRunning && routes.pendingAssignmentCount == 0 }
+        let assignments = try store.loadManifest().routeGroupAssignments
+        XCTAssertEqual(assignments.map(\.algorithmVersion), [2, 2])
+    }
+
     func testPreviousSelectionStaysUntilTheNextIsLoaded() async throws {
         let workouts = [makeWorkout("A"), makeWorkout("B")]
         let appState = try await startedAppState(workouts)

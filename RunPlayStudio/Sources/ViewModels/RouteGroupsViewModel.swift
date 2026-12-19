@@ -78,6 +78,10 @@ final class RouteGroupsViewModel: ObservableObject {
     /// The workout whose route is in `representativeRoute` or on its way.
     private var representativeRouteID: UUID?
     @Published private(set) var pendingAssignmentCount = 0
+    /// True while outdated runs are upgraded in the background. The
+    /// backfill waits, so no group is built from a run's previous
+    /// distances, and Routes shows the existing groups with a note.
+    @Published var isWaitingForLibraryUpgrade = false
     /// Reversal flags per member workout, computed off the main actor with
     /// the coarse direction probe. Closed loops need the sequence probe —
     /// their start and finish coincide, so endpoint proximity cannot
@@ -529,7 +533,8 @@ extension RouteGroupsViewModel {
     /// missing (schema v4 libraries) or produced by an older algorithm
     /// version. Auto-starts the first time Routes opens with pending work.
     func startRouteGroupBackfillIfNeeded() {
-        guard routeGroupBackfillTask == nil,
+        guard !isWaitingForLibraryUpgrade,
+              routeGroupBackfillTask == nil,
               routeGroupAssignmentTask == nil,
               let store,
               host?.hasPersistedLibrary == true,

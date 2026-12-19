@@ -208,7 +208,7 @@ approved the ellipsoid switch and chose to drop Linux completely ("Drop Linux
 now"), which retired the engine's Swift-and-C-math import allowlist. Core Location's
 ellipsoidal distance differs from the 6,371 km sphere by about −5.6 to
 +3.6 m/km on 10 km test tracks. The bump of `currentNormalizationVersion` to 2
-re-normalizes every stored route on first launch, and route-grouping
+re-normalizes every stored route in the background after the first launch, and route-grouping
 `algorithmVersion` 2 reassigns every group.
 
 **Evidence.** [`GeoDistance.swift`](../RunPlayCore/Sources/Engine/GeoDistance.swift),

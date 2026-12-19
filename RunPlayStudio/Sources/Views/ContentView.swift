@@ -347,14 +347,20 @@ struct ContentView: View {
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            // Non-modal watch-folder review banner: never blocks the window;
-            // sits above content only while a FIT review is queued.
-            if let coordinator = appState.imports.watchFolderCoordinator {
-                WatchFolderReviewBanner(coordinator: coordinator) {
-                    coordinator.presentPendingReview()
+            VStack(spacing: 6) {
+                if let progress = appState.libraryUpgradeProgress {
+                    LibraryUpgradeStrip(progress: progress)
                 }
-                .animation(.default, value: coordinator.pendingReviewBanner)
+                // Non-modal watch-folder review banner: never blocks the
+                // window; sits above content only while a FIT review is queued.
+                if let coordinator = appState.imports.watchFolderCoordinator {
+                    WatchFolderReviewBanner(coordinator: coordinator) {
+                        coordinator.presentPendingReview()
+                    }
+                    .animation(.default, value: coordinator.pendingReviewBanner)
+                }
             }
+            .animation(.default, value: appState.libraryUpgradeProgress == nil)
         }
         .focusedSceneValue(\.appWorkspaceActions, AppWorkspaceActions(
             showPersonalHeatmap: { appState.navigation.showPersonalHeatmap() },

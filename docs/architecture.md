@@ -1446,12 +1446,29 @@ persisted, not inserted alongside the persisted library, and cannot be
 favourited. An empty persisted library keeps its tags and collections.
 
 `RunWorkout.normalizationVersion` versions route-point normalization separately
-from `analysisVersion`. Missing fields decode as legacy version `0`. During
-actor-isolated loading, migration first decodes the compatible source model,
-then upgrades normalization when required, builds the shared context,
-recomputes analysis, and atomically replaces the snapshot. An analysis-only
-upgrade may preserve already-current normalized route points. Current snapshots
-are not rewritten on every launch.
+from `analysisVersion`. Missing fields decode as legacy version `0`. Migration
+first decodes the compatible source model, then upgrades normalization when
+required, builds the shared context, recomputes analysis, and atomically
+replaces the snapshot. An analysis-only upgrade may preserve already-current
+normalized route points. Current snapshots are not rewritten on every launch.
+
+The app loads the library with `loadLibrary(deferringUpgrades: true)`. The
+load writes nothing: an outdated workout keeps its stored summary, and the
+window is usable as soon as the summaries are in memory.
+`upgradeOutdatedWorkouts(progress:)` then upgrades the outdated workouts. A
+task group keeps up to eight decodes and upgrades in flight off the actor and
+saves each on the actor as soon as it is done, so other library operations run
+between saves. A workout whose file another operation wrote meanwhile goes back
+into the queue, and one deleted meanwhile is skipped. An opened workout is
+upgraded in memory and starts next, and every actor operation that edits a
+workout, or reads one for route grouping, upgrades it first.
+`LibraryUpgradeStrip` shows the count, and each list row takes its upgraded
+summary when its save is done. The route-group backfill waits until no
+outdated workout remains: grouping a workout on its previous distances would
+stamp a current-version record that is never recomputed. Routes meanwhile shows
+the existing groups with a note that they refresh after the upgrade.
+`loadLibrary()` without deferral upgrades and saves during the load, as the
+tests and tools use it.
 
 Normalization preserves workout identity, metadata, source, retained
 route-point IDs, library order, and selection. Deliberately rejected points are

@@ -85,6 +85,12 @@ struct RoutesView: View {
 
             Spacer()
 
+            if viewModel.isWaitingForLibraryUpgrade, viewModel.pendingAssignmentCount > 0 {
+                Label("Routes refresh after your runs are updated.", systemImage: "clock")
+                    .font(AppDesign.Typography.compactLabel)
+                    .foregroundStyle(.secondary)
+            }
+
             if viewModel.isAssigning {
                 HStack(spacing: AppDesign.Spacing.small) {
                     ProgressView()

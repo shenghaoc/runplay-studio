@@ -10,6 +10,7 @@ protocol WorkoutLibraryLoadHost: AnyObject {
     var detectedSegments: [SegmentHighlight] { get set }
     var workspaceMode: AppWorkspaceMode { get }
     var errorMessage: String? { get }
+    var libraryUpgradeProgress: LibraryUpgradeProgress? { get set }
     func workoutIndex(id: UUID) -> Int?
     func selectWorkout(_ workout: RunWorkout?, persistSelection: Bool)
     /// Load a workout and select it; returns when that is done.
@@ -38,6 +39,11 @@ final class WorkoutLibraryLoadModel {
     private let personalRecords: PersonalRecordsViewModel
     private let workoutLibrary: WorkoutLibraryViewModel
     private let navigation: WorkspaceNavigationModel
+
+    /// The background upgrade of the runs a deferred load left outdated.
+    private var upgradeTask: Task<Void, Never>?
+    /// When the library index was last rebuilt for upgraded summaries.
+    private var lastUpgradeIndexSync: ContinuousClock.Instant?
 
     init(
         storeActor: WorkoutLibraryStoreActor?,
@@ -254,7 +260,7 @@ final class WorkoutLibraryLoadModel {
     func reloadLibraryAfterBatchCommit(onLoadFailure: (String) -> Void) async {
         guard let storeActor else { return }
         let signpost = Signposts.library.beginInterval("loadLibrary")
-        let result = await storeActor.loadLibrary()
+        let result = await storeActor.loadLibrary(deferringUpgrades: true)
         Signposts.library.endInterval("loadLibrary", signpost)
         switch result {
         case .workouts(let loaded, let selectedID, let favoriteIDs, let organization, let warning):
@@ -274,6 +280,7 @@ final class WorkoutLibraryLoadModel {
             // the newly committed runs are matched.
             routeGroupsViewModel.startRouteGroupAssignment(for: Array(libraryWorkoutIDs))
             requestSessionSave()
+            await startLibraryUpgradeIfNeeded()
             if !organization.unloadableWorkoutIDs.isEmpty,
                let message = workoutStorageWarning(warning, organization: organization) {
                 onLoadFailure(message)
@@ -287,6 +294,89 @@ final class WorkoutLibraryLoadModel {
             if let warning = workoutStorageWarning(message, organization: organization) {
                 onLoadFailure(warning)
             }
+        }
+    }
+}
+
+// MARK: - Background upgrade
+
+extension WorkoutLibraryLoadModel {
+    /// Upgrades the runs a deferred load left outdated, in the background.
+    ///
+    /// The window stays usable. The list shows each run's stored summary
+    /// until its upgrade is saved, and an opened run is upgraded in memory
+    /// and moved to the front of the queue.
+    func startLibraryUpgradeIfNeeded() async {
+        guard upgradeTask == nil, let storeActor else { return }
+        let count = await storeActor.outdatedWorkoutCount
+        guard count > 0, upgradeTask == nil else { return }
+        host?.libraryUpgradeProgress = LibraryUpgradeProgress(completed: 0, total: count)
+        routeGroupsViewModel.isWaitingForLibraryUpgrade = true
+        upgradeTask = Task(name: "upgradeLibrary") { [weak self] in
+            let warnings = await storeActor.upgradeOutdatedWorkouts { [weak self] progress in
+                await self?.applyUpgradeProgress(progress)
+            }
+            await self?.finishLibraryUpgrade(warnings: warnings)
+        }
+    }
+
+    /// Moves an opened run to the front of the upgrade queue.
+    func prioritizeUpgrade(of workoutID: UUID) {
+        guard upgradeTask != nil, let storeActor else { return }
+        Task(name: "prioritizeUpgrade") {
+            await storeActor.prioritizeUpgrade(of: workoutID)
+        }
+    }
+
+    /// Waits until the background upgrade ends. For tests.
+    func waitForLibraryUpgrade() async {
+        while let task = upgradeTask {
+            await task.value
+        }
+    }
+
+    /// Applies one round's summaries at once, so a later edit of the same
+    /// run is never overwritten by an older summary. The library index is
+    /// rebuilt at most twice a second.
+    private func applyUpgradeProgress(_ progress: WorkoutLibraryStoreActor.UpgradeProgress) {
+        host?.libraryUpgradeProgress = LibraryUpgradeProgress(completed: progress.completed, total: progress.total)
+        for summary in progress.upgraded where libraryWorkoutIDs.contains(summary.id) {
+            if let index = workoutIndex(id: summary.id) {
+                workouts[index] = summary
+            }
+        }
+        let now = ContinuousClock.now
+        if !progress.upgraded.isEmpty,
+           lastUpgradeIndexSync.map({ now - $0 >= .milliseconds(500) }) ?? true {
+            lastUpgradeIndexSync = now
+            refreshAfterUpgrade()
+        }
+    }
+
+    private func finishLibraryUpgrade(warnings: [String]) async {
+        upgradeTask = nil
+        lastUpgradeIndexSync = nil
+        host?.libraryUpgradeProgress = nil
+        routeGroupsViewModel.isWaitingForLibraryUpgrade = false
+        refreshAfterUpgrade()
+        if !warnings.isEmpty {
+            host?.presentError(studioLocalized("Some runs could not be updated:\n\(warnings.joined(separator: "\n"))"))
+        }
+        // A reload during the last round may have queued more runs.
+        await startLibraryUpgradeIfNeeded()
+    }
+
+    private func refreshAfterUpgrade() {
+        syncLibraryIndex()
+        bumpPersonalRecordsLibraryRevision()
+        if host?.workspaceMode == .trends {
+            navigation.refreshTrends()
+        }
+        if host?.workspaceMode == .personalRecords {
+            personalRecords.refreshPersonalRecords()
+        }
+        if host?.workspaceMode == .routeGroups, !routeGroupsViewModel.isWaitingForLibraryUpgrade {
+            routeGroupsViewModel.startRouteGroupBackfillIfNeeded()
         }
     }
 }

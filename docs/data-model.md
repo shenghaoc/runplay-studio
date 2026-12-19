@@ -106,9 +106,9 @@ Library migration upgrades normalization first and analysis second. It
 preserves workout identity, metadata, source, retained route-point IDs, library
 order, and selection. A normalization upgrade may deliberately remove a
 confirmed outlier or introduce a compact segment boundary. The upgraded
-snapshot is atomically rewritten. A failed rewrite leaves the prior disk file
-intact. The decoded or upgraded workout stays visible in memory for a later
-retry.
+snapshot is atomically rewritten, in the background after the app has
+loaded the library. A failed rewrite leaves the prior disk file intact. The
+decoded or upgraded workout stays visible in memory for a later retry.
 
 ### RoutePoint
 

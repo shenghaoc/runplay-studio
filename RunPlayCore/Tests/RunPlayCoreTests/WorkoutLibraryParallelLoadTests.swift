@@ -153,6 +153,130 @@ final class WorkoutLibraryParallelLoadTests: XCTestCase {
         }
     }
 
+    // MARK: - Deferred upgrades
+
+    private func outdatedIDs(_ source: (url: URL, ids: [UUID])) -> [UUID] {
+        [1, 2, 5, 6, 9, 10].map { source.ids[$0] }
+    }
+
+    private static func upgradeAll(
+        _ actor: WorkoutLibraryStoreActor,
+        width: Int = 4,
+        reportEvery: Int = 32
+    ) async -> (rounds: [WorkoutLibraryStoreActor.UpgradeProgress], warnings: [String]) {
+        let rounds = UpgradeRounds()
+        let warnings = await actor.upgradeOutdatedWorkouts(width: width, reportEvery: reportEvery) { await rounds.append($0) }
+        return (await rounds.all, warnings)
+    }
+
+    /// A deferred load writes nothing and lists the outdated workouts; the
+    /// pass then upgrades each of them once.
+    func testDeferredLoadLeavesUpgradesToThePass() async throws {
+        let source = try makeSourceLibrary()
+        let original = try contents(of: source.url)
+        let outdated = outdatedIDs(source)
+        let store = CountingCommitStore(rootURL: source.url)
+        let actor = WorkoutLibraryStoreActor(persistenceOnlyStore: store)
+
+        let result = await actor.loadLibrary(decodeWidth: 4, deferringUpgrades: true)
+        guard case .workouts(let workouts, _, _, _, _) = result else {
+            return XCTFail("Expected .workouts, got \(result)")
+        }
+        XCTAssertEqual(workouts.count, 10)
+        XCTAssertEqual(try contents(of: source.url), original, "a deferred load writes nothing")
+        XCTAssertEqual(store.commits, [:])
+        let outdatedCount = await actor.outdatedWorkoutCount
+        XCTAssertEqual(outdatedCount, outdated.count)
+
+        let pass = await Self.upgradeAll(actor)
+
+        XCTAssertEqual(store.commits, Dictionary(uniqueKeysWithValues: outdated.map { ($0, 1) }))
+        XCTAssertEqual(Set(pass.rounds.flatMap(\.upgraded).map(\.id)), Set(outdated))
+        XCTAssertEqual(pass.rounds.flatMap(\.upgraded).count, outdated.count)
+        XCTAssertEqual(pass.rounds.last?.completed, outdated.count)
+        XCTAssertEqual(pass.rounds.last?.total, outdated.count)
+        XCTAssertEqual(pass.warnings, [])
+        for id in outdated {
+            let workout = try FileWorkoutLibraryStore(rootURL: source.url).loadWorkout(id: id)
+            XCTAssertFalse(WorkoutLibraryLoadRepair.needsUpgrade(workout))
+        }
+        let remaining = await actor.outdatedWorkoutCount
+        XCTAssertEqual(remaining, 0)
+        let again = await Self.upgradeAll(actor)
+        XCTAssertEqual(again.rounds, [], "nothing is left to upgrade")
+    }
+
+    /// An edit saved while a round decodes is kept: the pass drops its
+    /// prepared rewrite and reads the file again.
+    func testEditDuringAnUpgradeRoundIsKept() async throws {
+        try XCTSkipIf(ProcessInfo.processInfo.activeProcessorCount < 2, "needs two worker threads")
+        let source = try makeSourceLibrary()
+        let edited = outdatedIDs(source)[0]
+        let store = HeldReadStore(rootURL: source.url, holding: edited, armed: false)
+        let actor = WorkoutLibraryStoreActor(persistenceOnlyStore: store)
+        _ = await actor.loadLibrary(decodeWidth: 4, deferringUpgrades: true)
+
+        store.arm()
+        async let pass = Self.upgradeAll(actor)
+        await store.waitUntilHeld()
+        _ = try await actor.updateWorkoutMetadata(workoutID: edited, name: "Edited meanwhile", notes: nil)
+        store.releaseHeldRead()
+        let rounds = await pass.rounds
+
+        let saved = try FileWorkoutLibraryStore(rootURL: source.url).loadWorkout(id: edited)
+        XCTAssertEqual(saved.metadata.name, "Edited meanwhile")
+        XCTAssertFalse(WorkoutLibraryLoadRepair.needsUpgrade(saved), "the edit saved the upgraded workout")
+        XCTAssertEqual(rounds.last?.completed, outdatedIDs(source).count)
+    }
+
+    /// Grouping an outdated workout would stamp a current-version record
+    /// from its previous distances, which is never recomputed. The route
+    /// backfill waits until no outdated workouts remain.
+    func testRouteBackfillWaitsForTheUpgrade() async throws {
+        let source = try makeSourceLibrary()
+        let store = FileWorkoutLibraryStore(rootURL: source.url)
+        let actor = WorkoutLibraryStoreActor(store: store)
+        _ = await actor.loadLibrary(decodeWidth: 4, deferringUpgrades: true)
+
+        let early = try await actor.backfillRouteGroupAssignments()
+        XCTAssertEqual(early.joinedCount + early.createdCount, 0, "no workout is grouped while upgrades are pending")
+        XCTAssertEqual(try store.loadManifest().routeGroupAssignments, [])
+
+        _ = await Self.upgradeAll(actor)
+        let late = try await actor.backfillRouteGroupAssignments()
+
+        XCTAssertEqual(late.joinedCount + late.createdCount, 10)
+        let assignments = try store.loadManifest().routeGroupAssignments
+        XCTAssertEqual(Set(assignments.map(\.workoutID)).count, 10)
+        XCTAssertTrue(assignments.allSatisfy { $0.algorithmVersion == RouteGroupingPolicy.default.algorithmVersion })
+    }
+
+    func testAnOpenedWorkoutIsUpgradedFirst() async throws {
+        let source = try makeSourceLibrary()
+        let outdated = outdatedIDs(source)
+        let actor = WorkoutLibraryStoreActor(store: FileWorkoutLibraryStore(rootURL: source.url))
+        _ = await actor.loadLibrary(decodeWidth: 4, deferringUpgrades: true)
+
+        await actor.prioritizeUpgrade(of: outdated[4])
+        let pass = await Self.upgradeAll(actor, width: 1, reportEvery: 1)
+
+        XCTAssertEqual(pass.rounds.first?.upgraded.map(\.id), [outdated[4]])
+        XCTAssertEqual(pass.rounds.map(\.completed), Array(1...outdated.count))
+    }
+
+    func testAWorkoutDeletedBeforeItsUpgradeIsSkipped() async throws {
+        let source = try makeSourceLibrary()
+        let outdated = outdatedIDs(source)
+        let actor = WorkoutLibraryStoreActor(store: FileWorkoutLibraryStore(rootURL: source.url))
+        _ = await actor.loadLibrary(decodeWidth: 4, deferringUpgrades: true)
+
+        _ = try await actor.deleteWorkout(id: outdated[0], newSelectedID: nil)
+        let pass = await Self.upgradeAll(actor)
+
+        XCTAssertEqual(Set(pass.rounds.flatMap(\.upgraded).map(\.id)), Set(outdated.dropFirst()))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file(outdated[0], in: source.url).path))
+    }
+
     /// A file whose snapshot carries another workout's ID is upgraded under
     /// that ID, which replaces the other workout's file. A serial load reads
     /// the replacement when it reaches that workout, so a prefetched copy of
@@ -248,10 +372,16 @@ private final class HeldReadStore: WorkoutLibraryPersisting, @unchecked Sendable
     private let heldEvents: AsyncStream<Void>
     private let heldContinuation: AsyncStream<Void>.Continuation
 
-    init(rootURL: URL, holding heldID: UUID) {
+    /// An unarmed store holds nothing until `arm()`.
+    init(rootURL: URL, holding heldID: UUID, armed: Bool = true) {
         inner = FileWorkoutLibraryStore(rootURL: rootURL)
         self.heldID = heldID
+        claimed = !armed
         (heldEvents, heldContinuation) = AsyncStream<Void>.makeStream()
+    }
+
+    func arm() {
+        lock.withLock { claimed = false }
     }
 
     /// Returns once the read of the held workout has finished.
@@ -324,4 +454,13 @@ private final class CountingCommitStore: WorkoutLibraryPersisting, @unchecked Se
     func saveManifest(_ manifest: WorkoutLibraryManifest) throws { try inner.saveManifest(manifest) }
     func deleteWorkout(id: UUID) throws { try inner.deleteWorkout(id: id) }
     func workoutExists(id: UUID) -> Bool { inner.workoutExists(id: id) }
+}
+
+/// The progress reports of one upgrade pass, in order.
+private actor UpgradeRounds {
+    private(set) var all: [WorkoutLibraryStoreActor.UpgradeProgress] = []
+
+    func append(_ round: WorkoutLibraryStoreActor.UpgradeProgress) {
+        all.append(round)
+    }
 }

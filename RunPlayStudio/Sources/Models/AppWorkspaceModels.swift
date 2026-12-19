@@ -12,6 +12,12 @@ public enum LibraryOperationState: Equatable {
     case importingFITSessions
 }
 
+/// How far the background upgrade of outdated runs has come.
+struct LibraryUpgradeProgress: Equatable {
+    var completed: Int
+    var total: Int
+}
+
 /// Top-level workspace mode. Mutually exclusive destinations.
 enum AppWorkspaceMode: Hashable, Sendable {
     case workout
