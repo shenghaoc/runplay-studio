@@ -10,7 +10,7 @@ The app does not upload files, create accounts, call analytics, or use AI APIs.
 | JSON | Full support | Native fixture format with route points, metadata, biometrics (heart rate, cadence, running power, and running dynamics), optional recorded laps, versioned route normalization, and versioned derived analysis. Legacy snapshots are normalized before they are reanalysed. |
 | GPX | Track support | Parses `trk/trkseg/trkpt` GPS trackpoints, time, elevation, heart rate, and cadence extensions. Each track segment remains disconnected; waypoints and routes are ignored. Standard GPX does **not** define device laps — `recordedLaps` stays empty and `<trkseg>` is never treated as a lap. At least one timestamp is required for elapsed/active pace analysis; partial missing timestamps are interpolated. |
 | TCX | Track support | Parses one GPS-bearing activity's laps (including summary fields and `TriggerMethod`), tracks, trackpoints, distance, elevation, heart rate, and cadence. A `<Lap>` boundary alone does **not** create a route gap; multi-`<Track>` continuity is resolved deterministically. Files with multiple GPS activities are rejected as ambiguous. Partial missing timestamps are interpolated. |
-| FIT | Common running activities | Decodes CRC-validated file-ID, record, event, lap, session, activity, device-info, field_description (206), and developer_data_id (207) messages in source order. Lap messages from the selected session become `RecordedLap` values with FIT `lap_trigger` mapping. Compressed timestamps, enhanced altitude/speed, timer-derived route gaps, native record power and running dynamics, and developer fields (running power and dynamics) are supported; see "FIT developer data" below. Lap messages never create route segments. A container with two or more session messages opens the multi-session review flow described below. Importing real device activity files landed in #143 — earlier releases rejected every genuine file at the header. |
+| FIT | Common running activities | Decodes CRC-validated file-ID, record, event, lap, session, activity, device-info, field_description (206), and developer_data_id (207) messages in source order. Lap messages from the selected session become `RecordedLap` values with FIT `lap_trigger` mapping. Garmin's FIT SDK reads the file. Enhanced altitude/speed, timer-derived route gaps, native record power and running dynamics, and developer fields (running power and dynamics) are supported; see "FIT developer data" below. Lap messages never create route segments. A container with two or more session messages opens the multi-session review flow described below. Importing real device activity files landed in #143 — earlier releases rejected every genuine file at the header. |
 | Apple Health export archive | Supported | Running workouts from `export.zip`, with route-less and HR support; use **Import Apple Health Export…**. See [the import guide](apple-health-import.md). |
 | Direct HealthKit | Not planned | A provisioned HealthKit capability is outside this project's signing policy. See [the ruling](rulings.md#apple-health-export-archive-instead-of-direct-healthkit). |
 
@@ -89,8 +89,8 @@ transparency. Each one shows a text explanation, not colour alone.
 ### Sport policy
 
 `FITSportPolicy` is the single classifier that both scan and import use.
-`FITSport` models all 82 values of the profile's `sport` enum (Garmin FIT SDK
-Profile 21.218.0). Two of them import as runs: `running` and
+`FITSport` is the SDK's own `Sport` enum, so it holds every value of the
+profile's `sport` enum. Two of them import as runs: `running` and
 `wheelchair_push_run`. A push run is Ready with no warning. Its sport reads
 "Wheelchair push run", and it is stored as a run. A missing sport, or a value
 outside the profile, is treated as running and carries an explicit warning.
@@ -234,8 +234,10 @@ that entry. Nested batch review inside archive import is out of scope.
 ## Current Limitations
 
 - Import is file-based and local-only.
-- FIT support targets common running activity files, not the full FIT profile. Its message fields, scales and units are checked against Garmin FIT SDK Profile 21.214.0. Its `sport` enum is checked against Profile 21.218.0.
-- FIT developer fields are decoded (see "FIT developer data"). Component accumulation, subfield expansion, and course/workout files remain unsupported.
+- FIT support targets common running activity files, not the full FIT profile. Field numbers, scales and the `sport` enum come from Garmin's FIT SDK (21.223.0).
+- A FIT file that uses compressed-timestamp record headers is refused. Garmin's Swift SDK does not read them (`Decoder.decodeCompressedTimestampDataMessage` always throws).
+- A developer value written before its `field_description` is skipped, because the SDK decodes each value with the description known at that point. The import report does not count it, because the SDK drops it first.
+- FIT developer fields are decoded (see "FIT developer data"). Developer fields are not accumulated, and course/workout files remain unsupported.
 - All formats use route-derived clocks. Elapsed is final timestamp minus initial timestamp. When timestamps do not span, elapsed falls back to a normalized per-point elapsed series. Active sums positive adjacent deltas within a continuous route segment. The fallback treats all elapsed time as active, because it cannot infer pauses. Paused is elapsed minus active. Moving time is not estimated.
 - Every format passes through the same local, platform-neutral
   `RouteQualityProcessor`. It validates fields and removes only strongly
@@ -372,8 +374,8 @@ order of authority, and quote the specific file and line:
 1. <https://github.com/garmin/fit-cpp-sdk> — official C++ SDK, the reference
    implementation.
 2. <https://github.com/garmin/fit-c-sdk> — official C SDK.
-3. <https://github.com/garmin/fit-swift-sdk> — official Swift SDK, closest to
-   `RunPlayPlatform`'s decoding.
+3. <https://github.com/garmin/fit-swift-sdk> — official Swift SDK, which
+   `RunPlayPlatform` uses to decode FIT files.
 
 Their generated `Profile` sources are the authority for message field
 layouts and enums. A third-party port is not the authority, and a trimmed
@@ -398,10 +400,16 @@ metrics to record messages. RunPlay Studio decodes them as follows.
 ### Decoding
 
 - `field_description` (206) and `developer_data_id` (207) messages are parsed
-  with their official profile field layouts. Record developer field payloads
-  are captured raw during parsing. They are resolved once against the
-  file-wide description table. Thus descriptions that appear **after** the
-  records that use them (out-of-order files) resolve identically.
+  with their official profile field layouts. Garmin's SDK decodes each
+  record developer value with the description known when the record is
+  read, and the importer keeps its raw number. The FIT protocol requires a
+  description before any data that uses it, so a value that comes before
+  its description is skipped. The SDK drops such a value before the importer
+  sees it, so the import report does not count it.
+- A field described again (same developer data index and field number)
+  follows the SDK: each value is decoded and scaled with the description
+  bound when its record definition was read, and the field's name, units
+  and statistics come from the latest description.
 - Values convert with the FIT protocol formula
   `physical = raw / scale - offset` (defaults scale 1, offset 0). Base-type
   invalid sentinels (0xFF…, 0x7FFF for signed, NaN for floats, 0 for z-types)

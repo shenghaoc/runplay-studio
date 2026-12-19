@@ -249,6 +249,45 @@ build instead of re-resolving."
 [constitution: project invariants](constitution.md#project-invariants),
 [#145](https://github.com/shenghaoc/runplay-studio/pull/145).
 
+## Garmin FIT SDK
+
+**Rule.** Garmin's FIT Swift SDK 21.223.0 is exact-pinned
+(`.package(url: "https://github.com/garmin/fit-swift-sdk", exact: "21.223.0")`)
+and decodes every FIT file. The resolver acquires it, and it is used
+unmodified: the repository keeps no copy of its source and no patch to it. Its
+product is a dependency of `RunPlayPlatform` only. It is licensed under
+Garmin's FIT Protocol License Agreement, not an open-source license, and the
+owner accepted that license for this project (2026-12-19). These terms apply:
+
+- The app ships the SDK compiled in. The repository does not redistribute the
+  SDK's source; the resolver fetches it from Garmin's repository.
+- Garmin or the licensee may end the license with 30 days' written notice
+  (§9), and Garmin may end it at once on a breach. On termination the SDK must
+  be removed and FIT import would need another decoder.
+- Any modification or feedback is licensed to Garmin (§5). Do not modify the
+  SDK; report a defect upstream or work around it in `FITParser`.
+- Do not use the SDK to benchmark the SDK itself (§2f). The import benchmarks
+  measure the app, not the SDK.
+
+The SDK brings `apple/swift-collections` (Apache 2.0), which `Package.resolved`
+pins with it. A version bump is a manual, reviewable edit that updates both
+`Package.resolved` files in the same PR, as for ZIPFoundation. The SDK does not
+read compressed-timestamp record headers, so such files are refused
+([import formats](import-formats.md#current-limitations)).
+
+**Scope.** `Package.swift`, `Package.resolved`,
+`RunPlayStudio.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`,
+`THIRD_PARTY_NOTICES.md`, `RunPlayPlatform/Sources/Importers/FIT*`.
+
+**Reason.** The owner approved the dependency for the consolidation pass
+(2026-12-19): the hand-rolled FIT decoder was about 1,400 lines of binary
+parsing that the official SDK already provides. The license review found the
+termination and feedback clauses above, and the owner accepted them.
+
+**Evidence.** [`Package.swift`, `dependencies`](../Package.swift),
+[`FITParser.swift`](../RunPlayPlatform/Sources/Importers/FITParser.swift),
+[THIRD_PARTY_NOTICES.md: Garmin FIT Swift SDK](../THIRD_PARTY_NOTICES.md#garmin-fit-swift-sdk).
+
 ## Distribution: build from source
 
 **Rule.** No binaries are published. Anyone who wants the app builds it

@@ -1164,21 +1164,26 @@ Untrusted files are read defensively:
 
 ### FIT activity decoding
 
-`FITParser` independently decodes the FIT binary stream into ordered standard
-message values before `FITDecoder` interprets one running activity. The parser
-validates header/file CRCs, definition architecture and field types, compressed
-timestamp headers, invalid sentinels, and bounded resource use. It retains
+`FITParser` reads the file with Garmin's FIT SDK (`FITSwiftSDK`) and maps the
+messages it needs into ordered standard message values before `FITDecoder`
+interprets one running activity. Before the SDK decodes, the parser checks the
+header, the file size and both CRCs; a listener (`FITMessageCollector`)
+enforces the resource limits and cancellation during the decode. Files with
+compressed-timestamp record headers are refused: the SDK does not read them.
+It retains
 file-ID, record, event, lap, session, activity, and device-info messages in
 source order. `FITDecoder` selects one unambiguous GPS-bearing running session,
 filters its records and timer events, and assigns `routeSegmentIndex` values so
 normalization, analysis, replay, and map rendering do not bridge pause/resume
-gaps. The implementation targets common running activities. Its message fields,
-scales and units are checked against Garmin FIT SDK Profile 21.214.0, and its
-`sport` enum against Profile 21.218.0. Developer data fields are decoded.
-`field_description` (206) and `developer_data_id` (207) messages are parsed
-with their official profile layouts. Record developer payloads are captured raw
-and resolved after parse against the file-wide description table (so
-out-of-order descriptions resolve identically). Recognition is name-based,
+gaps. The implementation targets common running activities. Field numbers and
+the `sport` enum come from the SDK's profile. Developer data fields are
+decoded: the SDK reads each record value with the field description known at
+that point and skips a value whose description comes later, so the import
+report cannot count it. The importer
+scales each raw value after parse with the scale and offset of the description
+the SDK decoded it with; for names, units and statistics, the latest description
+of a field wins, as in the SDK.
+Recognition is name-based,
 with the application identity retained as provenance. Recognized running power
 and running dynamics map onto `RoutePoint` fields. Unrecognised fields persist
 as metadata plus statistics (`WorkoutDeveloperFieldSummary`). Component
@@ -1815,7 +1820,9 @@ reversed.
 - **Dedupe identity is content, not filename.** Every processed outcome
   (imported, skipped-duplicate, and failed) is ledgered. Thus a failed file is
   never retried on every scan, and a renamed or copied file with identical bytes
-  is recognized as a duplicate. Steady-state duplicates are silent. A skip row
+  is recognized as a duplicate. A failure records the importers'
+  `decoderVersion`, and a build with another version tries that content once
+  more, so a file that an update can now read is not refused for good. Steady-state duplicates are silent. A skip row
   appears only when the same content shows up under a new filename.
 - **A file too large to read has no hash, so it cannot be ledgered.** It is
   instead suppressed by an in-memory size/mtime/path fingerprint, which is

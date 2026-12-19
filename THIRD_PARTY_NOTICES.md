@@ -21,3 +21,26 @@
   - `StravaArchiveService` rejects non-file URLs before it opens any archive.
     Upstream 0.9.20 does not itself enforce a local-file-URL scheme in
     `Archive(url:)`.
+
+## Garmin FIT Swift SDK
+
+- **Version:** 21.223.0, exact-pinned (`.package(url:…, exact: "21.223.0")` in
+  `Package.swift`); `Package.resolved` records resolved revision
+  `ba19a8a8c3c4162af3c437c626e63640e78ac5b0` for that tag.
+- **Acquisition:** remote SwiftPM dependency of the root package, used
+  unmodified ([ruling](docs/rulings.md#garmin-fit-sdk)).
+- **Upstream:** https://github.com/garmin/fit-swift-sdk
+- **License:** Flexible and Interoperable Data Transfer (FIT) Protocol License
+  Agreement (see the upstream repository's `LICENSE.txt`). It is not an
+  open-source license: either party may end it with 30 days' written notice.
+- **Purpose:** decodes FIT activity files in `RunPlayPlatform` only.
+
+## swift-collections
+
+- **Version:** 1.7.8, resolved through the Garmin FIT Swift SDK's
+  requirement (`from: "1.2.0"`); `Package.resolved` records revision
+  `c423e344e9d88520855da70b8e51c38624895e8b`.
+- **Acquisition:** transitive SwiftPM dependency of the Garmin FIT Swift SDK.
+- **Upstream:** https://github.com/apple/swift-collections
+- **License:** Apache License 2.0 (see the upstream repository's `LICENSE.txt`).
+- **Purpose:** `OrderedCollections`, used inside the FIT SDK.

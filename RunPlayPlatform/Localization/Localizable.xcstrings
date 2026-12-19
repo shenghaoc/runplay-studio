@@ -1053,22 +1053,6 @@
         }
       }
     },
-    "Compressed timestamp header references invalid definition" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "压缩时间戳标头引用了无效的定义"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "壓縮時間戳記標頭參照了無效的定義"
-          }
-        }
-      }
-    },
     "Compressed timestamp headers are not supported for this definition" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1081,22 +1065,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此定義不支援壓縮時間戳記標頭"
-          }
-        }
-      }
-    },
-    "Compressed timestamp received before any baseline timestamp" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在收到任何基准时间戳之前收到了压缩时间戳"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在收到任何基準時間戳記之前收到了壓縮時間戳記"
           }
         }
       }
@@ -1465,22 +1433,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "差值"
-          }
-        }
-      }
-    },
-    "Developer field %u has zero size" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "开发者字段 %u 的大小为零"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "開發者欄位 %u 的大小為零"
           }
         }
       }
@@ -1871,66 +1823,6 @@
         }
       }
     },
-    "Field %u has zero size" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "字段 %u 的大小为零"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "欄位 %u 的大小為零"
-          }
-        }
-      }
-    },
-    "Field count must be between 1 and %lld; received %lld" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Field count must be between 1 and %1$lld; received %2$lld"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "字段数必须介于 1 和 %1$lld 之间；实际为 %2$lld"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "欄位數必須介於 1 和 %1$lld 之間；實際為 %2$lld"
-          }
-        }
-      }
-    },
-    "Field size %u exceeds maximum %lld" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Field size %1$u exceeds maximum %2$lld"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "字段大小 %1$u 超出上限 %2$lld"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "欄位大小 %1$u 超出上限 %2$lld"
-          }
-        }
-      }
-    },
     "File not found: %@" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1991,22 +1883,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "釣魚"
-          }
-        }
-      }
-    },
-    "FIT definition reserved byte must be zero" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FIT 定义的保留字节必须为零"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FIT 定義的保留位元組必須為零"
           }
         }
       }
@@ -2087,22 +1963,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "FIT 檔案是空的"
-          }
-        }
-      }
-    },
-    "FIT record header has reserved bits set" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FIT 记录标头设置了保留位"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FIT 記錄標頭設定了保留位元"
           }
         }
       }
@@ -2703,22 +2563,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無效的檔案格式：%@"
-          }
-        }
-      }
-    },
-    "Invalid FIT architecture byte: %u" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无效的 FIT 架构字节：%u"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無效的 FIT 架構位元組：%u"
           }
         }
       }
@@ -5607,22 +5451,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的資料庫在這個時間已有一次跑步"
-          }
-        }
-      }
-    },
-    "Zero element size for base type" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "基本类型的元素大小为零"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "基本型別的元素大小為零"
           }
         }
       }

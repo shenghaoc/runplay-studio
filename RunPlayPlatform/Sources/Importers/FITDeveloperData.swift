@@ -36,13 +36,12 @@ public struct FITFieldDescriptionMessage: Sendable, Equatable {
     /// Effective scale; a missing or zero scale is treated as 1 so a corrupt
     /// description cannot produce a division by zero.
     public var effectiveScale: Double {
-        guard let scale, scale > 0 else { return 1 }
-        return Double(scale)
+        FITDeveloperFieldScaling(scale: scale, offset: offset).effectiveScale
     }
 
     /// Effective offset; missing means 0.
     public var effectiveOffset: Double {
-        offset.map(Double.init) ?? 0
+        FITDeveloperFieldScaling(scale: scale, offset: offset).effectiveOffset
     }
 
     /// Whether the description declares accumulation semantics. Accumulate
@@ -94,27 +93,54 @@ public struct FITDeveloperDataIDMessage: Sendable, Equatable {
 
 // MARK: - Captured Record Values
 
-/// One developer field payload captured from a record data message.
+/// A developer field description's scale and offset.
+public struct FITDeveloperFieldScaling: Sendable, Equatable {
+    public let scale: UInt8?
+    public let offset: Int8?
+
+    public init(scale: UInt8?, offset: Int8?) {
+        self.scale = scale
+        self.offset = offset
+    }
+
+    /// A missing or zero scale is treated as 1 so a corrupt description
+    /// cannot produce a division by zero.
+    public var effectiveScale: Double {
+        guard let scale, scale > 0 else { return 1 }
+        return Double(scale)
+    }
+
+    /// A missing offset means 0.
+    public var effectiveOffset: Double {
+        offset.map(Double.init) ?? 0
+    }
+}
+
+/// One developer field value captured from a record data message.
 ///
-/// The parser retains raw bytes because a `field_description` message may
-/// legally appear after the records that reference it; values are resolved
-/// once the whole file has been decoded.
+/// Garmin's FIT SDK decodes the value with the field description bound when
+/// the record's definition is read, and drops a value whose description has
+/// not been read yet. `rawValue` is the first element, unscaled, or nil when
+/// it is the invalid value of that description's base type or not a number.
+/// `boundScaling` is that same description's scale and offset, so a field
+/// described again with another type is scaled the way it was decoded.
+/// Scale and offset are applied once the whole file has been decoded.
 public struct FITRecordDeveloperFieldValue: Sendable, Equatable {
     public let developerDataIndex: UInt8
     public let fieldNumber: UInt8
-    public let bytes: Data
-    public let littleEndian: Bool
+    public let rawValue: Double?
+    /// Nil when the value was not captured from the SDK; the resolver then
+    /// uses the field's description from the file-wide table.
+    public let boundScaling: FITDeveloperFieldScaling?
 
     public init(
-        developerDataIndex: UInt8,
-        fieldNumber: UInt8,
-        bytes: Data,
-        littleEndian: Bool
+        developerDataIndex: UInt8, fieldNumber: UInt8, rawValue: Double?,
+        boundScaling: FITDeveloperFieldScaling? = nil
     ) {
         self.developerDataIndex = developerDataIndex
         self.fieldNumber = fieldNumber
-        self.bytes = bytes
-        self.littleEndian = littleEndian
+        self.rawValue = rawValue
+        self.boundScaling = boundScaling
     }
 }
 
@@ -229,7 +255,7 @@ struct FITDeveloperFieldResolution: Sendable {
     var conflictingPowerValueCount: Int
 }
 
-/// Resolves captured developer field bytes into physical values using the
+/// Resolves captured developer field values into physical values using the
 /// file-wide field-description table, and aggregates per-field statistics.
 ///
 /// Conversion follows the FIT protocol convention
@@ -245,7 +271,7 @@ enum FITDeveloperFieldResolver {
         records: [FITRecordMessage],
         descriptions: [FITFieldDescriptionMessage]
     ) -> FITDeveloperFieldResolution {
-        let descriptionTable = firstDescriptions(descriptions)
+        let descriptionTable = latestDescriptions(descriptions)
 
         var statAccumulators: [UInt16: FieldStatAccumulator] = [:]
         var pointValues: [FITDeveloperPointValues] = []
@@ -309,9 +335,10 @@ enum FITDeveloperFieldResolver {
         )
     }
 
-    /// The first description per (developer_data_index, field_definition_number)
-    /// wins; later duplicates are ignored deterministically.
-    private static func firstDescriptions(
+    /// The latest description per (developer_data_index, field_definition_number)
+    /// wins, as in the SDK: a field described again replaces the earlier
+    /// description, so its name, units and statistics follow the later one.
+    private static func latestDescriptions(
         _ descriptions: [FITFieldDescriptionMessage]
     ) -> [UInt16: FITFieldDescriptionMessage] {
         var descriptionTable: [UInt16: FITFieldDescriptionMessage] = [:]
@@ -326,9 +353,7 @@ enum FITDeveloperFieldResolver {
                 developerDataIndex: developerDataIndex,
                 fieldNumber: fieldDefinitionNumber
             )
-            if descriptionTable[key] == nil {
-                descriptionTable[key] = description
-            }
+            descriptionTable[key] = description
         }
         return descriptionTable
     }
@@ -374,10 +399,10 @@ enum FITDeveloperFieldResolver {
         return true
     }
 
-    /// Decode one captured payload into its physical value, applying the
-    /// description's base type (with per-type invalid sentinels) and its
-    /// scale/offset. Returns nil for invalid sentinels, non-numeric types,
-    /// and non-finite results.
+    /// Convert one captured raw value to its physical value with the scale
+    /// and offset of the description the SDK decoded it with, or else the
+    /// table's description. Returns nil for an invalid or non-numeric value,
+    /// an unknown base type, and a non-finite result.
     ///
     /// Offset is **subtracted**. Derived from the official Garmin SDKs whose
     /// bindings this codebase resembles (see
@@ -406,8 +431,8 @@ enum FITDeveloperFieldResolver {
     ///    feeding the description's values into the subtract above.
     ///  - The C SDK abstains: it decodes no developer fields at all.
     ///
-    /// This importer applies the conversion, matching the Swift SDK — the
-    /// binding closest to RunPlayCore's decoding. Because that choice is
+    /// This importer applies the conversion, matching the Swift SDK, which
+    /// decodes the file. Because that choice is
     /// contested, every non-zero offset is surfaced in the import report
     /// (`WorkoutDeveloperFieldSummary`): a non-zero offset is precisely the
     /// case where the two bindings would report different numbers.
@@ -415,24 +440,10 @@ enum FITDeveloperFieldResolver {
         of raw: FITRecordDeveloperFieldValue,
         description: FITFieldDescriptionMessage
     ) -> Double? {
-        guard let baseType = description.baseType else { return nil }
-        guard !raw.bytes.isEmpty else { return nil }
-        var reader = FITBinaryReader(
-            data: raw.bytes,
-            offset: 0,
-            endOffset: raw.bytes.count,
-            littleEndian: raw.littleEndian
-        )
-        guard let firstValue = try? reader.readBaseTypeArray(
-            baseType: baseType,
-            fieldSize: raw.bytes.count
-        ).first,
-            let numeric = firstValue.numericValue
-        else {
-            return nil
-        }
-        let physical = numeric / description.effectiveScale
-            - description.effectiveOffset
+        guard description.baseType != nil, let numeric = raw.rawValue else { return nil }
+        let scaling = raw.boundScaling
+            ?? FITDeveloperFieldScaling(scale: description.scale, offset: description.offset)
+        let physical = numeric / scaling.effectiveScale - scaling.effectiveOffset
         return physical.isFinite ? physical : nil
     }
 

@@ -3,7 +3,7 @@ import PackageDescription
 
 // Remote dependencies, exact-pinned; bumps are manual, reviewable edits.
 // The entries are deliberately NOT platform-gated, even though only macOS
-// targets consume ZIPFoundation's product: a manifest whose dependencies
+// targets consume these products: a manifest whose dependencies
 // array differs per host resolves differently on macOS and in the Linux
 // container, and Package.resolved would churn between the two. Linux
 // resolves (and therefore fetches) the package but compiles none of it;
@@ -15,6 +15,10 @@ let remoteDependencies: [Package.Dependency] = [
     // (Entry.swift:311) reads the ZIP64 extra field only when the offset is > 0, so
     // an archive whose first entry stores offset 0 there lists zero entries.
     .package(url: "https://github.com/weichsel/ZIPFoundation", exact: "0.9.20"),
+    // Garmin's official FIT SDK, used unmodified under the FIT Protocol License
+    // (docs/rulings.md#garmin-fit-sdk). It brings apple/swift-collections,
+    // which Package.resolved pins.
+    .package(url: "https://github.com/garmin/fit-swift-sdk", exact: "21.223.0"),
 ]
 
 // User-facing strings live in one String Catalog per Swift module
@@ -102,6 +106,7 @@ targets.append(contentsOf: [
         dependencies: [
             "RunPlayCore",
             .product(name: "ZIPFoundation", package: "ZIPFoundation"),
+            .product(name: "FITSwiftSDK", package: "fit-swift-sdk"),
         ],
         path: "RunPlayPlatform/Sources",
         resources: [
