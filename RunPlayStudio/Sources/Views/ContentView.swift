@@ -453,18 +453,21 @@ struct ContentView: View {
                         ToolbarItemGroup(placement: .primaryAction) {
                             if appState.isComparing {
                                 Button(action: { appState.comparisonViewModel.clearComparison() }) {
-                                    Label("End Comparison", systemImage: "arrow.left.arrow.right")
+                                    Label("End Comparison", systemImage: "rectangle.split.2x1")
+                                        .labelStyle(.titleAndIcon)
                                 }
                                 .help("Exit comparison mode")
                             } else if !appState.comparisonViewModel.availableForComparison.isEmpty {
                                 Button(action: { appState.comparisonViewModel.openComparison(id: appState.comparisonViewModel.availableForComparison.first?.id) }) {
-                                    Label("Compare", systemImage: "arrow.left.arrow.right")
+                                    Label("Compare", systemImage: "rectangle.split.2x1")
+                                        .labelStyle(.titleAndIcon)
                                 }
                                 .help("Compare with another run")
                                 .accessibilityLabel("Compare runs")
                             } else if appState.workouts.count < 2 {
                                 Button(action: { appState.comparisonViewModel.enterEmptyComparisonMode() }) {
-                                    Label("Compare", systemImage: "arrow.left.arrow.right")
+                                    Label("Compare", systemImage: "rectangle.split.2x1")
+                                        .labelStyle(.titleAndIcon)
                                 }
                                 .help("Import another run to compare")
                                 .accessibilityLabel("Compare runs")

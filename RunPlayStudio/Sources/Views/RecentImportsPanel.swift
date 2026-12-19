@@ -23,7 +23,7 @@ struct RecentImportsToolbarButton: View {
                 failureCount > 0
                     ? studioLocalized("Recent imports, \(failureCount) with errors")
                     : studioLocalized("Recent imports"),
-                systemImage: failureCount > 0 ? "tray.2.badge.exclamationmark" : "tray.full"
+                systemImage: failureCount > 0 ? "exclamationmark.arrow.circlepath" : "clock.arrow.circlepath"
             )
             .labelStyle(.iconOnly)
         }
@@ -78,7 +78,7 @@ struct RecentImportsPanel: View {
 
     private var header: some View {
         HStack {
-            Label("Recent Imports", systemImage: "tray.full")
+            Label("Recent Imports", systemImage: "clock.arrow.circlepath")
                 .font(.headline)
             Spacer()
             if coordinator.isPaused || (!coordinator.folders.isEmpty && !coordinator.canScanFolders) {
@@ -93,7 +93,7 @@ struct RecentImportsPanel: View {
 
     private var emptyState: some View {
         VStack(spacing: 6) {
-            Image(systemName: "tray")
+            Image(systemName: "clock.arrow.circlepath")
                 .font(.title)
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)

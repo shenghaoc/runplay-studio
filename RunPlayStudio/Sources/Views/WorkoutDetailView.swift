@@ -460,28 +460,38 @@ struct WorkoutDetailView: View {
 private struct StandingRecordsBadgesRow: View {
     let badges: [StandingRecordBadge]
 
-    // Chips never wrap: squeezed into the detail column at the 720 pt window
-    // minimum, their titles broke one letter per line and the row grew tall
+    // A chip's text never wraps: squeezed into the detail column at the 720 pt
+    // window minimum, titles broke one letter per line and the row grew tall
     // enough to leave the Splits table no height at all (#146). Chips that
-    // do not fit scroll instead.
+    // do not fit move to further rows; a scroll view would hide their values.
     var body: some View {
+        // Every chips-per-row count is tried, widest first, so nine chips
+        // that fit two to a row take five rows, not nine.
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: AppDesign.Spacing.medium) {
-                chips
-                Spacer()
+            ForEach(Array(stride(from: max(badges.count, 1), through: 1, by: -1)), id: \.self) { perRow in
+                chipRows(perRow: perRow)
             }
-            ScrollView(.horizontal) {
-                HStack(spacing: AppDesign.Spacing.medium) {
-                    chips
-                }
-            }
-            .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, AppDesign.Spacing.xxLarge)
         .padding(.bottom, AppDesign.Spacing.medium)
     }
 
-    private var chips: some View {
+    /// The chips in order, `perRow` to a row.
+    private func chipRows(perRow: Int) -> some View {
+        let rows = stride(from: 0, to: badges.count, by: perRow).map {
+            Array(badges[$0..<min($0 + perRow, badges.count)])
+        }
+        return VStack(alignment: .leading, spacing: AppDesign.Spacing.small) {
+            ForEach(rows.indices, id: \.self) { index in
+                HStack(spacing: AppDesign.Spacing.medium) {
+                    chips(rows[index])
+                    Spacer(minLength: 0)
+                }
+            }
+        }
+    }
+
+    private func chips(_ badges: [StandingRecordBadge]) -> some View {
         ForEach(badges) { badge in
             HStack(spacing: AppDesign.Spacing.xxSmall) {
                 Image(systemName: "stopwatch")
@@ -562,7 +572,7 @@ private struct WorkoutHeaderView: View {
     }
 
     private static let metricMinimumWidth: CGFloat = 72
-    /// Room left for a truncated name, roughly "Morn…Run".
+    /// Room left for a truncated name, roughly "Morning…".
     private static let titleMinimumWidth: CGFloat = 96
 
     private var metricCount: Int {
@@ -590,9 +600,12 @@ private struct WorkoutHeaderView: View {
             Text(workout.displayName)
                 .font(AppDesign.Typography.heading2)
                 .lineLimit(1)
-                .truncationMode(.middle)
+                .truncationMode(.tail)
         }
         .frame(maxWidth: maxWidth, alignment: .leading)
+        // The name takes its width before the metrics shrink toward their
+        // minimum, so it truncates last.
+        .layoutPriority(1)
         .help(workout.displayName)
     }
 
@@ -704,11 +717,10 @@ private struct TabBarView: View {
             .labelsHidden()
 
             Spacer()
-
-            Text(tabContext)
-                .font(AppDesign.Typography.compactMetric)
-                .foregroundStyle(.tertiary)
         }
+        // The window subtitle describes the selected tab; beside the tabs the
+        // grey text read as a disabled button.
+        .navigationSubtitle(tabContext)
     }
 
     private var tabContext: String {
