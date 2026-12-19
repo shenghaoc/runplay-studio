@@ -88,18 +88,20 @@ dependency targets, which SwiftPM compiles with `-suppress-warnings`, and
 swift-build on Swift 6.3 rejects that combination.
 
 **CI's Xcode is the toolchain authority.** `setup-macos-build` selects
-`/Applications/Xcode_26.6.app` (Swift 6.3.3) by path. That path is the one
-macOS pin, as the `container:` line is the one Linux pin. The repository has
-no `.swift-version` or `.xcode-version` file. A local build may use a newer
-Xcode. Select it with `xcode-select` or `DEVELOPER_DIR`; never use a swiftly
+`/Applications/Xcode_27.2.app` (Swift 6.4.2) by path, on the `xcode-27`
+runner image (macOS 27). That path is the one macOS pin, as the `container:`
+line is the one Linux pin, and the two name the same Swift version. The
+repository has no `.swift-version` or `.xcode-version` file. A local build may
+use a newer Xcode. Select it with `xcode-select` or `DEVELOPER_DIR`; never use a swiftly
 toolchain for macOS builds. Name the Xcode that produced each local result. A
 change that passes on a newer Xcode but fails on CI's Xcode is a real failure.
 The cause can be a newer language feature, an SDK-only API, or a warning that
 only one toolchain emits. Fix the code to build on both, never by lowering the
 warning level.
 
-**Xcode 26.6 and the local package's warnings.** Xcode 26.6 builds the targets
-of the local package with `-suppress-warnings`. This clashes with the
+**Xcode 26.6 and the local package's warnings.** CI no longer builds with
+Xcode 26.6, but `scripts/build-app.sh` still admits it. Xcode 26.6 builds the
+targets of the local package with `-suppress-warnings`. This clashes with the
 `-warnings-as-errors` that `.treatAllWarnings(as: .error)` adds, and the build
 stops with "conflicting options". Xcode 27.2 does not suppress them. Every
 `xcodebuild` call therefore passes `SWIFT_SUPPRESS_WARNINGS=NO`. This setting
@@ -109,8 +111,9 @@ is defined once for the scripts (`RUNPLAY_XCODEBUILD_PACKAGE_WARNINGS` in
 level.
 
 **User Xcode and CI Xcode.** `scripts/build-app.sh` needs Xcode 26.6 or
-later, because it passes the setting; CI runs it on 26.6. To run from the IDE,
-the README requires Xcode 27.2 or later, which is newer than CI's Xcode 26.6.
+later, because it passes the setting; CI runs it on 27.2, so no CI job checks
+that Xcode 26.6 still builds the app. To run from the IDE, the README requires
+Xcode 27.2 or later, which is CI's Xcode.
 A project cannot set build settings on package targets: with
 `SWIFT_SUPPRESS_WARNINGS` in `Shared.xcconfig`, `-suppress-warnings` reaches
 the app target but not `RunPlayCore` or `RunPlayPlatform`. So ⌘R and ⌘U in the
@@ -268,13 +271,12 @@ container-only by policy
 ([ruling](rulings.md#linux-ci-in-the-pinned-swift-container)). The CI job runs
 inside the official Swift image pinned by the single `container:` line in
 [.github/workflows/ci.yml](../.github/workflows/ci.yml) (currently
-`swift:6.3.3@sha256:4f4230…29b1e9`). Run
+`swift:6.4.2`, with no digest and no OS suffix). Run
 [scripts/linux-container-verify.sh](../scripts/linux-container-verify.sh)
-locally only to reproduce or debug a Linux CI failure. It runs that exact
-image, read from the same pin, and it is the single source of the invocation. It reads the pin by its `container:` key
-and fails fast if the line moves. The comment above the line documents its
-shape and matches a plain `swift:` grep; for the same reason, the CI identity
-step anchors on the key. Usage:
+locally only to reproduce or debug a Linux CI failure. It runs the same
+tag, read from the same pin, and it is the single source of the invocation. It reads the pin by its `container:` key
+and fails fast if the line moves, because the comment above the line
+documents its shape and matches a plain `swift:` grep. Usage:
 
 ```bash
 ./scripts/linux-container-verify.sh                                # full RunPlayCoreTests

@@ -161,14 +161,13 @@ WORKFLOW=".github/workflows/ci.yml"
 
 # Resolve the CI container pin by its key and fail fast: the
 # shape-documenting comment above the line matches a plain `swift:` grep,
-# so anchor on `container:` — the same anchor the CI identity step
-# uses — and reject anything that is not a digest-pinned tag.
+# so anchor on `container:`.
 IMAGE="$(awk '$1 == "container:" { print $2; exit }' "${WORKFLOW}")"
 case "${IMAGE}" in
-  swift:*@sha256:*[0-9a-f]) ;;
+  swift:*) ;;
   *)
     echo "error: could not read the Swift container pin from ${WORKFLOW}" >&2
-    echo "expected a job-level line of the shape 'container: swift:<major>.<minor>.<patch>[-<codename>]@sha256:<digest>'" >&2
+    echo "expected a job-level line of the shape 'container: swift:<major>.<minor>.<patch>'" >&2
     exit 1
     ;;
 esac

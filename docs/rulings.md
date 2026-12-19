@@ -151,7 +151,7 @@ it replaced, and stays one until a change of behaviour is explicitly decided.
 Preserve constants, operation order, and existing limitations. Keep each
 multiply and add in its own statement where the original did. The one decided
 difference is the equal-weight `+0`/`-0` scale-bucket tie. Equal sort keys keep
-source order, so the tie has one result on every platform. Each kernel's golden
+source order, so the tie has one result on every platform. Each golden
 digest test (`*GoldenTests.swift`, one FNV-1a-64 digest per CI platform) pins
 the outputs bit for bit. A change that moves a digest is a behaviour change and
 needs an explicit decision. Do not re-pin a digest to make a test pass. In
@@ -175,10 +175,12 @@ that signed-zero tie, where it pins the Swift result.
 [`RouteMetricScaleBucketGoldenTests`, type documentation](../RunPlayCore/Tests/RunPlayCoreTests/RouteMetricScaleBucketGoldenTests.swift),
 [`RouteMetricScaleBucketGoldenTests`, pinned digest](../RunPlayCore/Tests/RunPlayCoreTests/RouteMetricScaleBucketGoldenTests.swift),
 [`EngineParitySupport.swift`, `FNV1a64`](../RunPlayEngine/TestSupport/EngineParitySupport.swift),
-the nine golden tests in `RunPlayCore/Tests/RunPlayCoreTests/`
-(`DemElevation`, `ElevationProfile`, `Geodesy`, `PersonalHeatmapCoverage`,
+the eight golden tests in `RunPlayCore/Tests/RunPlayCoreTests/`
+(`ElevationProfile`, `Geodesy`, `PersonalHeatmapCoverage`,
 `RouteAlignmentDtw`, `RouteMetricScaleBucket`, `RouteQuality`,
-`SegmentDetection`, `TrainingLoad`). Kernels ported in
+`SegmentDetection`, `TrainingLoad`). A ninth, `DemElevation`, was removed in
+[#376](https://github.com/shenghaoc/runplay-studio/pull/376): its digest moved
+with the platform libm, and `DemElevationSamplingTests` covers the kernel. Kernels ported in
 [#284](https://github.com/shenghaoc/runplay-studio/pull/284)–[#309](https://github.com/shenghaoc/runplay-studio/pull/309),
 C++ removed in [#314](https://github.com/shenghaoc/runplay-studio/pull/314).
 
@@ -351,13 +353,13 @@ old one without failing").
 
 **Rule.** Linux CI is container-only by policy. Every Linux job that needs
 Swift runs the one official Swift image pinned by the single `container:` line
-in `core-linux` (`swift:6.3.3@sha256:4f42306306fe7e5a773a8d47d7e2a24dc3a975d1feb77996297ecfd7c329b1e9`).
+in `core-linux` (`swift:6.4.2`). The tag has no digest and no OS suffix.
 CI's Linux job is the Linux check for every change. Run
 `scripts/linux-container-verify.sh` locally only to reproduce or debug a Linux
-CI failure. It reads the same pin, so it runs that exact image. Do not reformat the
-`container:` line. To bump the image, edit that line and refresh the
-digest in the same change. Keep the image's Swift equal to the Swift in the
-Xcode that `setup-macos-build` selects (a convention, not a CI check).
+CI failure. It reads the same pin, so it runs the same tag. Do not reformat the
+`container:` line. Keep the tag's Swift equal to the Swift in the Xcode that
+`setup-macos-build` selects, and change the two together (a convention, not a
+CI check).
 
 **Scope.** `.github/workflows/ci.yml` (`core-linux`),
 `scripts/linux-container-verify.sh`, local reproduction of a Linux CI failure.
@@ -369,6 +371,5 @@ one toolchain.
 
 **Evidence.** [`ci.yml`, `core-linux` job comment](../.github/workflows/ci.yml),
 [`ci.yml`, `core-linux` `container:` line](../.github/workflows/ci.yml),
-[`ci.yml`, step "Record Swift toolchain identity"](../.github/workflows/ci.yml),
 [`linux-container-verify.sh`, container pin lookup](../scripts/linux-container-verify.sh),
 [#144](https://github.com/shenghaoc/runplay-studio/pull/144).

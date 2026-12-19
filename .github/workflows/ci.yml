@@ -140,13 +140,13 @@ jobs:
   # RunPlayCore + the pure Swift engine — test on Linux for cross-platform
   # validation. Linux CI is container-only by policy: every Linux job that
   # needs Swift runs the one official Swift image pinned below (Swift
-  # 6.3.3, the version Xcode 26.6 bundles), so the tag lives in exactly one
+  # 6.4.2, the version Xcode 27.2 bundles), so the tag lives in exactly one
   # place and bumping it is a one-line change. The ubuntu-26.04 host
   # contributes only the kernel and the Docker daemon; nothing from the
   # runner image exists inside the container, which is why the explicit
   # python3 install below is required (validate-swift-engine-boundaries.py
-  # runs on it) — do not remove it. The digest pins the exact
-  # image manifest; refresh it together with the tag on every bump.
+  # runs on it) — do not remove it. The tag names only the Swift release:
+  # no digest and no OS suffix, so the image's Ubuntu base follows the tag.
   # Dependabot cannot track this (its github-actions ecosystem only
   # updates `uses:`); Renovate can, via a regex manager anchored here.
   # Both suites (tests and the AddressSanitizer run) share this one job so
@@ -177,21 +177,17 @@ jobs:
     defaults:
       run:
         shell: bash
-    # Single source of truth for the Linux Swift toolchain. Two readers
-    # parse this line's exact text, both by this file's path: this job's
-    # "Record Swift toolchain identity" step, and
+    # Single source of truth for the Linux Swift toolchain. One reader
+    # parses this line's exact text, by this file's path:
     # scripts/linux-container-verify.sh — the local-verification
     # entrypoint docs/verification.md#validation invokes — which reads the line by its
-    # `container:` key (then checks the @sha256: shape). Do not reformat
-    # this line; keep the shape
-    # `swift:<major>.<minor>.<patch>[-<codename>]@sha256:<digest>`.
-    # Bumping the image means editing this line and refreshing the digest
-    # in the same change.
+    # `container:` key. Do not reformat this line; keep the shape
+    # `swift:<major>.<minor>.<patch>`.
     #
-    # Keep the Swift version in this image equal to the Swift in the Xcode
+    # Keep the Swift version in this tag equal to the Swift in the Xcode
     # selected in .github/actions/setup-macos-build/action.yml; bump both in
     # the same change.
-    container: swift:6.3.3@sha256:4f42306306fe7e5a773a8d47d7e2a24dc3a975d1feb77996297ecfd7c329b1e9
+    container: swift:6.4.2
     steps:
       # The tests leg always runs the boundary validator, which needs the
       # checkout; every other step, and the whole sanitizers leg, runs only
@@ -209,20 +205,13 @@ jobs:
             swift --version >&2 || true
             exit 1
           fi
-          # The exact Linux toolchain identity is already pinned: the
-          # container's @sha256: digest. Read it from the `container:` line
-          # itself — this file must not carry a second copy of the pin. The
-          # full digit+digest shape is required in the pattern so the
-          # shape-documenting comment above that line cannot be picked up
-          # instead.
-          PIN="$(grep -oE 'container:[[:space:]]*swift:[0-9]+(\.[0-9]+)+(-[a-z]+)?@sha256:[0-9a-f]+' .github/workflows/ci.yml | head -n1)"
-          DIGEST="${PIN##*@sha256:}"
-          if [[ -z "${DIGEST}" || "${DIGEST}" == "${PIN}" ]]; then
-            echo "could not read the container digest from .github/workflows/ci.yml" >&2
-            exit 1
-          fi
+          # The tag names a Swift release, not one image build: the image can
+          # be rebuilt under the same tag. Hash the full toolchain banner and
+          # the image's OS release into the cache key, as the macOS identity
+          # step does with its Xcode.
+          ID="$( { swift --version; cat /etc/os-release; } | sha256sum | cut -c1-12 )"
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
-          echo "id=${DIGEST:0:12}" >> "$GITHUB_OUTPUT"
+          echo "id=${ID}" >> "$GITHUB_OUTPUT"
       - name: Restore SwiftPM dependency cache
         if: needs.changes.outputs.linux == 'true'
         uses: actions/cache@v6

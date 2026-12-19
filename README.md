@@ -459,7 +459,7 @@ swift test
 xcodebuild test -project RunPlayStudio.xcodeproj -scheme RunPlayStudio -destination 'platform=macOS,arch=arm64' -derivedDataPath .build/xcode SWIFT_SUPPRESS_WARNINGS=NO
 ```
 
-Every `xcodebuild` call passes `SWIFT_SUPPRESS_WARNINGS=NO`, which CI's
+Every `xcodebuild` call passes `SWIFT_SUPPRESS_WARNINGS=NO`, which
 Xcode 26.6 needs to build the local package
 ([verification](docs/verification.md#validation)).
 
