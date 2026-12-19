@@ -12,17 +12,6 @@ import XCTest
 /// quietly come back.
 final class SplitTableColumnTests: XCTestCase {
 
-    /// The regression this fix exists for.
-    func testPowerWorkoutStillExposesElapsedPace() {
-        let columns = SplitTableColumn.visibleColumns(showsPower: true)
-
-        XCTAssertTrue(
-            columns.contains(.elapsedPace),
-            "Power must not displace Elapsed Pace: \(columns)"
-        )
-        XCTAssertTrue(columns.contains(.power))
-    }
-
     /// Power is additive — it adds a column rather than swapping one out, so
     /// the power table is exactly the no-power table plus Power.
     func testPowerIsAdditiveNotASubstitution() {
@@ -31,21 +20,6 @@ final class SplitTableColumnTests: XCTestCase {
 
         XCTAssertEqual(withPower.count, withoutPower.count + 1)
         XCTAssertEqual(withPower.filter { $0 != .power }, withoutPower)
-    }
-
-    /// Eleven columns is the point: it is more than the ten a
-    /// `TableColumnBuilder` accepts as direct children, which is why the view
-    /// wraps them in `Group`. If this drops back to ten, the grouping was
-    /// probably removed and Power is displacing something again.
-    func testPowerTableExceedsTheTenColumnBuilderLimit() {
-        let columns = SplitTableColumn.visibleColumns(showsPower: true)
-
-        XCTAssertEqual(columns.count, 11)
-        XCTAssertGreaterThan(
-            columns.count,
-            10,
-            "the table must be able to exceed TableColumnBuilder's ten direct children"
-        )
     }
 
     /// Power is the only conditional column; nothing else depends on the
@@ -62,12 +36,25 @@ final class SplitTableColumnTests: XCTestCase {
 
     /// Display order is stable and matches the declaration order in the view.
     /// Order is also what the saved customization is expressed against.
+    ///
+    /// This list is also the regression pin: a power workout shows Power and
+    /// still shows Elapsed Pace. Eleven columns is the point: it is more than
+    /// the ten a `TableColumnBuilder` accepts as direct children, which is why
+    /// the view wraps them in `Group`. If this drops back to ten, the grouping
+    /// was probably removed and Power is displacing something again.
     func testColumnOrderIsStable() {
-        XCTAssertEqual(SplitTableColumn.visibleColumns(showsPower: true), [
+        let columns = SplitTableColumn.visibleColumns(showsPower: true)
+
+        XCTAssertEqual(columns, [
             .split, .distance, .elapsed, .active, .moving,
             .movingPace, .activePace, .elapsedPace, .power,
             .heartRate, .elevation,
         ])
+        XCTAssertGreaterThan(
+            columns.count,
+            10,
+            "the table must be able to exceed TableColumnBuilder's ten direct children"
+        )
     }
 
     /// The raw values are persisted as customization IDs in UserDefaults, so

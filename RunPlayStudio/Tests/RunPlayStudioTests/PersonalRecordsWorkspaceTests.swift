@@ -12,15 +12,16 @@ final class PersonalRecordsWorkspaceTests: XCTestCase {
         id: UUID = UUID(),
         daysAgo: Int,
         distanceMeters: Double = 5_000,
-        pace5k: Double? = nil
+        pace5k: Double? = nil,
+        windowStartMeters: Double = 0
     ) -> RunWorkout {
         let start = Date(timeIntervalSince1970: 1_700_000_000 - Double(daysAgo) * 86_400)
         var windows: [PersonalRecordWindow] = []
         if let pace5k {
             windows.append(PersonalRecordWindow(
                 category: .fastest5km,
-                startDistanceMeters: 0,
-                endDistanceMeters: 5_000,
+                startDistanceMeters: windowStartMeters,
+                endDistanceMeters: windowStartMeters + 5_000,
                 startElapsedSeconds: 0,
                 endElapsedSeconds: pace5k * 5,
                 activeSeconds: pace5k * 5,
@@ -88,19 +89,6 @@ final class PersonalRecordsWorkspaceTests: XCTestCase {
         XCTAssertEqual(appState.navigation.sidebarSelection, .personalRecords)
     }
 
-    func testSelectingWorkoutExitsRecords() {
-        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
-        let a = makeWorkout(name: "A", daysAgo: 3)
-        let b = makeWorkout(name: "B", daysAgo: 5)
-        appState.workouts = [a, b]
-        appState.selectWorkout(a)
-        appState.navigation.showPersonalRecords()
-
-        appState.selectWorkout(b)
-
-        XCTAssertEqual(appState.workspaceMode, .workout)
-    }
-
     func testShowRecordsPreselectsActiveSmartCollectionScope() {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let workout = makeWorkout(name: "A", daysAgo: 3)
@@ -127,7 +115,9 @@ final class PersonalRecordsWorkspaceTests: XCTestCase {
 
     func testOpenPersonalRecordSelectsWorkoutSeeksAndHighlights() async {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
-        let workout = makeWorkout(name: "Holder", daysAgo: 1, pace5k: 280)
+        let workout = makeWorkout(
+            name: "Holder", daysAgo: 1, distanceMeters: 10_000, pace5k: 280, windowStartMeters: 2_000
+        )
         appState.workouts = [workout]
         appState.navigation.showPersonalRecords()
         _ = await waitForReady(appState.personalRecords)
@@ -143,10 +133,12 @@ final class PersonalRecordsWorkspaceTests: XCTestCase {
         XCTAssertEqual(appState.workspaceMode, .workout)
         XCTAssertEqual(appState.selectedWorkout?.id, workout.id)
         XCTAssertEqual(appState.highlightedWorkoutRange?.workoutID, workout.id)
-        XCTAssertEqual(appState.highlightedWorkoutRange?.startDistanceMeters, 0)
+        XCTAssertEqual(appState.highlightedWorkoutRange?.startDistanceMeters, 2_000)
+        XCTAssertEqual(appState.highlightedWorkoutRange?.endDistanceMeters, 7_000)
         XCTAssertEqual(appState.workoutDetailTabRaw, "Overview")
-        // Sought to the window start (window starts at distance 0).
-        XCTAssertEqual(appState.replayController.state.currentDistance, 0, accuracy: 1e-6)
+        // Sought to the window start, 2 km into the run; a freshly loaded
+        // replay sits at distance 0.
+        XCTAssertEqual(appState.replayController.state.currentDistance, 2_000, accuracy: 1e-6)
 
         // Selecting a different workout clears the highlight.
         let other = makeWorkout(name: "Other", daysAgo: 10)

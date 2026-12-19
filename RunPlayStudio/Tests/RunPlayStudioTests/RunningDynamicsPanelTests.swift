@@ -179,17 +179,24 @@ final class RunningDynamicsPanelTests: XCTestCase {
             RoutePoint(
                 timestamp: Date(timeIntervalSinceReferenceDate: 20),
                 latitude: 5.0001, longitude: 1,
+                powerWatts: 600, routeSegmentIndex: 1
+            ),
+            RoutePoint(
+                timestamp: Date(timeIntervalSinceReferenceDate: 30),
+                latitude: 5.0002, longitude: 1,
                 powerWatts: 1_000_000, routeSegmentIndex: 1
             )
         ]
 
         let smoothed = MetricSmoother.smoothPower(from: points, windowSize: 5)
 
-        XCTAssertEqual(smoothed.count, 3)
+        XCTAssertEqual(smoothed.count, 4)
+        // The window of 5 reaches every point, but smoothing never crosses the
+        // segment boundary at index 2: across it, each value would be 400.
         XCTAssertEqual(smoothed[0], 300)
         XCTAssertEqual(smoothed[1], 300)
-        // Invalid power (outside the plausible range) stays nil; smoothing
-        // never crosses the segment boundary at index 2.
-        XCTAssertNil(smoothed[2])
+        XCTAssertEqual(smoothed[2], 600)
+        // Invalid power (outside the plausible range) stays nil.
+        XCTAssertNil(smoothed[3])
     }
 }

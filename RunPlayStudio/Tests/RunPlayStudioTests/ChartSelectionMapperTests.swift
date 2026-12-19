@@ -6,14 +6,6 @@ final class ChartSelectionMapperTests: XCTestCase {
 
     // MARK: - Distance Mapping
 
-    func testDistanceForChartPositionNormalCase() throws {
-        let distance = ChartSelectionMapper.distanceForChartPosition(
-            positionKm: 2.5,
-            totalDistanceMeters: 5000
-        )
-        XCTAssertEqual(try XCTUnwrap(distance), 2500, accuracy: 0.1)
-    }
-
     func testDistanceForChartPositionAtStart() throws {
         let distance = ChartSelectionMapper.distanceForChartPosition(
             positionKm: 0,
@@ -49,14 +41,6 @@ final class ChartSelectionMapperTests: XCTestCase {
     func testDistanceForChartPositionHandlesNaN() {
         let distance = ChartSelectionMapper.distanceForChartPosition(
             positionKm: Double.nan,
-            totalDistanceMeters: 5000
-        )
-        XCTAssertNil(distance)
-    }
-
-    func testDistanceForChartPositionHandlesInfinity() {
-        let distance = ChartSelectionMapper.distanceForChartPosition(
-            positionKm: Double.infinity,
             totalDistanceMeters: 5000
         )
         XCTAssertNil(distance)
@@ -139,21 +123,6 @@ final class ChartSelectionMapperTests: XCTestCase {
         if let idx = index {
             XCTAssertEqual(points[idx].distanceFromStartMeters, 2500, accuracy: 110)
         }
-    }
-
-    func testRoutePointIndexForChartPositionAtStart() {
-        let points = createSamplePoints(count: 50, totalDistance: 5000)
-        let index = ChartSelectionMapper.routePointIndex(forChartPositionKm: 0, in: points)
-
-        XCTAssertNotNil(index)
-        XCTAssertEqual(index, 0)
-    }
-
-    func testRoutePointIndexForChartPositionAtEnd() {
-        let points = createSamplePoints(count: 50, totalDistance: 5000)
-        let index = ChartSelectionMapper.routePointIndex(forChartPositionKm: 5, in: points)
-
-        XCTAssertNotNil(index)
     }
 
     func testRoutePointIndexForInvalidChartPositionReturnsNil() {

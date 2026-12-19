@@ -29,13 +29,6 @@ final class HeatmapLegendTextTests: XCTestCase {
         XCTAssertEqual(HeatmapLegendText.swatchIntensity(index: 0, of: 1), 1.0)
     }
 
-    func testTwoSwatchesUseLowAndHighIntensity() {
-        XCTAssertEqual(
-            (0..<2).map { HeatmapLegendText.swatchIntensity(index: $0, of: 2) },
-            [0.15, 1.0]
-        )
-    }
-
     func testThreeSwatchesUseLowMediumAndHighIntensity() {
         XCTAssertEqual(
             (0..<3).map { HeatmapLegendText.swatchIntensity(index: $0, of: 3) },

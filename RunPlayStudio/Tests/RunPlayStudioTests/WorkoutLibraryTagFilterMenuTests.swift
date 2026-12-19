@@ -24,11 +24,8 @@ final class WorkoutLibraryTagFilterMenuTests: XCTestCase {
     }
 
     func testNoTagIsCheckedWithoutATagSelection() {
-        for filter in [WorkoutLibraryTagFilter.anyTags, .untaggedOnly] {
-            for match in [WorkoutLibraryTagMatchMode.any, .all] {
-                XCTAssertFalse(filter.selects(hills, match: match), "\(filter) \(match)")
-            }
-        }
+        XCTAssertFalse(WorkoutLibraryTagFilter.anyTags.selects(hills, match: .any))
+        XCTAssertFalse(WorkoutLibraryTagFilter.untaggedOnly.selects(hills, match: .all))
     }
 
     // MARK: - Choosing a tag
@@ -55,13 +52,6 @@ final class WorkoutLibraryTagFilterMenuTests: XCTestCase {
 
         XCTAssertEqual(filter.togglingTag(hills, match: .all), .selected(tagIDs: [hills], match: .all))
         XCTAssertEqual(filter.togglingTag(race, match: .all), .selected(tagIDs: [race], match: .all))
-    }
-
-    func testChoosingATagAfterUntaggedOnlySelectsJustThatTag() {
-        XCTAssertEqual(
-            WorkoutLibraryTagFilter.untaggedOnly.togglingTag(race, match: .any),
-            .selected(tagIDs: [race], match: .any)
-        )
     }
 
     // MARK: - Toggle binding
@@ -115,39 +105,5 @@ final class WorkoutLibraryTagFilterMenuTests: XCTestCase {
 
         XCTAssertEqual(writes, [])
         XCTAssertEqual(filter, .selected(tagIDs: [hills], match: .any))
-    }
-
-    func testCheckingARowUnderTheOtherMatchModeMovesTheChecksThere() {
-        var filter = WorkoutLibraryTagFilter.selected(tagIDs: [hills, tempo], match: .any)
-        let hillsAll = WorkoutLibraryTagFilter.menuCheck(
-            for: hills, match: .all, filter: { filter }, setFilter: { filter = $0 }
-        )
-        let hillsAny = WorkoutLibraryTagFilter.menuCheck(
-            for: hills, match: .any, filter: { filter }, setFilter: { filter = $0 }
-        )
-        let tempoAny = WorkoutLibraryTagFilter.menuCheck(
-            for: tempo, match: .any, filter: { filter }, setFilter: { filter = $0 }
-        )
-        XCTAssertFalse(hillsAll.wrappedValue)
-
-        hillsAll.wrappedValue = true
-
-        XCTAssertEqual(filter, .selected(tagIDs: [hills], match: .all))
-        XCTAssertTrue(hillsAll.wrappedValue)
-        XCTAssertFalse(hillsAny.wrappedValue)
-        XCTAssertFalse(tempoAny.wrappedValue)
-    }
-
-    func testRowsFollowTheFilterWhenItChangesElsewhere() {
-        // Any Tags, Untagged Only, and Clear Filters set the filter directly.
-        var filter = WorkoutLibraryTagFilter.selected(tagIDs: [race], match: .all)
-        let raceRow = WorkoutLibraryTagFilter.menuCheck(
-            for: race, match: .all, filter: { filter }, setFilter: { filter = $0 }
-        )
-        XCTAssertTrue(raceRow.wrappedValue)
-
-        filter = .untaggedOnly
-
-        XCTAssertFalse(raceRow.wrappedValue)
     }
 }

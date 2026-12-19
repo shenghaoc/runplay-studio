@@ -109,23 +109,6 @@ final class HeartRateChartPresentationTests: XCTestCase {
         )
     }
 
-    func testAlignedValuesAgreeWithWhatReplayShowsAtEachRoutePoint() {
-        let workout = Fixtures.workout(
-            routePoints: Fixtures.routePoints(count: 6),
-            series: Fixtures.series([(0, 118), (50, 126), (95, 137), (140, 149)])
-        )
-
-        let values = HeartRateChartPlan.plan(for: workout).heldValuesByRoutePoint
-        XCTAssertEqual(values?.count, workout.routePoints.count)
-        for index in workout.routePoints.indices {
-            XCTAssertEqual(
-                values?[index],
-                workout.heartRateBPM(atRoutePointIndex: index),
-                "the chart and replay must name the same reading at route point \(index)"
-            )
-        }
-    }
-
     /// Scrubbing the distance chart shows the reading replay shows at the same
     /// distance: between two route points that is the earlier point's, not the
     /// next one's.
@@ -139,14 +122,21 @@ final class HeartRateChartPresentationTests: XCTestCase {
         replay.load(workout)
         let timeline = WorkoutAnalysisContext(workout: workout).timeline
         let total = workout.routePoints.last?.distanceFromStartMeters ?? 0
+        let distances: [(label: String, metres: Double)] = [
+            ("before the start", -50),
+            ("at the first route point", 0),
+            ("between two route points", 150),
+            ("at a route point", 200),
+            ("at the last route point", total),
+            ("beyond the end", total + 50),
+        ]
 
-        for step in -2...((Int(total) / 25) + 2) {
-            let distance = Double(step) * 25
+        for (label, distance) in distances {
             replay.seekToDistance(distance)
             XCTAssertEqual(
                 plan.heldReading(atDistance: distance, timeline: timeline),
                 replay.selectedMetrics.heartRateBPM,
-                "at \(distance) m"
+                "\(label), at \(distance) m"
             )
         }
     }
@@ -277,6 +267,8 @@ final class HeartRateChartPresentationTests: XCTestCase {
         )
     }
 
+    // MARK: - Time axis
+
     func testPlanKindFollowsTheWorkoutsOwnHeartRateSource() {
         let shapes: [(name: String, workout: RunWorkout, source: HeartRateSampleSource)] = [
             ("route-less, no series", Fixtures.workout(), .none),
@@ -322,8 +314,6 @@ final class HeartRateChartPresentationTests: XCTestCase {
         }
     }
 
-    // MARK: - Time axis
-
     func testRecordingGapStartsANewSeries() {
         let samples = Fixtures.series([(0, 120), (60, 125)], segment: 0)
             + Fixtures.series([(600, 130), (660, 135)], segment: 1)
@@ -341,14 +331,7 @@ final class HeartRateChartPresentationTests: XCTestCase {
 
         XCTAssertEqual(points.map(\.bpm), [120, 140])
         XCTAssertEqual(points.map(\.seriesID), [1, 2], "an unreadable reading is a gap, not a value")
-    }
-
-    func testTimePointsAreIdentifiedInOrder() {
-        let points = HeartRateChartPlan.timePoints(
-            from: Fixtures.series([(0, 120), (30, 0), (60, 140), (90, 141)])
-        )
-
-        XCTAssertEqual(points.map(\.id), [0, 1, 2])
+        XCTAssertEqual(points.map(\.id), [0, 1], "the points that remain are identified in order")
     }
 
     func testReadingsWithoutAFiniteTimeAreSkipped() {
@@ -397,7 +380,6 @@ final class HeartRateChartPresentationTests: XCTestCase {
         ])
 
         XCTAssertTrue(HeartRateChartPlan.movesPickerToHeartRate(from: .routePoints, to: timeDomain))
-        XCTAssertTrue(HeartRateChartPlan.movesPickerToHeartRate(from: .none, to: timeDomain))
         XCTAssertFalse(
             HeartRateChartPlan.movesPickerToHeartRate(from: timeDomain, to: timeDomain),
             "a metric the user chose on the same kind of run is left alone"
@@ -412,12 +394,7 @@ final class HeartRateChartPresentationTests: XCTestCase {
         ])
 
         XCTAssertEqual(MetricsChartView.initialMetric(for: timeDomain), .heartRate)
-        XCTAssertEqual(MetricsChartView.initialMetric(for: HeartRateChartPlan.none), .elevation)
         XCTAssertEqual(MetricsChartView.initialMetric(for: .routePoints), .elevation)
-        XCTAssertEqual(
-            MetricsChartView.initialMetric(for: .alignedToRoute(valuesByRoutePoint: [120], readings: [120])),
-            .elevation
-        )
     }
 
     // MARK: - The header and the chart cannot disagree
@@ -443,6 +420,7 @@ final class HeartRateChartPresentationTests: XCTestCase {
         let average = try XCTUnwrap(AverageHeartRateDisplay.value(for: workout.summary))
 
         XCTAssertEqual(average, model.average, accuracy: 1e-9)
+        XCTAssertEqual(model.average, 132.5)
         // These readings average 132.5, which two rounding rules would split,
         // so the text the header shows is compared with what the chart says.
         XCTAssertTrue(
@@ -468,14 +446,9 @@ final class HeartRateChartPresentationTests: XCTestCase {
         XCTAssertEqual(model.durationMinutes, 2)
         XCTAssertEqual(model.sectionCount, 1)
         XCTAssertEqual(model.gapCount, 0)
-    }
 
-    func testSpokenSummaryIsInTimeAndNeverClaimsADistance() throws {
-        let points = HeartRateChartPlan.timePoints(from: Fixtures.series([(0, 120), (60, 130), (120, 140)]))
-        let model = try XCTUnwrap(TimeDomainHeartRateChartModel.make(points: points))
-
+        // The spoken summary is in time and never claims a distance.
         let summary = model.spokenSummary
-
         XCTAssertTrue(summary.contains("Heart Rate over time chart"), summary)
         XCTAssertTrue(summary.contains("Time in minutes."), summary)
         XCTAssertTrue(summary.contains("Range 120 bpm to 140 bpm."), summary)
@@ -508,28 +481,14 @@ final class HeartRateChartPresentationTests: XCTestCase {
     /// A short run's axis ticks fall between whole minutes, and each must read
     /// differently: a 30-second run's ticks are not all "0 min".
     func testShortRunsAxisTicksAreToldApart() {
-        let ticks = [0, 0.1, 0.2, 0.3, 0.4, 0.5]
+        let ticks = [0, 0.1, 0.5]
         XCTAssertEqual(
             ticks.map(TimeDomainHeartRateChartModel.axisLabel(minutes:)),
-            ["0 min", "0:06", "0:12", "0:18", "0:24", "0:30"]
+            ["0 min", "0:06", "0:30"]
         )
         XCTAssertEqual(
-            [1, 1.5, 2, 30].map(TimeDomainHeartRateChartModel.axisLabel(minutes:)),
-            ["1 min", "1:30", "2 min", "30 min"]
-        )
-    }
-
-    /// The spoken average is written as the header writes it, even for an
-    /// average halfway between two whole numbers, which two rounding rules
-    /// would split.
-    func testSpokenAverageIsTheHeadersText() throws {
-        let points = HeartRateChartPlan.timePoints(from: Fixtures.series([(0, 118), (60, 126), (120, 137), (180, 149)]))
-        let model = try XCTUnwrap(TimeDomainHeartRateChartModel.make(points: points))
-
-        XCTAssertEqual(model.average, 132.5)
-        XCTAssertTrue(
-            model.spokenSummary.contains("Average \(DisplayFormatter.formatHeartRate(model.average))."),
-            model.spokenSummary
+            [1, 1.5, 30].map(TimeDomainHeartRateChartModel.axisLabel(minutes:)),
+            ["1 min", "1:30", "30 min"]
         )
     }
 

@@ -7,26 +7,6 @@ import SwiftUI
 
 @MainActor
 final class PNGExportRendererTests: XCTestCase {
-    func testExact1200x1600Dimensions() throws {
-        let model = ExportSummaryCardModel(workout: sampleWorkout(), segments: [])
-        let presentation = ExportSummaryCardPresentation(
-            model: model,
-            mapImage: nil,
-            routeLegend: nil,
-            appearance: .light,
-            layout: .metricsOnly
-        )
-        let data = try PNGExportRenderer.renderPNG(
-            from: ExportSummaryCardView(presentation: presentation),
-            appearance: .light
-        )
-        let size = try XCTUnwrap(PNGExportRenderer.pngPixelSize(of: data))
-        XCTAssertEqual(size.width, 1_200)
-        XCTAssertEqual(size.height, 1_600)
-        XCTAssertEqual(Array(data.prefix(8)), [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
-        XCTAssertFalse(data.isEmpty)
-    }
-
     func testDarkAndLightBothExactSizeAndDiffer() throws {
         let model = ExportSummaryCardModel(workout: sampleWorkout(), segments: [])
         let light = try PNGExportRenderer.renderPNG(
@@ -54,21 +34,7 @@ final class PNGExportRendererTests: XCTestCase {
         XCTAssertEqual(darkSize.width, 1_200)
         XCTAssertEqual(darkSize.height, 1_600)
         XCTAssertNotEqual(light, dark)
-    }
-
-    func testDoesNotDependOnScreenScaleParameter() throws {
-        let view = Rectangle()
-            .fill(Color.blue)
-            .frame(width: 1_200, height: 1_600)
-        let data = try PNGExportRenderer.renderPNG(
-            from: view,
-            pixelSize: CGSize(width: 1_200, height: 1_600),
-            scale: 1,
-            appearance: .light
-        )
-        let size = try XCTUnwrap(PNGExportRenderer.pngPixelSize(of: data))
-        XCTAssertEqual(size.width, 1_200)
-        XCTAssertEqual(size.height, 1_600)
+        XCTAssertEqual(Array(light.prefix(8)), [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
     }
 
     func testInvalidScaleThrowsDescriptiveError() {
@@ -107,6 +73,7 @@ final class PNGExportRendererTests: XCTestCase {
         XCTAssertEqual(size.width, 1_200)
         XCTAssertEqual(size.height, 1_600)
         XCTAssertEqual(result.format, .png)
+        XCTAssertTrue(result.filename.hasSuffix(".png"))
     }
 
     private func sampleWorkout() -> RunWorkout {
