@@ -19,7 +19,7 @@ C_FAMILY_SUFFIXES = {".c", ".cc", ".cpp", ".cxx", ".m", ".mm", ".h", ".hpp", ".h
 # so the package graph cannot see its edges. The project may link only these
 # package products, all from the local package at the repository root. The
 # test bundle may also link the test-only FIT fixture support; the app may not.
-PROJECT = ROOT / "RunPlayStudio.xcodeproj/project.pbxproj"
+PROJECT = ROOT / "RunPlayStudio.xcodeproj/project.xcproj"
 PROJECT_TARGETS = {"RunPlayStudio", "RunPlayStudioTests"}
 LINKABLE_PRODUCTS = {"RunPlayCore", "RunPlayPlatform"}
 TEST_LINKABLE_PRODUCTS = LINKABLE_PRODUCTS | {"RunPlayFITTestSupport"}
@@ -136,29 +136,24 @@ def graph_violations(manifest):
             yield f"the package must not set {key}"
 
 
-def project_violations(pbxproj):
-    """Check the Xcode project's targets and package links from its text."""
-    objects = re.findall(r"\n\t\t(\w{24}) (?:/\*.*?\*/ )?= \{(.*?)\};(?=\n)", pbxproj, re.S)
-    isa = {key: re.search(r"isa = (\w+);", body).group(1) for key, body in objects}
-    bodies = dict(objects)
-    products = {
-        key: re.search(r"productName = \"?([^\";]+)\"?;", body).group(1)
-        for key, body in objects if isa[key] == "XCSwiftPackageProductDependency"
-    }
-    for name in sorted(set(products.values()) - TEST_LINKABLE_PRODUCTS):
-        yield f"the Xcode project must not depend on package product {name}"
-    for key in bodies:
-        if isa[key] == "XCRemoteSwiftPackageReference":
+def read_project(text):
+    """Parse the JSON project file, which allows trailing commas."""
+    return json.loads(re.sub(r",(\s*[\]}])", r"\1", text))
+
+
+def project_violations(project):
+    """Check the Xcode project's targets and package links."""
+    for package in project.get("packages", []):
+        if package.get("kind") != "local":
             yield "the Xcode project must not reference a remote package"
-        if isa[key] == "XCLocalSwiftPackageReference" and not re.search(r"relativePath = \.;", bodies[key]):
+        elif package.get("path") != ".":
             yield "the Xcode project's only package must be the one at the repository root"
-    targets = {}
-    for key, body in objects:
-        if isa[key] != "PBXNativeTarget":
-            continue
-        name = re.search(r"\bname = \"?([^\";]+)\"?;", body).group(1)
-        listed = re.search(r"packageProductDependencies = \((.*?)\);", body, re.S)
-        targets[name] = {products.get(ref, ref) for ref in re.findall(r"\w{24}", listed.group(1) if listed else "")}
+    targets = {
+        target["name"]: {member["product-name"] for member in target.get("package-product-members", [])}
+        for target in project.get("targets", [])
+    }
+    for name in sorted(set().union(*targets.values()) - TEST_LINKABLE_PRODUCTS):
+        yield f"the Xcode project must not depend on package product {name}"
     if set(targets) != PROJECT_TARGETS:
         yield f"the Xcode project's targets must be {sorted(PROJECT_TARGETS)}; got {sorted(targets)}"
     if targets.get("RunPlayStudio") != LINKABLE_PRODUCTS:
@@ -225,7 +220,7 @@ def main():
     errors.extend(language_violations(json.loads(description), ROOT))
     # Both modes check the Xcode project: RunPlayStudio and its tests are its
     # targets, outside the SwiftPM graph on every host.
-    errors.extend(project_violations(PROJECT.read_text(encoding="utf-8")))
+    errors.extend(project_violations(read_project(PROJECT.read_text(encoding="utf-8"))))
     if errors:
         print("\n".join(errors), file=sys.stderr)
         return 1
