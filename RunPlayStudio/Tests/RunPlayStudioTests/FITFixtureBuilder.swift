@@ -1,6 +1,7 @@
 import Foundation
 import RunPlayCore
 import RunPlayPlatform
+import RunPlayFITTestSupport
 
 /// Builds minimal FIT binary data for the app-level FIT import tests.
 ///
@@ -33,11 +34,11 @@ struct FITFixtureBuilder {
 
         var data = Data()
         writeHeader(to: &data, dataSize: UInt32(content.count))
-        let headerCRC = FITParser.crc16(over: data[0..<12])
+        let headerCRC = FITTestCRC.crc16(over: data[0..<12])
         data[12] = UInt8(headerCRC & 0xFF)
         data[13] = UInt8(headerCRC >> 8)
         data.append(content)
-        let fileCRC = FITParser.crc16(over: data)
+        let fileCRC = FITTestCRC.crc16(over: data)
         data.append(UInt8(fileCRC & 0xFF))
         data.append(UInt8(fileCRC >> 8))
         return data
@@ -145,11 +146,11 @@ struct FITFixtureBuilder {
     private static func finalize(content: Data) -> Data {
         var data = Data()
         writeHeader(to: &data, dataSize: UInt32(content.count))
-        let headerCRC = FITParser.crc16(over: data[0..<12])
+        let headerCRC = FITTestCRC.crc16(over: data[0..<12])
         data[12] = UInt8(headerCRC & 0xFF)
         data[13] = UInt8(headerCRC >> 8)
         data.append(content)
-        let fileCRC = FITParser.crc16(over: data)
+        let fileCRC = FITTestCRC.crc16(over: data)
         data.append(UInt8(fileCRC & 0xFF))
         data.append(UInt8(fileCRC >> 8))
         return data
