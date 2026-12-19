@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import RunPlayCore
+@testable import RunPlayPlatform
 
 /// Candidate construction and duplicate flagging.
 ///

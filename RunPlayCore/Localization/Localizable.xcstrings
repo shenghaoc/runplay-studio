@@ -3875,22 +3875,6 @@
         }
       }
     },
-    "Duplicate" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "重复"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "重複"
-          }
-        }
-      }
-    },
     "Duplicate content within this import batch" : {
       "localizations" : {
         "zh-Hans" : {
@@ -7417,38 +7401,6 @@
         }
       }
     },
-    "Overlaps a run already in your library" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "与资料库中已有的一次跑步重叠"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "與資料庫中已有的一次跑步重疊"
-          }
-        }
-      }
-    },
-    "Overlaps another workout in this export" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "与此导出文件中的另一项运动重叠"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "與此匯出檔案中的另一項運動重疊"
-          }
-        }
-      }
-    },
     "Pace" : {
       "localizations" : {
         "zh-Hans" : {
@@ -9966,70 +9918,6 @@
         }
       }
     },
-    "This Apple Health export could not be read to the end. %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法读取此 Apple 健康导出文件的全部内容。%@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法讀取此 Apple 健康匯出檔案的全部內容。%@"
-          }
-        }
-      }
-    },
-    "This Apple Health export could not be read. %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法读取此 Apple 健康导出文件。%@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法讀取此 Apple 健康匯出檔案。%@"
-          }
-        }
-      }
-    },
-    "This Apple Health export has more heart-rate history than RunPlay Studio indexes in one pass, and this source cannot be read twice. It was not imported." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此 Apple 健康导出文件包含的心率历史超出 RunPlay Studio 单次可建立索引的范围，且此来源无法读取两次。未导入该文件。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此 Apple 健康匯出檔案包含的心率歷史超出 RunPlay Studio 單次可建立索引的範圍，且此來源無法讀取兩次。未匯入該檔案。"
-          }
-        }
-      }
-    },
-    "This Apple Health export has too much heart-rate history inside its workout windows to import (more than %lld samples). It was not imported." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此 Apple 健康导出文件在运动时间窗口内的心率历史过多，无法导入（超过 %lld 个样本）。未导入该文件。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此 Apple 健康匯出檔案在運動時間視窗內的心率歷史過多，無法匯入（超過 %lld 個樣本）。未匯入該檔案。"
-          }
-        }
-      }
-    },
     "This file could not be read: %@" : {
       "localizations" : {
         "zh-Hans" : {
@@ -10074,22 +9962,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此檔案大於 RunPlay Studio 可讀取的上限 %lld MB，因此未匯入。"
-          }
-        }
-      }
-    },
-    "This file is not an Apple Health export. Export your data from the Health app and try again." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此文件不是 Apple 健康导出文件。请从“健康”App 导出你的数据后重试。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此檔案不是 Apple 健康匯出檔案。請從「健康」App 匯出你的資料後再試一次。"
           }
         }
       }

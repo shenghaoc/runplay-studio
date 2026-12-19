@@ -1,24 +1,8 @@
 import Foundation
-#if canImport(FoundationXML)
-import FoundationXML
-#endif
+import RunPlayCore
 
 /// Errors raised while streaming an Apple Health `export.xml`.
 enum AppleHealthExportError: Error, Equatable, LocalizedError, Sendable {
-
-    /// The DTD carried a construct that could supply a value, so eliding it
-    /// would have silently dropped data.
-    ///
-    /// Carries the violation's message rather than the `DTDPolicyViolation`
-    /// itself, because that type is internal to this module and a public error
-    /// case cannot expose it. Nothing is lost: the message is what an import
-    /// failure surfaces, and which construct was found is already covered
-    /// exhaustively by `DTDValueSupplyingScannerTests`.
-    ///
-    /// Raised here rather than by `XMLParser` because the parser cannot see it —
-    /// by the time it runs, the DTD has already been removed, so it would report
-    /// a truncated-document error that says nothing about the real cause.
-    case dtdSuppliesValue(String)
 
     /// `XMLParser` reported a failure and no more specific cause was known.
     ///
@@ -61,22 +45,20 @@ enum AppleHealthExportError: Error, Equatable, LocalizedError, Sendable {
 
     public var errorDescription: String? {
         switch self {
-        case .dtdSuppliesValue(let message):
-            return message
         case .malformedDocument(let detail):
-            return coreLocalized("This Apple Health export could not be read. \(detail)")
+            return platformLocalized("This Apple Health export could not be read. \(detail)")
         case .readFailed(let detail):
-            return coreLocalized("This Apple Health export could not be read to the end. \(detail)")
+            return platformLocalized("This Apple Health export could not be read to the end. \(detail)")
         case .notAHealthExport:
-            return coreLocalized(
+            return platformLocalized(
                 "This file is not an Apple Health export. Export your data from the Health app and try again."
             )
         case .heartRateIndexNeedsSecondPass:
-            return coreLocalized(
+            return platformLocalized(
                 "This Apple Health export has more heart-rate history than RunPlay Studio indexes in one pass, and this source cannot be read twice. It was not imported."
             )
         case .heartRateCeilingExceededEvenWhenFiltered(let ceiling):
-            return coreLocalized(
+            return platformLocalized(
                 "This Apple Health export has too much heart-rate history inside its workout windows to import (more than \(ceiling) samples). It was not imported."
             )
         }
@@ -265,17 +247,9 @@ public struct AppleHealthWorkoutStatistic: Equatable, Hashable, Sendable {
 /// One forward pass over a document that is 1.36 GB uncompressed in the measured
 /// export, retaining the heart-rate index and the workout windows while holding
 /// nothing else. Never materializes the document: `XMLParser(stream:)` pulls
-/// through `DTDStrippingInputStream`, whose bulk passthrough means the elider
-/// adds no per-byte cost once the DTD is behind it. Measured, `XMLParser`
-/// sustains 167,434 elements per second, so the real export's 5.14M elements
-/// parse in about 31 seconds — the parser is not the bottleneck and no
-/// hand-rolled scanner is warranted.
-///
-/// The DTD is elided because it has to be: Foundation's `XMLParser` segfaults on
-/// Linux when a document's inline DTD contains an `ATTLIST` with a default
-/// keyword, which this export's 23 `ATTLIST` declarations do. See
-/// `DTDStrippingInputStream` and
-/// <https://github.com/swiftlang/swift-corelibs-foundation/issues/5573>.
+/// straight from the stream. Measured, `XMLParser` sustains 167,434 elements
+/// per second, so the real export's 5.14M elements parse in about 31 seconds —
+/// the parser is not the bottleneck and no hand-rolled scanner is warranted.
 ///
 /// ## Why one pass usually suffices
 ///
@@ -383,14 +357,12 @@ public struct AppleHealthExportParser: Sendable {
     ///
     /// ## Why not a URL
     ///
-    /// Reading `export.zip` is `RunPlayPlatform`'s job: `Package.swift` confines
-    /// ZIP access to that target and forbids it in `RunPlayCore`. Accepting a
-    /// factory also keeps every test here executable on Linux against a generated
-    /// document, with no fixture files and no ZIP reader involved.
+    /// Reading `export.zip` is `AppleHealthArchiveService`'s job. Accepting a
+    /// factory keeps every test here running against a generated document,
+    /// with no fixture files and no ZIP reader involved.
     ///
-    /// Each stream is wrapped in `DTDStrippingInputStream`.
     /// `parse()` returning true is not taken as the verdict: each pass
-    /// checks, in order, the elider's policy violation, cancellation, the
+    /// checks, in order, cancellation, the
     /// ceiling refusal, a failed read, and then any error the parser reported,
     /// because every earlier cause can leave the parser reporting a misleading
     /// failure of its own.
@@ -398,23 +370,8 @@ public struct AppleHealthExportParser: Sendable {
         openStream: () throws -> InputStream,
         isCancelled: @Sendable () -> Bool = { false }
     ) throws -> AppleHealthExportScan {
-        try parse(openStream: openStream, elideDTD: true, isCancelled: isCancelled)
-    }
-
-    /// Test seam for DTD elision.
-    ///
-    /// Internal, like the ceiling seam: without elision an export's inline DTD
-    /// reaches `XMLParser`, which crashes on Linux on its `ATTLIST` declarations
-    /// (swift-corelibs-foundation#5573), so no product caller may turn it off.
-    /// Tests turn it off only for a document that has no DTD.
-    func parse(
-        openStream: () throws -> InputStream,
-        elideDTD: Bool,
-        isCancelled: @Sendable () -> Bool = { false }
-    ) throws -> AppleHealthExportScan {
         let first = try runPass(
             openStream: openStream,
-            elideDTD: elideDTD,
             windowFilter: nil,
             isCancelled: isCancelled
         )
@@ -433,7 +390,6 @@ public struct AppleHealthExportParser: Sendable {
         let windows = first.scan.workouts.map(\.window)
         let second = try runPass(
             openStream: openStream,
-            elideDTD: elideDTD,
             windowFilter: windows,
             isCancelled: isCancelled
         )
@@ -468,23 +424,12 @@ public struct AppleHealthExportParser: Sendable {
     /// Run one forward pass, optionally restricted to readings inside `windowFilter`.
     private func runPass(
         openStream: () throws -> InputStream,
-        elideDTD: Bool,
         windowFilter: [AppleHealthWorkoutWindow]?,
         isCancelled: @Sendable () -> Bool
     ) throws -> PassResult {
         guard !isCancelled() else { throw CancellationError() }
 
-        let source = try openStream()
-        let input: InputStream
-        let elider: DTDStrippingInputStream?
-        if elideDTD {
-            let stripper = DTDStrippingInputStream(upstream: source)
-            input = stripper
-            elider = stripper
-        } else {
-            input = source
-            elider = nil
-        }
+        let input = try openStream()
 
         let delegate = Delegate(
             windowFilter: windowFilter,
@@ -507,17 +452,10 @@ public struct AppleHealthExportParser: Sendable {
         // order, each before the parser's own error, because each can leave
         // that error set and misleading.
         //
-        // 1. The elider's verdict. After a policy violation the elider stops
-        //    feeding bytes, so the parser reports a truncated-document error
-        //    that says nothing about the real cause.
-        if let violation = elider?.policyViolation {
-            throw AppleHealthExportError.dtdSuppliesValue(violation.description)
-        }
-
-        // 2. Cancellation.
+        // 1. Cancellation.
         guard !isCancelled() else { throw CancellationError() }
 
-        // 3. The ceiling refusal. A filtered pass that reached the ceiling
+        // 2. The ceiling refusal. A filtered pass that reached the ceiling
         //    stopped itself with `abortParsing()`, which sets `parserError`.
         if windowFilter != nil, delegate.releasedByCeiling {
             throw AppleHealthExportError.heartRateCeilingExceededEvenWhenFiltered(
@@ -525,17 +463,16 @@ public struct AppleHealthExportParser: Sendable {
             )
         }
 
-        // 4. A failed read, named as itself: Apple's parser reports a generic
+        // 3. A failed read, named as itself: Apple's parser reports a generic
         //    parse error, or none, in place of the stream's error.
-        let readFailure = elider?.readFailure
-            ?? (input.streamStatus == .error
-                ? (input.streamError ?? DTDStrippingInputStream.UpstreamReadFailed())
-                : nil)
-        if let readFailure {
-            throw AppleHealthExportError.readFailed(readFailure.localizedDescription)
+        if input.streamStatus == .error {
+            throw AppleHealthExportError.readFailed(
+                input.streamError?.localizedDescription
+                    ?? CocoaError(.fileReadUnknown).localizedDescription
+            )
         }
 
-        // 5. Any parser error, even when `parse()` returned true: corelibs
+        // 4. Any parser error, even when `parse()` returned true: corelibs
         //    builds its parser in libxml2's recovery mode, which can report
         //    success for a document it had to repair.
         if let parserError = parser.parserError {

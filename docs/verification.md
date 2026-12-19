@@ -192,14 +192,15 @@ it refuses uid 0. The job's container starts as root (its `apt-get` step needs
 it). So the step hands the checkout to an unprivileged uid, drops to it with
 `setpriv`, and hands the tree back afterwards.
 
-A **floor** (`RUNPLAY_LINUX_MIN_EXECUTED`, 1,387) guards the count that ran.
+A **floor** (`RUNPLAY_LINUX_MIN_EXECUTED`, 1,237) guards the count that ran.
 It is not redundant with the allowlist. The allowlist sees only tests that
 *print* a skip. A test class compiled out on Linux (`#if os(macOS)`, a
 `canImport` guard that is false on corelibs) or dropped from the target
 vanishes without a line. So the count is the only guard against silent
-disappearance, and it is tight enough to bite. Provenance: 1,387 against
-1,460 executed on the head that set it, the first Swift 6.4.2 run, under the
-non-root container user (`Executed 1480, skipped 20`), about 5% headroom. The
+disappearance, and it is tight enough to bite. Provenance: 1,237, about 5%
+below an expected 1,302. The first Swift 6.4.2 run ran 1,460 under the
+non-root container user (`Executed 1480, skipped 20`), and moving the Apple
+Health parser to `RunPlayPlatform` took 158 Core tests with it. The
 headroom is room for a PR that
 legitimately deletes a few tests. It is not tolerance for drift. A PR that
 removes more tests lowers the floor deliberately and says why. When the

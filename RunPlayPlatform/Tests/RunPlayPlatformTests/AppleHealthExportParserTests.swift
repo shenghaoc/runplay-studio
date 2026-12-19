@@ -4,6 +4,7 @@ import FoundationXML
 #endif
 import XCTest
 @testable import RunPlayCore
+@testable import RunPlayPlatform
 
 /// Streaming scan of an Apple Health `export.xml`.
 ///
@@ -17,9 +18,8 @@ final class AppleHealthExportParserTests: XCTestCase {
 
     // MARK: - Fixture
 
-    /// A value-free DTD in the export's declaration shape: `#REQUIRED` and
-    /// `#IMPLIED` only, which is what a real export carries and what the elider
-    /// must accept.
+    /// An inline DTD in the export's declaration shape: `#REQUIRED` and
+    /// `#IMPLIED` only, which is what a real export carries.
     private func document(
         records: String,
         workouts: String,
@@ -356,25 +356,6 @@ final class AppleHealthExportParserTests: XCTestCase {
 
     // MARK: - The lossless guard and document shape
 
-    func testQuotedAttributeDefaultFailsInsteadOfImporting() {
-        let xml = """
-        <?xml version="1.0"?>
-        <!DOCTYPE HealthData [
-        <!ATTLIST Record value CDATA "supplied">
-        ]>
-        <HealthData locale="en_US">
-        <Record type="HKQuantityTypeIdentifierHeartRate" startDate="2026-09-01 08:00:00 +0800" \
-        endDate="2026-09-01 08:00:00 +0800"/>
-        </HealthData>
-        """
-        XCTAssertThrowsError(try parse(xml)) { error in
-            guard case AppleHealthExportError.dtdSuppliesValue(let message) = error else {
-                return XCTFail("expected dtdSuppliesValue, got \(error)")
-            }
-            XCTAssertTrue(message.contains("quoted"), message)
-        }
-    }
-
     func testDocumentThatIsNotAHealthExportIsRejected() {
         let xml = "<?xml version=\"1.0\"?><Root><A/></Root>"
         XCTAssertThrowsError(try parse(xml)) { error in
@@ -689,14 +670,6 @@ final class AppleHealthExportParserTests: XCTestCase {
         #endif
     }
 
-    func testReadFailureBeforeTheDTDIsReportedAsAReadFailure() {
-        assertReadFailed(at: "encoding=")
-    }
-
-    func testReadFailureInsideTheDTDIsReportedAsAReadFailure() {
-        assertReadFailed(at: "<!ATTLIST Record", plus: 12)
-    }
-
     func testReadFailurePartwayThroughAValidDocumentIsReportedAsAReadFailure() {
         assertReadFailed(at: "<Workout ", plus: 5)
     }
@@ -713,17 +686,14 @@ final class AppleHealthExportParserTests: XCTestCase {
     }
 
     func testDirectStreamFailingWithoutAnErrorIsStillAReadFailure() {
-        // Without the DTD-eliding wrapper (`elideDTD: false`, so this document
-        // has no DTD) the parser reads the stream directly. Every byte arrives,
-        // then the next read fails and the stream enters `.error` without
+        // Every byte arrives, then the next read fails and the stream enters `.error` without
         // supplying an `Error`.
         let data = Data("""
             <?xml version="1.0" encoding="UTF-8"?>
             <HealthData locale="en_US"><ExportDate value="2026-09-02 09:00:00 +0800"/></HealthData>
             """.utf8)
         XCTAssertThrowsError(try parser.parse(
-            openStream: { ServingStream(data, failAt: data.count, reportsError: false) },
-            elideDTD: false
+            openStream: { ServingStream(data, failAt: data.count, reportsError: false) }
         )) { error in
             guard case AppleHealthExportError.readFailed = error else {
                 return XCTFail("expected readFailed, got \(error)")

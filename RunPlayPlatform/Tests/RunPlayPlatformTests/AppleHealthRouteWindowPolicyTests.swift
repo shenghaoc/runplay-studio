@@ -1,5 +1,6 @@
 import XCTest
 @testable import RunPlayCore
+@testable import RunPlayPlatform
 
 final class AppleHealthRouteWindowPolicyTests: XCTestCase {
     private let window = AppleHealthWorkoutWindow(startSeconds: 1_000, endSeconds: 1_600,
