@@ -134,19 +134,26 @@ public final class FileWorkoutLibraryStore: WorkoutLibraryPersisting, WorkoutBat
     }
 
     public func saveWorkout(_ workout: RunWorkout) throws {
-        try ensureDirectoriesExist()
+        try commitPreparedWorkoutSave(prepareWorkoutSave(workout))
+    }
 
-        let url = workoutURL(for: workout.id)
-        try validateSnapshotReplacement(at: url, id: workout.id)
-
-        let data: Data
+    /// Checks that the save keeps the existing snapshot's JSON and encodes
+    /// the workout. Reads only, so prepares can run concurrently.
+    public func prepareWorkoutSave(_ workout: RunWorkout) throws -> PreparedWorkoutSave {
+        try validateSnapshotReplacement(at: workoutURL(for: workout.id), id: workout.id)
         do {
-            data = try encoder.encode(workout)
+            return PreparedWorkoutSave(workoutID: workout.id, encoded: try encoder.encode(workout))
         } catch {
             throw WorkoutLibraryError.writeFailed(coreLocalized("Cannot encode workout \(workout.id.uuidString): \(error.localizedDescription)"))
         }
+    }
 
-        try atomicWrite(data, to: url)
+    public func commitPreparedWorkoutSave(_ save: PreparedWorkoutSave) throws {
+        guard let data = save.encoded else {
+            preconditionFailure("A save prepared by another store type")
+        }
+        try ensureDirectoriesExist()
+        try atomicWrite(data, to: workoutURL(for: save.workoutID))
     }
 
     public func deleteWorkout(id: UUID) throws {

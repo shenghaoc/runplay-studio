@@ -74,43 +74,29 @@ final class WorkoutLibraryParallelLoadTests: XCTestCase {
     }
 
     /// Every file of a library by relative path.
-    private func contents(of library: URL) throws -> [String: String] {
-        var files: [String: String] = [:]
+    private func contents(of library: URL) throws -> [String: Data] {
+        var files: [String: Data] = [:]
         for path in try FileManager.default.subpathsOfDirectory(atPath: library.path) {
             let url = library.appendingPathComponent(path)
             guard !url.hasDirectoryPath, let data = FileManager.default.contents(atPath: url.path) else {
                 continue
             }
-            files[path] = String(decoding: data, as: UTF8.self)
+            files[path] = data
         }
         return files
     }
 
-    /// Upgrading a workout gives its derived records new identifiers, which
-    /// differ between any two loads. Replace the identifiers that `known`
-    /// does not contain.
-    private func maskingNewIdentifiers(in text: String, known: String) throws -> String {
-        let pattern = try NSRegularExpression(
-            pattern: "[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}"
-        )
-        var result = text
-        let matches = pattern.matches(in: text, range: NSRange(text.startIndex..., in: text))
-        for match in matches.reversed() {
-            guard let range = Range(match.range, in: text), !known.contains(text[range]) else { continue }
-            result.replaceSubrange(range, with: "<new>")
-        }
-        return result
-    }
-
     private struct Loaded {
-        var workouts: [String]
+        var ids: [UUID]
         var warning: String?
         var unloadable: [UUID]
-        var files: [String: String]
+        var commits: [UUID: Int]
+        var files: [String: Data]
     }
 
-    private func load(_ library: URL, width: Int, known: String) async throws -> Loaded {
-        let actor = WorkoutLibraryStoreActor(store: FileWorkoutLibraryStore(rootURL: library))
+    private func load(_ library: URL, width: Int) async throws -> Loaded {
+        let store = CountingCommitStore(rootURL: library)
+        let actor = WorkoutLibraryStoreActor(persistenceOnlyStore: store)
         let result = await actor.loadLibrary(decodeWidth: width)
         guard case .workouts(let workouts, _, _, let organization, let warning) = result else {
             XCTFail("Expected .workouts, got \(result)")
@@ -121,32 +107,50 @@ final class WorkoutLibraryParallelLoadTests: XCTestCase {
             XCTAssertEqual(WorkoutSummary(opened), workout)
         }
         return Loaded(
-            workouts: try workouts.map { workout in
-                try maskingNewIdentifiers(in: String(describing: workout), known: known)
-            },
+            ids: workouts.map(\.id),
             warning: warning,
             unloadable: organization.unloadableWorkoutIDs,
-            files: try contents(of: library).mapValues { try maskingNewIdentifiers(in: $0, known: known) }
+            commits: store.commits,
+            files: try contents(of: library)
         )
     }
 
+    /// A parallel load upgrades the same workouts as a serial one, each
+    /// exactly once, and leaves the same library. Distances are not compared:
+    /// Core Location's `distance(from:)` can differ by about 1e-5 relative
+    /// depending on the order of earlier calls, and the distance tests cover
+    /// accuracy.
     func testConcurrentLoadMatchesSerialLoad() async throws {
         let source = try makeSourceLibrary()
         let original = try contents(of: source.url)
-        let known = original.values.joined() + source.ids.map(\.uuidString).joined()
+        let outdated = [1, 2, 5, 6, 9, 10].map { source.ids[$0] }
 
-        let serial = try await load(copy(source.url, as: "serial"), width: 1, known: known)
-        let concurrent = try await load(copy(source.url, as: "concurrent"), width: 4, known: known)
+        let serial = try await load(copy(source.url, as: "serial"), width: 1)
+        let concurrentURL = try copy(source.url, as: "concurrent")
+        let concurrent = try await load(concurrentURL, width: 4)
+        let written = FileWorkoutLibraryStore(rootURL: concurrentURL)
 
-        XCTAssertEqual(serial.workouts.count, 10)
-        XCTAssertEqual(concurrent.workouts, serial.workouts)
+        XCTAssertEqual(serial.ids.count, 10)
+        XCTAssertEqual(concurrent.ids, serial.ids)
         XCTAssertEqual(concurrent.warning, serial.warning)
         XCTAssertEqual(concurrent.unloadable, [source.ids[3], source.ids[7]])
         XCTAssertEqual(concurrent.unloadable, serial.unloadable)
-        XCTAssertEqual(concurrent.files, serial.files)
-        // The upgrades really were written.
-        let upgraded = "workouts/\(source.ids[1].uuidString).json"
-        XCTAssertNotEqual(concurrent.files[upgraded], try maskingNewIdentifiers(in: XCTUnwrap(original[upgraded]), known: known))
+        XCTAssertEqual(serial.commits, Dictionary(uniqueKeysWithValues: outdated.map { ($0, 1) }))
+        XCTAssertEqual(concurrent.commits, serial.commits, "each outdated workout is saved exactly once")
+        XCTAssertEqual(Set(concurrent.files.keys), Set(serial.files.keys))
+        for (path, data) in concurrent.files {
+            let id = source.ids.first { path == "workouts/\($0.uuidString).json" }
+            guard let id, outdated.contains(id) else {
+                XCTAssertEqual(data, serial.files[path], "\(path) is unchanged")
+                XCTAssertEqual(data, original[path], "\(path) is unchanged")
+                continue
+            }
+            let workout = try written.loadWorkout(id: id)
+            XCTAssertEqual(workout.id, id)
+            XCTAssertEqual(workout.normalizationVersion, RunWorkout.currentNormalizationVersion)
+            XCTAssertEqual(workout.analysisVersion, RunWorkout.currentAnalysisVersion)
+            XCTAssertNotEqual(data, original[path], "\(path) was rewritten")
+        }
     }
 
     /// A file whose snapshot carries another workout's ID is upgraded under
@@ -279,6 +283,45 @@ private final class HeldReadStore: WorkoutLibraryPersisting, @unchecked Sendable
     func loadManifest() throws -> WorkoutLibraryManifest { try inner.loadManifest() }
     func saveManifest(_ manifest: WorkoutLibraryManifest) throws { try inner.saveManifest(manifest) }
     func saveWorkout(_ workout: RunWorkout) throws { try inner.saveWorkout(workout) }
+    func deleteWorkout(id: UUID) throws { try inner.deleteWorkout(id: id) }
+    func workoutExists(id: UUID) -> Bool { inner.workoutExists(id: id) }
+}
+
+/// A file store that counts each workout save it commits.
+private final class CountingCommitStore: WorkoutLibraryPersisting, @unchecked Sendable {
+    private let inner: FileWorkoutLibraryStore
+    private let lock = NSLock()
+    private var counts: [UUID: Int] = [:]
+
+    init(rootURL: URL) {
+        inner = FileWorkoutLibraryStore(rootURL: rootURL)
+    }
+
+    var commits: [UUID: Int] {
+        lock.withLock { counts }
+    }
+
+    private func count(_ id: UUID) {
+        lock.withLock { counts[id, default: 0] += 1 }
+    }
+
+    func prepareWorkoutSave(_ workout: RunWorkout) throws -> PreparedWorkoutSave {
+        try inner.prepareWorkoutSave(workout)
+    }
+
+    func commitPreparedWorkoutSave(_ save: PreparedWorkoutSave) throws {
+        try inner.commitPreparedWorkoutSave(save)
+        count(save.workoutID)
+    }
+
+    func saveWorkout(_ workout: RunWorkout) throws {
+        try inner.saveWorkout(workout)
+        count(workout.id)
+    }
+
+    func loadWorkout(id: UUID) throws -> RunWorkout { try inner.loadWorkout(id: id) }
+    func loadManifest() throws -> WorkoutLibraryManifest { try inner.loadManifest() }
+    func saveManifest(_ manifest: WorkoutLibraryManifest) throws { try inner.saveManifest(manifest) }
     func deleteWorkout(id: UUID) throws { try inner.deleteWorkout(id: id) }
     func workoutExists(id: UUID) -> Bool { inner.workoutExists(id: id) }
 }

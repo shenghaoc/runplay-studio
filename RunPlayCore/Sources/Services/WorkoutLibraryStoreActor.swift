@@ -159,14 +159,17 @@ public actor WorkoutLibraryStoreActor {
     }
 
     /// Decode the manifest's workouts concurrently, or return nothing when
-    /// there is nothing to decode that way or a file changed meanwhile.
+    /// there is nothing to decode that way or a file changed meanwhile. Each
+    /// task also upgrades an outdated workout, the costly part of a load
+    /// after a version bump, so upgrades run in parallel; `loadWorkouts`
+    /// still saves them one by one on the actor.
     private func prefetchWorkouts(width: Int) async -> [UUID: DecodedWorkout] {
         // A manifest that cannot be read is reported by `finishLoad`.
         guard width > 1, let ids = try? store.loadManifest().workoutIDs, ids.count > 1 else { return [:] }
         let generation = workoutWriteGeneration
         let store = store
         let decoded = await Self.decodeConcurrently(ids, width: width, taskName: "decodeLibraryWorkout") {
-            try Self.decode(id: $0, from: store)
+            try Self.decodeUpgrading(id: $0, from: store)
         }
         return generation == workoutWriteGeneration ? decoded : [:]
     }
@@ -176,6 +179,10 @@ public actor WorkoutLibraryStoreActor {
         case current(WorkoutSummary)
         /// Upgraded and saved again before it is summarized.
         case outdated(RunWorkout)
+        /// Outdated and already upgraded off the actor, with the warnings
+        /// the upgrade raised. `save` is the prepared rewrite, or `nil` when
+        /// the upgrade failed and the file stays as it is.
+        case upgraded(WorkoutSummary, save: Result<PreparedWorkoutSave, any Error>?, warnings: [String])
     }
 
     private typealias DecodedWorkout = Result<DecodedSnapshot, any Error>
@@ -186,6 +193,24 @@ public actor WorkoutLibraryStoreActor {
     ) throws -> DecodedSnapshot {
         let workout = try store.loadWorkout(id: id)
         return WorkoutLibraryLoadRepair.needsUpgrade(workout) ? .outdated(workout) : .current(WorkoutSummary(workout))
+    }
+
+    /// `decode`, then the upgrade of an outdated workout and the checks and
+    /// encoding of its rewrite, off the actor.
+    private nonisolated static func decodeUpgrading(
+        id: UUID,
+        from store: any WorkoutLibraryPersisting
+    ) throws -> DecodedSnapshot {
+        let snapshot = try decode(id: id, from: store)
+        guard case .outdated(var workout) = snapshot else { return snapshot }
+        var warnings: [String] = []
+        let didUpgrade = WorkoutLibraryLoadRepair.upgradeIfNeeded(
+            &workout,
+            shortID: String(id.uuidString.prefix(8)),
+            warnings: &warnings
+        )
+        let save = didUpgrade ? Result { try store.prepareWorkoutSave(workout) } : nil
+        return .upgraded(WorkoutSummary(workout), save: save, warnings: warnings)
     }
 
     private static var defaultDecodeWidth: Int {
@@ -333,38 +358,40 @@ public actor WorkoutLibraryStoreActor {
         var unloadableIDs: [UUID] = []
         var warnings: [String] = []
 
+        // Files this load rewrote. A save prepared against one of them is
+        // stale, so that workout is decoded and upgraded again.
+        var rewrittenIDs = Set<UUID>()
+
         for id in ids {
             let shortID = String(id.uuidString.prefix(8))
             do {
                 // Taken out, so an ID listed twice is read again after a
                 // possible re-save, as a serial load reads it.
-                let decoded = try prefetched.removeValue(forKey: id)?.get() ?? Self.decode(id: id, from: store)
+                var decoded = try prefetched.removeValue(forKey: id)?.get() ?? Self.decode(id: id, from: store)
+                if case .upgraded(_, .success(let save)?, _) = decoded, rewrittenIDs.contains(save.workoutID) {
+                    decoded = try Self.decode(id: id, from: store)
+                }
                 loadedIDs.append(id)
 
-                guard case .outdated(var workout) = decoded else {
-                    if case .current(let summary) = decoded { loaded.append(summary) }
-                    continue
-                }
-                let upgraded = WorkoutLibraryLoadRepair.upgradeIfNeeded(&workout, shortID: shortID, warnings: &warnings)
-                loaded.append(WorkoutSummary(workout))
-
-                if upgraded {
-                    // The save replaces the file under the workout's own
-                    // ID, which a snapshot filed under another ID shares
-                    // with a later entry. Read that file again, as a serial
-                    // load does, rather than return its prefetched copy.
-                    prefetched.removeValue(forKey: workout.id)
-                    // FileWorkoutLibraryStore replaces each snapshot
-                    // atomically. A failed rewrite leaves the original
-                    // legacy file intact and the upgraded workout visible
-                    // in memory; migration is retried on the next launch.
-                    do {
+                switch decoded {
+                case .current(let summary):
+                    loaded.append(summary)
+                case .outdated(var workout):
+                    let upgraded = WorkoutLibraryLoadRepair.upgradeIfNeeded(&workout, shortID: shortID, warnings: &warnings)
+                    loaded.append(WorkoutSummary(workout))
+                    guard upgraded else { continue }
+                    finishUpgradeSave(of: workout.id, shortID: shortID, prefetched: &prefetched, warnings: &warnings) {
                         try saveWorkoutFile(workout)
-                    } catch {
-                        warnings.append(
-                            coreLocalized("Workout \(shortID)… was upgraded in memory but could not be saved: \(error.localizedDescription)")
-                        )
                     }
+                    rewrittenIDs.insert(workout.id)
+                case .upgraded(let summary, let save, let upgradeWarnings):
+                    warnings.append(contentsOf: upgradeWarnings)
+                    loaded.append(summary)
+                    guard let save else { continue }
+                    finishUpgradeSave(of: summary.id, shortID: shortID, prefetched: &prefetched, warnings: &warnings) {
+                        try commitPreparedSave(save.get())
+                    }
+                    rewrittenIDs.insert(summary.id)
                 }
             } catch {
                 unloadableIDs.append(id)
@@ -420,6 +447,34 @@ public actor WorkoutLibraryStoreActor {
     private func saveWorkoutFile(_ workout: RunWorkout) throws {
         workoutWriteGeneration += 1
         try store.saveWorkout(workout)
+    }
+
+    private func commitPreparedSave(_ save: PreparedWorkoutSave) throws {
+        workoutWriteGeneration += 1
+        try store.commitPreparedWorkoutSave(save)
+    }
+
+    /// Writes an upgraded workout during a load. The save replaces the file
+    /// under the workout's own ID, which a snapshot filed under another ID
+    /// shares with a later entry, so a prefetched copy of that file is
+    /// dropped and read again, as a serial load reads it. A failed rewrite
+    /// leaves the original file and the upgraded workout visible in memory;
+    /// migration is retried on the next launch.
+    private func finishUpgradeSave(
+        of workoutID: UUID,
+        shortID: String,
+        prefetched: inout [UUID: DecodedWorkout],
+        warnings: inout [String],
+        write: () throws -> Void
+    ) {
+        prefetched.removeValue(forKey: workoutID)
+        do {
+            try write()
+        } catch {
+            warnings.append(
+                coreLocalized("Workout \(shortID)… was upgraded in memory but could not be saved: \(error.localizedDescription)")
+            )
+        }
     }
 
     private func deleteWorkoutFile(id: UUID) throws {

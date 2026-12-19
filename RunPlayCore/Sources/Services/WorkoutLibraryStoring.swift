@@ -22,6 +22,52 @@ public protocol WorkoutLibraryPersisting: Sendable {
 
     /// Whether a persisted workout file exists for the given ID.
     func workoutExists(id: UUID) -> Bool
+
+    /// The part of `saveWorkout` that may run concurrently with other
+    /// prepares: checks and encoding, with no write. The result is valid only
+    /// while the workout's file is unchanged.
+    func prepareWorkoutSave(_ workout: RunWorkout) throws -> PreparedWorkoutSave
+
+    /// Write a prepared save. The caller serializes commits with every other
+    /// write, and commits a save only while the workout's file is unchanged
+    /// since it was prepared.
+    func commitPreparedWorkoutSave(_ save: PreparedWorkoutSave) throws
+}
+
+/// A workout save whose checks and encoding are done, ready to write.
+public struct PreparedWorkoutSave: Sendable {
+    /// The workout the save writes.
+    public let workoutID: UUID
+    let workout: RunWorkout?
+    let encoded: Data?
+
+    /// A save that `commitPreparedWorkoutSave` completes with `saveWorkout`.
+    public init(workout: RunWorkout) {
+        workoutID = workout.id
+        self.workout = workout
+        encoded = nil
+    }
+
+    init(workoutID: UUID, encoded: Data) {
+        self.workoutID = workoutID
+        workout = nil
+        self.encoded = encoded
+    }
+}
+
+extension WorkoutLibraryPersisting {
+    /// Defers all the work to `commitPreparedWorkoutSave`.
+    public func prepareWorkoutSave(_ workout: RunWorkout) throws -> PreparedWorkoutSave {
+        PreparedWorkoutSave(workout: workout)
+    }
+
+    /// Saves the workout a default prepare kept.
+    public func commitPreparedWorkoutSave(_ save: PreparedWorkoutSave) throws {
+        guard let workout = save.workout else {
+            preconditionFailure("A save prepared by another store type")
+        }
+        try saveWorkout(workout)
+    }
 }
 
 /// Stages a batch import's workout snapshots outside the library until the
