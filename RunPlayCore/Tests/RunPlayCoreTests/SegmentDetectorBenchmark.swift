@@ -3,8 +3,8 @@ import XCTest
 
 /// Reproducible release benchmark for the complete SegmentDetector.
 ///
-/// Ordinary CI skips wall-clock work. Run through
-/// `scripts/run-segment-detector-benchmark.sh`. Each case prints one
+/// Ordinary CI skips wall-clock work. Run it in release with
+/// `swift test -c release --filter SegmentDetectorBenchmark`. Each case prints one
 /// `BenchmarkBaselineLine`: an absolute Swift timing with no ratio gate. The
 /// only assertions are that repeated runs give identical durable highlights
 /// and identical adapter candidates.

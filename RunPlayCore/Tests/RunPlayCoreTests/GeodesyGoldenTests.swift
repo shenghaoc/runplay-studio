@@ -7,8 +7,8 @@ import RunPlayEngineTestSupport
 ///
 /// The production Swift `GeoDistance` implementation is the reference oracle.
 /// These tests prove the engine kernel reproduces it, including its documented
-/// limitations. The class keeps its name so the benchmark script filter in
-/// `scripts/run-geodesy-benchmark.sh` still matches.
+/// limitations. The class keeps its name so the benchmark filter in
+/// docs/engine.md (Verification) still matches.
 final class RunPlayGeodesyBridgeTests: XCTestCase {
 
     // MARK: - Tolerance
@@ -641,7 +641,7 @@ extension RunPlayGeodesyBridgeTests {
 extension RunPlayGeodesyBridgeTests {
     func testSwiftEngineGeodesyKernelBenchmark() throws {
         guard ProcessInfo.processInfo.environment["RUNPLAY_BENCHMARK"] == "1" else {
-            throw XCTSkip("Set RUNPLAY_BENCHMARK=1 via scripts/run-geodesy-benchmark.sh to measure the release kernels")
+            throw XCTSkip("Set RUNPLAY_BENCHMARK=1 and run in release (docs/engine.md, Verification) to measure the release kernels")
         }
 
         let includeProductLimit = ProcessInfo.processInfo.environment["RUNPLAY_BENCHMARK_PRODUCT_LIMIT"] == "1"

@@ -14,7 +14,8 @@ import XCTest
 /// The filtered and brute-force partitions must be identical: the candidate
 /// filter may only remove pairs stage 2 would reject anyway.
 ///
-/// Run via `scripts/run-route-grouping-benchmark.sh` (env-gated; never in CI).
+/// Run with `RUNPLAY_ROUTE_GROUPING_BENCHMARK=1 swift test -c release --filter RouteGroupingBenchmark`
+/// (env-gated; never in CI).
 final class RouteGroupingBenchmark: XCTestCase {
     private static let routeFamilyCount = 160
     private static let repeatsPerFamily = 12

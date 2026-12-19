@@ -467,9 +467,10 @@ swift build --target RunPlayCore
 swift test --filter RunPlayCoreTests
 ```
 
-The release benchmark and profile runners (`scripts/run-*-benchmark.sh`,
-`scripts/run-*-profile.sh`) are local tools that never run in CI.
-[docs/engine.md](docs/engine.md) lists each runner and what it measures.
+The release benchmarks and profiles are environment-gated tests that never run
+in CI: `RUNPLAY_BENCHMARK=1 swift test -c release --filter SegmentDetectorBenchmark`,
+for example. [docs/engine.md](docs/engine.md#verification) lists each one, its
+gate variable and what it measures.
 
 ### GitHub Actions CI
 

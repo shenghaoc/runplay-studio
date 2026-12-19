@@ -3,8 +3,9 @@ import XCTest
 
 /// Reproducible release benchmark for the combined route-quality geometry kernel.
 ///
-/// Skipped unless `RUNPLAY_BENCHMARK=1`. Run through
-/// `scripts/run-route-quality-benchmark.sh` in release mode. Each case prints
+/// Skipped unless `RUNPLAY_BENCHMARK=1`. Run it in release mode with
+/// `swift test -c release --filter RouteQualityPipelineBenchmark`
+/// (docs/engine.md, Verification). Each case prints
 /// one `BenchmarkBaselineLine`: an absolute Swift timing with no ratio gate.
 final class RouteQualityPipelineBenchmark: XCTestCase {
     private static let benchmarkName = "RouteQualityPipelineBenchmark"

@@ -26,8 +26,9 @@ import XCTest
 ///   builder, and its own overhead versus Mode A is reported so phase
 ///   percentages can be read honestly.
 ///
-/// Skipped unless `RUNPLAY_HEATMAP_PROFILE=1`; run it through
-/// `scripts/run-personal-heatmap-profile.sh`, never in ordinary CI.
+/// Skipped unless `RUNPLAY_HEATMAP_PROFILE=1`; run it with
+/// `swift test -c release --filter PersonalHeatmapPipelineProfile`, never in
+/// ordinary CI.
 final class PersonalHeatmapPipelineProfile: XCTestCase {
 
     /// Requirement 2.4: phase attribution tables are only published when the

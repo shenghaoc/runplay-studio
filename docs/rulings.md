@@ -141,8 +141,8 @@ RunPlayEngine dependency added to it would be invisible there"
 [`RunWorkout.currentAnalysisVersion`](../RunPlayCore/Sources/Models/RunWorkout.swift),
 `RouteMetricScaleBucketParityTests.testNativeCallCountsByMode` and
 `EngineCallCardinalityTests` (call counts per mode),
-[scripts/run-personal-heatmap-profile.sh](../scripts/run-personal-heatmap-profile.sh),
-[scripts/run-remaining-core-hotspot-profile.sh](../scripts/run-remaining-core-hotspot-profile.sh).
+`PersonalHeatmapPipelineProfile` and `RemainingCoreHotspotProfile`
+([benchmarks](engine.md#verification)).
 
 ## Literal translation and golden digests
 
