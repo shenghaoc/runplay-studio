@@ -1,6 +1,7 @@
 import Foundation
 @testable import RunPlayCore
 @testable import RunPlayPlatform
+import RunPlayFITTestSupport
 
 /// Builds synthetic multi-session FIT binaries for tests.
 ///
@@ -517,12 +518,12 @@ enum FITMultiSessionFixtureBuilder {
         data.append(contentsOf: [0x2E, 0x46, 0x49, 0x54]) // ".FIT"
         data.append(contentsOf: [0x00, 0x00])            // header CRC placeholder
 
-        let headerCRC = FITParser.crc16(over: data[0..<12])
+        let headerCRC = FITTestCRC.crc16(over: data[0..<12])
         data[12] = UInt8(headerCRC & 0xFF)
         data[13] = UInt8(headerCRC >> 8)
 
         data.append(content)
-        let fileCRC = FITParser.crc16(over: data)
+        let fileCRC = FITTestCRC.crc16(over: data)
         data.append(UInt8(fileCRC & 0xFF))
         data.append(UInt8(fileCRC >> 8))
         return data

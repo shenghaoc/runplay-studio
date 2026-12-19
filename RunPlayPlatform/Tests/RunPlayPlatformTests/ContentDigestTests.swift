@@ -1,3 +1,4 @@
+import Testing
 import XCTest
 import RunPlayCore
 @testable import RunPlayPlatform
@@ -9,21 +10,6 @@ import RunPlayCore
 final class ContentDigestTests: XCTestCase {
 
     private let digest = CryptoKitContentDigest()
-
-    func testMatchesKnownSHA256Vector() {
-        // NIST test vector for "abc".
-        XCTAssertEqual(
-            digest.sha256Hex(of: Data("abc".utf8)),
-            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
-        )
-    }
-
-    func testEmptyInputMatchesKnownVector() {
-        XCTAssertEqual(
-            digest.sha256Hex(of: Data()),
-            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-        )
-    }
 
     // MARK: - FIT session identity through the production digest
 
@@ -91,5 +77,16 @@ final class ContentDigestTests: XCTestCase {
         XCTAssertFalse(id.contains("/"))
         XCTAssertFalse(id.contains("1234567"))
         XCTAssertFalse(id.contains("@"))
+    }
+}
+
+@Suite struct ContentDigestCaseTests {
+    @Test(arguments: [
+        // NIST test vector for "abc".
+        ("testMatchesKnownSHA256Vector", "abc", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"),
+        ("testEmptyInputMatchesKnownVector", "", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"),
+    ])
+    func matchesKnownSHA256Vector(_ name: String, _ input: String, _ expected: String) {
+        #expect(CryptoKitContentDigest().sha256Hex(of: Data(input.utf8)) == expected)
     }
 }

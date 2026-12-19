@@ -1169,7 +1169,8 @@ Untrusted files are read defensively:
 `FITParser` reads the file with Garmin's FIT SDK (`FITSwiftSDK`) and maps the
 messages it needs into ordered standard message values before `FITDecoder`
 interprets one running activity. Before the SDK decodes, the parser checks the
-header, the file size and both CRCs; a listener (`FITMessageCollector`)
+header and the file size, and the SDK's `Decoder.checkIntegrity()` checks
+both CRCs; a listener (`FITMessageCollector`)
 enforces the resource limits and cancellation during the decode. Files with
 compressed-timestamp record headers are refused: the SDK does not read them.
 It retains
@@ -1522,7 +1523,6 @@ metrics. Pause-aware clocks and split boundaries use `WorkoutTimeline` instead:
 ```swift
 public enum RoutePointInterpolator {
     static func point(at distance: Double, in points: [RoutePoint]) -> RoutePoint?
-    static func scenePoint(at distance: Double, in points: [RouteScenePoint]) -> RouteScenePoint?
     static func firstIndex(atOrAfter: Double, in: [RoutePoint]) -> Int?
     static func lastIndex(atOrBefore: Double, in: [RoutePoint]) -> Int?
     static func averageHeartRate(in: [RoutePoint], from: Double, to: Double) -> Double?
@@ -1547,8 +1547,7 @@ public struct WorkoutComparisonService {
     public func compareSplits(primary: RunWorkout, comparison: RunWorkout) -> [SplitComparison]
     public func compareRecordedLaps(primary: RunWorkout, comparison: RunWorkout) -> [RecordedLapComparison]
     public func compareMetricsOverDistance(primary: RunWorkout, comparison: RunWorkout, sampleIntervalMeters: Double = 100) -> [ComparisonMetricPoint]
-    public func commonDistance(primary: RunWorkout, comparison: RunWorkout) -> Double
-    public func metricsAtDistance(_ distance: Double, primary: RunWorkout, comparison: RunWorkout, primaryScenePoints: [RouteScenePoint], comparisonScenePoints: [RouteScenePoint]) -> ComparisonDistanceMetrics
+    public func metricsAtDistance(_ distance: Double, primary: RunWorkout, comparison: RunWorkout) -> ComparisonDistanceMetrics
 }
 
 public protocol RouteComparisonAligning: Sendable {

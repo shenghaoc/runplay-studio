@@ -1,3 +1,4 @@
+import Testing
 import XCTest
 @testable import RunPlayCore
 
@@ -164,18 +165,6 @@ final class WorkoutLibraryQueryTests: XCTestCase {
             query: query(filter: WorkoutLibraryFilter(source: .fit))
         )
         XCTAssertEqual(filtered.matchingIDs, [a.id])
-    }
-
-    func testOriginalFilenameSearch() async throws {
-        let a = makeEntry(filename: "race_day.gpx")
-        let result = try await run([a], query: query(text: "race_day"))
-        XCTAssertEqual(result.matchingIDs, [a.id])
-    }
-
-    func testDeviceSearch() async throws {
-        let a = makeEntry(device: "Forerunner 955")
-        let result = try await run([a], query: query(text: "forerunner"))
-        XCTAssertEqual(result.matchingIDs, [a.id])
     }
 
     // MARK: - Filters
@@ -607,5 +596,57 @@ final class WorkoutLibraryQueryTests: XCTestCase {
 
         XCTAssertThrowsError(try policy.normalize(name: String(repeating: "a", count: 201), notes: nil))
         XCTAssertThrowsError(try policy.normalize(name: "ok", notes: "a\0b"))
+    }
+}
+
+@Suite struct WorkoutLibraryQueryCaseTests {
+    struct SearchRow: Sendable, CustomTestStringConvertible {
+        let testDescription: String
+        let filename: String?
+        let device: String?
+        let searchText: String
+    }
+
+    @Test(arguments: [
+        SearchRow(testDescription: "testOriginalFilenameSearch", filename: "race_day.gpx", device: nil, searchText: "race_day"),
+        SearchRow(testDescription: "testDeviceSearch", filename: nil, device: "Forerunner 955", searchText: "forerunner"),
+    ])
+    func filenameAndDeviceAreSearchable(_ row: SearchRow) async throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(secondsFromGMT: 0))
+        let entry = WorkoutLibraryEntry(
+            id: UUID(),
+            manifestIndex: 0,
+            isFavorite: false,
+            displayName: "Run",
+            metadataName: "Run",
+            notes: nil,
+            activityType: "running",
+            deviceName: row.device,
+            source: .gpx,
+            importProvider: nil,
+            originalFilename: row.filename,
+            startDate: Date(timeIntervalSince1970: 1_700_000_000),
+            totalDistanceMeters: 5_000,
+            activePaceSecondsPerKilometer: 300,
+            totalElapsedSeconds: 1_800,
+            hasHeartRate: false,
+            hasCorrectedElevation: false,
+            hasRecordedLaps: false,
+            nameNotesRevision: "Run|"
+        )
+        let query = WorkoutLibraryQuery(
+            searchText: row.searchText,
+            filter: .default,
+            sort: .libraryOrder,
+            now: Date(timeIntervalSince1970: 1_735_689_600), // 2025-01-01 00:00 UTC
+            calendar: calendar
+        )
+        let result = try await WorkoutLibraryQueryService().execute(
+            entries: [entry],
+            documents: [entry.id: WorkoutLibrarySearchDocument.make(from: entry, calendar: calendar)],
+            query: query
+        )
+        #expect(result.matchingIDs == [entry.id])
     }
 }

@@ -62,61 +62,6 @@ public enum RoutePointInterpolator {
         return interpolate(from: before, to: after, fraction: fraction, distance: clampedDistance)
     }
 
-    /// Interpolate a `RouteScenePoint` at a given cumulative distance.
-    ///
-    /// Same algorithm as `point(at:in:)` but for 3D scene points.
-    /// The `sourceIndex` is taken from the point before the interpolation target.
-    /// Never interpolates across route segment boundaries.
-    public static func scenePoint(at distance: Double, in points: [RouteScenePoint]) -> RouteScenePoint? {
-        guard !points.isEmpty, distance.isFinite else { return nil }
-        guard points.count >= 2 else { return points[0] }
-
-        let lastDistance = points.last?.distanceFromStartMeters ?? 0
-        let clampedDistance = max(points[0].distanceFromStartMeters, min(distance, lastDistance))
-
-        var low = 0
-        var high = points.count - 1
-        while low < high {
-            let mid = (low + high) / 2
-            if points[mid].distanceFromStartMeters < clampedDistance {
-                low = mid + 1
-            } else {
-                high = mid
-            }
-        }
-
-        if points[low].distanceFromStartMeters == clampedDistance {
-            return points[lastDuplicateIndex(startingAt: low, distance: clampedDistance, in: points)]
-        }
-
-        if low == 0 { return points[0] }
-        let after = points[low]
-        let before = points[low - 1]
-
-        // Do not interpolate across segment boundaries.
-        guard before.routeSegmentIndex == after.routeSegmentIndex else {
-            return before
-        }
-
-        let segmentDistance = after.distanceFromStartMeters - before.distanceFromStartMeters
-        guard segmentDistance > 0, segmentDistance.isFinite else {
-            return points[lastDuplicateIndex(startingAt: low, distance: after.distanceFromStartMeters, in: points)]
-        }
-
-        let fraction = max(0, min(1, (clampedDistance - before.distanceFromStartMeters) / segmentDistance))
-        return RouteScenePoint(
-            xMeters: interpolate(before.xMeters, after.xMeters, fraction),
-            yMeters: interpolate(before.yMeters, after.yMeters, fraction),
-            zMeters: interpolate(before.zMeters, after.zMeters, fraction),
-            sourceIndex: before.sourceIndex,
-            distanceFromStartMeters: clampedDistance,
-            elapsedSeconds: interpolate(before.elapsedSeconds, after.elapsedSeconds, fraction),
-            paceSecondsPerKilometer: interpolateOptional(before.paceSecondsPerKilometer, after.paceSecondsPerKilometer, fraction),
-            heartRateBPM: interpolateOptional(before.heartRateBPM, after.heartRateBPM, fraction),
-            routeSegmentIndex: before.routeSegmentIndex
-        )
-    }
-
     /// Find the index of the first point at or after the given distance.
     /// Uses binary search for O(log n) performance on sorted route arrays.
     public static func firstIndex(atOrAfter distance: Double, in points: [RoutePoint]) -> Int? {
@@ -254,16 +199,6 @@ public enum RoutePointInterpolator {
     }
 
     private static func lastDuplicateIndex(startingAt index: Int, distance: Double, in points: [RoutePoint]) -> Int {
-        var lastAtDistance = index
-        while lastAtDistance + 1 < points.count &&
-              points[lastAtDistance + 1].distanceFromStartMeters == distance &&
-              points[lastAtDistance + 1].routeSegmentIndex == points[index].routeSegmentIndex {
-            lastAtDistance += 1
-        }
-        return lastAtDistance
-    }
-
-    private static func lastDuplicateIndex(startingAt index: Int, distance: Double, in points: [RouteScenePoint]) -> Int {
         var lastAtDistance = index
         while lastAtDistance + 1 < points.count &&
               points[lastAtDistance + 1].distanceFromStartMeters == distance &&

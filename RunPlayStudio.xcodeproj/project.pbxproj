@@ -10,6 +10,7 @@
 		5A1F0000000000000000A105 /* Resources in Resources */ = {isa = PBXBuildFile; fileRef = 5A1F0000000000000000C004 /* Resources */; };
 		5A1F0000000000000000A101 /* RunPlayCore in Frameworks */ = {isa = PBXBuildFile; productRef = 5A1F0000000000000000A001 /* RunPlayCore */; };
 		5A1F0000000000000000A102 /* RunPlayPlatform in Frameworks */ = {isa = PBXBuildFile; productRef = 5A1F0000000000000000A002 /* RunPlayPlatform */; };
+		5A1F0000000000000000A103 /* RunPlayFITTestSupport in Frameworks */ = {isa = PBXBuildFile; productRef = 5A1F0000000000000000A003 /* RunPlayFITTestSupport */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -66,6 +67,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				5A1F0000000000000000A103 /* RunPlayFITTestSupport in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -168,6 +170,7 @@
 			);
 			name = RunPlayStudioTests;
 			packageProductDependencies = (
+				5A1F0000000000000000A003 /* RunPlayFITTestSupport */,
 			);
 			productName = RunPlayStudioTests;
 			productReference = 5A1F0000000000000000C002 /* RunPlayStudioTests.xctest */;
@@ -350,6 +353,10 @@
 		5A1F0000000000000000A002 /* RunPlayPlatform */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = RunPlayPlatform;
+		};
+		5A1F0000000000000000A003 /* RunPlayFITTestSupport */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = RunPlayFITTestSupport;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

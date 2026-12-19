@@ -356,19 +356,10 @@ public struct WorkoutComparisonService: Sendable {
         return result
     }
 
-    public func commonDistance(primary: RunWorkout, comparison: RunWorkout) -> Double {
-        min(
-            WorkoutTimeline(workout: primary).totalDistanceMeters,
-            WorkoutTimeline(workout: comparison).totalDistanceMeters
-        )
-    }
-
     public func metricsAtDistance(
         _ selectedDistance: Double,
         primary: RunWorkout,
-        comparison: RunWorkout,
-        primaryScenePoints: [RouteScenePoint] = [],
-        comparisonScenePoints: [RouteScenePoint] = []
+        comparison: RunWorkout
     ) -> ComparisonDistanceMetrics {
         // This convenience overload is for one-off callers. High-frequency UI
         // updates must use the context-taking overload with cached analysis.
@@ -377,9 +368,7 @@ public struct WorkoutComparisonService: Sendable {
             primary: primary,
             comparison: comparison,
             primaryContext: WorkoutAnalysisContext(workout: primary),
-            comparisonContext: WorkoutAnalysisContext(workout: comparison),
-            primaryScenePoints: primaryScenePoints,
-            comparisonScenePoints: comparisonScenePoints
+            comparisonContext: WorkoutAnalysisContext(workout: comparison)
         )
     }
 
@@ -388,9 +377,7 @@ public struct WorkoutComparisonService: Sendable {
         primary: RunWorkout,
         comparison: RunWorkout,
         primaryContext: WorkoutAnalysisContext,
-        comparisonContext: WorkoutAnalysisContext,
-        primaryScenePoints: [RouteScenePoint] = [],
-        comparisonScenePoints: [RouteScenePoint] = []
+        comparisonContext: WorkoutAnalysisContext
     ) -> ComparisonDistanceMetrics {
         guard selectedDistance.isFinite, selectedDistance >= 0 else {
             return emptyDistanceMetrics
@@ -459,9 +446,7 @@ public struct WorkoutComparisonService: Sendable {
             movingTimeDeltaSeconds: optionalDifference(primaryMoving, comparisonMoving),
             primaryStoppedSeconds: primaryStopped,
             comparisonStoppedSeconds: comparisonStopped,
-            stoppedTimeDeltaSeconds: optionalDifference(primaryStopped, comparisonStopped),
-            primaryScenePoint: RoutePointInterpolator.scenePoint(at: clampedDistance, in: primaryScenePoints),
-            comparisonScenePoint: RoutePointInterpolator.scenePoint(at: clampedDistance, in: comparisonScenePoints)
+            stoppedTimeDeltaSeconds: optionalDifference(primaryStopped, comparisonStopped)
         )
     }
 
@@ -482,9 +467,7 @@ public struct WorkoutComparisonService: Sendable {
             movingTimeDeltaSeconds: nil,
             primaryStoppedSeconds: nil,
             comparisonStoppedSeconds: nil,
-            stoppedTimeDeltaSeconds: nil,
-            primaryScenePoint: nil,
-            comparisonScenePoint: nil
+            stoppedTimeDeltaSeconds: nil
         )
     }
 

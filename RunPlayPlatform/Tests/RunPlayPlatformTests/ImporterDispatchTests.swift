@@ -1,3 +1,4 @@
+import Testing
 import XCTest
 @testable import RunPlayCore
 @testable import RunPlayPlatform
@@ -5,30 +6,6 @@ import XCTest
 final class ImporterDispatchTests: XCTestCase {
 
     // MARK: - Extension Dispatch
-
-    func testJSONImporterDispatchedByExtension() throws {
-        let url = URL(filePath: "/tmp/test.json")
-        let importer = try WorkoutImporterFactory.importer(for: url)
-        XCTAssertTrue(importer is JSONWorkoutImporter)
-    }
-
-    func testGPXImporterDispatchedByExtension() throws {
-        let url = URL(filePath: "/tmp/test.gpx")
-        let importer = try WorkoutImporterFactory.importer(for: url)
-        XCTAssertTrue(importer is GPXImporter)
-    }
-
-    func testTCXImporterDispatchedByExtension() throws {
-        let url = URL(filePath: "/tmp/test.tcx")
-        let importer = try WorkoutImporterFactory.importer(for: url)
-        XCTAssertTrue(importer is TCXImporter)
-    }
-
-    func testFITImporterDispatchedByExtension() throws {
-        let url = URL(filePath: "/tmp/test.fit")
-        let importer = try WorkoutImporterFactory.importer(for: url)
-        XCTAssertTrue(importer is FITImporter)
-    }
 
     func testUnsupportedExtensionThrows() {
         let url = URL(filePath: "/tmp/test.xyz")
@@ -38,12 +15,6 @@ final class ImporterDispatchTests: XCTestCase {
                 return
             }
         }
-    }
-
-    func testCaseInsensitiveExtension() throws {
-        let url = URL(filePath: "/tmp/test.JSON")
-        let importer = try WorkoutImporterFactory.importer(for: url)
-        XCTAssertTrue(importer is JSONWorkoutImporter)
     }
 
     // MARK: - Supported Extensions
@@ -92,5 +63,34 @@ final class ImporterDispatchTests: XCTestCase {
                 }
             }
         }
+    }
+}
+
+@Suite struct ImporterDispatchCaseTests {
+    /// The importer a path is expected to dispatch to.
+    enum Expected: Sendable {
+        case json, gpx, tcx, fit
+
+        func matches(_ importer: any WorkoutImporting) -> Bool {
+            switch self {
+            case .json: importer is JSONWorkoutImporter
+            case .gpx: importer is GPXImporter
+            case .tcx: importer is TCXImporter
+            case .fit: importer is FITImporter
+            }
+        }
+    }
+
+    @Test(arguments: [
+        ("testJSONImporterDispatchedByExtension", "/tmp/test.json", Expected.json),
+        ("testGPXImporterDispatchedByExtension", "/tmp/test.gpx", .gpx),
+        ("testTCXImporterDispatchedByExtension", "/tmp/test.tcx", .tcx),
+        ("testFITImporterDispatchedByExtension", "/tmp/test.fit", .fit),
+        // The extension match is case-insensitive.
+        ("testCaseInsensitiveExtension", "/tmp/test.JSON", .json),
+    ] as [(String, String, Expected)])
+    func importerDispatchedByExtension(_ name: String, _ path: String, _ expected: Expected) throws {
+        let importer = try WorkoutImporterFactory.importer(for: URL(filePath: path))
+        #expect(expected.matches(importer))
     }
 }

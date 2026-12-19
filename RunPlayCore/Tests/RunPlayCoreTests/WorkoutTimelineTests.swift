@@ -363,17 +363,6 @@ final class WorkoutTimelineTests: XCTestCase {
         XCTAssertEqual(range.pausedSeconds, 3_000, accuracy: 0.001)
     }
 
-    func testDistanceAtElapsedTime() {
-        let timeline = WorkoutTimeline(routePoints: [
-            point(time: 0, distance: 0),
-            point(time: 10, distance: 100),
-            point(time: 20, distance: 200)
-        ])
-        // The wrapper returns the distance of `elapsedSample`; the sample's
-        // partitions have their own tests above.
-        XCTAssertEqual(timeline.distance(atElapsedTime: 15, boundary: .rangeStart) ?? -1, 150, accuracy: 0.001)
-    }
-
     func testZeroDurationTimeRange() throws {
         let timeline = WorkoutTimeline(routePoints: [
             point(time: 0, distance: 0),

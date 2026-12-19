@@ -17,10 +17,12 @@ ALLOWED_ENGINE_IMPORTS = {"Swift", "Darwin", "Glibc", "Musl", "Android"}
 C_FAMILY_SUFFIXES = {".c", ".cc", ".cpp", ".cxx", ".m", ".mm", ".h", ".hpp", ".hh", ".s", ".S"}
 # RunPlayStudio is the app target of this Xcode project, not a SwiftPM target,
 # so the package graph cannot see its edges. The project may link only these
-# package products, all from the local package at the repository root.
+# package products, all from the local package at the repository root. The
+# test bundle may also link the test-only FIT fixture support; the app may not.
 PROJECT = ROOT / "RunPlayStudio.xcodeproj/project.pbxproj"
 PROJECT_TARGETS = {"RunPlayStudio", "RunPlayStudioTests"}
 LINKABLE_PRODUCTS = {"RunPlayCore", "RunPlayPlatform"}
+TEST_LINKABLE_PRODUCTS = LINKABLE_PRODUCTS | {"RunPlayFITTestSupport"}
 SWIFT_IMPORT = re.compile(
     r"(?<![.\w])(?P<attributes>(?:@\w+\s+)*)"
     r"(?:(?P<access>public|package|internal|fileprivate|private)\s+)?"
@@ -143,7 +145,7 @@ def project_violations(pbxproj):
         key: re.search(r"productName = \"?([^\";]+)\"?;", body).group(1)
         for key, body in objects if isa[key] == "XCSwiftPackageProductDependency"
     }
-    for name in sorted(set(products.values()) - LINKABLE_PRODUCTS):
+    for name in sorted(set(products.values()) - TEST_LINKABLE_PRODUCTS):
         yield f"the Xcode project must not depend on package product {name}"
     for key in bodies:
         if isa[key] == "XCRemoteSwiftPackageReference":
@@ -161,8 +163,8 @@ def project_violations(pbxproj):
         yield f"the Xcode project's targets must be {sorted(PROJECT_TARGETS)}; got {sorted(targets)}"
     if targets.get("RunPlayStudio") != LINKABLE_PRODUCTS:
         yield f"RunPlayStudio must link exactly {sorted(LINKABLE_PRODUCTS)}"
-    if not targets.get("RunPlayStudioTests", set()) <= LINKABLE_PRODUCTS:
-        yield f"RunPlayStudioTests may link only {sorted(LINKABLE_PRODUCTS)}"
+    if not targets.get("RunPlayStudioTests", set()) <= TEST_LINKABLE_PRODUCTS:
+        yield f"RunPlayStudioTests may link only {sorted(TEST_LINKABLE_PRODUCTS)}"
 
 
 def c_family_sources(directory):

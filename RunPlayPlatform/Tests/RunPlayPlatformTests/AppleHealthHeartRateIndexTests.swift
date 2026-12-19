@@ -1,4 +1,5 @@
 import Foundation
+import Testing
 import XCTest
 @testable import RunPlayCore
 @testable import RunPlayPlatform
@@ -54,20 +55,6 @@ final class AppleHealthHeartRateIndexTests: XCTestCase {
         XCTAssertEqual(index.offeredCount, 2)
     }
 
-    func testZeroCeilingReleasesImmediately() {
-        var index = AppleHealthHeartRateIndex(sampleCountCeiling: 0)
-        index.append(reading(at: 1))
-        XCTAssertTrue(index.releasedByCeiling)
-        XCTAssertEqual(index.retainedCount, 0)
-    }
-
-    func testNegativeCeilingIsClampedToZero() {
-        var index = AppleHealthHeartRateIndex(sampleCountCeiling: -5)
-        XCTAssertEqual(index.sampleCountCeiling, 0)
-        index.append(reading(at: 1))
-        XCTAssertTrue(index.releasedByCeiling)
-    }
-
     // MARK: - The filtered second pass
 
     func testFilteredPassRetainsOnlyInWindowReadings() {
@@ -85,13 +72,6 @@ final class AppleHealthHeartRateIndexTests: XCTestCase {
         var index = AppleHealthHeartRateIndex(sampleCountCeiling: 10)
         index.beginFilteredPass(windows: [window(from: 100, to: 200)])
         index.append(reading(at: 90, duration: 20))  // 90...110 overlaps 100
-        XCTAssertEqual(index.retainedCount, 1)
-    }
-
-    func testFilteredPassTreatsTheWindowEndAsClosed() {
-        var index = AppleHealthHeartRateIndex(sampleCountCeiling: 10)
-        index.beginFilteredPass(windows: [window(from: 100, to: 200)])
-        index.append(reading(at: 200))  // starts exactly when the window ends
         XCTAssertEqual(index.retainedCount, 1)
     }
 
@@ -275,6 +255,40 @@ final class AppleHealthHeartRateIndexTests: XCTestCase {
                 row.reading.startSeconds <= $0.endSeconds && row.reading.endSeconds >= $0.startSeconds
             }
             XCTAssertEqual(scanKeeps, row.kept, row.label)
+        }
+    }
+}
+
+@Suite struct AppleHealthHeartRateIndexCaseTests {
+    struct CeilingRow: Sendable, CustomTestStringConvertible {
+        let testDescription: String
+        let ceiling: Int
+        /// Whether the former test also checked that nothing is retained.
+        let checksRetainedCount: Bool
+        /// Whether the former test also checked the clamped ceiling.
+        let checksClampedCeiling: Bool
+    }
+
+    @Test(arguments: [
+        CeilingRow(
+            testDescription: "testZeroCeilingReleasesImmediately",
+            ceiling: 0, checksRetainedCount: true, checksClampedCeiling: false
+        ),
+        // A negative ceiling is clamped to zero.
+        CeilingRow(
+            testDescription: "testNegativeCeilingIsClampedToZero",
+            ceiling: -5, checksRetainedCount: false, checksClampedCeiling: true
+        ),
+    ])
+    func zeroOrNegativeCeilingReleasesImmediately(_ row: CeilingRow) {
+        var index = AppleHealthHeartRateIndex(sampleCountCeiling: row.ceiling)
+        if row.checksClampedCeiling {
+            #expect(index.sampleCountCeiling == 0)
+        }
+        index.append(AppleHealthHeartRateReading(startSeconds: 1, durationSeconds: 0, beatsPerMinute: 120))
+        #expect(index.releasedByCeiling)
+        if row.checksRetainedCount {
+            #expect(index.retainedCount == 0)
         }
     }
 }

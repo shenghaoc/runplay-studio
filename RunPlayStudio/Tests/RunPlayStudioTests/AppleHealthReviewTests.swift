@@ -1,4 +1,5 @@
 import Combine
+import Testing
 import XCTest
 import RunPlayCore
 @testable import RunPlayPlatform
@@ -341,30 +342,6 @@ final class AppleHealthReviewTests: XCTestCase {
         XCTAssertTrue(label.contains("Duration 1m 0s"))
         XCTAssertTrue(label.contains("Distance 5.00 km, Reported by the export itself"))
         XCTAssertTrue(label.contains("No route; Has heart rate"))
-    }
-
-    func testFlagDetailShowsTheSelectedFlaggedRowsFullReason() {
-        let row = candidate(index: 0, start: 0, end: 60,
-                            status: .possibleDuplicate, origin: .existingLibrary)
-        XCTAssertEqual(AppleHealthReviewPresentation.flagDetailText(
-            selectedCandidate: row, flaggedCount: 2),
-            "Possible duplicate — Overlaps a run already in your library")
-    }
-
-    func testFlagDetailSummarizesFlagsWhenNoFlaggedRowIsSelected() {
-        let expected = "2 rows flagged as duplicates or possible duplicates."
-        XCTAssertEqual(AppleHealthReviewPresentation.flagDetailText(
-            selectedCandidate: nil, flaggedCount: 2), expected)
-        XCTAssertEqual(AppleHealthReviewPresentation.flagDetailText(
-            selectedCandidate: candidate(index: 0, start: 0, end: 60), flaggedCount: 2), expected)
-        XCTAssertEqual(AppleHealthReviewPresentation.flagDetailText(
-            selectedCandidate: nil, flaggedCount: 1),
-            "1 row flagged as a duplicate or possible duplicate.")
-    }
-
-    func testFlagDetailIsAbsentWhenThereAreNoFlags() {
-        XCTAssertNil(AppleHealthReviewPresentation.flagDetailText(
-            selectedCandidate: nil, flaggedCount: 0))
     }
 
     func testEveryFlagStatesWhatItIsAndWhatItMatched() {
@@ -936,5 +913,73 @@ final class AppleHealthReviewTests: XCTestCase {
             AppleHealthImportSummary(report: AppleHealthImportReport(commitFailed: true))
                 .lines.contains(BatchImportReportPresentation.cancelledNotice)
         )
+    }
+}
+
+@MainActor
+@Suite struct AppleHealthReviewCaseTests {
+    /// A one-minute 5 km running candidate, as the XCTest class's `candidate` builds it.
+    private static func candidate(
+        status: AppleHealthCandidateStatus = .ready,
+        origin: AppleHealthDuplicateOrigin? = nil
+    ) -> AppleHealthWorkoutCandidate {
+        let activity = "HKWorkoutActivityTypeRunning"
+        return AppleHealthWorkoutCandidate(
+            id: "0-60-\(activity)-0",
+            sourceIndex: 0,
+            window: AppleHealthWorkoutWindow(
+                startSeconds: 0,
+                endSeconds: 60,
+                activityType: activity,
+                utcOffsetSeconds: 0
+            ),
+            statistics: [AppleHealthWorkoutStatistic(
+                type: "HKQuantityTypeIdentifierDistanceWalkingRunning",
+                unit: "km",
+                sum: 5
+            )],
+            routeArchivePath: nil,
+            heartRate: [],
+            sourceDistanceMeters: 5_000,
+            status: status,
+            duplicateOrigin: origin
+        )
+    }
+
+    enum FlagDetailCase: Sendable, CaseIterable, CustomTestStringConvertible {
+        case selectedFlaggedRow
+        case noFlaggedRowSelected
+        case noFlags
+
+        var testDescription: String {
+            switch self {
+            case .selectedFlaggedRow: "testFlagDetailShowsTheSelectedFlaggedRowsFullReason"
+            case .noFlaggedRowSelected: "testFlagDetailSummarizesFlagsWhenNoFlaggedRowIsSelected"
+            case .noFlags: "testFlagDetailIsAbsentWhenThereAreNoFlags"
+            }
+        }
+    }
+
+    @Test(arguments: FlagDetailCase.allCases)
+    func flagDetailText(_ flagCase: FlagDetailCase) {
+        switch flagCase {
+        case .selectedFlaggedRow:
+            let row = Self.candidate(status: .possibleDuplicate, origin: .existingLibrary)
+            #expect(AppleHealthReviewPresentation.flagDetailText(
+                selectedCandidate: row, flaggedCount: 2)
+                == "Possible duplicate — Overlaps a run already in your library")
+        case .noFlaggedRowSelected:
+            let expected = "2 rows flagged as duplicates or possible duplicates."
+            #expect(AppleHealthReviewPresentation.flagDetailText(
+                selectedCandidate: nil, flaggedCount: 2) == expected)
+            #expect(AppleHealthReviewPresentation.flagDetailText(
+                selectedCandidate: Self.candidate(), flaggedCount: 2) == expected)
+            #expect(AppleHealthReviewPresentation.flagDetailText(
+                selectedCandidate: nil, flaggedCount: 1)
+                == "1 row flagged as a duplicate or possible duplicate.")
+        case .noFlags:
+            #expect(AppleHealthReviewPresentation.flagDetailText(
+                selectedCandidate: nil, flaggedCount: 0) == nil)
+        }
     }
 }
