@@ -154,7 +154,7 @@ public struct WorkoutVideoExporter: Sendable {
         let context = analysisContext ?? WorkoutAnalysisContext(workout: workout)
         let policyColor = RouteMetricColorPolicy.runningDefault
 
-        let routeTask = Task.detached(priority: .userInitiated) {
+        let routeTask = Task.detached(name: "prepareVideoRoute", priority: .userInitiated) {
             try Self.prepareRoutePresentation(
                 workout: workout,
                 context: context,

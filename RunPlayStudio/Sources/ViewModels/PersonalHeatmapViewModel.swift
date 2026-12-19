@@ -326,7 +326,7 @@ final class PersonalHeatmapViewModel: ObservableObject {
         let workoutDetails = self.workoutDetails
         let routes = PersonalHeatmapRoutes(workouts: inputWorkouts, dateFilter: configuration.dateFilter)
 
-        computeTask = Task { [weak self] in
+        computeTask = Task(name: "computeHeatmap") { [weak self] in
             let signpost = Signposts.library.beginInterval(
                 "buildHeatmap", id: Signposts.library.makeSignpostID(), "\(routes.workoutIDsToRead.count) runs"
             )
@@ -334,7 +334,7 @@ final class PersonalHeatmapViewModel: ObservableObject {
             let result: Result<PersonalHeatmapSnapshot, Error>
             do {
                 let routes = try await Self.read(routes, from: workoutDetails, flag: flag)
-                let snapshot = try await Task.detached(priority: .userInitiated) {
+                let snapshot = try await Task.detached(name: "buildHeatmapSnapshot", priority: .userInitiated) {
                     try builder.build(
                         routes: routes,
                         configuration: configuration,
@@ -381,7 +381,7 @@ final class PersonalHeatmapViewModel: ObservableObject {
                 while started < batches.count, started - appended < batchesInFlight {
                     let index = started
                     let batch = batches[index]
-                    group.addTask { (index, try await workoutDetails.workouts(ids: batch)) }
+                    group.addTask(name: "readHeatmapRoutes") { (index, try await workoutDetails.workouts(ids: batch)) }
                     started += 1
                 }
                 guard let (index, workouts) = try await group.next() else { break }

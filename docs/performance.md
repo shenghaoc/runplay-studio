@@ -35,6 +35,28 @@ Platform's are in `RunPlayPlatform/Sources/Services/Signposts.swift`.
 update and render happen after it on the main thread; measure them with the
 main thread's CPU time or with Instruments' SwiftUI template.
 
+## Task names
+
+The long-lived tasks have names (`Task(name:)`, `addTask(name:)`). Instruments'
+Swift Concurrency instruments show a task by its name. A name has no other
+effect. The names are literals at the call sites.
+
+| Area | Task names | Where |
+|---|---|---|
+| Library load | `decodeLibraryWorkout` | each concurrent decode of `WorkoutLibraryStoreActor.loadLibrary()` |
+| Library reads | `readWorkout` | each read of `WorkoutLibraryStoreActor.loadWorkouts(ids:)` |
+| Archive import | `scanArchive`, `importArchive`, `parseArchiveActivity` | `WorkoutImportModel`; one `parseArchiveActivity` per activity in the parse window of `WorkoutArchiveService` |
+| Other batch imports | `importFITSessions`, `scanAppleHealthExport`, `importAppleHealthRuns` | `WorkoutImportModel` |
+| Video export | `exportVideo`, `previewVideo`, `prepareVideoMap`, `prepareVideoRoute`, `renderVideoPoster`, `buildVideoAnalysisContext`, `probeVideoRouteProfile` | `WorkoutVideoExportViewModel`, `WorkoutVideoExporter` |
+| Comparison video export | `exportComparisonVideo`, `previewComparisonVideo`, `alignComparisonVideo`, `resolveComparisonAlignment` | `ComparisonVideoExportViewModel` |
+| Heatmap | `computeHeatmap`, `readHeatmapRoutes`, `buildHeatmapSnapshot` | `PersonalHeatmapViewModel` |
+| Route grouping | `assignRouteGroups`, `backfillRouteGroups`, `reclusterRouteGroups`, `loadRepresentativeRoute`, `detectRouteReversals` | `RouteGroupsViewModel` |
+
+The library load itself runs in the root view's `.task`, which has no name.
+The `loadLibrary` signpost interval marks the load. The `decodeLibraryWorkout`
+child tasks mark only its concurrent decode of the workout files: a load of one
+workout, or with one decode at a time, starts none.
+
 ## Fixture
 
 Do not measure on real workout data that is committed or shared. Generate the

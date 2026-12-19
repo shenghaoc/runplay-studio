@@ -295,7 +295,7 @@ final class RouteGroupsViewModel: ObservableObject {
         representativeRouteID = id
         representativeRoute = []
         guard let id else { return }
-        representativeRouteTask = Task { [weak self, workoutDetails] in
+        representativeRouteTask = Task(name: "loadRepresentativeRoute") { [weak self, workoutDetails] in
             let route = try? await workoutDetails.workoutForOneUse(id: id).routePoints
             guard let self, !Task.isCancelled else { return }
             if let route {
@@ -330,7 +330,7 @@ final class RouteGroupsViewModel: ObservableObject {
         reversalCacheKey = key
         let flags = reversalFlags
         reversalTask?.cancel()
-        reversalTask = Task { [weak self, workoutDetails] in
+        reversalTask = Task(name: "detectRouteReversals") { [weak self, workoutDetails] in
             guard let representative = try? await workoutDetails.workoutForOneUse(id: representativeID) else {
                 self?.forgetReversals(key: key)
                 return
@@ -510,7 +510,7 @@ extension RouteGroupsViewModel {
         }
         assignmentStarted()
         let progress = makeRouteGroupProgressHandler()
-        routeGroupAssignmentTask = Task { [weak self] in
+        routeGroupAssignmentTask = Task(name: "assignRouteGroups") { [weak self] in
             let result = try? await store.assignRouteGroups(
                 for: workoutIDs,
                 policy: .default,
@@ -533,7 +533,7 @@ extension RouteGroupsViewModel {
         }
         assignmentStarted()
         let progress = makeRouteGroupProgressHandler()
-        routeGroupBackfillTask = Task { [weak self] in
+        routeGroupBackfillTask = Task(name: "backfillRouteGroups") { [weak self] in
             let result = try? await store.backfillRouteGroupAssignments(policy: .default, progress: progress)
             self?.routeGroupBackfillTask = nil
             self?.finishRouteGroupAssignmentPass(result)
@@ -590,7 +590,7 @@ extension RouteGroupsViewModel {
                 )
             }
         }
-        routeGroupReclusterTask = Task { [weak self] in
+        routeGroupReclusterTask = Task(name: "reclusterRouteGroups") { [weak self] in
             do {
                 let result = try await store.reclusterRouteGroups(policy: .default, progress: progress)
                 self?.applyRouteGroupPassResult(

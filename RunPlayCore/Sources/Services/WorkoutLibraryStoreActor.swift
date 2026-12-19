@@ -165,7 +165,7 @@ public actor WorkoutLibraryStoreActor {
         guard width > 1, let ids = try? store.loadManifest().workoutIDs, ids.count > 1 else { return [:] }
         let generation = workoutWriteGeneration
         let store = store
-        let decoded = await Self.decodeConcurrently(ids, width: width) {
+        let decoded = await Self.decodeConcurrently(ids, width: width, taskName: "decodeLibraryWorkout") {
             try Self.decode(id: $0, from: store)
         }
         return generation == workoutWriteGeneration ? decoded : [:]
@@ -192,10 +192,12 @@ public actor WorkoutLibraryStoreActor {
         max(1, min(8, ProcessInfo.processInfo.activeProcessorCount))
     }
 
-    /// Read `ids` with at most `width` reads in flight.
+    /// Read `ids` with at most `width` reads in flight. Each read is a child
+    /// task named `taskName`, which is how Instruments labels it.
     private nonisolated static func decodeConcurrently<Value: Sendable>(
         _ ids: [UUID],
         width: Int,
+        taskName: String,
         read: @escaping @Sendable (UUID) throws -> Value
     ) async -> [UUID: Result<Value, any Error>] {
         await withTaskGroup(of: (UUID, Result<Value, any Error>).self) { group in
@@ -203,7 +205,7 @@ public actor WorkoutLibraryStoreActor {
             var pending = ids.makeIterator()
             func addNext() {
                 guard let id = pending.next() else { return }
-                group.addTask { (id, Result { try read(id) }) }
+                group.addTask(name: taskName) { (id, Result { try read(id) }) }
             }
             for _ in 0..<width {
                 addNext()
@@ -387,7 +389,7 @@ public actor WorkoutLibraryStoreActor {
         // both positions.
         var seen = Set<UUID>()
         let distinct = ids.filter { seen.insert($0).inserted }
-        let read = await Self.decodeConcurrently(distinct, width: Self.defaultDecodeWidth) {
+        let read = await Self.decodeConcurrently(distinct, width: Self.defaultDecodeWidth, taskName: "readWorkout") {
             try Task.checkCancellation()
             return try Self.readUpgraded(id: $0, from: store)
         }

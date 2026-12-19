@@ -55,7 +55,7 @@ extension WorkoutImportModel {
         appleHealthScan = scan
         host?.operationState = .scanningArchive(filename: scan.filename)
 
-        appleHealthTask = Task { [weak self] in
+        appleHealthTask = Task(name: "scanAppleHealthExport") { [weak self] in
             var accessTransferredToReview = false
             defer {
                 if accessing && !accessTransferredToReview { url.stopAccessingSecurityScopedResource() }
@@ -139,7 +139,7 @@ extension WorkoutImportModel {
         session.progress = AppleHealthImportProgress(phase: .importing, totalCount: selection.count)
 
         appleHealthTask?.cancel()
-        appleHealthTask = Task { [weak self] in
+        appleHealthTask = Task(name: "importAppleHealthRuns") { [weak self] in
             guard let self else { return }
             do {
                 let report = try await Signposts.batchImport(itemCount: selection.count) {

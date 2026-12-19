@@ -550,7 +550,7 @@ public actor StravaArchiveService: WorkoutArchiveScanning, WorkoutArchiveImporti
                 while nextRead < candidates.count, nextRead < index + parseWindow {
                     let read = try readCandidate(candidates[nextRead], from: source, batchHashes: &tally.batchHashes)
                     reads[nextRead] = read
-                    group.addTask { [nextRead] in (nextRead, try Self.parse(read)) }
+                    group.addTask(name: "parseArchiveActivity") { [nextRead] in (nextRead, try Self.parse(read)) }
                     nextRead += 1
                 }
                 while parsed[index] == nil, let (finished, result) = try await group.next() {
