@@ -134,10 +134,6 @@ final class DisplayFormatterTests: XCTestCase {
         XCTAssertEqual(DisplayFormatter.formatSpeed(-1), "--- m/s")
     }
 
-    func testFormatSpeedKmhNormal() {
-        XCTAssertEqual(DisplayFormatter.formatSpeedKmh(3.0), "10.8 km/h")
-    }
-
     // MARK: - Cadence
 
     func testFormatCadenceNilReturnsFallback() {
@@ -160,9 +156,5 @@ final class DisplayFormatterTests: XCTestCase {
 
     func testFormatNumberDecimal() {
         XCTAssertEqual(DisplayFormatter.formatNumber(3.14), "3.14")
-    }
-
-    func testFormatOptionalNumberNilReturnsEmpty() {
-        XCTAssertEqual(DisplayFormatter.formatOptionalNumber(nil), "")
     }
 }

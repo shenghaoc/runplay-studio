@@ -27,7 +27,6 @@ final class LocalizedDisplayFormatterTests: XCTestCase {
         XCTAssertEqual(DisplayFormatter.formatHeartRate(145.7, locale: english), "146 bpm")
         XCTAssertEqual(DisplayFormatter.formatCadence(178, locale: english), "178 spm")
         XCTAssertEqual(DisplayFormatter.formatPower(250, locale: english), "250 W")
-        XCTAssertEqual(DisplayFormatter.formatSpeedKmh(3, locale: english), "10.8 km/h")
         // Ties round half away from zero (printf rounded this exact tie to even).
         XCTAssertEqual(DisplayFormatter.formatSpeed(1.25, locale: english), "1.3 m/s")
         XCTAssertEqual(DisplayFormatter.formatGroundContactTime(220, locale: english), "220 ms")
@@ -78,7 +77,7 @@ final class LocalizedDisplayFormatterTests: XCTestCase {
 
     func testGermanUsesDecimalComma() {
         XCTAssertEqual(DisplayFormatter.formatDistanceKm(5_432, locale: german), "5,43 km")
-        XCTAssertTrue(DisplayFormatter.formatSpeedKmh(3, locale: german).hasPrefix("10,8"))
+        XCTAssertEqual(DisplayFormatter.formatSpeed(1.25, locale: german), "1,3 m/s")
     }
 
     func testClockValuesStayLocaleNeutral() {

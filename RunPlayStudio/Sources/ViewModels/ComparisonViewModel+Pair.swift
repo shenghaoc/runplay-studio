@@ -168,8 +168,7 @@ extension ComparisonViewModel {
                 primaryElapsedSeconds: nil, comparisonElapsedSeconds: nil,
                 timeDeltaSeconds: nil,
                 primaryPaceSecondsPerKm: nil, comparisonPaceSecondsPerKm: nil,
-                paceDeltaSecondsPerKm: nil,
-                primaryScenePoint: nil, comparisonScenePoint: nil
+                paceDeltaSecondsPerKm: nil
             )
         }
         return comparisonService.metricsAtDistance(

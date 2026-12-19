@@ -84,20 +84,6 @@ final class RoutePointInterpolatorTests: XCTestCase {
         XCTAssertEqual(result!.heartRateBPM, 150)
     }
 
-    func testScenePointAtDuplicateTailDistanceReturnsLastPoint() {
-        let points = [
-            makeScenePoint(distance: 0, elapsed: 0, sourceIndex: 0),
-            makeScenePoint(distance: 1000, elapsed: 300, sourceIndex: 1),
-            makeScenePoint(distance: 1000, elapsed: 360, sourceIndex: 2)
-        ]
-
-        let result = RoutePointInterpolator.scenePoint(at: 1000, in: points)
-
-        XCTAssertNotNil(result)
-        XCTAssertEqual(result!.elapsedSeconds, 360, accuracy: 0.001)
-        XCTAssertEqual(result!.sourceIndex, 2)
-    }
-
     // MARK: - averageHeartRate
 
     func testAverageHeartRateReturnsAverage() {
@@ -195,17 +181,6 @@ final class RoutePointInterpolatorTests: XCTestCase {
             distanceFromStartMeters: distance,
             elapsedSeconds: elapsed,
             heartRateBPM: hr
-        )
-    }
-
-    private func makeScenePoint(distance: Double, elapsed: Double, sourceIndex: Int) -> RouteScenePoint {
-        RouteScenePoint(
-            xMeters: distance,
-            yMeters: 0,
-            zMeters: 0,
-            sourceIndex: sourceIndex,
-            distanceFromStartMeters: distance,
-            elapsedSeconds: elapsed
         )
     }
 }

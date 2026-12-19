@@ -709,14 +709,6 @@ public struct WorkoutTimeline: Sendable {
         )
     }
 
-    /// Cumulative route distance at an elapsed-time boundary.
-    public func distance(
-        atElapsedTime elapsed: Double,
-        boundary role: WorkoutTimeBoundaryRole
-    ) -> Double? {
-        elapsedSample(at: elapsed, boundary: role)?.distanceMeters
-    }
-
     // MARK: - Distance lookup
 
     private func distanceLocation(
