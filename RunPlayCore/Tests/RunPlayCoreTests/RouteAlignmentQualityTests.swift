@@ -4,40 +4,23 @@ import XCTest
 final class RouteAlignmentQualityTests: XCTestCase {
     private let aligner = ConstrainedDynamicTimeWarpingAligner()
 
-    func testExcellentForNearIdenticalRoutes() throws {
+    func testInsufficientCoverageRejected() throws {
+        // One invalid input: the coverage minimum. A coverage fraction is at
+        // most 1, so a minimum above 1 fails this rule for a pair that every
+        // other rule accepts (an identical 4 km pair is available under the
+        // default policy). The aligned-distance rule, which `classify` checks
+        // first, keeps its default; its own test is
+        // `DynamicTimeWarpingRouteAlignerTests.testMinimumAlignedDistancePolicyDecidesAvailability`.
+        let coveragePolicy = RouteAlignmentPolicy(minimumCoverageFraction: 1.5)
         let workout = makeWorkout(distanceMeters: 4_000, step: 20)
         let snapshot = try aligner.align(
             primary: workout,
             comparison: workout,
             primaryContext: WorkoutAnalysisContext(workout: workout),
-            comparisonContext: WorkoutAnalysisContext(workout: workout)
-        )
-        guard case .available(let quality) = snapshot.availability else {
-            return XCTFail("Expected available")
-        }
-        XCTAssertTrue([RouteAlignmentQuality.excellent, .good].contains(quality))
-        XCTAssertGreaterThan(snapshot.diagnostics.primaryCoverageFraction, 0.85)
-        XCTAssertLessThan(snapshot.diagnostics.medianSpatialSeparationMeters, 25)
-    }
-
-    func testInsufficientCoverageRejected() {
-        // Very short accepted fragment vs long routes: force min aligned distance failure.
-        let shortPolicy = RouteAlignmentPolicy(
-            minimumAlignedDistanceMeters: 10_000,
-            minimumCoverageFraction: 0.99
-        )
-        let workout = makeWorkout(distanceMeters: 1_500, step: 20)
-        let snapshot = try? aligner.align(
-            primary: workout,
-            comparison: workout,
-            primaryContext: WorkoutAnalysisContext(workout: workout),
             comparisonContext: WorkoutAnalysisContext(workout: workout),
-            policy: shortPolicy
+            policy: coveragePolicy
         )
-        guard let snapshot else {
-            return XCTFail("align threw")
-        }
-        XCTAssertFalse(snapshot.availability.isAvailable)
+        XCTAssertEqual(snapshot.availability, .unavailable(.insufficientCoverage))
     }
 
     func testDistanceWeightedStatisticsIndependentOfSamplingDensity() {

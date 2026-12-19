@@ -108,5 +108,12 @@ final class LocalizedDisplayFormatterTests: XCTestCase {
         XCTAssertEqual(DisplayFormatter.perKilometerSuffix(locale: english), "/km")
         XCTAssertEqual(DisplayFormatter.perKilometerSuffix(locale: simplified), "/公里")
     }
+
+    /// The elevation axis writes metres through the measurement formatter.
+    func testElevationAxisUnitFollowsTheLanguage() {
+        XCTAssertEqual(DisplayFormatter.formatMeters(50, locale: english), "50 m")
+        XCTAssertEqual(DisplayFormatter.formatMeters(50, locale: simplified), "50米")
+        XCTAssertEqual(DisplayFormatter.formatMeters(50, locale: traditional), "50公尺")
+    }
 }
 #endif

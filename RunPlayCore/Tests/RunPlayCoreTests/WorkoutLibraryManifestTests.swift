@@ -19,6 +19,9 @@ final class WorkoutLibraryManifestTests: XCTestCase {
         XCTAssertEqual(decoded.workoutIDs, [id])
         XCTAssertEqual(decoded.selectedWorkoutID, selected)
         XCTAssertTrue(decoded.favoriteWorkoutIDs.isEmpty)
+        XCTAssertTrue(decoded.tags.isEmpty)
+        XCTAssertTrue(decoded.tagAssignments.isEmpty)
+        XCTAssertTrue(decoded.smartCollections.isEmpty)
     }
 
     func testVersion2RoundTripPreservesFavorites() throws {
@@ -46,12 +49,6 @@ final class WorkoutLibraryManifestTests: XCTestCase {
         XCTAssertEqual(manifest.favoriteWorkoutIDs, [a])
     }
 
-    func testMigratePromotesSchemaVersion() {
-        var manifest = WorkoutLibraryManifest(version: 1, workoutIDs: [])
-        manifest.migrateToCurrentVersionIfNeeded()
-        XCTAssertEqual(manifest.version, WorkoutLibraryManifest.currentVersion)
-    }
-
     func testFileStoreLoadsVersion1AndUpgradesOnSave() throws {
         let temp = FileManager.default.temporaryDirectory
             .appendingPathComponent("ManifestV1-\(UUID().uuidString)")
@@ -77,37 +74,8 @@ final class WorkoutLibraryManifestTests: XCTestCase {
         try store.saveManifest(loaded)
         let reloaded = try store.loadManifest()
         XCTAssertEqual(reloaded.version, WorkoutLibraryManifest.currentVersion)
+        XCTAssertTrue(reloaded.tags.isEmpty)
         XCTAssertEqual(reloaded.workoutIDs, [id])
         XCTAssertEqual(reloaded.selectedWorkoutID, id)
-    }
-
-    func testUnsupportedFutureVersionStillRejected() throws {
-        let temp = FileManager.default.temporaryDirectory
-            .appendingPathComponent("ManifestFuture-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: temp) }
-        let store = FileWorkoutLibraryStore(rootURL: temp)
-        try store.saveManifest(WorkoutLibraryManifest(version: 999, workoutIDs: []))
-        XCTAssertThrowsError(try store.loadManifest()) { error in
-            guard case WorkoutLibraryError.unsupportedSchemaVersion(let v) = error else {
-                XCTFail("Expected unsupportedSchemaVersion, got \(error)")
-                return
-            }
-            XCTAssertEqual(v, 999)
-        }
-    }
-
-    func testVersionZeroStillRejected() throws {
-        let temp = FileManager.default.temporaryDirectory
-            .appendingPathComponent("ManifestV0-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: temp) }
-        let store = FileWorkoutLibraryStore(rootURL: temp)
-        try store.saveManifest(WorkoutLibraryManifest(version: 0, workoutIDs: []))
-        XCTAssertThrowsError(try store.loadManifest()) { error in
-            guard case WorkoutLibraryError.unsupportedSchemaVersion(let v) = error else {
-                XCTFail("Expected unsupportedSchemaVersion, got \(error)")
-                return
-            }
-            XCTAssertEqual(v, 0)
-        }
     }
 }

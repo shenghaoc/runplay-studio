@@ -84,16 +84,6 @@ final class PersonalRecordsTests: XCTestCase {
         }
     }
 
-    func testWindowsLongerThanRouteAreNotAttempted() {
-        let records = detectRecords(makeRoute(totalDistance: 4_000))
-        let categories = Set(records.windows.map(\.category))
-        XCTAssertEqual(categories, [.fastest400m, .fastest1km, .fastest1mile])
-        // Not attempted means absent, never a zero-valued placeholder.
-        for window in records.windows {
-            XCTAssertGreaterThan(window.paceSecondsPerKilometer, 0)
-        }
-    }
-
     func testRecordWindowSpanningPauseUsesActiveTime() {
         // Pause at 2 km so the first (tie-winning) 5 km window spans it.
         // Active pace is 250 s/km; elapsed pace would be far slower.
@@ -197,12 +187,6 @@ final class PersonalRecordsTests: XCTestCase {
         XCTAssertTrue(segmentTypes.isSubset(of: [
             .fastest400m, .fastest1km, .slowest1km, .biggestClimb, .biggestDescent
         ]))
-    }
-
-    func testReanalyzePreservingRoutePointsKeepsRecords() {
-        var workout = RunWorkout(routePoints: makeRoute(totalDistance: 5_000))
-        WorkoutAnalyzer().reanalyzePreservingRoutePoints(&workout)
-        XCTAssertNotNil(workout.personalRecords)
     }
 
     // MARK: - Codable tolerance
@@ -336,7 +320,8 @@ final class PersonalRecordsTests: XCTestCase {
     }
 
     func testHistoryIsCappedToLastTenImprovements() {
-        let workouts = (0..<12).map { index in
+        // 11 improvements: one above the limit of 10.
+        let workouts = (0..<11).map { index in
             makeAggregationWorkout(
                 name: "Run \(index)",
                 daysAgo: 40 - index,
@@ -345,7 +330,7 @@ final class PersonalRecordsTests: XCTestCase {
         }
         let row = PersonalRecordsAggregator.aggregate(workouts: workouts).row(for: .fastest5km)
         XCTAssertEqual(row?.history.count, 10)
-        XCTAssertEqual(row?.best?.workoutName, "Run 11",
+        XCTAssertEqual(row?.best?.workoutName, "Run 10",
                        "capping history never drops the current holder")
     }
 

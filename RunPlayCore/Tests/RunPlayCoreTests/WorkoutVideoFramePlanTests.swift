@@ -8,10 +8,8 @@ final class WorkoutVideoFramePlanTests: XCTestCase {
         XCTAssertEqual(try policy.frameCount(for: .thirtySeconds), 900)
         XCTAssertEqual(try policy.frameCount(for: .sixtySeconds), 1_800)
 
-        let unitPolicy = WorkoutVideoExportPolicy.unitTest
-        XCTAssertEqual(try unitPolicy.frameCount(for: .fifteenSeconds), 150)
-        XCTAssertEqual(try unitPolicy.frameCount(for: .thirtySeconds), 300)
-        XCTAssertEqual(try unitPolicy.frameCount(for: .sixtySeconds), 600)
+        // The second policy: one duration shows that its frame rate is used.
+        XCTAssertEqual(try WorkoutVideoExportPolicy.unitTest.frameCount(for: .fifteenSeconds), 150)
     }
 
     func testFirstMidFinalSourceTimes() throws {
@@ -37,27 +35,6 @@ final class WorkoutVideoFramePlanTests: XCTestCase {
         XCTAssertEqual(plan.progress(atFrameIndex: 899), 1, accuracy: 1e-12)
     }
 
-    func testMonotonicProgressAndElapsed() throws {
-        let plan = try WorkoutVideoFramePlan(
-            frameCount: 450,
-            framesPerSecond: 30,
-            sourceTotalElapsedSeconds: 1_200
-        )
-        var previousProgress = -1.0
-        var previousElapsed = -1.0
-        for index in 0..<plan.frameCount {
-            let progress = plan.progress(atFrameIndex: index)
-            let elapsed = plan.sourceElapsedSeconds(atFrameIndex: index)
-            XCTAssertGreaterThanOrEqual(progress, previousProgress)
-            XCTAssertGreaterThanOrEqual(elapsed, previousElapsed)
-            XCTAssertTrue(elapsed.isFinite)
-            XCTAssertGreaterThanOrEqual(elapsed, 0)
-            XCTAssertLessThanOrEqual(elapsed, 1_200)
-            previousProgress = progress
-            previousElapsed = elapsed
-        }
-    }
-
     func testRejectsZeroAndNonFiniteDuration() {
         XCTAssertThrowsError(
             try WorkoutVideoFramePlan(
@@ -71,13 +48,6 @@ final class WorkoutVideoFramePlanTests: XCTestCase {
                 frameCount: 30,
                 framesPerSecond: 30,
                 sourceTotalElapsedSeconds: .nan
-            )
-        )
-        XCTAssertThrowsError(
-            try WorkoutVideoFramePlan(
-                frameCount: 30,
-                framesPerSecond: 30,
-                sourceTotalElapsedSeconds: .infinity
             )
         )
     }

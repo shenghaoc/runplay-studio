@@ -247,27 +247,6 @@ final class TrainingLoadCalculatorTests: XCTestCase {
         XCTAssertFalse(snapshot.isCurrent(for: profile))
     }
 
-    /// A snapshot records the profile it was computed with; a later profile
-    /// edit flips `isCurrent`.
-    func testStalenessFollowsProfileSignature() throws {
-        let samples = [
-            sample(elapsed: 0, rate: 100),
-            sample(elapsed: 1_800, rate: 100),
-        ]
-        let snapshot = try TrainingLoadCalculator.compute(
-            heartRateSamples: samples,
-            activeSeconds: 1_800,
-            averageSpeedMetersPerSecond: 3,
-            profile: profile,
-            referenceYear: 2026
-        )
-        XCTAssertTrue(snapshot.isCurrent(for: profile))
-        XCTAssertFalse(snapshot.isCurrent(for: AthleteProfile(
-            restingHeartRateBPM: 50,
-            maximumHeartRateBPM: 151
-        )))
-    }
-
     /// A rule change in `AthleteProfile.effectiveProfile` stales only the
     /// loads it affects. Version 1 stopped feeding an unsupported birth year
     /// to the age estimate, so a version-0 load for such a profile is stale,

@@ -84,9 +84,13 @@ final class RouteAlignmentSampleBuilderTests: XCTestCase {
 
     func testInsufficientRouteDataFails() {
         let short = makeLinearWorkout(distanceMeters: 100, stepMeters: 50)
+        // 100 m at the 20 m interval gives fewer samples than
+        // `minimumSamplesPerRoute` (20).
         XCTAssertThrowsError(
             try builder.build(primary: short, comparison: short, policy: policy)
-        )
+        ) { error in
+            XCTAssertEqual(error as? RouteAlignmentSampleError, .insufficientRouteData)
+        }
     }
 
     func testPolicyDefaultsAreDocumented() {

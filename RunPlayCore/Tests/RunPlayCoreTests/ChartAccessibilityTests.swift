@@ -3,64 +3,21 @@ import XCTest
 
 final class ChartAccessibilityTests: XCTestCase {
 
-    func testPaceSeriesUnits() {
-        let model = ChartAccessibilityModel.make(
-            metricName: "Active Pace",
-            unit: "s/km",
-            values: [280, 300, 320],
-            seriesIDs: [1, 1, 1],
-            currentValue: 300,
-            totalDistanceMeters: 3000
-        )
-        XCTAssertEqual(model.yAxisUnit, "s/km")
-        XCTAssertTrue(model.spokenSummary.contains("per kilometre") || model.spokenSummary.contains("Average"))
-    }
-
     func testElevationHeartRateAndSpeed() {
-        for (name, unit, values) in [
-            ("Elevation", "m", [12.0, 18.0, 15.0]),
-            ("Heart Rate", "bpm", [130.0, 145.0, 150.0]),
-            ("Speed", "m/s", [2.5, 3.1, 2.8])
-        ] as [(String, String, [Double])] {
-            let model = ChartAccessibilityModel.make(
-                metricName: name,
-                unit: unit,
-                values: values,
-                seriesIDs: Array(repeating: 1, count: values.count),
-                currentValue: values[1],
-                totalDistanceMeters: 2000
-            )
-            XCTAssertEqual(model.title, "\(name) chart")
-            XCTAssertEqual(model.series.unit, unit)
-            XCTAssertFalse(model.series.missingData)
-            XCTAssertNotNil(model.series.average)
-        }
-    }
-
-    func testComparisonStyleMissingSeries() {
+        // One series with data. The unit does not change what `make` builds,
+        // so one metric stands for elevation, heart rate and speed.
         let model = ChartAccessibilityModel.make(
-            metricName: "Pace Delta",
-            unit: "s/km",
-            values: [],
-            seriesIDs: [],
-            currentValue: nil,
-            totalDistanceMeters: 0
+            metricName: "Elevation",
+            unit: "m",
+            values: [12.0, 18.0, 15.0],
+            seriesIDs: [1, 1, 1],
+            currentValue: 18.0,
+            totalDistanceMeters: 2000
         )
-        XCTAssertTrue(model.series.missingData)
-        XCTAssertEqual(model.gapCount, 0)
-    }
-
-    func testRouteGapsIncreaseSeriesCount() {
-        let model = ChartAccessibilityModel.make(
-            metricName: "Speed",
-            unit: "m/s",
-            values: [1, 2, 3, 4, 5],
-            seriesIDs: [1, 1, 2, 3, 3],
-            currentValue: 3,
-            totalDistanceMeters: 4000
-        )
-        XCTAssertEqual(model.series.seriesCount, 3)
-        XCTAssertEqual(model.gapCount, 2)
+        XCTAssertEqual(model.title, "Elevation chart")
+        XCTAssertEqual(model.series.unit, "m")
+        XCTAssertFalse(model.series.missingData)
+        XCTAssertEqual(model.series.average, 15.0)
     }
 
     func testReplayValueUpdatePreservesCachedAggregates() {

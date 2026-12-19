@@ -73,12 +73,11 @@ final class ComparisonVideoSamplerTests: XCTestCase {
             domain: .commonDistance
         )
         let mid = sampler.sample(frameIndex: 5, plan: plan)
-        XCTAssertNotNil(mid.primaryActivePaceSecondsPerKm)
-        XCTAssertNotNil(mid.comparisonActivePaceSecondsPerKm)
-        if let delta = mid.activePaceDeltaSecondsPerKm {
-            // Primary faster → negative pace delta.
-            XCTAssertLessThan(delta, 0)
-        }
+        // Frame 5 of 11 is the 1,000 m mark: 300 s for the primary, 360 s for
+        // the comparison. Primary faster → negative pace delta.
+        XCTAssertEqual(try XCTUnwrap(mid.primaryActivePaceSecondsPerKm), 300, accuracy: 0.5)
+        XCTAssertEqual(try XCTUnwrap(mid.comparisonActivePaceSecondsPerKm), 360, accuracy: 0.5)
+        XCTAssertEqual(try XCTUnwrap(mid.activePaceDeltaSecondsPerKm), -60, accuracy: 0.5)
     }
 
     func testRouteAwareUsesMappedDistances() throws {
@@ -93,9 +92,9 @@ final class ComparisonVideoSamplerTests: XCTestCase {
             primaryContext: primaryContext,
             comparisonContext: comparisonContext
         )
-        guard snapshot.availability.isAvailable, snapshot.totalAlignedDistanceMeters > 0 else {
-            throw XCTSkip("Synthetic pair did not produce Route-Aware alignment")
-        }
+        // A pair that does not align must fail here, not skip the Route-Aware case.
+        XCTAssertTrue(snapshot.availability.isAvailable, "Synthetic pair did not produce Route-Aware alignment")
+        XCTAssertGreaterThan(snapshot.totalAlignedDistanceMeters, 0)
 
         let sampler = ComparisonVideoSampler(
             pair: ComparisonPair(primary: primary, comparison: comparison),
