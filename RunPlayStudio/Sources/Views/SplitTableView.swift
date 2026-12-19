@@ -116,8 +116,9 @@ private struct DistanceSplitsTableView: View {
     /// Every column starts visible, so Power is visible by default whenever
     /// the workout carries power; hiding is the user's decision, never the
     /// app's. Persisted so the choice survives switching workouts, switching
-    /// to Recorded Laps and back, and relaunching.
-    @State private var columnCustomization = TableColumnCustomization<RunSplit>()
+    /// to Recorded Laps and back, and relaunching. It starts from the saved
+    /// choice, so the table is never laid out with the default columns first.
+    @State private var columnCustomization = SplitTableColumn.savedCustomization()
     @AppStorage(SplitTableColumn.customizationDefaultsKey)
     private var storedColumnCustomization: Data = Data()
 
@@ -231,24 +232,11 @@ private struct DistanceSplitsTableView: View {
                     .customizationID(SplitTableColumn.elevation.rawValue)
                 }
             }
-            .onAppear(perform: restoreColumnCustomization)
             .onChange(of: columnCustomization) { _, updated in
                 storedColumnCustomization =
                     (try? JSONEncoder().encode(updated)) ?? Data()
             }
         }
-    }
-
-    /// Restore the saved column choice. A decode failure is not worth an
-    /// error path: the table simply opens with every column visible, which
-    /// is the correct default anyway.
-    private func restoreColumnCustomization() {
-        guard !storedColumnCustomization.isEmpty else { return }
-        guard let restored = try? JSONDecoder().decode(
-            TableColumnCustomization<RunSplit>.self,
-            from: storedColumnCustomization
-        ) else { return }
-        columnCustomization = restored
     }
 
     private func currentSplitBanner(_ split: RunSplit) -> some View {

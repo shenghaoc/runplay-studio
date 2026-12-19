@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import RunPlayCore
+import SwiftUI
 
 /// The columns the distance-splits table can render, in display order.
 ///
@@ -40,6 +41,24 @@ enum SplitTableColumn: String, CaseIterable, Sendable {
     /// it, so renaming a case would orphan a saved layout — add cases, do
     /// not rename them.
     static let customizationDefaultsKey = "splitTable.columnCustomization"
+
+    /// The saved column choice in `defaults`, or every column visible when
+    /// nothing is saved. The table starts from this value, so its first
+    /// layout already shows the user's columns.
+    static func savedCustomization(in defaults: UserDefaults = .standard) -> TableColumnCustomization<RunSplit> {
+        savedCustomization(from: defaults.data(forKey: customizationDefaultsKey) ?? Data())
+    }
+
+    /// Decodes a saved column choice. A decode failure is not worth an error
+    /// path: the table opens with every column visible, which is the correct
+    /// default anyway.
+    static func savedCustomization(from stored: Data) -> TableColumnCustomization<RunSplit> {
+        guard !stored.isEmpty,
+              let saved = try? JSONDecoder().decode(TableColumnCustomization<RunSplit>.self, from: stored) else {
+            return TableColumnCustomization()
+        }
+        return saved
+    }
 }
 
 /// The widths the distance-splits table's columns start at, sized to what they
