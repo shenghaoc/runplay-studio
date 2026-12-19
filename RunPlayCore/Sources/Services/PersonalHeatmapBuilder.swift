@@ -128,7 +128,7 @@ public struct PersonalHeatmapBuilder: Sendable {
         return try build(routes: routes, configuration: configuration, isCancelled: isCancelled)
     }
 
-    /// Build a heatmap snapshot from the routes that the date filter keeps.
+    /// Build a heatmap snapshot from routes read one workout at a time.
     ///
     /// The result equals `build(workouts:configuration:isCancelled:)` for the
     /// same workouts, when `routes` was created with the configuration's date
@@ -144,16 +144,13 @@ public struct PersonalHeatmapBuilder: Sendable {
         try validate(configuration)
         if isCancelled() { throw CancellationError() }
 
-        let preparedBatch = try RunPlayPersonalHeatmapCoverageBridge.prepare(
-            workoutRoutes: routes.routePoints,
-            isCancelled: isCancelled
-        )
+        let preparedBatch = routes.samples.preparedBatch()
         var cellSize = configuration.cellSizeMeters
         var adaptiveRetries = 0
         let maxRetries = 16
         var capacityHint = PersonalHeatmapAggregationCapacityPolicy.initialHint(
             cappedTotalRoutePointCount: PersonalHeatmapAggregationCapacityPolicy.cappedRoutePointCount(
-                routePointCounts: routes.routePoints.lazy.map(\.count)
+                routePointCounts: routes.samples.routePointCounts
             ),
             maximumRenderedCellCount: configuration.maximumRenderedCellCount
         )

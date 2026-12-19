@@ -324,20 +324,18 @@ final class PersonalHeatmapViewModel: ObservableObject {
         let configuration = makeConfiguration(now: now)
         let builder = self.builder
         let workoutDetails = self.workoutDetails
-        // The summaries decide which files are read: a run outside the date
-        // range, or one without a route, cannot fail the build.
-        let selection = PersonalHeatmapRoutes(workouts: inputWorkouts, dateFilter: configuration.dateFilter)
+        let routes = PersonalHeatmapRoutes(workouts: inputWorkouts, dateFilter: configuration.dateFilter)
 
         computeTask = Task { [weak self] in
+            let signpost = Signposts.library.beginInterval(
+                "buildHeatmap", id: Signposts.library.makeSignpostID(), "\(routes.workoutIDsToRead.count) runs"
+            )
+            defer { Signposts.library.endInterval("buildHeatmap", signpost) }
             let result: Result<PersonalHeatmapSnapshot, Error>
             do {
-                let library = try await workoutDetails.workouts(ids: selection.workoutIDsToRead)
+                let routes = try await Self.read(routes, from: workoutDetails, flag: flag)
                 let snapshot = try await Task.detached(priority: .userInitiated) {
-                    var routes = selection
-                    for workout in library {
-                        try routes.append(workout) { flag.isCancelled || Task.isCancelled }
-                    }
-                    return try builder.build(
+                    try builder.build(
                         routes: routes,
                         configuration: configuration,
                         isCancelled: { flag.isCancelled || Task.isCancelled }
@@ -355,6 +353,56 @@ final class PersonalHeatmapViewModel: ObservableObject {
             self.publish(result, key: key)
         }
     }
+
+    /// Reads the routes a build needs, a few workouts at a time, off the main
+    /// actor. While one batch is appended the next ones are read, so the store
+    /// stays busy. Each workout is released once its route is appended, so the
+    /// build holds compact coordinates rather than the workouts.
+    ///
+    /// The batches are child tasks of the caller: cancelling the build's task
+    /// cancels every read in flight, and a cancelled build starts no read.
+    nonisolated private static func read(
+        _ routes: PersonalHeatmapRoutes,
+        from workoutDetails: WorkoutDetailLoader,
+        flag: HeatmapCancelFlag
+    ) async throws -> PersonalHeatmapRoutes {
+        let ids = routes.workoutIDsToRead
+        let batches = stride(from: 0, to: ids.count, by: readBatchSize).map {
+            Array(ids[$0..<min($0 + readBatchSize, ids.count)])
+        }
+        let isCancelled: @Sendable () -> Bool = { flag.isCancelled || Task.isCancelled }
+        return try await withThrowingTaskGroup(of: (Int, [RunWorkout]).self) { group in
+            var routes = routes
+            var started = 0
+            var appended = 0
+            var read: [Int: [RunWorkout]] = [:]
+            while appended < batches.count {
+                if isCancelled() { throw CancellationError() }
+                while started < batches.count, started - appended < batchesInFlight {
+                    let index = started
+                    let batch = batches[index]
+                    group.addTask { (index, try await workoutDetails.workouts(ids: batch)) }
+                    started += 1
+                }
+                guard let (index, workouts) = try await group.next() else { break }
+                read[index] = workouts
+                // Batches end in any order; routes are appended in order.
+                while let workouts = read.removeValue(forKey: appended) {
+                    for workout in workouts {
+                        try routes.append(workout, isCancelled: isCancelled)
+                    }
+                    appended += 1
+                }
+            }
+            return routes
+        }
+    }
+
+    /// Batches read or waiting to be appended at once.
+    nonisolated private static let batchesInFlight = 3
+
+    /// Workouts read at once: the store decodes up to eight files in parallel.
+    nonisolated private static let readBatchSize = 8
 
     /// The workouts the route filter keeps.
     private func routeFiltered(_ workouts: [WorkoutSummary]) -> [WorkoutSummary] {

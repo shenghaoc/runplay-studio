@@ -178,28 +178,49 @@ enum RunPlayPersonalHeatmapCoverageBridge {
         var totalPoints = 0
         for route in workoutRoutes { totalPoints += route.count }
 
-        var samples = [PersonalHeatmapRouteSample]()
-        samples.reserveCapacity(totalPoints)
-        var ranges: [Range<Int>] = []
-        ranges.reserveCapacity(workoutRoutes.count)
-
-        var pointCounter = 0
+        var collector = RunPlayPersonalHeatmapSampleCollector(expectedPointCount: totalPoints, workoutCount: workoutRoutes.count)
         for route in workoutRoutes {
-            let start = samples.count
-            for point in route {
-                pointCounter += 1
-                if pointCounter.isMultiple(of: 2_048), isCancelled() { throw CancellationError() }
-
-                guard let segmentIndex = Int64(exactly: point.routeSegmentIndex) else {
-                    throw RunPlayPersonalHeatmapCoverageBridgeError.engineContractViolation
-                }
-                samples.append(PersonalHeatmapRouteSample(
-                    latitude: point.latitude, longitude: point.longitude, routeSegmentIndex: segmentIndex
-                ))
-            }
-            ranges.append(start..<samples.count)
+            try collector.append(route, isCancelled: isCancelled)
         }
+        return collector.preparedBatch()
+    }
+}
 
-        return RunPlayPersonalHeatmapPreparedBatch(samples: samples, workoutRanges: ranges)
+/// Engine samples of the routes of a heatmap build, collected one route at a
+/// time so that a caller can release each workout after it is added.
+struct RunPlayPersonalHeatmapSampleCollector: Sendable {
+    private var samples: [PersonalHeatmapRouteSample] = []
+    private var ranges: [Range<Int>] = []
+    /// Points added across all routes, for the cancellation check.
+    private var pointCounter = 0
+
+    init(expectedPointCount: Int, workoutCount: Int) {
+        samples.reserveCapacity(max(0, expectedPointCount))
+        ranges.reserveCapacity(max(0, workoutCount))
+    }
+
+    var workoutCount: Int { ranges.count }
+
+    /// Points of each route added so far, in order.
+    var routePointCounts: some Sequence<Int> { ranges.lazy.map(\.count) }
+
+    mutating func append(_ route: [RoutePoint], isCancelled: @Sendable () -> Bool) throws {
+        let start = samples.count
+        for point in route {
+            pointCounter += 1
+            if pointCounter.isMultiple(of: 2_048), isCancelled() { throw CancellationError() }
+
+            guard let segmentIndex = Int64(exactly: point.routeSegmentIndex) else {
+                throw RunPlayPersonalHeatmapCoverageBridgeError.engineContractViolation
+            }
+            samples.append(PersonalHeatmapRouteSample(
+                latitude: point.latitude, longitude: point.longitude, routeSegmentIndex: segmentIndex
+            ))
+        }
+        ranges.append(start..<samples.count)
+    }
+
+    func preparedBatch() -> RunPlayPersonalHeatmapPreparedBatch {
+        RunPlayPersonalHeatmapPreparedBatch(samples: samples, workoutRanges: ranges)
     }
 }
