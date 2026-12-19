@@ -155,3 +155,39 @@ enum WorkoutLibraryRouteMenuChoice: CaseIterable {
         )
     }
 }
+
+/// The current choice that a Filters submenu shows under its title, so the
+/// active filter reads without opening the submenu (macOS 27 menu subtitles).
+enum WorkoutLibraryFilterMenuSubtitle {
+    static func date(_ filter: WorkoutLibraryDateFilter) -> String {
+        filter.displayName
+    }
+
+    /// Selected tags are listed in `tags` order, joined with "and" for Match
+    /// All and "or" for Match Any.
+    static func tags(_ filter: WorkoutLibraryTagFilter, tags: [WorkoutTag]) -> String {
+        switch filter {
+        case .anyTags:
+            return studioLocalized("Any Tags")
+        case .untaggedOnly:
+            return studioLocalized("Untagged Only")
+        case .selected(let tagIDs, let match):
+            let names = tags.filter { tagIDs.contains($0.id) }.map(\.name)
+            guard !names.isEmpty else { return studioLocalized("Any Tags") }
+            return names.formatted(.list(type: match == .all ? .and : .or))
+        }
+    }
+
+    /// `name` gives a route group's menu name; a group that no longer
+    /// exists reads as no restriction.
+    static func route(_ filter: WorkoutLibraryRouteFilter, name: (UUID) -> String?) -> String {
+        switch filter {
+        case .anyRoute:
+            return studioLocalized("Any Route")
+        case .ungroupedOnly:
+            return studioLocalized("Not on a Route")
+        case .group(let id):
+            return name(id) ?? studioLocalized("Any Route")
+        }
+    }
+}
