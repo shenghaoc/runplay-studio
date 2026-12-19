@@ -126,7 +126,14 @@ with `ps -M` (user plus system).
    comes before it. Count the `View Body Updates` rows by module and view name.
    Keep the `Skipped Update` rows apart: Instruments can label the same body
    `Update` in one run and `Skipped Update` in another. The `swiftui-updates`
-   export is large (more than 1 GB for a 10 s replay).
+   export is large (more than 1 GB for a 10 s replay at 4 ticks a second).
+
+A replay that keeps 30 ticks a second makes about eight times as many updates,
+and its 10 s export does not finish in useful time. Sample 3 s instead: press
+Play again to pause after 3 s, then stop the recording. Report body updates per
+second and per tick, and name the sample length. Check hangs over the full 10 s
+in a signpost run: a gap of more than 250 ms between two `tick` events is a
+hang.
 
 ## Allocations
 
@@ -178,7 +185,10 @@ when the load ends, before any other scenario.
 
 ## Scenarios
 
-- **Library load:** the `loadLibrary` interval of each launch.
+- **Library load:** the `loadLibrary` interval of each launch. The call decodes
+  workout files concurrently, up to eight at a time and no more than the active
+  processor count, so name the Mac's core count with the figure. Upgrading and
+  re-saving stay serial, in manifest order.
 - **Replay:** 10 s of 1× playback from the start of the marathon, on the
   Overview tab and on the Charts tab. Press Play, then leave the app alone until
   the sample ends. Ticks per second is the `tick` count over its time span.
