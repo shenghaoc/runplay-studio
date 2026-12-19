@@ -38,8 +38,8 @@ final class SummaryProvenanceTests: XCTestCase {
 
     /// Routed run with genuinely moving coordinates and no supplied distance
     /// series, so distance must come from the geometry. Used only for
-    /// sign/count assertions — its haversine distances are not bit-stable
-    /// across libm implementations, so it is never byte-pinned.
+    /// sign/count assertions — its distances come from Core Location, so it
+    /// is never byte-pinned.
     private func coordinateDerivedRoute() -> [RoutePoint] {
         var points: [RoutePoint] = []
         for index in 0..<40 {
@@ -59,7 +59,7 @@ final class SummaryProvenanceTests: XCTestCase {
     }
 
     /// Routed run with a pause gap, so per-segment rebasing and paused time
-    /// are exercised without any libm-dependent value.
+    /// are exercised without any coordinate-derived distance.
     private func suppliedDistanceRouteWithPause() -> [RoutePoint] {
         var points: [RoutePoint] = []
         for index in 0..<20 {

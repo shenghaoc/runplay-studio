@@ -337,7 +337,8 @@ enum WorkoutLibraryManifestEdits {
         manifest.setRouteGroupAssignment(WorkoutRouteGroupAssignment(
             workoutID: workoutID,
             groupID: nil,
-            algorithmVersion: RouteGroupingPolicy.default.algorithmVersion
+            algorithmVersion: RouteGroupingPolicy.default.algorithmVersion,
+            removedByUser: true
         ))
 
         // Repair the group's cached representative when the removed workout

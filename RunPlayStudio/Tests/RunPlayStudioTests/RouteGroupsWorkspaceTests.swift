@@ -63,7 +63,7 @@ final class RouteGroupsWorkspaceTests: XCTestCase {
             )
         )
         let assignments = runs.map {
-            WorkoutRouteGroupAssignment(workoutID: $0.id, groupID: group.id, algorithmVersion: 1)
+            WorkoutRouteGroupAssignment(workoutID: $0.id, groupID: group.id, algorithmVersion: RouteGroupingPolicy.default.algorithmVersion)
         }
         return WorkoutLibraryOrganizationSnapshot(
             routeGroups: [group],

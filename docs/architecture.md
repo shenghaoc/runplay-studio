@@ -932,7 +932,12 @@ drift.
 the nil marker. *Absence* means assignment has not run, and a later pass
 picks it up (the records-backfill argument). A present record with a `nil`
 group ID means evaluated and deliberately ungrouped (below participation
-minimums, or removed by the user — never auto re-added). New imports assign
+minimums, or removed by the user — never auto re-added). A removal sets
+`removedByUser`; a `nil` record from before version 2 may be a removal,
+so a version bump keeps it too. A version bump also recomputes each
+group's cached representative facts before matching, and a pass skips a
+workout whose snapshot still needs an upgrade, so no record comes from
+old data. New imports assign
 asynchronously after the commit. An interrupted pass leaves its
 workouts pending. Because the pass suspends while matching representatives,
 it merges its route-group result into a re-read manifest snapshot before

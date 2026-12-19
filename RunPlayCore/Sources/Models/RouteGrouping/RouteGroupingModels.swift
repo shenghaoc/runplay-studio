@@ -107,7 +107,8 @@ public struct RouteGroupingPolicy: Hashable, Sendable {
         boundingBoxOverlapMarginMeters: Double = 150,
         endpointProximityMeters: Double = 300,
         matchesOppositeDirection: Bool = true,
-        algorithmVersion: Int = 1
+        // 2: distances come from Core Location's ellipsoid, so groups are reassigned.
+        algorithmVersion: Int = 2
     ) {
         self.alignment = alignment
         self.minimumMutualCoverageFraction = minimumMutualCoverageFraction
@@ -413,13 +414,58 @@ public struct WorkoutRouteGroupAssignment: Codable, Hashable, Sendable {
     public let groupID: UUID?
 
     /// Algorithm version that produced this record. A pass recomputes records
-    /// carrying an older version.
+    /// carrying an older version, except a kept removal (`keepsRemoval`).
     public let algorithmVersion: Int
 
-    public init(workoutID: UUID, groupID: UUID?, algorithmVersion: Int) {
+    /// The user removed this workout from its route. Only a full re-cluster
+    /// recomputes it; no incremental pass re-adds it.
+    public let removedByUser: Bool
+
+    /// The first algorithm version whose records mark user removals. A
+    /// `nil`-group record from an earlier version may be one, so it is kept.
+    public static let firstVersionMarkingUserRemovals = 2
+
+    public init(workoutID: UUID, groupID: UUID?, algorithmVersion: Int, removedByUser: Bool = false) {
         self.workoutID = workoutID
         self.groupID = groupID
         self.algorithmVersion = algorithmVersion
+        self.removedByUser = groupID == nil && removedByUser
+    }
+
+    /// An ungrouped record that may be a user's removal: marked as one, or
+    /// written before removals were marked.
+    public var keepsRemoval: Bool {
+        groupID == nil && (removedByUser || algorithmVersion < Self.firstVersionMarkingUserRemovals)
+    }
+
+    /// Whether an incremental pass at `algorithmVersion` must reassign this
+    /// workout: its record is from another version and is not a kept removal.
+    public func needsReassignment(atVersion version: Int) -> Bool {
+        algorithmVersion != version && !keepsRemoval
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case workoutID, groupID, algorithmVersion, removedByUser
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            workoutID: try container.decode(UUID.self, forKey: .workoutID),
+            groupID: try container.decodeIfPresent(UUID.self, forKey: .groupID),
+            algorithmVersion: try container.decode(Int.self, forKey: .algorithmVersion),
+            removedByUser: try container.decodeIfPresent(Bool.self, forKey: .removedByUser) ?? false
+        )
+    }
+
+    /// Writes `removedByUser` only when set, so other records keep their
+    /// stored form.
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(workoutID, forKey: .workoutID)
+        try container.encodeIfPresent(groupID, forKey: .groupID)
+        try container.encode(algorithmVersion, forKey: .algorithmVersion)
+        if removedByUser { try container.encode(true, forKey: .removedByUser) }
     }
 }
 

@@ -152,7 +152,12 @@ final class RouteGroupsViewModel: ObservableObject {
             indexed[assignment.workoutID] = assignment
         }
         assignmentByWorkout = indexed
-        pendingAssignmentCount = workouts.filter { indexed[$0.id] == nil }.count
+        // A record from an older algorithm version is reassigned by the
+        // backfill, as a missing one is; a kept removal is not.
+        let currentVersion = RouteGroupingPolicy.default.algorithmVersion
+        pendingAssignmentCount = workouts.filter {
+            indexed[$0.id]?.needsReassignment(atVersion: currentVersion) ?? true
+        }.count
 
         rebuildRows()
         rebuildDetail()
