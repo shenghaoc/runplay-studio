@@ -8,7 +8,7 @@ import XCTest
 /// format Apple Health writes.
 ///
 /// The parser is pure integer arithmetic, so every expected value here is a
-/// literal that holds identically on macOS and Linux. Several tests cross-check
+/// literal. Several tests cross-check
 /// against `DateFormatter` with `en_US_POSIX`, which is an independent
 /// implementation of the same calendar — agreement between the two is the
 /// evidence that the hand-rolled civil-date math is right, not just stable.

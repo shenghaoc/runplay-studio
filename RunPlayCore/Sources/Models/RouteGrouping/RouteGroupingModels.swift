@@ -107,7 +107,8 @@ public struct RouteGroupingPolicy: Hashable, Sendable {
         boundingBoxOverlapMarginMeters: Double = 150,
         endpointProximityMeters: Double = 300,
         matchesOppositeDirection: Bool = true,
-        algorithmVersion: Int = 1
+        // 2: distances come from Core Location's ellipsoid, so groups are reassigned.
+        algorithmVersion: Int = 2
     ) {
         self.alignment = alignment
         self.minimumMutualCoverageFraction = minimumMutualCoverageFraction
@@ -373,11 +374,8 @@ public struct WorkoutRouteGroup: Codable, Hashable, Identifiable, Sendable {
         closesLoop: Bool
     ) -> String {
         // `String(localized:defaultValue:)` takes literal-only
-        // String.LocalizationValue arguments, so the platform split happens
-        // here rather than in a helper: Swift Foundation on Linux does not
-        // expose the initializer at all (the same limitation `coreLocalized`
-        // handles), and the English default is the Linux fallback.
-        #if canImport(Darwin)
+        // String.LocalizationValue arguments, so the keys are named here
+        // rather than in a helper.
         let shape = closesLoop
             ? String(localized: "route_group.shape.loop", defaultValue: "Loop", bundle: .module)
             : String(localized: "route_group.shape.route", defaultValue: "Route", bundle: .module)
@@ -391,10 +389,6 @@ public struct WorkoutRouteGroup: Codable, Hashable, Identifiable, Sendable {
             comment: "Default route name: a distance such as “5.2 km”, then the shape (Loop or Route)"
         )
         return String(format: format, distance, shape)
-        #else
-        let shape = closesLoop ? "Loop" : "Route"
-        return String(format: "%.1f km %@", max(0, distanceMeters) / 1_000, shape)
-        #endif
     }
 }
 

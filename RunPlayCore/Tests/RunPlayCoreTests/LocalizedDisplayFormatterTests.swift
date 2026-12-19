@@ -1,7 +1,6 @@
 import XCTest
 @testable import RunPlayCore
 
-#if canImport(Darwin)
 /// `DisplayFormatter` takes numbers, separators, and unit symbols from
 /// Foundation for the requested locale, and the units Foundation lacks from
 /// Core's String Catalog.
@@ -115,4 +114,3 @@ final class LocalizedDisplayFormatterTests: XCTestCase {
         XCTAssertEqual(DisplayFormatter.formatMeters(50, locale: traditional), "50公尺")
     }
 }
-#endif

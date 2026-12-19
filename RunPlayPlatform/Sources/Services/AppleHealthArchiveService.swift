@@ -836,8 +836,8 @@ public actor AppleHealthArchiveService: AppleHealthArchiveScanning {
 
         let fileManager = FileManager.default
         do {
-            // `FileManager.createFile` returns a `Bool` that corelibs-foundation
-            // does not mark discardable, so an empty write is used to create it.
+            // An empty throwing write creates the file, so a failure is not
+            // hidden behind `FileManager.createFile`'s `Bool`.
             try Data().write(to: fileURL)
             try fileManager.setAttributes(
                 [.posixPermissions: 0o600],

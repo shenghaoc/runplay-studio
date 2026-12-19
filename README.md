@@ -198,17 +198,16 @@ pass.
 | `swift build` (package) | ✅ Pass |
 | `swift test` (package tests) | ✅ Pass |
 | `xcodebuild build-for-testing` / `test-without-building` (app and Studio tests) | ✅ Pass |
-| Core tests (`swift test --filter RunPlayCoreTests`) | ✅ Pass (platform-neutral) |
-| CI | ✅ GitHub Actions macOS + Linux (Core) |
+| Core tests (`swift test --filter RunPlayCoreTests`) | ✅ Pass |
+| CI | ✅ GitHub Actions on macOS |
 | `scripts/build-app.sh` (Release app, ad hoc signed) | ✅ Pass (CI) |
 | Published binaries | None: build from source |
 
 ### Core Testability
 
-The `RunPlayCore` target is a platform-neutral Swift library with no Apple UI
-framework dependencies. It depends on `RunPlayEngine`, a pure Swift
-computational engine that uses only the Swift standard library and the platform
-C math module. The package has no C or C++ target
+The `RunPlayCore` target is a Swift library with no Apple UI framework
+dependencies. It depends on `RunPlayEngine`, a pure Swift computational engine
+with no target dependencies. The package has no C or C++ target
 ([ruling](docs/rulings.md#pure-swift-engine)). The engine provides route input
 values, geodesy primitives, and one kernel per production operation: combined
 route-quality geometry, per-workout personal heatmap coverage, the
@@ -245,10 +244,12 @@ numeric result. Platform map-line coalescing, profile availability/caching,
 cancellation, UI, diagnostics, and persistence are outside the engine.
 
 The engine's numerical code is a literal translation of the C++23 kernels it
-replaced: the 6,371,000 m Earth radius, the Haversine formula, projection
-coefficients, operation order, and existing limitations are all unchanged.
-Golden digest tests pin the outputs of the kernels that do not call the
-platform math library bit for bit on each CI platform
+replaced: projection coefficients, operation order, and existing limitations
+are unchanged. Route distances are the exception: Core measures them with Core
+Location on the WGS-84 ellipsoid and passes them to the engine
+([ruling](docs/rulings.md#apple-frameworks-first)). Golden digest tests pin the
+outputs of the kernels that do not call the platform math library bit for bit
+on the macOS arm64 CI platform
 ([ruling](docs/rulings.md#literal-translation-and-golden-digests)).
 
 **Core performs route-size validation, basic field sanitization, sorting,
@@ -440,7 +441,7 @@ The repository holds two things that build together:
 |-------------|----------------|
 | `open RunPlayStudio.xcodeproj` / `xcodebuild` | The app, its unit tests, and the package products it links |
 | `scripts/build-app.sh` | The app only, in Release, and the package products it links. It does not build `RunPlayStudioTests`. |
-| `swift build` / `swift test` | The package only: engine, Core and Platform, and their tests (also on Linux for Core) |
+| `swift build` / `swift test` | The package only: engine, Core and Platform, and their tests |
 
 The Xcode project is committed and is the source of truth for the app target.
 No project generator is used. Its source, localization and test folders are
@@ -473,10 +474,6 @@ python3 scripts/validate-swift-engine-boundaries.py
 swift build --target RunPlayEngine
 swift test --filter RunPlayEngineTests
 
-# The engine tests under AddressSanitizer (Linux; LeakSanitizer suppressions
-# cover only corelibs XCTest's own test-discovery and suite setup)
-LSAN_OPTIONS=suppressions=$PWD/scripts/lsan-xctest-discovery.supp \
-  swift test --sanitize=address --filter RunPlayEngineTests
 
 # Build core library (includes the engine adapters)
 swift build --target RunPlayCore
@@ -495,9 +492,7 @@ Every PR runs lint and the lane selector. Then it runs only the lanes that its
 changed paths can reach (the table is in
 [verification](docs/verification.md#lane-selection)):
 
-- **macOS** — engine target-graph and Xcode-project link check + `swift test` for the package (narrowed to the Platform tests when only Platform changed, and skipped when only Studio changed) + `xcodebuild build-for-testing` and `test-without-building` for the app and the Studio tests + `scripts/build-app.sh`
-- **Linux** — engine boundary validator (whenever a change can reach Linux or macOS) + engine build and tests + `swift test --filter RunPlayCoreTests` through the gate script (these when a change can reach Core)
-- **Linux sanitizers** — the engine tests under AddressSanitizer
+- **macOS** — engine boundary validator (imports, the SwiftPM target graph and the Xcode project's package links) + `swift test` for the package (narrowed to the Platform tests when only Platform changed, and skipped when only Studio changed) + `xcodebuild build-for-testing` and `test-without-building` for the app and the Studio tests + `scripts/build-app.sh`
 
 Test counts are reported in the GitHub Actions step summary.
 

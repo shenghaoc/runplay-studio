@@ -51,12 +51,12 @@ enum RunPlayRouteQualityBridge {
             if let selection {
                 result = .success(try EngineRouteQuality.process(
                     input.span, policy: geometryPolicy, distancePolicy: distanceStrategy,
-                    selection: selection.span
+                    selection: selection.span, distanceMeters: GeoDistance.engineDistanceMeters
                 ))
             } else {
                 result = .success(try EngineRouteQuality.process(
                     input.span, policy: geometryPolicy, distancePolicy: distanceStrategy,
-                    selection: nil
+                    selection: nil, distanceMeters: GeoDistance.engineDistanceMeters
                 ))
             }
         } catch {

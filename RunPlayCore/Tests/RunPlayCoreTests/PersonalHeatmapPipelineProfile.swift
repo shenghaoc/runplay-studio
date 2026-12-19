@@ -1046,7 +1046,6 @@ final class PersonalHeatmapPipelineProfile: XCTestCase {
 
     // MARK: - Memory helpers
 
-    #if canImport(Darwin)
     private static func taskBasicInfo() -> mach_task_basic_info? {
         var info = mach_task_basic_info()
         var count = mach_msg_type_number_t(MemoryLayout<mach_task_basic_info>.size) / 4
@@ -1058,23 +1057,14 @@ final class PersonalHeatmapPipelineProfile: XCTestCase {
         guard result == KERN_SUCCESS else { return nil }
         return info
     }
-    #endif
 
     private static func currentResidentBytes() -> UInt64? {
-        #if canImport(Darwin)
         return taskBasicInfo()?.resident_size
-        #else
-        return nil
-        #endif
     }
 
     /// Task-wide maximum resident size. Reported, never asserted: RSS is
     /// process-wide and includes the whole test bundle.
     private static func peakResidentBytes() -> UInt64? {
-        #if canImport(Darwin)
         return taskBasicInfo()?.resident_size_max
-        #else
-        return nil
-        #endif
     }
 }

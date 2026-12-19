@@ -1,8 +1,4 @@
-#if canImport(Darwin)
 import Darwin
-#elseif canImport(Glibc)
-import Glibc
-#endif
 
 // DEM tiles form the XYZ ("slippy map") Web Mercator grid used by z/x/y tile
 // folders: at zoom `z` the world is 2^z x 2^z square tiles of `tileSize` pixels,

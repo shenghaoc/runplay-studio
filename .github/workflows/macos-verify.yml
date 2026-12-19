@@ -69,17 +69,13 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-macos-build
 
-      # The engine boundary validator checks three things. Its target-graph
-      # check is the one only macOS can make: the SwiftPM graph on Linux omits
-      # RunPlayPlatform (it exists only under `#if os(macOS)`), so a forbidden
-      # RunPlayEngine dependency added to it would be invisible there, and a
-      # source scan misses a manifest edge without an import. It also reads
-      # RunPlayStudio.xcodeproj: the app and its tests may link only the
-      # RunPlayCore and RunPlayPlatform products. It parses the manifest and
-      # the project only and takes seconds, so it runs on every call. The
-      # source scan is a static check that ci.yml runs on Linux.
-      - name: Validate the engine target graph (macOS targets)
-        run: python3 scripts/validate-swift-engine-boundaries.py --graph-only
+      # The engine boundary validator scans every module's imports, checks
+      # the SwiftPM target graph (a source scan misses a manifest edge without
+      # an import) and reads RunPlayStudio.xcodeproj: the app and its tests may
+      # link only the RunPlayCore and RunPlayPlatform products. It takes
+      # seconds, so it runs on every call.
+      - name: Validate the engine boundaries
+        run: python3 scripts/validate-swift-engine-boundaries.py
 
       # Every SwiftPM build and test call below passes --build-system swiftbuild.
       # Swift 6.3.x (Xcode 26.6) built with its native build system by default,

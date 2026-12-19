@@ -128,12 +128,6 @@ final class DynamicTimeWarpingRouteAlignerTests: XCTestCase {
         #if os(macOS) && arch(arm64)
         // Xcode 27.2 locally and Xcode 26.6 in hosted CI give the same values.
         (0x384b_5a92_edb0_4517, 0x88f8_bfb0_c85f_d0db, 0x8c60_cf1f_777b_1b84)
-        #elseif os(Linux) && arch(x86_64)
-        // Hosted Linux CI run 45546263205, in the pinned swift:6.3.3 image.
-        (0x38b8_c50b_988c_5791, 0x1713_2d10_b097_c80a, 0x9e1d_5cbc_b95a_8f7a)
-        #elseif os(Linux) && arch(arm64)
-        // The pinned swift:6.3.3 image, Apple container on arm64.
-        (0x6715_ad28_6353_41a2, 0xdf7b_894a_ea32_bd62, 0xe5e3_5aa3_a033_bc0d)
         #else
         (nil, nil, nil)
         #endif
@@ -144,7 +138,7 @@ final class DynamicTimeWarpingRouteAlignerTests: XCTestCase {
     /// so the seeded snapshots would otherwise pass on structure alone.
     func testSeededNoiseDigestsArePinnedOnPinnedPlatforms() {
         let platform = GoldenPlatform.current
-        guard platform == .macOSArm64 || platform == .linuxX86_64 || platform == .linuxArm64 else { return }
+        guard platform == .macOSArm64 else { return }
         let digests = Self.seededNoiseDigests
         XCTAssertTrue(
             digests.0 != nil && digests.1 != nil && digests.2 != nil,

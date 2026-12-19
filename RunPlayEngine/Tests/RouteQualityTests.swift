@@ -1,3 +1,4 @@
+import Darwin
 import RunPlayEngine
 import Testing
 
@@ -28,6 +29,17 @@ struct RouteQualityTests {
 
     private func lat(_ metres: Double) -> Double { metres / 111_132 }
 
+    /// A spherical haversine, so these fixtures keep their metre values. In the
+    /// app, Core passes Core Location's ellipsoidal distance instead.
+    private static func sphereDistance(_ lat1: Double, _ lon1: Double, _ lat2: Double, _ lon2: Double) -> Double {
+        let radians = Double.pi / 180
+        let halfLatitude = sin((lat2 - lat1) * radians / 2)
+        let halfLongitude = sin((lon2 - lon1) * radians / 2)
+        let a = halfLatitude * halfLatitude
+            + cos(lat1 * radians) * cos(lat2 * radians) * halfLongitude * halfLongitude
+        return 6_371_000 * 2 * atan2(a.squareRoot(), (1 - a).squareRoot())
+    }
+
     private func oscillating(_ metres: [Double]) -> [EngineRouteInputSample] {
         metres.enumerated().map { sample($0.offset, lat($0.element), Double($0.offset)) }
     }
@@ -40,11 +52,13 @@ struct RouteQualityTests {
     ) throws(RouteQualityError) -> EngineRouteQualityResult {
         if let selection {
             return try EngineRouteQuality.process(
-                samples.span, policy: geometry ?? policy, distancePolicy: strategy, selection: selection.span
+                samples.span, policy: geometry ?? policy, distancePolicy: strategy, selection: selection.span,
+                distanceMeters: Self.sphereDistance
             )
         }
         return try EngineRouteQuality.process(
-            samples.span, policy: geometry ?? policy, distancePolicy: strategy, selection: nil
+            samples.span, policy: geometry ?? policy, distancePolicy: strategy, selection: nil,
+                distanceMeters: Self.sphereDistance
         )
     }
 

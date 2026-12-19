@@ -34,7 +34,6 @@ an observation.
 
 <!--
 Give the app version or commit, and the macOS version and architecture.
-For a Core-only issue on Linux, give the Linux distribution.
 Write "Unknown" for a detail that you do not know. Do not guess.
 -->
 

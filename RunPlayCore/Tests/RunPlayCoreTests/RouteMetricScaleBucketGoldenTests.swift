@@ -97,7 +97,7 @@ struct RouteMetricScaleBucketGoldenTests {
 
         // Seeded corpus: sizes, values, weights and policies drawn from edge pools.
         var rng = SplitMix64(seed: 0x7363_616c_6562_6b74)
-        // 1e-320 as an exact subnormal: a literal underflows with a warning on Linux.
+        // 1e-320 as an exact subnormal: a literal can underflow with a warning.
         let subnormal = Double(bitPattern: 2024)
         let metricPool: [Double] = [0, -0.0, 1, -1, 2, 3.5, -100, 100, subnormal, -subnormal, 1e300, -1e300, .nan, .infinity, -.infinity]
         let weightPool: [Double] = [0, -0.0, 1, 1, 1, 2, 0.5, 10, subnormal, 1e300, .greatestFiniteMagnitude, .infinity]
@@ -143,8 +143,6 @@ struct RouteMetricScaleBucketGoldenTests {
     static var platformTag: String {
         #if os(macOS) && arch(arm64)
         return "macos-arm64"
-        #elseif os(Linux) && arch(x86_64)
-        return "linux-x86_64"
         #else
         return "other"
         #endif

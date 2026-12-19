@@ -13,9 +13,7 @@ description: >-
 runs:
   using: "composite"
   steps:
-    # This step must name the Xcode whose Swift matches the Swift tag of the
-    # Linux container in ci.yml (Xcode 27.2 bundles Swift 6.4.2, and the tag
-    # is swift:6.4.2). Change this path and that tag together.
+    # Xcode 27.2 bundles Swift 6.4.2, the toolchain the package pins.
     - name: Select Xcode
       shell: bash
       run: |

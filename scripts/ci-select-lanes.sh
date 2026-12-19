@@ -5,8 +5,7 @@
 #   git diff --name-only --no-renames BASE HEAD \
 #     | ./scripts/ci-select-lanes.sh --event pull_request >> "$GITHUB_OUTPUT"
 #
-# Prints four key=value lines:
-#   linux=true|false                run the RunPlayCore (Linux) lane
+# Prints three key=value lines:
 #   macos=true|false                run the macOS verification lane; it
 #                                   always runs the Studio tests (xcodebuild)
 #   macos_package_tests=true|false  run package tests (swift test) there too
@@ -66,10 +65,10 @@ classify() {
 
 emit() {
   case "$1" in
-    0) printf 'linux=false\nmacos=false\nmacos_package_tests=false\nmacos_test_filter=\n' ;;
-    1) printf 'linux=false\nmacos=true\nmacos_package_tests=false\nmacos_test_filter=\n' ;;
-    2) printf 'linux=false\nmacos=true\nmacos_package_tests=true\nmacos_test_filter=%s\n' "${FILTER_PLATFORM}" ;;
-    *) printf 'linux=true\nmacos=true\nmacos_package_tests=true\nmacos_test_filter=\n' ;;
+    0) printf 'macos=false\nmacos_package_tests=false\nmacos_test_filter=\n' ;;
+    1) printf 'macos=true\nmacos_package_tests=false\nmacos_test_filter=\n' ;;
+    2) printf 'macos=true\nmacos_package_tests=true\nmacos_test_filter=%s\n' "${FILTER_PLATFORM}" ;;
+    *) printf 'macos=true\nmacos_package_tests=true\nmacos_test_filter=\n' ;;
   esac
 }
 

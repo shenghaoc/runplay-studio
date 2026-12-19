@@ -56,8 +56,8 @@ struct AppleHealthTimestamp: Equatable, Sendable {
 /// Parsing is positional and pure integer arithmetic. A real export carries
 /// 3.15M `Record` elements plus 1,444 `Workout` elements, each with several
 /// timestamps, so this runs millions of times per import; a formatter would
-/// dominate it. Integer arithmetic is also exactly reproducible across macOS and
-/// Linux, which a locale- and ICU-backed formatter is not.
+/// dominate it. Integer arithmetic is also exactly reproducible, which a locale- and
+/// ICU-backed formatter is not.
 ///
 /// If a formatter is ever introduced here, note that a numeric offset such as
 /// `+0800` is pattern `Z` (or `xx`), **not** `ZZZZ` — `ZZZZ` expects the

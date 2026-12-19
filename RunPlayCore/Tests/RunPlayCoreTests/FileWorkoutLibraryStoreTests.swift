@@ -1,8 +1,4 @@
-#if canImport(Darwin)
 import Darwin
-#elseif canImport(Glibc)
-import Glibc
-#endif
 
 import XCTest
 @testable import RunPlayCore
@@ -375,12 +371,11 @@ final class FileWorkoutLibraryStoreTests: XCTestCase {
     func testFailedWorkoutWritePreservesPriorValidData() throws {
         // Failure injection relies on POSIX permission bits: a root process
         // (CAP_DAC_OVERRIDE) bypasses them, so the write would succeed and
-        // this test would falsely fail. Real CI runs as a non-root user.
+        // this test would falsely fail. CI runs as a non-root user.
         try XCTSkipUnless(
             FileWorkoutLibraryStoreTests.processIsNotRoot,
             "root bypasses POSIX permission bits, so 0o555 cannot inject a write failure; "
-                + "run the container as a non-root user (e.g. docker -u $(id -u):$(id -g) "
-                + "with a writable HOME)"
+                + "run the tests as a non-root user"
         )
 
         let workout = makeWorkout(name: "Original")

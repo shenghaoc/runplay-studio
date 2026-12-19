@@ -391,7 +391,7 @@ final class WatchFolderScannerTests: XCTestCase {
 /// Deterministic non-cryptographic digest for the scanner tests.
 ///
 /// Identity tests assert stability and distinctness, which this satisfies
-/// without pulling CryptoKit into the Linux-clean core test target. Platform
+/// without pulling CryptoKit into the core test target. Platform
 /// tests use the real `CryptoKitContentDigest`.
 struct TestContentDigest: ContentDigesting {
     func sha256Hex(of data: Data) -> String {

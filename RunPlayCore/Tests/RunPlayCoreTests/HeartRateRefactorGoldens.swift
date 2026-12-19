@@ -5,10 +5,9 @@
 //  `banisterTRIMP` is the one field compared by accuracy rather than by exact
 //  bit pattern. It is the only captured value that passes through std::exp in
 //  the native kernel and exp() in the Swift estimator. C math library results
-//  can differ between macOS and Linux (see docs/engine.md#verification), so
+//  can differ between implementations (see docs/engine.md#verification), so
 //  this field is compared by accuracy instead of pinned. Every other field
-//  is pure IEEE accumulation, comparison or division, so it is pinned exactly
-//  and must hold on both platforms.
+//  is pure IEEE accumulation, comparison or division, so it is pinned exactly.
 
 import XCTest
 @testable import RunPlayCore
