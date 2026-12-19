@@ -476,7 +476,7 @@ class AppState: ObservableObject {
         let signpost = Signposts.library.beginInterval(
             "openWorkout", id: Signposts.library.makeSignpostID(), "read"  // l10n-exempt: signpost message
         )
-        openingTask = Task { [weak self] in
+        openingTask = Task(name: "openWorkout") { [weak self] in
             defer { Signposts.library.endInterval("openWorkout", signpost) }
             let workout = await self?.loadWorkout(id: id)
             guard let self, !Task.isCancelled else { return }
