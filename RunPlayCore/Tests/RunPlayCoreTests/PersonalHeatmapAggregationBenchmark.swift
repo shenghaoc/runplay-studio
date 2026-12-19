@@ -106,7 +106,7 @@ final class PersonalHeatmapAggregationBenchmark: XCTestCase {
                 workoutIndex: workoutIndex,
                 cellSizeMeters: cellSizeMeters,
                 maximumIntervalMeters: maximumIntervalMeters,
-                maximumCellsPerInterval: PersonalHeatmapGridTraversal.defaultMaximumCellsPerInterval,
+                maximumCellsPerInterval: PersonalHeatmapBuilder.maximumCellsPerInterval,
                 isCancelled: { false }
             )
             let baselineCells = coverage.cells.map {
@@ -158,7 +158,7 @@ final class PersonalHeatmapAggregationBenchmark: XCTestCase {
                     workoutIndex: workoutIndex,
                     cellSizeMeters: cellSizeMeters,
                     maximumIntervalMeters: maximumIntervalMeters,
-                    maximumCellsPerInterval: PersonalHeatmapGridTraversal.defaultMaximumCellsPerInterval,
+                    maximumCellsPerInterval: PersonalHeatmapBuilder.maximumCellsPerInterval,
                     into: &optimizedCounts,
                     isCancelled: { false }
                 )

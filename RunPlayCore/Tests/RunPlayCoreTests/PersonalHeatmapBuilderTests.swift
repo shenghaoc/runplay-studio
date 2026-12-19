@@ -124,8 +124,7 @@ final class PersonalHeatmapBuilderTests: XCTestCase {
         // Cells should only exist near the two short segments, not along the gap.
         let midLat = 1.35
         let midLon = 103.85
-        let midCell = PersonalHeatmapProjection.cellID(latitude: midLat, longitude: midLon, cellSizeMeters: 50)!
-        XCTAssertFalse(snapshot.cells.contains { $0.id == midCell })
+        XCTAssertFalse(snapshot.cells.contains { covers($0, latitude: midLat, longitude: midLon) })
         XCTAssertGreaterThanOrEqual(snapshot.cells.count, 2)
     }
 
@@ -138,6 +137,8 @@ final class PersonalHeatmapBuilderTests: XCTestCase {
             configuration: PersonalHeatmapConfiguration(cellSizeMeters: 50)
         )
         XCTAssertEqual(snapshot.cells.count, 1)
+        // The engine assigns the cell and Core computes its bounds; they agree.
+        XCTAssertTrue(covers(try XCTUnwrap(snapshot.cells.first), latitude: 1.3, longitude: 103.8))
         XCTAssertEqual(snapshot.statistics.includedWorkoutCount, 1)
     }
 
@@ -153,12 +154,7 @@ final class PersonalHeatmapBuilderTests: XCTestCase {
             configuration: PersonalHeatmapConfiguration(cellSizeMeters: 50)
         )
 
-        let midpoint = PersonalHeatmapProjection.cellID(
-            latitude: 1.3,
-            longitude: 103.805,
-            cellSizeMeters: 50
-        )!
-        XCTAssertFalse(snapshot.cells.contains { $0.id == midpoint })
+        XCTAssertFalse(snapshot.cells.contains { covers($0, latitude: 1.3, longitude: 103.805) })
         XCTAssertEqual(snapshot.cells.count, 2)
     }
 
@@ -384,5 +380,10 @@ final class PersonalHeatmapBuilderTests: XCTestCase {
         XCTAssertThrowsError(try builder.build(workouts: [], configuration: configuration)) { error in
             XCTAssertEqual(error as? PersonalHeatmapError, .invalidConfiguration)
         }
+    }
+
+    private func covers(_ cell: PersonalHeatmapCell, latitude: Double, longitude: Double) -> Bool {
+        (cell.bounds.minLatitude...cell.bounds.maxLatitude).contains(latitude)
+            && (cell.bounds.minLongitude...cell.bounds.maxLongitude).contains(longitude)
     }
 }
