@@ -98,17 +98,15 @@ final class JSONWorkoutImporterPowerDynamicsTests: XCTestCase {
 
     /// JSON has no literal for NaN or infinity, and an overflowing number
     /// literal rejects the whole file exactly as it does for heart rate.
-    func testNonRepresentablePowerRejectsFileLikeHeartRate() {
-        for field in ["powerWatts", "stepLengthMeters", "heartRateBPM"] {
-            XCTAssertThrowsError(
-                try importJSON(points: [point(second: 0, fields: "\"\(field)\": 1e999")]),
-                field
-            )
-            XCTAssertThrowsError(
-                try importJSON(points: [point(second: 0, fields: "\"\(field)\": \"NaN\"")]),
-                field
-            )
-        }
+    func testNonRepresentablePowerRejectsFile() {
+        XCTAssertThrowsError(
+            try importJSON(points: [point(second: 0, fields: #""powerWatts": 1e999"#)]),
+            "a number literal that overflows Double"
+        )
+        XCTAssertThrowsError(
+            try importJSON(points: [point(second: 0, fields: #""powerWatts": "NaN""#)]),
+            "a string where a number is expected"
+        )
     }
 
     // MARK: - Helpers

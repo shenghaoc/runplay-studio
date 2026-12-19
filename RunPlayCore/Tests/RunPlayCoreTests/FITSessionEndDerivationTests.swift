@@ -14,7 +14,8 @@ import XCTest
 /// window, and attributed exactly one record to it.
 ///
 /// `resolveStart` already derived a missing start from the end and the elapsed
-/// time; this is the mirror of that, and these tests pin both directions.
+/// time (`FITSessionAttributionTests` pins that direction); this is the mirror
+/// of that, and these tests pin it.
 final class FITSessionEndDerivationTests: XCTestCase {
 
     /// `total_elapsed_time` is profile-scaled by 1000 (milliseconds).
@@ -40,25 +41,6 @@ final class FITSessionEndDerivationTests: XCTestCase {
             FITSessionAttribution.resolveDeclaredEnd(of: s),
             start + 4_113,
             "end == start must fall back to start + total_elapsed_time"
-        )
-    }
-
-    /// The regression in product terms: the window must span the run, not one
-    /// instant. A one-second window is what produced the single route point.
-    func testDerivedWindowSpansTheWholeSession() {
-        let start: UInt32 = 1_124_014_451
-        let s = session(start: start, timestamp: start, elapsedMilliseconds: 4_113_943)
-        let prepared = FITSessionAttribution.prepare(sessions: [s])
-
-        guard case .resolved(let range) = prepared.resolutions[0] else {
-            return XCTFail("expected a resolved range, got \(prepared.resolutions[0])")
-        }
-        XCTAssertEqual(range.start, start)
-        XCTAssertEqual(range.end, start + 4_113)
-        XCTAssertGreaterThan(
-            range.end - range.start,
-            4_000,
-            "a 68-minute session must not resolve to a near-zero window"
         )
     }
 
@@ -96,14 +78,6 @@ final class FITSessionEndDerivationTests: XCTestCase {
                 of: session(start: start, timestamp: nil)
             )
         )
-    }
-
-    /// The pre-existing opposite derivation must keep working.
-    func testMissingStartIsStillDerivedFromEnd() {
-        let end: UInt32 = 1_000_000
-        let s = session(start: nil, timestamp: end, elapsedMilliseconds: 300_000)
-
-        XCTAssertEqual(FITSessionAttribution.resolveStart(of: s), end - 300)
     }
 
     /// Overflow must not wrap into a bogus early end.
@@ -239,6 +213,10 @@ final class FITSessionEndDerivationTests: XCTestCase {
         XCTAssertEqual(workout.recordedLaps.count, 2, "no lap may be lost to the degenerate window")
         XCTAssertEqual(workout.recordedLapDiagnostics.sourceLapCount, 2)
         XCTAssertEqual(workout.recordedLapDiagnostics.malformedLapCount, 0)
+        XCTAssertFalse(workout.analysisWarnings.contains(.recordedLapsMalformedSkipped))
+        // Derived windows carry the file's own durations, not the literal
+        // (zero or negative) timestamp spread.
+        XCTAssertEqual(workout.summary.totalElapsedSeconds, 290, accuracy: 0.001)
         XCTAssertEqual(workout.recordedLaps[0].elapsedSeconds, 140, accuracy: 0.001)
         XCTAssertEqual(workout.recordedLaps[1].elapsedSeconds, 150, accuracy: 0.001)
     }

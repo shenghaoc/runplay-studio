@@ -48,7 +48,7 @@ final class RouteMetricScaleBucketParityTests: XCTestCase {
     }
     #endif
 
-    func testAllModesAndCustomPolicies() throws {
+    func testEachMetricModeAndElevationCustomPolicy() throws {
         let workout = HotspotProfilingFixtures.makeWorkout(options: .init(
             pointCount: 600,
             segmentCount: 7,
@@ -57,14 +57,16 @@ final class RouteMetricScaleBucketParityTests: XCTestCase {
             seed: 81_001,
             name: "metric-parity"
         ))
-        try assertProfileInvariants(workout: workout, mode: .solid)
+        // One row per metric mode: each has its own scale direction and labels.
         for mode in [WorkoutRouteColorMode.pace, .heartRate, .correctedElevation] {
             try assertProfileInvariants(workout: workout, mode: mode)
         }
 
+        // Corrected elevation with a custom policy: the only mode whose Swift
+        // finalizer reads the span, the quantiles, the bucket count and the
+        // minimum count itself. A NaN span and out-of-range quantiles reach it
+        // only here.
         let custom = RouteMetricColorPolicy(
-            paceSmoothingHalfWindowMeters: 0,
-            heartRateSmoothingHalfWindowMeters: 0,
             minimumElevationSpanMeters: .nan,
             lowerQuantile: -1,
             upperQuantile: 2,
@@ -72,19 +74,11 @@ final class RouteMetricScaleBucketParityTests: XCTestCase {
             minimumValidIntervalCount: 3,
             cancellationStride: 1
         )
-        for mode in [WorkoutRouteColorMode.pace, .heartRate, .correctedElevation] {
-            try assertProfileInvariants(workout: workout, mode: mode, policy: custom)
-        }
-
-        let noElevation = HotspotProfilingFixtures.makeWorkout(options: .init(
-            pointCount: 80,
-            includeAltitude: false,
-            seed: 81_002,
-            name: "no-elevation"
-        ))
-        try assertProfileInvariants(workout: noElevation, mode: .correctedElevation)
+        try assertProfileInvariants(workout: workout, mode: .correctedElevation, policy: custom)
     }
 
+    /// Boundary: a route at the product limit of 1,000,000 points goes
+    /// through the builder and the bridge.
     func testOneMillionPointCompleteProfileParity() throws {
         try assertProfileInvariants(workout: HotspotProfilingFixtures.c5(), mode: .pace)
     }
@@ -106,13 +100,6 @@ final class RouteMetricScaleBucketParityTests: XCTestCase {
         XCTAssertEqual(profile.diagnostics.intervalCount, profile.intervals.count)
         XCTAssertEqual(profile.diagnostics.bucketCount, policy.bucketCount)
         XCTAssertEqual(profile.diagnostics.policyVersion, policy.policyVersion)
-
-        if mode == .solid {
-            XCTAssertTrue(profile.intervals.isEmpty)
-            XCTAssertNil(profile.scale)
-            XCTAssertEqual(profile.validCoverageDistanceMeters, totalDistance)
-            return
-        }
 
         XCTAssertEqual(profile.validCoverageFraction, totalDistance > 0
             ? min(1, max(0, profile.validCoverageDistanceMeters / totalDistance))

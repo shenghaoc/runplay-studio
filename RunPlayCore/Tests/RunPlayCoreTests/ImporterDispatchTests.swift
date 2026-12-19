@@ -47,25 +47,8 @@ final class ImporterDispatchTests: XCTestCase {
 
     // MARK: - Supported Extensions
 
-    func testSupportedExtensionsContainsJSON() {
-        XCTAssertTrue(WorkoutImporterFactory.supportedExtensions.contains("json"))
-    }
-
-    func testSupportedExtensionsContainsGPX() {
-        XCTAssertTrue(WorkoutImporterFactory.supportedExtensions.contains("gpx"))
-    }
-
-    func testSupportedExtensionsContainsTCX() {
-        XCTAssertTrue(WorkoutImporterFactory.supportedExtensions.contains("tcx"))
-    }
-
-    func testSupportedExtensionsContainsFIT() {
-        XCTAssertTrue(WorkoutImporterFactory.supportedExtensions.contains("fit"))
-    }
-
-    func testSupportedExtensionsCount() {
-        // At minimum: json, gpx, tcx, fit
-        XCTAssertGreaterThanOrEqual(WorkoutImporterFactory.supportedExtensions.count, 4)
+    func testSupportedExtensionsAreTheFourImportersExtensions() {
+        XCTAssertEqual(WorkoutImporterFactory.supportedExtensions, ["json", "gpx", "tcx", "fit"])
     }
 
     // MARK: - SSRF Prevention (isFileURL guard)
@@ -105,21 +88,6 @@ final class ImporterDispatchTests: XCTestCase {
                     return
                 }
             }
-        }
-    }
-
-    // MARK: - Importer Protocol
-
-    func testAllImportersHaveSupportedExtensions() {
-        let importers: [WorkoutImporting] = [
-            JSONWorkoutImporter(),
-            GPXImporter(),
-            TCXImporter(),
-            FITImporter()
-        ]
-        for importer in importers {
-            XCTAssertFalse(importer.supportedExtensions.isEmpty,
-                           "\(type(of: importer)) should have supported extensions")
         }
     }
 }

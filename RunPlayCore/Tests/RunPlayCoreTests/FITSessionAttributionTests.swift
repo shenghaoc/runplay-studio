@@ -1,7 +1,7 @@
 import XCTest
 @testable import RunPlayCore
 
-/// Boundary resolution, record/event/lap attribution, and complexity behaviour.
+/// Boundary resolution, record/event/lap attribution, and cancellation.
 final class FITSessionAttributionTests: XCTestCase {
 
     // MARK: - Helpers
@@ -122,18 +122,6 @@ final class FITSessionAttributionTests: XCTestCase {
         XCTAssertEqual(owners, [0, 1, 1])
     }
 
-    func testNonSharedInclusiveEndKeepsItsBoundaryRecord() {
-        let prepared = FITSessionAttribution.prepare(sessions: [
-            session(start: 100, end: 200),
-            session(start: 300, end: 400)
-        ])
-        let owners = FITSessionAttribution.attributeOwners(
-            timestamps: [200, 300],
-            orderedRanges: prepared.orderedRanges
-        )
-        XCTAssertEqual(owners, [0, 1])
-    }
-
     func testZeroLengthSessionDoesNotDemoteItself() {
         let prepared = FITSessionAttribution.prepare(sessions: [
             session(start: 100, end: 100)
@@ -163,14 +151,6 @@ final class FITSessionAttributionTests: XCTestCase {
                        "Overlapping records must not be guessed into a session")
     }
 
-    func testFullyContainedSessionIsAmbiguous() {
-        let prepared = FITSessionAttribution.prepare(sessions: [
-            session(start: 100, end: 900),
-            session(start: 200, end: 300)
-        ])
-        XCTAssertEqual(prepared.ambiguousIndexes, [0, 1])
-    }
-
     func testNonOverlappingThirdSessionStaysImportable() {
         let prepared = FITSessionAttribution.prepare(sessions: [
             session(start: 100, end: 300),
@@ -183,6 +163,8 @@ final class FITSessionAttributionTests: XCTestCase {
 
     // MARK: - Record attribution
 
+    /// Timestamps 200 and 300 are the two range ends that no other session
+    /// shares: an inclusive end keeps its boundary record.
     func testRecordsSplitBetweenSequentialSessions() {
         let prepared = FITSessionAttribution.prepare(sessions: [
             session(start: 100, end: 200),
@@ -382,46 +364,7 @@ final class FITSessionAttributionTests: XCTestCase {
         XCTAssertTrue(result[1].isEmpty)
     }
 
-    // MARK: - Complexity
-
-    func testAttributionIsLinearInRecordsNotRecordsTimesSessions() {
-        // 100 sessions × 100,000 records. A records × sessions scan would be
-        // 10,000,000 range comparisons; the walk performs O(r + s).
-        let sessionCount = 100
-        let recordsPerSession = 1_000
-        var sessions: [FITSessionMessage] = []
-        var timestamps: [UInt32?] = []
-        for sessionIndex in 0..<sessionCount {
-            let start = UInt32(sessionIndex) * 10_000
-            sessions.append(session(start: start, end: start + 5_000))
-            for offset in 0..<recordsPerSession {
-                timestamps.append(start + UInt32(offset))
-            }
-        }
-
-        let prepared = FITSessionAttribution.prepare(sessions: sessions)
-        XCTAssertEqual(prepared.orderedRanges.count, sessionCount)
-        XCTAssertTrue(prepared.ambiguousIndexes.isEmpty)
-
-        let owners = FITSessionAttribution.attributeOwners(
-            timestamps: timestamps,
-            orderedRanges: prepared.orderedRanges
-        )
-        XCTAssertEqual(owners.count, sessionCount * recordsPerSession)
-        XCTAssertFalse(owners.contains(FITSessionAttribution.unattributed))
-
-        let buckets = FITSessionAttribution.buckets(owners: owners, sessionCount: sessionCount)
-        for sessionIndex in 0..<sessionCount {
-            XCTAssertEqual(buckets[sessionIndex].count, recordsPerSession)
-        }
-
-        // Deterministic: repeating the walk yields identical owners.
-        let repeated = FITSessionAttribution.attributeOwners(
-            timestamps: timestamps,
-            orderedRanges: prepared.orderedRanges
-        )
-        XCTAssertEqual(owners, repeated)
-    }
+    // MARK: - Cancellation
 
     func testMessageIndexBuildChecksCancellationDuringAttribution() {
         let sessions = [

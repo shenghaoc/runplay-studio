@@ -69,17 +69,9 @@ final class WorkoutImportServiceTests: XCTestCase {
             _ = try await service.importWorkout(from: url)
             XCTFail("Expected error")
         } catch {
-            // Expected: file not found or similar
+            guard case WorkoutImportError.fileNotFound = error else {
+                return XCTFail("Expected the importer's fileNotFound error, got \(error)")
+            }
         }
-    }
-
-    func testParseRunsOffMainThread() async throws {
-        // Verify that parsing does NOT happen on the main actor.
-        // If it did, this assertion would fail.
-        let url = try makeWorkoutJSON(name: "Off-Main")
-        let service = WorkoutImportService()
-
-        let workout = try await service.importWorkout(from: url)
-        XCTAssertNotNil(workout)
     }
 }

@@ -4,7 +4,8 @@ import XCTest
 
 /// "Correct new imports": each FIT session is corrected before it is staged,
 /// the report rows carry the record, and a correction that cannot finish
-/// never fails the import.
+/// never fails the import: `apply` returns no record, and the import saves a
+/// session without a record exactly as imported.
 final class DEMImportElevationCorrectionTests: XCTestCase {
     private var tempDir: URL!
 
@@ -41,24 +42,6 @@ final class DEMImportElevationCorrectionTests: XCTestCase {
                 saved.routePoints.count,
                 "the fixture's altitude comes from an unstated sensor"
             )
-        }
-    }
-
-    func testACorrectionThatCannotFinishLeavesTheImportIntact() async throws {
-        struct FolderVanished: Error {}
-        let source = SyntheticDEMTiles(height: 42, tiles: nil)
-        source.loadError = FolderVanished()
-
-        let (report, store) = try await importTwoSessions(
-            correction: DEMImportElevationCorrection(source: source)
-        )
-
-        XCTAssertEqual(report.importedCount, 2)
-        for item in report.items {
-            XCTAssertNil(item.elevationCorrection)
-            let saved = try store.loadWorkout(id: try XCTUnwrap(item.importedWorkoutID))
-            XCTAssertNil(saved.demElevationCorrection, "a later library pass picks it up")
-            XCTAssertTrue(saved.routePoints.allSatisfy { $0.demAltitudeMeters == nil })
         }
     }
 

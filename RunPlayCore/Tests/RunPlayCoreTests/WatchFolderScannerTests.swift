@@ -71,13 +71,9 @@ final class WatchFolderScannerTests: XCTestCase {
     // MARK: - Eligibility
 
     func testIsSupportedLowercasesExtension() {
-        XCTAssertTrue(scanner.isSupported("GPX"))
-        XCTAssertTrue(scanner.isSupported("tcx"))
-        XCTAssertTrue(scanner.isSupported("fit"))
-        XCTAssertTrue(scanner.isSupported("json"))
-        XCTAssertFalse(scanner.isSupported("zip"))
-        XCTAssertFalse(scanner.isSupported(""))
-        XCTAssertFalse(scanner.isSupported("gpx.bak"))
+        XCTAssertTrue(scanner.isSupported("GPX"), "in the list, upper case")
+        XCTAssertFalse(scanner.isSupported("zip"), "not in the list")
+        XCTAssertFalse(scanner.isSupported(""), "empty")
     }
 
     // MARK: - Directory scan
@@ -102,14 +98,6 @@ final class WatchFolderScannerTests: XCTestCase {
         for file in result.files {
             XCTAssertGreaterThan(file.byteSize, 0)
         }
-    }
-
-    func testEligibleFilesMissingDirectoryReturnsEmpty() {
-        let missing = FileManager.default.temporaryDirectory
-            .appendingPathComponent("WatchFolderScanner-missing-\(UUID().uuidString)")
-        let result = scanner.eligibleFiles(in: missing)
-        XCTAssertTrue(result.files.isEmpty)
-        XCTAssertTrue(result.unreadable.isEmpty)
     }
 
     // MARK: - Classification
@@ -310,7 +298,10 @@ final class WatchFolderScannerTests: XCTestCase {
         XCTAssertNil(try scanner.contentHash(for: missing))
     }
 
-    func testContentHashThrowsResourceLimitForOversizedFile() throws {
+    func testResourceLimitMessageReportsTheEnforcedLimit() throws {
+        // A narrowed policy must not claim the product-wide limit it never
+        // applied: the message names the bound actually enforced. The file is
+        // one byte over that bound.
         let directory = temporaryDirectory
         defer { tearDownDirectory(directory) }
         let url = directory.appendingPathComponent("huge.gpx")
@@ -321,27 +312,10 @@ final class WatchFolderScannerTests: XCTestCase {
             policy: WatchFolderScanPolicy(maxFileBytes: 64)
         )
         XCTAssertThrowsError(try tight.contentHash(for: url)) { error in
-            XCTAssertTrue(error is WorkoutResourceLimitError)
-        }
-    }
-
-    func testResourceLimitMessageReportsTheEnforcedLimit() throws {
-        // A narrowed policy must not claim the product-wide limit it never
-        // applied: the message names the bound actually enforced.
-        let directory = temporaryDirectory
-        defer { tearDownDirectory(directory) }
-        let url = directory.appendingPathComponent("huge.gpx")
-        try Data(repeating: 0x20, count: 65).write(to: url)
-
-        let tight = WatchFolderScanner(
-            digest: digest,
-            policy: WatchFolderScanPolicy(maxFileBytes: 10)
-        )
-        XCTAssertThrowsError(try tight.contentHash(for: url)) { error in
             guard case .sourceFileTooLarge(let limitBytes)? = error as? WorkoutResourceLimitError else {
                 return XCTFail("expected a source-file-too-large error, got \(error)")
             }
-            XCTAssertEqual(limitBytes, 10)
+            XCTAssertEqual(limitBytes, 64)
         }
     }
 
@@ -365,14 +339,12 @@ final class WatchFolderScannerTests: XCTestCase {
         // Delete the watched directory: now unlistable, still zero files.
         try FileManager.default.removeItem(at: withFile)
         XCTAssertFalse(scanner.isDirectoryListable(withFile))
-        XCTAssertTrue(scanner.eligibleFiles(in: withFile).files.isEmpty)
+        let gone = scanner.eligibleFiles(in: withFile)
+        XCTAssertTrue(gone.files.isEmpty)
+        XCTAssertTrue(gone.unreadable.isEmpty)
     }
 
-    func testIsDirectoryListableRejectsMissingAndNonDirectory() throws {
-        let missing = FileManager.default.temporaryDirectory
-            .appendingPathComponent("WatchFolderScanner-missing-\(UUID().uuidString)")
-        XCTAssertFalse(scanner.isDirectoryListable(missing))
-
+    func testIsDirectoryListableRejectsARegularFile() throws {
         let directory = temporaryDirectory
         defer { tearDownDirectory(directory) }
         let file = try write("<gpx/>", name: "run.gpx", in: directory)

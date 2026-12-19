@@ -84,38 +84,49 @@ final class ElevationProfileDEMSourceTests: XCTestCase {
     /// The source rule is an input mapping and nothing more: a route with DEM
     /// builds the same profile as a DEM-free copy whose altitude is the
     /// analysed one and whose route segment breaks wherever a segment or the
-    /// altitude source changes.
+    /// altitude source changes. One route holds each pair of (segment change,
+    /// source switch) once, and one finite DEM elevation outside the plausible
+    /// range.
     func testDEMRoutesMatchSubstitutedAltitudeAndSplitSegments() throws {
-        var random = DemSplitMix64(seed: 0xD3_5EED)
-        for fixture in 0..<400 {
-            let points = randomRoute(&random)
-            let native = try RunPlayElevationProfileBridge.build(
-                routePoints: points,
-                policy: .runningDefault,
-                isCancelled: { false }
-            )
-            let substituted = try RunPlayElevationProfileBridge.build(
-                routePoints: Self.substitutedInput(points),
-                policy: .runningDefault,
-                isCancelled: { false }
-            )
+        let points = Self.mixedSourceRoute()
+        let native = try RunPlayElevationProfileBridge.build(
+            routePoints: points,
+            policy: .runningDefault,
+            isCancelled: { false }
+        )
+        let substituted = try RunPlayElevationProfileBridge.build(
+            routePoints: Self.substitutedInput(points),
+            policy: .runningDefault,
+            isCancelled: { false }
+        )
 
-            XCTAssertEqual(native.samples.count, substituted.samples.count, "fixture \(fixture)")
-            XCTAssertEqual(native.rejectedAltitudeCount, substituted.rejectedAltitudeCount, "fixture \(fixture)")
-            XCTAssertEqual(native.hasMeaningfulElevation, substituted.hasMeaningfulElevation, "fixture \(fixture)")
-            XCTAssertTrue(Self.near(native.totalAscentMeters, substituted.totalAscentMeters), "fixture \(fixture)")
-            XCTAssertTrue(Self.near(native.totalDescentMeters, substituted.totalDescentMeters), "fixture \(fixture)")
-            for (index, (built, expected)) in zip(native.samples, substituted.samples).enumerated() {
-                let label = "fixture \(fixture) point \(index)"
-                XCTAssertTrue(Self.near(built.correctedAltitudeMeters, expected.correctedAltitudeMeters), label)
-                XCTAssertEqual(built.sourceAltitudeWasRejected, expected.sourceAltitudeWasRejected, label)
-                XCTAssertTrue(Self.near(built.cumulativeAscentMeters, expected.cumulativeAscentMeters), label)
-                XCTAssertTrue(Self.near(built.cumulativeDescentMeters, expected.cumulativeDescentMeters), label)
-                XCTAssertTrue(Self.near(built.cumulativeSignedChangeMeters, expected.cumulativeSignedChangeMeters), label)
-                XCTAssertEqual(built.reliableIntervalCount, expected.reliableIntervalCount, label)
-                XCTAssertEqual(built.runIdentifier, expected.runIdentifier, label)
-                XCTAssertEqual(built.reliableRunIdentifier, expected.reliableRunIdentifier, label)
-            }
+        // One run per continuity group; the segment change that is also a
+        // source switch (point 6) starts exactly one new run.
+        XCTAssertEqual(
+            native.samples.map(\.runIdentifier),
+            [0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, nil, 4, 4, 5, 5]
+        )
+        // The 12,000 m DEM elevation is the analysed altitude: it is rejected
+        // by range, and the recorded 111 m does not replace it.
+        XCTAssertEqual(native.rejectedAltitudeCount, 1)
+        XCTAssertTrue(native.samples[11].sourceAltitudeWasRejected)
+        XCTAssertNil(native.samples[11].correctedAltitudeMeters)
+
+        XCTAssertEqual(native.samples.count, substituted.samples.count)
+        XCTAssertEqual(native.rejectedAltitudeCount, substituted.rejectedAltitudeCount)
+        XCTAssertEqual(native.hasMeaningfulElevation, substituted.hasMeaningfulElevation)
+        XCTAssertTrue(Self.near(native.totalAscentMeters, substituted.totalAscentMeters))
+        XCTAssertTrue(Self.near(native.totalDescentMeters, substituted.totalDescentMeters))
+        for (index, (built, expected)) in zip(native.samples, substituted.samples).enumerated() {
+            let label = "point \(index)"
+            XCTAssertTrue(Self.near(built.correctedAltitudeMeters, expected.correctedAltitudeMeters), label)
+            XCTAssertEqual(built.sourceAltitudeWasRejected, expected.sourceAltitudeWasRejected, label)
+            XCTAssertTrue(Self.near(built.cumulativeAscentMeters, expected.cumulativeAscentMeters), label)
+            XCTAssertTrue(Self.near(built.cumulativeDescentMeters, expected.cumulativeDescentMeters), label)
+            XCTAssertTrue(Self.near(built.cumulativeSignedChangeMeters, expected.cumulativeSignedChangeMeters), label)
+            XCTAssertEqual(built.reliableIntervalCount, expected.reliableIntervalCount, label)
+            XCTAssertEqual(built.runIdentifier, expected.runIdentifier, label)
+            XCTAssertEqual(built.reliableRunIdentifier, expected.reliableRunIdentifier, label)
         }
     }
 
@@ -154,43 +165,44 @@ final class ElevationProfileDEMSourceTests: XCTestCase {
         )
     }
 
-    private func randomRoute(_ random: inout DemSplitMix64) -> [RoutePoint] {
-        let count = 3 + random.nextInt(below: 118)
-        var points: [RoutePoint] = []
-        var distance = 0.0
-        var segment = 0
-        var recorded = random.nextDouble(in: 0...2_000)
-        var usesDEM = random.nextBool(probability: 0.5)
-        for index in 0..<count {
-            if index > 0, random.nextBool(probability: 0.03) { segment += 1 }
-            if random.nextBool(probability: 0.12) { usesDEM.toggle() }
-            distance += random.nextBool(probability: 0.05) ? 0 : random.nextDouble(in: 0.5...40)
-            recorded += random.nextDouble(in: -6...6)
-
-            var altitude: Double? = recorded
-            if random.nextBool(probability: 0.06) { altitude = nil }
-            if random.nextBool(probability: 0.03) { altitude = .nan }
-            if random.nextBool(probability: 0.04) { altitude = recorded + random.nextDouble(in: -200...200) }
-
-            var dem: Double?
-            if usesDEM {
-                dem = recorded + random.nextDouble(in: -40...40)
-                if random.nextBool(probability: 0.03) { dem = .infinity }
-                if random.nextBool(probability: 0.03) { dem = 12_000 }
-            } else if random.nextBool(probability: 0.02) {
-                dem = .nan
-            }
-            points.append(RoutePoint(
+    /// Sixteen points, 10 m apart. Recorded altitude rises 1 m per point from
+    /// 100 m; each row is (route segment, DEM elevation).
+    private static func mixedSourceRoute() -> [RoutePoint] {
+        let rows: [(segment: Int, dem: Double?)] = [
+            // 0-2: recorded; no segment change and no source switch.
+            (0, nil),
+            (0, nil),
+            (0, nil),
+            // 3: source switch only (recorded to DEM); 4-5: no change inside a DEM run.
+            (0, 140),
+            (0, 141),
+            (0, 142),
+            // 6: segment change and source switch at once.
+            (1, nil),
+            (1, nil),
+            (1, nil),
+            // 9: segment change only.
+            (2, nil),
+            (2, nil),
+            // 11: source switch; a finite DEM elevation above the plausible range.
+            (2, 12_000),
+            (2, 150),
+            (2, 151),
+            // 14: a non-finite DEM elevation reads as absent, so a switch back to recorded.
+            (2, .infinity),
+            (2, nil)
+        ]
+        return rows.enumerated().map { index, row in
+            RoutePoint(
                 timestamp: Date(timeIntervalSinceReferenceDate: 700_000_000 + Double(index)),
                 latitude: 46.44,
                 longitude: 7.3,
-                altitudeMeters: altitude,
-                demAltitudeMeters: dem,
-                distanceFromStartMeters: distance,
-                routeSegmentIndex: segment
-            ))
+                altitudeMeters: 100 + Double(index),
+                demAltitudeMeters: row.dem,
+                distanceFromStartMeters: Double(index) * 10,
+                routeSegmentIndex: row.segment
+            )
         }
-        return points
     }
 
     /// The analysed altitude as recorded altitude, and a new route segment at

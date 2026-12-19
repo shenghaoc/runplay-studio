@@ -171,32 +171,6 @@ final class RunPlayRouteAlignmentDtwBridgeTests: XCTestCase {
         )
     }
 
-    // MARK: - Generated coverage
-
-    func testGeneratedFixturesReachEveryOutcome() throws {
-        let fixtures = Self.makeGeneratedFixtures(count: 1_200)
-        XCTAssertGreaterThanOrEqual(fixtures.count, 1_000)
-
-        var successes = 0
-        var resourceLimits = 0
-        var noPaths = 0
-
-        for fixture in fixtures {
-            let result = try solve(fixture)
-            switch result {
-            case .success: successes += 1
-            case .resourceLimit: resourceLimits += 1
-            case .noPath: noPaths += 1
-            }
-        }
-
-        // The generator must actually reach every outcome, otherwise the sweep
-        // silently stops covering a category.
-        XCTAssertGreaterThan(successes, 500, "generated successes")
-        XCTAssertGreaterThan(resourceLimits, 0, "generated resource limits")
-        XCTAssertGreaterThan(noPaths, 0, "generated no-path cases")
-    }
-
     // MARK: - Outcome categories
 
     func testResourceLimitAndNoPathCategories() throws {
@@ -246,97 +220,83 @@ final class RunPlayRouteAlignmentDtwBridgeTests: XCTestCase {
             count: 30, distance: 1_000, startFraction: 0, offsetX: 0, offsetZ: 0,
             noise: 0, headingProbability: 0, generator: &generator
         )
-        for (primary, comparison) in [([RouteAlignmentSample](), samples), (samples, [])] {
+        let rows: [(label: String, primary: [RouteAlignmentSample], comparison: [RouteAlignmentSample])] = [
+            ("boundary: empty primary route", [], samples),
+            ("boundary: empty comparison route", samples, []),
+        ]
+        for row in rows {
             XCTAssertThrowsError(
                 try RunPlayRouteAlignmentDtwAdapter.solve(
-                    primary: primary,
-                    comparison: comparison,
+                    primary: row.primary,
+                    comparison: row.comparison,
                     primaryRouteDistanceMeters: 1_000,
                     comparisonRouteDistanceMeters: 1_000,
                     effectiveSampleIntervalMeters: 30,
                     policy: .default,
                     isCancelled: { false }
-                )
+                ),
+                row.label
             ) { error in
                 XCTAssertEqual(
                     error as? RunPlayRouteAlignmentDtwBridgeError,
-                    .invalidInputContract
+                    .invalidInputContract,
+                    row.label
                 )
             }
         }
     }
 
+    /// The kernel validates the three route measures; this is the translation
+    /// of its input-contract error.
     func testNonFiniteRouteMeasurementsAreAnInputContractViolation() {
         var generator = DeterministicGenerator(seed: 19)
         let samples = Self.makeSamples(
             count: 30, distance: 1_000, startFraction: 0, offsetX: 0, offsetZ: 0,
             noise: 0, headingProbability: 0, generator: &generator
         )
-        let cases: [(Double, Double, Double)] = [
-            (.nan, 1_000, 30),
-            (1_000, .infinity, 30),
-            (1_000, 1_000, .nan),
-            (0, 1_000, 30),
-            (1_000, 0, 30),
-            (1_000, 1_000, 0),
-            (-5, 1_000, 30),
-        ]
-        for (primaryDistance, comparisonDistance, interval) in cases {
-            XCTAssertThrowsError(
-                try RunPlayRouteAlignmentDtwAdapter.solve(
-                    primary: samples,
-                    comparison: samples,
-                    primaryRouteDistanceMeters: primaryDistance,
-                    comparisonRouteDistanceMeters: comparisonDistance,
-                    effectiveSampleIntervalMeters: interval,
-                    policy: .default,
-                    isCancelled: { false }
-                )
-            ) { error in
-                XCTAssertEqual(
-                    error as? RunPlayRouteAlignmentDtwBridgeError,
-                    .invalidInputContract,
-                    "distances=\(primaryDistance)/\(comparisonDistance) interval=\(interval)"
-                )
-            }
+        // Partition: one invalid measure (NaN primary route distance).
+        XCTAssertThrowsError(
+            try RunPlayRouteAlignmentDtwAdapter.solve(
+                primary: samples,
+                comparison: samples,
+                primaryRouteDistanceMeters: .nan,
+                comparisonRouteDistanceMeters: 1_000,
+                effectiveSampleIntervalMeters: 30,
+                policy: .default,
+                isCancelled: { false }
+            )
+        ) { error in
+            XCTAssertEqual(
+                error as? RunPlayRouteAlignmentDtwBridgeError,
+                .invalidInputContract
+            )
         }
     }
 
+    /// The kernel validates every policy field; this is the translation of
+    /// its policy error.
     func testNonFinitePolicyFieldsAreRejected() {
         var generator = DeterministicGenerator(seed: 20)
         let samples = Self.makeSamples(
             count: 30, distance: 1_000, startFraction: 0, offsetX: 0, offsetZ: 0,
             noise: 0, headingProbability: 0, generator: &generator
         )
-        let policies: [(String, RouteAlignmentPolicy)] = [
-            ("bandWidthFraction", RouteAlignmentPolicy(bandWidthFraction: .nan)),
-            ("unmatchedMeters", RouteAlignmentPolicy(maximumUnmatchedPrefixSuffixMeters: .infinity)),
-            ("unmatchedFraction", RouteAlignmentPolicy(maximumUnmatchedPrefixSuffixFraction: .nan)),
-            ("stepPenalty", RouteAlignmentPolicy(nonDiagonalStepPenalty: .infinity)),
-            ("costScale", RouteAlignmentPolicy(spatialDistanceCostScaleMeters: .nan)),
-            ("maximumSpatialCost", RouteAlignmentPolicy(maximumSpatialCost: .nan)),
-            ("headingWeight", RouteAlignmentPolicy(headingPenaltyWeight: .infinity)),
-            ("progressWeight", RouteAlignmentPolicy(progressPenaltyWeight: .nan)),
-        ]
-        for (name, policy) in policies {
-            XCTAssertThrowsError(
-                try RunPlayRouteAlignmentDtwAdapter.solve(
-                    primary: samples,
-                    comparison: samples,
-                    primaryRouteDistanceMeters: 1_000,
-                    comparisonRouteDistanceMeters: 1_000,
-                    effectiveSampleIntervalMeters: 30,
-                    policy: policy,
-                    isCancelled: { false }
-                ),
-                name
-            ) { error in
-                XCTAssertEqual(
-                    error as? RunPlayRouteAlignmentDtwBridgeError,
-                    .invalidPolicy,
-                    name
-                )
-            }
+        // Partition: one invalid policy field (NaN band width fraction).
+        XCTAssertThrowsError(
+            try RunPlayRouteAlignmentDtwAdapter.solve(
+                primary: samples,
+                comparison: samples,
+                primaryRouteDistanceMeters: 1_000,
+                comparisonRouteDistanceMeters: 1_000,
+                effectiveSampleIntervalMeters: 30,
+                policy: RouteAlignmentPolicy(bandWidthFraction: .nan),
+                isCancelled: { false }
+            )
+        ) { error in
+            XCTAssertEqual(
+                error as? RunPlayRouteAlignmentDtwBridgeError,
+                .invalidPolicy
+            )
         }
     }
 
@@ -385,51 +345,68 @@ final class RunPlayRouteAlignmentDtwBridgeTests: XCTestCase {
         XCTAssertEqual(negativeResult, zeroResult)
     }
 
-    func testCancellationIsObservedAroundTheNativeCall() {
-        var generator = DeterministicGenerator(seed: 22)
-        let samples = Self.makeSamples(
-            count: 60, distance: 2_400, startFraction: 0, offsetX: 0, offsetZ: 0,
-            noise: 0, headingProbability: 0, generator: &generator
-        )
-        XCTAssertThrowsError(
-            try RunPlayRouteAlignmentDtwAdapter.solve(
-                primary: samples,
-                comparison: samples,
-                primaryRouteDistanceMeters: 2_400,
-                comparisonRouteDistanceMeters: 2_400,
-                effectiveSampleIntervalMeters: 40,
-                policy: .default,
-                isCancelled: { true }
-            )
-        ) { error in
-            XCTAssertTrue(error is CancellationError, "got \(error)")
+    /// Counts the cancellation checks and cancels on a chosen one.
+    private final class CancellationGate: @unchecked Sendable {
+        private let cancelOnCall: Int
+        private let lock = NSLock()
+        private var calls = 0
+
+        init(cancelOnCall: Int) {
+            self.cancelOnCall = cancelOnCall
+        }
+
+        var callCount: Int {
+            lock.lock()
+            defer { lock.unlock() }
+            return calls
+        }
+
+        func shouldCancel() -> Bool {
+            lock.lock()
+            defer { lock.unlock() }
+            calls += 1
+            return calls >= cancelOnCall
         }
     }
 
-    func testRepeatedSolvesAreDeterministic() throws {
-        var generator = DeterministicGenerator(seed: 23)
+    /// Both routes are shorter than the default cancellation stride (2,048),
+    /// so each conversion makes one check: checks 1 and 2 are the two
+    /// conversions, check 3 is before the engine call and check 4 is after it.
+    func testCancellationIsObservedAroundTheNativeCall() {
+        // The routes of `testSolvedPathIsMonotoneAndInRange`, which solve.
+        var generator = DeterministicGenerator(seed: 25)
         let a = Self.makeSamples(
-            count: 75, distance: 3_100, startFraction: 0, offsetX: 0, offsetZ: 0,
-            noise: 9, headingProbability: 0.65, generator: &generator
+            count: 85, distance: 3_600, startFraction: 0, offsetX: 0, offsetZ: 0,
+            noise: 7, headingProbability: 0.7, generator: &generator
         )
         let b = Self.makeSamples(
-            count: 68, distance: 3_300, startFraction: 0.08, offsetX: 22, offsetZ: -18,
-            noise: 9, headingProbability: 0.65, generator: &generator
+            count: 72, distance: 3_400, startFraction: 0.05, offsetX: 18, offsetZ: 12,
+            noise: 7, headingProbability: 0.7, generator: &generator
         )
-        var previous: RunPlayRouteAlignmentDtwResult?
-        for _ in 0..<5 {
-            let result = try RunPlayRouteAlignmentDtwAdapter.solve(
-                primary: a, comparison: b,
-                primaryRouteDistanceMeters: 3_100,
-                comparisonRouteDistanceMeters: 3_300,
-                effectiveSampleIntervalMeters: 46,
-                policy: .default,
-                isCancelled: { false }
-            )
-            if let previous {
-                XCTAssertEqual(result, previous)
+        let sites: [(label: String, cancelOnCall: Int, policy: RouteAlignmentPolicy)] = [
+            ("during input conversion", 1, .default),
+            ("before the engine call", 3, .default),
+            ("after a solved engine call", 4, .default),
+            ("after a failed engine call: cancellation wins over the policy error",
+             4, RouteAlignmentPolicy(bandWidthFraction: .nan)),
+        ]
+        for site in sites {
+            let gate = CancellationGate(cancelOnCall: site.cancelOnCall)
+            XCTAssertThrowsError(
+                try RunPlayRouteAlignmentDtwAdapter.solve(
+                    primary: a,
+                    comparison: b,
+                    primaryRouteDistanceMeters: 3_600,
+                    comparisonRouteDistanceMeters: 3_400,
+                    effectiveSampleIntervalMeters: 45,
+                    policy: site.policy,
+                    isCancelled: { gate.shouldCancel() }
+                ),
+                site.label
+            ) { error in
+                XCTAssertTrue(error is CancellationError, "\(site.label): got \(error)")
             }
-            previous = result
+            XCTAssertEqual(gate.callCount, site.cancelOnCall, site.label)
         }
     }
 

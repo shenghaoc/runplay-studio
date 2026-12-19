@@ -484,7 +484,10 @@ enum FITMultiSessionFixtureBuilder {
 
     // MARK: - Message writers
 
-    private static func wrap(content: Data) -> Data {
+    /// Wrap message content in the 14-byte file header and the two CRCs.
+    /// `FITImporterFixtureBuilder` writes its containers through this too, so
+    /// the test target has one multi-message header writer to pin.
+    static func wrap(content: Data) -> Data {
         var data = Data()
         data.append(14)                                  // header length
         data.append(16)                                  // protocol version

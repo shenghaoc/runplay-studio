@@ -28,6 +28,8 @@
 #   live there), RunPlayStudio.xcodeproj/** (the project, its scheme and
 #   its Package.resolved), scripts/build-app.sh (the macOS job runs it)
 #                                            macOS, Studio tests
+#   RunPlayStudio/Resources/sample_run.json,
+#   RunPlayStudio/Resources/fixtures/**      everything (Core tests read them)
 #   RunPlayPlatform/**                       macOS, Platform + Studio tests
 #   RunPlayCore/**, RunPlayEngine/**, any other
 #   RunPlay*/**, Tests/**
@@ -49,6 +51,8 @@ FILTER_PLATFORM='^RunPlayPlatformTests\.'
 # The first matching pattern wins, so the module trees come before *.md.
 classify() {
   case "$1" in
+    # RunPlayCoreTests read these committed fixtures by #filePath.
+    RunPlayStudio/Resources/sample_run.json | RunPlayStudio/Resources/fixtures/*) echo 3 ;;
     RunPlayStudio/* | RunPlayStudio.xcodeproj/* | scripts/build-app.sh) echo 1 ;;
     RunPlayPlatform/*) echo 2 ;;
     RunPlayCore/* | RunPlayEngine/*) echo 3 ;;

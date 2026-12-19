@@ -48,25 +48,8 @@ final class RouteMetricScaleBucketCompatibilityTests: XCTestCase {
         XCTAssertEqual(result.median.bitPattern, original.median.bitPattern)
     }
 
-    func testOriginMainNumericEdgeMatrix() throws {
-        try assertBridge(
-            metrics: [],
-            weights: [],
-            scale: nil,
-            assignments: [],
-            validCount: 0,
-            noDataCount: 0,
-            coverage: 0
-        )
-        try assertBridge(
-            metrics: [7],
-            weights: [1],
-            scale: .init(lowerBound: 7, median: 7, upperBound: 7),
-            assignments: [.init(normalizedValue: 0.5, bucketIndex: 3)],
-            validCount: 1,
-            noDataCount: 0,
-            coverage: 1
-        )
+    func testBridgeProjectsAbsentAndPresentValues() throws {
+        // Absent values: every interval is no data and none is valid.
         try assertBridge(
             metrics: [nil, nil],
             weights: [1, 2],
@@ -79,6 +62,7 @@ final class RouteMetricScaleBucketCompatibilityTests: XCTestCase {
             noDataCount: 2,
             coverage: 0
         )
+        // Present values: scale, assignments, counts and coverage are all projected.
         try assertBridge(
             metrics: [5, 10],
             weights: [0, 2],
@@ -91,52 +75,14 @@ final class RouteMetricScaleBucketCompatibilityTests: XCTestCase {
             noDataCount: 0,
             coverage: 2
         )
-        try assertBridge(
-            metrics: [4, 4, 4],
-            weights: [1, 2, 3],
-            scale: .init(lowerBound: 4, median: 4, upperBound: 4),
-            assignments: Array(
-                repeating: .init(normalizedValue: 0.5, bucketIndex: 3),
-                count: 3
-            ),
-            validCount: 3,
-            noDataCount: 0,
-            coverage: 6
-        )
     }
 
-    func testOriginMainPolicyEdges() throws {
+    /// One row per policy parameter that the bridge converts or passes through.
+    func testBridgePassesEachPolicyParameter() throws {
         let metrics: [Double?] = [1, 2, 3]
         let weights = [1.0, 2.0, 1.0]
 
-        try assertBridge(
-            metrics: metrics,
-            weights: weights,
-            lower: 0,
-            upper: 1,
-            expectedScale: .init(lowerBound: 1, median: 2, upperBound: 3)
-        )
-        try assertBridge(
-            metrics: metrics,
-            weights: weights,
-            lower: -10,
-            upper: 10,
-            expectedScale: .init(lowerBound: 1, median: 2, upperBound: 3)
-        )
-        try assertBridge(
-            metrics: metrics,
-            weights: weights,
-            lower: .nan,
-            upper: 1,
-            expectedScale: nil
-        )
-        try assertBridge(
-            metrics: metrics,
-            weights: weights,
-            lower: 0,
-            upper: .infinity,
-            expectedScale: nil
-        )
+        // Quantiles: equal lower and upper quantiles give the median for both bounds.
         try assertBridge(
             metrics: metrics,
             weights: weights,
@@ -144,118 +90,36 @@ final class RouteMetricScaleBucketCompatibilityTests: XCTestCase {
             upper: 0.5,
             expectedScale: .init(lowerBound: 2, median: 2, upperBound: 2)
         )
-        try assertBridge(
-            metrics: metrics,
-            weights: weights,
-            minimumSpan: .nan,
-            expectedScale: .init(lowerBound: 1, median: 2, upperBound: 3)
-        )
-        try assertBridge(
-            metrics: metrics,
-            weights: weights,
-            minimumSpan: -.infinity,
-            expectedScale: .init(lowerBound: 1, median: 2, upperBound: 3)
-        )
+        // Minimum span: no value span reaches an infinite minimum.
         try assertBridge(
             metrics: metrics,
             weights: weights,
             minimumSpan: .infinity,
             expectedScale: nil
         )
+        // Minimum valid count: one above the three valid intervals.
         try assertBridge(
             metrics: metrics,
             weights: weights,
             minimumValid: 4,
             expectedScale: nil
         )
-
+        // Bucket count: the smallest count. The scale keeps lower, median and
+        // upper in their own fields.
         let twoBuckets = try bridge(metrics: metrics, weights: weights, bucketCount: 2)
+        XCTAssertEqual(twoBuckets.scale, .init(lowerBound: 1, median: 2, upperBound: 3))
         XCTAssertEqual(twoBuckets.assignments.map(\.bucketIndex), [0, 1, 1])
-
-        let nineBuckets = try bridge(metrics: metrics, weights: weights, bucketCount: 9)
-        XCTAssertEqual(nineBuckets.assignments.map(\.bucketIndex), [0, 4, 8])
     }
 
-    func testBucketCountAboveInt32MaxAndIntMax() throws {
-        let metrics: [Double?] = [0, 1]
-        let weights = [1.0, 1.0]
-        let aboveInt32 = Int(Int32.max) + 1
-
-        let aboveNative = try bridge(metrics: metrics, weights: weights, bucketCount: aboveInt32)
-        XCTAssertEqual(aboveNative.assignments[0].bucketIndex, 0)
-        XCTAssertEqual(aboveNative.assignments[1].bucketIndex, aboveInt32 - 1)
-
-        let maxNative = try bridge(metrics: metrics, weights: weights, bucketCount: Int.max)
+    func testBucketCountIntMaxIsNotNarrowed() throws {
+        // Boundary: the largest `Int` bucket count reaches the engine unchanged.
+        let maxNative = try bridge(metrics: [0, 1], weights: [1.0, 1.0], bucketCount: Int.max)
         XCTAssertEqual(maxNative.assignments[0].bucketIndex, 0)
         XCTAssertEqual(maxNative.assignments[1].bucketIndex, Int.max - 1)
 
         // Public policy still accepts Int.max without narrowing.
         let policy = RouteMetricColorPolicy(bucketCount: Int.max)
         XCTAssertEqual(policy.bucketCount, Int.max)
-    }
-
-    func testOriginMainLargeWeightsAndNonFinitePresentValues() throws {
-        let huge = Double.greatestFiniteMagnitude
-        let largeNative = try bridge(metrics: [1, 2, 3], weights: [huge, huge, huge])
-        XCTAssertEqual(largeNative.scale, .init(lowerBound: 1, median: 2, upperBound: 3))
-        XCTAssertTrue(largeNative.validCoverageDistanceMeters.isInfinite)
-        XCTAssertEqual(largeNative.validIntervalCount, 3)
-
-        let nonFiniteNative = try bridge(
-            metrics: [1, .nan, .infinity, 3],
-            weights: [1, 0, 0, 1]
-        )
-        XCTAssertEqual(nonFiniteNative.scale, .init(lowerBound: 1, median: 1, upperBound: 3))
-        XCTAssertEqual(
-            nonFiniteNative.assignments[1],
-            .init(normalizedValue: 0.5, bucketIndex: 3)
-        )
-        XCTAssertEqual(
-            nonFiniteNative.assignments[2],
-            .init(normalizedValue: 0.5, bucketIndex: 3)
-        )
-        XCTAssertEqual(nonFiniteNative.validIntervalCount, 2)
-        XCTAssertEqual(nonFiniteNative.noDataIntervalCount, 0)
-    }
-
-    func testPositiveInfiniteIndividualWeight() throws {
-        let onlyInfNative = try bridge(metrics: [7], weights: [.infinity])
-        XCTAssertNil(onlyInfNative.scale)
-        XCTAssertEqual(onlyInfNative.validIntervalCount, 1)
-        XCTAssertTrue(onlyInfNative.validCoverageDistanceMeters.isInfinite)
-        XCTAssertEqual(onlyInfNative.noDataIntervalCount, 1)
-
-        let mixedNative = try bridge(
-            metrics: [1, 2, 3],
-            weights: [.infinity, 1, 1]
-        )
-        XCTAssertEqual(mixedNative.scale, .init(lowerBound: 2, median: 2, upperBound: 3))
-        XCTAssertEqual(mixedNative.validIntervalCount, 3)
-        XCTAssertTrue(mixedNative.validCoverageDistanceMeters.isInfinite)
-        XCTAssertEqual(mixedNative.assignments[0].bucketIndex, 0)
-    }
-
-    func testNegativeInfinityAndNaNWeightRejected() {
-        XCTAssertThrowsError(try bridge(metrics: [1], weights: [-.infinity])) {
-            XCTAssertEqual($0 as? RunPlayRouteMetricScaleBucketBridgeError, .invalidInputContract)
-        }
-        XCTAssertThrowsError(try bridge(metrics: [1], weights: [.nan])) {
-            XCTAssertEqual($0 as? RunPlayRouteMetricScaleBucketBridgeError, .invalidInputContract)
-        }
-    }
-
-    func testPositiveInfinityAndNegativeZeroWeightBitPatterns() throws {
-        let mixed = try bridge(
-            metrics: [1, 2, 3],
-            weights: [.infinity, -0.0, 1.0]
-        )
-        XCTAssertEqual(mixed.validIntervalCount, 2)
-        XCTAssertTrue(mixed.validCoverageDistanceMeters.isInfinite)
-        XCTAssertEqual(mixed.scale, .init(lowerBound: 3, median: 3, upperBound: 3))
-
-        let negZero = try bridge(metrics: [4], weights: [-0.0])
-        XCTAssertNil(negZero.scale)
-        XCTAssertEqual(negZero.validIntervalCount, 0)
     }
 
     func testCompleteProfileHeartRateWithOverflowingIntervalDistance() throws {

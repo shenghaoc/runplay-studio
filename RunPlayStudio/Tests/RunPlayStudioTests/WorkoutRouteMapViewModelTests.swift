@@ -70,11 +70,6 @@ final class WorkoutRouteMapViewModelTests: XCTestCase {
         XCTAssertFalse(vm.availability.heartRate)
     }
 
-    func testStoredRouteColorPreferenceDecodesKnownRawValuesOnly() {
-        XCTAssertEqual(WorkoutRouteColorMode(rawValue: "pace"), .pace)
-        XCTAssertNil(WorkoutRouteColorMode(rawValue: "zones"))
-    }
-
     func testCacheHitDoesNotRebuildMeaningfully() async throws {
         let workout = makeWorkout(pointCount: 25, withHR: true, withAltitude: true)
         let context = WorkoutAnalysisContext(workout: workout)

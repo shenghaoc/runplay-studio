@@ -16,17 +16,16 @@ final class RoutePointDEMAltitudeCodingTests: XCTestCase {
         // Keys are compared under `.sortedKeys`, as the library store writes
         // them: without it JSONEncoder does not guarantee key order, so two
         // encodes of identical content may differ byte for byte.
-        for encoder in [Self.libraryStoreEncoder(), Self.compactSortedEncoder()] {
-            let encoded = try encoder.encode(point)
-            let expected = try encoder.encode(legacyShape)
-            XCTAssertEqual(
-                encoded,
-                expected,
-                "A point without DEM elevation must encode byte-for-byte as it did before the field existed"
-            )
-            let text = String(decoding: encoded, as: UTF8.self)
-            XCTAssertFalse(text.contains("demAltitudeMeters"))
-        }
+        let encoder = Self.libraryStoreEncoder()
+        let encoded = try encoder.encode(point)
+        let expected = try encoder.encode(legacyShape)
+        XCTAssertEqual(
+            encoded,
+            expected,
+            "A point without DEM elevation must encode byte-for-byte as it did before the field existed"
+        )
+        let text = String(decoding: encoded, as: UTF8.self)
+        XCTAssertFalse(text.contains("demAltitudeMeters"))
     }
 
     func testCorrectedPointAddsOnlyTheDEMKey() throws {
@@ -55,36 +54,6 @@ final class RoutePointDEMAltitudeCodingTests: XCTestCase {
         XCTAssertEqual(decoded, point)
         XCTAssertEqual(decoded.demAltitudeMeters, -12.375)
         XCTAssertEqual(decoded.altitudeMeters, 41.5, "DEM elevation never replaces recorded altitude")
-    }
-
-    func testWorkoutSnapshotWithoutDEMContainsNoDEMKey() throws {
-        // Typed locals keep each expression cheap for the type checker, which
-        // times out on slower CI runners when literals and arithmetic nest
-        // inside a closure passed to an initializer.
-        var points: [RoutePoint] = []
-        for index in 0..<4 {
-            let step: Double = Double(index)
-            let seconds: TimeInterval = 800_000_000 + step
-            let latitude: Double = 1.3 + step * 0.0001
-            let altitude: Double = 10 + step
-            let distance: Double = step * 11
-            points.append(RoutePoint(
-                timestamp: Date(timeIntervalSinceReferenceDate: seconds),
-                latitude: latitude,
-                longitude: 103.8,
-                altitudeMeters: altitude,
-                distanceFromStartMeters: distance,
-                elapsedSeconds: step
-            ))
-        }
-        let workout = RunWorkout(
-            metadata: WorkoutMetadata(name: "Uncorrected"),
-            source: .gpx,
-            routePoints: points
-        )
-
-        let text = String(decoding: try Self.libraryStoreEncoder().encode(workout), as: UTF8.self)
-        XCTAssertFalse(text.contains("demAltitudeMeters"))
     }
 
     // MARK: - Decoding older snapshots
@@ -259,14 +228,6 @@ final class RoutePointDEMAltitudeCodingTests: XCTestCase {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         return decoder
-    }
-
-    /// The store's key order without its whitespace.
-    private static func compactSortedEncoder() -> JSONEncoder {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys]
-        encoder.dateEncodingStrategy = .iso8601
-        return encoder
     }
 }
 

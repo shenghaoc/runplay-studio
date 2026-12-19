@@ -242,7 +242,16 @@ final class DEMElevationCorrectorTests: XCTestCase {
 
     func testCancellationLeavesTheWorkoutUnchanged() throws {
         let original = try importedWorkout(recorded: { _ in 100 })
-        for limit in [1, 2, 3, 5, 8, 13] {
+        // For this 480-point route with stride 64 and four tiles the bridge
+        // makes checks 1...26, the corrector's precedence loop makes checks
+        // 27...34, and the reanalysis of the changed elevation comes after.
+        // One row per place a cancellation can come from.
+        let sites: [(limit: Int, site: String)] = [
+            (1, "inside the bridge"),
+            (27, "the corrector's precedence loop"),
+            (35, "reanalysis after DEM elevation was written to the copy"),
+        ]
+        for (limit, site) in sites {
             var workout = original
             let calls = CallCounter()
             XCTAssertThrowsError(
@@ -252,19 +261,26 @@ final class DEMElevationCorrectorTests: XCTestCase {
                     at: date,
                     isCancelled: { calls.increment() >= limit }
                 ),
-                "cancelled at check \(limit)"
-            ) { XCTAssertTrue($0 is CancellationError, "\($0)") }
-            XCTAssertEqual(workout.routePoints, original.routePoints, "cancelled at check \(limit)")
-            XCTAssertNil(workout.demElevationCorrection)
+                "cancelled at check \(limit): \(site)"
+            ) { XCTAssertTrue($0 is CancellationError, "\(site): \($0)") }
+            XCTAssertEqual(workout.routePoints, original.routePoints, "cancelled at check \(limit): \(site)")
+            XCTAssertNil(workout.demElevationCorrection, site)
         }
     }
 
     func testUnsupportedTileSetsAreRejected() throws {
         var workout = try importedWorkout(recorded: { _ in 100 })
-        for (zoom, tileSize) in [(25, 256), (-1, 256), (12, 1), (12, 4_097)] {
+        // One invalid value per row, each one step outside a bound.
+        let unsupported: [(name: String, zoom: Int, tileSize: Int)] = [
+            ("zoom above the maximum", 25, 256),
+            ("zoom below the minimum", -1, 256),
+            ("tile size below the minimum", 12, 1),
+            ("tile size above the maximum", 12, 4_097),
+        ]
+        for (name, zoom, tileSize) in unsupported {
             let source = SyntheticDEMTiles(height: 250, zoom: zoom, tileSize: tileSize)
-            XCTAssertThrowsError(try DEMElevationCorrector().correct(&workout, using: source)) {
-                XCTAssertEqual($0 as? DEMElevationCorrectionError, .unsupportedTileSet)
+            XCTAssertThrowsError(try DEMElevationCorrector().correct(&workout, using: source), name) {
+                XCTAssertEqual($0 as? DEMElevationCorrectionError, .unsupportedTileSet, name)
             }
         }
         XCTAssertNil(workout.demElevationCorrection)
