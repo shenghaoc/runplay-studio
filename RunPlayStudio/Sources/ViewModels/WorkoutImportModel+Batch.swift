@@ -214,7 +214,27 @@ extension WorkoutImportModel {
     ///   which also produces the canonical parse-error message for a container
     ///   the FIT parser cannot read at all.
     func presentFITSessionReviewIfNeeded(from url: URL) async -> Bool {
-        guard let fitSessionService else { return false }
+        switch await presentFITSessionReview(from: url) {
+        case .presented, .rejected: return true
+        case .notNeeded, .unreadable: return false
+        }
+    }
+
+    /// Why the FIT review sheet did or did not open for a file.
+    enum FITSessionReviewPresentation {
+        /// The sheet opened, or the scan was cancelled.
+        case presented
+        /// The scan refused the file (it cannot be read, is too large, or
+        /// has too many sessions). The message is already shown.
+        case rejected(String)
+        /// The file has at most one session and takes the direct path.
+        case notNeeded
+        /// The file could not be read as FIT.
+        case unreadable(WorkoutImportError?)
+    }
+
+    func presentFITSessionReview(from url: URL) async -> FITSessionReviewPresentation {
+        guard let fitSessionService else { return .notNeeded }
 
         let filename = url.lastPathComponent
         host?.operationState = .scanningFITFile(filename: filename)
@@ -231,7 +251,7 @@ extension WorkoutImportModel {
                 // Legacy sessionless files and ordinary one-session files keep
                 // the existing direct-import flow — no sheet.
                 host?.operationState = .idle
-                return false
+                return .notNeeded
             }
 
             // The sheet owns security-scoped access for its whole lifetime.
@@ -242,21 +262,21 @@ extension WorkoutImportModel {
                 securityScoped: accessing
             )
             host?.operationState = .idle
-            return true
+            return .presented
         } catch is CancellationError {
             host?.operationState = .idle
             announcementPolicy.handle(.importCancelled)
-            return true
+            return .presented
         } catch let error as FITSessionImportError {
             host?.operationState = .idle
             host?.presentError(error.localizedDescription)
             announcementPolicy.handle(.importFailed(message: error.localizedDescription))
-            return true
+            return .rejected(error.localizedDescription)
         } catch {
             // Parsing problems fall through so the single-file importer reports
             // them with its established wording.
             host?.operationState = .idle
-            return false
+            return .unreadable(error as? WorkoutImportError)
         }
     }
 

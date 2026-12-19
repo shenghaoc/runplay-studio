@@ -2,6 +2,16 @@ import Foundation
 import RunPlayCore
 import RunPlayPlatform
 
+/// What the banner's Review… action found for a queued file.
+enum WatchFolderReviewResult: Equatable, Sendable {
+    /// The review sheet opened; it resolves the file when it finishes.
+    case presented
+    /// The file no longer has several sessions, so it imports directly.
+    case notNeeded
+    /// The file cannot be reviewed; the message is already shown.
+    case failed(String)
+}
+
 /// The result of one watch-folder import execution, with display detail.
 struct WatchFolderExecutionResult: Sendable {
     let outcome: WatchFolderImportOutcome
@@ -101,8 +111,8 @@ final class WatchFolderCoordinator: ObservableObject {
     /// Returns the outcome; the coordinator owns ledgering either way.
     var importExecutor: ((URL, WatchFolderConfiguration) async -> WatchFolderExecutionResult)?
     /// Presents the multi-session FIT review sheet for a queued file
-    /// (user-initiated from the banner).
-    var reviewPresenter: ((URL) -> Void)?
+    /// (user-initiated from the banner) and reports what it found.
+    var reviewPresenter: ((URL) async -> WatchFolderReviewResult)?
     /// Whether AppState can accept a background import right now (no manual
     /// import/scan/sheet in flight). When false the file stays a candidate.
     var canImportNow: () -> Bool = { true }
@@ -175,6 +185,11 @@ final class WatchFolderCoordinator: ObservableObject {
     }
 
     private var activeFolders: [UUID: ActiveFolder] = [:]
+
+    /// The queued file whose Review… action is running, from the click until
+    /// its sheet opens or its direct import ends. The window takes input
+    /// again once the scan ends, so a second click must not import it twice.
+    private var reviewInProgressURL: URL?
     private var folderStates: [UUID: WatchFolderState] = [:]
     private var settleTrackers: [UUID: WatchFolderScanner.SettleTracker] = [:]
     /// Fingerprints ("size|mtime|path") already classified as ledgered
@@ -413,7 +428,7 @@ final class WatchFolderCoordinator: ObservableObject {
         var vanished: [(folderID: UUID, key: String)] = []
         for (folderID, state) in folderStates {
             guard let folder = folders.first(where: { $0.id == folderID }),
-                  !folder.isPaused else { continue }
+                  !isEffectivelyPaused(folder) else { continue }
             for (key, entry) in state.pendingReview {
                 if FileManager.default.fileExists(atPath: entry.filePath) {
                     candidates.append((folderID, folder.displayName, entry))
@@ -447,9 +462,13 @@ final class WatchFolderCoordinator: ObservableObject {
         let folder = folders[index]
         if isEffectivelyPaused(folder) {
             deactivate(folderID: folderID)
+            withdrawPendingReviewBanner(ofPausedFolder: folderID)
         } else {
             activate(folder)
             requestEarlyScan(bypassSettle: true)
+            if pendingReviewBanner == nil {
+                surfaceNextPendingReview()
+            }
         }
         persist()
     }
@@ -462,6 +481,7 @@ final class WatchFolderCoordinator: ObservableObject {
             for folder in folders {
                 deactivate(folderID: folder.id)
             }
+            pendingReviewBanner = nil
         } else {
             for folder in folders where !folder.isPaused {
                 activate(folder)
@@ -469,8 +489,20 @@ final class WatchFolderCoordinator: ObservableObject {
             if canScanFolders {
                 requestEarlyScan(bypassSettle: true)
             }
+            if pendingReviewBanner == nil {
+                surfaceNextPendingReview()
+            }
         }
         persist()
+    }
+
+    /// A paused folder offers no review: its file stays queued, and another
+    /// folder's queued file takes the banner. Unpausing the folder lets its
+    /// file surface again.
+    private func withdrawPendingReviewBanner(ofPausedFolder folderID: UUID) {
+        guard pendingReviewBanner?.folderID == folderID else { return }
+        pendingReviewBanner = nil
+        surfaceNextPendingReview()
     }
 
     private func deactivate(folderID: UUID) {
@@ -496,10 +528,72 @@ final class WatchFolderCoordinator: ObservableObject {
         requestEarlyScan(bypassSettle: true, includeBaseline: true)
     }
 
-    /// User-initiated review of the banner's queued FIT file.
+    /// User-initiated review of the banner's queued FIT file. The file's
+    /// content hash is taken first, so the outcome is ledgered only for the
+    /// content that was reviewed.
     func presentPendingReview() {
-        guard let banner = pendingReviewBanner else { return }
-        reviewPresenter?(banner.fileURL)
+        guard reviewInProgressURL == nil,
+              let banner = pendingReviewBanner,
+              let reviewPresenter,
+              let folder = folders.first(where: { $0.id == banner.folderID }),
+              !isEffectivelyPaused(folder)
+        else { return }
+        reviewInProgressURL = banner.fileURL
+        let reviewedHash = (try? scanner.contentHash(for: banner.fileURL)).flatMap { $0.isEmpty ? nil : $0 }
+        Task(name: "reviewQueuedFile") { [weak self] in
+            let result = await reviewPresenter(banner.fileURL)
+            await self?.finishReview(of: banner, reviewedHash: reviewedHash, result: result)
+            self?.reviewInProgressURL = nil
+        }
+    }
+
+    /// A queued file whose review cannot open leaves the queue with a
+    /// visible outcome. An unreadable file is ledgered as failed under the
+    /// current decoder version, so a later decoder retries it; a file that
+    /// now has one session imports the way a watch folder imports any file,
+    /// with the same admission checks and announcement. An import that the
+    /// coordinator cannot admit now leaves the file queued.
+    private func finishReview(
+        of banner: PendingReviewBanner,
+        reviewedHash: String?,
+        result: WatchFolderReviewResult
+    ) async {
+        // A folder removed while the review ran takes its rows with it.
+        guard folders.contains(where: { $0.id == banner.folderID }) else { return }
+        let execution: WatchFolderExecutionResult
+        switch result {
+        case .presented:
+            return
+        case .failed(let message):
+            execution = .failed(message)
+        case .notNeeded:
+            guard let configuration = folders.first(where: { $0.id == banner.folderID }),
+                  !isEffectivelyPaused(configuration),
+                  activeFolders[banner.folderID] != nil,
+                  canImportNow(),
+                  let importExecutor
+            else { return }
+            execution = await importExecutor(banner.fileURL, configuration)
+            guard !execution.wasCancelled, execution.outcome != .awaitingReview else { return }
+            var tally = PassTally()
+            switch execution.outcome {
+            case .imported: tally.imported = 1
+            case .failed: tally.failed = 1
+            case .skippedDuplicate, .awaitingReview: break
+            }
+            announcePassResults(tally: tally, newlyUnavailable: [], reviewName: nil)
+        }
+        appendRecent(WatchFolderImportRecord(
+            folderID: banner.folderID,
+            folderName: banner.folderName,
+            fileURL: banner.fileURL,
+            fileName: banner.fileName,
+            status: Self.status(for: execution.outcome),
+            processedAt: Date(),
+            failureDetail: execution.failureDetail,
+            detail: execution.detail
+        ))
+        resolvePendingReview(fileURL: banner.fileURL, outcome: execution.outcome, reviewedHash: .some(reviewedHash))
     }
 
     /// Dismiss the banner without reviewing; the file stays queued and the
@@ -1073,9 +1167,19 @@ final class WatchFolderCoordinator: ObservableObject {
     /// entry under the old content's hash; that content was never reviewed,
     /// so it is not ledgered. A file that is unreadable now (moved or
     /// deleted) matches by path alone and ledgers nothing.
-    func resolvePendingReview(fileURL: URL, outcome: WatchFolderImportOutcome) {
+    ///
+    /// `reviewedHash`, when given, is the content hash taken before a review
+    /// that read the file itself. The outcome is then ledgered only if the
+    /// file still has that content; a file replaced meanwhile leaves the
+    /// queue unledgered, and the next scan takes its new content.
+    func resolvePendingReview(
+        fileURL: URL,
+        outcome: WatchFolderImportOutcome,
+        reviewedHash: String?? = nil
+    ) {
         let normalizedTarget = fileURL.resolvingSymlinksInPath()
-        let hash = (try? scanner.contentHash(for: fileURL)).flatMap { $0.isEmpty ? nil : $0 }
+        let currentHash = (try? scanner.contentHash(for: fileURL)).flatMap { $0.isEmpty ? nil : $0 }
+        let hash = reviewedHash.map { $0 == currentHash ? currentHash : nil } ?? currentHash
         for (folderID, var state) in folderStates {
             let keys = state.pendingReview.filter { key, entry in
                 key == hash || URL(fileURLWithPath: entry.filePath).resolvingSymlinksInPath() == normalizedTarget
