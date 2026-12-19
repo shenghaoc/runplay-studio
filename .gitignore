@@ -18,8 +18,6 @@ DerivedData/
 !default.mode1v3
 !default.mode2v3
 !default.perspectivev3
-# scripts/build-app.sh writes the app to build/RunPlayStudio.app.
-build/
 *.hmap
 *.ipa
 *.dSYM.zip

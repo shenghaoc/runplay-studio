@@ -142,14 +142,14 @@ The app's `RunPlayStudio/Info.plist` declares `CFBundleLocalizations` (`en`,
 `zh-Hans`, `zh-Hant`). Xcode builds the app with Studio's compiled tables in
 `Contents/Resources/<language>.lproj` and embeds the Core and Platform package
 resource bundles. Module bundles follow the main bundle's language. To run
-in Chinese, build and run the app from `RunPlayStudio.xcodeproj` (⌘R in
-Xcode, or `./scripts/build-app.sh --open`). Then set the language per app in System
-Settings → General → Language & Region → Applications. Alternatively, build
-the app with `./scripts/build-app.sh`, which writes `build/RunPlayStudio.app`.
-Then launch it once with a launch argument and a throwaway library:
+in Chinese, run the app (⌘R in Xcode, or a Release build from
+[CONTRIBUTING](../CONTRIBUTING.md#build-from-source)). Then set the language per
+app in System Settings → General → Language & Region → Applications.
+Alternatively, launch the built app once with a launch argument and a
+throwaway library:
 
 ```bash
-RUNPLAY_LIBRARY_ROOT=/tmp/runplay-zh build/RunPlayStudio.app/Contents/MacOS/RunPlayStudio -AppleLanguages '(zh-Hans)' -AppleLocale zh_CN
+RUNPLAY_LIBRARY_ROOT=/tmp/runplay-zh .build/xcode-release/Build/Products/Release/RunPlayStudio.app/Contents/MacOS/RunPlayStudio -AppleLanguages '(zh-Hans)' -AppleLocale zh_CN
 ```
 
 Repeat with `-AppleLanguages '(zh-Hant)' -AppleLocale zh_TW` for Traditional

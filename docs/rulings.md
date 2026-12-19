@@ -224,26 +224,32 @@ build instead of re-resolving."
 [constitution: project invariants](constitution.md#project-invariants),
 [#145](https://github.com/shenghaoc/runplay-studio/pull/145).
 
-## Distribution: build from source
+## Distribution: ad hoc signed zip on GitHub Releases
 
-**Rule.** No binaries are published. Anyone who wants the app builds it
-locally from source. The Xcode project signs the app ad hoc
+**Rule.** A release is a GitHub Release with one asset: a zip of the Release
+app, made by [`release.yml`](../.github/workflows/release.yml) when a tag
+`v<version>` is pushed. The tag must equal `MARKETING_VERSION`. The zip comes
+from `ditto -c -k --keepParent`. The Xcode project signs the app ad hoc
 (`CODE_SIGN_IDENTITY = -`) with no team, no App Sandbox, no hardened runtime
-and no entitlements file. A build needs no Apple ID, team or certificate.
-`scripts/build-app.sh` is the one-command build.
+and no entitlements file. There is no disk image, no updater and no cask. The
+README gives the Gatekeeper first-launch steps. A user can still build from
+source ([CONTRIBUTING](../CONTRIBUTING.md#build-from-source)).
 
-**Scope.** `RunPlayStudio/Configuration/*.xcconfig`, `scripts/build-app.sh`,
-the README's build instructions, and any future packaging or release work.
+**Scope.** `RunPlayStudio/Configuration/*.xcconfig`, `release.yml`, the
+README's download instructions, and any future packaging or release work.
 
 **Reason.** No Developer ID identity exists: the owner will not pay for the
-Apple Developer Program. Gatekeeper blocks a downloaded app that is not
-notarised. Homebrew's main cask tap no longer accepts apps that fail
-Gatekeeper. An app that a user builds on their own Mac is not quarantined, so
-Gatekeeper does not block it.
+Apple Developer Program. Gatekeeper blocks the first launch of a downloaded app
+that is not notarised, and the user lifts the block once. Homebrew's main cask
+tap no longer accepts apps that fail Gatekeeper, so no cask is offered. A zip
+and a workflow are the whole distribution; an installer, a disk image or an
+update framework would each need a script or a dependency for no gain. This
+replaces the earlier rule that no binaries are published and the script
+`build-app.sh` that served it.
 
 **Evidence.** [`Shared.xcconfig`, signing settings](../RunPlayStudio/Configuration/Shared.xcconfig),
 [`RunPlayStudio.xcconfig`, `CODE_SIGN_ENTITLEMENTS`](../RunPlayStudio/Configuration/RunPlayStudio.xcconfig),
-[`build-app.sh`](../scripts/build-app.sh).
+[`release.yml`](../.github/workflows/release.yml).
 
 ## Apple Health export archive instead of direct HealthKit
 
