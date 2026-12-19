@@ -34,9 +34,9 @@ Mac ([ruling](docs/rulings.md#distribution-build-from-source)).
 **Requirements**
 
 - A Mac with Apple silicon (arm64). Intel Macs are not supported.
-- macOS 26.0 or later.
-- Xcode 26.6 or later for `./scripts/build-app.sh`. Xcode 27.2 or later to
-  run from the Xcode IDE (27.0 and 27.1 not tested). Select Xcode with
+- macOS 27.0 or later.
+- Xcode 27.2 or later, for `./scripts/build-app.sh` and to run from the Xcode
+  IDE (27.0 and 27.1 not tested). Select Xcode with
   `xcode-select` and accept its licence. No Apple ID, team or certificate is
   needed: the project signs the app ad hoc.
 
@@ -460,7 +460,7 @@ xcodebuild test -project RunPlayStudio.xcodeproj -scheme RunPlayStudio -destinat
 ```
 
 Every `xcodebuild` call passes `SWIFT_SUPPRESS_WARNINGS=NO`, which
-Xcode 26.6 needs to build the local package
+Xcode 26.6 needed to build the local package
 ([verification](docs/verification.md#validation)).
 
 The engine, its boundary and Core:

@@ -1637,7 +1637,7 @@ interpolates selected-distance markers without introducing another renderer.
 
 `RunPlayCore` and its tests are the complete Swift-facing package graph on
 Linux. The macOS-only layers (`RunPlayPlatform` and its tests) are added only
-under `#if os(macOS)`. `Package.swift` declares only `.macOS(.v26)`.
+under `#if os(macOS)`. `Package.swift` declares only `.macOS(.v27)`.
 
 ### Third-Party Dependencies
 

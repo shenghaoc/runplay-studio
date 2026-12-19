@@ -99,25 +99,25 @@ The cause can be a newer language feature, an SDK-only API, or a warning that
 only one toolchain emits. Fix the code to build on both, never by lowering the
 warning level.
 
-**Xcode 26.6 and the local package's warnings.** CI no longer builds with
-Xcode 26.6, but `scripts/build-app.sh` still admits it. Xcode 26.6 builds the
-targets of the local package with `-suppress-warnings`. This clashes with the
+**Xcode 26.6 and the local package's warnings.** No supported Xcode needs
+this any more: `scripts/build-app.sh` needs Xcode 27.2. Xcode 26.6 built the
+targets of the local package with `-suppress-warnings`. This clashed with the
 `-warnings-as-errors` that `.treatAllWarnings(as: .error)` adds, and the build
-stops with "conflicting options". Xcode 27.2 does not suppress them. Every
-`xcodebuild` call therefore passes `SWIFT_SUPPRESS_WARNINGS=NO`. This setting
+stopped with "conflicting options". Xcode 27.2 does not suppress them. Every
+`xcodebuild` call still passes `SWIFT_SUPPRESS_WARNINGS=NO`. This setting
 is defined once for the scripts (`RUNPLAY_XCODEBUILD_PACKAGE_WARNINGS` in
 `scripts/lib/xcodebuild-settings.sh`) and once for CI
 (`XCODEBUILD_PACKAGE_WARNINGS` in `macos-verify.yml`). It lowers no warning
 level.
 
-**User Xcode and CI Xcode.** `scripts/build-app.sh` needs Xcode 26.6 or
-later, because it passes the setting; CI runs it on 27.2, so no CI job checks
-that Xcode 26.6 still builds the app. To run from the IDE, the README requires
-Xcode 27.2 or later, which is CI's Xcode.
+**User Xcode and CI Xcode.** The deployment target is macOS 27.0
+(`Package.swift` `.macOS(.v27)`, which needs `swift-tools-version:6.4`, and
+`MACOSX_DEPLOYMENT_TARGET` in `Shared.xcconfig`). `scripts/build-app.sh` and
+the README both require Xcode 27.2 or later, which is CI's Xcode.
 A project cannot set build settings on package targets: with
 `SWIFT_SUPPRESS_WARNINGS` in `Shared.xcconfig`, `-suppress-warnings` reaches
 the app target but not `RunPlayCore` or `RunPlayPlatform`. So ⌘R and ⌘U in the
-Xcode 26.6 IDE fail with the clash above. Xcode 27.2 is the oldest Xcode
+Xcode 26.6 IDE failed with the clash above. Xcode 27.2 is the oldest Xcode
 tested with ⌘R; 27.0 and 27.1 were not tested.
 
 The Xcode project's format is "Xcode 16.0-compatible" (`objectVersion = 77`,

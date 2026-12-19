@@ -8,8 +8,8 @@
 
 SDKROOT = macosx
 SUPPORTED_PLATFORMS = macosx
-// Package.swift: platforms: [.macOS(.v26)]
-MACOSX_DEPLOYMENT_TARGET = 26.0
+// Package.swift: platforms: [.macOS(.v27)]
+MACOSX_DEPLOYMENT_TARGET = 27.0
 // The app builds for Apple silicon (arm64) only.
 ARCHS = arm64
 

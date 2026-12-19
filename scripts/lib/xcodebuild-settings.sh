@@ -2,8 +2,8 @@
 # The build setting that every script passes to xcodebuild. Source this file;
 # do not execute it directly.
 #
-# Xcode 26.6 builds the local package's targets with -suppress-warnings
-# (SWIFT_SUPPRESS_WARNINGS=YES). This clashes with the -warnings-as-errors
+# Xcode 26.6 built the local package's targets with -suppress-warnings
+# (SWIFT_SUPPRESS_WARNINGS=YES). This clashed with the -warnings-as-errors
 # that Package.swift's .treatAllWarnings(as: .error) adds ("conflicting
 # options '-warnings-as-errors' and '-suppress-warnings'"). Xcode 27.2 does
 # not suppress them. Turning the suppression off lets both build. It lowers
