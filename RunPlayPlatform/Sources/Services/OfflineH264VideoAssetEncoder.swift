@@ -150,27 +150,29 @@ public struct OfflineH264VideoAssetEncoder: Sendable {
             ],
         ]
 
+        // Not a real-time source: the receiver's async append waits for the
+        // input, and AVAssetWriterInput defaults to non-real-time.
         let input = AVAssetWriterInput(mediaType: .video, outputSettings: outputSettings)
-        input.expectsMediaDataInRealTime = false
         guard writer.canAdd(input) else {
             throw WorkoutVideoExportError.cannotAddVideoInput
         }
-        writer.add(input)
 
-        let sourceAttributes: [String: Any] = [
-            kCVPixelBufferPixelFormatTypeKey as String: Int(kCVPixelFormatType_32BGRA),
-            kCVPixelBufferWidthKey as String: policy.width,
-            kCVPixelBufferHeightKey as String: policy.height,
-            kCVPixelBufferIOSurfacePropertiesKey as String: [:] as [String: Any],
-        ]
-        let adaptor = AVAssetWriterInputPixelBufferAdaptor(
-            assetWriterInput: input,
-            sourcePixelBufferAttributes: sourceAttributes
+        // BGRA frames of the policy's size, backed by IOSurface.
+        var sourceAttributes = CVPixelBufferCreationAttributes(
+            pixelFormatType: CVPixelFormatType(rawValue: kCVPixelFormatType_32BGRA),
+            size: CVImageSize(width: policy.width, height: policy.height)
+        )
+        sourceAttributes.backing = .ioSurface
+        // The receiver adds the input to the writer.
+        let receiver = writer.inputPixelBufferReceiver(
+            for: input,
+            pixelBufferAttributes: sourceAttributes
         )
 
-        guard writer.startWriting() else {
-            let detail = writer.error?.localizedDescription ?? "unknown writer error"  // l10n-exempt: AVFoundation fallback detail for the export error, a developer diagnostic
-            throw WorkoutVideoExportError.cannotStartWriting(detail)
+        do {
+            try writer.start()
+        } catch {
+            throw WorkoutVideoExportError.cannotStartWriting(error.localizedDescription)
         }
         defer {
             if writer.status == .writing || writer.status == .unknown {
@@ -186,32 +188,29 @@ public struct OfflineH264VideoAssetEncoder: Sendable {
         ))
 
         let timescale = CMTimeScale(policy.framesPerSecond)
-        let pool = adaptor.pixelBufferPool
+        let pool = receiver.pixelBufferPool
         // One ID per export keeps two concurrent exports' frame intervals apart.
         let signpostID = Signposts.export.makeSignpostID()
         for frameIndex in 0..<frameCount {
             try Task.checkCancellation()
-            try await waitUntilReady(
-                input: input,
+
+            let buffer = try Self.makePixelBuffer(pool: pool, sourceAttributes: sourceAttributes)
+            try Signposts.export.withIntervalSignpost("render", id: signpostID) {
+                try buffer.withUnsafeBuffer { pixelBuffer in
+                    try Self.render(frameAt: frameIndex, into: pixelBuffer, provider: provider)
+                }
+            }
+            try Task.checkCancellation()
+
+            let time = CMTime(value: CMTimeValue(frameIndex), timescale: timescale)
+            try await append(
+                CVReadOnlyPixelBuffer(buffer),
+                at: time,
+                to: receiver,
                 writer: writer,
                 frameIndex: frameIndex,
                 signpostID: signpostID
             )
-            try Task.checkCancellation()
-
-            let buffer = try Self.makePixelBuffer(pool: pool, policy: policy, sourceAttributes: sourceAttributes)
-            try Signposts.export.withIntervalSignpost("render", id: signpostID) {
-                try Self.render(frameAt: frameIndex, into: buffer, provider: provider)
-            }
-
-            let time = CMTime(value: CMTimeValue(frameIndex), timescale: timescale)
-            let appended = Signposts.export.withIntervalSignpost("append", id: signpostID) {
-                adaptor.append(buffer, withPresentationTime: time)
-            }
-            guard appended else {
-                let detail = writer.error?.localizedDescription ?? "append failed"  // l10n-exempt: AVFoundation fallback detail for the export error, a developer diagnostic
-                throw WorkoutVideoExportError.frameAppendFailed(frameIndex, detail)
-            }
 
             let completed = frameIndex + 1
             if completed == frameCount
@@ -224,7 +223,7 @@ public struct OfflineH264VideoAssetEncoder: Sendable {
             }
         }
 
-        input.markAsFinished()
+        receiver.finish()
         writer.endSession(atSourceTime: CMTime(
             value: CMTimeValue(frameCount),
             timescale: timescale
@@ -233,33 +232,19 @@ public struct OfflineH264VideoAssetEncoder: Sendable {
         try await Self.finishWriting(writer)
     }
 
-    /// One pixel buffer from the adaptor's pool, or a newly created one when
-    /// the adaptor has no pool.
+    /// One pixel buffer from the receiver's pool, or a newly created one when
+    /// the receiver has no pool.
     private static func makePixelBuffer(
-        pool: CVPixelBufferPool?, policy: WorkoutVideoExportPolicy, sourceAttributes: [String: Any]
-    ) throws -> CVPixelBuffer {
-        var pixelBuffer: CVPixelBuffer?
-        let poolStatus: CVReturn
-        if let pool {
-            poolStatus = CVPixelBufferPoolCreatePixelBuffer(
-                kCFAllocatorDefault,
-                pool,
-                &pixelBuffer
-            )
-        } else {
-            poolStatus = CVPixelBufferCreate(
-                kCFAllocatorDefault,
-                policy.width,
-                policy.height,
-                kCVPixelFormatType_32BGRA,
-                sourceAttributes as CFDictionary,
-                &pixelBuffer
-            )
-        }
-        guard poolStatus == kCVReturnSuccess, let buffer = pixelBuffer else {
+        pool: CVMutablePixelBuffer.Pool?, sourceAttributes: CVPixelBufferCreationAttributes
+    ) throws -> CVMutablePixelBuffer {
+        do {
+            if let pool {
+                return try pool.makeMutablePixelBuffer()
+            }
+            return try CVMutablePixelBuffer(sourceAttributes)
+        } catch {
             throw WorkoutVideoExportError.pixelBufferAllocationFailed
         }
-        return buffer
     }
 
     /// Renders one frame; a provider error that is not an export error
@@ -308,24 +293,25 @@ public struct OfflineH264VideoAssetEncoder: Sendable {
         }
     }
 
-    private func waitUntilReady(
-        input: AVAssetWriterInput,
+    /// Appends one frame. The receiver's append suspends until the input
+    /// can take more data, so the `append` interval includes that wait.
+    private func append(
+        _ frame: CVReadOnlyPixelBuffer,
+        at time: CMTime,
+        to receiver: AVAssetWriterInput.PixelBufferReceiver,
         writer: AVAssetWriter,
         frameIndex: Int,
         signpostID: OSSignpostID
     ) async throws {
-        let signpost = Signposts.export.beginInterval("waitUntilReady", id: signpostID)
-        defer { Signposts.export.endInterval("waitUntilReady", signpost) }
-        while !input.isReadyForMoreMediaData {
-            try Task.checkCancellation()
-            if writer.status == .failed {
-                let detail = writer.error?.localizedDescription ?? "writer failed while waiting"  // l10n-exempt: AVFoundation fallback detail for the export error, a developer diagnostic
-                throw WorkoutVideoExportError.frameAppendFailed(frameIndex, detail)
-            }
+        let signpost = Signposts.export.beginInterval("append", id: signpostID)
+        defer { Signposts.export.endInterval("append", signpost) }
+        do {
+            try await receiver.append(frame, with: time)
+        } catch {
             if writer.status == .cancelled {
                 throw WorkoutVideoExportError.cancelled
             }
-            try await Task.sleep(nanoseconds: 2_000_000)
+            throw WorkoutVideoExportError.frameAppendFailed(frameIndex, error.localizedDescription)
         }
         try Task.checkCancellation()
     }
@@ -456,28 +442,30 @@ public struct OfflineH264VideoAssetEncoder: Sendable {
     ) async throws {
         let reader = try AVAssetReader(asset: asset)
         let output = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
-        output.alwaysCopiesSampleData = false
         guard reader.canAdd(output) else {
             throw WorkoutVideoExportError.validationFailed(
                 platformLocalized("Could not inspect encoded video samples")
             )
         }
-        reader.add(output)
-        guard reader.startReading() else {
+        // The provider adds the output to the reader.
+        let samples = reader.outputProvider(for: output)
+        do {
+            try reader.start()
+        } catch {
             throw WorkoutVideoExportError.validationFailed(
                 platformLocalized("Could not read encoded video samples")
             )
         }
 
         var samplesRead = 0
-        while let sample = output.copyNextSampleBuffer() {
-            guard CMSampleBufferIsValid(sample) else {
+        while let sample = try await nextSample(from: samples, reader: reader) {
+            guard sample.withUnsafeSampleBuffer({ CMSampleBufferIsValid($0) }) else {
                 reader.cancelReading()
                 throw WorkoutVideoExportError.validationFailed(
                     platformLocalized("Video contains an invalid encoded sample")
                 )
             }
-            samplesRead += CMSampleBufferGetNumSamples(sample)
+            samplesRead += sample.sampleCount
             if samplesRead % max(1, policy.framesPerSecond) == 0 {
                 try Task.checkCancellation()
             }
@@ -517,6 +505,22 @@ public struct OfflineH264VideoAssetEncoder: Sendable {
             } onCancel: {
                 cancellationGenerator.cancelAllCGImageGeneration()
             }
+        }
+    }
+
+    /// The next encoded sample, or nil at the end of the track. A read
+    /// failure is a validation failure.
+    private func nextSample(
+        from samples: AVAssetReaderOutput.Provider<CMReadySampleBuffer<CMSampleBuffer.DynamicContent>>,
+        reader: AVAssetReader
+    ) async throws -> CMReadySampleBuffer<CMSampleBuffer.DynamicContent>? {
+        do {
+            return try await samples.next()
+        } catch {
+            reader.cancelReading()
+            throw WorkoutVideoExportError.validationFailed(
+                platformLocalized("Could not finish reading encoded video samples")
+            )
         }
     }
 

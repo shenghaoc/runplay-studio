@@ -10,6 +10,7 @@ enum Signposts {
     static let subsystem = "com.shenghaoc.runplay-studio"
 
     /// Video export: one `export` interval per file, and per frame one
-    /// `waitUntilReady`, one `render` and one `append` interval.
+    /// `render` and one `append` interval. `append` includes the wait for
+    /// the writer input.
     static let export = OSSignposter(subsystem: subsystem, category: "export")
 }
