@@ -1,5 +1,6 @@
 import XCTest
 import RunPlayCore
+import RunPlayPlatform
 @testable import RunPlayStudio
 
 /// The bundled demo workout through every export, the PNG card included. The

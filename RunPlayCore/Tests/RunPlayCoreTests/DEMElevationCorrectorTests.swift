@@ -297,6 +297,24 @@ final class DEMElevationCorrectorTests: XCTestCase {
         XCTAssertEqual(workout.routePoints.count, SyntheticDEMTiles.routePointCount, "route quality kept every point")
         return workout
     }
+
+    func testApplyReturnsNilOnFailureAndRethrowsCancellation() throws {
+        let original = try SyntheticDEMTiles.importedWorkout(recorded: { _ in 100 })
+        struct Unreadable: Error {}
+        let failing = SyntheticDEMTiles(height: 250)
+        failing.loadError = Unreadable()
+
+        var workout = original
+        XCTAssertNil(try DEMImportElevationCorrection(source: failing).apply(to: &workout))
+        XCTAssertEqual(workout.routePoints, original.routePoints)
+        XCTAssertNil(workout.demElevationCorrection)
+
+        XCTAssertThrowsError(
+            try DEMImportElevationCorrection(source: SyntheticDEMTiles(height: 250))
+                .apply(to: &workout, isCancelled: { true })
+        ) { XCTAssertTrue($0 is CancellationError) }
+        XCTAssertNil(workout.demElevationCorrection)
+    }
 }
 
 /// In-memory tiles for corrector tests: the block (2130, 1450)–(2131, 1451) at

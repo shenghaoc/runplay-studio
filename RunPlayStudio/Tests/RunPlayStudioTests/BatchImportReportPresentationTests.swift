@@ -1,5 +1,6 @@
 import XCTest
 import RunPlayCore
+import RunPlayPlatform
 @testable import RunPlayStudio
 
 /// What the Strava archive and multi-session FIT report sheets say about a

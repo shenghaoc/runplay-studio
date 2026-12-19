@@ -1,6 +1,7 @@
 import XCTest
 import Foundation
 import RunPlayCore
+import RunPlayPlatform
 
 /// Writes the synthetic performance fixtures: a marathon-length GPX route and
 /// a library of synthetic workouts that includes it.

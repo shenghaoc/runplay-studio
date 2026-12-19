@@ -50,7 +50,9 @@ not import `RunPlayEngine` directly
   concurrency adaptation, filesystem persistence, schema migration, and
   translation between Core models and engine values. Engine types must not
   appear in public `RunPlayCore` APIs. Core remains cross-platform Foundation
-  logic with conditional `FoundationXML`. It must not import UI, map,
+  logic that needs no Apple framework. Code that has a natural Apple API,
+  such as the file importers on `XMLParser`, lives in `RunPlayPlatform`
+  instead. Core must not import UI, map,
   graphics, Core Location, or Combine. Core owns route-size
   validation, basic field sanitization, sorting, initial source-segment
   compaction, source-speed validation, diagnostics translation,
@@ -88,7 +90,6 @@ RunPlayCore/                   # Platform-neutral Swift facade (no UI frameworks
 ├── Sources/
 │   ├── Models/                # Data structures (RunWorkout, RoutePoint, etc.)
 │   ├── Accessibility/         # Pure spoken summaries and chart accessibility models
-│   ├── Importers/             # File format parsers (JSON, GPX, TCX, FIT)
 │   ├── Engine/                # Internal adapters over RunPlayEngine (`internal import`)
 │   └── Services/              # Analysis, splits, segments, comparison, projection, export
 └── Tests/
@@ -96,7 +97,7 @@ RunPlayCore/                   # Platform-neutral Swift facade (no UI frameworks
 
 RunPlayPlatform/               # macOS non-UI layer (MapKit, AppKit values, ImageIO DEM tiles)
 ├── Sources/
-│   ├── Importers/             # Apple Health export parser
+│   ├── Importers/             # File format parsers (JSON, GPX, TCX, FIT, Apple Health)
 │   └── Services/              # Route/map data, rendering, archive import
 └── Tests/                     # Platform integration tests
 
@@ -388,7 +389,7 @@ Swift 6 strict concurrency is enforced across the package.
   uses Combine's `ObservableObject` / `@Published` model.
 - Workout-library persistence and mutations are serialized through
   `WorkoutLibraryStoreActor` (an `actor` in `RunPlayCore`).
-- `WorkoutImportService` is an `actor` in `RunPlayCore`. Parsing never runs on
+- `WorkoutImportService` is an `actor` in `RunPlayPlatform`. Parsing never runs on
   `@MainActor`.
 - Values passed across actor boundaries must conform to `Sendable`. Preserve
   the explicit conformances on these `RunPlayCore` models.
@@ -608,7 +609,6 @@ No further kernel is selected. MovementProfile remains in Core
 
 **Intentional Core ownership:**
 
-- importer decode (Foundation JSON / XMLParser / FIT binary framing);
 - `WorkoutLibraryQueryService` over lightweight library entries;
 - `RouteAlignmentSampleBuilder` and Core post-DTW block/diagnostics work
   (the DTW path solve runs in the engine);
@@ -1636,8 +1636,7 @@ interpolates selected-distance markers without introducing another renderer.
 
 ### Platform-Neutral (RunPlayCore)
 
-- **Foundation**: Parsing and models
-- **FoundationXML**: XML parsing on Linux (conditional import)
+- **Foundation**: Models, analysis and persistence
 
 `RunPlayCore` and its tests are the complete Swift-facing package graph on
 Linux. The macOS-only layers (`RunPlayPlatform` and its tests) are added only

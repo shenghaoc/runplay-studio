@@ -6,7 +6,9 @@
 # Ordinary CI never sets RUNPLAY_CORE_HOTSPOT_PROFILE, so these tests skip there.
 #
 # Environment:
-#   RUNPLAY_PROFILE_FAMILY=all|analysis|alignment|metrics|import|comparison
+#   RUNPLAY_PROFILE_FAMILY=all|analysis|alignment|metrics|comparison|import
+#     (import runs only the Platform Strava archive profile; the direct
+#     parsers are not profiled)
 #   RUNPLAY_PROFILE_PRODUCT_LIMIT=1   # enable 1M-point probes
 #   RUNPLAY_PROFILE_MEMORY=1         # extra memory reporting
 #
@@ -46,7 +48,7 @@ if ! grep -q 'BEGIN RUNPLAY CORE HOTSPOT PROFILE' "$log"; then
   # but Core always has at least the invocation-counter test. Treat missing
   # report as failure only when family expects Core output.
   case "$FAMILY" in
-    all|analysis|alignment|metrics|import|comparison)
+    all|analysis|alignment|metrics|comparison)
       echo "run-remaining-core-hotspot-profile: no Core profile report was emitted." >&2
       tail -120 "$log" >&2
       [[ $status -eq 0 ]] && status=1

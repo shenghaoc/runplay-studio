@@ -37,7 +37,7 @@ public enum RoutePointSanitizer {
     }
 }
 
-enum RouteTimestampResolver {
+package enum RouteTimestampResolver {
 
     /// Keeps each known timestamp and spaces the unknown ones evenly between
     /// each pair of consecutive known timestamps.
@@ -66,7 +66,7 @@ enum RouteTimestampResolver {
         }
     }
 
-    static func resolve(_ timestamps: [Date?]) -> [Date]? {
+    package static func resolve(_ timestamps: [Date?]) -> [Date]? {
         guard !timestamps.isEmpty else {
             return nil
         }

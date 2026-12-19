@@ -197,12 +197,13 @@ enum ProfileFamily: String, CaseIterable {
     case analysis
     case alignment
     case metrics
-    case importFamily = "import"
     case comparison
 
     static var selected: Set<ProfileFamily> {
         let raw = ProcessInfo.processInfo.environment["RUNPLAY_PROFILE_FAMILY"] ?? "all"
         if raw == "all" { return Set(allCases) }
+        // `import` names the Platform Strava archive profile only.
+        if raw == "import" { return [] }
         if let one = ProfileFamily(rawValue: raw) { return [one] }
         return Set(allCases)
     }

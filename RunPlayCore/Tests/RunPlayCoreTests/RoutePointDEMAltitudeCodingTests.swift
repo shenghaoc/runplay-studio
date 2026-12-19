@@ -146,22 +146,6 @@ final class RoutePointDEMAltitudeCodingTests: XCTestCase {
         }
     }
 
-    func testJSONImportDoesNotImportDerivedDEMAltitude() throws {
-        let json = #"""
-        {"source": "json", "routePoints": [
-          {"timestamp": "2026-01-01T10:00:00Z", "latitude": 37.7749, "longitude": -122.4194, "altitudeMeters": 12, "demAltitudeMeters": 30},
-          {"timestamp": "2026-01-01T10:00:05Z", "latitude": 37.7750, "longitude": -122.4194, "altitudeMeters": 13, "demAltitudeMeters": 31}
-        ]}
-        """#
-        let workout = try JSONWorkoutImporter().importWorkout(from: Data(json.utf8))
-
-        XCTAssertEqual(workout.routePoints.map(\.altitudeMeters), [12, 13])
-        XCTAssertTrue(
-            workout.routePoints.allSatisfy { $0.demAltitudeMeters == nil },
-            "DEM elevation depends on the user's local tiles and is recomputed, never imported"
-        )
-    }
-
     func testInterpolatedPointCarriesInterpolatedDEMAltitude() throws {
         let points = [
             RoutePoint(
