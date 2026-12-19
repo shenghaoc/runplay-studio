@@ -355,15 +355,29 @@ extension WorkoutImportModel {
     }
 
     /// Present the existing multi-session FIT review sheet for a queued
-    /// watch-folder file (banner "Review…" action). Returns true when the
-    /// sheet was presented.
+    /// watch-folder file (banner "Review…" action). A file that can no
+    /// longer be read shows its error, and the result carries the message
+    /// for the coordinator to record.
     @discardableResult
-    func presentWatchFolderFITReview(for url: URL) async -> Bool {
-        let presented = await presentFITSessionReviewIfNeeded(from: url)
+    func presentWatchFolderFITReview(for url: URL) async -> WatchFolderReviewResult {
+        let presentation = await presentFITSessionReview(from: url)
         if let session = fitSessionImportSession, session.fileURL == url {
             session.isWatchFolderReview = true
         }
-        return presented
+        switch presentation {
+        case .presented:
+            return .presented
+        case .notNeeded:
+            return .notNeeded
+        case .rejected(let message):
+            return .failed(message)
+        case .unreadable(let error):
+            let filename = url.lastPathComponent
+            let message = error.map { Self.watchFolderFailureMessage(for: $0, filename: filename) }
+                ?? studioLocalized("'\(filename)' could not be imported.")
+            host?.presentError(message)
+            return .failed(message)
+        }
     }
 
     /// Create and wire the watch-folder coordinator. Split from init so the
@@ -387,8 +401,8 @@ extension WorkoutImportModel {
             )
         }
         coordinator.reviewPresenter = { [weak self] url in
-            guard let self else { return }
-            Task { await self.presentWatchFolderFITReview(for: url) }
+            guard let self else { return .presented }
+            return await self.presentWatchFolderFITReview(for: url)
         }
         coordinator.canImportNow = { [weak self] in
             guard let self, let host = self.host else { return false }

@@ -236,7 +236,7 @@ that entry. Nested batch review inside archive import is out of scope.
 - Import is file-based and local-only.
 - FIT support targets common running activity files, not the full FIT profile. Field numbers, scales and the `sport` enum come from Garmin's FIT SDK (21.223.0).
 - A FIT file that uses compressed-timestamp record headers is refused. Garmin's Swift SDK does not read them (`Decoder.decodeCompressedTimestampDataMessage` always throws).
-- A developer value written before its `field_description` is skipped, because the SDK decodes each value with the description known at that point. The import report does not count it, because the SDK drops it first.
+- A developer value whose `field_description` comes after the definition message that declares the field is skipped, because the SDK binds the field to the description known when it reads that definition. The import report does not count it, because the SDK drops it first.
 - FIT developer fields are decoded (see "FIT developer data"). Developer fields are not accumulated, and course/workout files remain unsupported.
 - All formats use route-derived clocks. Elapsed is final timestamp minus initial timestamp. When timestamps do not span, elapsed falls back to a normalized per-point elapsed series. Active sums positive adjacent deltas within a continuous route segment. The fallback treats all elapsed time as active, because it cannot infer pauses. Paused is elapsed minus active. Moving time is not estimated.
 - Every format passes through the same local, platform-neutral
@@ -401,10 +401,11 @@ metrics to record messages. RunPlay Studio decodes them as follows.
 
 - `field_description` (206) and `developer_data_id` (207) messages are parsed
   with their official profile field layouts. Garmin's SDK decodes each
-  record developer value with the description known when the record is
-  read, and the importer keeps its raw number. The FIT protocol requires a
-  description before any data that uses it, so a value that comes before
-  its description is skipped. The SDK drops such a value before the importer
+  record developer value with the description known when it read the
+  record's definition message, and the importer keeps its raw number. The
+  FIT protocol requires a description before the definition message that
+  uses it, so a field whose description comes after that definition is
+  skipped. The SDK drops such a value before the importer
   sees it, so the import report does not count it.
 - A field described again (same developer data index and field number)
   follows the SDK: each value is decoded and scaled with the description
