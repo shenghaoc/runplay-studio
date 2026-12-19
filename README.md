@@ -444,7 +444,8 @@ The repository holds two things that build together:
 The Xcode project is committed and is the source of truth for the app target.
 No project generator is used. Its source, localization and test folders are
 synchronized folders, and `Resources` is a folder reference. Thus adding or
-removing a file there does not change `project.pbxproj`.
+removing a file there does not change `project.xcproj`, the project's JSON
+configuration file. Xcode 27 or later opens it.
 
 The app version is `MARKETING_VERSION` in
 `RunPlayStudio/Configuration/Shared.xcconfig`, its one source.

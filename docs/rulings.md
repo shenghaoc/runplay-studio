@@ -51,7 +51,7 @@ the test-only `RunPlayFITTestSupport`.
 
 **Scope.** All Swift sources in `RunPlayEngine`, `RunPlayCore`,
 `RunPlayPlatform` and `RunPlayStudio`; the
-SwiftPM target graph; `RunPlayStudio.xcodeproj/project.pbxproj`.
+SwiftPM target graph; `RunPlayStudio.xcodeproj/project.xcproj`.
 
 **Reason.** Engine types have `package` access and Core imports the engine
 with `internal import`, "so no engine type can appear in a public `RunPlayCore`
