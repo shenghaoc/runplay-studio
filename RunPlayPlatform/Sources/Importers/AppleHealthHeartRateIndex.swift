@@ -1,4 +1,5 @@
 import Foundation
+import RunPlayCore
 
 /// One heart-rate reading held in the import-time index.
 ///

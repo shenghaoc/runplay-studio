@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import RunPlayCore
+@testable import RunPlayPlatform
 
 /// Covers ``AppleHealthDateParser``: the fixed-width `yyyy-MM-dd HH:mm:ss ±hhmm`
 /// format Apple Health writes.

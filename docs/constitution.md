@@ -18,8 +18,10 @@ Do not silently follow stale prose.
 
 ## Project invariants
 
-- Do not add a third-party dependency without explicit owner approval and
-  license review.
+- Use Apple's frameworks first. When a reputable, widely used library already
+  does a job, propose it to the owner instead of hand-rolling the job. Never
+  copy a library's code. Add a dependency only with explicit owner approval
+  and license review ([ruling](rulings.md#third-party-dependencies)).
 - Keep the app local-only. Do not add an app-operated backend, accounts,
   telemetry, analytics, cloud sync, or AI API without an explicit product
   decision.

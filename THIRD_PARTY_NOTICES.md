@@ -5,8 +5,7 @@
 - **Version:** 0.9.20, exact-pinned (`.package(url:…, exact: "0.9.20")` in
   `Package.swift`); `Package.resolved` records resolved revision
   `22787ffb59de99e5dc1fbfe80b19c97a904ad48d` for that tag.
-- **Acquisition:** remote SwiftPM dependency of the root package. It is the
-  package's only remote dependency. A dependency bump is a manual, reviewable
+- **Acquisition:** remote SwiftPM dependency of the root package. A dependency bump is a manual, reviewable
   edit to the pin in `Package.swift`
   ([ruling](docs/rulings.md#zipfoundation-exact-pin)).
 - **Upstream:** https://github.com/weichsel/ZIPFoundation

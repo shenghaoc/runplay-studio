@@ -95,7 +95,9 @@ RunPlayCore/                   # Platform-neutral Swift facade (no UI frameworks
     └── RunPlayCoreTests/      # Platform-neutral tests (includes engine adapter and golden digest tests)
 
 RunPlayPlatform/               # macOS non-UI layer (MapKit, AppKit values, ImageIO DEM tiles)
-├── Sources/                   # Route/map data and rendering services
+├── Sources/
+│   ├── Importers/             # Apple Health export parser
+│   └── Services/              # Route/map data, rendering, archive import
 └── Tests/                     # Platform integration tests
 
 RunPlayStudio/                 # macOS app target of RunPlayStudio.xcodeproj (SwiftUI, Swift Charts)

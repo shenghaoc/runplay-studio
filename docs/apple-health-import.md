@@ -160,9 +160,8 @@ without its route, so that the importer does not guess: a damaged route GPX,
 and a route path that matches no entry exactly but several when letter case is
 ignored.
 
-The guarded DTD elider refuses entities, notations, fixed/default attributes or
-other value-supplying declarations. It does not silently discard values.
-External DTDs are not fetched.
+Apple's `XMLParser` reads the export's inline DTD itself. External DTDs and
+external entities are not fetched (`shouldResolveExternalEntities = false`).
 
 **ZIP64 limitation:** pinned ZIPFoundation 0.9.20 cannot list a valid archive
 whose first entry's local-header offset is stored as zero in a ZIP64 extra

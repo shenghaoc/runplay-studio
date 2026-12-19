@@ -1,4 +1,5 @@
 import Foundation
+import RunPlayCore
 
 /// Time-window decisions for a chronologically normalized GPX route.
 /// Selection uses two binary searches; numeric route analysis stays in the

@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import RunPlayCore
+@testable import RunPlayPlatform
 
 /// Direct tests of the import-time heart-rate index.
 ///

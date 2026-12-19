@@ -1,5 +1,6 @@
 import XCTest
 @testable import RunPlayCore
+@testable import RunPlayPlatform
 
 /// The Core pieces the Apple Health import layer stands on: the library-window
 /// derivation it compares against, and the import-provenance value it writes.
