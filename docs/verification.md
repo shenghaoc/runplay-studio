@@ -24,15 +24,15 @@ reach. `scripts/ci-select-lanes.sh` holds the table. The `changes` job in
 [.github/workflows/ci.yml](../.github/workflows/ci.yml) runs it. The `lint` job
 runs the Lizard complexity limit on every PR. The module graph is
 `RunPlayEngine` → `RunPlayCore` → `RunPlayPlatform` → `RunPlayStudio`. Each
-change reaches its own module and the modules downstream. The package tests
-run through `swift test`. The Studio tests run through `xcodebuild`, and every
-macOS run of the PR lane runs them.
+change reaches its own module and the modules downstream. Every macOS run
+builds that graph once and runs every test, package and Studio, through the
+scheme's test plan (`xcodebuild`).
 
 | Changed path | Runs |
 |---|---|
 | `*.md` outside `RunPlay*/**` and `Tests/**`, `docs/**` (including `docs/assets/**`), `LICENSE`, `.github/ISSUE_TEMPLATE/**`, the Lizard tool files (`pyproject.toml`, `uv.lock`, `uv.toml`, `.python-version`) | lint only |
-| `RunPlayStudio/**` (a `*.md` there too; the xcconfigs and `Info.plist` live there), `RunPlayStudio.xcodeproj/**` (the project, its shared scheme and its `Package.resolved`), `scripts/build-app.sh` | macOS: Studio tests (xcodebuild) and `scripts/build-app.sh`, no package tests; boundary validator |
-| `RunPlayPlatform/**` | macOS: `swift test --filter RunPlayPlatformTests` and the Studio tests; boundary validator |
+| `RunPlayStudio/**` (a `*.md` there too; the xcconfigs and `Info.plist` live there), `RunPlayStudio.xcodeproj/**` (the project, its shared scheme and its `Package.resolved`), `RunPlayStudio.xcworkspace/**`, `RunPlayStudio.xctestplan` | macOS: every test through the test plan; boundary validator |
+| `RunPlayPlatform/**` | macOS: every test through the test plan; boundary validator |
 | `RunPlayCore/**`, `RunPlayEngine/**`, `Tests/**`, `Package.swift`, `Package.resolved`, `scripts/**`, `.github/**`, and any path not listed | everything |
 
 - Every path is classified, and the widest result wins. A renamed file counts
@@ -57,17 +57,11 @@ macOS run of the PR lane runs them.
   check of the validator (`--graph-only`), because the Linux package graph
   omits the macOS-only Platform target. The Swift image pin stays on the one `container:` line in `core-linux`.
 - Every macOS run also checks the String Catalogs
-  (`scripts/check-localization.sh`) without a second build. For Core and
-  Platform, the one package `swift build` passes `-emit-localized-strings`,
-  which only adds `.stringsdata` outputs. For Studio, the
-  `xcodebuild build-for-testing` of the app writes them under its derived data
-  (the project sets `SWIFT_EMIT_LOC_STRINGS = YES`). The check reads both with
-  `--skip-build --scratch-path .build --stringsdata-dir <dir>
-  --xcode-derived-data .build/xcode`. A Studio-only change still builds the
-  package products, without tests, for that extraction. A macOS-only change to the strings or catalog of a module
-  selects the macOS lane through `RunPlay*/**`.
-- Every macOS run of the PR lane also runs `scripts/build-app.sh`, the build
-  that the README gives to users, so that path cannot break unnoticed.
+  (`scripts/check-localization.sh --skip-build`) without a second build. The
+  `xcodebuild build-for-testing` of the workspace scheme passes
+  `SWIFT_EMIT_LOC_STRINGS=YES`, so it writes the `.stringsdata` of Core,
+  Platform and Studio under its one derived data folder (`.build/xcode`). The
+  check reads that folder.
 - The `CI` gate accepts a skipped lane only when the selector turned that
   lane off (`core-linux`: both `linux` and `macos` off). A lane that the
   selector turned on must succeed.
@@ -105,12 +99,11 @@ stops with "conflicting options". Xcode 27.2 does not suppress them. Every
 `xcodebuild` call therefore passes `SWIFT_SUPPRESS_WARNINGS=NO`. This setting
 is defined once for the scripts (`RUNPLAY_XCODEBUILD_PACKAGE_WARNINGS` in
 `scripts/lib/xcodebuild-settings.sh`) and once for CI
-(`XCODEBUILD_PACKAGE_WARNINGS` in `macos-verify.yml`). It lowers no warning
-level.
+(`XCODEBUILD_PACKAGE_WARNINGS` in `ci.yml`, and the literal in `nightly.yml`). It
+lowers no warning level.
 
-**User Xcode and CI Xcode.** `scripts/build-app.sh` needs Xcode 26.6 or
-later, because it passes the setting; CI runs it on 26.6. To run from the IDE,
-the README requires Xcode 27.2 or later, which is newer than CI's Xcode 26.6.
+**User Xcode and CI Xcode.** To run from the IDE, the README requires Xcode
+27.2 or later, which is newer than CI's Xcode 26.6.
 A project cannot set build settings on package targets: with
 `SWIFT_SUPPRESS_WARNINGS` in `Shared.xcconfig`, `-suppress-warnings` reaches
 the app target but not `RunPlayCore` or `RunPlayPlatform`. So ⌘R and ⌘U in the
@@ -130,35 +123,37 @@ LSAN_OPTIONS=suppressions=$PWD/scripts/lsan-xctest-discovery.supp \
 swift test --filter RunPlayCoreTests
 swift test --filter RunPlayPlatformTests                               # macOS
 swift test                                                            # macOS: every package test
-# macOS: the app and its Studio tests, from RunPlayStudio.xcodeproj
-xcodebuild build-for-testing -project RunPlayStudio.xcodeproj -scheme RunPlayStudio \
+# macOS: the app and every test (Studio and package), from the workspace.
+# The scheme's test plan (RunPlayStudio.xctestplan) lists them all.
+xcodebuild build-for-testing -quiet -workspace RunPlayStudio.xcworkspace -scheme RunPlayStudio \
   -configuration Debug -destination 'platform=macOS,arch=arm64' \
-  -derivedDataPath .build/xcode -disableAutomaticPackageResolution SWIFT_SUPPRESS_WARNINGS=NO
-xcodebuild test-without-building -project RunPlayStudio.xcodeproj -scheme RunPlayStudio \
+  -derivedDataPath .build/xcode -disableAutomaticPackageResolution \
+  SWIFT_SUPPRESS_WARNINGS=NO SWIFT_EMIT_LOC_STRINGS=YES
+xcodebuild test-without-building -quiet -workspace RunPlayStudio.xcworkspace -scheme RunPlayStudio \
   -destination 'platform=macOS,arch=arm64' -derivedDataPath .build/xcode \
-  -disableAutomaticPackageResolution -resultBundlePath .build/xcode-results/studio.xcresult
-python3 scripts/report-test-counts.py --label Studio --xcresult .build/xcode-results/studio.xcresult
-./scripts/check-localization.sh   # macOS: catalogs match source; zh-Hans/zh-Hant complete
+  -disableAutomaticPackageResolution -resultBundlePath .build/xcode-results/all.xcresult
+xcrun xcresulttool get test-results summary --path .build/xcode-results/all.xcresult --compact
+./scripts/check-localization.sh --skip-build   # macOS: catalogs match source; zh-Hans/zh-Hant complete
 git diff --check
 ```
 
-**Swift 6.3.x on macOS needs `--build-system swiftbuild`.** SwiftPM 6.3's
-default (native) build system copies a String Catalog uncompiled. The resource
-bundles then get no `.lproj` folders and no plural forms, and the localization
-tests fail. The swift-build system compiles the catalogs and is the default
-from Swift 6.4. CI (`macos-verify.yml`) and `check-localization.sh` pass the
-flag to every SwiftPM call. A `swift test --skip-build` must use the build
-system that built. `xcodebuild` builds the app and compiles the catalogs
-itself. On Linux the native system stays. It builds Core without catalogs (the
-Core catalog is declared on macOS only). `retry-swiftpm-libdispatch-crash.sh`
-handles swift-build's libdispatch crash on Linux.
+**Swift 6.3.x on macOS: prefer `xcodebuild`.** SwiftPM 6.3's default (native)
+build system copies a String Catalog uncompiled. The resource bundles then get
+no `.lproj` folders and no plural forms, and the localization tests fail. The
+swift-build system compiles the catalogs and is the default from Swift 6.4;
+on 6.3.x a local `swift build` or `swift test` needs `--build-system
+swiftbuild`, and `swift test --skip-build` must use the build system that
+built. CI avoids the question on macOS: `xcodebuild` builds every target and
+compiles the catalogs itself. On Linux the native system stays. It builds Core
+without catalogs (the Core catalog is declared on macOS only).
+`retry-swiftpm-libdispatch-crash.sh` handles swift-build's libdispatch crash on
+Linux.
 
-Studio's tests run in an `xcodebuild` result bundle. Read its counts with
+The test plan runs in one `xcodebuild` result bundle. Read its counts with
 `xcrun xcresulttool get test-results summary` (`totalTestCount`,
-`skippedTests`); `scripts/report-test-counts.py --xcresult` does this. The
-same script reads a `swift test` log (`--swift-test-log`). It sums XCTest's
-per-bundle summaries and Swift Testing's run summaries. CI reports both
-runners through it and fails a run in which no test ran.
+`skippedTests`, `failedTests`). It counts XCTest and Swift Testing alike. CI
+prints the line `Executed N, skipped S, ran N-S, failed F` from it and fails a
+run in which no test ran.
 
 A filtered or soaked run must assert the expected `Executed N tests` count
 for the named suite, never only the exit code. `swift test --filter` exits 0
@@ -350,11 +345,9 @@ Some platform APIs look correct on macOS
 (`String(localized:defaultValue:)`, Mach VM probes) but do not exist on
 corelibs-foundation. The Linux CI job catches them.
 
-Benchmark scripts need release-mode test builds. The nightly workflow
-(nightly.yml, via the reusable macos-verify.yml workflow) guards them with a
-release-mode test compile; the PR lane does not. No binaries are published
-([ruling](rulings.md#distribution-build-from-source)). The macOS PR lane runs
-`scripts/build-app.sh`, the build that the README gives to users.
+Benchmarks need release-mode test builds. The nightly workflow (nightly.yml)
+guards them with a release-mode `xcodebuild build-for-testing` of every test
+target; the PR lane does not.
 
 A change to the app's UI is also checked in the running app. The PR's Results
 section states what was exercised and what was seen. There is no fixed

@@ -9,6 +9,6 @@
 # not suppress them. Turning the suppression off lets both build. It lowers
 # no warning level: our targets keep warnings as errors, and ZIPFoundation's
 # warnings become visible. CI sets the same value as XCODEBUILD_PACKAGE_WARNINGS
-# in .github/workflows/macos-verify.yml.
+# in .github/workflows/ci.yml.
 # shellcheck disable=SC2034 # sourced by the scripts that run xcodebuild
 RUNPLAY_XCODEBUILD_PACKAGE_WARNINGS="SWIFT_SUPPRESS_WARNINGS=NO"

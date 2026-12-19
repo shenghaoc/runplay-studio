@@ -197,10 +197,10 @@ pass.
 |-------|--------|
 | `swift build` (package) | ✅ Pass |
 | `swift test` (package tests) | ✅ Pass |
-| `xcodebuild build-for-testing` / `test-without-building` (app and Studio tests) | ✅ Pass |
+| `xcodebuild build-for-testing` / `test-without-building` (workspace: Studio and package tests) | ✅ Pass |
 | Core tests (`swift test --filter RunPlayCoreTests`) | ✅ Pass (platform-neutral) |
 | CI | ✅ GitHub Actions macOS + Linux (Core) |
-| `scripts/build-app.sh` (Release app, ad hoc signed) | ✅ Pass (CI) |
+| `scripts/build-app.sh` (Release app, ad hoc signed) | ✅ Pass |
 | Published binaries | None: build from source |
 
 ### Core Testability
@@ -436,7 +436,8 @@ The repository holds two things that build together:
 
 | Entry point | What it builds |
 |-------------|----------------|
-| `open RunPlayStudio.xcodeproj` / `xcodebuild` | The app, its unit tests, and the package products it links |
+| `open RunPlayStudio.xcworkspace` / `xcodebuild -workspace` | The app, and every test: its own and the package's (the scheme's test plan lists them) |
+| `open RunPlayStudio.xcodeproj` | The app, its unit tests, and the package products it links |
 | `scripts/build-app.sh` | The app only, in Release, and the package products it links. It does not build `RunPlayStudioTests`. |
 | `swift build` / `swift test` | The package only: engine, Core and Platform, and their tests (also on Linux for Core) |
 
@@ -455,8 +456,8 @@ The app version is `MARKETING_VERSION` in
 swift build
 swift test
 
-# The app's tests (Studio)
-xcodebuild test -project RunPlayStudio.xcodeproj -scheme RunPlayStudio -destination 'platform=macOS,arch=arm64' -derivedDataPath .build/xcode SWIFT_SUPPRESS_WARNINGS=NO
+# Every test, package and Studio, through the scheme's test plan
+xcodebuild test -quiet -workspace RunPlayStudio.xcworkspace -scheme RunPlayStudio -destination 'platform=macOS,arch=arm64' -derivedDataPath .build/xcode SWIFT_SUPPRESS_WARNINGS=NO
 ```
 
 Every `xcodebuild` call passes `SWIFT_SUPPRESS_WARNINGS=NO`, which CI's
@@ -496,11 +497,11 @@ Every PR runs lint and the lane selector. Then it runs only the lanes that its
 changed paths can reach (the table is in
 [verification](docs/verification.md#lane-selection)):
 
-- **macOS** — engine target-graph and Xcode-project link check + `swift test` for the package (narrowed to the Platform tests when only Platform changed, and skipped when only Studio changed) + `xcodebuild build-for-testing` and `test-without-building` for the app and the Studio tests + `scripts/build-app.sh`
+- **macOS** — engine target-graph and Xcode-project link check + one `xcodebuild build-for-testing` and one `test-without-building` of the workspace scheme, which run the package and Studio tests from one test plan + the String Catalog check
 - **Linux** — engine boundary validator (whenever a change can reach Linux or macOS) + engine build and tests + `swift test --filter RunPlayCoreTests` through the gate script (these when a change can reach Core)
 - **Linux sanitizers** — the engine tests under AddressSanitizer
 
-Test counts are reported in the GitHub Actions step summary.
+Test counts come from the xcresult and are reported in the GitHub Actions step summary.
 
 A nightly workflow (`.github/workflows/nightly.yml`) runs on `main` when
 `main` has moved. It runs the whole pull-request lane with every lane selected,

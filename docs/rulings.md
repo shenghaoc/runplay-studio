@@ -27,7 +27,7 @@ sources record no reason for the original decision to remove the C++ engine.
 [`validate-swift-engine-boundaries.py`, `C_FAMILY_SUFFIXES`](../scripts/validate-swift-engine-boundaries.py),
 [`validate-swift-engine-boundaries.py`, `graph_violations` (language settings)](../scripts/validate-swift-engine-boundaries.py),
 [`ci.yml`, `core-linux` step "Validate Swift engine boundaries"](../.github/workflows/ci.yml),
-[`macos-verify.yml`, step "Validate the engine target graph (macOS targets)"](../.github/workflows/macos-verify.yml).
+[`ci.yml`, `macos` step "Validate the engine target graph (macOS targets)"](../.github/workflows/ci.yml).
 C++ engine removed in
 [#314](https://github.com/shenghaoc/runplay-studio/pull/314).
 
@@ -59,7 +59,7 @@ engine output directly, so it is the one kind of Core test file that may
 import the engine" (validator comment). The target-graph check runs on macOS
 because "the SwiftPM graph on Linux omits RunPlayPlatform ... so a forbidden
 RunPlayEngine dependency added to it would be invisible there"
-(macos-verify.yml comment).
+(ci.yml comment).
 
 **Evidence.** [`validate-swift-engine-boundaries.py`, `ALLOWED_ENGINE_IMPORTS`](../scripts/validate-swift-engine-boundaries.py),
 [`validate-swift-engine-boundaries.py`, `PROJECT` package-link rule](../scripts/validate-swift-engine-boundaries.py),
@@ -69,7 +69,7 @@ RunPlayEngine dependency added to it would be invisible there"
 [`Package.swift`, `RunPlayCore` target](../Package.swift),
 [`Package.swift`, `RunPlayPlatform` target](../Package.swift),
 [`ci.yml`, `core-linux` step "Validate Swift engine boundaries"](../.github/workflows/ci.yml),
-[`macos-verify.yml`, engine boundary validator steps](../.github/workflows/macos-verify.yml).
+[`ci.yml`, `macos` step "Validate the engine target graph (macOS targets)"](../.github/workflows/ci.yml).
 
 ## Kernels that stay in Swift Core
 
@@ -220,7 +220,7 @@ build instead of re-resolving."
 [`Package.resolved`, ZIPFoundation `revision`](../Package.resolved),
 [the Xcode project's `Package.resolved`, ZIPFoundation `revision`](../RunPlayStudio.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved),
 [THIRD_PARTY_NOTICES.md: ZIPFoundation](../THIRD_PARTY_NOTICES.md#zipfoundation),
-[`macos-verify.yml`, Studio build with `-disableAutomaticPackageResolution`](../.github/workflows/macos-verify.yml),
+[`ci.yml`, `macos` build with `-disableAutomaticPackageResolution`](../.github/workflows/ci.yml),
 [constitution: project invariants](constitution.md#project-invariants),
 [#145](https://github.com/shenghaoc/runplay-studio/pull/145).
 
@@ -243,8 +243,7 @@ Gatekeeper does not block it.
 
 **Evidence.** [`Shared.xcconfig`, signing settings](../RunPlayStudio/Configuration/Shared.xcconfig),
 [`RunPlayStudio.xcconfig`, `CODE_SIGN_ENTITLEMENTS`](../RunPlayStudio/Configuration/RunPlayStudio.xcconfig),
-[`build-app.sh`](../scripts/build-app.sh),
-[`macos-verify.yml`, step "Build the app as a user does"](../.github/workflows/macos-verify.yml).
+[`build-app.sh`](../scripts/build-app.sh).
 
 ## Apple Health export archive instead of direct HealthKit
 

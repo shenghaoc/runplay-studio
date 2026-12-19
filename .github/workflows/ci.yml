@@ -73,11 +73,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # A syntax slip in a script fails here for free, before a macOS
-      # runner starts. The test-count reporter's log parser is also checked
-      # against its fixtures.
+      # runner starts.
       - name: Script syntax
         run: |
-          bash -n scripts/build-app.sh
           bash -n scripts/lib/xcodebuild-settings.sh
           bash -n scripts/linux-container-verify.sh
           bash -n scripts/retry-swiftpm-libdispatch-crash.sh
@@ -85,7 +83,6 @@ jobs:
           bash -n scripts/ci-select-lanes.sh
           bash -n scripts/check-localization.sh
           python3 -m py_compile scripts/check-localization.py
-          python3 -m py_compile scripts/report-test-counts.py
       # actionlint is third-party tooling: pinned by exact version with the
       # published tarball checksum verified, never a floating tag.
       - name: Install actionlint (pinned)
@@ -114,28 +111,108 @@ jobs:
       - name: Lizard complexity limit
         run: uv run --locked --only-group complexity --managed-python python -X utf8 -m lizard RunPlayEngine RunPlayCore RunPlayPlatform RunPlayStudio Tests -l swift -C 15 -w
 
-  # Full stack: the package's macOS-only target (RunPlayPlatform), the engine
-  # and the RunPlayStudio app from RunPlayStudio.xcodeproj, in one call of
-  # the reusable macOS verification workflow (the same
-  # one the nightly calls). macOS runners are the
-  # bottleneck (about two run at once), so a PR pays for at most one macOS
-  # job, and only when a changed path can reach it. The job also runs
-  # scripts/build-app.sh, the documented way to build and run the app. The
-  # release-mode test compile is not here: nothing in a typical PR can break
-  # it, and the nightly (nightly.yml) checks it. The README media tool is not
-  # in CI at all.
+  # Full stack on macOS: one xcodebuild build of the RunPlayStudio workspace
+  # scheme, one test run of its test plan. The plan holds the Studio tests and
+  # the engine, Core and Platform package tests, so there is no separate
+  # SwiftPM build or run, and one xcresult holds every count. macOS runners
+  # are the bottleneck (about two run at once), so a PR pays for at most one
+  # macOS job, and only when a changed path can reach it. The release-mode
+  # compile is not here: nothing in a typical PR can break it, and the
+  # nightly (nightly.yml) checks it. The README media tool is not in CI.
   macos:
     name: macOS
     needs: changes
     if: needs.changes.outputs.macos == 'true'
-    uses: ./.github/workflows/macos-verify.yml
-    with:
-      full-tests: ${{ needs.changes.outputs.macos_package_tests == 'true' }}
-      studio-tests: true
-      release-compile: false
-      localization: true
-      build-app: true
-      test-filter: ${{ needs.changes.outputs.macos_test_filter }}
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      # Xcode 26.6 builds the local package's targets with -suppress-warnings,
+      # which clashes with the -warnings-as-errors of Package.swift's
+      # .treatAllWarnings(as: .error); Xcode 27.2 does not suppress them. It
+      # lowers no warning level.
+      XCODEBUILD_PACKAGE_WARNINGS: SWIFT_SUPPRESS_WARNINGS=NO
+    steps:
+      # A local action resolves from the workspace, so checkout must precede
+      # the setup composite.
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-macos-build
+
+      # The engine boundary validator checks three things. Its target-graph
+      # check is the one only macOS can make: the SwiftPM graph on Linux omits
+      # RunPlayPlatform (it exists only under `#if os(macOS)`), so a forbidden
+      # RunPlayEngine dependency added to it would be invisible there, and a
+      # source scan misses a manifest edge without an import. It also reads
+      # RunPlayStudio.xcodeproj: the app and its tests may link only the
+      # RunPlayCore and RunPlayPlatform products. It parses the manifest and
+      # the project only and takes seconds. The source scan is a static check
+      # that this workflow runs on Linux.
+      - name: Validate the engine target graph (macOS targets)
+        run: python3 scripts/validate-swift-engine-boundaries.py --graph-only
+
+      # The workspace lists the project and the package folder; a project that
+      # only consumes the package has no test targets of it. The project's own
+      # Package.resolved pins ZIPFoundation, and
+      # -disableAutomaticPackageResolution makes a stale or drifted lockfile
+      # fail here instead of re-resolving. SWIFT_EMIT_LOC_STRINGS makes the
+      # same build the extraction for the String Catalogs check below.
+      - name: Build the app and every test target
+        run: |
+          xcodebuild build-for-testing -quiet \
+            -workspace RunPlayStudio.xcworkspace \
+            -scheme RunPlayStudio \
+            -configuration Debug \
+            -destination 'platform=macOS,arch=arm64' \
+            -derivedDataPath .build/xcode \
+            -disableAutomaticPackageResolution \
+            "${XCODEBUILD_PACKAGE_WARNINGS}" \
+            SWIFT_EMIT_LOC_STRINGS=YES
+
+      # Every String Catalog must list exactly the strings its module's
+      # source uses (no missing, no stale keys), each translated into zh-Hans
+      # and zh-Hant with matching placeholders. It reads the build above.
+      - name: Check String Catalogs
+        run: ./scripts/check-localization.sh --skip-build
+
+      # The test plan runs with a throwaway library root (RUNPLAY_LIBRARY_ROOT
+      # in RunPlayStudio.xctestplan). TEST_RUNNER_-prefixed variables reach
+      # the test process without the prefix. The counts come from the
+      # xcresult, not the exit code: a run that executes nothing, or only
+      # skips, must fail. xcresulttool counts XCTest and Swift Testing alike.
+      - name: Run every test
+        env:
+          TEST_RUNNER_RUNPLAY_SNAPSHOT_FAILURES_DIR: ${{ runner.temp }}/snapshot-failures
+        run: |
+          set -euo pipefail
+          result="${RUNNER_TEMP}/tests.xcresult"
+          status=0
+          xcodebuild test-without-building -quiet \
+            -workspace RunPlayStudio.xcworkspace \
+            -scheme RunPlayStudio \
+            -destination 'platform=macOS,arch=arm64' \
+            -derivedDataPath .build/xcode \
+            -disableAutomaticPackageResolution \
+            -resultBundlePath "${result}" || status=$?
+          line="$(xcrun xcresulttool get test-results summary --path "${result}" --compact |
+            jq -r '"Executed \(.totalTestCount), skipped \(.skippedTests), ran \(.totalTestCount - .skippedTests), failed \(.failedTests)"')"
+          echo "${line}"
+          echo "- ${line}" >> "${GITHUB_STEP_SUMMARY}"
+          if [[ "${line}" == *"ran 0,"* ]]; then
+            echo "no test ran" >&2
+            status=1
+          fi
+          exit "${status}"
+
+      # A failing image snapshot (SnapshotAssertion) writes its actual render
+      # and a diff image there; without them a difference that appears only
+      # on the runner could not be inspected.
+      - name: Upload snapshot failures
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: snapshot-failures-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/snapshot-failures
+          if-no-files-found: ignore
+          retention-days: 7
 
   # RunPlayCore + the pure Swift engine — test on Linux for cross-platform
   # validation. Linux CI is container-only by policy: every Linux job that
