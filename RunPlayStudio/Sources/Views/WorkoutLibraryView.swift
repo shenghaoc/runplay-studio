@@ -407,7 +407,7 @@ struct WorkoutLibraryView: View {
                 }
             }
 
-            Menu("Date") {
+            Menu {
                 // Toggles, not Buttons: the menu draws a Toggle row's check
                 // mark and exposes it as the item's AX mark character, so the
                 // active range is marked. Choosing a row applies its range
@@ -417,6 +417,9 @@ struct WorkoutLibraryView: View {
                 Toggle("Last 90 Days", isOn: dateMenuCheck(.last90Days))
                 Toggle("Current Calendar Year", isOn: dateMenuCheck(.currentCalendarYear))
                 Toggle("Custom Date Range…", isOn: dateMenuCheck(.customRange))
+            } label: {
+                Text("Date")
+                Text(WorkoutLibraryFilterMenuSubtitle.date(viewModel.dateFilter))
             }
 
             Divider()
@@ -568,7 +571,7 @@ struct WorkoutLibraryView: View {
 
     @ViewBuilder
     private var tagFilterMenu: some View {
-        Menu("Tags") {
+        Menu {
             // While tags are selected neither row is checked: the Match
             // submenus below mark the selection.
             Toggle("Any Tags", isOn: tagMenuCheck(.anyTags))
@@ -590,6 +593,9 @@ struct WorkoutLibraryView: View {
                     }
                 }
             }
+        } label: {
+            Text("Tags")
+            Text(WorkoutLibraryFilterMenuSubtitle.tags(viewModel.tagFilter, tags: organization.tags))
         }
     }
 
@@ -627,7 +633,7 @@ struct WorkoutLibraryView: View {
         // Run count and date span under each name, from one pass over the
         // library entries — the same membership the filter evaluates.
         let details = RouteGroupMenuDetail.details(for: viewModel.entries)
-        Menu("Route") {
+        Menu {
             Toggle("Any Route", isOn: routeMenuCheck(.anyRoute))
                 .accessibilityHint("Do not restrict by route")
             Toggle("Not on a Route", isOn: routeMenuCheck(.ungroupedOnly))
@@ -654,6 +660,12 @@ struct WorkoutLibraryView: View {
                     .accessibilityHint("Show only runs on this route")
                 }
             }
+        } label: {
+            Text("Route")
+            Text(WorkoutLibraryFilterMenuSubtitle.route(viewModel.routeFilter) { id in
+                viewModel.routeGroups.first { $0.id == id }
+                    .map { Self.routeFilterMenuName(for: $0, derivedNames: names) }
+            })
         }
     }
 
