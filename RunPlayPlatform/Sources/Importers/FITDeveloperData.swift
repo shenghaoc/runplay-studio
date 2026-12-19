@@ -119,8 +119,8 @@ public struct FITDeveloperFieldScaling: Sendable, Equatable {
 /// One developer field value captured from a record data message.
 ///
 /// Garmin's FIT SDK decodes the value with the field description bound when
-/// the record's definition is read, and drops a value whose description has
-/// not been read yet. `rawValue` is the first element, unscaled, or nil when
+/// the record's definition is read, and drops a value whose description was
+/// not read before that definition. `rawValue` is the first element, unscaled, or nil when
 /// it is the invalid value of that description's base type or not a number.
 /// `boundScaling` is that same description's scale and offset, so a field
 /// described again with another type is scaled the way it was decoded.

@@ -270,8 +270,8 @@ engine calls in production.
 `scripts/validate-swift-engine-boundaries.py` enforces that only
 `RunPlayCore` sources import the engine, and only with `internal import`.
 
-Timelines, splits, projection services, and file parsers remain in
-`RunPlayCore`. Elevation-profile construction runs in the engine (see
+Timelines, splits and projection services remain in `RunPlayCore`; the
+file parsers are in `RunPlayPlatform/Sources/Importers`. Elevation-profile construction runs in the engine (see
 [ElevationProfile and WorkoutAnalysisContext](#elevationprofile-and-workoutanalysiscontext)).
 Per-workout personal heatmap
 route coverage runs in the engine. Cross-workout heatmap aggregation stays
@@ -1179,9 +1179,10 @@ filters its records and timer events, and assigns `routeSegmentIndex` values so
 normalization, analysis, replay, and map rendering do not bridge pause/resume
 gaps. The implementation targets common running activities. Field numbers and
 the `sport` enum come from the SDK's profile. Developer data fields are
-decoded: the SDK reads each record value with the field description known at
-that point and skips a value whose description comes later, so the import
-report cannot count it. The importer
+decoded: the SDK binds each developer field to the field description known
+when it reads the record's definition message, and skips the field's values
+when no description came before that definition, so the import report cannot
+count them. The importer
 scales each raw value after parse with the scale and offset of the description
 the SDK decoded it with; for names, units and statistics, the latest description
 of a field wins, as in the SDK.
@@ -1664,11 +1665,12 @@ Direct HealthKit access is not planned. See the
 ## Strava bulk-export archive import
 
 - **RunPlayCore** owns archive-independent candidate models, RFC 4180 CSV parsing,
-  GZIP envelope decoding, path validation, sport policy, `WorkoutImportInput`
-  data importers, `WorkoutImportProvenance`, and staged batch library APIs.
+  path validation, sport policy, `WorkoutImportProvenance`, and staged batch
+  library APIs.
 - **RunPlayPlatform** owns ZIP access via the exact-pinned ZIPFoundation
-  0.9.20 SwiftPM dependency,
-  SHA-256 content hashing (CryptoKit), and `StravaArchiveService` (actor).
+  0.9.20 SwiftPM dependency, GZIP envelope decoding, the `WorkoutImportInput`
+  data importers, SHA-256 content hashing (CryptoKit), and
+  `StravaArchiveService` (actor).
 - **RunPlayStudio** owns the file picker, review/progress/report sheet, and
   `WorkoutImportModel` orchestration. Archive parsing never runs on `@MainActor`.
 - Persistence uses a private `.staging/<batch-id>/` directory, then a single
