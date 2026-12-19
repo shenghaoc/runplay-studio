@@ -2146,22 +2146,6 @@
         }
       }
     },
-    "Activates seeking replay to this lap start" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "激活以将回放跳转到此圈的起点"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "啟用以將回放跳至此圈的起點"
-          }
-        }
-      }
-    },
     "Active" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2174,22 +2158,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "運動時間"
-          }
-        }
-      }
-    },
-    "active %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "运动时间 %@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "運動時間 %@"
           }
         }
       }
@@ -2254,22 +2222,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "運動配速（每公里秒數）"
-          }
-        }
-      }
-    },
-    "active pace %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "运动配速 %@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "運動配速 %@"
           }
         }
       }
@@ -2682,22 +2634,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "對齊"
-          }
-        }
-      }
-    },
-    "All" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "全部"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "全部"
           }
         }
       }
@@ -3342,22 +3278,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "平均觸地時間"
-          }
-        }
-      }
-    },
-    "average heart rate %lld" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "平均心率 %lld"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "平均心率 %lld"
           }
         }
       }
@@ -6353,22 +6273,6 @@
         }
       }
     },
-    "distance %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "距离 %@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "距離 %@"
-          }
-        }
-      }
-    },
     "Distance %@" : {
       "localizations" : {
         "zh-Hans" : {
@@ -6903,22 +6807,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "總用時"
-          }
-        }
-      }
-    },
-    "elapsed %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "总用时 %@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "總用時 %@"
           }
         }
       }
@@ -11231,22 +11119,6 @@
         }
       }
     },
-    "Lap, trigger, distance, elapsed, active, moving, active pace, moving pace, heart rate, elevation" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "圈、触发方式、距离、总用时、运动时间、移动时间、运动配速、移动配速、心率、海拔"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "圈、觸發方式、距離、總用時、運動時間、移動時間、運動配速、移動配速、心率、海拔"
-          }
-        }
-      }
-    },
     "Laps" : {
       "localizations" : {
         "zh-Hans" : {
@@ -12215,22 +12087,6 @@
         }
       }
     },
-    "Mixed" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "部分"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "部分"
-          }
-        }
-      }
-    },
     "Mixed tags are applied to all selected runs when activated." : {
       "localizations" : {
         "zh-Hans" : {
@@ -12371,22 +12227,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "移動（估算）%@"
-          }
-        }
-      }
-    },
-    "moving estimated %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "估算移动时间 %@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "估算移動時間 %@"
           }
         }
       }
@@ -15483,38 +15323,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "紀錄"
-          }
-        }
-      }
-    },
-    "Recorded lap %lld" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "记录的第 %lld 圈"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "記錄的第 %lld 圈"
-          }
-        }
-      }
-    },
-    "Recorded lap columns" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "记录圈各列"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "記錄圈各欄"
           }
         }
       }
@@ -20867,22 +20675,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "觸發方式"
-          }
-        }
-      }
-    },
-    "trigger %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "触发方式 %@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "觸發方式 %@"
           }
         }
       }

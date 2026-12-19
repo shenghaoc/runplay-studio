@@ -309,73 +309,95 @@ private struct RecordedLapsTableView: View {
     var currentRecordedLapIndex: Int? = nil
     var onSeekToRecordedLap: ((RecordedLap) -> Void)? = nil
 
+    @State private var selection: RecordedLap.ID?
+
     var body: some View {
         VStack(alignment: .leading, spacing: AppDesign.Spacing.small) {
             if let idx = currentRecordedLapIndex, idx >= 0, idx < recordedLaps.count {
                 currentLapBanner(recordedLaps[idx])
             }
 
-            // List avoids SwiftUI Table type-checker limits with many columns + selection.
-            List {
-                // Keeping the header in the List gives it exactly the same
-                // system-managed horizontal insets as every data row.
-                recordedLapHeader
-                    .listRowBackground(Color.clear)
-                    .accessibilityAddTraits(.isHeader)
-
-                ForEach(recordedLaps) { lap in
-                    Button {
-                        onSeekToRecordedLap?(lap)
-                    } label: {
-                        recordedLapRow(lap)
-                            .contentShape(Rectangle())
+            // TableColumnBuilder caps direct children at ten, so the columns
+            // are in two groups.
+            Table(recordedLaps, selection: $selection) {
+                Group {
+                    TableColumn("") { (lap: RecordedLap) in
+                        Image(systemName: "circle.fill")
+                            .font(AppDesign.Typography.compactLabel)
+                            .foregroundStyle(AppDesign.primaryBlue)
+                            .opacity(isCurrentLap(lap) ? 1 : 0)
+                            // The banner above names the current lap.
+                            .accessibilityHidden(true)
                     }
-                    .buttonStyle(.plain)
-                    .contextMenu {
-                        Button("Seek to Lap Start") {
-                            onSeekToRecordedLap?(lap)
+                    .width(16)
+                    TableColumn("Lap") { (lap: RecordedLap) in
+                        Text("\(lap.lapIndex)").monospacedDigit()
+                    }
+                    .width(min: 28, ideal: 32)
+                    TableColumn("Trigger") { (lap: RecordedLap) in
+                        Text(lap.trigger.displayName)
+                    }
+                    .width(min: 70, ideal: 90)
+                    TableColumn("Distance") { (lap: RecordedLap) in
+                        metric(DisplayFormatter.formatDistanceKm(lap.distanceMeters))
+                    }
+                    TableColumn("Elapsed") { (lap: RecordedLap) in metric(lap.formattedElapsed) }
+                    TableColumn("Active") { (lap: RecordedLap) in metric(lap.formattedActive) }
+                }
+                Group {
+                    TableColumn("Moving") { (lap: RecordedLap) in metric(lap.formattedMoving) }
+                    TableColumn("Active Pace") { (lap: RecordedLap) in metric(lap.formattedActivePace) }
+                    TableColumn("Moving Pace") { (lap: RecordedLap) in metric(lap.formattedMovingPace) }
+                    TableColumn("HR") { (lap: RecordedLap) in
+                        if let hr = lap.averageHeartRateBPM {
+                            metric("\(Int(hr))").foregroundStyle(AppDesign.MetricColor.heartRate)
+                        } else {
+                            metric("—").foregroundStyle(.quaternary)
                         }
                     }
-                    .listRowBackground(rowBackground(for: lap))
+                    TableColumn("Elev") { (lap: RecordedLap) in
+                        if let elev = lap.elevationGainMeters {
+                            metric(DisplayFormatter.formatMeters(elev, signed: true))
+                                .foregroundStyle(AppDesign.MetricColor.elevation)
+                        } else {
+                            metric("—").foregroundStyle(.quaternary)
+                        }
+                    }
                 }
             }
-            .listStyle(.inset)
-            .scrollContentBackground(.hidden)
+            // Selecting a lap seeks, as clicking one did; Return, a double
+            // click and the context menu seek to the selected lap again.
+            .onChange(of: selection) { _, id in
+                if let lap = lap(for: id) { onSeekToRecordedLap?(lap) }
+            }
+            .contextMenu(forSelectionType: RecordedLap.ID.self) { ids in
+                if let lap = lap(for: ids.first) {
+                    Button("Seek to Lap Start") { onSeekToRecordedLap?(lap) }
+                }
+            } primaryAction: { ids in
+                if let lap = lap(for: ids.first) { onSeekToRecordedLap?(lap) }
+            }
             .help("Click a recorded lap to seek replay to that lap start. Replay pauses first.")
         }
     }
 
-    private var recordedLapHeader: some View {
-        HStack(spacing: AppDesign.Spacing.medium) {
-            Color.clear.frame(width: 16)
-            header(studioLocalized("Lap"), width: 28, alignment: .leading)
-            header(studioLocalized("Trigger"), width: 90, alignment: .leading)
-            header(studioLocalized("Distance"), width: 72)
-            header(studioLocalized("Elapsed"), width: 56)
-            header(studioLocalized("Active"), width: 56)
-            header(studioLocalized("Moving"), width: 64)
-            header(studioLocalized("Active Pace"), width: 72)
-            header(studioLocalized("Moving Pace"), width: 88)
-            header(studioLocalized("HR"), width: 40)
-            header(studioLocalized("Elev"), width: 56)
-            Spacer(minLength: 0)
-        }
-        .foregroundStyle(.secondary)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Recorded lap columns")
-        .accessibilityValue("Lap, trigger, distance, elapsed, active, moving, active pace, moving pace, heart rate, elevation")
+    private func lap(for id: RecordedLap.ID?) -> RecordedLap? {
+        guard let id else { return nil }
+        return recordedLaps.first { $0.id == id }
     }
 
-    private func header(
-        _ text: String,
-        width: CGFloat,
-        alignment: Alignment = .trailing
-    ) -> some View {
+    private func metric(_ text: String) -> some View {
         Text(text)
-            .font(AppDesign.Typography.compactLabel)
-            .lineLimit(1)
-            .minimumScaleFactor(0.75)
-            .frame(width: width, alignment: alignment)
+            .font(AppDesign.Typography.compactMetric.monospacedDigit())
+            .frame(maxWidth: .infinity, alignment: .trailing)
+    }
+
+    private func isCurrentLap(_ lap: RecordedLap) -> Bool {
+        guard let idx = currentRecordedLapIndex,
+              idx >= 0,
+              idx < recordedLaps.count
+        else { return false }
+        return recordedLaps[idx].id == lap.id
     }
 
     private func currentLapBanner(_ lap: RecordedLap) -> some View {
@@ -396,95 +418,5 @@ private struct RecordedLapsTableView: View {
         .clipShape(RoundedRectangle(cornerRadius: AppDesign.Radius.small))
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Current recorded lap \(lap.lapIndex)")
-    }
-
-    private func recordedLapRow(_ lap: RecordedLap) -> some View {
-        let isCurrent = isCurrentLap(lap)
-        return HStack(spacing: AppDesign.Spacing.medium) {
-            Image(systemName: "circle.fill")
-                .font(AppDesign.Typography.compactLabel)
-                .foregroundStyle(AppDesign.primaryBlue)
-                .opacity(isCurrent ? 1 : 0)
-                .frame(width: 16)
-                .accessibilityHidden(true)
-
-            Text("\(lap.lapIndex)")
-                .font(AppDesign.Typography.compactMetric.monospacedDigit())
-                .frame(width: 28, alignment: .leading)
-
-            Text(lap.trigger.displayName)
-                .font(AppDesign.Typography.compactMetric)
-                .frame(width: 90, alignment: .leading)
-
-            metric(DisplayFormatter.formatDistanceKm(lap.distanceMeters), width: 72)
-            metric(lap.formattedElapsed, width: 56)
-            metric(lap.formattedActive, width: 56)
-            metric(lap.formattedMoving, width: 64)
-            metric(lap.formattedActivePace, width: 72)
-            metric(lap.formattedMovingPace, width: 88)
-
-            if let hr = lap.averageHeartRateBPM {
-                Text("\(Int(hr))")
-                    .font(AppDesign.Typography.compactMetric.monospacedDigit())
-                    .foregroundStyle(AppDesign.MetricColor.heartRate)
-                    .frame(width: 40, alignment: .trailing)
-            } else {
-                Text("—")
-                    .foregroundStyle(.quaternary)
-                    .frame(width: 40, alignment: .trailing)
-            }
-
-            if let elev = lap.elevationGainMeters {
-                Text(DisplayFormatter.formatMeters(elev, signed: true))
-                    .font(AppDesign.Typography.compactMetric.monospacedDigit())
-                    .foregroundStyle(AppDesign.MetricColor.elevation)
-                    .frame(width: 56, alignment: .trailing)
-            } else {
-                Text("—")
-                    .foregroundStyle(.quaternary)
-                    .frame(width: 56, alignment: .trailing)
-            }
-
-            Spacer(minLength: 0)
-        }
-        .padding(.vertical, 2)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(accessibilityLabel(for: lap))
-        .accessibilityHint("Activates seeking replay to this lap start")
-        .accessibilityAddTraits(isCurrent ? .isSelected : [])
-    }
-
-    private func metric(_ text: String, width: CGFloat) -> some View {
-        Text(text)
-            .font(AppDesign.Typography.compactMetric.monospacedDigit())
-            .frame(width: width, alignment: .trailing)
-    }
-
-    private func isCurrentLap(_ lap: RecordedLap) -> Bool {
-        guard let idx = currentRecordedLapIndex,
-              idx >= 0,
-              idx < recordedLaps.count
-        else { return false }
-        return recordedLaps[idx].id == lap.id
-    }
-
-    private func rowBackground(for lap: RecordedLap) -> Color {
-        isCurrentLap(lap) ? AppDesign.primaryBlue.opacity(0.08) : Color.clear
-    }
-
-    private func accessibilityLabel(for lap: RecordedLap) -> String {
-        var parts = [
-            studioLocalized("Recorded lap \(lap.lapIndex)"),
-            studioLocalized("trigger \(lap.trigger.displayName)"),
-            studioLocalized("distance \(DisplayFormatter.formatDistanceKm(lap.distanceMeters))"),
-            studioLocalized("elapsed \(lap.formattedElapsed)"),
-            studioLocalized("active \(lap.formattedActive)"),
-            studioLocalized("moving estimated \(lap.formattedMoving)"),
-            studioLocalized("active pace \(lap.formattedActivePace)")
-        ]
-        if let hr = lap.averageHeartRateBPM {
-            parts.append(studioLocalized("average heart rate \(Int(hr))"))
-        }
-        return parts.joined(separator: ", ")
     }
 }

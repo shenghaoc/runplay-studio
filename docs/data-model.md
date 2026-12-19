@@ -554,7 +554,7 @@ ascent or descent in a continuous reliable elevation window. The window equals
 cumulative movement, not a raw endpoint-altitude subtraction. A missing or
 gap-crossing elevation window does not produce an elevation highlight.
 `averagePowerWatts` is the mean valid power across the segment's samples when
-the route carries power. The segment card shows it when present.
+the route carries power. The segment row shows it when present.
 
 ## Comparison Types
 

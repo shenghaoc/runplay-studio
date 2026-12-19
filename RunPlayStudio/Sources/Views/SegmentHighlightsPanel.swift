@@ -1,10 +1,8 @@
 import SwiftUI
 import RunPlayCore
 
-/// Panel showing detected segments with selection capability.
-///
-/// Uses pill-shaped segment cards with subtle color coding and
-/// a smooth selection animation for a polished feel.
+/// Panel showing detected segments as a selectable list. Selecting a
+/// segment highlights it and seeks replay to its start.
 struct SegmentHighlightsPanel: View {
     let segments: [SegmentHighlight]
     @Binding var selectedSegment: SegmentHighlight?
@@ -24,8 +22,7 @@ struct SegmentHighlightsPanel: View {
                         onClear?()
                     }
                     .font(AppDesign.Typography.compactMetric)
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.tertiary)
+                    .buttonStyle(.link)
                     .help("Deselect the currently highlighted segment")
                     .accessibilityLabel("Clear Segment Selection")
                 }
@@ -37,43 +34,46 @@ struct SegmentHighlightsPanel: View {
                     .foregroundStyle(.tertiary)
                     .padding(.vertical, AppDesign.Spacing.xSmall)
             } else {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: AppDesign.Spacing.small) {
-                        ForEach(segments) { segment in
-                            let isSelected = selectedSegment?.id == segment.id
-                            Button {
-                                withAnimation(.easeInOut(duration: 0.15)) {
-                                    selectedSegment = segment
-                                }
-                                onSelect?(segment)
-                            } label: {
-                                SegmentCard(
-                                    segment: segment,
-                                    isSelected: isSelected
-                                )
-                            }
-                            .buttonStyle(.plain)
+                List(selection: selection) {
+                    ForEach(segments) { segment in
+                        SegmentRow(segment: segment)
+                            .accessibilityElement(children: .ignore)
                             .accessibilityLabel(segment.displayTitle())
                             .accessibilityValue(
                                 "\(segment.displaySubtitle()), \(segment.formattedDistance), active time \(segment.formattedDuration)"
                             )
                             .help("Segment duration and pace use active time and exclude recording gaps.")
-                            .accessibilityAddTraits(isSelected ? [.isSelected] : [])
-                        }
                     }
+                }
+                .contextMenu(forSelectionType: SegmentHighlight.ID.self) { _ in
+                } primaryAction: { ids in
+                    // Return or a double click seeks to the segment again.
+                    if let segment = segment(for: ids.first) { onSelect?(segment) }
                 }
             }
         }
     }
+
+    private var selection: Binding<SegmentHighlight.ID?> {
+        Binding(
+            get: { selectedSegment?.id },
+            set: { id in
+                let segment = segment(for: id)
+                selectedSegment = segment
+                if let segment { onSelect?(segment) } else { onClear?() }
+            }
+        )
+    }
+
+    private func segment(for id: SegmentHighlight.ID?) -> SegmentHighlight? {
+        guard let id else { return nil }
+        return segments.first { $0.id == id }
+    }
 }
 
-/// Card displaying a single segment highlight.
-///
-/// Uses a compact pill layout with an accent-colored leading edge
-/// and subtle background treatment for selection state.
-struct SegmentCard: View {
+/// One segment's row: its colour-coded type, title, subtitle and metrics.
+struct SegmentRow: View {
     let segment: SegmentHighlight
-    let isSelected: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: AppDesign.Spacing.xxSmall) {
@@ -104,19 +104,7 @@ struct SegmentCard: View {
             .font(AppDesign.Typography.compactLabel)
             .foregroundStyle(.secondary)
         }
-        .padding(.horizontal, AppDesign.Spacing.medium)
-        .padding(.vertical, AppDesign.Spacing.small)
-        .background(
-            RoundedRectangle(cornerRadius: AppDesign.Radius.medium)
-                .fill(isSelected ? segmentColor.opacity(0.1) : AppDesign.cardBackground)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: AppDesign.Radius.medium)
-                .strokeBorder(
-                    isSelected ? segmentColor.opacity(0.5) : Color.primary.opacity(0.08),
-                    lineWidth: 1
-                )
-        )
+        .padding(.vertical, AppDesign.Spacing.xxSmall)
     }
 
     private var segmentColor: Color {
