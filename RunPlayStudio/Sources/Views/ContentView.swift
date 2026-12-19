@@ -331,7 +331,7 @@ struct ContentView: View {
         } message: {
             Text(appState.errorMessage ?? studioLocalized("Something went wrong. Please try again."))
         }
-        .task {
+        .task(name: "startSession") {
             await sessionController.startIfNeeded()
         }
         .disabled(isWindowDisabled)

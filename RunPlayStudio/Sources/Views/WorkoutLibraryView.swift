@@ -79,21 +79,13 @@ struct WorkoutLibraryView: View {
                 viewModel.clearSearch()
             }
         }
-        .alert("Delete Run", isPresented: Binding(
-            get: { workoutToDelete != nil },
-            set: { if !$0 { workoutToDelete = nil } }
-        )) {
-            Button("Cancel", role: .cancel) { workoutToDelete = nil }
+        .alert("Delete Run", item: $workoutToDelete) { workout in
+            Button("Cancel", role: .cancel) {}
             Button("Delete", role: .destructive) {
-                if let workout = workoutToDelete {
-                    Task { await appState.deleteWorkout(id: workout.id) }
-                }
-                workoutToDelete = nil
+                Task { await appState.deleteWorkout(id: workout.id) }
             }
-        } message: {
-            if let workout = workoutToDelete {
-                Text("Delete RunPlay Studio’s stored copy of \"\(workout.displayName)\"? The original imported file will not be changed.")
-            }
+        } message: { workout in
+            Text("Delete RunPlay Studio’s stored copy of \"\(workout.displayName)\"? The original imported file will not be changed.")
         }
         .sheet(item: $metadataEditorWorkout) { workout in
             WorkoutMetadataEditorSheet(
@@ -207,14 +199,9 @@ struct WorkoutLibraryView: View {
                 )
             )
         }
-        .alert("Delete Smart Collection", isPresented: Binding(
-            get: { collectionToDelete != nil },
-            set: { if !$0 { collectionToDelete = nil } }
-        )) {
-            Button("Cancel", role: .cancel) { collectionToDelete = nil }
+        .alert("Delete Smart Collection", item: $collectionToDelete) { collection in
+            Button("Cancel", role: .cancel) {}
             Button("Delete", role: .destructive) {
-                guard let collection = collectionToDelete else { return }
-                collectionToDelete = nil
                 Task { @MainActor in
                     let succeeded = await organization.deleteSmartCollection(id: collection.id)
                     if !succeeded {
@@ -223,18 +210,13 @@ struct WorkoutLibraryView: View {
                     }
                 }
             }
-        } message: {
-            if let collection = collectionToDelete {
-                Text("Delete “\(collection.name)”? Workouts and tags are not affected.")
-            }
+        } message: { collection in
+            Text("Delete “\(collection.name)”? Workouts and tags are not affected.")
         }
-        .alert("Unable to Delete Smart Collection", isPresented: Binding(
-            get: { collectionDeleteError != nil },
-            set: { if !$0 { collectionDeleteError = nil } }
-        )) {
-            Button("OK") { collectionDeleteError = nil }
-        } message: {
-            Text(collectionDeleteError ?? studioLocalized("The smart collection could not be deleted."))
+        .alert("Unable to Delete Smart Collection", item: $collectionDeleteError) { _ in
+            Button("OK") {}
+        } message: { error in
+            Text(error)
         }
     }
 

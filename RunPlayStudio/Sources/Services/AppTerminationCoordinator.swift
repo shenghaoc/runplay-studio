@@ -24,7 +24,7 @@ final class AppTerminationCoordinator: NSObject, NSApplicationDelegate {
             return .terminateLater
         }
 
-        terminationTask = Task { [weak self] in
+        terminationTask = Task(name: "flushBeforeTermination") { [weak self] in
             await sessionController.pauseReplayAndFlush()
             guard let self else { return }
             terminationTask = nil

@@ -125,7 +125,7 @@ final class ComparisonViewModel: ObservableObject {
             return
         }
         openingWorkoutID = id
-        openingTask = Task { [weak self] in
+        openingTask = Task(name: "openComparisonWorkout") { [weak self] in
             let workout = await self?.host?.loadWorkout(id: id)
             guard let self, !Task.isCancelled else { return }
             cancelOpening()
@@ -272,11 +272,11 @@ final class ComparisonViewModel: ObservableObject {
         let primaryCtx = primaryContext
         let comparisonCtx = comparisonContext
 
-        alignmentTask = Task { [weak self] in
+        alignmentTask = Task(name: "alignComparison") { [weak self] in
             let isCancelled: @Sendable () -> Bool = { token.isCancelled || Task.isCancelled }
             let snapshot: RouteAlignmentSnapshot
             do {
-                snapshot = try await Task.detached(priority: .userInitiated) {
+                snapshot = try await Task.detached(name: "alignRoutes", priority: .userInitiated) {
                     try aligner.align(
                         primary: primary,
                         comparison: comparison,

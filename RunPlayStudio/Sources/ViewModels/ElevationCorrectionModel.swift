@@ -196,7 +196,7 @@ final class ElevationCorrectionModel: ObservableObject {
         with correction: DEMImportElevationCorrection?
     ) async throws -> RunWorkout {
         guard let correction else { return workout }
-        let task = Task.detached(priority: .userInitiated) { () throws -> RunWorkout in
+        let task = Task.detached(name: "correctElevation", priority: .userInitiated) { () throws -> RunWorkout in
             var corrected = workout
             try correction.apply(to: &corrected, isCancelled: { Task.isCancelled })
             return corrected
@@ -240,7 +240,7 @@ final class ElevationCorrectionModel: ObservableObject {
         // the end applies every corrected run however the hops are ordered.
         let inbox = ElevationPassInbox()
         let source = access.directory
-        demCorrectionTask = Task { [weak self] in
+        demCorrectionTask = Task(name: "correctElevationWithDEM") { [weak self] in
             let result = await store.correctElevation(using: source, corrector: DEMElevationCorrector()) { update in
                 inbox.push(update)
                 Task { @MainActor in self?.drainElevationPassInbox(inbox) }
