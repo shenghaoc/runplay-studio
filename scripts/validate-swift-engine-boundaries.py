@@ -82,15 +82,19 @@ def source_without_comments_or_strings(source):
     return "".join(output)
 
 
+# The one non-golden Core test that compares the engine with Core directly.
+CORE_ENGINE_PARITY_TEST = "RunPlayGeodesyBridgeTests.swift"
+
+
 def import_violations(relative, source):
     is_engine_source = relative.parts[:2] == ("RunPlayEngine", "Sources")
     is_engine_test = relative.parts[:2] == ("RunPlayEngine", "Tests")
     is_core_source = relative.parts[:2] == ("RunPlayCore", "Sources")
-    # A golden digest test hashes engine output directly, so it is the one
-    # kind of Core test file that may import the engine.
-    is_core_golden = (
-        relative.parts[:3] == ("RunPlayCore", "Tests", "RunPlayCoreTests")
-        and relative.name.endswith("GoldenTests.swift")
+    # A golden digest test hashes engine output directly, and the geodesy
+    # bridge test checks the engine's geodesy against GeoDistance, so these
+    # are the only Core test files that may import the engine.
+    is_core_golden = relative.parts[:3] == ("RunPlayCore", "Tests", "RunPlayCoreTests") and (
+        relative.name.endswith("GoldenTests.swift") or relative.name == CORE_ENGINE_PARITY_TEST
     )
     code = source_without_comments_or_strings(source)
     for match in SWIFT_IMPORT.finditer(code):

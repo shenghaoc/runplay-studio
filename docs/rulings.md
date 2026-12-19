@@ -38,8 +38,9 @@ C++ engine removed in
 Swift standard library and the platform C math module. Imports of Foundation,
 I/O, Apple frameworks and third-party dependencies are forbidden. Only these
 files may import `RunPlayEngine`: `RunPlayCore/Sources` with `internal import`,
-the engine's own tests (`RunPlayEngine/Tests`), and a `*GoldenTests.swift` file
-in `RunPlayCore/Tests/RunPlayCoreTests`. No file may `@_exported import` it.
+the engine's own tests (`RunPlayEngine/Tests`), and, in
+`RunPlayCore/Tests/RunPlayCoreTests`, a `*GoldenTests.swift` file and the
+geodesy parity test `RunPlayGeodesyBridgeTests.swift`. No file may `@_exported import` it.
 In the target graph, `RunPlayEngine` and `RunPlayEngineTestSupport` are regular
 targets with no dependencies. Only `RunPlayCore` and `RunPlayEngineTests`
 depend on `RunPlayEngine`. Only `RunPlayCoreTests` and `RunPlayEngineTests`
@@ -154,7 +155,9 @@ difference is the equal-weight `+0`/`-0` scale-bucket tie. Equal sort keys keep
 source order, so the tie has one result on every platform. Each golden
 digest test (`*GoldenTests.swift`, one FNV-1a-64 digest per CI platform) pins
 the outputs bit for bit. A change that moves a digest is a behaviour change and
-needs an explicit decision. Do not re-pin a digest to make a test pass. In
+needs an explicit decision. Do not re-pin a digest to make a test pass. A
+kernel whose outputs depend on the platform math library has no golden digest;
+its unit tests are its check. In
 `RunPlayEngine` a complexity split may only move statements, and every golden
 digest stays unchanged.
 
@@ -169,18 +172,22 @@ proof has one exception: the scale-bucket digest. Its constant comes from the
 Swift kernel because "the C++ result depended on its standard library" (libc++
 selected `-0`, libstdc++ `+0`) for equal-weight `+0` and `-0` metrics. The
 scale-bucket digest therefore proves parity with C++ for every field except
-that signed-zero tie, where it pins the Swift result.
+that signed-zero tie, where it pins the Swift result. The digests of kernels
+that call the platform math library were removed once the port was done: on
+Ubuntu 26.04 the DEM digest moved with the last bit of libm's `tan` and
+`asinh`, a difference no user sees, while each kernel's unit tests cover its
+behaviour.
 
 **Evidence.** [`RouteMetricScaleBuckets.swift`, metric sort key](../RunPlayEngine/Sources/RouteMetricScaleBuckets.swift),
 [`RouteMetricScaleBucketGoldenTests`, type documentation](../RunPlayCore/Tests/RunPlayCoreTests/RouteMetricScaleBucketGoldenTests.swift),
 [`RouteMetricScaleBucketGoldenTests`, pinned digest](../RunPlayCore/Tests/RunPlayCoreTests/RouteMetricScaleBucketGoldenTests.swift),
 [`EngineParitySupport.swift`, `FNV1a64`](../RunPlayEngine/TestSupport/EngineParitySupport.swift),
-the eight golden tests in `RunPlayCore/Tests/RunPlayCoreTests/`
-(`ElevationProfile`, `Geodesy`, `PersonalHeatmapCoverage`,
-`RouteAlignmentDtw`, `RouteMetricScaleBucket`, `RouteQuality`,
-`SegmentDetection`, `TrainingLoad`). A ninth, `DemElevation`, was removed in
-[#376](https://github.com/shenghaoc/runplay-studio/pull/376): its digest moved
-with the platform libm, and `DemElevationSamplingTests` covers the kernel. Kernels ported in
+the three golden tests in `RunPlayCore/Tests/RunPlayCoreTests/`
+(`RouteAlignmentDtw`, `RouteMetricScaleBucket`, `SegmentDetection`). The
+libm-dependent goldens were removed: `DemElevation` in
+[#376](https://github.com/shenghaoc/runplay-studio/pull/376), and
+`ElevationProfile`, `Geodesy`, `PersonalHeatmapCoverage`, `RouteQuality` and
+`TrainingLoad` in the follow-up to it. Kernels ported in
 [#284](https://github.com/shenghaoc/runplay-studio/pull/284)–[#309](https://github.com/shenghaoc/runplay-studio/pull/309),
 C++ removed in [#314](https://github.com/shenghaoc/runplay-studio/pull/314).
 
