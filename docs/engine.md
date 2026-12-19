@@ -30,11 +30,12 @@ access. Core calls each one from exactly one adapter in
 | `RouteMetricScaleBuckets.assign` | `RunPlayRouteMetricScaleBucketBridge` (`RunPlayRouteMetricScaleBucketAdapter.swift`) | `RouteMetricProfileBuilder` |
 | `TrainingLoadKernel.compute` | `RunPlayTrainingLoadBridge` (`RunPlayTrainingLoadAdapter.swift`) | `TrainingLoadCalculator` |
 | `DemTilePlanning.plan`, `DemElevationSampling.sample` | `RunPlayDemElevationBridge` (`RunPlayDemElevationAdapter.swift`) | `DEMElevationCorrector` |
-| `EngineGeodesy` (coordinate validation, Haversine distance, local-metre projection) | none | none: production Core geodesy uses `GeoDistance`; the engine primitives serve the kernels and are pinned against `GeoDistance` by tests |
+| `EngineGeodesy` (coordinate validation, Haversine distance, local-metre projection) | `GeoDistance` (`GeoDistance.swift`) | route quality, comparison projection, route alignment, route grouping and the importers |
 
 `RunPlayEngineLimits` projects the engine constants that Core reads: the route
 input ceiling (`EngineRouteLimits.maxRouteInputSamples`) and the DEM grid
-limits. `EngineCallObserver` counts engine calls for the cardinality tests.
+limits. `EngineCallObserver` counts the kernel calls for the cardinality
+tests; it does not count geodesy calls.
 
 ### Kernel ownership
 
@@ -124,9 +125,12 @@ production operation:
   precedence, public models, cancellation, and persistence. No engine
   source performs file I/O.
 
-No scalar per-point engine calls are allowed in production. Every
+The scalar geodesy primitives are the only per-point engine calls in
+production: `GeoDistance` forwards coordinate validation, distance and
+projection to `EngineGeodesy` for each point it is given. Every other
 production operation above is one engine call, and
-`EngineCallCardinalityTests` enforces it.
+`EngineCallCardinalityTests` enforces that for the kernels listed under
+[Call cardinality](#call-cardinality).
 
 ## Boundary contract
 
@@ -267,7 +271,7 @@ Release builds contain no counter, no lock, and no mutable diagnostic state.
 | Scale buckets | `RouteMetricScaleBucketTests` | `RouteMetricScaleBucketGoldenTests` | `RunPlayRouteMetricScaleBucketBridgeTests` | `run-route-metric-scale-bucket-benchmark.sh` |
 | Training load | `TrainingLoadTests` | none | `RunPlayTrainingLoadBridgeTests` | none |
 | DEM planning and sampling | `DemElevationSamplingTests` | none | `RunPlayDemElevationBridgeTests` | `run-route-quality-benchmark.sh` (DEM section) |
-| Geodesy and route input | `GeodesyTests`, `RouteInputSampleTests` | none | `RunPlayGeodesyBridgeTests` (pins the engine against `GeoDistance`) | `run-geodesy-benchmark.sh` |
+| Geodesy and route input | `GeodesyTests`, `RouteInputSampleTests` | none | none: `GeoDistance` is a thin adapter over `EngineGeodesy` | none |
 
 - **Engine tests** exercise each kernel directly, in the `RunPlayEngine` test
   target.
@@ -292,8 +296,8 @@ Release builds contain no counter, no lock, and no mutable diagnostic state.
   - The engine imports anything other than the Swift standard library and the
     platform C module.
   - A file other than Core sources (with `internal import`), the engine's
-    tests, a `*GoldenTests.swift` file in `RunPlayCoreTests` or
-    `RunPlayGeodesyBridgeTests.swift` imports the engine.
+    tests or a `*GoldenTests.swift` file in `RunPlayCoreTests` imports the
+    engine.
   - A target other than Core and the engine tests depends on the engine.
   - A product exposes the engine.
   - Any target enables C++ interoperability.
@@ -337,7 +341,6 @@ benchmarks keep their own single-line formats
 | Runner | Gate variable | What it measures |
 |---|---|---|
 | `scripts/run-elevation-profile-benchmark.sh` | `RUNPLAY_BENCHMARK=1` | `ElevationProfileBenchmark`: the complete adapter on 1,000, 100,000 and 1,000,000 points. The 1,000,000-point case runs on every invocation |
-| `scripts/run-geodesy-benchmark.sh` | `RUNPLAY_BENCHMARK=1` | the scalar engine geodesy primitives on 100,000 and 1,000,000 pairs |
 | `scripts/run-personal-heatmap-benchmark.sh` | `RUNPLAY_BENCHMARK=1`, `RUNPLAY_HEATMAP_AGGREGATION_BENCHMARK=1` | the complete heatmap builder (with two independent, non-additive diagnostics), the cross-workout aggregation microbenchmark, and the complete engine path per fixture; `RUNPLAY_BENCHMARK_PRODUCT_LIMIT=1` adds the 1,000,000-point probes |
 | `scripts/run-personal-heatmap-profile.sh` | `RUNPLAY_HEATMAP_PROFILE=1` | additive phase profile of one production-equivalent heatmap build across every adaptive pass |
 | `scripts/run-remaining-core-hotspot-profile.sh` | `RUNPLAY_CORE_HOTSPOT_PROFILE=1` | phase profile of the Core work around the kernels; `RUNPLAY_PROFILE_FAMILY` selects the family and `RUNPLAY_PROFILE_PRODUCT_LIMIT=1` enables the 1,000,000-point probes |
