@@ -234,7 +234,7 @@ git diff --check origin/main
 swift test --filter "AccessibilitySummaryTests|ChartAccessibilityTests"
 # Studio suites (the app's tests, from RunPlayStudio.xcodeproj)
 xcodebuild test -project RunPlayStudio.xcodeproj -scheme RunPlayStudio \
-  -destination 'platform=macOS,arch=arm64' -derivedDataPath .build/xcode SWIFT_SUPPRESS_WARNINGS=NO \
+  -destination 'platform=macOS,arch=arm64' -derivedDataPath .build/xcode \
   -only-testing:RunPlayStudioTests/CommandRegistryTests \
   -only-testing:RunPlayStudioTests/FocusedActionTests \
   -only-testing:RunPlayStudioTests/MetricChartAccessibilityTests \

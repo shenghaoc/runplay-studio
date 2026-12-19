@@ -7,6 +7,6 @@ cd "$ROOT"
 
 export RUNPLAY_BENCHMARK=1
 
-./scripts/retry-swiftpm-libdispatch-crash.sh swift test \
+swift test \
   --configuration release \
   --filter ElevationProfileBenchmark

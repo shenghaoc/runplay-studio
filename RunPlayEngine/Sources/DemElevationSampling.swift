@@ -437,17 +437,9 @@ package enum DemElevationSampling {
         let heightsPerTile = UInt64(policy.tileSize) * UInt64(policy.tileSize)
         if UInt64(heightCount) != UInt64(tiles.count) * heightsPerTile { return false }
         let tilesPerAxis = UInt64(1) << UInt64(policy.zoom)
-        // Each key is read once into a local. Swift 6.3.3 crashes in an optimized
-        // build (CopyPropagation, "leaked owned value") on the form that
-        // subscripts the span three times per iteration.
-        guard tiles.count > 0 else { return true }
-        var previous = tiles[0]
-        if UInt64(previous.x) >= tilesPerAxis || UInt64(previous.y) >= tilesPerAxis { return false }
-        for index in 1..<tiles.count {
-            let key = tiles[index]
-            if UInt64(key.x) >= tilesPerAxis || UInt64(key.y) >= tilesPerAxis { return false }
-            if !demKeyLess(previous, key) { return false }
-            previous = key
+        for index in 0..<tiles.count {
+            if UInt64(tiles[index].x) >= tilesPerAxis || UInt64(tiles[index].y) >= tilesPerAxis { return false }
+            if index > 0 && !demKeyLess(tiles[index - 1], tiles[index]) { return false }
         }
         return true
     }
@@ -458,12 +450,7 @@ package enum DemElevationSampling {
     private static func findTile(
         _ key: DemTileKey, in tiles: Span<DemTileKey>, cachedPosition: inout Int, hasCached: inout Bool
     ) -> Int? {
-        // The span is never read inside the right-hand side of `&&` or `||`: that
-        // autoclosure form crashes Swift 6.3.3 in an optimized build
-        // (CopyPropagation, "leaked owned value").
-        if hasCached {
-            if tiles[cachedPosition] == key { return cachedPosition }
-        }
+        if hasCached && tiles[cachedPosition] == key { return cachedPosition }
         var low = 0
         var length = tiles.count
         while length > 0 {

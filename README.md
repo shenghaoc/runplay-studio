@@ -246,8 +246,9 @@ cancellation, UI, diagnostics, and persistence are outside the engine.
 
 The engine's numerical code is a literal translation of the C++23 kernels it
 replaced: the 6,371,000 m Earth radius, the Haversine formula, projection
-coefficients, operation order, and existing limitations are all unchanged. A
-golden digest test per kernel pins the outputs bit for bit on each CI platform
+coefficients, operation order, and existing limitations are all unchanged.
+Golden digest tests pin the outputs of the kernels that do not call the
+platform math library bit for bit on each CI platform
 ([ruling](docs/rulings.md#literal-translation-and-golden-digests)).
 
 **Core performs route-size validation, basic field sanitization, sorting,
@@ -456,12 +457,8 @@ swift build
 swift test
 
 # The app's tests (Studio)
-xcodebuild test -project RunPlayStudio.xcodeproj -scheme RunPlayStudio -destination 'platform=macOS,arch=arm64' -derivedDataPath .build/xcode SWIFT_SUPPRESS_WARNINGS=NO
+xcodebuild test -project RunPlayStudio.xcodeproj -scheme RunPlayStudio -destination 'platform=macOS,arch=arm64' -derivedDataPath .build/xcode
 ```
-
-Every `xcodebuild` call passes `SWIFT_SUPPRESS_WARNINGS=NO`, which
-Xcode 26.6 needed to build the local package
-([verification](docs/verification.md#validation)).
 
 The engine, its boundary and Core:
 

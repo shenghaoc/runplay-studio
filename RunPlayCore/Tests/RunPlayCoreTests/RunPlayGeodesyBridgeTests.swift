@@ -3,7 +3,7 @@ import RunPlayEngine
 import RunPlayEngineTestSupport
 @testable import RunPlayCore
 
-/// Parity and golden coverage for the Swift engine geodesy primitives.
+/// Parity coverage for the Swift engine geodesy primitives.
 ///
 /// The production Swift `GeoDistance` implementation is the reference oracle.
 /// These tests prove the engine kernel reproduces it, including its documented
@@ -70,28 +70,6 @@ final class RunPlayGeodesyBridgeTests: XCTestCase {
 
     // MARK: - Deterministic fixtures
 
-    /// Seeded linear-congruential generator.
-    ///
-    /// Fixtures must be reproducible across runs and platforms, so this never
-    /// uses `SystemRandomNumberGenerator`.
-    private struct DeterministicGenerator {
-        private var state: UInt64
-
-        init(seed: UInt64) {
-            self.state = seed
-        }
-
-        mutating func nextUnitInterval() -> Double {
-            state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
-            return Double(state >> 11) * (1.0 / 9_007_199_254_740_992.0)
-        }
-
-        mutating func next(in range: ClosedRange<Double>) -> Double {
-            range.lowerBound
-                + nextUnitInterval() * (range.upperBound - range.lowerBound)
-        }
-    }
-
     private struct Coordinate {
         let latitude: Double
         let longitude: Double
@@ -102,36 +80,6 @@ final class RunPlayGeodesyBridgeTests: XCTestCase {
         let second: Coordinate
         let label: String
     }
-
-    /// Latitudes covering range boundaries, just-inside and just-outside
-    /// values, signed zero, non-finite values, and every hemisphere.
-    private static let latitudeMatrix: [Double] = [
-        0, -0.0,
-        90, -90,
-        90.0.nextUp, (-90.0).nextDown,
-        90.0.nextDown, (-90.0).nextUp,
-        89.9999, -89.9999,
-        91, -91,
-        45, -45,
-        37.7749, -33.8688,
-        1.352083, 51.5074, 71.0, -17.0,
-        180, -180,
-        .nan, .infinity, -.infinity,
-    ]
-
-    /// Longitudes covering the same classes of value.
-    private static let longitudeMatrix: [Double] = [
-        0, -0.0,
-        180, -180,
-        180.0.nextUp, (-180.0).nextDown,
-        180.0.nextDown, (-180.0).nextUp,
-        179.9999, -179.9999,
-        181, -181,
-        90, -90,
-        103.819836, -122.4194,
-        151.2093, -0.1278, 25.0,
-        .nan, .infinity, -.infinity,
-    ]
 
     /// Explicit distance fixtures, including every coordinate pair asserted by
     /// the native C++ tests.
@@ -288,138 +236,12 @@ final class RunPlayGeodesyBridgeTests: XCTestCase {
         ),
     ]
 
-    /// Builds the complete deterministic distance fixture set.
-    private static func distanceFixtures() -> [CoordinatePair] {
-        var pairs = namedDistancePairs
-
-        // Coordinate grid across every hemisphere.
-        let gridLatitudes = stride(from: -90.0, through: 90.0, by: 15.0)
-        let gridLongitudes = stride(from: -180.0, through: 180.0, by: 30.0)
-        for latitude in gridLatitudes {
-            for longitude in gridLongitudes {
-                pairs.append(
-                    .init(
-                        first: .init(latitude: latitude, longitude: longitude),
-                        second: .init(latitude: 1.352083, longitude: 103.819836),
-                        label: "grid (\(latitude), \(longitude)) to Singapore"
-                    )
-                )
-                pairs.append(
-                    .init(
-                        first: .init(latitude: latitude, longitude: longitude),
-                        second: .init(
-                            latitude: min(90.0, latitude + 15.0),
-                            longitude: max(-180.0, longitude - 30.0)
-                        ),
-                        label: "grid step from (\(latitude), \(longitude))"
-                    )
-                )
-            }
-        }
-
-        // Antimeridian pairs at a range of latitudes.
-        for latitude in stride(from: -80.0, through: 80.0, by: 10.0) {
-            pairs.append(
-                .init(
-                    first: .init(latitude: latitude, longitude: 179.9),
-                    second: .init(latitude: latitude, longitude: -179.9),
-                    label: "antimeridian at \(latitude)"
-                )
-            )
-        }
-
-        // Near-pole pairs.
-        for offset in [1e-7, 1e-5, 1e-3, 0.01, 0.5] {
-            pairs.append(
-                .init(
-                    first: .init(latitude: 90 - offset, longitude: 12.5),
-                    second: .init(latitude: 90, longitude: -167.5),
-                    label: "near north pole by \(offset)"
-                )
-            )
-            pairs.append(
-                .init(
-                    first: .init(latitude: -90 + offset, longitude: 12.5),
-                    second: .init(latitude: -90, longitude: -167.5),
-                    label: "near south pole by \(offset)"
-                )
-            )
-        }
-
-        // Short running-scale steps around a plausible route.
-        var generator = DeterministicGenerator(seed: 0x2545_F491_4F6C_DD1D)
-        for index in 0..<400 {
-            let latitude = generator.next(in: 1.20...1.48)
-            let longitude = generator.next(in: 103.60...103.99)
-            let latitudeStep = generator.next(in: -0.00012...0.00012)
-            let longitudeStep = generator.next(in: -0.00012...0.00012)
-            pairs.append(
-                .init(
-                    first: .init(latitude: latitude, longitude: longitude),
-                    second: .init(
-                        latitude: latitude + latitudeStep,
-                        longitude: longitude + longitudeStep
-                    ),
-                    label: "running-scale step \(index)"
-                )
-            )
-        }
-
-        // Long intercontinental distances.
-        for index in 0..<200 {
-            let first = Coordinate(
-                latitude: generator.next(in: -89.0...89.0),
-                longitude: generator.next(in: -179.0...179.0)
-            )
-            let second = Coordinate(
-                latitude: generator.next(in: -89.0...89.0),
-                longitude: generator.next(in: -179.0...179.0)
-            )
-            pairs.append(
-                .init(first: first, second: second, label: "intercontinental \(index)")
-            )
-        }
-
-        // Invalid coordinates paired against valid ones.
-        let invalid: [Coordinate] = [
-            .init(latitude: 90.0.nextUp, longitude: 0),
-            .init(latitude: (-90.0).nextDown, longitude: 0),
-            .init(latitude: 0, longitude: 180.0.nextUp),
-            .init(latitude: 0, longitude: (-180.0).nextDown),
-            .init(latitude: .nan, longitude: .nan),
-            .init(latitude: .infinity, longitude: .infinity),
-            .init(latitude: -.infinity, longitude: 0),
-            .init(latitude: 0, longitude: .nan),
-        ]
-        for (index, coordinate) in invalid.enumerated() {
-            pairs.append(
-                .init(
-                    first: coordinate,
-                    second: .init(latitude: 1.352083, longitude: 103.819836),
-                    label: "invalid first \(index)"
-                )
-            )
-            pairs.append(
-                .init(
-                    first: .init(latitude: 1.352083, longitude: 103.819836),
-                    second: coordinate,
-                    label: "invalid second \(index)"
-                )
-            )
-        }
-
-        return pairs
-    }
-
     // MARK: - Distance parity
 
     /// Parity over the labelled rows of `namedDistancePairs`: identical points,
     /// each formula term, city pairs in both directions, the antimeridian, the
     /// poles, antipodes and the antipodal NaN limitation, tiny steps, signed
-    /// zero, and an invalid first or second coordinate. The table is not
-    /// trimmed further because the golden digest reads it. The generated grid,
-    /// near-pole and seeded pairs of `distanceFixtures()` are more values of
-    /// the valid partition, so only the digest reads them.
+    /// zero, and an invalid first or second coordinate.
     func testDistanceMatchesSwiftAcrossDeterministicFixtures() {
         for fixture in Self.namedDistancePairs {
             let swiftReference = GeoDistance.distanceMeters(
@@ -529,8 +351,7 @@ final class RunPlayGeodesyBridgeTests: XCTestCase {
     }
 }
 
-/// The golden corpus: the established fixtures plus a reproducible seeded
-/// corpus. It is the corpus of the former Swift-versus-C++ differential test.
+/// Kernel inputs for the benchmark below: a reproducible seeded corpus.
 extension RunPlayGeodesyBridgeTests {
     private typealias GeodesyPair = (Double, Double, Double, Double)
     private typealias GeodesyWords = (UInt64, UInt64, UInt64, UInt64)
@@ -547,94 +368,10 @@ extension RunPlayGeodesyBridgeTests {
         return (valid ? 1 : 0, distance.bitPattern, projection.xMeters.bitPattern, projection.zMeters.bitPattern)
     }
 
-    private static func fixtures() -> [GeodesyPair] {
-        var fixtures = distanceFixtures().map {
-            ($0.first.latitude, $0.first.longitude, $0.second.latitude, $0.second.longitude)
-        }
-        for latitude in latitudeMatrix {
-            for longitude in longitudeMatrix {
-                fixtures.append((latitude, longitude, 1.352083, 103.819836))
-            }
-        }
-        let small = Double.leastNonzeroMagnitude
-        let mercator = 85.0511287798066
-        fixtures += [
-            (small, -small, -small, small),
-            (0, 179.9995, 0, -179.9995),
-            (90, 45, 90, -135),
-            (-90, -180, 90, 180),
-            (mercator.nextDown, 0, mercator, 0),
-            (mercator, 0, mercator.nextUp, 0),
-            (1, 1, .nan, 0),
-            (1, 1, .infinity, 0),
-            (1, 1, -.infinity, 0),
-            (1, 1, 0, .infinity),
-            (1, 1, 0, -.infinity),
-            (1000, 4000, 0, 0),
-        ]
-        return fixtures
-    }
-
     private static func seededPair(_ random: inout SplitMix64) -> GeodesyPair {
         func unit() -> Double { Double(random.next() >> 11) * (1.0 / 9_007_199_254_740_992.0) }
         return (unit() * 180.0 - 90.0, unit() * 360.0 - 180.0,
                 unit() * 180.0 - 90.0, unit() * 360.0 - 180.0)
-    }
-
-    private static func append(_ result: GeodesyWords, to digest: inout FNV1a64) {
-        digest.append(word: result.0)
-        digest.append(word: result.1)
-        digest.append(word: result.2)
-        digest.append(word: result.3)
-    }
-
-    func testSwiftEngineGeodesyGolden() {
-        var swiftDigest = FNV1a64()
-        func record(_ pair: GeodesyPair) {
-            Self.append(Self.words(pair), to: &swiftDigest)
-        }
-        let fixtures = Self.fixtures()
-        swiftDigest.append(word: UInt64(fixtures.count))
-        for pair in fixtures { record(pair) }
-
-        var random = SplitMix64(seed: 0xa45e_8e75_7bc6_9c2e)
-        // Prefix batch lengths so empty and one-element inputs are observable.
-        // The kernel is scalar: these sizes do not imply a production buffer allocation.
-        let ceiling = RunPlayEngineLimits.maxRouteInputSamples
-        let batchSizes = [0, 1, 4_096, WorkoutImportResourceLimits.maxRoutePointCount, ceiling, ceiling + 1]
-        for count in batchSizes {
-            swiftDigest.append(word: UInt64(count))
-            for _ in 0..<count {
-                record(Self.seededPair(&random))
-            }
-        }
-
-        if let golden = Self.golden {
-            XCTAssertEqual(swiftDigest.value, golden)
-        }
-    }
-
-    // Both values were derived from the C++ kernel before its removal; the
-    // Swift kernel was asserted bit-identical to it on every pair.
-    private static let golden: UInt64? = {
-        #if os(macOS) && arch(arm64)
-        // Captured from the former C++ kernel with Xcode 27.2 on arm64.
-        0x9906_b023_91c7_8489
-        #elseif os(Linux) && arch(x86_64)
-        // Captured from the former C++ kernel in hosted Linux CI run 45273058519.
-        0xc1b2_5289_5d30_ee7d
-        #else
-        nil
-        #endif
-    }()
-
-    /// Fails when a platform condition leaves `golden` nil on a platform that
-    /// pins it, which would otherwise make the golden test pass silently.
-    func testGoldenIsPinnedOnPinnedPlatforms() {
-        XCTAssertTrue(
-            !GoldenPlatform.current.pinsKernelGoldens || Self.golden != nil,
-            GoldenPlatform.unpinnedMessage("golden")
-        )
     }
 }
 

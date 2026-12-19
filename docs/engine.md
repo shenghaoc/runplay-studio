@@ -225,7 +225,7 @@ Engine numerical code is a literal translation of the C++23 kernels it
 replaced, and stays one until a change of behaviour is explicitly decided.
 Preserve constants, operation order, and existing limitations. Keep each
 multiply and add in its own statement where the original did. The one decided
-difference is the `+0`/`-0` scale-bucket tie above. Each kernel's golden digest
+difference is the `+0`/`-0` scale-bucket tie above. Each golden digest
 test (`*GoldenTests.swift`, one FNV-1a-64 digest per CI platform) pins the
 outputs bit for bit. A change that moves a digest is a behaviour change and
 needs an explicit decision. Do not re-pin a digest to make a test pass. The
@@ -259,15 +259,15 @@ Release builds contain no counter, no lock, and no mutable diagnostic state.
 
 | Kernel | Engine tests (`RunPlayEngine/Tests`) | Golden digest (`RunPlayCoreTests`) | Adapter tests (`RunPlayCoreTests`) | Runner |
 |---|---|---|---|---|
-| Route quality | `RouteQualityTests` | `RouteQualityGoldenTests` | `RunPlayRouteQualityBridgeTests` | `run-route-quality-benchmark.sh` |
-| Personal heatmap coverage | `PersonalHeatmapCoverageTests` | `PersonalHeatmapCoverageGoldenTests` | `RunPlayPersonalHeatmapCoverageBridgeTests` | `run-personal-heatmap-benchmark.sh`, `run-personal-heatmap-profile.sh` |
+| Route quality | `RouteQualityTests` | none | `RunPlayRouteQualityBridgeTests` | `run-route-quality-benchmark.sh` |
+| Personal heatmap coverage | `PersonalHeatmapCoverageTests` | none | `RunPlayPersonalHeatmapCoverageBridgeTests` | `run-personal-heatmap-benchmark.sh`, `run-personal-heatmap-profile.sh` |
 | Constrained DTW | `RouteAlignmentDtwTests` | `RouteAlignmentDtwGoldenTests` | `RunPlayRouteAlignmentDtwBridgeTests` | `run-route-alignment-dtw-benchmark.sh` |
 | Segment detection | `SegmentDetectionTests` | `SegmentDetectionGoldenTests` | `RunPlaySegmentDetectorBridgeTests` | `run-segment-detector-benchmark.sh` |
-| Elevation profile | `ElevationProfileTests` | `ElevationProfileGoldenTests` | `RunPlayElevationProfileBridgeTests` | `run-elevation-profile-benchmark.sh` |
+| Elevation profile | `ElevationProfileTests` | none | `RunPlayElevationProfileBridgeTests` | `run-elevation-profile-benchmark.sh` |
 | Scale buckets | `RouteMetricScaleBucketTests` | `RouteMetricScaleBucketGoldenTests` | `RunPlayRouteMetricScaleBucketBridgeTests` | `run-route-metric-scale-bucket-benchmark.sh` |
-| Training load | `TrainingLoadTests` | `TrainingLoadGoldenTests` | `RunPlayTrainingLoadBridgeTests` | none |
+| Training load | `TrainingLoadTests` | none | `RunPlayTrainingLoadBridgeTests` | none |
 | DEM planning and sampling | `DemElevationSamplingTests` | none | `RunPlayDemElevationBridgeTests` | `run-route-quality-benchmark.sh` (DEM section) |
-| Geodesy and route input | `GeodesyTests`, `RouteInputSampleTests` | `GeodesyGoldenTests` (also pins the engine against `GeoDistance`) | none | `run-geodesy-benchmark.sh` |
+| Geodesy and route input | `GeodesyTests`, `RouteInputSampleTests` | none | `RunPlayGeodesyBridgeTests` (pins the engine against `GeoDistance`) | `run-geodesy-benchmark.sh` |
 
 - **Engine tests** exercise each kernel directly, in the `RunPlayEngine` test
   target.
@@ -279,9 +279,11 @@ Release builds contain no counter, no lock, and no mutable diagnostic state.
   bit-for-bit C++ parity proof
   ([ruling](rulings.md#literal-translation-and-golden-digests)). A golden test is
   disabled on a platform with no pinned constant. Kernels that call the
-  platform C math library (geodesy, DTW) have a different digest per
-  platform.
-- **No Swift oracles.** The golden digests are the only output reference. The
+  platform C math library have no golden digest
+  ([ruling](rulings.md#literal-translation-and-golden-digests)). The DTW digest
+  differs per platform.
+- **No Swift oracles.** Where a kernel has a golden digest, it is the only
+  output reference. The
   adapter tests assert behaviour directly (empty and degenerate input,
   contract errors, cancellation, determinism, fixed expected values).
 - **The boundary validator** (`python3 scripts/validate-swift-engine-boundaries.py`)
@@ -290,8 +292,8 @@ Release builds contain no counter, no lock, and no mutable diagnostic state.
   - The engine imports anything other than the Swift standard library and the
     platform C module.
   - A file other than Core sources (with `internal import`), the engine's
-    tests, or a `*GoldenTests.swift` file in `RunPlayCoreTests` imports the
-    engine.
+    tests, a `*GoldenTests.swift` file in `RunPlayCoreTests` or
+    `RunPlayGeodesyBridgeTests.swift` imports the engine.
   - A target other than Core and the engine tests depends on the engine.
   - A product exposes the engine.
   - Any target enables C++ interoperability.

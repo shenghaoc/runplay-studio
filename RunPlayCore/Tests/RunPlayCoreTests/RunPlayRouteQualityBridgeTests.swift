@@ -1,8 +1,7 @@
 import XCTest
 @testable import RunPlayCore
 
-/// Behaviour coverage for the combined route-quality geometry bridge. The
-/// golden digest in `RouteQualityGoldenTests` pins the full output.
+/// Behaviour coverage for the combined route-quality geometry bridge.
 final class RunPlayRouteQualityBridgeTests: XCTestCase {
 
     func testEmptyRoute() throws {

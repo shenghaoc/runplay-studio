@@ -19,8 +19,6 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=lib/xcodebuild-settings.sh
-source "$SCRIPT_DIR/lib/xcodebuild-settings.sh"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 # Keep these in step with RunPlayStudio/Configuration/Shared.xcconfig
@@ -121,7 +119,6 @@ xcodebuild build \
   -destination "platform=macOS,arch=$ARCH" \
   -derivedDataPath "$DERIVED_DATA" \
   -onlyUsePackageVersionsFromResolvedFile \
-  "$RUNPLAY_XCODEBUILD_PACKAGE_WARNINGS" \
   || fail "The build failed: read the xcodebuild errors above."
 
 built="$DERIVED_DATA/Build/Products/Release/$APP_NAME"

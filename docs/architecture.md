@@ -147,8 +147,9 @@ constants, same operation order, same limitations
 
 - engine unit tests (`RunPlayEngineTests`), on macOS and Linux, and under
   AddressSanitizer on Linux CI;
-- one golden digest test per kernel in `RunPlayCoreTests`
-  (`*GoldenTests.swift`): one FNV-1a-64 digest per CI platform, derived from
+- a golden digest test in `RunPlayCoreTests` (`*GoldenTests.swift`) for each
+  kernel that does not call the platform math library (DTW, segment detection,
+  scale buckets): one FNV-1a-64 digest per CI platform, derived from
   the C++ kernel before its removal, pins the outputs bit for bit;
 - adapter behaviour tests in `RunPlayCoreTests` (`RunPlay*BridgeTests`);
 - `EngineCallCardinalityTests`, which enforces one engine call per production
@@ -214,7 +215,8 @@ always two rounded operations. As a literal-translation rule, each multiply and
 each add of an accumulation still stays in its own statement where the original
 kernel had it so ([ruling](rulings.md#literal-translation-and-golden-digests)).
 Results can differ between macOS and Linux only through the platform math
-library. For this reason, each golden digest is recorded per CI platform.
+library. For this reason, kernels that call it have no golden digest, and the
+remaining digests are recorded per CI platform.
 
 #### Production combined route-quality geometry
 

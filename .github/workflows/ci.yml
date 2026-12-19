@@ -78,9 +78,7 @@ jobs:
       - name: Script syntax
         run: |
           bash -n scripts/build-app.sh
-          bash -n scripts/lib/xcodebuild-settings.sh
           bash -n scripts/linux-container-verify.sh
-          bash -n scripts/retry-swiftpm-libdispatch-crash.sh
           bash -n scripts/generate-demo-assets.sh
           bash -n scripts/ci-select-lanes.sh
           bash -n scripts/check-localization.sh
@@ -236,14 +234,6 @@ jobs:
       - name: Print Swift version
         if: needs.changes.outputs.linux == 'true'
         run: swift --version
-      # SwiftPM itself can segfault in libdispatch while it plans a build
-      # (#199), so every SwiftPM build below — the Core gate's `swift test`
-      # too, inside linux-container-verify.sh — runs through
-      # retry-swiftpm-libdispatch-crash.sh. It reruns a command once for
-      # exactly that crash, and only while SwiftPM has reported no error and
-      # not finished the build, so a reported build error or any test result
-      # is final.
-      #
       # The pure Swift engine's own suite. The Core gate below filters to
       # RunPlayCoreTests, so the engine tests need this step on Linux; on
       # macOS the full suite runs them. Warnings are errors through the
@@ -251,8 +241,8 @@ jobs:
       - name: Build and test the Swift engine
         if: (matrix.suite == 'tests') && needs.changes.outputs.linux == 'true'
         run: |
-          ./scripts/retry-swiftpm-libdispatch-crash.sh swift build --target RunPlayEngine
-          ./scripts/retry-swiftpm-libdispatch-crash.sh swift test --filter RunPlayEngineTests
+          swift build --target RunPlayEngine
+          swift test --filter RunPlayEngineTests
       # The engine holds every unsafe buffer access in the package, so its
       # suite also runs under AddressSanitizer. The sanitized build has its
       # own scratch path: it shares nothing with the tests leg. LeakSanitizer
@@ -262,7 +252,6 @@ jobs:
         if: (matrix.suite == 'sanitizers') && needs.changes.outputs.linux == 'true'
         run: >-
           LSAN_OPTIONS="suppressions=$PWD/scripts/lsan-xctest-discovery.supp"
-          ./scripts/retry-swiftpm-libdispatch-crash.sh
           swift test --sanitize=address --filter RunPlayEngineTests
       # The Core gate is the script, not a bare `swift test`: a bare run exits
       # 0 however many tests skipped, so only the script's skip-reason

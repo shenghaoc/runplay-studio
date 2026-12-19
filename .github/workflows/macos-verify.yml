@@ -63,14 +63,6 @@ jobs:
     name: Verify (macOS)
     runs-on: xcode-27
     timeout-minutes: 60
-    env:
-      # The one build setting every xcodebuild call below passes (the scripts
-      # take it from scripts/lib/xcodebuild-settings.sh). Xcode 26.6 built the
-      # local package's targets with -suppress-warnings, which clashes with the
-      # -warnings-as-errors of Package.swift's .treatAllWarnings(as: .error);
-      # Xcode 27.2 does not suppress them, so the setting changes nothing
-      # there. It lowers no warning level.
-      XCODEBUILD_PACKAGE_WARNINGS: SWIFT_SUPPRESS_WARNINGS=NO
     steps:
       # A local action resolves from the workspace, so checkout must precede
       # the setup composite.
@@ -164,8 +156,7 @@ jobs:
             -configuration Debug \
             -destination 'platform=macOS,arch=arm64' \
             -derivedDataPath .build/xcode \
-            -disableAutomaticPackageResolution \
-            "${XCODEBUILD_PACKAGE_WARNINGS}"
+            -disableAutomaticPackageResolution
 
       # The scheme's Test action runs RunPlayStudioTests only, hosted by the
       # app, with a throwaway library root. TEST_RUNNER_-prefixed variables
@@ -236,7 +227,6 @@ jobs:
             -destination 'platform=macOS,arch=arm64' \
             -derivedDataPath .build/xcode-release \
             -disableAutomaticPackageResolution \
-            "${XCODEBUILD_PACKAGE_WARNINGS}" \
             ENABLE_TESTABILITY=YES
 
       # Every String Catalog must list exactly the strings its module's

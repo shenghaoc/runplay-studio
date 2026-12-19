@@ -32,8 +32,8 @@ cd "$(dirname "$0")/.."
 # not inferred: five test methods, three skipped, reports `Executed 5 tests,
 # with 3 tests skipped`), so N - S is the number that genuinely ran.
 #
-# FLOOR provenance: 1378, against 1450 actually run on the head that set
-# it (Executed 1470, skipped 20, non-root, swift:6.3.3) -- about 5%
+# FLOOR provenance: 1387, against 1460 actually run on the head that set
+# it (Executed 1480, skipped 20, non-root, swift:6.4.2) -- about 5%
 # below the real count. The floor exists to catch tests that vanish WITHOUT printing a skip
 # (a class compiled out under `#if os(macOS)` or a `canImport` guard false on
 # corelibs, or dropped from the target), which the allowlist below cannot
@@ -41,9 +41,9 @@ cd "$(dirname "$0")/.."
 # legitimately deletes a few tests, not tolerance for drift. A PR that
 # removes more than that lowers it deliberately and says why; never lower it
 # to make a disappearance you have not explained pass. Raise it in the PR
-# that adds Core tests once the headroom passes ~10% (RAN > ~1531 today),
+# that adds Core tests once the headroom passes ~10% (RAN > ~1541 today),
 # back to ~5% below the new count.
-FLOOR="${RUNPLAY_LINUX_MIN_EXECUTED:-1378}"
+FLOOR="${RUNPLAY_LINUX_MIN_EXECUTED:-1387}"
 
 # SKIP REASONS ARE ALLOWLISTED, NOT COUNTED. A ceiling on the skip count
 # (`64`) was the first design and was rejected: it does not catch
@@ -307,14 +307,8 @@ echo "    runtime:  ${RUNTIME}${RUNTIME_BIN:+ (via ${RUNTIME_BIN})} as uid $(id 
 echo "    filter:   $*"
 echo "    log:      ${LOG}"
 
-# SwiftPM itself can segfault in libdispatch while it plans the build (#199);
-# the wrapper reruns `swift test` once for exactly that crash. It never reruns
-# after SwiftPM printed `Build complete!`, so a retried attempt left no test
-# output in the log, and gate_log below still judges a single run. Forwarded
-# -q/--quiet or --skip-build hide that line, and turn the retry off.
 set +e
-./scripts/retry-swiftpm-libdispatch-crash.sh \
-  "${VIRTUALIZE[@]}" swift test "$@" --scratch-path "${SCRATCH_PATH}" 2>&1 | tee "${LOG}"
+"${VIRTUALIZE[@]}" swift test "$@" --scratch-path "${SCRATCH_PATH}" 2>&1 | tee "${LOG}"
 STATUS="${PIPESTATUS[0]}"
 set -e
 

@@ -141,13 +141,8 @@ struct RouteQualityTests {
         samples[2] = sample(2, lat(200), 2, supplied: -5)
         #expect(try process(samples, .allSupplied).distanceSource == .coordinates)
         samples = (0..<3).map { sample($0, lat(50 * Double($0)), Double($0), supplied: 5 * Double($0)) }
-        // Explicit closure types and one step per line: Swift 6.3.3 cannot
-        // type-check the single-expression form in reasonable time.
-        samples += (0..<3).map { (index: Int) -> EngineRouteInputSample in
-            let offset = Double(index)
-            let latitude: Double = 1 + lat(50 * offset)
-            let supplied: Double = index == 1 ? .nan : 5 * offset
-            return sample(10 + index, latitude, 10 + offset, supplied: supplied, segment: 1)
+        samples += (0..<3).map {
+            sample(10 + $0, 1 + lat(50 * Double($0)), 10 + Double($0), supplied: $0 == 1 ? .nan : 5 * Double($0), segment: 1)
         }
         let mixed = try process(samples, .suppliedPerSegment)
         #expect(mixed.distanceSource == .mixed)
