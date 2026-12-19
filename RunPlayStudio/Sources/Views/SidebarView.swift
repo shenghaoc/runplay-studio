@@ -256,21 +256,11 @@ struct SidebarView: View {
         .toolbar {
             importToolbarItems
         }
-        .alert("Delete Run", isPresented: Binding(
-            get: { workoutToDelete != nil },
-            set: { if !$0 { workoutToDelete = nil } }
-        )) {
-            Button("Cancel", role: .cancel) { workoutToDelete = nil }
-            Button("Delete", role: .destructive) {
-                if let workout = workoutToDelete {
-                    onDelete?(workout)
-                }
-                workoutToDelete = nil
-            }
-        } message: {
-            if let workout = workoutToDelete {
-                Text("Delete RunPlay Studio’s stored copy of \"\(workout.displayName)\"? The original imported file will not be changed.")
-            }
+        .alert("Delete Run", item: $workoutToDelete) { workout in
+            Button("Cancel", role: .cancel) {}
+            Button("Delete", role: .destructive) { onDelete?(workout) }
+        } message: { workout in
+            Text("Delete RunPlay Studio’s stored copy of \"\(workout.displayName)\"? The original imported file will not be changed.")
         }
     }
 }
