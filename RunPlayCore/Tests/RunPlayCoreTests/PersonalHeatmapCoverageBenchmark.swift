@@ -85,7 +85,7 @@ final class PersonalHeatmapCoverageBenchmark: XCTestCase {
                         workoutIndex: i,
                         cellSizeMeters: effectiveCellSize,
                         maximumIntervalMeters: config.maximumIntervalMeters,
-                        maximumCellsPerInterval: PersonalHeatmapGridTraversal.defaultMaximumCellsPerInterval,
+                        maximumCellsPerInterval: PersonalHeatmapBuilder.maximumCellsPerInterval,
                         isCancelled: { false }
                     )
                 }
@@ -170,7 +170,7 @@ final class PersonalHeatmapCoverageBenchmark: XCTestCase {
                     workoutIndex: 0,
                     cellSizeMeters: 50.0,
                     maximumIntervalMeters: 500.0,
-                    maximumCellsPerInterval: PersonalHeatmapGridTraversal.defaultMaximumCellsPerInterval,
+                    maximumCellsPerInterval: PersonalHeatmapBuilder.maximumCellsPerInterval,
                     isCancelled: { false }
                 )
             }

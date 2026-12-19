@@ -23,7 +23,7 @@ final class PersonalHeatmapEngineBenchmark: XCTestCase {
 
     private func runFixture(_ label: String, routes: [[RoutePoint]], cell: Double, warmups: Int, iterations: Int) throws {
         let interval = 500.0
-        let maxCells = PersonalHeatmapGridTraversal.defaultMaximumCellsPerInterval
+        let maxCells = PersonalHeatmapBuilder.maximumCellsPerInterval
         func swiftPass() throws -> [PersonalHeatmapCellID: Int] {
             var counts: [PersonalHeatmapCellID: Int] = [:]
             let batch = try RunPlayPersonalHeatmapCoverageBridge.prepare(workoutRoutes: routes, isCancelled: { false })
