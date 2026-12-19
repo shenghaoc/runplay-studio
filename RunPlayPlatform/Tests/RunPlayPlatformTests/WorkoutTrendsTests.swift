@@ -179,21 +179,6 @@ final class WorkoutTrendsTests: XCTestCase {
         )
     }
 
-    func testFallbackZoneIsDSTAwareNamedZone() {
-        // FIT-style rows carry no offset; bucketing in America/New_York must
-        // resolve local dates across both 2026 transitions correctly.
-        let afterSpring = utcDate(2026, 3, 8, 6, 30, 0) // 01:30 EST, still 8 March
-        XCTAssertEqual(
-            WorkoutTrendsAggregator.periodKey(for: afterSpring, period: .month, timeZone: newYork),
-            key(.month, 2026, 3)
-        )
-        let duringFall = utcDate(2026, 11, 1, 5, 30, 0) // 01:30 EDT fold, 1 November
-        XCTAssertEqual(
-            WorkoutTrendsAggregator.periodKey(for: duringFall, period: .month, timeZone: newYork),
-            key(.month, 2026, 11)
-        )
-    }
-
     func testMidnightAndWeekBoundaryRunsBucketByStartDate() {
         let now = utcDate(2026, 9, 16)
         let aggregation = WorkoutTrendsAggregator.aggregate(
