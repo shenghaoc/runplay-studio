@@ -191,10 +191,28 @@ libm-dependent goldens were removed: `DemElevation` in
 [#284](https://github.com/shenghaoc/runplay-studio/pull/284)–[#309](https://github.com/shenghaoc/runplay-studio/pull/309),
 C++ removed in [#314](https://github.com/shenghaoc/runplay-studio/pull/314).
 
+## Third-party dependencies
+
+**Rule.** Use Apple's frameworks first. When no Apple framework does the job
+and a reputable, widely used library already does it, propose that library to
+the owner and ask. Do not hand-roll the job instead, and never copy a
+library's code into the repository. A dependency is added only after the owner
+approves it and its license is reviewed. Each one is exact-pinned, acquired by
+the resolver, and listed in `THIRD_PARTY_NOTICES.md`.
+
+**Scope.** `Package.swift`, `Package.resolved`, `THIRD_PARTY_NOTICES.md`, every
+target.
+
+**Reason.** The owner's rule (2026-12-19): code with a natural Apple API, or
+that a widely used library already provides, should not be hand-rolled, and
+copied code loses its provenance (see the ZIPFoundation ruling below).
+
+**Evidence.** [constitution: project invariants](constitution.md#project-invariants),
+[THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
+
 ## ZIPFoundation exact pin
 
-**Rule.** ZIPFoundation 0.9.20 is the package's only remote dependency. It is
-exact-pinned (`.package(url: "https://github.com/weichsel/ZIPFoundation", exact: "0.9.20")`).
+**Rule.** ZIPFoundation 0.9.20 is exact-pinned (`.package(url: "https://github.com/weichsel/ZIPFoundation", exact: "0.9.20")`).
 The resolver acquires it, and the repository keeps no copied (vendored) source.
 Bumps are manual, reviewable edits to the pin in `Package.swift`. A version
 bump MUST re-check both ZIP64 cases in `AppleHealthArchiveServiceTests`. One is
@@ -207,8 +225,7 @@ The root `Package.resolved` and the Xcode project's `Package.resolved` must pin
 the same revision. A ZIPFoundation bump updates both in the same PR. The
 dependency entries are deliberately NOT platform-gated. Only the target-level
 product dependency sits inside `#if os(macOS)`. ZIP access is confined to
-`RunPlayPlatform`. `RunPlayCore` never imports ZIPFoundation. Do not add a
-third-party dependency without explicit owner approval and license review.
+`RunPlayPlatform`. `RunPlayCore` never imports ZIPFoundation.
 
 **Scope.** `Package.swift`, `Package.resolved`,
 `RunPlayStudio.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`,
