@@ -55,8 +55,15 @@ struct RouteQualityTests {
 
         let one = sample(0, 0, 0)
         #expect(try process([one]).samples.count == 1)
-        let oversized = Array(repeating: one, count: EngineRouteLimits.maxRouteInputSamples + 1)
-        #expect(throws: RouteQualityError.resourceLimit) { try process(oversized) }
+        // Boundary of the sample ceiling: the largest accepted route fills its whole output
+        // buffer, and one sample more is rejected before the buffer is made.
+        let ceiling = EngineRouteLimits.maxRouteInputSamples
+        var largest = (0..<ceiling).map { sample($0, 0, Double($0)) }
+        let atCeiling = try process(largest)
+        #expect(atCeiling.samples.count == ceiling, "at the ceiling: every element is written")
+        #expect(atCeiling.samples[ceiling - 1].sourceIndex == UInt64(ceiling - 1), "at the ceiling: the last element")
+        largest.append(sample(ceiling, 0, Double(ceiling)))
+        #expect(throws: RouteQualityError.resourceLimit, "one past the ceiling") { try process(largest) }
 
         var bad = policy
         bad.minimumSpikeDistortion = 0.5
@@ -85,6 +92,17 @@ struct RouteQualityTests {
         #expect(teleport.inferredGapCount == 0)
         #expect(!teleport.samples[2].retained && teleport.samples[2].rejected)
         for index in [0, 1, 3, 4] { #expect(teleport.samples[index].retained) }
+
+        // Boundary: a coordinate step that is not finite adds zero. The two points are exact
+        // antipodes whose haversine term rounds above one, so the distance between them is NaN
+        // (the preserved limitation that `GeodesyTests` pins). Both points stay in one segment.
+        let antipodes = try process([sample(0, 12, 0, longitude: 34), sample(1, -12, 1, longitude: -146)])
+        #expect(antipodes.retainedCount == 2)
+        #expect(antipodes.inferredGapCount == 0)
+        #expect(antipodes.segmentCount == 1)
+        #expect(antipodes.distanceSource == .coordinates)
+        #expect(antipodes.samples[1].normalizedDistance.bitPattern == 0)
+        #expect(antipodes.totalDistance.bitPattern == 0)
     }
 
     @Test func test_adjacent_candidates_and_endpoints() throws {
@@ -97,10 +115,7 @@ struct RouteQualityTests {
         #expect(three.retainedCount == 7)
         #expect(three.discardedCount == 0)
         for index in 2...4 { #expect(three.samples[index].retained && !three.samples[index].rejected) }
-
-        let isolated = try process(oscillating([0, 0, 5_000, 0, 0, 0]))
-        #expect(isolated.discardedCount == 1)
-        #expect(!isolated.samples[2].retained && isolated.samples[2].rejected)
+        // `test_ordinary_route_and_teleport` holds the isolated candidate, which is discarded.
     }
 
     @Test func test_gap_inference_and_segments() throws {
@@ -160,19 +175,6 @@ struct RouteQualityTests {
         #expect(throws: RouteQualityError.invalidInputContract) { try process(samples) }
     }
 
-    @Test func test_large_route() throws {
-        let count = 100_000
-        let samples = (0..<count).map {
-            sample($0, lat(Double($0)), Double($0), segment: Int64($0 / 25_000), longitude: lat(Double($0)) * 0.01)
-        }
-        let result = try process(samples)
-        #expect(result.samples.count == count)
-        #expect(result.retainedCount == count)
-        #expect(result.segmentCount == 4)
-        #expect(result.samples[0].normalizedDistance.bitPattern == 0)
-        #expect(result.samples[count - 1].normalizedDistance >= 0)
-    }
-
     @Test func test_many_segments() throws {
         let count = 100_000
         let length = 100
@@ -214,28 +216,27 @@ struct RouteQualityTests {
                 accuracy: 5, dem: $0.offset % 3 == 2 ? nil : dem[$0.offset % dem.count]
             )
         }
-        for strategy in [EngineRouteDistancePolicy.coordinates, .allSupplied, .suppliedPerSegment, .suppliedForSelection] {
-            let selection: [UInt8]? = strategy == .suppliedForSelection ? Array(repeating: 1, count: rows.count) : nil
-            let expected = try process(baseline, strategy, selection: selection)
-            let actual = try process(changed, strategy, selection: selection)
-            #expect(expected.discardedCount == 1)
-            #expect(expected.inferredGapCount == 1)
-            #expect(actual.samples.count == expected.samples.count)
-            #expect(actual.retainedCount == expected.retainedCount)
-            #expect(actual.discardedCount == expected.discardedCount)
-            #expect(actual.inferredGapCount == expected.inferredGapCount)
-            #expect(actual.segmentCount == expected.segmentCount)
-            #expect(actual.distanceSource == expected.distanceSource)
-            #expect(actual.totalDistance.bitPattern == expected.totalDistance.bitPattern)
-            for (lhs, rhs) in zip(actual.samples, expected.samples) {
-                #expect(lhs.sourceIndex == rhs.sourceIndex)
-                #expect(lhs.normalizedSegmentIndex == rhs.normalizedSegmentIndex)
-                #expect(lhs.normalizedDistance.bitPattern == rhs.normalizedDistance.bitPattern)
-                #expect(lhs.distanceSource == rhs.distanceSource)
-                #expect(lhs.retained == rhs.retained)
-                #expect(lhs.rejected == rhs.rejected)
-                #expect(lhs.inferredBoundary == rhs.inferredBoundary)
-            }
+        // The kernel has no reference to `demAltitudeMeters`, so the distance policy cannot change
+        // this result: one policy is enough. `test_supplied_distance_policies` holds each policy.
+        let expected = try process(baseline)
+        let actual = try process(changed)
+        #expect(expected.discardedCount == 1)
+        #expect(expected.inferredGapCount == 1)
+        #expect(actual.samples.count == expected.samples.count)
+        #expect(actual.retainedCount == expected.retainedCount)
+        #expect(actual.discardedCount == expected.discardedCount)
+        #expect(actual.inferredGapCount == expected.inferredGapCount)
+        #expect(actual.segmentCount == expected.segmentCount)
+        #expect(actual.distanceSource == expected.distanceSource)
+        #expect(actual.totalDistance.bitPattern == expected.totalDistance.bitPattern)
+        for (lhs, rhs) in zip(actual.samples, expected.samples) {
+            #expect(lhs.sourceIndex == rhs.sourceIndex)
+            #expect(lhs.normalizedSegmentIndex == rhs.normalizedSegmentIndex)
+            #expect(lhs.normalizedDistance.bitPattern == rhs.normalizedDistance.bitPattern)
+            #expect(lhs.distanceSource == rhs.distanceSource)
+            #expect(lhs.retained == rhs.retained)
+            #expect(lhs.rejected == rhs.rejected)
+            #expect(lhs.inferredBoundary == rhs.inferredBoundary)
         }
     }
 }

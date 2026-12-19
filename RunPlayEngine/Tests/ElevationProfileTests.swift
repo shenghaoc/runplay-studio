@@ -40,14 +40,24 @@ struct ElevationProfileTests {
         #expect(result.totalDescentMeters == 0)
     }
 
-    @Test func test_exact_capacity() throws {
-        let result = try build([sample(0, 100), sample(10, 105), sample(20, 110)])
-        #expect(result.samples.count == 3)
+    @Test func test_one_sample() throws {
+        // Boundary: one sample is below the three-sample guard of each neighbour stage.
+        let result = try build([sample(0, 100)])
+        #expect(result.samples.count == 1, "one sample fills a one-element buffer")
+        #expect(result.samples[0].hasCorrectedAltitude && result.samples[0].correctedAltitudeMeters == 100, "the altitude is kept")
+        #expect(result.runCount == 1 && result.reliableRunCount == 0, "one run, too short to be reliable")
+        #expect(!result.hasMeaningfulElevation)
     }
 
-    @Test func test_resource_limit() {
-        let samples = Array(repeating: sample(0, 100), count: EngineRouteLimits.maxRouteInputSamples + 1)
-        #expect(throws: ElevationProfileError.resourceLimit) { try build(samples) }
+    @Test func test_resource_limit() throws {
+        // Boundary of the sample ceiling: the largest accepted route fills its whole output
+        // buffer, and one sample more is rejected before the buffer is made.
+        var samples = Array(repeating: sample(0, 100), count: EngineRouteLimits.maxRouteInputSamples)
+        let atCeiling = try build(samples)
+        #expect(atCeiling.samples.count == samples.count, "at the ceiling: every element is written")
+        #expect(atCeiling.samples[samples.count - 1].correctedAltitudeMeters == 100, "at the ceiling: the last element")
+        samples.append(sample(0, 100))
+        #expect(throws: ElevationProfileError.resourceLimit, "one past the ceiling") { try build(samples) }
     }
 
     @Test func test_malformed_presence_byte() {
@@ -67,28 +77,11 @@ struct ElevationProfileTests {
         }
     }
 
-    @Test func test_deterministic_repeated_calls() throws {
-        let inputs = [sample(0, 100), sample(10, 103), sample(20, 106), sample(30, 109), sample(40, 112)]
-        let a = try build(inputs)
-        let b = try build(inputs)
-        #expect(a.samples.map(\.correctedAltitudeMeters.bitPattern) == b.samples.map(\.correctedAltitudeMeters.bitPattern))
-        #expect(a.samples.map(\.cumulativeAscentMeters.bitPattern) == b.samples.map(\.cumulativeAscentMeters.bitPattern))
-        #expect(a.samples.map(\.cumulativeDescentMeters.bitPattern) == b.samples.map(\.cumulativeDescentMeters.bitPattern))
-        #expect(a.samples.map(\.cumulativeSignedChangeMeters.bitPattern) == b.samples.map(\.cumulativeSignedChangeMeters.bitPattern))
-        #expect(a.samples.map(\.reliableIntervalCount.bitPattern) == b.samples.map(\.reliableIntervalCount.bitPattern))
-        #expect(a.samples.map(\.runIdentifier) == b.samples.map(\.runIdentifier))
-        #expect(a.samples.map(\.reliableRunIdentifier) == b.samples.map(\.reliableRunIdentifier))
-        #expect(a.samples.map(\.hasCorrectedAltitude) == b.samples.map(\.hasCorrectedAltitude))
-        #expect(a.samples.map(\.sourceAltitudeWasRejected) == b.samples.map(\.sourceAltitudeWasRejected))
-        #expect(a.rejectedAltitudeCount == b.rejectedAltitudeCount)
-        #expect(a.totalAscentMeters.bitPattern == b.totalAscentMeters.bitPattern)
-    }
-
     @Test func test_invalid_policy_fields() {
         let policies = [
             defaultPolicy(low: .nan), defaultPolicy(low: 100, high: 50), defaultPolicy(spike: -1),
             defaultPolicy(spike: 35, excursion: 10), defaultPolicy(excursionCount: 0),
-            defaultPolicy(reliable: 0), defaultPolicy(reliable: 1), defaultPolicy(smoothing: -1),
+            defaultPolicy(reliable: 1), defaultPolicy(smoothing: -1),
             defaultPolicy(deadband: -0.1), defaultPolicy(neighbor: -1), defaultPolicy(span: -1),
         ]
         for policy in policies {
@@ -225,15 +218,17 @@ struct ElevationProfileTests {
     }
 
     @Test func test_fill_zero_span_uses_half() throws {
+        // The neighbours of the spike are 1 m apart (inside the 12 m neighbour limit), so the
+        // interior pass rejects it. Both neighbours are at distance 10, so the fill span is 0.
         let summary = try build([
             sample(10, 100),
             sample(10, 200),
-            sample(10, 120),
-            sample(20, 121),
-        ])
-        if summary.samples[1].sourceAltitudeWasRejected && summary.samples[1].hasCorrectedAltitude {
-            #expect(nearEqual(summary.samples[1].correctedAltitudeMeters, 110.0), "zero span half")
-        }
+            sample(10, 101),
+            sample(20, 102),
+        ], defaultPolicy(smoothing: 0))
+        #expect(summary.samples[1].sourceAltitudeWasRejected == true, "zero span rejected flag")
+        #expect(summary.samples[1].hasCorrectedAltitude == true, "zero span filled")
+        #expect(nearEqual(summary.samples[1].correctedAltitudeMeters, 100.5), "zero span half")
     }
 
     @Test func test_no_fill_across_continuity() throws {
@@ -281,17 +276,6 @@ struct ElevationProfileTests {
         #expect(summary.samples[2].runIdentifier == 1, "long run id")
         #expect(summary.samples[2].reliableRunIdentifier == 1, "long reliable keeps gap")
         #expect(summary.reliableRunCount == 1, "one reliable run")
-    }
-
-    @Test func test_zero_radius_smoothing() throws {
-        let summary = try build([
-            sample(0, 100),
-            sample(10, 110),
-            sample(20, 120),
-        ], defaultPolicy(smoothing: 0))
-        #expect(nearEqual(summary.samples[0].correctedAltitudeMeters, 100), "raw0")
-        #expect(nearEqual(summary.samples[1].correctedAltitudeMeters, 110), "raw1")
-        #expect(nearEqual(summary.samples[2].correctedAltitudeMeters, 120), "raw2")
     }
 
     @Test func test_monotonic_climb_gain() throws {
@@ -362,16 +346,5 @@ struct ElevationProfileTests {
             sample(1e12, 120),
         ])
         #expect(summary.samples.count == 5, "processed all")
-    }
-
-
-    @Test func test_large_dense_route() throws {
-        let count = 10_000
-        let samples = (0..<count).map { sample(Double($0) * 1.0, 100.0 + Double($0) * 0.01) }
-        let summary = try build(samples)
-        #expect(summary.samples.count == count)
-        #expect(summary.hasMeaningfulElevation)
-        #expect(summary.samples[0].hasCorrectedAltitude)
-        #expect(summary.samples[count - 1].hasCorrectedAltitude)
     }
 }

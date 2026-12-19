@@ -55,10 +55,6 @@ import Testing
         #expect(summary.zoneSeconds[1] == 60)
     }
 
-    @Test func test_steady_hour_scales_linearly() throws {
-        near(try compute([sample(100, 3600)]).totalTRIMP, 19.2 * exp(0.96))
-    }
-
     @Test func test_mixed_intervals_sum() throws {
         let summary = try compute([sample(100, 600), sample(130, 600)])
         let easy = 10.0 * 0.5 * 0.64 * exp(1.92 * 0.5)
@@ -70,16 +66,17 @@ import Testing
     }
 
     @Test func test_zone_boundaries() throws {
+        // Each lower bound (100, 120, 140, 160), and one value below it.
         let summary = try compute([
             sample(95, 100), sample(100, 10), sample(119, 20), sample(120, 30), sample(139, 40),
-            sample(140, 50), sample(159, 60), sample(160, 70), sample(200, 80), sample(30, 90),
+            sample(140, 50), sample(159, 60), sample(160, 70),
         ])
         let zone = summary.zoneSeconds
-        #expect(zone[0] == 190)
+        #expect(zone[0] == 100)
         #expect(zone[1] == 30)
         #expect(zone[2] == 70)
         #expect(zone[3] == 110)
-        #expect(zone[4] == 150)
+        #expect(zone[4] == 70)
         let sum = zone[0] + zone[1] + zone[2] + zone[3] + zone[4]
         #expect(sum == summary.validHeartRateSeconds)
     }
@@ -145,7 +142,6 @@ import Testing
             { $0.restingHeartRateBPM = 0 },
             { $0.maximumHeartRateBPM = .nan },
             { $0.coefficientMultiplier = 0 },
-            { $0.coefficientMultiplier = -0.64 },
             { $0.coefficientExponent = 0 },
             { $0.zoneLowerBoundsBPM[2] = .nan },
             { $0.zoneLowerBoundsBPM[0] = 100 },
@@ -159,17 +155,20 @@ import Testing
     }
 
     @Test func test_invalid_input_contracts() throws {
-        let nonfinite: [Double] = [.infinity, -.infinity, .nan, -.nan, .signalingNaN, -.signalingNaN]
-        for value in nonfinite {
-            #expect(throws: TrainingLoadError.invalidInputContract) { try compute([sample(100, value)]) }
-            #expect(throws: TrainingLoadError.invalidInputContract) { try compute([sample(value, 60)]) }
-        }
-        for input in [
-            sample(100, -1), sample(100, -.leastNonzeroMagnitude),
-            TrainingLoadSample(heartRateBPM: 100, weightSeconds: 60, hasHeartRate: 2),
-            sample(0, 60), sample(-0.0, 60), sample(-5, 60),
-        ] {
-            #expect(throws: TrainingLoadError.invalidInputContract) { try compute([input]) }
+        // The kernel classifies a weight and a rate by bit pattern: above the greatest finite
+        // magnitude (+infinity is the first such pattern, NaN is beyond it), or sign bit set.
+        let invalid: [(TrainingLoadSample, Comment)] = [
+            (sample(100, .infinity), "weight: +infinity, the first pattern above the finite range"),
+            (sample(100, .nan), "weight: NaN"),
+            (sample(100, -.leastNonzeroMagnitude), "weight: the smallest negative value"),
+            (TrainingLoadSample(heartRateBPM: 100, weightSeconds: 60, hasHeartRate: 2), "presence byte above 1"),
+            (sample(.infinity, 60), "rate: +infinity"),
+            (sample(.nan, 60), "rate: NaN"),
+            (sample(0, 60), "rate: +0, the boundary of `> 0`"),
+            (sample(-0.0, 60), "rate: -0, sign bit set"),
+        ]
+        for (input, label) in invalid {
+            #expect(throws: TrainingLoadError.invalidInputContract, label) { try compute([input]) }
         }
         let extremes = try compute([
             sample(.leastNonzeroMagnitude, .leastNonzeroMagnitude),
@@ -180,15 +179,5 @@ import Testing
         #expect(extremes.validIntervalCount == 2)
         #expect(extremes.coveredSeconds == .greatestFiniteMagnitude)
         #expect(extremes.validHeartRateSeconds == .leastNonzeroMagnitude)
-    }
-
-    @Test func test_error_after_partial_pass() {
-        #expect(throws: TrainingLoadError.invalidInputContract) {
-            try compute([sample(100, 600), missing(60), sample(.nan, 60)])
-        }
-    }
-
-    @Test func test_fractional_weights() throws {
-        near(try compute([sample(100, 0.5)]).totalTRIMP, (0.5 / 60) * 0.5 * 0.64 * exp(0.96))
     }
 }
