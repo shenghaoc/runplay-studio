@@ -39,8 +39,7 @@ Swift standard library and the platform C math module. Imports of Foundation,
 I/O, Apple frameworks and third-party dependencies are forbidden. Only these
 files may import `RunPlayEngine`: `RunPlayCore/Sources` with `internal import`,
 the engine's own tests (`RunPlayEngine/Tests`), and, in
-`RunPlayCore/Tests/RunPlayCoreTests`, a `*GoldenTests.swift` file and the
-geodesy parity test `RunPlayGeodesyBridgeTests.swift`. No file may `@_exported import` it.
+`RunPlayCore/Tests/RunPlayCoreTests`, a `*GoldenTests.swift` file. No file may `@_exported import` it.
 In the target graph, `RunPlayEngine` and `RunPlayEngineTestSupport` are regular
 targets with no dependencies. Only `RunPlayCore` and `RunPlayEngineTests`
 depend on `RunPlayEngine`. Only `RunPlayCoreTests` and `RunPlayEngineTests`

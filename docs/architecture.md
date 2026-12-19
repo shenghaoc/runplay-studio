@@ -183,8 +183,8 @@ Every kernel follows the engine's
 
 #### Geodesy primitives
 
-`EngineGeodesy` provides allocation-free primitives equivalent to the Core
-`GeoDistance` implementation:
+`EngineGeodesy` provides allocation-free primitives. Core's `GeoDistance`
+is a thin adapter over them:
 
 ```swift
 package struct EngineLocalMeters: Equatable, Sendable {
@@ -262,11 +262,13 @@ diagnostics translation, public models, and persistence.**
 implicit gap inference, final segment compaction, supplied-distance policy, and
 normalized cumulative distances through one engine call.**
 
-`RouteQualityProcessor` reaches the engine only through the route-quality
-adapter (`RunPlayCore/Sources/Engine/RunPlayRouteQualityAdapter.swift`). No
-scalar per-point engine calls are allowed in production.
-`scripts/validate-swift-engine-boundaries.py` enforces that isolation
-mechanically.
+`RouteQualityProcessor` reaches the route-quality kernel only through its
+adapter (`RunPlayCore/Sources/Engine/RunPlayRouteQualityAdapter.swift`). Its
+per-point coordinate checks and distances go through `GeoDistance`, which
+forwards each to the engine's scalar geodesy; those are the only per-point
+engine calls in production.
+`scripts/validate-swift-engine-boundaries.py` enforces that only
+`RunPlayCore` sources import the engine, and only with `internal import`.
 
 Timelines, splits, projection services, and file parsers remain in
 `RunPlayCore`. Elevation-profile construction runs in the engine (see
@@ -1502,7 +1504,8 @@ preparation):
 
 ### GeoDistance
 
-Platform-neutral distance calculation using the Haversine formula:
+Haversine distance and local projection for Core, as a thin adapter over the
+engine's `EngineGeodesy`:
 
 ```swift
 public enum GeoDistance {

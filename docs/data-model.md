@@ -231,11 +231,10 @@ package struct EngineLocalMeters: Equatable, Sendable {
 }
 ```
 
-This mirrors the `(x, z)` tuple returned by
-`GeoDistance.latLonToMeters(lat:lon:centerLat:centerLon:)`. It uses the identical
-equirectangular coefficients and operation order. It is an engine-internal
-value. It is never persisted and changes no schema or version. Production
-route projection in Core uses `GeoDistance`.
+`GeoDistance.latLonToMeters(lat:lon:centerLat:centerLon:)` returns it as an
+`(x, z)` tuple. It is an engine-internal value. It is never persisted and
+changes no schema or version. Production route projection in Core goes through
+`GeoDistance`.
 
 ### Route quality diagnostics and distance provenance
 
