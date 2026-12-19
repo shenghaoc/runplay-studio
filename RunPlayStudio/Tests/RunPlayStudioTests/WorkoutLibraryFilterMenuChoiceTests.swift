@@ -1,3 +1,4 @@
+import Testing
 import XCTest
 import RunPlayCore
 @testable import RunPlayStudio
@@ -11,7 +12,6 @@ final class WorkoutLibraryFilterMenuChoiceTests: XCTestCase {
     private let pickerEnd = Date(timeIntervalSince1970: 1_702_000_000)
     private let savedStart = Date(timeIntervalSince1970: 1_690_000_000)
     private let hills = UUID()
-    private let tempo = UUID()
 
     // MARK: - Date
 
@@ -122,27 +122,6 @@ final class WorkoutLibraryFilterMenuChoiceTests: XCTestCase {
 
     // MARK: - Tags
 
-    private func checkedTagRows(for filter: WorkoutLibraryTagFilter) -> [WorkoutLibraryTagMenuChoice] {
-        WorkoutLibraryTagMenuChoice.allCases.filter { choice in
-            choice.menuCheck(filter: { filter }, setFilter: { _ in }).wrappedValue
-        }
-    }
-
-    func testAnyTagsAndUntaggedOnlyEachCheckOnlyTheirOwnFilter() {
-        XCTAssertEqual(checkedTagRows(for: .anyTags), [.anyTags])
-        XCTAssertEqual(checkedTagRows(for: .untaggedOnly), [.untaggedOnly])
-    }
-
-    func testNeitherTagRowIsCheckedWhileTagsAreSelected() {
-        // The Match Any Selected and Match All Selected submenus mark them.
-        XCTAssertEqual(checkedTagRows(for: .selected(tagIDs: [hills, tempo], match: .all)), [])
-    }
-
-    func testAnEmptyTagSelectionChecksAnyTags() {
-        // An empty selection restricts nothing, as Any Tags does.
-        XCTAssertEqual(checkedTagRows(for: .selected(tagIDs: [], match: .all)), [.anyTags])
-    }
-
     func testChoosingATagRowAppliesItsFilterEvenWhenChecked() {
         var filter = WorkoutLibraryTagFilter.selected(tagIDs: [hills], match: .all)
         var writes: [WorkoutLibraryTagFilter] = []
@@ -169,22 +148,6 @@ final class WorkoutLibraryFilterMenuChoiceTests: XCTestCase {
 
     // MARK: - Route
 
-    private func checkedRouteRows(for filter: WorkoutLibraryRouteFilter) -> [WorkoutLibraryRouteMenuChoice] {
-        WorkoutLibraryRouteMenuChoice.allCases.filter { choice in
-            choice.menuCheck(filter: { filter }, setFilter: { _ in }).wrappedValue
-        }
-    }
-
-    func testAnyRouteAndNotOnARouteEachCheckOnlyTheirOwnFilter() {
-        XCTAssertEqual(checkedRouteRows(for: .anyRoute), [.anyRoute])
-        XCTAssertEqual(checkedRouteRows(for: .ungroupedOnly), [.ungroupedOnly])
-    }
-
-    func testNeitherRouteRowIsCheckedWhileOneRouteIsTheFilter() {
-        // That route's own row is checked instead.
-        XCTAssertEqual(checkedRouteRows(for: .group(UUID())), [])
-    }
-
     func testChoosingARouteRowAppliesItsFilterEvenWhenChecked() {
         var filter = WorkoutLibraryRouteFilter.group(UUID())
         var writes: [WorkoutLibraryRouteFilter] = []
@@ -206,5 +169,66 @@ final class WorkoutLibraryFilterMenuChoiceTests: XCTestCase {
         XCTAssertEqual(writes, [.ungroupedOnly, .ungroupedOnly, .anyRoute])
         XCTAssertTrue(anyRoute.wrappedValue)
         XCTAssertFalse(ungroupedOnly.wrappedValue)
+    }
+}
+
+@MainActor
+@Suite struct WorkoutLibraryFilterMenuChoiceCaseTests {
+    struct TagRow: Sendable, CustomTestStringConvertible {
+        let testDescription: String
+        let checks: [(filter: WorkoutLibraryTagFilter, checked: [WorkoutLibraryTagMenuChoice])]
+    }
+
+    private static func checkedTagRows(for filter: WorkoutLibraryTagFilter) -> [WorkoutLibraryTagMenuChoice] {
+        WorkoutLibraryTagMenuChoice.allCases.filter { choice in
+            choice.menuCheck(filter: { filter }, setFilter: { _ in }).wrappedValue
+        }
+    }
+
+    @Test(arguments: [
+        TagRow(testDescription: "testAnyTagsAndUntaggedOnlyEachCheckOnlyTheirOwnFilter", checks: [
+            (.anyTags, [.anyTags]),
+            (.untaggedOnly, [.untaggedOnly]),
+        ]),
+        // The Match Any Selected and Match All Selected submenus mark them.
+        TagRow(testDescription: "testNeitherTagRowIsCheckedWhileTagsAreSelected", checks: [
+            (.selected(tagIDs: [UUID(), UUID()], match: .all), []),
+        ]),
+        // An empty selection restricts nothing, as Any Tags does.
+        TagRow(testDescription: "testAnEmptyTagSelectionChecksAnyTags", checks: [
+            (.selected(tagIDs: [], match: .all), [.anyTags]),
+        ]),
+    ])
+    func tagRowChecksFollowTheFilter(_ row: TagRow) {
+        for check in row.checks {
+            #expect(Self.checkedTagRows(for: check.filter) == check.checked)
+        }
+    }
+
+    struct RouteRow: Sendable, CustomTestStringConvertible {
+        let testDescription: String
+        let checks: [(filter: WorkoutLibraryRouteFilter, checked: [WorkoutLibraryRouteMenuChoice])]
+    }
+
+    private static func checkedRouteRows(for filter: WorkoutLibraryRouteFilter) -> [WorkoutLibraryRouteMenuChoice] {
+        WorkoutLibraryRouteMenuChoice.allCases.filter { choice in
+            choice.menuCheck(filter: { filter }, setFilter: { _ in }).wrappedValue
+        }
+    }
+
+    @Test(arguments: [
+        RouteRow(testDescription: "testAnyRouteAndNotOnARouteEachCheckOnlyTheirOwnFilter", checks: [
+            (.anyRoute, [.anyRoute]),
+            (.ungroupedOnly, [.ungroupedOnly]),
+        ]),
+        // That route's own row is checked instead.
+        RouteRow(testDescription: "testNeitherRouteRowIsCheckedWhileOneRouteIsTheFilter", checks: [
+            (.group(UUID()), []),
+        ]),
+    ])
+    func routeRowChecksFollowTheFilter(_ row: RouteRow) {
+        for check in row.checks {
+            #expect(Self.checkedRouteRows(for: check.filter) == check.checked)
+        }
     }
 }

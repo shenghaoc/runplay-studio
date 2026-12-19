@@ -1,3 +1,4 @@
+import Testing
 import XCTest
 @testable import RunPlayCore
 @testable import RunPlayPlatform
@@ -403,76 +404,7 @@ final class WorkoutComparisonServiceTests: XCTestCase {
         XCTAssertEqual(ComparisonWarning.differentRouteShape.rawValue, "Routes differ; comparison based on distance")
     }
 
-    // MARK: - Edge Cases
-
-    func testEmptyRouteDoesNotCrash() {
-        let primary = RunWorkout(routePoints: [])
-        let comparison = RunWorkout(routePoints: [])
-        let summary = service.compare(primary: primary, comparison: comparison)
-
-        XCTAssertEqual(summary.primaryPointCount, 0)
-        XCTAssertEqual(summary.comparisonPointCount, 0)
-        XCTAssertTrue(summary.warnings.contains(.differentDistances))
-        XCTAssertTrue(summary.warnings.contains(.insufficientOverlap))
-        XCTAssertTrue(summary.warnings.contains(.tooFewPoints))
-    }
-
-    func testOnePointRouteDoesNotCrash() {
-        let points = [
-            RoutePoint(timestamp: Date(), latitude: 37.7749, longitude: -122.4194,
-                       altitudeMeters: 10, distanceFromStartMeters: 0, elapsedSeconds: 0)
-        ]
-        let primary = RunWorkout(routePoints: points)
-        let comparison = createSampleWorkout(distance: 5000, pace: 300)
-
-        let summary = service.compare(primary: primary, comparison: comparison)
-        XCTAssertEqual(summary.primaryPointCount, 1)
-        XCTAssertTrue(summary.warnings.contains(.differentDistances))
-        XCTAssertTrue(summary.warnings.contains(.insufficientOverlap))
-        XCTAssertTrue(summary.warnings.contains(.tooFewPoints))
-    }
-
     // MARK: - Distance Selection Interpolation
-
-    func testMetricsAtDistanceStart() {
-        let primary = createSampleWorkout(distance: 5000, pace: 300)
-        let comparison = createSampleWorkout(distance: 5000, pace: 330)
-
-        let metrics = service.metricsAtDistance(0, primary: primary, comparison: comparison)
-
-        XCTAssertEqual(metrics.selectedDistanceMeters, 0, accuracy: 0.1)
-        XCTAssertEqual(metrics.primaryElapsedSeconds ?? -1, 0, accuracy: 1)
-        XCTAssertEqual(metrics.comparisonElapsedSeconds ?? -1, 0, accuracy: 1)
-        XCTAssertEqual(metrics.timeDeltaSeconds ?? -1, 0, accuracy: 1)
-    }
-
-    func testMetricsAtDistanceMidpoint() {
-        let primary = createSampleWorkout(distance: 5000, pace: 300) // 5:00/km
-        let comparison = createSampleWorkout(distance: 5000, pace: 330) // 5:30/km
-
-        let metrics = service.metricsAtDistance(2500, primary: primary, comparison: comparison)
-
-        // At 2.5 km with pace 300 s/km: elapsed = 2500 * 300 / 1000 = 750s
-        XCTAssertEqual(metrics.primaryElapsedSeconds ?? 0, 750, accuracy: 10)
-        // At 2.5 km with pace 330 s/km: elapsed = 2500 * 330 / 1000 = 825s
-        XCTAssertEqual(metrics.comparisonElapsedSeconds ?? 0, 825, accuracy: 10)
-        // Elapsed-time delta: primary is shorter by 75s.
-        XCTAssertEqual(metrics.timeDeltaSeconds ?? 0, -75, accuracy: 10)
-    }
-
-    func testMetricsAtDistanceEnd() {
-        let primary = createSampleWorkout(distance: 5000, pace: 300)
-        let comparison = createSampleWorkout(distance: 5000, pace: 330)
-
-        let metrics = service.metricsAtDistance(5000, primary: primary, comparison: comparison)
-
-        // Primary: 5000m at 300 s/km = 1500s
-        XCTAssertEqual(metrics.primaryElapsedSeconds ?? 0, 1500, accuracy: 10)
-        // Comparison: 5000m at 330 s/km = 1650s
-        XCTAssertEqual(metrics.comparisonElapsedSeconds ?? 0, 1650, accuracy: 10)
-        // Elapsed-time delta: -150s (primary shorter).
-        XCTAssertEqual(metrics.timeDeltaSeconds ?? 0, -150, accuracy: 10)
-    }
 
     func testMetricsAtDistancePaceDelta() {
         let primary = createSampleWorkout(distance: 5000, pace: 270) // 4:30/km
@@ -590,49 +522,6 @@ final class WorkoutComparisonServiceTests: XCTestCase {
         XCTAssertEqual(metrics.paceDeltaFormatted, "N/A")
     }
 
-    // MARK: - Chart Data With Different Route Lengths
-
-    func testMetricSeriesVeryDifferentRouteLengths() {
-        let primary = createSampleWorkout(distance: 20000, pace: 300)
-        let comparison = createSampleWorkout(distance: 3000, pace: 330)
-        let metrics = service.compareMetricsOverDistance(primary: primary, comparison: comparison)
-
-        XCTAssertFalse(metrics.isEmpty)
-        // Should clamp to shorter route (3000m)
-        if let last = metrics.last {
-            XCTAssertLessThanOrEqual(last.distanceMeters, 3100)
-        }
-        // All pace values should be finite or nil
-        for point in metrics {
-            if let p = point.primaryPace {
-                XCTAssertTrue(p.isFinite, "Primary pace must be finite at \(point.distanceMeters)m")
-                XCTAssertGreaterThan(p, 0, "Primary pace must be positive")
-            }
-            if let p = point.comparisonPace {
-                XCTAssertTrue(p.isFinite, "Comparison pace must be finite at \(point.distanceMeters)m")
-                XCTAssertGreaterThan(p, 0, "Comparison pace must be positive")
-            }
-            if let delta = point.paceDelta {
-                XCTAssertTrue(delta.isFinite, "Pace delta must be finite at \(point.distanceMeters)m")
-            }
-        }
-    }
-
-    func testMetricSeriesVeryDifferentRouteLengthsNoInfiniteValues() {
-        let primary = createSampleWorkout(distance: 15000, pace: 280)
-        let comparison = createSampleWorkout(distance: 2000, pace: 350)
-        let metrics = service.compareMetricsOverDistance(primary: primary, comparison: comparison)
-
-        for point in metrics {
-            XCTAssertFalse(point.distanceMeters.isInfinite, "Distance must not be infinite")
-            XCTAssertFalse(point.distanceMeters.isNaN, "Distance must not be NaN")
-            XCTAssertFalse(point.distanceKm.isInfinite, "DistanceKm must not be infinite")
-            if let d = point.paceDelta {
-                XCTAssertTrue(d.isFinite, "Pace delta must be finite at \(point.distanceKm) km")
-            }
-        }
-    }
-
     func testSplitDeltaFormattingEvenSplit() {
         let primary = createSampleWorkout(distance: 5000, pace: 300)
         let comparison = createSampleWorkout(distance: 5000, pace: 300) // Same pace
@@ -664,43 +553,6 @@ final class WorkoutComparisonServiceTests: XCTestCase {
             .appendingPathComponent("Resources")
             .appendingPathComponent(path)
         return try JSONWorkoutImporter().importWorkout(from: url)
-    }
-
-    private func createSampleWorkout(
-        distance: Double,
-        pace: Double,
-        includeHR: Bool = true,
-        includeElevation: Bool = true
-    ) -> RunWorkout {
-        let count = 50
-        let startDate = Date()
-        var points: [RoutePoint] = []
-
-        for i in 0..<count {
-            let fraction = Double(i) / Double(count - 1)
-            let dist = fraction * distance
-            let time = dist * pace / 1000
-
-            points.append(RoutePoint(
-                timestamp: startDate.addingTimeInterval(time),
-                latitude: 37.7749 + fraction * 0.01,
-                longitude: -122.4194,
-                altitudeMeters: includeElevation ? 10 + fraction * 30 : nil,
-                distanceFromStartMeters: dist,
-                elapsedSeconds: time,
-                heartRateBPM: includeHR ? 120 + fraction * 40 : nil
-            ))
-        }
-
-        var workout = RunWorkout(
-            metadata: WorkoutMetadata(name: "Test Run", activityType: "running"),
-            source: .json,
-            routePoints: points
-        )
-
-        let analyzer = WorkoutAnalyzer()
-        analyzer.analyze(&workout)
-        return workout
     }
 
     private func createShortWorkout() -> RunWorkout {
@@ -798,5 +650,189 @@ final class WorkoutComparisonServiceTests: XCTestCase {
         var workout = RunWorkout(routePoints: points)
         WorkoutAnalyzer().analyze(&workout)
         return workout
+    }
+}
+
+/// A straight 50-point run at an even pace, analysed.
+private func createSampleWorkout(
+    distance: Double,
+    pace: Double,
+    includeHR: Bool = true,
+    includeElevation: Bool = true
+) -> RunWorkout {
+    let count = 50
+    let startDate = Date()
+    var points: [RoutePoint] = []
+
+    for i in 0..<count {
+        let fraction = Double(i) / Double(count - 1)
+        let dist = fraction * distance
+        let time = dist * pace / 1000
+
+        points.append(RoutePoint(
+            timestamp: startDate.addingTimeInterval(time),
+            latitude: 37.7749 + fraction * 0.01,
+            longitude: -122.4194,
+            altitudeMeters: includeElevation ? 10 + fraction * 30 : nil,
+            distanceFromStartMeters: dist,
+            elapsedSeconds: time,
+            heartRateBPM: includeHR ? 120 + fraction * 40 : nil
+        ))
+    }
+
+    var workout = RunWorkout(
+        metadata: WorkoutMetadata(name: "Test Run", activityType: "running"),
+        source: .json,
+        routePoints: points
+    )
+
+    let analyzer = WorkoutAnalyzer()
+    analyzer.analyze(&workout)
+    return workout
+}
+
+@Suite struct WorkoutComparisonServiceCaseTests {
+    enum EdgeRoute: Sendable, CustomTestStringConvertible {
+        case empty
+        case onePoint
+
+        var testDescription: String {
+            switch self {
+            case .empty: "testEmptyRouteDoesNotCrash"
+            case .onePoint: "testOnePointRouteDoesNotCrash"
+            }
+        }
+    }
+
+    @Test(arguments: [EdgeRoute.empty, .onePoint])
+    func emptyAndOnePointRoutesWarnWithoutCrashing(_ route: EdgeRoute) {
+        let service = WorkoutComparisonService()
+        switch route {
+        case .empty:
+            let summary = service.compare(
+                primary: RunWorkout(routePoints: []),
+                comparison: RunWorkout(routePoints: [])
+            )
+            #expect(summary.primaryPointCount == 0)
+            #expect(summary.comparisonPointCount == 0)
+            #expect(summary.warnings.contains(.differentDistances))
+            #expect(summary.warnings.contains(.insufficientOverlap))
+            #expect(summary.warnings.contains(.tooFewPoints))
+        case .onePoint:
+            let points = [
+                RoutePoint(timestamp: Date(), latitude: 37.7749, longitude: -122.4194,
+                           altitudeMeters: 10, distanceFromStartMeters: 0, elapsedSeconds: 0)
+            ]
+            let summary = service.compare(
+                primary: RunWorkout(routePoints: points),
+                comparison: createSampleWorkout(distance: 5000, pace: 300)
+            )
+            #expect(summary.primaryPointCount == 1)
+            #expect(summary.warnings.contains(.differentDistances))
+            #expect(summary.warnings.contains(.insufficientOverlap))
+            #expect(summary.warnings.contains(.tooFewPoints))
+        }
+    }
+
+    struct DistanceRow: Sendable, CustomTestStringConvertible {
+        let testDescription: String
+        let distance: Double
+        /// The selected distance the former test checked, if it checked one.
+        let expectedSelectedDistance: Double?
+        let primaryElapsed: Double
+        let comparisonElapsed: Double
+        let timeDelta: Double
+        /// The value a missing metric is replaced with before the comparison.
+        let missingValue: Double
+        let accuracy: Double
+    }
+
+    // Elapsed = distance * pace / 1000; the primary is shorter by the difference.
+    @Test(arguments: [
+        DistanceRow(
+            testDescription: "testMetricsAtDistanceStart", distance: 0, expectedSelectedDistance: 0,
+            primaryElapsed: 0, comparisonElapsed: 0, timeDelta: 0, missingValue: -1, accuracy: 1
+        ),
+        // At 2.5 km: 2500 * 300 / 1000 = 750 s and 2500 * 330 / 1000 = 825 s.
+        DistanceRow(
+            testDescription: "testMetricsAtDistanceMidpoint", distance: 2500, expectedSelectedDistance: nil,
+            primaryElapsed: 750, comparisonElapsed: 825, timeDelta: -75, missingValue: 0, accuracy: 10
+        ),
+        // At 5 km: 1500 s and 1650 s.
+        DistanceRow(
+            testDescription: "testMetricsAtDistanceEnd", distance: 5000, expectedSelectedDistance: nil,
+            primaryElapsed: 1500, comparisonElapsed: 1650, timeDelta: -150, missingValue: 0, accuracy: 10
+        ),
+    ])
+    func metricsAtDistanceElapsedAndDelta(_ row: DistanceRow) {
+        let primary = createSampleWorkout(distance: 5000, pace: 300) // 5:00/km
+        let comparison = createSampleWorkout(distance: 5000, pace: 330) // 5:30/km
+
+        let metrics = WorkoutComparisonService().metricsAtDistance(
+            row.distance, primary: primary, comparison: comparison
+        )
+
+        if let expectedSelectedDistance = row.expectedSelectedDistance {
+            #expect(abs(metrics.selectedDistanceMeters - expectedSelectedDistance) <= 0.1)
+        }
+        #expect(abs((metrics.primaryElapsedSeconds ?? row.missingValue) - row.primaryElapsed) <= row.accuracy)
+        #expect(abs((metrics.comparisonElapsedSeconds ?? row.missingValue) - row.comparisonElapsed) <= row.accuracy)
+        #expect(abs((metrics.timeDeltaSeconds ?? row.missingValue) - row.timeDelta) <= row.accuracy)
+    }
+
+    enum RouteLengths: Sendable, CustomTestStringConvertible {
+        case clampsToShorterRoute
+        case noInfiniteValues
+
+        var testDescription: String {
+            switch self {
+            case .clampsToShorterRoute: "testMetricSeriesVeryDifferentRouteLengths"
+            case .noInfiniteValues: "testMetricSeriesVeryDifferentRouteLengthsNoInfiniteValues"
+            }
+        }
+    }
+
+    @Test(arguments: [RouteLengths.clampsToShorterRoute, .noInfiniteValues])
+    func metricSeriesVeryDifferentRouteLengths(_ lengths: RouteLengths) {
+        let service = WorkoutComparisonService()
+        switch lengths {
+        case .clampsToShorterRoute:
+            let primary = createSampleWorkout(distance: 20000, pace: 300)
+            let comparison = createSampleWorkout(distance: 3000, pace: 330)
+            let metrics = service.compareMetricsOverDistance(primary: primary, comparison: comparison)
+
+            #expect(!metrics.isEmpty)
+            // Should clamp to shorter route (3000m)
+            if let last = metrics.last {
+                #expect(last.distanceMeters <= 3100)
+            }
+            // All pace values should be finite or nil
+            for point in metrics {
+                if let p = point.primaryPace {
+                    #expect(p.isFinite, "Primary pace must be finite at \(point.distanceMeters)m")
+                    #expect(p > 0, "Primary pace must be positive")
+                }
+                if let p = point.comparisonPace {
+                    #expect(p.isFinite, "Comparison pace must be finite at \(point.distanceMeters)m")
+                    #expect(p > 0, "Comparison pace must be positive")
+                }
+                if let delta = point.paceDelta {
+                    #expect(delta.isFinite, "Pace delta must be finite at \(point.distanceMeters)m")
+                }
+            }
+        case .noInfiniteValues:
+            let primary = createSampleWorkout(distance: 15000, pace: 280)
+            let comparison = createSampleWorkout(distance: 2000, pace: 350)
+            let metrics = service.compareMetricsOverDistance(primary: primary, comparison: comparison)
+
+            for point in metrics {
+                #expect(!point.distanceMeters.isInfinite, "Distance must not be infinite")
+                #expect(!point.distanceMeters.isNaN, "Distance must not be NaN")
+                #expect(!point.distanceKm.isInfinite, "DistanceKm must not be infinite")
+                if let d = point.paceDelta {
+                    #expect(d.isFinite, "Pace delta must be finite at \(point.distanceKm) km")
+                }
+            }
+        }
     }
 }

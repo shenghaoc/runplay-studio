@@ -1,29 +1,8 @@
+import Testing
 import XCTest
 @testable import RunPlayCore
 
 final class MetricValidationTests: XCTestCase {
-
-    // MARK: - isValidHeartRate
-
-    func testValidHeartRateLowerBound() {
-        XCTAssertTrue(MetricValidation.isValidHeartRate(30))
-    }
-
-    func testValidHeartRateUpperBound() {
-        XCTAssertTrue(MetricValidation.isValidHeartRate(230))
-    }
-
-    func testInvalidHeartRateJustBelowRange() {
-        XCTAssertFalse(MetricValidation.isValidHeartRate(29.9))
-    }
-
-    func testInvalidHeartRateJustAboveRange() {
-        XCTAssertFalse(MetricValidation.isValidHeartRate(230.1))
-    }
-
-    func testInvalidHeartRateNaN() {
-        XCTAssertFalse(MetricValidation.isValidHeartRate(.nan))
-    }
 
     // MARK: - isValidCadence
 
@@ -36,5 +15,18 @@ final class MetricValidationTests: XCTestCase {
         XCTAssertFalse(MetricValidation.isValidCadence(-1))
         XCTAssertFalse(MetricValidation.isValidCadence(301))
         XCTAssertFalse(MetricValidation.isValidCadence(.nan))
+    }
+}
+
+@Suite struct MetricValidationCaseTests {
+    @Test(arguments: [
+        ("testValidHeartRateLowerBound", 30, true),
+        ("testValidHeartRateUpperBound", 230, true),
+        ("testInvalidHeartRateJustBelowRange", 29.9, false),
+        ("testInvalidHeartRateJustAboveRange", 230.1, false),
+        ("testInvalidHeartRateNaN", Double.nan, false),
+    ] as [(String, Double, Bool)])
+    func heartRateValidationRange(_ name: String, _ bpm: Double, _ isValid: Bool) {
+        #expect(MetricValidation.isValidHeartRate(bpm) == isValid)
     }
 }

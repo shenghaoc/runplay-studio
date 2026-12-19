@@ -9,7 +9,7 @@ import Testing
 @Suite(
     "ElevationProfile benchmarks",
     .serialized,
-    .disabled(if: ProcessInfo.processInfo.environment["RUNPLAY_BENCHMARK"] != "1")
+    .disabled(if: ProcessInfo.processInfo.environment["RUNPLAY_BENCHMARK"] != "1", "Set RUNPLAY_BENCHMARK=1 to run")
 )
 struct ElevationProfileBenchmark {
 
@@ -24,7 +24,8 @@ struct ElevationProfileBenchmark {
     }
 
     @Test("E7 1,000,000-point product limit",
-          .enabled(if: ProcessInfo.processInfo.environment["RUNPLAY_BENCHMARK_PRODUCT_LIMIT"] == "1"))
+          .enabled(if: ProcessInfo.processInfo.environment["RUNPLAY_BENCHMARK_PRODUCT_LIMIT"] == "1",
+                   "Set RUNPLAY_BENCHMARK_PRODUCT_LIMIT=1 to run"))
     func e7ProductLimit() throws {
         try runSuite(name: "E7", count: 1_000_000, warmups: 1, measurements: 3)
     }
