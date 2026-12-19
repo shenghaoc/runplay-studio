@@ -226,24 +226,6 @@ extension Color {
     }
 }
 
-// MARK: - Shared Map Components
-
-/// A compact map-mode indicator (2D/3D) for use in map overlays and legends.
-struct MapModeBadge: View {
-    let displayMode: RouteMapDisplayMode
-
-    var body: some View {
-        HStack(spacing: AppDesign.Spacing.xxSmall) {
-            Circle()
-                .fill(displayMode == .threeD ? AppDesign.MetricColor.elevation : AppDesign.MetricColor.distance)
-                .frame(width: 5, height: 5)
-            Text(displayMode == .threeD ? "3D" : "2D")
-                .font(AppDesign.Typography.compactLabel)
-                .foregroundStyle(.tertiary)
-        }
-    }
-}
-
 // MARK: - Shared Metric Components
 
 /// Unified metric display — shows a label, value, and optional icon with a semantic color.

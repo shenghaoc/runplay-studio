@@ -48,6 +48,8 @@ struct ContentView: View {
     @State private var showKeyboardShortcuts = false
     @State private var descendantPresentationActive = false
     @State private var exportCommandRelay = ExportCommandRelay()
+    /// The visible map's actions, for the Fit Map toolbar item.
+    @FocusedValue(\.mapActions) private var mapActions
 
     init(appState: AppState, sessionController: AppSessionController) {
         self.appState = appState
@@ -260,6 +262,7 @@ struct ContentView: View {
         } detail: {
             workspaceDetail
                 .fillsWorkspace()
+                .toolbar { fitMapToolbarItem }
                 .overlay {
                     WorkspaceOpeningRunIndicator(appState: appState, comparison: appState.comparisonViewModel)
                 }
@@ -401,6 +404,28 @@ struct ContentView: View {
     ///
     /// Extracted so the whole column can be pinned to the window in one
     /// place — see `fillsWorkspace()`.
+    /// One Fit Map item for every map (workout, comparison, heatmap),
+    /// driving the same focused action as View ▸ Fit Map. It replaces a
+    /// Fit button drawn over each map.
+    private var fitMapToolbarItem: some ToolbarContent {
+        ToolbarItem(placement: .primaryAction) {
+            if let mapActions {
+                let definition = CommandRegistry.definition(for: .mapFit)
+                Button {
+                    mapActions.fit()
+                } label: {
+                    Label {
+                        Text(definition.menuTitle)
+                    } icon: {
+                        Image(systemName: "viewfinder")
+                    }
+                }
+                .help(definition.purpose)
+                .disabled(!mapActions.isAvailable())
+            }
+        }
+    }
+
     @ViewBuilder
     private var workspaceDetail: some View {
         switch appState.workspaceMode {
@@ -428,18 +453,21 @@ struct ContentView: View {
                         ToolbarItemGroup(placement: .primaryAction) {
                             if appState.isComparing {
                                 Button(action: { appState.comparisonViewModel.clearComparison() }) {
-                                    Label("End Comparison", systemImage: "arrow.left.arrow.right")
+                                    Label("End Comparison", systemImage: "rectangle.split.2x1")
+                                        .labelStyle(.titleAndIcon)
                                 }
                                 .help("Exit comparison mode")
                             } else if !appState.comparisonViewModel.availableForComparison.isEmpty {
                                 Button(action: { appState.comparisonViewModel.openComparison(id: appState.comparisonViewModel.availableForComparison.first?.id) }) {
-                                    Label("Compare", systemImage: "arrow.left.arrow.right")
+                                    Label("Compare", systemImage: "rectangle.split.2x1")
+                                        .labelStyle(.titleAndIcon)
                                 }
                                 .help("Compare with another run")
                                 .accessibilityLabel("Compare runs")
                             } else if appState.workouts.count < 2 {
                                 Button(action: { appState.comparisonViewModel.enterEmptyComparisonMode() }) {
-                                    Label("Compare", systemImage: "arrow.left.arrow.right")
+                                    Label("Compare", systemImage: "rectangle.split.2x1")
+                                        .labelStyle(.titleAndIcon)
                                 }
                                 .help("Import another run to compare")
                                 .accessibilityLabel("Compare runs")

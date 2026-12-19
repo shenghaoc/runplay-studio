@@ -68,21 +68,19 @@ public struct ReplayState: Sendable, Equatable {
     }
 
     /// The label for a replay speed: its multiplier followed by "×" ("0.25×",
-    /// "1×", "2.0×"). Every speed control, the speed's accessibility value, and
+    /// "1×", "2×"). Every speed control, the speed's accessibility value, and
     /// the speed-change announcement use it.
     public static func formattedSpeed(_ speed: Double) -> String {
         formattedSpeedMultiplier(speed) + "×"
     }
 
-    /// A replay speed's multiplier without the "×", locale-neutral: "1" at
-    /// normal speed, otherwise one fraction digit when that reads back as the
-    /// speed ("0.5", "2.0") and two when it does not ("0.25", which `%.1f`
-    /// rounds half to even, to "0.2").
+    /// A replay speed's multiplier without the "×", locale-neutral, with no
+    /// trailing zeros: "0.25", "0.5", "1", "2".
     public static func formattedSpeedMultiplier(_ speed: Double) -> String {
-        if speed == 1.0 { return "1" }
-        let oneFractionDigit = String(format: "%.1f", speed)
-        if Double(oneFractionDigit) == speed { return oneFractionDigit }
-        return String(format: "%.2f", speed)
+        var text = String(format: "%.2f", speed)
+        while text.hasSuffix("0") { text.removeLast() }
+        if text.hasSuffix(".") { text.removeLast() }
+        return text
     }
 
     private func formatSeconds(_ seconds: Double) -> String {
