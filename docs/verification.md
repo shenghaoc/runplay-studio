@@ -19,30 +19,30 @@ on that tree.
 
 ## Lane selection
 
-A pull request runs only the lanes and test targets that its changed paths can
-reach. `scripts/ci-select-lanes.sh` holds the table. The `changes` job in
-[.github/workflows/ci.yml](../.github/workflows/ci.yml) runs it. The `lint` job
-runs the Lizard complexity limit on every PR. The module graph is
-`RunPlayEngine` → `RunPlayCore` → `RunPlayPlatform` → `RunPlayStudio`. Each
-change reaches its own module and the modules downstream. Every macOS run
-builds that graph once and runs every test, package and Studio, through the
-scheme's test plan (`xcodebuild`).
+A pull request runs only the lanes that its changed paths can reach. The
+`changes` job in [.github/workflows/ci.yml](../.github/workflows/ci.yml) holds
+the table as `dorny/paths-filter` filters. The `lint` job runs the Lizard
+complexity limit on every PR. The module graph is `RunPlayEngine` →
+`RunPlayCore` → `RunPlayPlatform` → `RunPlayStudio`. The macOS job builds the
+whole graph once and runs every test in one test plan, so there is no
+per-module test selection on macOS.
 
 | Changed path | Runs |
 |---|---|
-| `*.md` outside `RunPlay*/**` and `Tests/**`, `docs/**` (including `docs/assets/**`), `LICENSE`, `.github/ISSUE_TEMPLATE/**`, the Lizard tool files (`pyproject.toml`, `uv.lock`, `uv.toml`, `.python-version`) | lint only |
-| `RunPlayStudio/**` (a `*.md` there too; the xcconfigs and `Info.plist` live there), `RunPlayStudio.xcodeproj/**` (the project, its shared scheme and its `Package.resolved`), `RunPlayStudio.xcworkspace/**`, `RunPlayStudio.xctestplan` | macOS: every test through the test plan; boundary validator |
-| `RunPlayPlatform/**` | macOS: every test through the test plan; boundary validator |
-| `RunPlayCore/**`, `RunPlayEngine/**`, `Tests/**`, `Package.swift`, `Package.resolved`, `scripts/**`, `.github/**`, and any path not listed | everything |
+| `docs/**` (including `docs/assets/**`), `*.md` at the repository root, `LICENSE`, `.github/ISSUE_TEMPLATE/**`, the Lizard tool files (`pyproject.toml`, `uv.lock`, `uv.toml`, `.python-version`) | lint only |
+| `RunPlayPlatform/**`, `RunPlayStudio/**`, `RunPlayStudio.xcodeproj/**`, `RunPlayStudio.xcworkspace/**`, `RunPlayStudio.xctestplan` | macOS; the Linux job runs the boundary validator only |
+| `RunPlayStudio/Resources/sample_run.json`, `RunPlayStudio/Resources/fixtures/**` (the Core tests read them) | macOS and Linux |
+| every other path (`RunPlayCore/**`, `RunPlayEngine/**`, `Tests/**`, `Package.swift`, `Package.resolved`, `scripts/**`, `.github/**`, a new top-level path) | macOS and Linux |
 
-- Every path is classified, and the widest result wins. A renamed file counts
-  under both its old and its new path.
-- The selector fails open: an unlisted path, an empty or unreadable diff, or
-  any event other than `pull_request` selects everything. The nightly reaches
-  `ci.yml` through `workflow_call`, so it always runs everything on `main`.
-  A wrong mapping therefore shows up on the next nightly.
-- On a stacked PR, the diff is against the parent PR's branch, so the
-  selection of a child PR covers only its own changes. Each PR below it is
+- A file selects a lane when it matches no exclusion of that lane, so a path
+  that no filter names selects both lanes. A renamed file counts under both
+  its old and its new path.
+- The filters fail open: any event other than `pull_request` selects both
+  lanes. The nightly reaches `ci.yml` through `workflow_call`, so it always
+  runs everything on `main`. A wrong filter therefore shows up on the next
+  nightly.
+- On a stacked PR, the changed-file list is against the parent PR's branch, so
+  the selection of a child PR covers only its own changes. Each PR below it is
   verified by its own CI.
 - The engine boundary validator (`scripts/validate-swift-engine-boundaries.py`)
   runs once per CI run, in the tests leg of `core-linux`. It is a static
@@ -65,10 +65,9 @@ scheme's test plan (`xcodebuild`).
 - The `CI` gate accepts a skipped lane only when the selector turned that
   lane off (`core-linux`: both `linux` and `macos` off). A lane that the
   selector turned on must succeed.
-- When you add a module, or a test that reads a file outside its own module
-  (for example by `#filePath`), update `scripts/ci-select-lanes.sh` in the
-  same PR. The table above covers tests that read the repository
-  (`RunPlayStudio/Resources/**` fixtures).
+- When a Core test reads a file outside the Core module (for example by
+  `#filePath`), add that path to the `core_fixtures` filter in `ci.yml` in the
+  same PR. `RunPlayStudio/Resources/**` fixtures are covered.
 
 ## Validation
 

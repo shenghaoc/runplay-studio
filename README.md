@@ -493,7 +493,7 @@ The release benchmark and profile runners (`scripts/run-*-benchmark.sh`,
 
 ### GitHub Actions CI
 
-Every PR runs lint and the lane selector. Then it runs only the lanes that its
+Every PR runs lint and the path filter. Then it runs only the lanes that its
 changed paths can reach (the table is in
 [verification](docs/verification.md#lane-selection)):
 
