@@ -86,7 +86,6 @@ RunPlayEngine dependency added to it would be invisible there"
   `rawElevationLossMeters` in `RunSummary`), an extraction-stage linear sum in
   Core.
 - No further kernel is selected. `MovementProfile`,
-  importer decode (Foundation JSON / XMLParser / FIT binary framing),
   `MetricSmoother`, `SplitCalculator`, `RouteAlignmentSampleBuilder` and Core
   post-DTW block/diagnostics work, and `WorkoutLibraryQueryService` stay in
   Core.

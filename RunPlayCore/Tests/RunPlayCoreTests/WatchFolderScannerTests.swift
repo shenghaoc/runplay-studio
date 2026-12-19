@@ -352,3 +352,24 @@ final class WatchFolderScannerTests: XCTestCase {
         XCTAssertFalse(scanner.isDirectoryListable(file))
     }
 }
+
+/// Deterministic non-cryptographic digest for the scanner tests.
+///
+/// Identity tests assert stability and distinctness, which this satisfies
+/// without pulling CryptoKit into the Linux-clean core test target. Platform
+/// tests use the real `CryptoKitContentDigest`.
+struct TestContentDigest: ContentDigesting {
+    func sha256Hex(of data: Data) -> String {
+        // Two independent FNV-1a lanes widened to a 64-hex-character string, so
+        // the shape matches a real digest and short tuples stay distinct.
+        var low: UInt64 = 0xcbf2_9ce4_8422_2325
+        var high: UInt64 = 0x9e37_79b9_7f4a_7c15
+        for byte in data {
+            low = (low ^ UInt64(byte)) &* 0x0000_0100_0000_01B3
+            high = (high &+ UInt64(byte) &+ 1) &* 0x0000_0100_0000_01B3
+            high ^= high >> 29
+        }
+        let block = String(format: "%016lx%016lx", low, high)
+        return block + block
+    }
+}

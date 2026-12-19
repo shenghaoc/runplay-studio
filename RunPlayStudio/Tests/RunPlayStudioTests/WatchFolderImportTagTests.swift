@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 import RunPlayCore
+import RunPlayPlatform
 @testable import RunPlayStudio
 
 /// A stored default tag can predate normalisation (#183), so the import path

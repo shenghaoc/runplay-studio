@@ -68,7 +68,8 @@ public enum RecordedLapTrigger: Hashable, Sendable, Codable {
     /// Profile values: 0 manual, 1 time, 2 distance, 3–6 position variants,
     /// 7 session_end, 8 fitness_equipment.
     public static func fromFITLapTrigger(_ raw: UInt8?) -> RecordedLapTrigger {
-        guard let raw, raw != FITParser.invalidUint8 else { return .unavailable }
+        // 0xFF is FIT's invalid uint8.
+        guard let raw, raw != 0xFF else { return .unavailable }
         switch raw {
         case 0: return .manual
         case 1: return .time
@@ -247,11 +248,11 @@ struct LossyRecordedLap: Decodable {
 
 /// Decodes an optional recorded-lap array without allowing corruption in that
 /// auxiliary field to discard an otherwise usable workout route.
-struct LossyRecordedLapCollection: Decodable {
-    let values: [RecordedLap]
-    let malformedElementCount: Int
+package struct LossyRecordedLapCollection: Decodable {
+    package let values: [RecordedLap]
+    package let malformedElementCount: Int
 
-    init(from decoder: any Decoder) throws {
+    package init(from decoder: any Decoder) throws {
         guard var container = try? decoder.unkeyedContainer() else {
             values = []
             malformedElementCount = 1
@@ -314,7 +315,7 @@ public struct RecordedLapDiagnostics: Codable, Hashable, Sendable {
     /// Returns diagnostics reconciled with a lossy decode of the persisted lap
     /// array. Existing source counts may already include the corrupted entry,
     /// while the imported count must describe only the entries retained now.
-    func includingStructurallyMalformedLaps(
+    package func includingStructurallyMalformedLaps(
         _ malformedElementCount: Int,
         validLapCount: Int
     ) -> RecordedLapDiagnostics {

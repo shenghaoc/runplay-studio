@@ -373,7 +373,7 @@ order of authority, and quote the specific file and line:
    implementation.
 2. <https://github.com/garmin/fit-c-sdk> — official C SDK.
 3. <https://github.com/garmin/fit-swift-sdk> — official Swift SDK, closest to
-   `RunPlayCore`'s decoding.
+   `RunPlayPlatform`'s decoding.
 
 Their generated `Profile` sources are the authority for message field
 layouts and enums. A third-party port is not the authority, and a trimmed

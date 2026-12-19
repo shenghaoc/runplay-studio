@@ -1,7 +1,7 @@
 import XCTest
 
-/// `FITImporter` is a RunPlayCore type and its tests are in
-/// `RunPlayCoreTests/FITImporterTests.swift`. What stays here is the pin on
+/// `FITImporter` is a RunPlayPlatform type and its tests are in
+/// `RunPlayPlatformTests/FITImporterTests.swift`. What stays here is the pin on
 /// this target's own FIT fixture writer, which
 /// `AppStateFITSessionImportTests` builds its files with.
 final class FITImporterTests: XCTestCase {

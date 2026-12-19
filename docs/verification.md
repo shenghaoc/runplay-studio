@@ -161,9 +161,8 @@ XCTest counts **skipped tests inside** `Executed N tests`. Five test methods
 with three skipped report `Executed 5 tests, with 3 tests skipped`, so
 `N - S` is the number that ran. `0 failures` alone cannot distinguish a full
 suite from a suite where nearly every test took an `XCTSkip` path. That is the
-shape a corelibs-only breakage takes. `canImport(FoundationXML)` is true on
-Linux, so a mass skip would have to come from a test-side guard, and this gate
-could not see it. Report `Executed N, skipped S, ran N-S`. Report the same
+shape a corelibs-only breakage takes, and this count alone cannot see it.
+Report `Executed N, skipped S, ran N-S`. Report the same
 figures when you cite a Linux result in a PR: a bare test count is not
 evidence that those tests ran.
 
@@ -192,15 +191,15 @@ it refuses uid 0. The job's container starts as root (its `apt-get` step needs
 it). So the step hands the checkout to an unprivileged uid, drops to it with
 `setpriv`, and hands the tree back afterwards.
 
-A **floor** (`RUNPLAY_LINUX_MIN_EXECUTED`, 1,237) guards the count that ran.
+A **floor** (`RUNPLAY_LINUX_MIN_EXECUTED`, 889) guards the count that ran.
 It is not redundant with the allowlist. The allowlist sees only tests that
 *print* a skip. A test class compiled out on Linux (`#if os(macOS)`, a
 `canImport` guard that is false on corelibs) or dropped from the target
 vanishes without a line. So the count is the only guard against silent
-disappearance, and it is tight enough to bite. Provenance: 1,237, about 5%
-below an expected 1,302. The first Swift 6.4.2 run ran 1,460 under the
-non-root container user (`Executed 1480, skipped 20`), and moving the Apple
-Health parser to `RunPlayPlatform` took 158 Core tests with it. The
+disappearance, and it is tight enough to bite. Provenance: 889, about 5%
+below an expected 936. The first Swift 6.4.2 run ran 1,460 under the
+non-root container user (`Executed 1480, skipped 20`), and moving the
+importers to `RunPlayPlatform` took 524 Core tests with them. The
 headroom is room for a PR that
 legitimately deletes a few tests. It is not tolerance for drift. A PR that
 removes more tests lowers the floor deliberately and says why. When the

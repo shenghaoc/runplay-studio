@@ -63,7 +63,7 @@ var targets: [Target] = [
         path: "RunPlayEngine/Tests",
         swiftSettings: strictWarnings
     ),
-    // Cross-platform core: Foundation (and conditional FoundationXML) only.
+    // Cross-platform core: Foundation only.
     // This target and its tests are the complete Swift-facing package graph on Linux.
     // RunPlayEngine is imported with `internal import`; engine types never
     // appear in public RunPlayCore APIs.

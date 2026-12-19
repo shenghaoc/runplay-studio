@@ -32,19 +32,19 @@ cd "$(dirname "$0")/.."
 # not inferred: five test methods, three skipped, reports `Executed 5 tests,
 # with 3 tests skipped`), so N - S is the number that genuinely ran.
 #
-# FLOOR provenance: 1237, about 5% below an expected 1302. The parent
-# head ran 1460 (Executed 1480, skipped 20, swift:6.4.2, run 50485268627);
-# moving the Apple Health parser and its tests to RunPlayPlatform and
-# deleting the Linux-only DTD workaround took 158 Core test methods with them. The floor exists to catch tests that vanish WITHOUT printing a skip
+# FLOOR provenance: 889, about 5% below an expected 936. The first Swift
+# 6.4.2 run ran 1460 (Executed 1480, skipped 20, run 50485268627); moving
+# the importers and their tests to RunPlayPlatform and deleting the
+# Linux-only DTD workaround took 524 Core test methods with them. The floor exists to catch tests that vanish WITHOUT printing a skip
 # (a class compiled out under `#if os(macOS)` or a `canImport` guard false on
 # corelibs, or dropped from the target), which the allowlist below cannot
 # see. So it is tight on purpose: the headroom is room for a PR that
 # legitimately deletes a few tests, not tolerance for drift. A PR that
 # removes more than that lowers it deliberately and says why; never lower it
 # to make a disappearance you have not explained pass. Raise it in the PR
-# that adds Core tests once the headroom passes ~10% (RAN > ~1374 today),
+# that adds Core tests once the headroom passes ~10% (RAN > ~988 today),
 # back to ~5% below the new count.
-FLOOR="${RUNPLAY_LINUX_MIN_EXECUTED:-1237}"
+FLOOR="${RUNPLAY_LINUX_MIN_EXECUTED:-889}"
 
 # SKIP REASONS ARE ALLOWLISTED, NOT COUNTED. A ceiling on the skip count
 # (`64`) was the first design and was rejected: it does not catch

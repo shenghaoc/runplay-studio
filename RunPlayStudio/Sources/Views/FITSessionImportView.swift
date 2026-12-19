@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import RunPlayCore
+import RunPlayPlatform
 
 /// Sheet for reviewing, importing, and reporting the sessions inside one
 /// multi-session FIT file.

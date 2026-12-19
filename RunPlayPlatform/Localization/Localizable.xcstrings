@@ -1,6 +1,22 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "\"%@\" declares accumulation; values were decoded as instantaneous samples." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”声明为累积值；其数值已按瞬时采样解码。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」宣告為累積值；其數值已按瞬時取樣解碼。"
+          }
+        }
+      }
+    },
     "%@  ·  Output %@" : {
       "localizations" : {
         "en" : {
@@ -77,6 +93,66 @@
         }
       }
     },
+    "%@ sessions are not supported." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不支持“%@”运动段。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不支援「%@」運動段。"
+          }
+        }
+      }
+    },
+    "%lld additional developer fields not retained (cap %lld)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@fields@ not retained (cap %2$lld)."
+          },
+          "substitutions" : {
+            "fields" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg additional developer field"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg additional developer fields"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "另有 %lld 个开发者字段未保留（上限 %lld 个）。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "另有 %lld 個開發者欄位未保留（上限 %lld 個）。"
+          }
+        }
+      }
+    },
     "%lld candidates exceed the total archive import size limit." : {
       "localizations" : {
         "en" : {
@@ -111,6 +187,276 @@
         }
       }
     },
+    "%lld developer field values dropped: retention limit reached." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld developer field value dropped: retention limit reached."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld developer field values dropped: retention limit reached."
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已丢弃 %lld 个开发者字段值：已达到保留上限。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已捨棄 %lld 個開發者欄位值：已達保留上限。"
+          }
+        }
+      }
+    },
+    "%lld developer field values skipped: invalid or non-numeric." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld developer field value skipped: invalid or non-numeric."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld developer field values skipped: invalid or non-numeric."
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已跳过 %lld 个开发者字段值：无效或非数值。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已略過 %lld 個開發者欄位值：無效或非數值。"
+          }
+        }
+      }
+    },
+    "%lld developer field values skipped: no field_description message defined them." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld developer field value skipped: no field_description message defined it."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld developer field values skipped: no field_description message defined them."
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已跳过 %lld 个开发者字段值：没有 field_description 消息定义这些值。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已略過 %lld 個開發者欄位值：沒有 field_description 訊息定義這些值。"
+          }
+        }
+      }
+    },
+    "%lld developer fields declare a non-default scale or offset (%@ and %lld more); decoded as raw / scale - offset, matching the Garmin Swift SDK." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld developer fields declare a non-default scale or offset (%2$@ and %3$lld more); decoded as raw / scale - offset, matching the Garmin Swift SDK."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld 个开发者字段声明了非默认的缩放或偏移（%2$@ 及另外 %3$lld 个）；已按“原始值 / 缩放 - 偏移”解码，与 Garmin Swift SDK 一致。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld 個開發者欄位宣告了非預設的縮放或偏移（%2$@ 及另外 %3$lld 個）；已按「原始值 / 縮放 - 偏移」解碼，與 Garmin Swift SDK 一致。"
+          }
+        }
+      }
+    },
+    "%lld developer fields declare a non-default scale or offset (%@); decoded as raw / scale - offset, matching the Garmin Swift SDK." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@fields@ a non-default scale or offset (%2$@); decoded as raw / scale - offset, matching the Garmin Swift SDK."
+          },
+          "substitutions" : {
+            "fields" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg developer field declares"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg developer fields declare"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 个开发者字段声明了非默认的缩放或偏移（%@）；已按“原始值 / 缩放 - 偏移”解码，与 Garmin Swift SDK 一致。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 個開發者欄位宣告了非預設的縮放或偏移（%@）；已按「原始值 / 縮放 - 偏移」解碼，與 Garmin Swift SDK 一致。"
+          }
+        }
+      }
+    },
+    "%lld field_description messages dropped: description table limit reached." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld field_description message dropped: description table limit reached."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld field_description messages dropped: description table limit reached."
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已丢弃 %lld 条 field_description 消息：已达到描述表上限。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已捨棄 %lld 則 field_description 訊息：已達描述表上限。"
+          }
+        }
+      }
+    },
+    "%lld power values ignored: more than one developer source supplied power; the first was kept." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld power value ignored: more than one developer source supplied power; the first was kept."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld power values ignored: more than one developer source supplied power; the first was kept."
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已忽略 %lld 个功率值：多个开发者数据源提供了功率；已保留第一个。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已忽略 %lld 個功率值：多個開發者資料來源提供了功率；已保留第一個。"
+          }
+        }
+      }
+    },
+    "%lld records could not be attributed to any session and were excluded." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld record could not be attributed to any session and was excluded."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld records could not be attributed to any session and were excluded."
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 条记录无法归入任何运动段，已排除。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 筆記錄無法歸入任何運動段，已排除。"
+          }
+        }
+      }
+    },
     "%lld route files in the archive match %@ when letter case is ignored, so none of them is read." : {
       "localizations" : {
         "en" : {
@@ -129,6 +475,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "忽略大小寫後，封存檔中有 %1$lld 個路線檔案與 %2$@ 相符，因此都不會被讀取。"
+          }
+        }
+      }
+    },
+    "%lld sessions overlap in time and cannot be separated reliably." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld session overlaps in time and cannot be separated reliably."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld sessions overlap in time and cannot be separated reliably."
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 个运动段时间重叠，无法可靠地区分。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 個運動段時間重疊，無法可靠地區分。"
           }
         }
       }
@@ -213,6 +593,70 @@
         }
       }
     },
+    "Adventure race" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "探险赛"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "探險賽"
+          }
+        }
+      }
+    },
+    "All sports" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所有运动项目"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所有運動項目"
+          }
+        }
+      }
+    },
+    "Alpine skiing" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "高山滑雪"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "高山滑雪"
+          }
+        }
+      }
+    },
+    "Already imported" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已导入"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已匯入"
+          }
+        }
+      }
+    },
     "Already imported (identical file content)" : {
       "localizations" : {
         "zh-Hans" : {
@@ -225,6 +669,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已匯入（檔案內容相同）"
+          }
+        }
+      }
+    },
+    "Ambiguous session data" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "运动段数据不明确"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "運動段資料不明確"
+          }
+        }
+      }
+    },
+    "American football" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "美式橄榄球"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "美式足球"
           }
         }
       }
@@ -261,6 +737,38 @@
         }
       }
     },
+    "Another session in this file produced the same identity." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此文件中的另一个运动段生成了相同的标识。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此檔案中的另一個運動段產生了相同的識別資訊。"
+          }
+        }
+      }
+    },
+    "Archery" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "射箭"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "射箭"
+          }
+        }
+      }
+    },
     "Archive operation was cancelled." : {
       "localizations" : {
         "zh-Hans" : {
@@ -273,6 +781,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "封存檔操作已取消。"
+          }
+        }
+      }
+    },
+    "Baseball" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "棒球"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "棒球"
           }
         }
       }
@@ -305,6 +829,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "底圖目標尺寸無效"
+          }
+        }
+      }
+    },
+    "Basketball" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "篮球"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "籃球"
           }
         }
       }
@@ -343,6 +883,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "第 %1$lld 個區塊，共 %2$lld 個"
+          }
+        }
+      }
+    },
+    "Boating" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "乘船"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "乘船"
+          }
+        }
+      }
+    },
+    "Boxing" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拳击"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拳擊"
           }
         }
       }
@@ -391,6 +963,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "匯入提交前已取消"
+          }
+        }
+      }
+    },
+    "Canoeing" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "独木舟"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "輕艇"
           }
         }
       }
@@ -465,6 +1053,54 @@
         }
       }
     },
+    "Compressed timestamp header references invalid definition" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "压缩时间戳标头引用了无效的定义"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "壓縮時間戳記標頭參照了無效的定義"
+          }
+        }
+      }
+    },
+    "Compressed timestamp headers are not supported for this definition" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此定义不支持压缩时间戳标头"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此定義不支援壓縮時間戳記標頭"
+          }
+        }
+      }
+    },
+    "Compressed timestamp received before any baseline timestamp" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在收到任何基准时间戳之前收到了压缩时间戳"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在收到任何基準時間戳記之前收到了壓縮時間戳記"
+          }
+        }
+      }
+    },
     "Concatenated GZIP members are not supported" : {
       "localizations" : {
         "zh-Hans" : {
@@ -477,6 +1113,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "不支援串接的 GZIP 成員"
+          }
+        }
+      }
+    },
+    "Corrupted FIT data: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FIT 数据已损坏：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FIT 資料已損毀：%@"
           }
         }
       }
@@ -625,6 +1277,22 @@
         }
       }
     },
+    "Could not parse" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法解析"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法解析"
+          }
+        }
+      }
+    },
     "Could not plan a valid map region for this route." : {
       "localizations" : {
         "zh-Hans" : {
@@ -657,6 +1325,54 @@
         }
       }
     },
+    "Could not read the FIT file. %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法读取 FIT 文件。%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法讀取 FIT 檔案。%@"
+          }
+        }
+      }
+    },
+    "Cricket" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "板球"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "板球"
+          }
+        }
+      }
+    },
+    "Cross-country skiing" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "越野滑雪"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "越野滑雪"
+          }
+        }
+      }
+    },
     "Current position" : {
       "localizations" : {
         "zh-Hans" : {
@@ -673,6 +1389,70 @@
         }
       }
     },
+    "Cycling" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "骑行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "騎自行車"
+          }
+        }
+      }
+    },
+    "Dance" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "舞蹈"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "舞蹈"
+          }
+        }
+      }
+    },
+    "Decoded message count exceeds maximum of %lld" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "解码的消息数超出上限 %lld"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "解碼的訊息數超出上限 %lld"
+          }
+        }
+      }
+    },
+    "Definition count exceeds maximum of %lld" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "定义数超出上限 %lld"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "定義數超出上限 %lld"
+          }
+        }
+      }
+    },
     "Deltas" : {
       "localizations" : {
         "zh-Hans" : {
@@ -685,6 +1465,44 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "差值"
+          }
+        }
+      }
+    },
+    "Developer field %u has zero size" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开发者字段 %u 的大小为零"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開發者欄位 %u 的大小為零"
+          }
+        }
+      }
+    },
+    "Developer field count must be between 1 and %lld; received %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Developer field count must be between 1 and %1$lld; received %2$lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开发者字段数必须介于 1 和 %1$lld 之间；实际为 %2$lld"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開發者欄位數必須介於 1 和 %1$lld 之間；實際為 %2$lld"
           }
         }
       }
@@ -711,6 +1529,22 @@
         }
       }
     },
+    "Disc golf" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "飞盘高尔夫"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "飛盤高爾夫"
+          }
+        }
+      }
+    },
     "Distance" : {
       "localizations" : {
         "zh-Hans" : {
@@ -727,6 +1561,38 @@
         }
       }
     },
+    "Diving" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "潜水"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "潛水"
+          }
+        }
+      }
+    },
+    "Driving" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "驾车"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開車"
+          }
+        }
+      }
+    },
     "Duplicate" : {
       "localizations" : {
         "zh-Hans" : {
@@ -739,6 +1605,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重複"
+          }
+        }
+      }
+    },
+    "Duplicate session identity within this file." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此文件中的运动段标识重复。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此檔案中的運動段識別資訊重複。"
           }
         }
       }
@@ -761,6 +1643,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "時長 %1$@ 秒超出預期範圍（約 %2$@ 秒）"
+          }
+        }
+      }
+    },
+    "E-biking" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电动自行车"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "電動自行車"
           }
         }
       }
@@ -941,6 +1839,22 @@
         }
       }
     },
+    "Exceeds resource limit" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "超出资源限制"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "超出資源限制"
+          }
+        }
+      }
+    },
     "Expected exactly one video track, found %lld" : {
       "localizations" : {
         "zh-Hans" : {
@@ -953,6 +1867,82 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "應只有一個影片軌道，但找到 %lld 個"
+          }
+        }
+      }
+    },
+    "Field %u has zero size" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "字段 %u 的大小为零"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "欄位 %u 的大小為零"
+          }
+        }
+      }
+    },
+    "Field count must be between 1 and %lld; received %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Field count must be between 1 and %1$lld; received %2$lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "字段数必须介于 1 和 %1$lld 之间；实际为 %2$lld"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "欄位數必須介於 1 和 %1$lld 之間；實際為 %2$lld"
+          }
+        }
+      }
+    },
+    "Field size %u exceeds maximum %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Field size %1$u exceeds maximum %2$lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "字段大小 %1$u 超出上限 %2$lld"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "欄位大小 %1$u 超出上限 %2$lld"
+          }
+        }
+      }
+    },
+    "File not found: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找不到文件：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找不到檔案：%@"
           }
         }
       }
@@ -985,6 +1975,198 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "終點"
+          }
+        }
+      }
+    },
+    "Fishing" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "钓鱼"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "釣魚"
+          }
+        }
+      }
+    },
+    "FIT definition reserved byte must be zero" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FIT 定义的保留字节必须为零"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FIT 定義的保留位元組必須為零"
+          }
+        }
+      }
+    },
+    "FIT file" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FIT 文件"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FIT 檔案"
+          }
+        }
+      }
+    },
+    "FIT file appears to be corrupted. Try re-exporting it from your device." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FIT 文件似乎已损坏。请尝试从设备重新导出。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FIT 檔案似乎已損毀。請嘗試從裝置重新匯出。"
+          }
+        }
+      }
+    },
+    "FIT file contains trailing bytes after its CRC" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FIT 文件的 CRC 之后还有多余的字节"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FIT 檔案的 CRC 之後還有多餘的位元組"
+          }
+        }
+      }
+    },
+    "FIT file exceeds maximum size of %lld MB" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FIT 文件超过 %lld MB 的大小上限"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FIT 檔案超過 %lld MB 的大小上限"
+          }
+        }
+      }
+    },
+    "FIT file is empty" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FIT 文件为空"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FIT 檔案是空的"
+          }
+        }
+      }
+    },
+    "FIT record header has reserved bits set" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FIT 记录标头设置了保留位"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FIT 記錄標頭設定了保留位元"
+          }
+        }
+      }
+    },
+    "FIT session %lld is not present in this file" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此文件中不存在第 %lld 个 FIT 运动段"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此檔案中不存在第 %lld 個 FIT 運動段"
+          }
+        }
+      }
+    },
+    "Fitness equipment" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "健身器材"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "健身器材"
+          }
+        }
+      }
+    },
+    "Floor climbing" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "爬楼梯"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "爬樓梯"
+          }
+        }
+      }
+    },
+    "Flying" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "飞行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "飛行"
           }
         }
       }
@@ -1051,6 +2233,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "影格速率 %1$@ 與 %2$lld fps 不符"
+          }
+        }
+      }
+    },
+    "Generic" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通用"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通用"
+          }
+        }
+      }
+    },
+    "Geocaching" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "地理寻宝"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "地理尋寶"
+          }
+        }
+      }
+    },
+    "Golf" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "高尔夫"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "高爾夫"
+          }
+        }
+      }
+    },
+    "GPX file has no timestamps; cannot compute pace or duration" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GPX 文件没有时间戳；无法计算配速或时长"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GPX 檔案沒有時間戳記；無法計算配速或時長"
           }
         }
       }
@@ -1167,6 +2413,22 @@
         }
       }
     },
+    "Hang gliding" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "悬挂式滑翔"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "滑翔翼"
+          }
+        }
+      }
+    },
     "Heart Rate" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1179,6 +2441,150 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "心率"
+          }
+        }
+      }
+    },
+    "HIIT" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "高强度间歇训练"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "高強度間歇訓練"
+          }
+        }
+      }
+    },
+    "Hiking" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "徒步"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "健行"
+          }
+        }
+      }
+    },
+    "Hockey" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "曲棍球"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "曲棍球"
+          }
+        }
+      }
+    },
+    "Horseback riding" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "骑马"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "騎馬"
+          }
+        }
+      }
+    },
+    "Hunting" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "狩猎"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "狩獵"
+          }
+        }
+      }
+    },
+    "Ice skating" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "滑冰"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "溜冰"
+          }
+        }
+      }
+    },
+    "Import error: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导入错误：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "匯入錯誤：%@"
+          }
+        }
+      }
+    },
+    "Imported" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已导入"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已匯入"
+          }
+        }
+      }
+    },
+    "Imported Run" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导入的跑步"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "匯入的跑步"
           }
         }
       }
@@ -1233,6 +2639,118 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "匯入大約需要 %1$@ 的可用空間，但只有 %2$@ 可用。"
+          }
+        }
+      }
+    },
+    "Indoor" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "室内"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "室內"
+          }
+        }
+      }
+    },
+    "Inline skating" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "轮滑"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "直排輪"
+          }
+        }
+      }
+    },
+    "Invalid coordinates in FIT file" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FIT 文件中的坐标无效"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FIT 檔案中的座標無效"
+          }
+        }
+      }
+    },
+    "Invalid file format: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无效的文件格式：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無效的檔案格式：%@"
+          }
+        }
+      }
+    },
+    "Invalid FIT architecture byte: %u" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无效的 FIT 架构字节：%u"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無效的 FIT 架構位元組：%u"
+          }
+        }
+      }
+    },
+    "Invalid FIT data type (expected '.FIT')" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无效的 FIT 数据类型（应为“.FIT”）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無效的 FIT 資料類型（應為「.FIT」）"
+          }
+        }
+      }
+    },
+    "Invalid FIT file header" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无效的 FIT 文件头"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無效的 FIT 檔案標頭"
           }
         }
       }
@@ -1345,6 +2863,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "它太長"
+          }
+        }
+      }
+    },
+    "Jump rope" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跳绳"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跳繩"
+          }
+        }
+      }
+    },
+    "Jumpmaster" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跳伞长"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跳傘長"
+          }
+        }
+      }
+    },
+    "Kayaking" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "皮划艇"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "獨木舟"
+          }
+        }
+      }
+    },
+    "Kitesurfing" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "风筝冲浪"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "風箏衝浪"
+          }
+        }
+      }
+    },
+    "Lacrosse" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "长曲棍球"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "袋棍球"
           }
         }
       }
@@ -1483,6 +3081,22 @@
         }
       }
     },
+    "Meditation" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "冥想"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "冥想"
+          }
+        }
+      }
+    },
     "Missing activity file" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1495,6 +3109,294 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "缺少活動檔案"
+          }
+        }
+      }
+    },
+    "Missing data: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "缺少数据：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "缺少資料：%@"
+          }
+        }
+      }
+    },
+    "Missing definition for message type %u" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "缺少消息类型 %u 的定义"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "缺少訊息類型 %u 的定義"
+          }
+        }
+      }
+    },
+    "Missing session boundaries" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "缺少运动段边界"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "缺少運動段邊界"
+          }
+        }
+      }
+    },
+    "Mixed martial arts" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "综合格斗"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "綜合格鬥"
+          }
+        }
+      }
+    },
+    "Mobility" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "活动度训练"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "活動度訓練"
+          }
+        }
+      }
+    },
+    "Motor sports" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "赛车运动"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "賽車運動"
+          }
+        }
+      }
+    },
+    "Motorcycling" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "摩托车"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "摩托車"
+          }
+        }
+      }
+    },
+    "Mountaineering" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登山"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登山"
+          }
+        }
+      }
+    },
+    "Multisport" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "多项运动"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "多項運動"
+          }
+        }
+      }
+    },
+    "No activities found in TCX file" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TCX 文件中未找到活动"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TCX 檔案中找不到活動"
+          }
+        }
+      }
+    },
+    "No GPS coordinates found in FIT file" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FIT 文件中未找到 GPS 坐标"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FIT 檔案中找不到 GPS 座標"
+          }
+        }
+      }
+    },
+    "No GPS records could be attributed to this session." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有可归属到此运动段的 GPS 记录。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有可歸屬到此運動段的 GPS 記錄。"
+          }
+        }
+      }
+    },
+    "No GPS route" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无 GPS 路线"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無 GPS 路線"
+          }
+        }
+      }
+    },
+    "No GPS route data found in this GPX file" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此 GPX 文件中未找到 GPS 路线数据"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此 GPX 檔案中找不到 GPS 路線資料"
+          }
+        }
+      }
+    },
+    "No GPS route data with valid coordinates found" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未找到含有效坐标的 GPS 路线数据"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找不到含有效座標的 GPS 路線資料"
+          }
+        }
+      }
+    },
+    "No record messages found in FIT file" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FIT 文件中未找到记录消息"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FIT 檔案中找不到記錄訊息"
+          }
+        }
+      }
+    },
+    "No records found in FIT file" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FIT 文件中未找到记录"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FIT 檔案中找不到記錄"
+          }
+        }
+      }
+    },
+    "No route points found" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未找到路线点"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找不到路線點"
           }
         }
       }
@@ -1515,6 +3417,70 @@
         }
       }
     },
+    "No valid coordinates found in GPX file" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GPX 文件中未找到有效坐标"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GPX 檔案中找不到有效座標"
+          }
+        }
+      }
+    },
+    "No valid coordinates found in TCX file" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TCX 文件中未找到有效坐标"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TCX 檔案中找不到有效座標"
+          }
+        }
+      }
+    },
+    "No valid GPS coordinates found in FIT file" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FIT 文件中未找到有效的 GPS 坐标"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FIT 檔案中找不到有效的 GPS 座標"
+          }
+        }
+      }
+    },
+    "No valid route points found" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未找到有效的路线点"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找不到有效的路線點"
+          }
+        }
+      }
+    },
     "Not a GZIP stream" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1527,6 +3493,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "不是 GZIP 資料流"
+          }
+        }
+      }
+    },
+    "Not saved" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未保存"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未儲存"
           }
         }
       }
@@ -1547,6 +3529,22 @@
         }
       }
     },
+    "Obstacle race" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "障碍赛"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "障礙賽"
+          }
+        }
+      }
+    },
     "Only local file URLs are supported" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1559,6 +3557,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "僅支援本機檔案 URL"
+          }
+        }
+      }
+    },
+    "Only local files can be imported." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只能导入本地文件。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只能匯入本機檔案。"
           }
         }
       }
@@ -1707,6 +3721,54 @@
         }
       }
     },
+    "Paddling" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "划桨"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "划槳"
+          }
+        }
+      }
+    },
+    "Para sports" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "残疾人运动"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "身障運動"
+          }
+        }
+      }
+    },
+    "Pool apnea" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "泳池自由潜水"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "泳池自由潛水"
+          }
+        }
+      }
+    },
     "Possible duplicate" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1777,6 +3839,38 @@
         }
       }
     },
+    "Racket sports" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "球拍运动"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "球拍運動"
+          }
+        }
+      }
+    },
+    "Rafting" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "漂流"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "泛舟"
+          }
+        }
+      }
+    },
     "Ready" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1789,6 +3883,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "就緒"
+          }
+        }
+      }
+    },
+    "Rock climbing" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "攀岩"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "攀岩"
           }
         }
       }
@@ -1825,6 +3935,118 @@
         }
       }
     },
+    "Rowing" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "划船"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "划船"
+          }
+        }
+      }
+    },
+    "Rugby" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "橄榄球"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "橄欖球"
+          }
+        }
+      }
+    },
+    "Run %lld" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %lld 次跑步"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %lld 次跑步"
+          }
+        }
+      }
+    },
+    "Running" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跑步"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跑步"
+          }
+        }
+      }
+    },
+    "Sail grinding" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "帆船绞盘"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "帆船絞盤"
+          }
+        }
+      }
+    },
+    "Sailing" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "帆船"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "帆船"
+          }
+        }
+      }
+    },
+    "Select at most %lld sessions to import at once." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一次最多只能选择 %lld 个运动段进行导入。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一次最多只能選擇 %lld 個運動段進行匯入。"
+          }
+        }
+      }
+    },
     "Selected archive entries exceed the total size limit" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1857,6 +4079,22 @@
         }
       }
     },
+    "Skydiving" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跳伞"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跳傘"
+          }
+        }
+      }
+    },
     "Snapshot returned no image" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1869,6 +4107,118 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "快照未傳回影像"
+          }
+        }
+      }
+    },
+    "Snorkeling" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "浮潜"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "浮潛"
+          }
+        }
+      }
+    },
+    "Snowboarding" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "单板滑雪"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "單板滑雪"
+          }
+        }
+      }
+    },
+    "Snowmobiling" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "雪地摩托"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "雪上摩托車"
+          }
+        }
+      }
+    },
+    "Snowshoeing" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "雪鞋徒步"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "雪鞋健行"
+          }
+        }
+      }
+    },
+    "Soccer" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "足球"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "足球"
+          }
+        }
+      }
+    },
+    "Sport shooting" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "射击"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "射擊"
+          }
+        }
+      }
+    },
+    "Stand-up paddleboarding" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "立式桨板"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "立式划槳"
           }
         }
       }
@@ -1905,6 +4255,118 @@
         }
       }
     },
+    "Street" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "公路"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "道路"
+          }
+        }
+      }
+    },
+    "Surfing" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "冲浪"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "衝浪"
+          }
+        }
+      }
+    },
+    "Swimming" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "游泳"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "游泳"
+          }
+        }
+      }
+    },
+    "Tactical" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "战术"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "戰術"
+          }
+        }
+      }
+    },
+    "TCX file contains multiple GPS activities; only single-activity files are supported" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TCX 文件包含多个 GPS 活动；仅支持单个活动的文件"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TCX 檔案包含多個 GPS 活動；僅支援單一活動的檔案"
+          }
+        }
+      }
+    },
+    "TCX file has no timestamps; cannot compute pace or duration" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TCX 文件没有时间戳；无法计算配速或时长"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TCX 檔案沒有時間戳記；無法計算配速或時長"
+          }
+        }
+      }
+    },
+    "Team sports" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "团队运动"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "團隊運動"
+          }
+        }
+      }
+    },
     "Temporary output file is empty" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1933,6 +4395,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "暫存輸出檔案遺失"
+          }
+        }
+      }
+    },
+    "Tennis" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "网球"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "網球"
           }
         }
       }
@@ -2003,6 +4481,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "檔案 %@ 不是 Apple 健康匯出文件。"
+          }
+        }
+      }
+    },
+    "The file could not be found." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找不到该文件。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找不到該檔案。"
           }
         }
       }
@@ -2215,6 +4709,38 @@
         }
       }
     },
+    "This file could not be read: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法读取此文件：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法讀取此檔案：%@"
+          }
+        }
+      }
+    },
+    "This file exceeds the supported record, event, or lap limit." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此文件超出了支持的记录、事件或圈数上限。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此檔案超出支援的記錄、事件或圈數上限。"
+          }
+        }
+      }
+    },
     "This file is not an Apple Health export. Export your data from the Health app and try again." : {
       "localizations" : {
         "zh-Hans" : {
@@ -2227,6 +4753,214 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此檔案不是 Apple 健康匯出檔案。請從「健康」App 匯出你的資料後再試一次。"
+          }
+        }
+      }
+    },
+    "This FIT file contains %lld runs. Only single-run files are supported." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此 FIT 文件包含 %lld 次跑步。仅支持单次跑步的文件。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此 FIT 檔案包含 %lld 次跑步。僅支援單次跑步的檔案。"
+          }
+        }
+      }
+    },
+    "This FIT file contains a non-running activity (%@). Only running workouts are supported." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此 FIT 文件包含非跑步活动（%@）。仅支持跑步运动。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此 FIT 檔案包含非跑步活動（%@）。僅支援跑步運動。"
+          }
+        }
+      }
+    },
+    "This FIT file contains more than %lld sessions, which is more than RunPlay Studio can review safely." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此 FIT 文件包含超过 %lld 个运动段，超出了 RunPlay Studio 能够安全检查的数量。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此 FIT 檔案包含超過 %lld 個運動段，超出 RunPlay Studio 能夠安全檢查的數量。"
+          }
+        }
+      }
+    },
+    "This FIT file exceeds the maximum supported size." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此 FIT 文件超过了支持的最大大小。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此 FIT 檔案超過支援的大小上限。"
+          }
+        }
+      }
+    },
+    "This GPX file could not be read. Try re-exporting it." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法读取此 GPX 文件。请尝试重新导出。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法讀取此 GPX 檔案。請嘗試重新匯出。"
+          }
+        }
+      }
+    },
+    "This session has no recognised sport and is being treated as a run." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此运动段没有可识别的运动类型，将被视为跑步。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此運動段沒有可辨識的運動類型，將視為跑步。"
+          }
+        }
+      }
+    },
+    "This session has no usable end time." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此运动段没有可用的结束时间。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此運動段沒有可用的結束時間。"
+          }
+        }
+      }
+    },
+    "This session has no usable start time." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此运动段没有可用的开始时间。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此運動段沒有可用的開始時間。"
+          }
+        }
+      }
+    },
+    "This session is already in your library." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此运动段已在你的资料库中。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此運動段已在你的資料庫中。"
+          }
+        }
+      }
+    },
+    "This session is no longer present in the file." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此运动段已不在文件中。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此運動段已不在檔案中。"
+          }
+        }
+      }
+    },
+    "This session's end time precedes its start time." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此运动段的结束时间早于开始时间。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此運動段的結束時間早於開始時間。"
+          }
+        }
+      }
+    },
+    "This session's time range overlaps another session, so its data cannot be separated reliably." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此运动段的时间范围与另一个运动段重叠，因此无法可靠地分离其数据。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此運動段的時間範圍與另一個運動段重疊，因此無法可靠地分離其資料。"
+          }
+        }
+      }
+    },
+    "This TCX file could not be read. Try re-exporting it." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法读取此 TCX 文件。请尝试重新导出。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法讀取此 TCX 檔案。請嘗試重新匯出。"
           }
         }
       }
@@ -2317,6 +5051,102 @@
         }
       }
     },
+    "Track" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跑道"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "田徑場"
+          }
+        }
+      }
+    },
+    "Trail" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "越野"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "越野"
+          }
+        }
+      }
+    },
+    "Training" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "训练"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "訓練"
+          }
+        }
+      }
+    },
+    "Transition" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "转换"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "轉換"
+          }
+        }
+      }
+    },
+    "Treadmill" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跑步机"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跑步機"
+          }
+        }
+      }
+    },
+    "Ultra" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "超级马拉松"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "超級馬拉松"
+          }
+        }
+      }
+    },
     "Unavailable" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2329,6 +5159,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "不可用"
+          }
+        }
+      }
+    },
+    "Unexpected end of FIT file" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FIT 文件意外结束"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FIT 檔案意外結束"
+          }
+        }
+      }
+    },
+    "Unrecognised" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法识别"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法辨識"
+          }
+        }
+      }
+    },
+    "Unspecified" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未指定"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未指定"
           }
         }
       }
@@ -2349,6 +5227,38 @@
         }
       }
     },
+    "Unsupported FIT protocol version: %u" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不支持的 FIT 协议版本：%u"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不支援的 FIT 協定版本：%u"
+          }
+        }
+      }
+    },
+    "Unsupported format: .%@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不支持的格式：.%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不支援的格式：.%@"
+          }
+        }
+      }
+    },
     "Unsupported GZIP compression method" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2365,6 +5275,22 @@
         }
       }
     },
+    "Unsupported sport" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不支持的运动类型"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不支援的運動類型"
+          }
+        }
+      }
+    },
     "Video contains an invalid encoded sample" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2377,6 +5303,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "影片包含無效的編碼樣本"
+          }
+        }
+      }
+    },
+    "Video gaming" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电子游戏"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "電玩"
           }
         }
       }
@@ -2445,6 +5387,38 @@
         }
       }
     },
+    "Virtual" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "虚拟"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "虛擬"
+          }
+        }
+      }
+    },
+    "Volleyball" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "排球"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "排球"
+          }
+        }
+      }
+    },
     "vs" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2461,6 +5435,166 @@
         }
       }
     },
+    "Wakeboarding" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尾波滑水"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "寬板滑水"
+          }
+        }
+      }
+    },
+    "Wakesurfing" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尾波冲浪"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尾波衝浪"
+          }
+        }
+      }
+    },
+    "Walking" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "步行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "步行"
+          }
+        }
+      }
+    },
+    "Water skiing" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "滑水"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "滑水"
+          }
+        }
+      }
+    },
+    "Water sports" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "水上运动"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "水上運動"
+          }
+        }
+      }
+    },
+    "Water tubing" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "水上拖曳圈"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "水上拖曳圈"
+          }
+        }
+      }
+    },
+    "Wheelchair push run" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "轮椅跑步"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "輪椅跑步"
+          }
+        }
+      }
+    },
+    "Wheelchair push walk" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "轮椅步行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "輪椅步行"
+          }
+        }
+      }
+    },
+    "Windsurfing" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "帆板"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "風浪板"
+          }
+        }
+      }
+    },
+    "Winter sports" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "冬季运动"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "冬季運動"
+          }
+        }
+      }
+    },
     "Your library already has a run at this time" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2473,6 +5607,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的資料庫在這個時間已有一次跑步"
+          }
+        }
+      }
+    },
+    "Zero element size for base type" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "基本类型的元素大小为零"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "基本型別的元素大小為零"
           }
         }
       }

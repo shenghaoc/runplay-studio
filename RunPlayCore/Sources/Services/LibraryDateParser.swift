@@ -12,7 +12,7 @@ import Foundation
 /// `2026-12-17T05:30:00Z`, is read here. Every other string goes to Foundation,
 /// so the accepted strings and their dates are those of `.iso8601`. GPX and
 /// TCX import read the same form with it; see `XMLWorkoutTimestampParser`.
-enum LibraryDateParser {
+package enum LibraryDateParser {
     static let decodingStrategy = JSONDecoder.DateDecodingStrategy.custom { decoder in
         let container = try decoder.singleValueContainer()
         let string = try container.decode(String.self)
@@ -28,7 +28,7 @@ enum LibraryDateParser {
 
     /// The date of `yyyy-MM-ddTHH:mm:ssZ`, or nil for any other string. Years
     /// before 1600 are left to Foundation, whose calendar changes in 1582.
-    static func parseEncoderForm(_ string: String) -> Date? {
+    package static func parseEncoderForm(_ string: String) -> Date? {
         var string = string
         return string.withUTF8 { text in
             guard text.count == 20, hasEncoderSeparators(text),

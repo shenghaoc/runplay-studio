@@ -185,9 +185,8 @@ public struct WatchFolderScanPolicy: Equatable, Sendable {
     /// stable across two probes separated by at least this interval.
     public var settleInterval: TimeInterval
 
-    /// Extensions eligible for import, lowercase, no dots. Defaults to every
-    /// extension an importer in `WorkoutImporterFactory` handles, so a new
-    /// importer is watched without editing this list.
+    /// Extensions eligible for import, lowercase, no dots. Defaults to
+    /// `workoutFileExtensions`.
     public var supportedExtensions: [String]
 
     /// Maximum bytes read per file for hashing and import.
@@ -202,7 +201,7 @@ public struct WatchFolderScanPolicy: Equatable, Sendable {
     public init(
         pollInterval: TimeInterval = 5,
         settleInterval: TimeInterval = 2,
-        supportedExtensions: [String] = WorkoutImporterFactory.supportedExtensions,
+        supportedExtensions: [String] = Self.workoutFileExtensions,
         maxFileBytes: Int = WorkoutImportResourceLimits.maxSourceFileBytes,
         maxRecentRecords: Int = 50,
         maxLedgerEntriesPerFolder: Int = 10_000
@@ -214,6 +213,12 @@ public struct WatchFolderScanPolicy: Equatable, Sendable {
         self.maxRecentRecords = maxRecentRecords
         self.maxLedgerEntriesPerFolder = maxLedgerEntriesPerFolder
     }
+
+    /// The workout file extensions the importers read. The importers live in
+    /// RunPlayPlatform, which Core cannot see, so this is a fixed list: update
+    /// it when an importer is added. `ImporterDispatchTests` checks that it
+    /// matches `WorkoutImporterFactory.supportedExtensions`.
+    public static let workoutFileExtensions = ["json", "gpx", "tcx", "fit"]
 
     public static let `default` = WatchFolderScanPolicy()
 }
