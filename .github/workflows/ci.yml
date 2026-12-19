@@ -86,7 +86,6 @@ jobs:
       # runner starts.
       - name: Script syntax
         run: |
-          bash -n scripts/lib/xcodebuild-settings.sh
           bash -n scripts/linux-container-verify.sh
           bash -n scripts/retry-swiftpm-libdispatch-crash.sh
           bash -n scripts/generate-demo-assets.sh
@@ -134,12 +133,6 @@ jobs:
     if: needs.changes.outputs.macos == 'true'
     runs-on: macos-26
     timeout-minutes: 60
-    env:
-      # Xcode 26.6 builds the local package's targets with -suppress-warnings,
-      # which clashes with the -warnings-as-errors of Package.swift's
-      # .treatAllWarnings(as: .error); Xcode 27.2 does not suppress them. It
-      # lowers no warning level.
-      XCODEBUILD_PACKAGE_WARNINGS: SWIFT_SUPPRESS_WARNINGS=NO
     steps:
       # A local action resolves from the workspace, so checkout must precede
       # the setup composite.
@@ -164,6 +157,9 @@ jobs:
       # -disableAutomaticPackageResolution makes a stale or drifted lockfile
       # fail here instead of re-resolving. SWIFT_EMIT_LOC_STRINGS makes the
       # same build the extraction for the String Catalogs check below.
+      # SWIFT_SUPPRESS_WARNINGS=NO: Xcode 26.6 builds the local package with
+      # -suppress-warnings, which clashes with Package.swift's warnings as
+      # errors; Xcode 27.2 does not suppress them. It lowers no warning level.
       - name: Build the app and every test target
         run: |
           xcodebuild build-for-testing -quiet \
@@ -173,7 +169,7 @@ jobs:
             -destination 'platform=macOS,arch=arm64' \
             -derivedDataPath .build/xcode \
             -disableAutomaticPackageResolution \
-            "${XCODEBUILD_PACKAGE_WARNINGS}" \
+            SWIFT_SUPPRESS_WARNINGS=NO \
             SWIFT_EMIT_LOC_STRINGS=YES
 
       # Every String Catalog must list exactly the strings its module's

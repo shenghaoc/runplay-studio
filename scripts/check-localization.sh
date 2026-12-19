@@ -26,8 +26,6 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=lib/xcodebuild-settings.sh
-source "$SCRIPT_DIR/lib/xcodebuild-settings.sh"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 DERIVED_DATA="$REPO_ROOT/.build/xcode"
 SKIP_BUILD=0
@@ -66,7 +64,7 @@ if [[ "$SKIP_BUILD" -eq 0 ]]; then
     -destination 'platform=macOS,arch=arm64' \
     -derivedDataPath "$DERIVED_DATA" \
     -disableAutomaticPackageResolution \
-    "$RUNPLAY_XCODEBUILD_PACKAGE_WARNINGS" \
+    SWIFT_SUPPRESS_WARNINGS=NO \
     SWIFT_EMIT_LOC_STRINGS=YES
 fi
 

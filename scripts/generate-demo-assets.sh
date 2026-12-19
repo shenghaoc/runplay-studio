@@ -36,8 +36,6 @@ set -euo pipefail
 shopt -s nullglob
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=lib/xcodebuild-settings.sh
-source "$SCRIPT_DIR/lib/xcodebuild-settings.sh"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 # docs/assets/ size budget in bytes, enforced on the generated curated set.
@@ -172,7 +170,7 @@ if [[ "$SKIP_BUILD" -eq 0 ]]; then
     -destination 'platform=macOS,arch=arm64' \
     -derivedDataPath "$DERIVED_DATA" \
     -disableAutomaticPackageResolution \
-    "$RUNPLAY_XCODEBUILD_PACKAGE_WARNINGS" \
+    SWIFT_SUPPRESS_WARNINGS=NO \
     >&2 || die "xcodebuild build failed"
 fi
 APP="$DERIVED_DATA/Build/Products/Debug/RunPlayStudio.app/Contents/MacOS/RunPlayStudio"

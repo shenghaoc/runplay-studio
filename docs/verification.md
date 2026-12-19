@@ -95,11 +95,9 @@ warning level.
 of the local package with `-suppress-warnings`. This clashes with the
 `-warnings-as-errors` that `.treatAllWarnings(as: .error)` adds, and the build
 stops with "conflicting options". Xcode 27.2 does not suppress them. Every
-`xcodebuild` call therefore passes `SWIFT_SUPPRESS_WARNINGS=NO`. This setting
-is defined once for the scripts (`RUNPLAY_XCODEBUILD_PACKAGE_WARNINGS` in
-`scripts/lib/xcodebuild-settings.sh`) and once for CI
-(`XCODEBUILD_PACKAGE_WARNINGS` in `ci.yml`, and the literal in `nightly.yml`). It
-lowers no warning level.
+`xcodebuild` call that builds the package therefore passes
+`SWIFT_SUPPRESS_WARNINGS=NO`, in the workflows and in the scripts. It lowers no
+warning level.
 
 **User Xcode and CI Xcode.** To run from the IDE, the README requires Xcode
 27.2 or later, which is newer than CI's Xcode 26.6.
