@@ -5,7 +5,7 @@ import RunPlayCore
 
 /// The real SHA-256 provider that core FIT session identity depends on.
 ///
-/// Core tests inject a deterministic stand-in so they stay Linux-clean; this
+/// Core tests inject a deterministic stand-in; this
 /// suite pins the production conformance.
 final class ContentDigestTests: XCTestCase {
 

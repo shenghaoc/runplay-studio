@@ -1,8 +1,4 @@
-#if canImport(Darwin)
 import Darwin
-#elseif canImport(Glibc)
-import Glibc
-#endif
 
 /// The status failures per-workout heatmap coverage can report with a borrowed
 /// input span and an engine-owned result.

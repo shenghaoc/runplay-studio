@@ -163,7 +163,6 @@ struct ProcessMemorySnapshot: Sendable {
     let highWaterResidentBytes: UInt64
 }
 
-#if canImport(Darwin)
 import Darwin
 
 func processMemorySnapshot() -> ProcessMemorySnapshot {
@@ -185,11 +184,6 @@ func processMemorySnapshot() -> ProcessMemorySnapshot {
         highWaterResidentBytes: info.resident_size_max
     )
 }
-#else
-func processMemorySnapshot() -> ProcessMemorySnapshot {
-    ProcessMemorySnapshot(residentBytes: 0, highWaterResidentBytes: 0)
-}
-#endif
 
 // MARK: - Family filter / invocation counters
 

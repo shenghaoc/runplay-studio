@@ -28,10 +28,10 @@ enum ContentHasher {
     }
 }
 
-/// Injects CryptoKit hashing into cross-platform core services.
+/// Injects CryptoKit hashing into core services.
 ///
-/// `RunPlayCore` builds on Linux, where CryptoKit does not exist, so it depends
-/// on `ContentDigesting` rather than importing a hash implementation. This is
+/// `RunPlayCore` depends on `ContentDigesting`, so its tests can inject a
+/// deterministic stand-in. This is
 /// the only FIT-adjacent type the platform layer owns: FIT parsing, session
 /// attribution, and workout construction all stay in core.
 public struct CryptoKitContentDigest: ContentDigesting {

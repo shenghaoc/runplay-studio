@@ -220,9 +220,6 @@ struct SegmentDetectionGoldenTests {
     static var golden: UInt64? {
         #if os(macOS) && arch(arm64)
         return 0xb16f_d7b1_3acd_a34d
-        #elseif os(Linux) && arch(x86_64)
-        // Captured from the former C++ kernel in hosted Linux CI run 45327250481.
-        return 0xb16f_d7b1_3acd_a34d
         #else
         return nil
         #endif

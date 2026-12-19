@@ -545,11 +545,7 @@ extension WorkoutRouteGroup {
     /// Today's plain fallback for a group whose representative summary is
     /// missing (English default; same key and text the routes list uses).
     private static var unnamedFallbackName: String {
-        #if canImport(Darwin)
         String(localized: "route_group.unnamed", defaultValue: "Route", bundle: .module)
-        #else
-        "Route"
-        #endif
     }
 
     /// Compass token for one route's facts — eight points, or sixteen when
@@ -600,14 +596,11 @@ extension WorkoutRouteGroup {
     }
 
     /// `String(localized:defaultValue:)` takes literal-only
-    /// String.LocalizationValue arguments, so the platform split is per
-    /// case rather than in a key-building helper (same limitation the
-    /// `defaultDisplayName` comment records); the English default is the
-    /// Linux fallback.
+    /// String.LocalizationValue arguments, so each case names its own key
+    /// rather than a key-building helper.
     private static func compassAbbreviation(forSector sector: Int, fine: Bool) -> String {
         // #lizard forgives(cyclomatic_complexity): an exhaustive mapping from
         // each compass sector to its localized abbreviation.
-        #if canImport(Darwin)
         switch (fine, sector) {
         case (false, 0), (true, 0): return String(localized: "route_group.compass.north", defaultValue: "N", bundle: .module)
         case (false, 1): return String(localized: "route_group.compass.northeast", defaultValue: "NE", bundle: .module)
@@ -633,24 +626,11 @@ extension WorkoutRouteGroup {
         case (true, 14): return String(localized: "route_group.compass.northwest", defaultValue: "NW", bundle: .module)
         default: return String(localized: "route_group.compass.north_northwest", defaultValue: "NNW", bundle: .module)
         }
-        #else
-        let coarse = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
-        let fineWind = [
-            "N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE",
-            "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"
-        ]
-        let names = fine ? fineWind : coarse
-        return names[min(max(sector, 0), names.count - 1)]
-        #endif
     }
 
     /// Parenthesized disambiguator appended to a colliding base name.
     private static func disambiguatedSuffix(_ disambiguator: String) -> String {
-        #if canImport(Darwin)
         let format = String(localized: "route_group.disambiguated_suffix", defaultValue: " (%@)", bundle: .module)
-        #else
-        let format = " (%@)"
-        #endif
         return String(format: format, disambiguator)
     }
 }

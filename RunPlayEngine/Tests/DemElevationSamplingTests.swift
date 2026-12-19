@@ -1,11 +1,7 @@
 import Testing
 import RunPlayEngine
 import RunPlayEngineTestSupport
-#if canImport(Darwin)
 import Darwin
-#elseif canImport(Glibc)
-import Glibc
-#endif
 
 /// Ported case for case from the former C++ `DemElevationSamplingTests.cpp`,
 /// with the same names and literals.

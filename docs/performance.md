@@ -8,8 +8,7 @@ end.
 ## Signposts
 
 Studio and Platform emit `OSSignposter` signposts. Core and the engine emit
-none: Core builds on Linux, where `os` does not exist, so Studio wraps its
-calls into Core.
+none: Studio wraps its calls into Core.
 
 All signposts use the subsystem `com.shenghaoc.runplay-studio` (the app's
 bundle identifier), also in a re-signed copy with another bundle identifier.

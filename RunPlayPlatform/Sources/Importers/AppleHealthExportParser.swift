@@ -7,8 +7,8 @@ enum AppleHealthExportError: Error, Equatable, LocalizedError, Sendable {
     /// `XMLParser` reported a failure and no more specific cause was known.
     ///
     /// Raised whenever the parser reports an error, even when `parse()` itself
-    /// returned true: corelibs builds its parser in libxml2's recovery mode,
-    /// which can report success for a document it had to repair.
+    /// returned true: a parser in libxml2's recovery mode can report success
+    /// for a document it had to repair.
     case malformedDocument(String)
 
     /// Reading the document failed partway, so what was read is not the whole
@@ -70,7 +70,7 @@ enum AppleHealthExportError: Error, Equatable, LocalizedError, Sendable {
 /// Deliberately not a `RunWorkout`: turning a window plus its joined heart rate
 /// plus the workout's linked route GPX into a workout is a later layer's
 /// decision, and this type is the raw material for it. Keeping the scan separate
-/// from workout construction is what lets the scan be tested on Linux against
+/// from workout construction is what lets the scan be tested against
 /// generated documents with no fixture files on disk.
 public struct AppleHealthExportScan: Sendable {
 
@@ -472,9 +472,9 @@ public struct AppleHealthExportParser: Sendable {
             )
         }
 
-        // 4. Any parser error, even when `parse()` returned true: corelibs
-        //    builds its parser in libxml2's recovery mode, which can report
-        //    success for a document it had to repair.
+        // 4. Any parser error, even when `parse()` returned true: a parser in
+        //    libxml2's recovery mode can report success for a document it had
+        //    to repair.
         if let parserError = parser.parserError {
             throw AppleHealthExportError.malformedDocument(parserError.localizedDescription)
         }

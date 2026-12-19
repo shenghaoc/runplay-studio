@@ -2,8 +2,8 @@ import Foundation
 
 /// Persists workouts and the manifest of a local library.
 ///
-/// All implementations must be platform-neutral (no SwiftUI, AppKit, etc.)
-/// so tests can run on Linux and in CI without macOS frameworks.
+/// Implementations use no UI framework (no SwiftUI, AppKit, etc.), so Core
+/// tests run them directly.
 public protocol WorkoutLibraryPersisting: Sendable {
     /// Load the persisted library manifest.
     func loadManifest() throws -> WorkoutLibraryManifest

@@ -61,8 +61,8 @@ jobs:
             echo "run=true" >> "$GITHUB_OUTPUT"
           fi
 
-  # The whole PR lane (lint, RunPlayCore on Linux, the macOS job, the CI
-  # gate), by calling the workflow a pull request runs.
+  # The whole PR lane (lint, the macOS job, the CI gate), by calling the
+  # workflow a pull request runs.
   pr-lane:
     name: PR lane
     needs: freshness
@@ -70,8 +70,8 @@ jobs:
     uses: ./.github/workflows/ci.yml
 
   # The release-mode compile of every test target. Package and Studio tests
-  # are off explicitly: the PR lane above already ran them, and
-  # macos-verify.yml defaults both to on.
+  # are off explicitly: the
+  # PR lane above already ran them, and macos-verify.yml defaults both to on.
   release-compile:
     name: Release compile
     needs: freshness

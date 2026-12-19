@@ -1,7 +1,4 @@
 import Foundation
-#if canImport(FoundationXML)
-import FoundationXML
-#endif
 import XCTest
 @testable import RunPlayCore
 @testable import RunPlayPlatform
@@ -659,15 +656,10 @@ final class AppleHealthExportParserTests: XCTestCase {
         }
         XCTAssertEqual(streams.count, 2, "pass one, then the filtered pass")
         XCTAssertEqual(streams.first?.served, data.count, "pass one reads to the end to collect the windows")
-        #if os(macOS)
         // Apple's XMLParser keeps reading a stream to its end after
         // `abortParsing()` and only stops calling the delegate (measured: four
         // reads of up to 512 KB, every byte served), so the bytes served
         // cannot show the stop here.
-        #else
-        XCTAssertLessThan(try XCTUnwrap(streams.last).served, data.count,
-                          "the filtered pass stops once its refusal is certain")
-        #endif
     }
 
     func testReadFailurePartwayThroughAValidDocumentIsReportedAsAReadFailure() {
@@ -750,10 +742,8 @@ final class AppleHealthExportParserTests: XCTestCase {
     /// window, straight to disk, so the test never holds the document as a String.
     private func writeGeneratedExport(to url: URL, heartRateCount: Int) throws {
         // A throwing write rather than `createFile(atPath:contents:)`: that call
-        // returns `Bool`, which `swift test -warnings-as-errors` rejects as an
-        // unused result on Linux (corelibs does not mark it `@discardableResult`
-        // the way Darwin does), and ignoring the result would hide a failed
-        // create behind a confusing later `FileHandle` error.
+        // returns `Bool`, and ignoring it would hide a failed create behind a
+        // confusing later `FileHandle` error.
         try Data().write(to: url)
         let handle = try FileHandle(forWritingTo: url)
         defer { try? handle.close() }

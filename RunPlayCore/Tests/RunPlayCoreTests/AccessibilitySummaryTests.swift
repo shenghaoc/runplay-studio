@@ -84,11 +84,7 @@ final class AccessibilitySummaryTests: XCTestCase {
     }
 
     // The singular forms are the Core String Catalog's English plural
-    // variants (#205). The catalog is built on macOS only (Package.swift), so
-    // on Linux every count-bearing key reads as its plural English source
-    // text. The test is compiled out there rather than skipped: an XCTSkip
-    // reason outside the Linux gate's allowlist fails that gate.
-    #if canImport(Darwin)
+    // variants (#205).
     func testHeatmapSummaryPluralisesEachCount() {
         func spoken(_ count: Int) -> String {
             HeatmapAccessibilitySummary(
@@ -131,7 +127,6 @@ final class AccessibilitySummaryTests: XCTestCase {
             )
         }
     }
-    #endif
 
     func testTagMixedStateWording() {
         XCTAssertEqual(TagSelectionAccessibilityState.unchecked.spokenValue, "Unchecked")
@@ -169,8 +164,7 @@ final class AccessibilitySummaryTests: XCTestCase {
         XCTAssertFalse(model.series.missingData)
         XCTAssertEqual(model.series.minimum, 290)
         XCTAssertEqual(model.series.maximum, 310)
-        // One gap: the catalog says "1 recording gap breaks the series." on
-        // Darwin; Linux has no catalog and keeps the plural English key.
+        // One gap: the catalog says "1 recording gap breaks the series.".
         XCTAssertTrue(model.spokenSummary.contains("recording gap"))
         XCTAssertTrue(model.spokenSummary.contains("Average"))
     }
