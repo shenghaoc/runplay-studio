@@ -31,7 +31,9 @@ final class PlainStringUserFacingTextTests: XCTestCase {
     ]
 
     func testStudioAndPlatformHoldNoPlainStringUserFacingText() throws {
-        let root = Self.repositoryRoot
+        // Resolve symlinks on both sides: a checkout under /tmp is enumerated
+        // as /private/tmp, and the relative paths that match exemptions must agree.
+        let root = Self.repositoryRoot.resolvingSymlinksInPath()
         var violations: [String] = []
         for directory in ["RunPlayStudio/Sources", "RunPlayPlatform/Sources"] {
             for path in try Self.swiftFiles(under: root.appendingPathComponent(directory)) {
@@ -113,7 +115,7 @@ final class PlainStringUserFacingTextTests: XCTestCase {
         guard let enumerator = FileManager.default.enumerator(
             at: directory, includingPropertiesForKeys: nil
         ) else { return [] }
-        return enumerator.compactMap { $0 as? URL }
+        return enumerator.compactMap { ($0 as? URL)?.resolvingSymlinksInPath() }
             .filter { $0.pathExtension == "swift" }
             .sorted { $0.path < $1.path }
     }
