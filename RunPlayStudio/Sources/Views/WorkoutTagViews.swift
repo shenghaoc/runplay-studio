@@ -504,28 +504,18 @@ struct ManageTagsSheet: View {
             orderedIDs.append(contentsOf: missing)
             orderedIDs.removeAll { !newIDs.contains($0) }
         }
-        .alert("Delete Tag", isPresented: Binding(
-            get: { tagPendingDelete != nil },
-            set: { if !$0 { tagPendingDelete = nil } }
-        )) {
-            Button("Cancel", role: .cancel) { tagPendingDelete = nil }
+        .alert("Delete Tag", item: $tagPendingDelete) { tag in
+            Button("Cancel", role: .cancel) {}
             Button("Delete Tag", role: .destructive) {
-                if let tag = tagPendingDelete {
-                    Task {
-                        _ = await onDelete(tag.id)
-                        tagPendingDelete = nil
-                    }
-                }
+                Task { _ = await onDelete(tag.id) }
             }
-        } message: {
-            if let tag = tagPendingDelete {
-                let count = assignmentCounts[tag.id] ?? 0
-                Text(
-                    studioLocalized("Remove “\(tag.name)” from \(count) runs?")
-                        + " " + studioLocalized("Smart collections that use this tag will drop that criterion.")
-                        + " " + studioLocalized("Workouts themselves will not be deleted.")
-                )
-            }
+        } message: { tag in
+            let count = assignmentCounts[tag.id] ?? 0
+            Text(
+                studioLocalized("Remove “\(tag.name)” from \(count) runs?")
+                    + " " + studioLocalized("Smart collections that use this tag will drop that criterion.")
+                    + " " + studioLocalized("Workouts themselves will not be deleted.")
+            )
         }
     }
 }
@@ -719,23 +709,13 @@ struct ManageSmartCollectionsSheet: View {
             orderedIDs.append(contentsOf: missing)
             orderedIDs.removeAll { !newIDs.contains($0) }
         }
-        .alert("Delete Smart Collection", isPresented: Binding(
-            get: { pendingDelete != nil },
-            set: { if !$0 { pendingDelete = nil } }
-        )) {
-            Button("Cancel", role: .cancel) { pendingDelete = nil }
+        .alert("Delete Smart Collection", item: $pendingDelete) { collection in
+            Button("Cancel", role: .cancel) {}
             Button("Delete", role: .destructive) {
-                if let collection = pendingDelete {
-                    Task {
-                        _ = await onDelete(collection.id)
-                        pendingDelete = nil
-                    }
-                }
+                Task { _ = await onDelete(collection.id) }
             }
-        } message: {
-            if let collection = pendingDelete {
-                Text("Delete “\(collection.name)”? Workouts and tags are not affected.")
-            }
+        } message: { collection in
+            Text("Delete “\(collection.name)”? Workouts and tags are not affected.")
         }
     }
 }
