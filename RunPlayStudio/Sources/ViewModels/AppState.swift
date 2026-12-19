@@ -269,6 +269,11 @@ class AppState: ObservableObject {
             workoutLibrary: workoutLibrary,
             navigation: navigation
         )
+        let displayedWorkoutIDs: @MainActor () -> Set<UUID> = { [weak self] in
+            Set([self?.selectedWorkout?.id, self?.comparisonViewModel.comparisonWorkout?.id].compactMap { $0 })
+        }
+        workoutDetails.displayedWorkoutIDs = displayedWorkoutIDs
+        analysisContexts.displayedWorkoutIDs = displayedWorkoutIDs
         navigation.host = self
         libraryLoader.host = self
         comparisonViewModel.host = self
@@ -458,13 +463,19 @@ class AppState: ObservableObject {
         then: (() -> Void)? = nil
     ) {
         if let workout = workoutDetails.workoutInMemory(id: id) {
+            let signpost = Signposts.library.beginInterval(
+                "openWorkout", id: Signposts.library.makeSignpostID(), "in memory"  // l10n-exempt: signpost message
+            )
             selectWorkout(workout, persistSelection: persistSelection)
             then?()
+            Signposts.library.endInterval("openWorkout", signpost)
             return
         }
         openingTask?.cancel()
         openingWorkoutID = id
-        let signpost = Signposts.library.beginInterval("openWorkout")
+        let signpost = Signposts.library.beginInterval(
+            "openWorkout", id: Signposts.library.makeSignpostID(), "read"  // l10n-exempt: signpost message
+        )
         openingTask = Task { [weak self] in
             defer { Signposts.library.endInterval("openWorkout", signpost) }
             let workout = await self?.loadWorkout(id: id)

@@ -1,7 +1,7 @@
 import Foundation
 import RunPlayCore
 
-/// Main-actor-owned immutable analysis contexts, one per workout.
+/// Main-actor-owned immutable analysis contexts of the workouts used last.
 ///
 /// Avoids rebuilding 100k-point elevation profiles from multiple SwiftUI
 /// computed properties. An entry is valid only while the workout's route and
@@ -18,20 +18,25 @@ final class WorkoutAnalysisContextCache {
         let context: WorkoutAnalysisContext
     }
 
-    private var entries: [UUID: Entry] = [:]
+    private var entries = RecentWorkoutCache<Entry>()
+    /// The workouts on screen: their contexts stay.
+    var displayedWorkoutIDs: @MainActor () -> Set<UUID> = { [] }
 
     func context(for workout: RunWorkout) -> WorkoutAnalysisContext {
         if let cached = cachedContext(for: workout) {
             return cached
         }
         let context = WorkoutAnalysisContext(workout: workout)
-        entries[workout.id] = Entry(
+        let entry = Entry(
             normalizationVersion: workout.normalizationVersion,
             pointCount: workout.routePoints.count,
             firstPointID: workout.routePoints.first?.id,
             lastPointID: workout.routePoints.last?.id,
             demElevationCorrection: workout.demElevationCorrection,
             context: context
+        )
+        entries.insert(
+            entry, for: workout.id, pointCount: workout.pointCount, displayed: displayedWorkoutIDs()
         )
         return context
     }
@@ -40,7 +45,7 @@ final class WorkoutAnalysisContextCache {
     /// Callers that can derive off-main use this to reuse a valid cache entry
     /// while avoiding a synchronous cache miss on the main actor.
     func cachedContext(for workout: RunWorkout) -> WorkoutAnalysisContext? {
-        if let cached = entries[workout.id],
+        if let cached = entries.value(for: workout.id),
            cached.normalizationVersion == workout.normalizationVersion,
            cached.pointCount == workout.routePoints.count,
            cached.firstPointID == workout.routePoints.first?.id,
@@ -52,7 +57,7 @@ final class WorkoutAnalysisContextCache {
     }
 
     func remove(_ workoutID: UUID) {
-        entries.removeValue(forKey: workoutID)
+        entries.remove(workoutID)
     }
 
     func removeAll() {

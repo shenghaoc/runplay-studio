@@ -24,7 +24,7 @@ bundle identifier), also in a re-signed copy with another bundle identifier.
 | `export` | `render` | interval | per frame: `provider.renderFrame(at:into:)` |
 | `export` | `append` | interval | per frame: `adaptor.append(_:withPresentationTime:)` |
 | `library` | `loadLibrary` | interval | each `WorkoutLibraryStoreActor.loadLibrary()` call from Studio |
-| `library` | `openWorkout` | interval | `AppState.openWorkout(id:)`, from the request until the loaded run is selected |
+| `library` | `openWorkout` | interval | `AppState.openWorkout(id:)`, from the request until the run is selected, message `read` or `in memory` |
 | `library` | `batchImport` | interval | each Strava archive, Apple Health or multi-session FIT import from its review sheet, message `<n> items` |
 
 Studio's names are in `RunPlayStudio/Sources/Services/Signposts.swift`;

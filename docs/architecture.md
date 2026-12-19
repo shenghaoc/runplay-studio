@@ -441,7 +441,7 @@ UI state. Neither `RunPlayPlatform` nor `RunPlayCore` imports it.
 | Type | Role |
 |------|------|
 | `AppState` | Central `@MainActor ObservableObject` coordinator. Owns `workouts`, `selectedWorkout`, `workspaceMode`, `replayController` and library operation state. Holds one model per concern: `comparisonViewModel`, `libraryOrganization`, `imports`, `trainingLoad`, `elevationCorrection`, `navigation`, `libraryLoader`, `deletion`, `personalHeatmap`, `trends`, `personalRecords`, `routeGroupsViewModel` and `workoutLibrary`. |
-| `WorkoutDetailLoader` | Reads the full `RunWorkout` of a listed summary from the library. Holds the workouts that the library does not. |
+| `WorkoutDetailLoader` | Reads the full `RunWorkout` of a listed summary from the library. Keeps the runs opened last and the workouts that the library does not hold. |
 | `LibraryOrganizationModel` | Favourites, tags, smart collections, and workout name and notes, with their editor errors. |
 | `WorkoutImportModel` | Every way a workout enters the library: single files, watch folders, Strava archives, multi-session FIT files and Apple Health exports, with their review sheets. |
 | `TrainingLoadModel` | The local athlete profile and the training-load passes: the one-off library backfill and the explicit recompute. |
@@ -1374,6 +1374,17 @@ route, so code that needs one must load the `RunWorkout`.
 that through `WorkoutDetailLoader`. The previous run stays on screen until the
 load ends. A heatmap build and a route group load the runs they draw. Bundled
 demo runs are not in the library, so `WorkoutDetailLoader` holds them.
+
+`WorkoutDetailLoader` keeps the last six runs that a view opened, and
+`WorkoutAnalysisContextCache` the contexts of the last six runs it served, both
+up to 200,000 route points in all. The open run and its comparison are held
+by ID outside those bounds, so they are never read again while they are on
+screen, whatever was opened since. A task that reads a route once (a route
+group's members) does not change which runs stay. A value that could not be
+saved (a correction or backfill whose write failed) is held apart from the
+saved snapshots until a save succeeds, and a read that a deletion or a library
+replacement overtook is not kept. A read that takes longer than 300 ms shows
+"Opening run…" over the workspace, for a selection and for a comparison.
 
 ### All Runs library browser
 

@@ -296,7 +296,7 @@ final class RouteGroupsViewModel: ObservableObject {
         representativeRoute = []
         guard let id else { return }
         representativeRouteTask = Task { [weak self, workoutDetails] in
-            let route = try? await workoutDetails.workout(id: id).routePoints
+            let route = try? await workoutDetails.workoutForOneUse(id: id).routePoints
             guard let self, !Task.isCancelled else { return }
             if let route {
                 representativeRoute = route
@@ -331,7 +331,7 @@ final class RouteGroupsViewModel: ObservableObject {
         let flags = reversalFlags
         reversalTask?.cancel()
         reversalTask = Task { [weak self, workoutDetails] in
-            guard let representative = try? await workoutDetails.workout(id: representativeID) else {
+            guard let representative = try? await workoutDetails.workoutForOneUse(id: representativeID) else {
                 self?.forgetReversals(key: key)
                 return
             }
@@ -341,7 +341,7 @@ final class RouteGroupsViewModel: ObservableObject {
             for memberID in memberIDs {
                 if Task.isCancelled { return }
                 // An unreadable member is shown without a direction.
-                guard let member = try? await workoutDetails.workout(id: memberID) else {
+                guard let member = try? await workoutDetails.workoutForOneUse(id: memberID) else {
                     hasUnreadMember = true
                     continue
                 }
