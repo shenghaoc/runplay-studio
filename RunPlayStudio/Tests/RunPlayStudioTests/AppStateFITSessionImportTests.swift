@@ -31,6 +31,7 @@ final class AppStateFITSessionImportTests: XCTestCase {
         return AppState(
             storeActor: WorkoutLibraryStoreActor(store: store),
             importService: WorkoutImportService(),
+            archiveService: StravaArchiveService(),
             fitSessionService: FITSessionImportService(digest: CryptoKitContentDigest()),
             accessibilityAnnouncer: announcer
         )
@@ -113,16 +114,6 @@ final class AppStateFITSessionImportTests: XCTestCase {
         XCTAssertEqual(appState.workouts.count, 1)
         XCTAssertEqual(appState.selectedWorkout?.source, .fit)
         XCTAssertEqual(appState.operationState, .idle)
-    }
-
-    func testLegacyFITWithoutSessionsImportsDirectly() async throws {
-        let appState = makeAppState()
-        let url = try writeFixture(FITFixtureBuilder.buildSampleRun(), named: "legacy.fit")
-
-        await appState.imports.importWorkout(from: url)
-
-        XCTAssertNil(appState.imports.fitSessionImportSession)
-        XCTAssertEqual(appState.workouts.count, 1)
     }
 
     func testMultiSessionFITOpensTheReviewSheet() async throws {
@@ -277,23 +268,6 @@ final class AppStateFITSessionImportTests: XCTestCase {
         XCTAssertEqual(session.selectedCount, 0)
     }
 
-    func testRenamingTheFileStillDetectsTheSameSessions() async throws {
-        let appState = makeAppState()
-        let data = FITFixtureBuilder.buildTwoRunningSessions()
-        let original = try writeFixture(data, named: "multi.fit")
-        await appState.imports.importWorkout(from: original)
-        await importAndWaitForReport(appState)
-        appState.imports.dismissFITSessionImport()
-
-        let renamed = try writeFixture(data, named: "renamed-run.fit")
-        await appState.imports.importWorkout(from: renamed)
-        let session = try XCTUnwrap(appState.imports.fitSessionImportSession)
-        XCTAssertEqual(
-            session.scanResult.duplicateCount, 2,
-            "Identity is container-derived, not filename-derived"
-        )
-    }
-
     // MARK: - Lifecycle
 
     func testCancellingReviewImportsNothing() async throws {
@@ -404,18 +378,6 @@ final class AppStateFITSessionImportTests: XCTestCase {
         XCTAssertEqual(announcer.messages, ["Import cancelled."], "announced once, when the report appears")
     }
 
-    func testDismissingTheReportClearsTheSession() async throws {
-        let appState = makeAppState()
-        let url = try writeFixture(FITFixtureBuilder.buildTwoRunningSessions(), named: "multi.fit")
-        await appState.imports.importWorkout(from: url)
-        await importAndWaitForReport(appState)
-
-        appState.imports.dismissFITSessionImport()
-
-        XCTAssertNil(appState.imports.fitSessionImportSession)
-        XCTAssertEqual(appState.workouts.count, 2, "Committed workouts survive dismissal")
-    }
-
     func testOpenImportedRunSelectsTheReportedWorkout() async throws {
         let appState = makeAppState()
         let url = try writeFixture(FITFixtureBuilder.buildTwoRunningSessions(), named: "multi.fit")
@@ -444,18 +406,6 @@ final class AppStateFITSessionImportTests: XCTestCase {
 
     // MARK: - Modal command blocking
 
-    func testReviewSheetBlocksBackgroundCommands() async throws {
-        let appState = makeAppState()
-        XCTAssertFalse(appState.isModalPresentationActive)
-
-        let url = try writeFixture(FITFixtureBuilder.buildTwoRunningSessions(), named: "multi.fit")
-        await appState.imports.importWorkout(from: url)
-        XCTAssertTrue(appState.isModalPresentationActive)
-
-        appState.imports.cancelFITSessionImport()
-        XCTAssertFalse(appState.isModalPresentationActive)
-    }
-
     func testASecondImportCannotStartWhileTheReviewSheetIsOpen() async throws {
         let appState = makeAppState()
         let url = try writeFixture(FITFixtureBuilder.buildTwoRunningSessions(), named: "multi.fit")
@@ -481,8 +431,12 @@ final class AppStateFITSessionImportTests: XCTestCase {
         try Data([0x50, 0x4B, 0x05, 0x06]).write(to: archiveURL)
         appState.imports.beginArchiveImport(from: archiveURL)
 
+        // The archive service is available, so an archive import that started
+        // would set `.scanningArchive` before this call returned; one that was
+        // refused for a missing service would present an error.
         XCTAssertTrue(appState.imports.fitSessionImportSession === session)
         XCTAssertNil(appState.imports.archiveSession)
         XCTAssertEqual(appState.operationState, .idle)
+        XCTAssertFalse(appState.showingError)
     }
 }

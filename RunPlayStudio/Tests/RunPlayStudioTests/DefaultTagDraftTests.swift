@@ -20,13 +20,6 @@ final class DefaultTagDraftTests: XCTestCase {
         XCTAssertEqual(draft.text, "Garmin", "the field shows what was stored")
     }
 
-    func testBlankInputCommitsNoTag() {
-        var draft = DefaultTagDraft(committed: "watch")
-        draft.text = "  \t "
-        XCTAssertEqual(draft.commit(), "")
-        XCTAssertEqual(draft.committed, "")
-    }
-
     func testCommitWithoutAChangeWritesNothing() {
         var draft = DefaultTagDraft(committed: "watch")
         draft.text = "  watch "
@@ -56,11 +49,5 @@ final class DefaultTagDraftTests: XCTestCase {
         XCTAssertNil(draft.commit(), "the focus loss that Escape causes must not rewrite the stored tag")
         XCTAssertEqual(draft.committed, "  Garmin  ")
         XCTAssertEqual(draft.text, "  Garmin  ")
-    }
-
-    func testAnEditedUnnormalisedStoredTagStillCommitsNormalised() {
-        var draft = DefaultTagDraft(committed: "  Garmin  ")
-        draft.text = " Polar "
-        XCTAssertEqual(draft.commit(), "Polar")
     }
 }

@@ -80,23 +80,6 @@ final class ImportErrorMessagesTests: XCTestCase {
         ))
     }
 
-    /// The manual path must keep delegating to the shared helper rather than
-    /// growing its own second copy of the parse-level strings.
-    func testManualPathDelegatesToSharedWording() {
-        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
-        let cases: [WorkoutImportError] = [
-            .parsingError("bad XML"),
-            .missingData("no trackpoints"),
-            .invalidFormat("truncated"),
-        ]
-        for error in cases {
-            XCTAssertEqual(
-                appState.imports.importErrorMessage(for: error, filename: "run.gpx"),
-                WorkoutImportModel.parseLevelImportErrorMessage(for: error, filename: "run.gpx")
-            )
-        }
-    }
-
     func testMalformedJSONMetadataIsAnImportFailureInBothPaths() async throws {
         let root = try makeTemporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }

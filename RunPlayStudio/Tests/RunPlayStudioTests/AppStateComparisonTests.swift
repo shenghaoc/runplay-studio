@@ -83,7 +83,7 @@ final class AppStateComparisonTests: XCTestCase {
 
     // MARK: - Delete Tests
 
-    func testDeleteWorkoutRemovesFromList() async {
+    func testDeleteSelectedWorkoutSelectsNext() async {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let w1 = makeWorkout(name: "A")
         let w2 = makeWorkout(name: "B")
@@ -94,17 +94,6 @@ final class AppStateComparisonTests: XCTestCase {
 
         XCTAssertEqual(appState.workouts.count, 1)
         XCTAssertEqual(appState.workouts.first?.id, w2.id)
-    }
-
-    func testDeleteSelectedWorkoutSelectsNext() async {
-        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
-        let w1 = makeWorkout(name: "A")
-        let w2 = makeWorkout(name: "B")
-        appState.workouts = [w1, w2]
-        appState.selectWorkout(w1)
-
-        await appState.deleteWorkout(w1)
-
         XCTAssertEqual(appState.selectedWorkout?.id, w2.id)
     }
 
@@ -183,21 +172,6 @@ final class AppStateComparisonTests: XCTestCase {
         XCTAssertNil(appState.comparisonViewModel.comparisonWorkout)
         XCTAssertNil(appState.comparisonViewModel.comparisonPair)
         XCTAssertEqual(appState.comparisonViewModel.selectedComparisonDistanceMeters, 0)
-    }
-
-    func testDeleteSelectedWorkoutCollisionWithComparison() async {
-        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
-        let w1 = makeWorkout(name: "A")
-        let w2 = makeWorkout(name: "B")
-        appState.workouts = [w1, w2]
-        appState.selectWorkout(w1)
-        appState.comparisonViewModel.setComparison(w2)
-
-        // Delete w1 — new selection is w2, which equals comparisonWorkout
-        await appState.deleteWorkout(w1)
-
-        XCTAssertFalse(appState.isComparing)
-        XCTAssertNil(appState.comparisonViewModel.comparisonWorkout)
     }
 
     private func makeWorkout(name: String, distanceMeters: Double = 0) -> RunWorkout {

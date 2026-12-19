@@ -112,50 +112,6 @@ final class TrainingLoadTrendsTests: XCTestCase {
 
     // MARK: - Series computation through the view model
 
-    func testTrendsComputesSeriesFromSnapshots() async {
-        let viewModel = makeViewModel()
-        let workouts = [
-            makeWorkout(
-                name: "A",
-                start: utcDate(2026, 8, 10),
-                trainingLoad: measured(60)
-            ),
-            makeWorkout(
-                name: "B",
-                start: utcDate(2026, 8, 11),
-                trainingLoad: measured(60)
-            ),
-            makeWorkout(
-                name: "C",
-                start: utcDate(2026, 8, 12),
-                trainingLoad: measured(60)
-            ),
-        ]
-        viewModel.refresh(inputs: TrendsRefreshInputs(
-            workouts: workouts,
-            entries: [],
-            documents: [:],
-            smartCollections: [],
-            currentQuery: nil
-        ))
-
-        let series = await waitForSeries(viewModel)
-        XCTAssertNotNil(series)
-        // Ten days: Aug 10 is 65 days before the series' latest day (Aug 12
-        // through the day the test's `now` lands on); assert contiguity
-        // structurally instead of pinning today's date.
-        guard let series else { return }
-        XCTAssertGreaterThan(series.loadDays.count, 2)
-        XCTAssertEqual(series.loadDays.first?.contribution, .hrDay)
-        XCTAssertEqual(series.loadDays[1].contribution, .hrDay)
-        XCTAssertEqual(series.loadDays[2].contribution, .hrDay)
-        XCTAssertEqual(series.modelDays.count, series.loadDays.count)
-        // Closed form after three 60-TRIMP days at τ = 42:
-        XCTAssertEqual(series.modelDays[2].ctl, ctlAfter([60, 60, 60], tau: 42), accuracy: 1e-9)
-        // Estimated days later in the window never join by default.
-        XCTAssertFalse(series.includesEstimatedLoads)
-    }
-
     func testEstimatedLoadsExcludedByDefaultAndIncludedOnOptIn() async {
         let viewModel = makeViewModel()
         let workouts = [
@@ -173,12 +129,16 @@ final class TrainingLoadTrendsTests: XCTestCase {
         guard let excluded = await waitForSeries(viewModel) else {
             return XCTFail("series never published")
         }
+        XCTAssertEqual(excluded.loadDays[0].contribution, .hrDay)
         XCTAssertEqual(excluded.loadDays[1].contribution, .noHRData)
         XCTAssertEqual(excluded.loadDays[1].estimatedLoad, 40)
         // The no-HR day walks the model as a zero-load day — the zero-
         // contribution rule — so the sequence is (50, 0, 50).
         XCTAssertEqual(excluded.modelDays[2].ctl, ctlAfter([50, 0, 50], tau: 42), accuracy: 1e-9)
         XCTAssertEqual(excluded.hrCoverageFraction ?? -1, 2.0 / 3.0, accuracy: 1e-12)
+        XCTAssertEqual(excluded.modelDays.count, excluded.loadDays.count)
+        // Estimated days never join by default.
+        XCTAssertFalse(excluded.includesEstimatedLoads)
 
         viewModel.includeEstimatedLoads = true
         viewModel.refresh(inputs: TrendsRefreshInputs(
@@ -371,6 +331,8 @@ final class TrainingLoadTrendsTests: XCTestCase {
         XCTAssertTrue(spoken.contains("62 TRIMP"))
         XCTAssertTrue(spoken.contains("5 days with runs have no heart rate"))
         XCTAssertTrue(spoken.contains("75 percent"))
+        XCTAssertTrue(spoken.contains("decays as if you had rested"))
+        XCTAssertTrue(spoken.contains("lost fitness and gained freshness"))
 
         let optIn = TrainingLoadChartAccessibilitySummary(
             includesEstimatedLoads: true,
@@ -384,6 +346,22 @@ final class TrainingLoadTrendsTests: XCTestCase {
             latestTSB: 5
         )
         XCTAssertTrue(optIn.spokenSummary.contains("invented values"))
+
+        // Opting estimates in does not silence the disclosure: days with no
+        // estimate at all are still decayed as rest.
+        let optedInWithUnknownDays = TrainingLoadChartAccessibilitySummary(
+            includesEstimatedLoads: true,
+            hrCoverageFraction: 0.5,
+            dayCount: 20,
+            hrDayCount: 6,
+            noHRDataDayCount: 4,
+            latestLoad: 30,
+            latestCTL: 25,
+            latestATL: 20,
+            latestTSB: 5
+        )
+        XCTAssertTrue(optedInWithUnknownDays.spokenSummary.contains("invented values"))
+        XCTAssertTrue(optedInWithUnknownDays.spokenSummary.contains("decays as if you had rested"))
 
         let phrase = TrainingLoadChartAccessibilitySummary.dayPhrase(
             contribution: .noHRData,
@@ -493,51 +471,6 @@ final class TrainingLoadTrendsTests: XCTestCase {
         }
     }
 
-    func testSpokenSummaryStatesBiasDirectionInBothModes() {
-        let excluded = TrainingLoadChartAccessibilitySummary(
-            includesEstimatedLoads: false,
-            hrCoverageFraction: 0.5,
-            dayCount: 20,
-            hrDayCount: 6,
-            noHRDataDayCount: 4,
-            latestLoad: 30,
-            latestCTL: 25,
-            latestATL: 20,
-            latestTSB: 5
-        )
-        XCTAssertTrue(excluded.spokenSummary.contains("decays as if you had rested"))
-        XCTAssertTrue(excluded.spokenSummary.contains("lost fitness and gained freshness"))
-
-        // Opting estimates in does not silence the disclosure: days with no
-        // estimate at all are still decayed as rest.
-        let optedIn = TrainingLoadChartAccessibilitySummary(
-            includesEstimatedLoads: true,
-            hrCoverageFraction: 0.5,
-            dayCount: 20,
-            hrDayCount: 6,
-            noHRDataDayCount: 4,
-            latestLoad: 30,
-            latestCTL: 25,
-            latestATL: 20,
-            latestTSB: 5
-        )
-        XCTAssertTrue(optedIn.spokenSummary.contains("invented values"))
-        XCTAssertTrue(optedIn.spokenSummary.contains("decays as if you had rested"))
-    }
-
-    func testDayPhraseMarksUnknownLoadAsModelledRest() {
-        let phrase = TrainingLoadChartAccessibilitySummary.dayPhrase(
-            contribution: .noHRData,
-            load: 0,
-            estimatedLoad: false,
-            ctl: 30,
-            atl: 22,
-            tsb: 8
-        )
-        XCTAssertTrue(phrase.contains("No heart-rate load, modelled as rest"))
-        XCTAssertTrue(phrase.contains("fitness 30"))
-    }
-
     /// A rest day and an unknown-load day integrate identically but must not
     /// read identically: one is a measured zero, the other an unmeasured one.
     func testDayPhraseSeparatesRestDaysFromUnknownLoadDays() {
@@ -561,6 +494,7 @@ final class TrainingLoadTrendsTests: XCTestCase {
             tsb: 8
         )
         XCTAssertTrue(unknown.contains("No heart-rate load, modelled as rest"))
+        XCTAssertTrue(unknown.contains("fitness 30"))
         XCTAssertNotEqual(rest, unknown)
     }
 }

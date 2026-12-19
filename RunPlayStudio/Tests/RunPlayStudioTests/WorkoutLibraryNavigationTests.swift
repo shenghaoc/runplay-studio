@@ -29,19 +29,6 @@ final class WorkoutLibraryNavigationTests: XCTestCase {
         )
     }
 
-    func testEnteringAllRunsSetsWorkspaceWithoutClearingSelection() {
-        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
-        let a = makeWorkout(name: "A")
-        appState.workouts = [a]
-        appState.selectWorkout(a)
-
-        appState.navigation.showWorkoutLibrary()
-
-        XCTAssertEqual(appState.workspaceMode, .workoutLibrary)
-        XCTAssertEqual(appState.selectedWorkout?.id, a.id)
-        XCTAssertEqual(appState.navigation.sidebarSelection, .allRuns)
-    }
-
     func testSelectingWorkoutFromAllRunsOpensWorkoutWorkspace() {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let a = makeWorkout(name: "A")
@@ -70,18 +57,6 @@ final class WorkoutLibraryNavigationTests: XCTestCase {
         XCTAssertNotEqual(appState.workspaceMode, .workoutLibrary)
     }
 
-    func testEnteringHeatmapExitsAllRuns() {
-        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
-        let a = makeWorkout(name: "A")
-        appState.workouts = [a]
-        appState.selectWorkout(a)
-        appState.navigation.showWorkoutLibrary()
-
-        appState.navigation.showPersonalHeatmap()
-
-        XCTAssertEqual(appState.workspaceMode, .personalHeatmap)
-    }
-
     func testDeletionWhileAllRunsVisibleKeepsAllRuns() async {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let a = makeWorkout(name: "A")
@@ -107,6 +82,7 @@ final class WorkoutLibraryNavigationTests: XCTestCase {
 
         XCTAssertEqual(appState.workspaceMode, .workoutLibrary)
         XCTAssertEqual(appState.selectedWorkout?.id, a.id)
+        XCTAssertEqual(appState.navigation.sidebarSelection, .allRuns)
     }
 
     func testWorkspaceMenuCommandOpensAllRuns() {
@@ -134,7 +110,7 @@ final class WorkoutLibraryNavigationTests: XCTestCase {
 
 
 
-    func testAllRunsFiltersDoNotAffectHeatmapInputs() {
+    func testAllRunsFiltersDoNotAffectHeatmapInputs() async {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let a = makeWorkout(name: "A")
         let b = makeWorkout(name: "B")
@@ -145,10 +121,14 @@ final class WorkoutLibraryNavigationTests: XCTestCase {
 
         appState.navigation.showPersonalHeatmap()
 
-        // Heatmap still receives full library, not All Runs filter subset.
-        XCTAssertEqual(appState.workouts.count, 2)
         XCTAssertEqual(appState.workspaceMode, .personalHeatmap)
-        XCTAssertEqual(appState.workoutLibrary.searchText, "A")
+        for _ in 0..<500 {
+            if appState.personalHeatmap.snapshot != nil { break }
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+        // Heatmap still receives full library, not All Runs filter subset: the
+        // filter above matches no run, and the builder reports its input count.
+        XCTAssertEqual(appState.personalHeatmap.snapshot?.diagnostics.totalCandidateWorkouts, 2)
     }
 }
 

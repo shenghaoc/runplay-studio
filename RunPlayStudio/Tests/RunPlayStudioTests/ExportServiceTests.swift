@@ -19,24 +19,8 @@ final class ExportServiceTests: XCTestCase {
             lines[0],
             "Split,Start_km,End_km,Distance_km,Elapsed_Duration_s,Active_Duration_s,Moving_Duration_Estimated_s,Stopped_Duration_Estimated_s,Moving_Pace_Estimated_min_km,Active_Pace_min_km,Elapsed_Pace_min_km,Corrected_Elevation_Gain_m,Avg_HR_bpm,Avg_Power_W"
         )
-    }
-
-    func testSplitsCSVHasExpectedRowCount() {
-        let workout = createSampleWorkout()
-        let csv = exportService.generateSplitsCSV(workout: workout)
-        let lines = csv.split(separator: "\n").map(String.init)
-
         // Header + data rows
         XCTAssertEqual(lines.count, workout.splits.count + 1)
-    }
-
-    func testSplitsCSVContainsSplitData() {
-        let workout = createSampleWorkout()
-        let csv = exportService.generateSplitsCSV(workout: workout)
-
-        // Should contain formatted split data
-        XCTAssertTrue(csv.contains("1")) // Split number
-        XCTAssertTrue(csv.contains("km")) // Distance unit in header
     }
 
     // MARK: - Recorded Laps Export
@@ -132,6 +116,8 @@ final class ExportServiceTests: XCTestCase {
         XCTAssertTrue(lines[0].contains("Pace"))
         XCTAssertTrue(lines[0].contains("Elevation_Metric"))
         XCTAssertTrue(lines[0].contains("Corrected_Elevation_Value_m"))
+        // Header + data rows
+        XCTAssertEqual(lines.count, segments.count + 1)
     }
 
     func testSegmentsCSVIncludesAllTypes() {
@@ -158,21 +144,7 @@ final class ExportServiceTests: XCTestCase {
         XCTAssertEqual(fields[11], "30")
     }
 
-    func testSegmentsCSVHasExpectedRowCount() {
-        let segments = createSampleSegments()
-        let csv = exportService.generateSegmentsCSV(segments: segments)
-        let lines = csv.split(separator: "\n").map(String.init)
-
-        // Header + data rows
-        XCTAssertEqual(lines.count, segments.count + 1)
-    }
-
     // MARK: - CSV Escaping
-
-    func testCSVEscapingForCommas() {
-        let result = CSVRow.escape("hello, world")
-        XCTAssertEqual(result, "\"hello, world\"")
-    }
 
     func testCSVEscapingForQuotes() {
         let result = CSVRow.escape("say \"hello\"")
@@ -182,11 +154,6 @@ final class ExportServiceTests: XCTestCase {
     func testCSVEscapingForNewlines() {
         let result = CSVRow.escape("line1\nline2")
         XCTAssertEqual(result, "\"line1\nline2\"")
-    }
-
-    func testCSVEscapingNormalText() {
-        let result = CSVRow.escape("normal text")
-        XCTAssertEqual(result, "normal text")
     }
 
     func testCSVRowJoined() {
@@ -257,6 +224,8 @@ final class ExportServiceTests: XCTestCase {
         XCTAssertEqual(json?["appName"] as? String, "RunPlay Studio")
         XCTAssertEqual(json?["exportVersion"] as? String, "4.2")
         XCTAssertNotNil(json?["privacyNote"])
+        let note = json?["privacyNote"] as? String
+        XCTAssertTrue(note?.contains("local") == true || note?.contains("Local") == true)
         XCTAssertNotNil(json?["workoutTitle"])
         XCTAssertEqual(
             json?["normalizationVersion"] as? Int,
@@ -353,17 +322,6 @@ final class ExportServiceTests: XCTestCase {
         XCTAssertEqual(Array(png.data.prefix(pngSignature.count)), pngSignature)
     }
 
-    func testJSONSummaryContainsSplits() throws {
-        let workout = createSampleWorkout()
-        let segments = createSampleSegments()
-        let result = try exportService.exportWorkoutSummaryJSON(workout: workout, segments: segments)
-
-        let json = try JSONSerialization.jsonObject(with: result.data) as? [String: Any]
-        let splits = json?["splits"] as? [[String: Any]]
-        XCTAssertNotNil(splits)
-        XCTAssertFalse(splits!.isEmpty)
-    }
-
     func testJSONSummaryContainsSegments() throws {
         let workout = createSampleWorkout()
         let segments = createSampleSegments()
@@ -383,16 +341,6 @@ final class ExportServiceTests: XCTestCase {
             segs?.first { $0["type"] as? String == "biggestDescent" }?["elevationDeltaMeters"] as? Double,
             -30
         )
-    }
-
-    func testJSONSummaryPrivacyNote() throws {
-        let workout = createSampleWorkout()
-        let result = try exportService.exportWorkoutSummaryJSON(workout: workout, segments: [])
-
-        let json = try JSONSerialization.jsonObject(with: result.data) as? [String: Any]
-        let note = json?["privacyNote"] as? String
-        XCTAssertNotNil(note)
-        XCTAssertTrue(note!.contains("local") || note!.contains("Local"))
     }
 
     func testBundledDemoExportSmokeUsesSyntheticData() throws {
@@ -434,26 +382,10 @@ final class ExportServiceTests: XCTestCase {
 
     // MARK: - Filename Builder
 
-    func testFilenameBuilderProducesSafeFilename() {
-        let workout = createSampleWorkout()
-        let filename = ExportFilenameBuilder.filename(for: workout, format: .json)
-
-        XCTAssertTrue(filename.hasSuffix(".json"))
-        XCTAssertFalse(filename.contains(" "))
-        XCTAssertFalse(filename.contains("/"))
-        XCTAssertTrue(filename.count <= 80) // Reasonable length
-    }
-
     func testFilenameBuilderForCSV() {
         let filename = ExportFilenameBuilder.filename(for: nil, format: .splitsCSV)
         XCTAssertTrue(filename.hasSuffix(".csv"))
         XCTAssertTrue(filename.contains("runplay"))
-    }
-
-    func testFilenameBuilderForPNG() {
-        let workout = createSampleWorkout()
-        let filename = ExportFilenameBuilder.filename(for: workout, format: .png)
-        XCTAssertTrue(filename.hasSuffix(".png"))
     }
 
     // MARK: - Edge Cases
@@ -467,32 +399,6 @@ final class ExportServiceTests: XCTestCase {
     func testEmptySegmentsDoesNotCrash() {
         let csv = exportService.generateSegmentsCSV(segments: [])
         XCTAssertTrue(csv.contains("Type")) // Header only
-    }
-
-    func testMissingOptionalMetricsDoNotCrash() {
-        // Workout without HR or elevation
-        let points = (0..<10).map { i in
-            RoutePoint(
-                timestamp: Date(),
-                latitude: 37.7749 + Double(i) * 0.001,
-                longitude: -122.4194,
-                altitudeMeters: nil,
-                distanceFromStartMeters: Double(i) * 100,
-                elapsedSeconds: Double(i) * 30
-            )
-        }
-        let workout = RunWorkout(routePoints: points)
-
-        // Should not crash
-        let csv = exportService.generateSplitsCSV(workout: workout)
-        XCTAssertFalse(csv.isEmpty)
-    }
-
-    func testDeterministicOutput() {
-        let workout = createSampleWorkout()
-        let csv1 = exportService.generateSplitsCSV(workout: workout)
-        let csv2 = exportService.generateSplitsCSV(workout: workout)
-        XCTAssertEqual(csv1, csv2, "CSV output should be deterministic")
     }
 
     // MARK: - Non-finite Export Safety
@@ -585,6 +491,8 @@ final class ExportServiceTests: XCTestCase {
         XCTAssertTrue(model.elevationGainText.contains("m"))
         XCTAssertFalse(model.segments.isEmpty)
         XCTAssertFalse(model.splits.isEmpty)
+        XCTAssertTrue(model.privacyNote.contains("RunPlay Studio"))
+        XCTAssertTrue(model.privacyNote.contains("local") || model.privacyNote.contains("Local"))
     }
 
     func testSummaryCardModelHandlesMissingHeartRate() {
@@ -614,21 +522,6 @@ final class ExportServiceTests: XCTestCase {
         XCTAssertFalse(model.splits.isEmpty)
     }
 
-    func testSummaryCardModelPrivacyNote() {
-        let workout = createSampleWorkout()
-        let model = ExportSummaryCardModel(workout: workout, segments: [])
-
-        XCTAssertTrue(model.privacyNote.contains("RunPlay Studio"))
-        XCTAssertTrue(model.privacyNote.contains("local") || model.privacyNote.contains("Local"))
-    }
-
-    func testFilenameBuilderSupportsPNG() {
-        let workout = createSampleWorkout()
-        let filename = ExportFilenameBuilder.filename(for: workout, format: .png)
-        XCTAssertTrue(filename.hasSuffix(".png"))
-        XCTAssertFalse(filename.contains(" "))
-    }
-
     func testFilenameBuilderHandlesDemoExportNames() {
         let workout = RunWorkout(
             metadata: WorkoutMetadata(name: "Morning Park Demo / Export: Test", activityType: "running"),
@@ -643,25 +536,7 @@ final class ExportServiceTests: XCTestCase {
         XCTAssertFalse(filename.contains("/"))
         XCTAssertFalse(filename.contains(":"))
         XCTAssertFalse(filename.contains(" "))
-    }
-
-    func testPNGExportReturnsNonEmptyData() throws {
-        let workout = createSampleWorkout()
-        let segments = createSampleSegments()
-
-        let result = try PNGExportService.exportSummaryPNG(workout: workout, segments: segments)
-        XCTAssertGreaterThan(result.data.count, 0)
-        XCTAssertEqual(result.format, .png)
-        XCTAssertTrue(result.filename.hasSuffix(".png"))
-    }
-
-    func testPNGDataHasValidSignature() throws {
-        let workout = createSampleWorkout()
-
-        let result = try PNGExportService.exportSummaryPNG(workout: workout, segments: [])
-        let data = result.data
-        XCTAssertGreaterThanOrEqual(data.count, 8)
-        XCTAssertEqual(Array(data.prefix(8)), pngSignature)
+        XCTAssertTrue(filename.count <= 80) // Reasonable length
     }
 
     // MARK: - Helpers

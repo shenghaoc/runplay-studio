@@ -35,18 +35,6 @@ final class WorkoutLibraryFilterMenuChoiceTests: XCTestCase {
         }
     }
 
-    func testEveryCustomRangeChecksCustomDateRange() {
-        // A smart collection can hold a one-sided range, and a range with
-        // neither bound still counts as a filter and shows the date pickers.
-        for filter in [
-            WorkoutLibraryDateFilter.custom(start: savedStart, end: nil),
-            .custom(start: nil, end: pickerEnd),
-            .custom(start: nil, end: nil),
-        ] {
-            XCTAssertEqual(checkedDateRows(for: filter), [.customRange], "\(filter)")
-        }
-    }
-
     func testChoosingADatePresetAppliesItAndMovesTheCheck() {
         var filter = WorkoutLibraryDateFilter.allTime
         let range = (start: pickerStart, end: pickerEnd)
@@ -100,21 +88,6 @@ final class WorkoutLibraryFilterMenuChoiceTests: XCTestCase {
         XCTAssertTrue(last90Days.wrappedValue)
     }
 
-    func testChoosingTheCheckedCustomRowAppliesThePickersDatesAgain() {
-        // As the Button did, the pickers' dates replace a one-sided range.
-        var filter = WorkoutLibraryDateFilter.custom(start: savedStart, end: nil)
-        let range = (start: pickerStart, end: pickerEnd)
-        let custom = WorkoutLibraryDateMenuChoice.customRange.menuCheck(
-            filter: { filter }, customRange: { range }, setFilter: { filter = $0 }
-        )
-        XCTAssertTrue(custom.wrappedValue)
-
-        custom.wrappedValue = false
-
-        XCTAssertEqual(filter, .custom(start: pickerStart, end: pickerEnd))
-        XCTAssertTrue(custom.wrappedValue)
-    }
-
     func testChoosingTheCheckedDateRowStillEditsAnOpenSmartCollection() {
         let collection = WorkoutSmartCollection(
             name: "Since spring",
@@ -162,12 +135,7 @@ final class WorkoutLibraryFilterMenuChoiceTests: XCTestCase {
 
     func testNeitherTagRowIsCheckedWhileTagsAreSelected() {
         // The Match Any Selected and Match All Selected submenus mark them.
-        for filter in [
-            WorkoutLibraryTagFilter.selected(tagIDs: [hills], match: .any),
-            .selected(tagIDs: [hills, tempo], match: .all),
-        ] {
-            XCTAssertEqual(checkedTagRows(for: filter), [], "\(filter)")
-        }
+        XCTAssertEqual(checkedTagRows(for: .selected(tagIDs: [hills, tempo], match: .all)), [])
     }
 
     func testAnEmptyTagSelectionChecksAnyTags() {

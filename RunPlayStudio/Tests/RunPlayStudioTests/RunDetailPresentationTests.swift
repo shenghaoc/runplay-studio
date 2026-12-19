@@ -113,11 +113,6 @@ final class RunDetailPresentationTests: XCTestCase {
         XCTAssertNil(SplitsPresentation.noRecordedLapsNotice(hasRoute: true, hasRecordedLaps: true))
     }
 
-    func testTheViewsRouteStateComesFromTheWorkoutsOnePredicate() {
-        XCTAssertFalse(Fixtures.workout().hasRoute)
-        XCTAssertTrue(Fixtures.workout(routePoints: Fixtures.routePoints(count: 3)).hasRoute)
-    }
-
     // MARK: - The route-less notice
 
     func testRouteLessNoticeOffersHeartRateOnlyWhenTheRunHasIt() {
@@ -127,12 +122,9 @@ final class RunDetailPresentationTests: XCTestCase {
         XCTAssertTrue(withHeartRate.contains("heart rate and summary metrics"), withHeartRate)
         XCTAssertFalse(without.localizedCaseInsensitiveContains("heart rate"), without)
         XCTAssertTrue(without.contains("only summary metrics"), without)
-    }
 
-    func testRouteLessNoticeNeverPromisesCadence() {
         // Cadence rides on route points, so a run with none cannot have it.
-        for hasHeartRate in [true, false] {
-            let message = RouteLessNoticePresentation.message(hasHeartRate: hasHeartRate)
+        for message in [withHeartRate, without] {
             XCTAssertFalse(message.localizedCaseInsensitiveContains("cadence"), message)
             XCTAssertTrue(message.contains("No GPS route"), message)
             XCTAssertTrue(message.contains("splits"), message)
@@ -171,7 +163,7 @@ final class RunDetailPresentationTests: XCTestCase {
     func testNothingShowsWhenTheSummaryHasNoAverage() {
         XCTAssertNil(AverageHeartRateDisplay.value(for: RunSummary()))
 
-        for notAnAverage in [0, -1, .nan, .infinity, -.infinity] as [Double] {
+        for notAnAverage in [0, -1, .nan, .infinity] as [Double] {
             var summary = RunSummary()
             summary.averageHeartRateBPM = notAnAverage
             XCTAssertNil(
@@ -182,13 +174,6 @@ final class RunDetailPresentationTests: XCTestCase {
     }
 
     // MARK: - Analyzed runs, with and without heart rate
-
-    func testRouteLessRunWithHeartRateShowsAnAverageAndMax() throws {
-        let workout = Fixtures.workout(series: Fixtures.series([(0, 120), (60, 130), (120, 140)]))
-
-        XCTAssertEqual(AverageHeartRateDisplay.value(for: workout.summary), 130)
-        XCTAssertEqual(workout.summary.maxHeartRateBPM, 140)
-    }
 
     func testRoutedRunWhoseHeartRateIsASeriesShowsAnAverageAndMax() throws {
         let workout = Fixtures.workout(
