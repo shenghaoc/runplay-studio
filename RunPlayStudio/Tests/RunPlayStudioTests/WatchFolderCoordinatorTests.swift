@@ -406,6 +406,29 @@ final class WatchFolderCoordinatorTests: XCTestCase {
         XCTAssertTrue(fresh.folders.isEmpty)
     }
 
+    /// A cancelled import is not a failed file: it leaves no row and no
+    /// ledger entry, and the next pass takes the file again.
+    func testCancelledImportLeavesNoRowAndIsTakenAgain() async throws {
+        let (coordinator, _, _) = makeCoordinator()
+        defer { coordinator.shutdown() }
+        var attempts = 0
+        coordinator.importExecutor = { _, _ in
+            attempts += 1
+            return attempts == 1 ? .cancelled : .imported
+        }
+        XCTAssertTrue(coordinator.addFolder(url: watchedDir))
+        _ = try writeJSON("run.json")
+        coordinator.importExistingNow()
+        await waitForCondition(timeout: 2) { attempts == 1 }
+        try await Task.sleep(nanoseconds: 100_000_000)
+        XCTAssertTrue(coordinator.recentImports.isEmpty)
+
+        coordinator.importExistingNow()
+        await waitForCondition(timeout: 2) { attempts == 2 }
+        await waitForCondition(timeout: 2) { coordinator.recentImports.count == 1 }
+        XCTAssertEqual(coordinator.recentImports.map(\.status), [.imported])
+    }
+
     func testActiveFolderUsesDefaultTagAtNextImportWithoutRestart() async throws {
         let (coordinator, _, _) = makeCoordinator()
         defer { coordinator.shutdown() }

@@ -424,6 +424,94 @@ final class StravaArchiveImportTests: XCTestCase {
         XCTAssertEqual(report.count(for: .parseFailed) + report.count(for: .noGPSRoute), 1)
     }
 
+    /// Twelve candidates, more than the parse window: the items, the
+    /// progress and the staged order are those of a serial import, whatever
+    /// the policy's bound. A bound of one is a serial import.
+    func testImportBeyondTheParseWindowKeepsSelectionOrder() async throws {
+        for concurrency in [1, 2, 4] {
+            try await assertImportKeepsSelectionOrder(parsingConcurrency: concurrency)
+        }
+    }
+
+    /// The window is the policy's bound; the default is two.
+    func testParseWindowIsThePolicysBound() {
+        let processors = ProcessInfo.processInfo.activeProcessorCount
+        XCTAssertEqual(StravaArchiveService().parseWindow, min(2, processors))
+        for concurrency in [1, 2, 3, 8] {
+            let service = StravaArchiveService(policy: WorkoutArchiveSecurityPolicy(parsingConcurrency: concurrency))
+            XCTAssertEqual(service.parseWindow, min(concurrency, processors))
+        }
+        XCTAssertEqual(
+            StravaArchiveService(policy: WorkoutArchiveSecurityPolicy(parsingConcurrency: 0)).parseWindow, 1
+        )
+    }
+
+    private func assertImportKeepsSelectionOrder(parsingConcurrency concurrency: Int) async throws {
+        let existing = makeGPX(name: "Existing", lat: 36.0)
+        let preZip = try writeZip(named: "pre-\(concurrency).zip", entries: [
+            ("activities.csv", activitiesCSV(rows: [(id: "900", name: "Existing", type: "Run", file: "activities/900.gpx")])),
+            ("activities/900.gpx", existing),
+        ])
+        let storeActor = WorkoutLibraryStoreActor(store: FileWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("lib-order-\(concurrency)")))
+        let service = StravaArchiveService(policy: WorkoutArchiveSecurityPolicy(parsingConcurrency: concurrency))
+        let preScan = try await service.scanArchive(at: preZip, existingWorkouts: [])
+        _ = try await service.importCandidates(
+            WorkoutBatchImportSelection(selectedCandidateIDs: preScan.candidates.map(\.id), candidates: preScan.candidates),
+            from: preZip,
+            existingWorkouts: [],
+            storeActor: storeActor
+        )
+        guard case .workouts(let library, _, _, _, _) = await storeActor.loadLibrary() else {
+            return XCTFail("expected the library")
+        }
+
+        // 3 does not parse, 6 repeats 2's content, 9 is already in the library.
+        let files: [Data] = (1...12).map { number in
+            switch number {
+            case 3: Data("not a gpx".utf8)
+            case 6: makeGPX(name: "Run 2", lat: 37.02)
+            case 9: existing
+            default: makeGPX(name: "Run \(number)", lat: 37.0 + Double(number) / 100)
+            }
+        }
+        let rows = (1...12).map { (id: "\($0)", name: "Run \($0)", type: "Run", file: "activities/\($0).gpx") }
+        let zip = try writeZip(
+            named: "order-\(concurrency).zip",
+            entries: [("activities.csv", activitiesCSV(rows: rows))]
+                + files.enumerated().map { ("activities/\($0.offset + 1).gpx", $0.element) }
+        )
+        let scan = try await service.scanArchive(at: zip, existingWorkouts: library)
+        let selection = WorkoutBatchImportSelection(
+            selectedCandidateIDs: scan.candidates.map(\.id),
+            candidates: scan.candidates
+        )
+        let events = ProgressLog()
+        let report = try await service.importCandidates(
+            selection,
+            from: zip,
+            existingWorkouts: library,
+            storeActor: storeActor
+        ) { await events.append($0) }
+
+        let expected: [String: WorkoutArchiveCandidateStatus] = [
+            "3": .parseFailed, "6": .duplicate, "9": .duplicate,
+        ]
+        XCTAssertEqual(report.items.map(\.candidateID), selection.selectedCandidates.map(\.id))
+        XCTAssertEqual(
+            report.items.map(\.status),
+            selection.selectedCandidates.map { expected[$0.providerActivityID ?? ""] ?? .ready }
+        )
+        let staged = report.items.compactMap(\.importedWorkoutID)
+        XCTAssertEqual(staged.count, 9)
+        XCTAssertEqual(report.importedWorkoutIDs, staged)
+        XCTAssertEqual(try FileWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("lib-order-\(concurrency)"))
+            .loadManifest().workoutIDs.suffix(9), staged[...])
+
+        let importing = await events.events.filter { $0.phase == .importing && $0.currentFilename != nil }
+        XCTAssertEqual(importing.map(\.completedCount), Array(1...12))
+        XCTAssertEqual(importing.map(\.currentFilename), selection.selectedCandidates.map(\.displayName))
+    }
+
     func testCancellationLeavesLibraryUnchanged() async throws {
         let gpx = makeGPX(name: "Cancel")
         let csv = activitiesCSV(rows: [
@@ -561,4 +649,13 @@ final class StravaArchiveImportTests: XCTestCase {
     // the vendored copy this package replaces carried a local patch that
     // did, and this test pinned that patch's CocoaError
     // (.fileReadUnsupportedScheme), so it was removed with the vendoring.
+}
+
+/// The progress reports of one import, in the order they arrived.
+private actor ProgressLog {
+    private(set) var events: [WorkoutBatchImportProgress] = []
+
+    func append(_ event: WorkoutBatchImportProgress) {
+        events.append(event)
+    }
 }

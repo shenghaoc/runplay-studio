@@ -53,6 +53,61 @@ final class WatchFolderImportTagTests: XCTestCase {
         XCTAssertTrue(appState.libraryOrganization.tags.isEmpty)
     }
 
+    // MARK: - Cancellation
+
+    /// A single-file import whose task is cancelled ends quietly: no alert,
+    /// nothing in the library, and the app is idle again.
+    func testCancelledSingleFileImportShowsNoErrorAndImportsNothing() async throws {
+        let library = root.appendingPathComponent("library", isDirectory: true)
+        let announcer = RecordingAccessibilityAnnouncer()
+        let appState = AppState(
+            storeActor: WorkoutLibraryStoreActor(store: FileWorkoutLibraryStore(rootURL: library)),
+            importService: WorkoutImportService(),
+            accessibilityAnnouncer: announcer
+        )
+        let url = try writeGPX()
+
+        let task = Task { @MainActor in
+            withUnsafeCurrentTask { $0?.cancel() }
+            await appState.imports.importWorkout(from: url)
+        }
+        await task.value
+
+        XCTAssertFalse(appState.showingError)
+        XCTAssertTrue(appState.workouts.isEmpty)
+        XCTAssertEqual(appState.operationState, .idle)
+        XCTAssertThrowsError(try FileWorkoutLibraryStore(rootURL: library).loadManifest())
+
+        // The same file imports in a task that is not cancelled.
+        await appState.imports.importWorkout(from: url)
+        XCTAssertEqual(appState.workouts.count, 1)
+    }
+
+    /// A watch-folder import whose task is cancelled reports a cancel, not a
+    /// failed file.
+    func testCancelledWatchFolderImportIsNotAFailure() async throws {
+        let library = root.appendingPathComponent("library", isDirectory: true)
+        let appState = AppState(
+            storeActor: WorkoutLibraryStoreActor(store: FileWorkoutLibraryStore(rootURL: library)),
+            importService: WorkoutImportService(),
+            accessibilityAnnouncer: RecordingAccessibilityAnnouncer()
+        )
+        let url = try writeGPX()
+
+        let task = Task { @MainActor in
+            withUnsafeCurrentTask { $0?.cancel() }
+            return await appState.imports.performWatchFolderImport(
+                from: url,
+                configuration: WatchFolderConfiguration(displayName: "Inbox", bookmarkData: Data(), defaultTagName: "")
+            )
+        }
+        let result = await task.value
+
+        XCTAssertTrue(result.wasCancelled)
+        XCTAssertFalse(appState.showingError)
+        XCTAssertTrue(appState.workouts.isEmpty)
+    }
+
     private func writeGPX() throws -> URL {
         var points = ""
         for index in 0..<30 {

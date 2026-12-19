@@ -10471,22 +10471,6 @@
         }
       }
     },
-    "Import was cancelled." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "导入已取消。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "匯入已取消。"
-          }
-        }
-      }
-    },
     "Import workout file" : {
       "localizations" : {
         "zh-Hans" : {
