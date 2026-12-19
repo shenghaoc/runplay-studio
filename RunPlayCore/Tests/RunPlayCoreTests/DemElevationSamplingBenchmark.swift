@@ -4,9 +4,9 @@ import XCTest
 
 /// Reproducible release benchmark for DEM tile planning and bilinear sampling.
 ///
-/// Skipped unless `RUNPLAY_BENCHMARK=1`. Run through
-/// `scripts/run-route-quality-benchmark.sh` in release mode, which prints this
-/// report after the route-quality one. Tiles are synthetic and decoded once up
+/// Skipped unless `RUNPLAY_BENCHMARK=1`. Run it in release mode with
+/// `swift test -c release --filter 'RouteQualityPipelineBenchmark|DemElevationSamplingBenchmark'`,
+/// which prints this report after the route-quality one. Tiles are synthetic and decoded once up
 /// front, so "tile hand-off" measures only the in-memory hand-off; PNG decoding
 /// cost belongs to the Platform tile source, not to this boundary. Each case
 /// prints one `BenchmarkBaselineLine`: an absolute Swift timing with no ratio

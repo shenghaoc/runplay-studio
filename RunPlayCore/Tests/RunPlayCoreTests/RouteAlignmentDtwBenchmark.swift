@@ -3,8 +3,9 @@ import XCTest
 
 /// Reproducible release benchmark for the constrained-DTW path solver.
 ///
-/// Skipped unless `RUNPLAY_BENCHMARK=1`. Run through
-/// `scripts/run-route-alignment-dtw-benchmark.sh`, which always builds release;
+/// Skipped unless `RUNPLAY_BENCHMARK=1`. Run it with
+/// `swift test -c release --filter RouteAlignmentDtwBenchmark`: only release
+/// timings count;
 /// debug timings for a band-packed dynamic-programming sweep are meaningless.
 ///
 /// Two timings are reported, as one `BenchmarkBaselineLine` per case:

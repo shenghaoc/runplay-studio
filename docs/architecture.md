@@ -593,7 +593,7 @@ The reasons for keeping aggregation in Core are in the
 
 #### Remaining-core hotspot profile conclusion
 
-`scripts/run-remaining-core-hotspot-profile.sh` profiles the remaining active
+`RemainingCoreHotspotProfile` (run as [docs/engine.md](engine.md#verification) says) profiles the remaining active
 production paths with production-equivalent Mode A/B decomposition, exact
 output digests, a 5% accounting-residue gate, and statistical release timings.
 Machine-specific milliseconds live only in profile output, not here.
@@ -1024,7 +1024,7 @@ two members have an active pace. With no routes, the workspace shows "No
 routes yet". While runs wait for assignment, the header reads "%d routes · %d
 runs awaiting analysis".
 
-`scripts/run-route-grouping-benchmark.sh` compares stage-1 candidate
+`RouteGroupingBenchmark` (`RUNPLAY_ROUTE_GROUPING_BENCHMARK=1`) compares stage-1 candidate
 filtering against brute-force all-pairs matching on a 2,000-workout
 synthetic library, asserting both produce identical groups.
 

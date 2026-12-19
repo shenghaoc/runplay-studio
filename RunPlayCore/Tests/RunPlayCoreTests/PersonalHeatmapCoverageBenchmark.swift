@@ -17,8 +17,7 @@ import XCTest
 /// For an additive phase decomposition taken from one production-equivalent
 /// orchestration — including every adaptive pass, and native execution split
 /// from output allocation and direct native-buffer counting — use
-/// `PersonalHeatmapPipelineProfile` via
-/// `scripts/run-personal-heatmap-profile.sh`.
+/// `PersonalHeatmapPipelineProfile` (docs/engine.md, Verification).
 final class PersonalHeatmapCoverageBenchmark: XCTestCase {
     private static let benchmarkName = "PersonalHeatmapCoverageBenchmark"
     private static let workoutCount = 250
@@ -142,7 +141,7 @@ final class PersonalHeatmapCoverageBenchmark: XCTestCase {
         \(conversionLine)
         \(sweepLine)
         \(memoryLine)
-        additive phase attribution lives in scripts/run-personal-heatmap-profile.sh
+        additive phase attribution lives in PersonalHeatmapPipelineProfile
         """)
 
         if ProcessInfo.processInfo.environment["RUNPLAY_BENCHMARK_PRODUCT_LIMIT"] == "1" {

@@ -5,8 +5,9 @@ import XCTest
 /// Release benchmark for route-metric scale/bucket finalization.
 ///
 /// Skipped unless `RUNPLAY_BENCHMARK=1`; `RUNPLAY_BENCHMARK_PRODUCT_LIMIT=1`
-/// adds the 1,000,000-point cases. Run through
-/// `scripts/run-route-metric-scale-bucket-benchmark.sh`. Each case prints one
+/// adds the 1,000,000-point cases. Run it in release with
+/// `swift test -c release --filter RouteMetricScaleBucketBenchmark`
+/// (docs/engine.md, Verification). Each case prints one
 /// `BenchmarkBaselineLine`: an absolute Swift timing with no ratio gate.
 final class RouteMetricScaleBucketBenchmark: XCTestCase {
     private static let benchmarkName = "RouteMetricScaleBucketBenchmark"

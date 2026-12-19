@@ -26,48 +26,30 @@ regenerate the media, run the script or the manual Demo Assets workflow. CI
 does not touch them. See
 [docs/demo-assets.md](docs/demo-assets.md). Map imagery: Apple Maps.*
 
-## Build and run
+## Download and run
 
-No binaries are published: you build RunPlay Studio from source on your own
-Mac ([ruling](docs/rulings.md#distribution-build-from-source)).
+Download `RunPlayStudio-<version>.zip` from the
+[Releases](https://github.com/shenghaoc/runplay-studio/releases) page, unzip
+it, and move `RunPlayStudio.app` to your Applications folder. It needs a Mac
+with Apple silicon (arm64) and macOS 26.0 or later. To build it yourself, see
+[CONTRIBUTING](CONTRIBUTING.md#build-from-source).
 
-**Requirements**
+**First launch.** The app is signed ad hoc and is not notarised, because there
+is no Apple Developer ID ([ruling](docs/rulings.md#distribution-ad-hoc-signed-zip-on-github-releases)).
+Gatekeeper therefore blocks the first launch of a downloaded copy:
 
-- A Mac with Apple silicon (arm64). Intel Macs are not supported.
-- macOS 26.0 or later.
-- Xcode 26.6 or later for `./scripts/build-app.sh`. Xcode 27.2 or later to
-  run from the Xcode IDE (27.0 and 27.1 not tested). Select Xcode with
-  `xcode-select` and accept its licence. No Apple ID, team or certificate is
-  needed: the project signs the app ad hoc.
+1. Open the app. macOS says it cannot verify the app. Choose **Done**.
+2. Open **System Settings → Privacy & Security**, scroll to **Security**, and
+   choose **Open Anyway** next to the message about RunPlayStudio. Confirm with
+   your password or Touch ID, then choose **Open**.
 
-**Option 1: Xcode**
-
-```bash
-git clone https://github.com/shenghaoc/runplay-studio.git
-cd runplay-studio
-open RunPlayStudio.xcodeproj
-```
-
-Select the **RunPlayStudio** scheme and **My Mac**, then press **⌘R**. Xcode
-resolves the local package and its pinned dependency, builds the app and
-opens it. The first ⌘R may ask for your password to let Xcode's debugger run;
-the script never does.
-
-**Option 2: one command**
+Or, in Terminal, remove the quarantine flag once and open the app as usual:
 
 ```bash
-git clone https://github.com/shenghaoc/runplay-studio.git
-cd runplay-studio
-./scripts/build-app.sh --open
+xattr -dr com.apple.quarantine /Applications/RunPlayStudio.app
 ```
 
-The script checks the requirements and stops with one sentence that names the
-fix if one is missing. It builds the app in Release, puts it at
-`build/RunPlayStudio.app` and opens it. Add `--install` to copy the app to
-`~/Applications` and replace an older copy there.
-
-An app that you build yourself is not quarantined, so macOS opens it without a
-Gatekeeper prompt.
+macOS asks only once. Later launches open normally.
 
 The app opens with two bundled sample runs, so you can try comparison mode at
 once. To import more runs, use the import button in the sidebar. It supports
@@ -197,11 +179,10 @@ pass.
 |-------|--------|
 | `swift build` (package) | ✅ Pass |
 | `swift test` (package tests) | ✅ Pass |
-| `xcodebuild build-for-testing` / `test-without-building` (app and Studio tests) | ✅ Pass |
+| `xcodebuild build-for-testing` / `test-without-building` (workspace: Studio and package tests) | ✅ Pass |
 | Core tests (`swift test --filter RunPlayCoreTests`) | ✅ Pass (platform-neutral) |
 | CI | ✅ GitHub Actions macOS + Linux (Core) |
-| `scripts/build-app.sh` (Release app, ad hoc signed) | ✅ Pass (CI) |
-| Published binaries | None: build from source |
+| Release (`release.yml`: archive, zip, ad hoc signed) | Runs on a `v*` tag |
 
 ### Core Testability
 
@@ -436,8 +417,8 @@ The repository holds two things that build together:
 
 | Entry point | What it builds |
 |-------------|----------------|
-| `open RunPlayStudio.xcodeproj` / `xcodebuild` | The app, its unit tests, and the package products it links |
-| `scripts/build-app.sh` | The app only, in Release, and the package products it links. It does not build `RunPlayStudioTests`. |
+| `open RunPlayStudio.xcworkspace` / `xcodebuild -workspace` | The app, and every test: its own and the package's (the scheme's test plan lists them) |
+| `open RunPlayStudio.xcodeproj` | The app, its unit tests, and the package products it links |
 | `swift build` / `swift test` | The package only: engine, Core and Platform, and their tests (also on Linux for Core) |
 
 The Xcode project is committed and is the source of truth for the app target.
@@ -455,8 +436,8 @@ The app version is `MARKETING_VERSION` in
 swift build
 swift test
 
-# The app's tests (Studio)
-xcodebuild test -project RunPlayStudio.xcodeproj -scheme RunPlayStudio -destination 'platform=macOS,arch=arm64' -derivedDataPath .build/xcode SWIFT_SUPPRESS_WARNINGS=NO
+# Every test, package and Studio, through the scheme's test plan
+xcodebuild test -quiet -workspace RunPlayStudio.xcworkspace -scheme RunPlayStudio -destination 'platform=macOS,arch=arm64' -derivedDataPath .build/xcode SWIFT_SUPPRESS_WARNINGS=NO
 ```
 
 Every `xcodebuild` call passes `SWIFT_SUPPRESS_WARNINGS=NO`, which CI's
@@ -486,21 +467,22 @@ swift build --target RunPlayCore
 swift test --filter RunPlayCoreTests
 ```
 
-The release benchmark and profile runners (`scripts/run-*-benchmark.sh`,
-`scripts/run-*-profile.sh`) are local tools that never run in CI.
-[docs/engine.md](docs/engine.md) lists each runner and what it measures.
+The release benchmarks and profiles are environment-gated tests that never run
+in CI: `RUNPLAY_BENCHMARK=1 swift test -c release --filter SegmentDetectorBenchmark`,
+for example. [docs/engine.md](docs/engine.md#verification) lists each one, its
+gate variable and what it measures.
 
 ### GitHub Actions CI
 
-Every PR runs lint and the lane selector. Then it runs only the lanes that its
+Every PR runs lint and the path filter. Then it runs only the lanes that its
 changed paths can reach (the table is in
 [verification](docs/verification.md#lane-selection)):
 
-- **macOS** — engine target-graph and Xcode-project link check + `swift test` for the package (narrowed to the Platform tests when only Platform changed, and skipped when only Studio changed) + `xcodebuild build-for-testing` and `test-without-building` for the app and the Studio tests + `scripts/build-app.sh`
+- **macOS** — engine target-graph and Xcode-project link check + one `xcodebuild build-for-testing` and one `test-without-building` of the workspace scheme, which run the package and Studio tests from one test plan + the String Catalog check
 - **Linux** — engine boundary validator (whenever a change can reach Linux or macOS) + engine build and tests + `swift test --filter RunPlayCoreTests` through the gate script (these when a change can reach Core)
 - **Linux sanitizers** — the engine tests under AddressSanitizer
 
-Test counts are reported in the GitHub Actions step summary.
+Test counts come from the xcresult and are reported in the GitHub Actions step summary.
 
 A nightly workflow (`.github/workflows/nightly.yml`) runs on `main` when
 `main` has moved. It runs the whole pull-request lane with every lane selected,

@@ -257,17 +257,17 @@ Release builds contain no counter, no lock, and no mutable diagnostic state.
 
 ## Verification
 
-| Kernel | Engine tests (`RunPlayEngine/Tests`) | Golden digest (`RunPlayCoreTests`) | Adapter tests (`RunPlayCoreTests`) | Runner |
+| Kernel | Engine tests (`RunPlayEngine/Tests`) | Golden digest (`RunPlayCoreTests`) | Adapter tests (`RunPlayCoreTests`) | Benchmark (`RunPlayCoreTests`) |
 |---|---|---|---|---|
-| Route quality | `RouteQualityTests` | `RouteQualityGoldenTests` | `RunPlayRouteQualityBridgeTests` | `run-route-quality-benchmark.sh` |
-| Personal heatmap coverage | `PersonalHeatmapCoverageTests` | `PersonalHeatmapCoverageGoldenTests` | `RunPlayPersonalHeatmapCoverageBridgeTests` | `run-personal-heatmap-benchmark.sh`, `run-personal-heatmap-profile.sh` |
-| Constrained DTW | `RouteAlignmentDtwTests` | `RouteAlignmentDtwGoldenTests` | `RunPlayRouteAlignmentDtwBridgeTests` | `run-route-alignment-dtw-benchmark.sh` |
-| Segment detection | `SegmentDetectionTests` | `SegmentDetectionGoldenTests` | `RunPlaySegmentDetectorBridgeTests` | `run-segment-detector-benchmark.sh` |
-| Elevation profile | `ElevationProfileTests` | `ElevationProfileGoldenTests` | `RunPlayElevationProfileBridgeTests` | `run-elevation-profile-benchmark.sh` |
-| Scale buckets | `RouteMetricScaleBucketTests` | `RouteMetricScaleBucketGoldenTests` | `RunPlayRouteMetricScaleBucketBridgeTests` | `run-route-metric-scale-bucket-benchmark.sh` |
+| Route quality | `RouteQualityTests` | `RouteQualityGoldenTests` | `RunPlayRouteQualityBridgeTests` | `RouteQualityPipelineBenchmark` |
+| Personal heatmap coverage | `PersonalHeatmapCoverageTests` | `PersonalHeatmapCoverageGoldenTests` | `RunPlayPersonalHeatmapCoverageBridgeTests` | `PersonalHeatmapCoverageBenchmark`, `PersonalHeatmapAggregationBenchmark`, `PersonalHeatmapEngineBenchmark`, `PersonalHeatmapPipelineProfile` |
+| Constrained DTW | `RouteAlignmentDtwTests` | `RouteAlignmentDtwGoldenTests` | `RunPlayRouteAlignmentDtwBridgeTests` | `RouteAlignmentDtwBenchmark` |
+| Segment detection | `SegmentDetectionTests` | `SegmentDetectionGoldenTests` | `RunPlaySegmentDetectorBridgeTests` | `SegmentDetectorBenchmark` |
+| Elevation profile | `ElevationProfileTests` | `ElevationProfileGoldenTests` | `RunPlayElevationProfileBridgeTests` | `ElevationProfileBenchmark` |
+| Scale buckets | `RouteMetricScaleBucketTests` | `RouteMetricScaleBucketGoldenTests` | `RunPlayRouteMetricScaleBucketBridgeTests` | `RouteMetricScaleBucketBenchmark` |
 | Training load | `TrainingLoadTests` | `TrainingLoadGoldenTests` | `RunPlayTrainingLoadBridgeTests` | none |
-| DEM planning and sampling | `DemElevationSamplingTests` | `DemElevationGoldenTests` | `RunPlayDemElevationBridgeTests` | `run-route-quality-benchmark.sh` (DEM section) |
-| Geodesy and route input | `GeodesyTests`, `RouteInputSampleTests` | `GeodesyGoldenTests` (also pins the engine against `GeoDistance`) | none | `run-geodesy-benchmark.sh` |
+| DEM planning and sampling | `DemElevationSamplingTests` | `DemElevationGoldenTests` | `RunPlayDemElevationBridgeTests` | `DemElevationSamplingBenchmark` |
+| Geodesy and route input | `GeodesyTests`, `RouteInputSampleTests` | `GeodesyGoldenTests` (also pins the engine against `GeoDistance`) | none | `RunPlayGeodesyBridgeTests.testSwiftEngineGeodesyKernelBenchmark` |
 
 - **Engine tests** exercise each kernel directly, in the `RunPlayEngine` test
   target.
@@ -332,19 +332,33 @@ benchmarks keep their own single-line formats
 (`ElevationProfileBenchmark <case> count=<n> swift_ms=<median>` and
 `HEATMAP_ENGINE <label> swift=<median> ms`).
 
-| Runner | Gate variable | What it measures |
-|---|---|---|
-| `scripts/run-elevation-profile-benchmark.sh` | `RUNPLAY_BENCHMARK=1` | `ElevationProfileBenchmark`: the complete adapter on 1,000, 100,000 and 1,000,000 points. The 1,000,000-point case runs on every invocation |
-| `scripts/run-geodesy-benchmark.sh` | `RUNPLAY_BENCHMARK=1` | the scalar engine geodesy primitives on 100,000 and 1,000,000 pairs |
-| `scripts/run-personal-heatmap-benchmark.sh` | `RUNPLAY_BENCHMARK=1`, `RUNPLAY_HEATMAP_AGGREGATION_BENCHMARK=1` | the complete heatmap builder (with two independent, non-additive diagnostics), the cross-workout aggregation microbenchmark, and the complete engine path per fixture; `RUNPLAY_BENCHMARK_PRODUCT_LIMIT=1` adds the 1,000,000-point probes |
-| `scripts/run-personal-heatmap-profile.sh` | `RUNPLAY_HEATMAP_PROFILE=1` | additive phase profile of one production-equivalent heatmap build across every adaptive pass |
-| `scripts/run-remaining-core-hotspot-profile.sh` | `RUNPLAY_CORE_HOTSPOT_PROFILE=1` | phase profile of the Core work around the kernels; `RUNPLAY_PROFILE_FAMILY` selects the family and `RUNPLAY_PROFILE_PRODUCT_LIMIT=1` enables the 1,000,000-point probes |
-| `scripts/run-route-alignment-dtw-benchmark.sh` | `RUNPLAY_BENCHMARK=1` | the complete adapter per fixture and in total over six fixtures, and the complete aligner; `RUNPLAY_BENCHMARK_MAX_BAND=1` adds the maximum-band probe and `RUNPLAY_BENCHMARK_PRODUCT_LIMIT=1` the 1,000,000-point probe |
-| `scripts/run-route-metric-scale-bucket-benchmark.sh` | `RUNPLAY_BENCHMARK=1` | the scale-bucket finalizer across seven input shapes, plus the Platform map-line section on macOS; `RUNPLAY_BENCHMARK_PRODUCT_LIMIT=1` adds the 1,000,000-point cases |
-| `scripts/run-route-quality-benchmark.sh` | `RUNPLAY_BENCHMARK=1` | route quality on a 100,000-point mixed fixture (complete adapter, complete `RouteQualityProcessor.process`), then DEM planning and sampling on a 100,000-point route over synthetic zoom-12 tiles; `RUNPLAY_BENCHMARK_PRODUCT_LIMIT=1` adds a 1,000,000-point probe for each |
-| `scripts/run-segment-detector-benchmark.sh` | `RUNPLAY_BENCHMARK=1` | the complete `SegmentDetector` path and the complete adapter on a 100,000-point fixture, asserting only that repeated runs give identical results; `RUNPLAY_BENCHMARK_PRODUCT_LIMIT=1` adds the 1,000,000-point probe |
+Each benchmark is an environment-gated test: without its gate variable it
+skips. Run one in release mode with `swift test`, and keep the report lines
+(`<Class> ...` baseline lines, or the block between its `BEGIN RUNPLAY ...` and
+`END RUNPLAY ...` markers):
 
-The product-limit probe is not gated uniformly. The elevation runner's
-1,000,000-point case has no environment gate. The other runners gate
+```bash
+RUNPLAY_BENCHMARK=1 swift test -c release --filter RouteQualityPipelineBenchmark \
+  | grep -E '^RouteQualityPipelineBenchmark '
+```
+
+None of them runs in CI. The nightly compiles them in release only. Use the
+filter and variables of the row:
+
+| Filter (`swift test -c release --filter`) | Gate variable | What it measures |
+|---|---|---|
+| `ElevationProfileBenchmark` | `RUNPLAY_BENCHMARK=1` | the complete adapter on 1,000, 100,000 and 1,000,000 points. The 1,000,000-point case runs on every invocation |
+| `RunPlayGeodesyBridgeTests.testSwiftEngineGeodesyKernelBenchmark` | `RUNPLAY_BENCHMARK=1` | the scalar engine geodesy primitives on 100,000 and 1,000,000 pairs |
+| `PersonalHeatmapCoverageBenchmark\|PersonalHeatmapAggregationBenchmark\|PersonalHeatmapEngineBenchmark` | `RUNPLAY_BENCHMARK=1`, `RUNPLAY_HEATMAP_AGGREGATION_BENCHMARK=1` | the complete heatmap builder (with two independent, non-additive diagnostics), the cross-workout aggregation microbenchmark, and the complete engine path per fixture; `RUNPLAY_BENCHMARK_PRODUCT_LIMIT=1` adds the 1,000,000-point probes |
+| `PersonalHeatmapPipelineProfile` | `RUNPLAY_HEATMAP_PROFILE=1` | additive phase profile of one production-equivalent heatmap build across every adaptive pass |
+| `RemainingCoreHotspotProfile` (Core), `RemainingPlatformHotspotProfile` (Platform, macOS) | `RUNPLAY_CORE_HOTSPOT_PROFILE=1` | phase profile of the Core work around the kernels; `RUNPLAY_PROFILE_FAMILY` (`all`, `analysis`, `alignment`, `metrics`, `import`, `comparison`) selects the family and `RUNPLAY_PROFILE_PRODUCT_LIMIT=1` enables the 1,000,000-point probes |
+| `RouteAlignmentDtwBenchmark` | `RUNPLAY_BENCHMARK=1` | the complete adapter per fixture and in total over six fixtures, and the complete aligner; `RUNPLAY_BENCHMARK_MAX_BAND=1` adds the maximum-band probe and `RUNPLAY_BENCHMARK_PRODUCT_LIMIT=1` the 1,000,000-point probe |
+| `RouteMetricScaleBucketBenchmark` | `RUNPLAY_BENCHMARK=1` | the scale-bucket finalizer across seven input shapes; `RUNPLAY_BENCHMARK_PRODUCT_LIMIT=1` adds the 1,000,000-point cases. The Platform map-line section (macOS) is `RemainingPlatformHotspotProfile` with `RUNPLAY_CORE_HOTSPOT_PROFILE=1` and `RUNPLAY_PROFILE_FAMILY=metrics` |
+| `RouteQualityPipelineBenchmark\|DemElevationSamplingBenchmark` | `RUNPLAY_BENCHMARK=1` | route quality on a 100,000-point mixed fixture (complete adapter, complete `RouteQualityProcessor.process`), then DEM planning and sampling on a 100,000-point route over synthetic zoom-12 tiles; `RUNPLAY_BENCHMARK_PRODUCT_LIMIT=1` adds a 1,000,000-point probe for each |
+| `SegmentDetectorBenchmark` | `RUNPLAY_BENCHMARK=1` | the complete `SegmentDetector` path and the complete adapter on a 100,000-point fixture, asserting only that repeated runs give identical results; `RUNPLAY_BENCHMARK_PRODUCT_LIMIT=1` adds the 1,000,000-point probe |
+| `RouteGroupingBenchmark` | `RUNPLAY_ROUTE_GROUPING_BENCHMARK=1` | stage-1 candidate filtering against brute-force all-pairs matching on a 2,000-workout synthetic library, asserting that both give identical groups |
+
+The product-limit probe is not gated uniformly. The elevation benchmark's
+1,000,000-point case has no environment gate. The other benchmarks gate
 theirs behind `RUNPLAY_BENCHMARK_PRODUCT_LIMIT=1`. Default-mode runtimes are
-therefore not comparable across runners.
+therefore not comparable across benchmarks.

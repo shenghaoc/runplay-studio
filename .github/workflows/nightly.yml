@@ -69,15 +69,32 @@ jobs:
     if: needs.freshness.outputs.run == 'true'
     uses: ./.github/workflows/ci.yml
 
-  # The release-mode compile of every test target. Package and Studio tests
-  # are off explicitly: the PR lane above already ran them, and
-  # macos-verify.yml defaults both to on.
+  # The release-mode compile of every test target: the app's tests and the
+  # package's, which the one test plan lists. Release has testing off, which
+  # `@testable import` needs, so this build turns it on. Benchmarks build
+  # their tests in release and no other suite compiles the test targets in
+  # that configuration, so a DEBUG-only test helper slips through a debug-only
+  # CI. Build only; nothing is executed in release.
   release-compile:
     name: Release compile
     needs: freshness
     if: needs.freshness.outputs.run == 'true'
-    uses: ./.github/workflows/macos-verify.yml
-    with:
-      full-tests: false
-      studio-tests: false
-      release-compile: true
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-macos-build
+      # SWIFT_SUPPRESS_WARNINGS=NO: Xcode 26.6 builds the local package with
+      # -suppress-warnings, which clashes with Package.swift's warnings as
+      # errors; Xcode 27.2 does not suppress them.
+      - name: Compile every test target in release
+        run: |
+          xcodebuild build-for-testing -quiet \
+            -workspace RunPlayStudio.xcworkspace \
+            -scheme RunPlayStudio \
+            -configuration Release \
+            -destination 'platform=macOS,arch=arm64' \
+            -derivedDataPath .build/xcode-release \
+            -disableAutomaticPackageResolution \
+            SWIFT_SUPPRESS_WARNINGS=NO \
+            ENABLE_TESTABILITY=YES
