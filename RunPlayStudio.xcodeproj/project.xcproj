@@ -1,0 +1,109 @@
+{
+  "default-configuration": "Release",
+  "configurations": [
+    { "name": "Debug", "file": "RunPlayStudio/Configuration/Debug.xcconfig" },
+    { "name": "Release", "file": "RunPlayStudio/Configuration/Release.xcconfig" },
+  ],
+  "localizations": {
+    "development": "en",
+    "supported": [
+      "Base",
+      "zh-Hans",
+      "zh-Hant",
+    ],
+  },
+  "packages": [
+    {
+      "kind": "local",
+      "path": ".",
+    },
+  ],
+  "files": [
+    {
+      "kind": "group",
+      "path": "RunPlayStudio",
+      "children": [
+        { "kind": "folder", "path": "Sources", "target-membership": [ "RunPlayStudio" ] },
+        { "path": "Resources", "target-membership": [ "RunPlayStudio/resources" ] },
+        { "kind": "folder", "path": "Localization", "target-membership": [ "RunPlayStudio" ] },
+        {
+          "kind": "group",
+          "path": "Tests",
+          "children": [
+            { "kind": "folder", "path": "RunPlayStudioTests", "target-membership": [ "RunPlayStudioTests" ] },
+          ],
+        }, {
+          "kind": "group",
+          "path": "Configuration",
+          "children": [
+            { "path": "Shared.xcconfig" },
+            { "path": "Debug.xcconfig" },
+            { "path": "Release.xcconfig" },
+            { "path": "RunPlayStudio.xcconfig" },
+            { "path": "RunPlayStudioTests.xcconfig" },
+          ],
+        },
+        { "path": "Info.plist" },
+      ],
+    }, {
+      "kind": "group",
+      "name": "Products",
+      "children": [
+        { "path": "<PRODUCTS>/RunPlayStudio.app", "id": "5A1F0000000000000000C001", "type": "wrapper.application", "index": false },
+        { "path": "<PRODUCTS>/RunPlayStudioTests.xctest", "id": "5A1F0000000000000000C002", "type": "wrapper.cfbundle", "index": false },
+      ],
+    },
+  ],
+  "targets": [
+    {
+      "name": "RunPlayStudio",
+      "id": "5A1F0000000000000000E001",
+      "product": "Products/RunPlayStudio.app",
+      "product-type": "application",
+      "specialized-configurations": [
+        { "name": "Debug", "file": "RunPlayStudio/Configuration/RunPlayStudio.xcconfig" },
+        { "name": "Release", "file": "RunPlayStudio/Configuration/RunPlayStudio.xcconfig" },
+      ],
+      "build-phases": [
+        "compile-sources",
+        "frameworks",
+        "resources",
+      ],
+      "package-product-members": [
+        {
+          "product-name": "RunPlayCore",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "product-name": "RunPlayPlatform",
+          "build-phase": { "build-phase": "frameworks" },
+        },
+      ],
+    }, {
+      "name": "RunPlayStudioTests",
+      "id": "5A1F0000000000000000E002",
+      "product": "Products/RunPlayStudioTests.xctest",
+      "product-type": "bundle.unit-test",
+      "test-host-target": "RunPlayStudio",
+      "specialized-configurations": [
+        { "name": "Debug", "file": "RunPlayStudio/Configuration/RunPlayStudioTests.xcconfig" },
+        { "name": "Release", "file": "RunPlayStudio/Configuration/RunPlayStudioTests.xcconfig" },
+      ],
+      "dependencies": [
+        "RunPlayStudio",
+      ],
+      "build-phases": [
+        "compile-sources",
+        "frameworks",
+        "resources",
+      ],
+      "package-product-members": [
+        {
+          "product-name": "RunPlayFITTestSupport",
+          "build-phase": { "build-phase": "frameworks" },
+        },
+      ],
+    },
+  ],
+  "last-upgrade": "16.0",
+  "last-swift-update": "16.0",
+}

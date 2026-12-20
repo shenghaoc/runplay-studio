@@ -72,9 +72,9 @@ not import `RunPlayEngine` directly
   The project uses the package at the repository root as a local package and
   links only its `RunPlayCore` and `RunPlayPlatform` products; `RunPlayEngine`
   is not a product. Its build settings live in
-  `RunPlayStudio/Configuration/*.xcconfig`, not in `project.pbxproj`. Its
+  `RunPlayStudio/Configuration/*.xcconfig`, not in `project.xcproj`. Its
   source, catalog and test folders are synchronized folders, so adding or
-  removing a file does not change `project.pbxproj`. `RunPlayStudio/Resources`
+  removing a file does not change `project.xcproj`. `RunPlayStudio/Resources`
   is a folder reference, copied as `Contents/Resources/Resources`. Studio's
   resources and catalog are in `Bundle.main`. No project generator is used.
   Studio is an Xcode app target outside the package, so any Core member
@@ -117,8 +117,8 @@ RunPlayStudio/                 # macOS app target of RunPlayStudio.xcodeproj (Sw
 └── Tests/
     └── RunPlayStudioTests/    # Synchronized folder: unit tests, hosted by the app
 
-RunPlayStudio.xcodeproj/       # Committed Xcode project (no generator), objectVersion 77
-├── project.pbxproj            # RunPlayStudio app + RunPlayStudioTests; local package at `.`
+RunPlayStudio.xcodeproj/       # Committed Xcode project (no generator), JSON format (Xcode 27+)
+├── project.xcproj             # RunPlayStudio app + RunPlayStudioTests; local package at `.`
 ├── project.xcworkspace/xcshareddata/swiftpm/Package.resolved   # Xcode's ZIPFoundation pin
 └── xcshareddata/xcschemes/RunPlayStudio.xcscheme               # Shared scheme; Test runs RunPlayStudioTests only
 ```

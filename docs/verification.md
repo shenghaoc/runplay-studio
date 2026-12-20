@@ -106,9 +106,10 @@ the README both require Xcode 27.2 or later, which is CI's Xcode.
 Xcode 27.2 is the oldest Xcode tested with ⌘R; 27.0 and 27.1 were not
 tested.
 
-The Xcode project's format is "Xcode 16.0-compatible" (`objectVersion = 77`,
-`preferredProjectObjectVersion = 77`). A newer Xcode must not raise it. After
-you save the project in the IDE, check that `objectVersion` is still 77.
+The Xcode project uses the JSON project configuration format
+(`RunPlayStudio.xcodeproj/project.xcproj`), which Xcode 27 and later read.
+Keep it in that format: after you save the project in the IDE, check that no
+`project.pbxproj` came back.
 
 ```bash
 python3 scripts/validate-swift-engine-boundaries.py
