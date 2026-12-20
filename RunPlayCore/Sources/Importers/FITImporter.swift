@@ -35,7 +35,7 @@ public struct FITImporter: WorkoutImporting {
         }
 
         guard !decodedFile.records.isEmpty else {
-            throw WorkoutImportError.missingData(platformLocalized("No records found in FIT file"))
+            throw WorkoutImportError.missingData(coreLocalized("No records found in FIT file"))
         }
 
         // Resolve the single-workout selection policy, then hand off to the
@@ -96,7 +96,7 @@ public struct FITImporter: WorkoutImporting {
         let routePoints = decodedRoute.routePoints
 
         guard !routePoints.isEmpty else {
-            throw WorkoutImportError.missingData(platformLocalized("No valid GPS coordinates found in FIT file"))
+            throw WorkoutImportError.missingData(coreLocalized("No valid GPS coordinates found in FIT file"))
         }
 
         // Explicit per-session limit. The decoded-message ceiling bounds the

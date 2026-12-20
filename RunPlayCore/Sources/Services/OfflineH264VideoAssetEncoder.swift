@@ -36,12 +36,12 @@ public struct OfflineH264VideoAssetEncoder: Sendable {
         try policy.validate()
         guard frameCount >= 2 else {
             throw WorkoutVideoExportError.invalidConfiguration(
-                platformLocalized("Video requires at least two frames")
+                coreLocalized("Video requires at least two frames")
             )
         }
         guard provider.frameCount == frameCount else {
             throw WorkoutVideoExportError.invalidConfiguration(
-                platformLocalized("Frame provider count \(provider.frameCount) does not match plan \(frameCount)")
+                coreLocalized("Frame provider count \(provider.frameCount) does not match plan \(frameCount)")
             )
         }
 
@@ -320,14 +320,14 @@ public struct OfflineH264VideoAssetEncoder: Sendable {
         try Task.checkCancellation()
         guard fileManager.fileExists(atPath: url.path) else {
             throw WorkoutVideoExportError.validationFailed(
-                platformLocalized("Temporary output file is missing")
+                coreLocalized("Temporary output file is missing")
             )
         }
         let attrs = try fileManager.attributesOfItem(atPath: url.path)
         let size = (attrs[.size] as? NSNumber)?.int64Value ?? 0
         guard size > 0 else {
             throw WorkoutVideoExportError.validationFailed(
-                platformLocalized("Temporary output file is empty")
+                coreLocalized("Temporary output file is empty")
             )
         }
 
@@ -336,13 +336,13 @@ public struct OfflineH264VideoAssetEncoder: Sendable {
         try Task.checkCancellation()
         guard videoTracks.count == 1 else {
             throw WorkoutVideoExportError.validationFailed(
-                platformLocalized("Expected exactly one video track, found \(videoTracks.count)")
+                coreLocalized("Expected exactly one video track, found \(videoTracks.count)")
             )
         }
         let audioTracks = try await asset.loadTracks(withMediaType: .audio)
         guard audioTracks.isEmpty else {
             throw WorkoutVideoExportError.validationFailed(
-                platformLocalized("Output must not contain an audio track")
+                coreLocalized("Output must not contain an audio track")
             )
         }
 
@@ -350,7 +350,7 @@ public struct OfflineH264VideoAssetEncoder: Sendable {
         try Task.checkCancellation()
         guard duration.isNumeric, !duration.isIndefinite else {
             throw WorkoutVideoExportError.validationFailed(
-                platformLocalized("Output duration is not finite")
+                coreLocalized("Output duration is not finite")
             )
         }
         let durationSeconds = CMTimeGetSeconds(duration)
@@ -360,7 +360,7 @@ public struct OfflineH264VideoAssetEncoder: Sendable {
             let actualText = durationSeconds.fixedPointText(fractionDigits: 3)
             let expectedText = expected.fixedPointText(fractionDigits: 3)
             throw WorkoutVideoExportError.validationFailed(
-                platformLocalized("Duration \(actualText)s outside expected range around \(expectedText)s")
+                coreLocalized("Duration \(actualText)s outside expected range around \(expectedText)s")
             )
         }
 
@@ -387,26 +387,26 @@ public struct OfflineH264VideoAssetEncoder: Sendable {
         let height = Int(abs(transformed.height).rounded())
         guard width == policy.width, height == policy.height else {
             throw WorkoutVideoExportError.validationFailed(
-                platformLocalized("Dimensions \(width)×\(height) do not match \(policy.width)×\(policy.height)")
+                coreLocalized("Dimensions \(width)×\(height) do not match \(policy.width)×\(policy.height)")
             )
         }
 
         let formatDescriptions = try await track.load(.formatDescriptions)
         guard let format = formatDescriptions.first else {
             throw WorkoutVideoExportError.validationFailed(
-                platformLocalized("Video track has no format description")
+                coreLocalized("Video track has no format description")
             )
         }
         guard CMFormatDescriptionGetMediaSubType(format) == kCMVideoCodecType_H264 else {
             throw WorkoutVideoExportError.validationFailed(
-                platformLocalized("Video track is not H.264")
+                coreLocalized("Video track is not H.264")
             )
         }
         let nominalFrameRate = try await track.load(.nominalFrameRate)
         guard abs(Double(nominalFrameRate) - Double(policy.framesPerSecond)) <= 0.01 else {
             let frameRateText = "\(nominalFrameRate)"
             throw WorkoutVideoExportError.validationFailed(
-                platformLocalized("Frame rate \(frameRateText) does not match \(policy.framesPerSecond) fps")
+                coreLocalized("Frame rate \(frameRateText) does not match \(policy.framesPerSecond) fps")
             )
         }
         guard CMFormatDescriptionGetExtension(
@@ -422,7 +422,7 @@ public struct OfflineH264VideoAssetEncoder: Sendable {
             extensionKey: kCMFormatDescriptionExtension_YCbCrMatrix
         ) != nil else {
             throw WorkoutVideoExportError.validationFailed(
-                platformLocalized("Video track is missing required color metadata")
+                coreLocalized("Video track is missing required color metadata")
             )
         }
     }
@@ -437,7 +437,7 @@ public struct OfflineH264VideoAssetEncoder: Sendable {
         let output = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
         guard reader.canAdd(output) else {
             throw WorkoutVideoExportError.validationFailed(
-                platformLocalized("Could not inspect encoded video samples")
+                coreLocalized("Could not inspect encoded video samples")
             )
         }
         // The provider adds the output to the reader.
@@ -446,7 +446,7 @@ public struct OfflineH264VideoAssetEncoder: Sendable {
             try reader.start()
         } catch {
             throw WorkoutVideoExportError.validationFailed(
-                platformLocalized("Could not read encoded video samples")
+                coreLocalized("Could not read encoded video samples")
             )
         }
 
@@ -455,7 +455,7 @@ public struct OfflineH264VideoAssetEncoder: Sendable {
             guard sample.withUnsafeSampleBuffer({ CMSampleBufferIsValid($0) }) else {
                 reader.cancelReading()
                 throw WorkoutVideoExportError.validationFailed(
-                    platformLocalized("Video contains an invalid encoded sample")
+                    coreLocalized("Video contains an invalid encoded sample")
                 )
             }
             samplesRead += sample.sampleCount
@@ -465,12 +465,12 @@ public struct OfflineH264VideoAssetEncoder: Sendable {
         }
         guard reader.status == .completed else {
             throw WorkoutVideoExportError.validationFailed(
-                platformLocalized("Could not finish reading encoded video samples")
+                coreLocalized("Could not finish reading encoded video samples")
             )
         }
         guard samplesRead == frameCount else {
             throw WorkoutVideoExportError.validationFailed(
-                platformLocalized("Frame count \(samplesRead) does not match \(frameCount)")
+                coreLocalized("Frame count \(samplesRead) does not match \(frameCount)")
             )
         }
 
@@ -514,7 +514,7 @@ public struct OfflineH264VideoAssetEncoder: Sendable {
         } catch {
             reader.cancelReading()
             throw WorkoutVideoExportError.validationFailed(
-                platformLocalized("Could not finish reading encoded video samples")
+                coreLocalized("Could not finish reading encoded video samples")
             )
         }
     }

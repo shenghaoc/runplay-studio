@@ -20,9 +20,9 @@ public enum AppleHealthCandidateStatus: String, Codable, Hashable, Sendable, Cas
 
     public var userFacingSummary: String {
         switch self {
-        case .ready: return platformLocalized("Ready")
-        case .duplicate: return platformLocalized("Duplicate")
-        case .possibleDuplicate: return platformLocalized("Possible duplicate")
+        case .ready: return coreLocalized("Ready")
+        case .duplicate: return coreLocalized("Duplicate")
+        case .possibleDuplicate: return coreLocalized("Possible duplicate")
         }
     }
 }
@@ -38,8 +38,8 @@ public enum AppleHealthDuplicateOrigin: String, Codable, Hashable, Sendable, Cas
 
     public var userFacingDetail: String {
         switch self {
-        case .withinExport: return platformLocalized("Overlaps another workout in this export")
-        case .existingLibrary: return platformLocalized("Overlaps a run already in your library")
+        case .withinExport: return coreLocalized("Overlaps another workout in this export")
+        case .existingLibrary: return coreLocalized("Overlaps a run already in your library")
         }
     }
 }

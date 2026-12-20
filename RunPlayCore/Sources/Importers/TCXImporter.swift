@@ -40,12 +40,12 @@ public struct TCXImporter: WorkoutImporting, @unchecked Sendable {
         let flat = Self.flattenValidPoints(of: activity)
 
         guard !flat.isEmpty else {
-            throw WorkoutImportError.missingData(platformLocalized("No GPS route data with valid coordinates found"))
+            throw WorkoutImportError.missingData(coreLocalized("No GPS route data with valid coordinates found"))
         }
 
         guard let timestamps = RouteTimestampResolver.resolve(flat.map(\.raw.time)),
               let startDate = timestamps.first else {
-            throw WorkoutImportError.missingData(platformLocalized("TCX file has no timestamps; cannot compute pace or duration"))
+            throw WorkoutImportError.missingData(coreLocalized("TCX file has no timestamps; cannot compute pace or duration"))
         }
 
         let route = Self.buildRoutePoints(flat, timestamps: timestamps, startDate: startDate)
@@ -57,7 +57,7 @@ public struct TCXImporter: WorkoutImporting, @unchecked Sendable {
         )
 
         guard !routePoints.isEmpty else {
-            throw WorkoutImportError.missingData(platformLocalized("No valid coordinates found in TCX file"))
+            throw WorkoutImportError.missingData(coreLocalized("No valid coordinates found in TCX file"))
         }
 
         let provisionalLaps = Self.provisionalLaps(
@@ -116,7 +116,7 @@ public struct TCXImporter: WorkoutImporting, @unchecked Sendable {
     /// coordinate, and more than one with GPS data are each refused.
     private static func selectGPSActivity(_ rawActivities: [RawTCXActivity]) throws -> RawTCXActivity {
         guard !rawActivities.isEmpty else {
-            throw WorkoutImportError.missingData(platformLocalized("No activities found in TCX file"))
+            throw WorkoutImportError.missingData(coreLocalized("No activities found in TCX file"))
         }
 
         // Select the activity with GPS data.
@@ -131,11 +131,11 @@ public struct TCXImporter: WorkoutImporting, @unchecked Sendable {
         }
 
         if gpsActivities.isEmpty {
-            throw WorkoutImportError.missingData(platformLocalized("No GPS route data with valid coordinates found"))
+            throw WorkoutImportError.missingData(coreLocalized("No GPS route data with valid coordinates found"))
         }
 
         if gpsActivities.count > 1 {
-            throw WorkoutImportError.invalidFormat(platformLocalized("TCX file contains multiple GPS activities; only single-activity files are supported"))
+            throw WorkoutImportError.invalidFormat(coreLocalized("TCX file contains multiple GPS activities; only single-activity files are supported"))
         }
 
         return gpsActivities[0]
@@ -525,7 +525,7 @@ private class TCXXMLParser: NSObject, XMLParserDelegate {
             throw limitError
         }
         guard parsed else {
-            throw WorkoutImportError.parsingError(platformLocalized("This TCX file could not be read. Try re-exporting it."))
+            throw WorkoutImportError.parsingError(coreLocalized("This TCX file could not be read. Try re-exporting it."))
         }
 
         return activities

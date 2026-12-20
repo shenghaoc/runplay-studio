@@ -6,7 +6,7 @@ enum ElevationProfileError: Error, Equatable {
 }
 
 /// A route point already compacted into the continuity groups used by elevation.
-struct EngineElevationProfileInput: Sendable {
+struct ElevationProfileInput: Sendable {
     let distanceMeters: Double
     let altitudeMeters: Double
     let continuityGroup: Int32
@@ -21,7 +21,7 @@ struct EngineElevationProfileInput: Sendable {
     }
 }
 
-struct EngineElevationProfilePolicy: Sendable {
+struct ElevationProfilePolicy: Sendable {
     let plausibleAltitudeMinimumMeters: Double
     let plausibleAltitudeMaximumMeters: Double
     let spikeMinimumDeviationMeters: Double
@@ -58,7 +58,7 @@ struct EngineElevationProfilePolicy: Sendable {
     }
 }
 
-struct EngineElevationProfileSample: Sendable {
+struct ElevationProfileKernelSample: Sendable {
     var correctedAltitudeMeters = 0.0
     var cumulativeAscentMeters = 0.0
     var cumulativeDescentMeters = 0.0
@@ -70,8 +70,8 @@ struct EngineElevationProfileSample: Sendable {
     var sourceAltitudeWasRejected = false
 }
 
-struct EngineElevationProfileResult: Sendable {
-    let samples: [EngineElevationProfileSample]
+struct ElevationProfileResult: Sendable {
+    let samples: [ElevationProfileKernelSample]
     let rejectedAltitudeCount: Int
     let runCount: Int
     let reliableRunCount: Int

@@ -29,7 +29,7 @@ public struct GPXImporter: WorkoutImporting, @unchecked Sendable {
         let rawSegments = parsed.segments
         let allRawPoints = rawSegments.flatMap(\.points)
         guard !allRawPoints.isEmpty else {
-            throw WorkoutImportError.missingData(platformLocalized("No GPS route data found in this GPX file"))
+            throw WorkoutImportError.missingData(coreLocalized("No GPS route data found in this GPX file"))
         }
         var invalidCoordinatePointCount = 0
         for point in allRawPoints {
@@ -76,13 +76,13 @@ public struct GPXImporter: WorkoutImporting, @unchecked Sendable {
         }
 
         guard !routePoints.isEmpty else {
-            throw WorkoutImportError.missingData(platformLocalized("No valid coordinates found in GPX file"))
+            throw WorkoutImportError.missingData(coreLocalized("No valid coordinates found in GPX file"))
         }
 
         // Resolve timestamps globally (segments may share a continuous timeline).
         guard let resolvedTimestamps = RouteTimestampResolver.resolve(rawTimestamps),
               let startDate = resolvedTimestamps.first else {
-            throw WorkoutImportError.missingData(platformLocalized("GPX file has no timestamps; cannot compute pace or duration"))
+            throw WorkoutImportError.missingData(coreLocalized("GPX file has no timestamps; cannot compute pace or duration"))
         }
 
         // Apply resolved timestamps and compute elapsed.
@@ -197,7 +197,7 @@ private class GPXXMLParser: NSObject, XMLParserDelegate {
             throw limitError
         }
         guard parsed else {
-            throw WorkoutImportError.parsingError(platformLocalized("This GPX file could not be read. Try re-exporting it."))
+            throw WorkoutImportError.parsingError(coreLocalized("This GPX file could not be read. Try re-exporting it."))
         }
 
         return segments

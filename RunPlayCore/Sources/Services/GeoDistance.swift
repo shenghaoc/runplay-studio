@@ -1,16 +1,17 @@
 import CoreLocation
 
-/// Geographic distance and local projection for RunPlayCore.
+/// Geographic distance, validation, and local projection for RunPlayCore.
 ///
 /// Distance comes from Core Location, which measures on the WGS-84 ellipsoid.
-/// The engine takes these distances as input (`EngineDistanceMeters`), so the
-/// app and the engine measure a route the same way. Coordinate validation and
-/// the local projection stay in the engine.
+/// Route quality calls `distanceMeters(fromLat:lon:toLat:lon:)` directly. The
+/// heatmap's Web Mercator grid uses `earthRadiusMeters`; the local-metre
+/// projection is a literal equirectangular approximation shared by comparison
+/// projection, route alignment, and route-group naming.
 enum GeoDistance {
 
     /// The sphere radius of the personal heatmap's Web Mercator grid, in
     /// meters. Route distances do not use it.
-    static let earthRadiusMeters: Double = EngineGeodesy.earthRadiusMeters
+    static let earthRadiusMeters = 6_371_000.0
 
     /// The distance between two coordinates in meters, from
     /// `CLLocation.distance(from:)` on the WGS-84 ellipsoid.
@@ -28,30 +29,45 @@ enum GeoDistance {
             .distance(from: CLLocation(latitude: lat1, longitude: lon1))
     }
 
-    /// `distanceMeters(fromLat:lon:toLat:lon:)` in the engine's argument order.
-    static func engineDistanceMeters(_ lat1: Double, _ lon1: Double, _ lat2: Double, _ lon2: Double) -> Double {
-        distanceMeters(fromLat: lat1, lon: lon1, toLat: lat2, lon: lon2)
-    }
-
     /// Whether a coordinate is finite, with latitude in -90...90 and longitude
     /// in -180...180 degrees.
     static func isValidCoordinate(lat: Double, lon: Double) -> Bool {
-        EngineGeodesy.isValidCoordinate(latitude: lat, longitude: lon)
+        lat.isFinite && lon.isFinite
+            && lat >= -90.0 && lat <= 90.0
+            && lon >= -180.0 && lon <= 180.0
     }
 
     /// Latitude and longitude as local meters (x east, z north) from a centre
     /// point, by an equirectangular approximation that suits routes under
     /// about 100 km. Shared by comparison projection, route alignment and
     /// route-group naming.
+    ///
+    /// This is a literal translation of the former kernel primitive: the
+    /// coefficients and operation order are unchanged, including
+    /// `degrees * pi / 180` evaluated left to right. It does not validate,
+    /// clamp, or wrap its inputs and propagates non-finite values.
     static func latLonToMeters(
         lat: Double,
         lon: Double,
         centerLat: Double,
         centerLon: Double
     ) -> (x: Double, z: Double) {
-        let local = EngineGeodesy.projectToLocalMeters(
-            latitude: lat, longitude: lon, centerLatitude: centerLat, centerLongitude: centerLon
-        )
-        return (local.xMeters, local.zMeters)
+        let centerLatitudeRadians = degreesToRadians(centerLat)
+        let latitudeSecondHarmonic = 559.82 * cos(2.0 * centerLatitudeRadians)
+        let latitudeFourthHarmonic = 1.175 * cos(4.0 * centerLatitudeRadians)
+        let metersPerDegreeLatitudeBase = 111132.92 - latitudeSecondHarmonic
+        let metersPerDegreeLatitude = metersPerDegreeLatitudeBase + latitudeFourthHarmonic
+        let longitudeFirstHarmonic = 111412.84 * cos(centerLatitudeRadians)
+        let longitudeThirdHarmonic = 93.5 * cos(3.0 * centerLatitudeRadians)
+        let metersPerDegreeLongitude = longitudeFirstHarmonic - longitudeThirdHarmonic
+
+        // Preserve raw deltas and propagate non-finite values, as in C++.
+        let xMeters = (lon - centerLon) * metersPerDegreeLongitude
+        let zMeters = (lat - centerLat) * metersPerDegreeLatitude
+        return (xMeters, zMeters)
+    }
+
+    private static func degreesToRadians(_ degrees: Double) -> Double {
+        degrees * .pi / 180.0
     }
 }

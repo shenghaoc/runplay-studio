@@ -195,8 +195,9 @@ hand-rolled or Linux-only code that did it. The app and its package build for
 macOS only: there is no Linux build and no Linux CI. Every target, the kernels
 included, may use Apple frameworks. Route distance is the
 first case: `GeoDistance` measures it with `CLLocation.distance(from:)` on the
-WGS-84 ellipsoid, and `EngineRouteQuality.process` takes it as an
-`EngineDistanceMeters` argument. Pre-release libraries are re-imported rather
+WGS-84 ellipsoid, and `RouteQuality.process` calls `GeoDistance.distanceMeters`
+directly. Kernel tests may inject a spherical haversine through the optional
+`RouteDistanceMeasure` seam. Pre-release libraries are re-imported rather
 than migrated; there is no stored format version that re-derives them on load.
 
 **Scope.** Every target; `Package.swift`; `.github/workflows`.
@@ -211,7 +212,7 @@ stored routes and route groups from pre-release builds are re-imported and
 recomputed instead of version-migrated.
 
 **Evidence.** [`GeoDistance.swift`](../RunPlayCore/Sources/Services/GeoDistance.swift),
-[`RouteQuality.swift`, `EngineDistanceMeters`](../RunPlayCore/Sources/Kernels/RouteQuality.swift),
+[`RouteQuality.swift`, `RouteDistanceMeasure`](../RunPlayCore/Sources/Kernels/RouteQuality.swift),
 [`ci.yml`, `gate` job](../.github/workflows/ci.yml).
 
 ## Third-party dependencies

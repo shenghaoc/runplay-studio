@@ -308,9 +308,9 @@ public enum RouteMapContent {
 
     /// Default marker titles, in the app's language. Public because a public
     /// function's default argument may only reference public declarations.
-    public static let defaultStartTitle = platformLocalized("Start")
-    public static let defaultFinishTitle = platformLocalized("Finish")
-    public static let defaultCurrentPositionTitle = platformLocalized("Current position")
+    public static let defaultStartTitle = coreLocalized("Start")
+    public static let defaultFinishTitle = coreLocalized("Finish")
+    public static let defaultCurrentPositionTitle = coreLocalized("Current position")
 
     public static func endpointMarkers(
         points: [RoutePoint],

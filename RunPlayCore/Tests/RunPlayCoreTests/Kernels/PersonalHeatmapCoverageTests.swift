@@ -55,7 +55,7 @@ struct PersonalHeatmapCoverageTests {
             Sample(latitude: -85.05112878, longitude: -180.0, routeSegmentIndex: 0),  // -180 normalizes to 180
             Sample(latitude: 89.0, longitude: 45.0, routeSegmentIndex: 0),            // lat > 85.05112878 clamped
             Sample(latitude: -89.0, longitude: -45.0, routeSegmentIndex: 0),          // lat < -85.05112878 clamped
-            // One invalid coordinate: the kernel only dispatches on `EngineGeodesy.isValidCoordinate`.
+            // One invalid coordinate: the kernel only dispatches on `GeoDistance.isValidCoordinate`.
             Sample(latitude: 100.0, longitude: 0.0, routeSegmentIndex: 0),            // invalid lat (> 90) -> skipped
         ]
         let result = try Self.compute(samples, 10.0, 50000.0)

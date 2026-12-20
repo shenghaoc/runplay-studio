@@ -8,7 +8,7 @@ import Foundation
 ///
 /// The kernels carry their own `maxRouteInputSamples` ceiling. That value
 /// is an internal safety ceiling sized above `maxRoutePointCount`, not the
-/// product limit; see `EngineRouteLimits`. `WorkoutImportResourceLimitsTests`
+/// product limit; see `RouteLimits`. `WorkoutImportResourceLimitsTests`
 /// asserts the kernel ceiling keeps at least the documented margin.
 public enum WorkoutImportResourceLimits {
 

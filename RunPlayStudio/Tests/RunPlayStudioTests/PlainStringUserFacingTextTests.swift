@@ -14,7 +14,7 @@ import Testing
 /// sits inside something that localises it.
 ///
 /// **If it fails on your string:**
-/// - User-facing text: wrap it in `studioLocalized(…)` / `platformLocalized(…)`
+/// - User-facing text: wrap it in `studioLocalized(…)` / `coreLocalized(…)`
 ///   (or pass a `LocalizedStringKey` / `String.LocalizationValue` parameter), then
 ///   run `scripts/check-localization.sh --update` and translate the new key.
 /// - Not user-facing (a developer diagnostic, a file name, a persisted raw
@@ -25,7 +25,6 @@ import Testing
     /// The former RunPlayPlatform sources outside `Importers`, now in
     /// RunPlayCore. The rest of Core's sources were never scanned.
     private static let formerPlatformFiles = [
-        "RunPlayCore/Sources/Localization/PlatformLocalization.swift",
         "RunPlayCore/Sources/Services/AppleHealthArchiveService.swift",
         "RunPlayCore/Sources/Services/AppleHealthImportService.swift",
         "RunPlayCore/Sources/Services/ContentHasher.swift",
@@ -108,7 +107,7 @@ import Testing
 
         let localised = """
         func a() -> String { studioLocalized("Imported without its route") }
-        func b() -> String { platformLocalized("Map imagery via Apple Maps", locale: locale) }
+        func b() -> String { coreLocalized("Map imagery via Apple Maps", locale: locale) }
         let c = Text("Heart rate in bpm")
         let d = Button("Select All Ready") { }
         let e = view.help("Check every workout that carries no duplicate flag")
@@ -166,7 +165,7 @@ enum PlainStringScanner {
     /// Calls whose literal argument is a `LocalizedStringKey` or a
     /// `String.LocalizationValue`, which the compiler extracts into the catalog.
     private static let localisingCalls: Set<String> = [
-        "studioLocalized", "platformLocalized", "coreLocalized", "localized", "LocalizedStringKey",
+        "studioLocalized", "coreLocalized", "localized", "LocalizedStringKey",
         "LocalizedStringResource", "NSLocalizedString", "Text", "Button", "Label", "Toggle", "Picker",
         "Section", "TableColumn", "DisclosureGroup", "LabeledContent", "ProgressView", "Menu", "TextField",
         "Stepper", "Link", "GroupBox", "Slider", "DatePicker", "SecureField", "CommandMenu", "Gauge", "Tab",

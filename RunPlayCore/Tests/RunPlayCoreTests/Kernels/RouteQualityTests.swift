@@ -4,7 +4,7 @@ import Foundation
 import Testing
 
 struct RouteQualityTests {
-    private let policy = EngineRouteQualityPolicy(
+    private let policy = RouteQualityKernelPolicy(
         maximumRunningSpeed: 12, usefulAccuracy: 100,
         minimumSpikeExcess: 200, minimumSpikeDistortion: 3, poorAccuracyMultiplier: 0.5,
         minimumGapDistance: 200, minimumGapInterval: 120, minimumGapRatio: 3,
@@ -45,17 +45,17 @@ struct RouteQualityTests {
 
     private func process(
         _ samples: [RoutePoint],
-        _ strategy: EngineRouteDistancePolicy = .coordinates,
+        _ strategy: RouteQualityDistancePolicy = .coordinates,
         selection: [UInt8]? = nil,
-        geometry: EngineRouteQualityPolicy? = nil
-    ) throws(RouteQualityError) -> EngineRouteQualityResult {
+        geometry: RouteQualityKernelPolicy? = nil
+    ) throws(RouteQualityError) -> RouteQualityKernelResult {
         if let selection {
-            return try EngineRouteQuality.process(
+            return try RouteQuality.process(
                 samples.span, policy: geometry ?? policy, distancePolicy: strategy, selection: selection.span,
                 distanceMeters: Self.sphereDistance
             )
         }
-        return try EngineRouteQuality.process(
+        return try RouteQuality.process(
             samples.span, policy: geometry ?? policy, distancePolicy: strategy, selection: nil,
                 distanceMeters: Self.sphereDistance
         )
@@ -70,7 +70,7 @@ struct RouteQualityTests {
         #expect(try process([one]).samples.count == 1)
         // Boundary of the sample ceiling: the largest accepted route fills its whole output
         // buffer, and one sample more is rejected before the buffer is made.
-        let ceiling = EngineRouteLimits.maxRouteInputSamples
+        let ceiling = RouteLimits.maxRouteInputSamples
         var largest = (0..<ceiling).map { sample($0, 0, Double($0)) }
         let atCeiling = try process(largest)
         #expect(atCeiling.samples.count == ceiling, "at the ceiling: every element is written")
@@ -188,7 +188,7 @@ struct RouteQualityTests {
         let samples = (0..<count).map {
             sample($0, lat(Double($0)), Double($0), supplied: Double($0 % length), segment: $0 / length)
         }
-        for strategy in [EngineRouteDistancePolicy.coordinates, .suppliedPerSegment, .allSupplied] {
+        for strategy in [RouteQualityDistancePolicy.coordinates, .suppliedPerSegment, .allSupplied] {
             let result = try process(samples, strategy)
             #expect(result.retainedCount == count)
             #expect(result.segmentCount == count / length)

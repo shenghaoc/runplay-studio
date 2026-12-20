@@ -233,7 +233,7 @@ public actor FITSessionImportService: FITFileScanning, FITSessionBatchImporting 
                     sourceIndex: candidate.sourceIndex,
                     sessionName: candidate.displayName,
                     status: .parseFailed,
-                    detail: platformLocalized("This session is no longer present in the file.")
+                    detail: coreLocalized("This session is no longer present in the file.")
                 )
                 return nil
             }
@@ -265,7 +265,7 @@ public actor FITSessionImportService: FITFileScanning, FITSessionBatchImporting 
                     sourceIndex: live.sourceIndex,
                     sessionName: live.displayName,
                     status: .duplicate,
-                    detail: platformLocalized("Duplicate session identity within this file.")
+                    detail: coreLocalized("Duplicate session identity within this file.")
                 )
                 return nil
             }
@@ -540,12 +540,12 @@ public actor FITSessionImportService: FITFileScanning, FITSessionBatchImporting 
         let unattributed = index.unattributedRecordCount()
         if unattributed > 0 {
             warnings.append(
-                platformLocalized("\(unattributed) records could not be attributed to any session and were excluded.")
+                coreLocalized("\(unattributed) records could not be attributed to any session and were excluded.")
             )
         }
         if !index.prepared.ambiguousIndexes.isEmpty {
             warnings.append(
-                platformLocalized("\(index.prepared.ambiguousIndexes.count) sessions overlap in time and cannot be separated reliably.")
+                coreLocalized("\(index.prepared.ambiguousIndexes.count) sessions overlap in time and cannot be separated reliably.")
             )
         }
 
@@ -571,7 +571,7 @@ public actor FITSessionImportService: FITFileScanning, FITSessionBatchImporting 
         let target = try? url.resolvingSymlinksInPath().resourceValues(forKeys: [.isDirectoryKey])
         guard FileManager.default.fileExists(atPath: url.path), target?.isDirectory == false
         else {
-            throw FITSessionImportError.cannotReadFile(platformLocalized("The file could not be found."))
+            throw FITSessionImportError.cannotReadFile(coreLocalized("The file could not be found."))
         }
         let attributes: [FileAttributeKey: Any]
         do {
@@ -610,12 +610,12 @@ public actor FITSessionImportService: FITFileScanning, FITSessionBatchImporting 
     /// Concise candidate name. Never contains a UUID, a provider fingerprint,
     /// an absolute path, or a raw FIT field value.
     private func displayName(baseName: String, startDate: Date?, sourceIndex: Int) -> String {
-        let prefix = baseName.isEmpty ? platformLocalized("FIT file") : baseName
+        let prefix = baseName.isEmpty ? coreLocalized("FIT file") : baseName
         let suffix: String
         if let startDate {
             suffix = Self.candidateDateFormatter.string(from: startDate)
         } else {
-            suffix = platformLocalized("Run \(sourceIndex + 1)")
+            suffix = coreLocalized("Run \(sourceIndex + 1)")
         }
         return policy.clampDisplayName("\(prefix) — \(suffix)")
     }

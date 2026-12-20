@@ -10,7 +10,7 @@ import Darwin
 // latitude limit and never wrap across a pole. The engine performs no file I/O
 // and no image decoding: Swift decodes tiles and passes decoded heights.
 
-enum EngineDemLimits {
+enum DemLimits {
     /// At zoom 24 with 4,096-pixel tiles the global pixel grid is 2^36 pixels
     /// wide, well inside the 2^53 range in which a double holds every integer.
     static let maximumZoom = 24
@@ -231,11 +231,11 @@ private func demPixelFootprint(
 ) -> DemPixelFootprint {
     let world = grid.world
     var footprint = DemPixelFootprint()
-    if !EngineGeodesy.isValidCoordinate(latitude: latitudeDegrees, longitude: longitudeDegrees) {
+    if !GeoDistance.isValidCoordinate(lat: latitudeDegrees, lon: longitudeDegrees) {
         footprint.classification = .invalidCoordinate
         return footprint
     }
-    if abs(latitudeDegrees) > EngineDemLimits.webMercatorMaximumLatitudeDegrees {
+    if abs(latitudeDegrees) > DemLimits.webMercatorMaximumLatitudeDegrees {
         footprint.classification = .outsideProjection
         return footprint
     }
@@ -310,11 +310,11 @@ private func demFootprintTiles(_ footprint: DemPixelFootprint, _ grid: DemTileGr
 }
 
 private func isValidDemPolicy(_ policy: DemSamplingPolicy) -> Bool {
-    policy.zoom <= UInt32(EngineDemLimits.maximumZoom)
-        && policy.tileSize >= UInt32(EngineDemLimits.minimumTileSize)
-        && policy.tileSize <= UInt32(EngineDemLimits.maximumTileSize)
+    policy.zoom <= UInt32(DemLimits.maximumZoom)
+        && policy.tileSize >= UInt32(DemLimits.minimumTileSize)
+        && policy.tileSize <= UInt32(DemLimits.maximumTileSize)
         && policy.maximumTileCount >= 1
-        && policy.maximumTileCount <= UInt64(EngineDemLimits.maximumTileCount)
+        && policy.maximumTileCount <= UInt64(DemLimits.maximumTileCount)
         && policy.minimumPlausibleElevationMeters.isFinite
         && policy.maximumPlausibleElevationMeters.isFinite
         && policy.minimumPlausibleElevationMeters < policy.maximumPlausibleElevationMeters
@@ -333,7 +333,7 @@ enum DemTilePlanning {
             guard isValidDemPolicy(policy) else { throw .invalidPolicy }
             return DemTilePlanResult()
         }
-        guard sampleCount <= EngineRouteLimits.maxRouteInputSamples else { throw .resourceLimit }
+        guard sampleCount <= RouteLimits.maxRouteInputSamples else { throw .resourceLimit }
         guard isValidDemPolicy(policy) else { throw .invalidPolicy }
 
         // Pixels across the world at this zoom: at most 2^24 tiles x 4,096 pixels.
@@ -616,7 +616,7 @@ enum DemElevationSampling {
         tiles: Span<DemTileKey>, tileHeights: Span<Float>
     ) throws(DemSamplingError) -> DemSamplingResult {
         let sampleCount = samples.count
-        guard sampleCount <= EngineRouteLimits.maxRouteInputSamples else { throw .resourceLimit }
+        guard sampleCount <= RouteLimits.maxRouteInputSamples else { throw .resourceLimit }
         guard isValidDemPolicy(policy) else { throw .invalidPolicy }
         guard isValidTileDirectory(policy, tiles, heightCount: tileHeights.count) else { throw .invalidTileDirectory }
 

@@ -108,67 +108,67 @@ public enum AppleHealthArchiveError: Error, LocalizedError, Equatable, Sendable 
         // Whole sentences, one catalog key each, so a translator can reorder them.
         switch self {
         case .notALocalFile:
-            return platformLocalized("Only local files can be read. Choose an export.zip saved on this Mac.")
+            return coreLocalized("Only local files can be read. Choose an export.zip saved on this Mac.")
         case .cannotOpenArchive(let detail):
-            return platformLocalized("This file could not be opened as a ZIP archive. \(detail)")
+            return coreLocalized("This file could not be opened as a ZIP archive. \(detail)")
         case .archiveTooLarge(let limitBytes):
-            return platformLocalized("This archive is larger than the \(Self.formatted(limitBytes)) limit.")
+            return coreLocalized("This archive is larger than the \(Self.formatted(limitBytes)) limit.")
         case .tooManyEntries(let limit):
-            return platformLocalized("This archive holds more than \(limit) entries.")
+            return coreLocalized("This archive holds more than \(limit) entries.")
         case .tooManyCandidates(let limit):
-            return platformLocalized("This export holds more than \(limit) runs, more than one import can review.")
+            return coreLocalized("This export holds more than \(limit) runs, more than one import can review.")
         case .exportXMLNotFound:
-            return platformLocalized(
+            return coreLocalized(
                 "This ZIP does not contain an Apple Health export. It should hold \(AppleHealthExportParser.archiveRoot)/export.xml."
             )
         case .ambiguousExportXML(let candidateCount):
-            return platformLocalized(
+            return coreLocalized(
                 "This ZIP holds \(candidateCount) possible Apple Health export documents. It should hold exactly one: \(AppleHealthExportParser.archiveRoot)/export.xml."
             )
         case .documentIsNotAHealthExport(let path):
-            return platformLocalized("The file \(path) is not an Apple Health export document.")
+            return coreLocalized("The file \(path) is not an Apple Health export document.")
         case .entryTooLarge(let path, let limitBytes):
-            return platformLocalized("\(path) is larger than the \(Self.formatted(limitBytes)) limit.")
+            return coreLocalized("\(path) is larger than the \(Self.formatted(limitBytes)) limit.")
         case .invalidCentralDirectory:
-            return platformLocalized("This archive has an unreadable central directory.")
+            return coreLocalized("This archive has an unreadable central directory.")
         case .entryExceedsDeclaredSize:
-            return platformLocalized(
+            return coreLocalized(
                 "The export document expands beyond the size declared by its archive. It was not imported."
             )
         case .routeEntryNotFound(let path):
-            return platformLocalized("The archive has no route file at \(path).")
+            return coreLocalized("The archive has no route file at \(path).")
         case .routePathRejected(let path, let reason):
-            return platformLocalized(
+            return coreLocalized(
                 "The archive path \(path) is not usable as a route file (\(Self.describe(reason)))."
             )
         case .routeEntryIsSymlink(let path):
-            return platformLocalized("The route file \(path) is a symbolic link, which is not read.")
+            return coreLocalized("The route file \(path) is a symbolic link, which is not read.")
         case .ambiguousRouteEntry(let path, let matchCount):
-            return platformLocalized(
+            return coreLocalized(
                 "\(matchCount) route files in the archive match \(path) when letter case is ignored, so none of them is read."
             )
         case .entryChecksumMismatch(let path):
-            return platformLocalized(
+            return coreLocalized(
                 "\(path) is damaged: its contents do not match the checksum the archive records."
             )
         case .insufficientFreeSpace(let requiredBytes, let availableBytes):
-            return platformLocalized(
+            return coreLocalized(
                 "Importing needs about \(Self.formatted(requiredBytes)) of free space, but only \(Self.formatted(availableBytes)) is available."
             )
         case .extractionUnavailable(let detail):
-            return platformLocalized("The import could not prepare a private working file. \(detail)")
+            return coreLocalized("The import could not prepare a private working file. \(detail)")
         }
     }
 
     private static func describe(_ reason: AppleHealthRoutePathRejection) -> String {
         switch reason {
-        case .empty: return platformLocalized("it is empty")
-        case .tooLong: return platformLocalized("it is too long")
-        case .absolute: return platformLocalized("it is an absolute path")
-        case .backslash: return platformLocalized("it contains a backslash separator")
-        case .traversal: return platformLocalized("it contains a parent-directory segment")
-        case .malformedSeparator: return platformLocalized("it has an empty path component")
-        case .notUnderRouteDirectory: return platformLocalized("it is not under the route directory")
+        case .empty: return coreLocalized("it is empty")
+        case .tooLong: return coreLocalized("it is too long")
+        case .absolute: return coreLocalized("it is an absolute path")
+        case .backslash: return coreLocalized("it contains a backslash separator")
+        case .traversal: return coreLocalized("it contains a parent-directory segment")
+        case .malformedSeparator: return coreLocalized("it has an empty path component")
+        case .notUnderRouteDirectory: return coreLocalized("it is not under the route directory")
         }
     }
 

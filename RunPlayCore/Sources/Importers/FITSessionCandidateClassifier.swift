@@ -30,19 +30,19 @@ enum FITSessionCandidateClassifier: Sendable {
         if sport == .unsupported {
             return (
                 .unsupportedSport,
-                platformLocalized("\(sportDisplayName) sessions are not supported.")
+                coreLocalized("\(sportDisplayName) sessions are not supported.")
             )
         }
         if !isUniqueWithinFile {
             return (
                 .duplicate,
-                platformLocalized("Another session in this file produced the same identity.")
+                coreLocalized("Another session in this file produced the same identity.")
             )
         }
         if isExistingInLibrary {
             return (
                 .duplicate,
-                platformLocalized("This session is already in your library.")
+                coreLocalized("This session is already in your library.")
             )
         }
         if let boundaryProblem {
@@ -51,25 +51,25 @@ enum FITSessionCandidateClassifier: Sendable {
         if isAmbiguous {
             return (
                 .ambiguousAttribution,
-                platformLocalized("This session's time range overlaps another session, so its data cannot be separated reliably.")
+                coreLocalized("This session's time range overlaps another session, so its data cannot be separated reliably.")
             )
         }
         if overLimit {
             return (
                 .exceedsResourceLimit,
-                platformLocalized("This file exceeds the supported record, event, or lap limit.")
+                coreLocalized("This file exceeds the supported record, event, or lap limit.")
             )
         }
         if gpsRecordCount == 0 {
             return (
                 .noGPSRoute,
-                platformLocalized("No GPS records could be attributed to this session.")
+                coreLocalized("No GPS records could be attributed to this session.")
             )
         }
         if sport == .unknownTreatedAsRunning {
             return (
                 .ready,
-                platformLocalized("This session has no recognised sport and is being treated as a run.")
+                coreLocalized("This session has no recognised sport and is being treated as a run.")
             )
         }
         return (.ready, nil)

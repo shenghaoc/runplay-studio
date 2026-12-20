@@ -36,17 +36,17 @@ enum WorkoutArchiveError: Error, LocalizedError, Equatable, Sendable {
     var errorDescription: String? {
         switch self {
         case .archiveTooLarge:
-            return platformLocalized("This archive exceeds the maximum supported size.")
+            return coreLocalized("This archive exceeds the maximum supported size.")
         case .cannotOpenArchive(let detail):
-            return platformLocalized("Could not open the archive. \(detail)")
+            return coreLocalized("Could not open the archive. \(detail)")
         case .notSupportedExport:
-            return platformLocalized("This ZIP does not appear to be a supported Strava bulk export.")
+            return coreLocalized("This ZIP does not appear to be a supported Strava bulk export.")
         case .tooManyEntries:
-            return platformLocalized("This archive has too many entries to process safely.")
+            return coreLocalized("This archive has too many entries to process safely.")
         case .cancelled:
-            return platformLocalized("Archive operation was cancelled.")
+            return coreLocalized("Archive operation was cancelled.")
         case .batchConflict:
-            return platformLocalized("Another library change is already in progress.")
+            return coreLocalized("Another library change is already in progress.")
         }
     }
 }
@@ -125,7 +125,7 @@ public actor StravaArchiveService: WorkoutArchiveScanning, WorkoutArchiveImporti
                 candidates: [],
                 diagnostics: diagnostics,
                 isRecognizedStravaExport: false,
-                rejectionMessage: platformLocalized("This ZIP does not appear to be a supported Strava bulk export.")
+                rejectionMessage: coreLocalized("This ZIP does not appear to be a supported Strava bulk export.")
             )
         }
 
@@ -141,12 +141,12 @@ public actor StravaArchiveService: WorkoutArchiveScanning, WorkoutArchiveImporti
         diagnostics.warnings.append(contentsOf: built.diagnosticsExtras)
         if totalLimitRejected > 0 {
             diagnostics.warnings.append(
-                platformLocalized("\(totalLimitRejected) candidates exceed the total archive import size limit.")
+                coreLocalized("\(totalLimitRejected) candidates exceed the total archive import size limit.")
             )
         }
         if !metadataTable.hasFilenameColumn {
             diagnostics.warnings.append(
-                platformLocalized("Filename column missing; metadata matching and deduplication are less complete.")
+                coreLocalized("Filename column missing; metadata matching and deduplication are less complete.")
             )
         }
 
@@ -168,7 +168,7 @@ public actor StravaArchiveService: WorkoutArchiveScanning, WorkoutArchiveImporti
         // Reject non-local URLs before any filesystem access or ZIP open.
         guard url.isFileURL else {
             throw WorkoutArchiveError.cannotOpenArchive(
-                platformLocalized("Only local file URLs are supported")
+                coreLocalized("Only local file URLs are supported")
             )
         }
 
@@ -280,12 +280,12 @@ public actor StravaArchiveService: WorkoutArchiveScanning, WorkoutArchiveImporti
             let sizes = entrySizes[csvPath]
             if let uncompressed = sizes?.uncompressed, uncompressed > policy.maxMetadataCSVBytes {
                 throw WorkoutArchiveError.cannotOpenArchive(
-                    platformLocalized("activities.csv exceeds size limit.")
+                    coreLocalized("activities.csv exceeds size limit.")
                 )
             }
             if let compressed = sizes?.compressed, compressed > policy.maxMetadataCSVBytes {
                 throw WorkoutArchiveError.cannotOpenArchive(
-                    platformLocalized("activities.csv compressed size exceeds limit.")
+                    coreLocalized("activities.csv compressed size exceeds limit.")
                 )
             }
             do {
@@ -338,7 +338,7 @@ public actor StravaArchiveService: WorkoutArchiveScanning, WorkoutArchiveImporti
         let archive: Archive
         guard archiveURL.isFileURL else {
             throw WorkoutArchiveError.cannotOpenArchive(
-                platformLocalized("Only local file URLs are supported")
+                coreLocalized("Only local file URLs are supported")
             )
         }
 
@@ -584,7 +584,7 @@ public actor StravaArchiveService: WorkoutArchiveScanning, WorkoutArchiveImporti
                 item: Self.item(
                     for: candidate,
                     status: .duplicate,
-                    detail: platformLocalized("Already imported (identical file content)")
+                    detail: coreLocalized("Already imported (identical file content)")
                 ),
                 isSkip: true
             ))
@@ -683,7 +683,7 @@ public actor StravaArchiveService: WorkoutArchiveScanning, WorkoutArchiveImporti
                 item: Self.item(
                     for: candidate,
                     status: .missingActivityFile,
-                    detail: candidate.statusDetail ?? platformLocalized("Missing activity file")
+                    detail: candidate.statusDetail ?? coreLocalized("Missing activity file")
                 ),
                 isSkip: false
             )
@@ -891,11 +891,11 @@ public actor StravaArchiveService: WorkoutArchiveScanning, WorkoutArchiveImporti
             switch label {
             case .compressed:
                 throw WorkoutArchiveError.cannotOpenArchive(
-                    platformLocalized("Entry compressed size exceeds the supported limit")
+                    coreLocalized("Entry compressed size exceeds the supported limit")
                 )
             case .uncompressed:
                 throw WorkoutArchiveError.cannotOpenArchive(
-                    platformLocalized("Entry uncompressed size exceeds the supported limit")
+                    coreLocalized("Entry uncompressed size exceeds the supported limit")
                 )
             }
         }
@@ -917,7 +917,7 @@ public actor StravaArchiveService: WorkoutArchiveScanning, WorkoutArchiveImporti
                   candidateSize <= policy.maxTotalCandidateUncompressedBytes - total
             else {
                 candidates[index].status = .exceedsResourceLimit
-                candidates[index].statusDetail = platformLocalized("Total selected candidate size exceeds limit")
+                candidates[index].statusDetail = coreLocalized("Total selected candidate size exceeds limit")
                 candidates[index].isSelectedByDefault = false
                 rejected += 1
                 continue
@@ -945,7 +945,7 @@ public actor StravaArchiveService: WorkoutArchiveScanning, WorkoutArchiveImporti
                   uncompressed <= policy.maxTotalCandidateUncompressedBytes - total
             else {
                 throw WorkoutArchiveError.cannotOpenArchive(
-                    platformLocalized("Selected archive entries exceed the total size limit")
+                    coreLocalized("Selected archive entries exceed the total size limit")
                 )
             }
             total += uncompressed
@@ -959,30 +959,30 @@ public actor StravaArchiveService: WorkoutArchiveScanning, WorkoutArchiveImporti
         maxUncompressed: Int
     ) throws -> Data {
         guard let entry = entryIndex.entry(for: path) else {
-            throw WorkoutArchiveError.cannotOpenArchive(platformLocalized("Entry not found: \(path)"))
+            throw WorkoutArchiveError.cannotOpenArchive(coreLocalized("Entry not found: \(path)"))
         }
 
         guard entry.type == .file else {
-            throw WorkoutArchiveError.cannotOpenArchive(platformLocalized("Unsupported entry type"))
+            throw WorkoutArchiveError.cannotOpenArchive(coreLocalized("Unsupported entry type"))
         }
 
         let compressed = try checkedEntrySize(entry.compressedSize, label: .compressed)
         let uncompressed = try checkedEntrySize(entry.uncompressedSize, label: .uncompressed)
         if compressed > policy.maxCompressedEntryBytes {
             throw WorkoutArchiveError.cannotOpenArchive(
-                platformLocalized("Entry exceeds compressed size limit")
+                coreLocalized("Entry exceeds compressed size limit")
             )
         }
         if uncompressed > Int64(maxUncompressed) {
             throw WorkoutArchiveError.cannotOpenArchive(
-                platformLocalized("Entry exceeds uncompressed size limit")
+                coreLocalized("Entry exceeds uncompressed size limit")
             )
         }
         if compressed > 0, uncompressed > 0 {
             let ratio = Double(uncompressed) / Double(compressed)
             if ratio > policy.maxCompressionRatio {
                 throw WorkoutArchiveError.cannotOpenArchive(
-                    platformLocalized("Entry compression ratio exceeds limit")
+                    coreLocalized("Entry compression ratio exceeds limit")
                 )
             }
         }
@@ -999,14 +999,14 @@ public actor StravaArchiveService: WorkoutArchiveScanning, WorkoutArchiveImporti
                       chunk.count <= maxUncompressed - data.count
                 else {
                     throw WorkoutArchiveError.cannotOpenArchive(
-                        platformLocalized("Entry exceeds uncompressed size limit")
+                        coreLocalized("Entry exceeds uncompressed size limit")
                     )
                 }
                 data.append(chunk)
             }
             guard checksum == entry.checksum else {
                 throw WorkoutArchiveError.cannotOpenArchive(
-                    platformLocalized("Entry checksum does not match")
+                    coreLocalized("Entry checksum does not match")
                 )
             }
         } catch let error as WorkoutArchiveError {
@@ -1016,7 +1016,7 @@ public actor StravaArchiveService: WorkoutArchiveScanning, WorkoutArchiveImporti
         }
         if data.count > maxUncompressed {
             throw WorkoutArchiveError.cannotOpenArchive(
-                platformLocalized("Entry exceeds uncompressed size limit")
+                coreLocalized("Entry exceeds uncompressed size limit")
             )
         }
         return data

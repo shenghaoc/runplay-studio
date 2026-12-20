@@ -228,7 +228,7 @@ enum SegmentDetection {
     }
 
     private static func validateInput(_ samples: borrowing Span<SegmentDetectionSample>) throws(SegmentDetectionError) {
-        guard samples.count <= EngineRouteLimits.maxRouteInputSamples else { throw .resourceLimit }
+        guard samples.count <= RouteLimits.maxRouteInputSamples else { throw .resourceLimit }
         let first = samples[0]
         guard isValidFirstSample(first) else { throw .invalidInputContract }
 

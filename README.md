@@ -219,11 +219,11 @@ finalization intentionally stays in Swift Core
 
 ```text
 Core stage-1 ordered [RoutePoint] (+ optional selection bytes)
-    → one EngineRouteQuality.process call (points borrowed as Span)
+    → one RouteQuality.process call (points borrowed as Span)
     → Core retained points / provenance / diagnostics
     → Core source-speed validation
     → one engine sample array
-    → one EngineElevationProfile.build call
+    → one ElevationProfileKernel.build call
     → Core ElevationProfile + public distance queries
 ```
 
@@ -273,7 +273,7 @@ engine call.
 
 Core bounds the supported workout size with `WorkoutImportResourceLimits`
 (1,000,000 route points per workout, 100 MiB source payload). The engine's
-`EngineRouteLimits.maxRouteInputSamples` is 25% above that limit, as an
+`RouteLimits.maxRouteInputSamples` is 25% above that limit, as an
 internal safety ceiling.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and the
