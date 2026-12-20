@@ -13,6 +13,10 @@ let remoteDependencies: [Package.Dependency] = [
     // (docs/rulings.md#garmin-fit-sdk). It brings apple/swift-collections,
     // which Package.resolved pins.
     .package(url: "https://github.com/garmin/fit-swift-sdk", exact: "21.223.0"),
+    // Test-only image snapshots and numerical tolerance helpers. Neither is
+    // linked into RunPlayCore or the RunPlayStudio app target.
+    .package(url: "https://github.com/pointfreeco/swift-snapshot-testing", exact: "1.19.7"),
+    .package(url: "https://github.com/apple/swift-numerics", exact: "1.1.1"),
 ]
 
 // User-facing strings live in one String Catalog per Swift module
@@ -46,7 +50,12 @@ let targets: [Target] = [
     ),
     .testTarget(
         name: "RunPlayCoreTests",
-        dependencies: ["RunPlayCore", "RunPlayFITTestSupport"],
+        dependencies: [
+            "RunPlayCore",
+            "RunPlayFITTestSupport",
+            .product(name: "SnapshotTesting", package: "swift-snapshot-testing"),
+            .product(name: "RealModule", package: "swift-numerics"),
+        ],
         path: "RunPlayCore/Tests/RunPlayCoreTests",
         // `Fixtures` holds one generated archive plus the script that wrote it.
         // Copied rather than processed so the bytes are exactly what the
@@ -62,11 +71,22 @@ let targets: [Target] = [
         path: "RunPlayCore/TestSupport/FIT",
         swiftSettings: strictWarnings
     ),
+    // Test-only snapshot support re-exported to the Xcode-hosted Studio tests.
+    // The app and Core targets never link this product.
+    .target(
+        name: "RunPlayTestSupport",
+        dependencies: [
+            .product(name: "SnapshotTesting", package: "swift-snapshot-testing"),
+        ],
+        path: "RunPlayCore/TestSupport/Snapshot",
+        swiftSettings: strictWarnings
+    ),
 ]
 
 let products: [Product] = [
     .library(name: "RunPlayCore", targets: ["RunPlayCore"]),
     .library(name: "RunPlayFITTestSupport", targets: ["RunPlayFITTestSupport"]),
+    .library(name: "RunPlayTestSupport", targets: ["RunPlayTestSupport"]),
 ]
 
 let package = Package(
