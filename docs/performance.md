@@ -7,8 +7,8 @@ end.
 
 ## Signposts
 
-Studio and Platform emit `OSSignposter` signposts. Core and the engine emit
-none: Studio wraps its calls into Core.
+Studio and Core's importers and services emit `OSSignposter` signposts. The
+kernels and the rest of Core emit none: Studio wraps its calls into Core.
 
 All signposts use the subsystem `com.shenghaoc.runplay-studio` (the app's
 bundle identifier), also in a re-signed copy with another bundle identifier.
@@ -27,7 +27,7 @@ bundle identifier), also in a re-signed copy with another bundle identifier.
 | `library` | `batchImport` | interval | each Strava archive, Apple Health or multi-session FIT import from its review sheet, message `<n> items` |
 
 Studio's names are in `RunPlayStudio/Sources/Services/Signposts.swift`;
-Platform's are in `RunPlayPlatform/Sources/Services/Signposts.swift`.
+Core's are in `RunPlayCore/Sources/Services/Signposts.swift`.
 
 `refreshChartData` measures only the data rebuild. The chart's next body
 update and render happen after it on the main thread; measure them with the
