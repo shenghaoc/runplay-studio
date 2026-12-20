@@ -2,7 +2,7 @@ import Foundation
 
 /// Production Swift numeric scale/bucket finalizer for corrected elevation.
 ///
-/// Pace and heart-rate finalization use the engine bulk kernel. Corrected
+/// Pace and heart-rate finalization use the `RouteMetricScaleBuckets` kernel. Corrected
 /// elevation intentionally remains in Core because same-machine production
 /// A/B of the former C++ kernel showed a regression above the 1.05× hard gate. This is a
 /// mode-owned implementation decision, not an error-driven fallback.
@@ -48,7 +48,7 @@ enum RouteMetricScaleBucketSwiftFinalizer {
             // Production weights are non-negative interval distances from
             // max(0, end - start). Positive infinity is valid for coverage.
             if weight.isNaN || weight < 0 {
-                throw RunPlayRouteMetricScaleBucketBridgeError.invalidInputContract
+                throw RouteMetricScaleBucketError.invalidInputContract
             }
             guard let value = metricValues[index], value.isFinite, weight > 0 else {
                 continue
@@ -114,7 +114,7 @@ enum RouteMetricScaleBucketSwiftFinalizer {
         isCancelled: @Sendable () -> Bool
     ) throws -> Result {
         guard metricValues.count == weightsMeters.count else {
-            throw RunPlayRouteMetricScaleBucketBridgeError.invalidInputContract
+            throw RouteMetricScaleBucketError.invalidInputContract
         }
         let stride = max(1, cancellationCheckStride)
         if isCancelled() { throw CancellationError() }

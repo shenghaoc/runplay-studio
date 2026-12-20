@@ -1,6 +1,5 @@
 import Testing
-import RunPlayCore
-import RunPlayEngineTestSupport
+@testable import RunPlayCore
 
 @Suite
 struct RouteAlignmentDtwTests {

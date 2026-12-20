@@ -1,6 +1,5 @@
 import Testing
-import RunPlayCore
-import RunPlayEngineTestSupport
+@testable import RunPlayCore
 import Darwin
 
 /// Ported case for case from the former C++ `DemElevationSamplingTests.cpp`,

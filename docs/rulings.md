@@ -19,8 +19,7 @@ target of `RunPlayStudio.xcodeproj`, which links the `RunPlayCore` product
 (its tests also link the test-only `RunPlayFITTestSupport` product). UI stays in
 Studio. `RunPlayCore` never depends on `RunPlayStudio`. All package tests are
 one target, `RunPlayCoreTests` (`RunPlayCore/Tests/RunPlayCoreTests`); its
-test-only support targets are `RunPlayEngineTestSupport`
-(`RunPlayCore/TestSupport/Engine`) and `RunPlayFITTestSupport`
+test-only support target is `RunPlayFITTestSupport`
 (`RunPlayCore/TestSupport/FIT`).
 
 **Scope.** `Package.swift`, `RunPlayStudio.xcodeproj/project.xcproj`, and every
@@ -28,10 +27,9 @@ Swift source.
 
 **Reason.** Owner ruling: the engine and platform modules (formerly
 `RunPlayEngine` and `RunPlayPlatform`) merged into Core, leaving one logic
-library with the app on top. The adapter types in
-`RunPlayCore/Sources/Engine` that converted between Core models and kernel
-values across the old module boundary remain; removing that conversion layer,
-and revisiting access levels, are follow-ups.
+library with the app on top. The adapter layer that converted between Core
+models and kernel values across the old module boundary is gone: Core calls
+the kernels with its own types ([kernels inside Core](#kernels-inside-core)).
 
 **Evidence.** [`Package.swift`, `RunPlayCore` target](../Package.swift),
 [`project.xcproj`, package product members](../RunPlayStudio.xcodeproj/project.xcproj).
@@ -54,31 +52,32 @@ assumption.
 ## Kernels inside Core
 
 **Rule.** The computational kernels are part of `RunPlayCore`. They live in
-`RunPlayCore/Sources/Kernels`, have `package` access, and build with Core's
-strict memory safety. Core calls each kernel from exactly one adapter in
-`RunPlayCore/Sources/Engine`, with one call per production operation and none
-per sample, row, cell, window, tile or interval. No kernel type appears in a
+`RunPlayCore/Sources/Kernels`, have `internal` access, and build with Core's
+strict memory safety. The Core service that owns an operation calls its kernel
+directly with Core's own types: it builds the kernel input from its models and
+reads the kernel's result type, with no conversion layer or mirror type in
+between. A kernel makes one call per production operation and none per
+sample, row, cell, window, tile or interval. No kernel type appears in a
 public `RunPlayCore` signature. Kernels do no I/O, retain nothing between
 calls, and call nothing back. Their tests live in
-`RunPlayCore/Tests/RunPlayCoreTests/Kernels` and run in `RunPlayCoreTests`;
-the test-only parity primitives are the `RunPlayEngineTestSupport` target
-(`RunPlayCore/TestSupport/Engine`), which no product exposes.
+`RunPlayCore/Tests/RunPlayCoreTests/Kernels` and run in `RunPlayCoreTests`.
 
-**Scope.** `RunPlayCore/Sources/Kernels`, the adapters in
-`RunPlayCore/Sources/Engine`, and their tests.
+**Scope.** `RunPlayCore/Sources/Kernels`, the Core services that call them,
+and their tests.
 
 **Reason.** The kernels were a separate `RunPlayEngine` target with its own
 import-boundary validator. The project is moving to two modules, a logic
-library and the app, and `package` access already keeps kernel types out of
-the public `RunPlayCore` API, so the separate module and its validator
-guarded no user-visible property. One call
-per production operation keeps conversion out of per-sample loops, and the
-cardinality tests enforce it.
+library and the app, and `internal` access keeps kernel types out of the
+public `RunPlayCore` API, so the separate module and its validator guarded no
+user-visible property. The adapter types in `RunPlayCore/Sources/Engine`
+existed only to cross that former boundary, so they were removed, together
+with the tests that compared or counted calls across it. One call per
+production operation keeps conversion out of per-sample loops; each calling
+service makes its call outside every per-sample loop.
 
 **Evidence.** [`Package.swift`, `RunPlayCore` target](../Package.swift),
-[`Package.swift`, `RunPlayEngineTestSupport` target](../Package.swift),
-`EngineCallCardinalityTests` and
-`RouteMetricScaleBucketParityTests.testNativeCallCountsByMode` (call counts).
+[`ConstrainedDynamicTimeWarpingAligner.swift`, kernel entry point](../RunPlayCore/Sources/Services/RouteAlignment/ConstrainedDynamicTimeWarpingAligner.swift),
+[`RouteQualityProcessor.swift`, `processGeometry`](../RunPlayCore/Sources/Services/RouteQualityProcessor.swift).
 C++ engine removed in
 [#314](https://github.com/shenghaoc/runplay-studio/pull/314).
 
@@ -146,14 +145,10 @@ C++ engine removed in
 
 **Evidence.** [`RouteMetricScaleBucketSwiftFinalizer`](../RunPlayCore/Sources/Services/RouteMetricScaleBucketSwiftFinalizer.swift),
 [`RouteMetricProfileBuilder`, scale and bucket finalization by mode](../RunPlayCore/Sources/Services/RouteMetricProfileBuilder.swift),
-[`RunPlayRouteMetricScaleBucketAdapter`](../RunPlayCore/Sources/Engine/RunPlayRouteMetricScaleBucketAdapter.swift),
 [`RunSummary.rawElevationGainMeters`](../RunPlayCore/Sources/Models/RunSummary.swift),
-`RouteMetricScaleBucketParityTests.testNativeCallCountsByMode` and
-`EngineCallCardinalityTests` (call counts per mode),
-[scripts/run-personal-heatmap-profile.sh](../scripts/run-personal-heatmap-profile.sh),
 [scripts/run-remaining-core-hotspot-profile.sh](../scripts/run-remaining-core-hotspot-profile.sh).
 
-## Literal translation and golden digests
+## Literal translation
 
 **Rule.** Engine numerical code is a literal translation of the C++23 kernels
 it replaced, and stays one until a change of behaviour is explicitly decided.
@@ -162,43 +157,34 @@ multiply and add in its own statement where the original did. Two differences
 are decided. One is the equal-weight `+0`/`-0` scale-bucket tie: equal sort
 keys keep source order, so the tie has one result. The other is route
 distance, which Core Location supplies on the WGS-84 ellipsoid in place of the
-spherical haversine ([Apple frameworks first](#apple-frameworks-first)). Each
-golden digest test (`*GoldenTests.swift`, one FNV-1a-64 digest for the macOS
-arm64 CI platform) pins
-the outputs bit for bit. A change that moves a digest is a behaviour change and
-needs an explicit decision. Do not re-pin a digest to make a test pass. A
-kernel whose outputs depend on the platform math library has no golden digest;
-its unit tests are its check. In
-the kernels a complexity split may only move statements, and every golden
-digest stays unchanged.
+spherical haversine ([Apple frameworks first](#apple-frameworks-first)). The
+kernels have no golden digests. Each kernel's tests assert its observable
+behaviour, such as identical routes aligning on the diagonal, or the fastest
+kilometre being found where it was run. In the kernels a complexity split may
+only move statements: the same operations in the same order.
 
-**Scope.** `RunPlayCore/Sources/Kernels`; the golden tests in
-`RunPlayCore/Tests/RunPlayCoreTests/*GoldenTests.swift`.
+**Scope.** `RunPlayCore/Sources/Kernels` and their tests in
+`RunPlayCore/Tests/RunPlayCoreTests/Kernels`.
 
 **Reason.** Keeping each multiply and add in its own statement means "every
-intermediate is rounded exactly as before". The digests "were captured while
-the C++ kernels still existed and a differential test proved the Swift and C++
-outputs equal bit for bit, so the digests carry that proof forward." That
-proof has one exception: the scale-bucket digest. Its constant comes from the
-Swift kernel because "the C++ result depended on its standard library" (libc++
-selected `-0`, libstdc++ `+0`) for equal-weight `+0` and `-0` metrics. The
-scale-bucket digest therefore proves parity with C++ for every field except
-that signed-zero tie, where it pins the Swift result. The digests of kernels
-that call the platform math library were removed once the port was done: on
-Ubuntu 26.04 the DEM digest moved with the last bit of libm's `tan` and
-`asinh`, a difference no user sees, while each kernel's unit tests cover its
-behaviour.
+intermediate is rounded exactly as before". The golden digests were captured
+while the C++ kernels still existed, and carried the bit-for-bit parity proof
+forward. They pinned exact floats of a seeded corpus, so a digest failure named
+no behaviour, and a refactor that kept every behaviour could still move one.
+The C++ kernels are gone and the port is done, so the digests were replaced by
+behaviour tests of each kernel; the digests of kernels that call the platform
+math library had already gone, because on Ubuntu 26.04 the DEM digest moved
+with the last bit of libm's `tan` and `asinh`, a difference no user sees.
 
 **Evidence.** [`RouteMetricScaleBuckets.swift`, metric sort key](../RunPlayCore/Sources/Kernels/RouteMetricScaleBuckets.swift),
-[`RouteMetricScaleBucketGoldenTests`, type documentation](../RunPlayCore/Tests/RunPlayCoreTests/RouteMetricScaleBucketGoldenTests.swift),
-[`RouteMetricScaleBucketGoldenTests`, pinned digest](../RunPlayCore/Tests/RunPlayCoreTests/RouteMetricScaleBucketGoldenTests.swift),
-[`EngineParitySupport.swift`, `FNV1a64`](../RunPlayCore/TestSupport/Engine/EngineParitySupport.swift),
-the three golden tests in `RunPlayCore/Tests/RunPlayCoreTests/`
-(`RouteAlignmentDtw`, `RouteMetricScaleBucket`, `SegmentDetection`). The
-libm-dependent goldens were removed: `DemElevation` in
-[#376](https://github.com/shenghaoc/runplay-studio/pull/376), and
-`ElevationProfile`, `Geodesy`, `PersonalHeatmapCoverage`, `RouteQuality` and
-`TrainingLoad` in the follow-up to it. Kernels ported in
+`RouteMetricScaleBucketTests.test_signed_zero_tie_is_stable_and_platform_independent`,
+`SegmentDetectionTests.test_fastest_kilometre_is_found_where_it_was_run`,
+`RouteAlignmentDtwTests.test_paths`. The libm-dependent goldens were removed:
+`DemElevation` in [#376](https://github.com/shenghaoc/runplay-studio/pull/376),
+and `ElevationProfile`, `Geodesy`, `PersonalHeatmapCoverage`, `RouteQuality`
+and `TrainingLoad` in the follow-up to it; the remaining `RouteAlignmentDtw`,
+`RouteMetricScaleBucket` and `SegmentDetection` goldens with the adapter
+layer. Kernels ported in
 [#284](https://github.com/shenghaoc/runplay-studio/pull/284)–[#309](https://github.com/shenghaoc/runplay-studio/pull/309),
 C++ removed in [#314](https://github.com/shenghaoc/runplay-studio/pull/314).
 
@@ -224,7 +210,7 @@ ellipsoidal distance differs from the 6,371 km sphere by about −5.6 to
 stored routes and route groups from pre-release builds are re-imported and
 recomputed instead of version-migrated.
 
-**Evidence.** [`GeoDistance.swift`](../RunPlayCore/Sources/Engine/GeoDistance.swift),
+**Evidence.** [`GeoDistance.swift`](../RunPlayCore/Sources/Services/GeoDistance.swift),
 [`RouteQuality.swift`, `EngineDistanceMeters`](../RunPlayCore/Sources/Kernels/RouteQuality.swift),
 [`ci.yml`, `gate` job](../.github/workflows/ci.yml).
 

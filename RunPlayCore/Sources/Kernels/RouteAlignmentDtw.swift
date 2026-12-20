@@ -1,5 +1,5 @@
 /// The status failures DTW can report with borrowed input spans and owned output.
-package enum RouteAlignmentDtwError: Error, Equatable {
+enum RouteAlignmentDtwError: Error, Equatable {
     case invalidPolicy
     case invalidInputContract
     case resourceLimit
@@ -8,14 +8,14 @@ package enum RouteAlignmentDtwError: Error, Equatable {
 }
 
 /// Projected route point consumed by the geometry-only cost function.
-package struct RouteAlignmentDtwSample: Sendable {
-    package var xMeters: Double
-    package var zMeters: Double
-    package var normalizedProgress: Double
-    package var headingRadians: Double
-    package var hasHeading: UInt8
+struct RouteAlignmentDtwSample: Sendable {
+    var xMeters: Double
+    var zMeters: Double
+    var normalizedProgress: Double
+    var headingRadians: Double
+    var hasHeading: UInt8
 
-    package init(
+    init(
         xMeters: Double = 0, zMeters: Double = 0, normalizedProgress: Double = 0,
         headingRadians: Double = 0, hasHeading: UInt8 = 0
     ) {
@@ -27,19 +27,19 @@ package struct RouteAlignmentDtwSample: Sendable {
     }
 }
 
-package struct RouteAlignmentDtwPolicy: Sendable {
-    package var bandWidthFraction: Double = 0
-    package var maximumUnmatchedPrefixSuffixMeters: Double = 0
-    package var maximumUnmatchedPrefixSuffixFraction: Double = 0
-    package var nonDiagonalStepPenalty: Double = 0
-    package var maximumConsecutiveWarpSteps: UInt64 = 0
-    package var spatialDistanceCostScaleMeters: Double = 0
-    package var maximumSpatialCost: Double = 0
-    package var headingPenaltyWeight: Double = 0
-    package var progressPenaltyWeight: Double = 0
-    package var maximumBandCells: UInt64 = 0
+struct RouteAlignmentDtwPolicy: Sendable {
+    var bandWidthFraction: Double = 0
+    var maximumUnmatchedPrefixSuffixMeters: Double = 0
+    var maximumUnmatchedPrefixSuffixFraction: Double = 0
+    var nonDiagonalStepPenalty: Double = 0
+    var maximumConsecutiveWarpSteps: UInt64 = 0
+    var spatialDistanceCostScaleMeters: Double = 0
+    var maximumSpatialCost: Double = 0
+    var headingPenaltyWeight: Double = 0
+    var progressPenaltyWeight: Double = 0
+    var maximumBandCells: UInt64 = 0
 
-    package init() {}
+    init() {}
 
     fileprivate var isFinite: Bool {
         bandWidthFraction.isFinite
@@ -53,34 +53,34 @@ package struct RouteAlignmentDtwPolicy: Sendable {
     }
 }
 
-package enum RouteAlignmentDtwStep: UInt8, Sendable {
+enum RouteAlignmentDtwStep: UInt8, Sendable {
     case diagonal = 0
     case primaryOnly = 1
     case comparisonOnly = 2
 }
 
-package struct RouteAlignmentDtwCell: Equatable, Sendable {
-    package let primaryIndex: Int
-    package let comparisonIndex: Int
-    package let step: RouteAlignmentDtwStep
+struct RouteAlignmentDtwCell: Equatable, Sendable {
+    let primaryIndex: Int
+    let comparisonIndex: Int
+    let step: RouteAlignmentDtwStep
 
-    package init(primaryIndex: Int, comparisonIndex: Int, step: RouteAlignmentDtwStep) {
+    init(primaryIndex: Int, comparisonIndex: Int, step: RouteAlignmentDtwStep) {
         self.primaryIndex = primaryIndex
         self.comparisonIndex = comparisonIndex
         self.step = step
     }
 }
 
-package struct RouteAlignmentDtwPath: Sendable {
-    package let cells: [RouteAlignmentDtwCell]
-    package let bandRadius: Int
-    package let bandCellCount: Int
-    package let bestEndCost: Double
+struct RouteAlignmentDtwPath: Sendable {
+    let cells: [RouteAlignmentDtwCell]
+    let bandRadius: Int
+    let bandCellCount: Int
+    let bestEndCost: Double
 }
 
 /// Literal port of RouteAlignmentDtw.cpp. All floating-point operations stay
 /// in source order, including each term of the point cost and transition cost.
-package enum RouteAlignmentDtw {
+enum RouteAlignmentDtw {
     private static let unreachable = Double.greatestFiniteMagnitude / 4
     private static let unset = UInt8.max
 
@@ -176,7 +176,7 @@ package enum RouteAlignmentDtw {
         return true
     }
 
-    package static func solve(
+    static func solve(
         primary: borrowing Span<RouteAlignmentDtwSample>,
         comparison: borrowing Span<RouteAlignmentDtwSample>,
         primaryRouteDistanceMeters: Double,

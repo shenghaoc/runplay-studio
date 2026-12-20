@@ -242,6 +242,6 @@ parameter backstops still apply to it.
 
 In the kernels (`RunPlayCore/Sources/Kernels`) a split may only move statements: the same operations in
 the same order, each multiply and add still in its own statement, with
-`@inline(__always)` kept on a measured hot path. Every golden digest stays
-unchanged (see [literal translation](architecture.md#literal-translation)). Instead, an
+`@inline(__always)` kept on a measured hot path, and every kernel test still
+passes (see [literal translation](architecture.md#literal-translation)). Instead, an
 ordered numerical pass may be forgiven as one ordered operation.

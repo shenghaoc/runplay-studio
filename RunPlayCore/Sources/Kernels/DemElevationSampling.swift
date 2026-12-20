@@ -10,24 +10,24 @@ import Darwin
 // latitude limit and never wrap across a pole. The engine performs no file I/O
 // and no image decoding: Swift decodes tiles and passes decoded heights.
 
-package enum EngineDemLimits {
+enum EngineDemLimits {
     /// At zoom 24 with 4,096-pixel tiles the global pixel grid is 2^36 pixels
     /// wide, well inside the 2^53 range in which a double holds every integer.
-    package static let maximumZoom = 24
-    package static let minimumTileSize = 2
-    package static let maximumTileSize = 4_096
+    static let maximumZoom = 24
+    static let minimumTileSize = 2
+    static let maximumTileSize = 4_096
     /// Engine ceiling on distinct tiles in one pass.
-    package static let maximumTileCount = 65_536
+    static let maximumTileCount = 65_536
     /// Web Mercator latitude limit, atan(sinh(pi)) in degrees.
-    package static let webMercatorMaximumLatitudeDegrees = 85.0511287798066
+    static let webMercatorMaximumLatitudeDegrees = 85.0511287798066
 }
 
 /// One route coordinate in source order.
-package struct DemRouteSample: Sendable {
-    package var latitudeDegrees: Double
-    package var longitudeDegrees: Double
+struct DemRouteSample: Sendable {
+    var latitudeDegrees: Double
+    var longitudeDegrees: Double
 
-    package init(latitudeDegrees: Double = 0, longitudeDegrees: Double = 0) {
+    init(latitudeDegrees: Double = 0, longitudeDegrees: Double = 0) {
         self.latitudeDegrees = latitudeDegrees
         self.longitudeDegrees = longitudeDegrees
     }
@@ -35,24 +35,24 @@ package struct DemRouteSample: Sendable {
 
 /// One tile address at the policy zoom. Every tile list crossing the boundary is
 /// strictly ascending by `(y, x)`: north to south, then west to east.
-package struct DemTileKey: Sendable, Equatable {
-    package var x: UInt32
-    package var y: UInt32
+struct DemTileKey: Sendable, Equatable {
+    var x: UInt32
+    var y: UInt32
 
-    package init(x: UInt32 = 0, y: UInt32 = 0) {
+    init(x: UInt32 = 0, y: UInt32 = 0) {
         self.x = x
         self.y = y
     }
 }
 
-package struct DemSamplingPolicy: Sendable {
-    package var zoom: UInt32
-    package var tileSize: UInt32
-    package var maximumTileCount: UInt64
-    package var minimumPlausibleElevationMeters: Double
-    package var maximumPlausibleElevationMeters: Double
+struct DemSamplingPolicy: Sendable {
+    var zoom: UInt32
+    var tileSize: UInt32
+    var maximumTileCount: UInt64
+    var minimumPlausibleElevationMeters: Double
+    var maximumPlausibleElevationMeters: Double
 
-    package init(
+    init(
         zoom: UInt32 = 0, tileSize: UInt32 = 0, maximumTileCount: UInt64 = 0,
         minimumPlausibleElevationMeters: Double = 0, maximumPlausibleElevationMeters: Double = 0
     ) {
@@ -66,7 +66,7 @@ package struct DemSamplingPolicy: Sendable {
 
 /// Why a coordinate has, or lacks, a DEM elevation. When several reasons apply,
 /// the first in this order is reported.
-package enum DemSampleStatus: UInt8, Sendable {
+enum DemSampleStatus: UInt8, Sendable {
     case sampled = 0
     case invalidCoordinate
     case outsideProjection
@@ -78,18 +78,18 @@ package enum DemSampleStatus: UInt8, Sendable {
 
 /// `hasElevation` is 1 exactly when `status` is `.sampled`; otherwise
 /// `elevationMeters` is 0 and carries no meaning.
-package struct DemElevationOutputSample: Sendable {
-    package var elevationMeters: Double = 0
-    package var status: DemSampleStatus = .invalidCoordinate
-    package var hasElevation: UInt8 = 0
+struct DemElevationOutputSample: Sendable {
+    var elevationMeters: Double = 0
+    var status: DemSampleStatus = .invalidCoordinate
+    var hasElevation: UInt8 = 0
 
-    package init() {}
+    init() {}
 }
 
 /// The status failures tile planning can report with a borrowed input span.
 /// The engine returns exactly the tiles it planned, so there is no buffer or
 /// capacity failure.
-package enum DemTilePlanError: Error, Equatable {
+enum DemTilePlanError: Error, Equatable {
     case invalidPolicy
     /// The route needs more than `maximumTileCount` tiles. Core keeps recorded
     /// elevation for this workout; this is not a retry signal.
@@ -99,7 +99,7 @@ package enum DemTilePlanError: Error, Equatable {
 }
 
 /// The status failures bilinear sampling can report with borrowed inputs.
-package enum DemSamplingError: Error, Equatable {
+enum DemSamplingError: Error, Equatable {
     case invalidPolicy
     /// The tile directory breaks its contract: order, key range, count, or the
     /// height buffer's size. Checked before the first output write.
@@ -108,28 +108,28 @@ package enum DemSamplingError: Error, Equatable {
     case internalFailure
 }
 
-package struct DemTilePlanResult: Sendable {
-    package var sampleCount: UInt64 = 0
-    package var projectableSampleCount: UInt64 = 0
-    package var invalidCoordinateCount: UInt64 = 0
-    package var outsideProjectionCount: UInt64 = 0
+struct DemTilePlanResult: Sendable {
+    var sampleCount: UInt64 = 0
+    var projectableSampleCount: UInt64 = 0
+    var invalidCoordinateCount: UInt64 = 0
+    var outsideProjectionCount: UInt64 = 0
     /// Distinct tiles, strictly ascending by `(y, x)`.
-    package var tiles: [DemTileKey] = []
+    var tiles: [DemTileKey] = []
 
-    package init() {}
+    init() {}
 }
 
-package struct DemSamplingResult: Sendable {
-    package var sampleCount: UInt64 = 0
-    package var sampledCount: UInt64 = 0
-    package var invalidCoordinateCount: UInt64 = 0
-    package var outsideProjectionCount: UInt64 = 0
-    package var missingTileCount: UInt64 = 0
-    package var implausibleHeightCount: UInt64 = 0
+struct DemSamplingResult: Sendable {
+    var sampleCount: UInt64 = 0
+    var sampledCount: UInt64 = 0
+    var invalidCoordinateCount: UInt64 = 0
+    var outsideProjectionCount: UInt64 = 0
+    var missingTileCount: UInt64 = 0
+    var implausibleHeightCount: UInt64 = 0
     /// One entry per input coordinate.
-    package var samples: [DemElevationOutputSample] = []
+    var samples: [DemElevationOutputSample] = []
 
-    package init() {}
+    init() {}
 }
 
 // MARK: - Shared tile-grid geometry
@@ -322,10 +322,10 @@ private func isValidDemPolicy(_ policy: DemSamplingPolicy) -> Bool {
 
 // MARK: - Tile planning
 
-package enum DemTilePlanning {
+enum DemTilePlanning {
     /// Lists every tile whose pixels a bilinear sample of the route will read.
     /// Internal storage is bounded by `maximumTileCount`, never by route length.
-    package static func plan(
+    static func plan(
         samples: Span<DemRouteSample>, policy: DemSamplingPolicy
     ) throws(DemTilePlanError) -> DemTilePlanResult {
         let sampleCount = samples.count
@@ -413,7 +413,7 @@ package enum DemTilePlanning {
 
 // MARK: - Bilinear sampling
 
-package enum DemElevationSampling {
+enum DemElevationSampling {
     /// `first + (second - first) * fraction`, split so no statement holds both a
     /// multiply and an add.
     private static func interpolate(_ first: Double, _ second: Double, _ fraction: Double) -> Double {
@@ -611,7 +611,7 @@ package enum DemElevationSampling {
     /// Bilinearly samples Swift-decoded tile heights at every route coordinate.
     /// A tile absent from the directory is not an error: each affected coordinate
     /// reports `.missingTile` and falls back on its own.
-    package static func sample(
+    static func sample(
         samples: Span<DemRouteSample>, policy: DemSamplingPolicy,
         tiles: Span<DemTileKey>, tileHeights: Span<Float>
     ) throws(DemSamplingError) -> DemSamplingResult {

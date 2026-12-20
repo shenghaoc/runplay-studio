@@ -91,10 +91,7 @@ final class PersonalHeatmapAggregationBenchmark: XCTestCase {
     }
 
     private static func run(_ fixture: Fixture) throws -> Result {
-        let batch = try RunPlayPersonalHeatmapCoverageBridge.prepare(
-            workoutRoutes: fixture.routes,
-            isCancelled: { false }
-        )
+        let batch = try PersonalHeatmapRoutes.appending(fixture.routes.map { RunWorkout(routePoints: $0) })
 
         var baselineArrays: [[BaselineCellKey]] = []
         baselineArrays.reserveCapacity(fixture.routes.count)
@@ -103,11 +100,9 @@ final class PersonalHeatmapAggregationBenchmark: XCTestCase {
 
         for workoutIndex in fixture.routes.indices {
             let coverage = try batch.coverage(
-                workoutIndex: workoutIndex,
+                ofRouteAt: workoutIndex,
                 cellSizeMeters: cellSizeMeters,
-                maximumIntervalMeters: maximumIntervalMeters,
-                maximumCellsPerInterval: PersonalHeatmapBuilder.maximumCellsPerInterval,
-                isCancelled: { false }
+                maximumIntervalMeters: maximumIntervalMeters
             )
             let baselineCells = coverage.cells.map {
                 BaselineCellKey(x: $0.x, y: $0.y)
@@ -115,7 +110,7 @@ final class PersonalHeatmapAggregationBenchmark: XCTestCase {
             baselineArrays.append(baselineCells)
             updateCount += baselineCells.count
             for cell in coverage.cells {
-                expectedCounts[cell, default: 0] += 1
+                expectedCounts[PersonalHeatmapCellID(x: cell.x, y: cell.y), default: 0] += 1
             }
         }
 
@@ -154,16 +149,17 @@ final class PersonalHeatmapAggregationBenchmark: XCTestCase {
             )
 
             for workoutIndex in fixture.routes.indices {
-                let result = try batch.profiledAccumulateCoverage(
-                    workoutIndex: workoutIndex,
+                let coverage = try batch.coverage(
+                    ofRouteAt: workoutIndex,
                     cellSizeMeters: cellSizeMeters,
-                    maximumIntervalMeters: maximumIntervalMeters,
-                    maximumCellsPerInterval: PersonalHeatmapBuilder.maximumCellsPerInterval,
-                    into: &optimizedCounts,
-                    isCancelled: { false }
+                    maximumIntervalMeters: maximumIntervalMeters
                 )
-                optimizedNanoseconds +=
-                    result.profile.directCellConsumptionAndCountingNanoseconds
+                // Times only the cross-workout counting, as the build does it.
+                let countingStart = ContinuousClock.now
+                for cell in coverage.cells {
+                    optimizedCounts[PersonalHeatmapCellID(x: cell.x, y: cell.y), default: 0] += 1
+                }
+                optimizedNanoseconds += nanoseconds(from: countingStart, to: ContinuousClock.now)
             }
 
             XCTAssertEqual(baselineCounts.count, expectedCounts.count)

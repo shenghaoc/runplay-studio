@@ -6,18 +6,18 @@ import CoreLocation
 /// The engine takes these distances as input (`EngineDistanceMeters`), so the
 /// app and the engine measure a route the same way. Coordinate validation and
 /// the local projection stay in the engine.
-public enum GeoDistance {
+enum GeoDistance {
 
     /// The sphere radius of the personal heatmap's Web Mercator grid, in
     /// meters. Route distances do not use it.
-    public static let earthRadiusMeters: Double = EngineGeodesy.earthRadiusMeters
+    static let earthRadiusMeters: Double = EngineGeodesy.earthRadiusMeters
 
     /// The distance between two coordinates in meters, from
     /// `CLLocation.distance(from:)` on the WGS-84 ellipsoid.
     ///
     /// Returns 0 when either coordinate is invalid
     /// (see `isValidCoordinate(lat:lon:)`).
-    public static func distanceMeters(
+    static func distanceMeters(
         fromLat lat1: Double, lon lon1: Double,
         toLat lat2: Double, lon lon2: Double
     ) -> Double {
@@ -35,7 +35,7 @@ public enum GeoDistance {
 
     /// Whether a coordinate is finite, with latitude in -90...90 and longitude
     /// in -180...180 degrees.
-    public static func isValidCoordinate(lat: Double, lon: Double) -> Bool {
+    static func isValidCoordinate(lat: Double, lon: Double) -> Bool {
         EngineGeodesy.isValidCoordinate(latitude: lat, longitude: lon)
     }
 

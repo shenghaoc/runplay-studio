@@ -356,4 +356,47 @@ final class SegmentDetectorTests: XCTestCase {
 
         return RunWorkout(routePoints: points)
     }
+
+    // MARK: - Reliable elevation runs
+
+    /// A missing-altitude gap separates two reliable elevation runs; it must
+    /// not invalidate them, so the climb search still finds a window.
+    func testSeparatedReliableElevationRunsRemainValid() throws {
+        let start = Date()
+        let points: [RoutePoint] = (0..<10).map { index in
+            let distance = Double(index) * 100
+            let altitude: Double?
+            switch index {
+            case 0...3: altitude = 100 + Double(index) * 4
+            case 4...5: altitude = nil
+            default: altitude = 140 + Double(index - 6) * 5
+            }
+            return RoutePoint(
+                timestamp: start.addingTimeInterval(distance * 0.3),
+                latitude: 1 + distance / 100_000,
+                longitude: 1,
+                altitudeMeters: altitude,
+                distanceFromStartMeters: distance,
+                elapsedSeconds: distance * 0.3,
+                routeSegmentIndex: 0
+            )
+        }
+        let timeline = WorkoutTimeline(routePoints: points)
+        let elevationProfile = ElevationProfile(routePoints: points)
+        XCTAssertTrue(elevationProfile.hasMeaningfulElevation)
+
+        var configuration = SegmentDetectionConfiguration()
+        configuration.elevation = .init(200, 100)
+        configuration.elevationEnabled = 1
+        configuration.maximumEvaluations = 1_000
+        let candidates = try SegmentDetector.searchWindows(
+            points: points,
+            timeline: timeline,
+            elevationProfile: elevationProfile,
+            configuration: configuration,
+            cancellationCheckStride: 2_048,
+            isCancelled: { false }
+        )
+        XCTAssertTrue(candidates.contains { $0.kind == .biggestClimb || $0.kind == .biggestDescent })
+    }
 }

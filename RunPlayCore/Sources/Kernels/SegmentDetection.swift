@@ -3,24 +3,24 @@
 /// Swift counterpart: a `Span` cannot pair a positive count with null storage, and the engine
 /// owns its fixed-size output. No check in the Swift kernel reaches `internal_failure`, so it has
 /// no counterpart either.
-package enum SegmentDetectionError: Error, Equatable {
+enum SegmentDetectionError: Error, Equatable {
     case invalidConfiguration
     case invalidInputContract
     case resourceLimit
 }
 
 /// Segment-search input, reduced to the timeline and elevation fields read by the kernel.
-package struct SegmentDetectionSample: Sendable {
-    package var distance: Double = 0
-    package var elapsed: Double = 0
-    package var active: Double = 0
-    package var ascent: Double = 0
-    package var descent: Double = 0
-    package var reliableCount: Double = 0
-    package var continuityGroup: Int32 = 0
-    package var reliableRun: Int32 = -1
+struct SegmentDetectionSample: Sendable {
+    var distance: Double = 0
+    var elapsed: Double = 0
+    var active: Double = 0
+    var ascent: Double = 0
+    var descent: Double = 0
+    var reliableCount: Double = 0
+    var continuityGroup: Int32 = 0
+    var reliableRun: Int32 = -1
 
-    package init() {}
+    init() {}
 
     fileprivate var isFinite: Bool {
         distance.isFinite && elapsed.isFinite && active.isFinite
@@ -28,16 +28,16 @@ package struct SegmentDetectionSample: Sendable {
     }
 }
 
-package enum SegmentDetectionKind: UInt8, Sendable {
+enum SegmentDetectionKind: UInt8, Sendable {
     case fastest400m, fastest1km, slowest1km, biggestClimb, biggestDescent
     case fastestOneMile, fastest5km, fastest10km, fastestHalfMarathon, fastestMarathon
 }
 
-package struct SegmentDetectionCandidate: Sendable {
-    package let kind: SegmentDetectionKind
-    package let start: Double
-    package let end: Double
-    package let value: Double
+struct SegmentDetectionCandidate: Sendable {
+    let kind: SegmentDetectionKind
+    let start: Double
+    let end: Double
+    let value: Double
 
     fileprivate init(_ kind: SegmentDetectionKind = .fastest400m, _ start: Double = 0, _ end: Double = 0, _ value: Double = 0) {
         self.kind = kind
@@ -47,12 +47,12 @@ package struct SegmentDetectionCandidate: Sendable {
     }
 }
 
-package struct SegmentDetectionConfiguration: Sendable {
-    package struct Window: Sendable {
-        package var distance: Double
-        package var step: Double
+struct SegmentDetectionConfiguration: Sendable {
+    struct Window: Sendable {
+        var distance: Double
+        var step: Double
 
-        package init(_ distance: Double, _ step: Double = 50) {
+        init(_ distance: Double, _ step: Double = 50) {
             self.distance = distance
             self.step = step
         }
@@ -70,31 +70,31 @@ package struct SegmentDetectionConfiguration: Sendable {
         }
     }
 
-    package var fastest400m = Window(400)
-    package var oneKilometer = Window(1_000)
-    package var oneMile = Window(SegmentDetection.oneMileMeters)
-    package var fiveKilometers = Window(SegmentDetection.fiveKilometersMeters)
-    package var tenKilometers = Window(SegmentDetection.tenKilometersMeters)
-    package var halfMarathon = Window(SegmentDetection.halfMarathonMeters)
-    package var marathon = Window(SegmentDetection.marathonMeters)
-    package var minimumPace: Double = 120
-    package var maximumPace: Double = 1_200
-    package var elevation = Window(0, 0)
-    package var maximumEvaluations: UInt64 = 0
-    package var elevationEnabled: UInt8 = 0
+    var fastest400m = Window(400)
+    var oneKilometer = Window(1_000)
+    var oneMile = Window(SegmentDetection.oneMileMeters)
+    var fiveKilometers = Window(SegmentDetection.fiveKilometersMeters)
+    var tenKilometers = Window(SegmentDetection.tenKilometersMeters)
+    var halfMarathon = Window(SegmentDetection.halfMarathonMeters)
+    var marathon = Window(SegmentDetection.marathonMeters)
+    var minimumPace: Double = 120
+    var maximumPace: Double = 1_200
+    var elevation = Window(0, 0)
+    var maximumEvaluations: UInt64 = 0
+    var elevationEnabled: UInt8 = 0
 
-    package init() {}
+    init() {}
 
     fileprivate var paceWindows: InlineArray<7, Window> {
         [fastest400m, oneKilometer, oneMile, fiveKilometers, tenKilometers, halfMarathon, marathon]
     }
 }
 
-package struct SegmentDetectionResult: Sendable {
-    package fileprivate(set) var candidates = InlineArray<10, SegmentDetectionCandidate>(repeating: SegmentDetectionCandidate())
-    package fileprivate(set) var candidateCount = 0
-    package fileprivate(set) var paceEvaluationCount: UInt64 = 0
-    package fileprivate(set) var elevationEvaluationCount: UInt64 = 0
+struct SegmentDetectionResult: Sendable {
+    fileprivate(set) var candidates = InlineArray<10, SegmentDetectionCandidate>(repeating: SegmentDetectionCandidate())
+    fileprivate(set) var candidateCount = 0
+    fileprivate(set) var paceEvaluationCount: UInt64 = 0
+    fileprivate(set) var elevationEvaluationCount: UInt64 = 0
 
     fileprivate mutating func append(_ candidate: SegmentDetectionCandidate?) {
         guard let candidate, candidateCount < candidates.count else { return }
@@ -103,13 +103,13 @@ package struct SegmentDetectionResult: Sendable {
     }
 }
 
-package enum SegmentDetection {
-    package static let oneMileMeters: Double = 1_609.344
-    package static let fiveKilometersMeters: Double = 5_000
-    package static let tenKilometersMeters: Double = 10_000
-    package static let halfMarathonMeters: Double = 21_097.5
-    package static let marathonMeters: Double = 42_195
-    package static let paceSearchCount: UInt64 = 7
+enum SegmentDetection {
+    static let oneMileMeters: Double = 1_609.344
+    static let fiveKilometersMeters: Double = 5_000
+    static let tenKilometersMeters: Double = 10_000
+    static let halfMarathonMeters: Double = 21_097.5
+    static let marathonMeters: Double = 42_195
+    static let paceSearchCount: UInt64 = 7
 
     private struct Location {
         let before: Int
@@ -431,7 +431,7 @@ package enum SegmentDetection {
         return (climb, descent, evaluations)
     }
 
-    package static func search(
+    static func search(
         _ samples: borrowing Span<SegmentDetectionSample>,
         configuration config: SegmentDetectionConfiguration
     ) throws(SegmentDetectionError) -> SegmentDetectionResult {

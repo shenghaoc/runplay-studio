@@ -96,7 +96,8 @@ public struct ElevationProfile: Sendable {
     private let cumulativeDescent: [Double]
     private let cumulativeSignedChange: [Double]
     private let reliableIntervalCounts: [Double]
-    private let runIdentifiers: [Int?]
+    /// Each sample's altitude run, or nil outside every run.
+    let runIdentifiers: [Int?]
     private let reliableRunIdentifiers: [Int?]
 
     public init(
@@ -209,18 +210,19 @@ public struct ElevationProfile: Sendable {
             return (empty(alignedWith: []), 0)
         }
 
-        // Complete multi-pass elevation construction runs in one Swift engine
-        // call. Swift retains UUIDs, public samples, distance queries, and
+        // Complete multi-pass elevation construction runs in one kernel
+        // call. Core retains UUIDs, public samples, distance queries, and
         // segment-detection snapshots.
-        let native = try RunPlayElevationProfileBridge.build(
-            routePoints: routePoints,
-            policy: policy,
-            isCancelled: isCancelled
-        )
+        guard routePoints.count <= WorkoutImportResourceLimits.maxRoutePointCount else {
+            throw ElevationProfileError.resourceLimit
+        }
+        let stride = max(1, policy.cancellationCheckStride)
+        let inputs = try kernelInputs(routePoints, stride: stride, isCancelled: isCancelled)
+        if isCancelled() { throw CancellationError() }
+        let native = try EngineElevationProfile.build(samples: inputs.span, policy: kernelPolicy(policy))
+        if isCancelled() { throw CancellationError() }
 
         let count = routePoints.count
-        precondition(native.samples.count == count)
-
         var samples: [ElevationProfileSample] = []
         var distances: [Double] = []
         var segmentIndexes: [Int] = []
@@ -244,14 +246,14 @@ public struct ElevationProfile: Sendable {
         reliableRunIDs.reserveCapacity(count)
 
         var sourceCounts = ElevationSourceCounts()
-        let stride = max(1, policy.cancellationCheckStride)
         for index in routePoints.indices {
             if index.isMultiple(of: stride), isCancelled() {
                 throw CancellationError()
             }
             let point = routePoints[index]
             let result = native.samples[index]
-            // The adapter applies the same rule when it builds the engine input.
+            let correctedAltitude = result.hasCorrectedAltitude ? result.correctedAltitudeMeters : nil
+            // `kernelInputs` applies the same rule when it builds the kernel input.
             let sourceIsDEM = point.analysisDEMAltitudeMeters != nil
             if sourceIsDEM {
                 sourceCounts.demPointCount += 1
@@ -262,7 +264,7 @@ public struct ElevationProfile: Sendable {
                 routePointID: point.id,
                 distanceFromStartMeters: point.distanceFromStartMeters,
                 routeSegmentIndex: point.routeSegmentIndex,
-                correctedAltitudeMeters: result.correctedAltitudeMeters,
+                correctedAltitudeMeters: correctedAltitude,
                 sourceAltitudeWasRejected: result.sourceAltitudeWasRejected,
                 cumulativeAscentMeters: result.cumulativeAscentMeters,
                 cumulativeDescentMeters: result.cumulativeDescentMeters,
@@ -270,20 +272,20 @@ public struct ElevationProfile: Sendable {
             ))
             distances.append(point.distanceFromStartMeters)
             segmentIndexes.append(point.routeSegmentIndex)
-            corrected.append(result.correctedAltitudeMeters)
+            corrected.append(correctedAltitude)
             cumulativeAscent.append(result.cumulativeAscentMeters)
             cumulativeDescent.append(result.cumulativeDescentMeters)
             cumulativeSigned.append(result.cumulativeSignedChangeMeters)
             reliableIntervals.append(result.reliableIntervalCount)
-            runIDs.append(result.runIdentifier)
-            reliableRunIDs.append(result.reliableRunIdentifier)
+            runIDs.append(result.runIdentifier >= 0 ? Int(result.runIdentifier) : nil)
+            reliableRunIDs.append(result.reliableRunIdentifier >= 0 ? Int(result.reliableRunIdentifier) : nil)
         }
 
         let profile = ElevationProfile(
             samples: samples,
             hasMeaningfulElevation: native.hasMeaningfulElevation,
-            totalAscentMeters: native.totalAscentMeters,
-            totalDescentMeters: native.totalDescentMeters,
+            totalAscentMeters: native.hasMeaningfulElevation ? native.totalAscentMeters : nil,
+            totalDescentMeters: native.hasMeaningfulElevation ? native.totalDescentMeters : nil,
             sourceCounts: sourceCounts,
             distances: distances,
             segmentIndexes: segmentIndexes,
@@ -296,6 +298,64 @@ public struct ElevationProfile: Sendable {
             reliableRunIdentifiers: reliableRunIDs
         )
         return (profile, native.rejectedAltitudeCount)
+    }
+
+    /// One kernel input per route point. Continuity groups are compact
+    /// 0-based and increase by one at each route-segment boundary and at
+    /// each switch between DEM and recorded altitude.
+    private static func kernelInputs(
+        _ routePoints: [RoutePoint], stride: Int, isCancelled: @Sendable () -> Bool
+    ) throws -> [EngineElevationProfileInput] {
+        var samples = [EngineElevationProfileInput]()
+        samples.reserveCapacity(routePoints.count)
+
+        var compactGroup: Int32 = 0
+        var previousRouteSegment: Int?
+        var previousUsesDEM = false
+
+        for (index, point) in routePoints.enumerated() {
+            if index.isMultiple(of: stride), isCancelled() {
+                throw CancellationError()
+            }
+
+            let segment = point.routeSegmentIndex
+            let demAltitude = point.analysisDEMAltitudeMeters
+            let usesDEM = demAltitude != nil
+            if let previous = previousRouteSegment,
+               segment != previous || usesDEM != previousUsesDEM {
+                // A switch between DEM and recorded altitude starts a new
+                // group, like a route-segment boundary, so no spike test,
+                // interpolation, smoothing window or gain/loss interval spans
+                // the offset between two altitude sources.
+                compactGroup += 1
+            }
+            previousRouteSegment = segment
+            previousUsesDEM = usesDEM
+
+            let altitude = demAltitude ?? point.altitudeMeters
+            samples.append(EngineElevationProfileInput(
+                distanceMeters: point.distanceFromStartMeters,
+                altitudeMeters: altitude ?? 0,
+                continuityGroup: compactGroup,
+                hasAltitude: altitude == nil ? 0 : 1
+            ))
+        }
+        return samples
+    }
+
+    private static func kernelPolicy(_ policy: RouteQualityPolicy) -> EngineElevationProfilePolicy {
+        EngineElevationProfilePolicy(
+            plausibleAltitudeMinimumMeters: policy.plausibleAltitudeRangeMeters.lowerBound,
+            plausibleAltitudeMaximumMeters: policy.plausibleAltitudeRangeMeters.upperBound,
+            spikeMinimumDeviationMeters: policy.altitudeSpikeMinimumDeviationMeters,
+            shortExcursionMinimumDeviationMeters: policy.altitudeShortExcursionMinimumDeviationMeters,
+            shortExcursionMaximumSampleCount: UInt64(max(0, policy.altitudeShortExcursionMaximumSampleCount)),
+            spikeMaximumNeighborDifferenceMeters: policy.altitudeSpikeMaximumNeighborDifferenceMeters,
+            spikeMaximumHorizontalSpanMeters: policy.altitudeSpikeMaximumHorizontalSpanMeters,
+            smoothingRadiusMeters: policy.elevationSmoothingRadiusMeters,
+            minimumReliableSampleCount: UInt64(max(0, policy.minimumReliableAltitudeSampleCount)),
+            gainLossDeadbandMeters: policy.elevationGainLossDeadbandMeters
+        )
     }
 
     private init(
@@ -488,7 +548,7 @@ public struct ElevationProfile: Sendable {
     }
 
     /// Returns the exact internal elevation arrays through copy-on-write so
-    /// the segment-detection bridge can build compact engine input without
+    /// segment detection can build its compact kernel input without
     /// recomputing any elevation values.
     func segmentDetectionSnapshot()
         -> ElevationSegmentDetectionSnapshot

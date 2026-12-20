@@ -196,8 +196,12 @@ final class PersonalHeatmapAggregationOptimizationTests: XCTestCase {
         XCTAssertEqual(bounds.maxLongitude, expectedBounds.maxLongitude)
     }
 
+    /// Checks 1-5 come before the workout's cells are counted (append, build,
+    /// adaptive pass, workout, after the kernel call); checks 6-8 are the
+    /// counting checks at cells 0, 2,048 and 4,096, so cancellation lands
+    /// inside the cross-workout counting.
     func testCancellationDuringDirectConsumptionPublishesNoSnapshot() {
-        let gate = CancellationGate(cancelOnCall: 9)
+        let gate = CancellationGate(cancelOnCall: 8)
         let longInterval = [
             point(latitude: 0, longitude: 0, elapsed: 0),
             point(latitude: 0, longitude: 0.30, elapsed: 1)
@@ -226,7 +230,7 @@ final class PersonalHeatmapAggregationOptimizationTests: XCTestCase {
             XCTAssertTrue(error is CancellationError)
         }
         XCTAssertNil(publishedSnapshot)
-        XCTAssertGreaterThanOrEqual(gate.callCount, 9)
+        XCTAssertGreaterThanOrEqual(gate.callCount, 8)
     }
 
     private func route(

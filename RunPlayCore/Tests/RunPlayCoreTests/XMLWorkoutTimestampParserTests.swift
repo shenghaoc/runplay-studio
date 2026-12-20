@@ -49,7 +49,7 @@ final class XMLWorkoutTimestampParserTests: XCTestCase {
     /// without the formatter, and give the formatter's date. The seed is
     /// fixed, so a failure can be repeated.
     func testRandomTimesInTheCommonFormMatchTheFormatter() {
-        var generator = SplitMix64(state: 3_401)
+        var generator = SplitMix64(seed: 3_401)
         let recent = (0..<2_500).map { _ in Int.random(in: 0..<4_102_444_800, using: &generator) }
         let fullRange = (0..<2_500).map { _ in Int.random(in: -11_676_096_000..<253_402_300_800, using: &generator) }
         let formatter = ISO8601DateFormatter()
@@ -113,7 +113,7 @@ final class XMLWorkoutTimestampRealWorldFormTests: XCTestCase {
     }
 
     private func corpus() -> [String] {
-        var generator = SplitMix64(state: 370)
+        var generator = SplitMix64(seed: 370)
         var strings: [String] = []
         for _ in 0..<200 {
             let seconds = Int.random(in: 946_684_800..<4_102_444_800, using: &generator)
@@ -179,17 +179,5 @@ final class XMLWorkoutTimestampRealWorldFormTests: XCTestCase {
         XCTAssertEqual(fromTCX.routePoints.map(\.timestamp), expected)
         XCTAssertEqual(fromGPX.metadata.startDate, expected[0])
         XCTAssertEqual(fromTCX.metadata.startDate, expected[0])
-    }
-}
-
-private struct SplitMix64: RandomNumberGenerator {
-    var state: UInt64
-
-    mutating func next() -> UInt64 {
-        state &+= 0x9E37_79B9_7F4A_7C15
-        var value = state
-        value = (value ^ (value >> 30)) &* 0xBF58_476D_1CE4_E5B9
-        value = (value ^ (value >> 27)) &* 0x94D0_49BB_1331_11EB
-        return value ^ (value >> 31)
     }
 }

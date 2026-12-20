@@ -1,6 +1,5 @@
 import Testing
-import RunPlayCore
-import RunPlayEngineTestSupport
+@testable import RunPlayCore
 
 /// Ported case for case from the former C++ `RouteMetricScaleBucketTests.cpp`,
 /// with the same names and expected literals.

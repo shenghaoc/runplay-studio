@@ -375,6 +375,28 @@ final class RouteQualityProcessorTests: XCTestCase {
         XCTAssertGreaterThan(probe.checkCount, 650)
     }
 
+    func testCancellationDuringKernelCallTakesPrecedenceOverKernelError() {
+        let processor = RouteQualityProcessor(
+            policy: RouteQualityPolicy(maximumPlausibleRunningSpeedMetersPerSecond: .infinity)
+        )
+        let points = (0..<3).map { point(northMeters: Double($0) * 10, time: Double($0)) }
+
+        XCTAssertThrowsError(
+            try processor.processGeometry(points, distancePolicy: .computeFromCoordinates, isCancelled: { false })
+        ) { error in
+            XCTAssertEqual(error as? RouteQualityError, .invalidPolicy)
+        }
+        // The check before the kernel call passes; the next one is cancelled.
+        let probe = CancellationProbe(cancelAfterCheckCount: 1)
+        XCTAssertThrowsError(
+            try processor.processGeometry(
+                points, distancePolicy: .computeFromCoordinates, isCancelled: probe.shouldCancel
+            )
+        ) { error in
+            XCTAssertTrue(error is CancellationError)
+        }
+    }
+
     func testCancellationAfterQualityPassLeavesWorkoutUnchanged() throws {
         let policy = RouteQualityPolicy(cancellationCheckStride: 1)
         let points = (0..<100).map { index in
