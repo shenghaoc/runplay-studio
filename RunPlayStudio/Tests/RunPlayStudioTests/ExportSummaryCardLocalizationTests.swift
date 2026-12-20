@@ -4,6 +4,7 @@ import ImageIO
 import RunPlayCore
 import SwiftUI
 import XCTest
+import Testing
 @testable import RunPlayStudio
 
 /// The PNG summary card in English, Simplified Chinese, and Traditional
