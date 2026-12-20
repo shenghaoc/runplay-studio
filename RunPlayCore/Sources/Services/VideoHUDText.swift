@@ -23,12 +23,12 @@ enum VideoHUDText {
     static func attributed(
         _ string: String,
         font: NSFont,
-        color: NSColor,
+        color: CGColor,
         language: String
     ) -> NSAttributedString {
         NSAttributedString(string: string, attributes: [
             NSAttributedString.Key(kCTFontAttributeName as String): font,
-            NSAttributedString.Key(kCTForegroundColorAttributeName as String): color.cgColor,
+            NSAttributedString.Key(kCTForegroundColorAttributeName as String): color,
             NSAttributedString.Key(kCTLanguageAttributeName as String): language,
         ])
     }
@@ -36,7 +36,7 @@ enum VideoHUDText {
     /// Typographic advance width of `string` in `font`.
     static func width(_ string: String, font: NSFont, language: String) -> CGFloat {
         let line = CTLineCreateWithAttributedString(
-            attributed(string, font: font, color: .black, language: language)
+            attributed(string, font: font, color: CGColor.black, language: language)
         )
         return CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
     }
@@ -45,7 +45,7 @@ enum VideoHUDText {
     static func fittedLine(
         _ string: String,
         font: NSFont,
-        color: NSColor,
+        color: CGColor,
         language: String,
         maxWidth: CGFloat
     ) -> CTLine {
@@ -64,7 +64,7 @@ enum VideoHUDText {
     static func draw(
         _ string: String,
         font: NSFont,
-        color: NSColor,
+        color: CGColor,
         language: String,
         at origin: CGPoint,
         maxWidth: CGFloat,

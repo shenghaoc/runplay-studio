@@ -346,10 +346,10 @@ final class RouteMetricMapLineBuilderTests: XCTestCase {
         XCTAssertEqual(RouteMetricPalette.powerHexStops.count, RouteMetricPalette.policyBucketCount)
 
         for mode in [WorkoutRouteColorMode.pace, .heartRate, .power, .correctedElevation] {
-            _ = RouteMetricPalette.nsColor(mode: mode, bucket: .noData)
+            _ = RouteMetricPalette.cgColor(mode: mode, bucket: .noData)
             for i in 0..<RouteMetricPalette.policyBucketCount {
-                let color = RouteMetricPalette.nsColor(mode: mode, bucket: .level(i))
-                XCTAssertGreaterThan(color.alphaComponent, 0.5)
+                let color = RouteMetricPalette.cgColor(mode: mode, bucket: .level(i))
+                XCTAssertGreaterThan(color.alpha, 0.5)
             }
         }
     }

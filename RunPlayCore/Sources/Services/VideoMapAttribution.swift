@@ -40,17 +40,17 @@ enum VideoMapAttribution {
     /// Badge background and text colours. The background is the HUD panel
     /// colour; the text is the HUD's secondary text colour.
     struct Colors {
-        let background: NSColor
-        let text: NSColor
+        let background: CGColor
+        let text: CGColor
 
         init(appearance: PNGSummaryExportAppearance) {
             switch appearance {
             case .light:
-                background = NSColor(calibratedWhite: 1.0, alpha: 0.88)
-                text = NSColor(calibratedWhite: 0.28, alpha: 1)
+                background = CGColor(gray: 1.0, alpha: 0.88)
+                text = CGColor(gray: 0.28, alpha: 1)
             case .dark:
-                background = NSColor(calibratedWhite: 0.12, alpha: 0.88)
-                text = NSColor(calibratedWhite: 0.72, alpha: 1)
+                background = CGColor(gray: 0.12, alpha: 0.88)
+                text = CGColor(gray: 0.72, alpha: 1)
             }
         }
     }
@@ -146,7 +146,7 @@ enum VideoMapAttribution {
         let badge = CGMutablePath()
         badge.addRoundedRect(in: bounds, cornerWidth: radius, cornerHeight: radius)
         context.addPath(badge)
-        context.setFillColor(colors.background.cgColor)
+        context.setFillColor(colors.background)
         context.fillPath()
 
         VideoHUDText.draw(

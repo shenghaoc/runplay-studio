@@ -1,9 +1,9 @@
+import CoreGraphics
 import Foundation
-import AppKit
 
 /// Explicit sequential palette stops for native route metric coloring.
 ///
-/// Platform owns NSColor tokens for AppKit drawing (map snapshot overlays).
+/// Core owns `CGColor` tokens for Core Graphics drawing (map snapshot overlays).
 /// SwiftUI maps the same hex stops in Studio. Heatmap intensity colors are intentionally separate.
 public enum RouteMetricPalette: Sendable {
     public static let policyBucketCount = RouteMetricColorPolicy.runningDefault.bucketCount
@@ -75,27 +75,27 @@ public enum RouteMetricPalette: Sendable {
         }
     }
 
-    public static func nsColor(
+    public static func cgColor(
         mode: WorkoutRouteColorMode,
         bucket: RouteMetricColorBucket
-    ) -> NSColor {
+    ) -> CGColor {
         switch bucket {
         case .noData:
-            return nsColor(hex: noDataHex, alpha: noDataOpacity)
+            return cgColor(hex: noDataHex, alpha: noDataOpacity)
         case .level(let index):
             let stops = hexStops(for: mode)
             guard !stops.isEmpty else {
-                return nsColor(hex: 0x0A84FF, alpha: 1)
+                return cgColor(hex: 0x0A84FF, alpha: 1)
             }
             let clamped = min(max(0, index), stops.count - 1)
-            return nsColor(hex: stops[clamped], alpha: 1)
+            return cgColor(hex: stops[clamped], alpha: 1)
         }
     }
 
-    public static func nsColor(hex: UInt, alpha: Double = 1) -> NSColor {
+    public static func cgColor(hex: UInt, alpha: Double = 1) -> CGColor {
         let r = CGFloat((hex >> 16) & 0xFF) / 255
         let g = CGFloat((hex >> 8) & 0xFF) / 255
         let b = CGFloat(hex & 0xFF) / 255
-        return NSColor(srgbRed: r, green: g, blue: b, alpha: CGFloat(min(1, max(0, alpha))))
+        return CGColor(srgbRed: r, green: g, blue: b, alpha: CGFloat(min(1, max(0, alpha))))
     }
 }

@@ -257,9 +257,9 @@ public struct MapKitWorkoutVideoMapPreparer: WorkoutVideoMapPreparing, Sendable 
 /// Deterministic preparer that draws a blank basemap and maps points linearly.
 #if DEBUG
 struct SyntheticWorkoutVideoMapPreparer: WorkoutVideoMapPreparing, Sendable {
-    let fillColor: NSColor
+    let fillColor: CGColor
 
-    init(fillColor: NSColor = NSColor(calibratedRed: 0.15, green: 0.35, blue: 0.2, alpha: 1)) {
+    init(fillColor: CGColor = CGColor(red: 0.15, green: 0.35, blue: 0.2, alpha: 1)) {
         self.fillColor = fillColor
     }
 
@@ -300,7 +300,7 @@ struct SyntheticWorkoutVideoMapPreparer: WorkoutVideoMapPreparing, Sendable {
 
     /// Strokes one polyline through the known pixels in order.
     private static func strokeRoute(through pixels: [WorkoutVideoRoutePixel?], in context: CGContext, lineWidth: CGFloat) {
-        context.setStrokeColor(NSColor.systemBlue.cgColor)
+        context.setStrokeColor(CGColor(srgbRed: 0, green: 136 / 255, blue: 1, alpha: 1))
         context.setLineWidth(lineWidth)
         context.setLineCap(.round)
         context.setLineJoin(.round)
@@ -344,7 +344,7 @@ struct SyntheticWorkoutVideoMapPreparer: WorkoutVideoMapPreparing, Sendable {
             throw WorkoutMapSnapshotError.compositionFailed("Could not create synthetic basemap")
         }
 
-        context.setFillColor(fillColor.cgColor)
+        context.setFillColor(fillColor)
         context.fill(CGRect(x: 0, y: 0, width: width, height: height))
 
         // Simple linear layout of valid coordinates across the canvas.
@@ -356,11 +356,11 @@ struct SyntheticWorkoutVideoMapPreparer: WorkoutVideoMapPreparing, Sendable {
         // Start / finish markers.
         // ⚡ Bolt: Scan for first/last non-nil instead of compactMap({ $0 }).first/last (full array).
         if let first = WorkoutVideoMapPreparation.firstNonNilPixel(in: pixels) {
-            context.setFillColor(NSColor.systemGreen.cgColor)
+            context.setFillColor(CGColor(srgbRed: 52 / 255, green: 199 / 255, blue: 89 / 255, alpha: 1))
             context.fillEllipse(in: CGRect(x: first.point.x - 8, y: first.point.y - 8, width: 16, height: 16))
         }
         if let last = WorkoutVideoMapPreparation.lastNonNilPixel(in: pixels) {
-            context.setFillColor(NSColor.systemRed.cgColor)
+            context.setFillColor(CGColor(srgbRed: 1, green: 56 / 255, blue: 60 / 255, alpha: 1))
             context.fillEllipse(in: CGRect(x: last.point.x - 8, y: last.point.y - 8, width: 16, height: 16))
         }
 

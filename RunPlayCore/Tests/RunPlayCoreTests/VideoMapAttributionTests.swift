@@ -119,12 +119,11 @@ final class VideoMapAttributionTests: XCTestCase {
 
     // MARK: - Helpers
 
-    private func sRGBComponents(_ color: NSColor) throws -> (rgb: [Double], alpha: Double) {
-        let converted = try XCTUnwrap(color.usingColorSpace(.sRGB))
-        return (
-            [converted.redComponent, converted.greenComponent, converted.blueComponent].map(Double.init),
-            Double(converted.alphaComponent)
-        )
+    private func sRGBComponents(_ color: CGColor) throws -> (rgb: [Double], alpha: Double) {
+        let sRGB = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
+        let converted = try XCTUnwrap(color.converted(to: sRGB, intent: .defaultIntent, options: nil))
+        let components = try XCTUnwrap(converted.components).map(Double.init)
+        return (Array(components.prefix(3)), components[3])
     }
 
     private func contrastRatio(_ first: [Double], _ second: [Double]) -> Double {

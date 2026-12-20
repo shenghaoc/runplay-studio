@@ -86,8 +86,8 @@ public enum MapSnapshotOverlayComposer: Sendable {
             context.setLineCap(.round)
             context.setLineJoin(.round)
             context.setLineWidth(lineWidth)
-            let color = nsColor(for: route.style)
-            context.setStrokeColor(color.cgColor)
+            let color = cgColor(for: route.style)
+            context.setStrokeColor(color)
 
             // Convert coordinates directly into the path; avoid allocating an intermediate [CGPoint].
             // Safe: `count >= 2` is enforced above.
@@ -124,7 +124,7 @@ public enum MapSnapshotOverlayComposer: Sendable {
             }
 
             let fill = markerFillColor(marker.style)
-            let border = NSColor.white
+            let border = CGColor.white
 
             context.saveGState()
             let diameter = markerRadius * 2
@@ -134,9 +134,9 @@ public enum MapSnapshotOverlayComposer: Sendable {
                 width: diameter,
                 height: diameter
             )
-            context.setFillColor(fill.cgColor)
+            context.setFillColor(fill)
             context.fillEllipse(in: rect)
-            context.setStrokeColor(border.cgColor)
+            context.setStrokeColor(border)
             context.setLineWidth(markerBorderWidth)
             context.strokeEllipse(in: rect)
 
@@ -144,7 +144,7 @@ public enum MapSnapshotOverlayComposer: Sendable {
             let font = NSFont.systemFont(ofSize: 11, weight: .bold)
             let attrs: [NSAttributedString.Key: Any] = [
                 NSAttributedString.Key(kCTFontAttributeName as String): font,
-                NSAttributedString.Key(kCTForegroundColorAttributeName as String): NSColor.white.cgColor,
+                NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGColor.white,
             ]
             let line = CTLineCreateWithAttributedString(
                 NSAttributedString(string: marker.style.glyph, attributes: attrs)
@@ -161,29 +161,29 @@ public enum MapSnapshotOverlayComposer: Sendable {
 
     // MARK: - Colors
 
-    private static func nsColor(for style: RouteMapLineStyle) -> NSColor {
+    private static func cgColor(for style: RouteMapLineStyle) -> CGColor {
         switch style {
         case .primary:
-            return RouteMetricPalette.nsColor(hex: 0x0A84FF, alpha: 1)
+            return RouteMetricPalette.cgColor(hex: 0x0A84FF, alpha: 1)
         case .comparison:
-            return RouteMetricPalette.nsColor(hex: 0xFF9F0A, alpha: 1)
+            return RouteMetricPalette.cgColor(hex: 0xFF9F0A, alpha: 1)
         case .metric(let mode, let bucket):
-            return RouteMetricPalette.nsColor(mode: mode, bucket: bucket)
+            return RouteMetricPalette.cgColor(mode: mode, bucket: bucket)
         case .highlight:
             // Live-map emphasis only; the PNG snapshot never composes a
             // highlight line, so fall back to the primary color.
-            return RouteMetricPalette.nsColor(hex: 0x0A84FF, alpha: 1)
+            return RouteMetricPalette.cgColor(hex: 0x0A84FF, alpha: 1)
         }
     }
 
-    private static func markerFillColor(_ style: RouteMapMarkerStyle) -> NSColor {
+    private static func markerFillColor(_ style: RouteMapMarkerStyle) -> CGColor {
         switch style {
         case .start:
-            return RouteMetricPalette.nsColor(hex: 0x30D158, alpha: 1)
+            return RouteMetricPalette.cgColor(hex: 0x30D158, alpha: 1)
         case .finish:
-            return RouteMetricPalette.nsColor(hex: 0xFF453A, alpha: 1)
+            return RouteMetricPalette.cgColor(hex: 0xFF453A, alpha: 1)
         case .current, .primaryCurrent, .comparisonCurrent:
-            return RouteMetricPalette.nsColor(hex: 0xFFD60A, alpha: 1)
+            return RouteMetricPalette.cgColor(hex: 0xFFD60A, alpha: 1)
         }
     }
 }
