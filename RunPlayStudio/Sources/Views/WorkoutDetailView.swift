@@ -698,7 +698,10 @@ private struct TabBarView: View {
                               : "Auto-detected segments (⌘4)")
                 }
             }
-            .pickerStyle(.segmented)
+            .pickerStyle(.tabs)
+            // The tabs name themselves; a visible "View" label also comes and
+            // goes between selections, which shifts the row.
+            .labelsHidden()
 
             Spacer()
 

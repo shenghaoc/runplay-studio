@@ -41,7 +41,7 @@ struct SplitTableView: View {
                         Text(option.displayName).tag(option)
                     }
                 }
-                .pickerStyle(.segmented)
+                .pickerStyle(.tabs)
                 .labelsHidden()
                 .accessibilityLabel("Interval type")
                 .help("Distance Splits are calculated by RunPlay Studio. Recorded Laps come from the source file.")

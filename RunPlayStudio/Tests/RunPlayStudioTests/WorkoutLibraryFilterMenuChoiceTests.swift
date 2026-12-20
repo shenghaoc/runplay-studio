@@ -231,4 +231,48 @@ final class WorkoutLibraryFilterMenuChoiceTests: XCTestCase {
             #expect(Self.checkedRouteRows(for: check.filter) == check.checked)
         }
     }
+
+    struct SubtitleRow: Sendable, CustomTestStringConvertible {
+        let testDescription: String
+        let subtitle: @Sendable () -> String
+        let expected: String
+    }
+
+    nonisolated private static let hills = WorkoutTag(name: "Hills")
+    nonisolated private static let trail = WorkoutTag(name: "Trail")
+    nonisolated private static let lakeRoute = UUID()
+    nonisolated private static let english = Locale(identifier: "en")
+
+    @Test(arguments: [
+        SubtitleRow(testDescription: "testTheDateSubtitleNamesTheActiveRange",
+                    subtitle: { WorkoutLibraryFilterMenuSubtitle.date(.custom(start: nil, end: nil)) },
+                    expected: "Custom Date Range"),
+        SubtitleRow(testDescription: "testMatchAllTagsListsTheTagsInTagOrderWithAnd",
+                    subtitle: { WorkoutLibraryFilterMenuSubtitle.tags(
+                        .selected(tagIDs: [trail.id, hills.id], match: .all), tags: [hills, trail], locale: english) },
+                    expected: "Hills and Trail"),
+        SubtitleRow(testDescription: "testMatchAnyTagsListsTheTagsWithOr",
+                    subtitle: { WorkoutLibraryFilterMenuSubtitle.tags(
+                        .selected(tagIDs: [hills.id, trail.id], match: .any), tags: [hills, trail], locale: english) },
+                    expected: "Hills or Trail"),
+        SubtitleRow(testDescription: "testASelectionOfDeletedTagsReadsAsAnyTags",
+                    subtitle: { WorkoutLibraryFilterMenuSubtitle.tags(
+                        .selected(tagIDs: [UUID()], match: .all), tags: [hills], locale: english) },
+                    expected: "Any Tags"),
+        SubtitleRow(testDescription: "testUntaggedOnlyNamesItself",
+                    subtitle: { WorkoutLibraryFilterMenuSubtitle.tags(.untaggedOnly, tags: [], locale: english) },
+                    expected: "Untagged Only"),
+        SubtitleRow(testDescription: "testARouteFilterShowsTheRouteName",
+                    subtitle: { WorkoutLibraryFilterMenuSubtitle.route(.group(lakeRoute)) { $0 == lakeRoute ? "Lake Loop" : nil } },
+                    expected: "Lake Loop"),
+        SubtitleRow(testDescription: "testAMissingRouteReadsAsAnyRoute",
+                    subtitle: { WorkoutLibraryFilterMenuSubtitle.route(.group(UUID())) { _ in nil } },
+                    expected: "Any Route"),
+        SubtitleRow(testDescription: "testNotOnARouteNamesItself",
+                    subtitle: { WorkoutLibraryFilterMenuSubtitle.route(.ungroupedOnly) { _ in nil } },
+                    expected: "Not on a Route"),
+    ])
+    func filterMenuSubtitleShowsTheCurrentChoice(_ row: SubtitleRow) {
+        #expect(row.subtitle() == row.expected)
+    }
 }
