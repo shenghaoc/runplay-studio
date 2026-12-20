@@ -12,9 +12,6 @@ final class WorkoutArchiveCSVParserTests: XCTestCase {
         var data = Data([0xEF, 0xBB, 0xBF])
         data.append(contentsOf: body.utf8)
 
-        let rows = try parser.parseRows(from: data)
-        XCTAssertEqual(rows.count, 2, "header + one body row expected, got \(rows)")
-
         let table = try parser.parseStravaActivitiesCSV(from: data)
         XCTAssertEqual(table.rows.count, 1)
         XCTAssertEqual(table.rows[0].activityID, "1")
@@ -79,10 +76,53 @@ final class WorkoutArchiveCSVParserTests: XCTestCase {
         }
     }
 
+    func testOversizedHeaderField() {
+        let p = WorkoutArchiveCSVParser(policy: WorkoutArchiveSecurityPolicy(maxCSVFieldBytes: 8))
+        let csv = "Activity ID,Activity Name\n1,A\n"
+        XCTAssertThrowsError(try p.parseStravaActivitiesCSV(from: Data(csv.utf8))) { error in
+            XCTAssertEqual(error as? WorkoutArchiveCSVError, .oversizedField)
+        }
+    }
+
+    func testOversizedHeaderRow() {
+        let p = WorkoutArchiveCSVParser(policy: WorkoutArchiveSecurityPolicy(maxCSVRowBytes: 16))
+        let csv = "Activity ID,Activity Name\n1,A\n"
+        XCTAssertThrowsError(try p.parseStravaActivitiesCSV(from: Data(csv.utf8))) { error in
+            XCTAssertEqual(error as? WorkoutArchiveCSVError, .oversizedRow)
+        }
+    }
+
+    func testRealStravaHeaderWithRepeatedColumns() throws {
+        // Strava's export repeats some headers (Elapsed Time, Distance) and
+        // writes dates as "MMM d, yyyy, h:mm:ss a" in a quoted field.
+        let csv = "Activity ID,Activity Date,Activity Name,Activity Type,Elapsed Time,Distance,"
+            + "Commute,Filename,Elapsed Time,Moving Time,Distance\n"
+            + "0123,\"Jan 1, 2024, 8:00:00 AM\",Morning Run,Run,1800,5.01,false,"
+            + "activities/123.fit.gz,1801,1750,\"5,012.3\"\n"
+        let table = try parser.parseStravaActivitiesCSV(from: Data(csv.utf8))
+        XCTAssertEqual(table.rows.count, 1)
+        let row = table.rows[0]
+        XCTAssertEqual(row.activityID, "0123", "IDs stay text; no number inference")
+        XCTAssertEqual(row.activityDate, Date(timeIntervalSince1970: 1_704_096_000))
+        XCTAssertEqual(row.filename, "activities/123.fit.gz")
+        XCTAssertEqual(row.elapsedTimeSeconds, 1800, "the first repeated column wins")
+        XCTAssertEqual(row.distanceMeters, 5.01)
+        XCTAssertEqual(row.movingTimeSeconds, 1750)
+    }
+
+    func testTooManyRows() {
+        let policy = WorkoutArchiveSecurityPolicy(maxCSVRows: 2)
+        let p = WorkoutArchiveCSVParser(policy: policy)
+        let csv = "Activity ID,Activity Name\n1,A\n2,B\n"
+        XCTAssertThrowsError(try p.parseStravaActivitiesCSV(from: Data(csv.utf8))) { error in
+            XCTAssertEqual(error as? WorkoutArchiveCSVError, .tooManyRows)
+        }
+    }
+
     func testMalformedQuotation() {
         let csv = "Activity ID,Activity Name\n1,\"unterminated\n"
         XCTAssertThrowsError(try parser.parseStravaActivitiesCSV(from: Data(csv.utf8))) { error in
-            XCTAssertEqual(error as? WorkoutArchiveCSVError, .malformedQuotation)
+            XCTAssertEqual(error as? WorkoutArchiveCSVError, .malformed)
         }
     }
 

@@ -1897,7 +1897,8 @@ Direct HealthKit access is not planned. See the
 
 ## Strava bulk-export archive import
 
-- **RunPlayCore** owns archive-independent candidate models, RFC 4180 CSV parsing,
+- **RunPlayCore** owns archive-independent candidate models, activities CSV
+  reading (TabularData; a row with the wrong number of fields is refused),
   path validation, sport policy, `WorkoutImportProvenance`, and staged batch
   library APIs. It also owns ZIP access via the exact-pinned ZIPFoundation
   0.9.20 SwiftPM dependency, GZIP envelope decoding (Compression framework),
