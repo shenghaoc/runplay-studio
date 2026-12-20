@@ -1,5 +1,5 @@
 import Foundation
-import XCTest
+import Testing
 
 /// The catalog check proves that every string the compiler *extracts* has a
 /// translation. It cannot see text that never reaches the catalog: a label built
@@ -20,7 +20,7 @@ import XCTest
 /// - Not user-facing (a developer diagnostic, a file name, a persisted raw
 ///   value): add `// l10n-exempt: <why>` to the same line, or list the whole file
 ///   in `exemptFiles` with the reason.
-final class PlainStringUserFacingTextTests: XCTestCase {
+@Suite struct PlainStringUserFacingTextTests {
 
     /// The former RunPlayPlatform sources outside `Importers`, now in
     /// RunPlayCore. The rest of Core's sources were never scanned.
@@ -66,7 +66,7 @@ final class PlainStringUserFacingTextTests: XCTestCase {
             "validation issues are developer diagnostics; no view reads them",
     ]
 
-    func testStudioAndPlatformHoldNoPlainStringUserFacingText() throws {
+    @Test func testStudioAndPlatformHoldNoPlainStringUserFacingText() throws {
         // Resolve symlinks on both sides: a checkout under /tmp is enumerated
         // as /private/tmp, and the relative paths that match exemptions must agree.
         let root = Self.repositoryRoot.resolvingSymlinksInPath()
@@ -82,10 +82,12 @@ final class PlainStringUserFacingTextTests: XCTestCase {
                 violations.append("\(relative):\(hit.line): \"\(hit.text)\" (in \(hit.callee.isEmpty ? "a statement" : hit.callee))")
             }
         }
-        XCTAssertTrue(
+        #expect(
             violations.isEmpty,
-            "Plain-String user-facing text. Localise it or mark it `// l10n-exempt: <why>`:\n"
-                + violations.joined(separator: "\n")
+            Comment(
+                rawValue: "Plain-String user-facing text. Localise it or mark it `// l10n-exempt: <why>`:\n"
+                    + violations.joined(separator: "\n")
+            )
         )
     }
 
@@ -93,7 +95,7 @@ final class PlainStringUserFacingTextTests: XCTestCase {
 
     /// A plain label is caught, and each way of localising one is spared, so the
     /// guard cannot rot into a test that passes because it matches nothing.
-    func testScannerFlagsPlainLabelsAndSparesLocalisedOnes() {
+    @Test func testScannerFlagsPlainLabelsAndSparesLocalisedOnes() {
         let plain = """
         func a() -> String { "Imported without its route" }
         func b() { report("Workouts", 3) }
@@ -101,9 +103,8 @@ final class PlainStringUserFacingTextTests: XCTestCase {
         func d() { errorMessage = "Apple Health import is unavailable in this session." }
         func e() -> String { "\\(count) runs were already in your library." }
         """
-        XCTAssertEqual(
-            PlainStringScanner.suspects(in: plain).map(\.text),
-            [
+        #expect(
+            PlainStringScanner.suspects(in: plain).map(\.text) == [
                 "Imported without its route",
                 "Workouts",
                 "Heart rate in bpm",
@@ -124,7 +125,7 @@ final class PlainStringUserFacingTextTests: XCTestCase {
         let i = ContentUnavailableView("Preview unavailable", systemImage: "x")
         let j = Chart { LineMark(x: .value("Time (min)", 1), y: .value("Heart Rate", 2)) }
         """
-        XCTAssertEqual(PlainStringScanner.suspects(in: localised).map(\.text), [])
+        #expect(PlainStringScanner.suspects(in: localised).map(\.text) == [])
 
         let exempt = """
         enum Tab: String { case overview = "Overview Tab" }
@@ -135,7 +136,7 @@ final class PlainStringUserFacingTextTests: XCTestCase {
         // A comment that says "Not user facing" is not a literal.
         let e = "no-spaces-or_identifiers.json"
         """
-        XCTAssertEqual(PlainStringScanner.suspects(in: exempt).map(\.text), ["Could not lock the pixel buffer"])
+        #expect(PlainStringScanner.suspects(in: exempt).map(\.text) == ["Could not lock the pixel buffer"])
     }
 
     // MARK: - Files
