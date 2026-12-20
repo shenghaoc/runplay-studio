@@ -96,8 +96,8 @@ were formerly the `RunPlayPlatform` module. Studio is the app target of
   metric code matches on (shown through `DisplayFormatter.unitSymbol(forToken:)`),
   parser vocabularies (GPX/TCX/FIT names, Strava CSV columns and activity types),
   search tokens, logs, and developer diagnostics.
-- **Names and marks.** RunPlay Studio, Strava, Garmin, file formats, DEM,
-  TRIMP, and the map and video marker letters S, F, P, and C.
+- **Names and marks.** RunPlay Studio, Strava, Garmin, file formats, DEM, and
+  the map and video marker letters S, F, P, and C.
 
 ## Formats
 
@@ -230,5 +230,4 @@ temporary copy.
 | Personal record | 个人纪录 | 個人紀錄 |
 | Elapsed / Active / Moving time | 总用时 / 运动时间 / 移动时间 | 總用時 / 運動時間 / 移動時間 |
 | Route / Loop | 路线 / 环线 | 路線 / 環線 |
-| Training load / Fitness / Fatigue / Form | 训练负荷 / 体能 / 疲劳 / 状态 | 訓練負荷 / 體能 / 疲勞 / 狀態 |
 | Import / Export | 导入 / 导出 | 匯入 / 匯出 |

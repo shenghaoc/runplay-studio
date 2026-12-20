@@ -95,7 +95,6 @@ time. Sparse or irregular timing falls back safely to `moving = active`,
 - **Route metric coloring** — Color the single-workout map by solid, relative pace, relative heart rate, relative power, or corrected elevation (not HR zones; comparison and heatmap palettes stay separate)
 - **Personal heatmap** — Local density map of places you run most often across the library (distinct workouts per cell, not GPS sample density)
 - **Trends** — Whole-library trends by week (starting on your first weekday), month, or year: distance, active time, run count, active pace, heart rate, and ascent, with smart-collection scoping and click-through to the runs behind each period
-- **Training load** — Per-workout Banister TRIMP from heart rate (one kernel pass), clearly-labelled conservative estimates for runs without a strap, and a fitness/fatigue/form (CTL/ATL/TSB) chart in Trends. Local-only athlete profile with Tanaka-derived defaults; estimated loads stay out of the model unless you opt in. See [docs/training-load.md](docs/training-load.md)
 - **DEM elevation correction** — Correct elevation from Terrarium DEM tiles that you download yourself. The app never downloads them. Barometric altitude is kept, and only its gaps are filled. Other recorded altitude is replaced where tiles cover the route. Missing tiles fall back per point. A switch between sources is never counted as climb. Per-run Use Recorded Elevation, a manual library pass, and tile coverage in every import summary. See [docs/dem-tiles.md](docs/dem-tiles.md)
 - **Personal records** — Cross-library records for fastest 400 m / 1 km / 1 mile / 5 km / 10 km / half marathon / marathon windows, longest run, and biggest single-run ascent. Scope them to the whole library or any All Runs filter. Each record has an improvement history; Return, a double click or View Workout opens the workout with the record window highlighted on map and charts
 - **All Runs library** — Search, filter, sort, favourite, tag, and rename runs. Save smart collections as dynamic queries. The sidebar shows bounded Favourites, Recent, and Smart Collections instead of every workout
@@ -213,7 +212,7 @@ tested without the app. Its computational kernels (`RunPlayCore/Sources/Kernels`
 route-quality geometry, per-workout personal heatmap coverage, the
 constrained-DTW path solve for Route-Aware comparison, the SegmentDetector
 window searches, the multi-pass ElevationProfile build, pace, heart-rate and
-power route-metric scale and bucket finalization, heart-rate training load, and
+power route-metric scale and bucket finalization, and
 DEM tile planning and bilinear sampling. Corrected-elevation scale/bucket
 finalization intentionally stays in Swift Core
 ([ruling](docs/rulings.md#kernels-that-stay-in-swift-core)).
