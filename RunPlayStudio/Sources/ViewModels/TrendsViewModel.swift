@@ -197,7 +197,7 @@ final class TrendsViewModel {
     private let displayTimeZone: TimeZone
     private let announcementPolicy: AccessibilityAnnouncementPolicy
     @ObservationIgnored
-    private var computeTask: Task<Void, Never>?
+    var computeTask: Task<Void, Never>?
     private var lastKey: TrendsRequestKey?
     private var cache: [TrendsRequestKey: TrendsResult] = [:]
     private var lastInputs: TrendsRefreshInputs = .empty

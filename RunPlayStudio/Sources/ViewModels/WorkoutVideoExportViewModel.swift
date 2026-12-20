@@ -73,14 +73,19 @@ final class WorkoutVideoExportViewModel: Identifiable {
     private let posterPolicy: WorkoutVideoExportPolicy
 
     private var analysisContext: WorkoutAnalysisContext?
-    private var analysisContextTask: Task<WorkoutAnalysisContext, Never>?
+    @ObservationIgnored
+    var analysisContextTask: Task<WorkoutAnalysisContext, Never>?
     private var profileProbe: RouteMetricProfileProbe?
-    private var profileProbeTask: Task<RouteMetricProfileProbe, Error>?
+    @ObservationIgnored
+    var profileProbeTask: Task<RouteMetricProfileProbe, Error>?
     private var mapPreparation: WorkoutVideoMapPreparation?
-    private var mapPreparationTask: Task<WorkoutVideoMapPreparation, Error>?
+    @ObservationIgnored
+    var mapPreparationTask: Task<WorkoutVideoMapPreparation, Error>?
     private var readyPosterConfiguration: WorkoutVideoExportConfiguration?
-    private var previewTask: Task<Void, Never>?
-    private var exportTask: Task<Void, Never>?
+    @ObservationIgnored
+    var previewTask: Task<Void, Never>?
+    @ObservationIgnored
+    var exportTask: Task<Void, Never>?
     private var requestSerial = 0
     private var exportSerial = 0
     private var hasAppeared = false

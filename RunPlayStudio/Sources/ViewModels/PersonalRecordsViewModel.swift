@@ -88,7 +88,7 @@ final class PersonalRecordsViewModel {
     private let calendar: Calendar
     private let announcementPolicy: AccessibilityAnnouncementPolicy
     @ObservationIgnored
-    private var computeTask: Task<Void, Never>?
+    var computeTask: Task<Void, Never>?
     private var lastKey: PersonalRecordsRequestKey?
     private var cache: [PersonalRecordsRequestKey: PersonalRecordsSnapshot] = [:]
     private var lastInputs: PersonalRecordsRefreshInputs = .empty

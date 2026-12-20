@@ -40,7 +40,8 @@ final class PNGSummaryExportViewModel: Identifiable {
     private let lineBuilder: RouteMetricMapLineBuilding
     private let announcementPolicy: AccessibilityAnnouncementPolicy
 
-    private var generateTask: Task<Void, Never>?
+    @ObservationIgnored
+    var generateTask: Task<Void, Never>?
     private var requestSerial = 0
     private var readyConfiguration: PNGSummaryExportConfiguration?
     private var profileProbe: RouteMetricProfileProbe?

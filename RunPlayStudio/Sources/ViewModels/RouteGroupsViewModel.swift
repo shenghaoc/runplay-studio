@@ -114,9 +114,10 @@ final class RouteGroupsViewModel {
     /// Handle for the active post-import assignment pass.
     @ObservationIgnored
     private var routeGroupAssignmentTask: Task<Void, Never>?
-    /// Handle for the active full re-cluster pass.
+    /// Handle for the active full re-cluster pass. Internal so tests can await
+    /// the pass instead of polling its progress flags.
     @ObservationIgnored
-    private var routeGroupReclusterTask: Task<Void, Never>?
+    var routeGroupReclusterTask: Task<Void, Never>?
     /// Handle for the one-off assignment backfill.
     @ObservationIgnored
     private var routeGroupBackfillTask: Task<Void, Never>?
@@ -129,7 +130,7 @@ final class RouteGroupsViewModel {
     /// Cache key guarding the async reversal pass.
     private var reversalCacheKey: String?
     @ObservationIgnored
-    private var reversalTask: Task<Void, Never>?
+    var reversalTask: Task<Void, Never>?
 
     init(store: (any WorkoutRouteGroupStoring)? = nil, workoutDetails: WorkoutDetailLoader) {
         self.store = store

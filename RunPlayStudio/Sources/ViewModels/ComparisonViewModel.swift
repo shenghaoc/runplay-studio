@@ -52,7 +52,7 @@ final class ComparisonViewModel {
     /// The run being loaded to become the compared one.
     private(set) var openingWorkoutID: UUID?
     @ObservationIgnored
-    private var openingTask: Task<Void, Never>?
+    var openingTask: Task<Void, Never>?
     var comparisonSelectionMessage: String?
     var selectedComparisonDistanceMeters: Double = 0
 
@@ -69,7 +69,7 @@ final class ComparisonViewModel {
 
     private var cache: [RouteAlignmentCacheKey: RouteAlignmentSnapshot] = [:]
     @ObservationIgnored
-    private var alignmentTask: Task<Void, Never>?
+    var alignmentTask: Task<Void, Never>?
     private var requestGeneration = 0
     private var activePairIDs: (primary: UUID, comparison: UUID)?
 
