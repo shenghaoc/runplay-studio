@@ -89,6 +89,29 @@ final class WorkoutMapSnapshotterTests: XCTestCase {
         RenderComparison.assertMatches(first.cgImage, second.cgImage, "MapKit snapshot")
     }
 
+    func testSessionCancelledBeforeStartThrowsCancellation() async {
+        let session = MapKitSnapshotterSession<Int>(options: MKMapSnapshotter.Options()) { _, _ in 1 }
+        session.cancel()
+        do {
+            _ = try await session.start()
+            XCTFail("a cancelled session returned a snapshot")
+        } catch {
+            XCTAssertTrue(error is CancellationError)
+        }
+    }
+
+    func testSessionCancelledWhileRunningThrowsCancellation() async {
+        let session = MapKitSnapshotterSession<Int>(options: MKMapSnapshotter.Options()) { _, _ in 1 }
+        let running = Task { try await session.start() }
+        session.cancel()
+        do {
+            _ = try await running.value
+            XCTFail("a cancelled session returned a snapshot")
+        } catch {
+            XCTAssertTrue(error is CancellationError)
+        }
+    }
+
     func testRetinaBackedBasemapNormalizesToRequestedPixelSize() throws {
         let backingImage = try makeImage(width: 400, height: 200)
         let image = NSImage(
