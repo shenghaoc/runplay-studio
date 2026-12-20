@@ -67,7 +67,7 @@ struct PNGExportService {
         let context = analysisContext ?? WorkoutAnalysisContext(workout: workout)
         let policy = RouteMetricColorPolicy.runningDefault
 
-        let routePreparationTask = Task.detached(priority: .userInitiated) {
+        let routePreparationTask = Task.detached(name: "preparePNGRoute", priority: .userInitiated) {
             try prepareRoutePresentation(
                 workout: workout,
                 context: context,

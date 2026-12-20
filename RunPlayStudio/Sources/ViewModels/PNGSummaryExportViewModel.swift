@@ -159,7 +159,7 @@ final class PNGSummaryExportViewModel: Identifiable {
         phase = .preparingRoute
 
         let config = configuration
-        generateTask = Task { [weak self] in
+        generateTask = Task(name: "generatePNGSummary") { [weak self] in
             guard let self else { return }
             do {
                 let result = try await self.generateExportResult(for: config, serial: serial)
@@ -237,7 +237,7 @@ final class PNGSummaryExportViewModel: Identifiable {
         let builder = profileBuilder
         let workout = self.workout
         let context = analysisContext
-        let probeTask = Task.detached(priority: .utility) {
+        let probeTask = Task.detached(name: "probePNGSummary", priority: .utility) {
             try builder.probe(
                 routePoints: workout.routePoints,
                 context: context,

@@ -261,7 +261,7 @@ final class WatchFolderCoordinator: ObservableObject {
 
     private func beginPolling() {
         guard pollTask == nil else { return }
-        pollTask = Task { [weak self] in
+        pollTask = Task(name: "pollWatchFolders") { [weak self] in
             while !Task.isCancelled {
                 guard let self else { return }
                 await self.scanPass()
@@ -661,7 +661,7 @@ final class WatchFolderCoordinator: ObservableObject {
         // The tracker snapshot crosses the boundary by value and returns
         // for the next pass; probing is pure and deterministic.
         let trackerSnapshots = settleTrackers.map { TrackerSnapshot(folderID: $0.key, tracker: $0.value) }
-        let scanned: ScanPassResult = await Task.detached(priority: .utility) {
+        let scanned: ScanPassResult = await Task.detached(name: "scanWatchFolders", priority: .utility) {
             Self.scanFolders(
                 inputs, trackerSnapshots: trackerSnapshots, scanner: scanner,
                 settleInterval: settleInterval, bypassSettle: bypassSettle
@@ -1016,7 +1016,7 @@ final class WatchFolderCoordinator: ObservableObject {
         var oversized: [(url: URL, detail: String)] = []
         if !hashable.isEmpty {
             let scanner = self.scanner
-            let hashed: HashOutcome = await Task.detached(priority: .utility) {
+            let hashed: HashOutcome = await Task.detached(name: "hashWatchFolderFile", priority: .utility) {
                 Self.hashOutcome(for: hashable, scanner: scanner)
             }.value
             hashes = hashed.hashes
