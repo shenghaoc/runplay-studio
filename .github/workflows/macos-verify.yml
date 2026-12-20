@@ -98,15 +98,15 @@ jobs:
           swift build --build-system swiftbuild "${flags[@]+"${flags[@]}"}"
 
       # A run that executes no test still exits 0, so each test step also
-      # requires a run summary with a nonzero count: Swift Testing's
-      # `Test run with N tests` or XCTest's `Executed N tests`.
+      # requires Swift Testing's run summary with a nonzero count,
+      # `Test run with N tests`; xcodebuild prints the same line.
       - name: Run package tests
         if: inputs.full-tests
         run: |
           set -euo pipefail
           log="${RUNNER_TEMP}/package-tests.log"
           swift test --build-system swiftbuild --skip-build 2>&1 | tee "${log}"
-          grep -qE '(Test run with|Executed) [1-9][0-9]* tests?' "${log}" \
+          grep -qE 'Test run with [1-9][0-9]* tests?' "${log}" \
             || { echo "::error::swift test ran no test"; exit 1; }
 
       # RunPlayStudio is the app target of RunPlayStudio.xcodeproj. The
@@ -145,7 +145,7 @@ jobs:
             -destination 'platform=macOS,arch=arm64' \
             -derivedDataPath .build/xcode \
             -disableAutomaticPackageResolution 2>&1 | tee "${log}"
-          grep -qE '(Test run with|Executed) [1-9][0-9]* tests?' "${log}" \
+          grep -qE 'Test run with [1-9][0-9]* tests?' "${log}" \
             || { echo "::error::xcodebuild ran no test"; exit 1; }
 
       # A failing image snapshot (SnapshotAssertion) writes its actual render

@@ -122,29 +122,31 @@ itself.
 
 CI gates on the exit codes of `swift test` and `xcodebuild`, plus one check
 that some test ran: a run that executes no test still exits 0. Each test step
-in `macos-verify.yml` keeps its console output and fails unless it holds a run
-summary with a nonzero count, either Swift Testing's `Test run with N tests`
-(which `xcodebuild` prints too) or XCTest's `Executed N tests`. CI does not
-check how many tests ran. Studio's tests run in an `xcodebuild`
+in `macos-verify.yml` keeps its console output and fails unless it holds Swift
+Testing's run summary with a nonzero count, `Test run with N tests`, which
+`xcodebuild` prints too. CI does not check how many tests ran. Studio's tests run in an `xcodebuild`
 result bundle. Read its counts with
 `xcrun xcresulttool get test-results summary` (`totalTestCount`,
 `skippedTests`).
 
-A filtered or soaked run must assert the expected `Executed N tests` count
-for the named suite, never only the exit code. `swift test --filter` exits 0
-when the filter matches nothing. A loop that branches on the exit status then
-reports a clean 25/25 having run nothing. Anchor the check on the suite's own
-summary line. `swift test` runs every bundle, and the bundles with no match
-print `Executed 0 tests`. So the first `Executed` line in the log is usually
-an unrelated zero.
+A filtered or soaked run must assert the expected test count for the named
+tests, never only the exit code. `swift test --filter` exits 0 when the filter
+matches nothing; it then prints `No matching test cases were run` and no run
+summary. A loop that branches on the exit status then reports a clean 25/25
+having run nothing. Anchor the check on Swift Testing's run summary,
+`Test run with N tests in M suites passed`.
 
-A run must also report how many tests executed, not only that nothing failed.
-XCTest counts **skipped tests inside** `Executed N tests`. Five test methods
-with three skipped report `Executed 5 tests, with 3 tests skipped`, so
-`N - S` is the number that ran. `0 failures` alone cannot distinguish a full
-suite from a suite where nearly every test took an `XCTSkip` path.
-Report `Executed N, skipped S, ran N-S` when you cite a result in a PR: a bare
-test count is not evidence that those tests ran.
+A run must also report how many tests ran, not only that nothing failed. The
+`N` in `Test run with N tests` includes tests that did not run. A test whose
+`.enabled(if:)` trait is false (the `RUNPLAY_*=1` benchmark and profile
+switches) prints `➜ Test … skipped: "<reason>"`. A test that calls
+`Test.cancel` when a runtime condition rules it out (running as root, a disk
+image that would not mount) prints `➜ Test … was cancelled after …:
+"<reason>"`. `N - S - C`, with `S` skipped and `C` cancelled lines, is the
+number that ran. `passed` alone cannot distinguish a full suite from a suite
+where nearly every test was skipped. Report `N tests, skipped S, cancelled C,
+ran N-S-C` when you cite a result in a PR: a bare test count is not evidence
+that those tests ran.
 
 One warning is expected and accepted. While SwiftPM compiles ZIPFoundation's
 own `Package@swift-5.9.swift` manifest, it emits a watchOS `.v4` deprecation

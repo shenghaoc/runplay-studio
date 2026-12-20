@@ -49,7 +49,7 @@ sed -n \
 if [[ $status -ne 0 ]]; then
   echo "" >&2
   echo "run-personal-heatmap-benchmark: benchmark FAILED." >&2
-  grep -E 'error:|XCTAssert|failed|diverged' "$log" | head -40 >&2
+  grep -E 'error:|recorded an issue|failed|diverged' "$log" | head -40 >&2
   exit "$status"
 fi
 

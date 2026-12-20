@@ -64,7 +64,7 @@ fi
 if [[ $status -ne 0 ]]; then
   echo "" >&2
   echo "run-remaining-core-hotspot-profile: Core profile FAILED." >&2
-  grep -E 'error:|XCTAssert|failed|diverged|accounting residue|mismatch' "$log" | head -60 >&2
+  grep -E 'error:|recorded an issue|failed|diverged|accounting residue|mismatch' "$log" | head -60 >&2
   exit "$status"
 fi
 
@@ -87,7 +87,7 @@ if [[ "$(uname -s)" == "Darwin" ]]; then
     echo "" >&2
     echo "run-remaining-core-hotspot-profile: Platform profile FAILED." >&2
     tail -120 "$plat_log" >&2
-    grep -E 'error:|XCTAssert|failed' "$plat_log" | head -40 >&2
+    grep -E 'error:|recorded an issue|failed' "$plat_log" | head -40 >&2
     rm -f "$plat_log"
     exit "$plat_status"
   fi
