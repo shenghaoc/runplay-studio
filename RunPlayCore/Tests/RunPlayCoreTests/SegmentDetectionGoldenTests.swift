@@ -1,8 +1,7 @@
 import Foundation
-import RunPlayEngine
+@testable import RunPlayCore
 import RunPlayEngineTestSupport
 import Testing
-@testable import RunPlayCore
 
 /// Raw-corpus fixture. RoutePoint/WorkoutTimeline normalize some
 /// non-finite values before the engine, so those contracts are observed below Core.

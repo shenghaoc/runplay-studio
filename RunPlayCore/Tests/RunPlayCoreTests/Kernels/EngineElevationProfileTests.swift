@@ -1,8 +1,8 @@
 import Testing
-@testable import RunPlayEngine
+@testable import RunPlayCore
 
 /// Fixtures ported from the former C++ `ElevationProfileTests.cpp`.
-struct ElevationProfileTests {
+struct EngineElevationProfileTests {
     private func defaultPolicy(
         low: Double = -500, high: Double = 9_000, spike: Double = 35, excursion: Double = 100,
         excursionCount: UInt64 = 2, neighbor: Double = 12, span: Double = 150,

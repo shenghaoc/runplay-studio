@@ -1,5 +1,5 @@
 import Testing
-@testable import RunPlayEngine
+@testable import RunPlayCore
 
 struct RouteInputSampleTests {
     // A fixture-only observation of the value. The Swift engine exposes no

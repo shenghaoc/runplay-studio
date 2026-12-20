@@ -12,7 +12,7 @@ package struct TrainingLoadSample {
     }
 }
 
-package struct TrainingLoadPolicy {
+package struct EngineTrainingLoadPolicy {
     package var restingHeartRateBPM: Double
     package var maximumHeartRateBPM: Double
     package var coefficientMultiplier: Double
@@ -94,7 +94,7 @@ package enum TrainingLoadKernel {
     /// Translate the C++ accumulation in order. A thrown result carries no partial summary.
     package static func compute(
         _ samples: borrowing Span<TrainingLoadSample>,
-        policy: TrainingLoadPolicy
+        policy: EngineTrainingLoadPolicy
     ) throws(TrainingLoadError) -> TrainingLoadSummary {
         var summary = TrainingLoadSummary()
         guard policy.isValid else { throw .invalidPolicy }

@@ -1,4 +1,3 @@
-internal import RunPlayEngine
 
 /// Pure-Swift projection of the engine's internal batch ceiling.
 ///

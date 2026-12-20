@@ -5,7 +5,7 @@ import XCTest
 /// The Swift adapter over the two DEM engine calls: a synthetic 2×2 tile set
 /// crossed by a route, the loader contract, the tile budget, grid validation,
 /// and cancellation. The kernel rules, the planner/sampler property included,
-/// are tested in `RunPlayEngine/Tests/DemElevationSamplingTests.swift`.
+/// are tested in `Kernels/DemElevationSamplingTests.swift`.
 final class RunPlayDemElevationBridgeTests: XCTestCase {
     // MARK: - A synthetic 2×2 tile set crossed by a route
 
