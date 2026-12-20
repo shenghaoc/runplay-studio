@@ -1,5 +1,5 @@
 import Testing
-import RunPlayEngine
+import RunPlayCore
 import RunPlayEngineTestSupport
 
 /// Ported case for case from the former C++ `PersonalHeatmapCoverageTests.cpp`,

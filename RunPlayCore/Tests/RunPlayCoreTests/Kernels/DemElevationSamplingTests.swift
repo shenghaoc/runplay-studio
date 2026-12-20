@@ -1,5 +1,5 @@
 import Testing
-import RunPlayEngine
+import RunPlayCore
 import RunPlayEngineTestSupport
 import Darwin
 

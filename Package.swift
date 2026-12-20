@@ -31,38 +31,21 @@ let strictWarnings: [SwiftSetting] = [
 ]
 
 let targets: [Target] = [
-    // Pure Swift computational engine. Core calls each kernel through its
-    // adapter in RunPlayCore/Sources/Engine, one engine call per production
-    // operation. Swift standard library and Apple system frameworks only: no
-    // I/O or third-party dependencies.
-    .target(
-        name: "RunPlayEngine",
-        path: "RunPlayEngine/Sources",
-        swiftSettings: [.strictMemorySafety()] + strictWarnings
-    ),
-    // Test-only parity primitives shared by the engine and Core suites.
+    // Test-only parity primitives shared by the kernel and Core suites.
     .target(
         name: "RunPlayEngineTestSupport",
-        path: "RunPlayEngine/TestSupport",
+        path: "RunPlayCore/TestSupport/Engine",
         swiftSettings: strictWarnings
     ),
-    .testTarget(
-        name: "RunPlayEngineTests",
-        dependencies: ["RunPlayEngine", "RunPlayEngineTestSupport"],
-        path: "RunPlayEngine/Tests",
-        swiftSettings: strictWarnings
-    ),
-    // Core: Foundation and the Apple frameworks that need no UI.
-    // RunPlayEngine is imported with `internal import`; engine types never
-    // appear in public RunPlayCore APIs.
+    // Core: domain logic, persistence and the computational kernels
+    // (RunPlayCore/Sources/Kernels), on Foundation and the Apple frameworks
+    // that need no UI.
     .target(
         name: "RunPlayCore",
-        dependencies: ["RunPlayEngine"],
         path: "RunPlayCore/Sources",
         resources: [.process("../Localization/Localizable.xcstrings")],
         swiftSettings: [.strictMemorySafety()] + strictWarnings
     ),
-    // Core-only tests.
     .testTarget(
         name: "RunPlayCoreTests",
         dependencies: ["RunPlayCore", "RunPlayEngineTestSupport"],
@@ -72,7 +55,6 @@ let targets: [Target] = [
     // macOS non-UI platform layer: AppKit value types, MapKit, ImageIO,
     // and Combine are allowed; SwiftUI, Charts, and presentation code are not.
     // ZIP access is confined here — never imported by RunPlayCore.
-    // This target must not import RunPlayEngine.
     .target(
         name: "RunPlayPlatform",
         dependencies: [

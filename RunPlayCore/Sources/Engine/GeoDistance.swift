@@ -1,5 +1,4 @@
 import CoreLocation
-internal import RunPlayEngine
 
 /// Geographic distance and local projection for RunPlayCore.
 ///

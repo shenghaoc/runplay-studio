@@ -1,6 +1,5 @@
 import Foundation
 
-internal import RunPlayEngine
 
 // MARK: - Pure-Swift values
 

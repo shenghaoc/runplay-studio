@@ -1,8 +1,7 @@
 import Foundation
-import RunPlayEngine
+@testable import RunPlayCore
 import RunPlayEngineTestSupport
 import Testing
-@testable import RunPlayCore
 
 /// Pins the Swift route-metric scale/bucket kernel to a golden digest.
 ///
