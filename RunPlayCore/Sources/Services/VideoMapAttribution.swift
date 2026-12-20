@@ -2,10 +2,9 @@ import CoreGraphics
 import CoreText
 import Foundation
 
-/// The Apple Maps credit on every Route Replay and Comparison Replay frame and
-/// poster.
+/// The Apple Maps credit on every Route Replay frame and poster.
 ///
-/// Both videos composite an `MKMapSnapshotter` basemap, and on macOS the
+/// The video composites an `MKMapSnapshotter` basemap, and on macOS the
 /// snapshot image carries no Apple Maps logo or legal text, so the renderers
 /// draw the credit themselves. The wording matches the map-inclusive PNG
 /// card's footer (`ExportSummaryCardModel.mapInclusivePrivacyNote`).

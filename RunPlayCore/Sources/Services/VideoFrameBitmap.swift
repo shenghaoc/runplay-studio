@@ -2,11 +2,11 @@ import CoreGraphics
 import CoreVideo
 import Foundation
 
-/// The bitmap that both offline video renderers draw into.
+/// The bitmap that the offline video renderer draws into.
 ///
 /// The format is the H.264 writer's input: 32-bit BGRA, premultiplied alpha
-/// first, sRGB. The workout and comparison renderers, the encoder and the
-/// poster image must all agree on it, so it is written once here.
+/// first, sRGB. The renderer, the encoder and the poster image must all agree
+/// on it, so it is written once here.
 enum VideoFrameBitmap {
     /// Allocates a BGRA pixel buffer for a poster or test image.
     static func makePixelBuffer(width: Int, height: Int) throws -> CVPixelBuffer {
@@ -119,8 +119,7 @@ enum VideoFrameBitmap {
     }
 }
 
-/// The HUD colours that the workout and comparison videos share. Each
-/// renderer adds only its marker colours.
+/// The HUD colours used by the offline video renderer.
 struct VideoHUDPalette {
     let background: CGColor
     let panelBackground: CGColor
@@ -149,7 +148,7 @@ struct VideoHUDPalette {
     }
 }
 
-/// HUD drawing that the workout and comparison videos share.
+/// HUD drawing shared by the video export and its poster.
 enum VideoHUDDrawing {
     static func drawMap(_ map: CGImage, in context: CGContext, bounds: CGRect) {
         context.saveGState()

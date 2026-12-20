@@ -44,7 +44,7 @@ include no workout file data, metrics, heart rate, or account information.
 
 ## Video export (MP4)
 
-Route-replay and comparison-replay video export is offline and local-only. The
+Route-replay video export is offline and local-only. The
 exporter renders frames with Core Graphics into an AVFoundation H.264 MP4. It
 writes the file only to the destination you choose. The exporter does not upload workouts, attach GPS
 coordinates as hidden MP4 metadata, or include library UUIDs, device serials, or
@@ -52,8 +52,6 @@ absolute paths. One MapKit snapshot may load basemap tiles under the MapKit
 policy above. The finished video shows the route region, as map-inclusive PNG
 export does, and should be shared deliberately. Every frame and the poster
 credit the map imagery to Apple Maps, as the map-inclusive card's footer does.
-Comparison videos show two route regions and may reveal more
-location history than a single-run export.
 
 ## Tags and smart collections
 

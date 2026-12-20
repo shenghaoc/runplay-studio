@@ -46,7 +46,6 @@ effect. The names are literals at the call sites.
 | Archive import | `scanArchive`, `importArchive`, `parseArchiveActivity` | `WorkoutImportModel`; one `parseArchiveActivity` per activity in the parse window of `WorkoutArchiveService` |
 | Other batch imports | `importFITSessions`, `scanAppleHealthExport`, `importAppleHealthRuns` | `WorkoutImportModel` |
 | Video export | `exportVideo`, `previewVideo`, `prepareVideoMap`, `prepareVideoRoute`, `renderVideoPoster`, `buildVideoAnalysisContext`, `probeVideoRouteProfile` | `WorkoutVideoExportViewModel`, `WorkoutVideoExporter` |
-| Comparison video export | `exportComparisonVideo`, `previewComparisonVideo`, `alignComparisonVideo`, `resolveComparisonAlignment` | `ComparisonVideoExportViewModel` |
 | Heatmap | `computeHeatmap`, `readHeatmapRoutes`, `buildHeatmapSnapshot` | `PersonalHeatmapViewModel` |
 | Route grouping | `assignRouteGroups`, `backfillRouteGroups`, `reclusterRouteGroups`, `loadRepresentativeRoute`, `detectRouteReversals` | `RouteGroupsViewModel` |
 
@@ -347,5 +346,5 @@ are in seconds:
 ### Not measured
 
 SwiftUI data for the Overview replay, a cold page cache, batch import from Apple
-Health or multi-session FIT, export presets other than 30 s, comparison video,
-hitches during an export, dark appearance, and other hardware.
+Health or multi-session FIT, export presets other than 30 s, hitches during an
+export, dark appearance, and other hardware.

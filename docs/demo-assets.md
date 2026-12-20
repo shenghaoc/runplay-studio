@@ -25,7 +25,6 @@ fails when they do not agree.
 |------|--------|----------------|
 | `demo-summary-{light,dark}.png` | PNG summary card | Metrics-only layout, exactly 1200×1600 at scale 1 |
 | `demo-route-replay-{light,dark}.mp4` | Route Replay | 1920×1080, 30 fps, 15 s preset (450 frames), heart-rate route colouring |
-| `demo-comparison-replay-{light,dark}.mp4` | Comparison Replay | Same media contract, Route-Aware alignment |
 | `demo-route-replay-{light,dark}.gif` | Derived from the Route Replay MP4 | 720×405, 10 fps, 7.5 s loop at 2× playback |
 | `demo-route-replay-{light,dark}-poster.png` | First frame of each Route Replay | Still for reduced motion |
 | `demo-assets-provenance.txt` | — | The macOS and Xcode versions that made the files |
@@ -35,10 +34,10 @@ The summary card uses the metrics-only layout. The map-inclusive layout embeds
 live Apple Maps imagery, which cannot be rendered the same twice. The
 replays need a basemap and always fetch one. That basemap is Apple Maps
 imagery, so the README credits Apple Maps next to the GIF. The generator does
-not fall back silently. It fails when heart-rate colouring or Route-Aware
-alignment is unavailable, when a summary card is not 1200×1600, when the light
-and dark cards are byte-identical, or when the bundled runs are not the two
-documented workouts with routes.
+not fall back silently. It fails when heart-rate colouring is unavailable, when
+a summary card is not 1200×1600, when the light and dark cards are
+byte-identical, or when the bundled runs are not the two documented workouts
+with routes.
 
 The settings live in `DemoAssetCatalog`
 (`RunPlayStudio/Sources/DemoAssets/DemoAssetGenerator.swift`).
@@ -153,9 +152,7 @@ caused it:
    provenance file's `macos:` line in step with them.
 3. Open each file and look at it. The GIF marker travels the
    heart-rate-coloured route and the progress bar fills. The mid frames of
-   each MP4 show a real basemap and the HUD. The Route Replay MP4 shows one
-   marker. The Comparison Replay MP4 shows the `P`/`C` markers and the
-   Route-Aware deltas.
+   each MP4 show a real basemap, the HUD and one marker.
    After step 4, check that the README on GitHub shows each `<picture>`
    variant in Light and Dark.
 4. Stage the files by name (`git add docs/assets/<file>`), commit, and push.

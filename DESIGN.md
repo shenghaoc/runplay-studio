@@ -214,18 +214,6 @@ or failed export leaves no partial destination file. The app also deletes its
 `runplay-video-*` temporary file, but it ignores an error from that deletion.
 The temporary file can thus remain when the deletion fails.
 
-### Comparison Replay Video Export
-Same media contract as single-workout video. Dual-route static basemap with
-primary blue `P` and comparison orange `C` markers (identity is not colour-only).
-Distance mode samples equal common cumulative distance. Route-Aware mode samples
-aligned progress from a reused or one-shot DTW snapshot with matched clocks and
-spatial separation. Entry is from Compare only. The app does not persist the
-sheet configuration.
-If Route-Aware alignment is unavailable, a Route-Aware export fails and writes
-no file. It never falls back to Distance under a Route-Aware label. During
-encoding, the configuration controls are disabled and the footer button becomes
-**Cancel Export**. An encode or save failure offers **Try Again…**.
-
 ### PNG Summary Export Card
 Fixed **1200×1600** canvas for offline sharing. The card uses **explicit Light and Dark export
 palettes** (never ambient `windowBackgroundColor`). Map-inclusive hierarchy:

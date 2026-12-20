@@ -154,58 +154,6 @@ import Testing
         #expect(!caption.contains("Progress"), Comment(rawValue: caption))
     }
 
-    /// Every delta the comparison HUD can show, in each language it ships in.
-    /// The C and P markers are literal letters in all three; the phrase around
-    /// them, the per-kilometre suffix, and the script of the Han characters
-    /// change with the language.
-    @Test func testComparisonDeltaPhrasesTranslate() {
-        struct Expected {
-            let value: Double?
-            let kind: ComparisonVideoFrameRenderer.DeltaKind
-            let english: String
-            let simplified: String
-            let traditional: String
-        }
-        // Each phrase is compared whole, so it states one identity only: a
-        // formatter label leaking in ("C faster by 0:19 /km slower") fails here.
-        let cases = [
-            // Positive time delta: the primary took longer, so C is ahead.
-            Expected(value: 42, kind: .time,
-                     english: "C ahead by 0:42", simplified: "C 领先 0:42", traditional: "C 領先 0:42"),
-            Expected(value: -42, kind: .time,
-                     english: "P ahead by 0:42", simplified: "P 领先 0:42", traditional: "P 領先 0:42"),
-            // Positive pace delta: the primary was slower, so C is faster.
-            Expected(value: 19, kind: .pace,
-                     english: "C faster by 0:19 /km", simplified: "C 快 0:19 /公里", traditional: "C 快 0:19 /公里"),
-            Expected(value: -19, kind: .pace,
-                     english: "P faster by 0:19 /km", simplified: "P 快 0:19 /公里", traditional: "P 快 0:19 /公里"),
-            Expected(value: 0, kind: .time,
-                     english: "Tie", simplified: "持平", traditional: "持平"),
-            Expected(value: 0.2, kind: .pace,
-                     english: "Tie", simplified: "持平", traditional: "持平"),
-            Expected(value: nil, kind: .time,
-                     english: "Unavailable", simplified: "不可用", traditional: "不可用"),
-            Expected(value: .nan, kind: .pace,
-                     english: "Unavailable", simplified: "不可用", traditional: "不可用"),
-        ]
-        let renderer = ComparisonVideoFrameRenderer()
-        for expected in cases {
-            let label = "\(String(describing: expected.value)) \(expected.kind)"
-            #expect(
-                renderer.formatDelta(expected.value, kind: expected.kind, locale: english) == expected.english,
-                "en: \(label)"
-            )
-            #expect(
-                renderer.formatDelta(expected.value, kind: expected.kind, locale: simplified) == expected.simplified,
-                "zh-Hans: \(label)"
-            )
-            #expect(
-                renderer.formatDelta(expected.value, kind: expected.kind, locale: traditional) == expected.traditional,
-                "zh-Hant: \(label)"
-            )
-        }
-    }
-
     @Test func testSimplifiedAndTraditionalFramesRenderDifferently() throws {
         let map = try blankMap(width: 640, height: 360)
         let renderer = WorkoutVideoFrameRenderer()

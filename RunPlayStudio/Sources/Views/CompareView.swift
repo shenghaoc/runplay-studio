@@ -9,11 +9,6 @@ import AppKit
 struct CompareView: View {
     @ObservedObject var appState: AppState
     @ObservedObject var comparison: ComparisonViewModel
-    @Environment(\.colorScheme) private var colorScheme
-
-    @State private var comparisonVideoViewModel: ComparisonVideoExportViewModel?
-    @State private var exportSuccessMessage: String?
-    @State private var showingExportSuccess = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -87,24 +82,6 @@ struct CompareView: View {
         .onChange(of: comparison.alignmentMode) { _, _ in
             appState.requestSessionSave()
         }
-        .sheet(item: $comparisonVideoViewModel) { viewModel in
-            ComparisonVideoExportSheet(
-                viewModel: viewModel,
-                onDismiss: {
-                    comparisonVideoViewModel = nil
-                },
-                onExported: { filename in
-                    exportSuccessMessage = studioLocalized("Saved to \(filename)")
-                    showingExportSuccess = true
-                }
-            )
-        }
-        .alert("Export Complete", isPresented: $showingExportSuccess) {
-            Button("OK") { exportSuccessMessage = nil }
-        } message: {
-            Text(exportSuccessMessage ?? "")
-        }
-        .blocksBackgroundCommands(comparisonVideoViewModel != nil || showingExportSuccess)
     }
 
     // MARK: - Alignment controls
@@ -292,10 +269,7 @@ struct CompareView: View {
 
     /// Shared actions for wide and compact comparison selectors.
     private var comparisonActions: some View {
-        HStack(spacing: AppDesign.Spacing.medium) {
-            comparisonVideoExportButton
-            clearButton
-        }
+        clearButton
     }
 
     /// The column beside the map is 380...480 pt, widened to the split tables'
@@ -310,109 +284,6 @@ struct CompareView: View {
         )
         let minimum = max(380, tables + 2 * AppDesign.Spacing.large)
         return (minimum, max(480, minimum))
-    }
-
-    private var canExportComparisonVideo: Bool {
-        guard let pair = comparison.comparisonPair else { return false }
-        let assessment = ComparisonVideoExportEligibility.distanceAssessment(
-            pair: pair,
-            primaryContext: appState.analysisContext(for: pair.primary),
-            comparisonContext: appState.analysisContext(for: pair.comparison)
-        )
-        return assessment.canExportDistance
-    }
-
-    private var comparisonVideoExportHelp: String {
-        guard let pair = comparison.comparisonPair else {
-            return studioLocalized("Select two workouts to export a comparison video.")
-        }
-        let assessment = ComparisonVideoExportEligibility.distanceAssessment(
-            pair: pair,
-            primaryContext: appState.analysisContext(for: pair.primary),
-            comparisonContext: appState.analysisContext(for: pair.comparison)
-        )
-        if let help = assessment.distanceUnavailableHelp {
-            return help
-        }
-        return studioLocalized("Export a deterministic offline H.264 MP4 of this comparison.")
-    }
-
-    private var comparisonVideoExportButton: some View {
-        Button {
-            openComparisonVideoSheet()
-        } label: {
-            Label("Export Comparison Replay (MP4)…", systemImage: "square.stack.3d.down.right")
-                .font(AppDesign.Typography.compactMetric)
-        }
-        .controlSize(.regular)
-        .disabled(!canExportComparisonVideo)
-        .help(comparisonVideoExportHelp)
-        .accessibilityLabel("Export comparison replay as MP4 video")
-        .accessibilityHint(
-            canExportComparisonVideo
-                ? studioLocalized("Opens options for offline H.264 comparison replay export")
-                : comparisonVideoExportHelp
-        )
-    }
-
-    private func openComparisonVideoSheet() {
-        guard let pair = comparison.comparisonPair else { return }
-        let primaryContext = appState.analysisContext(for: pair.primary)
-        let comparisonContext = appState.analysisContext(for: pair.comparison)
-        let assessment = ComparisonVideoExportEligibility.distanceAssessment(
-            pair: pair,
-            primaryContext: primaryContext,
-            comparisonContext: comparisonContext
-        )
-        guard assessment.canExportDistance else { return }
-
-        let appearance: PNGSummaryExportAppearance = colorScheme == .dark ? .dark : .light
-        let liveMode = comparison.alignmentMode
-        let preferredMode: ComparisonAlignmentMode
-        if liveMode == .routeAware,
-           comparison.isRouteAwareReady,
-           let snapshot = comparison.routeAlignmentSnapshot,
-           ComparisonVideoExportEligibility.assessment(
-               pair: pair,
-               primaryContext: primaryContext,
-               comparisonContext: comparisonContext,
-               snapshot: snapshot
-           ).canExportRouteAware {
-            preferredMode = .routeAware
-        } else {
-            preferredMode = .distance
-        }
-
-        let seed: ComparisonVideoAlignmentSeed?
-        if let snapshot = comparison.routeAlignmentSnapshot {
-            let candidate = ComparisonVideoAlignmentSeed(
-                pair: pair,
-                primaryContext: primaryContext,
-                comparisonContext: comparisonContext,
-                snapshot: snapshot
-            )
-            seed = candidate.matches(
-                pair: pair,
-                primaryContext: primaryContext,
-                comparisonContext: comparisonContext
-            ) ? candidate : nil
-        } else {
-            seed = nil
-        }
-
-        let configuration = ComparisonVideoExportConfiguration(
-            duration: .thirtySeconds,
-            appearance: appearance,
-            alignmentMode: preferredMode
-        )
-        comparisonVideoViewModel = ComparisonVideoExportViewModel(
-            pair: pair,
-            primaryContext: primaryContext,
-            comparisonContext: comparisonContext,
-            initialConfiguration: configuration,
-            alignmentSeed: seed,
-            announcementPolicy: appState.announcementPolicy
-        )
     }
 
     private func workoutLabel(_ role: String, name: String) -> some View {
