@@ -138,7 +138,7 @@ jobs:
       - name: Run Studio tests (xcodebuild)
         if: inputs.studio-tests
         env:
-          TEST_RUNNER_RUNPLAY_SNAPSHOT_FAILURES_DIR: ${{ runner.temp }}/snapshot-failures
+          TEST_RUNNER_SNAPSHOT_ARTIFACTS: ${{ runner.temp }}/snapshot-failures
         run: |
           set -euo pipefail
           log="${RUNNER_TEMP}/studio-tests.log"
@@ -151,9 +151,9 @@ jobs:
           grep -E '✔ Test .* passed' "${log}" | grep -v '✔ Test run with' >/dev/null \
             || { echo "::error::xcodebuild ran no test"; exit 1; }
 
-      # A failing image snapshot (SnapshotAssertion) writes its actual render
-      # and a diff image there; without them a difference that appears only
-      # on the runner could not be inspected. One call per workflow run runs
+      # A failing image snapshot (SnapshotTesting) writes its actual render
+      # there; without it a difference that appears only on the runner could
+      # not be inspected. One call per workflow run runs
       # the Studio tests, so the name only needs the attempt.
       - name: Upload snapshot failures
         if: failure() && inputs.studio-tests

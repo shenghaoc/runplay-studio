@@ -1,6 +1,7 @@
 import CoreGraphics
 import ImageIO
 import RunPlayCore
+import RunPlayTestSupport
 import SwiftUI
 import Testing
 @testable import RunPlayStudio
@@ -28,7 +29,11 @@ import Testing
         let workout = Self.syntheticRun()
         for (name, locale) in Self.locales {
             let image = try render(workout: workout, locale: locale, includeMap: false)
-            try SnapshotAssertion.assertMatches(image, group: "ExportSummaryCard", named: "metrics-\(name)")
+            assertSnapshot(
+                of: image.snapshotImage,
+                as: ImageSnapshotStrategy.summaryCard,
+                named: "metrics-\(name)"
+            )
         }
     }
 
@@ -36,7 +41,11 @@ import Testing
         let workout = Self.syntheticRun()
         for (name, locale) in Self.locales {
             let image = try render(workout: workout, locale: locale, includeMap: true)
-            try SnapshotAssertion.assertMatches(image, group: "ExportSummaryCard", named: "map-\(name)")
+            assertSnapshot(
+                of: image.snapshotImage,
+                as: ImageSnapshotStrategy.summaryCard,
+                named: "map-\(name)"
+            )
         }
     }
 

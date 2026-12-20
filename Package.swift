@@ -53,8 +53,8 @@ let targets: [Target] = [
         dependencies: [
             "RunPlayCore",
             "RunPlayFITTestSupport",
+            "RunPlayTestSupport",
             .product(name: "FITSwiftSDK", package: "fit-swift-sdk"),
-            .product(name: "SnapshotTesting", package: "swift-snapshot-testing"),
             .product(name: "RealModule", package: "swift-numerics"),
         ],
         path: "RunPlayCore/Tests/RunPlayCoreTests",

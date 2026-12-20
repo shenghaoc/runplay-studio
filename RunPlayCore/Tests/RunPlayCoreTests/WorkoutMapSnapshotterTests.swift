@@ -1,3 +1,4 @@
+import RunPlayTestSupport
 import CoreGraphics
 import Foundation
 import MapKit
@@ -67,8 +68,8 @@ import Testing
     /// MapKit's label anti-aliasing varies by one shade between renders, so
     /// two snapshots of one request are close but not byte-identical. Accept
     /// at most 2 levels per channel and 5% of differing pixels; a larger
-    /// difference is a compositing regression. RenderComparison states the
-    /// same thresholds for the video-frame comparison.
+    /// difference is a compositing regression. `ImageSnapshotStrategy.mapSnapshot`
+    /// states the shared tolerance for map snapshots and video frames.
     @Test func testSnapshotRenderingRepeatsWithinLabelAntiAliasingTolerance() async throws {
         let coordinates: [RouteMapCoordinate] = stride(from: 0, through: 60, by: 3).compactMap { offset in
             RouteMapCoordinate(
@@ -86,7 +87,12 @@ import Testing
         let first = try await snapshotter.makeSnapshot(request: request)
         let second = try await snapshotter.makeSnapshot(request: request)
 
-        RenderComparison.assertMatches(first.cgImage, second.cgImage, "MapKit snapshot")
+        if let (message, _) = ImageSnapshotStrategy.mapSnapshot.diffing.diffV2(
+            first.cgImage.snapshotImage,
+            second.cgImage.snapshotImage
+        ) {
+            Issue.record("MapKit snapshot: \(message)")
+        }
     }
 
     @Test func testSessionCancelledBeforeStartThrowsCancellation() async {
