@@ -21,8 +21,7 @@ on:
     inputs:
       full-tests:
         description: >-
-          Run the package test suite (swift test): the Core and Platform
-          tests. RunPlayStudio's tests are not package tests; see
+          Run the package test suite (swift test): RunPlayCoreTests. RunPlayStudio's tests are not package tests; see
           `studio-tests`.
         type: boolean
         default: true
@@ -78,11 +77,11 @@ jobs:
       # build system that built.
       #
       # Build and test are separate steps so the logs show where the time
-      # goes. This is the SwiftPM package: RunPlayCore and RunPlayPlatform. RunPlayStudio is not in it; the xcodebuild steps
+      # goes. This is the SwiftPM package: the RunPlayCore library and its tests. RunPlayStudio is not in it; the xcodebuild steps
       # below build and test the app.
       #
       # With `localization` on, this same build also extracts the localizable
-      # strings of Core and Platform (-emit-localized-strings into
+      # strings of RunPlayCore (-emit-localized-strings into
       # ${RUNNER_TEMP}/stringsdata), so the String Catalogs check below reads
       # this build's extraction instead of compiling the package a second
       # time. The flag only adds .stringsdata outputs. A Studio-only change
@@ -219,7 +218,7 @@ jobs:
       # Every String Catalog must list exactly the strings its module's
       # source uses (no missing, no stale keys), each translated into zh-Hans
       # and zh-Hant with matching placeholders. The check reads the
-      # extraction of the package build (Core, Platform) and of the
+      # extraction of the package build (RunPlayCore) and of the
       # xcodebuild build (Studio) above, so there is no second build.
       - name: Check String Catalogs
         if: inputs.localization

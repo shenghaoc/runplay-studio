@@ -14,7 +14,7 @@
 # under .build/: the library is large (several hundred MB).
 #
 # The generator is the env-gated PerformanceFixtureGenerator test in
-# RunPlayPlatformTests. It imports each GPX file through RunPlayCore's own
+# RunPlayCoreTests. It imports each GPX file through RunPlayCore's own
 # importer and library store, so the library has the current on-disk format.
 # GPX values come from a fixed seed; no real workout data is read or written.
 # A local tool, never run in CI.
