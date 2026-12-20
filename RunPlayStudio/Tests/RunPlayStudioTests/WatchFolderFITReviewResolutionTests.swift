@@ -46,6 +46,103 @@ final class WatchFolderFITReviewResolutionTests: XCTestCase {
         relaunched.shutdown()
     }
 
+    func testAQueuedFileThatNoLongerReadsLeavesTheQueueAsAFailure() async throws {
+        let appState = makeAppState()
+        let coordinator = try await queueTwoSessionFIT(in: appState)
+        // A newer decoder that refuses the queued file looks the same to the
+        // banner as a file that no longer reads: the review scan throws.
+        let file = watchedDir.appendingPathComponent("multi.fit")
+        let queued = try Data(contentsOf: file)
+        try queued.prefix(20).write(to: file, options: .atomic)
+
+        coordinator.presentPendingReview()
+        await waitFor("the failed review to resolve") { coordinator.pendingReviewBanner == nil }
+
+        XCTAssertNil(appState.imports.fitSessionImportSession, "no review sheet opens")
+        XCTAssertNotNil(appState.errorMessage, "the failure is shown")
+        XCTAssertEqual(coordinator.recentImports.first?.status, .failed)
+        XCTAssertEqual(persistedPendingReviewCount(), 0)
+        let ledger = FileWatchFolderStore(rootURL: watchStoreRoot).loadOrEmpty().states.flatMap(\.ledger)
+        XCTAssertEqual(ledger.map(\.outcome), [.failed])
+        XCTAssertEqual(ledger.first?.decoderVersion, WorkoutImporterFactory.decoderVersion,
+                       "the failure is retried only under another decoder")
+        XCTAssertTrue(appState.workouts.isEmpty)
+        coordinator.shutdown()
+
+        let relaunched = makeCoordinator()
+        relaunched.start()
+        XCTAssertNil(relaunched.pendingReviewBanner, "the failed file is not offered again")
+        relaunched.shutdown()
+    }
+
+    /// A queued file can drop to one session before its review. Review then
+    /// imports it directly, once even if the action is repeated while the
+    /// import runs, announces it, and ledgers the content it reviewed.
+    func testAQueuedFileThatNowHasOneSessionImportsOnceAndIsAnnounced() async throws {
+        let appState = makeAppState()
+        let coordinator = try await queueTwoSessionFIT(in: appState)
+        let single = FITFixtureBuilder.buildSampleRunWithSession(elapsedSeconds: 290, timerSeconds: 290)
+        try single.write(to: watchedDir.appendingPathComponent("multi.fit"), options: .atomic)
+
+        coordinator.presentPendingReview()
+        coordinator.presentPendingReview()
+        await waitFor("the direct import to resolve") { coordinator.pendingReviewBanner == nil }
+        coordinator.presentPendingReview()
+
+        XCTAssertNil(appState.imports.fitSessionImportSession, "no review sheet opens")
+        XCTAssertEqual(appState.workouts.count, 1, "the file imports once")
+        XCTAssertEqual(coordinator.recentImports.first?.status, .imported)
+        XCTAssertEqual(persistedPendingReviewCount(), 0)
+        XCTAssertTrue(announcer.messages.contains(studioLocalized("Watch folder imported \(1) runs.")))
+        let ledger = FileWatchFolderStore(rootURL: watchStoreRoot).loadOrEmpty().states.flatMap(\.ledger)
+        XCTAssertEqual(ledger.map(\.contentSHA256), [CryptoKitContentDigest().sha256Hex(of: single)])
+        XCTAssertEqual(ledger.map(\.outcome), [.imported])
+        coordinator.shutdown()
+    }
+
+    /// Pausing the folder withdraws its review: the file stays queued, the
+    /// Review… action does nothing, and unpausing offers the file again.
+    func testAPausedFolderOffersNoReviewAndKeepsItsFileQueued() async throws {
+        let appState = makeAppState()
+        let coordinator = try await queueTwoSessionFIT(in: appState)
+        let banner = try XCTUnwrap(coordinator.pendingReviewBanner)
+        try FITFixtureBuilder.buildSampleRunWithSession(elapsedSeconds: 290, timerSeconds: 290)
+            .write(to: watchedDir.appendingPathComponent("multi.fit"), options: .atomic)
+
+        coordinator.setPaused(true, folderID: banner.folderID)
+        XCTAssertNil(coordinator.pendingReviewBanner)
+        coordinator.presentPendingReview()
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertTrue(appState.workouts.isEmpty, "a paused folder imports nothing")
+        XCTAssertEqual(persistedPendingReviewCount(), 1)
+
+        coordinator.setPaused(false, folderID: banner.folderID)
+        XCTAssertEqual(coordinator.pendingReviewBanner?.fileName, "multi.fit")
+        coordinator.shutdown()
+    }
+
+    /// A queued file that still exists but cannot be opened is refused by
+    /// the review scan. It leaves the queue as a failure, like a file that no
+    /// longer parses, and its unread content is not ledgered.
+    func testAQueuedFileThatCannotBeOpenedLeavesTheQueueAsAFailure() async throws {
+        let appState = makeAppState()
+        let coordinator = try await queueTwoSessionFIT(in: appState)
+        let file = watchedDir.appendingPathComponent("multi.fit")
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: file.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file.path) }
+        try XCTSkipIf(FileManager.default.isReadableFile(atPath: file.path), "root reads any file")
+
+        coordinator.presentPendingReview()
+        await waitFor("the refused review to resolve") { coordinator.pendingReviewBanner == nil }
+
+        XCTAssertNil(appState.imports.fitSessionImportSession)
+        XCTAssertNotNil(appState.errorMessage, "the refusal is shown")
+        XCTAssertEqual(coordinator.recentImports.first?.status, .failed)
+        XCTAssertEqual(persistedPendingReviewCount(), 0)
+        XCTAssertTrue(FileWatchFolderStore(rootURL: watchStoreRoot).loadOrEmpty().states.flatMap(\.ledger).isEmpty)
+        coordinator.shutdown()
+    }
+
     func testCancellingTheReviewKeepsTheFileQueued() async throws {
         let appState = makeAppState()
         let coordinator = try await queueTwoSessionFIT(in: appState)
@@ -128,17 +225,20 @@ final class WatchFolderFITReviewResolutionTests: XCTestCase {
 
     private var watchStoreRoot: URL { tempDir.appendingPathComponent("watch") }
 
+    private var announcer: RecordingAccessibilityAnnouncer!
+
     private var policy: WatchFolderScanPolicy {
         WatchFolderScanPolicy(pollInterval: 3600, settleInterval: 0)
     }
 
     private func makeAppState() -> AppState {
+        announcer = RecordingAccessibilityAnnouncer()
         let store = FileWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("library"))
         let appState = AppState(
             storeActor: WorkoutLibraryStoreActor(store: store),
             importService: WorkoutImportService(),
             fitSessionService: FITSessionImportService(digest: CryptoKitContentDigest()),
-            accessibilityAnnouncer: RecordingAccessibilityAnnouncer()
+            accessibilityAnnouncer: announcer
         )
         appState.imports.attachWatchFolderCoordinator(
             store: FileWatchFolderStore(rootURL: watchStoreRoot),
