@@ -73,9 +73,6 @@
         {
           "product-name": "RunPlayCore",
           "build-phase": { "build-phase": "frameworks" },
-        }, {
-          "product-name": "RunPlayPlatform",
-          "build-phase": { "build-phase": "frameworks" },
         },
       ],
     }, {

@@ -6,7 +6,7 @@ import RunPlayFITTestSupport
 ///
 /// Creates valid FIT files with record messages containing
 /// GPS, altitude, heart rate, and cadence data. The fixtures of Core's
-/// `FITImporter` tests are in `RunPlayPlatformTests/FITImporterFixtureBuilder.swift`.
+/// `FITImporter` tests are in `RunPlayCoreTests/FITImporterFixtureBuilder.swift`.
 struct FITFixtureBuilder {
 
     /// Build a 30-record route with one selected running session whose
