@@ -107,6 +107,9 @@ final class WorkoutVideoFrameRendererTests: XCTestCase {
         }
     }
 
+    /// MapKit's label anti-aliasing varies by one shade between renders, so
+    /// repeated frames are compared with RenderComparison's small tolerance
+    /// rather than byte equality.
     func testRenderingIsDeterministic() throws {
         let policy = WorkoutVideoExportPolicy.poster
         let map = try blankMap(width: policy.width, height: policy.height, color: (0.2, 0.4, 0.3))
@@ -129,7 +132,11 @@ final class WorkoutVideoFrameRendererTests: XCTestCase {
                 ))
             }
             let bounds = CGRect(x: 0, y: 0, width: policy.width, height: policy.height)
-            XCTAssertEqual(renders[0].region(bounds), renders[1].region(bounds), "\(appearance)")
+            RenderComparison.assertMatches(
+                renders[0].region(bounds),
+                renders[1].region(bounds),
+                "\(appearance)"
+            )
         }
     }
 

@@ -521,9 +521,7 @@ live map → optional MapKit basemap snapshot → composite routes/markers → r
 card at **1200×1600** with scale **1.0** → atomic save. Appearance is resolved
 Light/Dark before rendering. Map failures preserve configuration and offer
 Retry / Export Without Map. Map imagery is cached only in memory for identical
-request keys and is never persisted. Snapshots use the flat imagery map
-configuration: the standard map's label glyphs rasterize a level apart between
-snapshots, which would make repeat exports differ.
+request keys and is never persisted.
 
 ## Personal Heatmap
 

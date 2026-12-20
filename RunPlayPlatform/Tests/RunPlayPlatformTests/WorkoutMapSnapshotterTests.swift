@@ -38,6 +38,58 @@ final class WorkoutMapSnapshotterTests: XCTestCase {
         XCTAssertEqual(options.camera.heading, 0, accuracy: 0.001)
     }
 
+    func testSnapshotOptionsUseFlatStandardConfiguration() throws {
+        let request = WorkoutMapSnapshotRequest(
+            size: CGSize(width: 1_120, height: 560),
+            appearance: .light,
+            routes: [],
+            markers: []
+        )
+        let center = MKMapPoint(
+            CLLocationCoordinate2D(latitude: 37.7749, longitude: -122.4194)
+        )
+        let mapRect = MKMapRect(
+            x: center.x - 1_000_000,
+            y: center.y - 500_000,
+            width: 2_000_000,
+            height: 1_000_000
+        )
+        let options = MapKitWorkoutMapSnapshotter.makeSnapshotOptions(
+            request: request,
+            mapRect: mapRect
+        )
+        let configuration = try XCTUnwrap(
+            options.preferredConfiguration as? MKStandardMapConfiguration
+        )
+        XCTAssertEqual(configuration.elevationStyle, .flat)
+        XCTAssertEqual(configuration.emphasisStyle, .default)
+    }
+
+    /// MapKit's label anti-aliasing varies by one shade between renders, so
+    /// two snapshots of one request are close but not byte-identical. Accept
+    /// at most 2 levels per channel and 5% of differing pixels; a larger
+    /// difference is a compositing regression. RenderComparison states the
+    /// same thresholds for the video-frame comparison.
+    func testSnapshotRenderingRepeatsWithinLabelAntiAliasingTolerance() async throws {
+        let coordinates: [RouteMapCoordinate] = stride(from: 0, through: 60, by: 3).compactMap { offset in
+            RouteMapCoordinate(
+                latitude: 37.76 + Double(offset) * 0.0004,
+                longitude: -122.45 + Double(offset) * 0.0005
+            )
+        }
+        let request = WorkoutMapSnapshotRequest(
+            size: CGSize(width: 600, height: 300),
+            appearance: .light,
+            routes: [RouteMapLine(id: "tolerance", coordinates: coordinates, style: .primary)],
+            markers: []
+        )
+        let snapshotter = MapKitWorkoutMapSnapshotter()
+        let first = try await snapshotter.makeSnapshot(request: request)
+        let second = try await snapshotter.makeSnapshot(request: request)
+
+        RenderComparison.assertMatches(first.cgImage, second.cgImage, "MapKit snapshot")
+    }
+
     func testRetinaBackedBasemapNormalizesToRequestedPixelSize() throws {
         let backingImage = try makeImage(width: 400, height: 200)
         let image = NSImage(
