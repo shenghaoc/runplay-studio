@@ -25,7 +25,6 @@ struct SidebarView: View {
     @Binding var selection: SidebarSelection?
     var onImport: () -> Void
     var onArchiveImport: (() -> Void)? = nil
-    var watchFolderCoordinator: WatchFolderCoordinator? = nil
     var onDelete: ((WorkoutSummary) -> Void)?
     var onShowAllFavorites: (() -> Void)? = nil
     var onManageSmartCollections: (() -> Void)? = nil
@@ -85,10 +84,8 @@ struct SidebarView: View {
         }
     }
 
-    /// The Import menu and, when watch folders run, the recent-imports button,
-    /// as separate toolbar items: inside one HStack the Recent Imports button
-    /// drew no icon (#178), and the Import menu exposed its raw symbol name as
-    /// its title (#194).
+    /// The Import menu toolbar item. Its separate item keeps the label out of
+    /// an HStack, where the menu exposed its raw symbol name as its title (#194).
     @ToolbarContentBuilder
     private var importToolbarItems: some ToolbarContent {
         ToolbarItem(placement: .primaryAction) {
@@ -112,11 +109,6 @@ struct SidebarView: View {
             }
             .help("Import a workout file or Strava archive")
             .accessibilityLabel("Import")
-        }
-        if let watchFolderCoordinator {
-            ToolbarItem(placement: .primaryAction) {
-                RecentImportsToolbarButton(coordinator: watchFolderCoordinator)
-            }
         }
     }
 

@@ -149,7 +149,7 @@ class AppState: ObservableObject {
     /// The store actor for persistence. Nil only in tests without persistence.
     let storeActor: WorkoutLibraryStoreActor?
 
-    /// Owns single-file, watch-folder and batch imports with their sheets.
+    /// Owns single-file and batch imports with their sheets.
     let imports: WorkoutImportModel
     /// Deletes workouts from the persisted library.
     let deletion: WorkoutDeletionModel
@@ -279,10 +279,6 @@ class AppState: ObservableObject {
             appleHealthArchiveService: AppleHealthArchiveService(),
             demSettingsStore: FileDEMTileSettingsStore(rootURL: libraryRoot),
             accessibilityAnnouncer: accessibilityAnnouncer
-        )
-        imports.attachWatchFolderCoordinator(
-            store: FileWatchFolderStore(rootURL: libraryRoot),
-            digest: CryptoKitContentDigest()
         )
     }
 
@@ -415,7 +411,6 @@ class AppState: ObservableObject {
         operationState = .loadingLibrary
         defer {
             operationState = .idle
-            imports.startWatchFolders()
         }
 
         let signpost = Signposts.library.beginInterval("loadLibrary")

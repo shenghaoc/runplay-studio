@@ -28,7 +28,6 @@ enum CommandID: String, CaseIterable, Sendable, Equatable {
     case importFile
     case importStravaArchive
     case importAppleHealthExport
-    case watchFoldersSettings
     case exportSummaryJSON
     case exportDistanceSplitsCSV
     case exportRecordedLapsCSV
@@ -182,17 +181,6 @@ enum CommandRegistry {
             workspace: .any,
             purpose: "Review and import workouts from a local Apple Health export.zip",
             accessibilityDescription: "Import an Apple Health export",
-            localOnly: false
-        ),
-        CommandDefinition(
-            id: .watchFoldersSettings,
-            menuTitle: "Watch Folders…",
-            menu: "File",
-            keyEquivalent: "",
-            modifiers: [],
-            workspace: .any,
-            purpose: "Manage folders that import new workout files automatically",
-            accessibilityDescription: "Open watch folder settings",
             localOnly: false
         ),
         CommandDefinition(

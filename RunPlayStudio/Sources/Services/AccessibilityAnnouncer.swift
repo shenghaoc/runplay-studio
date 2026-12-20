@@ -102,10 +102,6 @@ enum AccessibilityAnnouncementEvent: Equatable, Sendable {
     case speedChanged(label: String)
     case tagUpdateCompleted
     case smartCollectionUpdated
-    case watchFolderImportCompleted(count: Int)
-    case watchFolderImportFailed(count: Int)
-    case watchFolderUnavailable(name: String)
-    case watchFolderReviewReady(name: String)
     case elevationCorrectionFinished(summary: String)
     /// One run's elevation source changed; the message says how.
     case elevationSourceChanged(message: String)
@@ -175,14 +171,6 @@ enum AccessibilityAnnouncementEvent: Equatable, Sendable {
             return studioLocalized("Tags updated.")
         case .smartCollectionUpdated:
             return studioLocalized("Smart collection updated.")
-        case .watchFolderImportCompleted(let count):
-            return studioLocalized("Watch folder imported \(count) runs.")
-        case .watchFolderImportFailed(let count):
-            return studioLocalized("Watch folder import failed for \(count) files. See Recent Imports.")
-        case .watchFolderUnavailable(let name):
-            return studioLocalized("Watched folder \(name) is unavailable. Watching resumes if it returns.")
-        case .watchFolderReviewReady(let name):
-            return studioLocalized("\(name) has several sessions and is waiting for review.")
         case .elevationCorrectionFinished(let summary):
             return studioLocalized("Elevation correction finished. \(summary)")
         case .elevationSourceChanged(let message):
