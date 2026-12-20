@@ -1,8 +1,10 @@
+import FITSwiftSDK
 import Foundation
 @testable import RunPlayCore
-import RunPlayFITTestSupport
 
-/// Builds synthetic multi-session FIT binaries for tests.
+/// Builds synthetic multi-session FIT binaries for tests with the Garmin FIT
+/// SDK Encoder. The encoded containers carry the SDK's real file header and
+/// CRCs; this target never hand-assembles valid FIT bytes.
 ///
 /// Entirely synthetic: no real workout data, coordinates, or device identifiers
 /// are committed to the repository.
@@ -17,6 +19,26 @@ enum FITMultiSessionFixtureBuilder {
         case sint16(Int16)
         case uint32(UInt32)
         case float32(Float32)
+
+        var baseType: FITBaseType {
+            switch self {
+            case .uint8: .uint8
+            case .uint16: .uint16
+            case .sint16: .sint16
+            case .uint32: .uint32
+            case .float32: .float32
+            }
+        }
+
+        var rawValue: Any {
+            switch self {
+            case .uint8(let value): value
+            case .uint16(let value): value
+            case .sint16(let value): value
+            case .uint32(let value): value
+            case .float32(let value): value
+            }
+        }
     }
 
     /// One developer field value written into a record message.
@@ -119,15 +141,8 @@ enum FITMultiSessionFixtureBuilder {
         var sourceType: UInt8?
     }
 
-    /// One developer field declared on the shared record definition.
-    struct RecordDeveloperDefinition {
-        let developerDataIndex: UInt8
-        let fieldNumber: UInt8
-        let size: UInt8
-        let baseType: UInt8
-    }
-
-    /// Assemble a FIT container from explicit message specifications.
+    /// Assemble a FIT container from explicit message specifications using the
+    /// official SDK Encoder.
     ///
     /// Messages are written developer ids → field descriptions → records →
     /// events → laps → sessions, which is the usual device layout (summary
@@ -148,142 +163,111 @@ enum FITMultiSessionFixtureBuilder {
         includeNativeDynamicsFields: Bool = false,
         deviceInfos: [DeviceInfoSpec] = []
     ) -> Data {
-        var content = Data()
+        let encoder = Encoder()
 
-        if !deviceInfos.isEmpty {
-            writeDeviceInfoDefinition(to: &content)
-            for deviceInfo in deviceInfos {
-                writeDeviceInfo(deviceInfo, to: &content)
-            }
+        for deviceInfo in deviceInfos {
+            encoder.write(mesg: deviceInfoMessage(deviceInfo))
         }
-
-        let developerDefinitions = recordDeveloperDefinitions(from: records)
 
         // A field description needs its developer_data_id first (FIT
         // protocol; Garmin's SDK drops the description otherwise), so a spec
         // that names none gets a bare identity per developer data index.
-        let identities = developerDataIDs.isEmpty
-            ? Array(Set(fieldDescriptions.map(\.developerDataIndex))).sorted()
-                .map { DeveloperDataIDSpec(developerDataIndex: $0) }
-            : developerDataIDs
-        if !identities.isEmpty {
-            writeDeveloperDataIDDefinition(to: &content)
-            for identity in identities {
-                writeDeveloperDataID(identity, to: &content)
-            }
+        let identities = resolvedIdentities(
+            developerDataIDs: developerDataIDs,
+            fieldDescriptions: fieldDescriptions,
+            redescribed: redescribed
+        )
+        let identityMessages = identities.map { developerDataIDMessage($0) }
+        for message in identityMessages {
+            encoder.write(mesg: message)
         }
+
+        let descriptionMessages = fieldDescriptions.map { fieldDescriptionMessage($0) }
         if !descriptionsFollowRecords {
-            writeFieldDescriptions(fieldDescriptions, to: &content)
+            for message in descriptionMessages {
+                encoder.write(mesg: message)
+            }
         }
 
         writeRecords(
             records,
-            developerDefinitions: developerDefinitions,
+            descriptionSpecs: fieldDescriptions,
+            descriptionMessages: descriptionMessages,
+            identities: identityMessages,
+            encoder: encoder,
             includePower: includeNativePowerField,
-            includeDynamics: includeNativeDynamicsFields,
-            to: &content
+            includeDynamics: includeNativeDynamicsFields
         )
 
         if descriptionsFollowRecords {
-            writeFieldDescriptions(fieldDescriptions, to: &content)
+            for message in descriptionMessages {
+                encoder.write(mesg: message)
+            }
         }
+
         if let redescribed {
-            writeFieldDescriptions(redescribed.fieldDescriptions, to: &content)
+            let secondMessages = redescribed.fieldDescriptions.map { fieldDescriptionMessage($0) }
+            for message in secondMessages {
+                encoder.write(mesg: message)
+            }
             writeRecords(
                 redescribed.records,
-                developerDefinitions: recordDeveloperDefinitions(from: redescribed.records),
+                descriptionSpecs: redescribed.fieldDescriptions,
+                descriptionMessages: secondMessages,
+                identities: identityMessages,
+                encoder: encoder,
                 includePower: includeNativePowerField,
-                includeDynamics: includeNativeDynamicsFields,
-                to: &content
+                includeDynamics: includeNativeDynamicsFields
             )
         }
-        writeSummaryMessages(events: events, laps: laps, sessions: sessions, to: &content)
 
-        return wrap(content: content)
-    }
-
-    /// The field-description definition and messages, when there are any.
-    private static func writeFieldDescriptions(_ fieldDescriptions: [FieldDescriptionSpec], to content: inout Data) {
-        if !fieldDescriptions.isEmpty {
-            writeFieldDescriptionDefinition(to: &content)
-            for description in fieldDescriptions {
-                writeFieldDescription(description, to: &content)
-            }
+        for event in events {
+            encoder.write(mesg: eventMessage(event))
         }
+        for lap in laps {
+            encoder.write(mesg: lapMessage(lap))
+        }
+        for session in sessions {
+            encoder.write(mesg: sessionMessage(session))
+        }
+
+        return encoder.close()
     }
 
-    /// The record definition and messages, when there are any.
+    private static func resolvedIdentities(
+        developerDataIDs: [DeveloperDataIDSpec],
+        fieldDescriptions: [FieldDescriptionSpec],
+        redescribed: (fieldDescriptions: [FieldDescriptionSpec], records: [RecordSpec])?
+    ) -> [DeveloperDataIDSpec] {
+        guard developerDataIDs.isEmpty else { return developerDataIDs }
+        var indexes = Set(fieldDescriptions.map(\.developerDataIndex))
+        if let redescribed {
+            indexes.formUnion(redescribed.fieldDescriptions.map(\.developerDataIndex))
+        }
+        return indexes.sorted().map { DeveloperDataIDSpec(developerDataIndex: $0) }
+    }
+
     private static func writeRecords(
         _ records: [RecordSpec],
-        developerDefinitions: [RecordDeveloperDefinition],
+        descriptionSpecs: [FieldDescriptionSpec],
+        descriptionMessages: [FieldDescriptionMesg],
+        identities: [DeveloperDataIdMesg],
+        encoder: Encoder,
         includePower: Bool,
-        includeDynamics: Bool,
-        to content: inout Data
+        includeDynamics: Bool
     ) {
-        if !records.isEmpty {
-            writeRecordDefinition(
-                to: &content,
-                developerFields: developerDefinitions,
+        let lookup = descriptionLookup(specs: descriptionSpecs, messages: descriptionMessages)
+        let definitions = recordDeveloperDefinitions(from: records)
+        for record in records {
+            encoder.write(mesg: recordMessage(
+                record,
+                developerDefinitions: definitions,
+                descriptionLookup: lookup,
+                identities: identities,
                 includePower: includePower,
                 includeDynamics: includeDynamics
-            )
-            for record in records {
-                writeRecord(
-                    record,
-                    developerDefinitions: developerDefinitions,
-                    includePower: includePower,
-                    includeDynamics: includeDynamics,
-                    to: &content
-                )
-            }
+            ))
         }
-    }
-
-    /// Events, then laps, then sessions: the summary messages that trail
-    /// their samples, each with its definition when present.
-    private static func writeSummaryMessages(
-        events: [EventSpec], laps: [LapSpec], sessions: [SessionSpec], to content: inout Data
-    ) {
-        if !events.isEmpty {
-            writeEventDefinition(to: &content)
-            for event in events {
-                writeEvent(event, to: &content)
-            }
-        }
-        if !laps.isEmpty {
-            writeLapDefinition(to: &content)
-            for lap in laps {
-                writeLap(lap, to: &content)
-            }
-        }
-        if !sessions.isEmpty {
-            writeSessionDefinition(to: &content)
-            for session in sessions {
-                writeSession(session, to: &content)
-            }
-        }
-    }
-
-    /// Union of developer fields across record specs, in first-seen order.
-    private static func recordDeveloperDefinitions(
-        from records: [RecordSpec]
-    ) -> [RecordDeveloperDefinition] {
-        var definitions: [RecordDeveloperDefinition] = []
-        var seen = Set<String>()
-        for record in records {
-            for value in record.developerFields {
-                let key = "\(value.developerDataIndex)-\(value.fieldNumber)"
-                guard !seen.contains(key) else { continue }
-                seen.insert(key)
-                definitions.append(RecordDeveloperDefinition(
-                    developerDataIndex: value.developerDataIndex,
-                    fieldNumber: value.fieldNumber,
-                    size: UInt8(developerValueBytes(value.value).count),
-                    baseType: value.baseType.rawValue
-                ))
-            }
-        }
-        return definitions
     }
 
     // MARK: - Convenience fixtures
@@ -503,84 +487,210 @@ enum FITMultiSessionFixtureBuilder {
         )
     }
 
-    // MARK: - Message writers
+    // MARK: - Message construction
 
-    /// Wrap message content in the 14-byte file header and the two CRCs.
-    /// `FITImporterFixtureBuilder` writes its containers through this too, so
-    /// the test target has one multi-message header writer to pin.
-    static func wrap(content: Data) -> Data {
-        var data = Data()
-        data.append(14)                                  // header length
-        data.append(16)                                  // protocol version
-        data.append(contentsOf: [0x40, 0x01])            // profile version
-        data.append(contentsOf: withUnsafeBytes(of: UInt32(content.count).littleEndian) { Array($0) })
-        data.append(contentsOf: [0x2E, 0x46, 0x49, 0x54]) // ".FIT"
-        data.append(contentsOf: [0x00, 0x00])            // header CRC placeholder
+    private struct DeveloperDefinition {
+        let developerDataIndex: UInt8
+        let fieldNumber: UInt8
+        let baseType: FITBaseType
 
-        let headerCRC = FITTestCRC.crc16(over: data[0..<12])
-        data[12] = UInt8(headerCRC & 0xFF)
-        data[13] = UInt8(headerCRC >> 8)
-
-        data.append(content)
-        let fileCRC = FITTestCRC.crc16(over: data)
-        data.append(UInt8(fileCRC & 0xFF))
-        data.append(UInt8(fileCRC >> 8))
-        return data
+        var key: String { "\(developerDataIndex)-\(fieldNumber)" }
     }
 
-    private static func field(_ number: UInt8, _ size: UInt8, _ type: UInt8, to data: inout Data) {
-        data.append(number)
-        data.append(size)
-        data.append(type)
+    private struct DescriptionLookup {
+        let messages: [String: FieldDescriptionMesg]
     }
 
-    private static func appendUInt32(_ value: UInt32, to data: inout Data) {
-        data.append(contentsOf: withUnsafeBytes(of: value.littleEndian) { Array($0) })
+    private static func descriptionLookup(
+        specs: [FieldDescriptionSpec],
+        messages: [FieldDescriptionMesg]
+    ) -> DescriptionLookup {
+        var lookup: [String: FieldDescriptionMesg] = [:]
+        for (spec, message) in zip(specs, messages) {
+            lookup["\(spec.developerDataIndex)-\(spec.fieldDefinitionNumber)"] = message
+        }
+        return DescriptionLookup(messages: lookup)
     }
 
-    private static func appendInt32(_ value: Int32, to data: inout Data) {
-        data.append(contentsOf: withUnsafeBytes(of: value.littleEndian) { Array($0) })
+    /// Union of developer fields across record specs, in first-seen order.
+    private static func recordDeveloperDefinitions(
+        from records: [RecordSpec]
+    ) -> [DeveloperDefinition] {
+        var definitions: [DeveloperDefinition] = []
+        var seen = Set<String>()
+        for record in records {
+            for value in record.developerFields {
+                let definition = DeveloperDefinition(
+                    developerDataIndex: value.developerDataIndex,
+                    fieldNumber: value.fieldNumber,
+                    baseType: value.baseType
+                )
+                guard seen.insert(definition.key).inserted else { continue }
+                definitions.append(definition)
+            }
+        }
+        return definitions
     }
 
-    private static func appendUInt16(_ value: UInt16, to data: inout Data) {
-        data.append(contentsOf: withUnsafeBytes(of: value.littleEndian) { Array($0) })
+    private static func fieldDescriptionMessage(_ spec: FieldDescriptionSpec) -> FieldDescriptionMesg {
+        configured(FieldDescriptionMesg()) { message in
+            try message.setDeveloperDataIndex(spec.developerDataIndex)
+            try message.setFieldDefinitionNumber(spec.fieldDefinitionNumber)
+            try message.setFitBaseTypeId(
+                FitBaseType(rawValue: spec.baseType.rawValue) ?? .byte
+            )
+            try message.setFieldName(index: 0, value: spec.fieldName)
+            if let scale = spec.scale {
+                try message.setScale(scale)
+            }
+            if let offset = spec.offset {
+                try message.setOffset(offset)
+            }
+            if let units = spec.units {
+                try message.setUnits(index: 0, value: units)
+            }
+            if let accumulate = spec.accumulate {
+                try message.setAccumulate(accumulate)
+            }
+        }
     }
 
-    // Records — local type 0
-    private static func writeRecordDefinition(
-        to data: inout Data,
-        developerFields: [RecordDeveloperDefinition],
+    private static func syntheticDescription(
+        for definition: DeveloperDefinition
+    ) -> FieldDescriptionMesg {
+        configured(FieldDescriptionMesg()) { message in
+            try message.setDeveloperDataIndex(definition.developerDataIndex)
+            try message.setFieldDefinitionNumber(definition.fieldNumber)
+            try message.setFitBaseTypeId(
+                FitBaseType(rawValue: definition.baseType.rawValue) ?? .byte
+            )
+        }
+    }
+
+    private static func developerDataIDMessage(
+        _ spec: DeveloperDataIDSpec
+    ) -> DeveloperDataIdMesg {
+        configured(DeveloperDataIdMesg()) { message in
+            try message.setDeveloperDataIndex(spec.developerDataIndex)
+            if let developerID = spec.developerID {
+                for (index, byte) in developerID.enumerated() {
+                    try message.setDeveloperId(index: index, value: byte)
+                }
+            }
+            if let applicationID = spec.applicationID {
+                for (index, byte) in applicationID.enumerated() {
+                    try message.setApplicationId(index: index, value: byte)
+                }
+            }
+            if let manufacturerID = spec.manufacturerID {
+                try message.setFieldValue(
+                    fieldNum: DeveloperDataIdMesg.manufacturerIdFieldNum,
+                    value: manufacturerID
+                )
+            }
+            if let applicationVersion = spec.applicationVersion {
+                try message.setApplicationVersion(applicationVersion)
+            }
+        }
+    }
+
+    private static func bareIdentity(for index: UInt8) -> DeveloperDataIdMesg {
+        configured(DeveloperDataIdMesg()) { message in
+            try message.setDeveloperDataIndex(index)
+        }
+    }
+
+    private static func recordMessage(
+        _ spec: RecordSpec,
+        developerDefinitions: [DeveloperDefinition],
+        descriptionLookup: DescriptionLookup,
+        identities: [DeveloperDataIdMesg],
         includePower: Bool,
         includeDynamics: Bool
-    ) {
-        data.append(developerFields.isEmpty ? 0x40 : 0x60)
-        data.append(0x00)
-        data.append(0x00)
-        data.append(contentsOf: [0x14, 0x00]) // global 20
-        data.append((includePower ? 7 : 6) + (includeDynamics ? 6 : 0))
-        field(253, 4, 134, to: &data) // timestamp uint32
-        field(0, 4, 133, to: &data)   // position_lat int32
-        field(1, 4, 133, to: &data)   // position_long int32
-        field(2, 2, 132, to: &data)   // altitude uint16
-        field(5, 4, 134, to: &data)   // distance uint32
-        field(6, 2, 132, to: &data)   // speed uint16
-        if includePower {
-            field(7, 2, 132, to: &data) // power uint16
-        }
-        if includeDynamics {
-            field(39, 2, 132, to: &data) // vertical oscillation uint16
-            field(40, 2, 132, to: &data) // stance time percent uint16
-            field(41, 2, 132, to: &data) // stance time uint16
-            field(83, 2, 132, to: &data) // vertical ratio uint16
-            field(84, 2, 132, to: &data) // stance time balance uint16
-            field(85, 2, 132, to: &data) // step length uint16
-        }
-        if !developerFields.isEmpty {
-            data.append(UInt8(developerFields.count))
-            for definition in developerFields {
-                data.append(definition.fieldNumber)
-                data.append(definition.size)
-                data.append(definition.developerDataIndex)
+    ) -> RecordMesg {
+        configured(RecordMesg()) { message in
+            if spec.hasValidTimestamp {
+                try message.setTimestamp(
+                    DateTime(timestamp: baseTimestamp + spec.offsetSeconds)
+                )
+            } else {
+                try message.setFieldValue(fieldNum: RecordMesg.timestampFieldNum, value: nil)
+            }
+            if spec.hasValidCoordinates {
+                try message.setPositionLat(baseLatitude + spec.coordinateStep)
+                try message.setPositionLong(baseLongitude + spec.coordinateStep)
+            } else {
+                try message.setFieldValue(fieldNum: RecordMesg.positionLatFieldNum, value: nil)
+                try message.setFieldValue(fieldNum: RecordMesg.positionLongFieldNum, value: nil)
+            }
+            try message.setAltitude(20)
+            try message.setDistance(spec.distanceMeters)
+            try message.setSpeed(3)
+
+            if includePower {
+                if let watts = spec.nativePowerWatts {
+                    try message.setPower(watts)
+                } else {
+                    try message.setFieldValue(fieldNum: RecordMesg.powerFieldNum, value: nil)
+                }
+            }
+
+            if includeDynamics {
+                let dynamics = spec.nativeDynamics ?? NativeDynamicsSpec()
+                if let raw = dynamics.verticalOscillation {
+                    try message.setVerticalOscillation(Double(raw) / 10)
+                } else {
+                    try message.setFieldValue(fieldNum: RecordMesg.verticalOscillationFieldNum, value: nil)
+                }
+                if let raw = dynamics.stanceTimePercent {
+                    try message.setStanceTimePercent(Double(raw) / 100)
+                } else {
+                    try message.setFieldValue(fieldNum: RecordMesg.stanceTimePercentFieldNum, value: nil)
+                }
+                if let raw = dynamics.stanceTime {
+                    try message.setStanceTime(Double(raw) / 10)
+                } else {
+                    try message.setFieldValue(fieldNum: RecordMesg.stanceTimeFieldNum, value: nil)
+                }
+                if let raw = dynamics.verticalRatio {
+                    try message.setVerticalRatio(Double(raw) / 100)
+                } else {
+                    try message.setFieldValue(fieldNum: RecordMesg.verticalRatioFieldNum, value: nil)
+                }
+                if let raw = dynamics.stanceTimeBalance {
+                    try message.setStanceTimeBalance(Double(raw) / 100)
+                } else {
+                    try message.setFieldValue(fieldNum: RecordMesg.stanceTimeBalanceFieldNum, value: nil)
+                }
+                if let raw = dynamics.stepLength {
+                    try message.setStepLength(Double(raw) / 10)
+                } else {
+                    try message.setFieldValue(fieldNum: RecordMesg.stepLengthFieldNum, value: nil)
+                }
+            }
+
+            for definition in developerDefinitions {
+                let value = spec.developerFields.first {
+                    $0.developerDataIndex == definition.developerDataIndex
+                        && $0.fieldNumber == definition.fieldNumber
+                }
+                let identity = identities.first {
+                    $0.getDeveloperDataIndex() == definition.developerDataIndex
+                } ?? bareIdentity(for: definition.developerDataIndex)
+                let description = descriptionLookup.messages[definition.key]
+                    ?? syntheticDescription(for: definition)
+                let developerField = DeveloperField(
+                    fieldDescription: description,
+                    developerDataIdMesg: identity
+                )
+                let raw: Any = value?.value.rawValue
+                    ?? invalidDeveloperValue(for: definition.baseType)
+                do {
+                    try developerField.addRawValue(raw)
+                } catch {
+                    preconditionFailure("FIT fixture developer-field encoding failed: \(error)")
+                }
+                message.setDeveloperField(developerField)
             }
         }
     }
@@ -588,250 +698,142 @@ enum FITMultiSessionFixtureBuilder {
     private static let baseLatitude: Int32 = 12_780_237
     private static let baseLongitude: Int32 = 1_241_516_163
 
-    private static func writeRecord(
-        _ spec: RecordSpec,
-        developerDefinitions: [RecordDeveloperDefinition],
-        includePower: Bool,
-        includeDynamics: Bool,
-        to data: inout Data
-    ) {
-        data.append(0x00)
-        appendUInt32(
-            spec.hasValidTimestamp ? baseTimestamp + spec.offsetSeconds : UInt32.max,
-            to: &data
-        )
-        if spec.hasValidCoordinates {
-            appendInt32(baseLatitude + spec.coordinateStep, to: &data)
-            appendInt32(baseLongitude + spec.coordinateStep, to: &data)
-        } else {
-            appendInt32(FITParser.invalidCoordinate, to: &data)
-            appendInt32(FITParser.invalidCoordinate, to: &data)
+    private static func invalidDeveloperValue(for baseType: FITBaseType) -> Any {
+        switch baseType {
+        case .uint8: UInt8.max
+        case .uint16: UInt16.max
+        case .sint16: Int16.max
+        case .uint32: UInt32.max
+        case .float32: Float32.nan
+        default: UInt8.max
         }
-        appendUInt16(UInt16((20.0 + 500) * 5), to: &data)
-        appendUInt32(UInt32(spec.distanceMeters * 100), to: &data)
-        appendUInt16(3_000, to: &data)
-        if includePower {
-            appendUInt16(spec.nativePowerWatts ?? FITParser.invalidUint16, to: &data)
-        }
-        if includeDynamics {
-            let dynamics = spec.nativeDynamics ?? NativeDynamicsSpec()
-            appendUInt16(dynamics.verticalOscillation ?? FITParser.invalidUint16, to: &data)
-            appendUInt16(dynamics.stanceTimePercent ?? FITParser.invalidUint16, to: &data)
-            appendUInt16(dynamics.stanceTime ?? FITParser.invalidUint16, to: &data)
-            appendUInt16(dynamics.verticalRatio ?? FITParser.invalidUint16, to: &data)
-            appendUInt16(dynamics.stanceTimeBalance ?? FITParser.invalidUint16, to: &data)
-            appendUInt16(dynamics.stepLength ?? FITParser.invalidUint16, to: &data)
-        }
-        for definition in developerDefinitions {
-            if let value = spec.developerFields.first(where: {
-                $0.developerDataIndex == definition.developerDataIndex
-                    && $0.fieldNumber == definition.fieldNumber
-            }) {
-                data.append(contentsOf: developerValueBytes(value.value))
+    }
+
+    private static func deviceInfoMessage(_ spec: DeviceInfoSpec) -> DeviceInfoMesg {
+        configured(DeviceInfoMesg()) { message in
+            try message.setDeviceIndex(spec.deviceIndex)
+            if let deviceType = spec.deviceType {
+                try message.setDeviceType(deviceType)
             } else {
-                data.append(contentsOf: developerSentinelBytes(
-                    for: definition.baseType,
-                    size: Int(definition.size)
-                ))
+                try message.setFieldValue(fieldNum: DeviceInfoMesg.deviceTypeFieldNum, value: nil)
+            }
+            if let sourceType = spec.sourceType {
+                if let value = SourceType(rawValue: sourceType) {
+                    try message.setSourceType(value)
+                } else {
+                    try message.setFieldValue(
+                        fieldNum: DeviceInfoMesg.sourceTypeFieldNum,
+                        value: UInt8(sourceType)
+                    )
+                }
+            } else {
+                try message.setFieldValue(fieldNum: DeviceInfoMesg.sourceTypeFieldNum, value: nil)
             }
         }
     }
 
-    private static func developerValueBytes(_ value: DeveloperRawValue) -> [UInt8] {
-        switch value {
-        case .uint8(let raw):
-            return [raw]
-        case .uint16(let raw):
-            return withUnsafeBytes(of: raw.littleEndian) { Array($0) }
-        case .sint16(let raw):
-            return withUnsafeBytes(
-                of: UInt16(bitPattern: raw).littleEndian
-            ) { Array($0) }
-        case .uint32(let raw):
-            return withUnsafeBytes(of: raw.littleEndian) { Array($0) }
-        case .float32(let raw):
-            return withUnsafeBytes(
-                of: raw.bitPattern.littleEndian
-            ) { Array($0) }
+    private static func eventMessage(_ spec: EventSpec) -> EventMesg {
+        configured(EventMesg()) { message in
+            if spec.hasValidTimestamp {
+                try message.setTimestamp(
+                    DateTime(timestamp: baseTimestamp + spec.offsetSeconds)
+                )
+            } else {
+                try message.setFieldValue(fieldNum: EventMesg.timestampFieldNum, value: nil)
+            }
+            try message.setEvent(.timer)
+            try message.setFieldValue(
+                fieldNum: EventMesg.eventTypeFieldNum,
+                value: UInt8(spec.timerEventType)
+            )
         }
     }
 
-    /// Per-type invalid sentinels, so a spec can omit a developer value.
-    private static func developerSentinelBytes(
-        for baseType: UInt8,
-        size: Int
-    ) -> [UInt8] {
-        switch baseType {
-        case FITBaseType.uint16.rawValue:
-            return [0xFF, 0xFF]
-        case FITBaseType.uint32.rawValue:
-            return [0xFF, 0xFF, 0xFF, 0xFF]
-        case FITBaseType.sint16.rawValue:
-            return [0xFF, 0x7F]
-        case FITBaseType.float32.rawValue:
-            return [0x00, 0x00, 0xC0, 0x7F] // NaN
-        default:
-            return Array(repeating: 0xFF, count: size)
+    private static func lapMessage(_ spec: LapSpec) -> LapMesg {
+        configured(LapMesg()) { message in
+            if let messageIndex = spec.messageIndex {
+                try message.setMessageIndex(messageIndex)
+            } else {
+                try message.setFieldValue(fieldNum: LapMesg.messageIndexFieldNum, value: nil)
+            }
+            if let endOffset = spec.endOffsetSeconds {
+                try message.setTimestamp(
+                    DateTime(timestamp: baseTimestamp + endOffset)
+                )
+            } else {
+                try message.setFieldValue(fieldNum: LapMesg.timestampFieldNum, value: nil)
+            }
+            if let startOffset = spec.startOffsetSeconds {
+                try message.setStartTime(
+                    DateTime(timestamp: baseTimestamp + startOffset)
+                )
+            } else {
+                try message.setFieldValue(fieldNum: LapMesg.startTimeFieldNum, value: nil)
+            }
+            try message.setTotalElapsedTime(Double(spec.elapsedSeconds))
+            try message.setTotalTimerTime(Double(spec.elapsedSeconds))
+            try message.setTotalDistance(Double(spec.distanceMeters))
+            if let trigger = LapTrigger(rawValue: spec.trigger) {
+                try message.setLapTrigger(trigger)
+            } else {
+                try message.setFieldValue(
+                    fieldNum: LapMesg.lapTriggerFieldNum,
+                    value: UInt8(spec.trigger)
+                )
+            }
         }
     }
 
-    // Developer data IDs — local type 5
-    private static func writeDeviceInfoDefinition(to data: inout Data) {
-        data.append(0x46)
-        data.append(0x00)
-        data.append(0x00)
-        data.append(contentsOf: [0x17, 0x00]) // global 23
-        data.append(3)
-        field(0, 1, 2, to: &data)  // device_index uint8
-        field(1, 1, 2, to: &data)  // device_type uint8
-        field(25, 1, 0, to: &data) // source_type enum
-    }
-
-    private static func writeDeviceInfo(_ spec: DeviceInfoSpec, to data: inout Data) {
-        data.append(0x06)
-        data.append(spec.deviceIndex)
-        data.append(spec.deviceType ?? 0xFF)
-        data.append(spec.sourceType ?? 0xFF)
-    }
-
-    private static func writeDeveloperDataIDDefinition(to data: inout Data) {
-        data.append(0x45)
-        data.append(0x00)
-        data.append(0x00)
-        data.append(contentsOf: [0xCF, 0x00]) // global 207
-        data.append(5)
-        field(0, 16, 0x0D, to: &data) // developer_id byte[16]
-        field(1, 16, 0x0D, to: &data) // application_id byte[16]
-        field(2, 2, 132, to: &data)   // manufacturer_id uint16
-        field(3, 1, 2, to: &data)     // developer_data_index uint8
-        field(4, 4, 134, to: &data)   // application_version uint32
-    }
-
-    private static func writeDeveloperDataID(_ spec: DeveloperDataIDSpec, to data: inout Data) {
-        data.append(0x05)
-        data.append(contentsOf: spec.developerID ?? Data(repeating: 0xFF, count: 16))
-        data.append(contentsOf: spec.applicationID ?? Data(repeating: 0xFF, count: 16))
-        appendUInt16(spec.manufacturerID ?? FITParser.invalidUint16, to: &data)
-        data.append(spec.developerDataIndex)
-        appendUInt32(spec.applicationVersion ?? FITParser.invalidUint32, to: &data)
-    }
-
-    // Field descriptions — local type 4
-    private static func writeFieldDescriptionDefinition(to data: inout Data) {
-        data.append(0x44)
-        data.append(0x00)
-        data.append(0x00)
-        data.append(contentsOf: [0xCE, 0x00]) // global 206
-        data.append(8)
-        field(0, 1, 2, to: &data)   // developer_data_index uint8
-        field(1, 1, 2, to: &data)   // field_definition_number uint8
-        field(2, 1, 0, to: &data)   // fit_base_type_id enum
-        field(3, 24, 0x07, to: &data) // field_name string
-        field(6, 1, 2, to: &data)   // scale uint8
-        field(7, 1, 1, to: &data)   // offset sint8
-        field(8, 12, 0x07, to: &data) // units string
-        field(10, 12, 0x07, to: &data) // accumulate string
-    }
-
-    private static func writeFieldDescription(_ spec: FieldDescriptionSpec, to data: inout Data) {
-        data.append(0x04)
-        data.append(spec.developerDataIndex)
-        data.append(spec.fieldDefinitionNumber)
-        data.append(spec.baseType.rawValue)
-        data.append(contentsOf: asciiBytes(spec.fieldName, capacity: 24))
-        data.append(spec.scale ?? 1)
-        data.append(UInt8(bitPattern: spec.offset ?? 0))
-        data.append(contentsOf: asciiBytes(spec.units ?? "", capacity: 12))
-        data.append(contentsOf: asciiBytes(spec.accumulate ?? "", capacity: 12))
-    }
-
-    /// Null-terminated ASCII payload padded to a fixed field size.
-    private static func asciiBytes(_ text: String, capacity: Int) -> [UInt8] {
-        var bytes = Array(text.utf8.prefix(capacity - 1))
-        bytes.append(0)
-        while bytes.count < capacity {
-            bytes.append(0)
+    private static func sessionMessage(_ spec: SessionSpec) -> SessionMesg {
+        configured(SessionMesg()) { message in
+            if let endOffset = spec.endOffsetSeconds {
+                try message.setTimestamp(
+                    DateTime(timestamp: baseTimestamp + endOffset)
+                )
+            } else {
+                try message.setFieldValue(fieldNum: SessionMesg.timestampFieldNum, value: nil)
+            }
+            if let startOffset = spec.startOffsetSeconds {
+                try message.setStartTime(
+                    DateTime(timestamp: baseTimestamp + startOffset)
+                )
+            } else {
+                try message.setFieldValue(fieldNum: SessionMesg.startTimeFieldNum, value: nil)
+            }
+            if let sport = spec.sport {
+                try message.setSport(sport)
+            } else {
+                try message.setFieldValue(fieldNum: SessionMesg.sportFieldNum, value: nil)
+            }
+            try message.setFieldValue(
+                fieldNum: SessionMesg.subSportFieldNum,
+                value: UInt8(spec.subSport)
+            )
+            if let override = spec.elapsedMillisecondsOverride {
+                if override == UInt32.max {
+                    try message.setFieldValue(fieldNum: SessionMesg.totalElapsedTimeFieldNum, value: nil)
+                } else {
+                    try message.setTotalElapsedTime(Double(override) / 1_000)
+                }
+            } else {
+                try message.setTotalElapsedTime(Double(spec.elapsedSeconds))
+            }
+            try message.setTotalTimerTime(Double(spec.timerSeconds))
+            try message.setTotalDistance(Double(spec.distanceMeters))
+            try message.setFirstLapIndex(spec.firstLapIndex)
+            try message.setNumLaps(spec.numberOfLaps)
         }
-        return bytes
     }
 
-    // Events — local type 3
-    private static func writeEventDefinition(to data: inout Data) {
-        data.append(0x43)
-        data.append(0x00)
-        data.append(0x00)
-        data.append(contentsOf: [0x15, 0x00]) // global 21
-        data.append(3)
-        field(253, 4, 134, to: &data) // timestamp
-        field(0, 1, 0, to: &data)     // event enum
-        field(1, 1, 0, to: &data)     // event_type enum
-    }
-
-    private static func writeEvent(_ spec: EventSpec, to data: inout Data) {
-        data.append(0x03)
-        appendUInt32(
-            spec.hasValidTimestamp ? baseTimestamp + spec.offsetSeconds : UInt32.max,
-            to: &data
-        )
-        data.append(0) // event = timer
-        data.append(spec.timerEventType)
-    }
-
-    // Laps — local type 2
-    private static func writeLapDefinition(to data: inout Data) {
-        data.append(0x42)
-        data.append(0x00)
-        data.append(0x00)
-        data.append(contentsOf: [0x13, 0x00]) // global 19
-        data.append(7)
-        field(254, 2, 132, to: &data) // message_index
-        field(253, 4, 134, to: &data) // timestamp
-        field(2, 4, 134, to: &data)   // start_time
-        field(7, 4, 134, to: &data)   // total_elapsed_time
-        field(8, 4, 134, to: &data)   // total_timer_time
-        field(9, 4, 134, to: &data)   // total_distance
-        field(24, 1, 0, to: &data)    // lap_trigger
-    }
-
-    private static func writeLap(_ spec: LapSpec, to data: inout Data) {
-        data.append(0x02)
-        appendUInt16(spec.messageIndex ?? UInt16.max, to: &data)
-        appendUInt32(spec.endOffsetSeconds.map { baseTimestamp + $0 } ?? UInt32.max, to: &data)
-        appendUInt32(spec.startOffsetSeconds.map { baseTimestamp + $0 } ?? UInt32.max, to: &data)
-        appendUInt32(spec.elapsedSeconds * 1_000, to: &data)
-        appendUInt32(spec.elapsedSeconds * 1_000, to: &data)
-        appendUInt32(spec.distanceMeters * 100, to: &data)
-        data.append(spec.trigger)
-    }
-
-    // Sessions — local type 1
-    private static func writeSessionDefinition(to data: inout Data) {
-        data.append(0x41)
-        data.append(0x00)
-        data.append(0x00)
-        data.append(contentsOf: [0x12, 0x00]) // global 18
-        data.append(9)
-        field(253, 4, 134, to: &data) // timestamp
-        field(2, 4, 134, to: &data)   // start_time
-        field(5, 1, 0, to: &data)     // sport
-        field(6, 1, 0, to: &data)     // sub_sport
-        field(7, 4, 134, to: &data)   // total_elapsed_time
-        field(8, 4, 134, to: &data)   // total_timer_time
-        field(9, 4, 134, to: &data)   // total_distance
-        field(25, 2, 132, to: &data)  // first_lap_index
-        field(26, 2, 132, to: &data)  // num_laps
-    }
-
-    private static func writeSession(_ spec: SessionSpec, to data: inout Data) {
-        data.append(0x01)
-        appendUInt32(spec.endOffsetSeconds.map { baseTimestamp + $0 } ?? UInt32.max, to: &data)
-        appendUInt32(spec.startOffsetSeconds.map { baseTimestamp + $0 } ?? UInt32.max, to: &data)
-        data.append(spec.sport?.rawValue ?? UInt8.max)
-        data.append(spec.subSport)
-        appendUInt32(spec.elapsedMillisecondsOverride ?? spec.elapsedSeconds * 1_000, to: &data)
-        appendUInt32(spec.timerSeconds * 1_000, to: &data)
-        appendUInt32(spec.distanceMeters * 100, to: &data)
-        appendUInt16(spec.firstLapIndex, to: &data)
-        appendUInt16(spec.numberOfLaps, to: &data)
+    private static func configured<Message: Mesg>(
+        _ message: Message,
+        _ configure: (Message) throws -> Void
+    ) -> Message {
+        do {
+            try configure(message)
+        } catch {
+            preconditionFailure("FIT fixture message configuration failed: \(error)")
+        }
+        return message
     }
 }
