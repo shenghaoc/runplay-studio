@@ -2,9 +2,6 @@ import Foundation
 
 /// Persisted diagnostics explaining the movement-detection result.
 public struct MovementDiagnostics: Codable, Hashable, Sendable {
-    /// Version of the detection policy used. Stale versions trigger reanalysis.
-    public var policyVersion: Int
-
     /// Number of active intervals with reliable timing evidence.
     public var reliableIntervalCount: Int
 
@@ -22,14 +19,12 @@ public struct MovementDiagnostics: Codable, Hashable, Sendable {
     public var analysedPointPairCount: Int
 
     public init(
-        policyVersion: Int = MovementDetectionPolicy.currentVersion,
         reliableIntervalCount: Int = 0,
         stoppedIntervalCount: Int = 0,
         uncertainIntervalCount: Int = 0,
         usedConservativeFallback: Bool = true,
         analysedPointPairCount: Int = 0
     ) {
-        self.policyVersion = policyVersion
         self.reliableIntervalCount = max(0, reliableIntervalCount)
         self.stoppedIntervalCount = max(0, stoppedIntervalCount)
         self.uncertainIntervalCount = max(0, uncertainIntervalCount)

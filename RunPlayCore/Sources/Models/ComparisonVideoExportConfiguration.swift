@@ -78,7 +78,6 @@ public enum ComparisonVideoExportError: Error, LocalizedError, Sendable, Equatab
     case noUsableRoute
     case noCommonDistance
     case routeAwareUnavailable(RouteAlignmentUnavailableReason)
-    case routeAwarePolicyMismatch
     case invalidConfiguration(String)
     case mapPreparationFailed(String)
     case encodingFailed(WorkoutVideoExportError)
@@ -94,8 +93,6 @@ public enum ComparisonVideoExportError: Error, LocalizedError, Sendable, Equatab
             return coreLocalized("These workouts have no positive common distance for Distance-aligned export.")
         case .routeAwareUnavailable(let reason):
             return reason.userFacingExplanation
-        case .routeAwarePolicyMismatch:
-            return coreLocalized("Route-Aware alignment is incompatible with the current alignment policy.")
         case .invalidConfiguration(let detail):
             return coreLocalized("Invalid comparison video configuration: \(detail)")
         case .mapPreparationFailed(let detail):
@@ -210,8 +207,7 @@ public enum ComparisonVideoExportEligibility: Sendable {
         pair: ComparisonPair,
         primaryContext: WorkoutAnalysisContext,
         comparisonContext: WorkoutAnalysisContext,
-        snapshot: RouteAlignmentSnapshot?,
-        policy: RouteAlignmentPolicy = .default
+        snapshot: RouteAlignmentSnapshot?
     ) -> Assessment {
         let base = distanceAssessment(
             pair: pair,
@@ -222,17 +218,6 @@ public enum ComparisonVideoExportEligibility: Sendable {
 
         guard let snapshot else {
             return base
-        }
-
-        if snapshot.policyVersion != policy.algorithmVersion {
-            return Assessment(
-                canExportDistance: true,
-                canExportRouteAware: false,
-                distanceUnavailableHelp: nil,
-                routeAwareUnavailableHelp:
-                    coreLocalized("Route-Aware alignment is incompatible with the current alignment policy."),
-                routeAwareUnavailableReason: .algorithmFailure
-            )
         }
 
         switch snapshot.availability {

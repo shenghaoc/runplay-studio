@@ -15,7 +15,6 @@ public struct ComparisonVideoAlignmentSeed: Sendable {
     public let comparisonLastPointID: UUID?
     public let primaryDistanceMeters: Double
     public let comparisonDistanceMeters: Double
-    public let policyVersion: Int
     public let snapshot: RouteAlignmentSnapshot
 
     public init(
@@ -23,7 +22,6 @@ public struct ComparisonVideoAlignmentSeed: Sendable {
         comparison: RunWorkout,
         primaryDistanceMeters: Double,
         comparisonDistanceMeters: Double,
-        policyVersion: Int,
         snapshot: RouteAlignmentSnapshot
     ) {
         self.primaryWorkoutID = primary.id
@@ -36,7 +34,6 @@ public struct ComparisonVideoAlignmentSeed: Sendable {
         self.comparisonLastPointID = comparison.routePoints.last?.id
         self.primaryDistanceMeters = primaryDistanceMeters
         self.comparisonDistanceMeters = comparisonDistanceMeters
-        self.policyVersion = policyVersion
         self.snapshot = snapshot
     }
 
@@ -44,7 +41,6 @@ public struct ComparisonVideoAlignmentSeed: Sendable {
         pair: ComparisonPair,
         primaryContext: WorkoutAnalysisContext,
         comparisonContext: WorkoutAnalysisContext,
-        policy: RouteAlignmentPolicy = .default,
         snapshot: RouteAlignmentSnapshot
     ) {
         self.init(
@@ -52,7 +48,6 @@ public struct ComparisonVideoAlignmentSeed: Sendable {
             comparison: pair.comparison,
             primaryDistanceMeters: primaryContext.timeline.totalDistanceMeters,
             comparisonDistanceMeters: comparisonContext.timeline.totalDistanceMeters,
-            policyVersion: policy.algorithmVersion,
             snapshot: snapshot
         )
     }
@@ -69,17 +64,13 @@ public struct ComparisonVideoAlignmentSeed: Sendable {
             && comparisonLastPointID == pair.comparison.routePoints.last?.id
     }
 
-    /// Whether this seed matches the ordered pair, route points, and policy.
+    /// Whether this seed matches the ordered pair and route points.
     public func matches(
         pair: ComparisonPair,
         primaryContext: WorkoutAnalysisContext,
-        comparisonContext: WorkoutAnalysisContext,
-        policy: RouteAlignmentPolicy = .default
+        comparisonContext: WorkoutAnalysisContext
     ) -> Bool {
-        guard matchesRoutePoints(pair),
-              policyVersion == policy.algorithmVersion,
-              snapshot.policyVersion == policy.algorithmVersion
-        else {
+        guard matchesRoutePoints(pair) else {
             return false
         }
 
@@ -147,8 +138,7 @@ public struct ComparisonVideoAlignmentResolver: Sendable {
            seed.matches(
                pair: pair,
                primaryContext: primaryContext,
-               comparisonContext: comparisonContext,
-               policy: policy
+               comparisonContext: comparisonContext
            ) {
             return classification(for: seed.snapshot)
         }
@@ -180,9 +170,6 @@ public struct ComparisonVideoAlignmentResolver: Sendable {
     private func classification(
         for snapshot: RouteAlignmentSnapshot
     ) -> ComparisonVideoAlignmentResolution {
-        if snapshot.policyVersion != policy.algorithmVersion {
-            return .unavailable(.algorithmFailure)
-        }
         switch snapshot.availability {
         case .unavailable(let reason):
             return .unavailable(reason)

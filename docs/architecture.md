@@ -1263,7 +1263,7 @@ series fall back to coordinate distances after spike removal, and neither path
 adds a jump across a gap.
 
 `RouteDistanceSource` records the normalized workout as coordinate-derived,
-device-supplied, mixed, or legacy-unknown. `RouteDistanceProvenance` records the
+device-supplied, or mixed. `RouteDistanceProvenance` records the
 decision for each compact segment. Both are required snapshot fields. GPX
 remains coordinate-derived, and other complete monotonic series follow the
 importer's distance policy.

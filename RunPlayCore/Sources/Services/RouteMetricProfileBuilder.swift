@@ -231,8 +231,7 @@ public struct RouteMetricProfileBuilder: Sendable {
                 validIntervalCount: 0,
                 noDataIntervalCount: 0,
                 validCoverageFraction: total > 0 ? 1 : 0,
-                bucketCount: policy.bucketCount,
-                policyVersion: policy.policyVersion
+                bucketCount: policy.bucketCount
             )
         )
     }
@@ -502,8 +501,7 @@ public struct RouteMetricProfileBuilder: Sendable {
             validIntervalCount: 0,
             noDataIntervalCount: 0,
             validCoverageFraction: 0,
-            bucketCount: RouteMetricColorPolicy.runningDefault.bucketCount,
-            policyVersion: RouteMetricColorPolicy.runningDefault.policyVersion
+            bucketCount: RouteMetricColorPolicy.runningDefault.bucketCount
         )
     )
 
@@ -1054,8 +1052,7 @@ public struct RouteMetricProfileBuilder: Sendable {
                 validIntervalCount: validCount,
                 noDataIntervalCount: noDataCount,
                 validCoverageFraction: coverageFraction,
-                bucketCount: policy.bucketCount,
-                policyVersion: policy.policyVersion
+                bucketCount: policy.bucketCount
             )
         )
     }
@@ -1137,8 +1134,7 @@ public struct RouteMetricProfileBuilder: Sendable {
                 validIntervalCount: validCount,
                 noDataIntervalCount: intervals.count,
                 validCoverageFraction: coverageFraction,
-                bucketCount: policy.bucketCount,
-                policyVersion: policy.policyVersion
+                bucketCount: policy.bucketCount
             )
         )
     }

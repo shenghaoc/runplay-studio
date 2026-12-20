@@ -8,22 +8,19 @@ public struct RouteMetricMapLineDiagnostics: Hashable, Sendable {
     public let effectiveMinimumRunDistanceMeters: Double
     public let usedAdaptiveChunking: Bool
     public let retainedSegmentCount: Int
-    public let policyVersion: Int
 
     public init(
         lineCount: Int,
         naturalLineCount: Int,
         effectiveMinimumRunDistanceMeters: Double,
         usedAdaptiveChunking: Bool,
-        retainedSegmentCount: Int,
-        policyVersion: Int
+        retainedSegmentCount: Int
     ) {
         self.lineCount = lineCount
         self.naturalLineCount = naturalLineCount
         self.effectiveMinimumRunDistanceMeters = effectiveMinimumRunDistanceMeters
         self.usedAdaptiveChunking = usedAdaptiveChunking
         self.retainedSegmentCount = retainedSegmentCount
-        self.policyVersion = policyVersion
     }
 }
 
@@ -68,8 +65,7 @@ public struct RouteMetricMapLineBuilder: Sendable {
                     naturalLineCount: lines.count,
                     effectiveMinimumRunDistanceMeters: 0,
                     usedAdaptiveChunking: false,
-                    retainedSegmentCount: retainedRouteSegmentCount(routePoints),
-                    policyVersion: policy.policyVersion
+                    retainedSegmentCount: retainedRouteSegmentCount(routePoints)
                 )
             )
         case .pace, .heartRate, .power, .correctedElevation:
@@ -89,8 +85,7 @@ public struct RouteMetricMapLineBuilder: Sendable {
                     naturalLineCount: lines.count,
                     effectiveMinimumRunDistanceMeters: 0,
                     usedAdaptiveChunking: false,
-                    retainedSegmentCount: retainedRouteSegmentCount(routePoints),
-                    policyVersion: policy.policyVersion
+                    retainedSegmentCount: retainedRouteSegmentCount(routePoints)
                 )
             )
         }
@@ -199,8 +194,7 @@ public struct RouteMetricMapLineBuilder: Sendable {
                 naturalLineCount: naturalCount,
                 effectiveMinimumRunDistanceMeters: minRun,
                 usedAdaptiveChunking: usedAdaptive,
-                retainedSegmentCount: segmentCount,
-                policyVersion: policy.policyVersion
+                retainedSegmentCount: segmentCount
             )
         )
     }

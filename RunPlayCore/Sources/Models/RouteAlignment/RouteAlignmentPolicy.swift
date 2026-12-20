@@ -69,8 +69,6 @@ public struct RouteAlignmentPolicy: Hashable, Sendable {
     public var preferredChartSampleIntervalMeters: Double
     /// Maximum chart points retained after alignment.
     public var maximumChartSampleCount: Int
-    /// Algorithm version included in cache keys and diagnostics.
-    public var algorithmVersion: Int
 
     public init(
         preferredSampleIntervalMeters: Double = 20,
@@ -104,8 +102,7 @@ public struct RouteAlignmentPolicy: Hashable, Sendable {
         cancellationStride: Int = 2_048,
         maximumBandCells: Int = 4_000_000,
         preferredChartSampleIntervalMeters: Double = 50,
-        maximumChartSampleCount: Int = 2_000,
-        algorithmVersion: Int = 1
+        maximumChartSampleCount: Int = 2_000
     ) {
         self.preferredSampleIntervalMeters = preferredSampleIntervalMeters
         self.maximumSamplesPerRoute = maximumSamplesPerRoute
@@ -139,7 +136,6 @@ public struct RouteAlignmentPolicy: Hashable, Sendable {
         self.maximumBandCells = maximumBandCells
         self.preferredChartSampleIntervalMeters = preferredChartSampleIntervalMeters
         self.maximumChartSampleCount = maximumChartSampleCount
-        self.algorithmVersion = algorithmVersion
     }
 
     /// Product defaults used by comparison UI and tests.

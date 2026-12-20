@@ -180,8 +180,7 @@ public struct WorkoutVideoExporter: Sendable {
             workout: workout,
             routeColorMode: routePrep.effectiveMode,
             appearance: appearance,
-            size: size,
-            policyVersion: policyColor.policyVersion
+            size: size
         )
         let request = WorkoutVideoMapPreparationRequest(
             size: size,

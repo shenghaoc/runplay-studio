@@ -6640,22 +6640,6 @@
         }
       }
     },
-    "Route-Aware alignment is incompatible with the current alignment policy." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "路线感知对齐与当前的对齐策略不兼容。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "路線感知對齊與目前的對齊策略不相容。"
-          }
-        }
-      }
-    },
     "Route-Aware unavailable" : {
       "localizations" : {
         "zh-Hans" : {

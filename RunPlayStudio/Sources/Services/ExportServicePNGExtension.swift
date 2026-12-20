@@ -82,8 +82,7 @@ struct PNGExportService {
             workout: workout,
             routeColorMode: routePrep.effectiveMode,
             appearance: appearance,
-            size: mapImageSize,
-            policyVersion: policy.policyVersion
+            size: mapImageSize
         )
         let request = WorkoutMapSnapshotRequest(
             size: mapImageSize,

@@ -219,7 +219,7 @@ final class ExportServiceTests: XCTestCase {
         XCTAssertNotNil(json)
 
         XCTAssertEqual(json?["appName"] as? String, "RunPlay Studio")
-        XCTAssertEqual(json?["exportVersion"] as? String, "4.2")
+        XCTAssertNil(json?["exportVersion"])
         XCTAssertNotNil(json?["privacyNote"])
         let note = json?["privacyNote"] as? String
         XCTAssertTrue(note?.contains("local") == true || note?.contains("Local") == true)

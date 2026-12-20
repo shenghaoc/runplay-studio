@@ -285,7 +285,6 @@ public struct MovementProfile: Sendable {
             totalMovingSeconds = 0
             totalStoppedSeconds = 0
             diagnostics = MovementDiagnostics(
-                policyVersion: MovementDetectionPolicy.currentVersion,
                 usedConservativeFallback: true
             )
             return
@@ -341,7 +340,6 @@ public struct MovementProfile: Sendable {
         totalStoppedSeconds = totalStopped
 
         diagnostics = MovementDiagnostics(
-            policyVersion: MovementDetectionPolicy.currentVersion,
             reliableIntervalCount: reliableCount,
             stoppedIntervalCount: stopCount,
             uncertainIntervalCount: uncertainCount,

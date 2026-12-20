@@ -4,11 +4,6 @@ import Foundation
 ///
 /// All thresholds live here so Core, Platform, and UI do not scatter magic numbers.
 public struct RouteMetricColorPolicy: Hashable, Sendable {
-    /// Bump when semantic defaults change in a way that should invalidate caches.
-    public static let currentVersion = 1
-
-    public let policyVersion: Int
-
     // MARK: Pace
 
     /// Valid active pace range in seconds per kilometre (2:00–20:00 /km).
@@ -69,7 +64,6 @@ public struct RouteMetricColorPolicy: Hashable, Sendable {
     public let cancellationStride: Int
 
     public init(
-        policyVersion: Int = RouteMetricColorPolicy.currentVersion,
         validPaceRangeSecondsPerKm: ClosedRange<Double> = 120...1200,
         paceSmoothingHalfWindowMeters: Double = 40,
         validHeartRateRange: ClosedRange<Double> = MetricValidation.validHeartRateRange,
@@ -93,7 +87,6 @@ public struct RouteMetricColorPolicy: Hashable, Sendable {
         enableBucketHysteresis: Bool = true,
         cancellationStride: Int = 512
     ) {
-        self.policyVersion = policyVersion
         self.validPaceRangeSecondsPerKm = validPaceRangeSecondsPerKm
         self.paceSmoothingHalfWindowMeters = paceSmoothingHalfWindowMeters
         self.validHeartRateRange = validHeartRateRange

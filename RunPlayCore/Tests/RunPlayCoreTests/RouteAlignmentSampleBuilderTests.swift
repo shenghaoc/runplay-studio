@@ -107,7 +107,6 @@ final class RouteAlignmentSampleBuilderTests: XCTestCase {
         XCTAssertEqual(p.goodMedianSeparationMeters, 35)
         XCTAssertEqual(p.acceptableMedianSeparationMeters, 75)
         XCTAssertEqual(p.maximumAcceptedP90SeparationMeters, 200)
-        XCTAssertEqual(p.algorithmVersion, 1)
     }
 
     // MARK: - Helpers

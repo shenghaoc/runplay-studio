@@ -154,7 +154,6 @@ public struct RouteMetricDiagnostics: Hashable, Sendable {
     public let noDataIntervalCount: Int
     public let validCoverageFraction: Double
     public let bucketCount: Int
-    public let policyVersion: Int
     public let wasCancelled: Bool
 
     public init(
@@ -163,7 +162,6 @@ public struct RouteMetricDiagnostics: Hashable, Sendable {
         noDataIntervalCount: Int,
         validCoverageFraction: Double,
         bucketCount: Int,
-        policyVersion: Int,
         wasCancelled: Bool = false
     ) {
         self.intervalCount = intervalCount
@@ -171,7 +169,6 @@ public struct RouteMetricDiagnostics: Hashable, Sendable {
         self.noDataIntervalCount = noDataIntervalCount
         self.validCoverageFraction = validCoverageFraction
         self.bucketCount = bucketCount
-        self.policyVersion = policyVersion
         self.wasCancelled = wasCancelled
     }
 }

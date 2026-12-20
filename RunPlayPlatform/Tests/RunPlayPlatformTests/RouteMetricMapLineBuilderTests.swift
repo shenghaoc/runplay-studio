@@ -398,8 +398,7 @@ final class RouteMetricMapLineBuilderTests: XCTestCase {
                 noDataIntervalCount: noDataCount,
                 validCoverageFraction: intervals.isEmpty
                     ? 0 : Double(intervals.count - noDataCount) / Double(intervals.count),
-                bucketCount: 7,
-                policyVersion: 1
+                bucketCount: 7
             )
         )
     }

@@ -132,9 +132,8 @@ connect points with different indexes. Stored snapshots must carry the field.
 timestamp. It is never rewritten to remove pauses. Active time is derived by
 `WorkoutTimeline`.
 
-The power and running-dynamics fields are genuinely optional source data. FIT
-import populates them from native record power or recognized developer fields;
-absent values decode as `nil`.
+The power and running-dynamics fields are optional source data. FIT import
+populates them from native record power or recognized developer fields.
 
 `altitudeMeters` is finite source altitude from the imported workout. It is
 not replaced with a smoothed value. Corrected altitude for presentation and
@@ -233,7 +232,6 @@ enum RouteDistanceSource: String, Codable, Hashable, Sendable {
     case coordinateDerived
     case deviceSupplied
     case mixed
-    case legacyUnknown
 }
 
 struct RouteDistanceProvenance: Codable, Hashable, Sendable {
@@ -765,12 +763,9 @@ introduced for this feature.
 ## No migration or upgrade path
 
 Stored data is current-format only. Loading decodes snapshots as written and
-does not renormalize, reanalyze, or rewrite them. Missing required fields fail
-decoding; there are no legacy decode defaults. To use a pre-release library,
+does not renormalize, reanalyze, or rewrite them. To use a pre-release library,
 choose a new, empty library folder and import the original files there; remove
-and re-add any watch folder so its old ledger does not skip files. Genuinely
-optional fields (for example altitude, heart rate, power, DEM correction, and
-standalone heart-rate series) still decode as `nil` when absent.
+and re-add any watch folder so its old ledger does not skip files.
 
 ## Import provenance
 

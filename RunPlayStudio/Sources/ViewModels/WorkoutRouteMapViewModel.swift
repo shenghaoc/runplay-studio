@@ -10,7 +10,6 @@ struct WorkoutRouteMapCacheKey: Hashable, Sendable {
     let firstPointID: UUID?
     let lastPointID: UUID?
     let mode: WorkoutRouteColorMode
-    let policyVersion: Int
     let profileVersion: Int
     /// Elevation colouring follows DEM elevation, which changes without
     /// changing any point ID.
@@ -18,13 +17,12 @@ struct WorkoutRouteMapCacheKey: Hashable, Sendable {
 
     static let profileVersion = 1
 
-    init(workout: RunWorkout, mode: WorkoutRouteColorMode, policy: RouteMetricColorPolicy) {
+    init(workout: RunWorkout, mode: WorkoutRouteColorMode) {
         self.workoutID = workout.id
         self.pointCount = workout.routePoints.count
         self.firstPointID = workout.routePoints.first?.id
         self.lastPointID = workout.routePoints.last?.id
         self.mode = mode
-        self.policyVersion = policy.policyVersion
         self.profileVersion = Self.profileVersion
         self.demElevationCorrection = workout.demElevationCorrection
     }
@@ -36,7 +34,6 @@ struct WorkoutRouteMapCacheKey: Hashable, Sendable {
             pointCount: pointCount,
             firstPointID: firstPointID,
             lastPointID: lastPointID,
-            policyVersion: policyVersion,
             profileVersion: profileVersion,
             demElevationCorrection: demElevationCorrection
         )
@@ -49,7 +46,6 @@ struct WorkoutRouteMapWorkoutRevision: Hashable, Sendable {
     let pointCount: Int
     let firstPointID: UUID?
     let lastPointID: UUID?
-    let policyVersion: Int
     let profileVersion: Int
     let demElevationCorrection: DEMElevationCorrection?
 }
@@ -151,7 +147,7 @@ final class WorkoutRouteMapViewModel {
         }
 
         let mode = preferredMode
-        let key = WorkoutRouteMapCacheKey(workout: workout, mode: mode, policy: policy)
+        let key = WorkoutRouteMapCacheKey(workout: workout, mode: mode)
         if let cached = cache[key] {
             presentation = cached
             availability = cached.availability
@@ -206,8 +202,7 @@ final class WorkoutRouteMapViewModel {
                     if self.presentation == nil {
                         let solidKey = WorkoutRouteMapCacheKey(
                             workout: workoutSnapshot,
-                            mode: .solid,
-                            policy: policySnapshot
+                            mode: .solid
                         )
                         let solidLines = RouteMapContent.segmentedRoutes(
                             idPrefix: "route",
@@ -270,7 +265,7 @@ final class WorkoutRouteMapViewModel {
             effective = .solid
         }
 
-        let key = WorkoutRouteMapCacheKey(workout: workout, mode: preferredMode, policy: policy)
+        let key = WorkoutRouteMapCacheKey(workout: workout, mode: preferredMode)
         // Cache key retains preferred mode so availability fallback still reuses
         // the solid lines when the user reselects the same unavailable mode.
         let profile: RouteMetricProfile

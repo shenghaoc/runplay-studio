@@ -32,14 +32,12 @@ struct RouteAlignmentCacheKey: Hashable, Sendable {
     let comparisonLastPointID: UUID?
     let primaryDistanceMeters: Double
     let comparisonDistanceMeters: Double
-    let policyVersion: Int
 
     init(
         primary: RunWorkout,
         comparison: RunWorkout,
         primaryDistanceMeters: Double,
-        comparisonDistanceMeters: Double,
-        policyVersion: Int
+        comparisonDistanceMeters: Double
     ) {
         self.primaryID = primary.id
         self.comparisonID = comparison.id
@@ -51,7 +49,6 @@ struct RouteAlignmentCacheKey: Hashable, Sendable {
         self.comparisonLastPointID = comparison.routePoints.last?.id
         self.primaryDistanceMeters = primaryDistanceMeters
         self.comparisonDistanceMeters = comparisonDistanceMeters
-        self.policyVersion = policyVersion
     }
 }
 
@@ -238,8 +235,7 @@ final class ComparisonViewModel: ObservableObject {
             primary: pair.primary,
             comparison: pair.comparison,
             primaryDistanceMeters: primaryContext.timeline.totalDistanceMeters,
-            comparisonDistanceMeters: comparisonContext.timeline.totalDistanceMeters,
-            policyVersion: policy.algorithmVersion
+            comparisonDistanceMeters: comparisonContext.timeline.totalDistanceMeters
         )
         activePairIDs = (pair.primary.id, pair.comparison.id)
 
