@@ -251,23 +251,27 @@ final class TrainingLoadRollupTests: XCTestCase {
         XCTAssertEqual(series.loadDays.map(\.runCount), [1, 0, 1])
     }
 
-    /// Cuba repeats 00:00-01:00 on 1 November 2026, so that day starts at
-    /// the first 00:00 (-04:00). Stepping back from 2 November must reach
-    /// it, not the repeated 00:00 an hour later.
+    /// The Azores leave summer time at 01:00 UTC on the last Sunday of
+    /// October, so 25 October 2026 repeats 00:00-01:00 and starts at the
+    /// first 00:00 (+00:00). Stepping back from 26 October must reach it, not
+    /// the repeated 00:00 an hour later. (The earlier Havana fixture depended
+    /// on the tz database: newer releases no longer change Cuba's clocks on
+    /// 1 November 2026, and the Swift Testing runner loads newer tz data than
+    /// the XCTest runner.)
     func testDailySeriesStepsBackAcrossRepeatedMidnight() throws {
-        let havana = try XCTUnwrap(TimeZone(identifier: "America/Havana"))
+        let azores = try XCTUnwrap(TimeZone(identifier: "Atlantic/Azores"))
         let series = TrainingLoadRollup.series(
             contributions: [
-                (instant(2026, 10, 31, 12, utcOffsetHours: -4), nil, measuredSnapshot(trimp: 50)),
-                (instant(2026, 11, 1, 12, utcOffsetHours: -5), nil, measuredSnapshot(trimp: 50)),
-                (instant(2026, 11, 2, 12, utcOffsetHours: -5), nil, measuredSnapshot(trimp: 50)),
+                (instant(2026, 10, 24, 12, utcOffsetHours: 0), nil, measuredSnapshot(trimp: 50)),
+                (instant(2026, 10, 25, 12, utcOffsetHours: -1), nil, measuredSnapshot(trimp: 50)),
+                (instant(2026, 10, 26, 12, utcOffsetHours: -1), nil, measuredSnapshot(trimp: 50)),
             ],
-            fallbackTimeZone: havana
+            fallbackTimeZone: azores
         )
         XCTAssertEqual(series.loadDays.map(\.date), [
-            instant(2026, 10, 31, 0, utcOffsetHours: -4),
-            instant(2026, 11, 1, 0, utcOffsetHours: -4),
-            instant(2026, 11, 2, 0, utcOffsetHours: -5),
+            instant(2026, 10, 24, 0, utcOffsetHours: 0),
+            instant(2026, 10, 25, 0, utcOffsetHours: 0),
+            instant(2026, 10, 26, 0, utcOffsetHours: -1),
         ])
         XCTAssertEqual(series.loadDays.map(\.runCount), [1, 1, 1])
     }
