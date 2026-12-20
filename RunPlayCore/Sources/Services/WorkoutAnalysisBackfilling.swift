@@ -8,14 +8,4 @@ public protocol PersonalRecordsBackfilling: Sendable {
     ) async -> WorkoutLibraryStoreActor.PersonalRecordsBackfillResult
 }
 
-/// The library-wide training-load backfill and recompute pass.
-public protocol TrainingLoadBackfilling: Sendable {
-    func backfillTrainingLoad(
-        profile: AthleteProfile,
-        referenceYear: Int,
-        progress: (@Sendable (WorkoutLibraryStoreActor.TrainingLoadBackfillUpdate) -> Void)?
-    ) async -> WorkoutLibraryStoreActor.TrainingLoadBackfillResult
-}
-
 extension WorkoutLibraryStoreActor: PersonalRecordsBackfilling {}
-extension WorkoutLibraryStoreActor: TrainingLoadBackfilling {}

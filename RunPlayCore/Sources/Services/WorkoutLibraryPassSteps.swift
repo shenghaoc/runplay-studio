@@ -1,9 +1,8 @@
 import Foundation
 
 /// The per-workout computes of `WorkoutLibraryStoreActor`'s library passes
-/// (personal records, training load, DEM elevation). Pure value work: the
-/// actor loads each workout, calls one step, and saves the result, in that
-/// order.
+/// (personal records and DEM elevation). Pure value work: the actor loads each
+/// workout, calls one step, and saves the result, in that order.
 enum WorkoutLibraryPassSteps {
 
     /// What one step did to a workout.
@@ -42,26 +41,6 @@ enum WorkoutLibraryPassSteps {
         )
         workout.personalRecords = WorkoutPersonalRecords(
             windows: detection.records
-        )
-        return .changed
-    }
-
-    /// Computes the heart-rate training load for a workout whose stored load
-    /// is missing or was computed with another profile. A current load is
-    /// skipped. Throws `CancellationError` when the calling task is cancelled.
-    static func trainingLoad(
-        _ workout: inout RunWorkout,
-        profile: AthleteProfile,
-        referenceYear: Int
-    ) throws -> Outcome {
-        if workout.trainingLoad?.isCurrent(for: profile) == true {
-            return .skipped
-        }
-        workout.trainingLoad = try TrainingLoadCalculator.compute(
-            for: workout,
-            profile: profile,
-            referenceYear: referenceYear,
-            isCancelled: { Task.isCancelled }
         )
         return .changed
     }

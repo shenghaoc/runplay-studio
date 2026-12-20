@@ -184,33 +184,6 @@ import Testing
         #expect(model.series.currentValue == nil)
     }
 
-    /// A rest day and an unknown-load day integrate identically but must not
-    /// read identically: one is a measured zero, the other an unmeasured one.
-    @Test func testDayPhraseSeparatesRestDaysFromUnknownLoadDays() {
-        let rest = TrainingLoadChartAccessibilitySummary.dayPhrase(
-            contribution: .restDay,
-            load: 0,
-            estimatedLoad: false,
-            ctl: 30,
-            atl: 22,
-            tsb: 8
-        )
-        #expect(rest.contains("Rest day"))
-        #expect(!rest.contains("No heart-rate load"))
-
-        let unknown = TrainingLoadChartAccessibilitySummary.dayPhrase(
-            contribution: .noHRData,
-            load: 0,
-            estimatedLoad: false,
-            ctl: 30,
-            atl: 22,
-            tsb: 8
-        )
-        #expect(unknown.contains("No heart-rate load, modelled as rest"))
-        #expect(unknown.contains("fitness 30"))
-        #expect(rest != unknown)
-    }
-
     private func samplePoints(count: Int, segments: Int) -> [RoutePoint] {
         let start = Date(timeIntervalSince1970: 1_700_000_000)
         return (0..<count).map { index in

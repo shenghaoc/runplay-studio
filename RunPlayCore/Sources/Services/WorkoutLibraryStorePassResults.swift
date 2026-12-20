@@ -66,56 +66,6 @@ extension WorkoutLibraryStoreActor {
         }
     }
 
-    /// One training-load backfill step, reported after each workout so
-    /// callers can apply updated snapshots incrementally.
-    public struct TrainingLoadBackfillUpdate: Sendable, Equatable {
-        public let completedCount: Int
-        public let totalCount: Int
-        public let currentWorkoutName: String
-        /// The freshly computed snapshot to apply in memory, or `nil` when
-        /// this workout already carried a current load and was only counted.
-        public let computedWorkout: RunWorkout?
-        /// False when `computedWorkout` could not be written: it is newer than
-        /// its file until a later pass saves it.
-        public let isSaved: Bool
-
-        public init(
-            completedCount: Int,
-            totalCount: Int,
-            currentWorkoutName: String,
-            computedWorkout: RunWorkout?,
-            isSaved: Bool = true
-        ) {
-            self.isSaved = isSaved
-            self.completedCount = completedCount
-            self.totalCount = totalCount
-            self.currentWorkoutName = currentWorkoutName
-            self.computedWorkout = computedWorkout
-        }
-    }
-
-    /// Final totals for one training-load backfill pass.
-    public struct TrainingLoadBackfillResult: Sendable, Equatable {
-        public let computedCount: Int
-        public let skippedCount: Int
-        /// Workouts a compute failure left with their previous (or absent)
-        /// load. A cancelled pass never adds to this.
-        public let failedCount: Int
-        public let saveFailureCount: Int
-
-        public init(
-            computedCount: Int,
-            skippedCount: Int,
-            failedCount: Int,
-            saveFailureCount: Int
-        ) {
-            self.computedCount = computedCount
-            self.skippedCount = skippedCount
-            self.failedCount = failedCount
-            self.saveFailureCount = saveFailureCount
-        }
-    }
-
     /// Progress for one DEM elevation pass over the library.
     public struct DEMElevationPassUpdate: Sendable {
         public let completedCount: Int

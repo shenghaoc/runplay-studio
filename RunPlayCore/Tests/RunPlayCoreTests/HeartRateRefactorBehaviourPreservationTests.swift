@@ -12,34 +12,23 @@ import Testing
 /// moved, which is the whole thing this layer must not do.
 ///
 /// That is a stronger claim than "the new tests pass". The refactor swaps the
-/// route-point loops in the summary pass, the training-load interval builder
-/// and the timeline's distance-range average for reads through one accessor.
-/// Each of those is a place a subtle change — a different validation range, a
-/// dropped boundary sample, an altered accumulation order — would silently shift
-/// a number. Pinning the outputs is what makes the swap reviewable as
-/// behaviour-preserving rather than as plausible.
+/// route-point loops in the summary pass and the timeline's distance-range
+/// average for reads through one accessor. Each of those is a place a subtle
+/// change — a different validation range, a dropped boundary sample, an
+/// altered accumulation order — would silently shift a number. Pinning the
+/// outputs is what makes the swap reviewable as behaviour-preserving rather
+/// than as plausible.
 ///
 /// Fixtures are chosen to cover the paths the refactor touches:
 /// - A: steady measured run, the simplest accumulation.
-/// - B: a segment boundary and nil readings, so the interval builder must drop
-///   weight across the gap and keep gap *positions* for weighting.
-/// - C: no heart rate at all, so the summary stays nil and the estimator runs.
+/// - B: a segment boundary and nil readings across two segments.
+/// - C: no heart rate at all, so the summary stays nil.
 /// - D: out-of-range, zero and duplicate-elapsed readings, pinning the
 ///   validation range and the duplicate-time handling.
-/// - E: measured path *with* a recording gap — 1,200s of coverage clears both
-///   measured thresholds, so this exercises same-segment interval construction
-///   across two segments rather than falling back to the estimator.
-/// - F: measured path with nil readings interspersed among valid ones, so
-///   `intervalRate` is sometimes nil while weights still accrue.
-/// - G: measured path with interval rates in all five zones (analysed with the
-///   max-150 profile, so the zone lower bounds are 0/90/105/120/135), pinning
-///   zone bucketing.
+/// - E: measured path with a recording gap across two segments.
+/// - F: measured path with nil readings interspersed among valid ones.
+/// - G: a varied heart-rate distribution for the summary and timeline.
 @Suite struct HeartRateRefactorBehaviourPreservationTests {
-
-    private let profile = AthleteProfile(
-        restingHeartRateBPM: 50,
-        maximumHeartRateBPM: 150
-    )
 
     private func point(
         elapsed: Double,
@@ -85,9 +74,8 @@ import Testing
             point(elapsed: 120, rate: 145.5),
             point(elapsed: 180, rate: 0),
             point(elapsed: 240, rate: 152.25),
-            // Same elapsed time, same segment: the interval builder sees the
-            // zero-length interval itself instead of rejecting the pair as a
-            // segment boundary first.
+            // Same elapsed time, same segment: a duplicate instant without a
+            // segment boundary, exercising the timeline's duplicate handling.
             point(elapsed: 240, rate: 160),
             point(elapsed: 300, rate: 88, segment: 1),
         ]
@@ -106,9 +94,8 @@ import Testing
             f.append(point(elapsed: Double(index) * 30, rate: rate))
         }
 
-        // Each rate is held for two samples: an interval's rate is the mean of
-        // its two endpoints, so only a flat interval puts 85 in zone 1 and 140 in
-        // zone 5. Alternating every sample would reach zones 2 to 4 only.
+        // Each rate is held for two samples, giving the summary and timeline a
+        // varied but deterministic heart-rate distribution to pin.
         let gRates: [Double] = [85, 95, 110, 125, 140]
         var g: [RoutePoint] = []
         for index in 0...39 {
@@ -128,7 +115,7 @@ import Testing
                 routePoints: points,
                 summary: RunSummary(totalActiveSeconds: 0)
             )
-            WorkoutAnalyzer(athleteProfile: profile).analyze(&workout)
+            WorkoutAnalyzer().analyze(&workout)
             let summary = workout.summary
 
             #expect(
@@ -147,57 +134,6 @@ import Testing
                 summary.totalDistanceMeters == golden.totalDistanceMeters,
                 "\(name): distance moved"
             )
-        }
-    }
-
-    // MARK: - Training load
-
-    @Test func testTrainingLoadIsUnchanged() throws {
-        for (name, points) in fixtures() {
-            let golden = BehaviourPreservationGoldens.load[name]!
-            var workout = RunWorkout(
-                metadata: WorkoutMetadata(name: "golden-\(name)"),
-                routePoints: points,
-                summary: RunSummary(totalActiveSeconds: 0)
-            )
-            WorkoutAnalyzer(athleteProfile: profile).analyze(&workout)
-            let load = try #require(workout.trainingLoad, "\(name): no training load")
-
-            #expect(load.kind == golden.kind, "\(name): measured/estimated decision moved")
-            #expect(
-                abs(load.banisterTRIMP - golden.banisterTRIMP) <= BehaviourPreservationGoldens.trimpAccuracy,
-                "\(name): TRIMP moved beyond the libm tolerance"
-            )
-            #expect(load.meanHeartRateBPM == golden.meanHeartRateBPM, "\(name): mean heart rate moved")
-            #expect(
-                load.validHeartRateSeconds == golden.validHeartRateSeconds,
-                "\(name): valid heart-rate seconds moved"
-            )
-            #expect(
-                load.coveredActiveSeconds == golden.coveredActiveSeconds,
-                "\(name): covered seconds moved"
-            )
-            #expect(load.estimateBasis == golden.estimateBasis, "\(name): estimate basis moved")
-            #expect(
-                load.assumedHeartRateReserve == golden.assumedHeartRateReserve,
-                "\(name): assumed reserve moved"
-            )
-
-            // Zone bucketing: nil for estimated loads, five entries otherwise.
-            switch (load.zoneSeconds, golden.zoneSeconds) {
-            case (nil, nil):
-                break
-            case let (actual?, golden?):
-                #expect(actual.count == golden.count, "\(name): zone count moved")
-                for (index, value) in actual.enumerated() {
-                    #expect(
-                        value.bitPattern == golden[index].bitPattern,
-                        "\(name): zone \(index + 1) seconds moved"
-                    )
-                }
-            default:
-                Issue.record("\(name): zone presence moved")
-            }
         }
     }
 

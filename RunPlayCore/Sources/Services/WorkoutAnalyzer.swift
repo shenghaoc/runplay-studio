@@ -3,23 +3,7 @@ import Foundation
 /// Analyzes a normalized workout and populates derived metrics.
 public struct WorkoutAnalyzer: Sendable {
 
-    /// Athlete inputs for the training-load pass. Importers construct the
-    /// analyzer without a profile, so their snapshots carry a default-profile
-    /// load; the staleness rule (stored profile differs from the current one)
-    /// routes those through recompute exactly like never-computed snapshots.
-    private let athleteProfile: AthleteProfile
-
-    /// Reference year for age-derived maximum heart rate. Injectable so the
-    /// derivation is testable.
-    private let referenceYear: Int
-
-    public init(
-        athleteProfile: AthleteProfile = AthleteProfile(),
-        referenceYear: Int = Calendar.current.component(.year, from: Date())
-    ) {
-        self.athleteProfile = athleteProfile
-        self.referenceYear = referenceYear
-    }
+    public init() {}
 
     public static let validHeartRateRange: ClosedRange<Double> = 30...230
 
@@ -173,17 +157,6 @@ public struct WorkoutAnalyzer: Sendable {
         measurePhase(into: &profile, keyPath: \.summaryNanoseconds) {
             workout.summary = calculateSummary(workout, context: ctx, policy: policy)
         }
-        try throwIfCancelled(isCancelled)
-
-        // Training load depends on the summary (active time and speed) and
-        // one engine call over same-segment heart-rate intervals, read through
-        // the workout's single heart-rate accessor.
-        workout.trainingLoad = try TrainingLoadCalculator.compute(
-            for: workout,
-            profile: athleteProfile,
-            referenceYear: referenceYear,
-            isCancelled: isCancelled
-        )
         try throwIfCancelled(isCancelled)
 
         try measurePhase(into: &profile, keyPath: \.splitsNanoseconds) {
@@ -429,9 +402,7 @@ public struct WorkoutAnalyzer: Sendable {
     /// and only its elevation outputs can change. The discarded-altitude count
     /// swaps the previous profile's rejections for the new profile's, keeping
     /// the non-finite source samples quality dropped at import, and the two
-    /// elevation warnings follow the new values. Training load is kept as
-    /// stored: no altitude reaches it, and recomputing it here would restamp
-    /// it with this analyzer's athlete profile.
+    /// elevation warnings follow the new values.
     func reanalyzeAfterElevationChange(
         _ workout: inout RunWorkout,
         previousRoutePoints: [RoutePoint],
@@ -475,7 +446,6 @@ public struct WorkoutAnalyzer: Sendable {
         analyzed.analysisWarnings = warnings
 
         let storedRoutePoints = analyzed.routePoints
-        let storedTrainingLoad = analyzed.trainingLoad
         var profile: WorkoutAnalysisPhaseProfile? = nil
         try analyzeCancellable(
             &analyzed,
@@ -488,7 +458,6 @@ public struct WorkoutAnalyzer: Sendable {
             profile: &profile
         )
         analyzed.routePoints = storedRoutePoints
-        analyzed.trainingLoad = storedTrainingLoad
         workout = analyzed
     }
 
