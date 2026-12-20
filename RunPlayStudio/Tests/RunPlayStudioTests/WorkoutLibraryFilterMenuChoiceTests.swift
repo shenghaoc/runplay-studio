@@ -1,5 +1,5 @@
+import Foundation
 import Testing
-import XCTest
 import RunPlayCore
 @testable import RunPlayStudio
 
@@ -7,7 +7,7 @@ import RunPlayCore
 /// Date Range…, Tags' Any Tags and Untagged Only, and Route's Any Route and
 /// Not on a Route. Which row is checked, and what choosing a row does.
 @MainActor
-final class WorkoutLibraryFilterMenuChoiceTests: XCTestCase {
+@Suite struct WorkoutLibraryFilterMenuChoiceTests {
     private let pickerStart = Date(timeIntervalSince1970: 1_700_000_000)
     private let pickerEnd = Date(timeIntervalSince1970: 1_702_000_000)
     private let savedStart = Date(timeIntervalSince1970: 1_690_000_000)
@@ -22,7 +22,7 @@ final class WorkoutLibraryFilterMenuChoiceTests: XCTestCase {
         }
     }
 
-    func testEachDateFilterChecksOnlyItsOwnRow() {
+    @Test func testEachDateFilterChecksOnlyItsOwnRow() {
         let expected: [(WorkoutLibraryDateFilter, WorkoutLibraryDateMenuChoice)] = [
             (.allTime, .allTime),
             (.last30Days, .last30Days),
@@ -31,11 +31,11 @@ final class WorkoutLibraryFilterMenuChoiceTests: XCTestCase {
             (.custom(start: pickerStart, end: pickerEnd), .customRange),
         ]
         for (filter, row) in expected {
-            XCTAssertEqual(checkedDateRows(for: filter), [row], "\(filter)")
+            #expect(checkedDateRows(for: filter) == [row], "\(filter)")
         }
     }
 
-    func testChoosingADatePresetAppliesItAndMovesTheCheck() {
+    @Test func testChoosingADatePresetAppliesItAndMovesTheCheck() {
         var filter = WorkoutLibraryDateFilter.allTime
         let range = (start: pickerStart, end: pickerEnd)
         let allTime = WorkoutLibraryDateMenuChoice.allTime.menuCheck(
@@ -44,16 +44,16 @@ final class WorkoutLibraryFilterMenuChoiceTests: XCTestCase {
         let last90Days = WorkoutLibraryDateMenuChoice.last90Days.menuCheck(
             filter: { filter }, customRange: { range }, setFilter: { filter = $0 }
         )
-        XCTAssertTrue(allTime.wrappedValue)
+        #expect(allTime.wrappedValue)
 
         last90Days.wrappedValue = true
 
-        XCTAssertEqual(filter, .last90Days)
-        XCTAssertTrue(last90Days.wrappedValue)
-        XCTAssertFalse(allTime.wrappedValue)
+        #expect(filter == .last90Days)
+        #expect(last90Days.wrappedValue)
+        #expect(!allTime.wrappedValue)
     }
 
-    func testChoosingCustomDateRangeAppliesThePickersDatesWhenChosen() {
+    @Test func testChoosingCustomDateRangeAppliesThePickersDatesWhenChosen() {
         var filter = WorkoutLibraryDateFilter.last30Days
         var range = (start: pickerStart, end: pickerEnd)
         let custom = WorkoutLibraryDateMenuChoice.customRange.menuCheck(
@@ -64,11 +64,11 @@ final class WorkoutLibraryFilterMenuChoiceTests: XCTestCase {
 
         custom.wrappedValue = true
 
-        XCTAssertEqual(filter, .custom(start: pickerStart, end: later))
-        XCTAssertTrue(custom.wrappedValue)
+        #expect(filter == .custom(start: pickerStart, end: later))
+        #expect(custom.wrappedValue)
     }
 
-    func testChoosingTheCheckedDatePresetAppliesItAgain() {
+    @Test func testChoosingTheCheckedDatePresetAppliesItAgain() {
         // A menu sends `false` when its checked Toggle row is chosen again.
         var filter = WorkoutLibraryDateFilter.last90Days
         var writes: [WorkoutLibraryDateFilter] = []
@@ -84,11 +84,11 @@ final class WorkoutLibraryFilterMenuChoiceTests: XCTestCase {
 
         last90Days.wrappedValue = false
 
-        XCTAssertEqual(writes, [.last90Days], "the Button applied the preset again too")
-        XCTAssertTrue(last90Days.wrappedValue)
+        #expect(writes == [.last90Days], "the Button applied the preset again too")
+        #expect(last90Days.wrappedValue)
     }
 
-    func testChoosingTheCheckedDateRowStillEditsAnOpenSmartCollection() {
+    @Test func testChoosingTheCheckedDateRowStillEditsAnOpenSmartCollection() {
         let collection = WorkoutSmartCollection(
             name: "Since spring",
             query: WorkoutLibrarySavedQuery(
@@ -102,27 +102,27 @@ final class WorkoutLibraryFilterMenuChoiceTests: XCTestCase {
             organization: WorkoutLibraryOrganizationSnapshot(smartCollections: [collection])
         )
         vm.openSmartCollection(id: collection.id)
-        XCTAssertEqual(vm.queryContext, .smartCollection(id: collection.id, isModified: false))
+        #expect(vm.queryContext == .smartCollection(id: collection.id, isModified: false))
         // Wired as WorkoutLibraryView wires the Custom Date Range… row.
         let custom = WorkoutLibraryDateMenuChoice.customRange.menuCheck(
             filter: { vm.dateFilter },
             customRange: { (vm.customDateStart, vm.customDateEnd) },
             setFilter: { vm.dateFilter = $0 }
         )
-        XCTAssertTrue(custom.wrappedValue)
+        #expect(custom.wrappedValue)
 
         custom.wrappedValue = false
 
         // The collection's start fills the From picker; the To picker keeps
         // its own date, which now bounds the range.
-        XCTAssertEqual(vm.dateFilter, .custom(start: savedStart, end: vm.customDateEnd))
-        XCTAssertEqual(vm.queryContext, .smartCollection(id: collection.id, isModified: true))
-        XCTAssertTrue(custom.wrappedValue)
+        #expect(vm.dateFilter == .custom(start: savedStart, end: vm.customDateEnd))
+        #expect(vm.queryContext == .smartCollection(id: collection.id, isModified: true))
+        #expect(custom.wrappedValue)
     }
 
     // MARK: - Tags
 
-    func testChoosingATagRowAppliesItsFilterEvenWhenChecked() {
+    @Test func testChoosingATagRowAppliesItsFilterEvenWhenChecked() {
         var filter = WorkoutLibraryTagFilter.selected(tagIDs: [hills], match: .all)
         var writes: [WorkoutLibraryTagFilter] = []
         let setFilter: @MainActor (WorkoutLibraryTagFilter) -> Void = {
@@ -135,20 +135,20 @@ final class WorkoutLibraryFilterMenuChoiceTests: XCTestCase {
         )
 
         untaggedOnly.wrappedValue = true
-        XCTAssertTrue(untaggedOnly.wrappedValue)
-        XCTAssertFalse(anyTags.wrappedValue)
+        #expect(untaggedOnly.wrappedValue)
+        #expect(!anyTags.wrappedValue)
 
         anyTags.wrappedValue = true
         anyTags.wrappedValue = false
 
-        XCTAssertEqual(writes, [.untaggedOnly, .anyTags, .anyTags])
-        XCTAssertTrue(anyTags.wrappedValue)
-        XCTAssertFalse(untaggedOnly.wrappedValue)
+        #expect(writes == [.untaggedOnly, .anyTags, .anyTags])
+        #expect(anyTags.wrappedValue)
+        #expect(!untaggedOnly.wrappedValue)
     }
 
     // MARK: - Route
 
-    func testChoosingARouteRowAppliesItsFilterEvenWhenChecked() {
+    @Test func testChoosingARouteRowAppliesItsFilterEvenWhenChecked() {
         var filter = WorkoutLibraryRouteFilter.group(UUID())
         var writes: [WorkoutLibraryRouteFilter] = []
         let setFilter: @MainActor (WorkoutLibraryRouteFilter) -> Void = {
@@ -162,13 +162,13 @@ final class WorkoutLibraryFilterMenuChoiceTests: XCTestCase {
 
         ungroupedOnly.wrappedValue = true
         ungroupedOnly.wrappedValue = false
-        XCTAssertTrue(ungroupedOnly.wrappedValue)
+        #expect(ungroupedOnly.wrappedValue)
 
         anyRoute.wrappedValue = true
 
-        XCTAssertEqual(writes, [.ungroupedOnly, .ungroupedOnly, .anyRoute])
-        XCTAssertTrue(anyRoute.wrappedValue)
-        XCTAssertFalse(ungroupedOnly.wrappedValue)
+        #expect(writes == [.ungroupedOnly, .ungroupedOnly, .anyRoute])
+        #expect(anyRoute.wrappedValue)
+        #expect(!ungroupedOnly.wrappedValue)
     }
 }
 

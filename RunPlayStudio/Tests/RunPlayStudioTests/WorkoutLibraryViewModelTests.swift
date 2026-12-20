@@ -1,9 +1,10 @@
-import XCTest
+import Foundation
 import RunPlayCore
+import Testing
 @testable import RunPlayStudio
 
 @MainActor
-final class WorkoutLibraryViewModelTests: XCTestCase {
+@Suite struct WorkoutLibraryViewModelTests {
 
     private struct ControllableQueryService: WorkoutLibraryQuerying {
         let handler: @Sendable (
@@ -52,7 +53,7 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
         )
     }
 
-    func testReplaceLibraryBuildsEntriesAndReadyState() async {
+    @Test func testReplaceLibraryBuildsEntriesAndReadyState() async {
         let vm = WorkoutLibraryViewModel(announcementPolicy: .silent())
         let a = makeWorkout(name: "Alpha")
         let b = makeWorkout(name: "Bravo")
@@ -64,14 +65,14 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
 
-        XCTAssertEqual(vm.totalCount, 2)
-        XCTAssertEqual(vm.entries.count, 2)
-        XCTAssertTrue(vm.entries.first?.isFavorite == true)
-        XCTAssertEqual(vm.loadState, .ready)
-        XCTAssertEqual(Set(vm.resultIDs), [a.id, b.id])
+        #expect(vm.totalCount == 2)
+        #expect(vm.entries.count == 2)
+        #expect(vm.entries.first?.isFavorite == true)
+        #expect(vm.loadState == .ready)
+        #expect(Set(vm.resultIDs) == [a.id, b.id])
     }
 
-    func testEmptySearchState() async {
+    @Test func testEmptySearchState() async {
         let vm = WorkoutLibraryViewModel(announcementPolicy: .silent())
         let a = makeWorkout(name: "Only")
         vm.replaceLibrary(workouts: [a].summaries, favoriteIDs: [])
@@ -87,20 +88,20 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
         }
 
         if case .emptySearch(let q) = vm.loadState {
-            XCTAssertEqual(q, "zzzz-no-match")
+            #expect(q == "zzzz-no-match")
         } else {
-            XCTFail("Expected emptySearch, got \(vm.loadState)")
+            Issue.record("Expected emptySearch, got \(vm.loadState)")
         }
     }
 
-    func testEmptyLibraryState() {
+    @Test func testEmptyLibraryState() {
         let vm = WorkoutLibraryViewModel(announcementPolicy: .silent())
         vm.replaceLibrary(workouts: [], favoriteIDs: [])
-        XCTAssertEqual(vm.loadState, .emptyLibrary)
-        XCTAssertEqual(vm.totalCount, 0)
+        #expect(vm.loadState == .emptyLibrary)
+        #expect(vm.totalCount == 0)
     }
 
-    func testSmartCollectionManualQueryRestorationAndModified() async {
+    @Test func testSmartCollectionManualQueryRestorationAndModified() async {
         let vm = WorkoutLibraryViewModel(announcementPolicy: .silent())
         let a = makeWorkout(name: "Race Day")
         let b = makeWorkout(name: "Easy Jog")
@@ -132,50 +133,50 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
             if vm.filteredCount == 1 { break }
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
-        XCTAssertEqual(vm.resultIDs, [b.id])
+        #expect(vm.resultIDs == [b.id])
 
         vm.openSmartCollection(id: collection.id)
         for _ in 0..<50 {
             if vm.searchText == "race" { break }
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
-        XCTAssertEqual(vm.searchText, "race")
-        XCTAssertEqual(vm.sort, .nameAZ)
+        #expect(vm.searchText == "race")
+        #expect(vm.sort == .nameAZ)
         if case .smartCollection(let id, false) = vm.queryContext {
-            XCTAssertEqual(id, collection.id)
+            #expect(id == collection.id)
         } else {
-            XCTFail("Expected unmodified collection context")
+            Issue.record("Expected unmodified collection context")
         }
 
         vm.sourceFilter = .fit
         if case .smartCollection(_, true) = vm.queryContext {
             // modified
         } else {
-            XCTFail("Expected modified collection")
+            Issue.record("Expected modified collection")
         }
 
         vm.revertActiveCollection()
         if case .smartCollection(_, false) = vm.queryContext {
-            XCTAssertEqual(vm.sourceFilter, .all)
+            #expect(vm.sourceFilter == .all)
         } else {
-            XCTFail("Expected unmodified after revert")
+            Issue.record("Expected unmodified after revert")
         }
 
         vm.returnToManualQuery(clearSnapshot: true)
-        XCTAssertEqual(vm.queryContext, .manual)
-        XCTAssertEqual(vm.searchText, "jog")
+        #expect(vm.queryContext == .manual)
+        #expect(vm.searchText == "jog")
 
         // Live manual edits must not be overwritten by a stale stash.
         vm.searchText = "edited-manual"
         vm.returnToManualQuery(clearSnapshot: true)
-        XCTAssertEqual(vm.searchText, "edited-manual")
+        #expect(vm.searchText == "edited-manual")
     }
 
     /// A tag deleted while a smart collection is open is still named by
     /// the stashed manual query. Returning to All Runs drops it, as deleting
     /// a tag does for the live filter, so the Tags subtitle and the results
     /// agree.
-    func testReturningToAllRunsDropsATagDeletedMeanwhile() {
+    @Test func testReturningToAllRunsDropsATagDeletedMeanwhile() {
         let vm = WorkoutLibraryViewModel(announcementPolicy: .silent())
         let run = makeWorkout(name: "Hill Run")
         let hills = WorkoutTag(name: "Hills", color: .green)
@@ -194,18 +195,18 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
         vm.openSmartCollection(id: collection.id)
         vm.applyTagDefinitions([race])
         vm.returnToManualQuery(clearSnapshot: true)
-        XCTAssertEqual(vm.tagFilter, .selected(tagIDs: [race.id], match: .all))
+        #expect(vm.tagFilter == .selected(tagIDs: [race.id], match: .all))
 
         vm.openSmartCollection(id: collection.id)
         vm.applyTagDefinitions([])
         vm.returnToManualQuery(clearSnapshot: true)
-        XCTAssertEqual(vm.tagFilter, .anyTags)
+        #expect(vm.tagFilter == .anyTags)
     }
 
     /// A smart collection saved on a route group that was since merged or
     /// removed opens on Any Route, so the Route subtitle and the results
     /// agree. The collection stays unmodified.
-    func testOpeningACollectionOnARemovedGroupShowsAnyRoute() {
+    @Test func testOpeningACollectionOnARemovedGroupShowsAnyRoute() {
         let vm = WorkoutLibraryViewModel(announcementPolicy: .silent())
         let collection = WorkoutSmartCollection(
             name: "Old Loop",
@@ -218,27 +219,25 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
         )
 
         vm.openSmartCollection(id: collection.id)
-        XCTAssertEqual(vm.routeFilter, .anyRoute)
-        XCTAssertEqual(vm.queryContext, .smartCollection(id: collection.id, isModified: false))
+        #expect(vm.routeFilter == .anyRoute)
+        #expect(vm.queryContext == .smartCollection(id: collection.id, isModified: false))
     }
 
     /// A route group merged or removed while a smart collection is open is
     /// reset in the restored filter, as the live route filter is.
-    func testRestoredRouteFilterOnARemovedGroupResets() {
+    @Test func testRestoredRouteFilterOnARemovedGroupResets() {
         let kept = WorkoutRouteGroup(id: UUID(), name: "Lake", representativeSummary: nil)
         let removedID = UUID()
-        XCTAssertEqual(
-            WorkoutLibraryViewModel.droppingRemovedGroup(from: .group(removedID), known: [kept]),
-            .anyRoute
+        #expect(
+            WorkoutLibraryViewModel.droppingRemovedGroup(from: .group(removedID), known: [kept]) == .anyRoute
         )
-        XCTAssertEqual(
-            WorkoutLibraryViewModel.droppingRemovedGroup(from: .group(kept.id), known: [kept]),
-            .group(kept.id)
+        #expect(
+            WorkoutLibraryViewModel.droppingRemovedGroup(from: .group(kept.id), known: [kept]) == .group(kept.id)
         )
-        XCTAssertEqual(WorkoutLibraryViewModel.droppingRemovedGroup(from: .ungroupedOnly, known: []), .ungroupedOnly)
+        #expect(WorkoutLibraryViewModel.droppingRemovedGroup(from: .ungroupedOnly, known: []) == .ungroupedOnly)
     }
 
-    func testRenameWhileModifiedKeepsWorkingQueryAndModifiedFlag() async {
+    @Test func testRenameWhileModifiedKeepsWorkingQueryAndModifiedFlag() async {
         let vm = WorkoutLibraryViewModel(announcementPolicy: .silent())
         let a = makeWorkout(name: "Race Day")
         let tag = WorkoutTag(name: "Race", color: .red)
@@ -268,17 +267,17 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
 
         vm.openSmartCollection(id: collection.id)
         vm.sourceFilter = .fit
-        XCTAssertTrue(vm.isCollectionModified)
-        XCTAssertEqual(vm.sourceFilter, .fit)
+        #expect(vm.isCollectionModified)
+        #expect(vm.sourceFilter == .fit)
 
         // Rename-only definition update (query unchanged on disk).
         var renamed = collection
         renamed.name = "Race Collection"
         vm.applySmartCollectionChange([renamed])
 
-        XCTAssertTrue(vm.isCollectionModified)
-        XCTAssertEqual(vm.sourceFilter, .fit)
-        XCTAssertEqual(vm.activeSmartCollection?.name, "Race Collection")
+        #expect(vm.isCollectionModified)
+        #expect(vm.sourceFilter == .fit)
+        #expect(vm.activeSmartCollection?.name == "Race Collection")
 
         // Explicit update clears Modified after saving the working query.
         let saved = WorkoutSmartCollection(
@@ -287,11 +286,11 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
             query: vm.currentSavedQuery()
         )
         vm.markActiveCollectionUpdated(saved)
-        XCTAssertFalse(vm.isCollectionModified)
-        XCTAssertEqual(vm.sourceFilter, .fit)
+        #expect(!vm.isCollectionModified)
+        #expect(vm.sourceFilter == .fit)
     }
 
-    func testBulkTagChangeUpdatesEveryEntryWithASingleQuery() async {
+    @Test func testBulkTagChangeUpdatesEveryEntryWithASingleQuery() async {
         let queries = CallCounter()
         let service = ControllableQueryService { entries, _, query in
             queries.increment()
@@ -315,15 +314,15 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
             if vm.loadState == .ready { break }
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
-        XCTAssertEqual(vm.loadState, .ready)
+        #expect(vm.loadState == .ready)
         let queriesBeforeChange = queries.value
 
         vm.applyBulkWorkoutTagChange(changes: [
             a.id: [tag.id],
             b.id: [tag.id],
         ])
-        XCTAssertEqual(vm.entry(for: a.id)?.tagNames, ["Easy"])
-        XCTAssertEqual(vm.entry(for: b.id)?.tagNames, ["Easy"])
+        #expect(vm.entry(for: a.id)?.tagNames == ["Easy"])
+        #expect(vm.entry(for: b.id)?.tagNames == ["Easy"])
 
         // One query for the whole change, not one for each workout.
         for _ in 0..<200 {
@@ -332,11 +331,11 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
         }
         // Let a second query start, if one was scheduled.
         try? await Task.sleep(nanoseconds: 50_000_000)
-        XCTAssertEqual(queries.value, queriesBeforeChange + 1)
-        XCTAssertEqual(vm.loadState, .ready)
+        #expect(queries.value == queriesBeforeChange + 1)
+        #expect(vm.loadState == .ready)
     }
 
-    func testTableSelectionIsSetAndRepairedOnFilter() async {
+    @Test func testTableSelectionIsSetAndRepairedOnFilter() async {
         let vm = WorkoutLibraryViewModel(announcementPolicy: .silent())
         let a = makeWorkout(name: "Alpha")
         let b = makeWorkout(name: "Bravo")
@@ -351,10 +350,10 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
             if vm.filteredCount == 1 { break }
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
-        XCTAssertEqual(vm.tableSelection, [a.id])
+        #expect(vm.tableSelection == [a.id])
     }
 
-    func testTagRenameUpdatesSearchDocument() async {
+    @Test func testTagRenameUpdatesSearchDocument() async {
         let vm = WorkoutLibraryViewModel(announcementPolicy: .silent())
         let a = makeWorkout(name: "Morning")
         let tag = WorkoutTag(name: "Race", color: .red)
@@ -379,10 +378,10 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
             if vm.filteredCount == 1 { break }
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
-        XCTAssertEqual(vm.resultIDs, [a.id])
+        #expect(vm.resultIDs == [a.id])
     }
 
-    func testStaleResultSuppression() async {
+    @Test func testStaleResultSuppression() async {
         final class Gate: @unchecked Sendable {
             private let lock = NSLock()
             private var allowSecond = false
@@ -438,9 +437,9 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
             if vm.resultIDs.count == 2, vm.loadState == .ready { break }
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
-        XCTAssertEqual(vm.loadState, .ready)
-        XCTAssertEqual(Set(vm.resultIDs), [a.id, b.id])
-        XCTAssertEqual(staleQueryReturns.value, 0)
+        #expect(vm.loadState == .ready)
+        #expect(Set(vm.resultIDs) == [a.id, b.id])
+        #expect(staleQueryReturns.value == 0)
 
         // The superseded query's result now arrives after the newer one.
         gate.release()
@@ -448,16 +447,16 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
             if staleQueryReturns.value == 1 { break }
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
-        XCTAssertEqual(staleQueryReturns.value, 1)
+        #expect(staleQueryReturns.value == 1)
         // Let a wrong publish of the late result land.
         try? await Task.sleep(nanoseconds: 50_000_000)
 
-        XCTAssertEqual(vm.totalCount, 2)
-        XCTAssertEqual(vm.filteredCount, 2)
-        XCTAssertEqual(Set(vm.resultIDs), [a.id, b.id])
+        #expect(vm.totalCount == 2)
+        #expect(vm.filteredCount == 2)
+        #expect(Set(vm.resultIDs) == [a.id, b.id])
     }
 
-    func testFavoriteUpdateReindexes() async {
+    @Test func testFavoriteUpdateReindexes() async {
         let vm = WorkoutLibraryViewModel(announcementPolicy: .silent())
         let a = makeWorkout(name: "A")
         vm.replaceLibrary(workouts: [a].summaries, favoriteIDs: [])
@@ -471,17 +470,17 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
             if vm.entries.first?.isFavorite == true { break }
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
-        XCTAssertTrue(vm.entries.first?.isFavorite == true)
+        #expect(vm.entries.first?.isFavorite == true)
 
         vm.favoriteFilter = .favoritesOnly
         for _ in 0..<50 {
             if vm.filteredCount == 1 { break }
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
-        XCTAssertEqual(vm.resultIDs, [a.id])
+        #expect(vm.resultIDs == [a.id])
     }
 
-    func testShowAllFavoritesClearsPriorSearchAndFilters() async {
+    @Test func testShowAllFavoritesClearsPriorSearchAndFilters() async {
         let vm = WorkoutLibraryViewModel(announcementPolicy: .silent())
         let favorite = makeWorkout(name: "Favourite")
         let other = makeWorkout(name: "Other")
@@ -503,15 +502,15 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
 
-        XCTAssertEqual(vm.searchText, "")
-        XCTAssertEqual(vm.favoriteFilter, .favoritesOnly)
-        XCTAssertEqual(vm.sourceFilter, .all)
-        XCTAssertEqual(vm.dateFilter, .allTime)
-        XCTAssertEqual(vm.dataFilters, .none)
-        XCTAssertEqual(vm.resultIDs, [favorite.id])
+        #expect(vm.searchText == "")
+        #expect(vm.favoriteFilter == .favoritesOnly)
+        #expect(vm.sourceFilter == .all)
+        #expect(vm.dateFilter == .allTime)
+        #expect(vm.dataFilters == .none)
+        #expect(vm.resultIDs == [favorite.id])
     }
 
-    func testMetadataRenameInvalidatesSearchDocument() async {
+    @Test func testMetadataRenameInvalidatesSearchDocument() async {
         let vm = WorkoutLibraryViewModel(announcementPolicy: .silent())
         let a = makeWorkout(name: "Original")
         vm.replaceLibrary(workouts: [a].summaries, favoriteIDs: [])
@@ -529,10 +528,10 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
             if vm.filteredCount == 1 { break }
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
-        XCTAssertEqual(vm.resultIDs, [a.id])
+        #expect(vm.resultIDs == [a.id])
     }
 
-    func testDeletionRemovesEntry() async {
+    @Test func testDeletionRemovesEntry() async {
         let vm = WorkoutLibraryViewModel(announcementPolicy: .silent())
         let a = makeWorkout(name: "A")
         let b = makeWorkout(name: "B")
@@ -547,8 +546,8 @@ final class WorkoutLibraryViewModelTests: XCTestCase {
             if vm.totalCount == 1 { break }
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
-        XCTAssertEqual(vm.totalCount, 1)
-        XCTAssertEqual(vm.resultIDs, [b.id])
-        XCTAssertFalse(vm.favoriteIDs.contains(a.id))
+        #expect(vm.totalCount == 1)
+        #expect(vm.resultIDs == [b.id])
+        #expect(!vm.favoriteIDs.contains(a.id))
     }
 }

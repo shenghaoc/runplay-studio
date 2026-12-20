@@ -1,14 +1,15 @@
-import XCTest
+import Foundation
 import RunPlayCore
+import Testing
 @testable import RunPlayStudio
 
 /// `MetricChartDataBuilder` (Studio) only. The `ChartSelectionMapper` tests are
 /// in RunPlayCoreTests, with the type they test.
-final class ChartSelectionMapperTests: XCTestCase {
+@Suite struct ChartSelectionMapperTests {
 
     // MARK: - Elevation chart data
 
-    func testElevationChartDataKeepsDistanceAlignmentAndBreaksAtGaps() {
+    @Test func testElevationChartDataKeepsDistanceAlignmentAndBreaksAtGaps() {
         let start = Date()
         let points = [
             RoutePoint(timestamp: start, latitude: 1, longitude: 103, altitudeMeters: 100, distanceFromStartMeters: 0, elapsedSeconds: 0, routeSegmentIndex: 0),
@@ -27,12 +28,12 @@ final class ChartSelectionMapperTests: XCTestCase {
             )
         )
 
-        XCTAssertEqual(data.map(\.id), [0, 2, 3, 4])
-        XCTAssertEqual(data.map(\.distanceKm), [0, 0.02, 0.02, 0.03])
-        XCTAssertEqual(data.map(\.seriesID), [1, 2, 3, 3])
+        #expect(data.map(\.id) == [0, 2, 3, 4])
+        #expect(data.map(\.distanceKm) == [0, 0.02, 0.02, 0.03])
+        #expect(data.map(\.seriesID) == [1, 2, 3, 3])
     }
 
-    func testElevationChartRejectsStaleProfileAlignment() {
+    @Test func testElevationChartRejectsStaleProfileAlignment() {
         let points = createSamplePoints(count: 3, totalDistance: 100)
         let stalePoints = createSamplePoints(count: 3, totalDistance: 100)
         let staleProfile = ElevationProfile(routePoints: stalePoints)
@@ -43,9 +44,9 @@ final class ChartSelectionMapperTests: XCTestCase {
         )
         let data = MetricChartDataBuilder.build(routePoints: points, values: values)
 
-        XCTAssertEqual(values.count, points.count)
-        XCTAssertTrue(values.allSatisfy { $0 == nil })
-        XCTAssertTrue(data.isEmpty)
+        #expect(values.count == points.count)
+        #expect(values.allSatisfy { $0 == nil })
+        #expect(data.isEmpty)
     }
 
     // MARK: - Helpers
@@ -68,15 +69,15 @@ final class ChartSelectionMapperTests: XCTestCase {
 
     /// The drag reads its position from the chart's fixed domain, so every
     /// position the plot can report is a distance on the route.
-    func testEveryPositionInTheChartDomainIsADistanceOnTheRoute() throws {
+    @Test func testEveryPositionInTheChartDomainIsADistanceOnTheRoute() throws {
         let total = 41_970.0
         let domain = MetricChartXDomain.kilometers(totalDistanceMeters: total)
         for positionKm in stride(from: domain.lowerBound, through: domain.upperBound, by: domain.upperBound / 8) {
-            let distance = try XCTUnwrap(ChartSelectionMapper.distanceForChartPosition(
+            let distance = try #require(ChartSelectionMapper.distanceForChartPosition(
                 positionKm: positionKm,
                 totalDistanceMeters: total
             ))
-            XCTAssertEqual(distance, positionKm * 1_000, accuracy: 0.001)
+            #expect(abs(distance - (positionKm * 1_000)) <= 0.001)
         }
     }
 }

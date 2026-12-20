@@ -1,20 +1,20 @@
 import Foundation
 import RunPlayCore
-import XCTest
+import Testing
 @testable import RunPlayStudio
 
 /// The library holds summaries; opening a workout reads its route from disk.
 @MainActor
-final class WorkoutOpeningTests: XCTestCase {
-    private var root: URL!
-    private var store: FileWorkoutLibraryStore!
+@Suite final class WorkoutOpeningTests {
+    private let root: URL
+    private let store: FileWorkoutLibraryStore
 
-    override func setUp() async throws {
+    init() async throws {
         root = FileManager.default.temporaryDirectory.appendingPathComponent("WorkoutOpeningTests-\(UUID())")
         store = FileWorkoutLibraryStore(rootURL: root)
     }
 
-    override func tearDown() async throws {
+    deinit {
         try? FileManager.default.removeItem(at: root)
     }
 
@@ -56,86 +56,86 @@ final class WorkoutOpeningTests: XCTestCase {
         for _ in 0..<500 where !condition() {
             try await Task.sleep(nanoseconds: 10_000_000)
         }
-        XCTAssertTrue(condition())
+        #expect(condition())
     }
 
-    func testStartOpensTheStoredSelectionWithItsRoute() async throws {
+    @Test func testStartOpensTheStoredSelectionWithItsRoute() async throws {
         let workouts = [makeWorkout("A"), makeWorkout("B")]
         let appState = try await startedAppState(workouts)
-        XCTAssertEqual(appState.workouts, workouts.summaries)
-        XCTAssertEqual(appState.selectedWorkout?.routePoints.count, 5)
-        XCTAssertNil(appState.openingWorkoutID)
+        #expect(appState.workouts == workouts.summaries)
+        #expect(appState.selectedWorkout?.routePoints.count == 5)
+        #expect(appState.openingWorkoutID == nil)
     }
 
 
-    func testPreviousSelectionStaysUntilTheNextIsLoaded() async throws {
+    @Test func testPreviousSelectionStaysUntilTheNextIsLoaded() async throws {
         let workouts = [makeWorkout("A"), makeWorkout("B")]
         let appState = try await startedAppState(workouts)
 
         appState.navigation.applySidebarSelection(.workout(workouts[1].id))
-        XCTAssertEqual(appState.selectedWorkout?.id, workouts[0].id)
-        XCTAssertEqual(appState.navigation.sidebarSelection, .workout(workouts[1].id))
+        #expect(appState.selectedWorkout?.id == workouts[0].id)
+        #expect(appState.navigation.sidebarSelection == .workout(workouts[1].id))
 
         try await wait { appState.openingWorkoutID == nil }
-        XCTAssertEqual(appState.selectedWorkout?.id, workouts[1].id)
-        XCTAssertEqual(appState.replayController.state.totalDuration, 40, accuracy: 0.001)
+        #expect(appState.selectedWorkout?.id == workouts[1].id)
+        #expect(abs(appState.replayController.state.totalDuration - 40) <= 0.001)
     }
 
-    func testTheLastOfSeveralSelectionsWins() async throws {
+    @Test func testTheLastOfSeveralSelectionsWins() async throws {
         let workouts = [makeWorkout("A"), makeWorkout("B"), makeWorkout("C")]
         let appState = try await startedAppState(workouts)
         appState.openWorkout(id: workouts[1].id)
         appState.openWorkout(id: workouts[2].id)
         try await wait { appState.openingWorkoutID == nil }
-        XCTAssertEqual(appState.selectedWorkout?.id, workouts[2].id)
+        #expect(appState.selectedWorkout?.id == workouts[2].id)
     }
 
-    func testChangingWorkspaceAbandonsTheWorkoutBeingOpened() async throws {
+    @Test func testChangingWorkspaceAbandonsTheWorkoutBeingOpened() async throws {
         let workouts = [makeWorkout("A"), makeWorkout("B")]
         let appState = try await startedAppState(workouts)
         appState.openWorkout(id: workouts[1].id)
         appState.navigation.showTrends()
-        XCTAssertNil(appState.openingWorkoutID)
+        #expect(appState.openingWorkoutID == nil)
         try await Task.sleep(nanoseconds: 100_000_000)
-        XCTAssertEqual(appState.workspaceMode, .trends)
-        XCTAssertEqual(appState.selectedWorkout?.id, workouts[0].id)
+        #expect(appState.workspaceMode == .trends)
+        #expect(appState.selectedWorkout?.id == workouts[0].id)
     }
 
-    func testUnreadableWorkoutIsReportedAndTheSelectionStays() async throws {
+    @Test func testUnreadableWorkoutIsReportedAndTheSelectionStays() async throws {
         let workouts = [makeWorkout("A"), makeWorkout("B")]
         let appState = try await startedAppState(workouts)
         try store.deleteWorkout(id: workouts[1].id)
         appState.openWorkout(id: workouts[1].id)
         try await wait { appState.openingWorkoutID == nil }
-        XCTAssertTrue(appState.showingError)
-        XCTAssertEqual(appState.selectedWorkout?.id, workouts[0].id)
-        XCTAssertEqual(appState.navigation.sidebarSelection, .workout(workouts[0].id))
+        #expect(appState.showingError)
+        #expect(appState.selectedWorkout?.id == workouts[0].id)
+        #expect(appState.navigation.sidebarSelection == .workout(workouts[0].id))
     }
 
-    func testComparisonPeerIsLoadedBeforeTheWorkspaceChanges() async throws {
+    @Test func testComparisonPeerIsLoadedBeforeTheWorkspaceChanges() async throws {
         let workouts = [makeWorkout("A"), makeWorkout("B")]
         let appState = try await startedAppState(workouts)
         let comparison = appState.comparisonViewModel
         comparison.openComparison(id: workouts[1].id)
-        XCTAssertEqual(comparison.openingWorkoutID, workouts[1].id)
-        XCTAssertFalse(appState.workspaceMode == .comparison)
+        #expect(comparison.openingWorkoutID == workouts[1].id)
+        #expect(appState.workspaceMode != .comparison)
 
         try await wait { comparison.openingWorkoutID == nil }
-        XCTAssertTrue(appState.workspaceMode == .comparison)
-        XCTAssertEqual(comparison.comparisonPair?.comparison.routePoints.count, 5)
+        #expect(appState.workspaceMode == .comparison)
+        #expect(comparison.comparisonPair?.comparison.routePoints.count == 5)
     }
 
-    func testDeletingTheSelectedWorkoutOpensTheNextOne() async throws {
+    @Test func testDeletingTheSelectedWorkoutOpensTheNextOne() async throws {
         let workouts = [makeWorkout("A"), makeWorkout("B")]
         let appState = try await startedAppState(workouts)
         await appState.deleteWorkout(id: workouts[0].id)
-        XCTAssertEqual(appState.workouts, [WorkoutSummary(workouts[1])])
-        XCTAssertEqual(appState.selectedWorkout?.id, workouts[1].id)
+        #expect(appState.workouts == [WorkoutSummary(workouts[1])])
+        #expect(appState.selectedWorkout?.id == workouts[1].id)
     }
 
     /// An edit that is saved while the old file is being read must not be
     /// undone on screen.
-    func testReadThatOverlapsAChangeIsRepeated() async throws {
+    @Test func testReadThatOverlapsAChangeIsRepeated() async throws {
         let old = makeWorkout("Old name")
         var edited = old
         edited.metadata.name = "New name"
@@ -143,8 +143,8 @@ final class WorkoutOpeningTests: XCTestCase {
         let loader = WorkoutDetailLoader(store: source)
         source.duringFirstRead = { [weak loader] in loader?.workoutDidChange(edited) }
         let loaded = try await loader.workout(id: old.id)
-        XCTAssertEqual(loaded.metadata.name, "New name")
-        XCTAssertEqual(source.readCount, 2)
+        #expect(loaded.metadata.name == "New name")
+        #expect(source.readCount == 2)
     }
 }
 

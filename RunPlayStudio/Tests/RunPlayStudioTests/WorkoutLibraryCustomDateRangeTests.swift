@@ -1,13 +1,13 @@
-import XCTest
 import RunPlayCore
 import SwiftUI
+import Testing
 @testable import RunPlayStudio
 
 /// The From and To row that edits a custom All Runs date range: which bounds
 /// are on, what each picker shows and offers, what an edit applies, and how
 /// the view model applies it.
 @MainActor
-final class WorkoutLibraryCustomDateRangeTests: XCTestCase {
+@Suite struct WorkoutLibraryCustomDateRangeTests {
     private static let utc: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC")!
@@ -53,87 +53,87 @@ final class WorkoutLibraryCustomDateRangeTests: XCTestCase {
 
     // MARK: - Which bounds are on
 
-    func testATwoSidedRangeShowsBothBoundsOnAtTheirOwnDates() {
+    @Test func testATwoSidedRangeShowsBothBoundsOnAtTheirOwnDates() {
         let start = day(2026, 10, 1)
         let end = day(2026, 10, 14)
         let range = range(start: start, end: end)
 
-        XCTAssertTrue(range.includes(.start))
-        XCTAssertTrue(range.includes(.end))
-        XCTAssertEqual(range.pickerDate(for: .start), start)
-        XCTAssertEqual(range.pickerDate(for: .end), end)
-        XCTAssertTrue(range.canExclude(.start))
-        XCTAssertTrue(range.canExclude(.end))
-        XCTAssertEqual(range.filter, .custom(start: start, end: end))
+        #expect(range.includes(.start))
+        #expect(range.includes(.end))
+        #expect(range.pickerDate(for: .start) == start)
+        #expect(range.pickerDate(for: .end) == end)
+        #expect(range.canExclude(.start))
+        #expect(range.canExclude(.end))
+        #expect(range.filter == .custom(start: start, end: end))
     }
 
-    func testAOneSidedRangeShowsItsOpenSideOffAtTheRememberedDate() {
+    @Test func testAOneSidedRangeShowsItsOpenSideOffAtTheRememberedDate() {
         let start = day(2022, 1, 1)
         let range = range(start: start, end: nil)
 
-        XCTAssertTrue(range.includes(.start))
-        XCTAssertFalse(range.includes(.end))
-        XCTAssertEqual(range.pickerDate(for: .start), start)
-        XCTAssertEqual(range.pickerDate(for: .end), rememberedEnd)
-        XCTAssertEqual(range.filter, .custom(start: start, end: nil))
+        #expect(range.includes(.start))
+        #expect(!range.includes(.end))
+        #expect(range.pickerDate(for: .start) == start)
+        #expect(range.pickerDate(for: .end) == rememberedEnd)
+        #expect(range.filter == .custom(start: start, end: nil))
     }
 
-    func testAnOpenSideNeverShowsADateOnTheWrongSideOfTheOtherBound() {
+    @Test func testAnOpenSideNeverShowsADateOnTheWrongSideOfTheOtherBound() {
         // The remembered end, 30 September, is before this range starts, and
         // the remembered start, 1 September, is after the other one ends.
         let openEnd = range(start: day(2026, 11, 5, hour: 12), end: nil)
         let openStart = range(start: nil, end: day(2026, 8, 1, hour: 12))
 
-        XCTAssertEqual(openEnd.pickerDate(for: .end), day(2026, 11, 5))
-        XCTAssertEqual(openStart.pickerDate(for: .start), day(2026, 8, 1, hour: 23, minute: 59, second: 59))
+        #expect(openEnd.pickerDate(for: .end) == day(2026, 11, 5))
+        #expect(openStart.pickerDate(for: .start) == day(2026, 8, 1, hour: 23, minute: 59, second: 59))
     }
 
     // MARK: - Picking a date
 
-    func testPickingTheStartOfAnOpenEndedRangeKeepsItsEndOpen() {
+    @Test func testPickingTheStartOfAnOpenEndedRangeKeepsItsEndOpen() {
         var range = range(start: day(2022, 1, 1), end: nil)
         let picked = day(2023, 3, 1)
 
         range.pick(picked, for: .start)
 
-        XCTAssertEqual(range.filter, .custom(start: picked, end: nil))
-        XCTAssertEqual(range.rememberedStart, picked)
-        XCTAssertEqual(range.rememberedEnd, rememberedEnd)
+        #expect(range.filter == .custom(start: picked, end: nil))
+        #expect(range.rememberedStart == picked)
+        #expect(range.rememberedEnd == rememberedEnd)
     }
 
-    func testPickingTheEndOfAnOpenStartedRangeKeepsItsStartOpen() {
+    @Test func testPickingTheEndOfAnOpenStartedRangeKeepsItsStartOpen() {
         var range = range(start: nil, end: day(2026, 9, 30, hour: 20))
         let picked = day(2026, 10, 31)
 
         range.pick(picked, for: .end)
 
-        XCTAssertEqual(range.filter, .custom(start: nil, end: picked))
-        XCTAssertEqual(range.rememberedEnd, picked)
-        XCTAssertEqual(range.rememberedStart, rememberedStart)
+        #expect(range.filter == .custom(start: nil, end: picked))
+        #expect(range.rememberedEnd == picked)
+        #expect(range.rememberedStart == rememberedStart)
     }
 
-    func testPickingAStartAfterTheOpenEndsDateMovesThatDateToo() {
+    @Test func testPickingAStartAfterTheOpenEndsDateMovesThatDateToo() {
         var range = range(start: day(2026, 3, 1), end: day(2026, 3, 31))
         range.setIncluded(false, for: .end)
 
         range.pick(day(2026, 6, 1, hour: 9), for: .start)
 
-        XCTAssertEqual(range.filter, .custom(start: day(2026, 6, 1, hour: 9), end: nil))
-        XCTAssertEqual(range.rememberedEnd, day(2026, 6, 1))
-        XCTAssertEqual(range.pickerDate(for: .end), day(2026, 6, 1))
+        #expect(range.filter == .custom(start: day(2026, 6, 1, hour: 9), end: nil))
+        #expect(range.rememberedEnd == day(2026, 6, 1))
+        #expect(range.pickerDate(for: .end) == day(2026, 6, 1))
     }
 
-    func testPickingAnEndBeforeTheOpenStartsDateMovesThatDateToo() {
+    @Test func testPickingAnEndBeforeTheOpenStartsDateMovesThatDateToo() {
         var range = range(start: day(2026, 3, 1), end: day(2026, 3, 31))
         range.setIncluded(false, for: .start)
 
         range.pick(day(2026, 2, 10, hour: 9), for: .end)
 
-        XCTAssertEqual(range.filter, .custom(start: nil, end: day(2026, 2, 10, hour: 9)))
-        XCTAssertEqual(range.rememberedStart, day(2026, 2, 10, hour: 23, minute: 59, second: 59))
+        #expect(range.filter == .custom(start: nil, end: day(2026, 2, 10, hour: 9)))
+        #expect(range.rememberedStart == day(2026, 2, 10, hour: 23, minute: 59, second: 59))
     }
 
-    func testARangeMayStartAndEndOnTheSameDay() {
+    @Test func testARangeMayStartAndEndOnTheSameDay() {
         // The query compares days, so a start later in the day than the
         // end's time of day still includes that whole day.
         var range = range(start: day(2026, 10, 1, hour: 8), end: day(2026, 10, 14, hour: 7))
@@ -141,21 +141,21 @@ final class WorkoutLibraryCustomDateRangeTests: XCTestCase {
 
         range.pick(sameDayEvening, for: .start)
 
-        XCTAssertEqual(range.filter, .custom(start: sameDayEvening, end: day(2026, 10, 14, hour: 7)))
+        #expect(range.filter == .custom(start: sameDayEvening, end: day(2026, 10, 14, hour: 7)))
     }
 
-    func testAnEndPickedBeforeTheStartDayIsClampedToTheStartDay() {
+    @Test func testAnEndPickedBeforeTheStartDayIsClampedToTheStartDay() {
         var range = range(start: day(2026, 10, 10, hour: 15), end: day(2026, 10, 20))
 
         range.pick(day(2026, 10, 3), for: .end)
 
-        XCTAssertEqual(range.end, day(2026, 10, 10))
-        XCTAssertEqual(range.start, day(2026, 10, 10, hour: 15))
+        #expect(range.end == day(2026, 10, 10))
+        #expect(range.start == day(2026, 10, 10, hour: 15))
     }
 
     // MARK: - Turning a bound on or off
 
-    func testTurningABoundOnAppliesTheDateItsPickerShows() {
+    @Test func testTurningABoundOnAppliesTheDateItsPickerShows() {
         var range = range(start: day(2026, 8, 1), end: nil)
         var late = self.range(start: day(2026, 11, 5, hour: 12), end: nil)
         let lateShown = late.pickerDate(for: .end)
@@ -163,70 +163,69 @@ final class WorkoutLibraryCustomDateRangeTests: XCTestCase {
         range.setIncluded(true, for: .end)
         late.setIncluded(true, for: .end)
 
-        XCTAssertEqual(range.filter, .custom(start: day(2026, 8, 1), end: rememberedEnd))
-        XCTAssertEqual(late.end, lateShown)
-        XCTAssertEqual(late.end, day(2026, 11, 5))
+        #expect(range.filter == .custom(start: day(2026, 8, 1), end: rememberedEnd))
+        #expect(late.end == lateShown)
+        #expect(late.end == day(2026, 11, 5))
     }
 
-    func testTurningABoundOffOpensThatSideAndKeepsShowingItsDate() {
+    @Test func testTurningABoundOffOpensThatSideAndKeepsShowingItsDate() {
         let start = day(2026, 10, 1)
         let end = day(2026, 10, 14)
         var range = range(start: start, end: end)
 
         range.setIncluded(false, for: .end)
 
-        XCTAssertEqual(range.filter, .custom(start: start, end: nil))
-        XCTAssertEqual(range.pickerDate(for: .end), end, "the disabled picker keeps the date")
-        XCTAssertFalse(range.canExclude(.start))
+        #expect(range.filter == .custom(start: start, end: nil))
+        #expect(range.pickerDate(for: .end) == end, "the disabled picker keeps the date")
+        #expect(!range.canExclude(.start))
 
         range.setIncluded(true, for: .end)
 
-        XCTAssertEqual(range.filter, .custom(start: start, end: end))
+        #expect(range.filter == .custom(start: start, end: end))
     }
 
-    func testARangeWithNeitherBoundCanTurnEitherOn() {
+    @Test func testARangeWithNeitherBoundCanTurnEitherOn() {
         var range = range(start: nil, end: nil)
-        XCTAssertFalse(range.includes(.start))
-        XCTAssertFalse(range.includes(.end))
+        #expect(!range.includes(.start))
+        #expect(!range.includes(.end))
 
         range.setIncluded(true, for: .start)
 
-        XCTAssertEqual(range.filter, .custom(start: rememberedStart, end: nil))
+        #expect(range.filter == .custom(start: rememberedStart, end: nil))
     }
 
     // MARK: - What each picker offers
 
-    func testAPickerOffersEveryDateWhileTheOtherBoundIsOpen() {
+    @Test func testAPickerOffersEveryDateWhileTheOtherBoundIsOpen() {
         let everyDate = Date.distantPast...Date.distantFuture
 
-        XCTAssertEqual(range(start: day(2022, 1, 1), end: nil).selectableDates(for: .start), everyDate)
-        XCTAssertEqual(range(start: nil, end: day(2026, 12, 1)).selectableDates(for: .end), everyDate)
+        #expect(range(start: day(2022, 1, 1), end: nil).selectableDates(for: .start) == everyDate)
+        #expect(range(start: nil, end: day(2026, 12, 1)).selectableDates(for: .end) == everyDate)
     }
 
-    func testAPickerStopsAtTheOtherBoundsDay() {
+    @Test func testAPickerStopsAtTheOtherBoundsDay() {
         let range = range(start: day(2026, 10, 1, hour: 8), end: day(2026, 10, 14, hour: 7))
 
-        XCTAssertEqual(
-            range.selectableDates(for: .start),
-            Date.distantPast...day(2026, 10, 14, hour: 23, minute: 59, second: 59)
+        #expect(
+            range.selectableDates(for: .start) == (Date.distantPast...day(2026, 10, 14, hour: 23, minute: 59, second: 59))
         )
-        XCTAssertEqual(range.selectableDates(for: .end), day(2026, 10, 1)...Date.distantFuture)
+        #expect(range.selectableDates(for: .end) == (day(2026, 10, 1)...Date.distantFuture))
     }
 
-    func testAPickerAlwaysOffersTheStoredDateAndAnEditEndsTheInversion() {
+    @Test func testAPickerAlwaysOffersTheStoredDateAndAnEditEndsTheInversion() {
         // A stored range that ends before it starts is shown as stored.
         let inverted = range(start: day(2026, 10, 20), end: day(2026, 10, 10))
-        XCTAssertTrue(inverted.selectableDates(for: .start).contains(day(2026, 10, 20)))
-        XCTAssertTrue(inverted.selectableDates(for: .end).contains(day(2026, 10, 10)))
+        #expect(inverted.selectableDates(for: .start).contains(day(2026, 10, 20)))
+        #expect(inverted.selectableDates(for: .end).contains(day(2026, 10, 10)))
 
         var edited = inverted
         edited.pick(day(2026, 10, 18), for: .start)
 
-        XCTAssertEqual(edited.start, day(2026, 10, 10, hour: 23, minute: 59, second: 59))
-        XCTAssertEqual(edited.end, day(2026, 10, 10))
+        #expect(edited.start == day(2026, 10, 10, hour: 23, minute: 59, second: 59))
+        #expect(edited.end == day(2026, 10, 10))
     }
 
-    func testDatesBeyondTheFarPastAndFutureKeepEveryRangeInOrder() {
+    @Test func testDatesBeyondTheFarPastAndFutureKeepEveryRangeInOrder() {
         // A hand-edited manifest can hold dates outside distantPast and
         // distantFuture; an inverted ClosedRange would trap.
         let farFuture = Date.distantFuture.addingTimeInterval(1_000 * 365 * 86_400)
@@ -234,17 +233,17 @@ final class WorkoutLibraryCustomDateRangeTests: XCTestCase {
         var late = range(start: farFuture, end: nil)
         let early = range(start: nil, end: farPast)
 
-        XCTAssertTrue(late.selectableDates(for: .start).contains(farFuture))
-        XCTAssertTrue(late.selectableDates(for: .end).contains(late.pickerDate(for: .end)))
-        XCTAssertTrue(early.selectableDates(for: .start).contains(early.pickerDate(for: .start)))
-        XCTAssertTrue(early.selectableDates(for: .end).contains(farPast))
+        #expect(late.selectableDates(for: .start).contains(farFuture))
+        #expect(late.selectableDates(for: .end).contains(late.pickerDate(for: .end)))
+        #expect(early.selectableDates(for: .start).contains(early.pickerDate(for: .start)))
+        #expect(early.selectableDates(for: .end).contains(farPast))
 
         late.setIncluded(true, for: .end)
 
-        XCTAssertEqual(late.end, utc.startOfDay(for: farFuture))
+        #expect(late.end == utc.startOfDay(for: farFuture))
     }
 
-    func testTheEndDayFollowsTheCalendarAcrossADaylightSavingChange() {
+    @Test func testTheEndDayFollowsTheCalendarAcrossADaylightSavingChange() {
         // Clocks in New York go back on 1 November 2026, a 25-hour day.
         let newYork = Self.calendar("America/New_York")
         let end = Self.day(2026, 11, 1, hour: 9, calendar: newYork)
@@ -252,11 +251,11 @@ final class WorkoutLibraryCustomDateRangeTests: XCTestCase {
 
         let lastStart = range.selectableDates(for: .start).upperBound
 
-        XCTAssertEqual(lastStart.addingTimeInterval(1), Self.day(2026, 11, 2, calendar: newYork))
-        XCTAssertEqual(newYork.startOfDay(for: lastStart), newYork.startOfDay(for: end))
+        #expect(lastStart.addingTimeInterval(1) == Self.day(2026, 11, 2, calendar: newYork))
+        #expect(newYork.startOfDay(for: lastStart) == newYork.startOfDay(for: end))
     }
 
-    func testTheEndDayStaysOnItsDayWhenTheDayStartsAtOneInTheMorning() {
+    @Test func testTheEndDayStaysOnItsDayWhenTheDayStartsAtOneInTheMorning() {
         // Chile skips midnight on 6 September 2026, so that day starts at
         // 01:00 and the next one at 00:00.
         let santiago = Self.calendar("America/Santiago")
@@ -266,13 +265,13 @@ final class WorkoutLibraryCustomDateRangeTests: XCTestCase {
         let lastStart = range.selectableDates(for: .start).upperBound
         range.pick(Self.day(2026, 9, 7, minute: 30, calendar: santiago), for: .start)
 
-        XCTAssertEqual(lastStart.addingTimeInterval(1), Self.day(2026, 9, 7, calendar: santiago))
-        XCTAssertEqual(range.start.map(santiago.startOfDay(for:)), santiago.startOfDay(for: end))
+        #expect(lastStart.addingTimeInterval(1) == Self.day(2026, 9, 7, calendar: santiago))
+        #expect(range.start.map(santiago.startOfDay(for:)) == santiago.startOfDay(for: end))
     }
 
     // MARK: - Query semantics
 
-    func testTheQueryLeavesTheOpenSideOfAnEditedRangeUnbounded() {
+    @Test func testTheQueryLeavesTheOpenSideOfAnEditedRangeUnbounded() {
         var range = range(start: day(2022, 1, 1), end: nil)
 
         range.pick(day(2023, 6, 1, hour: 12), for: .start)
@@ -282,8 +281,8 @@ final class WorkoutLibraryCustomDateRangeTests: XCTestCase {
             calendar: utc
         )
 
-        XCTAssertEqual(bounds.start, day(2023, 6, 1))
-        XCTAssertNil(bounds.end)
+        #expect(bounds.start == day(2023, 6, 1))
+        #expect(bounds.end == nil)
     }
 
     // MARK: - View model
@@ -327,63 +326,63 @@ final class WorkoutLibraryCustomDateRangeTests: XCTestCase {
         return (vm, collection)
     }
 
-    func testTheRowShowsOnlyWhileACustomRangeIsActive() {
+    @Test func testTheRowShowsOnlyWhileACustomRangeIsActive() {
         let vm = WorkoutLibraryViewModel(calendar: utc, announcementPolicy: .silent())
-        XCTAssertNil(vm.customDateRange)
+        #expect(vm.customDateRange == nil)
 
         vm.dateFilter = .last90Days
-        XCTAssertNil(vm.customDateRange)
+        #expect(vm.customDateRange == nil)
 
         vm.dateFilter = .custom(start: vm.customDateStart, end: vm.customDateEnd)
-        XCTAssertNotNil(vm.customDateRange)
+        #expect(vm.customDateRange != nil)
 
         vm.clearFilters()
-        XCTAssertNil(vm.customDateRange)
+        #expect(vm.customDateRange == nil)
     }
 
-    func testOpeningAOneSidedCollectionShowsItsOpenSideOffWithoutModifyingIt() throws {
+    @Test func testOpeningAOneSidedCollectionShowsItsOpenSideOffWithoutModifyingIt() throws {
         let savedStart = day(2022, 1, 1)
         let (vm, collection) = openCollection(start: savedStart)
 
-        let row = try XCTUnwrap(vm.customDateRange)
+        let row = try #require(vm.customDateRange)
 
-        XCTAssertTrue(row.includes(.start))
-        XCTAssertFalse(row.includes(.end))
-        XCTAssertEqual(row.pickerDate(for: .start), savedStart)
-        XCTAssertEqual(vm.queryContext, .smartCollection(id: collection.id, isModified: false))
+        #expect(row.includes(.start))
+        #expect(!row.includes(.end))
+        #expect(row.pickerDate(for: .start) == savedStart)
+        #expect(vm.queryContext == .smartCollection(id: collection.id, isModified: false))
     }
 
-    func testEditingTheStartOfAOneSidedCollectionKeepsItsEndOpenUntilReverted() {
+    @Test func testEditingTheStartOfAOneSidedCollectionKeepsItsEndOpenUntilReverted() {
         let savedStart = day(2022, 1, 1)
         let (vm, collection) = openCollection(start: savedStart)
         let newStart = day(2023, 6, 1)
 
         vm.pickCustomDate(newStart, for: .start)
 
-        XCTAssertEqual(vm.dateFilter, .custom(start: newStart, end: nil))
-        XCTAssertEqual(vm.currentSavedQuery().filter.date, .custom(start: newStart, end: nil))
-        XCTAssertEqual(vm.customDateStart, newStart)
-        XCTAssertEqual(vm.queryContext, .smartCollection(id: collection.id, isModified: true))
+        #expect(vm.dateFilter == .custom(start: newStart, end: nil))
+        #expect(vm.currentSavedQuery().filter.date == .custom(start: newStart, end: nil))
+        #expect(vm.customDateStart == newStart)
+        #expect(vm.queryContext == .smartCollection(id: collection.id, isModified: true))
 
         vm.revertActiveCollection()
 
-        XCTAssertEqual(vm.dateFilter, .custom(start: savedStart, end: nil))
-        XCTAssertEqual(vm.customDateRange?.pickerDate(for: .start), savedStart)
-        XCTAssertEqual(vm.queryContext, .smartCollection(id: collection.id, isModified: false))
+        #expect(vm.dateFilter == .custom(start: savedStart, end: nil))
+        #expect(vm.customDateRange?.pickerDate(for: .start) == savedStart)
+        #expect(vm.queryContext == .smartCollection(id: collection.id, isModified: false))
     }
 
-    func testTurningOnTheOpenSideOfACollectionRangeAppliesTheRememberedDate() {
+    @Test func testTurningOnTheOpenSideOfACollectionRangeAppliesTheRememberedDate() {
         let savedStart = day(2022, 1, 1)
         let (vm, collection) = openCollection(start: savedStart)
         let rememberedEnd = vm.customDateEnd
 
         vm.setCustomDateBound(.end, isIncluded: true)
 
-        XCTAssertEqual(vm.dateFilter, .custom(start: savedStart, end: rememberedEnd))
-        XCTAssertEqual(vm.queryContext, .smartCollection(id: collection.id, isModified: true))
+        #expect(vm.dateFilter == .custom(start: savedStart, end: rememberedEnd))
+        #expect(vm.queryContext == .smartCollection(id: collection.id, isModified: true))
     }
 
-    func testAnEditThatChangesNothingLeavesACollectionUnmodified() {
+    @Test func testAnEditThatChangesNothingLeavesACollectionUnmodified() {
         let savedStart = day(2022, 1, 1)
         let (vm, collection) = openCollection(start: savedStart)
 
@@ -391,8 +390,8 @@ final class WorkoutLibraryCustomDateRangeTests: XCTestCase {
         vm.setCustomDateBound(.start, isIncluded: false)
         vm.setCustomDateBound(.end, isIncluded: false)
 
-        XCTAssertEqual(vm.dateFilter, .custom(start: savedStart, end: nil))
-        XCTAssertEqual(vm.queryContext, .smartCollection(id: collection.id, isModified: false))
+        #expect(vm.dateFilter == .custom(start: savedStart, end: nil))
+        #expect(vm.queryContext == .smartCollection(id: collection.id, isModified: false))
     }
 
     /// A view model whose remembered custom dates do not depend on today.
@@ -403,7 +402,7 @@ final class WorkoutLibraryCustomDateRangeTests: XCTestCase {
         return vm
     }
 
-    func testDateMenuCannotReapplyAReversedPairAfterEitherCheckboxIsTurnedOff() {
+    @Test func testDateMenuCannotReapplyAReversedPairAfterEitherCheckboxIsTurnedOff() {
         let early = day(2026, 10, 3, hour: 7)
         let late = day(2026, 10, 20, hour: 15)
         for bound in WorkoutLibraryCustomDateRange.Bound.allCases {
@@ -413,20 +412,20 @@ final class WorkoutLibraryCustomDateRangeTests: XCTestCase {
             let expected: WorkoutLibraryDateFilter
             switch bound {
             case .start:
-                XCTAssertEqual(vm.dateFilter, .custom(start: nil, end: early))
+                #expect(vm.dateFilter == .custom(start: nil, end: early))
                 expected = .custom(start: day(2026, 10, 3, hour: 23, minute: 59, second: 59), end: early)
             case .end:
-                XCTAssertEqual(vm.dateFilter, .custom(start: late, end: nil))
+                #expect(vm.dateFilter == .custom(start: late, end: nil))
                 expected = .custom(start: late, end: day(2026, 10, 20))
             }
             dateMenuCheck(.last30Days, of: vm).wrappedValue = true
-            XCTAssertEqual(vm.dateFilter, .last30Days)
+            #expect(vm.dateFilter == .last30Days)
             dateMenuCheck(.customRange, of: vm).wrappedValue = true
-            XCTAssertEqual(vm.dateFilter, expected, "reapplying the range after disabling \(bound)")
+            #expect(vm.dateFilter == expected, "reapplying the range after disabling \(bound)")
         }
     }
 
-    func testEditsKeepCustomDateRangeCheckedAndChoosingItAgainAppliesTheRowsDates() {
+    @Test func testEditsKeepCustomDateRangeCheckedAndChoosingItAgainAppliesTheRowsDates() {
         let vm = makeViewModel()
         let custom = dateMenuCheck(.customRange, of: vm)
         custom.wrappedValue = true
@@ -436,32 +435,32 @@ final class WorkoutLibraryCustomDateRangeTests: XCTestCase {
         vm.pickCustomDate(start, for: .start)
         vm.pickCustomDate(end, for: .end)
 
-        XCTAssertEqual(vm.dateFilter, .custom(start: start, end: end))
-        XCTAssertTrue(custom.wrappedValue)
+        #expect(vm.dateFilter == .custom(start: start, end: end))
+        #expect(custom.wrappedValue)
 
         dateMenuCheck(.allTime, of: vm).wrappedValue = true
-        XCTAssertNil(vm.customDateRange)
+        #expect(vm.customDateRange == nil)
         custom.wrappedValue = true
 
-        XCTAssertEqual(vm.dateFilter, .custom(start: start, end: end))
+        #expect(vm.dateFilter == .custom(start: start, end: end))
     }
 
-    func testOpeningACollectionThatStartsAfterTheRememberedEndKeepsTheDatesInOrder() {
+    @Test func testOpeningACollectionThatStartsAfterTheRememberedEndKeepsTheDatesInOrder() {
         let vm = WorkoutLibraryViewModel(calendar: utc, announcementPolicy: .silent())
         vm.customDateStart = day(2026, 1, 1)
         vm.customDateEnd = day(2026, 1, 31)
         let (_, collection) = openCollection(start: day(2026, 3, 1), in: vm)
 
-        XCTAssertEqual(vm.customDateStart, day(2026, 3, 1))
-        XCTAssertEqual(vm.customDateEnd, day(2026, 3, 1))
-        XCTAssertEqual(vm.queryContext, .smartCollection(id: collection.id, isModified: false))
+        #expect(vm.customDateStart == day(2026, 3, 1))
+        #expect(vm.customDateEnd == day(2026, 3, 1))
+        #expect(vm.queryContext == .smartCollection(id: collection.id, isModified: false))
 
         dateMenuCheck(.customRange, of: vm).wrappedValue = false
 
-        XCTAssertEqual(vm.dateFilter, .custom(start: day(2026, 3, 1), end: day(2026, 3, 1)))
+        #expect(vm.dateFilter == .custom(start: day(2026, 3, 1), end: day(2026, 3, 1)))
     }
 
-    func testRestoringAOneSidedManualRangeKeepsTheDatesInOrder() {
+    @Test func testRestoringAOneSidedManualRangeKeepsTheDatesInOrder() {
         let vm = WorkoutLibraryViewModel(calendar: utc, announcementPolicy: .silent())
         vm.customDateStart = day(2026, 1, 1)
         vm.customDateEnd = day(2026, 1, 31)
@@ -475,21 +474,21 @@ final class WorkoutLibraryCustomDateRangeTests: XCTestCase {
             modifiedWorkingQuery: nil
         )
 
-        XCTAssertEqual(vm.dateFilter, .custom(start: day(2026, 3, 1), end: nil))
-        XCTAssertEqual(vm.customDateEnd, day(2026, 3, 1))
+        #expect(vm.dateFilter == .custom(start: day(2026, 3, 1), end: nil))
+        #expect(vm.customDateEnd == day(2026, 3, 1))
     }
 
-    func testATrendsPeriodShowsItsLastDayInTheToPicker() throws {
+    @Test func testATrendsPeriodShowsItsLastDayInTheToPicker() throws {
         let vm = WorkoutLibraryViewModel(calendar: utc, announcementPolicy: .silent())
 
         vm.applyTrendsPeriodFilter(start: day(2026, 9, 1), end: day(2026, 10, 1))
 
-        let row = try XCTUnwrap(vm.customDateRange)
-        XCTAssertEqual(row.pickerDate(for: .start), day(2026, 9, 1))
-        XCTAssertEqual(row.pickerDate(for: .end), day(2026, 9, 30, hour: 23, minute: 59, second: 59))
+        let row = try #require(vm.customDateRange)
+        #expect(row.pickerDate(for: .start) == day(2026, 9, 1))
+        #expect(row.pickerDate(for: .end) == day(2026, 9, 30, hour: 23, minute: 59, second: 59))
     }
 
-    func testTheEditedRangeShowsRunsOnItsWholeFirstAndLastDays() async {
+    @Test func testTheEditedRangeShowsRunsOnItsWholeFirstAndLastDays() async {
         let vm = makeViewModel()
         let dayBefore = makeWorkout(name: "Day before", start: day(2026, 2, 28, hour: 23, minute: 50))
         let firstDay = makeWorkout(name: "First day", start: day(2026, 3, 1, hour: 0, minute: 10))
@@ -505,6 +504,6 @@ final class WorkoutLibraryCustomDateRangeTests: XCTestCase {
             if vm.loadState == .ready, vm.filteredCount == 2 { break }
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
-        XCTAssertEqual(Set(vm.resultIDs), [firstDay.id, lastDay.id])
+        #expect(Set(vm.resultIDs) == [firstDay.id, lastDay.id])
     }
 }

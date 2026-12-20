@@ -1,37 +1,34 @@
+import Foundation
 import Testing
-import XCTest
 import RunPlayCore
 @testable import RunPlayStudio
 
 @MainActor
-final class ReplayControllerTests: XCTestCase {
+@Suite final class ReplayControllerTests {
 
     var controller: ReplayController!
     var workout: RunWorkout!
 
-    override func setUp() async throws {
-        try await super.setUp()
-        await MainActor.run {
-            controller = ReplayController()
-            workout = createSampleWorkout()
-            controller.load(workout)
-        }
+    init() {
+        controller = ReplayController()
+        workout = createSampleWorkout()
+        controller.load(workout)
     }
 
-    func testInitialState() {
-        XCTAssertEqual(controller.state.playbackState, .stopped)
-        XCTAssertEqual(controller.state.currentTime, 0)
-        XCTAssertEqual(controller.state.currentDistance, 0)
-        XCTAssertEqual(controller.state.currentPointIndex, 0)
-        XCTAssertEqual(controller.state.playbackSpeed, 1.0)
-        XCTAssertGreaterThan(controller.state.totalDuration, 0)
-        XCTAssertGreaterThan(controller.state.totalDistance, 0)
-        XCTAssertTrue(controller.hasPlayableTimeline)
-        XCTAssertNotNil(controller.currentRoutePoint)
-        XCTAssertEqual(controller.currentRoutePoint?.id, workout.routePoints[0].id)
+    @Test func testInitialState() {
+        #expect(controller.state.playbackState == .stopped)
+        #expect(controller.state.currentTime == 0)
+        #expect(controller.state.currentDistance == 0)
+        #expect(controller.state.currentPointIndex == 0)
+        #expect(controller.state.playbackSpeed == 1.0)
+        #expect(controller.state.totalDuration > 0)
+        #expect(controller.state.totalDistance > 0)
+        #expect(controller.hasPlayableTimeline)
+        #expect(controller.currentRoutePoint != nil)
+        #expect(controller.currentRoutePoint?.id == workout.routePoints[0].id)
     }
 
-    func testWorkoutWithoutRouteHasNoPlayableTimeline() {
+    @Test func testWorkoutWithoutRouteHasNoPlayableTimeline() {
         controller.load(
             RunWorkout(
                 routePoints: [],
@@ -39,113 +36,113 @@ final class ReplayControllerTests: XCTestCase {
             )
         )
 
-        XCTAssertFalse(controller.hasPlayableTimeline)
-        XCTAssertFalse(controller.isPlaying)
+        #expect(!controller.hasPlayableTimeline)
+        #expect(!controller.isPlaying)
     }
 
-    func testLoadStopsActivePlaybackTimer() {
+    @Test func testLoadStopsActivePlaybackTimer() {
         controller.play()
-        XCTAssertTrue(controller.hasActiveTimer)
+        #expect(controller.hasActiveTimer)
 
         controller.load(createSampleWorkout())
 
-        XCTAssertFalse(controller.hasActiveTimer)
-        XCTAssertFalse(controller.isPlaying)
-        XCTAssertEqual(controller.state.playbackState, .stopped)
+        #expect(!controller.hasActiveTimer)
+        #expect(!controller.isPlaying)
+        #expect(controller.state.playbackState == .stopped)
     }
 
-    func testSeekToTime() {
+    @Test func testSeekToTime() {
         let halfTime = controller.state.totalDuration / 2
         controller.seekToTime(halfTime)
 
-        XCTAssertEqual(controller.state.currentTime, halfTime, accuracy: 1)
-        XCTAssertGreaterThan(controller.state.currentPointIndex, 0)
-        XCTAssertGreaterThan(controller.state.currentDistance, 0)
+        #expect(abs(controller.state.currentTime - halfTime) <= 1)
+        #expect(controller.state.currentPointIndex > 0)
+        #expect(controller.state.currentDistance > 0)
     }
 
-    func testSeekToDistance() {
+    @Test func testSeekToDistance() {
         let halfDist = controller.state.totalDistance / 2
         controller.seekToDistance(halfDist)
 
-        XCTAssertEqual(controller.state.currentDistance, halfDist, accuracy: 10)
+        #expect(abs(controller.state.currentDistance - halfDist) <= 10)
     }
 
-    func testPlayPauseToggle() {
-        XCTAssertFalse(controller.isPlaying)
+    @Test func testPlayPauseToggle() {
+        #expect(!controller.isPlaying)
 
         controller.togglePlayPause()
-        XCTAssertTrue(controller.isPlaying)
-        XCTAssertEqual(controller.state.playbackState, .playing)
+        #expect(controller.isPlaying)
+        #expect(controller.state.playbackState == .playing)
 
         controller.togglePlayPause()
-        XCTAssertFalse(controller.isPlaying)
-        XCTAssertEqual(controller.state.playbackState, .paused)
+        #expect(!controller.isPlaying)
+        #expect(controller.state.playbackState == .paused)
     }
 
-    func testSeekBySecondsClamps() {
+    @Test func testSeekBySecondsClamps() {
         controller.seekBySeconds(5)
-        XCTAssertEqual(controller.state.currentTime, 5, accuracy: 1)
+        #expect(abs(controller.state.currentTime - 5) <= 1)
 
         controller.seekBySeconds(-100_000)
-        XCTAssertEqual(controller.state.currentTime, 0, accuracy: 0.01)
+        #expect(abs(controller.state.currentTime - 0) <= 0.01)
 
         controller.seekBySeconds(controller.state.totalDuration + 100)
-        XCTAssertEqual(controller.state.currentTime, controller.state.totalDuration, accuracy: 1)
+        #expect(abs(controller.state.currentTime - controller.state.totalDuration) <= 1)
     }
 
-    func testSlowerAndFasterUseSupportedOptions() {
+    @Test func testSlowerAndFasterUseSupportedOptions() {
         controller.setSpeed(1.0)
-        XCTAssertEqual(controller.faster(), 2.0)
-        XCTAssertEqual(controller.faster(), 4.0)
-        XCTAssertEqual(controller.slower(), 2.0)
+        #expect(controller.faster() == 2.0)
+        #expect(controller.faster() == 4.0)
+        #expect(controller.slower() == 2.0)
         controller.setSpeed(0.25)
-        XCTAssertEqual(controller.slower(), 0.25)
+        #expect(controller.slower() == 0.25)
         controller.setSpeed(8.0)
-        XCTAssertEqual(controller.faster(), 8.0)
+        #expect(controller.faster() == 8.0)
     }
 
-    func testRestartResetsAndPauses() {
+    @Test func testRestartResetsAndPauses() {
         controller.play()
         controller.seekToTime(controller.state.totalDuration / 2)
         controller.restart()
-        XCTAssertFalse(controller.isPlaying)
-        XCTAssertEqual(controller.state.currentTime, 0, accuracy: 0.01)
-        XCTAssertEqual(controller.state.currentDistance, 0)
-        XCTAssertEqual(controller.state.currentPointIndex, 0)
-        XCTAssertEqual(controller.state.playbackState, .stopped)
+        #expect(!controller.isPlaying)
+        #expect(abs(controller.state.currentTime - 0) <= 0.01)
+        #expect(controller.state.currentDistance == 0)
+        #expect(controller.state.currentPointIndex == 0)
+        #expect(controller.state.playbackState == .stopped)
     }
 
-    func testStepForward() {
+    @Test func testStepForward() {
         let initialIndex = controller.state.currentPointIndex
         controller.stepForward()
-        XCTAssertEqual(controller.state.currentPointIndex, initialIndex + 1)
-        XCTAssertEqual(controller.currentRoutePoint?.id, workout.routePoints[initialIndex + 1].id)
+        #expect(controller.state.currentPointIndex == initialIndex + 1)
+        #expect(controller.currentRoutePoint?.id == workout.routePoints[initialIndex + 1].id)
     }
 
-    func testStepBackward() {
+    @Test func testStepBackward() {
         controller.seekToTime(controller.state.totalDuration / 2)
         let midIndex = controller.state.currentPointIndex
-        XCTAssertGreaterThan(midIndex, 0)
+        #expect(midIndex > 0)
         controller.stepBackward()
-        XCTAssertEqual(controller.state.currentPointIndex, midIndex - 1)
+        #expect(controller.state.currentPointIndex == midIndex - 1)
     }
 
-    func testSelectedMetricsAfterSeek() {
+    @Test func testSelectedMetricsAfterSeek() {
         controller.seekToTime(500)
         let metrics = controller.selectedMetrics
-        XCTAssertNotNil(metrics.elapsedSeconds)
+        #expect(metrics.elapsedSeconds != nil)
         // Should be close to 500 seconds (within a few seconds due to discrete points)
-        XCTAssertEqual(metrics.elapsedSeconds!, 500, accuracy: 30)
-        XCTAssertNotNil(metrics.distanceMeters)
-        XCTAssertGreaterThan(metrics.distanceMeters!, 0)
-        XCTAssertTrue(metrics.distanceMeters!.isFinite)
+        #expect(abs(metrics.elapsedSeconds! - 500) <= 30)
+        #expect(metrics.distanceMeters != nil)
+        #expect(metrics.distanceMeters! > 0)
+        #expect(metrics.distanceMeters!.isFinite)
         // Formatted as MM:SS, with the distance and pace units.
-        XCTAssertTrue(metrics.formattedElapsed.contains(":"))
-        XCTAssertTrue(metrics.formattedDistance.contains("km"))
-        XCTAssertTrue(metrics.formattedPace.contains("/km"))
+        #expect(metrics.formattedElapsed.contains(":"))
+        #expect(metrics.formattedDistance.contains("km"))
+        #expect(metrics.formattedPace.contains("/km"))
     }
 
-    func testSelectedMetricsHandlesMissingData() {
+    @Test func testSelectedMetricsHandlesMissingData() {
         // Workout without HR data
         let noHRWorkout = createSampleWorkout()
         controller.load(noHRWorkout)
@@ -153,10 +150,10 @@ final class ReplayControllerTests: XCTestCase {
 
         let metrics = controller.selectedMetrics
         // Should not crash, HR should be nil
-        XCTAssertNil(metrics.heartRateBPM)
+        #expect(metrics.heartRateBPM == nil)
     }
 
-    func testRepeatedTimestampsDoNotCrash() {
+    @Test func testRepeatedTimestampsDoNotCrash() {
         // Create workout with repeated timestamps
         let points = (0..<10).map { i in
             RoutePoint(
@@ -173,11 +170,11 @@ final class ReplayControllerTests: XCTestCase {
         controller.seekToTime(0)
 
         // Points that share one elapsed time still give a current point at time 0.
-        XCTAssertNotNil(controller.currentRoutePoint)
-        XCTAssertEqual(controller.selectedMetrics.elapsedSeconds, 0)
+        #expect(controller.currentRoutePoint != nil)
+        #expect(controller.selectedMetrics.elapsedSeconds == 0)
     }
 
-    func testShortRouteDoesNotCrash() {
+    @Test func testShortRouteDoesNotCrash() {
         let points = [
             RoutePoint(timestamp: Date(), latitude: 37.7749, longitude: -122.4194, altitudeMeters: 10, distanceFromStartMeters: 0, elapsedSeconds: 0),
             RoutePoint(timestamp: Date(), latitude: 37.7750, longitude: -122.4193, altitudeMeters: 15, distanceFromStartMeters: 100, elapsedSeconds: 30)
@@ -192,13 +189,13 @@ final class ReplayControllerTests: XCTestCase {
         controller.seekToTime(100) // Beyond end
 
         // A seek beyond the end lands on the final point.
-        XCTAssertEqual(controller.state.currentPointIndex, 1)
-        XCTAssertEqual(controller.selectedMetrics.distanceMeters, 100)
+        #expect(controller.state.currentPointIndex == 1)
+        #expect(controller.selectedMetrics.distanceMeters == 100)
     }
 
     // MARK: - Playback Tick (advancePlayback)
 
-    func testAdvancePlaybackRespectsSpeedMultiplier() {
+    @Test func testAdvancePlaybackRespectsSpeedMultiplier() {
         controller.setSpeed(4.0)
         controller.play()
 
@@ -212,27 +209,25 @@ final class ReplayControllerTests: XCTestCase {
         let at1x = controller.state.currentTime
 
         // 4x speed should advance 4x as far in the same wall-clock interval
-        XCTAssertEqual(at4x, at1x * 4.0, accuracy: 0.01)
+        #expect(abs(at4x - (at1x * 4.0)) <= 0.01)
     }
 
-    func testAdvancePlaybackReachingEndLandsOnFinalPoint() {
+    @Test func testAdvancePlaybackReachingEndLandsOnFinalPoint() {
         controller.play()
         // Advance well past the end
         controller.advancePlayback(by: controller.state.totalDuration + 100)
 
         let lastRoutePoint = workout.routePoints.last!
-        XCTAssertEqual(controller.state.currentTime, controller.state.totalDuration, accuracy: 0.01)
-        XCTAssertEqual(controller.state.currentPointIndex, workout.routePoints.count - 1)
-        XCTAssertEqual(
-            controller.state.currentDistance,
-            lastRoutePoint.distanceFromStartMeters,
-            accuracy: 0.01
+        #expect(abs(controller.state.currentTime - controller.state.totalDuration) <= 0.01)
+        #expect(controller.state.currentPointIndex == workout.routePoints.count - 1)
+        #expect(
+            abs(controller.state.currentDistance - lastRoutePoint.distanceFromStartMeters) <= 0.01
         )
-        XCTAssertFalse(controller.isPlaying)
-        XCTAssertEqual(controller.state.playbackState, .paused)
+        #expect(!controller.isPlaying)
+        #expect(controller.state.playbackState == .paused)
     }
 
-    func testAdvancePlaybackDoesNothingWhenPaused() {
+    @Test func testAdvancePlaybackDoesNothingWhenPaused() {
         controller.play()
         controller.advancePlayback(by: 5.0)
         let afterTick = controller.state.currentTime
@@ -241,10 +236,10 @@ final class ReplayControllerTests: XCTestCase {
         controller.advancePlayback(by: 5.0)
 
         // Should not have advanced while paused
-        XCTAssertEqual(controller.state.currentTime, afterTick)
+        #expect(controller.state.currentTime == afterTick)
     }
 
-    func testAdvancePlaybackIgnoresInvalidIntervals() {
+    @Test func testAdvancePlaybackIgnoresInvalidIntervals() {
         controller.play()
         let beforeTime = controller.state.currentTime
         let beforeDistance = controller.state.currentDistance
@@ -254,12 +249,12 @@ final class ReplayControllerTests: XCTestCase {
             controller.advancePlayback(by: interval)
         }
 
-        XCTAssertEqual(controller.state.currentTime, beforeTime)
-        XCTAssertEqual(controller.state.currentDistance, beforeDistance)
-        XCTAssertEqual(controller.state.currentPointIndex, beforeIndex)
+        #expect(controller.state.currentTime == beforeTime)
+        #expect(controller.state.currentDistance == beforeDistance)
+        #expect(controller.state.currentPointIndex == beforeIndex)
     }
 
-    func testMultipleTicksAdvanceMonotonically() {
+    @Test func testMultipleTicksAdvanceMonotonically() {
         controller.play()
         let startTime = controller.state.currentTime
         var previousTime = startTime
@@ -267,16 +262,16 @@ final class ReplayControllerTests: XCTestCase {
 
         for _ in 0..<100 {
             controller.advancePlayback(by: 1.0) // 1 second per tick
-            XCTAssertGreaterThanOrEqual(controller.state.currentTime, previousTime)
-            XCTAssertGreaterThanOrEqual(controller.state.currentPointIndex, previousIndex)
+            #expect(controller.state.currentTime >= previousTime)
+            #expect(controller.state.currentPointIndex >= previousIndex)
             previousTime = controller.state.currentTime
             previousIndex = controller.state.currentPointIndex
         }
 
         // After 100 ticks at 1s each we should have moved significantly
-        XCTAssertGreaterThan(controller.state.currentTime, startTime)
-        XCTAssertGreaterThan(controller.state.currentDistance, 0)
-        XCTAssertGreaterThan(controller.state.currentPointIndex, 0)
+        #expect(controller.state.currentTime > startTime)
+        #expect(controller.state.currentDistance > 0)
+        #expect(controller.state.currentPointIndex > 0)
     }
 }
 

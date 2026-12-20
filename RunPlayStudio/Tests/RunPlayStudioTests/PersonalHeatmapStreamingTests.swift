@@ -1,20 +1,20 @@
 import Foundation
 import RunPlayCore
-import XCTest
+import Testing
 @testable import RunPlayStudio
 
 /// The heatmap reads its routes from the library one batch at a time. Its
 /// cells are those that the builder makes from the workouts in memory.
 @MainActor
-final class PersonalHeatmapStreamingTests: XCTestCase {
-    private var root: URL!
+@Suite final class PersonalHeatmapStreamingTests {
+    private let root: URL
     private let start = Date(timeIntervalSince1970: 1_780_000_000)
 
-    override func setUp() async throws {
+    init() async throws {
         root = FileManager.default.temporaryDirectory.appendingPathComponent("PersonalHeatmapStreamingTests-\(UUID())")
     }
 
-    override func tearDown() async throws {
+    deinit {
         try? FileManager.default.removeItem(at: root)
     }
 
@@ -41,7 +41,7 @@ final class PersonalHeatmapStreamingTests: XCTestCase {
         return workouts
     }
 
-    func testCellsEqualTheBuildFromWorkoutsInMemory() async throws {
+    @Test func testCellsEqualTheBuildFromWorkoutsInMemory() async throws {
         let workouts = makeLibrary()
         let store = FileWorkoutLibraryStore(rootURL: root)
         for workout in workouts {
@@ -60,7 +60,7 @@ final class PersonalHeatmapStreamingTests: XCTestCase {
             for _ in 0..<500 where vm.isComputing {
                 try await Task.sleep(nanoseconds: 10_000_000)
             }
-            let snapshot = try XCTUnwrap(vm.snapshot)
+            let snapshot = try #require(vm.snapshot)
             let expected = try PersonalHeatmapBuilder().build(
                 workouts: workouts,
                 configuration: PersonalHeatmapConfiguration(
@@ -69,14 +69,14 @@ final class PersonalHeatmapStreamingTests: XCTestCase {
                     minimumWorkoutCount: minimum
                 )
             )
-            XCTAssertFalse(expected.cells.isEmpty)
-            XCTAssertEqual(snapshot, expected)
+            #expect(!expected.cells.isEmpty)
+            #expect(snapshot == expected)
         }
     }
 
     /// Cancelling a build reaches every batch being read, and no later batch
     /// is started.
-    func testCancellingABuildStopsItsReads() async throws {
+    @Test func testCancellingABuildStopsItsReads() async throws {
         let workouts = (0..<5).flatMap { _ in makeLibrary() }.filter(\.hasRoute)
         let source = HeldWorkoutSource()
         let vm = PersonalHeatmapViewModel(
@@ -88,16 +88,16 @@ final class PersonalHeatmapStreamingTests: XCTestCase {
         for _ in 0..<500 where source.startedCount < 3 {
             try await Task.sleep(nanoseconds: 10_000_000)
         }
-        XCTAssertEqual(source.startedCount, 3, "three batches are read at once")
+        #expect(source.startedCount == 3, "three batches are read at once")
 
         vm.cancel()
         for _ in 0..<500 where source.cancelledCount < 3 {
             try await Task.sleep(nanoseconds: 10_000_000)
         }
-        XCTAssertEqual(source.cancelledCount, 3)
+        #expect(source.cancelledCount == 3)
         try await Task.sleep(nanoseconds: 100_000_000)
-        XCTAssertEqual(source.startedCount, 3, "a cancelled build starts no read")
-        XCTAssertFalse(vm.isComputing)
+        #expect(source.startedCount == 3, "a cancelled build starts no read")
+        #expect(!vm.isComputing)
     }
 }
 

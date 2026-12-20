@@ -1,7 +1,7 @@
-import XCTest
 import SwiftUI
 import AppKit
 import RunPlayCore
+import Testing
 @testable import RunPlayStudio
 
 /// The workout detail view must fit the detail column at the minimum window.
@@ -14,16 +14,15 @@ import RunPlayCore
 /// could not be scrolled to. The table itself was never the problem: on its
 /// own it stays inside its container and scrolls its full width.
 @MainActor
-final class WorkoutDetailWidthBudgetTests: XCTestCase {
+@Suite struct WorkoutDetailWidthBudgetTests {
 
     private let budget = AppDesign.WindowLayout.workspaceWidthBudget
 
-    func testEveryTabFitsTheWorkspaceWidthBudget() {
+    @Test func testEveryTabFitsTheWorkspaceWidthBudget() {
         for tab in WorkoutDetailView.ViewTab.allCases {
             let minimum = minimumWidth(of: detailView(tab: tab))
-            XCTAssertLessThanOrEqual(
-                minimum,
-                budget,
+            #expect(
+                minimum <= budget,
                 "\(tab.rawValue) tab needs \(minimum)pt; the detail column at the minimum window is \(budget)pt"
             )
         }
@@ -32,18 +31,17 @@ final class WorkoutDetailWidthBudgetTests: XCTestCase {
     /// A run with no route adds a notice, a distance caption, a heart-rate
     /// chart over time and a Splits message. None may widen the detail view
     /// past the column the way the metric row once did.
-    func testEveryTabFitsTheWorkspaceWidthBudgetForARouteLessRun() {
+    @Test func testEveryTabFitsTheWorkspaceWidthBudgetForARouteLessRun() {
         let workout = HeartRateDisplayFixtures.workout(
             series: HeartRateDisplayFixtures.series([(0, 120), (60, 130), (120, 140)])
         )
-        XCTAssertFalse(workout.hasRoute)
-        XCTAssertNotNil(DistanceProvenancePresentation.label(for: workout))
+        #expect(!workout.hasRoute)
+        #expect(DistanceProvenancePresentation.label(for: workout) != nil)
 
         for tab in WorkoutDetailView.ViewTab.allCases {
             let minimum = minimumWidth(of: detailView(tab: tab, workout: workout))
-            XCTAssertLessThanOrEqual(
-                minimum,
-                budget,
+            #expect(
+                minimum <= budget,
                 "\(tab.rawValue) tab of a route-less run needs \(minimum)pt; the detail column at the minimum window is \(budget)pt"
             )
         }
@@ -51,7 +49,7 @@ final class WorkoutDetailWidthBudgetTests: XCTestCase {
 
     /// The symptom users saw: at the budget width the splits table must lie
     /// inside the detail column, with its full column width scrollable.
-    func testSplitsTableStaysInsideTheColumnAtTheBudgetWidth() throws {
+    @Test func testSplitsTableStaysInsideTheColumnAtTheBudgetWidth() throws {
         let host = NSHostingView(rootView: detailView(tab: .splits))
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: budget, height: 552),
@@ -62,18 +60,17 @@ final class WorkoutDetailWidthBudgetTests: XCTestCase {
         window.contentView = host
         host.layoutSubtreeIfNeeded()
 
-        let table = try XCTUnwrap(
+        let table = try #require(
             scrollViews(in: host).first { $0.documentView is NSTableView },
             "the splits table should be hosted in a scroll view"
         )
         let frame = table.convert(table.bounds, to: host)
-        XCTAssertGreaterThanOrEqual(frame.minX, 0, "table starts off the leading edge: \(frame)")
-        XCTAssertLessThanOrEqual(frame.maxX, host.bounds.width, "table ends past the trailing edge: \(frame)")
+        #expect(frame.minX >= 0, "table starts off the leading edge: \(frame)")
+        #expect(frame.maxX <= host.bounds.width, "table ends past the trailing edge: \(frame)")
 
-        let documentWidth = try XCTUnwrap(table.documentView).frame.width
-        XCTAssertGreaterThan(
-            documentWidth,
-            frame.width,
+        let documentWidth = try #require(table.documentView).frame.width
+        #expect(
+            documentWidth > frame.width,
             "at this width the eleven columns should overflow into horizontal scrolling"
         )
     }
@@ -83,15 +80,14 @@ final class WorkoutDetailWidthBudgetTests: XCTestCase {
     /// cannot shrink below the window pushes the replay dock past the bottom
     /// edge, so every tab's minimum height must fit the minimum window, with
     /// a run that also shows the power and dynamics panel.
-    func testEveryTabFitsTheMinimumWindowHeightWithTheReplayDock() {
+    @Test func testEveryTabFitsTheMinimumWindowHeightWithTheReplayDock() {
         let workout = makeWorkout()
-        XCTAssertTrue(workout.hasPowerData)
+        #expect(workout.hasPowerData)
         let available = AppDesign.WindowLayout.minimumContentHeight
         for tab in WorkoutDetailView.ViewTab.allCases {
             let minimum = minimumHeight(of: detailView(tab: tab, workout: workout))
-            XCTAssertLessThanOrEqual(
-                minimum,
-                available,
+            #expect(
+                minimum <= available,
                 "\(tab.rawValue) tab needs \(minimum)pt of height; the minimum window offers \(available)pt"
             )
         }

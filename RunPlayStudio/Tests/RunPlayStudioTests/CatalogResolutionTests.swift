@@ -1,5 +1,5 @@
 import Foundation
-import XCTest
+import Testing
 @testable import RunPlayCore
 @testable import RunPlayStudio
 
@@ -10,7 +10,7 @@ import XCTest
 /// proves the build turned them into tables Foundation resolves: each module's
 /// resource bundle has an `.lproj` per language, and looking a key up there
 /// returns the catalog's translation instead of falling back to the key.
-final class CatalogResolutionTests: XCTestCase {
+@Suite struct CatalogResolutionTests {
     private struct Module {
         let name: String
         let bundle: Bundle
@@ -26,7 +26,7 @@ final class CatalogResolutionTests: XCTestCase {
     private static let translatedLanguages = ["zh-Hans", "zh-Hant"]
     private static let missing = "\u{1}missing\u{1}"
 
-    func testEveryKeyResolvesInEveryChineseLocalization() throws {
+    @Test func testEveryKeyResolvesInEveryChineseLocalization() throws {
         for module in modules {
             let catalog = try Self.catalog(named: module.name)
             for language in Self.translatedLanguages {
@@ -42,11 +42,11 @@ final class CatalogResolutionTests: XCTestCase {
                         mismatched.append("\(key) → \(resolved) (catalog: \(expected))")
                     }
                 }
-                XCTAssertTrue(
+                #expect(
                     unresolved.isEmpty,
                     "\(module.name) \(language): \(unresolved.count) keys do not resolve, e.g. \(unresolved.sorted().prefix(5))"
                 )
-                XCTAssertTrue(
+                #expect(
                     mismatched.isEmpty,
                     "\(module.name) \(language): compiled value differs from the catalog: \(mismatched.prefix(5))"
                 )
@@ -56,44 +56,41 @@ final class CatalogResolutionTests: XCTestCase {
 
     /// English needs a table entry only where the key is not its own English:
     /// semantic keys and plural variants.
-    func testEnglishEntriesResolveForSemanticAndPluralKeys() throws {
+    @Test func testEnglishEntriesResolveForSemanticAndPluralKeys() throws {
         for module in modules {
             let catalog = try Self.catalog(named: module.name)
             let english = try Self.tables(in: module.bundle, language: "en")
             for (key, entry) in catalog where entry.hasEnglishEntry {
                 let resolved = english.localizedString(forKey: key, value: Self.missing, table: "Localizable")
-                XCTAssertNotEqual(resolved, Self.missing, "\(module.name) en: \(key)")
+                #expect(resolved != Self.missing, "\(module.name) en: \(key)")
             }
         }
     }
 
-    func testPluralVariantsPickTheRightForm() {
+    @Test func testPluralVariantsPickTheRightForm() {
         let english = Locale(identifier: "en_US")
         let simplified = Locale(identifier: "zh-Hans_CN")
         let traditional = Locale(identifier: "zh-Hant_TW")
-        XCTAssertEqual(studioLocalized("\(1) runs", locale: english), "1 run")
-        XCTAssertEqual(studioLocalized("\(3) runs", locale: english), "3 runs")
-        XCTAssertEqual(studioLocalized("\(1) runs", locale: simplified), "1 次跑步")
-        XCTAssertEqual(studioLocalized("\(3) runs", locale: traditional), "3 次跑步")
+        #expect(studioLocalized("\(1) runs", locale: english) == "1 run")
+        #expect(studioLocalized("\(3) runs", locale: english) == "3 runs")
+        #expect(studioLocalized("\(1) runs", locale: simplified) == "1 次跑步")
+        #expect(studioLocalized("\(3) runs", locale: traditional) == "3 次跑步")
         // Two counts in one sentence use catalog substitutions.
-        XCTAssertEqual(
-            studioLocalized("Corrected \(1) runs; \(0) runs needed no change.", locale: english),
-            "Corrected 1 run; 0 runs needed no change."
+        #expect(
+            studioLocalized("Corrected \(1) runs; \(0) runs needed no change.", locale: english) == "Corrected 1 run; 0 runs needed no change."
         )
-        XCTAssertEqual(
-            studioLocalized("Corrected \(1) runs; \(1) runs needed no change.", locale: english),
-            "Corrected 1 run; 1 run needed no change."
+        #expect(
+            studioLocalized("Corrected \(1) runs; \(1) runs needed no change.", locale: english) == "Corrected 1 run; 1 run needed no change."
         )
-        XCTAssertEqual(
-            DisplayFormatter.formatCadence(180, locale: english),
-            "180 spm"
+        #expect(
+            DisplayFormatter.formatCadence(180, locale: english) == "180 spm"
         )
     }
 
-    func testDefaultLookupsFollowTheProcessLanguage() {
+    @Test func testDefaultLookupsFollowTheProcessLanguage() {
         // The test host runs in English: the default path returns English text.
-        XCTAssertEqual(studioLocalized("\(2) runs"), "2 runs")
-        XCTAssertEqual(WorkoutRouteColorMode.pace.displayName, "Pace")
+        #expect(studioLocalized("\(2) runs") == "2 runs")
+        #expect(WorkoutRouteColorMode.pace.displayName == "Pace")
     }
 
     // MARK: - Catalog reading
@@ -133,23 +130,23 @@ final class CatalogResolutionTests: XCTestCase {
             .appendingPathComponent(module)
             .appendingPathComponent("Localization/Localizable.xcstrings")
         let data = try Data(contentsOf: url)
-        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
-        let strings = try XCTUnwrap(json["strings"] as? [String: Any])
+        let json = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let strings = try #require(json["strings"] as? [String: Any])
         var entries: [String: Entry] = [:]
         for (key, value) in strings {
             entries[key] = Entry(json: value as? [String: Any] ?? [:])
         }
-        XCTAssertFalse(entries.isEmpty, "\(module) catalog is empty")
+        #expect(!entries.isEmpty, "\(module) catalog is empty")
         return entries
     }
 
     /// One language's compiled tables, opened as a bundle so lookups use
     /// Foundation's own `.strings` / `.stringsdict` reading.
     private static func tables(in bundle: Bundle, language: String) throws -> Bundle {
-        let url = try XCTUnwrap(
+        let url = try #require(
             bundle.url(forResource: language, withExtension: "lproj"),
             "\(bundle.bundleURL.lastPathComponent) has no \(language).lproj"
         )
-        return try XCTUnwrap(Bundle(url: url))
+        return try #require(Bundle(url: url))
     }
 }

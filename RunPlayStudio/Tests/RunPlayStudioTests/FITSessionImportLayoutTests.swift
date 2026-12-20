@@ -1,7 +1,7 @@
-import XCTest
 import SwiftUI
 import AppKit
 import RunPlayCore
+import Testing
 @testable import RunPlayStudio
 
 /// The multi-session FIT review table must fit its sheet, and its widest
@@ -14,38 +14,37 @@ import RunPlayCore
 /// "Wheelchair push walk" to the same "Wheelchai…", and the Date column cut
 /// "Sep 8, 2021 at 10:03 AM" and "2021年9月8日 上午10:03".
 @MainActor
-final class FITSessionImportLayoutTests: XCTestCase {
+@Suite struct FITSessionImportLayoutTests {
 
     private typealias Column = FITSessionTableColumn
 
     // MARK: - Width arithmetic
 
-    func testNoColumnStartsNarrowerThanItsMinimum() {
+    @Test func testNoColumnStartsNarrowerThanItsMinimum() {
         for column in Column.allCases {
-            XCTAssertLessThanOrEqual(column.minimumWidth ?? column.idealWidth, column.idealWidth, "\(column)")
+            #expect((column.minimumWidth ?? column.idealWidth) <= column.idealWidth, "\(column)")
         }
     }
 
-    func testSheetWidthUsesVisibleFrameAfterSideDock() {
+    @Test func testSheetWidthUsesVisibleFrameAfterSideDock() {
         let display = NSRect(x: 0, y: 0, width: 1_024, height: 768)
         let visibleFrame = display.divided(atDistance: 176, from: .minXEdge).remainder
-        XCTAssertEqual(visibleFrame.width, 848)
-        XCTAssertEqual(Column.maximumSheetWidth(visibleFrameWidth: visibleFrame.width), 832)
+        #expect(visibleFrame.width == 848)
+        #expect(Column.maximumSheetWidth(visibleFrameWidth: visibleFrame.width) == 832)
         for style in [NSScroller.Style.overlay, .legacy] {
-            XCTAssertEqual(
-                Column.minimumSheetWidth(scrollerStyle: style, visibleFrameWidth: visibleFrame.width),
-                832
+            #expect(
+                Column.minimumSheetWidth(scrollerStyle: style, visibleFrameWidth: visibleFrame.width) == 832
             )
         }
     }
 
     // MARK: - Hosted layout
 
-    func testVerticallyScrollingTableFitsWithOverlayScrollbars() throws {
+    @Test func testVerticallyScrollingTableFitsWithOverlayScrollbars() throws {
         try assertVerticallyScrollingTableFits(style: .overlay)
     }
 
-    func testVerticallyScrollingTableFitsWithLegacyScrollbars() throws {
+    @Test func testVerticallyScrollingTableFitsWithLegacyScrollbars() throws {
         try assertVerticallyScrollingTableFits(style: .legacy)
     }
 
@@ -56,7 +55,7 @@ final class FITSessionImportLayoutTests: XCTestCase {
         let measuredWidth = NSHostingController(rootView: root)
             .sizeThatFits(in: CGSize(width: 1, height: 600))
             .width
-        XCTAssertEqual(measuredWidth, sheetWidth, accuracy: 0.5, "the sheet's minimum width should follow its columns")
+        #expect(abs(measuredWidth - sheetWidth) <= 0.5, "the sheet's minimum width should follow its columns")
         let host = NSHostingView(rootView: root)
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: sheetWidth, height: 600),
@@ -67,7 +66,7 @@ final class FITSessionImportLayoutTests: XCTestCase {
         window.contentView = host
         host.layoutSubtreeIfNeeded()
 
-        let scrollView = try XCTUnwrap(
+        let scrollView = try #require(
             scrollViews(in: host).first { $0.documentView is NSTableView },
             "the session table should be hosted in a scroll view"
         )
@@ -75,35 +74,32 @@ final class FITSessionImportLayoutTests: XCTestCase {
         scrollView.tile()
         host.layoutSubtreeIfNeeded()
         window.displayIfNeeded()
-        XCTAssertEqual(scrollView.scrollerStyle, style)
+        #expect(scrollView.scrollerStyle == style)
 
-        let table = try XCTUnwrap(scrollView.documentView as? NSTableView)
-        XCTAssertEqual(table.numberOfRows, rowCount)
-        XCTAssertTrue(scrollView.hasVerticalScroller)
-        XCTAssertGreaterThan(table.frame.height, scrollView.contentView.bounds.height, "the fixture must scroll vertically")
+        let table = try #require(scrollView.documentView as? NSTableView)
+        #expect(table.numberOfRows == rowCount)
+        #expect(scrollView.hasVerticalScroller)
+        #expect(table.frame.height > scrollView.contentView.bounds.height, "the fixture must scroll vertically")
 
-        XCTAssertEqual(table.tableColumns.count, Column.allCases.count)
+        #expect(table.tableColumns.count == Column.allCases.count)
         for (column, tableColumn) in zip(Column.allCases, table.tableColumns) {
-            XCTAssertEqual(tableColumn.width, column.idealWidth, accuracy: 0.5, "\(column) width")
-            XCTAssertEqual(
-                tableColumn.minWidth,
-                column.minimumWidth ?? column.idealWidth,
-                accuracy: 0.5,
+            #expect(abs(tableColumn.width - column.idealWidth) <= 0.5, "\(column) width")
+            #expect(
+                abs(tableColumn.minWidth - (column.minimumWidth ?? column.idealWidth)) <= 0.5,
                 "\(column) minimum width"
             )
         }
 
         let frame = scrollView.convert(scrollView.bounds, to: host)
-        XCTAssertLessThanOrEqual(frame.maxX, host.bounds.width, "table ends past the sheet's edge: \(frame)")
-        XCTAssertLessThanOrEqual(
-            table.frame.width,
-            scrollView.contentView.bounds.width,
+        #expect(frame.maxX <= host.bounds.width, "table ends past the sheet's edge: \(frame)")
+        #expect(
+            table.frame.width <= scrollView.contentView.bounds.width,
             "the columns need \(table.frame.width) pt in a \(scrollView.contentView.bounds.width) pt sheet"
         )
     }
 
     /// Like the Strava table, the FIT table must grow its wrapped rows.
-    func testLongSportAndStatusWrapOntoASecondLine() throws {
+    @Test func testLongSportAndStatusWrapOntoASecondLine() throws {
         let session = makeSession([
             candidate(index: 0),
             candidate(index: 1, sport: "Stand-up paddleboarding", status: .invalidBoundaries),
@@ -123,26 +119,26 @@ final class FITSessionImportLayoutTests: XCTestCase {
         )
         window.contentView = host
         host.layoutSubtreeIfNeeded()
-        let table = try XCTUnwrap(scrollViews(in: host).lazy.compactMap { $0.documentView as? NSTableView }.first)
-        XCTAssertEqual(table.numberOfRows, 2)
+        let table = try #require(scrollViews(in: host).lazy.compactMap { $0.documentView as? NSTableView }.first)
+        #expect(table.numberOfRows == 2)
 
         for column in [Column.sport, .status] {
-            let index = try XCTUnwrap(Column.allCases.firstIndex(of: column))
-            let oneLine = try XCTUnwrap(table.view(atColumn: index, row: 0, makeIfNecessary: true)).fittingSize
-            let wrapped = try XCTUnwrap(table.view(atColumn: index, row: 1, makeIfNecessary: true)).fittingSize
-            XCTAssertGreaterThan(wrapped.height, oneLine.height, "\(column) should wrap rather than truncate")
+            let index = try #require(Column.allCases.firstIndex(of: column))
+            let oneLine = try #require(table.view(atColumn: index, row: 0, makeIfNecessary: true)).fittingSize
+            let wrapped = try #require(table.view(atColumn: index, row: 1, makeIfNecessary: true)).fittingSize
+            #expect(wrapped.height > oneLine.height, "\(column) should wrap rather than truncate")
         }
 
         window.displayIfNeeded()
-        XCTAssertGreaterThan(table.rect(ofRow: 1).height, table.rect(ofRow: 0).height, "the wrapped row should grow")
+        #expect(table.rect(ofRow: 1).height > table.rect(ofRow: 0).height, "the wrapped row should grow")
     }
 
     // MARK: - Labels
 
     /// The widest date in each supported language's region fits on one line:
     /// a two-digit month, day and hour.
-    func testWidestDatesFitOnOneLine() throws {
-        let timeZone = try XCTUnwrap(TimeZone(identifier: "UTC"))
+    @Test func testWidestDatesFitOnOneLine() throws {
+        let timeZone = try #require(TimeZone(identifier: "UTC"))
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         for identifier in ["en_US", "zh_CN", "zh_TW"] {
@@ -150,12 +146,12 @@ final class FITSessionImportLayoutTests: XCTestCase {
             style.locale = Locale(identifier: identifier)
             style.timeZone = timeZone
             for month in 1...12 {
-                let date = try XCTUnwrap(
+                let date = try #require(
                     calendar.date(from: DateComponents(year: 2021, month: month, day: 28, hour: 10, minute: 3))
                 )
                 let text = date.formatted(style)
                 let width = lineWidth(of: Text(text).font(AppDesign.Typography.compactLabel).monospacedDigit())
-                XCTAssertLessThanOrEqual(width, Column.date.idealWidth, "\(identifier): \(text)")
+                #expect(width <= Column.date.idealWidth, "\(identifier): \(text)")
             }
         }
     }
@@ -163,7 +159,7 @@ final class FITSessionImportLayoutTests: XCTestCase {
     /// A long sport name wraps onto two lines between words, never through
     /// one. These are the widest names, including the full FIT profile's
     /// wheelchair and stand-up paddleboarding sports.
-    func testWidestSportNamesWrapBetweenWordsOntoTwoLines() {
+    @Test func testWidestSportNamesWrapBetweenWordsOntoTwoLines() {
         let names = [
             "Unrecognised",
             "Cross-country skiing",
@@ -176,7 +172,7 @@ final class FITSessionImportLayoutTests: XCTestCase {
         }
     }
 
-    func testEveryStatusFitsTwoLinesAndUnsupportedSportFitsOne() {
+    @Test func testEveryStatusFitsTwoLinesAndUnsupportedSportFitsOne() {
         for status in FITSessionCandidateStatus.allCases {
             assertFits(status.userFacingSummary, lines: 2, width: Column.status.idealWidth)
         }
@@ -248,19 +244,16 @@ final class FITSessionImportLayoutTests: XCTestCase {
         _ text: String,
         lines maximumLines: Int,
         width: CGFloat,
-        file: StaticString = #filePath,
-        line: UInt = #line
+        sourceLocation: SourceLocation = #_sourceLocation
     ) {
         guard let lines = lineCount(text, width: width) else {
-            XCTFail("\"\(text)\" has a word wider than \(width) pt", file: file, line: line)
+            Issue.record("\"\(text)\" has a word wider than \(width) pt", sourceLocation: sourceLocation)
             return
         }
-        XCTAssertLessThanOrEqual(
-            lines,
-            maximumLines,
+        #expect(
+            lines <= maximumLines,
             "\"\(text)\" needs \(lines) lines at \(width) pt",
-            file: file,
-            line: line
+            sourceLocation: sourceLocation
         )
     }
 

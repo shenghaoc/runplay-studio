@@ -1,24 +1,23 @@
 import Combine
-import XCTest
+import Foundation
 import RunPlayCore
+import Testing
 @testable import RunPlayStudio
 
 /// Routing between direct FIT import and the multi-session review sheet.
 @MainActor
-final class AppStateFITSessionImportTests: XCTestCase {
+@Suite final class AppStateFITSessionImportTests {
 
-    nonisolated(unsafe) private var tempDir: URL!
+    private let tempDir: URL
 
-    override func setUp() {
-        super.setUp()
+    init() {
         tempDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("AppStateFITSessionTests-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
     }
 
-    override func tearDown() {
+    deinit {
         try? FileManager.default.removeItem(at: tempDir)
-        super.tearDown()
     }
 
     // MARK: - Helpers
@@ -84,23 +83,23 @@ final class AppStateFITSessionImportTests: XCTestCase {
             }
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
-        XCTFail("FIT session import did not reach a terminal phase")
+        Issue.record("FIT session import did not reach a terminal phase")
     }
 
     // MARK: - Routing
 
-    func testNonFITFileStillImportsDirectly() async throws {
+    @Test func testNonFITFileStillImportsDirectly() async throws {
         let appState = makeAppState()
         let url = try writeJSONWorkout()
 
         await appState.imports.importWorkout(from: url)
 
-        XCTAssertNil(appState.imports.fitSessionImportSession, "JSON must never reach the FIT scanner")
-        XCTAssertEqual(appState.workouts.count, 1)
-        XCTAssertEqual(appState.operationState, .idle)
+        #expect(appState.imports.fitSessionImportSession == nil, "JSON must never reach the FIT scanner")
+        #expect(appState.workouts.count == 1)
+        #expect(appState.operationState == .idle)
     }
 
-    func testSingleSessionFITImportsDirectlyWithoutAReviewSheet() async throws {
+    @Test func testSingleSessionFITImportsDirectlyWithoutAReviewSheet() async throws {
         let appState = makeAppState()
         let url = try writeFixture(
             FITFixtureBuilder.buildSampleRunWithSession(elapsedSeconds: 290, timerSeconds: 290),
@@ -109,30 +108,30 @@ final class AppStateFITSessionImportTests: XCTestCase {
 
         await appState.imports.importWorkout(from: url)
 
-        XCTAssertNil(appState.imports.fitSessionImportSession)
-        XCTAssertEqual(appState.workouts.count, 1)
-        XCTAssertEqual(appState.selectedWorkout?.source, .fit)
-        XCTAssertEqual(appState.operationState, .idle)
+        #expect(appState.imports.fitSessionImportSession == nil)
+        #expect(appState.workouts.count == 1)
+        #expect(appState.selectedWorkout?.source == .fit)
+        #expect(appState.operationState == .idle)
     }
 
-    func testMultiSessionFITOpensTheReviewSheet() async throws {
+    @Test func testMultiSessionFITOpensTheReviewSheet() async throws {
         let appState = makeAppState()
         let url = try writeFixture(FITFixtureBuilder.buildTwoRunningSessions(), named: "multi.fit")
 
         await appState.imports.importWorkout(from: url)
 
-        let session = try XCTUnwrap(appState.imports.fitSessionImportSession)
-        XCTAssertEqual(session.phase, .reviewing)
-        XCTAssertEqual(session.scanResult.candidates.count, 2)
-        XCTAssertEqual(session.selectedCount, 2)
-        XCTAssertEqual(appState.operationState, .idle)
-        XCTAssertTrue(
+        let session = try #require(appState.imports.fitSessionImportSession)
+        #expect(session.phase == .reviewing)
+        #expect(session.scanResult.candidates.count == 2)
+        #expect(session.selectedCount == 2)
+        #expect(appState.operationState == .idle)
+        #expect(
             appState.workouts.isEmpty,
             "Nothing may be imported before the user confirms"
         )
     }
 
-    func testMixedSportReviewDisablesTheUnsupportedSession() async throws {
+    @Test func testMixedSportReviewDisablesTheUnsupportedSession() async throws {
         let appState = makeAppState()
         let url = try writeFixture(
             FITFixtureBuilder.buildRunningPlusCyclingSessions(),
@@ -141,145 +140,142 @@ final class AppStateFITSessionImportTests: XCTestCase {
 
         await appState.imports.importWorkout(from: url)
 
-        let session = try XCTUnwrap(appState.imports.fitSessionImportSession)
-        XCTAssertEqual(session.scanResult.candidates.count, 2)
-        XCTAssertTrue(session.isSelectable(session.scanResult.candidates[0]))
-        XCTAssertFalse(
-            session.isSelectable(session.scanResult.candidates[1]),
+        let session = try #require(appState.imports.fitSessionImportSession)
+        #expect(session.scanResult.candidates.count == 2)
+        #expect(session.isSelectable(session.scanResult.candidates[0]))
+        #expect(
+            !session.isSelectable(session.scanResult.candidates[1]),
             "Cycling stays visible but not selectable"
         )
-        XCTAssertEqual(session.selectedCount, 1)
+        #expect(session.selectedCount == 1)
 
         // Force-selecting a disabled row is a no-op.
         session.setSelected(true, for: session.scanResult.candidates[1])
-        XCTAssertEqual(session.selectedCount, 1)
+        #expect(session.selectedCount == 1)
     }
 
-    func testInvalidFITFileUsesTheExistingImportErrorPath() async throws {
+    @Test func testInvalidFITFileUsesTheExistingImportErrorPath() async throws {
         let appState = makeAppState()
         let url = try writeFixture(FITFixtureBuilder.buildInvalidDataType(), named: "broken.fit")
 
         await appState.imports.importWorkout(from: url)
 
-        XCTAssertNil(appState.imports.fitSessionImportSession)
-        XCTAssertTrue(appState.showingError)
-        XCTAssertNotNil(appState.errorMessage)
-        XCTAssertEqual(appState.operationState, .idle)
+        #expect(appState.imports.fitSessionImportSession == nil)
+        #expect(appState.showingError)
+        #expect(appState.errorMessage != nil)
+        #expect(appState.operationState == .idle)
     }
 
     // MARK: - Selection controls
 
-    func testSelectNoneAndSelectAllImportable() async throws {
+    @Test func testSelectNoneAndSelectAllImportable() async throws {
         let appState = makeAppState()
         let url = try writeFixture(
             FITFixtureBuilder.buildRunningPlusCyclingSessions(),
             named: "mixed.fit"
         )
         await appState.imports.importWorkout(from: url)
-        let session = try XCTUnwrap(appState.imports.fitSessionImportSession)
+        let session = try #require(appState.imports.fitSessionImportSession)
 
         session.selectNone()
-        XCTAssertEqual(session.selectedCount, 0)
-        XCTAssertFalse(session.canImport)
+        #expect(session.selectedCount == 0)
+        #expect(!session.canImport)
 
         session.selectAllImportable()
-        XCTAssertEqual(session.selectedCount, 1, "Only importable rows are selected")
-        XCTAssertTrue(session.canImport)
+        #expect(session.selectedCount == 1, "Only importable rows are selected")
+        #expect(session.canImport)
     }
 
-    func testCandidatesAreDisplayedInFITSourceOrder() async throws {
+    @Test func testCandidatesAreDisplayedInFITSourceOrder() async throws {
         let appState = makeAppState()
         let url = try writeFixture(FITFixtureBuilder.buildTwoRunningSessions(), named: "multi.fit")
         await appState.imports.importWorkout(from: url)
-        let session = try XCTUnwrap(appState.imports.fitSessionImportSession)
+        let session = try #require(appState.imports.fitSessionImportSession)
 
-        XCTAssertEqual(session.displayedCandidates.map(\.sourceIndex), [0, 1])
-        XCTAssertEqual(
-            session.displayedCandidates.map(\.providerActivityID),
-            session.scanResult.candidates.map(\.providerActivityID)
+        #expect(session.displayedCandidates.map(\.sourceIndex) == [0, 1])
+        #expect(
+            session.displayedCandidates.map(\.providerActivityID) == session.scanResult.candidates.map(\.providerActivityID)
         )
     }
 
-    func testSelectionSummaryReportsImportableCount() async throws {
+    @Test func testSelectionSummaryReportsImportableCount() async throws {
         let appState = makeAppState()
         let url = try writeFixture(
             FITFixtureBuilder.buildRunningPlusCyclingSessions(),
             named: "mixed.fit"
         )
         await appState.imports.importWorkout(from: url)
-        let session = try XCTUnwrap(appState.imports.fitSessionImportSession)
+        let session = try #require(appState.imports.fitSessionImportSession)
 
-        XCTAssertEqual(
-            session.selectionAccessibilityValue,
-            "1 of 1 importable sessions selected"
+        #expect(
+            session.selectionAccessibilityValue == "1 of 1 importable sessions selected"
         )
         session.selectNone()
-        XCTAssertEqual(
-            session.selectionAccessibilityValue,
-            "0 of 1 importable sessions selected"
+        #expect(
+            session.selectionAccessibilityValue == "0 of 1 importable sessions selected"
         )
     }
 
     // MARK: - Import
 
-    func testImportingBothSessionsCommitsAtomicallyAndSelectsTheNewest() async throws {
+    @Test func testImportingBothSessionsCommitsAtomicallyAndSelectsTheNewest() async throws {
         let appState = makeAppState()
         let url = try writeFixture(FITFixtureBuilder.buildTwoRunningSessions(), named: "multi.fit")
         await appState.imports.importWorkout(from: url)
-        XCTAssertNotNil(appState.imports.fitSessionImportSession)
+        #expect(appState.imports.fitSessionImportSession != nil)
 
         await importAndWaitForReport(appState)
 
-        let session = try XCTUnwrap(appState.imports.fitSessionImportSession)
-        let report = try XCTUnwrap(session.report)
-        XCTAssertEqual(report.importedCount, 2)
-        XCTAssertFalse(report.commitFailed)
-        XCTAssertFalse(report.wasCancelled)
-        XCTAssertEqual(BatchImportReportPresentation.fitTitle(for: report), "Import Complete")
-        XCTAssertNil(BatchImportReportPresentation.fitNotice(for: report))
-        XCTAssertEqual(appState.workouts.count, 2)
-        XCTAssertEqual(appState.libraryWorkoutIDs.count, 2)
-        XCTAssertTrue(appState.hasPersistedLibrary)
-        XCTAssertEqual(appState.operationState, .idle)
+        let session = try #require(appState.imports.fitSessionImportSession)
+        let report = try #require(session.report)
+        #expect(report.importedCount == 2)
+        #expect(!report.commitFailed)
+        #expect(!report.wasCancelled)
+        #expect(BatchImportReportPresentation.fitTitle(for: report) == "Import Complete")
+        #expect(BatchImportReportPresentation.fitNotice(for: report) == nil)
+        #expect(appState.workouts.count == 2)
+        #expect(appState.libraryWorkoutIDs.count == 2)
+        #expect(appState.hasPersistedLibrary)
+        #expect(appState.operationState == .idle)
 
         let newest = appState.workouts.max {
             ($0.metadata.startDate ?? .distantPast) < ($1.metadata.startDate ?? .distantPast)
         }
-        XCTAssertEqual(appState.selectedWorkout?.id, newest?.id)
+        #expect(appState.selectedWorkout?.id == newest?.id)
 
         for workout in appState.workouts {
-            XCTAssertEqual(workout.importProvenance?.provider, .fitMultiSessionFile)
-            XCTAssertNotNil(workout.importProvenance?.sourceContainerSHA256)
+            #expect(workout.importProvenance?.provider == .fitMultiSessionFile)
+            #expect(workout.importProvenance?.sourceContainerSHA256 != nil)
         }
     }
 
-    func testReimportingTheSameFileMarksBothSessionsAlreadyImported() async throws {
+    @Test func testReimportingTheSameFileMarksBothSessionsAlreadyImported() async throws {
         let appState = makeAppState()
         let url = try writeFixture(FITFixtureBuilder.buildTwoRunningSessions(), named: "multi.fit")
         await appState.imports.importWorkout(from: url)
         await importAndWaitForReport(appState)
         appState.imports.dismissFITSessionImport()
-        XCTAssertEqual(appState.workouts.count, 2)
+        #expect(appState.workouts.count == 2)
 
         await appState.imports.importWorkout(from: url)
-        let session = try XCTUnwrap(appState.imports.fitSessionImportSession)
-        XCTAssertEqual(session.scanResult.duplicateCount, 2)
-        XCTAssertEqual(session.selectedCount, 0)
+        let session = try #require(appState.imports.fitSessionImportSession)
+        #expect(session.scanResult.duplicateCount == 2)
+        #expect(session.selectedCount == 0)
     }
 
     // MARK: - Lifecycle
 
-    func testCancellingReviewImportsNothing() async throws {
+    @Test func testCancellingReviewImportsNothing() async throws {
         let appState = makeAppState()
         let url = try writeFixture(FITFixtureBuilder.buildTwoRunningSessions(), named: "multi.fit")
         await appState.imports.importWorkout(from: url)
-        XCTAssertNotNil(appState.imports.fitSessionImportSession)
+        #expect(appState.imports.fitSessionImportSession != nil)
 
         appState.imports.cancelFITSessionImport()
 
-        XCTAssertNil(appState.imports.fitSessionImportSession)
-        XCTAssertTrue(appState.workouts.isEmpty)
-        XCTAssertEqual(appState.operationState, .idle)
+        #expect(appState.imports.fitSessionImportSession == nil)
+        #expect(appState.workouts.isEmpty)
+        #expect(appState.operationState == .idle)
     }
 
     /// Assert the library holds nothing, in memory and on disk. A library that
@@ -287,26 +283,35 @@ final class AppStateFITSessionImportTests: XCTestCase {
     /// that rolled back leaves behind.
     private func assertLibraryUntouched(
         _ appState: AppState,
-        file: StaticString = #filePath,
-        line: UInt = #line
+        sourceLocation: SourceLocation = #_sourceLocation
     ) async {
-        XCTAssertTrue(appState.workouts.isEmpty, "a cancelled import must add nothing", file: file, line: line)
+        #expect(appState.workouts.isEmpty, "a cancelled import must add nothing", sourceLocation: sourceLocation)
         let store = FileWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("library"))
-        XCTAssertThrowsError(try store.loadManifest(), "a cancelled import must write no manifest", file: file, line: line) { error in
-            guard case WorkoutLibraryError.manifestMissing = error else {
-                return XCTFail("unexpected error: \(error)", file: file, line: line)
-            }
+        let error = #expect(
+            throws: (any Error).self,
+            "a cancelled import must write no manifest",
+            sourceLocation: sourceLocation
+        ) {
+            try store.loadManifest()
+        }
+        if let error, !isManifestMissing(error) {
+            Issue.record("unexpected error: \(error)", sourceLocation: sourceLocation)
         }
         let hasActiveBatch = await appState.storeActor?.hasActiveBatch
-        XCTAssertEqual(hasActiveBatch, false, "a cancelled import must release the batch", file: file, line: line)
+        #expect(hasActiveBatch == false, "a cancelled import must release the batch", sourceLocation: sourceLocation)
     }
 
-    func testCancellingAfterStagingKeepsTheSheetOnACancelledReport() async throws {
+    private func isManifestMissing(_ error: any Error) -> Bool {
+        if case WorkoutLibraryError.manifestMissing = error { return true }
+        return false
+    }
+
+    @Test func testCancellingAfterStagingKeepsTheSheetOnACancelledReport() async throws {
         let announcer = RecordingAccessibilityAnnouncer()
         let appState = makeAppState(announcer: announcer)
         let url = try writeFixture(FITFixtureBuilder.buildTwoRunningSessions(), named: "multi.fit")
         await appState.imports.importWorkout(from: url)
-        let session = try XCTUnwrap(appState.imports.fitSessionImportSession)
+        let session = try #require(appState.imports.fitSessionImportSession)
 
         // Cancel from inside the progress stream once a session is staged. That
         // fixes the cancel at a point of the pass, after staging and before the
@@ -319,40 +324,39 @@ final class AppStateFITSessionImportTests: XCTestCase {
         await importAndWaitForReport(appState)
 
         // The sheet stays open on a report until the user dismisses it.
-        let open = try XCTUnwrap(appState.imports.fitSessionImportSession, "a cancelled import must not close the sheet")
-        XCTAssertEqual(open.phase, .report)
-        let report = try XCTUnwrap(open.report)
-        XCTAssertTrue(report.wasCancelled)
-        XCTAssertEqual(report.importedCount, 0)
-        XCTAssertEqual(BatchImportReportPresentation.fitTitle(for: report), "Import Cancelled")
-        XCTAssertEqual(
-            BatchImportReportPresentation.fitNotice(for: report),
-            BatchImportReportPresentation.cancelledNotice
+        let open = try #require(appState.imports.fitSessionImportSession, "a cancelled import must not close the sheet")
+        #expect(open.phase == .report)
+        let report = try #require(open.report)
+        #expect(report.wasCancelled)
+        #expect(report.importedCount == 0)
+        #expect(BatchImportReportPresentation.fitTitle(for: report) == "Import Cancelled")
+        #expect(
+            BatchImportReportPresentation.fitNotice(for: report) == BatchImportReportPresentation.cancelledNotice
         )
 
         // A session that had staged was rolled back, so it is never "Imported".
         let staged = report.items.filter { $0.status == .ready }
-        XCTAssertFalse(staged.isEmpty, "a session had been staged when the cancel landed")
+        #expect(!staged.isEmpty, "a session had been staged when the cancel landed")
         for item in staged {
-            XCTAssertEqual(BatchImportReportPresentation.fitItemLabel(item, in: report), "Not saved")
+            #expect(BatchImportReportPresentation.fitItemLabel(item, in: report) == "Not saved")
         }
 
         await assertLibraryUntouched(appState)
-        XCTAssertEqual(appState.operationState, .idle)
-        XCTAssertTrue(appState.isModalPresentationActive, "the report is the open sheet")
-        XCTAssertEqual(announcer.messages, ["Import cancelled."], "announced once, when the report appears")
+        #expect(appState.operationState == .idle)
+        #expect(appState.isModalPresentationActive, "the report is the open sheet")
+        #expect(announcer.messages == ["Import cancelled."], "announced once, when the report appears")
 
         appState.imports.dismissFITSessionImport()
-        XCTAssertNil(appState.imports.fitSessionImportSession)
-        XCTAssertFalse(appState.isModalPresentationActive)
+        #expect(appState.imports.fitSessionImportSession == nil)
+        #expect(!appState.isModalPresentationActive)
     }
 
-    func testCancellingBeforeAnythingIsStagedEndsOnTheSameCancelledReport() async throws {
+    @Test func testCancellingBeforeAnythingIsStagedEndsOnTheSameCancelledReport() async throws {
         let announcer = RecordingAccessibilityAnnouncer()
         let appState = makeAppState(announcer: announcer)
         let url = try writeFixture(FITFixtureBuilder.buildTwoRunningSessions(), named: "multi.fit")
         await appState.imports.importWorkout(from: url)
-        XCTAssertNotNil(appState.imports.fitSessionImportSession)
+        #expect(appState.imports.fitSessionImportSession != nil)
 
         // The task has not started when the cancel arrives, so the service
         // stops before it stages anything.
@@ -360,38 +364,37 @@ final class AppStateFITSessionImportTests: XCTestCase {
         appState.imports.cancelFITSessionImport()
         await waitForTerminalPhase(appState)
 
-        let open = try XCTUnwrap(appState.imports.fitSessionImportSession, "a cancelled import must not close the sheet")
-        XCTAssertEqual(open.phase, .report)
-        let report = try XCTUnwrap(open.report)
-        XCTAssertTrue(report.wasCancelled)
-        XCTAssertTrue(report.items.isEmpty, "nothing had been staged")
-        XCTAssertEqual(BatchImportReportPresentation.fitTitle(for: report), "Import Cancelled")
-        XCTAssertEqual(
-            BatchImportReportPresentation.fitNotice(for: report),
-            BatchImportReportPresentation.cancelledNotice
+        let open = try #require(appState.imports.fitSessionImportSession, "a cancelled import must not close the sheet")
+        #expect(open.phase == .report)
+        let report = try #require(open.report)
+        #expect(report.wasCancelled)
+        #expect(report.items.isEmpty, "nothing had been staged")
+        #expect(BatchImportReportPresentation.fitTitle(for: report) == "Import Cancelled")
+        #expect(
+            BatchImportReportPresentation.fitNotice(for: report) == BatchImportReportPresentation.cancelledNotice
         )
 
         await assertLibraryUntouched(appState)
-        XCTAssertEqual(appState.operationState, .idle)
-        XCTAssertTrue(appState.isModalPresentationActive, "the report is the open sheet")
-        XCTAssertEqual(announcer.messages, ["Import cancelled."], "announced once, when the report appears")
+        #expect(appState.operationState == .idle)
+        #expect(appState.isModalPresentationActive, "the report is the open sheet")
+        #expect(announcer.messages == ["Import cancelled."], "announced once, when the report appears")
     }
 
-    func testOpenImportedRunSelectsTheReportedWorkout() async throws {
+    @Test func testOpenImportedRunSelectsTheReportedWorkout() async throws {
         let appState = makeAppState()
         let url = try writeFixture(FITFixtureBuilder.buildTwoRunningSessions(), named: "multi.fit")
         await appState.imports.importWorkout(from: url)
         await importAndWaitForReport(appState)
-        let expected = try XCTUnwrap(appState.imports.fitSessionImportSession?.report?.selectedWorkoutID)
+        let expected = try #require(appState.imports.fitSessionImportSession?.report?.selectedWorkoutID)
 
         appState.imports.viewMostRecentFITImportedRun()
 
-        XCTAssertNil(appState.imports.fitSessionImportSession)
-        XCTAssertEqual(appState.selectedWorkout?.id, expected)
-        XCTAssertEqual(appState.workspaceMode, .workout)
+        #expect(appState.imports.fitSessionImportSession == nil)
+        #expect(appState.selectedWorkout?.id == expected)
+        #expect(appState.workspaceMode == .workout)
     }
 
-    func testOpenAllRunsShowsTheLibraryWorkspace() async throws {
+    @Test func testOpenAllRunsShowsTheLibraryWorkspace() async throws {
         let appState = makeAppState()
         let url = try writeFixture(FITFixtureBuilder.buildTwoRunningSessions(), named: "multi.fit")
         await appState.imports.importWorkout(from: url)
@@ -399,30 +402,30 @@ final class AppStateFITSessionImportTests: XCTestCase {
 
         appState.imports.showAllRunsAfterFITImport()
 
-        XCTAssertNil(appState.imports.fitSessionImportSession)
-        XCTAssertEqual(appState.workspaceMode, .workoutLibrary)
+        #expect(appState.imports.fitSessionImportSession == nil)
+        #expect(appState.workspaceMode == .workoutLibrary)
     }
 
     // MARK: - Modal command blocking
 
-    func testASecondImportCannotStartWhileTheReviewSheetIsOpen() async throws {
+    @Test func testASecondImportCannotStartWhileTheReviewSheetIsOpen() async throws {
         let appState = makeAppState()
         let url = try writeFixture(FITFixtureBuilder.buildTwoRunningSessions(), named: "multi.fit")
         await appState.imports.importWorkout(from: url)
-        let session = try XCTUnwrap(appState.imports.fitSessionImportSession)
+        let session = try #require(appState.imports.fitSessionImportSession)
 
         let jsonURL = try writeJSONWorkout()
         await appState.imports.importWorkout(from: jsonURL)
 
-        XCTAssertTrue(appState.workouts.isEmpty)
-        XCTAssertTrue(appState.imports.fitSessionImportSession === session)
+        #expect(appState.workouts.isEmpty)
+        #expect(appState.imports.fitSessionImportSession === session)
     }
 
-    func testArchiveImportCannotStartWhileFITReviewSheetIsOpen() async throws {
+    @Test func testArchiveImportCannotStartWhileFITReviewSheetIsOpen() async throws {
         let appState = makeAppState()
         let url = try writeFixture(FITFixtureBuilder.buildTwoRunningSessions(), named: "multi.fit")
         await appState.imports.importWorkout(from: url)
-        let session = try XCTUnwrap(appState.imports.fitSessionImportSession)
+        let session = try #require(appState.imports.fitSessionImportSession)
 
         // Even with a plausible archive path, the FIT review sheet must block
         // archive import from starting a second modal flow.
@@ -433,9 +436,9 @@ final class AppStateFITSessionImportTests: XCTestCase {
         // The archive service is available, so an archive import that started
         // would set `.scanningArchive` before this call returned; one that was
         // refused for a missing service would present an error.
-        XCTAssertTrue(appState.imports.fitSessionImportSession === session)
-        XCTAssertNil(appState.imports.archiveSession)
-        XCTAssertEqual(appState.operationState, .idle)
-        XCTAssertFalse(appState.showingError)
+        #expect(appState.imports.fitSessionImportSession === session)
+        #expect(appState.imports.archiveSession == nil)
+        #expect(appState.operationState == .idle)
+        #expect(!appState.showingError)
     }
 }

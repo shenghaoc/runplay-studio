@@ -3,7 +3,6 @@ import CoreGraphics
 import ImageIO
 import RunPlayCore
 import SwiftUI
-import XCTest
 import Testing
 @testable import RunPlayStudio
 
@@ -16,7 +15,7 @@ import Testing
 /// typesetting test checks the one thing snapshots are too coarse for: that
 /// Traditional text is drawn with Traditional glyph shapes.
 @MainActor
-final class ExportSummaryCardLocalizationTests: XCTestCase {
+@Suite struct ExportSummaryCardLocalizationTests {
     private static let locales: [(name: String, locale: Locale)] = [
         ("en", Locale(identifier: "en_US")),
         ("zh-Hans", Locale(identifier: "zh-Hans_CN")),
@@ -27,7 +26,7 @@ final class ExportSummaryCardLocalizationTests: XCTestCase {
 
     // MARK: - Snapshots
 
-    func testMetricsOnlyCardSnapshots() throws {
+    @Test func testMetricsOnlyCardSnapshots() throws {
         let workout = Self.syntheticRun()
         for (name, locale) in Self.locales {
             let image = try render(workout: workout, locale: locale, includeMap: false)
@@ -35,7 +34,7 @@ final class ExportSummaryCardLocalizationTests: XCTestCase {
         }
     }
 
-    func testMapCardSnapshots() throws {
+    @Test func testMapCardSnapshots() throws {
         let workout = Self.syntheticRun()
         for (name, locale) in Self.locales {
             let image = try render(workout: workout, locale: locale, includeMap: true)
@@ -45,7 +44,7 @@ final class ExportSummaryCardLocalizationTests: XCTestCase {
 
     // MARK: - Structure
 
-    func testChineseCardsCarryNoUntranslatedWords() {
+    @Test func testChineseCardsCarryNoUntranslatedWords() {
         let workout = Self.syntheticRun()
         // Words allowed to stay Latin: the app and map brands (Apple 地图),
         // and the workout's own name and source format.
@@ -78,15 +77,15 @@ final class ExportSummaryCardLocalizationTests: XCTestCase {
                 for word in allowed {
                     stripped = stripped.replacingOccurrences(of: word, with: "")
                 }
-                XCTAssertNil(
-                    stripped.range(of: "[A-Za-z]{2,}", options: .regularExpression),
+                #expect(
+                    stripped.range(of: "[A-Za-z]{2,}", options: .regularExpression) == nil,
                     "untranslated text on the \(name) card: \(text)"
                 )
             }
         }
     }
 
-    func testTraditionalCardIsTypesetInTraditionalChinese() throws {
+    @Test func testTraditionalCardIsTypesetInTraditionalChinese() throws {
         let workout = Self.syntheticRun()
         let simplified = Self.presentation(
             model: Self.model(for: workout, locale: Locale(identifier: "zh-Hans_CN"), includeMap: false),
@@ -98,11 +97,10 @@ final class ExportSummaryCardLocalizationTests: XCTestCase {
             locale: Locale(identifier: "zh-Hant_TW"),
             includeMap: false
         )
-        XCTAssertEqual(simplified.typesettingLanguage.script?.identifier, "Hans")
-        XCTAssertEqual(traditional.typesettingLanguage.script?.identifier, "Hant")
-        XCTAssertNotEqual(
-            try render(workout: workout, locale: Locale(identifier: "zh-Hans_CN"), includeMap: false).dataProvider?.data,
-            try render(workout: workout, locale: Locale(identifier: "zh-Hant_TW"), includeMap: false).dataProvider?.data
+        #expect(simplified.typesettingLanguage.script?.identifier == "Hans")
+        #expect(traditional.typesettingLanguage.script?.identifier == "Hant")
+        #expect(
+            try render(workout: workout, locale: Locale(identifier: "zh-Hans_CN"), includeMap: false).dataProvider?.data != render(workout: workout, locale: Locale(identifier: "zh-Hant_TW"), includeMap: false).dataProvider?.data
         )
     }
 
@@ -110,7 +108,7 @@ final class ExportSummaryCardLocalizationTests: XCTestCase {
     /// (the app's, or a caller's modifier) cannot swap in the other script's
     /// glyph shapes. Same text, same machine: the two renders must be
     /// byte-identical, which a tolerance-based snapshot cannot check.
-    func testCardTypesettingIgnoresTheSurroundingLanguage() throws {
+    @Test func testCardTypesettingIgnoresTheSurroundingLanguage() throws {
         let workout = Self.syntheticRun()
         let simplified = Locale.Language(identifier: "zh-Hans")
         let traditional = Locale.Language(identifier: "zh-Hant")
@@ -127,14 +125,12 @@ final class ExportSummaryCardLocalizationTests: XCTestCase {
                 .foregroundStyle(.black)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(.white)
-            XCTAssertNotEqual(
-                try PNGExportRenderer.renderPNG(from: probe.typesettingLanguage(simplified)),
-                try PNGExportRenderer.renderPNG(from: probe.typesettingLanguage(traditional)),
+            #expect(
+                try PNGExportRenderer.renderPNG(from: probe.typesettingLanguage(simplified)) != PNGExportRenderer.renderPNG(from: probe.typesettingLanguage(traditional)),
                 "\(name): no glyph on the card differs between the two scripts"
             )
-            XCTAssertEqual(
-                try PNGExportRenderer.renderPNG(from: card.typesettingLanguage(simplified)),
-                try PNGExportRenderer.renderPNG(from: card.typesettingLanguage(traditional)),
+            #expect(
+                try PNGExportRenderer.renderPNG(from: card.typesettingLanguage(simplified)) == PNGExportRenderer.renderPNG(from: card.typesettingLanguage(traditional)),
                 "\(name) card follows the surrounding typesetting language"
             )
         }

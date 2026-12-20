@@ -1,21 +1,20 @@
-import XCTest
+import Foundation
 import RunPlayCore
+import Testing
 @testable import RunPlayStudio
 
 @MainActor
-final class AppStateAsyncTests: XCTestCase {
+@Suite final class AppStateAsyncTests {
 
-    nonisolated(unsafe) private var tempDir: URL!
+    private let tempDir: URL
 
-    override func setUp() {
-        super.setUp()
+    init() {
         tempDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("AppStateAsyncTests-\(UUID().uuidString)")
     }
 
-    override func tearDown() {
+    deinit {
         try? FileManager.default.removeItem(at: tempDir)
-        super.tearDown()
     }
 
     // MARK: - Helpers
@@ -61,7 +60,7 @@ final class AppStateAsyncTests: XCTestCase {
 
     // MARK: - Import Operation State
 
-    func testReimportingSameWorkoutDoesNotDuplicateUIEntry() async throws {
+    @Test func testReimportingSameWorkoutDoesNotDuplicateUIEntry() async throws {
         let store = makeStore()
         let storeActor = WorkoutLibraryStoreActor(store: store)
         let workout = makeWorkout(name: "Imported Once")
@@ -75,12 +74,12 @@ final class AppStateAsyncTests: XCTestCase {
         await appState.imports.importWorkout(from: url)
         await appState.imports.importWorkout(from: url)
 
-        XCTAssertEqual(appState.workouts.map(\.id), [workout.id])
-        XCTAssertEqual(appState.selectedWorkout?.id, workout.id)
-        XCTAssertEqual(try store.loadManifest().workoutIDs, [workout.id])
+        #expect(appState.workouts.map(\.id) == [workout.id])
+        #expect(appState.selectedWorkout?.id == workout.id)
+        #expect(try store.loadManifest().workoutIDs == [workout.id])
     }
 
-    func testMissingFileImportDoesNotAddToUI() async throws {
+    @Test func testMissingFileImportDoesNotAddToUI() async throws {
         let store = makeStore()
         let storeActor = WorkoutLibraryStoreActor(store: store)
         let appState = AppState(storeActor: storeActor, importService: WorkoutImportService(), accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
@@ -89,12 +88,12 @@ final class AppStateAsyncTests: XCTestCase {
         let url = tempDir.appendingPathComponent("nonexistent.json")
         await appState.imports.importWorkout(from: url)
 
-        XCTAssertTrue(appState.workouts.isEmpty)
-        XCTAssertTrue(appState.showingError)
-        XCTAssertEqual(appState.operationState, .idle)
+        #expect(appState.workouts.isEmpty)
+        #expect(appState.showingError)
+        #expect(appState.operationState == .idle)
     }
 
-    func testParseFailureDoesNotAddToUI() async throws {
+    @Test func testParseFailureDoesNotAddToUI() async throws {
         let store = makeStore()
         let storeActor = WorkoutLibraryStoreActor(store: store)
         let appState = AppState(storeActor: storeActor, importService: WorkoutImportService(), accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
@@ -105,17 +104,17 @@ final class AppStateAsyncTests: XCTestCase {
         try Data("{not json".utf8).write(to: url)
         await appState.imports.importWorkout(from: url)
 
-        XCTAssertTrue(appState.workouts.isEmpty)
-        XCTAssertTrue(appState.showingError)
+        #expect(appState.workouts.isEmpty)
+        #expect(appState.showingError)
         // Every parse-level message names the file; the missing-file message
         // does not.
-        XCTAssertTrue(appState.errorMessage?.contains("broken.json") == true)
-        XCTAssertEqual(appState.operationState, .idle)
+        #expect(appState.errorMessage?.contains("broken.json") == true)
+        #expect(appState.operationState == .idle)
     }
 
     // MARK: - Cancellation
 
-    func testCancelledImportDoesNotAddToUI() async throws {
+    @Test func testCancelledImportDoesNotAddToUI() async throws {
         let store = makeStore()
         let storeActor = WorkoutLibraryStoreActor(store: store)
         let workout = makeWorkout(name: "Cancelled Import")
@@ -137,11 +136,11 @@ final class AppStateAsyncTests: XCTestCase {
         _ = await task.value
 
         // The workout should NOT have been added.
-        XCTAssertTrue(appState.workouts.isEmpty)
-        XCTAssertEqual(appState.operationState, .idle)
+        #expect(appState.workouts.isEmpty)
+        #expect(appState.operationState == .idle)
     }
 
-    func testRapidReselectionPersistsTheLastSelectionWithoutError() async throws {
+    @Test func testRapidReselectionPersistsTheLastSelectionWithoutError() async throws {
         let store = makeStore()
         let storeActor = WorkoutLibraryStoreActor(store: store)
         let w1 = makeWorkout(name: "A")
@@ -166,12 +165,12 @@ final class AppStateAsyncTests: XCTestCase {
         try await Task.sleep(nanoseconds: 500_000_000)
 
         // Neither write shows an error, and the last selection wins.
-        XCTAssertFalse(appState.showingError)
-        XCTAssertEqual(appState.selectedWorkout?.id, w2.id)
+        #expect(!appState.showingError)
+        #expect(appState.selectedWorkout?.id == w2.id)
 
         // Manifest should reflect w2.
         let manifest = try store.loadManifest()
-        XCTAssertEqual(manifest.selectedWorkoutID, w2.id)
+        #expect(manifest.selectedWorkoutID == w2.id)
     }
 }
 

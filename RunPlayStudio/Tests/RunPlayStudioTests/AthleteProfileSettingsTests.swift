@@ -1,9 +1,10 @@
-import XCTest
+import Foundation
 import RunPlayCore
+import Testing
 @testable import RunPlayStudio
 
 @MainActor
-final class AthleteProfileSettingsTests: XCTestCase {
+@Suite struct AthleteProfileSettingsTests {
 
     private func makeWorkout(
         start: Date,
@@ -37,14 +38,14 @@ final class AthleteProfileSettingsTests: XCTestCase {
         )
     }
 
-    func testUpdateAthleteProfilePersistsThroughStore() throws {
+    @Test func testUpdateAthleteProfilePersistsThroughStore() throws {
         let tempDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("ProfileSettings-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: tempDir) }
         let profileStore = FileAthleteProfileStore(rootURL: tempDir)
         let appState = AppState(storeActor: nil, profileStore: profileStore, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
 
-        XCTAssertEqual(appState.trainingLoad.athleteProfile, AthleteProfile())
+        #expect(appState.trainingLoad.athleteProfile == AthleteProfile())
 
         let profile = AthleteProfile(
             birthYear: 1990,
@@ -53,11 +54,11 @@ final class AthleteProfileSettingsTests: XCTestCase {
             trimpCoefficientProfile: .standardFemale
         )
         appState.trainingLoad.updateAthleteProfile(profile)
-        XCTAssertEqual(appState.trainingLoad.athleteProfile, profile)
-        XCTAssertEqual(profileStore.loadOrDefault(), profile)
+        #expect(appState.trainingLoad.athleteProfile == profile)
+        #expect(profileStore.loadOrDefault() == profile)
     }
 
-    func testStaleCountFollowsProfileRule() {
+    @Test func testStaleCountFollowsProfileRule() {
         let appState = AppState(storeActor: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let current = AthleteProfile(restingHeartRateBPM: 50)
         let start = Date(timeIntervalSince1970: 1_767_225_600)
@@ -79,16 +80,16 @@ final class AthleteProfileSettingsTests: XCTestCase {
 
         appState.trainingLoad.updateAthleteProfile(current)
         // The never-computed snapshot counts; the matching one does not.
-        XCTAssertEqual(appState.trainingLoad.staleTrainingLoadCount, 1)
+        #expect(appState.trainingLoad.staleTrainingLoadCount == 1)
 
         let changed = AthleteProfile(restingHeartRateBPM: 55)
         appState.trainingLoad.updateAthleteProfile(changed)
         // Both are stale now: one missing, one computed under the old rule.
-        XCTAssertEqual(appState.trainingLoad.staleTrainingLoadCount, 2)
+        #expect(appState.trainingLoad.staleTrainingLoadCount == 2)
     }
 
 
-    func testRecomputePassRefreshesSnapshotsUnderCurrentProfile() async throws {
+    @Test func testRecomputePassRefreshesSnapshotsUnderCurrentProfile() async throws {
         let tempDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("ProfileSettings-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: tempDir) }
@@ -109,7 +110,7 @@ final class AthleteProfileSettingsTests: XCTestCase {
         appState.showLibrary([workout])
         appState.hasPersistedLibrary = true
 
-        XCTAssertEqual(appState.trainingLoad.trainingLoadRecomputeState, .idle)
+        #expect(appState.trainingLoad.trainingLoadRecomputeState == .idle)
         appState.trainingLoad.recomputeTrainingLoads()
 
         let deadline = Date().addingTimeInterval(5)
@@ -121,9 +122,10 @@ final class AthleteProfileSettingsTests: XCTestCase {
         }
 
         guard case .idle = appState.trainingLoad.trainingLoadRecomputeState else {
-            return XCTFail("recompute did not finish cleanly")
+            Issue.record("recompute did not finish cleanly")
+            return
         }
-        XCTAssertNotNil(appState.workouts.first?.trainingLoad)
-        XCTAssertEqual(appState.trainingLoad.staleTrainingLoadCount, 0)
+        #expect(appState.workouts.first?.trainingLoad != nil)
+        #expect(appState.trainingLoad.staleTrainingLoadCount == 0)
     }
 }

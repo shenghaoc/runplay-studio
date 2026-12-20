@@ -1,9 +1,10 @@
-import XCTest
+import Foundation
 import RunPlayCore
+import Testing
 @testable import RunPlayStudio
 
-final class MetricChartAccessibilityTests: XCTestCase {
-    func testDownsampleRetainsGapBoundariesAndDescriptorSeries() {
+@Suite struct MetricChartAccessibilityTests {
+    @Test func testDownsampleRetainsGapBoundariesAndDescriptorSeries() {
         let points = [
             MetricChartDataPoint(id: 0, distanceKm: 0, value: 1, seriesID: 1),
             MetricChartDataPoint(id: 1, distanceKm: 1, value: 2, seriesID: 1),
@@ -23,18 +24,17 @@ final class MetricChartAccessibilityTests: XCTestCase {
             totalDistanceMeters: 3_000
         )
 
-        XCTAssertEqual(samples.map(\.seriesID), [1, 1, 2, 2])
-        XCTAssertEqual(
+        #expect(samples.map(\.seriesID) == [1, 1, 2, 2])
+        #expect(
             MetricChartDescriptor(
                 model: model,
                 samples: samples,
                 metric: .speed
-            ).makeChartDescriptor().series.count,
-            2
+            ).makeChartDescriptor().series.count == 2
         )
     }
 
-    func testDownsampleRemainsBoundedForOneContinuousSeries() {
+    @Test func testDownsampleRemainsBoundedForOneContinuousSeries() {
         let points = (0..<1_000).map {
             MetricChartDataPoint(
                 id: $0,
@@ -46,8 +46,8 @@ final class MetricChartAccessibilityTests: XCTestCase {
 
         let samples = MetricChartAccessibilityBuilder.downsample(points)
 
-        XCTAssertLessThanOrEqual(samples.count, 82)
-        XCTAssertEqual(samples.first?.distanceKm, points.first?.distanceKm)
-        XCTAssertEqual(samples.last?.distanceKm, points.last?.distanceKm)
+        #expect(samples.count <= 82)
+        #expect(samples.first?.distanceKm == points.first?.distanceKm)
+        #expect(samples.last?.distanceKm == points.last?.distanceKm)
     }
 }

@@ -1,21 +1,20 @@
 import Foundation
-import XCTest
 import RunPlayCore
+import Testing
 @testable import RunPlayStudio
 
 /// A stored default tag can predate normalisation (#183), so the import path
 /// normalises it where it is applied.
 @MainActor
-final class WatchFolderImportTagTests: XCTestCase {
+@Suite final class WatchFolderImportTagTests {
     private let root = FileManager.default.temporaryDirectory
         .appendingPathComponent("WatchFolderImportTag-\(UUID().uuidString)", isDirectory: true)
 
-    override func tearDown() {
+    deinit {
         try? FileManager.default.removeItem(at: root)
-        super.tearDown()
     }
 
-    func testAnUnnormalisedStoredTagIsTrimmedWhenImportsApplyIt() async throws {
+    @Test func testAnUnnormalisedStoredTagIsTrimmedWhenImportsApplyIt() async throws {
         let library = root.appendingPathComponent("library", isDirectory: true)
         let appState = AppState(
             storeActor: WorkoutLibraryStoreActor(store: FileWorkoutLibraryStore(rootURL: library)),
@@ -30,11 +29,11 @@ final class WatchFolderImportTagTests: XCTestCase {
             )
         )
 
-        XCTAssertEqual(result.outcome, .imported)
-        XCTAssertEqual(appState.libraryOrganization.tags.map(\.name), ["Garmin"])
+        #expect(result.outcome == .imported)
+        #expect(appState.libraryOrganization.tags.map(\.name) == ["Garmin"])
     }
 
-    func testABlankStoredTagAppliesNoTag() async throws {
+    @Test func testABlankStoredTagAppliesNoTag() async throws {
         let library = root.appendingPathComponent("library", isDirectory: true)
         let appState = AppState(
             storeActor: WorkoutLibraryStoreActor(store: FileWorkoutLibraryStore(rootURL: library)),
@@ -49,15 +48,15 @@ final class WatchFolderImportTagTests: XCTestCase {
             )
         )
 
-        XCTAssertEqual(result.outcome, .imported)
-        XCTAssertTrue(appState.libraryOrganization.tags.isEmpty)
+        #expect(result.outcome == .imported)
+        #expect(appState.libraryOrganization.tags.isEmpty)
     }
 
     // MARK: - Cancellation
 
     /// A single-file import whose task is cancelled ends quietly: no alert,
     /// nothing in the library, and the app is idle again.
-    func testCancelledSingleFileImportShowsNoErrorAndImportsNothing() async throws {
+    @Test func testCancelledSingleFileImportShowsNoErrorAndImportsNothing() async throws {
         let library = root.appendingPathComponent("library", isDirectory: true)
         let announcer = RecordingAccessibilityAnnouncer()
         let appState = AppState(
@@ -73,19 +72,19 @@ final class WatchFolderImportTagTests: XCTestCase {
         }
         await task.value
 
-        XCTAssertFalse(appState.showingError)
-        XCTAssertTrue(appState.workouts.isEmpty)
-        XCTAssertEqual(appState.operationState, .idle)
-        XCTAssertThrowsError(try FileWorkoutLibraryStore(rootURL: library).loadManifest())
+        #expect(!appState.showingError)
+        #expect(appState.workouts.isEmpty)
+        #expect(appState.operationState == .idle)
+        #expect(throws: (any Error).self) { try FileWorkoutLibraryStore(rootURL: library).loadManifest() }
 
         // The same file imports in a task that is not cancelled.
         await appState.imports.importWorkout(from: url)
-        XCTAssertEqual(appState.workouts.count, 1)
+        #expect(appState.workouts.count == 1)
     }
 
     /// A watch-folder import whose task is cancelled reports a cancel, not a
     /// failed file.
-    func testCancelledWatchFolderImportIsNotAFailure() async throws {
+    @Test func testCancelledWatchFolderImportIsNotAFailure() async throws {
         let library = root.appendingPathComponent("library", isDirectory: true)
         let appState = AppState(
             storeActor: WorkoutLibraryStoreActor(store: FileWorkoutLibraryStore(rootURL: library)),
@@ -103,9 +102,9 @@ final class WatchFolderImportTagTests: XCTestCase {
         }
         let result = await task.value
 
-        XCTAssertTrue(result.wasCancelled)
-        XCTAssertFalse(appState.showingError)
-        XCTAssertTrue(appState.workouts.isEmpty)
+        #expect(result.wasCancelled)
+        #expect(!appState.showingError)
+        #expect(appState.workouts.isEmpty)
     }
 
     private func writeGPX() throws -> URL {

@@ -1,11 +1,12 @@
-import XCTest
+import Foundation
+import Testing
 import os
 @testable import RunPlayStudio
 import RunPlayCore
 
 @MainActor
-final class ComparisonVideoExportViewModelTests: XCTestCase {
-    func testDefaultFilenameAndDistanceReady() async throws {
+@Suite struct ComparisonVideoExportViewModelTests {
+    @Test func testDefaultFilenameAndDistanceReady() async throws {
         let primary = makeWorkout(distanceMeters: 1_000, name: "Primary")
         let comparison = makeWorkout(distanceMeters: 1_000, name: "Comparison", latOffset: 0.0001)
         let client = MockComparisonVideoClient()
@@ -25,13 +26,13 @@ final class ComparisonVideoExportViewModelTests: XCTestCase {
             if vm.canExport { break }
             try await Task.sleep(nanoseconds: 20_000_000)
         }
-        XCTAssertTrue(vm.canExport)
-        XCTAssertTrue(vm.defaultFilename().hasSuffix("-comparison-replay.mp4"))
-        XCTAssertTrue(vm.defaultFilename().contains("-vs-"))
-        XCTAssertEqual(vm.configuration.alignmentMode, .distance)
+        #expect(vm.canExport)
+        #expect(vm.defaultFilename().hasSuffix("-comparison-replay.mp4"))
+        #expect(vm.defaultFilename().contains("-vs-"))
+        #expect(vm.configuration.alignmentMode == .distance)
     }
 
-    func testAppearanceChangeRebuildsMap() async throws {
+    @Test func testAppearanceChangeRebuildsMap() async throws {
         let primary = makeWorkout(distanceMeters: 800, name: "A")
         let comparison = makeWorkout(distanceMeters: 800, name: "B", latOffset: 0.0001)
         let client = MockComparisonVideoClient()
@@ -56,10 +57,10 @@ final class ComparisonVideoExportViewModelTests: XCTestCase {
             if client.prepareCount > initialPrepares { break }
             try await Task.sleep(nanoseconds: 20_000_000)
         }
-        XCTAssertGreaterThan(client.prepareCount, initialPrepares)
+        #expect(client.prepareCount > initialPrepares)
     }
 
-    func testDurationChangeReusesMap() async throws {
+    @Test func testDurationChangeReusesMap() async throws {
         let primary = makeWorkout(distanceMeters: 800, name: "A")
         let comparison = makeWorkout(distanceMeters: 800, name: "B", latOffset: 0.0001)
         let client = MockComparisonVideoClient()
@@ -88,8 +89,8 @@ final class ComparisonVideoExportViewModelTests: XCTestCase {
             if client.posterCount > posters { break }
             try await Task.sleep(nanoseconds: 20_000_000)
         }
-        XCTAssertEqual(client.prepareCount, prepares)
-        XCTAssertGreaterThan(client.posterCount, posters)
+        #expect(client.prepareCount == prepares)
+        #expect(client.posterCount > posters)
     }
 
     // MARK: - Mock

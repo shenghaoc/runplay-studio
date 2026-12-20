@@ -1,11 +1,12 @@
-import XCTest
+import Foundation
 import RunPlayCore
+import Testing
 @testable import RunPlayStudio
 
 @MainActor
-final class AccessibilityAnnouncementTests: XCTestCase {
+@Suite struct AccessibilityAnnouncementTests {
 
-    func testDeliberateEventsProduceMessages() {
+    @Test func testDeliberateEventsProduceMessages() {
         let recorder = RecordingAccessibilityAnnouncer()
         let policy = AccessibilityAnnouncementPolicy(announcer: recorder)
 
@@ -18,14 +19,14 @@ final class AccessibilityAnnouncementTests: XCTestCase {
         policy.handle(.importCompleted(name: "fixture.gpx"))
         policy.handle(.heatmapReady(runCount: 5))
 
-        XCTAssertEqual(recorder.messages.count, 8)
-        XCTAssertEqual(recorder.messages[0], "Replay playing.")
-        XCTAssertEqual(recorder.messages[1], "Replay paused.")
-        XCTAssertTrue(recorder.messages.contains("3 runs."))
-        XCTAssertTrue(recorder.messages.contains("Imported fixture.gpx."))
+        #expect(recorder.messages.count == 8)
+        #expect(recorder.messages[0] == "Replay playing.")
+        #expect(recorder.messages[1] == "Replay paused.")
+        #expect(recorder.messages.contains("3 runs."))
+        #expect(recorder.messages.contains("Imported fixture.gpx."))
     }
 
-    func testQueryResultAnnouncesOncePerDistinctCount() {
+    @Test func testQueryResultAnnouncesOncePerDistinctCount() {
         let recorder = RecordingAccessibilityAnnouncer()
         let policy = AccessibilityAnnouncementPolicy(announcer: recorder)
 
@@ -34,13 +35,13 @@ final class AccessibilityAnnouncementTests: XCTestCase {
         policy.handle(.queryResultPublished(count: 0))
         policy.handle(.queryResultPublished(count: 0))
 
-        XCTAssertEqual(recorder.messages, [
+        #expect(recorder.messages == [
             "2 runs.",
             "No runs match the current search or filters."
         ])
     }
 
-    func testLibraryLoadSuppressesImmediateDuplicateQueryCount() {
+    @Test func testLibraryLoadSuppressesImmediateDuplicateQueryCount() {
         let recorder = RecordingAccessibilityAnnouncer()
         let policy = AccessibilityAnnouncementPolicy(announcer: recorder)
 
@@ -48,13 +49,13 @@ final class AccessibilityAnnouncementTests: XCTestCase {
         policy.handle(.queryResultPublished(count: 2))
         policy.handle(.queryResultPublished(count: 1))
 
-        XCTAssertEqual(recorder.messages, [
+        #expect(recorder.messages == [
             "Library loaded. 2 runs.",
             "1 run.",
         ])
     }
 
-    func testAppStateComparisonTransitionsUseRetainedPolicy() {
+    @Test func testAppStateComparisonTransitionsUseRetainedPolicy() {
         let recorder = RecordingAccessibilityAnnouncer()
         let appState = AppState(accessibilityAnnouncer: recorder)
         let primary = RunWorkout(metadata: WorkoutMetadata(name: "Primary"))
@@ -65,13 +66,13 @@ final class AccessibilityAnnouncementTests: XCTestCase {
         appState.comparisonViewModel.setComparison(comparison)
         appState.comparisonViewModel.clearComparison()
 
-        XCTAssertEqual(recorder.messages, [
+        #expect(recorder.messages == [
             "Entered comparison.",
             "Ended comparison.",
         ])
     }
 
-    func testWorkoutLibraryPublishesQueryResultAnnouncement() async {
+    @Test func testWorkoutLibraryPublishesQueryResultAnnouncement() async {
         let recorder = RecordingAccessibilityAnnouncer()
         let policy = AccessibilityAnnouncementPolicy(announcer: recorder)
         let viewModel = WorkoutLibraryViewModel(announcementPolicy: policy)
@@ -82,74 +83,66 @@ final class AccessibilityAnnouncementTests: XCTestCase {
             try? await Task.sleep(for: .milliseconds(10))
         }
 
-        XCTAssertEqual(viewModel.resultIDs, [workout.id])
-        XCTAssertTrue(recorder.messages.contains("1 run."))
+        #expect(viewModel.resultIDs == [workout.id])
+        #expect(recorder.messages.contains("1 run."))
     }
 
-    func testReplayTickAndProgressNeverAnnounce() {
-        XCTAssertFalse(AccessibilityAnnouncementPolicy.shouldAnnounceReplayTick())
-        XCTAssertFalse(AccessibilityAnnouncementPolicy.shouldAnnounceProgressPercent())
+    @Test func testReplayTickAndProgressNeverAnnounce() {
+        #expect(!AccessibilityAnnouncementPolicy.shouldAnnounceReplayTick())
+        #expect(!AccessibilityAnnouncementPolicy.shouldAnnounceProgressPercent())
     }
 
-    func testEmptyMessageIsIgnored() {
+    @Test func testEmptyMessageIsIgnored() {
         // The app's announcer, not the recording double: a blank message
         // returns before it is stored or posted.
         let announcer = AccessibilityAnnouncer()
         announcer.announce("   ")
-        XCTAssertNil(announcer.lastAnnouncement)
+        #expect(announcer.lastAnnouncement == nil)
 
         // The recording double follows the same rule, so the tests that use
         // it cannot count a blank message.
         let recorder = RecordingAccessibilityAnnouncer()
         recorder.announce("   ")
-        XCTAssertTrue(recorder.messages.isEmpty)
+        #expect(recorder.messages.isEmpty)
     }
 
-    func testCancellationAndFailureMessages() {
-        XCTAssertEqual(
-            AccessibilityAnnouncementEvent.importCancelled.message,
-            "Import cancelled."
+    @Test func testCancellationAndFailureMessages() {
+        #expect(
+            AccessibilityAnnouncementEvent.importCancelled.message == "Import cancelled."
         )
-        XCTAssertTrue(
+        #expect(
             AccessibilityAnnouncementEvent.importFailed(message: "bad zip").message
                 .contains("bad zip")
         )
-        XCTAssertTrue(
+        #expect(
             AccessibilityAnnouncementEvent.exportFailed(message: "disk full").message
                 .contains("disk full")
         )
-        XCTAssertEqual(
-            AccessibilityAnnouncementEvent.exportCompleted(name: "summary.png").message,
-            "Exported summary.png."
+        #expect(
+            AccessibilityAnnouncementEvent.exportCompleted(name: "summary.png").message == "Exported summary.png."
         )
     }
 
-    func testWatchFolderMessages() {
+    @Test func testWatchFolderMessages() {
         // Singular and plural must both read correctly: these are the only
         // non-visual signal for a background import.
-        XCTAssertEqual(
-            AccessibilityAnnouncementEvent.watchFolderImportCompleted(count: 1).message,
-            "Watch folder imported 1 run."
+        #expect(
+            AccessibilityAnnouncementEvent.watchFolderImportCompleted(count: 1).message == "Watch folder imported 1 run."
         )
-        XCTAssertEqual(
-            AccessibilityAnnouncementEvent.watchFolderImportCompleted(count: 3).message,
-            "Watch folder imported 3 runs."
+        #expect(
+            AccessibilityAnnouncementEvent.watchFolderImportCompleted(count: 3).message == "Watch folder imported 3 runs."
         )
-        XCTAssertEqual(
-            AccessibilityAnnouncementEvent.watchFolderImportFailed(count: 1).message,
-            "Watch folder import failed for 1 file. See Recent Imports."
+        #expect(
+            AccessibilityAnnouncementEvent.watchFolderImportFailed(count: 1).message == "Watch folder import failed for 1 file. See Recent Imports."
         )
-        XCTAssertEqual(
-            AccessibilityAnnouncementEvent.watchFolderImportFailed(count: 2).message,
-            "Watch folder import failed for 2 files. See Recent Imports."
+        #expect(
+            AccessibilityAnnouncementEvent.watchFolderImportFailed(count: 2).message == "Watch folder import failed for 2 files. See Recent Imports."
         )
-        XCTAssertEqual(
-            AccessibilityAnnouncementEvent.watchFolderUnavailable(name: "GARMIN").message,
-            "Watched folder GARMIN is unavailable. Watching resumes if it returns."
+        #expect(
+            AccessibilityAnnouncementEvent.watchFolderUnavailable(name: "GARMIN").message == "Watched folder GARMIN is unavailable. Watching resumes if it returns."
         )
-        XCTAssertEqual(
-            AccessibilityAnnouncementEvent.watchFolderReviewReady(name: "multi.fit").message,
-            "multi.fit has several sessions and is waiting for review."
+        #expect(
+            AccessibilityAnnouncementEvent.watchFolderReviewReady(name: "multi.fit").message == "multi.fit has several sessions and is waiting for review."
         )
     }
 }

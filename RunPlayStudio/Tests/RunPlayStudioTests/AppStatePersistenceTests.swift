@@ -1,23 +1,20 @@
-import XCTest
+import Foundation
 import RunPlayCore
+import Testing
 @testable import RunPlayStudio
 
 @MainActor
-final class AppStatePersistenceTests: XCTestCase {
+@Suite final class AppStatePersistenceTests {
 
-    // XCTest lifecycle overrides are nonisolated even though this test case's
-    // test methods run on the main actor.
-    nonisolated(unsafe) private var tempDir: URL!
+    private let tempDir: URL
 
-    override func setUp() {
-        super.setUp()
+    init() {
         tempDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("AppStatePersistenceTests-\(UUID().uuidString)")
     }
 
-    override func tearDown() {
+    deinit {
         try? FileManager.default.removeItem(at: tempDir)
-        super.tearDown()
     }
 
     // MARK: - Helpers
@@ -86,29 +83,29 @@ final class AppStatePersistenceTests: XCTestCase {
 
     // MARK: - Startup With No Saved Workouts Loads Demos
 
-    func testStartupWithNoSavedWorkoutsLoadsDemos() async {
+    @Test func testStartupWithNoSavedWorkoutsLoadsDemos() async {
         let store = makeStore()
         let appState = makeAppState(store: store)
 
         await appState.start()
 
         // With no manifest, it should load bundled demos.
-        XCTAssertGreaterThanOrEqual(appState.workouts.count, 1)
-        XCTAssertNotNil(appState.selectedWorkout)
-        XCTAssertEqual(appState.operationState, .idle)
+        #expect(appState.workouts.count >= 1)
+        #expect(appState.selectedWorkout != nil)
+        #expect(appState.operationState == .idle)
     }
 
-    func testStartupWithEmptyManifestLoadsDemos() async throws {
+    @Test func testStartupWithEmptyManifestLoadsDemos() async throws {
         let store = makeStore()
         try store.saveManifest(WorkoutLibraryManifest(workoutIDs: []))
 
         let appState = makeAppState(store: store)
         await appState.start()
 
-        XCTAssertGreaterThanOrEqual(appState.workouts.count, 1)
+        #expect(appState.workouts.count >= 1)
     }
 
-    func testDeletingTagKeepsActiveCollectionUnmodifiedAfterSavedFilterRepair() async throws {
+    @Test func testDeletingTagKeepsActiveCollectionUnmodifiedAfterSavedFilterRepair() async throws {
         let store = makeStore()
         let workout = makeWorkout(name: "Tagged Run")
         let tag = WorkoutTag(name: "Race", color: .red)
@@ -132,17 +129,17 @@ final class AppStatePersistenceTests: XCTestCase {
         let appState = makeAppState(store: store)
         await appState.start()
         appState.navigation.showSmartCollection(id: collection.id)
-        XCTAssertFalse(appState.workoutLibrary.isCollectionModified)
+        #expect(!appState.workoutLibrary.isCollectionModified)
 
         let deleted = await appState.libraryOrganization.deleteTag(id: tag.id)
-        XCTAssertTrue(deleted)
-        XCTAssertFalse(appState.workoutLibrary.isCollectionModified)
-        XCTAssertEqual(appState.workoutLibrary.tagFilter, .anyTags)
+        #expect(deleted)
+        #expect(!appState.workoutLibrary.isCollectionModified)
+        #expect(appState.workoutLibrary.tagFilter == .anyTags)
     }
 
     // MARK: - Startup With Saved Workouts Does Not Insert Demos
 
-    func testStartupWithSavedWorkoutsDoesNotInsertDemos() async throws {
+    @Test func testStartupWithSavedWorkoutsDoesNotInsertDemos() async throws {
         let store = makeStore()
         let workout = makeWorkout(name: "My Persisted Run")
         try store.saveWorkout(workout)
@@ -154,20 +151,20 @@ final class AppStatePersistenceTests: XCTestCase {
         let appState = makeAppState(store: store)
 
         // Before start(), nothing is loaded: no demos flash during startup.
-        XCTAssertTrue(appState.workouts.isEmpty)
-        XCTAssertNil(appState.selectedWorkout)
-        XCTAssertEqual(appState.operationState, .idle)
+        #expect(appState.workouts.isEmpty)
+        #expect(appState.selectedWorkout == nil)
+        #expect(appState.operationState == .idle)
 
         await appState.start()
 
-        XCTAssertEqual(appState.workouts.count, 1)
-        XCTAssertEqual(appState.workouts.first?.metadata.name, "My Persisted Run")
-        XCTAssertEqual(appState.selectedWorkout?.id, workout.id)
+        #expect(appState.workouts.count == 1)
+        #expect(appState.workouts.first?.metadata.name == "My Persisted Run")
+        #expect(appState.selectedWorkout?.id == workout.id)
         // The restored selection is loaded into the replay controller.
-        XCTAssertEqual(appState.replayController.state.totalDistance, workout.routePoints.last?.distanceFromStartMeters ?? 0, accuracy: 0.001)
+        #expect(abs(appState.replayController.state.totalDistance - (workout.routePoints.last?.distanceFromStartMeters ?? 0)) <= 0.001)
     }
 
-    func testStartupRepairsStaleSelectedWorkoutID() async throws {
+    @Test func testStartupRepairsStaleSelectedWorkoutID() async throws {
         let store = makeStore()
         let workout = makeWorkout(name: "Valid")
         try store.saveWorkout(workout)
@@ -179,36 +176,36 @@ final class AppStatePersistenceTests: XCTestCase {
         let appState = makeAppState(store: store)
         await appState.start()
 
-        XCTAssertEqual(appState.selectedWorkout?.id, workout.id)
-        XCTAssertEqual(try store.loadManifest().selectedWorkoutID, workout.id)
+        #expect(appState.selectedWorkout?.id == workout.id)
+        #expect(try store.loadManifest().selectedWorkoutID == workout.id)
     }
 
     // MARK: - Successful Import Persists
 
-    func testSuccessfulImportPersists() async throws {
+    @Test func testSuccessfulImportPersists() async throws {
         let store = makeStore()
         let appState = makeAppState(store: store, loadSampleWorkout: false)
         let url = try writeImportFile(for: makeWorkout(name: "Imported Run"))
 
         await appState.imports.importWorkout(from: url)
 
-        let importedID = try XCTUnwrap(appState.selectedWorkout?.id)
-        XCTAssertEqual(appState.operationState, .idle)
-        XCTAssertEqual(appState.workouts.count, 1)
-        XCTAssertEqual(appState.selectedWorkout?.metadata.name, "Imported Run")
-        XCTAssertTrue(store.workoutExists(id: importedID))
-        XCTAssertEqual(try store.loadManifest().workoutIDs, [importedID])
+        let importedID = try #require(appState.selectedWorkout?.id)
+        #expect(appState.operationState == .idle)
+        #expect(appState.workouts.count == 1)
+        #expect(appState.selectedWorkout?.metadata.name == "Imported Run")
+        #expect(store.workoutExists(id: importedID))
+        #expect(try store.loadManifest().workoutIDs == [importedID])
 
         // Verify persistence across restarts.
         let freshAppState = makeAppState(store: store)
         await freshAppState.start()
-        XCTAssertEqual(freshAppState.workouts.map(\.id), [importedID])
-        XCTAssertEqual(freshAppState.selectedWorkout?.id, importedID)
+        #expect(freshAppState.workouts.map(\.id) == [importedID])
+        #expect(freshAppState.selectedWorkout?.id == importedID)
     }
 
     // MARK: - Failed Persistence Does Not Leave False In-Memory Success
 
-    func testFailedPersistenceDoesNotAddToMemory() async throws {
+    @Test func testFailedPersistenceDoesNotAddToMemory() async throws {
         let seed = makeWorkout(name: "Existing")
         let store = ManifestSaveFailingStore(workout: seed)
         let storeActor = WorkoutLibraryStoreActor(persistenceOnlyStore: store)
@@ -218,17 +215,19 @@ final class AppStatePersistenceTests: XCTestCase {
 
         await appState.imports.importWorkout(from: url)
 
-        XCTAssertTrue(appState.workouts.isEmpty)
-        XCTAssertNil(appState.selectedWorkout)
-        XCTAssertTrue(appState.showingError)
-        XCTAssertEqual(appState.operationState, .idle)
-        XCTAssertTrue(appState.errorMessage?.contains("could not be saved") == true
-            || appState.errorMessage?.contains("Write failed") == true)
+        #expect(appState.workouts.isEmpty)
+        #expect(appState.selectedWorkout == nil)
+        #expect(appState.showingError)
+        #expect(appState.operationState == .idle)
+        #expect(
+            appState.errorMessage?.contains("could not be saved") == true
+            || appState.errorMessage?.contains("Write failed") == true
+        )
     }
 
     // MARK: - Delete Updates Persistence And Selection
 
-    func testDeleteUpdatesPersistenceAndSelection() async throws {
+    @Test func testDeleteUpdatesPersistenceAndSelection() async throws {
         let store = makeStore()
         let w1 = makeWorkout(name: "A")
         let w2 = makeWorkout(name: "B")
@@ -241,23 +240,23 @@ final class AppStatePersistenceTests: XCTestCase {
 
         let appState = makeAppState(store: store)
         await appState.start()
-        XCTAssertEqual(appState.workouts.count, 2)
+        #expect(appState.workouts.count == 2)
 
         await appState.deleteWorkout(id: w1.id)
 
-        XCTAssertEqual(appState.operationState, .idle)
-        XCTAssertEqual(appState.workouts.count, 1)
-        XCTAssertEqual(appState.selectedWorkout?.id, w2.id)
+        #expect(appState.operationState == .idle)
+        #expect(appState.workouts.count == 1)
+        #expect(appState.selectedWorkout?.id == w2.id)
 
         // Verify persistence
         let freshAppState = makeAppState(store: store)
         await freshAppState.start()
-        XCTAssertEqual(freshAppState.workouts.count, 1)
-        XCTAssertEqual(freshAppState.workouts.first?.id, w2.id)
-        XCTAssertEqual(freshAppState.selectedWorkout?.id, w2.id)
+        #expect(freshAppState.workouts.count == 1)
+        #expect(freshAppState.workouts.first?.id == w2.id)
+        #expect(freshAppState.selectedWorkout?.id == w2.id)
     }
 
-    func testDeleteManifestFailureLeavesPublishedStateUnchanged() async {
+    @Test func testDeleteManifestFailureLeavesPublishedStateUnchanged() async {
         let workout = makeWorkout(name: "Cannot Delete")
         let store = ManifestSaveFailingStore(workout: workout)
         let storeActor = WorkoutLibraryStoreActor(persistenceOnlyStore: store)
@@ -267,13 +266,13 @@ final class AppStatePersistenceTests: XCTestCase {
 
         await appState.deleteWorkout(id: workout.id)
 
-        XCTAssertEqual(appState.workouts.map(\.id), [workout.id])
-        XCTAssertEqual(appState.selectedWorkout?.id, workout.id)
-        XCTAssertTrue(appState.showingError)
-        XCTAssertTrue(appState.errorMessage?.contains("Could not delete workout") == true)
+        #expect(appState.workouts.map(\.id) == [workout.id])
+        #expect(appState.selectedWorkout?.id == workout.id)
+        #expect(appState.showingError)
+        #expect(appState.errorMessage?.contains("Could not delete workout") == true)
     }
 
-    func testDeleteBundledDemoDoesNotRequirePersistedManifest() async {
+    @Test func testDeleteBundledDemoDoesNotRequirePersistedManifest() async {
         let store = makeStore()
         let appState = makeAppState(store: store)
         await appState.start()
@@ -282,11 +281,11 @@ final class AppStatePersistenceTests: XCTestCase {
 
         await appState.deleteWorkout(id: demo.id)
 
-        XCTAssertEqual(appState.workouts.count, initialCount - 1)
-        XCTAssertFalse(appState.showingError)
+        #expect(appState.workouts.count == initialCount - 1)
+        #expect(!appState.showingError)
     }
 
-    func testDeleteFileFailureOrphansFileAndWarns() async throws {
+    @Test func testDeleteFileFailureOrphansFileAndWarns() async throws {
         let workout = makeWorkout(name: "Orphaned")
         let store = WorkoutDeleteFailingStore(workout: workout)
         let storeActor = WorkoutLibraryStoreActor(persistenceOnlyStore: store)
@@ -298,15 +297,15 @@ final class AppStatePersistenceTests: XCTestCase {
 
         // Manifest committed, file orphaned. Workout removed from UI with warning.
         // It was the last workout, so nothing stays selected.
-        XCTAssertTrue(appState.workouts.isEmpty)
-        XCTAssertNil(appState.selectedWorkout)
-        XCTAssertTrue(appState.showingError)
-        XCTAssertEqual(appState.operationState, .idle)
+        #expect(appState.workouts.isEmpty)
+        #expect(appState.selectedWorkout == nil)
+        #expect(appState.showingError)
+        #expect(appState.operationState == .idle)
     }
 
     // MARK: - Deleting Comparison Workout Clears Comparison State
 
-    func testDeleteComparisonWorkoutClearsComparison() async throws {
+    @Test func testDeleteComparisonWorkoutClearsComparison() async throws {
         let store = makeStore()
         let primary = makeWorkout(name: "Primary")
         let comparison = makeWorkout(name: "Comparison")
@@ -320,17 +319,17 @@ final class AppStatePersistenceTests: XCTestCase {
         let appState = makeAppState(store: store)
         await appState.start()
         appState.comparisonViewModel.setComparison(comparison)
-        XCTAssertTrue(appState.workspaceMode == .comparison)
+        #expect(appState.workspaceMode == .comparison)
 
         await appState.deleteWorkout(id: comparison.id)
 
-        XCTAssertFalse(appState.workspaceMode == .comparison)
-        XCTAssertNil(appState.comparisonViewModel.comparisonWorkout)
+        #expect(appState.workspaceMode != .comparison)
+        #expect(appState.comparisonViewModel.comparisonWorkout == nil)
     }
 
     // MARK: - Selection Persists Across App Restarts
 
-    func testSelectionPersistsAcrossRestarts() async throws {
+    @Test func testSelectionPersistsAcrossRestarts() async throws {
         let store = makeStore()
         let w1 = makeWorkout(name: "First")
         let w2 = makeWorkout(name: "Second")
@@ -344,11 +343,11 @@ final class AppStatePersistenceTests: XCTestCase {
         // First launch
         let appState1 = makeAppState(store: store)
         await appState1.start()
-        XCTAssertEqual(appState1.selectedWorkout?.id, w1.id)
+        #expect(appState1.selectedWorkout?.id == w1.id)
 
         // User selects second workout
         appState1.selectWorkout(w2)
-        XCTAssertEqual(appState1.selectedWorkout?.id, w2.id)
+        #expect(appState1.selectedWorkout?.id == w2.id)
 
         // Give async selection persistence time to complete.
         try await Task.sleep(nanoseconds: 500_000_000)
@@ -356,10 +355,10 @@ final class AppStatePersistenceTests: XCTestCase {
         // Second launch — should restore w2
         let appState2 = makeAppState(store: store)
         await appState2.start()
-        XCTAssertEqual(appState2.selectedWorkout?.id, w2.id)
+        #expect(appState2.selectedWorkout?.id == w2.id)
     }
 
-    func testSelectionPersistenceFailureIsReported() async {
+    @Test func testSelectionPersistenceFailureIsReported() async {
         let workout = makeWorkout(name: "Selection")
         let store = ManifestSaveFailingStore(workout: workout)
         let storeActor = WorkoutLibraryStoreActor(persistenceOnlyStore: store)
@@ -368,14 +367,14 @@ final class AppStatePersistenceTests: XCTestCase {
 
         appState.selectWorkout(workout)
 
-        XCTAssertEqual(appState.selectedWorkout?.id, workout.id)
+        #expect(appState.selectedWorkout?.id == workout.id)
         // Wait for async persistence to fail.
         try? await Task.sleep(nanoseconds: 100_000_000)
-        XCTAssertTrue(appState.showingError)
-        XCTAssertTrue(appState.errorMessage?.contains("could not be saved") == true)
+        #expect(appState.showingError)
+        #expect(appState.errorMessage?.contains("could not be saved") == true)
     }
 
-    func testClearingSelectionPersistsNilSelection() async throws {
+    @Test func testClearingSelectionPersistsNilSelection() async throws {
         let store = makeStore()
         let workout = makeWorkout(name: "Selection")
         try store.saveWorkout(workout)
@@ -388,15 +387,15 @@ final class AppStatePersistenceTests: XCTestCase {
 
         appState.selectWorkout(nil)
 
-        XCTAssertNil(appState.selectedWorkout)
+        #expect(appState.selectedWorkout == nil)
         // Wait for async persistence.
         try await Task.sleep(nanoseconds: 500_000_000)
-        XCTAssertNil(try store.loadManifest().selectedWorkoutID)
+        #expect(try store.loadManifest().selectedWorkoutID == nil)
     }
 
     // MARK: - Corrupt Manifest Falls Back To Demos
 
-    func testCorruptManifestFallsBackToDemos() async throws {
+    @Test func testCorruptManifestFallsBackToDemos() async throws {
         let store = makeStore()
         try store.ensureDirectoriesExist()
         let manifestURL = tempDir.appendingPathComponent("manifest.json")
@@ -406,14 +405,14 @@ final class AppStatePersistenceTests: XCTestCase {
         await appState.start()
 
         // Should fall back to demos.
-        XCTAssertGreaterThanOrEqual(appState.workouts.count, 1)
-        XCTAssertTrue(appState.showingError)
-        XCTAssertTrue(appState.errorMessage?.contains("Failed to load library") == true)
+        #expect(appState.workouts.count >= 1)
+        #expect(appState.showingError)
+        #expect(appState.errorMessage?.contains("Failed to load library") == true)
     }
 
     // MARK: - Corrupt Workout File Skips It
 
-    func testCorruptWorkoutFileSkippedWithWarning() async throws {
+    @Test func testCorruptWorkoutFileSkippedWithWarning() async throws {
         let store = makeStore()
         let validWorkout = makeWorkout(name: "Valid")
         let corruptID = UUID()
@@ -435,18 +434,18 @@ final class AppStatePersistenceTests: XCTestCase {
         await appState.start()
 
         // Valid workout should still load.
-        XCTAssertEqual(appState.workouts.count, 1)
-        XCTAssertEqual(appState.workouts.first?.metadata.name, "Valid")
+        #expect(appState.workouts.count == 1)
+        #expect(appState.workouts.first?.metadata.name == "Valid")
 
         // Should have reported an error about the corrupt workout.
-        XCTAssertTrue(appState.showingError)
-        XCTAssertNotNil(appState.errorMessage)
-        XCTAssertTrue(appState.errorMessage!.contains("corrupted") || appState.errorMessage!.contains("skipped"))
+        #expect(appState.showingError)
+        #expect(appState.errorMessage != nil)
+        #expect(appState.errorMessage!.contains("corrupted") || appState.errorMessage!.contains("skipped"))
     }
 
     // MARK: - Missing All Workout Files Falls Back To Demos
 
-    func testMissingAllWorkoutFilesFallsBackToDemos() async throws {
+    @Test func testMissingAllWorkoutFilesFallsBackToDemos() async throws {
         let store = makeStore()
         let missingID = UUID()
         try store.saveManifest(WorkoutLibraryManifest(
@@ -458,16 +457,16 @@ final class AppStatePersistenceTests: XCTestCase {
         await appState.start()
 
         // Should fall back to demos since all workouts are missing.
-        XCTAssertGreaterThanOrEqual(appState.workouts.count, 1)
+        #expect(appState.workouts.count >= 1)
     }
 
     // MARK: - No Store (Legacy Test Behavior)
 
-    func testNoStoreLoadsDemos() async {
+    @Test func testNoStoreLoadsDemos() async {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         await appState.start()
         // With nil store, should load demos via loadSampleWorkouts.
-        XCTAssertGreaterThanOrEqual(appState.workouts.count, 1)
+        #expect(appState.workouts.count >= 1)
     }
 }
 
