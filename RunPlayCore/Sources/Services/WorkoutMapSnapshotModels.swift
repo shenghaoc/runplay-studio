@@ -27,17 +27,17 @@ public enum WorkoutMapSnapshotError: Error, LocalizedError, Sendable, Equatable 
     public var errorDescription: String? {
         switch self {
         case .emptyRoute:
-            return platformLocalized("No usable route coordinates for a map snapshot.")
+            return coreLocalized("No usable route coordinates for a map snapshot.")
         case .invalidRegion:
-            return platformLocalized("Could not plan a valid map region for this route.")
+            return coreLocalized("Could not plan a valid map region for this route.")
         case .snapshotFailed(let detail):
-            return platformLocalized("Map imagery unavailable: \(detail)")
+            return coreLocalized("Map imagery unavailable: \(detail)")
         case .cancelled:
-            return platformLocalized("Map snapshot cancelled.")
+            return coreLocalized("Map snapshot cancelled.")
         case .compositionFailed(let detail):
-            return platformLocalized("Could not draw route on map: \(detail)")
+            return coreLocalized("Could not draw route on map: \(detail)")
         case .unsupportedEnvironment(let detail):
-            return platformLocalized("Map snapshot is unavailable: \(detail)")
+            return coreLocalized("Map snapshot is unavailable: \(detail)")
         }
     }
 }

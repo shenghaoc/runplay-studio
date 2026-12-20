@@ -46,7 +46,7 @@ struct RouteMetricScaleBucketTests {
 
         // Boundary of the sample ceiling: the largest accepted profile fills its whole output
         // buffer. One sample more is rejected with a typed error and no result.
-        let ceiling = EngineRouteLimits.maxRouteInputSamples
+        let ceiling = RouteLimits.maxRouteInputSamples
         var largest = [Sample](repeating: Self.sample(1.0, 1.0), count: ceiling)
         let atCeiling = try Self.assign(largest)
         #expect(atCeiling.samples.count == ceiling && atCeiling.sampleCount == UInt64(ceiling), "at the ceiling: every element is written")

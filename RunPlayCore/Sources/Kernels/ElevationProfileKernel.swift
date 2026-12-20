@@ -1,19 +1,19 @@
-enum EngineElevationProfile {
+enum ElevationProfileKernel {
     static func build(
-        samples: Span<EngineElevationProfileInput>, policy: EngineElevationProfilePolicy
-    ) throws(ElevationProfileError) -> EngineElevationProfileResult {
+        samples: Span<ElevationProfileInput>, policy: ElevationProfilePolicy
+    ) throws(ElevationProfileError) -> ElevationProfileResult {
         let count = samples.count
         if count == 0 {
             return .init(samples: [], rejectedAltitudeCount: 0, runCount: 0, reliableRunCount: 0,
                          hasMeaningfulElevation: false, totalAscentMeters: 0, totalDescentMeters: 0)
         }
-        guard count <= EngineRouteLimits.maxRouteInputSamples else { throw .resourceLimit }
+        guard count <= RouteLimits.maxRouteInputSamples else { throw .resourceLimit }
         try validate(policy)
         try validate(samples)
 
         var output = samples.indices.map { index in
             let sample = samples[index]
-            var value = EngineElevationProfileSample()
+            var value = ElevationProfileKernelSample()
             if sample.hasAltitude != 0 {
                 let altitude = sample.altitudeMeters
                 if altitude.isFinite && altitude >= policy.plausibleAltitudeMinimumMeters
@@ -51,11 +51,11 @@ enum EngineElevationProfile {
                      totalDescentMeters: meaningful ? last.cumulativeDescentMeters : 0)
     }
 
-    private static func validate(_ policy: EngineElevationProfilePolicy) throws(ElevationProfileError) {
+    private static func validate(_ policy: ElevationProfilePolicy) throws(ElevationProfileError) {
         guard hasFiniteDistances(policy), hasDistancesAndCountsInRange(policy) else { throw .invalidPolicy }
     }
 
-    private static func hasFiniteDistances(_ policy: EngineElevationProfilePolicy) -> Bool {
+    private static func hasFiniteDistances(_ policy: ElevationProfilePolicy) -> Bool {
         guard policy.plausibleAltitudeMinimumMeters.isFinite,
               policy.plausibleAltitudeMaximumMeters.isFinite,
               policy.spikeMinimumDeviationMeters.isFinite,
@@ -67,7 +67,7 @@ enum EngineElevationProfile {
         return true
     }
 
-    private static func hasDistancesAndCountsInRange(_ policy: EngineElevationProfilePolicy) -> Bool {
+    private static func hasDistancesAndCountsInRange(_ policy: ElevationProfilePolicy) -> Bool {
         guard policy.plausibleAltitudeMinimumMeters <= policy.plausibleAltitudeMaximumMeters,
               policy.spikeMinimumDeviationMeters >= 0,
               policy.shortExcursionMinimumDeviationMeters >= policy.spikeMinimumDeviationMeters,
@@ -80,7 +80,7 @@ enum EngineElevationProfile {
         return true
     }
 
-    private static func validate(_ samples: Span<EngineElevationProfileInput>) throws(ElevationProfileError) {
+    private static func validate(_ samples: Span<ElevationProfileInput>) throws(ElevationProfileError) {
         guard samples[0].continuityGroup == 0 else { throw .invalidInputContract }
         var previousGroup: Int32 = 0
         for index in samples.indices {
@@ -109,7 +109,7 @@ enum EngineElevationProfile {
     }
 }
 
-extension EngineElevationProfileSample {
+extension ElevationProfileKernelSample {
     fileprivate mutating func setWorkingAltitude(_ altitude: Double) {
         correctedAltitudeMeters = altitude
         hasCorrectedAltitude = true
@@ -122,10 +122,10 @@ extension EngineElevationProfileSample {
     }
 }
 
-extension EngineElevationProfile {
+extension ElevationProfileKernel {
     private static func rejectEndpoints(
-        _ samples: Span<EngineElevationProfileInput>, _ policy: EngineElevationProfilePolicy,
-        _ output: inout MutableSpan<EngineElevationProfileSample>
+        _ samples: Span<ElevationProfileInput>, _ policy: ElevationProfilePolicy,
+        _ output: inout MutableSpan<ElevationProfileKernelSample>
     ) {
         let count = samples.count
         guard count >= 3 else { return }
@@ -157,8 +157,8 @@ extension EngineElevationProfile {
 
     private static func isEndpointSpike(
         _ index: Int, near nearIndex: Int, far farIndex: Int,
-        samples: Span<EngineElevationProfileInput>, policy: EngineElevationProfilePolicy,
-        output: borrowing MutableSpan<EngineElevationProfileSample>
+        samples: Span<ElevationProfileInput>, policy: ElevationProfilePolicy,
+        output: borrowing MutableSpan<ElevationProfileKernelSample>
     ) -> Bool {
         guard output[index].hasCorrectedAltitude, output[nearIndex].hasCorrectedAltitude,
               output[farIndex].hasCorrectedAltitude else { return false }
@@ -179,8 +179,8 @@ extension EngineElevationProfile {
     }
 
     private static func rejectInterior(
-        _ samples: Span<EngineElevationProfileInput>, _ policy: EngineElevationProfilePolicy,
-        _ output: inout MutableSpan<EngineElevationProfileSample>
+        _ samples: Span<ElevationProfileInput>, _ policy: ElevationProfilePolicy,
+        _ output: inout MutableSpan<ElevationProfileKernelSample>
     ) {
         let count = samples.count
         guard count >= 3 else { return }
@@ -205,8 +205,8 @@ extension EngineElevationProfile {
     }
 
     private static func rejectExcursions(
-        _ samples: Span<EngineElevationProfileInput>, _ policy: EngineElevationProfilePolicy,
-        _ output: inout MutableSpan<EngineElevationProfileSample>
+        _ samples: Span<ElevationProfileInput>, _ policy: ElevationProfilePolicy,
+        _ output: inout MutableSpan<ElevationProfileKernelSample>
     ) {
         let count = samples.count
         let maxExcursion = policy.shortExcursionMaximumSampleCount
@@ -252,8 +252,8 @@ extension EngineElevationProfile {
     /// group of `start`, has corrected altitudes, and stays within the neighbour
     /// difference of `first`, the altitude at `start`.
     private static func excursionEnd(
-        from start: Int, first: Double, samples: Span<EngineElevationProfileInput>,
-        policy: EngineElevationProfilePolicy, output: borrowing MutableSpan<EngineElevationProfileSample>
+        from start: Int, first: Double, samples: Span<ElevationProfileInput>,
+        policy: ElevationProfilePolicy, output: borrowing MutableSpan<ElevationProfileKernelSample>
     ) -> Int {
         let count = samples.count
         let maxExcursion = policy.shortExcursionMaximumSampleCount
@@ -271,8 +271,8 @@ extension EngineElevationProfile {
     /// the excursion deviation away from `midpoint`, and the excursion with its
     /// two neighbours spans no more than the spike horizontal span.
     private static func isShortExtremeExcursion(
-        _ start: Int, _ end: Int, midpoint: Double, samples: Span<EngineElevationProfileInput>,
-        policy: EngineElevationProfilePolicy, output: borrowing MutableSpan<EngineElevationProfileSample>
+        _ start: Int, _ end: Int, midpoint: Double, samples: Span<ElevationProfileInput>,
+        policy: ElevationProfilePolicy, output: borrowing MutableSpan<ElevationProfileKernelSample>
     ) -> Bool {
         var extreme = true
         for index in start..<end {
@@ -291,9 +291,9 @@ extension EngineElevationProfile {
     }
 }
 
-extension EngineElevationProfile {
+extension ElevationProfileKernel {
     private static func fillRejected(
-        _ samples: Span<EngineElevationProfileInput>, _ output: inout MutableSpan<EngineElevationProfileSample>
+        _ samples: Span<ElevationProfileInput>, _ output: inout MutableSpan<ElevationProfileKernelSample>
     ) {
         let count = samples.count
         guard count >= 3 else { return }
@@ -326,8 +326,8 @@ extension EngineElevationProfile {
     }
 
     private static func smoothRuns(
-        _ samples: Span<EngineElevationProfileInput>, _ policy: EngineElevationProfilePolicy,
-        _ output: inout MutableSpan<EngineElevationProfileSample>
+        _ samples: Span<ElevationProfileInput>, _ policy: ElevationProfilePolicy,
+        _ output: inout MutableSpan<ElevationProfileKernelSample>
     ) -> (Int, Int) {
         let count = samples.count
         var cursor = 0
@@ -366,8 +366,8 @@ extension EngineElevationProfile {
     }
 
     private static func smoothRun(
-        start: Int, end: Int, samples: Span<EngineElevationProfileInput>, radius: Double,
-        output: inout MutableSpan<EngineElevationProfileSample>
+        start: Int, end: Int, samples: Span<ElevationProfileInput>, radius: Double,
+        output: inout MutableSpan<ElevationProfileKernelSample>
     ) {
         // The output descent field is temporary storage of the unsmoothed values.
         for index in start..<end {
@@ -409,7 +409,7 @@ extension EngineElevationProfile {
     }
 
     private static func cumulativeGainLoss(
-        _ policy: EngineElevationProfilePolicy, _ output: inout MutableSpan<EngineElevationProfileSample>
+        _ policy: ElevationProfilePolicy, _ output: inout MutableSpan<ElevationProfileKernelSample>
     ) {
         let count = output.count
         var ascent = 0.0
@@ -475,7 +475,7 @@ extension EngineElevationProfile {
     /// `extreme` commits the ascent or descent from `pivot` to `extreme`.
     @inline(__always)
     private static func advanceTrend(
-        _ altitude: Double, _ policy: EngineElevationProfilePolicy, trend: inout Int,
+        _ altitude: Double, _ policy: ElevationProfilePolicy, trend: inout Int,
         pivot: inout Double, extreme: inout Double, committedAscent: inout Double, committedDescent: inout Double
     ) {
         switch trend {
@@ -509,7 +509,7 @@ extension EngineElevationProfile {
     }
 }
 
-extension EngineElevationProfileSample {
+extension ElevationProfileKernelSample {
     fileprivate mutating func setCumulative(ascent: Double, descent: Double, signed: Double, intervals: Double) {
         cumulativeAscentMeters = ascent
         cumulativeDescentMeters = descent

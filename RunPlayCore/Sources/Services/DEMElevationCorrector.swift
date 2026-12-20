@@ -90,7 +90,7 @@ public struct DEMElevationCorrector: Sendable {
         public func tileBudget(tileSize: Int) -> Int {
             let tileBytes = max(1, tileSize * tileSize * MemoryLayout<Float>.size)
             return min(
-                EngineDemLimits.maximumTileCount,
+                DemLimits.maximumTileCount,
                 max(1, maximumDecodedTileBytes / tileBytes)
             )
         }
@@ -119,8 +119,8 @@ public struct DEMElevationCorrector: Sendable {
         }
     ) throws -> DEMElevationCorrection {
         let tileSet = source.tileSet
-        guard (0...EngineDemLimits.maximumZoom).contains(tileSet.zoom),
-              (EngineDemLimits.minimumTileSize...EngineDemLimits.maximumTileSize).contains(tileSet.tileSize)
+        guard (0...DemLimits.maximumZoom).contains(tileSet.zoom),
+              (DemLimits.minimumTileSize...DemLimits.maximumTileSize).contains(tileSet.tileSize)
         else {
             throw DEMElevationCorrectionError.unsupportedTileSet
         }

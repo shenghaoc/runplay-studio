@@ -20,7 +20,7 @@ import Testing
     /// The engine ceiling must stay at least 25% above the product limit so a
     /// route the app accepts can never be rejected at the engine boundary.
     @Test func testEngineCeilingKeepsDocumentedMarginOverProductLimit() {
-        let engineCeiling = EngineRouteLimits.maxRouteInputSamples
+        let engineCeiling = RouteLimits.maxRouteInputSamples
         let productLimit = WorkoutImportResourceLimits.maxRoutePointCount
 
         #expect(

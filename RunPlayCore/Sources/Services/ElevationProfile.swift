@@ -219,7 +219,7 @@ public struct ElevationProfile: Sendable {
         let stride = max(1, policy.cancellationCheckStride)
         let inputs = try kernelInputs(routePoints, stride: stride, isCancelled: isCancelled)
         if isCancelled() { throw CancellationError() }
-        let native = try EngineElevationProfile.build(samples: inputs.span, policy: kernelPolicy(policy))
+        let native = try ElevationProfileKernel.build(samples: inputs.span, policy: kernelPolicy(policy))
         if isCancelled() { throw CancellationError() }
 
         let count = routePoints.count
@@ -305,8 +305,8 @@ public struct ElevationProfile: Sendable {
     /// each switch between DEM and recorded altitude.
     private static func kernelInputs(
         _ routePoints: [RoutePoint], stride: Int, isCancelled: @Sendable () -> Bool
-    ) throws -> [EngineElevationProfileInput] {
-        var samples = [EngineElevationProfileInput]()
+    ) throws -> [ElevationProfileInput] {
+        var samples = [ElevationProfileInput]()
         samples.reserveCapacity(routePoints.count)
 
         var compactGroup: Int32 = 0
@@ -333,7 +333,7 @@ public struct ElevationProfile: Sendable {
             previousUsesDEM = usesDEM
 
             let altitude = demAltitude ?? point.altitudeMeters
-            samples.append(EngineElevationProfileInput(
+            samples.append(ElevationProfileInput(
                 distanceMeters: point.distanceFromStartMeters,
                 altitudeMeters: altitude ?? 0,
                 continuityGroup: compactGroup,
@@ -343,8 +343,8 @@ public struct ElevationProfile: Sendable {
         return samples
     }
 
-    private static func kernelPolicy(_ policy: RouteQualityPolicy) -> EngineElevationProfilePolicy {
-        EngineElevationProfilePolicy(
+    private static func kernelPolicy(_ policy: RouteQualityPolicy) -> ElevationProfilePolicy {
+        ElevationProfilePolicy(
             plausibleAltitudeMinimumMeters: policy.plausibleAltitudeRangeMeters.lowerBound,
             plausibleAltitudeMaximumMeters: policy.plausibleAltitudeRangeMeters.upperBound,
             spikeMinimumDeviationMeters: policy.altitudeSpikeMinimumDeviationMeters,

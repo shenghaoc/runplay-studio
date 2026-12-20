@@ -129,7 +129,7 @@ public struct RouteQualityProcessor: Sendable {
     }
 
     /// Outlier evidence, isolated-point rejection, implicit gap inference,
-    /// segment compaction, and distance normalization: one `EngineRouteQuality`
+    /// segment compaction, and distance normalization: one `RouteQuality`
     /// kernel call, with cancellation checked before and after it and while
     /// the retained points are built.
     func processGeometry(
@@ -137,7 +137,7 @@ public struct RouteQualityProcessor: Sendable {
         distancePolicy: RouteDistancePolicy,
         isCancelled: @Sendable () -> Bool
     ) throws -> GeometryResult {
-        let kernelPolicy = EngineRouteQualityPolicy(
+        let kernelPolicy = RouteQualityKernelPolicy(
             maximumRunningSpeed: policy.maximumPlausibleRunningSpeedMetersPerSecond,
             usefulAccuracy: policy.maximumUsefulHorizontalAccuracyMeters,
             minimumSpikeExcess: policy.coordinateSpikeMinimumExcessDistanceMeters,
@@ -150,29 +150,29 @@ public struct RouteQualityProcessor: Sendable {
             maximumClusterStep: policy.relocatedClusterMaximumStepMeters
         )
         if isCancelled() { throw CancellationError() }
-        let result: EngineRouteQualityResult
+        let result: RouteQualityKernelResult
         do {
             switch distancePolicy {
             case .computeFromCoordinates:
-                result = try EngineRouteQuality.process(
+                result = try RouteQuality.process(
                     ordered.span, policy: kernelPolicy, distancePolicy: .coordinates,
-                    selection: nil, distanceMeters: GeoDistance.engineDistanceMeters
+                    selection: nil
                 )
             case .useSuppliedDistancesWhenValid:
-                result = try EngineRouteQuality.process(
+                result = try RouteQuality.process(
                     ordered.span, policy: kernelPolicy, distancePolicy: .allSupplied,
-                    selection: nil, distanceMeters: GeoDistance.engineDistanceMeters
+                    selection: nil
                 )
             case .useSuppliedDistancesPerSegment:
-                result = try EngineRouteQuality.process(
+                result = try RouteQuality.process(
                     ordered.span, policy: kernelPolicy, distancePolicy: .suppliedPerSegment,
-                    selection: nil, distanceMeters: GeoDistance.engineDistanceMeters
+                    selection: nil
                 )
             case .useSuppliedDistancesForSegments(let selected):
                 let selection: [UInt8] = ordered.map { selected.contains($0.routeSegmentIndex) ? 1 : 0 }
-                result = try EngineRouteQuality.process(
+                result = try RouteQuality.process(
                     ordered.span, policy: kernelPolicy, distancePolicy: .suppliedForSelection,
-                    selection: selection.span, distanceMeters: GeoDistance.engineDistanceMeters
+                    selection: selection.span
                 )
             }
         } catch {
@@ -208,7 +208,7 @@ public struct RouteQualityProcessor: Sendable {
         )
     }
 
-    private static func distanceSource(_ source: EngineRouteDistanceSource) -> RouteDistanceSource {
+    private static func distanceSource(_ source: RouteQualityDistanceSource) -> RouteDistanceSource {
         switch source {
         case .coordinates: .coordinateDerived
         case .supplied: .deviceSupplied

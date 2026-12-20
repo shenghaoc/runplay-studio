@@ -18,7 +18,7 @@ enum VideoMapAttribution {
     /// Chinese like the rest of its HUD. The wording is the same as the
     /// map-inclusive PNG card's footer. A `nil` locale gives the app's language.
     static func text(locale: Locale?) -> String {
-        platformLocalized("Map imagery via Apple Maps", locale: locale)
+        coreLocalized("Map imagery via Apple Maps", locale: locale)
     }
 
     static let fontSize: CGFloat = 13

@@ -207,7 +207,7 @@ The `RunPlayCore` target is a Swift library with no SwiftUI and no views: it
 uses only the Apple frameworks that need no UI (MapKit, AppKit drawing values,
 AVFoundation, ImageIO), so its import, analysis, export and rendering logic is
 tested without the app. Its computational kernels (`RunPlayCore/Sources/Kernels`,
-[ruling](docs/rulings.md#kernels-inside-core)) provide route input values, geodesy primitives, and one kernel per production operation: combined
+[ruling](docs/rulings.md#kernels-inside-core)) provide route input values and one kernel per production operation: combined
 route-quality geometry, per-workout personal heatmap coverage, the
 constrained-DTW path solve for Route-Aware comparison, the SegmentDetector
 window searches, the multi-pass ElevationProfile build, pace, heart-rate and
@@ -218,11 +218,11 @@ finalization intentionally stays in Swift Core
 
 ```text
 Core stage-1 ordered [RoutePoint] (+ optional selection bytes)
-    → one EngineRouteQuality.process call (points borrowed as Span)
+    → one RouteQuality.process call (points borrowed as Span)
     → Core retained points / provenance / diagnostics
     → Core source-speed validation
     → one engine sample array
-    → one EngineElevationProfile.build call
+    → one ElevationProfileKernel.build call
     → Core ElevationProfile + public distance queries
 ```
 
@@ -242,8 +242,8 @@ cancellation, UI, diagnostics, and persistence are outside the engine.
 
 The engine's numerical code is a literal translation of the C++23 kernels it
 replaced: projection coefficients, operation order, and existing limitations
-are unchanged. Route distances are the exception: Core measures them with Core
-Location on the WGS-84 ellipsoid and passes them to the engine
+are unchanged. Route distances are the exception: the route-quality kernel calls
+`GeoDistance`, which measures them with Core Location on the WGS-84 ellipsoid
 ([ruling](docs/rulings.md#apple-frameworks-first)). Each kernel's tests
 assert its observable behaviour
 ([ruling](docs/rulings.md#literal-translation)).
@@ -272,7 +272,7 @@ engine call.
 
 Core bounds the supported workout size with `WorkoutImportResourceLimits`
 (1,000,000 route points per workout, 100 MiB source payload). The engine's
-`EngineRouteLimits.maxRouteInputSamples` is 25% above that limit, as an
+`RouteLimits.maxRouteInputSamples` is 25% above that limit, as an
 internal safety ceiling.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and the

@@ -153,7 +153,7 @@ final class MapKitSnapshotterSession<Output: Sendable>: Sendable {
                     guard let snap else {
                         continuation.resume(
                             throwing: WorkoutMapSnapshotError.snapshotFailed(
-                                platformLocalized("Snapshot returned no image")
+                                coreLocalized("Snapshot returned no image")
                             )
                         )
                         return
@@ -188,7 +188,7 @@ enum WorkoutMapSnapshotImageNormalizer {
               targetSize.width > 0, targetSize.height > 0,
               targetSize.width <= CGFloat(Int.max), targetSize.height <= CGFloat(Int.max) else {
             throw WorkoutMapSnapshotError.compositionFailed(
-                platformLocalized("Basemap target size is invalid")
+                coreLocalized("Basemap target size is invalid")
             )
         }
 
@@ -196,7 +196,7 @@ enum WorkoutMapSnapshotImageNormalizer {
         let height = Int(targetSize.height.rounded())
         guard width > 0, height > 0 else {
             throw WorkoutMapSnapshotError.compositionFailed(
-                platformLocalized("Basemap target size is invalid")
+                coreLocalized("Basemap target size is invalid")
             )
         }
 
@@ -208,7 +208,7 @@ enum WorkoutMapSnapshotImageNormalizer {
             hints: nil
         ) else {
             throw WorkoutMapSnapshotError.compositionFailed(
-                platformLocalized("Could not obtain basemap CGImage")
+                coreLocalized("Could not obtain basemap CGImage")
             )
         }
 
@@ -228,7 +228,7 @@ enum WorkoutMapSnapshotImageNormalizer {
             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
         ) else {
             throw WorkoutMapSnapshotError.compositionFailed(
-                platformLocalized("Could not normalize basemap pixels")
+                coreLocalized("Could not normalize basemap pixels")
             )
         }
 
@@ -236,7 +236,7 @@ enum WorkoutMapSnapshotImageNormalizer {
         context.draw(source, in: CGRect(x: 0, y: 0, width: width, height: height))
         guard let normalized = context.makeImage() else {
             throw WorkoutMapSnapshotError.compositionFailed(
-                platformLocalized("Could not finalize normalized basemap")
+                coreLocalized("Could not finalize normalized basemap")
             )
         }
         return normalized

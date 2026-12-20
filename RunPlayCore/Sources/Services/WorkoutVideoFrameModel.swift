@@ -163,6 +163,6 @@ public struct WorkoutVideoFrameModel: Sendable {
         let percent = progressPercentLabel
         let source = formattedSourceElapsed
         let total = formattedSourceTotal
-        return platformLocalized("Progress \(percent)  ·  Source \(source) / \(total)", locale: locale)
+        return coreLocalized("Progress \(percent)  ·  Source \(source) / \(total)", locale: locale)
     }
 }

@@ -86,7 +86,7 @@ RunPlayCore/                   # The logic library (no SwiftUI, no views)
 │   ├── Accessibility/         # Pure spoken summaries and chart accessibility models
 │   ├── Importers/             # File format parsers (JSON, GPX, TCX, FIT, Apple Health)
 │   ├── Kernels/               # Computational kernels and their value types (`internal` access)
-│   ├── Localization/          # coreLocalized and platformLocalized helpers
+│   ├── Localization/          # coreLocalized helper
 │   └── Services/              # Analysis, comparison, export, map/video rendering, archive import, DEM tiles
 ├── TestSupport/
 │   └── FIT/                   # RunPlayFITTestSupport: FIT fixture support (Core and Studio tests)
@@ -128,32 +128,32 @@ profile runner measures.
 
 | Kernel entry point | Production caller (Core service) |
 |---|---|
-| `EngineRouteQuality.process`, over Core's `[RoutePoint]` | `RouteQualityProcessor.processGeometry` |
-| `EngineElevationProfile.build` | `ElevationProfile.build` |
+| `RouteQuality.process`, over Core's `[RoutePoint]` | `RouteQualityProcessor.processGeometry` |
+| `ElevationProfileKernel.build` | `ElevationProfile.build` |
 | `PersonalHeatmapCoverage.compute` | `PersonalHeatmapBuilder` (samples collected by `PersonalHeatmapRoutes`) |
 | `RouteAlignmentDtw.solve`, over Core's `RouteAlignmentSample` and `RouteAlignmentPolicy` | `ConstrainedDynamicTimeWarpingAligner`, `RouteGroupingMatcher` |
 | `SegmentDetection.search` | `SegmentDetector.searchWindows` |
 | `RouteMetricScaleBuckets.assign` | `RouteMetricProfileBuilder.assignScaleBucketsInKernel` |
 | `DemTilePlanning.plan`, `DemElevationSampling.sample` | `DEMElevationCorrector.sampleRoute` |
-| `EngineGeodesy` (coordinate validation, local-metre projection) | `GeoDistance` (`RunPlayCore/Sources/Services/GeoDistance.swift`), which adds Core Location distance, for route quality, comparison projection, route alignment, route grouping and the importers |
+| `GeoDistance` primitives (coordinate validation, local-metre projection) | Core services and importers, plus Core Location distance for route quality, comparison projection, route alignment, route grouping and the importers |
 
 Core reads the kernel constants directly: the route input ceiling
-(`EngineRouteLimits.maxRouteInputSamples`) and the DEM grid limits
-(`EngineDemLimits`).
+(`RouteLimits.maxRouteInputSamples`) and the DEM grid limits
+(`DemLimits`).
 
 #### Kernel ownership
 
 Kernels do no I/O, take no third-party dependency, retain no closure, and call
 nothing back. They build with strict memory safety as part of `RunPlayCore`,
 and only the Core service that owns an operation calls its kernel
-([ruling](rulings.md#kernels-inside-core)). The kernels have no distance
-function: route quality takes one as a non-escaping `EngineDistanceMeters`
-argument, and Core passes Core Location's
+([ruling](rulings.md#kernels-inside-core)). Route quality calls `GeoDistance`
+directly for Core Location's WGS-84 distance; its optional
+`RouteDistanceMeasure` parameter exists only so kernel tests can inject a
+spherical haversine
 ([ruling](rulings.md#apple-frameworks-first)). The kernels provide the route
-input value and its sample ceiling, scalar geodesy primitives (coordinate
-validation, local-metre projection), and one kernel per production operation:
+input value and its sample ceiling, and one kernel per production operation:
 
-- combined route-quality geometry (`EngineRouteQuality`): outlier evidence,
+- combined route-quality geometry (`RouteQuality`): outlier evidence,
   isolated-point rejection, implicit gap inference, final segment
   compaction, the supplied-distance policy, and normalized cumulative
   distances, in one engine call per route. Swift Core owns stage-1
@@ -182,7 +182,7 @@ validation, local-metre projection), and one kernel per production operation:
   Core owns policy calculation, public `SegmentHighlight` and
   `PersonalRecordWindow` construction, UUIDs, titles, subtitles, final
   range metadata, HR averages, cancellation, diagnostics, and persistence.
-- the multi-pass `ElevationProfile` build (`EngineElevationProfile`):
+- the multi-pass `ElevationProfile` build (`ElevationProfileKernel`):
   source altitude screening, endpoint and isolated spike rejection,
   short-excursion rejection, supported rejected-sample interpolation,
   continuous altitude-run identification, reliable-run classification,
@@ -221,11 +221,10 @@ validation, local-metre projection), and one kernel per production operation:
   precedence, public models, cancellation, and persistence. No engine
   source performs file I/O.
 
-The scalar geodesy primitives are the only per-point kernel calls in
-production: `GeoDistance` forwards coordinate validation and projection to
-`EngineGeodesy` for each point it is given, and measures distance with Core
-Location. Every other production operation above is one kernel call; see
-[Call cardinality](#call-cardinality).
+`GeoDistance` owns coordinate validation, local-metre projection, the
+heatmap's sphere radius, and Core Location distance. Production route quality
+calls `GeoDistance.distanceMeters` directly. Every production operation above
+is one kernel call; see [Call cardinality](#call-cardinality).
 
 #### Kernel boundary contract
 
@@ -305,7 +304,7 @@ Supported workout size is bounded in Core, never at the kernel boundary.
 `WorkoutImportResourceLimits` defines the product limits once: 1,000,000 route
 points per resulting workout and a 100 MB source payload. Every importer and
 the `RouteQualityProcessor` preflight read them from there. The engine's
-`EngineRouteLimits.maxRouteInputSamples` is an internal safety ceiling 25%
+`RouteLimits.maxRouteInputSamples` is an internal safety ceiling 25%
 above the product limit. The engine therefore can never reject a route that
 the app accepts. Raising the product limit requires raising that ceiling to
 preserve the margin. A parity test enforces the relationship. Do not add a
@@ -347,7 +346,7 @@ calls.
 | Personal heatmap coverage | `PersonalHeatmapCoverageTests` | `PersonalHeatmapBuilderTests`, `PersonalHeatmapAggregationOptimizationTests` | `run-personal-heatmap-benchmark.sh` |
 | Constrained DTW | `RouteAlignmentDtwTests` | `DynamicTimeWarpingRouteAlignerTests`, `RouteGroupingTests` | `run-route-alignment-dtw-benchmark.sh` |
 | Segment detection | `SegmentDetectionTests` | `SegmentDetectorTests`, `PersonalRecordsTests` | `run-segment-detector-benchmark.sh` |
-| Elevation profile | `EngineElevationProfileTests` | `ElevationProfileTests`, `ElevationProfileDEMSourceTests` | `run-elevation-profile-benchmark.sh` |
+| Elevation profile | `ElevationProfileKernelTests` | `ElevationProfileTests`, `ElevationProfileDEMSourceTests` | `run-elevation-profile-benchmark.sh` |
 | Scale buckets | `RouteMetricScaleBucketTests` | `RouteMetricProfileTests`, `RouteMetricScaleBucketCompatibilityTests` | `run-route-metric-scale-bucket-benchmark.sh` |
 | DEM planning and sampling | `DemElevationSamplingTests` | `DEMElevationCorrectorTests` | `run-route-quality-benchmark.sh` (DEM section) |
 | Geodesy | `GeodesyTests` | `GeoDistanceTests` pin the Core Location distances | none |
@@ -413,8 +412,8 @@ therefore not comparable across runners.
 ```text
 Core stage-1 ordered [RoutePoint], borrowed as a Span
     + optional [UInt8] selection
-    → EngineRouteQuality.process(...) throws(RouteQualityError)
-    → EngineRouteQualityResult (one output sample per input sample)
+    → RouteQuality.process(...) throws(RouteQualityError)
+    → RouteQualityKernelResult (one output sample per input sample)
     → Core retained points / diagnostics / provenance
     → Core source-speed validation and elevation
 ```
@@ -429,24 +428,24 @@ Every kernel follows the
 
 #### Geodesy primitives
 
-`EngineGeodesy` provides allocation-free coordinate validation and the
-local-metre projection. It has no distance function: route quality takes one
-as an `EngineDistanceMeters` argument, and Core passes Core Location's
-(`GeoDistance`). The heatmap's Web Mercator grid keeps the sphere radius.
+`GeoDistance` (`RunPlayCore/Sources/Services/GeoDistance.swift`) provides
+allocation-free coordinate validation, the local-metre projection, the
+heatmap's Web Mercator sphere radius, and Core Location's ellipsoidal distance.
+Route quality calls `GeoDistance.distanceMeters` directly. Its optional
+`RouteDistanceMeasure` seam exists only for kernel tests that inject a
+spherical haversine; production passes nil.
 
 ```swift
-struct EngineLocalMeters: Equatable, Sendable {
-    let xMeters: Double
-    let zMeters: Double
-}
-
-enum EngineGeodesy {
+enum GeoDistance {
     static let earthRadiusMeters = 6_371_000.0
 
-    static func isValidCoordinate(latitude: Double, longitude: Double) -> Bool
-    static func projectToLocalMeters(
-        latitude: Double, longitude: Double, centerLatitude: Double, centerLongitude: Double
-    ) -> EngineLocalMeters
+    static func distanceMeters(
+        fromLat: Double, lon: Double, toLat: Double, lon: Double
+    ) -> Double
+    static func isValidCoordinate(lat: Double, lon: Double) -> Bool
+    static func latLonToMeters(
+        lat: Double, lon: Double, centerLat: Double, centerLon: Double
+    ) -> (x: Double, z: Double)
 }
 ```
 
@@ -466,17 +465,17 @@ so kernel tests compare such results with a tolerance or by behaviour.
 
 #### Production combined route-quality geometry
 
-`EngineRouteQuality` exposes one kernel for stages 2–4:
+`RouteQuality` exposes one kernel for stages 2–4:
 
 ```swift
-enum EngineRouteQuality {
+enum RouteQuality {
     static func process(
         _ samples: borrowing Span<RoutePoint>,
-        policy: EngineRouteQualityPolicy,
-        distancePolicy: EngineRouteDistancePolicy,
+        policy: RouteQualityKernelPolicy,
+        distancePolicy: RouteQualityDistancePolicy,
         selection: consuming Span<UInt8>?,
-        distanceMeters: EngineDistanceMeters
-    ) throws(RouteQualityError) -> EngineRouteQualityResult
+        distanceMeters: RouteDistanceMeasure? = nil
+    ) throws(RouteQualityError) -> RouteQualityKernelResult
 }
 ```
 
@@ -484,7 +483,7 @@ Route size is bounded in Core, not at the kernel boundary.
 `WorkoutImportResourceLimits.maxRoutePointCount` (1,000,000) is the product
 limit, enforced by every importer and by a preflight in
 `RouteQualityProcessor.process` before the kernel call.
-`EngineRouteLimits.maxRouteInputSamples` (1,250,000) is an internal safety
+`RouteLimits.maxRouteInputSamples` (1,250,000) is an internal safety
 ceiling 25% above it, so `RouteQualityError.resourceLimit` means a Core-side
 limit failed to run rather than that a user's workout is too long.
 
@@ -507,9 +506,9 @@ implicit gap inference, final segment compaction, supplied-distance policy, and
 normalized cumulative distances through one engine call.**
 
 `RouteQualityProcessor.processGeometry` calls the route-quality kernel. Its
-per-point coordinate checks and distances go through `GeoDistance`, which
-forwards each to the engine's scalar geodesy; those are the only per-point
-engine calls in production.
+per-point coordinate checks go through `GeoDistance`, and the kernel calls
+`GeoDistance.distanceMeters` for its distances. Production makes no per-point
+engine calls.
 
 Timelines, splits and projection services remain in `RunPlayCore`; the
 file parsers are in `RunPlayCore/Sources/Importers`. Elevation-profile construction runs in the engine (see
@@ -534,7 +533,7 @@ Kernel boundaries:
 
 - combined route-quality geometry: a borrowed `Span<RoutePoint>`
   and an optional borrowed `Span<UInt8>` selection. Returns one
-  `EngineRouteQualityOutput` per input sample.
+  `RouteQualityOutput` per input sample.
 - per-workout personal heatmap coverage: a borrowed
   `Span<PersonalHeatmapRouteSample>`. Returns a `PersonalHeatmapCoverageResult`
   whose `cells` array holds exactly the de-duplicated cells the engine found,
@@ -553,8 +552,8 @@ Kernel boundaries:
   candidate per personal-record window the route covers). Each internal
   distance-window search retains its per-search evaluation bound.
 - elevation profile construction: a borrowed
-  `Span<EngineElevationProfileInput>`. Returns an
-  `EngineElevationProfileResult` with one output sample per input route point.
+  `Span<ElevationProfileInput>`. Returns an
+  `ElevationProfileResult` with one output sample per input route point.
   The output array is the route-sized workspace; the build makes no other
   route-sized allocation. One engine call occurs per profile build. The engine
   performs source altitude screening, spike and
@@ -1659,13 +1658,17 @@ preparation):
 ### GeoDistance
 
 Distance from Core Location's `CLLocation.distance(from:)` on the WGS-84
-ellipsoid, and coordinate validation and local projection from the engine's
-`EngineGeodesy`:
+ellipsoid, the heatmap's Web Mercator sphere radius, coordinate validation,
+and local-metre projection:
 
 ```swift
-public enum GeoDistance {
+enum GeoDistance {
+    static let earthRadiusMeters = 6_371_000.0
     static func distanceMeters(fromLat: Double, lon: Double, toLat: Double, lon: Double) -> Double
     static func isValidCoordinate(lat: Double, lon: Double) -> Bool
+    static func latLonToMeters(
+        lat: Double, lon: Double, centerLat: Double, centerLon: Double
+    ) -> (x: Double, z: Double)
 }
 ```
 

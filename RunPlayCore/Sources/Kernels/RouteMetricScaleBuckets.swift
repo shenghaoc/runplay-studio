@@ -200,7 +200,7 @@ enum RouteMetricScaleBuckets {
     ) throws(RouteMetricScaleBucketError) -> RouteMetricScaleBucketResult {
         let sampleCount = samples.count
         if sampleCount == 0 { return RouteMetricScaleBucketResult() }
-        guard sampleCount <= EngineRouteLimits.maxRouteInputSamples else { throw .resourceLimit }
+        guard sampleCount <= RouteLimits.maxRouteInputSamples else { throw .resourceLimit }
 
         let (validCount, eligibleCount, validCoverage) = try validateAndCount(samples)
 

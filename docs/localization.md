@@ -9,18 +9,18 @@ are the executable truth.
 ## Where strings live
 
 Each Swift module owns one String Catalog. The Core catalog compiles into
-Core's package resource bundle; it also holds the strings of the sources that
-were formerly the `RunPlayPlatform` module. Studio is the app target of
+Core's package resource bundle; it also holds the strings of the importer and
+service sources that the plain-string scan reads. Studio is the app target of
 `RunPlayStudio.xcodeproj`, so its catalog compiles into the app's main bundle:
 
 | Module | Catalog | Helper for strings built in Swift |
 |---|---|---|
-| RunPlayCore | `RunPlayCore/Localization/Localizable.xcstrings` | `coreLocalized("…")`, or `platformLocalized("…")` in the sources formerly in `RunPlayPlatform` (it calls `coreLocalized`) |
+| RunPlayCore | `RunPlayCore/Localization/Localizable.xcstrings` | `coreLocalized("…")` |
 | RunPlayStudio | `RunPlayStudio/Localization/Localizable.xcstrings` | `studioLocalized("…")` |
 
 - The helpers take a `String.LocalizationValue` whose English text is the key.
-  Each helper reads its module's own tables. `coreLocalized` and
-  `platformLocalized` read Core's package bundle, never the host's main bundle.
+  Each helper reads its module's own tables. `coreLocalized` reads Core's
+  package bundle, never the host's main bundle.
   `studioLocalized` reads `Bundle.main`, where the app carries Studio's tables.
   The app and its tests (hosted by the app) resolve the same tables. An
   optional `locale:` pins a language (the PNG card, the video HUD, and tests).
@@ -63,8 +63,7 @@ were formerly the `RunPlayPlatform` module. Studio is the app target of
   `LocalizedStringKey` type, so a literal cannot be passed as a plain `String`
   (`CommandDefinition` takes its titles that way).
   `PlainStringUserFacingTextTests` reads Studio's sources and the Core
-  sources formerly in `RunPlayPlatform` (the importers and the services it
-  lists). It
+  sources it lists (the importers and the services). It
   fails on a literal that reads like prose (two or more words, or a
   capitalised word passed to a call), unless the literal sits inside something
   that localises it. A string no user reads (a
@@ -208,8 +207,8 @@ temporary copy.
   `RUNPLAY_SNAPSHOT_FAILURES_DIR` (default: a folder in the temporary
   directory). CI uploads them as a `snapshot-failures-*` artifact.
 - `PlainStringUserFacingTextTests`: no plain-String user-facing text in Studio
-  or the Core sources formerly in `RunPlayPlatform` (see "Writing a
-  localisable string"). It also tests its
+  or the Core sources it scans (see "Writing a localisable string"). It also
+  tests its
   own scanner, so it cannot pass by matching nothing.
 - `HealthAndLayoutLocalizationTests`: the Apple Health sentences and their
   plural forms, formatter-based durations, the elevation axis unit, and the
