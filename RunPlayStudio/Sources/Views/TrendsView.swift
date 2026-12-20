@@ -476,7 +476,7 @@ private struct TrendsChartPanel: View {
             }
         }
         .padding(AppDesign.Spacing.large)
-        .background(Color(nsColor: .controlBackgroundColor))
+        .background(AppDesign.panelBackground)
         .accessibilityElement(children: .contain)
     }
 

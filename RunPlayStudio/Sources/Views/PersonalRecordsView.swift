@@ -22,7 +22,7 @@ struct PersonalRecordsView: View {
             backfillBanner
             content
         }
-        .background(Color(nsColor: .controlBackgroundColor))
+        .background(AppDesign.panelBackground)
         .onAppear { viewModel.refreshPersonalRecords() }
         .onChange(of: appState.workouts.count) {
             viewModel.refreshPersonalRecords()
@@ -300,7 +300,7 @@ struct PersonalRecordsView: View {
                 }
             }
             .padding(AppDesign.Spacing.medium)
-            .background(Color(nsColor: .underPageBackgroundColor))
+            .background(AppDesign.cardBackground)
             .overlay(alignment: .top) {
                 Divider()
             }

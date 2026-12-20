@@ -630,38 +630,13 @@ struct PersonalHeatmapView: View {
 func heatmapFill(intensity: Double) -> Color {
     let t = min(max(intensity, 0), 1)
     // Perceptually ordered blue → purple scale (not red/green).
-    // Low: light blue, high: deep purple. Opacity also scales for dark mode legibility.
-    let low = Color(red: 0.35, green: 0.55, blue: 0.95)
-    let high = Color(red: 0.45, green: 0.20, blue: 0.75)
-    let mixed = blend(low, high, t: t)
+    // Low: light blue, high: deep purple. Interpolate the sRGB components
+    // directly so the fill never depends on ambient AppKit colour spaces.
+    let red = 0.35 + (0.45 - 0.35) * t
+    let green = 0.55 + (0.20 - 0.55) * t
+    let blue = 0.95 + (0.75 - 0.95) * t
     let opacity = 0.25 + 0.55 * t
-    return mixed.opacity(opacity)
-}
-
-private func blend(_ a: Color, _ b: Color, t: Double) -> Color {
-    // Approximate sRGB blend via UI-independent components where available.
-    // SwiftUI Color interpolation is fine for legend/map fills.
-    #if canImport(AppKit)
-    let nsA = NSColor(a)
-    let nsB = NSColor(b)
-    guard let srgbA = nsA.usingColorSpace(.sRGB),
-          let srgbB = nsB.usingColorSpace(.sRGB) else {
-        // Conversion failure must not silently blend toward black (0,0,0).
-        return t < 0.5 ? a : b
-    }
-    var r1: CGFloat = 0, g1: CGFloat = 0, b1: CGFloat = 0, a1: CGFloat = 0
-    var r2: CGFloat = 0, g2: CGFloat = 0, b2: CGFloat = 0, a2: CGFloat = 0
-    srgbA.getRed(&r1, green: &g1, blue: &b1, alpha: &a1)
-    srgbB.getRed(&r2, green: &g2, blue: &b2, alpha: &a2)
-    let tt = CGFloat(t)
-    return Color(
-        red: Double(r1 + (r2 - r1) * tt),
-        green: Double(g1 + (g2 - g1) * tt),
-        blue: Double(b1 + (b2 - b1) * tt)
-    )
-    #else
-    return t < 0.5 ? a : b
-    #endif
+    return Color(red: red, green: green, blue: blue).opacity(opacity)
 }
 
 private extension View {

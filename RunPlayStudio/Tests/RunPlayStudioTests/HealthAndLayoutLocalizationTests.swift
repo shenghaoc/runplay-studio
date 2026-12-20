@@ -1,4 +1,4 @@
-import AppKit
+import Foundation
 import RunPlayCore
 import Testing
 @testable import RunPlayStudio
@@ -174,7 +174,7 @@ import Testing
     /// "2026年6月25日 下午3:49" is not cut to "2026年6月25日 1…".
     @Test func testAllRunsDateColumnFitsTheLongestDateInEveryLanguage() throws {
         let calendar = Calendar.current
-        let font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+        let font = SplitTableColumnWidths.cellFont
         for locale in [english, simplified, traditional] {
             let style = Date.FormatStyle(date: .abbreviated, time: .shortened).locale(locale)
             let width = WorkoutLibraryView.dateColumnWidth(locale: locale)

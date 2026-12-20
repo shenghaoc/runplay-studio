@@ -7,14 +7,14 @@ extension WorkoutTagColor {
     /// Reviewed light/dark presentation colors (supplemental to the tag name).
     var swiftUIColor: Color {
         switch self {
-        case .blue: return Color(nsColor: .systemBlue)
-        case .cyan: return Color(nsColor: .systemTeal)
-        case .green: return Color(nsColor: .systemGreen)
-        case .yellow: return Color(nsColor: .systemYellow)
-        case .orange: return Color(nsColor: .systemOrange)
-        case .red: return Color(nsColor: .systemRed)
-        case .purple: return Color(nsColor: .systemPurple)
-        case .gray: return Color(nsColor: .systemGray)
+        case .blue: return .blue
+        case .cyan: return .teal
+        case .green: return .green
+        case .yellow: return .yellow
+        case .orange: return .orange
+        case .red: return .red
+        case .purple: return .purple
+        case .gray: return .gray
         }
     }
 
