@@ -72,8 +72,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # A syntax slip in a script fails here for free, before a macOS
-      # runner starts. The test-count reporter's log parser is also checked
-      # against its fixtures.
+      # runner starts.
       - name: Script syntax
         run: |
           bash -n scripts/build-app.sh
@@ -81,7 +80,6 @@ jobs:
           bash -n scripts/ci-select-lanes.sh
           bash -n scripts/check-localization.sh
           python3 -m py_compile scripts/check-localization.py
-          python3 -m py_compile scripts/report-test-counts.py
       # actionlint is third-party tooling: pinned by exact version with the
       # published tarball checksum verified, never a floating tag.
       - name: Install actionlint (pinned)
