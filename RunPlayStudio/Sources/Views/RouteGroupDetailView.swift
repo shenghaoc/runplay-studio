@@ -1,7 +1,6 @@
 import Accessibility
 import Charts
 import RunPlayCore
-import RunPlayPlatform
 import SwiftUI
 
 /// Detail for one route group: run count and pace summary, the

@@ -1,8 +1,7 @@
 import AppKit
 import SwiftUI
 import XCTest
-import RunPlayCore
-@testable import RunPlayPlatform
+@testable import RunPlayCore
 @testable import RunPlayStudio
 
 /// Escape cancels the Apple Health sheet in every phase that offers Cancel.

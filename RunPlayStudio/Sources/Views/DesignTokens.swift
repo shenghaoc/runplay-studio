@@ -1,5 +1,4 @@
 import RunPlayCore
-import RunPlayPlatform
 import SwiftUI
 
 /// Central design tokens for RunPlay Studio.
@@ -49,7 +48,7 @@ enum AppDesign {
 
     /// Sequential palettes for single-workout route metric coloring.
     ///
-    /// Hex stops match `RouteMetricPalette` in RunPlayPlatform. Heatmap density
+    /// Hex stops match `RouteMetricPalette` in RunPlayCore. Heatmap density
     /// colors remain separate and must not be reused here.
     enum RouteMetric {
         static let noData = Color(hex: RouteMetricPalette.noDataHex, opacity: RouteMetricPalette.noDataOpacity)

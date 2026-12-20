@@ -2,7 +2,6 @@ import AppKit
 import Foundation
 import Observation
 import RunPlayCore
-import RunPlayPlatform
 import UniformTypeIdentifiers
 
 /// Owns PNG summary export configuration, preview generation, and save.

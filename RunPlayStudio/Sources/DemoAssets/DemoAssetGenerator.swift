@@ -1,7 +1,6 @@
 #if DEBUG
 import Foundation
 import RunPlayCore
-import RunPlayPlatform
 
 // MARK: - Specification
 

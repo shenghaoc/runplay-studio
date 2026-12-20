@@ -1,6 +1,5 @@
 import AppKit
 import RunPlayCore
-import RunPlayPlatform
 import SwiftUI
 
 /// SwiftUI view designed for PNG export.

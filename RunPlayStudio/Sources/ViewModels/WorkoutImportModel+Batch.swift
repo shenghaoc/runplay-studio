@@ -1,6 +1,5 @@
 import Foundation
 import RunPlayCore
-import RunPlayPlatform
 import SwiftUI
 
 // Batch import (Strava archive + multi-session FIT + Apple Health export).

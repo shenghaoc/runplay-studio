@@ -1,7 +1,6 @@
 import Testing
 import XCTest
-import RunPlayCore
-@testable import RunPlayPlatform
+@testable import RunPlayCore
 @testable import RunPlayStudio
 
 /// Space toggles the import checkbox of the rows selected in the review table.

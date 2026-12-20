@@ -1,5 +1,4 @@
 import RunPlayCore
-import RunPlayPlatform
 import SwiftUI
 
 /// Compact, accessible legend for a workout-relative route metric scale.

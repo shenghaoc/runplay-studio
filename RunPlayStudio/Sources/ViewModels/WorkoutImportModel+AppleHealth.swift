@@ -1,6 +1,5 @@
 import Foundation
 import RunPlayCore
-import RunPlayPlatform
 
 /// The identity of an in-flight Health read, even if two reads use the same ZIP.
 struct AppleHealthScan {
@@ -11,7 +10,7 @@ struct AppleHealthScan {
 /// Apple Health export review and import.
 ///
 /// The third batch sheet, using the same seams as the other two: a scan owned by
-/// `RunPlayPlatform`, a review owned by `RunPlayStudio`, and
+/// `RunPlayCore`, a review owned by `RunPlayStudio`, and
 /// `beginBatchImport` / `stageWorkout` / `commitBatchImport` for persistence.
 /// Nothing here adds a second way for a workout to reach the library, and
 /// cancellation is cooperative — the sheet asks, the service stops between

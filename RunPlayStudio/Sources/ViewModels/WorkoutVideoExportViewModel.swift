@@ -2,7 +2,6 @@ import AppKit
 import Foundation
 import Observation
 import RunPlayCore
-import RunPlayPlatform
 
 protocol WorkoutVideoExportClient: Sendable {
     func prepareMap(

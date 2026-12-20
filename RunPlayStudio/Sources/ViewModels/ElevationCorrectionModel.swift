@@ -1,6 +1,5 @@
 import Foundation
 import RunPlayCore
-import RunPlayPlatform
 
 /// Whether the chosen DEM tile folder is open for reading.
 enum DEMFolderStatus: Equatable {
