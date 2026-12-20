@@ -332,7 +332,8 @@ struct SyntheticWorkoutVideoMapPreparer: WorkoutVideoMapPreparing, Sendable {
                 "Could not create the sRGB color space"
             )
         }
-        guard let context = CGContext(
+        // CGContext's bitmap initializer takes a raw data pointer; nil lets CoreGraphics own the buffer.
+        guard let context = unsafe CGContext(
             data: nil,
             width: width,
             height: height,

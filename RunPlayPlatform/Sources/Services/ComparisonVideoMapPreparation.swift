@@ -283,7 +283,8 @@ public struct SyntheticComparisonVideoMapPreparer: ComparisonVideoMapPreparing, 
         let colorSpace = CGColorSpaceCreateDeviceRGB()
         let bitmapInfo = CGBitmapInfo.byteOrder32Little.rawValue
             | CGImageAlphaInfo.premultipliedFirst.rawValue
-        guard let context = CGContext(
+        // CGContext's bitmap initializer takes a raw data pointer; nil lets CoreGraphics own the buffer.
+        guard let context = unsafe CGContext(
             data: nil,
             width: width,
             height: height,

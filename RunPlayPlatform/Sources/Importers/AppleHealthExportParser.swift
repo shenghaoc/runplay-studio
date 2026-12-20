@@ -437,7 +437,8 @@ public struct AppleHealthExportParser: Sendable {
         )
 
         let parser = XMLParser(stream: input)
-        parser.delegate = delegate
+        // XMLParser.delegate is unowned(unsafe); `delegate` is held until parse() returns.
+        unsafe parser.delegate = delegate
         // Matches GPXImporter and TCXImporter: no namespace handling, and no
         // external entity resolution. The export declares no namespace on
         // HealthData, and resolving entities would be both a network hazard and

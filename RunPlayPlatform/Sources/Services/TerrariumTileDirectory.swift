@@ -166,32 +166,31 @@ public final class TerrariumTileDirectory: DEMTileSource, @unchecked Sendable {
         guard let tile = tileImage(data, tileSize: tileSize) else { return nil }
         let image = tile.image
         let layout = tile.layout
-        guard let pixels = image.dataProvider?.data,
+        guard let pixelData = image.dataProvider?.data as Data?,
               image.bytesPerRow >= tileSize * layout.bytesPerPixel,
-              CFDataGetLength(pixels) >= image.bytesPerRow * tileSize,
-              let base = CFDataGetBytePtr(pixels)
+              pixelData.count >= image.bytesPerRow * tileSize
         else {
             return nil
         }
 
+        let bytes = pixelData.span
         var heights: [Float] = []
         heights.reserveCapacity(tileSize * tileSize)
         for row in 0..<tileSize {
-            let rowStart = base + row * image.bytesPerRow
+            let rowStart = row * image.bytesPerRow
             for column in 0..<tileSize {
                 let pixel = rowStart + column * layout.bytesPerPixel
-                if let alpha = layout.alpha, pixel[alpha] != 255 {
+                if let alpha = layout.alpha, bytes[pixel + alpha] != 255 {
                     heights.append(.nan)
                     continue
                 }
                 // Every step is exact in Float: at most 16 integer and 8
                 // fractional bits.
-                let whole = Float(pixel[layout.red]) * 256 + Float(pixel[layout.green])
-                let height = whole + Float(pixel[layout.blue]) / 256 - 32_768
+                let whole = Float(bytes[pixel + layout.red]) * 256 + Float(bytes[pixel + layout.green])
+                let height = whole + Float(bytes[pixel + layout.blue]) / 256 - 32_768
                 heights.append(height)
             }
         }
-        withExtendedLifetime(pixels) {}
         return heights
     }
 

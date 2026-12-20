@@ -567,9 +567,10 @@ public actor FITSessionImportService: FITFileScanning, FITSessionBatchImporting 
         guard url.isFileURL else {
             throw FITSessionImportError.notLocalFile
         }
-        var isDirectory: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory),
-              !isDirectory.boolValue
+        // Resolving symlinks first matches fileExists(atPath:isDirectory:), which
+        // follows a link to its target; a URL's resource values describe the link.
+        let target = try? url.resolvingSymlinksInPath().resourceValues(forKeys: [.isDirectoryKey])
+        guard FileManager.default.fileExists(atPath: url.path), target?.isDirectory == false
         else {
             throw FITSessionImportError.cannotReadFile(platformLocalized("The file could not be found."))
         }

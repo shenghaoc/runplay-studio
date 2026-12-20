@@ -15,16 +15,13 @@ enum ContentHasher {
         // ⚡ Bolt: Write both nibbles into one UTF-8 buffer — no intermediate
         // [String] from map/joined, no per-byte String(format:), no Character appends.
         // SHA-256 is always `SHA256.byteCount` bytes → fixed 2× hex length.
-        let hexLength = SHA256.byteCount * 2
-        return String(unsafeUninitializedCapacity: hexLength) { buffer in
-            var i = 0
-            for byte in digest {
-                buffer[i] = hexDigits[Int(byte >> 4)]
-                buffer[i &+ 1] = hexDigits[Int(byte & 0x0F)]
-                i &+= 2
-            }
-            return i
+        var hex: [UInt8] = []
+        hex.reserveCapacity(SHA256.byteCount * 2)
+        for byte in digest {
+            hex.append(hexDigits[Int(byte >> 4)])
+            hex.append(hexDigits[Int(byte & 0x0F)])
         }
+        return String(decoding: hex, as: UTF8.self)
     }
 }
 

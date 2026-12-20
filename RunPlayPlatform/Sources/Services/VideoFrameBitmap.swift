@@ -21,7 +21,8 @@ enum VideoFrameBitmap {
             kCVPixelBufferCGBitmapContextCompatibilityKey: true,
             kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary,
         ]
-        let status = CVPixelBufferCreate(
+        // CoreVideo returns the new buffer through a C out-parameter.
+        let status = unsafe CVPixelBufferCreate(
             kCFAllocatorDefault,
             width,
             height,
@@ -50,10 +51,11 @@ enum VideoFrameBitmap {
         }
         defer { CVPixelBufferUnlockBaseAddress(pixelBuffer, []) }
 
-        guard let baseAddress = CVPixelBufferGetBaseAddress(pixelBuffer) else {
+        // CoreGraphics draws straight into the locked CVPixelBuffer's raw memory.
+        guard let baseAddress = unsafe CVPixelBufferGetBaseAddress(pixelBuffer) else {
             throw WorkoutVideoExportError.frameRenderingFailed("Pixel buffer has no base address")
         }
-        guard let context = try context(
+        guard let context = try unsafe context(
             data: baseAddress,
             width: width,
             height: height,
@@ -78,10 +80,11 @@ enum VideoFrameBitmap {
         }
         defer { CVPixelBufferUnlockBaseAddress(pixelBuffer, .readOnly) }
 
-        guard let base = CVPixelBufferGetBaseAddress(pixelBuffer) else {
+        // CoreGraphics reads the locked CVPixelBuffer's raw memory into the image.
+        guard let base = unsafe CVPixelBufferGetBaseAddress(pixelBuffer) else {
             throw WorkoutVideoExportError.frameRenderingFailed("Missing base address")
         }
-        guard let context = try context(
+        guard let context = try unsafe context(
             data: base,
             width: width,
             height: height,
@@ -105,7 +108,8 @@ enum VideoFrameBitmap {
         }
         let bitmapInfo = CGBitmapInfo.byteOrder32Little.rawValue
             | CGImageAlphaInfo.premultipliedFirst.rawValue
-        return CGContext(
+        // A bitmap context over caller-owned memory takes a raw pointer.
+        return unsafe CGContext(
             data: data,
             width: width,
             height: height,
@@ -162,12 +166,8 @@ enum VideoHUDDrawing {
         radius: CGFloat
     ) {
         context.saveGState()
-        let path = CGPath(
-            roundedRect: rect,
-            cornerWidth: radius,
-            cornerHeight: radius,
-            transform: nil
-        )
+        let path = CGMutablePath()
+        path.addRoundedRect(in: rect, cornerWidth: radius, cornerHeight: radius)
         context.addPath(path)
         context.setFillColor(color.cgColor)
         context.fillPath()
@@ -192,12 +192,8 @@ enum VideoHUDDrawing {
         let trackRect = CGRect(x: margin, y: barY, width: barWidth, height: barHeight)
 
         context.saveGState()
-        let trackPath = CGPath(
-            roundedRect: trackRect,
-            cornerWidth: 5,
-            cornerHeight: 5,
-            transform: nil
-        )
+        let trackPath = CGMutablePath()
+        trackPath.addRoundedRect(in: trackRect, cornerWidth: 5, cornerHeight: 5)
         context.addPath(trackPath)
         context.setFillColor(palette.progressTrack.cgColor)
         context.fillPath()
@@ -206,12 +202,8 @@ enum VideoHUDDrawing {
         if progress > 0 {
             let fillWidth = max(barHeight, barWidth * progress)
             let fillRect = CGRect(x: margin, y: barY, width: fillWidth, height: barHeight)
-            let fillPath = CGPath(
-                roundedRect: fillRect,
-                cornerWidth: 5,
-                cornerHeight: 5,
-                transform: nil
-            )
+            let fillPath = CGMutablePath()
+            fillPath.addRoundedRect(in: fillRect, cornerWidth: 5, cornerHeight: 5)
             context.addPath(fillPath)
             context.setFillColor(palette.progressFill.cgColor)
             context.fillPath()

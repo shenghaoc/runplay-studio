@@ -21,8 +21,12 @@ public struct DEMImportElevationCorrection: Sendable {
     @discardableResult
     public func apply(
         to workout: inout RunWorkout,
+        // Task.isCancelled respects cancellation shields, unlike the
+        // withUnsafeCurrentTask check this replaced: inside a shield a cancelled
+        // task reads as not cancelled and the pipeline completes. No caller in
+        // this repository installs a shield.
         isCancelled: @escaping @Sendable () -> Bool = {
-            withUnsafeCurrentTask { $0?.isCancelled ?? false }
+            Task.isCancelled
         }
     ) throws -> DEMElevationCorrection? {
         do {

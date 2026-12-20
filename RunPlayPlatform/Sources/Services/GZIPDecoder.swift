@@ -85,9 +85,10 @@ struct GZIPDecoder: Sendable {
             | (UInt32(bytes[trailerIndex + 6]) << 16)
             | (UInt32(bytes[trailerIndex + 7]) << 24)
 
-        let crcActual: UInt32 = output.withUnsafeBytes { buf in
-            guard let p = buf.bindMemory(to: UInt8.self).baseAddress else { return 0 }
-            return UInt32(crc32(0, p, uInt(output.count)))
+        // zlib's crc32 is a C function that reads through a raw byte pointer.
+        let crcActual: UInt32 = unsafe output.withUnsafeBytes { buf in
+            guard let p = unsafe buf.bindMemory(to: UInt8.self).baseAddress else { return 0 }
+            return UInt32(unsafe crc32(0, p, uInt(output.count)))
         }
         if crcActual != crcExpected {
             throw GZIPDecoderError.crcMismatch
@@ -182,8 +183,10 @@ struct GZIPDecoder: Sendable {
             throw GZIPDecoderError.truncatedData
         }
 
-        var stream = z_stream()
-        var status = inflateInit2_(
+        // zlib's z_stream is a C struct of raw buffer pointers that inflate reads
+        // and advances; every access to it below is C interop with no safe form.
+        var stream = unsafe z_stream()
+        var status = unsafe inflateInit2_(
             &stream,
             -MAX_WBITS,
             ZLIB_VERSION,
@@ -192,11 +195,11 @@ struct GZIPDecoder: Sendable {
         guard status == Z_OK else {
             throw GZIPDecoderError.inflateFailed("inflateInit2 (\(status))")
         }
-        defer { inflateEnd(&stream) }
+        defer { unsafe inflateEnd(&stream) }
 
         return try compressed.withUnsafeBufferPointer { inBuf in
-            stream.next_in = UnsafeMutablePointer<Bytef>(mutating: inBuf.baseAddress!)
-            stream.avail_in = uInt(inBuf.count)
+            unsafe stream.next_in = UnsafeMutablePointer<Bytef>(mutating: inBuf.baseAddress!)
+            unsafe stream.avail_in = uInt(inBuf.count)
 
             var output = Data()
             output.reserveCapacity(min(maxOutput, max(inBuf.count * 2, 4096)))
@@ -211,26 +214,29 @@ struct GZIPDecoder: Sendable {
                 }
 
                 var hitOutputLimit = false
+                var produced = 0
                 status = chunk.withUnsafeMutableBufferPointer { outBuf in
-                    stream.next_out = outBuf.baseAddress!
-                    stream.avail_out = uInt(chunkSize)
-                    let s = inflate(&stream, Z_NO_FLUSH)
-                    let produced = chunkSize - Int(stream.avail_out)
-                    if produced > 0 {
-                        if output.count > maxOutput - produced {
-                            hitOutputLimit = true
-                            return s
-                        }
-                        output.append(outBuf.baseAddress!, count: produced)
-                    }
+                    unsafe stream.next_out = outBuf.baseAddress!
+                    unsafe stream.avail_out = uInt(chunkSize)
+                    let s = unsafe inflate(&stream, Z_NO_FLUSH)
+                    produced = chunkSize - Int(unsafe stream.avail_out)
                     return s
+                }
+                if produced > 0 {
+                    if output.count > maxOutput - produced {
+                        hitOutputLimit = true
+                    } else {
+                        output.append(contentsOf: chunk[..<produced])
+                    }
                 }
 
                 if hitOutputLimit || output.count > maxOutput {
                     throw GZIPDecoderError.outputLimitExceeded
                 }
 
-                if try Self.isStreamEnd(status, stream: stream, chunkSize: chunkSize) {
+                let availableIn = unsafe stream.avail_in
+                let availableOut = unsafe stream.avail_out
+                if try Self.isStreamEnd(status, availableIn: availableIn, availableOut: availableOut, chunkSize: chunkSize) {
                     return output
                 }
             }
@@ -240,21 +246,26 @@ struct GZIPDecoder: Sendable {
     /// Whether one inflate call ended the single member. Input left after the
     /// end is a concatenated member; no progress, or a buffer error with no
     /// input left, is truncated data; any other status is an inflate failure.
-    private static func isStreamEnd(_ status: Int32, stream: z_stream, chunkSize: Int) throws -> Bool {
+    private static func isStreamEnd(
+        _ status: Int32,
+        availableIn: uInt,
+        availableOut: uInt,
+        chunkSize: Int
+    ) throws -> Bool {
         switch status {
         case Z_STREAM_END:
-            if stream.avail_in != 0 {
+            if availableIn != 0 {
                 throw GZIPDecoderError.concatenatedMembersNotSupported
             }
             return true
         case Z_OK:
-            if stream.avail_out == uInt(chunkSize), stream.avail_in == 0 {
+            if availableOut == uInt(chunkSize), availableIn == 0 {
                 // No progress.
                 throw GZIPDecoderError.truncatedData
             }
             return false
         case Z_BUF_ERROR:
-            if stream.avail_in == 0 {
+            if availableIn == 0 {
                 throw GZIPDecoderError.truncatedData
             }
             return false

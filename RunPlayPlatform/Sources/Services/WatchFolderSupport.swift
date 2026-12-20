@@ -1,5 +1,6 @@
 import Foundation
 import RunPlayCore
+import System
 
 /// Creates and resolves security-scoped bookmarks for watched folders.
 ///
@@ -138,8 +139,12 @@ public struct DispatchSourceDirectoryWatcher: DirectoryWatching {
         directoryURL: URL,
         onEvent: @escaping @Sendable () -> Void
     ) -> DirectoryWatchHandle? {
-        let fd = open(directoryURL.path, O_EVTONLY)
-        guard fd >= 0 else {
+        guard let fd = try? FileDescriptor.open(
+            FilePath(directoryURL.path),
+            .readOnly,
+            options: .eventOnly,
+            retryOnInterrupt: false
+        ).rawValue else {
             return nil
         }
         let source = DispatchSource.makeFileSystemObjectSource(

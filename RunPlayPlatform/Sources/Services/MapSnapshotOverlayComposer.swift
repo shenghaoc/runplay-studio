@@ -32,7 +32,8 @@ public enum MapSnapshotOverlayComposer: Sendable {
 
         let colorSpace = CGColorSpaceCreateDeviceRGB()
         let bitmapInfo = CGImageAlphaInfo.premultipliedLast.rawValue
-        guard let context = CGContext(
+        // CGContext's bitmap initializer takes a raw data pointer; nil lets CoreGraphics own the buffer.
+        guard let context = unsafe CGContext(
             data: nil,
             width: width,
             height: height,

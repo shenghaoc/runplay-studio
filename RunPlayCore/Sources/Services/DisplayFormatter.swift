@@ -34,9 +34,9 @@ public enum DisplayFormatter {
         let minutes = (totalSeconds % 3600) / 60
         let secs = totalSeconds % 60
         if hours > 0 {
-            return String(format: "%d:%02d:%02d", hours, minutes, secs)
+            return "\(hours):\(minutes.zeroPadded(toWidth: 2)):\(secs.zeroPadded(toWidth: 2))"
         }
-        return String(format: "%02d:%02d", minutes, secs)
+        return "\(minutes.zeroPadded(toWidth: 2)):\(secs.zeroPadded(toWidth: 2))"
     }
 
     /// Format elapsed seconds as MM:SS (no hours).
@@ -49,7 +49,7 @@ public enum DisplayFormatter {
         let totalSeconds = Int(value)
         let minutes = totalSeconds / 60
         let secs = totalSeconds % 60
-        return String(format: "%d:%02d", minutes, secs)
+        return "\(minutes):\(secs.zeroPadded(toWidth: 2))"
     }
 
     // MARK: - Pace
@@ -69,7 +69,7 @@ public enum DisplayFormatter {
         else { return "--:--" }
         let mins = Int(value) / 60
         let secs = Int(value) % 60
-        return String(format: "%d:%02d", mins, secs)
+        return "\(mins):\(secs.zeroPadded(toWidth: 2))"
     }
 
     /// The suffix that turns a M:SS value into a pace: "/" plus the locale's
@@ -268,9 +268,9 @@ public enum DisplayFormatter {
     public static func formatNumber(_ value: Double) -> String {
         guard value.isFinite else { return "" }
         if value == value.rounded() && abs(value) < 1e10 {
-            return String(format: "%.0f", value)
+            return value.fixedPointText(fractionDigits: 0)
         }
-        return String(format: "%.2f", value)
+        return value.fixedPointText(fractionDigits: 2)
     }
 
     /// Format a signed duration delta without unsafe conversion of huge finite
@@ -303,7 +303,7 @@ public enum DisplayFormatter {
         let minutes = rounded / 60
         let seconds = rounded % 60
         let sign = delta > 0 ? "+" : "-"
-        let value = "\(sign)\(minutes):\(String(format: "%02d", seconds))\(suffixText)"
+        let value = "\(sign)\(minutes):\(seconds.zeroPadded(toWidth: 2))\(suffixText)"
         let label = delta > 0
             ? positiveLabel ?? coreLocalized("slower", locale: locale)
             : negativeLabel ?? coreLocalized("faster", locale: locale)

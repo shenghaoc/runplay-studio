@@ -125,8 +125,9 @@ enum VideoMapAttribution {
         let width = Int((textWidth + horizontalPadding * 2).rounded(.up))
         let height = Int(badgeHeight)
 
+        // CGContext's bitmap initializer takes a raw data pointer; nil lets CoreGraphics own the buffer.
         guard let colorSpace = CGColorSpace(name: CGColorSpace.sRGB),
-              let context = CGContext(
+              let context = unsafe CGContext(
                   data: nil,
                   width: width,
                   height: height,
@@ -143,12 +144,9 @@ enum VideoMapAttribution {
 
         let bounds = CGRect(x: 0, y: 0, width: width, height: height)
         let radius = badgeHeight / 2
-        context.addPath(CGPath(
-            roundedRect: bounds,
-            cornerWidth: radius,
-            cornerHeight: radius,
-            transform: nil
-        ))
+        let badge = CGMutablePath()
+        badge.addRoundedRect(in: bounds, cornerWidth: radius, cornerHeight: radius)
+        context.addPath(badge)
         context.setFillColor(colors.background.cgColor)
         context.fillPath()
 
