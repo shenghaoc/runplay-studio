@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import MapKit
+import Synchronization
 
 /// MapKit-backed snapshotter that composites app route overlays manually.
 public struct MapKitWorkoutMapSnapshotter: WorkoutMapSnapshotting, Sendable {
@@ -81,78 +82,89 @@ public struct MapKitWorkoutMapSnapshotter: WorkoutMapSnapshotting, Sendable {
 /// Shared one-shot MapKit snapshot session. It centralizes cancellation and
 /// error normalization while allowing each consumer to synchronously capture
 /// snapshot-coordinate data before MapKit releases its live snapshot object.
-final class MapKitSnapshotterSession<Output: Sendable>: @unchecked Sendable {
+///
+/// `MKMapSnapshotter` is not `Sendable`, so it lives inside the mutex with
+/// the cancellation flag. That is also why the session uses the
+/// completion-handler `start(with:completionHandler:)` rather than MapKit's
+/// async `start()`: cancelling the async call would need the snapshotter in
+/// a `@Sendable` cancellation handler, outside any lock.
+final class MapKitSnapshotterSession<Output: Sendable>: Sendable {
     typealias Transform = @Sendable (
         MKMapSnapshotter.Snapshot,
         @escaping @Sendable () -> Bool
     ) throws -> Output
 
-    private let snapshotter: MKMapSnapshotter
-    private let transform: Transform
-    private let lock = NSLock()
-    private var didCancel = false
+    private struct State {
+        let snapshotter: MKMapSnapshotter
+        var didCancel = false
+    }
 
-    init(options: MKMapSnapshotter.Options, transform: @escaping Transform) {
-        self.snapshotter = MKMapSnapshotter(options: options)
+    private let state: Mutex<State>
+    private let transform: Transform
+
+    init(options: sending MKMapSnapshotter.Options, transform: @escaping Transform) {
+        self.state = Mutex(State(snapshotter: MKMapSnapshotter(options: options)))
         self.transform = transform
     }
 
     func cancel() {
-        lock.lock()
-        didCancel = true
-        lock.unlock()
-        snapshotter.cancel()
+        state.withLock { state in
+            state.didCancel = true
+            state.snapshotter.cancel()
+        }
     }
 
     private func cancellationRequested() -> Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        return didCancel
+        state.withLock { $0.didCancel }
     }
 
     func start() async throws -> Output {
         try await withCheckedThrowingContinuation { continuation in
-            snapshotter.start(with: DispatchQueue.global(qos: .userInitiated)) { snap, error in
-                if self.cancellationRequested() {
-                    continuation.resume(throwing: CancellationError())
-                    return
-                }
-
-                if let error {
-                    let nsError = error as NSError
-                    if nsError.domain == NSCocoaErrorDomain, nsError.code == NSUserCancelledError {
+            // MapKit runs the handler later on the given queue, never inside
+            // this call, so the handler's own lock reads cannot deadlock.
+            state.withLock { state in
+                state.snapshotter.start(with: DispatchQueue.global(qos: .userInitiated)) { snap, error in
+                    if self.cancellationRequested() {
                         continuation.resume(throwing: CancellationError())
-                    } else {
+                        return
+                    }
+
+                    if let error {
+                        let nsError = error as NSError
+                        if nsError.domain == NSCocoaErrorDomain, nsError.code == NSUserCancelledError {
+                            continuation.resume(throwing: CancellationError())
+                        } else {
+                            continuation.resume(
+                                throwing: WorkoutMapSnapshotError.snapshotFailed(error.localizedDescription)
+                            )
+                        }
+                        return
+                    }
+
+                    guard let snap else {
                         continuation.resume(
-                            throwing: WorkoutMapSnapshotError.snapshotFailed(error.localizedDescription)
+                            throwing: WorkoutMapSnapshotError.snapshotFailed(
+                                platformLocalized("Snapshot returned no image")
+                            )
+                        )
+                        return
+                    }
+
+                    do {
+                        let result = try self.transform(
+                            snap,
+                            { self.cancellationRequested() }
+                        )
+                        continuation.resume(returning: result)
+                    } catch is CancellationError {
+                        continuation.resume(throwing: CancellationError())
+                    } catch let snapshotError as WorkoutMapSnapshotError {
+                        continuation.resume(throwing: snapshotError)
+                    } catch {
+                        continuation.resume(
+                            throwing: WorkoutMapSnapshotError.compositionFailed(error.localizedDescription)
                         )
                     }
-                    return
-                }
-
-                guard let snap else {
-                    continuation.resume(
-                        throwing: WorkoutMapSnapshotError.snapshotFailed(
-                            platformLocalized("Snapshot returned no image")
-                        )
-                    )
-                    return
-                }
-
-                do {
-                    let result = try self.transform(
-                        snap,
-                        { self.cancellationRequested() }
-                    )
-                    continuation.resume(returning: result)
-                } catch is CancellationError {
-                    continuation.resume(throwing: CancellationError())
-                } catch let snapshotError as WorkoutMapSnapshotError {
-                    continuation.resume(throwing: snapshotError)
-                } catch {
-                    continuation.resume(
-                        throwing: WorkoutMapSnapshotError.compositionFailed(error.localizedDescription)
-                    )
                 }
             }
         }
