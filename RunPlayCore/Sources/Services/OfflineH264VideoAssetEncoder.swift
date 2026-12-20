@@ -2,7 +2,6 @@ import AVFoundation
 import CoreMedia
 import CoreVideo
 import Foundation
-import os
 
 /// Renders frames on demand into a caller-owned BGRA pixel buffer.
 ///
@@ -46,11 +45,6 @@ public struct OfflineH264VideoAssetEncoder: Sendable {
         }
 
         let temporaryURL = makeTemporaryURL(near: destinationURL)
-        let signpost = Signposts.export.beginInterval(
-            "export", id: Signposts.export.makeSignpostID(), "\(frameCount) frames"
-        )
-        defer { Signposts.export.endInterval("export", signpost) }
-
         do {
             try await encode(
                 frameCount: frameCount,
@@ -188,16 +182,12 @@ public struct OfflineH264VideoAssetEncoder: Sendable {
 
         let timescale = CMTimeScale(policy.framesPerSecond)
         let pool = receiver.pixelBufferPool
-        // One ID per export keeps two concurrent exports' frame intervals apart.
-        let signpostID = Signposts.export.makeSignpostID()
         for frameIndex in 0..<frameCount {
             try Task.checkCancellation()
 
             let buffer = try Self.makePixelBuffer(pool: pool, sourceAttributes: sourceAttributes)
-            try Signposts.export.withIntervalSignpost("render", id: signpostID) {
-                try buffer.withUnsafeBuffer { pixelBuffer in
-                    try Self.render(frameAt: frameIndex, into: pixelBuffer, provider: provider)
-                }
+            try buffer.withUnsafeBuffer { pixelBuffer in
+                try Self.render(frameAt: frameIndex, into: pixelBuffer, provider: provider)
             }
             try Task.checkCancellation()
 
@@ -207,8 +197,7 @@ public struct OfflineH264VideoAssetEncoder: Sendable {
                 at: time,
                 to: receiver,
                 writer: writer,
-                frameIndex: frameIndex,
-                signpostID: signpostID
+                frameIndex: frameIndex
             )
 
             let completed = frameIndex + 1
@@ -287,17 +276,14 @@ public struct OfflineH264VideoAssetEncoder: Sendable {
     }
 
     /// Appends one frame. The receiver's append suspends until the input
-    /// can take more data, so the `append` interval includes that wait.
+    /// can take more data.
     private func append(
         _ frame: CVReadOnlyPixelBuffer,
         at time: CMTime,
         to receiver: AVAssetWriterInput.PixelBufferReceiver,
         writer: AVAssetWriter,
-        frameIndex: Int,
-        signpostID: OSSignpostID
+        frameIndex: Int
     ) async throws {
-        let signpost = Signposts.export.beginInterval("append", id: signpostID)
-        defer { Signposts.export.endInterval("append", signpost) }
         do {
             try await receiver.append(frame, with: time)
         } catch {

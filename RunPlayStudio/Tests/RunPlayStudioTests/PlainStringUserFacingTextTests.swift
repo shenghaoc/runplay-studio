@@ -37,7 +37,6 @@ import Testing
         "RunPlayCore/Sources/Services/RouteMapData.swift",
         "RunPlayCore/Sources/Services/RouteMetricMapLineBuilder.swift",
         "RunPlayCore/Sources/Services/RouteMetricPalette.swift",
-        "RunPlayCore/Sources/Services/Signposts.swift",
         "RunPlayCore/Sources/Services/TerrariumTileDirectory.swift",
         "RunPlayCore/Sources/Services/VideoFrameBitmap.swift",
         "RunPlayCore/Sources/Services/VideoHUDText.swift",

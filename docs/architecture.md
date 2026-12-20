@@ -123,8 +123,7 @@ of the `RunPlayCore` module. Every kernel is an `enum` namespace with
 directly: it builds the kernel's input from its own models, makes the call,
 and reads the kernel's result type. There is no conversion layer and no mirror
 result type. This section lists the kernels, the contract every kernel
-boundary follows, how each kernel is verified, and what each benchmark and
-profile runner measures.
+boundary follows, and how each kernel is verified.
 
 | Kernel entry point | Production caller (Core service) |
 |---|---|
@@ -340,16 +339,16 @@ calls.
 
 #### Kernel verification
 
-| Kernel | Kernel tests (`RunPlayCoreTests/Kernels`) | Core tests of the calling service (`RunPlayCoreTests`) | Runner |
-|---|---|---|---|
-| Route quality | `RouteQualityTests` | `RouteQualityProcessorTests` | `run-route-quality-benchmark.sh` |
-| Personal heatmap coverage | `PersonalHeatmapCoverageTests` | `PersonalHeatmapBuilderTests`, `PersonalHeatmapAggregationOptimizationTests` | `run-personal-heatmap-benchmark.sh` |
-| Constrained DTW | `RouteAlignmentDtwTests` | `DynamicTimeWarpingRouteAlignerTests`, `RouteGroupingTests` | `run-route-alignment-dtw-benchmark.sh` |
-| Segment detection | `SegmentDetectionTests` | `SegmentDetectorTests`, `PersonalRecordsTests` | `run-segment-detector-benchmark.sh` |
-| Elevation profile | `ElevationProfileKernelTests` | `ElevationProfileTests`, `ElevationProfileDEMSourceTests` | `run-elevation-profile-benchmark.sh` |
-| Scale buckets | `RouteMetricScaleBucketTests` | `RouteMetricProfileTests`, `RouteMetricScaleBucketCompatibilityTests` | `run-route-metric-scale-bucket-benchmark.sh` |
-| DEM planning and sampling | `DemElevationSamplingTests` | `DEMElevationCorrectorTests` | `run-route-quality-benchmark.sh` (DEM section) |
-| Geodesy | `GeodesyTests` | `GeoDistanceTests` pin the Core Location distances | none |
+| Kernel | Kernel tests (`RunPlayCoreTests/Kernels`) | Core tests of the calling service (`RunPlayCoreTests`) |
+|---|---|---|
+| Route quality | `RouteQualityTests` | `RouteQualityProcessorTests` |
+| Personal heatmap coverage | `PersonalHeatmapCoverageTests` | `PersonalHeatmapBuilderTests`, `PersonalHeatmapAggregationOptimizationTests` |
+| Constrained DTW | `RouteAlignmentDtwTests` | `DynamicTimeWarpingRouteAlignerTests`, `RouteGroupingTests` |
+| Segment detection | `SegmentDetectionTests` | `SegmentDetectorTests`, `PersonalRecordsTests` |
+| Elevation profile | `ElevationProfileKernelTests` | `ElevationProfileTests`, `ElevationProfileDEMSourceTests` |
+| Scale buckets | `RouteMetricScaleBucketTests` | `RouteMetricProfileTests`, `RouteMetricScaleBucketCompatibilityTests` |
+| DEM planning and sampling | `DemElevationSamplingTests` | `DEMElevationCorrectorTests` |
+| Geodesy | `GeodesyTests` | `GeoDistanceTests` pin the Core Location distances |
 
 - **Kernel tests** exercise each kernel directly. They live in
   `RunPlayCore/Tests/RunPlayCoreTests/Kernels` and run in `RunPlayCoreTests`.
@@ -368,44 +367,6 @@ calls.
   buffers, CoreGraphics bitmap contexts, `XMLParser.delegate`,
   `NSImage.cgImage`), and the two AVFoundation objects the video exporters'
   task cancellation handlers reach.
-
-#### Benchmark and profile runners
-
-Every runner is opt-in and local. CI never sets its environment variable, so
-the underlying tests skip. Each runner uses a release build and reports medians
-on deterministic synthetic fixtures. The benchmarks are absolute Swift
-baselines. They time only the production Swift path, print no ratio, and have
-no ratio gate. Machine-specific results belong in the PR that ran them, not
-here.
-
-The route-quality, DEM, personal heatmap coverage, constrained-DTW, segment
-detection and scale-bucket benchmarks print one stable line per case
-(`BenchmarkBaselineLine` in `RunPlayCoreTests`):
-
-```text
-<Benchmark> <case> <count>=<value> ... iterations=<n> swift_ms=<median> [swift_max_ms=<maximum>]
-```
-
-`<Benchmark>` is the test class name, so `grep '^<Benchmark> '` selects one
-benchmark's cases from a log. Resident-memory lines use the same prefix with
-`bytes=<n>` (or `bytes=unavailable`). The elevation profile benchmark keeps
-its own single-line format
-(`ElevationProfileBenchmark <case> count=<n> swift_ms=<median>`).
-
-| Runner | Gate variable | What it measures |
-|---|---|---|
-| `scripts/run-elevation-profile-benchmark.sh` | `RUNPLAY_BENCHMARK=1` | `ElevationProfileBenchmark`: the complete `ElevationProfile.build` on 1,000, 100,000 and 1,000,000 points. The 1,000,000-point case runs on every invocation |
-| `scripts/run-personal-heatmap-benchmark.sh` | `RUNPLAY_BENCHMARK=1`, `RUNPLAY_HEATMAP_AGGREGATION_BENCHMARK=1` | the complete heatmap builder (with two independent, non-additive diagnostics), and the cross-workout aggregation microbenchmark; `RUNPLAY_BENCHMARK_PRODUCT_LIMIT=1` adds the 1,000,000-point probes |
-| `scripts/run-remaining-core-hotspot-profile.sh` | `RUNPLAY_CORE_HOTSPOT_PROFILE=1` | phase profile of the Core work around the kernels; `RUNPLAY_PROFILE_FAMILY` selects the family and `RUNPLAY_PROFILE_PRODUCT_LIMIT=1` enables the 1,000,000-point probes |
-| `scripts/run-route-alignment-dtw-benchmark.sh` | `RUNPLAY_BENCHMARK=1` | the complete `RouteAlignmentDtw` solve per fixture and in total over six fixtures, and the complete aligner; `RUNPLAY_BENCHMARK_MAX_BAND=1` adds the maximum-band probe and `RUNPLAY_BENCHMARK_PRODUCT_LIMIT=1` the 1,000,000-point probe |
-| `scripts/run-route-metric-scale-bucket-benchmark.sh` | `RUNPLAY_BENCHMARK=1` | the scale-bucket finalizer across seven input shapes, plus the map-line section; `RUNPLAY_BENCHMARK_PRODUCT_LIMIT=1` adds the 1,000,000-point cases |
-| `scripts/run-route-quality-benchmark.sh` | `RUNPLAY_BENCHMARK=1` | route quality on a 100,000-point mixed fixture (the geometry stages alone, then the complete `RouteQualityProcessor.process`), then DEM planning and sampling on a 100,000-point route over synthetic zoom-12 tiles; `RUNPLAY_BENCHMARK_PRODUCT_LIMIT=1` adds a 1,000,000-point probe for each |
-| `scripts/run-segment-detector-benchmark.sh` | `RUNPLAY_BENCHMARK=1` | the complete `SegmentDetector` path and the window search alone on a 100,000-point fixture, asserting only that repeated runs give identical results; `RUNPLAY_BENCHMARK_PRODUCT_LIMIT=1` adds the 1,000,000-point probe |
-
-The product-limit probe is not gated uniformly. The elevation runner's
-1,000,000-point case has no environment gate. The other runners gate
-theirs behind `RUNPLAY_BENCHMARK_PRODUCT_LIMIT=1`. Default-mode runtimes are
-therefore not comparable across runners.
 
 #### Route quality
 
@@ -815,14 +776,9 @@ advice only. They never truncate aggregation or become a product/library limit.
 The reasons for keeping aggregation in Core are in the
 [rulings register](rulings.md#kernels-that-stay-in-swift-core).
 
-#### Remaining-core hotspot profile conclusion
+#### Remaining Core ownership conclusion
 
-`scripts/run-remaining-core-hotspot-profile.sh` profiles the remaining active
-production paths with production-equivalent Mode A/B decomposition, exact
-output digests, a 5% accounting-residue gate, and statistical release timings.
-Machine-specific milliseconds live only in profile output, not here.
-
-No further kernel is selected. MovementProfile remains in Core
+No further kernel is selected. `MovementProfile` remains in Core
 ([ruling](rulings.md#kernels-that-stay-in-swift-core)).
 
 **Intentional Core ownership:**
@@ -835,9 +791,6 @@ No further kernel is selected. MovementProfile remains in Core
 - public elevation models, distance queries, and SegmentDetector snapshot
   materialization;
 - cancellation, identity, Codable models, and persistence.
-
-Timings are machine-specific and live in benchmark and profile output, not in
-this document.
 
 ### Trends workspace
 
@@ -1025,9 +978,8 @@ Two-stage matching, both owned by RunPlayCore:
    pair is a candidate when the bounding boxes overlap with margin and one
    route's start is near either endpoint of the other (admitting reversed
    traversals). There is no distance-ratio bound. With mutual coverage as the
-   guard, it is redundant for correctness. On the 2,000-workout benchmark
-   library, it saves 1 of 1,760 stage-2 solves. The bounding-box and
-   endpoint tests do the filtering work.
+   guard, it is redundant for correctness. The bounding-box and endpoint
+   tests do the filtering work.
 2. **Stage 2 — shape confirmation over the existing constrained-DTW
    boundary.** The pair goes through `RouteAlignmentSampleBuilder` and the
    same one-kernel-call `RouteAlignmentDtw.solve` used by
@@ -1184,10 +1136,6 @@ with a valid pace. The "Active Pace over Date" chart draws only when at least
 two members have an active pace. With no routes, the workspace shows "No
 routes yet". While runs wait for assignment, the header reads "%d routes · %d
 runs awaiting analysis".
-
-`scripts/run-route-grouping-benchmark.sh` compares stage-1 candidate
-filtering against brute-force all-pairs matching on a 2,000-workout
-synthetic library, asserting both produce identical groups.
 
 ### Workspace navigation
 

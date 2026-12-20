@@ -138,8 +138,8 @@ having run nothing. Anchor the check on Swift Testing's run summary,
 
 A run must also report how many tests ran, not only that nothing failed. The
 `N` in `Test run with N tests` includes tests that did not run. A test whose
-`.enabled(if:)` trait is false (the `RUNPLAY_*=1` benchmark and profile
-switches) prints `➜ Test … skipped: "<reason>"`. A test that calls
+`.enabled(if:)` trait is false prints `➜ Test … skipped: "<reason>"`. A test
+that calls
 `Test.cancel` when a runtime condition rules it out (running as root, a disk
 image that would not mount) prints `➜ Test … was cancelled after …:
 "<reason>"`. `N - S - C`, with `S` skipped and `C` cancelled lines, is the
@@ -172,11 +172,10 @@ in the same PR. CI runs `xcodebuild` with `-disableAutomaticPackageResolution`,
 so a stale Xcode lockfile fails the build instead of re-resolving. See the
 [ruling](rulings.md#zipfoundation-exact-pin).
 
-Benchmark scripts need release-mode test builds. The nightly workflow
-(nightly.yml, via the reusable macos-verify.yml workflow) guards them with a
-release-mode test compile; the PR lane does not. No binaries are published
-([ruling](rulings.md#distribution-build-from-source)). The macOS PR lane runs
-`scripts/build-app.sh`, the build that the README gives to users.
+The nightly workflow (nightly.yml, via the reusable macos-verify.yml workflow)
+compiles every test target in release mode. The PR lane does not. No binaries
+are published ([ruling](rulings.md#distribution-build-from-source)). The macOS
+PR lane runs `scripts/build-app.sh`, the build that the README gives to users.
 
 A change to the app's UI is also checked in the running app. The PR's Results
 section states what was exercised and what was seen. There is no fixed

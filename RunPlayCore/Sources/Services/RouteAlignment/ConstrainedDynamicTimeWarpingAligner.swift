@@ -29,55 +29,6 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
         policy: RouteAlignmentPolicy = .default,
         isCancelled: @Sendable () -> Bool = { false }
     ) throws -> RouteAlignmentSnapshot {
-        var profile: RouteAlignmentPhaseProfile? = nil
-        return try align(
-            primary: primary,
-            comparison: comparison,
-            primaryContext: primaryContext,
-            comparisonContext: comparisonContext,
-            policy: policy,
-            isCancelled: isCancelled,
-            profile: &profile
-        )
-    }
-
-    /// Test-only profiled path. Shares the production implementation.
-    func alignCollectingProfile(
-        primary: RunWorkout,
-        comparison: RunWorkout,
-        primaryContext: WorkoutAnalysisContext,
-        comparisonContext: WorkoutAnalysisContext,
-        policy: RouteAlignmentPolicy = .default,
-        isCancelled: @Sendable () -> Bool = { false }
-    ) throws -> (snapshot: RouteAlignmentSnapshot, profile: RouteAlignmentPhaseProfile) {
-        var profile: RouteAlignmentPhaseProfile? = RouteAlignmentPhaseProfile()
-        let wallStart = ContinuousClock.now
-        let snapshot = try align(
-            primary: primary,
-            comparison: comparison,
-            primaryContext: primaryContext,
-            comparisonContext: comparisonContext,
-            policy: policy,
-            isCancelled: isCancelled,
-            profile: &profile
-        )
-        var result = profile ?? RouteAlignmentPhaseProfile()
-        result.wallNanoseconds = HotspotProfileClock.nanoseconds(
-            from: wallStart,
-            to: ContinuousClock.now
-        )
-        return (snapshot, result)
-    }
-
-    private func align(
-        primary: RunWorkout,
-        comparison: RunWorkout,
-        primaryContext: WorkoutAnalysisContext,
-        comparisonContext: WorkoutAnalysisContext,
-        policy: RouteAlignmentPolicy,
-        isCancelled: @Sendable () -> Bool,
-        profile: inout RouteAlignmentPhaseProfile?
-    ) throws -> RouteAlignmentSnapshot {
         // Contexts are accepted for API stability / future matched metrics
         // construction at the call site; DTW cost remains geometry-only.
         _ = primaryContext
@@ -85,7 +36,7 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
 
         let samplePair: RouteAlignmentSamplePair
         switch buildSamplePair(
-            primary: primary, comparison: comparison, policy: policy, isCancelled: isCancelled, profile: &profile
+            primary: primary, comparison: comparison, policy: policy, isCancelled: isCancelled
         ) {
         case .success(let pair):
             samplePair = pair
@@ -97,14 +48,12 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
             return .unavailable(reason: .cancelled)
         }
 
-        let direction = HotspotProfileClock.profiled(&profile, \.directionDetectionNanoseconds) {
-            detectDirection(
-                primary: samplePair.primary,
-                comparison: samplePair.comparison,
-                policy: policy,
-                isCancelled: isCancelled
-            )
-        }
+        let direction = detectDirection(
+            primary: samplePair.primary,
+            comparison: samplePair.comparison,
+            policy: policy,
+            isCancelled: isCancelled
+        )
         if isCancelled() {
             return .unavailable(reason: .cancelled)
         }
@@ -128,8 +77,7 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
                 samples: samplePair,
                 direction: direction,
                 policy: policy,
-                isCancelled: isCancelled,
-                profile: &profile
+                isCancelled: isCancelled
             )
         } catch is RouteAlignmentCancellation {
             return .unavailable(reason: .cancelled)
@@ -149,26 +97,12 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
         }
     }
 
-    /// Builds the alignment samples, recording the builder's phase profile
-    /// when `profile` is present.
     private func buildSamplePair(
         primary: RunWorkout,
         comparison: RunWorkout,
         policy: RouteAlignmentPolicy,
-        isCancelled: @Sendable () -> Bool,
-        profile: inout RouteAlignmentPhaseProfile?
+        isCancelled: @Sendable () -> Bool
     ) -> Result<RouteAlignmentSamplePair, Error> {
-        if profile != nil {
-            let built = sampleBuilder.buildCollectingProfileResult(
-                primary: primary,
-                comparison: comparison,
-                policy: policy,
-                isCancelled: isCancelled
-            )
-            profile?.sampleBuilderDetail = built.profile
-            profile?.sampleBuilderNanoseconds = built.profile.wallNanoseconds
-            return built.pair
-        }
         do {
             return .success(try sampleBuilder.build(
                 primary: primary,
@@ -306,8 +240,7 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
         samples: RouteAlignmentSamplePair,
         direction: RouteAlignmentDirection,
         policy: RouteAlignmentPolicy,
-        isCancelled: @Sendable () -> Bool,
-        profile: inout RouteAlignmentPhaseProfile?
+        isCancelled: @Sendable () -> Bool
     ) throws -> RouteAlignmentSnapshot {
         let primary = samples.primary
         let comparison = samples.comparison
@@ -333,17 +266,15 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
         // kernel call per row, cell, or sample.
         let path: [RouteAlignmentDtwCell]
         do {
-            path = try HotspotProfileClock.profiled(&profile, \.nativeDTWNanoseconds) {
-                try RouteAlignmentDtw.solve(
-                    primary: primary,
-                    comparison: comparison,
-                    primaryRouteDistanceMeters: samples.primaryRouteDistanceMeters,
-                    comparisonRouteDistanceMeters: samples.comparisonRouteDistanceMeters,
-                    effectiveSampleIntervalMeters: samples.effectiveSampleIntervalMeters,
-                    policy: policy,
-                    isCancelled: isCancelled
-                ).cells
-            }
+            path = try RouteAlignmentDtw.solve(
+                primary: primary,
+                comparison: comparison,
+                primaryRouteDistanceMeters: samples.primaryRouteDistanceMeters,
+                comparisonRouteDistanceMeters: samples.comparisonRouteDistanceMeters,
+                effectiveSampleIntervalMeters: samples.effectiveSampleIntervalMeters,
+                policy: policy,
+                isCancelled: isCancelled
+            ).cells
         } catch is CancellationError {
             throw RouteAlignmentCancellation()
         } catch RouteAlignmentDtwError.resourceLimit {
@@ -364,14 +295,12 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
 
         // Drop free prefix/suffix warp-only edges that do not contribute geometry.
         // Build anchors and blocks; split when either sample crosses a segment gap.
-        let built = HotspotProfileClock.profiled(&profile, \.blockConstructionNanoseconds) {
-            buildBlocks(
-                path: path,
-                primary: primary,
-                comparison: comparison,
-                policy: policy
-            )
-        }
+        let built = buildBlocks(
+            path: path,
+            primary: primary,
+            comparison: comparison,
+            policy: policy
+        )
 
         let finishDiagnostics: () -> (
             diagnostics: RouteAlignmentDiagnostics,
@@ -407,9 +336,7 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
             return (diagnostics, availability)
         }
 
-        let (diagnostics, availability) = HotspotProfileClock.profiled(&profile, \.diagnosticsNanoseconds) {
-            finishDiagnostics()
-        }
+        let (diagnostics, availability) = finishDiagnostics()
 
         if case .unavailable(let reason) = availability {
             return .unavailable(

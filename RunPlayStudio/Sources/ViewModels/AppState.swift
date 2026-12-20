@@ -295,9 +295,7 @@ class AppState: ObservableObject {
             operationState = .idle
         }
 
-        let signpost = Signposts.library.beginInterval("loadLibrary")
         let result = await storeActor.loadLibrary()
-        Signposts.library.endInterval("loadLibrary", signpost)
         await libraryLoader.applyLibraryLoadResult(result)
         announcementPolicy.handle(.libraryLoaded(count: workouts.count))
     }
@@ -338,21 +336,13 @@ class AppState: ObservableObject {
         then: (() -> Void)? = nil
     ) {
         if let workout = workoutDetails.workoutInMemory(id: id) {
-            let signpost = Signposts.library.beginInterval(
-                "openWorkout", id: Signposts.library.makeSignpostID(), "in memory"  // l10n-exempt: signpost message
-            )
             selectWorkout(workout, persistSelection: persistSelection)
             then?()
-            Signposts.library.endInterval("openWorkout", signpost)
             return
         }
         openingTask?.cancel()
         openingWorkoutID = id
-        let signpost = Signposts.library.beginInterval(
-            "openWorkout", id: Signposts.library.makeSignpostID(), "read"  // l10n-exempt: signpost message
-        )
         openingTask = Task(name: "openWorkout") { [weak self] in
-            defer { Signposts.library.endInterval("openWorkout", signpost) }
             let workout = await self?.loadWorkout(id: id)
             guard let self, !Task.isCancelled else { return }
             cancelOpening()
