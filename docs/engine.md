@@ -299,8 +299,13 @@ Release builds contain no counter, no lock, and no mutable diagnostic state.
   - Any target enables C++ interoperability.
 
   CI runs the validator on every macOS run.
-- **Unsafe code.** The engine has no `unsafe` expression. Strict memory
-  safety would make any new one visible in source.
+- **Unsafe code.** The engine, Core and Platform build with strict memory
+  safety, so each `unsafe` expression is visible in source. The engine has
+  none. Core has one, the C-variadic `String(format:)` behind printf-exact
+  fixed-point text. Platform's are C and framework interop (zlib, CoreVideo
+  pixel buffers, CoreGraphics bitmap contexts, `XMLParser.delegate`,
+  `NSImage.cgImage`) and the two AVFoundation objects its task cancellation
+  handlers reach.
 
 ## Benchmark and profile runners
 

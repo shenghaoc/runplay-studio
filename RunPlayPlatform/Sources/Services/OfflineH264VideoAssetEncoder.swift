@@ -263,33 +263,27 @@ public struct OfflineH264VideoAssetEncoder: Sendable {
 
     /// Finishes the file, cancelling the writer if the task is cancelled.
     private static func finishWriting(_ writer: AVAssetWriter) async throws {
-        nonisolated(unsafe) let finishingWriter = writer
-        try await withTaskCancellationHandler {
-            try await withCheckedThrowingContinuation {
-                (continuation: CheckedContinuation<Void, Error>) in
-                finishingWriter.finishWriting {
-                    switch finishingWriter.status {
-                    case .completed:
-                        continuation.resume()
-                    case .cancelled:
-                        continuation.resume(throwing: WorkoutVideoExportError.cancelled)
-                    case .failed:
-                        let detail = finishingWriter.error?.localizedDescription
-                            ?? "finishWriting failed"  // l10n-exempt: AVFoundation fallback detail for the export error, a developer diagnostic
-                        continuation.resume(
-                            throwing: WorkoutVideoExportError.finalizationFailed(detail)
-                        )
-                    default:
-                        continuation.resume(
-                            throwing: WorkoutVideoExportError.finalizationFailed(
-                                "Unexpected writer status \(finishingWriter.status.rawValue)"
-                            )
-                        )
-                    }
-                }
-            }
+        // AVAssetWriter is non-Sendable and the cancellation handler runs concurrently with
+        // finishWriting(); there is no safe form (AVFoundation's own export(to:as:) does the same).
+        nonisolated(unsafe) let cancellingWriter = writer
+        await withTaskCancellationHandler {
+            await writer.finishWriting()
         } onCancel: {
-            finishingWriter.cancelWriting()
+            unsafe cancellingWriter.cancelWriting()
+        }
+        switch writer.status {
+        case .completed:
+            return
+        case .cancelled:
+            throw WorkoutVideoExportError.cancelled
+        case .failed:
+            let detail = writer.error?.localizedDescription
+                ?? "finishWriting failed"  // l10n-exempt: AVFoundation fallback detail for the export error, a developer diagnostic
+            throw WorkoutVideoExportError.finalizationFailed(detail)
+        default:
+            throw WorkoutVideoExportError.finalizationFailed(
+                "Unexpected writer status \(writer.status.rawValue)"
+            )
         }
     }
 
@@ -364,8 +358,8 @@ public struct OfflineH264VideoAssetEncoder: Sendable {
         let expected = expectedOutputDurationSeconds
         let tolerance = 1.0 / Double(policy.framesPerSecond) + 0.01
         guard abs(durationSeconds - expected) <= tolerance else {
-            let actualText = String(format: "%.3f", durationSeconds)
-            let expectedText = String(format: "%.3f", expected)
+            let actualText = durationSeconds.fixedPointText(fractionDigits: 3)
+            let expectedText = expected.fixedPointText(fractionDigits: 3)
             throw WorkoutVideoExportError.validationFailed(
                 platformLocalized("Duration \(actualText)s outside expected range around \(expectedText)s")
             )
@@ -485,6 +479,8 @@ public struct OfflineH264VideoAssetEncoder: Sendable {
         generator.appliesPreferredTrackTransform = true
         generator.requestedTimeToleranceBefore = .zero
         generator.requestedTimeToleranceAfter = .zero
+        // AVAssetImageGenerator is non-Sendable and the cancellation handler runs concurrently
+        // with image(at:); there is no safe form (AVFoundation's own export(to:as:) does the same).
         nonisolated(unsafe) let cancellationGenerator = generator
         let finalFrameTime = Double(frameCount - 1) / Double(policy.framesPerSecond)
         let sampleTimes = [
@@ -503,7 +499,7 @@ public struct OfflineH264VideoAssetEncoder: Sendable {
             _ = try await withTaskCancellationHandler {
                 try await generator.image(at: time)
             } onCancel: {
-                cancellationGenerator.cancelAllCGImageGeneration()
+                unsafe cancellationGenerator.cancelAllCGImageGeneration()
             }
         }
     }

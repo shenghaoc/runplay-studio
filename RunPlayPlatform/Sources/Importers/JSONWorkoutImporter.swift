@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import RunPlayCore
 
 /// Imports workouts from JSON files.
@@ -120,18 +121,16 @@ public struct JSONWorkoutImporter: WorkoutImporting {
         }
     }
 
-    nonisolated(unsafe) private static let iso8601Formatter: ISO8601DateFormatter = {
+    /// `ISO8601DateFormatter` is not `Sendable`, so the shared instance sits
+    /// behind a mutex.
+    private static let iso8601Formatter = Mutex({
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime]
         return formatter
-    }()
-
-    private static let iso8601Lock = NSLock()
+    }())
 
     private static func parseISO8601(_ string: String) -> Date? {
-        iso8601Lock.lock()
-        defer { iso8601Lock.unlock() }
-        return iso8601Formatter.date(from: string)
+        iso8601Formatter.withLock { $0.date(from: string) }
     }
 
     private func convertToWorkout(_ raw: RawWorkout) throws -> RunWorkout {

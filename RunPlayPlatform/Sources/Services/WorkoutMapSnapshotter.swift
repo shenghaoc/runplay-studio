@@ -181,7 +181,8 @@ enum WorkoutMapSnapshotImageNormalizer {
         }
 
         var proposedRect = CGRect(origin: .zero, size: image.size)
-        guard let source = image.cgImage(
+        // AppKit's only NSImage-to-CGImage call takes the proposed rect as an in-out pointer.
+        guard let source = unsafe image.cgImage(
             forProposedRect: &proposedRect,
             context: nil,
             hints: nil
@@ -195,8 +196,9 @@ enum WorkoutMapSnapshotImageNormalizer {
             return source
         }
 
+        // CGContext's bitmap initializer takes a raw data pointer; nil lets CoreGraphics own the buffer.
         guard let colorSpace = CGColorSpace(name: CGColorSpace.sRGB),
-              let context = CGContext(
+              let context = unsafe CGContext(
             data: nil,
             width: width,
             height: height,

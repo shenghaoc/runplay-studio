@@ -184,7 +184,8 @@ private class GPXXMLParser: NSObject, XMLParserDelegate {
 
     func parse() throws -> [RawGPXSegment] {
         let parser = XMLParser(data: data)
-        parser.delegate = self
+        // XMLParser.delegate is unowned(unsafe); self outlives the synchronous parse().
+        unsafe parser.delegate = self
         parser.shouldProcessNamespaces = false
         parser.shouldReportNamespacePrefixes = false
         parser.shouldResolveExternalEntities = false
