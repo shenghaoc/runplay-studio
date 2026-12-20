@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import RunPlayCore
 
@@ -860,8 +861,14 @@ import Testing
 
 /// Lets a progress callback cancel the task that owns it, so cancellation
 /// lands at a specific phase instead of a racy "cancel immediately".
-private final class TaskBox: @unchecked Sendable {
-    var task: Task<FITSessionBatchImportReport, Error>?
+private final class TaskBox: Sendable {
+    private let taskBox = Mutex<Task<FITSessionBatchImportReport, Error>?>(nil)
+
+    var task: Task<FITSessionBatchImportReport, Error>? {
+        get { taskBox.withLock { $0 } }
+        set { taskBox.withLock { $0 = newValue } }
+    }
+
     func cancel() { task?.cancel() }
 }
 

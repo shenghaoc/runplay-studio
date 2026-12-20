@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import RunPlayCore
 
@@ -350,14 +351,13 @@ import Testing
 }
 
 /// Thread-safe token that reports cancellation from the second call on.
-private final class CancelAfterFirstCallCheckToken: @unchecked Sendable {
-    private let lock = NSLock()
-    private var calls = 0
+private final class CancelAfterFirstCallCheckToken: Sendable {
+    private let calls = Mutex(0)
 
     var isCancelled: Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        calls += 1
-        return calls > 1
+        calls.withLock {
+            $0 += 1
+            return $0 > 1
+        }
     }
 }

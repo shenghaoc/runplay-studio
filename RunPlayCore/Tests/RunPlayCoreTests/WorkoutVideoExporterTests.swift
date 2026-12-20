@@ -1,8 +1,8 @@
 import AVFoundation
 import CoreGraphics
 import Foundation
+import Synchronization
 import Testing
-import os
 @testable import RunPlayCore
 
 #if DEBUG
@@ -358,11 +358,9 @@ private struct FailingVideoMapPreparer: WorkoutVideoMapPreparing {
     }
 }
 
-private final class ProgressBox: @unchecked Sendable {
-    private let box = OSAllocatedUnfairLock(initialState: 0)
-    private let phaseBox = OSAllocatedUnfairLock<WorkoutVideoExportPhase?>(
-        initialState: nil
-    )
+private final class ProgressBox: Sendable {
+    private let box = Mutex(0)
+    private let phaseBox = Mutex<WorkoutVideoExportPhase?>(nil)
 
     var maxCompleted: Int {
         box.withLock { $0 }

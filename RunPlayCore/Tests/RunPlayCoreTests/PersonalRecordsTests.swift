@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import RunPlayCore
 
@@ -417,20 +418,15 @@ import Testing
     @Test func testBackfillComputesRecordsAndIsIdempotent() async throws {
         let store = try await makeStoredLibrary(workoutCount: 3)
 
-        final class UpdateCollector: @unchecked Sendable {
-            private let lock = NSLock()
-            private var items: [WorkoutLibraryStoreActor.PersonalRecordsBackfillUpdate] = []
+        final class UpdateCollector: Sendable {
+            private let items = Mutex<[WorkoutLibraryStoreActor.PersonalRecordsBackfillUpdate]>([])
             func append(
                 _ update: WorkoutLibraryStoreActor.PersonalRecordsBackfillUpdate
             ) {
-                lock.lock()
-                items.append(update)
-                lock.unlock()
+                items.withLock { $0.append(update) }
             }
             var all: [WorkoutLibraryStoreActor.PersonalRecordsBackfillUpdate] {
-                lock.lock()
-                defer { lock.unlock() }
-                return items
+                items.withLock { $0 }
             }
         }
         let collector = UpdateCollector()
@@ -461,8 +457,12 @@ import Testing
     @Test func testCancelledBackfillIsResumable() async throws {
         let store = try await makeStoredLibrary(workoutCount: 3)
 
-        final class CancelBox: @unchecked Sendable {
-            var cancel: (() -> Void)?
+        final class CancelBox: Sendable {
+            private let box = Mutex<(@Sendable () -> Void)?>(nil)
+            var cancel: (@Sendable () -> Void)? {
+                get { box.withLock { $0 } }
+                set { box.withLock { $0 = newValue } }
+            }
         }
         let box = CancelBox()
         let task = Task {

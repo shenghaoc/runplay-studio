@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import RunPlayCore
 
@@ -373,23 +374,22 @@ import Testing
         )
     }
 
-    private final class CancellationProbe: @unchecked Sendable {
-        private let lock = NSLock()
+    private final class CancellationProbe: Sendable {
         private let cancelAfterCheckCount: Int
-        private var checks = 0
+        private let checks = Mutex(0)
 
         init(cancelAfterCheckCount: Int) {
             self.cancelAfterCheckCount = cancelAfterCheckCount
         }
 
         var checkCount: Int {
-            lock.withLock { checks }
+            checks.withLock { $0 }
         }
 
         func shouldCancel() -> Bool {
-            lock.withLock {
-                checks += 1
-                return checks > cancelAfterCheckCount
+            checks.withLock {
+                $0 += 1
+                return $0 > cancelAfterCheckCount
             }
         }
     }

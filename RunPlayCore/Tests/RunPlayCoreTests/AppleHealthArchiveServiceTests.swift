@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 import ZIPFoundation
 @testable import RunPlayCore
@@ -1099,11 +1100,14 @@ import ZIPFoundation
 
 /// A cancellation predicate that counts calls, records the extraction file's mode
 /// while it exists, and can start cancelling at a chosen call.
-private final class ExtractionProbe: @unchecked Sendable {
-    private let lock = NSLock()
+private final class ExtractionProbe: Sendable {
+    private struct State {
+        var calls = 0
+        var observedPermissions: Int?
+    }
+
+    private let state = Mutex(State())
     private let directory: URL
-    private var calls = 0
-    private var observedPermissions: Int?
     private let cancelAt: Int
 
     init(directory: URL, cancelAt: Int = Int.max) {
@@ -1113,38 +1117,36 @@ private final class ExtractionProbe: @unchecked Sendable {
 
     var predicate: @Sendable () -> Bool {
         { [self] in
-            lock.lock()
-            defer { lock.unlock() }
-            calls += 1
-            captureFilePermissions()
-            return calls >= cancelAt
+            state.withLock { state in
+                state.calls += 1
+                if state.observedPermissions == nil {
+                    state.observedPermissions = Self.readFilePermissions(in: directory)
+                }
+                return state.calls >= cancelAt
+            }
         }
     }
 
     /// The extraction file's POSIX permissions, read while the file still exists.
     var filePermissions: Int? {
-        lock.lock()
-        defer { lock.unlock() }
-        return observedPermissions
+        state.withLock { $0.observedPermissions }
     }
 
-    private func captureFilePermissions() {
-        guard observedPermissions == nil else { return }
+    private static func readFilePermissions(in directory: URL) -> Int? {
         let manager = FileManager.default
-        guard let names = try? manager.contentsOfDirectory(atPath: directory.path) else { return }
+        guard let names = try? manager.contentsOfDirectory(atPath: directory.path) else { return nil }
         for name in names where name.hasPrefix("runplay-health-extraction-") {
             let path = directory.appendingPathComponent(name).path
             guard let attributes = try? manager.attributesOfItem(atPath: path) else { continue }
-            observedPermissions = (attributes[.posixPermissions] as? NSNumber)?.intValue
-            return
+            return (attributes[.posixPermissions] as? NSNumber)?.intValue
         }
+        return nil
     }
 }
 
 /// A cancellation predicate that counts calls and starts cancelling at a point.
-private final class CallCounter: @unchecked Sendable {
-    private let lock = NSLock()
-    private var calls = 0
+private final class CallCounter: Sendable {
+    private let calls = Mutex(0)
     private let cancelAt: Int
 
     init(cancelAt: Int) {
@@ -1152,17 +1154,15 @@ private final class CallCounter: @unchecked Sendable {
     }
 
     var callCount: Int {
-        lock.lock()
-        defer { lock.unlock() }
-        return calls
+        calls.withLock { $0 }
     }
 
     var predicate: @Sendable () -> Bool {
         { [self] in
-            lock.lock()
-            defer { lock.unlock() }
-            calls += 1
-            return calls >= cancelAt
+            calls.withLock { calls in
+                calls += 1
+                return calls >= cancelAt
+            }
         }
     }
 }

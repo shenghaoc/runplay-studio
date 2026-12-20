@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import RunPlayCore
 
@@ -746,16 +747,28 @@ import Testing
 // MARK: - Test Fakes
 
 /// Store that fails on saveManifest to test rollback behavior.
-private final class ManifestFailingStore: WorkoutLibraryStoring, @unchecked Sendable {
-    private(set) var saveManifestCallCount = 0
-    private(set) var deletedWorkoutIDs: [UUID] = []
+private final class ManifestFailingStore: WorkoutLibraryStoring, Sendable {
+    private struct State {
+        var saveManifestCallCount = 0
+        var deletedWorkoutIDs: [UUID] = []
+    }
+
+    private let state = Mutex(State())
+
+    var saveManifestCallCount: Int {
+        state.withLock { $0.saveManifestCallCount }
+    }
+
+    var deletedWorkoutIDs: [UUID] {
+        state.withLock { $0.deletedWorkoutIDs }
+    }
 
     func loadManifest() throws -> WorkoutLibraryManifest {
         WorkoutLibraryManifest()
     }
 
     func saveManifest(_ manifest: WorkoutLibraryManifest) throws {
-        saveManifestCallCount += 1
+        state.withLock { $0.saveManifestCallCount += 1 }
         throw WorkoutLibraryError.writeFailed("simulated manifest failure")
     }
 
@@ -766,14 +779,14 @@ private final class ManifestFailingStore: WorkoutLibraryStoring, @unchecked Send
     func saveWorkout(_ workout: RunWorkout) throws {}
 
     func deleteWorkout(id: UUID) throws {
-        deletedWorkoutIDs.append(id)
+        state.withLock { $0.deletedWorkoutIDs.append(id) }
     }
 
     func workoutExists(id: UUID) -> Bool { false }
 }
 
 /// Store that fails on saveManifest only during delete (for delete-failure tests).
-private final class ManifestFailingOnDeleteStore: WorkoutLibraryStoring, @unchecked Sendable {
+private final class ManifestFailingOnDeleteStore: WorkoutLibraryStoring, Sendable {
     private let originalManifest: WorkoutLibraryManifest
 
     init(originalManifest: WorkoutLibraryManifest) {
@@ -800,22 +813,22 @@ private final class ManifestFailingOnDeleteStore: WorkoutLibraryStoring, @unchec
 }
 
 /// Store that commits manifest but fails on file deletion (orphaned file scenario).
-private final class FileDeleteFailingStore: WorkoutLibraryStoring, @unchecked Sendable {
-    private var manifest: WorkoutLibraryManifest
+private final class FileDeleteFailingStore: WorkoutLibraryStoring, Sendable {
+    private let manifest: Mutex<WorkoutLibraryManifest>
     private let workout: RunWorkout
 
     init(workout: RunWorkout) {
         self.workout = workout
-        self.manifest = WorkoutLibraryManifest(
+        self.manifest = Mutex(WorkoutLibraryManifest(
             workoutIDs: [workout.id],
             selectedWorkoutID: workout.id
-        )
+        ))
     }
 
-    func loadManifest() throws -> WorkoutLibraryManifest { manifest }
+    func loadManifest() throws -> WorkoutLibraryManifest { manifest.withLock { $0 } }
 
     func saveManifest(_ manifest: WorkoutLibraryManifest) throws {
-        self.manifest = manifest
+        self.manifest.withLock { $0 = manifest }
     }
 
     func loadWorkout(id: UUID) throws -> RunWorkout { workout }
@@ -830,7 +843,7 @@ private final class FileDeleteFailingStore: WorkoutLibraryStoring, @unchecked Se
 }
 
 /// Store that always returns manifestCorrupted from loadManifest.
-private final class ManifestCorruptedStore: WorkoutLibraryStoring, @unchecked Sendable {
+private final class ManifestCorruptedStore: WorkoutLibraryStoring, Sendable {
     func loadManifest() throws -> WorkoutLibraryManifest {
         throw WorkoutLibraryError.manifestCorrupted("simulated corruption")
     }
@@ -848,29 +861,37 @@ private final class ManifestCorruptedStore: WorkoutLibraryStoring, @unchecked Se
     func workoutExists(id: UUID) -> Bool { false }
 }
 
-private final class WriteFailingStore: WorkoutLibraryStoring, @unchecked Sendable {
+private final class WriteFailingStore: WorkoutLibraryStoring, Sendable {
+    private struct State {
+        var manifest: WorkoutLibraryManifest
+        var saveWorkoutCallCount = 0
+    }
+
     let storedWorkout: RunWorkout
-    private var manifest: WorkoutLibraryManifest
-    private(set) var saveWorkoutCallCount = 0
+    private let state: Mutex<State>
+
+    var saveWorkoutCallCount: Int {
+        state.withLock { $0.saveWorkoutCallCount }
+    }
 
     init(workout: RunWorkout) {
         storedWorkout = workout
-        manifest = WorkoutLibraryManifest(
+        state = Mutex(State(manifest: WorkoutLibraryManifest(
             workoutIDs: [workout.id],
             selectedWorkoutID: workout.id
-        )
+        )))
     }
 
-    func loadManifest() throws -> WorkoutLibraryManifest { manifest }
+    func loadManifest() throws -> WorkoutLibraryManifest { state.withLock { $0.manifest } }
 
     func saveManifest(_ manifest: WorkoutLibraryManifest) throws {
-        self.manifest = manifest
+        state.withLock { $0.manifest = manifest }
     }
 
     func loadWorkout(id: UUID) throws -> RunWorkout { storedWorkout }
 
     func saveWorkout(_ workout: RunWorkout) throws {
-        saveWorkoutCallCount += 1
+        state.withLock { $0.saveWorkoutCallCount += 1 }
         throw WorkoutLibraryError.writeFailed("simulated write failure")
     }
 
@@ -881,37 +902,45 @@ private final class WriteFailingStore: WorkoutLibraryStoring, @unchecked Sendabl
 
 /// A store with the persistence role alone: a package consumer's store that
 /// never adopted `WorkoutBatchStaging`.
-private final class PersistenceOnlyStore: WorkoutLibraryPersisting, @unchecked Sendable {
-    private var manifest: WorkoutLibraryManifest?
-    private var workouts: [UUID: RunWorkout] = [:]
+private final class PersistenceOnlyStore: WorkoutLibraryPersisting, Sendable {
+    private struct State {
+        var manifest: WorkoutLibraryManifest?
+        var workouts: [UUID: RunWorkout] = [:]
+    }
+
+    private let state = Mutex(State())
 
     func loadManifest() throws -> WorkoutLibraryManifest {
-        guard let manifest else {
-            throw WorkoutLibraryError.manifestMissing("no manifest")
+        try state.withLock { state in
+            guard let manifest = state.manifest else {
+                throw WorkoutLibraryError.manifestMissing("no manifest")
+            }
+            return manifest
         }
-        return manifest
     }
 
     func saveManifest(_ manifest: WorkoutLibraryManifest) throws {
-        self.manifest = manifest
+        state.withLock { $0.manifest = manifest }
     }
 
     func loadWorkout(id: UUID) throws -> RunWorkout {
-        guard let workout = workouts[id] else {
-            throw WorkoutLibraryError.workoutFileMissing(id)
+        try state.withLock { state in
+            guard let workout = state.workouts[id] else {
+                throw WorkoutLibraryError.workoutFileMissing(id)
+            }
+            return workout
         }
-        return workout
     }
 
     func saveWorkout(_ workout: RunWorkout) throws {
-        workouts[workout.id] = workout
+        state.withLock { $0.workouts[workout.id] = workout }
     }
 
     func deleteWorkout(id: UUID) throws {
-        workouts[id] = nil
+        state.withLock { $0.workouts[id] = nil }
     }
 
     func workoutExists(id: UUID) -> Bool {
-        workouts[id] != nil
+        state.withLock { $0.workouts[id] != nil }
     }
 }

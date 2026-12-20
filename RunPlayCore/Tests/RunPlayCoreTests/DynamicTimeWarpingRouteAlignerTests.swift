@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import RunPlayCore
 
@@ -640,26 +641,23 @@ import Testing
 
 /// Counts cancellation observations and flips the token permanently once the
 /// configured number of observations has been made.
-private final class CancellationProbe: @unchecked Sendable {
-    private let lock = NSLock()
+private final class CancellationProbe: Sendable {
     private let cancelAfter: Int
-    private var observations = 0
+    private let observations = Mutex(0)
 
     init(cancelAfter: Int) {
         self.cancelAfter = cancelAfter
     }
 
     func observe() -> Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        let cancelled = observations >= cancelAfter
-        observations += 1
-        return cancelled
+        observations.withLock { observations in
+            let cancelled = observations >= cancelAfter
+            observations += 1
+            return cancelled
+        }
     }
 
     var observationCount: Int {
-        lock.lock()
-        defer { lock.unlock() }
-        return observations
+        observations.withLock { $0 }
     }
 }

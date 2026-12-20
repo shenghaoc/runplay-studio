@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import RunPlayCore
 
@@ -396,23 +397,22 @@ import Testing
     }
 }
 
-private final class AttributionCancellationProbe: @unchecked Sendable {
-    private let lock = NSLock()
+private final class AttributionCancellationProbe: Sendable {
     private let cancelOnCheck: Int
-    private var checks = 0
+    private let checks = Mutex(0)
 
     init(cancelOnCheck: Int) {
         self.cancelOnCheck = cancelOnCheck
     }
 
     var checkCount: Int {
-        lock.withLock { checks }
+        checks.withLock { $0 }
     }
 
     func check() -> Bool {
-        lock.withLock {
-            checks += 1
-            return checks >= cancelOnCheck
+        checks.withLock {
+            $0 += 1
+            return $0 >= cancelOnCheck
         }
     }
 }

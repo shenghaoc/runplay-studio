@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import RunPlayCore
 
@@ -411,34 +412,37 @@ import Testing
     /// `release()`. Loader calls after the release — or while an earlier
     /// call is still parked — run straight through, so extra representative
     /// lookups cannot deadlock the pass.
-    private final class LoaderSuspensionGate: @unchecked Sendable {
-        private let lock = NSLock()
-        private var parkedLoader: CheckedContinuation<Void, Never>?
-        private var suspensionWaiter: CheckedContinuation<Bool, Never>?
-        private var released = false
-        private var parkedCount = 0
+    private final class LoaderSuspensionGate: Sendable {
+        private struct State {
+            var parkedLoader: CheckedContinuation<Void, Never>?
+            var suspensionWaiter: CheckedContinuation<Bool, Never>?
+            var released = false
+            var parkedCount = 0
+        }
+
+        private let state = Mutex(State())
 
         /// Number of loader calls that actually parked (diagnostic).
         var parkCount: Int {
-            lock.lock()
-            defer { lock.unlock() }
-            return parkedCount
+            state.withLock { $0.parkedCount }
         }
 
         func suspendLoader() async {
             await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-                lock.lock()
-                if released || parkedLoader != nil {
-                    lock.unlock()
-                    continuation.resume()
-                    return
+                let outcome = state.withLock { state -> (resumeNow: Bool, waiter: CheckedContinuation<Bool, Never>?) in
+                    if state.released || state.parkedLoader != nil {
+                        return (true, nil)
+                    }
+                    state.parkedCount += 1
+                    state.parkedLoader = continuation
+                    let waiter = state.suspensionWaiter
+                    state.suspensionWaiter = nil
+                    return (false, waiter)
                 }
-                parkedCount += 1
-                parkedLoader = continuation
-                let waiter = suspensionWaiter
-                suspensionWaiter = nil
-                lock.unlock()
-                waiter?.resume(returning: true)
+                if outcome.resumeNow {
+                    continuation.resume()
+                }
+                outcome.waiter?.resume(returning: true)
             }
         }
 
@@ -446,30 +450,32 @@ import Testing
         func waitForLoaderSuspension() async -> Bool {
             await withTaskCancellationHandler {
                 await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
-                    lock.lock()
-                    if parkedLoader != nil {
-                        lock.unlock()
-                        continuation.resume(returning: true)
-                        return
+                    let resumeNow = state.withLock { state -> Bool in
+                        if state.parkedLoader != nil { return true }
+                        state.suspensionWaiter = continuation
+                        return false
                     }
-                    suspensionWaiter = continuation
-                    lock.unlock()
+                    if resumeNow {
+                        continuation.resume(returning: true)
+                    }
                 }
             } onCancel: {
-                lock.lock()
-                let waiter = suspensionWaiter
-                suspensionWaiter = nil
-                lock.unlock()
+                let waiter = state.withLock { state -> CheckedContinuation<Bool, Never>? in
+                    let waiter = state.suspensionWaiter
+                    state.suspensionWaiter = nil
+                    return waiter
+                }
                 waiter?.resume(returning: false)
             }
         }
 
         func release() {
-            lock.lock()
-            released = true
-            let loader = parkedLoader
-            parkedLoader = nil
-            lock.unlock()
+            let loader = state.withLock { state -> CheckedContinuation<Void, Never>? in
+                state.released = true
+                let loader = state.parkedLoader
+                state.parkedLoader = nil
+                return loader
+            }
             loader?.resume()
         }
     }
