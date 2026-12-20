@@ -10,7 +10,7 @@
   ([ruling](docs/rulings.md#zipfoundation-exact-pin)).
 - **Upstream:** https://github.com/weichsel/ZIPFoundation
 - **License:** MIT (see the upstream repository's `LICENSE`).
-- **Purpose:** ZIP container read access for local Strava bulk-export archive import in `RunPlayPlatform` only.
+- **Purpose:** ZIP container read access for local Strava bulk-export and Apple Health archive import in `RunPlayCore` only.
 - **Security review notes:**
   - CVE-2023-39138 (Zip Slip / path traversal) affected ZIPFoundation
     **below 0.9.18** during *extraction to disk*. The fix landed in 0.9.18,
@@ -33,7 +33,7 @@
 - **License:** Flexible and Interoperable Data Transfer (FIT) Protocol License
   Agreement (see the upstream repository's `LICENSE.txt`). It is not an
   open-source license: either party may end it with 30 days' written notice.
-- **Purpose:** decodes FIT activity files in `RunPlayPlatform` only.
+- **Purpose:** decodes FIT activity files in `RunPlayCore` only.
 
 ## swift-collections
 

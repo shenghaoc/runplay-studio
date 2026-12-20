@@ -239,7 +239,7 @@ that entry. Nested batch review inside archive import is out of scope.
 - A developer value whose `field_description` comes after the definition message that declares the field is skipped, because the SDK binds the field to the description known when it reads that definition. The import report does not count it, because the SDK drops it first.
 - FIT developer fields are decoded (see "FIT developer data"). Developer fields are not accumulated, and course/workout files remain unsupported.
 - All formats use route-derived clocks. Elapsed is final timestamp minus initial timestamp. When timestamps do not span, elapsed falls back to a normalized per-point elapsed series. Active sums positive adjacent deltas within a continuous route segment. The fallback treats all elapsed time as active, because it cannot infer pauses. Paused is elapsed minus active. Moving time is not estimated.
-- Every format passes through the same local, platform-neutral
+- Every format passes through the same local, UI-independent
   `RouteQualityProcessor`. It validates fields and removes only strongly
   supported isolated coordinate teleports. It adds a segment boundary for a
   supported coherent relocation. It normalizes distance, builds one corrected
@@ -373,7 +373,7 @@ order of authority, and quote the specific file and line:
    implementation.
 2. <https://github.com/garmin/fit-c-sdk> — official C SDK.
 3. <https://github.com/garmin/fit-swift-sdk> — official Swift SDK, which
-   `RunPlayPlatform` uses to decode FIT files.
+   `RunPlayCore` uses to decode FIT files.
 
 Their generated `Profile` sources are the authority for message field
 layouts and enums. A third-party port is not the authority, and a trimmed

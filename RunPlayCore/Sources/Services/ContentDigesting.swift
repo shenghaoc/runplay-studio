@@ -2,8 +2,8 @@ import Foundation
 
 /// Supplies SHA-256 content fingerprints to core code.
 ///
-/// The Platform layer injects CryptoKit (see `CryptoKitContentDigest`); Core
-/// tests inject a deterministic stand-in. The repository forbids hand-rolled
+/// Production code injects CryptoKit (see `CryptoKitContentDigest`); tests
+/// inject a deterministic stand-in. The repository forbids hand-rolled
 /// hash implementations.
 ///
 /// Implementations must return lowercase hexadecimal and must be deterministic

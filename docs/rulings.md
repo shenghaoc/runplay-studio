@@ -5,6 +5,52 @@ states the rule, what it governs, and the reason the sources give. It also
 lists the code, CI or configuration that enforces or embodies the rule. Other
 documents state a ruling in one line and link here.
 
+## Two modules
+
+**Rule.** The code is two modules. `RunPlayCore` is the logic library: the
+one library target of `Package.swift`, compiled from `RunPlayCore/Sources`.
+It holds the domain models, persistence, import and export, video and map
+rendering, and the [computational kernels](#kernels-inside-core). It may use
+any Apple framework that needs no UI (Core Location, MapKit, AppKit drawing
+values, Core Graphics, AVFoundation, ImageIO, CryptoKit) plus the approved
+third-party dependencies (ZIPFoundation, the FIT SDK), and it holds no SwiftUI
+and no views, windows, panels, or menus. `RunPlayStudio` is the app: the app
+target of `RunPlayStudio.xcodeproj`, which links the `RunPlayCore` product
+(its tests also link the test-only `RunPlayFITTestSupport` product). UI stays in
+Studio. `RunPlayCore` never depends on `RunPlayStudio`. All package tests are
+one target, `RunPlayCoreTests` (`RunPlayCore/Tests/RunPlayCoreTests`); its
+test-only support targets are `RunPlayEngineTestSupport`
+(`RunPlayCore/TestSupport/Engine`) and `RunPlayFITTestSupport`
+(`RunPlayCore/TestSupport/FIT`).
+
+**Scope.** `Package.swift`, `RunPlayStudio.xcodeproj/project.xcproj`, and every
+Swift source.
+
+**Reason.** Owner ruling: the engine and platform modules (formerly
+`RunPlayEngine` and `RunPlayPlatform`) merged into Core, leaving one logic
+library with the app on top. The adapter types in
+`RunPlayCore/Sources/Engine` that converted between Core models and kernel
+values across the old module boundary remain; removing that conversion layer,
+and revisiting access levels, are follow-ups.
+
+**Evidence.** [`Package.swift`, `RunPlayCore` target](../Package.swift),
+[`project.xcproj`, package product members](../RunPlayStudio.xcodeproj/project.xcproj).
+
+## Safe code by default
+
+**Rule.** Safe code by default. `unsafe` needs a reason recorded where it's
+used: interop with no safe form, or a measured problem a user would notice.
+Performance work starts from a profiled, user-visible problem, not from an
+assumption.
+
+**Scope.** Every Swift source in `RunPlayCore` and `RunPlayStudio`.
+
+**Reason.** Owner ruling.
+
+**Evidence.** `RunPlayCore` builds with strict memory safety
+([`Package.swift`, `RunPlayCore` target](../Package.swift)), which makes every
+`unsafe` expression visible in source.
+
 ## Kernels inside Core
 
 **Rule.** The computational kernels are part of `RunPlayCore`. They live in
@@ -214,11 +260,11 @@ The other is the readable archive with data descriptors pinned by
 ([Apple Health import](apple-health-import.md#limits-and-refusals)).
 The root `Package.resolved` and the Xcode project's `Package.resolved` must pin
 the same revision. A ZIPFoundation bump updates both in the same PR. ZIP access is confined to
-`RunPlayPlatform`. `RunPlayCore` never imports ZIPFoundation.
+`RunPlayCore`; `RunPlayStudio` never imports ZIPFoundation.
 
 **Scope.** `Package.swift`, `Package.resolved`,
 `RunPlayStudio.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`,
-`THIRD_PARTY_NOTICES.md`, `RunPlayPlatform`.
+`THIRD_PARTY_NOTICES.md`, `RunPlayCore`.
 
 **Reason.** PR #145: the vendored sources under `ThirdParty/ZIPFoundation`
 were copied from upstream's development branch, but `THIRD_PARTY_NOTICES.md`
@@ -229,7 +275,7 @@ CI runs `xcodebuild` with
 build instead of re-resolving."
 
 **Evidence.** [`Package.swift`, `dependencies`](../Package.swift),
-[`Package.swift`, `RunPlayPlatform` target](../Package.swift),
+[`Package.swift`, `RunPlayCore` target](../Package.swift),
 [`Package.resolved`, ZIPFoundation `revision`](../Package.resolved),
 [the Xcode project's `Package.resolved`, ZIPFoundation `revision`](../RunPlayStudio.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved),
 [THIRD_PARTY_NOTICES.md: ZIPFoundation](../THIRD_PARTY_NOTICES.md#zipfoundation),
@@ -243,7 +289,7 @@ build instead of re-resolving."
 (`.package(url: "https://github.com/garmin/fit-swift-sdk", exact: "21.223.0")`)
 and decodes every FIT file. The resolver acquires it, and it is used
 unmodified: the repository keeps no copy of its source and no patch to it. Its
-product is a dependency of `RunPlayPlatform` only. It is licensed under
+product is a dependency of `RunPlayCore` only. It is licensed under
 Garmin's FIT Protocol License Agreement, not an open-source license, and the
 owner accepted that license for this project (2026-12-19). These terms apply:
 
@@ -265,7 +311,7 @@ read compressed-timestamp record headers, so such files are refused
 
 **Scope.** `Package.swift`, `Package.resolved`,
 `RunPlayStudio.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`,
-`THIRD_PARTY_NOTICES.md`, `RunPlayPlatform/Sources/Importers/FIT*`.
+`THIRD_PARTY_NOTICES.md`, `RunPlayCore/Sources/Importers/FIT*`.
 
 **Reason.** The owner approved the dependency for the consolidation pass
 (2026-12-19): the hand-rolled FIT decoder was about 1,400 lines of binary
@@ -273,7 +319,7 @@ parsing that the official SDK already provides. The license review found the
 termination and feedback clauses above, and the owner accepted them.
 
 **Evidence.** [`Package.swift`, `dependencies`](../Package.swift),
-[`FITParser.swift`](../RunPlayPlatform/Sources/Importers/FITParser.swift),
+[`FITParser.swift`](../RunPlayCore/Sources/Importers/FITParser.swift),
 [THIRD_PARTY_NOTICES.md: Garmin FIT Swift SDK](../THIRD_PARTY_NOTICES.md#garmin-fit-swift-sdk).
 
 ## Distribution: build from source
@@ -314,7 +360,7 @@ requirement must not be asserted. No HealthKit importer is presented as support.
 [privacy policy](privacy.md#apple-health-export-import).
 
 **Scope.** Import paths, app entitlements and signing configuration,
-`RunPlayPlatform` (`AppleHealthArchiveService`), `RunPlayStudio` import
+`RunPlayCore` (`AppleHealthArchiveService`), `RunPlayStudio` import
 commands, user-facing documentation.
 
 **Reason.**
@@ -336,7 +382,7 @@ commands, user-facing documentation.
 
 **Evidence.** [`RunPlayStudio.xcconfig`, `CODE_SIGN_ENTITLEMENTS`](../RunPlayStudio/Configuration/RunPlayStudio.xcconfig),
 [`Shared.xcconfig`, signing settings](../RunPlayStudio/Configuration/Shared.xcconfig),
-[`AppleHealthArchiveService`](../RunPlayPlatform/Sources/Services/AppleHealthArchiveService.swift),
+[`AppleHealthArchiveService`](../RunPlayCore/Sources/Services/AppleHealthArchiveService.swift),
 [`CommandRegistry`, "Import Apple Health Export…"](../RunPlayStudio/Sources/Commands/CommandRegistry.swift),
 no `import HealthKit` anywhere in the sources, Apple's
 [HealthKit Entitlement](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.developer.healthkit),
@@ -354,13 +400,13 @@ and [HealthKit framework reference](https://developer.apple.com/documentation/he
 layout. GeoTIFF tiles are deferred (owner decision). Buffered variants,
 GeoTIFF, WebP, and 16-bit or grayscale PNGs are not read.
 
-**Scope.** DEM elevation correction: `RunPlayPlatform` tile discovery and
+**Scope.** DEM elevation correction: `RunPlayCore` tile discovery and
 decoding (`TerrariumTileDirectory`).
 
 **Reason.** Not recorded.
 
-**Evidence.** [`TerrariumTileDirectory`](../RunPlayPlatform/Sources/Services/TerrariumTileDirectory.swift),
-[`TerrariumTileDirectory.decodeTerrarium`](../RunPlayPlatform/Sources/Services/TerrariumTileDirectory.swift),
+**Evidence.** [`TerrariumTileDirectory`](../RunPlayCore/Sources/Services/TerrariumTileDirectory.swift),
+[`TerrariumTileDirectory.decodeTerrarium`](../RunPlayCore/Sources/Services/TerrariumTileDirectory.swift),
 [#222](https://github.com/shenghaoc/runplay-studio/pull/222).
 
 ## Complexity limit
@@ -369,7 +415,7 @@ decoding (`TerrariumTileDirectory`).
 cyclomatic complexity (CCN) 15, checked with:
 
 ```bash
-uv run --locked --only-group complexity --managed-python python -X utf8 -m lizard RunPlayCore RunPlayPlatform RunPlayStudio Tests -l swift -C 15 -w
+uv run --locked --only-group complexity --managed-python python -X utf8 -m lizard RunPlayCore RunPlayStudio Tests -l swift -C 15 -w
 ```
 
 The limit is plain CCN: no `-m` and no nesting limit. Lizard's default limits
@@ -380,8 +426,8 @@ mapping, or mutually exclusive implementations. It waives only CCN for that
 function. In the kernels (`RunPlayCore/Sources/Kernels`) a split may only move statements. Lizard is a
 tool, not a package dependency.
 
-**Scope.** All Swift functions in `RunPlayCore`, `RunPlayPlatform`,
-`RunPlayStudio` and `Tests`; the `lint` job on every pull
+**Scope.** All Swift functions in `RunPlayCore`, `RunPlayStudio` and
+`Tests`; the `lint` job on every pull
 request.
 
 **Reason.** CCN counts the linearly independent paths through a function.

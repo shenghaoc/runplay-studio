@@ -9,12 +9,13 @@ are the executable truth.
 ## Where strings live
 
 Each Swift module owns one String Catalog. The Core catalog compiles into
-Core's package resource bundle; it also holds the former Platform strings. Studio is the app target of
+Core's package resource bundle; it also holds the strings of the sources that
+were formerly the `RunPlayPlatform` module. Studio is the app target of
 `RunPlayStudio.xcodeproj`, so its catalog compiles into the app's main bundle:
 
 | Module | Catalog | Helper for strings built in Swift |
 |---|---|---|
-| RunPlayCore | `RunPlayCore/Localization/Localizable.xcstrings` | `coreLocalized("…")`, or `platformLocalized("…")` in the former Platform sources (it calls `coreLocalized`) |
+| RunPlayCore | `RunPlayCore/Localization/Localizable.xcstrings` | `coreLocalized("…")`, or `platformLocalized("…")` in the sources formerly in `RunPlayPlatform` (it calls `coreLocalized`) |
 | RunPlayStudio | `RunPlayStudio/Localization/Localizable.xcstrings` | `studioLocalized("…")` |
 
 - The helpers take a `String.LocalizationValue` whose English text is the key.
@@ -61,7 +62,9 @@ Core's package resource bundle; it also holds the former Platform strings. Studi
   helper. Alternatively, give the parameter a `String.LocalizationValue` or
   `LocalizedStringKey` type, so a literal cannot be passed as a plain `String`
   (`CommandDefinition` takes its titles that way).
-  `PlainStringUserFacingTextTests` reads Studio's and Platform's sources. It
+  `PlainStringUserFacingTextTests` reads Studio's sources and the Core
+  sources formerly in `RunPlayPlatform` (the importers and the services it
+  lists). It
   fails on a literal that reads like prose (two or more words, or a
   capitalised word passed to a call), unless the literal sits inside something
   that localises it. A string no user reads (a
@@ -133,8 +136,8 @@ Core's package resource bundle; it also holds the former Platform strings. Studi
 
 The app's `RunPlayStudio/Info.plist` declares `CFBundleLocalizations` (`en`,
 `zh-Hans`, `zh-Hant`). Xcode builds the app with Studio's compiled tables in
-`Contents/Resources/<language>.lproj` and embeds the Core and Platform package
-resource bundles. Module bundles follow the main bundle's language. To run
+`Contents/Resources/<language>.lproj` and embeds the Core package
+resource bundle. Module bundles follow the main bundle's language. To run
 in Chinese, build and run the app from `RunPlayStudio.xcodeproj` (⌘R in
 Xcode, or `./scripts/build-app.sh --open`). Then set the language per app in System
 Settings → General → Language & Region → Applications. Alternatively, build
@@ -155,7 +158,7 @@ Chinese.
 ./scripts/check-localization.sh --update   # sync: add new keys, drop stale ones
 ```
 
-The script builds the package's product targets (Core and Platform) with
+The script builds the package's product target (Core) with
 `-emit-localized-strings`. It builds the app (Studio) with `xcodebuild`, whose
 project sets `SWIFT_EMIT_LOC_STRINGS = YES`. Each build uses its own scratch
 path (`.build-localization`, the Xcode derived data under
@@ -189,7 +192,7 @@ temporary copy.
 
 ## Tests
 
-- `CatalogResolutionTests` (Core, Platform, Studio): every catalog key resolves
+- `CatalogResolutionTests` (Core, Studio): every catalog key resolves
   in English, Simplified, and Traditional Chinese through the compiled tables,
   and plural variants pick the right form.
 - `ExportSummaryCardLocalizationTests`: summary-card snapshots in en, zh-Hans,
@@ -205,7 +208,8 @@ temporary copy.
   `RUNPLAY_SNAPSHOT_FAILURES_DIR` (default: a folder in the temporary
   directory). CI uploads them as a `snapshot-failures-*` artifact.
 - `PlainStringUserFacingTextTests`: no plain-String user-facing text in Studio
-  or Platform sources (see "Writing a localisable string"). It also tests its
+  or the Core sources formerly in `RunPlayPlatform` (see "Writing a
+  localisable string"). It also tests its
   own scanner, so it cannot pass by matching nothing.
 - `HealthAndLayoutLocalizationTests`: the Apple Health sentences and their
   plural forms, formatter-based durations, the elevation axis unit, and the

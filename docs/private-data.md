@@ -48,7 +48,7 @@ Committed fixtures and demo exports must be synthetic or anonymized:
 
 - Synthetic test fixtures belong under `RunPlayStudio/Resources/fixtures/` or
   under the `Fixtures/` directory of a test target
-  (`RunPlayCore/Tests/RunPlayCoreTests/Fixtures/`, `RunPlayPlatform/Tests/RunPlayPlatformTests/Fixtures/`).
+  (`RunPlayCore/Tests/RunPlayCoreTests/Fixtures/`).
 - Public demo screenshots and exports belong under `docs/assets/`. The README
   media there are generated from the bundled synthetic sample runs
   ([demo-assets.md](demo-assets.md)).
