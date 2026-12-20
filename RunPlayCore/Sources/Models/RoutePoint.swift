@@ -88,7 +88,7 @@ public struct RoutePoint: Identifiable, Hashable, Sendable {
     }
 }
 
-// MARK: - Backward-Compatible Codable
+// MARK: - Codable
 
 extension RoutePoint: Codable {
     private enum CodingKeys: String, CodingKey {
@@ -127,13 +127,11 @@ extension RoutePoint: Codable {
         stepLengthMeters = try container.decodeIfPresent(
             Double.self, forKey: .stepLengthMeters)
         horizontalAccuracy = try container.decodeIfPresent(Double.self, forKey: .horizontalAccuracy)
-        // Backward compatibility: older snapshots lack routeSegmentIndex; default to 0.
-        routeSegmentIndex = try container.decodeIfPresent(Int.self, forKey: .routeSegmentIndex) ?? 0
+        routeSegmentIndex = try container.decode(Int.self, forKey: .routeSegmentIndex)
     }
 
     /// Every optional is written with `encodeIfPresent`, so an absent value
-    /// omits its key. A point without DEM elevation therefore encodes exactly
-    /// as it did before `demAltitudeMeters` existed.
+    /// omits its key.
     public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(id, forKey: .id)

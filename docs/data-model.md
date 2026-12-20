@@ -126,17 +126,15 @@ struct RoutePoint: Identifiable, Codable {
 
 `routeSegmentIndex` identifies the continuous source track containing the
 point. It is zero-based after normalization. Rendering and analysis do not
-connect points with different indexes. Older persisted snapshots omit this
-field and decode with index `0` for backward compatibility.
+connect points with different indexes. Stored snapshots must carry the field.
 
 `elapsedSeconds` always means elapsed time since the workout's first route
 timestamp. It is never rewritten to remove pauses. Active time is derived by
 `WorkoutTimeline`.
 
-The power and running-dynamics fields are optional source data. FIT import
-populates them from native record power or recognized developer fields. Older
-snapshots omit the keys and decode with `nil`. Reimporting the source file is
-the upgrade path. No snapshot version gates these fields.
+The power and running-dynamics fields are genuinely optional source data. FIT
+import populates them from native record power or recognized developer fields;
+absent values decode as `nil`.
 
 `altitudeMeters` is finite source altitude from the imported workout. It is
 not replaced with a smoothed value. Corrected altitude for presentation and
@@ -146,9 +144,8 @@ altitude remains missing. It does not become zero.
 `demAltitudeMeters` is derived terrain elevation sampled from user-supplied DEM
 tiles. It sits beside `altitudeMeters` and never overwrites it. Where it is
 present, elevation analysis reads it in place of `altitudeMeters`. The key is
-written only when a value is present (`encodeIfPresent`). Thus a snapshot with
-no DEM data encodes byte-for-byte as it did before the field existed. Older
-snapshots decode it as `nil`. The JSON importer deliberately does not read it.
+written only when a value is present (`encodeIfPresent`). The JSON importer
+deliberately does not read it.
 DEM elevation depends on the user's local tiles, so it is recomputed, not
 imported.
 
@@ -362,9 +359,9 @@ struct RunSummary: Codable {
 ```
 
 All clock, pace, and speed values are finite and non-negative. Routes with no
-pause have equal elapsed and active values. The compatibility names
-`averagePaceSecondsPerKilometer` and `averageSpeedMetersPerSecond` retain active
-semantics. The explicit elapsed variants are additive.
+pause have equal elapsed and active values. The canonical names
+`averagePaceSecondsPerKilometer` and `averageSpeedMetersPerSecond` use active
+semantics; the explicit elapsed variants are separate.
 Moving pace and speed are additive estimated fields. They never replace
 canonical active pace/speed.
 `best20MinutePowerWatts` is the highest mean valid power over a 1,200 s window
@@ -373,8 +370,8 @@ last samples are exactly 1,200 s apart. The value is therefore nil when no
 segment has such a pair of samples, even if a segment is longer than 1,200 s
 ([#348](https://github.com/shenghaoc/runplay-studio/issues/348)).
 
-Elevation gain and loss come from the shared corrected profile. For backward
-compatibility, the persisted numeric summary fields retain safe finite defaults.
+Elevation gain and loss come from the shared corrected profile. Persisted
+numeric summary fields are finite and non-negative.
 `ElevationProfile.hasMeaningfulElevation` and the retained insufficient-data
 warning distinguish unavailable analysis from a genuine flat result.
 
@@ -382,7 +379,6 @@ JSON summary export names its correction in `elevationAnalysis`. It carries
 route-distance provenance and diagnostic metadata. `SegmentExport` pairs
 `elevationMetric` with `correctedElevationValueMeters`. Ascent and descent use
 positive magnitudes that match the highlight subtitle.
-`elevationDeltaMeters` remains the signed compatibility field.
 
 Split CSV uses `Corrected_Elevation_Gain_m`. Segment CSV pairs
 `Elevation_Metric` with `Corrected_Elevation_Value_m`. PNG summary labels use
@@ -669,7 +665,7 @@ struct ComparisonDistanceMetrics {
     let selectedDistanceMeters: Double
     let primaryElapsedSeconds: Double?
     let comparisonElapsedSeconds: Double?
-    let timeDeltaSeconds: Double?              // elapsed compatibility alias
+    let elapsedTimeDeltaSeconds: Double?
     let primaryActiveSeconds: Double?
     let comparisonActiveSeconds: Double?
     let activeTimeDeltaSeconds: Double?
@@ -768,11 +764,13 @@ introduced for this feature.
 
 ## No migration or upgrade path
 
-Stored data is current-format only for versions and upgrades. Loading decodes
-snapshots as written and does not renormalize, reanalyze, or rewrite them.
-To use a pre-release library, choose a new, empty library folder and import the
-original files there; remove and re-add any watch folder so its old ledger does
-not skip files.
+Stored data is current-format only. Loading decodes snapshots as written and
+does not renormalize, reanalyze, or rewrite them. Missing required fields fail
+decoding; there are no legacy decode defaults. To use a pre-release library,
+choose a new, empty library folder and import the original files there; remove
+and re-add any watch folder so its old ledger does not skip files. Genuinely
+optional fields (for example altitude, heart rate, power, DEM correction, and
+standalone heart-rate series) still decode as `nil` when absent.
 
 ## Import provenance
 

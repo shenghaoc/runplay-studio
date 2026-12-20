@@ -136,25 +136,6 @@ public struct RouteMapCameraPlan {
 
 /// Helpers for building map content from route data.
 public enum RouteMapContent {
-    /// Build a single route line. Multi-segment input deliberately returns an
-    /// empty line so this compatibility API cannot bridge a recording gap;
-    /// callers rendering a workout route should use `segmentedRoutes`.
-    public static func route(
-        id: String,
-        points: [RoutePoint],
-        style: RouteMapLineStyle
-    ) -> RouteMapLine {
-        let segmentIndexes = Set(points.map(\.routeSegmentIndex))
-        guard segmentIndexes.count <= 1 else {
-            return RouteMapLine(id: id, coordinates: [], style: style)
-        }
-        return RouteMapLine(
-            id: id,
-            coordinates: points.compactMap(RouteMapCoordinate.init),
-            style: style
-        )
-    }
-
     /// Produce one `RouteMapLine` per route segment so the map never draws a
     /// polyline across a GPS gap.
     public static func segmentedRoutes(
@@ -390,10 +371,6 @@ public enum RouteMapContent {
         return RouteMapMarker(id: id, title: title, coordinate: coordinate, style: style)
     }
 
-    public static func mapRect(for routes: [RouteMapLine]) -> MKMapRect? {
-        mapRect(routes: routes, areas: [])
-    }
-
     /// Map rect from routes and/or filled areas. Empty content returns `nil`.
     ///
     /// Preserves the existing minimum span and world clamping used by route-only
@@ -441,10 +418,6 @@ public enum RouteMapContent {
             width: width,
             height: height
         )
-    }
-
-    public static func cameraPlan(for routes: [RouteMapLine]) -> RouteMapCameraPlan? {
-        cameraPlan(routes: routes, areas: [])
     }
 
     public static func cameraPlan(

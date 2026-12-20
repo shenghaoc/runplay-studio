@@ -89,20 +89,26 @@ final class WorkoutRawElevationTests: XCTestCase {
         XCTAssertEqual(workout.summary.rawElevationLossMeters ?? 0, 2, accuracy: 1e-9)
     }
 
-    func testLegacySummaryDecodesWithoutRawTotals() throws {
-        // A version-5 snapshot payload without raw fields decodes with nil.
-        let legacyJSON = """
+    func testSummaryJSONWithoutRawTotalsDecodesNil() throws {
+        let json = """
         {
           "totalDistanceMeters": 10000,
           "totalElapsedSeconds": 4000,
           "totalActiveSeconds": 3600,
+          "totalPausedSeconds": 400,
+          "totalMovingSeconds": 3600,
+          "totalStoppedSeconds": 0,
+          "movingPaceSecondsPerKilometer": 360,
+          "movingAverageSpeedMetersPerSecond": 2.78,
           "averagePaceSecondsPerKilometer": 360,
+          "elapsedPaceSecondsPerKilometer": 400,
           "averageSpeedMetersPerSecond": 2.78,
+          "elapsedAverageSpeedMetersPerSecond": 2.5,
           "elevationGainMeters": 120,
           "elevationLossMeters": 80
         }
         """
-        let summary = try JSONDecoder().decode(RunSummary.self, from: Data(legacyJSON.utf8))
+        let summary = try JSONDecoder().decode(RunSummary.self, from: Data(json.utf8))
         XCTAssertNil(summary.rawElevationGainMeters)
         XCTAssertNil(summary.rawElevationLossMeters)
         XCTAssertEqual(summary.elevationGainMeters, 120)

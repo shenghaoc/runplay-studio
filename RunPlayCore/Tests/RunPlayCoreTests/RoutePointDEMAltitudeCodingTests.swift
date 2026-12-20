@@ -3,30 +3,11 @@ import XCTest
 @testable import RunPlayCore
 
 /// `RoutePoint.demAltitudeMeters` is derived data added beside the recorded
-/// altitude. Uncorrected snapshots must keep their exact bytes, older
-/// snapshots must decode unchanged, and route geometry must not change because
-/// the field is present; only elevation analysis reads it.
+/// altitude. Uncorrected points omit the key, and route geometry must not
+/// change because the field is present; only elevation analysis reads it.
 final class RoutePointDEMAltitudeCodingTests: XCTestCase {
     // MARK: - Encoding
 
-    func testUncorrectedPointEncodesExactlyLikeThePreDEMShape() throws {
-        let point = makePoint(demAltitudeMeters: nil)
-        let legacyShape = PreDEMRoutePointShape(point)
-
-        // Keys are compared under `.sortedKeys`, as the library store writes
-        // them: without it JSONEncoder does not guarantee key order, so two
-        // encodes of identical content may differ byte for byte.
-        let encoder = Self.libraryStoreEncoder()
-        let encoded = try encoder.encode(point)
-        let expected = try encoder.encode(legacyShape)
-        XCTAssertEqual(
-            encoded,
-            expected,
-            "A point without DEM elevation must encode byte-for-byte as it did before the field existed"
-        )
-        let text = String(decoding: encoded, as: UTF8.self)
-        XCTAssertFalse(text.contains("demAltitudeMeters"))
-    }
 
     func testCorrectedPointAddsOnlyTheDEMKey() throws {
         let uncorrected = makePoint(demAltitudeMeters: nil)
@@ -56,7 +37,7 @@ final class RoutePointDEMAltitudeCodingTests: XCTestCase {
         XCTAssertEqual(decoded.altitudeMeters, 41.5, "DEM elevation never replaces recorded altitude")
     }
 
-    // MARK: - Decoding older snapshots
+    // MARK: - Optional DEM key
 
     func testPointJSONWithoutDEMKeyDecodesAsNil() throws {
         let legacyJSON = """
@@ -203,53 +184,5 @@ final class RoutePointDEMAltitudeCodingTests: XCTestCase {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         return decoder
-    }
-}
-
-/// The `RoutePoint` field set immediately before `demAltitudeMeters`, with the
-/// synthesized `Encodable` conformance `RoutePoint` used then. Comparing
-/// against it proves the hand-written encoder emits the same bytes for points
-/// that carry no DEM elevation.
-private struct PreDEMRoutePointShape: Encodable {
-    let id: UUID
-    var timestamp: Date
-    var latitude: Double
-    var longitude: Double
-    var altitudeMeters: Double?
-    var distanceFromStartMeters: Double
-    var elapsedSeconds: Double
-    var speedMetersPerSecond: Double?
-    var paceSecondsPerKilometer: Double?
-    var heartRateBPM: Double?
-    var cadence: Double?
-    var powerWatts: Double?
-    var groundContactTimeMilliseconds: Double?
-    var verticalOscillationMillimeters: Double?
-    var verticalRatioPercent: Double?
-    var stanceTimeBalancePercent: Double?
-    var stepLengthMeters: Double?
-    var horizontalAccuracy: Double?
-    var routeSegmentIndex: Int
-
-    init(_ point: RoutePoint) {
-        id = point.id
-        timestamp = point.timestamp
-        latitude = point.latitude
-        longitude = point.longitude
-        altitudeMeters = point.altitudeMeters
-        distanceFromStartMeters = point.distanceFromStartMeters
-        elapsedSeconds = point.elapsedSeconds
-        speedMetersPerSecond = point.speedMetersPerSecond
-        paceSecondsPerKilometer = point.paceSecondsPerKilometer
-        heartRateBPM = point.heartRateBPM
-        cadence = point.cadence
-        powerWatts = point.powerWatts
-        groundContactTimeMilliseconds = point.groundContactTimeMilliseconds
-        verticalOscillationMillimeters = point.verticalOscillationMillimeters
-        verticalRatioPercent = point.verticalRatioPercent
-        stanceTimeBalancePercent = point.stanceTimeBalancePercent
-        stepLengthMeters = point.stepLengthMeters
-        horizontalAccuracy = point.horizontalAccuracy
-        routeSegmentIndex = point.routeSegmentIndex
     }
 }

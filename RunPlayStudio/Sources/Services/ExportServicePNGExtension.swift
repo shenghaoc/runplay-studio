@@ -10,17 +10,6 @@ struct PNGExportService {
     /// Default map image size inside the 1200×1600 card (horizontal padding 40).
     static let mapImageSize = CGSize(width: 1_120, height: 560)
 
-    /// Metrics-only export (legacy synchronous entry). Always 1200×1600 @ scale 1.
-    @MainActor
-    static func exportSummaryPNG(workout: RunWorkout, segments: [SegmentHighlight]) throws -> ExportResult {
-        let configuration = PNGSummaryExportConfiguration(
-            includeMap: false,
-            appearance: .light,
-            routeColorMode: .solid
-        )
-        return try renderMetricsOnly(workout: workout, segments: segments, configuration: configuration)
-    }
-
     /// Configurable async export with optional map snapshot.
     @MainActor
     static func exportSummaryPNG(

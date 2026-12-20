@@ -62,7 +62,7 @@ final class MapSnapshotRegionPlannerTests: XCTestCase {
             (37.77, -122.42),
             (37.78, -122.41)
         ])]
-        let bare = try XCTUnwrap(RouteMapContent.mapRect(for: routes))
+        let bare = try XCTUnwrap(RouteMapContent.mapRect(routes: routes))
         let planned = try XCTUnwrap(MapSnapshotRegionPlanner.planMapRect(routes: routes, imageSize: portraitSize))
         XCTAssertGreaterThan(planned.size.width, bare.size.width)
         XCTAssertGreaterThan(planned.size.height, bare.size.height)

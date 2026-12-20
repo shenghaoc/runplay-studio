@@ -126,7 +126,7 @@ public struct RunSplit: Identifiable, Codable, Hashable, Sendable {
         DisplayFormatter.formatPaceShort(movingPaceSecondsPerKilometer)
     }
 
-    // MARK: - Backward-compatible Codable
+    // MARK: - Codable
 
     private enum CodingKeys: String, CodingKey {
         case id, splitIndex, distanceMeters, elapsedSeconds, activeSeconds
@@ -138,20 +138,17 @@ public struct RunSplit: Identifiable, Codable, Hashable, Sendable {
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        let elapsed = try container.decode(Double.self, forKey: .elapsedSeconds)
-        let active = try container.decodeIfPresent(Double.self, forKey: .activeSeconds) ?? elapsed
-        let activePace = try container.decode(Double.self, forKey: .paceSecondsPerKilometer)
         self.init(
             id: try container.decode(UUID.self, forKey: .id),
             splitIndex: try container.decode(Int.self, forKey: .splitIndex),
             distanceMeters: try container.decode(Double.self, forKey: .distanceMeters),
-            elapsedSeconds: elapsed,
-            activeSeconds: active,
-            movingSeconds: try container.decodeIfPresent(Double.self, forKey: .movingSeconds),
-            stoppedSeconds: try container.decodeIfPresent(Double.self, forKey: .stoppedSeconds),
-            movingPaceSecondsPerKilometer: try container.decodeIfPresent(Double.self, forKey: .movingPaceSecondsPerKilometer),
-            paceSecondsPerKilometer: activePace,
-            elapsedPaceSecondsPerKilometer: try container.decodeIfPresent(Double.self, forKey: .elapsedPaceSecondsPerKilometer) ?? activePace,
+            elapsedSeconds: try container.decode(Double.self, forKey: .elapsedSeconds),
+            activeSeconds: try container.decode(Double.self, forKey: .activeSeconds),
+            movingSeconds: try container.decode(Double.self, forKey: .movingSeconds),
+            stoppedSeconds: try container.decode(Double.self, forKey: .stoppedSeconds),
+            movingPaceSecondsPerKilometer: try container.decode(Double.self, forKey: .movingPaceSecondsPerKilometer),
+            paceSecondsPerKilometer: try container.decode(Double.self, forKey: .paceSecondsPerKilometer),
+            elapsedPaceSecondsPerKilometer: try container.decode(Double.self, forKey: .elapsedPaceSecondsPerKilometer),
             averageHeartRateBPM: try container.decodeIfPresent(Double.self, forKey: .averageHeartRateBPM),
             averagePowerWatts: try container.decodeIfPresent(Double.self, forKey: .averagePowerWatts),
             elevationGainMeters: try container.decodeIfPresent(Double.self, forKey: .elevationGainMeters),

@@ -204,21 +204,6 @@ final class RouteGroupingQueryFilterTests: XCTestCase {
     }
 
 
-    func testSavedQueryFilterDecodesLegacyJSONWithoutRouteField() throws {
-        // Saved queries from before the route filter have no "route" key;
-        // decoding must fall back to Any Route instead of failing.
-        let filter = WorkoutLibraryFilter(favorite: .favoritesOnly)
-        let data = try JSONEncoder().encode(filter)
-        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
-        json.removeValue(forKey: "route")
-        let legacyData = try JSONSerialization.data(withJSONObject: json)
-
-        let decoded = try JSONDecoder().decode(WorkoutLibraryFilter.self, from: legacyData)
-        XCTAssertEqual(decoded.route, .anyRoute)
-        XCTAssertEqual(decoded.favorite, .favoritesOnly)
-    }
-
-
     func testSavedQueryFilterRoundTripsRoute() throws {
         let group = UUID()
         let filter = WorkoutLibraryFilter(route: .group(group))

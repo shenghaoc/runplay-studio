@@ -118,10 +118,10 @@ final class WorkoutOpeningTests: XCTestCase {
         let comparison = appState.comparisonViewModel
         comparison.openComparison(id: workouts[1].id)
         XCTAssertEqual(comparison.openingWorkoutID, workouts[1].id)
-        XCTAssertFalse(appState.isComparing)
+        XCTAssertFalse(appState.workspaceMode == .comparison)
 
         try await wait { comparison.openingWorkoutID == nil }
-        XCTAssertTrue(appState.isComparing)
+        XCTAssertTrue(appState.workspaceMode == .comparison)
         XCTAssertEqual(comparison.comparisonPair?.comparison.routePoints.count, 5)
     }
 

@@ -34,12 +34,6 @@ struct WorkoutExportSummary: Codable, Sendable {
     let activeAverageSpeedMetersPerSecond: Double
     let elapsedAverageSpeedMetersPerSecond: Double
 
-    /// Additive v1 compatibility aliases. Duration means elapsed; average pace
-    /// and speed retain their active semantics.
-    public let totalDurationSeconds: Double
-    public let averagePaceSecondsPerKilometer: Double
-    public let averageSpeedMetersPerSecond: Double
-
     public let elevationGainMeters: Double
     public let elevationLossMeters: Double
     public let averageHeartRateBPM: Double?
@@ -92,9 +86,6 @@ struct WorkoutExportSummary: Codable, Sendable {
         elapsedPaceSecondsPerKilometer = ExportMetricSanitizer.nonNegative(summary.elapsedPaceSecondsPerKilometer)
         activeAverageSpeedMetersPerSecond = ExportMetricSanitizer.nonNegative(summary.averageSpeedMetersPerSecond)
         elapsedAverageSpeedMetersPerSecond = ExportMetricSanitizer.nonNegative(summary.elapsedAverageSpeedMetersPerSecond)
-        totalDurationSeconds = totalElapsedSeconds
-        averagePaceSecondsPerKilometer = activePaceSecondsPerKilometer
-        averageSpeedMetersPerSecond = activeAverageSpeedMetersPerSecond
         elevationGainMeters = ExportMetricSanitizer.nonNegative(summary.elevationGainMeters)
         elevationLossMeters = ExportMetricSanitizer.nonNegative(summary.elevationLossMeters)
         averageHeartRateBPM = ExportMetricSanitizer.optional(summary.averageHeartRateBPM)
@@ -271,9 +262,6 @@ public struct SplitExport: Codable, Sendable {
     public let movingPaceSecondsPerKilometer: Double
     public let activePaceSecondsPerKilometer: Double
     public let elapsedPaceSecondsPerKilometer: Double
-    /// Additive compatibility aliases: duration is elapsed; pace is active.
-    public let durationSeconds: Double
-    public let paceSecondsPerKilometer: Double
     public let elevationGainMeters: Double?
     public let averageHeartRateBPM: Double?
     public let averagePowerWatts: Double?
@@ -290,8 +278,6 @@ public struct SplitExport: Codable, Sendable {
         movingPaceSecondsPerKilometer = ExportMetricSanitizer.nonNegative(split.movingPaceSecondsPerKilometer)
         activePaceSecondsPerKilometer = ExportMetricSanitizer.nonNegative(split.paceSecondsPerKilometer)
         elapsedPaceSecondsPerKilometer = ExportMetricSanitizer.nonNegative(split.elapsedPaceSecondsPerKilometer)
-        durationSeconds = elapsedDurationSeconds
-        paceSecondsPerKilometer = activePaceSecondsPerKilometer
         elevationGainMeters = ExportMetricSanitizer.optional(split.elevationGainMeters)
         averageHeartRateBPM = ExportMetricSanitizer.optional(split.averageHeartRateBPM)
         averagePowerWatts = ExportMetricSanitizer.optional(split.averagePowerWatts)
@@ -310,16 +296,11 @@ public struct SegmentExport: Codable, Sendable {
     public let activeDurationSeconds: Double
     public let elapsedDurationSeconds: Double
     public let activePaceSecondsPerKilometer: Double?
-    /// Additive compatibility aliases use active semantics.
-    public let durationSeconds: Double
-    public let paceSecondsPerKilometer: Double?
     /// Defines whether the corrected elevation value is signed change,
     /// threshold-confirmed ascent, or threshold-confirmed descent.
     public let elevationMetric: String?
     /// Value matching `elevationMetric`; ascent and descent are positive magnitudes.
     public let correctedElevationValueMeters: Double?
-    /// Backward-compatible signed-change field. Descents remain negative here.
-    public let elevationDeltaMeters: Double?
     public let averageHeartRateBPM: Double?
     public let averagePowerWatts: Double?
 
@@ -335,11 +316,8 @@ public struct SegmentExport: Codable, Sendable {
         activeDurationSeconds = ExportMetricSanitizer.nonNegative(segment.activeDurationSeconds)
         elapsedDurationSeconds = ExportMetricSanitizer.nonNegative(segment.elapsedDurationSeconds)
         activePaceSecondsPerKilometer = ExportMetricSanitizer.positiveOptional(segment.paceSecondsPerKilometer)
-        durationSeconds = activeDurationSeconds
-        paceSecondsPerKilometer = activePaceSecondsPerKilometer
         elevationMetric = Self.elevationMetric(for: segment)
         correctedElevationValueMeters = Self.correctedElevationValue(for: segment)
-        elevationDeltaMeters = ExportMetricSanitizer.optional(segment.elevationDeltaMeters)
         averageHeartRateBPM = ExportMetricSanitizer.optional(segment.averageHeartRate)
         averagePowerWatts = ExportMetricSanitizer.optional(segment.averagePowerWatts)
     }

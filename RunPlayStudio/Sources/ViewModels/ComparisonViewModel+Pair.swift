@@ -166,7 +166,7 @@ extension ComparisonViewModel {
             return ComparisonDistanceMetrics(
                 selectedDistanceMeters: 0,
                 primaryElapsedSeconds: nil, comparisonElapsedSeconds: nil,
-                timeDeltaSeconds: nil,
+                elapsedTimeDeltaSeconds: nil,
                 primaryPaceSecondsPerKm: nil, comparisonPaceSecondsPerKm: nil,
                 paceDeltaSecondsPerKm: nil
             )

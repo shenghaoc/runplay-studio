@@ -56,15 +56,11 @@ public struct WorkoutLibrarySavedQuery: Codable, Hashable, Sendable {
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        searchText = try container.decodeIfPresent(String.self, forKey: .searchText) ?? ""
-        filter = try container.decodeIfPresent(WorkoutLibraryFilter.self, forKey: .filter) ?? .default
+        searchText = try container.decode(String.self, forKey: .searchText)
+        filter = try container.decode(WorkoutLibraryFilter.self, forKey: .filter)
         // Unknown future sort strings fall back to dateNewest.
-        if let raw = try container.decodeIfPresent(String.self, forKey: .sort),
-           let decoded = WorkoutLibrarySort(rawValue: raw) {
-            sort = decoded
-        } else {
-            sort = .dateNewest
-        }
+        let raw = try container.decode(String.self, forKey: .sort)
+        sort = WorkoutLibrarySort(rawValue: raw) ?? .dateNewest
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -103,8 +99,7 @@ public struct WorkoutSmartCollection: Identifiable, Codable, Hashable, Sendable 
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decode(UUID.self, forKey: .id)
         name = try container.decode(String.self, forKey: .name)
-        query = try container.decodeIfPresent(WorkoutLibrarySavedQuery.self, forKey: .query)
-            ?? WorkoutLibrarySavedQuery()
+        query = try container.decode(WorkoutLibrarySavedQuery.self, forKey: .query)
     }
 
     public func encode(to encoder: Encoder) throws {

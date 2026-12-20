@@ -101,20 +101,28 @@ final class PowerDynamicsAnalysisTests: XCTestCase {
         XCTAssertNil(WorkoutAnalyzer.bestTimeWindowMeanPower(in: points, windowSeconds: 1_200))
     }
 
-    func testLegacySummaryJSONDecodesWithoutPowerFields() throws {
-        let legacyJSON = """
+    func testSummaryJSONWithoutPowerFieldsDecodesNil() throws {
+        let json = """
         {
           "totalDistanceMeters": 1000,
           "totalElapsedSeconds": 300,
+          "totalActiveSeconds": 300,
+          "totalPausedSeconds": 0,
+          "totalMovingSeconds": 300,
+          "totalStoppedSeconds": 0,
+          "movingPaceSecondsPerKilometer": 300,
+          "movingAverageSpeedMetersPerSecond": 3.33,
           "averagePaceSecondsPerKilometer": 300,
+          "elapsedPaceSecondsPerKilometer": 300,
           "averageSpeedMetersPerSecond": 3.33,
+          "elapsedAverageSpeedMetersPerSecond": 3.33,
           "elevationGainMeters": 0,
           "elevationLossMeters": 0
         }
         """
         let summary = try JSONDecoder().decode(
             RunSummary.self,
-            from: Data(legacyJSON.utf8)
+            from: Data(json.utf8)
         )
 
         XCTAssertNil(summary.averagePowerWatts)

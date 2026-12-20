@@ -139,7 +139,7 @@ final class RouteMetricMapLineBuilderTests: XCTestCase {
         XCTAssertEqual(placeholder.coordinates, [trailingCoordinate])
         XCTAssertEqual(placeholder.style, .metric(mode: .pace, bucket: .noData))
         XCTAssertEqual(result.diagnostics.retainedSegmentCount, 2)
-        let mapRect = try XCTUnwrap(RouteMapContent.mapRect(for: result.lines))
+        let mapRect = try XCTUnwrap(RouteMapContent.mapRect(routes: result.lines))
         XCTAssertTrue(mapRect.contains(MKMapPoint(trailingCoordinate.mapKitCoordinate)))
     }
 

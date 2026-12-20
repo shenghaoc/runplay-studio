@@ -15,7 +15,7 @@ final class AppStateComparisonTests: XCTestCase {
 
         XCTAssertNil(appState.comparisonViewModel.comparisonWorkout)
         XCTAssertNil(appState.comparisonViewModel.comparisonPair)
-        XCTAssertFalse(appState.isComparing)
+        XCTAssertFalse(appState.workspaceMode == .comparison)
         XCTAssertEqual(appState.comparisonViewModel.comparisonSelectionMessage, "Choose a different run to compare.")
     }
 
@@ -50,7 +50,7 @@ final class AppStateComparisonTests: XCTestCase {
 
         XCTAssertEqual(appState.comparisonViewModel.comparisonWorkout?.id, comparison.id)
         XCTAssertNotNil(appState.comparisonViewModel.comparisonPair)
-        XCTAssertTrue(appState.isComparing)
+        XCTAssertTrue(appState.workspaceMode == .comparison)
         XCTAssertNil(appState.comparisonViewModel.comparisonSelectionMessage)
     }
 
@@ -108,7 +108,7 @@ final class AppStateComparisonTests: XCTestCase {
         await appState.deleteWorkout(id: comparison.id)
 
         XCTAssertNil(appState.comparisonViewModel.comparisonWorkout)
-        XCTAssertFalse(appState.isComparing)
+        XCTAssertFalse(appState.workspaceMode == .comparison)
     }
 
     func testDeleteLastWorkoutLeavesEmptyState() async {
@@ -150,7 +150,7 @@ final class AppStateComparisonTests: XCTestCase {
         await appState.deleteWorkout(id: w1.id)
 
         XCTAssertEqual(appState.selectedWorkout?.id, w2.id)
-        XCTAssertFalse(appState.isComparing)
+        XCTAssertFalse(appState.workspaceMode == .comparison)
         XCTAssertNil(appState.comparisonViewModel.comparisonWorkout)
         XCTAssertNil(appState.selectedSegment)
     }
@@ -168,7 +168,7 @@ final class AppStateComparisonTests: XCTestCase {
         await appState.deleteWorkout(id: w1.id)
 
         XCTAssertEqual(appState.selectedWorkout?.id, w2.id)
-        XCTAssertFalse(appState.isComparing)
+        XCTAssertFalse(appState.workspaceMode == .comparison)
         XCTAssertNil(appState.comparisonViewModel.comparisonWorkout)
         XCTAssertNil(appState.comparisonViewModel.comparisonPair)
         XCTAssertEqual(appState.comparisonViewModel.selectedComparisonDistanceMeters, 0)

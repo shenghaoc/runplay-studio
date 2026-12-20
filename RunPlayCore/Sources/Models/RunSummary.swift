@@ -70,9 +70,7 @@ public struct RunSummary: Codable, Hashable, Sendable {
     /// Whether distance and duration were derived from a route or carried
     /// through from the source's own totals (route-less workouts only).
     ///
-    /// Defaults to `.gpsDerived`, and `.gpsDerived` is deliberately omitted
-    /// from the encoded form so every snapshot written before this field
-    /// existed re-encodes byte for byte identically.
+    /// Defaults to `.gpsDerived`, which is omitted from the encoded form.
     public var distanceProvenance: SummaryDistanceProvenance
 
     public init(
@@ -224,7 +222,7 @@ public struct RunSummary: Codable, Hashable, Sendable {
         DisplayFormatter.formatDistanceKm(totalDistanceMeters)
     }
 
-    // MARK: - Backward-compatible Codable
+    // MARK: - Codable
 
     private enum CodingKeys: String, CodingKey {
         case totalDistanceMeters
@@ -259,24 +257,19 @@ public struct RunSummary: Codable, Hashable, Sendable {
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        let legacyElapsed = try container.decode(Double.self, forKey: .totalElapsedSeconds)
-        let active = try container.decodeIfPresent(Double.self, forKey: .totalActiveSeconds) ?? legacyElapsed
-        let activePace = try container.decode(Double.self, forKey: .averagePaceSecondsPerKilometer)
-        let activeSpeed = try container.decode(Double.self, forKey: .averageSpeedMetersPerSecond)
-
         self.init(
             totalDistanceMeters: try container.decode(Double.self, forKey: .totalDistanceMeters),
-            totalElapsedSeconds: legacyElapsed,
-            totalActiveSeconds: active,
-            totalPausedSeconds: try container.decodeIfPresent(Double.self, forKey: .totalPausedSeconds),
-            totalMovingSeconds: try container.decodeIfPresent(Double.self, forKey: .totalMovingSeconds),
-            totalStoppedSeconds: try container.decodeIfPresent(Double.self, forKey: .totalStoppedSeconds),
-            movingPaceSecondsPerKilometer: try container.decodeIfPresent(Double.self, forKey: .movingPaceSecondsPerKilometer),
-            movingAverageSpeedMetersPerSecond: try container.decodeIfPresent(Double.self, forKey: .movingAverageSpeedMetersPerSecond),
-            averagePaceSecondsPerKilometer: activePace,
-            elapsedPaceSecondsPerKilometer: try container.decodeIfPresent(Double.self, forKey: .elapsedPaceSecondsPerKilometer) ?? activePace,
-            averageSpeedMetersPerSecond: activeSpeed,
-            elapsedAverageSpeedMetersPerSecond: try container.decodeIfPresent(Double.self, forKey: .elapsedAverageSpeedMetersPerSecond) ?? activeSpeed,
+            totalElapsedSeconds: try container.decode(Double.self, forKey: .totalElapsedSeconds),
+            totalActiveSeconds: try container.decode(Double.self, forKey: .totalActiveSeconds),
+            totalPausedSeconds: try container.decode(Double.self, forKey: .totalPausedSeconds),
+            totalMovingSeconds: try container.decode(Double.self, forKey: .totalMovingSeconds),
+            totalStoppedSeconds: try container.decode(Double.self, forKey: .totalStoppedSeconds),
+            movingPaceSecondsPerKilometer: try container.decode(Double.self, forKey: .movingPaceSecondsPerKilometer),
+            movingAverageSpeedMetersPerSecond: try container.decode(Double.self, forKey: .movingAverageSpeedMetersPerSecond),
+            averagePaceSecondsPerKilometer: try container.decode(Double.self, forKey: .averagePaceSecondsPerKilometer),
+            elapsedPaceSecondsPerKilometer: try container.decode(Double.self, forKey: .elapsedPaceSecondsPerKilometer),
+            averageSpeedMetersPerSecond: try container.decode(Double.self, forKey: .averageSpeedMetersPerSecond),
+            elapsedAverageSpeedMetersPerSecond: try container.decode(Double.self, forKey: .elapsedAverageSpeedMetersPerSecond),
             elevationGainMeters: try container.decode(Double.self, forKey: .elevationGainMeters),
             elevationLossMeters: try container.decode(Double.self, forKey: .elevationLossMeters),
             averageHeartRateBPM: try container.decodeIfPresent(Double.self, forKey: .averageHeartRateBPM),
@@ -292,8 +285,8 @@ public struct RunSummary: Codable, Hashable, Sendable {
             averageStepLengthMeters: try container.decodeIfPresent(Double.self, forKey: .averageStepLengthMeters),
             rawElevationGainMeters: try container.decodeIfPresent(Double.self, forKey: .rawElevationGainMeters),
             rawElevationLossMeters: try container.decodeIfPresent(Double.self, forKey: .rawElevationLossMeters),
-            // Absent on every snapshot written before provenance existed, and
-            // those summaries were all route-derived by construction.
+            // Omitted from the encoded form for the default so the common case
+            // stays compact.
             distanceProvenance: try container.decodeIfPresent(
                 SummaryDistanceProvenance.self,
                 forKey: .distanceProvenance

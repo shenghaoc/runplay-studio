@@ -527,9 +527,10 @@ dynamics from developer data."
   drops, and fields that declare accumulation. Fields that declare
   accumulation are decoded as instantaneous samples. Accumulation math is out
   of scope and stated as such.
-- Old snapshots that pre-date developer-data decode stay valid and carry no
-  developer fields. Reimporting the original file adds them. No snapshot
-  version changes.
+- `developerFieldSummary` is absent only when the report has no retained data,
+  no diagnostics, and no native power or running-dynamics provenance.
+  Native-origin flags alone can make it non-empty; reimporting the original
+  file adds retained data when present.
 
 ## Elevation correction on import
 

@@ -231,8 +231,6 @@ final class ExportServiceTests: XCTestCase {
         )
         XCTAssertNotNil(json?["qualityDiagnostics"])
         XCTAssertNotNil(json?["totalDistanceMeters"])
-        XCTAssertNotNil(json?["totalDurationSeconds"])
-        XCTAssertNotNil(json?["averagePaceSecondsPerKilometer"])
     }
 
     func testExportsUseCorrectedElevationAnalysisValues() throws {
@@ -325,10 +323,6 @@ final class ExportServiceTests: XCTestCase {
         XCTAssertEqual(
             segs?.first { $0["type"] as? String == "biggestDescent" }?["correctedElevationValueMeters"] as? Double,
             30
-        )
-        XCTAssertEqual(
-            segs?.first { $0["type"] as? String == "biggestDescent" }?["elevationDeltaMeters"] as? Double,
-            -30
         )
     }
 

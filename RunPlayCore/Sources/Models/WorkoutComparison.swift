@@ -59,9 +59,6 @@ public struct WorkoutComparisonSummary: Sendable {
     public let comparisonPointCount: Int
     public let warnings: [ComparisonWarning]
 
-    /// Compatibility alias. Duration now always means true elapsed time.
-    public var durationDeltaSeconds: Double { elapsedTimeDeltaSeconds }
-
     public var distanceDeltaFormatted: String {
         guard distanceDeltaMeters.isFinite else { return coreLocalized("N/A") }
         let kilometers = distanceDeltaMeters / 1000
@@ -118,8 +115,6 @@ public struct WorkoutComparisonSummary: Sendable {
     public var movingPaceDeltaFormatted: String {
         DisplayFormatter.formatSignedDurationDelta(movingPaceDeltaSecondsPerKm, suffix: DisplayFormatter.perKilometerSuffix())
     }
-
-    public var durationDeltaFormatted: String { elapsedTimeDeltaFormatted }
 
     public var paceDeltaFormatted: String {
         DisplayFormatter.formatSignedDurationDelta(paceDeltaSecondsPerKm, suffix: DisplayFormatter.perKilometerSuffix())
@@ -195,8 +190,6 @@ public struct SplitComparison: Identifiable, Sendable {
     public let paceDeltaSecondsPerKm: Double?
     public let winner: ComparisonResult
 
-    public var durationDeltaSeconds: Double? { elapsedDurationDeltaSeconds }
-
     public var formattedPaceDelta: String {
         DisplayFormatter.formatSignedDurationDelta(paceDeltaSecondsPerKm, suffix: DisplayFormatter.perKilometerSuffix())
     }
@@ -245,8 +238,7 @@ public struct ComparisonDistanceMetrics: Sendable {
     public let selectedDistanceMeters: Double
     public let primaryElapsedSeconds: Double?
     public let comparisonElapsedSeconds: Double?
-    /// Compatibility alias for elapsed-time delta.
-    public let timeDeltaSeconds: Double?
+    public let elapsedTimeDeltaSeconds: Double?
     public let primaryActiveSeconds: Double?
     public let comparisonActiveSeconds: Double?
     public let activeTimeDeltaSeconds: Double?
@@ -260,13 +252,11 @@ public struct ComparisonDistanceMetrics: Sendable {
     public let comparisonPaceSecondsPerKm: Double?
     public let paceDeltaSecondsPerKm: Double?
 
-    public var elapsedTimeDeltaSeconds: Double? { timeDeltaSeconds }
-
     public init(
         selectedDistanceMeters: Double,
         primaryElapsedSeconds: Double?,
         comparisonElapsedSeconds: Double?,
-        timeDeltaSeconds: Double?,
+        elapsedTimeDeltaSeconds: Double?,
         primaryPaceSecondsPerKm: Double?,
         comparisonPaceSecondsPerKm: Double?,
         paceDeltaSecondsPerKm: Double?
@@ -275,7 +265,7 @@ public struct ComparisonDistanceMetrics: Sendable {
             selectedDistanceMeters: selectedDistanceMeters,
             primaryElapsedSeconds: primaryElapsedSeconds,
             comparisonElapsedSeconds: comparisonElapsedSeconds,
-            timeDeltaSeconds: timeDeltaSeconds,
+            elapsedTimeDeltaSeconds: elapsedTimeDeltaSeconds,
             primaryPaceSecondsPerKm: primaryPaceSecondsPerKm,
             comparisonPaceSecondsPerKm: comparisonPaceSecondsPerKm,
             paceDeltaSecondsPerKm: paceDeltaSecondsPerKm,
@@ -295,7 +285,7 @@ public struct ComparisonDistanceMetrics: Sendable {
         selectedDistanceMeters: Double,
         primaryElapsedSeconds: Double?,
         comparisonElapsedSeconds: Double?,
-        timeDeltaSeconds: Double?,
+        elapsedTimeDeltaSeconds: Double?,
         primaryPaceSecondsPerKm: Double?,
         comparisonPaceSecondsPerKm: Double?,
         paceDeltaSecondsPerKm: Double?,
@@ -312,7 +302,7 @@ public struct ComparisonDistanceMetrics: Sendable {
         self.selectedDistanceMeters = ComparisonMetricSanitizing.nonNegativeFinite(selectedDistanceMeters)
         self.primaryElapsedSeconds = ComparisonMetricSanitizing.nonNegativeFiniteOptional(primaryElapsedSeconds)
         self.comparisonElapsedSeconds = ComparisonMetricSanitizing.nonNegativeFiniteOptional(comparisonElapsedSeconds)
-        self.timeDeltaSeconds = ComparisonMetricSanitizing.finiteOptional(timeDeltaSeconds)
+        self.elapsedTimeDeltaSeconds = ComparisonMetricSanitizing.finiteOptional(elapsedTimeDeltaSeconds)
         self.primaryActiveSeconds = ComparisonMetricSanitizing.nonNegativeFiniteOptional(primaryActiveSeconds)
         self.comparisonActiveSeconds = ComparisonMetricSanitizing.nonNegativeFiniteOptional(comparisonActiveSeconds)
         self.activeTimeDeltaSeconds = ComparisonMetricSanitizing.finiteOptional(activeTimeDeltaSeconds)

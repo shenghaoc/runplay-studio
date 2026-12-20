@@ -38,7 +38,7 @@ final class PersonalHeatmapNavigationTests: XCTestCase {
         appState.navigation.showPersonalHeatmap()
 
         XCTAssertEqual(appState.workspaceMode, .personalHeatmap)
-        XCTAssertFalse(appState.isComparing)
+        XCTAssertFalse(appState.workspaceMode == .comparison)
         XCTAssertEqual(appState.selectedWorkout?.id, w.id)
     }
 
@@ -68,7 +68,7 @@ final class PersonalHeatmapNavigationTests: XCTestCase {
         appState.comparisonViewModel.setComparison(b)
 
         XCTAssertEqual(appState.workspaceMode, .comparison)
-        XCTAssertTrue(appState.isComparing)
+        XCTAssertTrue(appState.workspaceMode == .comparison)
         XCTAssertNotEqual(appState.workspaceMode, .personalHeatmap)
     }
 
@@ -83,7 +83,7 @@ final class PersonalHeatmapNavigationTests: XCTestCase {
         appState.comparisonViewModel.clearComparison()
 
         XCTAssertEqual(appState.workspaceMode, .workout)
-        XCTAssertFalse(appState.isComparing)
+        XCTAssertFalse(appState.workspaceMode == .comparison)
         XCTAssertEqual(appState.selectedWorkout?.id, a.id)
     }
 
@@ -94,11 +94,11 @@ final class PersonalHeatmapNavigationTests: XCTestCase {
         appState.showLibrary([a, b])
         appState.selectWorkout(a)
         appState.comparisonViewModel.setComparison(b)
-        XCTAssertTrue(appState.isComparing)
+        XCTAssertTrue(appState.workspaceMode == .comparison)
 
         appState.navigation.showPersonalHeatmap()
         XCTAssertEqual(appState.workspaceMode, .personalHeatmap)
-        XCTAssertFalse(appState.isComparing)
+        XCTAssertFalse(appState.workspaceMode == .comparison)
         XCTAssertNil(appState.comparisonViewModel.comparisonWorkout)
     }
 
@@ -127,7 +127,7 @@ final class PersonalHeatmapNavigationTests: XCTestCase {
         appState.comparisonViewModel.enterEmptyComparisonMode()
 
         XCTAssertEqual(appState.workspaceMode, .comparison)
-        XCTAssertTrue(appState.isComparing)
+        XCTAssertTrue(appState.workspaceMode == .comparison)
     }
 
     func testSidebarSelectionReflectsHeatmapWorkspace() {

@@ -5,7 +5,6 @@ import Foundation
 /// Finite palette token for tag presentation.
 ///
 /// Tokens are platform-neutral; light/dark colors are resolved in the UI layer.
-/// Unknown stored values decode as `.gray` for backward compatibility.
 public enum WorkoutTagColor: String, CaseIterable, Codable, Hashable, Sendable {
     case blue
     case cyan
@@ -17,12 +16,6 @@ public enum WorkoutTagColor: String, CaseIterable, Codable, Hashable, Sendable {
     case gray
 
     public static let `default`: WorkoutTagColor = .blue
-
-    public init(from decoder: Decoder) throws {
-        let container = try decoder.singleValueContainer()
-        let raw = try container.decode(String.self)
-        self = WorkoutTagColor(rawValue: raw) ?? .gray
-    }
 }
 
 // MARK: - Tag
@@ -42,25 +35,6 @@ public struct WorkoutTag: Identifiable, Codable, Hashable, Sendable {
         self.color = color
     }
 
-    private enum CodingKeys: String, CodingKey {
-        case id
-        case name
-        case color
-    }
-
-    public init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        id = try container.decode(UUID.self, forKey: .id)
-        name = try container.decode(String.self, forKey: .name)
-        color = try container.decodeIfPresent(WorkoutTagColor.self, forKey: .color) ?? .default
-    }
-
-    public func encode(to encoder: Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(id, forKey: .id)
-        try container.encode(name, forKey: .name)
-        try container.encode(color, forKey: .color)
-    }
 }
 
 // MARK: - Assignment
@@ -113,10 +87,6 @@ public struct WorkoutTagAssignment: Codable, Hashable, Sendable {
     private static func decodeCappedTagIDs(
         from container: KeyedDecodingContainer<CodingKeys>
     ) throws -> [UUID] {
-        guard container.contains(.tagIDs), try !container.decodeNil(forKey: .tagIDs) else {
-            return []
-        }
-
         var ids: [UUID] = []
         ids.reserveCapacity(WorkoutTagPolicy.default.maxTagsPerWorkout)
         var unkeyed = try container.nestedUnkeyedContainer(forKey: .tagIDs)

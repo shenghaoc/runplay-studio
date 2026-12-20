@@ -79,18 +79,6 @@ class AppState: ObservableObject {
     /// state, cache, and mapping.
     let comparisonViewModel: ComparisonViewModel
 
-    /// Compatibility view of comparison mode. Prefer `workspaceMode`.
-    var isComparing: Bool {
-        get { workspaceMode == .comparison }
-        set {
-            if newValue {
-                navigation.enterComparisonWorkspace()
-            } else if workspaceMode == .comparison {
-                comparisonViewModel.clearComparison()
-            }
-        }
-    }
-
     /// Rebuild the library index from the in-memory workouts, favourites
     /// and organization. Returns the organization it applied.
     @discardableResult

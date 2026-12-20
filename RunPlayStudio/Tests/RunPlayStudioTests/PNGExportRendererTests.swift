@@ -67,8 +67,16 @@ final class PNGExportRendererTests: XCTestCase {
         XCTAssertFalse(keys.lowercased().contains("gps"))
     }
 
-    func testSyncMetricsOnlyExportIsExactly1200x1600() throws {
-        let result = try PNGExportService.exportSummaryPNG(workout: sampleWorkout(), segments: [])
+    func testMetricsOnlyExportIsExactly1200x1600() async throws {
+        let result = try await PNGExportService.exportSummaryPNG(
+            workout: sampleWorkout(),
+            segments: [],
+            configuration: PNGSummaryExportConfiguration(
+                includeMap: false,
+                appearance: .light,
+                routeColorMode: .solid
+            )
+        )
         let size = try XCTUnwrap(PNGExportRenderer.pngPixelSize(of: result.data))
         XCTAssertEqual(size.width, 1_200)
         XCTAssertEqual(size.height, 1_600)

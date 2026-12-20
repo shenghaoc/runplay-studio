@@ -118,11 +118,8 @@ public struct PersonalRecordWindow: Identifiable, Codable, Hashable, Sendable {
 ///
 /// A non-`nil` value on `RunWorkout` is the marker that record computation
 /// has run for that workout: `windows` is legitimately empty for runs shorter
-/// than every window. Absence (`nil`) means the snapshot predates record
-/// computation and the one-off library backfill still has work to do.
-/// `analysisVersion` is intentionally not bumped for this field; existing
-/// libraries pick it up through the explicit backfill instead of a silent
-/// load-time re-analysis.
+/// than every window. Absence (`nil`) means the record backfill still has work
+/// to do for that workout.
 public struct WorkoutPersonalRecords: Codable, Hashable, Sendable {
     public let windows: [PersonalRecordWindow]
 
