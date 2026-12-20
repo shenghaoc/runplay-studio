@@ -101,6 +101,10 @@ enum PersonalHeatmapAggregationCapacityPolicy {
 /// workouts are preserved; cells are never randomly dropped.
 public struct PersonalHeatmapBuilder: Sendable {
 
+    /// Maximum cells a single interval may visit. Bounds attacker-controlled
+    /// huge jumps that slip past the projected-length guard.
+    static let maximumCellsPerInterval = 10_000
+
     public init() {}
 
     /// Build a heatmap snapshot from the current library snapshot.
@@ -242,7 +246,7 @@ public struct PersonalHeatmapBuilder: Sendable {
                 workoutIndex: index,
                 cellSizeMeters: cellSizeMeters,
                 maximumIntervalMeters: maximumIntervalMeters,
-                maximumCellsPerInterval: PersonalHeatmapGridTraversal.defaultMaximumCellsPerInterval,
+                maximumCellsPerInterval: Self.maximumCellsPerInterval,
                 into: &counts,
                 isCancelled: isCancelled
             )
