@@ -1,8 +1,9 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
 /// Route-group manifest persistence, repair, and the nil-marker semantics.
-final class RouteGroupingManifestTests: XCTestCase {
+@Suite struct RouteGroupingManifestTests {
     private func makeGroup(
         name: String? = nil,
         pin: UUID? = nil,
@@ -35,7 +36,7 @@ final class RouteGroupingManifestTests: XCTestCase {
     // MARK: - Migration
 
 
-    func testRouteGroupsRoundTripThroughJSON() throws {
+    @Test func testRouteGroupsRoundTripThroughJSON() throws {
         let workoutA = UUID()
         let workoutB = UUID()
         let group = makeGroup(
@@ -55,17 +56,17 @@ final class RouteGroupingManifestTests: XCTestCase {
         let data = try JSONEncoder().encode(manifest)
         let decoded = try JSONDecoder().decode(WorkoutLibraryManifest.self, from: data)
 
-        XCTAssertEqual(decoded.routeGroups, [group])
-        XCTAssertEqual(decoded.routeGroupAssignments.count, 2)
-        XCTAssertEqual(decoded.routeGroupID(forWorkoutID: workoutA), group.id)
-        XCTAssertNil(decoded.routeGroupID(forWorkoutID: workoutB))
-        XCTAssertEqual(decoded.routeGroupMemberIDs(groupID: group.id), [workoutA])
+        #expect(decoded.routeGroups == [group])
+        #expect(decoded.routeGroupAssignments.count == 2)
+        #expect(decoded.routeGroupID(forWorkoutID: workoutA) == group.id)
+        #expect(decoded.routeGroupID(forWorkoutID: workoutB) == nil)
+        #expect(decoded.routeGroupMemberIDs(groupID: group.id) == [workoutA])
     }
 
     /// A collection saved on a source group follows the merge into the
     /// target, so reopening it filters by the surviving group rather than
     /// falling back to Any Route.
-    func testMergingRouteGroupsRewritesSavedCollectionRouteFilter() throws {
+    @Test func testMergingRouteGroupsRewritesSavedCollectionRouteFilter() throws {
         let source = makeGroup(name: "A")
         let target = makeGroup(name: "B")
         let collection = WorkoutSmartCollection(
@@ -85,15 +86,14 @@ final class RouteGroupingManifestTests: XCTestCase {
             in: &manifest
         )
 
-        XCTAssertEqual(
-            try XCTUnwrap(manifest.smartCollections.first).query.filter.route,
-            WorkoutLibraryRouteFilter.group(target.id)
+        #expect(
+            try #require(manifest.smartCollections.first).query.filter.route == WorkoutLibraryRouteFilter.group(target.id)
         )
     }
 
     // MARK: - Repair
 
-    func testRepairDropsAssignmentsForMissingWorkoutsAndEmptyGroups() {
+    @Test func testRepairDropsAssignmentsForMissingWorkoutsAndEmptyGroups() {
         let present = UUID()
         let deleted = UUID()
         let group = makeGroup(summary: emptySummary(workoutID: present))
@@ -110,16 +110,15 @@ final class RouteGroupingManifestTests: XCTestCase {
         manifest.normalizeForPersistence()
 
         // Compared by id: repair also materializes the kept group's derived name.
-        XCTAssertEqual(
-            manifest.routeGroups.map(\.id),
-            [group.id],
+        #expect(
+            manifest.routeGroups.map(\.id) == [group.id],
             "a group with no surviving members is removed"
         )
-        XCTAssertEqual(manifest.routeGroupAssignments.count, 1)
-        XCTAssertEqual(manifest.routeGroupAssignment(forWorkoutID: deleted), nil, "the nil marker: absence means pending")
+        #expect(manifest.routeGroupAssignments.count == 1)
+        #expect(manifest.routeGroupAssignment(forWorkoutID: deleted) == nil, "the nil marker: absence means pending")
     }
 
-    func testRepairClearsPinAndSummaryThatLeftTheGroup() {
+    @Test func testRepairClearsPinAndSummaryThatLeftTheGroup() {
         let member = UUID()
         let leaver = UUID()
         let group = makeGroup(
@@ -139,17 +138,17 @@ final class RouteGroupingManifestTests: XCTestCase {
         manifest.normalizeForPersistence()
 
         let repaired = manifest.routeGroups.first { $0.id == group.id }
-        XCTAssertNotNil(repaired)
-        XCTAssertNil(repaired?.pinnedRepresentativeWorkoutID)
-        XCTAssertNil(repaired?.representativeSummary)
+        #expect(repaired != nil)
+        #expect(repaired?.pinnedRepresentativeWorkoutID == nil)
+        #expect(repaired?.representativeSummary == nil)
         // The group still has a member, so it survives with a pending
         // representative refresh.
-        XCTAssertEqual(manifest.routeGroupMemberIDs(groupID: group.id), [member])
+        #expect(manifest.routeGroupMemberIDs(groupID: group.id) == [member])
     }
 
     // MARK: - Assignment record semantics
 
-    func testSetRouteGroupAssignmentReplacesExistingRecord() {
+    @Test func testSetRouteGroupAssignmentReplacesExistingRecord() {
         let workout = UUID()
         let groupA = UUID()
         let groupB = UUID()
@@ -164,19 +163,19 @@ final class RouteGroupingManifestTests: XCTestCase {
             workoutID: workout,
             groupID: groupB))
 
-        XCTAssertEqual(manifest.routeGroupAssignments.count, 1)
-        XCTAssertEqual(manifest.routeGroupID(forWorkoutID: workout), groupB)
+        #expect(manifest.routeGroupAssignments.count == 1)
+        #expect(manifest.routeGroupID(forWorkoutID: workout) == groupB)
         // A nil-group record is meaningful and persists.
         manifest.setRouteGroupAssignment(WorkoutRouteGroupAssignment(
             workoutID: workout,
             groupID: nil))
-        XCTAssertEqual(manifest.routeGroupAssignments.count, 1)
-        XCTAssertNil(manifest.routeGroupID(forWorkoutID: workout))
+        #expect(manifest.routeGroupAssignments.count == 1)
+        #expect(manifest.routeGroupID(forWorkoutID: workout) == nil)
     }
 }
 
 /// All Runs route filter evaluation.
-final class RouteGroupingQueryFilterTests: XCTestCase {
+@Suite struct RouteGroupingQueryFilterTests {
     private func entry(_ id: UUID, groupID: UUID?) -> WorkoutLibraryEntry {
         WorkoutLibraryEntry.make(
             from: WorkoutSummary(RunWorkout(id: id, routePoints: [])),
@@ -186,41 +185,41 @@ final class RouteGroupingQueryFilterTests: XCTestCase {
         )
     }
 
-    func testRouteFilterMatching() {
+    @Test func testRouteFilterMatching() {
         let group = UUID()
         let grouped = entry(UUID(), groupID: group)
         let ungrouped = entry(UUID(), groupID: nil)
         let other = entry(UUID(), groupID: UUID())
 
-        XCTAssertTrue(WorkoutLibraryQueryService.matchesRouteFilter(entry: grouped, filter: .anyRoute))
-        XCTAssertTrue(WorkoutLibraryQueryService.matchesRouteFilter(entry: ungrouped, filter: .anyRoute))
+        #expect(WorkoutLibraryQueryService.matchesRouteFilter(entry: grouped, filter: .anyRoute))
+        #expect(WorkoutLibraryQueryService.matchesRouteFilter(entry: ungrouped, filter: .anyRoute))
 
-        XCTAssertTrue(WorkoutLibraryQueryService.matchesRouteFilter(entry: ungrouped, filter: .ungroupedOnly))
-        XCTAssertFalse(WorkoutLibraryQueryService.matchesRouteFilter(entry: grouped, filter: .ungroupedOnly))
+        #expect(WorkoutLibraryQueryService.matchesRouteFilter(entry: ungrouped, filter: .ungroupedOnly))
+        #expect(!WorkoutLibraryQueryService.matchesRouteFilter(entry: grouped, filter: .ungroupedOnly))
 
-        XCTAssertTrue(WorkoutLibraryQueryService.matchesRouteFilter(entry: grouped, filter: .group(group)))
-        XCTAssertFalse(WorkoutLibraryQueryService.matchesRouteFilter(entry: other, filter: .group(group)))
-        XCTAssertFalse(WorkoutLibraryQueryService.matchesRouteFilter(entry: ungrouped, filter: .group(group)))
+        #expect(WorkoutLibraryQueryService.matchesRouteFilter(entry: grouped, filter: .group(group)))
+        #expect(!WorkoutLibraryQueryService.matchesRouteFilter(entry: other, filter: .group(group)))
+        #expect(!WorkoutLibraryQueryService.matchesRouteFilter(entry: ungrouped, filter: .group(group)))
     }
 
 
-    func testSavedQueryFilterRoundTripsRoute() throws {
+    @Test func testSavedQueryFilterRoundTripsRoute() throws {
         let group = UUID()
         let filter = WorkoutLibraryFilter(route: .group(group))
         let data = try JSONEncoder().encode(filter)
         let decoded = try JSONDecoder().decode(WorkoutLibraryFilter.self, from: data)
-        XCTAssertEqual(decoded.route, .group(group))
+        #expect(decoded.route == .group(group))
 
         let any = WorkoutLibraryFilter()
         let anyData = try JSONEncoder().encode(any)
         let anyDecoded = try JSONDecoder().decode(WorkoutLibraryFilter.self, from: anyData)
-        XCTAssertEqual(anyDecoded.route, .anyRoute)
-        XCTAssertTrue(anyDecoded.isDefault)
+        #expect(anyDecoded.route == .anyRoute)
+        #expect(anyDecoded.isDefault)
     }
 
-    func testActiveFilterCountIncludesRoute() {
-        XCTAssertEqual(WorkoutLibraryFilter(route: .ungroupedOnly).activeFilterCount, 1)
-        XCTAssertEqual(WorkoutLibraryFilter().activeFilterCount, 0)
-        XCTAssertFalse(WorkoutLibraryFilter(route: .group(UUID())).isDefault)
+    @Test func testActiveFilterCountIncludesRoute() {
+        #expect(WorkoutLibraryFilter(route: .ungroupedOnly).activeFilterCount == 1)
+        #expect(WorkoutLibraryFilter().activeFilterCount == 0)
+        #expect(!WorkoutLibraryFilter(route: .group(UUID())).isDefault)
     }
 }

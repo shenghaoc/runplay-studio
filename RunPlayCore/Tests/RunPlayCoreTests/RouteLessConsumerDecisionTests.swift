@@ -1,5 +1,5 @@
 import Foundation
-import XCTest
+import Testing
 @testable import RunPlayCore
 
 /// One explicit, tested decision per consumer for route-less workouts.
@@ -16,7 +16,7 @@ import XCTest
 /// - **exclude** route-less: heatmap, route grouping, distance-window records,
 ///   comparison, replay, PNG export, MP4 export, splits, segments, and the
 ///   movement-reliability analysis note
-final class RouteLessConsumerDecisionTests: XCTestCase {
+@Suite struct RouteLessConsumerDecisionTests {
 
     private let origin = Date(timeIntervalSince1970: 1_700_000_000)
 
@@ -82,10 +82,10 @@ final class RouteLessConsumerDecisionTests: XCTestCase {
 
     // MARK: - The predicate itself
 
-    func testHasRouteIsFalseForRouteLessAndTrueForRouted() {
-        XCTAssertFalse(routeLessWorkout().hasRoute)
-        XCTAssertTrue(routedWorkout().hasRoute)
-        XCTAssertEqual(routeLessWorkout().pointCount, 0)
+    @Test func testHasRouteIsFalseForRouteLessAndTrueForRouted() {
+        #expect(!routeLessWorkout().hasRoute)
+        #expect(routedWorkout().hasRoute)
+        #expect(routeLessWorkout().pointCount == 0)
     }
 
     // MARK: - Consumers that INCLUDE route-less workouts
@@ -93,27 +93,30 @@ final class RouteLessConsumerDecisionTests: XCTestCase {
     /// Training load is heart-rate-and-time based, never coordinate based, so a
     /// route-less run with a standalone series is *measured* exactly like a
     /// routed one.
-    func testTrainingLoadIncludesRouteLessRun() throws {
+    @Test func testTrainingLoadIncludesRouteLessRun() throws {
         let snapshot = try TrainingLoadCalculator.compute(
             for: routeLessWorkout(elapsedSeconds: 3_000),
             profile: AthleteProfile(restingHeartRateBPM: 50, maximumHeartRateBPM: 150),
             referenceYear: 2026
         )
-        XCTAssertEqual(snapshot.kind, .measured)
+        #expect(snapshot.kind == .measured)
         // 41 samples at 75 s spacing give 40 same-segment intervals covering the
         // full 3,000 s, all at rate 150 — reserve exactly 1.0.
-        XCTAssertEqual(snapshot.validHeartRateSeconds, 40 * 75)
-        XCTAssertEqual(snapshot.meanHeartRateBPM, 150)
-        XCTAssertEqual(snapshot.zoneSeconds, [0, 0, 0, 0, 40 * 75])
+        #expect(snapshot.validHeartRateSeconds == 40 * 75)
+        #expect(snapshot.meanHeartRateBPM == 150)
+        // A named expectation: the array literal inline in #expect crashes
+        // the Swift 6.4.4 optimizer (IRGen) in release builds.
+        let expectedZoneSeconds: [Double] = [0, 0, 0, 0, 40 * 75]
+        #expect(snapshot.zoneSeconds == expectedZoneSeconds)
     }
 
     /// Trends rows are built from summary values only, so route-less runs are
     /// included in period totals.
-    func testTrendsIncludesRouteLessRun() throws {
-        let row = try XCTUnwrap(WorkoutTrendsSummaryRow.make(from: WorkoutSummary(routeLessWorkout())))
-        XCTAssertEqual(row.distanceMeters, 10_000)
-        XCTAssertEqual(row.activeSeconds, 3_000)
-        XCTAssertEqual(row.averageHeartRateBPM, 150)
+    @Test func testTrendsIncludesRouteLessRun() throws {
+        let row = try #require(WorkoutTrendsSummaryRow.make(from: WorkoutSummary(routeLessWorkout())))
+        #expect(row.distanceMeters == 10_000)
+        #expect(row.activeSeconds == 3_000)
+        #expect(row.averageHeartRateBPM == 150)
 
         let aggregation = WorkoutTrendsAggregator.aggregate(
             rows: [row],
@@ -123,16 +126,15 @@ final class RouteLessConsumerDecisionTests: XCTestCase {
             displayTimeZone: TimeZone(secondsFromGMT: 0)!,
             fallbackBucketingTimeZone: TimeZone(secondsFromGMT: 0)!
         )
-        XCTAssertEqual(aggregation.buckets.map(\.runCount).reduce(0, +), 1)
-        XCTAssertEqual(
-            aggregation.buckets.map(\.totalDistanceMeters).reduce(0, +),
-            10_000
+        #expect(aggregation.buckets.map(\.runCount).reduce(0, +) == 1)
+        #expect(
+            aggregation.buckets.map(\.totalDistanceMeters).reduce(0, +) == 10_000
         )
     }
 
     /// Longest run ranks on **summary** distance, so a route-less run competes
     /// and wins on its own merits.
-    func testLongestRunUsesSummaryDistanceIncludingRouteLess() throws {
+    @Test func testLongestRunUsesSummaryDistanceIncludingRouteLess() throws {
         let routeLess = routeLessWorkout(
             name: "Long Route-less",
             distanceMeters: 21_000,
@@ -145,55 +147,55 @@ final class RouteLessConsumerDecisionTests: XCTestCase {
         )
 
         let snapshot = PersonalRecordsAggregator.aggregate(workouts: [routed, routeLess].summaries)
-        let row = try XCTUnwrap(snapshot.rows.first { $0.category == .longestRun })
-        XCTAssertEqual(row.best?.workoutID, routeLess.id)
-        XCTAssertEqual(row.best?.value, 21_000)
+        let row = try #require(snapshot.rows.first { $0.category == .longestRun })
+        #expect(row.best?.workoutID == routeLess.id)
+        #expect(row.best?.value == 21_000)
     }
 
     // MARK: - Consumers that EXCLUDE route-less workouts
 
     /// Heatmap coverage needs coordinates; route-less runs are excluded by the
     /// named predicate and counted, not silently dropped.
-    func testHeatmapExcludesRouteLessRun() throws {
+    @Test func testHeatmapExcludesRouteLessRun() throws {
         let snapshot = try PersonalHeatmapBuilder().build(
             workouts: [routeLessWorkout(), routedWorkout()],
             configuration: PersonalHeatmapConfiguration()
         )
-        XCTAssertEqual(snapshot.statistics.excludedNoRouteWorkoutCount, 1)
-        XCTAssertEqual(snapshot.statistics.includedWorkoutCount, 1)
+        #expect(snapshot.statistics.excludedNoRouteWorkoutCount == 1)
+        #expect(snapshot.statistics.includedWorkoutCount == 1)
     }
 
     /// Route grouping needs route geometry to align against, so a route-less
     /// workout's facts cannot participate.
-    func testRouteGroupingExcludesRouteLessRun() {
+    @Test func testRouteGroupingExcludesRouteLessRun() {
         let policy = RouteGroupingPolicy()
         let routeLessFacts = RouteGroupingRouteFacts(workout: routeLessWorkout())
         let routedFacts = RouteGroupingRouteFacts(workout: routedWorkout())
 
-        XCTAssertFalse(routeLessFacts.hasRoute)
-        XCTAssertFalse(routeLessFacts.canParticipate(policy: policy))
-        XCTAssertTrue(routedFacts.canParticipate(policy: policy))
+        #expect(!routeLessFacts.hasRoute)
+        #expect(!routeLessFacts.canParticipate(policy: policy))
+        #expect(routedFacts.canParticipate(policy: policy))
     }
 
     /// Distance-window personal records are derived from route geometry, so a
     /// route-less run produces no windows.
-    func testDistanceWindowRecordsExcludeRouteLessRun() {
+    @Test func testDistanceWindowRecordsExcludeRouteLessRun() {
         let records = SegmentDetector.detectPersonalRecords(
             from: routeLessWorkout(),
             context: WorkoutAnalysisContext(workout: routeLessWorkout())
         )
-        XCTAssertTrue(records.windows.isEmpty)
+        #expect(records.windows.isEmpty)
 
         let routedRecords = SegmentDetector.detectPersonalRecords(
             from: routedWorkout(),
             context: WorkoutAnalysisContext(workout: routedWorkout())
         )
-        XCTAssertFalse(routedRecords.windows.isEmpty)
+        #expect(!routedRecords.windows.isEmpty)
     }
 
     /// Comparison is distance-domain, so a route-less workout yields no metric
     /// points even paired with a fully routed one.
-    func testComparisonExcludesRouteLessRun() {
+    @Test func testComparisonExcludesRouteLessRun() {
         let service = WorkoutComparisonService()
         let routed = routedWorkout()
 
@@ -201,83 +203,83 @@ final class RouteLessConsumerDecisionTests: XCTestCase {
             primary: routeLessWorkout(),
             comparison: routed
         )
-        XCTAssertTrue(withRouteLessPrimary.isEmpty)
+        #expect(withRouteLessPrimary.isEmpty)
 
         let withRouteLessComparison = service.compareMetricsOverDistance(
             primary: routed,
             comparison: routeLessWorkout()
         )
-        XCTAssertTrue(withRouteLessComparison.isEmpty)
+        #expect(withRouteLessComparison.isEmpty)
 
         let bothRouted = service.compareMetricsOverDistance(
             primary: routed,
             comparison: routedWorkout(name: "Other")
         )
-        XCTAssertFalse(bothRouted.isEmpty)
+        #expect(!bothRouted.isEmpty)
     }
 
     /// Replay needs a playable route timeline, so a route-less workout has none.
     /// Both the sampler's own instance gate and the shared static gate agree,
     /// since they read the same `hasRoute` predicate.
-    func testReplayExcludesRouteLessRun() {
+    @Test func testReplayExcludesRouteLessRun() {
         let routeLess = routeLessWorkout()
         let routed = routedWorkout()
 
-        XCTAssertFalse(WorkoutVideoReplaySampler(workout: routeLess).hasPlayableTimeline)
-        XCTAssertTrue(WorkoutVideoReplaySampler(workout: routed).hasPlayableTimeline)
+        #expect(!WorkoutVideoReplaySampler(workout: routeLess).hasPlayableTimeline)
+        #expect(WorkoutVideoReplaySampler(workout: routed).hasPlayableTimeline)
 
-        XCTAssertFalse(WorkoutVideoExportEligibility.hasPlayableTimeline(routeLess))
-        XCTAssertFalse(WorkoutVideoExportEligibility.hasUsableRoute(routeLess))
-        XCTAssertTrue(WorkoutVideoExportEligibility.hasPlayableTimeline(routed))
-        XCTAssertTrue(WorkoutVideoExportEligibility.hasUsableRoute(routed))
+        #expect(!WorkoutVideoExportEligibility.hasPlayableTimeline(routeLess))
+        #expect(!WorkoutVideoExportEligibility.hasUsableRoute(routeLess))
+        #expect(WorkoutVideoExportEligibility.hasPlayableTimeline(routed))
+        #expect(WorkoutVideoExportEligibility.hasUsableRoute(routed))
     }
 
     /// MP4 export reports the explicit no-route help string rather than failing
     /// or rendering a route to nowhere.
-    func testMP4ExportExcludesRouteLessRunWithExplicitHelp() {
+    @Test func testMP4ExportExcludesRouteLessRunWithExplicitHelp() {
         let assessment = WorkoutVideoExportEligibility.assessment(for: routeLessWorkout())
-        XCTAssertFalse(assessment.canExport)
-        XCTAssertNotNil(assessment.unavailableHelp)
+        #expect(!assessment.canExport)
+        #expect(assessment.unavailableHelp != nil)
 
         let routed = WorkoutVideoExportEligibility.assessment(for: routedWorkout())
-        XCTAssertTrue(routed.canExport)
-        XCTAssertNil(routed.unavailableHelp)
+        #expect(routed.canExport)
+        #expect(routed.unavailableHelp == nil)
     }
 
     /// Splits are fixed 1 km windows walked along cumulative route distance. A
     /// route-less run has no distance domain to walk, so splits are empty and
     /// none are synthesized.
-    func testSplitsExcludeRouteLessRun() {
-        XCTAssertTrue(SplitCalculator.calculateSplits(from: routeLessWorkout()).isEmpty)
-        XCTAssertFalse(SplitCalculator.calculateSplits(from: routedWorkout()).isEmpty)
+    @Test func testSplitsExcludeRouteLessRun() {
+        #expect(SplitCalculator.calculateSplits(from: routeLessWorkout()).isEmpty)
+        #expect(!SplitCalculator.calculateSplits(from: routedWorkout()).isEmpty)
     }
 
     /// Segment detection (fastest 400 m, 1 km, climbs, descents) needs route
     /// geometry, so a route-less run yields no segments.
-    func testSegmentsExcludeRouteLessRun() {
-        XCTAssertTrue(SegmentDetector.detectSegments(from: routeLessWorkout()).isEmpty)
-        XCTAssertFalse(SegmentDetector.detectSegments(from: routedWorkout()).isEmpty)
+    @Test func testSegmentsExcludeRouteLessRun() {
+        #expect(SegmentDetector.detectSegments(from: routeLessWorkout()).isEmpty)
+        #expect(!SegmentDetector.detectSegments(from: routedWorkout()).isEmpty)
     }
 
     /// An analysis note says what the analyzer could not trust in a *route*. A
     /// run with no route has none to distrust, so analysing it must not leave a
     /// "sparse or irregular GPS data" note on a run that never had any GPS.
-    func testAnalysisNotesDoNotClaimUnreliableMovementForRouteLessRun() {
+    @Test func testAnalysisNotesDoNotClaimUnreliableMovementForRouteLessRun() {
         var workout = routeLessWorkout()
         WorkoutAnalyzer().analyze(&workout)
 
-        XCTAssertFalse(workout.analysisWarnings.contains(.movementLowReliability))
+        #expect(!workout.analysisWarnings.contains(.movementLowReliability))
     }
 
     /// The control for the decision above: a route too sparse for movement
     /// detection still carries the note, so the rule is "no route, no note",
     /// not "no note".
-    func testAnalysisNotesStillFlagARouteTooSparseForMovementDetection() {
+    @Test func testAnalysisNotesStillFlagARouteTooSparseForMovementDetection() {
         var workout = routedWorkout()
         workout.routePoints = Array(workout.routePoints.prefix(1))
         WorkoutAnalyzer().analyze(&workout)
 
-        XCTAssertTrue(workout.hasRoute)
-        XCTAssertTrue(workout.analysisWarnings.contains(.movementLowReliability))
+        #expect(workout.hasRoute)
+        #expect(workout.analysisWarnings.contains(.movementLowReliability))
     }
 }

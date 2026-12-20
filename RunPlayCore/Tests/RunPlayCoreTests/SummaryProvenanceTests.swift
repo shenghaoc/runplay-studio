@@ -1,5 +1,5 @@
 import Foundation
-import XCTest
+import Testing
 @testable import RunPlayCore
 
 /// The summary-path invariant: source-supplied distance and duration survive
@@ -7,7 +7,7 @@ import XCTest
 /// route-derived distance exactly as they always have, so pace and splits stay
 /// consistent with every other importer — including Apple Health export runs
 /// that arrive with a route GPX.
-final class SummaryProvenanceTests: XCTestCase {
+@Suite struct SummaryProvenanceTests {
 
     // MARK: - Fixtures
 
@@ -132,7 +132,7 @@ final class SummaryProvenanceTests: XCTestCase {
     /// The direction that matters most: a routed run whose summary already
     /// carries a source-reported total must not inherit it. Distance comes
     /// from the route, and provenance stays the historical default.
-    func testRoutedWorkoutIgnoresPresetSourceTotals() throws {
+    @Test func testRoutedWorkoutIgnoresPresetSourceTotals() throws {
         var workout = RunWorkout(
             metadata: WorkoutMetadata(activityType: "running", startDate: Self.origin),
             source: .json,
@@ -149,18 +149,18 @@ final class SummaryProvenanceTests: XCTestCase {
             isCancelled: { false }
         )
 
-        XCTAssertEqual(workout.summary.totalDistanceMeters, 3_900, accuracy: 1e-9)
-        XCTAssertEqual(workout.summary.totalElapsedSeconds, 1_170, accuracy: 1e-9)
-        XCTAssertNotEqual(workout.summary.totalDistanceMeters, 99_999)
-        XCTAssertNotEqual(workout.summary.totalElapsedSeconds, 12_345)
-        XCTAssertEqual(workout.summary.distanceProvenance, .gpsDerived)
-        XCTAssertFalse(workout.routePoints.isEmpty)
+        #expect(abs(workout.summary.totalDistanceMeters - 3_900) <= 1e-9)
+        #expect(abs(workout.summary.totalElapsedSeconds - 1_170) <= 1e-9)
+        #expect(workout.summary.totalDistanceMeters != 99_999)
+        #expect(workout.summary.totalElapsedSeconds != 12_345)
+        #expect(workout.summary.distanceProvenance == .gpsDerived)
+        #expect(!workout.routePoints.isEmpty)
     }
 
     /// Importers call `normalizeAndAnalyze`, so route-less preservation has to
     /// hold on that path as well — the route-quality stage returns an empty
     /// result for an empty route and must not zero the reported totals.
-    func testRouteLessTotalsSurviveNormalizeAndAnalyze() throws {
+    @Test func testRouteLessTotalsSurviveNormalizeAndAnalyze() throws {
         var workout = RunWorkout(
             metadata: WorkoutMetadata(activityType: "running", startDate: Self.origin),
             source: .json,
@@ -177,35 +177,35 @@ final class SummaryProvenanceTests: XCTestCase {
             isCancelled: { false }
         )
 
-        XCTAssertTrue(workout.routePoints.isEmpty)
-        XCTAssertEqual(workout.summary.totalDistanceMeters, 6_400, accuracy: 1e-9)
-        XCTAssertEqual(workout.summary.totalElapsedSeconds, 1_920, accuracy: 1e-9)
-        XCTAssertEqual(workout.summary.distanceProvenance, .sourceReported)
+        #expect(workout.routePoints.isEmpty)
+        #expect(abs(workout.summary.totalDistanceMeters - 6_400) <= 1e-9)
+        #expect(abs(workout.summary.totalElapsedSeconds - 1_920) <= 1e-9)
+        #expect(workout.summary.distanceProvenance == .sourceReported)
         // No route means no splits and no segments; nothing is synthesized.
-        XCTAssertTrue(workout.splits.isEmpty)
-        XCTAssertTrue(workout.segments.isEmpty)
+        #expect(workout.splits.isEmpty)
+        #expect(workout.segments.isEmpty)
     }
 
     /// A Health-export run that *does* carry a route GPX is routed, so it
     /// keeps route-derived distance and its splits stay consistent with every
     /// other importer rather than being source-anchored.
-    func testRoutedHealthExportStyleRunKeepsRouteDerivedDistance() throws {
+    @Test func testRoutedHealthExportStyleRunKeepsRouteDerivedDistance() throws {
         let workout = try routedWorkout(
             points: coordinateDerivedRoute(),
             source: .gpx,
             distancePolicy: .computeFromCoordinates
         )
 
-        XCTAssertEqual(workout.summary.distanceProvenance, .gpsDerived)
-        XCTAssertEqual(workout.routeDistanceSource, .coordinateDerived)
-        XCTAssertGreaterThan(workout.summary.totalDistanceMeters, 0)
-        XCTAssertFalse(workout.splits.isEmpty)
+        #expect(workout.summary.distanceProvenance == .gpsDerived)
+        #expect(workout.routeDistanceSource == .coordinateDerived)
+        #expect(workout.summary.totalDistanceMeters > 0)
+        #expect(!workout.splits.isEmpty)
         // Splits are anchored to route distance, and their paces are finite
         // and derived — the property that keeps a routed Health-export run
         // indistinguishable from any other routed import.
         for split in workout.splits {
-            XCTAssertGreaterThan(split.distanceMeters, 0)
-            XCTAssertTrue(split.paceSecondsPerKilometer.isFinite)
+            #expect(split.distanceMeters > 0)
+            #expect(split.paceSecondsPerKilometer.isFinite)
         }
     }
 
@@ -213,7 +213,7 @@ final class SummaryProvenanceTests: XCTestCase {
 
     /// A route-less source reports elapsed time only and carries no pause
     /// boundaries, so active time equals elapsed and pace is the sole speed.
-    func testRouteLessSummaryDerivesPaceFromReportedTotals() throws {
+    @Test func testRouteLessSummaryDerivesPaceFromReportedTotals() throws {
         var workout = RunWorkout(
             routePoints: [],
             summary: RunSummary(
@@ -225,19 +225,19 @@ final class SummaryProvenanceTests: XCTestCase {
         WorkoutAnalyzer().analyze(&workout)
 
         let summary = workout.summary
-        XCTAssertEqual(summary.totalActiveSeconds, 3_000, accuracy: 1e-9)
-        XCTAssertEqual(summary.totalPausedSeconds, 0, accuracy: 1e-9)
+        #expect(abs(summary.totalActiveSeconds - 3_000) <= 1e-9)
+        #expect(abs(summary.totalPausedSeconds - 0) <= 1e-9)
         // 10 km in 3000 s → 3.3333 m/s → 300 s/km.
-        XCTAssertEqual(summary.averageSpeedMetersPerSecond, 10.0 / 3.0, accuracy: 1e-9)
-        XCTAssertEqual(summary.averagePaceSecondsPerKilometer, 300, accuracy: 1e-9)
-        XCTAssertEqual(summary.elapsedPaceSecondsPerKilometer, 300, accuracy: 1e-9)
-        XCTAssertEqual(summary.movingPaceSecondsPerKilometer, 300, accuracy: 1e-9)
-        XCTAssertEqual(summary.distanceProvenance, .sourceReported)
+        #expect(abs(summary.averageSpeedMetersPerSecond - (10.0 / 3.0)) <= 1e-9)
+        #expect(abs(summary.averagePaceSecondsPerKilometer - 300) <= 1e-9)
+        #expect(abs(summary.elapsedPaceSecondsPerKilometer - 300) <= 1e-9)
+        #expect(abs(summary.movingPaceSecondsPerKilometer - 300) <= 1e-9)
+        #expect(summary.distanceProvenance == .sourceReported)
     }
 
     /// Re-analysing a route-less workout must be idempotent: the preserved
     /// totals feed the next pass unchanged rather than decaying.
-    func testRouteLessAnalysisIsIdempotent() throws {
+    @Test func testRouteLessAnalysisIsIdempotent() throws {
         var workout = RunWorkout(
             routePoints: [],
             summary: RunSummary(
@@ -252,40 +252,40 @@ final class SummaryProvenanceTests: XCTestCase {
         WorkoutAnalyzer().analyze(&workout)
         let second = workout.summary
 
-        XCTAssertEqual(first, second)
-        XCTAssertEqual(second.totalDistanceMeters, 7_500, accuracy: 1e-9)
-        XCTAssertEqual(second.totalElapsedSeconds, 2_250, accuracy: 1e-9)
-        XCTAssertEqual(second.distanceProvenance, .sourceReported)
+        #expect(first == second)
+        #expect(abs(second.totalDistanceMeters - 7_500) <= 1e-9)
+        #expect(abs(second.totalElapsedSeconds - 2_250) <= 1e-9)
+        #expect(second.distanceProvenance == .sourceReported)
     }
 
     /// Distance alone, or duration alone, is enough to mark the summary
     /// source-reported; neither has to be present for the other.
-    func testRouteLessPreservesDistanceOnlyOrDurationOnly() throws {
+    @Test func testRouteLessPreservesDistanceOnlyOrDurationOnly() throws {
         var distanceOnly = RunWorkout(
             routePoints: [],
             summary: RunSummary(totalDistanceMeters: 4_200),
         )
         WorkoutAnalyzer().analyze(&distanceOnly)
-        XCTAssertEqual(distanceOnly.summary.totalDistanceMeters, 4_200, accuracy: 1e-9)
-        XCTAssertEqual(distanceOnly.summary.distanceProvenance, .sourceReported)
+        #expect(abs(distanceOnly.summary.totalDistanceMeters - 4_200) <= 1e-9)
+        #expect(distanceOnly.summary.distanceProvenance == .sourceReported)
         // No duration means no pace; the summary must not invent one.
-        XCTAssertEqual(distanceOnly.summary.averagePaceSecondsPerKilometer, 0)
+        #expect(distanceOnly.summary.averagePaceSecondsPerKilometer == 0)
 
         var durationOnly = RunWorkout(
             routePoints: [],
             summary: RunSummary(totalElapsedSeconds: 1_800),
         )
         WorkoutAnalyzer().analyze(&durationOnly)
-        XCTAssertEqual(durationOnly.summary.totalElapsedSeconds, 1_800, accuracy: 1e-9)
-        XCTAssertEqual(durationOnly.summary.totalDistanceMeters, 0, accuracy: 1e-9)
-        XCTAssertEqual(durationOnly.summary.distanceProvenance, .sourceReported)
-        XCTAssertEqual(durationOnly.summary.averageSpeedMetersPerSecond, 0)
+        #expect(abs(durationOnly.summary.totalElapsedSeconds - 1_800) <= 1e-9)
+        #expect(abs(durationOnly.summary.totalDistanceMeters - 0) <= 1e-9)
+        #expect(durationOnly.summary.distanceProvenance == .sourceReported)
+        #expect(durationOnly.summary.averageSpeedMetersPerSecond == 0)
     }
 
     /// An unbounded reported speed must still be clamped by the same policy
     /// that guards every other importer, so a malformed source total cannot
     /// produce an absurd pace.
-    func testRouteLessRespectsMaximumSourceSpeedPolicy() throws {
+    @Test func testRouteLessRespectsMaximumSourceSpeedPolicy() throws {
         let policy = RouteQualityPolicy.runningDefault
         // 10 km in 10 s is physically impossible for a run.
         let summary = WorkoutAnalyzer.routeLessSummary(
@@ -293,13 +293,13 @@ final class SummaryProvenanceTests: XCTestCase {
             policy: policy
         )
 
-        XCTAssertEqual(summary.averageSpeedMetersPerSecond, 0)
-        XCTAssertEqual(summary.averagePaceSecondsPerKilometer, 0)
+        #expect(summary.averageSpeedMetersPerSecond == 0)
+        #expect(summary.averagePaceSecondsPerKilometer == 0)
         // The reported totals themselves are preserved; only the derived rate
         // is rejected.
-        XCTAssertEqual(summary.totalDistanceMeters, 10_000, accuracy: 1e-9)
-        XCTAssertEqual(summary.totalElapsedSeconds, 10, accuracy: 1e-9)
-        XCTAssertEqual(summary.distanceProvenance, .sourceReported)
+        #expect(abs(summary.totalDistanceMeters - 10_000) <= 1e-9)
+        #expect(abs(summary.totalElapsedSeconds - 10) <= 1e-9)
+        #expect(summary.distanceProvenance == .sourceReported)
     }
 
     // MARK: - Legacy snapshots are untouched
@@ -310,19 +310,19 @@ final class SummaryProvenanceTests: XCTestCase {
     /// `.gpsDerived` is omitted from the encoding and absent keys decode back
     /// to it, which is the property that keeps existing snapshot files
     /// byte-identical.
-    func testGPSDerivedProvenanceIsOmittedFromEncoding() throws {
+    @Test func testGPSDerivedProvenanceIsOmittedFromEncoding() throws {
         let routed = try routedWorkout(points: suppliedDistanceRoute())
-        XCTAssertEqual(routed.summary.distanceProvenance, .gpsDerived)
+        #expect(routed.summary.distanceProvenance == .gpsDerived)
 
         let bytes = try encodedSummaryBytes(routed)
-        XCTAssertFalse(bytes.contains("distanceProvenance"))
+        #expect(!bytes.contains("distanceProvenance"))
 
         let decoded = try JSONDecoder().decode(RunSummary.self, from: Data(bytes.utf8))
-        XCTAssertEqual(decoded.distanceProvenance, .gpsDerived)
-        XCTAssertEqual(decoded, routed.summary)
+        #expect(decoded.distanceProvenance == .gpsDerived)
+        #expect(decoded == routed.summary)
     }
 
-    func testSourceReportedProvenanceRoundTrips() throws {
+    @Test func testSourceReportedProvenanceRoundTrips() throws {
         let summary = RunSummary(
             totalDistanceMeters: 5_000,
             totalElapsedSeconds: 1_500,
@@ -331,11 +331,11 @@ final class SummaryProvenanceTests: XCTestCase {
         )
 
         let data = try storeEncoder().encode(summary)
-        XCTAssertTrue(String(decoding: data, as: UTF8.self).contains("sourceReported"))
+        #expect(String(decoding: data, as: UTF8.self).contains("sourceReported"))
 
         let decoded = try JSONDecoder().decode(RunSummary.self, from: data)
-        XCTAssertEqual(decoded.distanceProvenance, SummaryDistanceProvenance.sourceReported)
-        XCTAssertEqual(decoded, summary)
+        #expect(decoded.distanceProvenance == SummaryDistanceProvenance.sourceReported)
+        #expect(decoded == summary)
     }
 
 
@@ -347,7 +347,7 @@ final class SummaryProvenanceTests: XCTestCase {
     /// coordinate-derived routes are deliberately excluded because their
     /// distances come from Core Location. Any change here means an existing snapshot would be
     /// rewritten on reanalysis.
-    func testRoutedSummariesAreByteIdenticalToPreProvenanceGoldens() throws {
+    @Test func testRoutedSummariesAreByteIdenticalToPreProvenanceGoldens() throws {
         let goldenSupplied = """
         {
           "averageHeartRateBPM" : 159.5,
@@ -410,19 +410,19 @@ final class SummaryProvenanceTests: XCTestCase {
         """
 
         let imported = try routedWorkout(points: suppliedDistanceRoute())
-        XCTAssertEqual(try encodedSummaryBytes(imported), goldenSupplied)
+        #expect(try encodedSummaryBytes(imported) == goldenSupplied)
 
         var reanalyzed = imported
         WorkoutAnalyzer().analyze(&reanalyzed)
-        XCTAssertEqual(try encodedSummaryBytes(reanalyzed), goldenSupplied)
+        #expect(try encodedSummaryBytes(reanalyzed) == goldenSupplied)
 
         let importedPause = try routedWorkout(points: suppliedDistanceRouteWithPause())
-        XCTAssertEqual(try encodedSummaryBytes(importedPause), goldenSuppliedPause)
+        #expect(try encodedSummaryBytes(importedPause) == goldenSuppliedPause)
 
         var emptyWorkout = RunWorkout(
             routePoints: [],
         )
         WorkoutAnalyzer().analyze(&emptyWorkout)
-        XCTAssertEqual(try encodedSummaryBytes(emptyWorkout), goldenEmpty)
+        #expect(try encodedSummaryBytes(emptyWorkout) == goldenEmpty)
     }
 }

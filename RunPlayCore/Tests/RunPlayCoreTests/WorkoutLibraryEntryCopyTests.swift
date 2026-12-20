@@ -1,28 +1,28 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
 /// Each `with…` copy method changes only its own fields. Every other stored
 /// property, `routeGroupID` included, reaches the copy unchanged.
-final class WorkoutLibraryEntryCopyTests: XCTestCase {
+@Suite struct WorkoutLibraryEntryCopyTests {
 
-    func testWithFavoriteKeepsEveryOtherStoredProperty() {
+    @Test func testWithFavoriteKeepsEveryOtherStoredProperty() {
         let original = makeEntry()
         let copy = original.withFavorite(false)
 
-        XCTAssertFalse(copy.isFavorite)
+        #expect(!copy.isFavorite)
         assertStoredProperties(of: copy, match: original, except: ["isFavorite"])
     }
 
-    func testWithTagsKeepsEveryOtherStoredProperty() {
+    @Test func testWithTagsKeepsEveryOtherStoredProperty() {
         let original = makeEntry()
         let newTag = UUID()
         let copy = original.withTags(tagIDs: [newTag], tagNames: ["Track"])
 
-        XCTAssertEqual(copy.tagIDs, [newTag])
-        XCTAssertEqual(copy.tagNames, ["Track"])
-        XCTAssertEqual(
-            copy.tagRevision,
-            WorkoutLibraryEntry.makeTagRevision(tagIDs: [newTag], tagNames: ["Track"])
+        #expect(copy.tagIDs == [newTag])
+        #expect(copy.tagNames == ["Track"])
+        #expect(
+            copy.tagRevision == WorkoutLibraryEntry.makeTagRevision(tagIDs: [newTag], tagNames: ["Track"])
         )
         assertStoredProperties(
             of: copy,
@@ -31,19 +31,19 @@ final class WorkoutLibraryEntryCopyTests: XCTestCase {
         )
     }
 
-    func testWithManifestIndexKeepsEveryOtherStoredProperty() {
+    @Test func testWithManifestIndexKeepsEveryOtherStoredProperty() {
         let original = makeEntry()
         let copy = original.withManifestIndex(2)
 
-        XCTAssertEqual(copy.manifestIndex, 2)
+        #expect(copy.manifestIndex == 2)
         assertStoredProperties(of: copy, match: original, except: ["manifestIndex"])
     }
 
-    func testWithRouteGroupIDKeepsEveryOtherStoredProperty() {
+    @Test func testWithRouteGroupIDKeepsEveryOtherStoredProperty() {
         let original = makeEntry()
         let copy = original.withRouteGroupID(nil)
 
-        XCTAssertNil(copy.routeGroupID)
+        #expect(copy.routeGroupID == nil)
         assertStoredProperties(of: copy, match: original, except: ["routeGroupID"])
     }
 
@@ -85,27 +85,23 @@ final class WorkoutLibraryEntryCopyTests: XCTestCase {
         of copy: WorkoutLibraryEntry,
         match original: WorkoutLibraryEntry,
         except changed: Set<String>,
-        file: StaticString = #filePath,
-        line: UInt = #line
+        sourceLocation: SourceLocation = #_sourceLocation
     ) {
         let originalChildren = Mirror(reflecting: original).children
         let copyChildren = Array(Mirror(reflecting: copy).children)
-        XCTAssertEqual(originalChildren.count, copyChildren.count, file: file, line: line)
-        XCTAssertTrue(
+        #expect(originalChildren.count == copyChildren.count, sourceLocation: sourceLocation)
+        #expect(
             changed.isSubset(of: Set(originalChildren.compactMap(\.label))),
             "unknown property in \(changed.sorted())",
-            file: file,
-            line: line
+            sourceLocation: sourceLocation
         )
         for (expected, actual) in zip(originalChildren, copyChildren) {
             guard let label = expected.label, !changed.contains(label) else { continue }
-            XCTAssertEqual(actual.label, label, file: file, line: line)
-            XCTAssertEqual(
-                String(reflecting: actual.value),
-                String(reflecting: expected.value),
+            #expect(actual.label == label, sourceLocation: sourceLocation)
+            #expect(
+                String(reflecting: actual.value) == String(reflecting: expected.value),
                 "\(label) changed",
-                file: file,
-                line: line
+                sourceLocation: sourceLocation
             )
         }
     }

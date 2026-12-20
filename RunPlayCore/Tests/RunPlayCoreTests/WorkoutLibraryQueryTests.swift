@@ -1,8 +1,8 @@
+import Foundation
 import Testing
-import XCTest
 @testable import RunPlayCore
 
-final class WorkoutLibraryQueryTests: XCTestCase {
+@Suite struct WorkoutLibraryQueryTests {
 
     private let calendar: Calendar = {
         var cal = Calendar(identifier: .gregorian)
@@ -100,47 +100,47 @@ final class WorkoutLibraryQueryTests: XCTestCase {
 
     // MARK: - Search
 
-    func testWhitespaceOnlySearchMatchesAll() async throws {
+    @Test func testWhitespaceOnlySearchMatchesAll() async throws {
         let entries = [makeEntry()]
         let result = try await run(entries, query: query(text: "   \t  "))
-        XCTAssertEqual(result.filteredCount, 1)
+        #expect(result.filteredCount == 1)
     }
 
-    func testCaseInsensitiveSearch() async throws {
+    @Test func testCaseInsensitiveSearch() async throws {
         let a = makeEntry(name: "Morning Park")
         let b = makeEntry(name: "Evening Track")
         let result = try await run([a, b], query: query(text: "MORNING"))
-        XCTAssertEqual(result.matchingIDs, [a.id])
+        #expect(result.matchingIDs == [a.id])
     }
 
-    func testDiacriticInsensitiveSearch() async throws {
+    @Test func testDiacriticInsensitiveSearch() async throws {
         let a = makeEntry(name: "Café Run")
         let result = try await run([a], query: query(text: "cafe"))
-        XCTAssertEqual(result.matchingIDs, [a.id])
+        #expect(result.matchingIDs == [a.id])
     }
 
-    func testChineseNameSearch() async throws {
+    @Test func testChineseNameSearch() async throws {
         let a = makeEntry(name: "晨跑公园")
         let b = makeEntry(name: "Evening")
         let result = try await run([a, b], query: query(text: "晨跑"))
-        XCTAssertEqual(result.matchingIDs, [a.id])
+        #expect(result.matchingIDs == [a.id])
     }
 
-    func testQuotedPhraseSearch() async throws {
+    @Test func testQuotedPhraseSearch() async throws {
         let a = makeEntry(name: "Marina Bay Loop")
         let b = makeEntry(name: "Marina", notes: "Bay is far")
         let result = try await run([a, b], query: query(text: "\"Marina Bay\""))
-        XCTAssertEqual(result.matchingIDs, [a.id])
+        #expect(result.matchingIDs == [a.id])
     }
 
-    func testMultiTermANDAcrossFields() async throws {
+    @Test func testMultiTermANDAcrossFields() async throws {
         let a = makeEntry(name: "Morning", notes: "park loop")
         let b = makeEntry(name: "Morning Track")
         let result = try await run([a, b], query: query(text: "morning park"))
-        XCTAssertEqual(result.matchingIDs, [a.id])
+        #expect(result.matchingIDs == [a.id])
     }
 
-    func testSourceAndYearSearch() async throws {
+    @Test func testSourceAndYearSearch() async throws {
         let a = makeEntry(
             name: "Long Run",
             source: .fit,
@@ -152,34 +152,34 @@ final class WorkoutLibraryQueryTests: XCTestCase {
             start: Date(timeIntervalSince1970: 1_609_459_200) // 2021
         )
         let result = try await run([a, b], query: query(text: "2025 fit"))
-        XCTAssertEqual(result.matchingIDs, [a.id])
+        #expect(result.matchingIDs == [a.id])
     }
 
-    func testStravaProviderSearchableButNotSourceFilter() async throws {
+    @Test func testStravaProviderSearchableButNotSourceFilter() async throws {
         let a = makeEntry(source: .fit, provider: .stravaBulkExport, filename: "activity.fit")
         let result = try await run([a], query: query(text: "strava"))
-        XCTAssertEqual(result.matchingIDs, [a.id])
+        #expect(result.matchingIDs == [a.id])
 
         let filtered = try await run(
             [a],
             query: query(filter: WorkoutLibraryFilter(source: .fit))
         )
-        XCTAssertEqual(filtered.matchingIDs, [a.id])
+        #expect(filtered.matchingIDs == [a.id])
     }
 
     // MARK: - Filters
 
-    func testFavoritesOnlyFilter() async throws {
+    @Test func testFavoritesOnlyFilter() async throws {
         let a = makeEntry(favorite: true)
         let b = makeEntry(favorite: false)
         let result = try await run(
             [a, b],
             query: query(filter: WorkoutLibraryFilter(favorite: .favoritesOnly))
         )
-        XCTAssertEqual(result.matchingIDs, [a.id])
+        #expect(result.matchingIDs == [a.id])
     }
 
-    func testSourceFilters() async throws {
+    @Test func testSourceFilters() async throws {
         let gpx = makeEntry(source: .gpx)
         let tcx = makeEntry(source: .tcx)
         let fit = makeEntry(source: .fit)
@@ -192,11 +192,11 @@ final class WorkoutLibraryQueryTests: XCTestCase {
             (.json, json.id)
         ] as [(WorkoutLibrarySourceFilter, UUID)] {
             let result = try await run(all, query: query(filter: WorkoutLibraryFilter(source: filter)))
-            XCTAssertEqual(result.matchingIDs, [expected], "Failed for \(filter)")
+            #expect(result.matchingIDs == [expected], "Failed for \(filter)")
         }
     }
 
-    func testDataFilters() async throws {
+    @Test func testDataFilters() async throws {
         let a = makeEntry(hasHR: true, hasElev: false, hasLaps: false)
         let b = makeEntry(hasHR: false, hasElev: true, hasLaps: false)
         let c = makeEntry(hasHR: false, hasElev: false, hasLaps: true)
@@ -205,20 +205,20 @@ final class WorkoutLibraryQueryTests: XCTestCase {
         var result = try await run(all, query: query(filter: WorkoutLibraryFilter(
             data: WorkoutLibraryDataFilters(requiresHeartRate: true)
         )))
-        XCTAssertEqual(result.matchingIDs, [a.id])
+        #expect(result.matchingIDs == [a.id])
 
         result = try await run(all, query: query(filter: WorkoutLibraryFilter(
             data: WorkoutLibraryDataFilters(requiresCorrectedElevation: true)
         )))
-        XCTAssertEqual(result.matchingIDs, [b.id])
+        #expect(result.matchingIDs == [b.id])
 
         result = try await run(all, query: query(filter: WorkoutLibraryFilter(
             data: WorkoutLibraryDataFilters(requiresRecordedLaps: true)
         )))
-        XCTAssertEqual(result.matchingIDs, [c.id])
+        #expect(result.matchingIDs == [c.id])
     }
 
-    func testLast30DaysFilterUsesInjectedNow() async throws {
+    @Test func testLast30DaysFilterUsesInjectedNow() async throws {
         let recent = makeEntry(start: now.addingTimeInterval(-10 * 86_400))
         let old = makeEntry(start: now.addingTimeInterval(-60 * 86_400))
         let missing = makeEntry(start: nil)
@@ -226,20 +226,20 @@ final class WorkoutLibraryQueryTests: XCTestCase {
             [recent, old, missing],
             query: query(filter: WorkoutLibraryFilter(date: .last30Days))
         )
-        XCTAssertEqual(result.matchingIDs, [recent.id])
+        #expect(result.matchingIDs == [recent.id])
     }
 
-    func testCurrentYearFilter() async throws {
+    @Test func testCurrentYearFilter() async throws {
         let inYear = makeEntry(start: Date(timeIntervalSince1970: 1_740_000_000)) // 2025-ish
         let prior = makeEntry(start: Date(timeIntervalSince1970: 1_700_000_000)) // 2023
         let result = try await run(
             [inYear, prior],
             query: query(filter: WorkoutLibraryFilter(date: .currentCalendarYear))
         )
-        XCTAssertEqual(result.matchingIDs, [inYear.id])
+        #expect(result.matchingIDs == [inYear.id])
     }
 
-    func testCustomRangeFilter() async throws {
+    @Test func testCustomRangeFilter() async throws {
         let start = Date(timeIntervalSince1970: 1_700_000_000)
         let mid = Date(timeIntervalSince1970: 1_700_086_400)
         let end = Date(timeIntervalSince1970: 1_700_172_800)
@@ -249,23 +249,23 @@ final class WorkoutLibraryQueryTests: XCTestCase {
             [a, b],
             query: query(filter: WorkoutLibraryFilter(date: .custom(start: start, end: end)))
         )
-        XCTAssertEqual(result.matchingIDs, [a.id])
+        #expect(result.matchingIDs == [a.id])
     }
 
-    func testCustomRangeEndsAtNextMidnightWhenEndDayStartsAtOne() async throws {
+    @Test func testCustomRangeEndsAtNextMidnightWhenEndDayStartsAtOne() async throws {
         // Chile skips midnight into Sunday 6 September 2026: that day starts
         // at 01:00 -03:00 and 7 September at 00:00 -03:00. The end day's
         // start plus one day would be 01:00 on 7 September.
         var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = try XCTUnwrap(TimeZone(identifier: "America/Santiago"))
+        cal.timeZone = try #require(TimeZone(identifier: "America/Santiago"))
         let endDay = cal.startOfDay(for: instant(2026, 9, 6, 12, utcOffsetHours: -3))
-        XCTAssertEqual(endDay, instant(2026, 9, 6, 1, utcOffsetHours: -3))
+        #expect(endDay == instant(2026, 9, 6, 1, utcOffsetHours: -3))
         let filter = WorkoutLibraryDateFilter.custom(start: endDay, end: endDay)
 
         let bounds = WorkoutLibraryQueryService.resolveDateBounds(filter: filter, now: now, calendar: cal)
-        XCTAssertEqual(bounds.start, endDay)
-        XCTAssertEqual(bounds.end, instant(2026, 9, 7, 0, utcOffsetHours: -3))
-        XCTAssertTrue(bounds.endExclusive)
+        #expect(bounds.start == endDay)
+        #expect(bounds.end == instant(2026, 9, 7, 0, utcOffsetHours: -3))
+        #expect(bounds.endExclusive)
 
         let lateOnEndDay = makeEntry(index: 0, start: instant(2026, 9, 6, 23, 30, utcOffsetHours: -3))
         let earlyNextDay = makeEntry(index: 1, start: instant(2026, 9, 7, 0, 30, utcOffsetHours: -3))
@@ -278,23 +278,23 @@ final class WorkoutLibraryQueryTests: XCTestCase {
                 calendar: cal
             )
         )
-        XCTAssertEqual(result.matchingIDs, [lateOnEndDay.id])
+        #expect(result.matchingIDs == [lateOnEndDay.id])
     }
 
-    func testCustomRangeCoversWholeTwentyFiveHourEndDay() async throws {
+    @Test func testCustomRangeCoversWholeTwentyFiveHourEndDay() async throws {
         // Control: New York repeats 01:00-02:00 on 1 November 2026, so that
         // day runs 25 hours, from 00:00 -04:00 to 00:00 -05:00.
         var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = try XCTUnwrap(TimeZone(identifier: "America/New_York"))
+        cal.timeZone = try #require(TimeZone(identifier: "America/New_York"))
         let endDay = cal.startOfDay(for: instant(2026, 11, 1, 12, utcOffsetHours: -5))
-        XCTAssertEqual(endDay, instant(2026, 11, 1, 0, utcOffsetHours: -4))
+        #expect(endDay == instant(2026, 11, 1, 0, utcOffsetHours: -4))
         let filter = WorkoutLibraryDateFilter.custom(start: endDay, end: endDay)
 
         let bounds = WorkoutLibraryQueryService.resolveDateBounds(filter: filter, now: now, calendar: cal)
-        XCTAssertEqual(bounds.start, endDay)
-        XCTAssertEqual(bounds.end, instant(2026, 11, 2, 0, utcOffsetHours: -5))
-        XCTAssertEqual(bounds.end?.timeIntervalSince(endDay), TimeInterval(25 * 3_600))
-        XCTAssertTrue(bounds.endExclusive)
+        #expect(bounds.start == endDay)
+        #expect(bounds.end == instant(2026, 11, 2, 0, utcOffsetHours: -5))
+        #expect(bounds.end?.timeIntervalSince(endDay) == TimeInterval(25 * 3_600))
+        #expect(bounds.endExclusive)
 
         let lateOnEndDay = makeEntry(index: 0, start: instant(2026, 11, 1, 23, 30, utcOffsetHours: -5))
         let earlyNextDay = makeEntry(index: 1, start: instant(2026, 11, 2, 0, 30, utcOffsetHours: -5))
@@ -307,64 +307,64 @@ final class WorkoutLibraryQueryTests: XCTestCase {
                 calendar: cal
             )
         )
-        XCTAssertEqual(result.matchingIDs, [lateOnEndDay.id])
+        #expect(result.matchingIDs == [lateOnEndDay.id])
     }
 
     // MARK: - Sort
 
-    func testDateNewestAndOldest() async throws {
+    @Test func testDateNewestAndOldest() async throws {
         let older = makeEntry(index: 0, start: Date(timeIntervalSince1970: 1_000))
         let newer = makeEntry(index: 1, start: Date(timeIntervalSince1970: 2_000))
         let missing = makeEntry(index: 2, start: nil)
 
         var result = try await run([older, newer, missing], query: query(sort: .dateNewest))
-        XCTAssertEqual(result.matchingIDs, [newer.id, older.id, missing.id])
+        #expect(result.matchingIDs == [newer.id, older.id, missing.id])
 
         result = try await run([older, newer, missing], query: query(sort: .dateOldest))
-        XCTAssertEqual(result.matchingIDs, [older.id, newer.id, missing.id])
+        #expect(result.matchingIDs == [older.id, newer.id, missing.id])
     }
 
-    func testNameSortUsesDisplayFallback() async throws {
+    @Test func testNameSortUsesDisplayFallback() async throws {
         let a = makeEntry(index: 0, name: "Alpha")
         let b = makeEntry(index: 1, name: "Bravo")
         let result = try await run([b, a], query: query(sort: .nameAZ))
-        XCTAssertEqual(result.matchingIDs, [a.id, b.id])
+        #expect(result.matchingIDs == [a.id, b.id])
     }
 
-    func testDistanceSort() async throws {
+    @Test func testDistanceSort() async throws {
         let short = makeEntry(index: 0, distance: 1_000)
         let long = makeEntry(index: 1, distance: 10_000)
         let result = try await run([short, long], query: query(sort: .distanceLongest))
-        XCTAssertEqual(result.matchingIDs, [long.id, short.id])
+        #expect(result.matchingIDs == [long.id, short.id])
     }
 
-    func testPaceSortPutsInvalidAfterValid() async throws {
+    @Test func testPaceSortPutsInvalidAfterValid() async throws {
         let fast = makeEntry(index: 0, pace: 250)
         let slow = makeEntry(index: 1, pace: 400)
         let invalid = makeEntry(index: 2, pace: 0)
         let result = try await run([invalid, slow, fast], query: query(sort: .paceFastest))
-        XCTAssertEqual(result.matchingIDs, [fast.id, slow.id, invalid.id])
+        #expect(result.matchingIDs == [fast.id, slow.id, invalid.id])
     }
 
-    func testLibraryOrderPreserved() async throws {
+    @Test func testLibraryOrderPreserved() async throws {
         let a = makeEntry(index: 0)
         let b = makeEntry(index: 1)
         let c = makeEntry(index: 2)
         let result = try await run([c, a, b], query: query(sort: .libraryOrder))
-        XCTAssertEqual(result.matchingIDs, [a.id, b.id, c.id])
+        #expect(result.matchingIDs == [a.id, b.id, c.id])
     }
 
-    func testEqualValuesUseDeterministicTieBreak() async throws {
+    @Test func testEqualValuesUseDeterministicTieBreak() async throws {
         let id1 = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
         let id2 = UUID(uuidString: "00000000-0000-0000-0000-000000000002")!
         let a = makeEntry(id: id2, index: 5, distance: 5_000)
         let b = makeEntry(id: id1, index: 3, distance: 5_000)
         let result = try await run([a, b], query: query(sort: .distanceLongest))
         // Equal distance → lower manifest index first, then UUID.
-        XCTAssertEqual(result.matchingIDs, [b.id, a.id])
+        #expect(result.matchingIDs == [b.id, a.id])
     }
 
-    func testSortComparatorTransitivitySample() {
+    @Test func testSortComparatorTransitivitySample() {
         var entries: [WorkoutLibraryEntry] = []
         entries.reserveCapacity(20)
         for i in 0..<20 {
@@ -375,11 +375,11 @@ final class WorkoutLibraryQueryTests: XCTestCase {
         }
         for sort in WorkoutLibrarySort.allCases {
             let sorted = WorkoutLibraryQueryService.sort(entries, by: sort)
-            XCTAssertEqual(sorted.count, entries.count)
+            #expect(sorted.count == entries.count)
             for i in 0..<sorted.count {
                 for j in (i + 1)..<sorted.count {
                     let ordered = WorkoutLibraryQueryService.compare(sorted[i], sorted[j], by: sort)
-                    XCTAssertTrue(ordered || sorted[i].id == sorted[j].id, "Order violated for \(sort) at \(i),\(j)")
+                    #expect(ordered || sorted[i].id == sorted[j].id, "Order violated for \(sort) at \(i),\(j)")
                 }
             }
         }
@@ -387,7 +387,7 @@ final class WorkoutLibraryQueryTests: XCTestCase {
 
     // MARK: - Performance / large library
 
-    func testTenThousandEntriesQueryWithoutRouteAccess() async throws {
+    @Test func testTenThousandEntriesQueryWithoutRouteAccess() async throws {
         var entries: [WorkoutLibraryEntry] = []
         entries.reserveCapacity(10_000)
         let sources: [WorkoutSource] = [.gpx, .tcx, .fit, .json]
@@ -448,9 +448,9 @@ final class WorkoutLibraryQueryTests: XCTestCase {
             )
         )
 
-        XCTAssertEqual(visits.count, 10_000)
-        XCTAssertEqual(result.totalCount, 10_000)
-        XCTAssertLessThan(result.filteredCount, result.totalCount)
+        #expect(visits.count == 10_000)
+        #expect(result.totalCount == 10_000)
+        #expect(result.filteredCount < result.totalCount)
         // Deterministic re-run.
         let result2 = try await service.execute(
             entries: entries,
@@ -464,10 +464,10 @@ final class WorkoutLibraryQueryTests: XCTestCase {
                 sort: .dateNewest
             )
         )
-        XCTAssertEqual(result.matchingIDs, result2.matchingIDs)
+        #expect(result.matchingIDs == result2.matchingIDs)
     }
 
-    func testQueryCancellation() async {
+    @Test func testQueryCancellation() async {
         let entries = (0..<3).map { makeEntry(index: $0) }
         let cal = calendar
         let clock = now
@@ -497,24 +497,24 @@ final class WorkoutLibraryQueryTests: XCTestCase {
         openGate.finish()
         do {
             _ = try await task.value
-            XCTFail("A query in a cancelled task must throw CancellationError")
+            Issue.record("A query in a cancelled task must throw CancellationError")
         } catch is CancellationError {
             // Expected.
         } catch {
-            XCTFail("Unexpected error \(error)")
+            Issue.record("Unexpected error \(error)")
         }
     }
 
     // MARK: - Search terms parser
 
-    func testSearchTermsParseQuotedAndUnquoted() {
+    @Test func testSearchTermsParseQuotedAndUnquoted() {
         let terms = WorkoutLibrarySearchTerms.parse("  morning \"Marina Bay\" park  ")
-        XCTAssertEqual(terms.terms, ["morning", "marina bay", "park"])
+        #expect(terms.terms == ["morning", "marina bay", "park"])
     }
 
     // MARK: - Sidebar policy
 
-    func testSidebarBoundsNoDuplicatesAndSelectedOverflow() {
+    @Test func testSidebarBoundsNoDuplicatesAndSelectedOverflow() {
         let favorites = (0..<10).map { i in
             RunWorkout(
                 metadata: WorkoutMetadata(name: "Fav \(i)", startDate: Date(timeIntervalSince1970: Double(i))),
@@ -542,16 +542,16 @@ final class WorkoutLibraryQueryTests: XCTestCase {
             favoriteIDs: favoriteIDs,
             selectedWorkoutID: old.id
         )
-        XCTAssertEqual(sections.favorites.count, WorkoutLibrarySidebarPolicy.favoriteCap)
-        XCTAssertEqual(sections.recent.count, WorkoutLibrarySidebarPolicy.recentCap)
-        XCTAssertEqual(sections.selectedOverflow?.id, old.id)
+        #expect(sections.favorites.count == WorkoutLibrarySidebarPolicy.favoriteCap)
+        #expect(sections.recent.count == WorkoutLibrarySidebarPolicy.recentCap)
+        #expect(sections.selectedOverflow?.id == old.id)
 
         let shown = Set(sections.favorites.map(\.id)).union(sections.recent.map(\.id))
-        XCTAssertTrue(shown.isDisjoint(with: [old.id]) || sections.selectedOverflow == nil)
-        XCTAssertTrue(Set(sections.favorites.map(\.id)).isDisjoint(with: Set(sections.recent.map(\.id))))
+        #expect(shown.isDisjoint(with: [old.id]) || sections.selectedOverflow == nil)
+        #expect(Set(sections.favorites.map(\.id)).isDisjoint(with: Set(sections.recent.map(\.id))))
     }
 
-    func testSidebarRecentExcludesFavoritesBeyondFavoriteCap() {
+    @Test func testSidebarRecentExcludesFavoritesBeyondFavoriteCap() {
         let favorites = (0..<(WorkoutLibrarySidebarPolicy.favoriteCap + 2)).map { index in
             RunWorkout(
                 metadata: WorkoutMetadata(
@@ -578,24 +578,28 @@ final class WorkoutLibraryQueryTests: XCTestCase {
             selectedWorkoutID: nil
         )
 
-        XCTAssertEqual(sections.favorites.count, WorkoutLibrarySidebarPolicy.favoriteCap)
-        XCTAssertEqual(Set(sections.recent.map(\.id)), Set(nonFavorites.map(\.id)))
-        XCTAssertTrue(Set(sections.recent.map(\.id)).isDisjoint(with: favoriteIDs))
+        #expect(sections.favorites.count == WorkoutLibrarySidebarPolicy.favoriteCap)
+        #expect(Set(sections.recent.map(\.id)) == Set(nonFavorites.map(\.id)))
+        #expect(Set(sections.recent.map(\.id)).isDisjoint(with: favoriteIDs))
     }
 
     // MARK: - Metadata policy
 
-    func testMetadataPolicyTrimsAndRejectsOverLimit() throws {
+    @Test func testMetadataPolicyTrimsAndRejectsOverLimit() throws {
         let policy = WorkoutMetadataEditingPolicy.default
         let normalized = try policy.normalize(name: "  Hello  ", notes: "  line1\nline2  ")
-        XCTAssertEqual(normalized.name, "Hello")
-        XCTAssertEqual(normalized.notes, "line1\nline2")
+        #expect(normalized.name == "Hello")
+        #expect(normalized.notes == "line1\nline2")
 
-        XCTAssertNil(try policy.normalize(name: "   ", notes: "").name)
-        XCTAssertNil(try policy.normalize(name: "   ", notes: "").notes)
+        #expect(try policy.normalize(name: "   ", notes: "").name == nil)
+        #expect(try policy.normalize(name: "   ", notes: "").notes == nil)
 
-        XCTAssertThrowsError(try policy.normalize(name: String(repeating: "a", count: 201), notes: nil))
-        XCTAssertThrowsError(try policy.normalize(name: "ok", notes: "a\0b"))
+        #expect(throws: (any Error).self) {
+            try policy.normalize(name: String(repeating: "a", count: 201), notes: nil)
+        }
+        #expect(throws: (any Error).self) {
+            try policy.normalize(name: "ok", notes: "a\0b")
+        }
     }
 }
 

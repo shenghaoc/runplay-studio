@@ -1,4 +1,5 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
 /// Locks the date-formatting contract of the two Core models that render a
@@ -9,7 +10,7 @@ import XCTest
 /// reference `DateFormatter` built with the same configuration rather than
 /// hard-coded strings. That keeps them deterministic on any CI locale while
 /// still failing if either model's date or time style changes.
-final class WorkoutDateTextTests: XCTestCase {
+@Suite struct WorkoutDateTextTests {
 
     private let referenceDate = Date(timeIntervalSince1970: 1_785_000_000)
 
@@ -31,49 +32,49 @@ final class WorkoutDateTextTests: XCTestCase {
 
     // MARK: - RunWorkout.displayName
 
-    func testDisplayNamePrefersMetadataName() {
+    @Test func testDisplayNamePrefersMetadataName() {
         let workout = workout(name: "Morning Park Run", startDate: referenceDate)
-        XCTAssertEqual(workout.displayName, "Morning Park Run")
+        #expect(workout.displayName == "Morning Park Run")
     }
 
-    func testDisplayNameIgnoresEmptyMetadataName() {
+    @Test func testDisplayNameIgnoresEmptyMetadataName() {
         let workout = workout(name: "", startDate: referenceDate)
-        XCTAssertEqual(workout.displayName, expected(dateStyle: .medium, timeStyle: .short))
+        #expect(workout.displayName == expected(dateStyle: .medium, timeStyle: .short))
     }
 
     /// `displayName` must render medium date + short time. `Date.FormatStyle`
     /// has no `.medium` date style, so substituting
     /// `formatted(date: .abbreviated, time: .shortened)` changes this string in
     /// locales such as `de_DE`, `ja_JP`, and `zh_Hans_CN`.
-    func testDisplayNameFallsBackToMediumDateShortTime() {
+    @Test func testDisplayNameFallsBackToMediumDateShortTime() {
         let workout = workout(startDate: referenceDate)
-        XCTAssertEqual(workout.displayName, expected(dateStyle: .medium, timeStyle: .short))
+        #expect(workout.displayName == expected(dateStyle: .medium, timeStyle: .short))
     }
 
-    func testDisplayNameWithoutNameOrDateIsUntitled() {
-        XCTAssertEqual(workout().displayName, "Untitled Run")
+    @Test func testDisplayNameWithoutNameOrDateIsUntitled() {
+        #expect(workout().displayName == "Untitled Run")
     }
 
     // MARK: - ExportSummaryCardModel.dateText
 
-    func testExportCardDateTextWithoutStartDateIsUnknown() {
+    @Test func testExportCardDateTextWithoutStartDateIsUnknown() {
         let card = ExportSummaryCardModel(workout: workout(), segments: [])
-        XCTAssertEqual(card.dateText, "Unknown date")
+        #expect(card.dateText == "Unknown date")
     }
 
     /// The card title reuses `RunWorkout.displayName`, so the two styles must
     /// stay independent: the card date line is long-style, the title is not.
-    func testExportCardTitleAndDateTextUseDistinctSources() {
+    @Test func testExportCardTitleAndDateTextUseDistinctSources() {
         let card = ExportSummaryCardModel(workout: workout(startDate: referenceDate), segments: [])
-        XCTAssertEqual(card.workoutTitle, expected(dateStyle: .medium, timeStyle: .short))
-        XCTAssertEqual(card.dateText, expected(dateStyle: .long, timeStyle: .short))
+        #expect(card.workoutTitle == expected(dateStyle: .medium, timeStyle: .short))
+        #expect(card.dateText == expected(dateStyle: .long, timeStyle: .short))
     }
 
     /// A pinned locale and time zone decide the date line, clock included.
-    func testExportCardDateFollowsTheLocalesClock() throws {
+    @Test func testExportCardDateFollowsTheLocalesClock() throws {
         // 2026-03-14 07:30 in Shanghai.
         let run = workout(startDate: Date(timeIntervalSince1970: 1_773_444_600))
-        let shanghai = try XCTUnwrap(TimeZone(identifier: "Asia/Shanghai"))
+        let shanghai = try #require(TimeZone(identifier: "Asia/Shanghai"))
         let simplified = ExportSummaryCardModel(
             workout: run,
             segments: [],
@@ -87,10 +88,10 @@ final class WorkoutDateTextTests: XCTestCase {
             timeZone: shanghai
         )
         // 24-hour in mainland China, AM/PM in the US.
-        XCTAssertTrue(simplified.dateText.contains("07:30"), simplified.dateText)
-        XCTAssertFalse(simplified.dateText.contains("上午"), simplified.dateText)
-        XCTAssertTrue(english.dateText.contains("7:30"), english.dateText)
-        XCTAssertTrue(english.dateText.contains("AM"), english.dateText)
-        XCTAssertTrue(simplified.dateText.contains("2026年3月14日"), simplified.dateText)
+        #expect(simplified.dateText.contains("07:30"), Comment(rawValue: simplified.dateText))
+        #expect(!simplified.dateText.contains("上午"), Comment(rawValue: simplified.dateText))
+        #expect(english.dateText.contains("7:30"), Comment(rawValue: english.dateText))
+        #expect(english.dateText.contains("AM"), Comment(rawValue: english.dateText))
+        #expect(simplified.dateText.contains("2026年3月14日"), Comment(rawValue: simplified.dateText))
     }
 }

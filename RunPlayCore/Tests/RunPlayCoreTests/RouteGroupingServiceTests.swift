@@ -1,9 +1,10 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
 /// Pass-orchestration tests: incremental assignment, full re-cluster parity,
 /// representative derivation, and manual-state carry-over.
-final class RouteGroupingServiceTests: XCTestCase {    private let service = RouteGroupingService()
+@Suite struct RouteGroupingServiceTests {    private let service = RouteGroupingService()
 
     private func inMemoryLoader(_ workouts: [RunWorkout]) -> @Sendable (UUID) async throws -> RunWorkout? {
         let byID = Dictionary(uniqueKeysWithValues: workouts.map { ($0.id, $0) })
@@ -23,7 +24,7 @@ final class RouteGroupingServiceTests: XCTestCase {    private let service = Rou
 
     // MARK: - Incremental assignment
 
-    func testIncrementalAssignGroupsRepeatsOfOneLoop() async throws {
+    @Test func testIncrementalAssignGroupsRepeatsOfOneLoop() async throws {
         let runs = (0..<4).map {
             RouteGroupingFixtures.loopRepeat(sideMeters: 1_250, index: $0)
         }
@@ -41,13 +42,13 @@ final class RouteGroupingServiceTests: XCTestCase {    private let service = Rou
             records.append(contentsOf: result.assignments)
         }
 
-        XCTAssertEqual(groups.count, 1, "four repeats of one loop must form one group")
+        #expect(groups.count == 1, "four repeats of one loop must form one group")
         let assigned = membership(records).values.compactMap { $0 }
-        XCTAssertEqual(assigned.count, 4)
-        XCTAssertEqual(Set(assigned).count, 1)
+        #expect(assigned.count == 4)
+        #expect(Set(assigned).count == 1)
     }
 
-    func testIncrementalAssignmentCreatesSingletonForUniqueRoute() async throws {
+    @Test func testIncrementalAssignmentCreatesSingletonForUniqueRoute() async throws {
         let loop = RouteGroupingFixtures.loopRepeat(sideMeters: 1_250, index: 0)
         let otherLoop = RouteGroupingFixtures.workout(
             points: RouteGroupingFixtures.rectangleLoop(
@@ -64,7 +65,7 @@ final class RouteGroupingServiceTests: XCTestCase {    private let service = Rou
             policy: .default,
             representativeLoader: inMemoryLoader([loop])
         )
-        XCTAssertEqual(first.createdCount, 1)
+        #expect(first.createdCount == 1)
 
         let second = try await service.assign(
             newWorkouts: [otherLoop],
@@ -72,12 +73,12 @@ final class RouteGroupingServiceTests: XCTestCase {    private let service = Rou
             policy: .default,
             representativeLoader: inMemoryLoader([loop, otherLoop])
         )
-        XCTAssertEqual(second.joinedCount, 0)
-        XCTAssertEqual(second.createdCount, 1)
-        XCTAssertEqual(second.groups.count, 2)
+        #expect(second.joinedCount == 0)
+        #expect(second.createdCount == 1)
+        #expect(second.groups.count == 2)
     }
 
-    func testNonParticipatingWorkoutReceivesNilAssignment() async throws {
+    @Test func testNonParticipatingWorkoutReceivesNilAssignment() async throws {
         let date = RouteGroupingFixtures.epoch
         let tiny = RouteGroupingFixtures.workout(
             points: RouteGroupingFixtures.squareLoop(sideMeters: 80),
@@ -91,14 +92,14 @@ final class RouteGroupingServiceTests: XCTestCase {    private let service = Rou
             representativeLoader: inMemoryLoader([tiny])
         )
 
-        XCTAssertEqual(result.assignments.count, 1)
-        XCTAssertNil(result.assignments[0].groupID)
-        XCTAssertTrue(result.groups.isEmpty)
+        #expect(result.assignments.count == 1)
+        #expect(result.assignments[0].groupID == nil)
+        #expect(result.groups.isEmpty)
     }
 
     // MARK: - Parity: incremental vs full re-cluster
 
-    func testIncrementalAssignmentMatchesFullReclusterForChronologicalImports() async throws {
+    @Test func testIncrementalAssignmentMatchesFullReclusterForChronologicalImports() async throws {
         let routes: [[RunWorkout]] = [
             (0..<3).map { RouteGroupingFixtures.loopRepeat(sideMeters: 1_250, index: $0) },
             (3..<5).map {
@@ -133,17 +134,15 @@ final class RouteGroupingServiceTests: XCTestCase {    private let service = Rou
 
         // Group UUIDs differ between independent passes by design; the
         // partition into member sets must not.
-        XCTAssertEqual(
-            coMemberships(incrementalRecords),
-            coMemberships(reclustered.assignments),
+        #expect(
+            coMemberships(incrementalRecords) == coMemberships(reclustered.assignments),
             "chronological incremental assignment must equal a full re-cluster"
         )
 
         // The effective representative is a pure function of the member set,
         // so it must also agree per member.
-        XCTAssertEqual(
-            representativeByWorkout(incrementalRecords, groups: incrementalGroups),
-            representativeByWorkout(reclustered.assignments, groups: reclustered.groups)
+        #expect(
+            representativeByWorkout(incrementalRecords, groups: incrementalGroups) == representativeByWorkout(reclustered.assignments, groups: reclustered.groups)
         )
     }
 
@@ -187,7 +186,7 @@ final class RouteGroupingServiceTests: XCTestCase {    private let service = Rou
 
     // MARK: - Representative derivation
 
-    func testRepresentativePrefersCleanestGPSThenDensestThenEarliest() async throws {
+    @Test func testRepresentativePrefersCleanestGPSThenDensestThenEarliest() async throws {
         // Same loop through the service: the earlier run is clean and a
         // later run carries a discarded-point count.
         let clean = RouteGroupingFixtures.loopRepeat(sideMeters: 1_250, index: 0, noiseMeters: 0)
@@ -210,36 +209,36 @@ final class RouteGroupingServiceTests: XCTestCase {    private let service = Rou
             representativeLoader: inMemoryLoader([clean, withDiscards])
         )
 
-        XCTAssertEqual(result.groups.count, 1)
-        XCTAssertEqual(result.groups[0].representativeSummary?.workoutID, clean.id)
+        #expect(result.groups.count == 1)
+        #expect(result.groups[0].representativeSummary?.workoutID == clean.id)
 
         // The ranking rule itself, one row for each rule. In each row the
         // winner loses on every later rule, so only the named rule decides.
         let early = RouteGroupingFixtures.epoch
         let late = early.addingTimeInterval(86_400)
-        XCTAssertTrue(
+        #expect(
             rankingFacts(points: 100, discarded: 0)
                 .ranksAbove(rankingFacts(points: 200, discarded: 1), earlierDate: late, otherEarlierDate: early),
             "cleanest GPS: fewer discarded points win over density and date"
         )
-        XCTAssertTrue(
+        #expect(
             rankingFacts(points: 200, discarded: 1)
                 .ranksAbove(rankingFacts(points: 100, discarded: 1), earlierDate: late, otherEarlierDate: early),
             "densest: with equal discards, more route points win over date"
         )
-        XCTAssertTrue(
+        #expect(
             rankingFacts(points: 100, discarded: 1)
                 .ranksAbove(rankingFacts(points: 100, discarded: 1), earlierDate: early, otherEarlierDate: late),
             "earliest: with equal discards and density, the earlier start wins"
         )
-        XCTAssertFalse(
-            rankingFacts(points: 100, discarded: 1)
-                .ranksAbove(rankingFacts(points: 100, discarded: 1), earlierDate: late, otherEarlierDate: early),
+        #expect(
+            !(rankingFacts(points: 100, discarded: 1)
+                .ranksAbove(rankingFacts(points: 100, discarded: 1), earlierDate: late, otherEarlierDate: early)),
             "earliest: the later start does not win"
         )
-        XCTAssertFalse(
-            rankingFacts(points: 100, discarded: 1)
-                .ranksAbove(rankingFacts(points: 100, discarded: 1), earlierDate: early, otherEarlierDate: early),
+        #expect(
+            !(rankingFacts(points: 100, discarded: 1)
+                .ranksAbove(rankingFacts(points: 100, discarded: 1), earlierDate: early, otherEarlierDate: early)),
             "boundary: a full tie ranks neither above the other"
         )
     }
@@ -269,10 +268,10 @@ final class RouteGroupingServiceTests: XCTestCase {    private let service = Rou
 
     // MARK: - Manual-state carry-over on re-cluster
 
-    func testReclusterCarriesOverNameAndPin() async throws {
+    @Test func testReclusterCarriesOverNameAndPin() async throws {
         let runs = (0..<2).map { RouteGroupingFixtures.loopRepeat(sideMeters: 1_250, index: $0) }
         let initial = try service.recluster(workouts: runs, policy: .default)
-        XCTAssertEqual(initial.groups.count, 1)
+        #expect(initial.groups.count == 1)
 
         var named = initial.groups[0]
         named.name = "Morning Loop"
@@ -284,13 +283,13 @@ final class RouteGroupingServiceTests: XCTestCase {    private let service = Rou
             policy: .default
         )
 
-        XCTAssertEqual(reclustered.groups.count, 1)
-        XCTAssertEqual(reclustered.groups[0].name, "Morning Loop")
-        XCTAssertEqual(reclustered.groups[0].pinnedRepresentativeWorkoutID, runs[1].id)
-        XCTAssertEqual(reclustered.groups[0].representativeSummary?.workoutID, runs[1].id)
+        #expect(reclustered.groups.count == 1)
+        #expect(reclustered.groups[0].name == "Morning Loop")
+        #expect(reclustered.groups[0].pinnedRepresentativeWorkoutID == runs[1].id)
+        #expect(reclustered.groups[0].representativeSummary?.workoutID == runs[1].id)
     }
 
-    func testReclusterKeepsNameAndPinWithThePinnedRunsGroup() async throws {
+    @Test func testReclusterKeepsNameAndPinWithThePinnedRunsGroup() async throws {
         let loopRun = RouteGroupingFixtures.loopRepeat(sideMeters: 1_250, index: 0)
         let farDate = RouteGroupingFixtures.epoch.addingTimeInterval(86_400)
         let farPoints = RouteGroupingFixtures.squareLoop(sideMeters: 1_250, date: farDate).map { point in
@@ -324,14 +323,14 @@ final class RouteGroupingServiceTests: XCTestCase {    private let service = Rou
         let loopGroup = result.groups.first {
             result.assignments.first { $0.workoutID == loopRun.id }?.groupID == $0.id
         }
-        XCTAssertEqual(loopGroup?.name, "Renamed")
-        XCTAssertEqual(loopGroup?.pinnedRepresentativeWorkoutID, loopRun.id)
-        XCTAssertEqual(loopGroup?.representativeSummary?.workoutID, loopRun.id)
+        #expect(loopGroup?.name == "Renamed")
+        #expect(loopGroup?.pinnedRepresentativeWorkoutID == loopRun.id)
+        #expect(loopGroup?.representativeSummary?.workoutID == loopRun.id)
     }
 
     // MARK: - Cancellation
 
-    func testReclusterCancellationLeavesNoPartialOutput() async throws {
+    @Test func testReclusterCancellationLeavesNoPartialOutput() async throws {
         let runs = (0..<20).map { RouteGroupingFixtures.loopRepeat(sideMeters: 1_250, index: $0) }
 
         // Cancel after the first check, using a lock-based token so the
@@ -343,7 +342,7 @@ final class RouteGroupingServiceTests: XCTestCase {    private let service = Rou
                 policy: .default,
                 isCancelled: { token.isCancelled }
             )
-            XCTFail("expected cancellation")
+            Issue.record("expected cancellation")
         } catch is CancellationError {
             // Expected: the pass aborts rather than returning partial groups.
         }

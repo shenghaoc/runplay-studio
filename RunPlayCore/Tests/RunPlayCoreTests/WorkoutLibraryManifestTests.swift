@@ -1,11 +1,12 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
-final class WorkoutLibraryManifestTests: XCTestCase {
+@Suite struct WorkoutLibraryManifestTests {
 
 
 
-    func testSanitizeRemovesMissingFavorites() {
+    @Test func testSanitizeRemovesMissingFavorites() {
         let a = UUID()
         let b = UUID()
         var manifest = WorkoutLibraryManifest(
@@ -13,7 +14,7 @@ final class WorkoutLibraryManifestTests: XCTestCase {
             favoriteWorkoutIDs: [a, b]
         )
         manifest.sanitizeFavorites()
-        XCTAssertEqual(manifest.favoriteWorkoutIDs, [a])
+        #expect(manifest.favoriteWorkoutIDs == [a])
     }
 
 }

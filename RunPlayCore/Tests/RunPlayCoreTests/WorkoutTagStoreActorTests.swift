@@ -1,11 +1,12 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
-final class WorkoutTagStoreActorTests: XCTestCase {
-    private var tempRoot: URL!
-    private var actor: WorkoutLibraryStoreActor!
+@Suite final class WorkoutTagStoreActorTests {
+    private let tempRoot: URL
+    private let actor: WorkoutLibraryStoreActor
 
-    override func setUp() async throws {
+    init() throws {
         tempRoot = FileManager.default.temporaryDirectory
             .appendingPathComponent("TagActor-\(UUID().uuidString)", isDirectory: true)
         let store = FileWorkoutLibraryStore(rootURL: tempRoot)
@@ -13,10 +14,8 @@ final class WorkoutTagStoreActorTests: XCTestCase {
         actor = WorkoutLibraryStoreActor(store: store)
     }
 
-    override func tearDown() async throws {
+    deinit {
         try? FileManager.default.removeItem(at: tempRoot)
-        actor = nil
-        tempRoot = nil
     }
 
     private func makeWorkout(name: String = "Seed") -> RunWorkout {
@@ -45,43 +44,43 @@ final class WorkoutTagStoreActorTests: XCTestCase {
         return workout
     }
 
-    func testCreateRenameRecolorDeleteTag() async throws {
+    @Test func testCreateRenameRecolorDeleteTag() async throws {
         let workout = try await seedWorkout()
         let tag = try await actor.createTag(name: "Race", color: .red)
-        XCTAssertEqual(tag.name, "Race")
+        #expect(tag.name == "Race")
 
         let renamed = try await actor.updateTag(id: tag.id, name: "Race Day", color: .orange)
-        XCTAssertEqual(renamed.id, tag.id)
-        XCTAssertEqual(renamed.name, "Race Day")
-        XCTAssertEqual(renamed.color, .orange)
+        #expect(renamed.id == tag.id)
+        #expect(renamed.name == "Race Day")
+        #expect(renamed.color == .orange)
 
         try await actor.setTags([tag.id], forWorkoutID: workout.id)
         try await actor.deleteTag(id: tag.id)
 
         let loaded = await actor.loadLibrary()
         guard case .workouts(_, _, _, let org, _) = loaded else {
-            return XCTFail("expected workouts")
+            Issue.record("expected workouts"); return
         }
-        XCTAssertTrue(org.tags.isEmpty)
-        XCTAssertTrue(org.tagAssignments.isEmpty)
+        #expect(org.tags.isEmpty)
+        #expect(org.tagAssignments.isEmpty)
     }
 
-    func testDuplicateNameRejected() async throws {
+    @Test func testDuplicateNameRejected() async throws {
         _ = try await seedWorkout()
         _ = try await actor.createTag(name: "Easy", color: .green)
         do {
             _ = try await actor.createTag(name: "easy", color: .blue)
-            XCTFail("expected duplicate failure")
+            Issue.record("expected duplicate failure")
         } catch let error as WorkoutLibraryStoreError {
             if case .invalidTag = error {
                 // ok
             } else {
-                XCTFail("unexpected \(error)")
+                Issue.record("unexpected \(error)")
             }
         }
     }
 
-    func testCreateLimitsUseStoreErrorSurface() async throws {
+    @Test func testCreateLimitsUseStoreErrorSurface() async throws {
         _ = try await seedWorkout()
 
         do {
@@ -90,10 +89,10 @@ final class WorkoutTagStoreActorTests: XCTestCase {
                 color: .blue,
                 policy: WorkoutTagPolicy(maxTags: 0)
             )
-            XCTFail("expected tag limit failure")
+            Issue.record("expected tag limit failure")
         } catch let error as WorkoutLibraryStoreError {
             guard case .invalidTag = error else {
-                return XCTFail("unexpected " + String(describing: error))
+                Issue.record("unexpected \(String(describing: error))"); return
             }
         }
 
@@ -103,15 +102,15 @@ final class WorkoutTagStoreActorTests: XCTestCase {
                 query: WorkoutLibrarySavedQuery(),
                 policy: WorkoutSmartCollectionPolicy(maxCollections: 0)
             )
-            XCTFail("expected collection limit failure")
+            Issue.record("expected collection limit failure")
         } catch let error as WorkoutLibraryStoreError {
             guard case .invalidSmartCollection = error else {
-                return XCTFail("unexpected " + String(describing: error))
+                Issue.record("unexpected \(String(describing: error))"); return
             }
         }
     }
 
-    func testBulkUpdateTagsOneWrite() async throws {
+    @Test func testBulkUpdateTagsOneWrite() async throws {
         let a = try await seedWorkout()
         let b = makeWorkout(name: "B")
         try await actor.addWorkout(b, select: false)
@@ -125,13 +124,13 @@ final class WorkoutTagStoreActorTests: XCTestCase {
 
         let loaded = await actor.loadLibrary()
         guard case .workouts(_, _, _, let org, _) = loaded else {
-            return XCTFail("expected workouts")
+            Issue.record("expected workouts"); return
         }
-        XCTAssertEqual(org.tagAssignments.count, 2)
-        XCTAssertTrue(org.tagAssignments.allSatisfy { $0.tagIDSet == [tag.id] })
+        #expect(org.tagAssignments.count == 2)
+        #expect(org.tagAssignments.allSatisfy { $0.tagIDSet == [tag.id] })
     }
 
-    func testDeleteWorkoutRemovesAssignment() async throws {
+    @Test func testDeleteWorkoutRemovesAssignment() async throws {
         let workout = try await seedWorkout()
         let tag = try await actor.createTag(name: "Travel", color: .cyan)
         try await actor.setTags([tag.id], forWorkoutID: workout.id)
@@ -139,11 +138,11 @@ final class WorkoutTagStoreActorTests: XCTestCase {
 
         let store = FileWorkoutLibraryStore(rootURL: tempRoot)
         let manifest = try store.loadManifest()
-        XCTAssertTrue(manifest.tagAssignments.isEmpty)
-        XCTAssertEqual(manifest.tags.count, 1)
+        #expect(manifest.tagAssignments.isEmpty)
+        #expect(manifest.tags.count == 1)
     }
 
-    func testSmartCollectionCRUDAndRelativeDate() async throws {
+    @Test func testSmartCollectionCRUDAndRelativeDate() async throws {
         _ = try await seedWorkout()
         let query = WorkoutLibrarySavedQuery(
             searchText: "",
@@ -151,25 +150,25 @@ final class WorkoutTagStoreActorTests: XCTestCase {
             sort: .dateNewest
         )
         let collection = try await actor.createSmartCollection(name: "Recent", query: query)
-        XCTAssertEqual(collection.query.filter.date, .last30Days)
+        #expect(collection.query.filter.date == .last30Days)
 
         let updated = try await actor.updateSmartCollection(
             id: collection.id,
             name: "Last 30",
             query: query
         )
-        XCTAssertEqual(updated.id, collection.id)
-        XCTAssertEqual(updated.name, "Last 30")
+        #expect(updated.id == collection.id)
+        #expect(updated.name == "Last 30")
 
         try await actor.deleteSmartCollection(id: collection.id)
         let loaded = await actor.loadLibrary()
         guard case .workouts(_, _, _, let org, _) = loaded else {
-            return XCTFail("expected workouts")
+            Issue.record("expected workouts"); return
         }
-        XCTAssertTrue(org.smartCollections.isEmpty)
+        #expect(org.smartCollections.isEmpty)
     }
 
-    func testDeleteTagRepairsCollectionFilter() async throws {
+    @Test func testDeleteTagRepairsCollectionFilter() async throws {
         _ = try await seedWorkout()
         let tag = try await actor.createTag(name: "Race", color: .red)
         let query = WorkoutLibrarySavedQuery(
@@ -180,32 +179,32 @@ final class WorkoutTagStoreActorTests: XCTestCase {
 
         let loaded = await actor.loadLibrary()
         guard case .workouts(_, _, _, let org, _) = loaded else {
-            return XCTFail("expected workouts")
+            Issue.record("expected workouts"); return
         }
-        XCTAssertEqual(org.smartCollections.count, 1)
+        #expect(org.smartCollections.count == 1)
         if case .anyTags = org.smartCollections[0].query.filter.tags {
             // ok
         } else {
-            XCTFail("expected anyTags after tag deletion")
+            Issue.record("expected anyTags after tag deletion")
         }
     }
 
-    func testMissingWorkoutTagAssignmentFails() async throws {
+    @Test func testMissingWorkoutTagAssignmentFails() async throws {
         _ = try await seedWorkout()
         let tag = try await actor.createTag(name: "X", color: .gray)
         do {
             try await actor.setTags([tag.id], forWorkoutID: UUID())
-            XCTFail("expected missing workout")
+            Issue.record("expected missing workout")
         } catch let error as WorkoutLibraryStoreError {
             if case .workoutNotInLibrary = error {
                 // ok
             } else {
-                XCTFail("unexpected \(error)")
+                Issue.record("unexpected \(error)")
             }
         }
     }
 
-    func testImportPreservesTags() async throws {
+    @Test func testImportPreservesTags() async throws {
         let workout = try await seedWorkout()
         let tag = try await actor.createTag(name: "Keep", color: .blue)
         try await actor.setTags([tag.id], forWorkoutID: workout.id)
@@ -219,23 +218,23 @@ final class WorkoutTagStoreActorTests: XCTestCase {
 
         let loaded = await actor.loadLibrary()
         guard case .workouts(let workouts, _, _, let org, _) = loaded else {
-            return XCTFail("expected workouts")
+            Issue.record("expected workouts"); return
         }
-        XCTAssertEqual(workouts.count, 2)
-        XCTAssertEqual(org.tags.map(\.id), [tag.id])
-        XCTAssertEqual(org.tagAssignments.count, 1)
-        XCTAssertEqual(org.smartCollections.map(\.id), [collection.id])
+        #expect(workouts.count == 2)
+        #expect(org.tags.map(\.id) == [tag.id])
+        #expect(org.tagAssignments.count == 1)
+        #expect(org.smartCollections.map(\.id) == [collection.id])
     }
 
-    func testReorderTags() async throws {
+    @Test func testReorderTags() async throws {
         _ = try await seedWorkout()
         let a = try await actor.createTag(name: "A", color: .blue)
         let b = try await actor.createTag(name: "B", color: .green)
         try await actor.reorderTags([b.id, a.id])
         let loaded = await actor.loadLibrary()
         guard case .workouts(_, _, _, let org, _) = loaded else {
-            return XCTFail("expected workouts")
+            Issue.record("expected workouts"); return
         }
-        XCTAssertEqual(org.tags.map(\.id), [b.id, a.id])
+        #expect(org.tags.map(\.id) == [b.id, a.id])
     }
 }

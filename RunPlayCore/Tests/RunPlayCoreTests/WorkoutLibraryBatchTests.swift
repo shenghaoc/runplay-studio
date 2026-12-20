@@ -1,20 +1,19 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
-final class WorkoutLibraryBatchTests: XCTestCase {
-    private var tempDir: URL!
-    private var store: FileWorkoutLibraryStore!
+@Suite final class WorkoutLibraryBatchTests {
+    private let tempDir: URL
+    private let store: FileWorkoutLibraryStore
 
-    override func setUp() {
-        super.setUp()
+    init() {
         tempDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("BatchTests-\(UUID().uuidString)")
         store = FileWorkoutLibraryStore(rootURL: tempDir)
     }
 
-    override func tearDown() {
+    deinit {
         try? FileManager.default.removeItem(at: tempDir)
-        super.tearDown()
     }
 
     private func makeWorkout(name: String = "W") -> RunWorkout {
@@ -37,15 +36,17 @@ final class WorkoutLibraryBatchTests: XCTestCase {
         )
     }
 
-    func testEmptyBatchCommitIsNoOp() async throws {
+    @Test func testEmptyBatchCommitIsNoOp() async throws {
         let actor = WorkoutLibraryStoreActor(store: store)
         let token = try await actor.beginBatchImport()
         let ids = try await actor.commitBatchImport(token, selectedWorkoutID: nil)
-        XCTAssertTrue(ids.isEmpty)
-        XCTAssertThrowsError(try store.loadManifest())
+        #expect(ids.isEmpty)
+        #expect(throws: (any Error).self) {
+            try store.loadManifest()
+        }
     }
 
-    func testBatchStagesThenOneManifestWrite() async throws {
+    @Test func testBatchStagesThenOneManifestWrite() async throws {
         let actor = WorkoutLibraryStoreActor(store: store)
         let w1 = makeWorkout(name: "One")
         let w2 = makeWorkout(name: "Two")
@@ -54,47 +55,51 @@ final class WorkoutLibraryBatchTests: XCTestCase {
         try await actor.stageWorkout(w2, in: token)
 
         // Manifest still missing until commit.
-        XCTAssertThrowsError(try store.loadManifest())
-        XCTAssertFalse(store.workoutExists(id: w1.id))
+        #expect(throws: (any Error).self) {
+            try store.loadManifest()
+        }
+        #expect(!store.workoutExists(id: w1.id))
 
         let committed = try await actor.commitBatchImport(token, selectedWorkoutID: w2.id)
-        XCTAssertEqual(Set(committed), Set([w1.id, w2.id]))
+        #expect(Set(committed) == Set([w1.id, w2.id]))
 
         let manifest = try store.loadManifest()
-        XCTAssertEqual(manifest.workoutIDs, [w1.id, w2.id])
-        XCTAssertEqual(manifest.selectedWorkoutID, w2.id)
-        XCTAssertTrue(store.workoutExists(id: w1.id))
-        XCTAssertTrue(store.workoutExists(id: w2.id))
+        #expect(manifest.workoutIDs == [w1.id, w2.id])
+        #expect(manifest.selectedWorkoutID == w2.id)
+        #expect(store.workoutExists(id: w1.id))
+        #expect(store.workoutExists(id: w2.id))
     }
 
-    func testRollbackRemovesStaging() async throws {
+    @Test func testRollbackRemovesStaging() async throws {
         let actor = WorkoutLibraryStoreActor(store: store)
         let w = makeWorkout()
         let token = try await actor.beginBatchImport()
         try await actor.stageWorkout(w, in: token)
         await actor.rollbackBatchImport(token)
-        XCTAssertThrowsError(try store.loadManifest())
-        XCTAssertFalse(store.workoutExists(id: w.id))
+        #expect(throws: (any Error).self) {
+            try store.loadManifest()
+        }
+        #expect(!store.workoutExists(id: w.id))
         // Staging dir cleaned
         let staging = tempDir.appendingPathComponent(".staging")
-        XCTAssertFalse(FileManager.default.fileExists(atPath: staging.path))
+        #expect(!FileManager.default.fileExists(atPath: staging.path))
     }
 
-    func testDuplicateIDInBatchRejected() async throws {
+    @Test func testDuplicateIDInBatchRejected() async throws {
         let actor = WorkoutLibraryStoreActor(store: store)
         let w = makeWorkout()
         let token = try await actor.beginBatchImport()
         try await actor.stageWorkout(w, in: token)
         do {
             try await actor.stageWorkout(w, in: token)
-            XCTFail("expected duplicate")
+            Issue.record("expected duplicate")
         } catch let error as WorkoutLibraryStoreError {
-            XCTAssertEqual(error, .duplicateWorkoutID(w.id))
+            #expect(error == .duplicateWorkoutID(w.id))
         }
         await actor.rollbackBatchImport(token)
     }
 
-    func testStaleStagingCleanupOnLoad() async throws {
+    @Test func testStaleStagingCleanupOnLoad() async throws {
         let actor = WorkoutLibraryStoreActor(store: store)
         let w = makeWorkout()
         let token = try await actor.beginBatchImport()
@@ -105,15 +110,15 @@ final class WorkoutLibraryBatchTests: XCTestCase {
         let actor2 = WorkoutLibraryStoreActor(store: store)
         _ = await actor2.loadLibrary()
         let staging = tempDir.appendingPathComponent(".staging")
-        XCTAssertFalse(FileManager.default.fileExists(atPath: staging.path))
+        #expect(!FileManager.default.fileExists(atPath: staging.path))
     }
 
-    func testConcurrentBatchConflict() async throws {
+    @Test func testConcurrentBatchConflict() async throws {
         let actor = WorkoutLibraryStoreActor(store: store)
         _ = try await actor.beginBatchImport()
         do {
             _ = try await actor.beginBatchImport()
-            XCTFail("expected conflict")
+            Issue.record("expected conflict")
         } catch {
             // expected
         }
