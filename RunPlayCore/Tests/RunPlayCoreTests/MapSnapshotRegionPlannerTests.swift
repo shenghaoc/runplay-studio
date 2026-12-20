@@ -1,73 +1,74 @@
+import Foundation
 import MapKit
-import XCTest
+import Testing
 @testable import RunPlayCore
 
-final class MapSnapshotRegionPlannerTests: XCTestCase {
+@Suite struct MapSnapshotRegionPlannerTests {
     private let portraitSize = CGSize(width: 1_120, height: 560)
 
-    func testVeryShortRouteStillVisible() throws {
+    @Test func testVeryShortRouteStillVisible() throws {
         let routes = [line(id: "short", coords: [
             (37.7749, -122.4194),
             (37.7750, -122.4193)
         ])]
-        let rect = try XCTUnwrap(MapSnapshotRegionPlanner.planMapRect(routes: routes, imageSize: portraitSize))
+        let rect = try #require(MapSnapshotRegionPlanner.planMapRect(routes: routes, imageSize: portraitSize))
         let center = MKMapPoint(x: rect.midX, y: rect.midY).coordinate
         let mpp = MKMetersPerMapPointAtLatitude(center.latitude)
         let spanMeters = min(rect.size.width, rect.size.height) * mpp
-        XCTAssertGreaterThanOrEqual(spanMeters, MapSnapshotRegionPlanner.minimumSpanMeters * 0.99)
+        #expect(spanMeters >= MapSnapshotRegionPlanner.minimumSpanMeters * 0.99)
     }
 
-    func testOnePointRouteUsesMarkerAndMinimumSpan() throws {
+    @Test func testOnePointRouteUsesMarkerAndMinimumSpan() throws {
         let coord = RouteMapCoordinate(latitude: 40.0, longitude: -74.0)!
         let routes = [RouteMapLine(id: "pt", coordinates: [coord], style: .primary)]
         let markers = [
             RouteMapMarker(id: "s", title: "Start", coordinate: coord, style: .start)
         ]
-        let rect = try XCTUnwrap(
+        let rect = try #require(
             MapSnapshotRegionPlanner.planMapRect(routes: routes, markers: markers, imageSize: portraitSize)
         )
-        XCTAssertGreaterThan(rect.size.width, 0)
+        #expect(rect.size.width > 0)
         assertInsideWorld(rect)
     }
 
-    func testMultipleDisconnectedSegmentsCovered() throws {
+    @Test func testMultipleDisconnectedSegmentsCovered() throws {
         let routes = [
             line(id: "seg0", coords: [(37.77, -122.42), (37.771, -122.421)]),
             line(id: "seg1", coords: [(37.80, -122.40), (37.801, -122.401)])
         ]
-        let rect = try XCTUnwrap(MapSnapshotRegionPlanner.planMapRect(routes: routes, imageSize: portraitSize))
+        let rect = try #require(MapSnapshotRegionPlanner.planMapRect(routes: routes, imageSize: portraitSize))
         for route in routes {
             for c in route.coordinates {
                 let p = MKMapPoint(c.mapKitCoordinate)
-                XCTAssertTrue(rect.contains(p), "Expected rect to contain \(c.latitude),\(c.longitude)")
+                #expect(rect.contains(p), "Expected rect to contain \(c.latitude),\(c.longitude)")
             }
         }
     }
 
-    func testPortraitAspectRatioExpansion() throws {
+    @Test func testPortraitAspectRatioExpansion() throws {
         // Wide east-west route vs tall portrait image → height should expand.
         let routes = [line(id: "wide", coords: [
             (37.77, -122.45),
             (37.77, -122.40)
         ])]
-        let rect = try XCTUnwrap(MapSnapshotRegionPlanner.planMapRect(routes: routes, imageSize: portraitSize))
+        let rect = try #require(MapSnapshotRegionPlanner.planMapRect(routes: routes, imageSize: portraitSize))
         let imageAspect = portraitSize.width / portraitSize.height
         let mapAspect = rect.size.width / rect.size.height
-        XCTAssertEqual(mapAspect, imageAspect, accuracy: 0.05)
+        #expect(abs(mapAspect - imageAspect) <= 0.05)
     }
 
-    func testProportionalPaddingExpandsBeyondBareBounds() throws {
+    @Test func testProportionalPaddingExpandsBeyondBareBounds() throws {
         let routes = [line(id: "a", coords: [
             (37.77, -122.42),
             (37.78, -122.41)
         ])]
-        let bare = try XCTUnwrap(RouteMapContent.mapRect(routes: routes))
-        let planned = try XCTUnwrap(MapSnapshotRegionPlanner.planMapRect(routes: routes, imageSize: portraitSize))
-        XCTAssertGreaterThan(planned.size.width, bare.size.width)
-        XCTAssertGreaterThan(planned.size.height, bare.size.height)
+        let bare = try #require(RouteMapContent.mapRect(routes: routes))
+        let planned = try #require(MapSnapshotRegionPlanner.planMapRect(routes: routes, imageSize: portraitSize))
+        #expect(planned.size.width > bare.size.width)
+        #expect(planned.size.height > bare.size.height)
     }
 
-    func testWorldBoundClamping() {
+    @Test func testWorldBoundClamping() {
         let huge = MKMapRect(
             x: -1_000_000,
             y: -1_000_000,
@@ -76,79 +77,91 @@ final class MapSnapshotRegionPlannerTests: XCTestCase {
         )
         let clamped = MapSnapshotRegionPlanner.clampToWorld(huge)
         assertInsideWorld(clamped)
-        XCTAssertLessThanOrEqual(clamped.size.width, MKMapSize.world.width + 1)
-        XCTAssertLessThanOrEqual(clamped.size.height, MKMapSize.world.height + 1)
+        #expect(clamped.size.width <= MKMapSize.world.width + 1)
+        #expect(clamped.size.height <= MKMapSize.world.height + 1)
     }
 
-    func testInvalidEmptyRoutesReturnNil() {
-        XCTAssertNil(MapSnapshotRegionPlanner.planMapRect(routes: [], imageSize: portraitSize))
-        XCTAssertNil(MapSnapshotRegionPlanner.planMapRect(
+    @Test func testInvalidEmptyRoutesReturnNil() {
+        #expect(MapSnapshotRegionPlanner.planMapRect(routes: [], imageSize: portraitSize) == nil)
+        #expect(
+            MapSnapshotRegionPlanner.planMapRect(
             routes: [RouteMapLine(id: "empty", coordinates: [], style: .primary)],
             imageSize: portraitSize
-        ))
+        ) == nil
+        )
     }
 
-    func testZeroImageSizeReturnsNil() {
+    @Test func testZeroImageSizeReturnsNil() {
         let routes = [line(id: "a", coords: [(37.77, -122.42), (37.78, -122.41)])]
-        XCTAssertNil(MapSnapshotRegionPlanner.planMapRect(routes: routes, imageSize: .zero))
-        XCTAssertNil(MapSnapshotRegionPlanner.planMapRect(
+        #expect(MapSnapshotRegionPlanner.planMapRect(routes: routes, imageSize: .zero) == nil)
+        #expect(
+            MapSnapshotRegionPlanner.planMapRect(
             routes: routes,
             imageSize: CGSize(width: CGFloat.infinity, height: 560)
-        ))
-        XCTAssertNil(MapSnapshotRegionPlanner.planMapRect(
+        ) == nil
+        )
+        #expect(
+            MapSnapshotRegionPlanner.planMapRect(
             routes: routes,
             imageSize: CGSize(width: 1_120, height: CGFloat.nan)
-        ))
+        ) == nil
+        )
     }
 
-    func testValidatedMapRectRefusesARequestWithNothingToDraw() {
-        XCTAssertThrowsError(try MapSnapshotRegionPlanner.validatedMapRect(
-            routes: [RouteMapLine(id: "empty", coordinates: [], style: .primary)],
-            markers: [],
-            imageSize: portraitSize
-        )) { error in
-            XCTAssertEqual(error as? WorkoutMapSnapshotError, .emptyRoute)
+    @Test func testValidatedMapRectRefusesARequestWithNothingToDraw() {
+        let error = #expect(throws: (any Error).self) {
+            try MapSnapshotRegionPlanner.validatedMapRect(
+                routes: [RouteMapLine(id: "empty", coordinates: [], style: .primary)],
+                markers: [],
+                imageSize: portraitSize
+            )
+        }
+        if let error {
+            #expect((error as? WorkoutMapSnapshotError) == .emptyRoute)
         }
     }
 
-    func testValidatedMapRectRefusesAnInvalidImageSize() {
+    @Test func testValidatedMapRectRefusesAnInvalidImageSize() {
         let routes = [line(id: "a", coords: [(37.77, -122.42), (37.78, -122.41)])]
         for size in [CGSize.zero, CGSize(width: CGFloat.infinity, height: 560)] {
-            XCTAssertThrowsError(try MapSnapshotRegionPlanner.validatedMapRect(
-                routes: routes,
-                markers: [],
-                imageSize: size
-            )) { error in
-                XCTAssertEqual(error as? WorkoutMapSnapshotError, .invalidRegion, "\(size)")
+            let error = #expect(throws: (any Error).self) {
+                try MapSnapshotRegionPlanner.validatedMapRect(
+                    routes: routes,
+                    markers: [],
+                    imageSize: size
+                )
+            }
+            if let error {
+                #expect((error as? WorkoutMapSnapshotError) == .invalidRegion, "\(size)")
             }
         }
     }
 
-    func testValidatedMapRectMatchesThePlannedRect() throws {
+    @Test func testValidatedMapRectMatchesThePlannedRect() throws {
         let routes = [line(id: "a", coords: [(37.77, -122.42), (37.78, -122.41)])]
-        let planned = try XCTUnwrap(MapSnapshotRegionPlanner.planMapRect(routes: routes, imageSize: portraitSize))
+        let planned = try #require(MapSnapshotRegionPlanner.planMapRect(routes: routes, imageSize: portraitSize))
         let validated = try MapSnapshotRegionPlanner.validatedMapRect(
             routes: routes,
             markers: [],
             imageSize: portraitSize
         )
-        XCTAssertEqual(validated.origin.x, planned.origin.x)
-        XCTAssertEqual(validated.origin.y, planned.origin.y)
-        XCTAssertEqual(validated.size.width, planned.size.width)
-        XCTAssertEqual(validated.size.height, planned.size.height)
+        #expect(validated.origin.x == planned.origin.x)
+        #expect(validated.origin.y == planned.origin.y)
+        #expect(validated.size.width == planned.size.width)
+        #expect(validated.size.height == planned.size.height)
     }
 
-    func testAntimeridianConservativeBehavior() {
+    @Test func testAntimeridianConservativeBehavior() {
         // Coordinates on both sides of the dateline — planner should still return a finite rect.
         let routes = [line(id: "anti", coords: [
             (1.0, 179.5),
             (1.1, -179.5)
         ])]
         let rect = MapSnapshotRegionPlanner.planMapRect(routes: routes, imageSize: portraitSize)
-        XCTAssertNotNil(rect)
+        #expect(rect != nil)
         if let rect {
             assertInsideWorld(rect)
-            XCTAssertFalse(rect.isNull)
+            #expect(!rect.isNull)
         }
     }
 
@@ -162,11 +175,11 @@ final class MapSnapshotRegionPlannerTests: XCTestCase {
         )
     }
 
-    private func assertInsideWorld(_ rect: MKMapRect, file: StaticString = #filePath, line: UInt = #line) {
+    private func assertInsideWorld(_ rect: MKMapRect, sourceLocation: SourceLocation = #_sourceLocation) {
         let world = MKMapRect.world
-        XCTAssertGreaterThanOrEqual(rect.origin.x, world.origin.x - 1, file: file, line: line)
-        XCTAssertGreaterThanOrEqual(rect.origin.y, world.origin.y - 1, file: file, line: line)
-        XCTAssertLessThanOrEqual(rect.maxX, world.maxX + 1, file: file, line: line)
-        XCTAssertLessThanOrEqual(rect.maxY, world.maxY + 1, file: file, line: line)
+        #expect(rect.origin.x >= world.origin.x - 1, sourceLocation: sourceLocation)
+        #expect(rect.origin.y >= world.origin.y - 1, sourceLocation: sourceLocation)
+        #expect(rect.maxX <= world.maxX + 1, sourceLocation: sourceLocation)
+        #expect(rect.maxY <= world.maxY + 1, sourceLocation: sourceLocation)
     }
 }

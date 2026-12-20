@@ -1,5 +1,6 @@
 import CoreGraphics
-import XCTest
+import Foundation
+import Testing
 
 /// MapKit's label anti-aliasing varies by one shade between identical
 /// snapshot renders. Comparisons accept that noise, no more: at most 2
@@ -12,31 +13,34 @@ enum RenderComparison {
         _ first: CGImage,
         _ second: CGImage,
         _ message: String = "",
-        file: StaticString = #filePath,
-        line: UInt = #line
+        sourceLocation: SourceLocation = #_sourceLocation
     ) {
         guard first.width == second.width, first.height == second.height else {
-            XCTFail("\(message): sizes \(first.width)×\(first.height) and "
-                + "\(second.width)×\(second.height) differ", file: file, line: line)
+            Issue.record(
+                Comment(
+                    rawValue: "\(message): sizes \(first.width)×\(first.height) and "
+                        + "\(second.width)×\(second.height) differ"
+                ),
+                sourceLocation: sourceLocation
+            )
             return
         }
         guard let firstPixels = bgraPixels(first),
               let secondPixels = bgraPixels(second) else {
-            XCTFail("\(message): could not read pixels", file: file, line: line)
+            Issue.record("\(message): could not read pixels", sourceLocation: sourceLocation)
             return
         }
-        assertMatches(firstPixels, secondPixels, message, file: file, line: line)
+        assertMatches(firstPixels, secondPixels, message, sourceLocation: sourceLocation)
     }
 
     static func assertMatches(
         _ first: [UInt32],
         _ second: [UInt32],
         _ message: String = "",
-        file: StaticString = #filePath,
-        line: UInt = #line
+        sourceLocation: SourceLocation = #_sourceLocation
     ) {
         guard first.count == second.count, !first.isEmpty else {
-            XCTFail("\(message): pixel counts \(first.count) and \(second.count) differ", file: file, line: line)
+            Issue.record("\(message): pixel counts \(first.count) and \(second.count) differ", sourceLocation: sourceLocation)
             return
         }
         var differingPixels = 0
@@ -53,20 +57,16 @@ enum RenderComparison {
             }
             if pixelDiffers { differingPixels += 1 }
         }
-        XCTAssertLessThanOrEqual(
-            worstChannelDifference,
-            maximumChannelDifference,
+        #expect(
+            worstChannelDifference <= maximumChannelDifference,
             "\(message): channel difference exceeds \(maximumChannelDifference)",
-            file: file,
-            line: line
+            sourceLocation: sourceLocation
         )
         let differingFraction = Double(differingPixels) / Double(first.count)
-        XCTAssertLessThanOrEqual(
-            differingFraction,
-            maximumDifferingPixelFraction,
+        #expect(
+            differingFraction <= maximumDifferingPixelFraction,
             "\(message): \(differingPixels) of \(first.count) pixels differ",
-            file: file,
-            line: line
+            sourceLocation: sourceLocation
         )
     }
 

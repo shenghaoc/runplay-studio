@@ -1,11 +1,12 @@
 import AppKit
 import CoreGraphics
+import Foundation
 import MapKit
-import XCTest
+import Testing
 @testable import RunPlayCore
 
-final class WorkoutMapSnapshotterTests: XCTestCase {
-    func testSnapshotOptionsPreservePlannerMapRectAfterCameraConfiguration() {
+@Suite struct WorkoutMapSnapshotterTests {
+    @Test func testSnapshotOptionsPreservePlannerMapRectAfterCameraConfiguration() {
         let request = WorkoutMapSnapshotRequest(
             size: CGSize(width: 1_120, height: 560),
             appearance: .light,
@@ -27,17 +28,17 @@ final class WorkoutMapSnapshotterTests: XCTestCase {
             mapRect: mapRect
         )
 
-        XCTAssertEqual(options.size.width, request.size.width, accuracy: 0.001)
-        XCTAssertEqual(options.size.height, request.size.height, accuracy: 0.001)
-        XCTAssertEqual(options.mapRect.origin.x, mapRect.origin.x, accuracy: 0.001)
-        XCTAssertEqual(options.mapRect.origin.y, mapRect.origin.y, accuracy: 0.001)
-        XCTAssertEqual(options.mapRect.size.width, mapRect.size.width, accuracy: 0.001)
-        XCTAssertEqual(options.mapRect.size.height, mapRect.size.height, accuracy: 0.001)
-        XCTAssertEqual(options.camera.pitch, 0, accuracy: 0.001)
-        XCTAssertEqual(options.camera.heading, 0, accuracy: 0.001)
+        #expect(abs(options.size.width - request.size.width) <= 0.001)
+        #expect(abs(options.size.height - request.size.height) <= 0.001)
+        #expect(abs(options.mapRect.origin.x - mapRect.origin.x) <= 0.001)
+        #expect(abs(options.mapRect.origin.y - mapRect.origin.y) <= 0.001)
+        #expect(abs(options.mapRect.size.width - mapRect.size.width) <= 0.001)
+        #expect(abs(options.mapRect.size.height - mapRect.size.height) <= 0.001)
+        #expect(abs(options.camera.pitch - 0) <= 0.001)
+        #expect(abs(options.camera.heading - 0) <= 0.001)
     }
 
-    func testSnapshotOptionsUseFlatStandardConfiguration() throws {
+    @Test func testSnapshotOptionsUseFlatStandardConfiguration() throws {
         let request = WorkoutMapSnapshotRequest(
             size: CGSize(width: 1_120, height: 560),
             appearance: .light,
@@ -57,11 +58,11 @@ final class WorkoutMapSnapshotterTests: XCTestCase {
             request: request,
             mapRect: mapRect
         )
-        let configuration = try XCTUnwrap(
+        let configuration = try #require(
             options.preferredConfiguration as? MKStandardMapConfiguration
         )
-        XCTAssertEqual(configuration.elevationStyle, .flat)
-        XCTAssertEqual(configuration.emphasisStyle, .default)
+        #expect(configuration.elevationStyle == .flat)
+        #expect(configuration.emphasisStyle == .default)
     }
 
     /// MapKit's label anti-aliasing varies by one shade between renders, so
@@ -69,7 +70,7 @@ final class WorkoutMapSnapshotterTests: XCTestCase {
     /// at most 2 levels per channel and 5% of differing pixels; a larger
     /// difference is a compositing regression. RenderComparison states the
     /// same thresholds for the video-frame comparison.
-    func testSnapshotRenderingRepeatsWithinLabelAntiAliasingTolerance() async throws {
+    @Test func testSnapshotRenderingRepeatsWithinLabelAntiAliasingTolerance() async throws {
         let coordinates: [RouteMapCoordinate] = stride(from: 0, through: 60, by: 3).compactMap { offset in
             RouteMapCoordinate(
                 latitude: 37.76 + Double(offset) * 0.0004,
@@ -89,7 +90,7 @@ final class WorkoutMapSnapshotterTests: XCTestCase {
         RenderComparison.assertMatches(first.cgImage, second.cgImage, "MapKit snapshot")
     }
 
-    func testRetinaBackedBasemapNormalizesToRequestedPixelSize() throws {
+    @Test func testRetinaBackedBasemapNormalizesToRequestedPixelSize() throws {
         let backingImage = try makeImage(width: 400, height: 200)
         let image = NSImage(
             cgImage: backingImage,
@@ -101,8 +102,8 @@ final class WorkoutMapSnapshotterTests: XCTestCase {
             targetSize: CGSize(width: 200, height: 100)
         )
 
-        XCTAssertEqual(normalized.width, 200)
-        XCTAssertEqual(normalized.height, 100)
+        #expect(normalized.width == 200)
+        #expect(normalized.height == 100)
     }
 
     private func makeImage(width: Int, height: Int) throws -> CGImage {

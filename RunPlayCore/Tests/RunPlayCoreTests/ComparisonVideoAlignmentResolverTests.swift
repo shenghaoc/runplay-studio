@@ -1,8 +1,9 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
-final class ComparisonVideoAlignmentResolverTests: XCTestCase {
-    func testDistanceModeNeverRunsAligner() throws {
+@Suite struct ComparisonVideoAlignmentResolverTests {
+    @Test func testDistanceModeNeverRunsAligner() throws {
         let aligner = CountingAligner()
         let resolver = ComparisonVideoAlignmentResolver(aligner: aligner)
         let primary = makeWorkout(distanceMeters: 1_500)
@@ -14,15 +15,15 @@ final class ComparisonVideoAlignmentResolverTests: XCTestCase {
             desiredMode: .distance,
             seed: nil
         )
-        XCTAssertEqual(aligner.alignCount, 0)
+        #expect(aligner.alignCount == 0)
         if case .distanceOnly = resolution {
             // expected
         } else {
-            XCTFail("Expected distanceOnly")
+            Issue.record("Expected distanceOnly")
         }
     }
 
-    func testValidSeedReuse() throws {
+    @Test func testValidSeedReuse() throws {
         let primary = makeWorkout(distanceMeters: 2_000)
         let comparison = makeWorkout(distanceMeters: 2_000, latOffset: 0.00005)
         let primaryContext = WorkoutAnalysisContext(workout: primary)
@@ -35,7 +36,7 @@ final class ComparisonVideoAlignmentResolverTests: XCTestCase {
             comparisonContext: comparisonContext
         )
         // A seed that is not available must fail here, not skip the reuse case.
-        XCTAssertTrue(snapshot.availability.isAvailable, "Could not produce available seed snapshot")
+        #expect(snapshot.availability.isAvailable, "Could not produce available seed snapshot")
 
         let seed = ComparisonVideoAlignmentSeed(
             pair: ComparisonPair(primary: primary, comparison: comparison),
@@ -52,15 +53,15 @@ final class ComparisonVideoAlignmentResolverTests: XCTestCase {
             desiredMode: .routeAware,
             seed: seed
         )
-        XCTAssertEqual(counting.alignCount, 0)
+        #expect(counting.alignCount == 0)
         if case .routeAware(let resolved) = resolution {
-            XCTAssertEqual(resolved.totalAlignedDistanceMeters, snapshot.totalAlignedDistanceMeters, accuracy: 1e-6)
+            #expect(abs(resolved.totalAlignedDistanceMeters - snapshot.totalAlignedDistanceMeters) <= 1e-6)
         } else {
-            XCTFail("Expected routeAware from seed")
+            Issue.record("Expected routeAware from seed")
         }
     }
 
-    func testWrongPairRejectsSeedAndRecalculates() throws {
+    @Test func testWrongPairRejectsSeedAndRecalculates() throws {
         let primary = makeWorkout(distanceMeters: 2_000)
         let comparison = makeWorkout(distanceMeters: 2_000, latOffset: 0.00005)
         let other = makeWorkout(distanceMeters: 2_000, latOffset: 0.0002)
@@ -89,14 +90,14 @@ final class ComparisonVideoAlignmentResolverTests: XCTestCase {
             desiredMode: .routeAware,
             seed: seed
         )
-        XCTAssertEqual(counting.alignCount, 1)
+        #expect(counting.alignCount == 1)
     }
 
-    func testCancellationThrows() {
+    @Test func testCancellationThrows() {
         let primary = makeWorkout(distanceMeters: 1_000)
         let comparison = makeWorkout(distanceMeters: 1_000, latOffset: 0.0001)
         let resolver = ComparisonVideoAlignmentResolver()
-        XCTAssertThrowsError(
+        let error = #expect(throws: (any Error).self) {
             try resolver.resolve(
                 pair: ComparisonPair(primary: primary, comparison: comparison),
                 primaryContext: WorkoutAnalysisContext(workout: primary),
@@ -105,8 +106,9 @@ final class ComparisonVideoAlignmentResolverTests: XCTestCase {
                 seed: nil,
                 isCancelled: { true }
             )
-        ) { error in
-            XCTAssertTrue((error as? ComparisonVideoExportError)?.isCancellation == true)
+        }
+        if let error {
+            #expect((error as? ComparisonVideoExportError)?.isCancellation == true)
         }
     }
 

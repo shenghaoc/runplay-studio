@@ -1,28 +1,29 @@
 import AppKit
 import CoreGraphics
 import CoreText
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
 /// The MP4 HUD draws text with CoreText. These pin the parts that only show
 /// up in CJK: the language tag that picks the Simplified or Traditional
 /// Chinese font, measured columns instead of widths sized for Latin glyphs,
 /// and ellipsis truncation instead of a mid-glyph clip.
-final class VideoHUDLocalizationTests: XCTestCase {
+@Suite struct VideoHUDLocalizationTests {
     private let simplified = Locale(identifier: "zh-Hans_CN")
     private let traditional = Locale(identifier: "zh-Hant_TW")
     private let english = Locale(identifier: "en_US")
 
     // MARK: - Font fallback
 
-    func testLanguageTagCarriesTheScript() {
-        XCTAssertEqual(VideoHUDText.languageTag(for: simplified), "zh-Hans-CN")
-        XCTAssertEqual(VideoHUDText.languageTag(for: traditional), "zh-Hant-TW")
-        XCTAssertEqual(VideoHUDText.languageTag(for: Locale(identifier: "zh_HK")), "zh-Hant-HK")
-        XCTAssertEqual(VideoHUDText.languageTag(for: english), "en-Latn-US")
+    @Test func testLanguageTagCarriesTheScript() {
+        #expect(VideoHUDText.languageTag(for: simplified) == "zh-Hans-CN")
+        #expect(VideoHUDText.languageTag(for: traditional) == "zh-Hant-TW")
+        #expect(VideoHUDText.languageTag(for: Locale(identifier: "zh_HK")) == "zh-Hant-HK")
+        #expect(VideoHUDText.languageTag(for: english) == "en-Latn-US")
     }
 
-    func testHanCharactersTakeTheLanguagesFont() {
+    @Test func testHanCharactersTakeTheLanguagesFont() {
         func fontNames(_ tag: String) -> [String] {
             let line = CTLineCreateWithAttributedString(VideoHUDText.attributed(
                 "距离 骨",
@@ -41,28 +42,28 @@ final class VideoHUDLocalizationTests: XCTestCase {
         let simplifiedFonts = fontNames("zh-Hans-CN")
         let traditionalFonts = fontNames("zh-Hant-TW")
         let hongKongFonts = fontNames("zh-Hant-HK")
-        XCTAssertTrue(simplifiedFonts.contains { $0.contains("SC") }, "\(simplifiedFonts)")
-        XCTAssertTrue(traditionalFonts.contains { $0.contains("TC") }, "\(traditionalFonts)")
-        XCTAssertTrue(hongKongFonts.contains { $0.contains("HK") }, "\(hongKongFonts)")
+        #expect(simplifiedFonts.contains { $0.contains("SC") }, "\(simplifiedFonts)")
+        #expect(traditionalFonts.contains { $0.contains("TC") }, "\(traditionalFonts)")
+        #expect(hongKongFonts.contains { $0.contains("HK") }, "\(hongKongFonts)")
     }
 
     // MARK: - Measurement
 
-    func testFittedLineEndsWithinItsSlot() {
+    @Test func testFittedLineEndsWithinItsSlot() {
         let font = VideoHUDText.systemFont(ofSize: 22, weight: .semibold)
         let title = "周末长距离慢跑：滨江绿道往返二十一公里拉练"
         let fullWidth = VideoHUDText.width(title, font: font, language: "zh-Hans-CN")
-        XCTAssertGreaterThan(fullWidth, 200)
+        #expect(fullWidth > 200)
 
         let fitted = VideoHUDText.fittedLine(title, font: font, color: .black, language: "zh-Hans-CN", maxWidth: 200)
-        XCTAssertLessThanOrEqual(CGFloat(CTLineGetTypographicBounds(fitted, nil, nil, nil)), 200.5)
-        XCTAssertLessThan(CTLineGetGlyphCount(fitted), title.count + 1)
+        #expect(CGFloat(CTLineGetTypographicBounds(fitted, nil, nil, nil)) <= 200.5)
+        #expect(CTLineGetGlyphCount(fitted) < title.count + 1)
 
         let short = VideoHUDText.fittedLine("距离", font: font, color: .black, language: "zh-Hans-CN", maxWidth: 200)
-        XCTAssertEqual(CTLineGetGlyphCount(short), 2)
+        #expect(CTLineGetGlyphCount(short) == 2)
     }
 
-    func testRowColumnsStartValuesAfterTheWidestLabel() {
+    @Test func testRowColumnsStartValuesAfterTheWidestLabel() {
         let labelFont = VideoHUDText.systemFont(ofSize: 13, weight: .medium)
         let valueFont = VideoHUDText.systemFont(ofSize: 14, weight: .semibold, monospacedDigits: true)
         let longLabel = "Corrected elevation above sea level"
@@ -79,10 +80,9 @@ final class VideoHUDLocalizationTests: XCTestCase {
             maximumPanelWidth: 900
         )
         let labelWidth = VideoHUDText.width(longLabel, font: labelFont, language: "en-Latn-US")
-        XCTAssertGreaterThanOrEqual(columns.valueOffset, 14 + labelWidth + 16)
-        XCTAssertGreaterThanOrEqual(
-            columns.valueWidth,
-            VideoHUDText.width("1:02:03", font: valueFont, language: "en-Latn-US")
+        #expect(columns.valueOffset >= 14 + labelWidth + 16)
+        #expect(
+            columns.valueWidth >= VideoHUDText.width("1:02:03", font: valueFont, language: "en-Latn-US")
         )
 
         // Short labels keep the original layout.
@@ -98,8 +98,8 @@ final class VideoHUDLocalizationTests: XCTestCase {
             minimumPanelWidth: 320,
             maximumPanelWidth: 900
         )
-        XCTAssertEqual(compact.valueOffset, 140)
-        XCTAssertEqual(compact.panelWidth, 320)
+        #expect(compact.valueOffset == 140)
+        #expect(compact.panelWidth == 320)
 
         // A label may take at most half the panel.
         let clamped = VideoHUDText.rowColumns(
@@ -114,17 +114,19 @@ final class VideoHUDLocalizationTests: XCTestCase {
             minimumPanelWidth: 320,
             maximumPanelWidth: 600
         )
-        XCTAssertEqual(clamped.valueOffset, 300)
+        #expect(clamped.valueOffset == 300)
     }
 
     // MARK: - Localized HUD text
 
-    func testMetricRowsAreTranslated() {
+    @Test func testMetricRowsAreTranslated() {
         for locale in [simplified, traditional] {
             let rows = WorkoutVideoFrameRenderer.metricRows(for: makeModel(locale: locale))
             for row in rows {
-                XCTAssertNil(row.label.range(of: "[A-Za-z]", options: .regularExpression),
-                             "untranslated HUD label \(row.label) in \(locale.identifier)")
+                #expect(
+                    row.label.range(of: "[A-Za-z]", options: .regularExpression) == nil,
+                    "untranslated HUD label \(row.label) in \(locale.identifier)"
+                )
             }
             let columns = WorkoutVideoFrameRenderer.metricColumns(
                 for: rows,
@@ -132,32 +134,31 @@ final class VideoHUDLocalizationTests: XCTestCase {
                 frameWidth: 1_280
             )
             for row in rows {
-                XCTAssertLessThanOrEqual(
+                #expect(
                     VideoHUDText.width(
                         row.label,
                         font: VideoHUDText.systemFont(ofSize: 13, weight: .medium),
                         language: VideoHUDText.languageTag(for: locale)
-                    ),
-                    columns.valueOffset - columns.inset
+                    ) <= columns.valueOffset - columns.inset
                 )
             }
         }
         let english = WorkoutVideoFrameRenderer.metricRows(for: makeModel(locale: english))
-        XCTAssertEqual(english.first?.label, "Elapsed")
+        #expect(english.first?.label == "Elapsed")
     }
 
-    func testProgressCaptionIsOneTranslatedSentence() {
-        XCTAssertEqual(makeModel(locale: english).progressCaption, "Progress 50%  ·  Source 00:50 / 01:40")
+    @Test func testProgressCaptionIsOneTranslatedSentence() {
+        #expect(makeModel(locale: english).progressCaption == "Progress 50%  ·  Source 00:50 / 01:40")
         let caption = makeModel(locale: simplified).progressCaption
-        XCTAssertTrue(caption.contains("50%"), caption)
-        XCTAssertFalse(caption.contains("Progress"), caption)
+        #expect(caption.contains("50%"), Comment(rawValue: caption))
+        #expect(!caption.contains("Progress"), Comment(rawValue: caption))
     }
 
     /// Every delta the comparison HUD can show, in each language it ships in.
     /// The C and P markers are literal letters in all three; the phrase around
     /// them, the per-kilometre suffix, and the script of the Han characters
     /// change with the language.
-    func testComparisonDeltaPhrasesTranslate() {
+    @Test func testComparisonDeltaPhrasesTranslate() {
         struct Expected {
             let value: Double?
             let kind: ComparisonVideoFrameRenderer.DeltaKind
@@ -190,19 +191,22 @@ final class VideoHUDLocalizationTests: XCTestCase {
         let renderer = ComparisonVideoFrameRenderer()
         for expected in cases {
             let label = "\(String(describing: expected.value)) \(expected.kind)"
-            XCTAssertEqual(
-                renderer.formatDelta(expected.value, kind: expected.kind, locale: english),
-                expected.english, "en: \(label)")
-            XCTAssertEqual(
-                renderer.formatDelta(expected.value, kind: expected.kind, locale: simplified),
-                expected.simplified, "zh-Hans: \(label)")
-            XCTAssertEqual(
-                renderer.formatDelta(expected.value, kind: expected.kind, locale: traditional),
-                expected.traditional, "zh-Hant: \(label)")
+            #expect(
+                renderer.formatDelta(expected.value, kind: expected.kind, locale: english) == expected.english,
+                "en: \(label)"
+            )
+            #expect(
+                renderer.formatDelta(expected.value, kind: expected.kind, locale: simplified) == expected.simplified,
+                "zh-Hans: \(label)"
+            )
+            #expect(
+                renderer.formatDelta(expected.value, kind: expected.kind, locale: traditional) == expected.traditional,
+                "zh-Hant: \(label)"
+            )
         }
     }
 
-    func testSimplifiedAndTraditionalFramesRenderDifferently() throws {
+    @Test func testSimplifiedAndTraditionalFramesRenderDifferently() throws {
         let map = try blankMap(width: 640, height: 360)
         let renderer = WorkoutVideoFrameRenderer()
         func render(_ locale: Locale) throws -> Data {
@@ -214,13 +218,13 @@ final class VideoHUDLocalizationTests: XCTestCase {
                 mapSize: CGSize(width: 640, height: 360)
             )
             let bitmap = NSBitmapImageRep(cgImage: image)
-            return try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+            return try #require(bitmap.representation(using: .png, properties: [:]))
         }
         let hans = try render(simplified)
         let hant = try render(traditional)
         let latin = try render(english)
-        XCTAssertNotEqual(hans, hant)
-        XCTAssertNotEqual(hans, latin)
+        #expect(hans != hant)
+        #expect(hans != latin)
     }
 
     // MARK: - Helpers
@@ -266,6 +270,6 @@ final class VideoHUDLocalizationTests: XCTestCase {
         }
         context.setFillColor(CGColor(red: 0.85, green: 0.9, blue: 0.85, alpha: 1))
         context.fill(CGRect(x: 0, y: 0, width: width, height: height))
-        return try XCTUnwrap(context.makeImage())
+        return try #require(context.makeImage())
     }
 }

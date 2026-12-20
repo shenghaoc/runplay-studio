@@ -1,15 +1,16 @@
 import AVFoundation
 import CoreGraphics
+import Foundation
+import Testing
 import os
-import XCTest
 @testable import RunPlayCore
 
 #if DEBUG
 // The synthetic preparer these tests inject is compiled only in DEBUG
 // builds (see WorkoutVideoMapPreparation.swift); guard the whole suite so
 // release-mode test builds — used by every benchmark script — still compile.
-final class WorkoutVideoExporterTests: XCTestCase {
-    func testUnitPolicyExportWithMatchingDuration() async throws {
+@Suite struct WorkoutVideoExporterTests {
+    @Test func testUnitPolicyExportWithMatchingDuration() async throws {
         // 15 s × 10 fps = 150 frames under a raised test ceiling.
         let exportPolicy = WorkoutVideoExportPolicy(
             width: 320,
@@ -47,43 +48,44 @@ final class WorkoutVideoExporterTests: XCTestCase {
                 progressBox.record(progress)
             }
         } catch {
-            XCTFail("Exporter failed: \(error)")
+            Issue.record("Exporter failed: \(error)")
             return
         }
 
-        XCTAssertTrue(FileManager.default.fileExists(atPath: destination.path))
-        XCTAssertGreaterThan(result.fileSizeBytes, 0)
-        XCTAssertEqual(result.frameCount, 150)
-        XCTAssertEqual(result.width, 320)
-        XCTAssertEqual(result.height, 180)
-        XCTAssertEqual(result.framesPerSecond, 10)
-        XCTAssertEqual(progressBox.maxCompleted, 150)
-        XCTAssertEqual(progressBox.lastPhase, .completed)
-        XCTAssertEqual(result.filename, destination.lastPathComponent)
+        #expect(FileManager.default.fileExists(atPath: destination.path))
+        #expect(result.fileSizeBytes > 0)
+        #expect(result.frameCount == 150)
+        #expect(result.width == 320)
+        #expect(result.height == 180)
+        #expect(result.framesPerSecond == 10)
+        #expect(progressBox.maxCompleted == 150)
+        #expect(progressBox.lastPhase == .completed)
+        #expect(result.filename == destination.lastPathComponent)
 
         let asset = AVURLAsset(url: destination)
         let videoTracks = try await asset.loadTracks(withMediaType: .video)
         let audioTracks = try await asset.loadTracks(withMediaType: .audio)
-        XCTAssertEqual(videoTracks.count, 1)
-        XCTAssertTrue(audioTracks.isEmpty)
+        #expect(videoTracks.count == 1)
+        #expect(audioTracks.isEmpty)
 
         let duration = try await asset.load(.duration)
         let seconds = CMTimeGetSeconds(duration)
-        XCTAssertEqual(seconds, 15, accuracy: 0.11)
+        #expect(abs(seconds - 15) <= 0.11)
 
-        let track = try XCTUnwrap(videoTracks.first)
+        let track = try #require(videoTracks.first)
         let nominalFrameRate = try await track.load(.nominalFrameRate)
-        XCTAssertEqual(nominalFrameRate, 10, accuracy: 0.01)
+        #expect(abs(nominalFrameRate - 10) <= 0.01)
         let descriptions = try await track.load(.formatDescriptions)
-        let description = try XCTUnwrap(descriptions.first)
-        XCTAssertEqual(
-            CMFormatDescriptionGetMediaSubType(description),
-            kCMVideoCodecType_H264
+        let description = try #require(descriptions.first)
+        #expect(
+            CMFormatDescriptionGetMediaSubType(description) == kCMVideoCodecType_H264
         )
-        XCTAssertNotNil(CMFormatDescriptionGetExtension(
+        #expect(
+            CMFormatDescriptionGetExtension(
             description,
             extensionKey: kCMFormatDescriptionExtension_ColorPrimaries
-        ))
+        ) != nil
+        )
 
         // Destination move leaves a playable file.
         let moved = FileManager.default.temporaryDirectory
@@ -92,15 +94,15 @@ final class WorkoutVideoExporterTests: XCTestCase {
         do {
             try FileManager.default.moveItem(at: destination, to: moved)
         } catch {
-            XCTFail("Moving completed output failed: \(error)")
+            Issue.record("Moving completed output failed: \(error)")
             return
         }
         let movedAsset = AVURLAsset(url: moved)
         let movedTracks = try await movedAsset.loadTracks(withMediaType: .video)
-        XCTAssertEqual(movedTracks.count, 1)
+        #expect(movedTracks.count == 1)
     }
 
-    func testCancellationCleansTemporaryFile() async throws {
+    @Test func testCancellationCleansTemporaryFile() async throws {
         let exportPolicy = WorkoutVideoExportPolicy(
             width: 320,
             height: 180,
@@ -145,23 +147,23 @@ final class WorkoutVideoExporterTests: XCTestCase {
         await gate.release()
         do {
             _ = try await task.value
-            XCTFail("Expected deterministic cancellation")
+            Issue.record("Expected deterministic cancellation")
         } catch is CancellationError {
             // Expected.
         } catch let error as WorkoutVideoExportError where error.isCancellation {
             // Expected.
         } catch {
-            XCTFail("Unexpected cancellation error: \(error)")
+            Issue.record("Unexpected cancellation error: \(error)")
         }
-        XCTAssertEqual(try Data(contentsOf: destination), original)
+        #expect(try Data(contentsOf: destination) == original)
         let leftovers = try FileManager.default.contentsOfDirectory(
             at: directory,
             includingPropertiesForKeys: nil
         ).filter { $0.lastPathComponent.hasPrefix("runplay-video-") }
-        XCTAssertTrue(leftovers.isEmpty, "Temporary files remain: \(leftovers)")
+        #expect(leftovers.isEmpty, "Temporary files remain: \(leftovers)")
     }
 
-    func testFinalizationCancellationIsNormalizedAndPreservesDestination() async throws {
+    @Test func testFinalizationCancellationIsNormalizedAndPreservesDestination() async throws {
         let exportPolicy = WorkoutVideoExportPolicy(
             width: 320,
             height: 180,
@@ -210,22 +212,22 @@ final class WorkoutVideoExporterTests: XCTestCase {
 
         do {
             _ = try await task.value
-            XCTFail("Expected finalization cancellation")
+            Issue.record("Expected finalization cancellation")
         } catch let error as WorkoutVideoExportError {
-            XCTAssertEqual(error, .cancelled)
+            #expect(error == .cancelled)
         } catch {
-            XCTFail("Unexpected finalization cancellation error: \(error)")
+            Issue.record("Unexpected finalization cancellation error: \(error)")
         }
 
-        XCTAssertEqual(try Data(contentsOf: destination), original)
+        #expect(try Data(contentsOf: destination) == original)
         let leftovers = try FileManager.default.contentsOfDirectory(
             at: directory,
             includingPropertiesForKeys: nil
         ).filter { $0.lastPathComponent.hasPrefix("runplay-video-") }
-        XCTAssertTrue(leftovers.isEmpty, "Temporary files remain: \(leftovers)")
+        #expect(leftovers.isEmpty, "Temporary files remain: \(leftovers)")
     }
 
-    func testMapFailureSurfacesStructuredError() async throws {
+    @Test func testMapFailureSurfacesStructuredError() async throws {
         let exporter = WorkoutVideoExporter(
             mapPreparer: FailingVideoMapPreparer()
         )
@@ -251,17 +253,17 @@ final class WorkoutVideoExporterTests: XCTestCase {
                 ),
                 mapPreparation: nil
             ) { _ in }
-            XCTFail("Expected map failure")
+            Issue.record("Expected map failure")
         } catch let error as WorkoutVideoExportError {
             guard case .mapPreparationFailed = error else {
-                XCTFail("Unexpected error \(error)")
+                Issue.record("Unexpected error \(error)")
                 return
             }
         }
-        XCTAssertFalse(FileManager.default.fileExists(atPath: destination.path))
+        #expect(!FileManager.default.fileExists(atPath: destination.path))
     }
 
-    func testPosterCarriesTheMapAttribution() async throws {
+    @Test func testPosterCarriesTheMapAttribution() async throws {
         let workout = sampleWorkout()
         let exporter = WorkoutVideoExporter(
             mapPreparer: SyntheticWorkoutVideoMapPreparer()
@@ -284,7 +286,7 @@ final class WorkoutVideoExporterTests: XCTestCase {
                 mapPreparation: map,
                 policy: .poster
             )
-            XCTAssertEqual(poster.image.width, WorkoutVideoExportPolicy.poster.width)
+            #expect(poster.image.width == WorkoutVideoExportPolicy.poster.width)
             try VideoFramePixels.assertCredit(
                 try VideoMapAttribution.badge(for: appearance),
                 isDrawnClearIn: poster.image,
@@ -293,7 +295,7 @@ final class WorkoutVideoExporterTests: XCTestCase {
         }
     }
 
-    func testNoUsableRouteRejected() async {
+    @Test func testNoUsableRouteRejected() async {
         let exporter = WorkoutVideoExporter(
             mapPreparer: SyntheticWorkoutVideoMapPreparer()
         )
@@ -307,13 +309,13 @@ final class WorkoutVideoExporterTests: XCTestCase {
                 policy: .unitTest,
                 mapPreparation: nil
             ) { _ in }
-            XCTFail("Expected eligibility failure")
+            Issue.record("Expected eligibility failure")
         } catch let error as WorkoutVideoExportError {
             // No route point has a valid coordinate, so the route check
             // answers before the timeline check.
-            XCTAssertEqual(error, .noUsableRoute)
+            #expect(error == .noUsableRoute)
         } catch {
-            XCTFail("Unexpected \(error)")
+            Issue.record("Unexpected \(error)")
         }
     }
 

@@ -1,99 +1,102 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
-final class WorkoutVideoFramePlanTests: XCTestCase {
-    func testPresetFrameCounts() throws {
+@Suite struct WorkoutVideoFramePlanTests {
+    @Test func testPresetFrameCounts() throws {
         let policy = WorkoutVideoExportPolicy.production
-        XCTAssertEqual(try policy.frameCount(for: .fifteenSeconds), 450)
-        XCTAssertEqual(try policy.frameCount(for: .thirtySeconds), 900)
-        XCTAssertEqual(try policy.frameCount(for: .sixtySeconds), 1_800)
+        #expect(try policy.frameCount(for: .fifteenSeconds) == 450)
+        #expect(try policy.frameCount(for: .thirtySeconds) == 900)
+        #expect(try policy.frameCount(for: .sixtySeconds) == 1_800)
 
         // The second policy: one duration shows that its frame rate is used.
-        XCTAssertEqual(try WorkoutVideoExportPolicy.unitTest.frameCount(for: .fifteenSeconds), 150)
+        #expect(try WorkoutVideoExportPolicy.unitTest.frameCount(for: .fifteenSeconds) == 150)
     }
 
-    func testFirstMidFinalSourceTimes() throws {
+    @Test func testFirstMidFinalSourceTimes() throws {
         let plan = try WorkoutVideoFramePlan(
             frameCount: 900,
             framesPerSecond: 30,
             sourceTotalElapsedSeconds: 3_600
         )
-        XCTAssertEqual(plan.sourceElapsedSeconds(atFrameIndex: 0), 0, accuracy: 1e-12)
-        XCTAssertEqual(plan.progress(atFrameIndex: 0), 0, accuracy: 1e-12)
+        #expect(abs(plan.sourceElapsedSeconds(atFrameIndex: 0) - 0) <= 1e-12)
+        #expect(abs(plan.progress(atFrameIndex: 0) - 0) <= 1e-12)
 
         // 900 frames → indices 0...899; exact 50% is halfway between 449 and 450.
         let midProgress = plan.progress(atFrameIndex: 450)
-        XCTAssertEqual(midProgress, 450.0 / 899.0, accuracy: 1e-12)
+        #expect(abs(midProgress - (450.0 / 899.0)) <= 1e-12)
         let mid = plan.sourceElapsedSeconds(atFrameIndex: 450)
-        XCTAssertEqual(mid, (450.0 / 899.0) * 3_600, accuracy: 1e-9)
+        #expect(abs(mid - ((450.0 / 899.0) * 3_600)) <= 1e-9)
 
-        XCTAssertEqual(
-            plan.sourceElapsedSeconds(atFrameIndex: 899),
-            3_600,
-            accuracy: 1e-12
+        #expect(
+            abs(plan.sourceElapsedSeconds(atFrameIndex: 899) - 3_600) <= 1e-12
         )
-        XCTAssertEqual(plan.progress(atFrameIndex: 899), 1, accuracy: 1e-12)
+        #expect(abs(plan.progress(atFrameIndex: 899) - 1) <= 1e-12)
     }
 
-    func testRejectsZeroAndNonFiniteDuration() {
-        XCTAssertThrowsError(
+    @Test func testRejectsZeroAndNonFiniteDuration() {
+        #expect(throws: (any Error).self) {
             try WorkoutVideoFramePlan(
                 frameCount: 30,
                 framesPerSecond: 30,
                 sourceTotalElapsedSeconds: 0
             )
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try WorkoutVideoFramePlan(
                 frameCount: 30,
                 framesPerSecond: 30,
                 sourceTotalElapsedSeconds: .nan
             )
-        )
+        }
     }
 
-    func testRejectsSingleFrameAndOverflow() {
-        XCTAssertThrowsError(
+    @Test func testRejectsSingleFrameAndOverflow() {
+        #expect(throws: (any Error).self) {
             try WorkoutVideoFramePlan.frameCount(
                 durationSeconds: 1,
                 framesPerSecond: 1,
                 maximumFrameCount: 1_800
             )
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try WorkoutVideoFramePlan.frameCount(
                 durationSeconds: 120,
                 framesPerSecond: 30,
                 maximumFrameCount: 1_800
             )
-        )
-        XCTAssertThrowsError(
+        }
+        #expect(throws: (any Error).self) {
             try WorkoutVideoFramePlan.frameCount(
                 durationSeconds: Int.max,
                 framesPerSecond: 30,
                 maximumFrameCount: Int.max
             )
-        )
+        }
     }
 
-    func testPolicyValidationRequiresEvenDimensions() {
+    @Test func testPolicyValidationRequiresEvenDimensions() {
         let odd = WorkoutVideoExportPolicy(width: 1921, height: 1080)
-        XCTAssertThrowsError(try odd.validate())
-        XCTAssertNoThrow(try WorkoutVideoExportPolicy.production.validate())
+        #expect(throws: (any Error).self) {
+            try odd.validate()
+        }
+        #expect(throws: Never.self) {
+            try WorkoutVideoExportPolicy.production.validate()
+        }
     }
 
-    func testPresentationTimeValuesAreExactFrameIndices() throws {
+    @Test func testPresentationTimeValuesAreExactFrameIndices() throws {
         let plan = try WorkoutVideoFramePlan(
             frameCount: 30,
             framesPerSecond: 10,
             sourceTotalElapsedSeconds: 100
         )
-        XCTAssertEqual(plan.presentationTimeValue(atFrameIndex: 0), 0)
-        XCTAssertEqual(plan.presentationTimeValue(atFrameIndex: 15), 15)
-        XCTAssertEqual(plan.presentationTimeValue(atFrameIndex: 29), 29)
+        #expect(plan.presentationTimeValue(atFrameIndex: 0) == 0)
+        #expect(plan.presentationTimeValue(atFrameIndex: 15) == 15)
+        #expect(plan.presentationTimeValue(atFrameIndex: 29) == 29)
     }
 
-    func testOperationalErrorsDoNotExposeTemporaryPaths() {
+    @Test func testOperationalErrorsDoNotExposeTemporaryPaths() {
         let path = "/private/tmp/runplay-video-secret.mp4"
         let errors: [WorkoutVideoExportError] = [
             .writerCreationFailed(path),
@@ -104,8 +107,8 @@ final class WorkoutVideoFramePlanTests: XCTestCase {
             .destinationWriteFailed(path),
         ]
         for error in errors {
-            XCTAssertFalse(error.localizedDescription.contains(path))
-            XCTAssertFalse(error.localizedDescription.contains("/private/tmp"))
+            #expect(!error.localizedDescription.contains(path))
+            #expect(!error.localizedDescription.contains("/private/tmp"))
         }
     }
 }

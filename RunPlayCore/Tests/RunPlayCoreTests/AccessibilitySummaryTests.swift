@@ -1,14 +1,15 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
-final class AccessibilitySummaryTests: XCTestCase {
+@Suite struct AccessibilitySummaryTests {
 
-    func testRouteSummaryWithoutGPS() {
+    @Test func testRouteSummaryWithoutGPS() {
         let summary = RouteAccessibilitySummary.make(routePoints: [])
-        XCTAssertEqual(summary.spokenSummary, "No GPS route available.")
+        #expect(summary.spokenSummary == "No GPS route available.")
     }
 
-    func testRouteSummaryIncludesSegmentsAndReplay() {
+    @Test func testRouteSummaryIncludesSegmentsAndReplay() {
         let points = samplePoints(count: 10, segments: 2)
         let summary = RouteAccessibilitySummary.make(
             routePoints: points,
@@ -17,13 +18,13 @@ final class AccessibilitySummaryTests: XCTestCase {
             coverageFraction: 0.8
         )
         let spoken = summary.spokenSummary
-        XCTAssertTrue(spoken.contains("Colour mode Pace"))
-        XCTAssertTrue(spoken.contains("2 disconnected route sections"))
-        XCTAssertTrue(spoken.contains("Replay position"))
-        XCTAssertTrue(spoken.contains("80 percent"))
+        #expect(spoken.contains("Colour mode Pace"))
+        #expect(spoken.contains("2 disconnected route sections"))
+        #expect(spoken.contains("Replay position"))
+        #expect(spoken.contains("80 percent"))
     }
 
-    func testComparisonSummaryUsesTextualIdentity() {
+    @Test func testComparisonSummaryUsesTextualIdentity() {
         let summary = ComparisonAccessibilitySummary(
             primaryName: "Morning",
             comparisonName: "Evening",
@@ -35,14 +36,14 @@ final class AccessibilitySummaryTests: XCTestCase {
             warnings: ["Different distances"]
         )
         let spoken = summary.spokenSummary
-        XCTAssertTrue(spoken.contains("Primary P: Morning"))
-        XCTAssertTrue(spoken.contains("Comparison C: Evening"))
-        XCTAssertTrue(spoken.contains("Different distances"))
-        XCTAssertFalse(spoken.lowercased().contains("blue"))
-        XCTAssertFalse(spoken.lowercased().contains("orange"))
+        #expect(spoken.contains("Primary P: Morning"))
+        #expect(spoken.contains("Comparison C: Evening"))
+        #expect(spoken.contains("Different distances"))
+        #expect(!spoken.lowercased().contains("blue"))
+        #expect(!spoken.lowercased().contains("orange"))
     }
 
-    func testComparisonSummaryIncludesRouteAwareFields() {
+    @Test func testComparisonSummaryIncludesRouteAwareFields() {
         let summary = ComparisonAccessibilitySummary(
             primaryName: "Morning",
             comparisonName: "Evening",
@@ -59,14 +60,14 @@ final class AccessibilitySummaryTests: XCTestCase {
             spatialSeparationMeters: 12
         )
         let spoken = summary.spokenSummary
-        XCTAssertTrue(spoken.contains("Alignment mode Route-Aware"))
-        XCTAssertTrue(spoken.contains("Route alignment Good"))
-        XCTAssertTrue(spoken.contains("Matched distance"))
-        XCTAssertTrue(spoken.contains("Coverage 94 percent primary, 91 percent comparison"))
-        XCTAssertTrue(spoken.contains("Matched positions 12 metres apart"))
+        #expect(spoken.contains("Alignment mode Route-Aware"))
+        #expect(spoken.contains("Route alignment Good"))
+        #expect(spoken.contains("Matched distance"))
+        #expect(spoken.contains("Coverage 94 percent primary, 91 percent comparison"))
+        #expect(spoken.contains("Matched positions 12 metres apart"))
     }
 
-    func testHeatmapSummary() {
+    @Test func testHeatmapSummary() {
         let summary = HeatmapAccessibilitySummary(
             includedRunCount: 12,
             totalDistanceMeters: 42_000,
@@ -77,15 +78,15 @@ final class AccessibilitySummaryTests: XCTestCase {
             minimumRepeatCount: 2
         )
         let spoken = summary.spokenSummary
-        XCTAssertTrue(spoken.contains("12 runs"))
-        XCTAssertTrue(spoken.contains("Maximum overlap 4"))
-        XCTAssertTrue(spoken.contains("increased"))
-        XCTAssertTrue(spoken.contains("Minimum 2 runs"))
+        #expect(spoken.contains("12 runs"))
+        #expect(spoken.contains("Maximum overlap 4"))
+        #expect(spoken.contains("increased"))
+        #expect(spoken.contains("Minimum 2 runs"))
     }
 
     // The singular forms are the Core String Catalog's English plural
     // variants (#205).
-    func testHeatmapSummaryPluralisesEachCount() {
+    @Test func testHeatmapSummaryPluralisesEachCount() {
         func spoken(_ count: Int) -> String {
             HeatmapAccessibilitySummary(
                 includedRunCount: count,
@@ -99,42 +100,41 @@ final class AccessibilitySummaryTests: XCTestCase {
         }
 
         let one = spoken(1)
-        XCTAssertTrue(one.contains("1 run included."), one)
-        XCTAssertTrue(one.contains("Maximum overlap 1 run."), one)
-        XCTAssertTrue(one.contains("Minimum 1 run per cell."), one)
+        #expect(one.contains("1 run included."), Comment(rawValue: one))
+        #expect(one.contains("Maximum overlap 1 run."), Comment(rawValue: one))
+        #expect(one.contains("Minimum 1 run per cell."), Comment(rawValue: one))
 
         let two = spoken(2)
-        XCTAssertTrue(two.contains("2 runs included."), two)
-        XCTAssertTrue(two.contains("Maximum overlap 2 runs."), two)
-        XCTAssertTrue(two.contains("Minimum 2 runs per cell."), two)
+        #expect(two.contains("2 runs included."), Comment(rawValue: two))
+        #expect(two.contains("Maximum overlap 2 runs."), Comment(rawValue: two))
+        #expect(two.contains("Minimum 2 runs per cell."), Comment(rawValue: two))
     }
 
-    func testHeatmapSummaryCountsAreTranslatedInChinese() {
+    @Test func testHeatmapSummaryCountsAreTranslatedInChinese() {
         let count = 1
         let expected: [(Locale, [String])] = [
             (Locale(identifier: "zh-Hans"), ["包含 1 次跑步。", "最多重叠 1 次跑步。", "每个网格至少 1 次跑步。"]),
             (Locale(identifier: "zh-Hant"), ["包含 1 次跑步。", "最多重疊 1 次跑步。", "每個網格至少 1 次跑步。"])
         ]
         for (locale, sentences) in expected {
-            XCTAssertEqual(
+            #expect(
                 [
                     coreLocalized("\(count) runs included.", locale: locale),
                     coreLocalized("Maximum overlap \(count) runs.", locale: locale),
                     coreLocalized("Minimum \(count) runs per cell.", locale: locale)
-                ],
-                sentences,
-                locale.identifier
+                ] == sentences,
+                Comment(rawValue: locale.identifier)
             )
         }
     }
 
-    func testTagMixedStateWording() {
-        XCTAssertEqual(TagSelectionAccessibilityState.unchecked.spokenValue, "Unchecked")
-        XCTAssertEqual(TagSelectionAccessibilityState.checked.spokenValue, "Checked")
-        XCTAssertEqual(TagSelectionAccessibilityState.mixed.spokenValue, "Mixed")
+    @Test func testTagMixedStateWording() {
+        #expect(TagSelectionAccessibilityState.unchecked.spokenValue == "Unchecked")
+        #expect(TagSelectionAccessibilityState.checked.spokenValue == "Checked")
+        #expect(TagSelectionAccessibilityState.mixed.spokenValue == "Mixed")
     }
 
-    func testChartModelMissingData() {
+    @Test func testChartModelMissingData() {
         let model = ChartAccessibilityModel.make(
             metricName: "Heart Rate",
             unit: "bpm",
@@ -143,13 +143,13 @@ final class AccessibilitySummaryTests: XCTestCase {
             currentValue: nil,
             totalDistanceMeters: 5000
         )
-        XCTAssertTrue(model.spokenSummary.contains("No data available"))
-        XCTAssertTrue(model.series.missingData)
+        #expect(model.spokenSummary.contains("No data available"))
+        #expect(model.series.missingData)
         // No series: the gap count stays at zero, not minus one.
-        XCTAssertEqual(model.gapCount, 0)
+        #expect(model.gapCount == 0)
     }
 
-    func testChartModelSummaryAndGaps() {
+    @Test func testChartModelSummaryAndGaps() {
         let model = ChartAccessibilityModel.make(
             metricName: "Active Pace",
             unit: "s/km",
@@ -158,18 +158,18 @@ final class AccessibilitySummaryTests: XCTestCase {
             currentValue: 300,
             totalDistanceMeters: 5000
         )
-        XCTAssertEqual(model.yAxisUnit, "s/km")
-        XCTAssertEqual(model.series.seriesCount, 2)
-        XCTAssertEqual(model.gapCount, 1)
-        XCTAssertFalse(model.series.missingData)
-        XCTAssertEqual(model.series.minimum, 290)
-        XCTAssertEqual(model.series.maximum, 310)
+        #expect(model.yAxisUnit == "s/km")
+        #expect(model.series.seriesCount == 2)
+        #expect(model.gapCount == 1)
+        #expect(!model.series.missingData)
+        #expect(model.series.minimum == 290)
+        #expect(model.series.maximum == 310)
         // One gap: the catalog says "1 recording gap breaks the series.".
-        XCTAssertTrue(model.spokenSummary.contains("recording gap"))
-        XCTAssertTrue(model.spokenSummary.contains("Average"))
+        #expect(model.spokenSummary.contains("recording gap"))
+        #expect(model.spokenSummary.contains("Average"))
     }
 
-    func testChartModelIgnoresNonFiniteValues() {
+    @Test func testChartModelIgnoresNonFiniteValues() {
         let model = ChartAccessibilityModel.make(
             metricName: "Elevation",
             unit: "m",
@@ -178,15 +178,15 @@ final class AccessibilitySummaryTests: XCTestCase {
             currentValue: .nan,
             totalDistanceMeters: 1000
         )
-        XCTAssertEqual(model.series.pointCount, 2)
-        XCTAssertEqual(model.series.minimum, 10)
-        XCTAssertEqual(model.series.maximum, 20)
-        XCTAssertNil(model.series.currentValue)
+        #expect(model.series.pointCount == 2)
+        #expect(model.series.minimum == 10)
+        #expect(model.series.maximum == 20)
+        #expect(model.series.currentValue == nil)
     }
 
     /// A rest day and an unknown-load day integrate identically but must not
     /// read identically: one is a measured zero, the other an unmeasured one.
-    func testDayPhraseSeparatesRestDaysFromUnknownLoadDays() {
+    @Test func testDayPhraseSeparatesRestDaysFromUnknownLoadDays() {
         let rest = TrainingLoadChartAccessibilitySummary.dayPhrase(
             contribution: .restDay,
             load: 0,
@@ -195,8 +195,8 @@ final class AccessibilitySummaryTests: XCTestCase {
             atl: 22,
             tsb: 8
         )
-        XCTAssertTrue(rest.contains("Rest day"))
-        XCTAssertFalse(rest.contains("No heart-rate load"))
+        #expect(rest.contains("Rest day"))
+        #expect(!rest.contains("No heart-rate load"))
 
         let unknown = TrainingLoadChartAccessibilitySummary.dayPhrase(
             contribution: .noHRData,
@@ -206,9 +206,9 @@ final class AccessibilitySummaryTests: XCTestCase {
             atl: 22,
             tsb: 8
         )
-        XCTAssertTrue(unknown.contains("No heart-rate load, modelled as rest"))
-        XCTAssertTrue(unknown.contains("fitness 30"))
-        XCTAssertNotEqual(rest, unknown)
+        #expect(unknown.contains("No heart-rate load, modelled as rest"))
+        #expect(unknown.contains("fitness 30"))
+        #expect(rest != unknown)
     }
 
     private func samplePoints(count: Int, segments: Int) -> [RoutePoint] {

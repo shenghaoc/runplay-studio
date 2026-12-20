@@ -1,14 +1,15 @@
 import AppKit
 import CoreGraphics
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
-final class VideoMapAttributionTests: XCTestCase {
+@Suite struct VideoMapAttributionTests {
     private let shippingPolicies: [WorkoutVideoExportPolicy] = [.production, .poster]
 
-    func testCreditMatchesTheSummaryCardWording() {
-        XCTAssertTrue(VideoMapAttribution.text(locale: nil).contains("Apple Maps"))
-        XCTAssertTrue(
+    @Test func testCreditMatchesTheSummaryCardWording() {
+        #expect(VideoMapAttribution.text(locale: nil).contains("Apple Maps"))
+        #expect(
             ExportSummaryCardModel.mapInclusivePrivacyNote.contains(VideoMapAttribution.text(locale: nil)),
             "the videos and the map-inclusive PNG card must credit Apple Maps alike"
         )
@@ -16,30 +17,30 @@ final class VideoMapAttributionTests: XCTestCase {
 
     /// The credit is written in the export's language, like the rest of the HUD,
     /// and the badge is rasterized for that language and kept for the next frame.
-    func testCreditIsTranslatedAndTheBadgeIsRasterizedPerLanguage() throws {
+    @Test func testCreditIsTranslatedAndTheBadgeIsRasterizedPerLanguage() throws {
         let english = Locale(identifier: "en_US")
         let simplified = Locale(identifier: "zh-Hans_CN")
         let traditional = Locale(identifier: "zh-Hant_TW")
-        XCTAssertEqual(VideoMapAttribution.text(locale: english), "Map imagery via Apple Maps")
-        XCTAssertEqual(VideoMapAttribution.text(locale: simplified), "地图影像来自 Apple 地图")
-        XCTAssertEqual(VideoMapAttribution.text(locale: traditional), "地圖影像來自 Apple 地圖")
+        #expect(VideoMapAttribution.text(locale: english) == "Map imagery via Apple Maps")
+        #expect(VideoMapAttribution.text(locale: simplified) == "地图影像来自 Apple 地图")
+        #expect(VideoMapAttribution.text(locale: traditional) == "地圖影像來自 Apple 地圖")
 
         for appearance in PNGSummaryExportAppearance.allCases {
             let latin = try VideoMapAttribution.badge(for: appearance, locale: english)
             let hans = try VideoMapAttribution.badge(for: appearance, locale: simplified)
             let hant = try VideoMapAttribution.badge(for: appearance, locale: traditional)
             // Sized to the translated text, not to the English one.
-            XCTAssertNotEqual(latin.width, hans.width)
-            XCTAssertEqual(hans.height, latin.height)
+            #expect(latin.width != hans.width)
+            #expect(hans.height == latin.height)
             // The same language and appearance reuse the rasterized badge.
-            XCTAssertTrue(hans === (try VideoMapAttribution.badge(for: appearance, locale: simplified)))
-            XCTAssertTrue(hant === (try VideoMapAttribution.badge(for: appearance, locale: traditional)))
+            #expect(hans === (try VideoMapAttribution.badge(for: appearance, locale: simplified)))
+            #expect(hant === (try VideoMapAttribution.badge(for: appearance, locale: traditional)))
         }
     }
 
     /// WCAG AA for normal text (4.5:1), whatever the map shows through the
     /// translucent badge: checked over a black and a white basemap.
-    func testCreditIsLegibleInBothAppearancesOverAnyMap() throws {
+    @Test func testCreditIsLegibleInBothAppearancesOverAnyMap() throws {
         for appearance in PNGSummaryExportAppearance.allCases {
             let colors = VideoMapAttribution.Colors(appearance: appearance)
             let text = try sRGBComponents(colors.text)
@@ -49,16 +50,15 @@ final class VideoMapAttributionTests: XCTestCase {
                     background.alpha * background.rgb[channel] + (1 - background.alpha) * underlay
                 }
                 let ratio = contrastRatio(text.rgb, composited)
-                XCTAssertGreaterThanOrEqual(
-                    ratio,
-                    4.5,
+                #expect(
+                    ratio >= 4.5,
                     "\(appearance) credit over a \(underlay == 0 ? "black" : "white") map: \(ratio):1"
                 )
             }
         }
     }
 
-    func testBadgeSitsInTheFooterRowFlushWithTheRightMargin() throws {
+    @Test func testBadgeSitsInTheFooterRowFlushWithTheRightMargin() throws {
         // The frame comes from the badge size and the bounds. The appearance
         // does not change the badge size, so each appearance and each
         // shipping size appears once.
@@ -68,61 +68,59 @@ final class VideoMapAttributionTests: XCTestCase {
         ]
         for row in rows {
             let badge = try VideoMapAttribution.badge(for: row.appearance)
-            XCTAssertEqual(CGFloat(badge.height), VideoMapAttribution.badgeHeight)
+            #expect(CGFloat(badge.height) == VideoMapAttribution.badgeHeight)
             let bounds = CGRect(x: 0, y: 0, width: row.policy.width, height: row.policy.height)
             let frame = VideoMapAttribution.frame(for: badge, in: bounds)
 
-            XCTAssertEqual(frame.maxX, bounds.maxX - VideoMapAttribution.margin)
-            XCTAssertEqual(frame.size, CGSize(width: badge.width, height: badge.height))
-            XCTAssertEqual(frame, frame.integral, "whole pixels, so the badge is copied unscaled")
-            XCTAssertGreaterThan(frame.minY, bounds.minY)
-            XCTAssertTrue(frame.minY < VideoMapAttribution.baselineY)
-            XCTAssertTrue(frame.maxY > VideoMapAttribution.baselineY)
-            XCTAssertTrue(bounds.contains(frame))
+            #expect(frame.maxX == bounds.maxX - VideoMapAttribution.margin)
+            #expect(frame.size == CGSize(width: badge.width, height: badge.height))
+            #expect(frame == frame.integral, "whole pixels, so the badge is copied unscaled")
+            #expect(frame.minY > bounds.minY)
+            #expect(frame.minY < VideoMapAttribution.baselineY)
+            #expect(frame.maxY > VideoMapAttribution.baselineY)
+            #expect(bounds.contains(frame))
         }
     }
 
-    func testProgressCaptionEndsBeforeTheBadge() throws {
+    @Test func testProgressCaptionEndsBeforeTheBadge() throws {
         let badge = try VideoMapAttribution.badge(for: .light)
         for policy in shippingPolicies {
             let bounds = CGRect(x: 0, y: 0, width: policy.width, height: policy.height)
             let frame = VideoMapAttribution.frame(for: badge, in: bounds)
             let width = VideoMapAttribution.captionMaxWidth(besideBadgeFrame: frame, in: bounds)
-            XCTAssertEqual(
-                VideoMapAttribution.margin + width + VideoMapAttribution.captionGap,
-                frame.minX
+            #expect(
+                VideoMapAttribution.margin + width + VideoMapAttribution.captionGap == frame.minX
             )
             // Room for the longest caption either renderer draws, so the clip
             // never shortens it at a shipping size.
-            XCTAssertGreaterThan(width, 400)
+            #expect(width > 400)
         }
 
         let narrow = CGRect(x: 0, y: 0, width: 160, height: 90)
-        XCTAssertEqual(
+        #expect(
             VideoMapAttribution.captionMaxWidth(
                 besideBadgeFrame: VideoMapAttribution.frame(for: badge, in: narrow),
                 in: narrow
-            ),
-            0
+            ) == 0
         )
     }
 
-    func testBadgeIsRasterizedOncePerAppearance() throws {
+    @Test func testBadgeIsRasterizedOncePerAppearance() throws {
         let light = try VideoMapAttribution.badge(for: .light)
         let dark = try VideoMapAttribution.badge(for: .dark)
         let lightAgain = try VideoMapAttribution.badge(for: .light)
         let darkAgain = try VideoMapAttribution.badge(for: .dark)
-        XCTAssertTrue(light === lightAgain)
-        XCTAssertTrue(dark === darkAgain)
-        XCTAssertFalse(light === dark)
+        #expect(light === lightAgain)
+        #expect(dark === darkAgain)
+        #expect(!(light === dark))
     }
 
     // MARK: - Helpers
 
     private func sRGBComponents(_ color: CGColor) throws -> (rgb: [Double], alpha: Double) {
-        let sRGB = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
-        let converted = try XCTUnwrap(color.converted(to: sRGB, intent: .defaultIntent, options: nil))
-        let components = try XCTUnwrap(converted.components).map(Double.init)
+        let sRGB = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        let converted = try #require(color.converted(to: sRGB, intent: .defaultIntent, options: nil))
+        let components = try #require(converted.components).map(Double.init)
         return (Array(components.prefix(3)), components[3])
     }
 
@@ -203,8 +201,7 @@ struct VideoFramePixels {
         isDrawnClearIn image: CGImage,
         clearance: CGFloat = 8,
         _ message: String,
-        file: StaticString = #filePath,
-        line: UInt = #line
+        sourceLocation: SourceLocation = #_sourceLocation
     ) throws {
         let pixels = try VideoFramePixels(image)
         let bounds = CGRect(x: 0, y: 0, width: image.width, height: image.height)
@@ -217,25 +214,23 @@ struct VideoFramePixels {
 
         let drawn = pixels.region(frame)
         let expected = try composite(badge, over: plainMap)
-        XCTAssertEqual(drawn.count, expected.count, file: file, line: line)
+        #expect(drawn.count == expected.count, sourceLocation: sourceLocation)
         let mismatched = zip(drawn, expected).filter { $0 != $1 }.count
-        XCTAssertEqual(
-            mismatched,
-            0,
-            "\(mismatched) of \(expected.count) credit pixels differ from the badge over the plain map "
-                + "(missing, scaled, or overlapped): \(message)",
-            file: file,
-            line: line
+        #expect(
+            mismatched == 0,
+            Comment(
+                rawValue: "\(mismatched) of \(expected.count) credit pixels differ from the badge over the plain map "
+                    + "(missing, scaled, or overlapped): \(message)"
+            ),
+            sourceLocation: sourceLocation
         )
         let ring = pixels.ring(around: frame, width: clearance)
-        XCTAssertFalse(ring.isEmpty, file: file, line: line)
+        #expect(!ring.isEmpty, sourceLocation: sourceLocation)
         let intruding = ring.filter { $0 != plainMap }.count
-        XCTAssertEqual(
-            intruding,
-            0,
+        #expect(
+            intruding == 0,
             "\(intruding) pixels of HUD content within \(clearance) px of the credit: \(message)",
-            file: file,
-            line: line
+            sourceLocation: sourceLocation
         )
     }
 

@@ -1,10 +1,11 @@
 import CoreGraphics
+import Foundation
+import Testing
 import os
-import XCTest
 @testable import RunPlayCore
 
-final class ComparisonVideoExporterTests: XCTestCase {
-    func testDistanceExportProducesValidMP4() async throws {
+@Suite struct ComparisonVideoExporterTests {
+    @Test func testDistanceExportProducesValidMP4() async throws {
         let primary = makeWorkout(distanceMeters: 800, pace: 300)
         let comparison = makeWorkout(distanceMeters: 800, pace: 330, latOffset: 0.0001)
         let pair = ComparisonPair(primary: primary, comparison: comparison)
@@ -31,17 +32,17 @@ final class ComparisonVideoExporterTests: XCTestCase {
             comparisonContext: comparisonContext
         )
 
-        XCTAssertEqual(result.frameCount, 150)
-        XCTAssertEqual(result.width, 320)
-        XCTAssertEqual(result.height, 180)
-        XCTAssertEqual(result.framesPerSecond, 10)
-        XCTAssertEqual(result.alignmentMode, .distance)
-        XCTAssertTrue(FileManager.default.fileExists(atPath: destination.path))
-        XCTAssertGreaterThan(result.fileSizeBytes, 0)
-        XCTAssertEqual(result.outputDurationSeconds, 15, accuracy: 0.05)
+        #expect(result.frameCount == 150)
+        #expect(result.width == 320)
+        #expect(result.height == 180)
+        #expect(result.framesPerSecond == 10)
+        #expect(result.alignmentMode == .distance)
+        #expect(FileManager.default.fileExists(atPath: destination.path))
+        #expect(result.fileSizeBytes > 0)
+        #expect(abs(result.outputDurationSeconds - 15) <= 0.05)
     }
 
-    func testCancellationDuringExport() async throws {
+    @Test func testCancellationDuringExport() async throws {
         let primary = makeWorkout(distanceMeters: 1_200, pace: 300)
         let comparison = makeWorkout(distanceMeters: 1_200, pace: 300, latOffset: 0.0001)
         let pair = ComparisonPair(primary: primary, comparison: comparison)
@@ -85,14 +86,17 @@ final class ComparisonVideoExporterTests: XCTestCase {
             exportTask.hold(task)
             let outcome = await task.result
 
-            XCTAssertThrowsError(try outcome.get(), row.name) { error in
-                XCTAssertEqual(error as? ComparisonVideoExportError, .cancelled, "\(row.name): \(error)")
+            let error = #expect(throws: (any Error).self, Comment(rawValue: row.name)) {
+                try outcome.get()
             }
-            XCTAssertEqual(try Data(contentsOf: destination), original, row.name)
+            if let error {
+                #expect((error as? ComparisonVideoExportError) == .cancelled, "\(row.name): \(error)")
+            }
+            #expect(try Data(contentsOf: destination) == original, Comment(rawValue: row.name))
         }
     }
 
-    func testFrameRendererDimensions() throws {
+    @Test func testFrameRendererDimensions() throws {
         let sample = ComparisonVideoFrameSample(
             frameIndex: 0,
             frameCount: 10,
@@ -136,11 +140,11 @@ final class ComparisonVideoExporterTests: XCTestCase {
             height: 180,
             mapSize: CGSize(width: 320, height: 180)
         )
-        XCTAssertEqual(image.width, 320)
-        XCTAssertEqual(image.height, 180)
+        #expect(image.width == 320)
+        #expect(image.height == 180)
     }
 
-    func testComparisonHUDUsesTheFramesLocaleForModeAndQuality() throws {
+    @Test func testComparisonHUDUsesTheFramesLocaleForModeAndQuality() throws {
         let renderer = ComparisonVideoFrameRenderer()
         func frame(locale: String) -> ComparisonVideoFrameModel {
             ComparisonVideoFrameModel(
@@ -157,26 +161,26 @@ final class ComparisonVideoExporterTests: XCTestCase {
         // The export overrides the test process language; the frame is the
         // input to the real caption and panel drawing code.
         let english = frame(locale: "en_US")
-        XCTAssertEqual(english.alignmentCaption, "Route-Aware Alignment")
-        XCTAssertEqual(renderer.panelRows(for: english).deltas.first { $0.label == "Quality" }?.value, "Excellent")
+        #expect(english.alignmentCaption == "Route-Aware Alignment")
+        #expect(renderer.panelRows(for: english).deltas.first { $0.label == "Quality" }?.value == "Excellent")
 
         let simplified = frame(locale: "zh-Hans_CN")
-        XCTAssertEqual(simplified.alignmentCaption, "对齐方式：路线感知")
-        XCTAssertEqual(renderer.panelRows(for: simplified).deltas.first { $0.label == "质量" }?.value, "优秀")
+        #expect(simplified.alignmentCaption == "对齐方式：路线感知")
+        #expect(renderer.panelRows(for: simplified).deltas.first { $0.label == "质量" }?.value == "优秀")
         let policy = WorkoutVideoExportPolicy.poster
         let map = try makeSolidMap(width: policy.width, height: policy.height)
         let image = try renderer.renderImage(
             frame: simplified, staticMap: map, width: policy.width, height: policy.height,
             mapSize: CGSize(width: policy.width, height: policy.height)
         )
-        XCTAssertEqual(image.width, policy.width)
+        #expect(image.width == policy.width)
     }
 
     /// Frames at the video and poster sizes carry the Apple Maps credit in both
     /// appearances and alignment modes, with the tallest Deltas panel (every
     /// Route-Aware row plus the far-apart note), the stacked P and C panels,
     /// the progress bar, and its caption kept clear.
-    func testFrameRendererDrawsMapAttributionClearOfTheHUD() throws {
+    @Test func testFrameRendererDrawsMapAttributionClearOfTheHUD() throws {
         // The frame size and the alignment mode set the panel heights
         // together, so every pair of the two is a row. The appearance only
         // picks the badge and the colours: each one appears with each size
@@ -217,7 +221,7 @@ final class ComparisonVideoExporterTests: XCTestCase {
         }
     }
 
-    func testPosterCarriesTheMapAttribution() async throws {
+    @Test func testPosterCarriesTheMapAttribution() async throws {
         let primary = makeWorkout(distanceMeters: 600, pace: 300)
         let comparison = makeWorkout(distanceMeters: 600, pace: 300, latOffset: 0.0001)
         let pair = ComparisonPair(primary: primary, comparison: comparison)
@@ -245,12 +249,12 @@ final class ComparisonVideoExporterTests: XCTestCase {
                 snapshot: nil,
                 policy: .poster
             )
-            XCTAssertEqual(poster.image.width, WorkoutVideoExportPolicy.poster.width)
-            XCTAssertEqual(poster.image.height, WorkoutVideoExportPolicy.poster.height)
+            #expect(poster.image.width == WorkoutVideoExportPolicy.poster.width)
+            #expect(poster.image.height == WorkoutVideoExportPolicy.poster.height)
             // The poster shows the middle of the replay.
-            XCTAssertEqual(poster.alignmentMode, .distance)
-            XCTAssertGreaterThan(poster.sample.progress, 0)
-            XCTAssertLessThan(poster.sample.progress, 1)
+            #expect(poster.alignmentMode == .distance)
+            #expect(poster.sample.progress > 0)
+            #expect(poster.sample.progress < 1)
             try VideoFramePixels.assertCredit(
                 try VideoMapAttribution.badge(for: appearance),
                 isDrawnClearIn: poster.image,
@@ -337,7 +341,7 @@ final class ComparisonVideoExporterTests: XCTestCase {
             space: colorSpace,
             bitmapInfo: bitmapInfo
         ), let image = context.makeImage() else {
-            throw XCTSkip("Could not create solid map image")
+            try Test.cancel("Could not create solid map image")
         }
         context.setFillColor(CGColor(red: 0.2, green: 0.3, blue: 0.4, alpha: 1))
         context.fill(CGRect(x: 0, y: 0, width: width, height: height))
