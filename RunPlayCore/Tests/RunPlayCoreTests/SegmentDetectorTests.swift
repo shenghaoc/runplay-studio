@@ -1,52 +1,53 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
-final class SegmentDetectorTests: XCTestCase {
+@Suite struct SegmentDetectorTests {
 
     // MARK: - Fastest 400m
 
-    func testFastest400mDetection() {
+    @Test func testFastest400mDetection() {
         let workout = createWorkoutWithVaryingPace()
         let segments = SegmentDetector.detectSegments(from: workout)
 
         let fastest400m = segments.first { $0.type == .fastest400m }
-        XCTAssertNotNil(fastest400m, "Should detect fastest 400m")
+        #expect(fastest400m != nil, "Should detect fastest 400m")
         if let seg = fastest400m {
-            XCTAssertEqual(seg.distanceMeters, 400, accuracy: 60)
-            XCTAssertGreaterThan(seg.paceSecondsPerKilometer ?? 0, 0)
-            XCTAssertTrue(seg.startDistanceMeters >= 0)
-            XCTAssertTrue(seg.endDistanceMeters <= (workout.routePoints.last?.distanceFromStartMeters ?? 0))
+            #expect(abs(seg.distanceMeters - 400) <= 60)
+            #expect((seg.paceSecondsPerKilometer ?? 0) > 0)
+            #expect(seg.startDistanceMeters >= 0)
+            #expect(seg.endDistanceMeters <= (workout.routePoints.last?.distanceFromStartMeters ?? 0))
         }
     }
 
     // MARK: - Slowest 1km
 
-    func testSlowest1kmDetection() {
+    @Test func testSlowest1kmDetection() {
         let workout = createWorkoutWithVaryingPace()
         let segments = SegmentDetector.detectSegments(from: workout)
 
         let slowest1km = segments.first { $0.type == .slowest1km }
-        XCTAssertNotNil(slowest1km, "Should detect slowest 1km")
+        #expect(slowest1km != nil, "Should detect slowest 1km")
         if let seg = slowest1km {
-            XCTAssertEqual(seg.distanceMeters, 1000, accuracy: 60)
-            XCTAssertGreaterThan(seg.paceSecondsPerKilometer ?? 0, 0)
+            #expect(abs(seg.distanceMeters - 1000) <= 60)
+            #expect((seg.paceSecondsPerKilometer ?? 0) > 0)
         }
     }
 
     // MARK: - Biggest Descent
 
-    func testBiggestDescentDetection() {
+    @Test func testBiggestDescentDetection() {
         let workout = createWorkoutWithElevation()
         let segments = SegmentDetector.detectSegments(from: workout)
 
         let descent = segments.first { $0.type == .biggestDescent }
-        XCTAssertNotNil(descent, "Should detect biggest descent")
+        #expect(descent != nil, "Should detect biggest descent")
         if let seg = descent {
-            XCTAssertLessThan(seg.elevationDeltaMeters ?? 0, 0, "Descent should be negative")
+            #expect((seg.elevationDeltaMeters ?? 0) < 0, "Descent should be negative")
         }
     }
 
-    func testSegmentDetectionDoesNotTreatRouteGapAsElevationChange() {
+    @Test func testSegmentDetectionDoesNotTreatRouteGapAsElevationChange() {
         let start = Date()
         let workout = RunWorkout(routePoints: [
             RoutePoint(timestamp: start, latitude: 37.7749, longitude: -122.4194, altitudeMeters: 10, distanceFromStartMeters: 0, elapsedSeconds: 0, routeSegmentIndex: 0),
@@ -57,11 +58,11 @@ final class SegmentDetectorTests: XCTestCase {
 
         let segments = SegmentDetector.detectSegments(from: workout)
 
-        XCTAssertNil(segments.first { $0.type == .biggestClimb })
-        XCTAssertNil(segments.first { $0.type == .biggestDescent })
+        #expect(segments.first { $0.type == .biggestClimb } == nil)
+        #expect(segments.first { $0.type == .biggestDescent } == nil)
     }
 
-    func testFlatAltitudeNoiseDoesNotCreateNotableClimbOrDescent() {
+    @Test func testFlatAltitudeNoiseDoesNotCreateNotableClimbOrDescent() {
         let start = Date()
         let jitter = [-1.0, 0, 1, 0]
         var points: [RoutePoint] = []
@@ -81,11 +82,11 @@ final class SegmentDetectorTests: XCTestCase {
 
         let segments = SegmentDetector.detectSegments(from: RunWorkout(routePoints: points))
 
-        XCTAssertNil(segments.first { $0.type == .biggestClimb })
-        XCTAssertNil(segments.first { $0.type == .biggestDescent })
+        #expect(segments.first { $0.type == .biggestClimb } == nil)
+        #expect(segments.first { $0.type == .biggestDescent } == nil)
     }
 
-    func testHugeSuppliedDistanceUsesBoundedWindowEvaluation() {
+    @Test func testHugeSuppliedDistanceUsesBoundedWindowEvaluation() {
         let start = Date()
         let workout = RunWorkout(routePoints: [
             RoutePoint(timestamp: start, latitude: 1, longitude: 103, altitudeMeters: 10, distanceFromStartMeters: 0, elapsedSeconds: 0),
@@ -96,11 +97,11 @@ final class SegmentDetectorTests: XCTestCase {
         let started = clock.now
         let segments = SegmentDetector.detectSegments(from: workout)
 
-        XCTAssertLessThanOrEqual(segments.count, 5)
-        XCTAssertLessThan(started.duration(to: clock.now), .seconds(5))
+        #expect(segments.count <= 5)
+        #expect(started.duration(to: clock.now) < .seconds(5))
     }
 
-    func testPaceWindowSpansPauseUsingActiveTime() throws {
+    @Test func testPaceWindowSpansPauseUsingActiveTime() throws {
         let start = Date()
         let workout = RunWorkout(routePoints: [
             segmentPoint(start: start, time: 0, distance: 0, segment: 0),
@@ -111,21 +112,21 @@ final class SegmentDetectorTests: XCTestCase {
             segmentPoint(start: start, time: 1_900, distance: 2_000, segment: 1)
         ])
 
-        let fastest = try XCTUnwrap(
+        let fastest = try #require(
             SegmentDetector.detectSegments(from: workout).first { $0.type == .fastest1km }
         )
 
-        XCTAssertEqual(fastest.startDistanceMeters, 0, accuracy: 0.001)
-        XCTAssertEqual(fastest.endDistanceMeters, 1_000, accuracy: 0.001)
-        XCTAssertEqual(fastest.distanceMeters, 1_000, accuracy: 0.001)
-        XCTAssertEqual(fastest.activeDurationSeconds, 300, accuracy: 0.001)
-        XCTAssertEqual(fastest.elapsedDurationSeconds, 1_300, accuracy: 0.001)
-        XCTAssertEqual(fastest.paceSecondsPerKilometer ?? -1, 300, accuracy: 0.001)
+        #expect(abs(fastest.startDistanceMeters - 0) <= 0.001)
+        #expect(abs(fastest.endDistanceMeters - 1_000) <= 0.001)
+        #expect(abs(fastest.distanceMeters - 1_000) <= 0.001)
+        #expect(abs(fastest.activeDurationSeconds - 300) <= 0.001)
+        #expect(abs(fastest.elapsedDurationSeconds - 1_300) <= 0.001)
+        #expect(abs((fastest.paceSecondsPerKilometer ?? -1) - 300) <= 0.001)
     }
 
     // MARK: - Edge Cases
 
-    func testShortRouteReturnsNoSegments() {
+    @Test func testShortRouteReturnsNoSegments() {
         let points = [
             RoutePoint(timestamp: Date(), latitude: 37.7749, longitude: -122.4194, altitudeMeters: 10, distanceFromStartMeters: 0, elapsedSeconds: 0),
             RoutePoint(timestamp: Date(), latitude: 37.7750, longitude: -122.4193, altitudeMeters: 15, distanceFromStartMeters: 100, elapsedSeconds: 30)
@@ -134,17 +135,17 @@ final class SegmentDetectorTests: XCTestCase {
         let segments = SegmentDetector.detectSegments(from: workout)
 
         // Should not crash, may return empty or only elevation segments
-        XCTAssertTrue(segments.count <= 2, "Short route should have at most elevation segments")
+        #expect(segments.count <= 2, "Short route should have at most elevation segments")
     }
 
-    func testSinglePointRouteReturnsNoSegments() {
+    @Test func testSinglePointRouteReturnsNoSegments() {
         let points = [makePoint(distance: 0)]
         let workout = RunWorkout(routePoints: points)
         let segments = SegmentDetector.detectSegments(from: workout)
-        XCTAssertTrue(segments.isEmpty, "Single point route should return no segments")
+        #expect(segments.isEmpty, "Single point route should return no segments")
     }
 
-    func testRepeatedPointsDoNotCrash() {
+    @Test func testRepeatedPointsDoNotCrash() {
         let points = (0..<20).map { i in
             RoutePoint(
                 timestamp: Date(),
@@ -159,10 +160,10 @@ final class SegmentDetectorTests: XCTestCase {
         let segments = SegmentDetector.detectSegments(from: workout)
 
         // Should not crash. A route with no distance is shorter than every search window.
-        XCTAssertTrue(segments.isEmpty)
+        #expect(segments.isEmpty)
     }
 
-    func testZeroDurationPointsDoNotCrash() {
+    @Test func testZeroDurationPointsDoNotCrash() {
         let points = (0..<20).map { i in
             RoutePoint(
                 timestamp: Date(),
@@ -178,76 +179,82 @@ final class SegmentDetectorTests: XCTestCase {
 
         // Should not crash. A window with almost no time has a pace below the valid range.
         let paceTypes: [SegmentType] = [.fastest400m, .fastest1km, .slowest1km]
-        XCTAssertFalse(segments.contains { paceTypes.contains($0.type) })
+        #expect(!(segments.contains { paceTypes.contains($0.type) }))
     }
 
-    func testSegmentPointRangesAreValid() {
+    @Test func testSegmentPointRangesAreValid() {
         let workout = createWorkoutWithVaryingPace()
         let segments = SegmentDetector.detectSegments(from: workout)
 
         for segment in segments {
-            XCTAssertLessThan(segment.sourcePointRange.lowerBound, workout.routePoints.count,
-                             "Start index should be within bounds")
-            XCTAssertLessThanOrEqual(segment.sourcePointRange.upperBound, workout.routePoints.count,
-                             "End index should be within bounds")
-            XCTAssertLessThan(segment.sourcePointRange.lowerBound, segment.sourcePointRange.upperBound,
-                             "Start should be less than end")
+            #expect(
+                segment.sourcePointRange.lowerBound < workout.routePoints.count,
+                "Start index should be within bounds"
+            )
+            #expect(
+                segment.sourcePointRange.upperBound <= workout.routePoints.count,
+                "End index should be within bounds"
+            )
+            #expect(
+                segment.sourcePointRange.lowerBound < segment.sourcePointRange.upperBound,
+                "Start should be less than end"
+            )
         }
     }
 
     // MARK: - RoutePointInterpolator index search
 
-    func testFirstIndexAtOrAfterEmptyArray() {
+    @Test func testFirstIndexAtOrAfterEmptyArray() {
         let points: [RoutePoint] = []
-        XCTAssertNil(RoutePointInterpolator.firstIndex(atOrAfter: 100, in: points))
+        #expect(RoutePointInterpolator.firstIndex(atOrAfter: 100, in: points) == nil)
     }
 
-    func testFirstIndexAtOrAfterSingleElement() {
+    @Test func testFirstIndexAtOrAfterSingleElement() {
         let points = [makePoint(distance: 50)]
-        XCTAssertEqual(RoutePointInterpolator.firstIndex(atOrAfter: 50, in: points), 0)
-        XCTAssertEqual(RoutePointInterpolator.firstIndex(atOrAfter: 51, in: points), nil)
-        XCTAssertEqual(RoutePointInterpolator.firstIndex(atOrAfter: 0, in: points), 0)
+        #expect(RoutePointInterpolator.firstIndex(atOrAfter: 50, in: points) == 0)
+        #expect(RoutePointInterpolator.firstIndex(atOrAfter: 51, in: points) == nil)
+        #expect(RoutePointInterpolator.firstIndex(atOrAfter: 0, in: points) == 0)
     }
 
-    func testFirstIndexAtOrAfterExactBoundary() {
+    @Test func testFirstIndexAtOrAfterExactBoundary() {
         let points = [0, 100, 200, 300, 400].map { makePoint(distance: Double($0)) }
         // Target exactly matches a point
-        XCTAssertEqual(RoutePointInterpolator.firstIndex(atOrAfter: 200, in: points), 2)
+        #expect(RoutePointInterpolator.firstIndex(atOrAfter: 200, in: points) == 2)
         // Target between points — should return next point
-        XCTAssertEqual(RoutePointInterpolator.firstIndex(atOrAfter: 150, in: points), 2)
+        #expect(RoutePointInterpolator.firstIndex(atOrAfter: 150, in: points) == 2)
         // Target before all
-        XCTAssertEqual(RoutePointInterpolator.firstIndex(atOrAfter: -10, in: points), 0)
+        #expect(RoutePointInterpolator.firstIndex(atOrAfter: -10, in: points) == 0)
         // Target beyond all
-        XCTAssertNil(RoutePointInterpolator.firstIndex(atOrAfter: 500, in: points))
+        #expect(RoutePointInterpolator.firstIndex(atOrAfter: 500, in: points) == nil)
     }
 
-    func testLastIndexAtOrBeforeEmptyArray() {
+    @Test func testLastIndexAtOrBeforeEmptyArray() {
         let points: [RoutePoint] = []
-        XCTAssertNil(RoutePointInterpolator.lastIndex(atOrBefore: 100, in: points))
+        #expect(RoutePointInterpolator.lastIndex(atOrBefore: 100, in: points) == nil)
     }
 
-    func testLastIndexAtOrBeforeSingleElement() {
+    @Test func testLastIndexAtOrBeforeSingleElement() {
         let points = [makePoint(distance: 50)]
-        XCTAssertEqual(RoutePointInterpolator.lastIndex(atOrBefore: 50, in: points), 0)
-        XCTAssertEqual(RoutePointInterpolator.lastIndex(atOrBefore: 49, in: points), nil)
-        XCTAssertEqual(RoutePointInterpolator.lastIndex(atOrBefore: 100, in: points), 0)
+        #expect(RoutePointInterpolator.lastIndex(atOrBefore: 50, in: points) == 0)
+        #expect(RoutePointInterpolator.lastIndex(atOrBefore: 49, in: points) == nil)
+        #expect(RoutePointInterpolator.lastIndex(atOrBefore: 100, in: points) == 0)
     }
 
-    func testLastIndexAtOrBeforeExactBoundary() {
+    @Test func testLastIndexAtOrBeforeExactBoundary() {
         let points = [0, 100, 200, 300, 400].map { makePoint(distance: Double($0)) }
         // Target exactly matches a point
-        XCTAssertEqual(RoutePointInterpolator.lastIndex(atOrBefore: 200, in: points), 2)
+        #expect(RoutePointInterpolator.lastIndex(atOrBefore: 200, in: points) == 2)
         // Target between points — should return previous point
-        XCTAssertEqual(RoutePointInterpolator.lastIndex(atOrBefore: 250, in: points), 2)
+        #expect(RoutePointInterpolator.lastIndex(atOrBefore: 250, in: points) == 2)
         // Target after all
-        XCTAssertEqual(RoutePointInterpolator.lastIndex(atOrBefore: 500, in: points), 4)
+        #expect(RoutePointInterpolator.lastIndex(atOrBefore: 500, in: points) == 4)
         // Target before all
-        XCTAssertNil(RoutePointInterpolator.lastIndex(atOrBefore: -10, in: points))
+        #expect(RoutePointInterpolator.lastIndex(atOrBefore: -10, in: points) == nil)
     }
 
-    func testLastIndexAtOrBeforeDuplicateDistanceReturnsLastMatch() {
+    @Test func testLastIndexAtOrBeforeDuplicateDistanceReturnsLastMatch() {
         let points = [0, 100, 200, 200, 400].map { makePoint(distance: Double($0)) }
-        XCTAssertEqual(RoutePointInterpolator.lastIndex(atOrBefore: 200, in: points), 3)
+        #expect(RoutePointInterpolator.lastIndex(atOrBefore: 200, in: points) == 3)
     }
 
     // MARK: - Helpers
@@ -361,7 +368,7 @@ final class SegmentDetectorTests: XCTestCase {
 
     /// A missing-altitude gap separates two reliable elevation runs; it must
     /// not invalidate them, so the climb search still finds a window.
-    func testSeparatedReliableElevationRunsRemainValid() throws {
+    @Test func testSeparatedReliableElevationRunsRemainValid() throws {
         let start = Date()
         let points: [RoutePoint] = (0..<10).map { index in
             let distance = Double(index) * 100
@@ -383,7 +390,7 @@ final class SegmentDetectorTests: XCTestCase {
         }
         let timeline = WorkoutTimeline(routePoints: points)
         let elevationProfile = ElevationProfile(routePoints: points)
-        XCTAssertTrue(elevationProfile.hasMeaningfulElevation)
+        #expect(elevationProfile.hasMeaningfulElevation)
 
         var configuration = SegmentDetectionConfiguration()
         configuration.elevation = .init(200, 100)
@@ -397,6 +404,6 @@ final class SegmentDetectorTests: XCTestCase {
             cancellationCheckStride: 2_048,
             isCancelled: { false }
         )
-        XCTAssertTrue(candidates.contains { $0.kind == .biggestClimb || $0.kind == .biggestDescent })
+        #expect(candidates.contains { $0.kind == .biggestClimb || $0.kind == .biggestDescent })
     }
 }

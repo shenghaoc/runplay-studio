@@ -1,27 +1,28 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
-final class MetricSmootherTests: XCTestCase {
+@Suite struct MetricSmootherTests {
 
-    func testMovingAveragePreservesLengthAndAveragesWindow() {
+    @Test func testMovingAveragePreservesLengthAndAveragesWindow() {
         let values = [1.0, 2.0, 3.0, 4.0, 5.0]
         let smoothed = MetricSmoother.movingAverage(values, windowSize: 3)
 
-        XCTAssertEqual(smoothed.count, values.count)
+        #expect(smoothed.count == values.count)
         // Window centered at index 0: [1, 2]
-        XCTAssertEqual(smoothed[0], 1.5, accuracy: 1e-9)
+        #expect(abs(smoothed[0] - 1.5) <= 1e-9)
         // Window centered at index 2: [2, 3, 4]
-        XCTAssertEqual(smoothed[2], 3.0, accuracy: 1e-9)
+        #expect(abs(smoothed[2] - 3.0) <= 1e-9)
         // Window centered at index 4: [4, 5]
-        XCTAssertEqual(smoothed[4], 4.5, accuracy: 1e-9)
+        #expect(abs(smoothed[4] - 4.5) <= 1e-9)
     }
 
-    func testMovingAverageShortSeriesIsUnchanged() {
-        XCTAssertEqual(MetricSmoother.movingAverage([], windowSize: 5), [])
-        XCTAssertEqual(MetricSmoother.movingAverage([7.0], windowSize: 5), [7.0])
+    @Test func testMovingAverageShortSeriesIsUnchanged() {
+        #expect(MetricSmoother.movingAverage([], windowSize: 5) == [])
+        #expect(MetricSmoother.movingAverage([7.0], windowSize: 5) == [7.0])
     }
 
-    func testSmoothPowerPreservesAlignmentAndSegments() {
+    @Test func testSmoothPowerPreservesAlignmentAndSegments() {
         let points = [
             RoutePoint(
                 timestamp: Date(timeIntervalSinceReferenceDate: 0),
@@ -47,13 +48,13 @@ final class MetricSmootherTests: XCTestCase {
 
         let smoothed = MetricSmoother.smoothPower(from: points, windowSize: 5)
 
-        XCTAssertEqual(smoothed.count, 4)
+        #expect(smoothed.count == 4)
         // The window of 5 reaches every point, but smoothing never crosses the
         // segment boundary at index 2: across it, each value would be 400.
-        XCTAssertEqual(smoothed[0], 300)
-        XCTAssertEqual(smoothed[1], 300)
-        XCTAssertEqual(smoothed[2], 600)
+        #expect(smoothed[0] == 300)
+        #expect(smoothed[1] == 300)
+        #expect(smoothed[2] == 600)
         // Invalid power (outside the plausible range) stays nil.
-        XCTAssertNil(smoothed[3])
+        #expect(smoothed[3] == nil)
     }
 }

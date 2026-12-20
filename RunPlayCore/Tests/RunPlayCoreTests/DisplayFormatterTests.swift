@@ -1,45 +1,45 @@
+import Foundation
 import Testing
-import XCTest
 @testable import RunPlayCore
 
-final class DisplayFormatterTests: XCTestCase {
+@Suite struct DisplayFormatterTests {
 
     // MARK: - Duration
 
-    func testFormatDurationZeroReturnsValid() {
-        XCTAssertEqual(DisplayFormatter.formatDuration(0), "00:00")
+    @Test func testFormatDurationZeroReturnsValid() {
+        #expect(DisplayFormatter.formatDuration(0) == "00:00")
     }
 
-    func testFormatDurationNormal() {
-        XCTAssertEqual(DisplayFormatter.formatDuration(125), "02:05")
-        XCTAssertEqual(DisplayFormatter.formatDuration(3725), "1:02:05")
+    @Test func testFormatDurationNormal() {
+        #expect(DisplayFormatter.formatDuration(125) == "02:05")
+        #expect(DisplayFormatter.formatDuration(3725) == "1:02:05")
     }
 
     // MARK: - Pace
 
-    func testFormatPaceNormal() {
-        XCTAssertEqual(DisplayFormatter.formatPace(300), "5:00 /km")
-        XCTAssertEqual(DisplayFormatter.formatPace(245), "4:05 /km")
+    @Test func testFormatPaceNormal() {
+        #expect(DisplayFormatter.formatPace(300) == "5:00 /km")
+        #expect(DisplayFormatter.formatPace(245) == "4:05 /km")
     }
 
     // MARK: - Distance
 
-    func testFormatDistanceKmNormal() {
-        XCTAssertEqual(DisplayFormatter.formatDistanceKm(5432), "5.43 km")
+    @Test func testFormatDistanceKmNormal() {
+        #expect(DisplayFormatter.formatDistanceKm(5432) == "5.43 km")
     }
 
     // MARK: - Elevation
 
-    func testFormatElevationDeltaNormal() {
-        XCTAssertEqual(DisplayFormatter.formatElevationDelta(50), "+50 m")
-        XCTAssertEqual(DisplayFormatter.formatElevationDelta(-30), "-30 m")
-        XCTAssertEqual(DisplayFormatter.formatElevationDelta(nil), "")
+    @Test func testFormatElevationDeltaNormal() {
+        #expect(DisplayFormatter.formatElevationDelta(50) == "+50 m")
+        #expect(DisplayFormatter.formatElevationDelta(-30) == "-30 m")
+        #expect(DisplayFormatter.formatElevationDelta(nil) == "")
     }
 
     // MARK: - Heart Rate
 
-    func testFormatHeartRateNormal() {
-        XCTAssertEqual(DisplayFormatter.formatHeartRate(145.7), "146 bpm")
+    @Test func testFormatHeartRateNormal() {
+        #expect(DisplayFormatter.formatHeartRate(145.7) == "146 bpm")
     }
 }
 

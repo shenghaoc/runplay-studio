@@ -1,11 +1,12 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
-final class RouteAlignmentMappingTests: XCTestCase {
+@Suite struct RouteAlignmentMappingTests {
     private let aligner = ConstrainedDynamicTimeWarpingAligner()
     private let metricsService = RouteAlignmentMetricsService()
 
-    func testMappingAtBeginMiddleEnd() throws {
+    @Test func testMappingAtBeginMiddleEnd() throws {
         let workout = makeWorkout(distanceMeters: 2_500)
         let snapshot = try aligner.align(
             primary: workout,
@@ -13,24 +14,24 @@ final class RouteAlignmentMappingTests: XCTestCase {
             primaryContext: WorkoutAnalysisContext(workout: workout),
             comparisonContext: WorkoutAnalysisContext(workout: workout)
         )
-        XCTAssertTrue(
+        #expect(
             snapshot.availability.isAvailable,
             "availability=\(snapshot.availability) blocks=\(snapshot.blocks.count) aligned=\(snapshot.totalAlignedDistanceMeters) diag=\(snapshot.diagnostics)"
         )
         let total = snapshot.totalAlignedDistanceMeters
-        XCTAssertGreaterThan(total, 0)
+        #expect(total > 0)
 
-        let start = try XCTUnwrap(snapshot.positions(atAlignedProgress: 0))
-        let mid = try XCTUnwrap(snapshot.positions(atAlignedProgress: total / 2))
-        let end = try XCTUnwrap(snapshot.positions(atAlignedProgress: total))
+        let start = try #require(snapshot.positions(atAlignedProgress: 0))
+        let mid = try #require(snapshot.positions(atAlignedProgress: total / 2))
+        let end = try #require(snapshot.positions(atAlignedProgress: total))
 
-        XCTAssertEqual(start.alignedProgressMeters, 0, accuracy: 1e-6)
-        XCTAssertGreaterThan(mid.primaryDistanceMeters, start.primaryDistanceMeters)
-        XCTAssertGreaterThan(end.primaryDistanceMeters, mid.primaryDistanceMeters)
-        XCTAssertEqual(end.alignedProgressMeters, total, accuracy: 1e-6)
+        #expect(abs(start.alignedProgressMeters - 0) <= 1e-6)
+        #expect(mid.primaryDistanceMeters > start.primaryDistanceMeters)
+        #expect(end.primaryDistanceMeters > mid.primaryDistanceMeters)
+        #expect(abs(end.alignedProgressMeters - total) <= 1e-6)
     }
 
-    func testNonFiniteAndOutOfRangeClamp() throws {
+    @Test func testNonFiniteAndOutOfRangeClamp() throws {
         let workout = makeWorkout(distanceMeters: 2_000)
         let snapshot = try aligner.align(
             primary: workout,
@@ -38,21 +39,21 @@ final class RouteAlignmentMappingTests: XCTestCase {
             primaryContext: WorkoutAnalysisContext(workout: workout),
             comparisonContext: WorkoutAnalysisContext(workout: workout)
         )
-        XCTAssertNil(snapshot.positions(atAlignedProgress: .nan))
+        #expect(snapshot.positions(atAlignedProgress: .nan) == nil)
         let total = snapshot.totalAlignedDistanceMeters
-        let below = try XCTUnwrap(snapshot.positions(atAlignedProgress: -50))
-        let above = try XCTUnwrap(snapshot.positions(atAlignedProgress: total + 500))
-        XCTAssertEqual(below.alignedProgressMeters, 0, accuracy: 1e-6)
-        XCTAssertEqual(above.alignedProgressMeters, total, accuracy: 1e-6)
+        let below = try #require(snapshot.positions(atAlignedProgress: -50))
+        let above = try #require(snapshot.positions(atAlignedProgress: total + 500))
+        #expect(abs(below.alignedProgressMeters - 0) <= 1e-6)
+        #expect(abs(above.alignedProgressMeters - total) <= 1e-6)
     }
 
-    func testEmptySnapshotReturnsNilMapping() {
+    @Test func testEmptySnapshotReturnsNilMapping() {
         let empty = RouteAlignmentSnapshot.unavailable(reason: .insufficientRouteData)
-        XCTAssertNil(empty.positions(atAlignedProgress: 100))
-        XCTAssertEqual(empty.totalAlignedDistanceMeters, 0)
+        #expect(empty.positions(atAlignedProgress: 100) == nil)
+        #expect(empty.totalAlignedDistanceMeters == 0)
     }
 
-    func testMatchedClocksExcludeUnmatchedPrefix() throws {
+    @Test func testMatchedClocksExcludeUnmatchedPrefix() throws {
         let base = makeWorkout(distanceMeters: 3_000)
         // Offset comparison so prefix differs; clocks should still start at block start.
         let offsetPoints = base.routePoints.map { point in
@@ -76,13 +77,13 @@ final class RouteAlignmentMappingTests: XCTestCase {
         // The route runs north, so this is the same line started about 80 m
         // further along: the pair of
         // `DynamicTimeWarpingRouteAlignerTests.testModestPrefixOffsetStillAligns`.
-        XCTAssertTrue(snapshot.availability.isAvailable, "availability=\(snapshot.availability)")
+        #expect(snapshot.availability.isAvailable, "availability=\(snapshot.availability)")
         let progress = snapshot.totalAlignedDistanceMeters * 0.5
-        let position = try XCTUnwrap(snapshot.positions(atAlignedProgress: progress))
-        let block = try XCTUnwrap(
+        let position = try #require(snapshot.positions(atAlignedProgress: progress))
+        let block = try #require(
             snapshot.blocks.indices.contains(position.blockIndex) ? snapshot.blocks[position.blockIndex] : nil
         )
-        let blockStart = try XCTUnwrap(block.anchors.first)
+        let blockStart = try #require(block.anchors.first)
         let metrics = metricsService.metrics(
             atAlignedProgress: progress,
             snapshot: snapshot,
@@ -95,20 +96,16 @@ final class RouteAlignmentMappingTests: XCTestCase {
         // matched since the block start, divided by 3. It includes neither
         // the time before the block start nor the 60 s at which the
         // comparison's recorded clock starts.
-        XCTAssertGreaterThan(position.primaryDistanceMeters, blockStart.primaryDistanceMeters)
-        XCTAssertEqual(
-            try XCTUnwrap(metrics.primaryElapsedSeconds),
-            (position.primaryDistanceMeters - blockStart.primaryDistanceMeters) / 3,
-            accuracy: 0.01
+        #expect(position.primaryDistanceMeters > blockStart.primaryDistanceMeters)
+        #expect(
+            try abs(#require(metrics.primaryElapsedSeconds) - ((position.primaryDistanceMeters - blockStart.primaryDistanceMeters) / 3)) <= 0.01
         )
-        XCTAssertEqual(
-            try XCTUnwrap(metrics.comparisonElapsedSeconds),
-            (position.comparisonDistanceMeters - blockStart.comparisonDistanceMeters) / 3,
-            accuracy: 0.01
+        #expect(
+            try abs(#require(metrics.comparisonElapsedSeconds) - ((position.comparisonDistanceMeters - blockStart.comparisonDistanceMeters) / 3)) <= 0.01
         )
     }
 
-    func testChartPointsAreBoundedAndBlockAware() throws {
+    @Test func testChartPointsAreBoundedAndBlockAware() throws {
         let workout = makeWorkout(distanceMeters: 3_000)
         let snapshot = try aligner.align(
             primary: workout,
@@ -122,10 +119,10 @@ final class RouteAlignmentMappingTests: XCTestCase {
             comparison: workout,
             policy: .default
         )
-        XCTAssertTrue(snapshot.availability.isAvailable, "availability=\(snapshot.availability)")
-        XCTAssertLessThanOrEqual(points.count, RouteAlignmentPolicy.default.maximumChartSampleCount)
-        XCTAssertFalse(points.isEmpty)
-        XCTAssertTrue(points.allSatisfy { $0.alignedProgressMeters.isFinite })
+        #expect(snapshot.availability.isAvailable, "availability=\(snapshot.availability)")
+        #expect(points.count <= RouteAlignmentPolicy.default.maximumChartSampleCount)
+        #expect(!points.isEmpty)
+        #expect(points.allSatisfy { $0.alignedProgressMeters.isFinite })
     }
 
     private func makeWorkout(distanceMeters: Double) -> RunWorkout {

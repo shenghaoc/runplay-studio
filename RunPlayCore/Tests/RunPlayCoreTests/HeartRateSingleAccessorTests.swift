@@ -1,5 +1,5 @@
 import Foundation
-import XCTest
+import Testing
 @testable import RunPlayCore
 
 /// The heart-rate single-accessor invariant.
@@ -15,7 +15,7 @@ import XCTest
 /// route GPX files carry position, elevation, speed, course and accuracy but no
 /// heart rate, so even a *routed* Health run keeps heart rate in the series.
 /// That is exactly why the source cannot be inferred from `hasRoute`.
-final class HeartRateSingleAccessorTests: XCTestCase {
+@Suite struct HeartRateSingleAccessorTests {
 
     private let origin = Date(timeIntervalSince1970: 1_700_000_000)
 
@@ -43,42 +43,41 @@ final class HeartRateSingleAccessorTests: XCTestCase {
 
     /// Routed workout with heart rate on the points: source is `.routePoints`
     /// and no standalone series is stored.
-    func testRoutedWorkoutReadsHeartRateFromRoutePoints() {
+    @Test func testRoutedWorkoutReadsHeartRateFromRoutePoints() {
         let points = (0...10).map { point(elapsed: Double($0) * 30, rate: 140) }
         let workout = RunWorkout(routePoints: points)
 
-        XCTAssertEqual(workout.heartRateSampleSource, .routePoints)
-        XCTAssertNil(workout.heartRateSeries)
-        XCTAssertEqual(workout.heartRateSamples.count, points.count)
-        XCTAssertEqual(workout.heartRateSamples.first?.heartRateBPM, 140)
+        #expect(workout.heartRateSampleSource == .routePoints)
+        #expect(workout.heartRateSeries == nil)
+        #expect(workout.heartRateSamples.count == points.count)
+        #expect(workout.heartRateSamples.first?.heartRateBPM == 140)
         // The accessor reproduces each point's own reading verbatim.
         for index in points.indices {
-            XCTAssertEqual(
-                workout.heartRateBPM(atRoutePointIndex: index),
-                points[index].heartRateBPM
+            #expect(
+                workout.heartRateBPM(atRoutePointIndex: index) == points[index].heartRateBPM
             )
         }
     }
 
     /// Route-less workout with a standalone series: source is
     /// `.standaloneSeries`.
-    func testRouteLessWorkoutReadsHeartRateFromStandaloneSeries() {
+    @Test func testRouteLessWorkoutReadsHeartRateFromStandaloneSeries() {
         let series = (0...10).map { sample(elapsed: Double($0) * 30, rate: 150) }
         let workout = RunWorkout(
             heartRateSeries: series
         )
 
-        XCTAssertFalse(workout.hasRoute)
-        XCTAssertEqual(workout.heartRateSampleSource, .standaloneSeries)
-        XCTAssertEqual(workout.heartRateSeries?.count, series.count)
-        XCTAssertEqual(workout.heartRateSamples.count, series.count)
-        XCTAssertEqual(workout.heartRateSamples.first?.heartRateBPM, 150)
+        #expect(!workout.hasRoute)
+        #expect(workout.heartRateSampleSource == .standaloneSeries)
+        #expect(workout.heartRateSeries?.count == series.count)
+        #expect(workout.heartRateSamples.count == series.count)
+        #expect(workout.heartRateSamples.first?.heartRateBPM == 150)
     }
 
     /// The Health-export shape: a **routed** workout whose heart rate still lives
     /// in the series, because its route points carry none. This is the case that
     /// breaks any consumer branching on `routePoints.isEmpty` to find heart rate.
-    func testRoutedWorkoutWithStandaloneHeartRateUsesSeries() {
+    @Test func testRoutedWorkoutWithStandaloneHeartRateUsesSeries() {
         // Route points with coordinates but no heart rate at all.
         let points = (0...10).map { point(elapsed: Double($0) * 30, rate: nil) }
         let series = (0...10).map { sample(elapsed: Double($0) * 30, rate: 155) }
@@ -87,13 +86,13 @@ final class HeartRateSingleAccessorTests: XCTestCase {
             heartRateSeries: series
         )
 
-        XCTAssertTrue(workout.hasRoute)
-        XCTAssertEqual(workout.heartRateSampleSource, .standaloneSeries)
-        XCTAssertEqual(workout.heartRateSeries?.count, series.count)
+        #expect(workout.hasRoute)
+        #expect(workout.heartRateSampleSource == .standaloneSeries)
+        #expect(workout.heartRateSeries?.count == series.count)
         // Indexed lookup resolves through the series by elapsed time, not
         // through the (empty) point readings.
         for index in points.indices {
-            XCTAssertEqual(workout.heartRateBPM(atRoutePointIndex: index), 155)
+            #expect(workout.heartRateBPM(atRoutePointIndex: index) == 155)
         }
     }
 
@@ -101,32 +100,32 @@ final class HeartRateSingleAccessorTests: XCTestCase {
     /// `hasHeartRateData` is false. The accessor still visits one sample per
     /// route point — with a nil reading — because gap positions are meaningful
     /// evidence for interval weighting, not noise to compact away.
-    func testWorkoutWithoutHeartRateResolvesToNone() {
+    @Test func testWorkoutWithoutHeartRateResolvesToNone() {
         let points = (0...10).map { point(elapsed: Double($0) * 30, rate: nil) }
         let workout = RunWorkout(routePoints: points)
 
-        XCTAssertEqual(workout.heartRateSampleSource, .none)
-        XCTAssertNil(workout.heartRateSeries)
-        XCTAssertEqual(workout.heartRateSamples.count, points.count)
-        XCTAssertTrue(workout.heartRateSamples.allSatisfy { $0.heartRateBPM == nil })
-        XCTAssertFalse(workout.hasHeartRateData)
+        #expect(workout.heartRateSampleSource == .none)
+        #expect(workout.heartRateSeries == nil)
+        #expect(workout.heartRateSamples.count == points.count)
+        #expect(workout.heartRateSamples.allSatisfy { $0.heartRateBPM == nil })
+        #expect(!workout.hasHeartRateData)
     }
 
     /// A route-less run whose only heart rate is a standalone series still
     /// counts as having heart-rate data; the run detail's notice reads this.
-    func testRouteLessWorkoutWithASeriesHasHeartRateData() {
+    @Test func testRouteLessWorkoutWithASeriesHasHeartRateData() {
         let workout = RunWorkout(
             heartRateSeries: [sample(elapsed: 0, rate: 120), sample(elapsed: 60, rate: 130)]
         )
 
-        XCTAssertTrue(workout.hasHeartRateData)
+        #expect(workout.hasHeartRateData)
     }
 
     // MARK: - Exclusivity enforcement at construction
 
     /// The single-source invariant: supplying a series to a workout whose route
     /// points already carry valid heart rate drops the series. Never both.
-    func testSeriesIsDroppedWhenRoutePointsCarryHeartRate() {
+    @Test func testSeriesIsDroppedWhenRoutePointsCarryHeartRate() {
         let points = (0...10).map { point(elapsed: Double($0) * 30, rate: 140) }
         let series = (0...10).map { sample(elapsed: Double($0) * 30, rate: 999) }
         let workout = RunWorkout(
@@ -134,27 +133,27 @@ final class HeartRateSingleAccessorTests: XCTestCase {
             heartRateSeries: series
         )
 
-        XCTAssertNil(workout.heartRateSeries)
-        XCTAssertEqual(workout.heartRateSampleSource, .routePoints)
+        #expect(workout.heartRateSeries == nil)
+        #expect(workout.heartRateSampleSource == .routePoints)
         // The dropped series' bogus reading must never surface.
-        XCTAssertEqual(workout.heartRateSamples.first?.heartRateBPM, 140)
-        XCTAssertNotEqual(workout.heartRateSamples.first?.heartRateBPM, 999)
+        #expect(workout.heartRateSamples.first?.heartRateBPM == 140)
+        #expect(workout.heartRateSamples.first?.heartRateBPM != 999)
     }
 
     /// A series carrying no valid reading anywhere is inert: it is not stored,
     /// so the workout reports `.none` rather than a series of nils.
-    func testSeriesWithoutAnyValidReadingIsNotStored() {
+    @Test func testSeriesWithoutAnyValidReadingIsNotStored() {
         let series = (0...10).map { sample(elapsed: Double($0) * 30, rate: nil) }
         let workout = RunWorkout(heartRateSeries: series)
 
-        XCTAssertNil(workout.heartRateSeries)
-        XCTAssertEqual(workout.heartRateSampleSource, .none)
+        #expect(workout.heartRateSeries == nil)
+        #expect(workout.heartRateSampleSource == .none)
     }
 
     /// An out-of-order series is sorted into the elapsed-time domain and clamped
     /// monotonic, so no consumer can produce a negative interval weight from it.
     /// The clamp starts at zero, so the sample before the start moves to zero.
-    func testSeriesIsSortedAndMonotonicallyClamped() {
+    @Test func testSeriesIsSortedAndMonotonicallyClamped() {
         let shuffled = [
             sample(elapsed: 60, rate: 150),
             sample(elapsed: 0, rate: 140),
@@ -163,15 +162,15 @@ final class HeartRateSingleAccessorTests: XCTestCase {
         ]
         let workout = RunWorkout(heartRateSeries: shuffled)
 
-        XCTAssertEqual(workout.heartRateSamples.map(\.elapsedSeconds), [0, 0, 30, 60])
-        XCTAssertEqual(workout.heartRateSamples.map(\.heartRateBPM), [135, 140, 145, 150])
+        #expect(workout.heartRateSamples.map(\.elapsedSeconds) == [0, 0, 30, 60])
+        #expect(workout.heartRateSamples.map(\.heartRateBPM) == [135, 140, 145, 150])
     }
 
     // MARK: - Exclusivity enforcement on later writes
 
     /// Assigning the series after construction runs the same sanitizer, so a
     /// caller cannot store an unsorted, non-finite or inert series that way.
-    func testAssigningTheSeriesAfterConstructionIsSanitized() throws {
+    @Test func testAssigningTheSeriesAfterConstructionIsSanitized() throws {
         var workout = RunWorkout()
         workout.heartRateSeries = [
             sample(elapsed: 120, rate: 150),
@@ -180,34 +179,34 @@ final class HeartRateSingleAccessorTests: XCTestCase {
             sample(elapsed: .infinity, rate: 160),
             sample(elapsed: 60, rate: 145),
         ]
-        XCTAssertEqual(try XCTUnwrap(workout.heartRateSeries).map(\.elapsedSeconds), [0, 60, 120])
+        #expect(try #require(workout.heartRateSeries).map(\.elapsedSeconds) == [0, 60, 120])
 
         // A write in place goes through the same path.
         workout.heartRateSeries?.append(sample(elapsed: 30, rate: 142))
-        XCTAssertEqual(try XCTUnwrap(workout.heartRateSeries).map(\.elapsedSeconds), [0, 30, 60, 120])
+        #expect(try #require(workout.heartRateSeries).map(\.elapsedSeconds) == [0, 30, 60, 120])
 
         // A series with no valid reading keeps the historical nil shape.
         workout.heartRateSeries = [sample(elapsed: 0, rate: nil)]
-        XCTAssertNil(workout.heartRateSeries)
+        #expect(workout.heartRateSeries == nil)
     }
 
     /// Assigning a series to a workout whose route points carry heart rate
     /// leaves the route as the only source, exactly as construction does.
-    func testAssigningASeriesToARouteThatCarriesHeartRateDropsIt() {
+    @Test func testAssigningASeriesToARouteThatCarriesHeartRateDropsIt() {
         let points = (0...10).map { point(elapsed: Double($0) * 30, rate: 140) }
         var workout = RunWorkout(routePoints: points)
         workout.heartRateSeries = (0...10).map { sample(elapsed: Double($0) * 30, rate: 999) }
 
-        XCTAssertNil(workout.heartRateSeries)
-        XCTAssertEqual(workout.heartRateSampleSource, .routePoints)
-        XCTAssertEqual(workout.heartRateSamples.first?.heartRateBPM, 140)
+        #expect(workout.heartRateSeries == nil)
+        #expect(workout.heartRateSampleSource == .routePoints)
+        #expect(workout.heartRateSamples.first?.heartRateBPM == 140)
     }
 
     // MARK: - Consumers read through the accessor, not routePoints
 
     /// The summary heart-rate aggregate uses the accessor, so a route-less run's
     /// standalone series produces summary average/max just like a routed run.
-    func testSummaryHeartRateReadsThroughAccessorForRouteLessRun() {
+    @Test func testSummaryHeartRateReadsThroughAccessorForRouteLessRun() {
         let series = (0...10).map { sample(elapsed: Double($0) * 30, rate: 140 + Double($0)) }
         var workout = RunWorkout(
             summary: RunSummary(totalDistanceMeters: 3_000, totalElapsedSeconds: 300),
@@ -215,17 +214,17 @@ final class HeartRateSingleAccessorTests: XCTestCase {
         )
         WorkoutAnalyzer().analyze(&workout)
 
-        XCTAssertNotNil(workout.summary.averageHeartRateBPM)
-        XCTAssertEqual(workout.summary.maxHeartRateBPM, 150)
+        #expect(workout.summary.averageHeartRateBPM != nil)
+        #expect(workout.summary.maxHeartRateBPM == 150)
         // Mean of 140...150.
-        XCTAssertEqual(workout.summary.averageHeartRateBPM ?? 0, 145, accuracy: 0.5)
+        #expect(abs((workout.summary.averageHeartRateBPM ?? 0) - 145) <= 0.5)
     }
 
     // MARK: - Route-carried heart rate
 
     /// A snapshot whose heart rate rides on its route points omits the
     /// standalone series key and decodes with a nil series.
-    func testRouteHeartRateSnapshotDecodesWithoutHeartRateSeries() throws {
+    @Test func testRouteHeartRateSnapshotDecodesWithoutHeartRateSeries() throws {
         let start = Date(timeIntervalSince1970: 1_700_000_000)
         let workout = RunWorkout(
             source: .fit,
@@ -246,20 +245,20 @@ final class HeartRateSingleAccessorTests: XCTestCase {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         let data = try encoder.encode(workout)
-        XCTAssertFalse(String(decoding: data, as: UTF8.self).contains("heartRateSeries"))
+        #expect(!String(decoding: data, as: UTF8.self).contains("heartRateSeries"))
 
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         let decoded = try decoder.decode(RunWorkout.self, from: data)
-        XCTAssertNil(decoded.heartRateSeries)
-        XCTAssertEqual(decoded.heartRateSampleSource, .routePoints)
-        XCTAssertEqual(decoded.heartRateSamples.count, 2)
-        XCTAssertEqual(decoded.heartRateBPM(atRoutePointIndex: 1), 143)
+        #expect(decoded.heartRateSeries == nil)
+        #expect(decoded.heartRateSampleSource == .routePoints)
+        #expect(decoded.heartRateSamples.count == 2)
+        #expect(decoded.heartRateBPM(atRoutePointIndex: 1) == 143)
     }
 
     /// A snapshot that *does* carry a standalone series round-trips it exactly,
     /// including the source resolution.
-    func testStandaloneSeriesRoundTripsThroughCoding() throws {
+    @Test func testStandaloneSeriesRoundTripsThroughCoding() throws {
         let series = (0...4).map { sample(elapsed: Double($0) * 60, rate: 148 + Double($0)) }
         let workout = RunWorkout(
             summary: RunSummary(totalDistanceMeters: 1_500, totalElapsedSeconds: 240),
@@ -271,9 +270,9 @@ final class HeartRateSingleAccessorTests: XCTestCase {
         let data = try encoder.encode(workout)
         let decoded = try JSONDecoder().decode(RunWorkout.self, from: data)
 
-        XCTAssertEqual(decoded.heartRateSeries, workout.heartRateSeries)
-        XCTAssertEqual(decoded.heartRateSampleSource, .standaloneSeries)
-        XCTAssertEqual(decoded.heartRateSamples.count, series.count)
+        #expect(decoded.heartRateSeries == workout.heartRateSeries)
+        #expect(decoded.heartRateSampleSource == .standaloneSeries)
+        #expect(decoded.heartRateSamples.count == series.count)
     }
 
     // MARK: - Derived analysis reads the standalone series
@@ -288,25 +287,25 @@ final class HeartRateSingleAccessorTests: XCTestCase {
         )
     }
 
-    func testAnalysisKeepsTheStandaloneSeriesForSplitAndRecordAverages() throws {
+    @Test func testAnalysisKeepsTheStandaloneSeriesForSplitAndRecordAverages() throws {
         var workout = routedRunWithStandaloneSeries()
         WorkoutAnalyzer().analyze(&workout)
 
-        XCTAssertEqual(workout.heartRateSampleSource, .standaloneSeries)
-        XCTAssertGreaterThanOrEqual(workout.splits.count, 3)
+        #expect(workout.heartRateSampleSource == .standaloneSeries)
+        #expect(workout.splits.count >= 3)
         for split in workout.splits {
-            XCTAssertNotNil(split.averageHeartRateBPM, "split \(split.splitIndex) lost the series' heart rate")
+            #expect(split.averageHeartRateBPM != nil, "split \(split.splitIndex) lost the series' heart rate")
         }
         // The first kilometre lies entirely in the 120 bpm half.
-        XCTAssertEqual(try XCTUnwrap(workout.splits.first?.averageHeartRateBPM), 120, accuracy: 0.5)
-        let windows = try XCTUnwrap(workout.personalRecords?.windows)
-        XCTAssertFalse(windows.isEmpty)
+        #expect(try abs(#require(workout.splits.first?.averageHeartRateBPM) - 120) <= 0.5)
+        let windows = try #require(workout.personalRecords?.windows)
+        #expect(!windows.isEmpty)
         for window in windows {
-            XCTAssertNotNil(window.averageHeartRateBPM, "\(window.category) lost the series' heart rate")
+            #expect(window.averageHeartRateBPM != nil, "\(window.category) lost the series' heart rate")
         }
     }
 
-    func testPersonalRecordBackfillKeepsTheStandaloneSeries() async throws {
+    @Test func testPersonalRecordBackfillKeepsTheStandaloneSeries() async throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("hr-backfill-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }
@@ -328,11 +327,11 @@ final class HeartRateSingleAccessorTests: XCTestCase {
             if let computed = update.computedWorkout { latest.set(computed) }
         }
 
-        XCTAssertEqual(result.computedCount, 1)
-        let windows = try XCTUnwrap(latest.workout?.personalRecords?.windows)
-        XCTAssertFalse(windows.isEmpty)
+        #expect(result.computedCount == 1)
+        let windows = try #require(latest.workout?.personalRecords?.windows)
+        #expect(!windows.isEmpty)
         for window in windows {
-            XCTAssertNotNil(window.averageHeartRateBPM, "\(window.category) lost the series' heart rate")
+            #expect(window.averageHeartRateBPM != nil, "\(window.category) lost the series' heart rate")
         }
     }
 }

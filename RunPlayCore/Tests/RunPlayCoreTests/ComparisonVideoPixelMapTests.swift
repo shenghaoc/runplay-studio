@@ -1,20 +1,21 @@
 import CoreGraphics
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
-final class ComparisonVideoPixelMapTests: XCTestCase {
-    func testExactPointAndInterpolation() {
+@Suite struct ComparisonVideoPixelMapTests {
+    @Test func testExactPointAndInterpolation() {
         let map = ComparisonVideoRoutePixelMap(samples: [
             sample(id: 0, distance: 0, x: 0, y: 0, segment: 0),
             sample(id: 1, distance: 100, x: 100, y: 0, segment: 0),
             sample(id: 2, distance: 200, x: 200, y: 0, segment: 0),
         ])
-        XCTAssertEqual(map.pixel(atDistanceMeters: 0)?.x ?? -1, 0, accuracy: 1e-9)
-        XCTAssertEqual(map.pixel(atDistanceMeters: 50)?.x ?? -1, 50, accuracy: 1e-9)
-        XCTAssertEqual(map.pixel(atDistanceMeters: 200)?.x ?? -1, 200, accuracy: 1e-9)
+        #expect(abs((map.pixel(atDistanceMeters: 0)?.x ?? -1) - 0) <= 1e-9)
+        #expect(abs((map.pixel(atDistanceMeters: 50)?.x ?? -1) - 50) <= 1e-9)
+        #expect(abs((map.pixel(atDistanceMeters: 200)?.x ?? -1) - 200) <= 1e-9)
     }
 
-    func testNoCrossSegmentInterpolation() {
+    @Test func testNoCrossSegmentInterpolation() {
         let map = ComparisonVideoRoutePixelMap(samples: [
             sample(id: 0, distance: 0, x: 0, y: 0, segment: 0),
             sample(id: 1, distance: 100, x: 100, y: 0, segment: 0),
@@ -24,10 +25,10 @@ final class ComparisonVideoPixelMapTests: XCTestCase {
         ])
         // Midway between segment boundary samples should not invent a bridge.
         let pixel = map.pixel(atDistanceMeters: 150)
-        XCTAssertEqual(pixel?.x ?? -1, 100, accuracy: 1e-9)
+        #expect(abs((pixel?.x ?? -1) - 100) <= 1e-9)
     }
 
-    func testPreferredSegmentFallback() {
+    @Test func testPreferredSegmentFallback() {
         let map = ComparisonVideoRoutePixelMap(samples: [
             sample(id: 0, distance: 0, x: 10, y: 10, segment: 0),
             sample(id: 1, distance: 100, x: 20, y: 20, segment: 0),
@@ -42,13 +43,13 @@ final class ComparisonVideoPixelMapTests: XCTestCase {
         // 150 m lies between samples of two segments. The position prefers
         // segment 1, so its nearest sample wins over the earlier boundary
         // sample (20, 20) that a lookup with no preference returns.
-        XCTAssertEqual(map.pixel(for: position), CGPoint(x: 90, y: 90))
-        XCTAssertEqual(map.pixel(atDistanceMeters: 150), CGPoint(x: 20, y: 20))
+        #expect(map.pixel(for: position) == CGPoint(x: 90, y: 90))
+        #expect(map.pixel(atDistanceMeters: 150) == CGPoint(x: 20, y: 20))
     }
 
-    func testEmptyMapReturnsNil() {
+    @Test func testEmptyMapReturnsNil() {
         let map = ComparisonVideoRoutePixelMap(samples: [])
-        XCTAssertNil(map.pixel(atDistanceMeters: 10))
+        #expect(map.pixel(atDistanceMeters: 10) == nil)
     }
 
     private func sample(

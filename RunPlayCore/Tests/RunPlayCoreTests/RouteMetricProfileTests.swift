@@ -1,13 +1,14 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
-final class RouteMetricProfileTests: XCTestCase {
+@Suite struct RouteMetricProfileTests {
     private let builder = RouteMetricProfileBuilder()
     private let policy = RouteMetricColorPolicy.runningDefault
 
     // MARK: - Solid
 
-    func testSolidModeNeedsNoMetricIntervals() throws {
+    @Test func testSolidModeNeedsNoMetricIntervals() throws {
         let workout = makeWorkout(pointCount: 20, paceSecondsPerKm: 300)
         let context = WorkoutAnalysisContext(workout: workout)
         let profile = try builder.build(
@@ -15,37 +16,37 @@ final class RouteMetricProfileTests: XCTestCase {
             context: context,
             mode: .solid
         )
-        XCTAssertEqual(profile.mode, .solid)
-        XCTAssertTrue(profile.intervals.isEmpty)
-        XCTAssertNil(profile.scale)
+        #expect(profile.mode == .solid)
+        #expect(profile.intervals.isEmpty)
+        #expect(profile.scale == nil)
         // A solid line covers the whole route.
-        let totalDistance = try XCTUnwrap(workout.routePoints.last?.distanceFromStartMeters)
-        XCTAssertEqual(profile.totalRouteDistanceMeters, totalDistance)
-        XCTAssertEqual(profile.validCoverageDistanceMeters, totalDistance)
+        let totalDistance = try #require(workout.routePoints.last?.distanceFromStartMeters)
+        #expect(profile.totalRouteDistanceMeters == totalDistance)
+        #expect(profile.validCoverageDistanceMeters == totalDistance)
     }
 
     // MARK: - Pace
 
-    func testCleanPaceRouteProducesScaleAndBuckets() throws {
+    @Test func testCleanPaceRouteProducesScaleAndBuckets() throws {
         let workout = makeWorkout(pointCount: 40, paceSecondsPerKm: 300, paceEnd: 420)
         let context = WorkoutAnalysisContext(workout: workout)
         let profile = try builder.build(workout: workout, context: context, mode: .pace)
 
-        XCTAssertEqual(profile.mode, .pace)
-        XCTAssertFalse(profile.intervals.isEmpty)
-        XCTAssertNotNil(profile.scale)
-        XCTAssertGreaterThan(profile.validCoverageDistanceMeters, 0)
-        XCTAssertEqual(profile.diagnostics.bucketCount, 7)
+        #expect(profile.mode == .pace)
+        #expect(!profile.intervals.isEmpty)
+        #expect(profile.scale != nil)
+        #expect(profile.validCoverageDistanceMeters > 0)
+        #expect(profile.diagnostics.bucketCount == 7)
 
         let levels = profile.intervals.compactMap { interval -> Int? in
             if case .level(let i) = interval.bucket { return i }
             return nil
         }
-        XCTAssertFalse(levels.isEmpty)
-        XCTAssertTrue(levels.contains { $0 == 0 } || levels.min()! < levels.max()!)
+        #expect(!levels.isEmpty)
+        #expect(levels.contains { $0 == 0 } || levels.min()! < levels.max()!)
     }
 
-    func testActivePaceExcludesRecordingPause() throws {
+    @Test func testActivePaceExcludesRecordingPause() throws {
         // Continuous movement, then a pause with no distance, then resume.
         var points: [RoutePoint] = []
         let start = Date(timeIntervalSince1970: 1_700_000_000)
@@ -94,7 +95,7 @@ final class RouteMetricProfileTests: XCTestCase {
         // Zero-distance pause interval must not invent a pace value.
         let zeroDistance = profile.intervals.filter { $0.distanceMeters <= 0 || abs($0.endDistanceMeters - $0.startDistanceMeters) < 1e-9 }
         for interval in zeroDistance {
-            XCTAssertNil(interval.metricValue)
+            #expect(interval.metricValue == nil)
             if case .noData = interval.bucket {
                 // expected
             } else if interval.distanceMeters <= 0 {
@@ -104,14 +105,14 @@ final class RouteMetricProfileTests: XCTestCase {
 
         // Valid pace values should be near 300 s/km, not inflated by the pause wall clock.
         let valid = profile.intervals.compactMap(\.metricValue)
-        XCTAssertFalse(valid.isEmpty)
+        #expect(!valid.isEmpty)
         for pace in valid {
-            XCTAssertGreaterThan(pace, 200)
-            XCTAssertLessThan(pace, 500)
+            #expect(pace > 200)
+            #expect(pace < 500)
         }
     }
 
-    func testNoPaceAcrossRouteSegmentBoundary() throws {
+    @Test func testNoPaceAcrossRouteSegmentBoundary() throws {
         var points: [RoutePoint] = []
         let start = Date(timeIntervalSince1970: 1_700_000_000)
         for i in 0..<5 {
@@ -144,18 +145,18 @@ final class RouteMetricProfileTests: XCTestCase {
         for interval in profile.intervals {
             let startSeg = points[interval.startPointIndex].routeSegmentIndex
             let endSeg = points[interval.endPointIndex].routeSegmentIndex
-            XCTAssertEqual(startSeg, endSeg)
-            XCTAssertEqual(interval.routeSegmentIndex, startSeg)
+            #expect(startSeg == endSeg)
+            #expect(interval.routeSegmentIndex == startSeg)
         }
 
         // Adjacent pair at the gap (index 4→5) must not appear.
         let cross = profile.intervals.contains {
             $0.startPointIndex == 4 && $0.endPointIndex == 5
         }
-        XCTAssertFalse(cross)
+        #expect(!cross)
     }
 
-    func testZeroActiveTimeIntervalHasNoPace() throws {
+    @Test func testZeroActiveTimeIntervalHasNoPace() throws {
         // Identical timestamps give every interval a distance and no active time.
         var points: [RoutePoint] = []
         let start = Date(timeIntervalSince1970: 1_700_000_000)
@@ -173,27 +174,27 @@ final class RouteMetricProfileTests: XCTestCase {
         let context = WorkoutAnalysisContext(workout: workout)
         let profile = try builder.build(workout: workout, context: context, mode: .pace)
 
-        XCTAssertEqual(profile.intervals.count, 4)
+        #expect(profile.intervals.count == 4)
         for interval in profile.intervals {
-            XCTAssertNil(interval.metricValue)
+            #expect(interval.metricValue == nil)
         }
     }
 
     // MARK: - Heart rate
 
-    func testHeartRateFullCoverage() throws {
+    @Test func testHeartRateFullCoverage() throws {
         let workout = makeWorkout(pointCount: 30, paceSecondsPerKm: 320, hrStart: 130, hrEnd: 170)
         let profile = try builder.build(
             workout: workout,
             context: WorkoutAnalysisContext(workout: workout),
             mode: .heartRate
         )
-        XCTAssertNotNil(profile.scale)
-        XCTAssertGreaterThan(profile.validCoverageFraction, 0.9)
-        XCTAssertEqual(profile.scale?.direction, .higherIsMore)
+        #expect(profile.scale != nil)
+        #expect(profile.validCoverageFraction > 0.9)
+        #expect(profile.scale?.direction == .higherIsMore)
     }
 
-    func testHeartRateMissingIntervalRemainsNil() throws {
+    @Test func testHeartRateMissingIntervalRemainsNil() throws {
         var points = makePoints(pointCount: 20, paceSecondsPerKm: 320, hrStart: 140, hrEnd: 160)
         // Clear HR in the middle
         for i in 8..<12 {
@@ -222,13 +223,13 @@ final class RouteMetricProfileTests: XCTestCase {
             if case .noData = $0.bucket { return true }
             return false
         }
-        XCTAssertFalse(noData.isEmpty, "Missing HR must remain no-data, not median-filled")
+        #expect(!noData.isEmpty, "Missing HR must remain no-data, not median-filled")
         for interval in noData {
-            XCTAssertNil(interval.metricValue)
+            #expect(interval.metricValue == nil)
         }
     }
 
-    func testInvalidHRRejected() throws {
+    @Test func testInvalidHRRejected() throws {
         var points = makePoints(pointCount: 10, paceSecondsPerKm: 300)
         for i in points.indices {
             points[i] = RoutePoint(
@@ -248,13 +249,13 @@ final class RouteMetricProfileTests: XCTestCase {
             context: WorkoutAnalysisContext(workout: workout),
             mode: .heartRate
         )
-        XCTAssertNil(profile.scale)
-        XCTAssertEqual(profile.diagnostics.validIntervalCount, 0)
+        #expect(profile.scale == nil)
+        #expect(profile.diagnostics.validIntervalCount == 0)
     }
 
     // MARK: - Elevation
 
-    func testCorrectedElevationUsedNotRaw() throws {
+    @Test func testCorrectedElevationUsedNotRaw() throws {
         // Build points with raw altitude spikes; ElevationProfile corrects them.
         var points = makePoints(pointCount: 30, paceSecondsPerKm: 300)
         for i in points.indices {
@@ -279,14 +280,14 @@ final class RouteMetricProfileTests: XCTestCase {
         // The spike is an isolated sample between neighbours 2 m apart, so the
         // elevation profile rejects it. The corrected climb is 100 m to 129 m:
         // a scale exists and no interval or bound is near the raw 900 m.
-        let scale = try XCTUnwrap(profile.scale)
-        XCTAssertLessThan(scale.upperBound, 400)
+        let scale = try #require(profile.scale)
+        #expect(scale.upperBound < 400)
         let values = profile.intervals.compactMap(\.metricValue)
-        XCTAssertFalse(values.isEmpty)
-        XCTAssertTrue(values.allSatisfy { $0 < 400 })
+        #expect(!values.isEmpty)
+        #expect(values.allSatisfy { $0 < 400 })
     }
 
-    func testBelowSeaLevelElevationRetained() throws {
+    @Test func testBelowSeaLevelElevationRetained() throws {
         var points = makePoints(pointCount: 20, paceSecondsPerKm: 300)
         for i in points.indices {
             points[i] = RoutePoint(
@@ -306,12 +307,12 @@ final class RouteMetricProfileTests: XCTestCase {
             context: WorkoutAnalysisContext(workout: workout),
             mode: .correctedElevation
         )
-        XCTAssertLessThan(try XCTUnwrap(profile.scale).lowerBound, 0)
+        #expect(try #require(profile.scale).lowerBound < 0)
         let values = profile.intervals.compactMap(\.metricValue)
-        XCTAssertTrue(values.contains { $0 < 0 })
+        #expect(values.contains { $0 < 0 })
     }
 
-    func testElevationBelowMinimumScaleSpanIsUnavailable() throws {
+    @Test func testElevationBelowMinimumScaleSpanIsUnavailable() throws {
         var points = makePoints(pointCount: 20, paceSecondsPerKm: 300)
         for index in points.indices {
             points[index] = RoutePoint(
@@ -341,12 +342,12 @@ final class RouteMetricProfileTests: XCTestCase {
             policy: strictPolicy
         )
 
-        XCTAssertNil(profile.scale)
-        XCTAssertFalse(availability.correctedElevation)
-        XCTAssertTrue(profile.intervals.allSatisfy { $0.bucket == .noData })
+        #expect(profile.scale == nil)
+        #expect(!availability.correctedElevation)
+        #expect(profile.intervals.allSatisfy { $0.bucket == .noData })
     }
 
-    func testNonMeaningfulCorrectedElevationProfileProducesNoData() throws {
+    @Test func testNonMeaningfulCorrectedElevationProfileProducesNoData() throws {
         var points = makePoints(pointCount: 3, paceSecondsPerKm: 300)
         for index in points.indices {
             points[index] = RoutePoint(
@@ -364,8 +365,8 @@ final class RouteMetricProfileTests: XCTestCase {
             routePoints: points,
             policy: RouteQualityPolicy(minimumReliableAltitudeSampleCount: 4)
         )
-        XCTAssertFalse(elevation.hasMeaningfulElevation)
-        XCTAssertEqual(elevation.samples.compactMap(\.correctedAltitudeMeters).count, points.count)
+        #expect(!elevation.hasMeaningfulElevation)
+        #expect(elevation.samples.compactMap(\.correctedAltitudeMeters).count == points.count)
 
         let context = WorkoutAnalysisContext(routePoints: points, elevationProfile: elevation)
         let profile = try builder.build(
@@ -378,59 +379,57 @@ final class RouteMetricProfileTests: XCTestCase {
             context: context
         )
 
-        XCTAssertNil(profile.scale)
-        XCTAssertEqual(profile.validCoverageDistanceMeters, 0)
-        XCTAssertTrue(profile.intervals.allSatisfy { $0.bucket == .noData })
-        XCTAssertFalse(availability.correctedElevation)
+        #expect(profile.scale == nil)
+        #expect(profile.validCoverageDistanceMeters == 0)
+        #expect(profile.intervals.allSatisfy { $0.bucket == .noData })
+        #expect(!availability.correctedElevation)
     }
 
     // MARK: - Statistics & buckets
 
-    func testWeightedQuantilesIgnoreZeroDistance() {
+    @Test func testWeightedQuantilesIgnoreZeroDistance() {
         let samples: [DistanceWeightedStatistics.WeightedSample] = [
             .init(value: 100, weight: 0),
             .init(value: 200, weight: 10),
             .init(value: 300, weight: 10),
         ]
         let median = DistanceWeightedStatistics.weightedMedian(samples)
-        XCTAssertNotNil(median)
+        #expect(median != nil)
         // Discrete CDF median lands on the first sample that accumulates half weight.
-        XCTAssertEqual(median!, 200, accuracy: 0.01)
+        #expect(abs(median! - 200) <= 0.01)
         // Zero-weight outlier is ignored entirely.
         let onlyValid = DistanceWeightedStatistics.weightedQuantile(
             [.init(value: 100, weight: 0), .init(value: 400, weight: 5)],
             quantile: 0.5
         )
-        XCTAssertEqual(onlyValid!, 400, accuracy: 0.01)
+        #expect(abs(onlyValid! - 400) <= 0.01)
     }
 
-    func testWeightedQuantileRejectsNonFiniteQuantile() {
+    @Test func testWeightedQuantileRejectsNonFiniteQuantile() {
         let samples: [DistanceWeightedStatistics.WeightedSample] = [
             .init(value: 100, weight: 5),
             .init(value: 200, weight: 5),
         ]
-        XCTAssertNil(DistanceWeightedStatistics.weightedQuantile(samples, quantile: .nan))
-        XCTAssertNil(DistanceWeightedStatistics.weightedQuantile(samples, quantile: .infinity))
-        XCTAssertNil(DistanceWeightedStatistics.weightedQuantile(samples, quantile: -.infinity))
+        #expect(DistanceWeightedStatistics.weightedQuantile(samples, quantile: .nan) == nil)
+        #expect(DistanceWeightedStatistics.weightedQuantile(samples, quantile: .infinity) == nil)
+        #expect(DistanceWeightedStatistics.weightedQuantile(samples, quantile: -.infinity) == nil)
     }
 
-    func testWeightedQuantileAvoidsFiniteWeightOverflow() {
+    @Test func testWeightedQuantileAvoidsFiniteWeightOverflow() {
         let samples: [DistanceWeightedStatistics.WeightedSample] = [
             .init(value: 100, weight: .greatestFiniteMagnitude),
             .init(value: 200, weight: .greatestFiniteMagnitude),
         ]
 
-        XCTAssertEqual(
-            DistanceWeightedStatistics.weightedQuantile(samples, quantile: 0.5),
-            100
+        #expect(
+            DistanceWeightedStatistics.weightedQuantile(samples, quantile: 0.5) == 100
         )
-        XCTAssertEqual(
-            DistanceWeightedStatistics.weightedQuantile(samples, quantile: 0.9),
-            200
+        #expect(
+            DistanceWeightedStatistics.weightedQuantile(samples, quantile: 0.9) == 200
         )
     }
 
-    func testOneValidIntervalScale() throws {
+    @Test func testOneValidIntervalScale() throws {
         // Only two points → one interval
         let start = Date(timeIntervalSince1970: 1_700_000_000)
         let points = [
@@ -459,11 +458,11 @@ final class RouteMetricProfileTests: XCTestCase {
             context: WorkoutAnalysisContext(workout: workout),
             mode: .pace
         )
-        XCTAssertNotNil(profile.scale)
-        XCTAssertEqual(profile.intervals.count, 1)
+        #expect(profile.scale != nil)
+        #expect(profile.intervals.count == 1)
     }
 
-    func testBucketNormalizationClamps() {
+    @Test func testBucketNormalizationClamps() {
         let scale = RouteMetricScale(
             lowerBound: 100,
             median: 150,
@@ -473,25 +472,26 @@ final class RouteMetricProfileTests: XCTestCase {
             upperLabel: "c",
             direction: .higherIsMore
         )
-        XCTAssertEqual(builder.normalize(value: 50, scale: scale), 0, accuracy: 1e-9)
-        XCTAssertEqual(builder.normalize(value: 250, scale: scale), 1, accuracy: 1e-9)
-        XCTAssertEqual(builder.bucketIndex(normalized: 0, bucketCount: 7), 0)
-        XCTAssertEqual(builder.bucketIndex(normalized: 1, bucketCount: 7), 6)
+        #expect(abs(builder.normalize(value: 50, scale: scale) - 0) <= 1e-9)
+        #expect(abs(builder.normalize(value: 250, scale: scale) - 1) <= 1e-9)
+        #expect(builder.bucketIndex(normalized: 0, bucketCount: 7) == 0)
+        #expect(builder.bucketIndex(normalized: 1, bucketCount: 7) == 6)
     }
 
-    func testCancellationThrows() {
+    @Test func testCancellationThrows() {
         let workout = makeWorkout(pointCount: 5_000, paceSecondsPerKm: 300, paceEnd: 400)
         let context = WorkoutAnalysisContext(workout: workout)
         let counter = CancellationCounter()
-        XCTAssertThrowsError(
+        let error = #expect(throws: (any Error).self) {
             try builder.build(
                 workout: workout,
                 context: context,
                 mode: .pace,
                 isCancelled: { counter.shouldCancel(after: 2) }
             )
-        ) { error in
-            XCTAssertTrue(error is CancellationError)
+        }
+        if let error {
+            #expect(error is CancellationError)
         }
     }
 
@@ -506,7 +506,7 @@ final class RouteMetricProfileTests: XCTestCase {
         }
     }
 
-    func testLargeRouteBoundedWork() throws {
+    @Test func testLargeRouteBoundedWork() throws {
         // 100k points: exercise O(n) smoothing/scale without movement analysis.
         let points = makePoints(pointCount: 100_000, paceSecondsPerKm: 300, paceEnd: 450, stepMeters: 5)
         // ElevationProfile with nil altitudes stays cheap enough for this size.
@@ -523,31 +523,31 @@ final class RouteMetricProfileTests: XCTestCase {
             mode: .pace
         )
         let elapsed = Date().timeIntervalSince(started)
-        XCTAssertEqual(profile.intervals.count, 99_999)
-        XCTAssertNotNil(profile.scale)
-        XCTAssertLessThanOrEqual(profile.diagnostics.bucketCount, 7)
+        #expect(profile.intervals.count == 99_999)
+        #expect(profile.scale != nil)
+        #expect(profile.diagnostics.bucketCount <= 7)
         // Bound wall time so quadratic regressions fail CI.
-        XCTAssertLessThan(elapsed, 15.0, "Pace profile for 100k points should finish under 15s")
+        #expect(elapsed < 15.0, "Pace profile for 100k points should finish under 15s")
     }
 
     // MARK: - Availability
 
-    func testAvailabilityFlags() throws {
+    @Test func testAvailabilityFlags() throws {
         let withHR = makeWorkout(pointCount: 30, paceSecondsPerKm: 300, hrStart: 130, hrEnd: 160)
         let availability = try builder.availability(
             routePoints: withHR.routePoints,
             context: WorkoutAnalysisContext(workout: withHR)
         )
-        XCTAssertTrue(availability.solid)
-        XCTAssertTrue(availability.pace)
-        XCTAssertTrue(availability.heartRate)
+        #expect(availability.solid)
+        #expect(availability.pace)
+        #expect(availability.heartRate)
     }
 
     /// Studio stores the chosen mode by raw value, so the raw values are a
     /// stored format: a known one decodes, an unknown one does not.
-    func testStoredRouteColorPreferenceDecodesKnownRawValuesOnly() {
-        XCTAssertEqual(WorkoutRouteColorMode(rawValue: "pace"), .pace)
-        XCTAssertNil(WorkoutRouteColorMode(rawValue: "zones"))
+    @Test func testStoredRouteColorPreferenceDecodesKnownRawValuesOnly() {
+        #expect(WorkoutRouteColorMode(rawValue: "pace") == .pace)
+        #expect(WorkoutRouteColorMode(rawValue: "zones") == nil)
     }
 
     // MARK: - Fixtures

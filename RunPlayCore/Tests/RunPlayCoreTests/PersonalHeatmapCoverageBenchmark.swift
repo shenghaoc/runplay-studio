@@ -1,4 +1,5 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
 /// Benchmark for personal heatmap coverage: the complete production builder,
@@ -11,7 +12,7 @@ import XCTest
 /// kernel coverage total is timed once at the final effective cell size rather
 /// than across every adaptive pass. Adding the diagnostics to each other, or
 /// subtracting them from the production total, produces a meaningless number.
-final class PersonalHeatmapCoverageBenchmark: XCTestCase {
+@Suite struct PersonalHeatmapCoverageBenchmark {
     private static let benchmarkName = "PersonalHeatmapCoverageBenchmark"
     private static let workoutCount = 250
     private static let pointsPerWorkout = 1_000
@@ -19,12 +20,13 @@ final class PersonalHeatmapCoverageBenchmark: XCTestCase {
     private static let warmupIterations = 5
     private static let measuredIterations = 20
 
-    func testPersonalHeatmapCoverageBenchmark() throws {
-        try XCTSkipUnless(
-            ProcessInfo.processInfo.environment["RUNPLAY_BENCHMARK"] == "1",
+    @Test(
+        .enabled(
+            if: ProcessInfo.processInfo.environment["RUNPLAY_BENCHMARK"] == "1",
             "Set RUNPLAY_BENCHMARK=1 to run the release benchmark."
         )
-
+    )
+    func testPersonalHeatmapCoverageBenchmark() throws {
         let workouts = Self.makeWorkoutsFixture(count: Self.workoutCount, pointsPerWorkout: Self.pointsPerWorkout)
         let config = PersonalHeatmapConfiguration(
             cellSizeMeters: 5.0, // Small initial size to force adaptive coarsening
@@ -52,7 +54,7 @@ final class PersonalHeatmapCoverageBenchmark: XCTestCase {
                 effectiveCellSize = snapshot.configuration.cellSizeMeters
             }
             if let referenceCellCount {
-                XCTAssertEqual(prodCellCount, referenceCellCount, "repeated builds differ")
+                #expect(prodCellCount == referenceCellCount, "repeated builds differ")
             }
             referenceCellCount = prodCellCount
 
@@ -84,7 +86,7 @@ final class PersonalHeatmapCoverageBenchmark: XCTestCase {
             nativeCallTotalSamples.append(nativeTotalElapsed)
         }
 
-        XCTAssertGreaterThan(prodCellCount, 0)
+        #expect(prodCellCount > 0)
 
         let counts: KeyValuePairs<String, Int> = [
             "workouts": Self.workoutCount,

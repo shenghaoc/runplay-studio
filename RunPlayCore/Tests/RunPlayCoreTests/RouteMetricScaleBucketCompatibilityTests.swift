@@ -1,19 +1,20 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
 /// Edge cases of the scale and bucket finalization, checked on complete
 /// `RouteMetricProfileBuilder` profiles.
-final class RouteMetricScaleBucketCompatibilityTests: XCTestCase {
+@Suite struct RouteMetricScaleBucketCompatibilityTests {
     private let builder = RouteMetricProfileBuilder()
 
     /// Equal-weight `+0` and `-0` metrics tie in the sort. Equal sort keys keep
     /// source order, so the median is `+0`.
-    func testSignedZeroTieIsReachableFromPowerProfile() throws {
+    @Test func testSignedZeroTieIsReachableFromPowerProfile() throws {
         let metrics: [Double] = (0..<32).map { index in
             index == 26 ? -0.0 : [0.0, 1.0, 0.0, 2.0][index % 4]
         }
         let stableMedian = metrics.sorted()[15]
-        XCTAssertEqual(stableMedian.bitPattern, 0)
+        #expect(stableMedian.bitPattern == 0)
 
         let start = Date(timeIntervalSince1970: 1_700_000_000)
         let points = metrics.enumerated().flatMap { segment, power in
@@ -37,12 +38,12 @@ final class RouteMetricScaleBucketCompatibilityTests: XCTestCase {
             mode: .power,
             policy: RouteMetricColorPolicy(powerSmoothingHalfWindowMeters: 0, lowerQuantile: 0, upperQuantile: 1)
         )
-        let result = try XCTUnwrap(profile.scale)
-        XCTAssertEqual(profile.intervals.map { $0.metricValue?.bitPattern }, metrics.map { Optional($0.bitPattern) })
-        XCTAssertEqual(result.median.bitPattern, stableMedian.bitPattern)
+        let result = try #require(profile.scale)
+        #expect(profile.intervals.map { $0.metricValue?.bitPattern } == metrics.map { Optional($0.bitPattern) })
+        #expect(result.median.bitPattern == stableMedian.bitPattern)
     }
 
-    func testCompleteProfileHeartRateWithOverflowingIntervalDistance() throws {
+    @Test func testCompleteProfileHeartRateWithOverflowingIntervalDistance() throws {
         // Heart-rate mode keeps a finite metric available even when an interval
         // distance is extreme. Weights come from max(0, end - start); with
         // cumulative distances 0 and greatestFiniteMagnitude the single
@@ -95,10 +96,10 @@ final class RouteMetricScaleBucketCompatibilityTests: XCTestCase {
             )
         )
 
-        XCTAssertEqual(profile.mode, .heartRate)
-        XCTAssertGreaterThan(profile.validCoverageDistanceMeters, 0)
+        #expect(profile.mode == .heartRate)
+        #expect(profile.validCoverageDistanceMeters > 0)
         // totalRouteDistance is huge; coverage is huge; fraction clamps to 1.
-        XCTAssertEqual(profile.validCoverageFraction, 1, accuracy: 1e-12)
-        XCTAssertGreaterThanOrEqual(profile.diagnostics.validIntervalCount, 1)
+        #expect(abs(profile.validCoverageFraction - 1) <= 1e-12)
+        #expect(profile.diagnostics.validIntervalCount >= 1)
     }
 }

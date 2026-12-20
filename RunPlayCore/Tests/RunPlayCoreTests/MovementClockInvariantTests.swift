@@ -1,10 +1,11 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
-final class MovementClockInvariantTests: XCTestCase {
+@Suite struct MovementClockInvariantTests {
     private let start = Date(timeIntervalSince1970: 1_700_000_000)
 
-    func testSummaryDerivesStoppedTimeFromActiveAndMovingClocks() {
+    @Test func testSummaryDerivesStoppedTimeFromActiveAndMovingClocks() {
         let summary = RunSummary(
             totalElapsedSeconds: 100,
             totalActiveSeconds: 80,
@@ -12,10 +13,10 @@ final class MovementClockInvariantTests: XCTestCase {
             totalStoppedSeconds: 1_000
         )
 
-        XCTAssertEqual(summary.totalStoppedSeconds, 20)
+        #expect(summary.totalStoppedSeconds == 20)
     }
 
-    func testSplitDerivesStoppedTimeFromActiveAndMovingClocks() {
+    @Test func testSplitDerivesStoppedTimeFromActiveAndMovingClocks() {
         let split = RunSplit(
             splitIndex: 1,
             elapsedSeconds: 100,
@@ -27,11 +28,11 @@ final class MovementClockInvariantTests: XCTestCase {
             endDistanceMeters: 1_000
         )
 
-        XCTAssertEqual(split.stoppedSeconds, 20)
-        XCTAssertEqual(split.movingPaceSecondsPerKilometer, 60)
+        #expect(split.stoppedSeconds == 20)
+        #expect(split.movingPaceSecondsPerKilometer == 60)
     }
 
-    func testSummaryDerivesMovingPaceAndSpeed() {
+    @Test func testSummaryDerivesMovingPaceAndSpeed() {
         let summary = RunSummary(
             totalDistanceMeters: 1_000,
             totalElapsedSeconds: 100,
@@ -41,12 +42,12 @@ final class MovementClockInvariantTests: XCTestCase {
             averageSpeedMetersPerSecond: 10
         )
 
-        XCTAssertEqual(summary.movingPaceSecondsPerKilometer, 80)
-        XCTAssertEqual(summary.movingAverageSpeedMetersPerSecond, 12.5)
-        XCTAssertEqual(summary.totalActiveSeconds, summary.totalMovingSeconds + summary.totalStoppedSeconds)
+        #expect(summary.movingPaceSecondsPerKilometer == 80)
+        #expect(summary.movingAverageSpeedMetersPerSecond == 12.5)
+        #expect(summary.totalActiveSeconds == summary.totalMovingSeconds + summary.totalStoppedSeconds)
     }
 
-    func testWorkoutCodableRoundTripsMovementDiagnostics() throws {
+    @Test func testWorkoutCodableRoundTripsMovementDiagnostics() throws {
         var workout = RunWorkout()
         workout.movementDiagnostics = MovementDiagnostics(
             reliableIntervalCount: 12,
@@ -57,10 +58,10 @@ final class MovementClockInvariantTests: XCTestCase {
         )
 
         let decoded = try JSONDecoder().decode(RunWorkout.self, from: JSONEncoder().encode(workout))
-        XCTAssertEqual(decoded.movementDiagnostics, workout.movementDiagnostics)
+        #expect(decoded.movementDiagnostics == workout.movementDiagnostics)
     }
 
-    func testDistanceComparisonInterpolatesMovementClocksAtSelectedDistance() throws {
+    @Test func testDistanceComparisonInterpolatesMovementClocksAtSelectedDistance() throws {
         let route = (0..<3).map { index in
             RoutePoint(
                 timestamp: start.addingTimeInterval(Double(index) * 10),
@@ -78,18 +79,14 @@ final class MovementClockInvariantTests: XCTestCase {
             comparison: workout
         )
 
-        XCTAssertEqual(
-            try XCTUnwrap(metrics.primaryMovingSeconds),
-            1_000.0 / 600.0 * 10,
-            accuracy: 0.001
+        #expect(
+            try abs(#require(metrics.primaryMovingSeconds) - (1_000.0 / 600.0 * 10)) <= 0.001
         )
-        XCTAssertEqual(try XCTUnwrap(metrics.primaryStoppedSeconds), 0, accuracy: 0.001)
+        #expect(try abs(#require(metrics.primaryStoppedSeconds) - 0) <= 0.001)
         // The overload with no contexts builds a movement profile for each side.
-        XCTAssertEqual(
-            try XCTUnwrap(metrics.comparisonMovingSeconds),
-            1_000.0 / 600.0 * 10,
-            accuracy: 0.001
+        #expect(
+            try abs(#require(metrics.comparisonMovingSeconds) - (1_000.0 / 600.0 * 10)) <= 0.001
         )
-        XCTAssertEqual(try XCTUnwrap(metrics.comparisonStoppedSeconds), 0, accuracy: 0.001)
+        #expect(try abs(#require(metrics.comparisonStoppedSeconds) - 0) <= 0.001)
     }
 }

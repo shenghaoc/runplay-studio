@@ -1,10 +1,10 @@
 import Foundation
-import XCTest
+import Testing
 @testable import RunPlayCore
 
 /// A build from routes read one workout at a time gives the snapshot that a
 /// build from the workouts in memory gives.
-final class PersonalHeatmapRoutesTests: XCTestCase {
+@Suite struct PersonalHeatmapRoutesTests {
     private let start = Date(timeIntervalSince1970: 1_780_000_000)
 
     /// Out-and-back runs around a few start points, some with a pause, plus
@@ -74,53 +74,56 @@ final class PersonalHeatmapRoutesTests: XCTestCase {
         )
         let byID = Dictionary(uniqueKeysWithValues: workouts.map { ($0.id, $0) })
         for id in routes.workoutIDsToRead {
-            try routes.append(XCTUnwrap(byID[id]))
+            try routes.append(#require(byID[id]))
         }
         return try PersonalHeatmapBuilder().build(routes: routes, configuration: configuration)
     }
 
-    func testStreamedBuildEqualsBuildFromWorkouts() throws {
+    @Test func testStreamedBuildEqualsBuildFromWorkouts() throws {
         let workouts = makeLibrary()
         for configuration in configurations {
             let expected = try PersonalHeatmapBuilder().build(workouts: workouts, configuration: configuration)
-            XCTAssertFalse(expected.cells.isEmpty)
-            XCTAssertEqual(try streamed(workouts, configuration: configuration), expected)
+            #expect(!expected.cells.isEmpty)
+            #expect(try streamed(workouts, configuration: configuration) == expected)
         }
         let coarsened = try streamed(workouts, configuration: configurations[3])
-        XCTAssertTrue(coarsened.statistics.resolutionWasAdjusted)
+        #expect(coarsened.statistics.resolutionWasAdjusted)
     }
 
     /// Runs outside the date range or without a route are never read.
-    func testOnlyRunsTheBuildNeedsAreRead() {
+    @Test func testOnlyRunsTheBuildNeedsAreRead() {
         let workouts = makeLibrary()
         let range = configurations[1].dateFilter
         let routes = PersonalHeatmapRoutes(workouts: workouts.map(WorkoutSummary.init), dateFilter: range)
-        guard case .range(let from, let to) = range else { return XCTFail("range expected") }
+        guard case .range(let from, let to) = range else { Issue.record("range expected"); return }
         let expected = workouts.filter { workout in
             guard let date = workout.metadata.startDate ?? workout.routePoints.first?.timestamp else { return false }
             return workout.hasRoute && date >= from && date <= to
         }
-        XCTAssertEqual(routes.workoutIDsToRead, expected.map(\.id))
-        XCTAssertEqual(routes.candidateCount, workouts.count)
+        #expect(routes.workoutIDsToRead == expected.map(\.id))
+        #expect(routes.candidateCount == workouts.count)
 
         let all = PersonalHeatmapRoutes(workouts: workouts.map(WorkoutSummary.init), dateFilter: .allTime)
-        XCTAssertEqual(all.workoutIDsToRead.count, workouts.count - 2)
+        #expect(all.workoutIDsToRead.count == workouts.count - 2)
     }
 
-    func testCancellationWhileAppendingThrows() {
+    @Test func testCancellationWhileAppendingThrows() {
         let workouts = makeLibrary()
         var routes = PersonalHeatmapRoutes(workouts: workouts.map(WorkoutSummary.init), dateFilter: .allTime)
         var long = workouts[0]
         long.routePoints = Array(repeating: long.routePoints[0], count: 4_096)
         let first = long
-        XCTAssertThrowsError(try routes.append(first) { true }) { error in
-            XCTAssertTrue(error is CancellationError)
+        let error = #expect(throws: (any Error).self) {
+            try routes.append(first) { true }
+        }
+        if let error {
+            #expect(error is CancellationError)
         }
     }
 
     /// Two workouts can carry one ID (an edited copy). Both are covered, each
     /// with its own route.
-    func testWorkoutsThatShareAnIDKeepTheirOwnRoutes() throws {
+    @Test func testWorkoutsThatShareAnIDKeepTheirOwnRoutes() throws {
         let workouts = makeLibrary()
         var copy = workouts[1]
         copy.routePoints = workouts[2].routePoints
@@ -132,17 +135,20 @@ final class PersonalHeatmapRoutesTests: XCTestCase {
         let configuration = configurations[0]
         let fromCopy = try PersonalHeatmapBuilder().build(workouts: withCopy, configuration: configuration)
         let fromDistinct = try PersonalHeatmapBuilder().build(workouts: distinct, configuration: configuration)
-        XCTAssertEqual(fromCopy.statistics.includedWorkoutCount, 2)
-        XCTAssertEqual(fromCopy.cells, fromDistinct.cells)
+        #expect(fromCopy.statistics.includedWorkoutCount == 2)
+        #expect(fromCopy.cells == fromDistinct.cells)
     }
 
     /// A cancelled build appends nothing, whatever the route's length.
-    func testCancellationBeforeAppendingThrows() {
+    @Test func testCancellationBeforeAppendingThrows() {
         let workouts = makeLibrary()
         var routes = PersonalHeatmapRoutes(workouts: workouts.map(WorkoutSummary.init), dateFilter: .allTime)
-        XCTAssertThrowsError(try routes.append(workouts[0]) { true }) { error in
-            XCTAssertTrue(error is CancellationError)
+        let error = #expect(throws: (any Error).self) {
+            try routes.append(workouts[0]) { true }
         }
-        XCTAssertEqual(routes.appendedCount, 0)
+        if let error {
+            #expect(error is CancellationError)
+        }
+        #expect(routes.appendedCount == 0)
     }
 }

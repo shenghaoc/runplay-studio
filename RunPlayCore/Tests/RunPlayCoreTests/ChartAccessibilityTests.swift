@@ -1,9 +1,10 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
-final class ChartAccessibilityTests: XCTestCase {
+@Suite struct ChartAccessibilityTests {
 
-    func testElevationHeartRateAndSpeed() {
+    @Test func testElevationHeartRateAndSpeed() {
         // One series with data. The unit does not change what `make` builds,
         // so one metric stands for elevation, heart rate and speed.
         let model = ChartAccessibilityModel.make(
@@ -14,13 +15,13 @@ final class ChartAccessibilityTests: XCTestCase {
             currentValue: 18.0,
             totalDistanceMeters: 2000
         )
-        XCTAssertEqual(model.title, "Elevation chart")
-        XCTAssertEqual(model.series.unit, "m")
-        XCTAssertFalse(model.series.missingData)
-        XCTAssertEqual(model.series.average, 15.0)
+        #expect(model.title == "Elevation chart")
+        #expect(model.series.unit == "m")
+        #expect(!model.series.missingData)
+        #expect(model.series.average == 15.0)
     }
 
-    func testReplayValueUpdatePreservesCachedAggregates() {
+    @Test func testReplayValueUpdatePreservesCachedAggregates() {
         let base = ChartAccessibilityModel.make(
             metricName: "Speed",
             unit: "m/s",
@@ -32,13 +33,13 @@ final class ChartAccessibilityTests: XCTestCase {
 
         let updated = base.updatingCurrentValue(2.5)
 
-        XCTAssertEqual(updated.series.minimum, base.series.minimum)
-        XCTAssertEqual(updated.series.maximum, base.series.maximum)
-        XCTAssertEqual(updated.series.average, base.series.average)
-        XCTAssertEqual(updated.series.currentValue, 2.5)
+        #expect(updated.series.minimum == base.series.minimum)
+        #expect(updated.series.maximum == base.series.maximum)
+        #expect(updated.series.average == base.series.average)
+        #expect(updated.series.currentValue == 2.5)
     }
 
-    func testBoundedRepresentationDoesNotRequirePerPointElements() {
+    @Test func testBoundedRepresentationDoesNotRequirePerPointElements() {
         // The pure model holds aggregate facts only; UI downsampling is separate.
         let values = (0..<10_000).map { Double($0 % 50) }
         let model = ChartAccessibilityModel.make(
@@ -49,8 +50,8 @@ final class ChartAccessibilityTests: XCTestCase {
             currentValue: 10,
             totalDistanceMeters: 20_000
         )
-        XCTAssertEqual(model.series.pointCount, 10_000)
-        XCTAssertTrue(model.spokenSummary.count < 500)
+        #expect(model.series.pointCount == 10_000)
+        #expect(model.spokenSummary.count < 500)
     }
 
     // A VoiceOver user hears the descriptor's Range/Average on the same
@@ -59,7 +60,7 @@ final class ChartAccessibilityTests: XCTestCase {
     // aggregating the smoothed series contradicts the panel. Passing the
     // raw series through `aggregatesFromValues` pins the descriptor to the
     // raw extremes while the plot keeps its smoothed shape.
-    func testAggregatesFromValuesOverrideMinMaxAverageWhilePlotStructureIsUnchanged() {
+    @Test func testAggregatesFromValuesOverrideMinMaxAverageWhilePlotStructureIsUnchanged() {
         let smoothedPlotSeries: [Double] = [400, 500, 600, 685.20, 660, 500, 400]
         let rawSameShape: [Double] = [400, 520, 640, 704, 700, 500, 400]
         let seriesIDs = Array(repeating: 1, count: smoothedPlotSeries.count)
@@ -72,8 +73,8 @@ final class ChartAccessibilityTests: XCTestCase {
             currentValue: nil,
             totalDistanceMeters: 3_000
         )
-        XCTAssertEqual(smoothedOnly.series.maximum, 685.20)
-        XCTAssertTrue(smoothedOnly.spokenSummary.contains("to 685.20 W"))
+        #expect(smoothedOnly.series.maximum == 685.20)
+        #expect(smoothedOnly.spokenSummary.contains("to 685.20 W"))
 
         let overridden = ChartAccessibilityModel.make(
             metricName: "Power",
@@ -84,18 +85,18 @@ final class ChartAccessibilityTests: XCTestCase {
             totalDistanceMeters: 3_000,
             aggregatesFromValues: rawSameShape
         )
-        XCTAssertEqual(overridden.series.minimum, 400)
-        XCTAssertEqual(overridden.series.maximum, 704)
-        XCTAssertEqual(overridden.series.average, rawSameShape.reduce(0, +) / Double(rawSameShape.count))
-        XCTAssertTrue(overridden.spokenSummary.contains("Range 400.00 W to 704.00 W"))
+        #expect(overridden.series.minimum == 400)
+        #expect(overridden.series.maximum == 704)
+        #expect(overridden.series.average == rawSameShape.reduce(0, +) / Double(rawSameShape.count))
+        #expect(overridden.spokenSummary.contains("Range 400.00 W to 704.00 W"))
         // Plot structure stays anchored to `values`: pointCount/gapCount come
         // from the smoothed series, not the override.
-        XCTAssertEqual(overridden.series.pointCount, smoothedPlotSeries.count)
-        XCTAssertEqual(overridden.series.seriesCount, 1)
-        XCTAssertEqual(overridden.gapCount, 0)
+        #expect(overridden.series.pointCount == smoothedPlotSeries.count)
+        #expect(overridden.series.seriesCount == 1)
+        #expect(overridden.gapCount == 0)
     }
 
-    func testAggregatesFromValuesEmptyKeepsSeriesMissingFromValues() {
+    @Test func testAggregatesFromValuesEmptyKeepsSeriesMissingFromValues() {
         // If the override happens to be empty (all invalid), the descriptor
         // should still report missing rather than fall back to the smoothed
         // series' aggregates — an empty raw series is the honest state.
@@ -109,9 +110,9 @@ final class ChartAccessibilityTests: XCTestCase {
             totalDistanceMeters: 1_500,
             aggregatesFromValues: []
         )
-        XCTAssertNil(model.series.minimum)
-        XCTAssertNil(model.series.maximum)
-        XCTAssertNil(model.series.average)
-        XCTAssertFalse(model.series.missingData) // plot still has data
+        #expect(model.series.minimum == nil)
+        #expect(model.series.maximum == nil)
+        #expect(model.series.average == nil)
+        #expect(!model.series.missingData) // plot still has data
     }
 }

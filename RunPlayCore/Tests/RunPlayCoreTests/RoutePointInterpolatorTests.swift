@@ -1,63 +1,64 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
-final class RoutePointInterpolatorTests: XCTestCase {
+@Suite struct RoutePointInterpolatorTests {
 
     // MARK: - point(at:in:)
 
-    func testPointAtStartReturnsFirstPoint() {
+    @Test func testPointAtStartReturnsFirstPoint() {
         let points = createPoints(count: 5, totalDistance: 1000)
         let result = RoutePointInterpolator.point(at: 0, in: points)
 
-        XCTAssertNotNil(result)
-        XCTAssertEqual(result!.distanceFromStartMeters, 0, accuracy: 0.001)
+        #expect(result != nil)
+        #expect(abs(result!.distanceFromStartMeters - 0) <= 0.001)
     }
 
-    func testPointAtMidDistanceInterpolates() {
+    @Test func testPointAtMidDistanceInterpolates() {
         let points = createPoints(count: 3, totalDistance: 1000)
         let result = RoutePointInterpolator.point(at: 500, in: points)
 
-        XCTAssertNotNil(result)
-        XCTAssertEqual(result!.distanceFromStartMeters, 500, accuracy: 0.001)
-        XCTAssertEqual(result!.elapsedSeconds, 500, accuracy: 0.001)
+        #expect(result != nil)
+        #expect(abs(result!.distanceFromStartMeters - 500) <= 0.001)
+        #expect(abs(result!.elapsedSeconds - 500) <= 0.001)
     }
 
-    func testPointBeyondEndClamps() {
+    @Test func testPointBeyondEndClamps() {
         let points = createPoints(count: 3, totalDistance: 1000)
         let result = RoutePointInterpolator.point(at: 2000, in: points)
 
-        XCTAssertNotNil(result)
-        XCTAssertEqual(result!.distanceFromStartMeters, 1000, accuracy: 0.001)
+        #expect(result != nil)
+        #expect(abs(result!.distanceFromStartMeters - 1000) <= 0.001)
     }
 
-    func testPointBeforeStartClamps() {
+    @Test func testPointBeforeStartClamps() {
         let points = createPoints(count: 3, totalDistance: 1000)
         let result = RoutePointInterpolator.point(at: -100, in: points)
 
-        XCTAssertNotNil(result)
-        XCTAssertEqual(result!.distanceFromStartMeters, 0, accuracy: 0.001)
+        #expect(result != nil)
+        #expect(abs(result!.distanceFromStartMeters - 0) <= 0.001)
     }
 
-    func testPointWithEmptyArrayReturnsNil() {
+    @Test func testPointWithEmptyArrayReturnsNil() {
         let result = RoutePointInterpolator.point(at: 500, in: [])
-        XCTAssertNil(result)
+        #expect(result == nil)
     }
 
-    func testPointWithSinglePointReturnsThatPoint() {
+    @Test func testPointWithSinglePointReturnsThatPoint() {
         let points = [makePoint(distance: 0, elapsed: 0)]
         let result = RoutePointInterpolator.point(at: 0, in: points)
 
-        XCTAssertNotNil(result)
-        XCTAssertEqual(result!.distanceFromStartMeters, 0)
+        #expect(result != nil)
+        #expect(result!.distanceFromStartMeters == 0)
     }
 
-    func testPointWithNaNDistanceReturnsNil() {
+    @Test func testPointWithNaNDistanceReturnsNil() {
         let points = createPoints(count: 3, totalDistance: 1000)
         let result = RoutePointInterpolator.point(at: .nan, in: points)
-        XCTAssertNil(result)
+        #expect(result == nil)
     }
 
-    func testPointAtDuplicateTailDistanceReturnsLastPoint() {
+    @Test func testPointAtDuplicateTailDistanceReturnsLastPoint() {
         let points = [
             makePoint(distance: 0, elapsed: 0),
             makePoint(distance: 1000, elapsed: 300, hr: 145),
@@ -66,12 +67,12 @@ final class RoutePointInterpolatorTests: XCTestCase {
 
         let result = RoutePointInterpolator.point(at: 1000, in: points)
 
-        XCTAssertNotNil(result)
-        XCTAssertEqual(result!.elapsedSeconds, 360, accuracy: 0.001)
-        XCTAssertEqual(result!.heartRateBPM, 150)
+        #expect(result != nil)
+        #expect(abs(result!.elapsedSeconds - 360) <= 0.001)
+        #expect(result!.heartRateBPM == 150)
     }
 
-    func testPointAtExactEndpointPreservesOneSidedMetrics() {
+    @Test func testPointAtExactEndpointPreservesOneSidedMetrics() {
         let points = [
             makePoint(distance: 0, elapsed: 0),
             makePoint(distance: 1000, elapsed: 300, altitude: 42, hr: 150)
@@ -79,9 +80,9 @@ final class RoutePointInterpolatorTests: XCTestCase {
 
         let result = RoutePointInterpolator.point(at: 1000, in: points)
 
-        XCTAssertNotNil(result)
-        XCTAssertEqual(result!.altitudeMeters, 42)
-        XCTAssertEqual(result!.heartRateBPM, 150)
+        #expect(result != nil)
+        #expect(result!.altitudeMeters == 42)
+        #expect(result!.heartRateBPM == 150)
     }
 
     // MARK: - averageHeartRate

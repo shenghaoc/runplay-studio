@@ -1,29 +1,30 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
-final class RouteAlignmentSampleBuilderTests: XCTestCase {
+@Suite struct RouteAlignmentSampleBuilderTests {
     private let builder = RouteAlignmentSampleBuilder()
     private let policy = RouteAlignmentPolicy.default
 
-    func testEvenlySampledRouteProducesEndpointsAndIntervalSamples() throws {
+    @Test func testEvenlySampledRouteProducesEndpointsAndIntervalSamples() throws {
         let workout = makeLinearWorkout(distanceMeters: 2_000, stepMeters: 50)
         let pair = try builder.build(primary: workout, comparison: workout, policy: policy)
-        XCTAssertGreaterThanOrEqual(pair.primary.count, policy.minimumSamplesPerRoute)
-        XCTAssertEqual(pair.primary.first?.distanceFromStartMeters ?? -1, 0, accuracy: 0.01)
-        XCTAssertEqual(pair.primary.last?.distanceFromStartMeters ?? -1, 2_000, accuracy: 1)
-        XCTAssertLessThanOrEqual(pair.primary.count, policy.maximumSamplesPerRoute)
-        XCTAssertEqual(pair.effectiveSampleIntervalMeters, policy.preferredSampleIntervalMeters, accuracy: 0.01)
+        #expect(pair.primary.count >= policy.minimumSamplesPerRoute)
+        #expect(abs((pair.primary.first?.distanceFromStartMeters ?? -1) - 0) <= 0.01)
+        #expect(abs((pair.primary.last?.distanceFromStartMeters ?? -1) - 2_000) <= 1)
+        #expect(pair.primary.count <= policy.maximumSamplesPerRoute)
+        #expect(abs(pair.effectiveSampleIntervalMeters - policy.preferredSampleIntervalMeters) <= 0.01)
     }
 
-    func testAdaptiveIntervalRespectsMaximumSampleCap() throws {
+    @Test func testAdaptiveIntervalRespectsMaximumSampleCap() throws {
         // 100k-class distance would exceed 2000 samples at 20 m without coarsening.
         let long = makeLinearWorkout(distanceMeters: 80_000, stepMeters: 100)
         let pair = try builder.build(primary: long, comparison: long, policy: policy)
-        XCTAssertLessThanOrEqual(pair.primary.count, policy.maximumSamplesPerRoute)
-        XCTAssertGreaterThan(pair.effectiveSampleIntervalMeters, policy.preferredSampleIntervalMeters)
+        #expect(pair.primary.count <= policy.maximumSamplesPerRoute)
+        #expect(pair.effectiveSampleIntervalMeters > policy.preferredSampleIntervalMeters)
     }
 
-    func testMultipleRouteSegmentsDoNotInterpolateAcrossGaps() throws {
+    @Test func testMultipleRouteSegmentsDoNotInterpolateAcrossGaps() throws {
         let start = Date()
         var points: [RoutePoint] = []
         // Segment 0: 0–1000 m
@@ -53,13 +54,13 @@ final class RouteAlignmentSampleBuilderTests: XCTestCase {
         let workout = RunWorkout(routePoints: points)
         let pair = try builder.build(primary: workout, comparison: workout, policy: policy)
         let segments = Set(pair.primary.map(\.routeSegmentIndex))
-        XCTAssertEqual(segments, Set([0, 1]))
+        #expect(segments == Set([0, 1]))
         // No sample should sit strictly between 1000 and 1200 with synthetic segment bridging.
         let midGap = pair.primary.filter { $0.distanceFromStartMeters > 1000 && $0.distanceFromStartMeters < 1200 }
-        XCTAssertTrue(midGap.isEmpty)
+        #expect(midGap.isEmpty)
     }
 
-    func testInvalidCoordinatesAreDropped() throws {
+    @Test func testInvalidCoordinatesAreDropped() throws {
         let start = Date()
         let points = [
             RoutePoint(timestamp: start, latitude: 37.77, longitude: -122.42, distanceFromStartMeters: 0, elapsedSeconds: 0),
@@ -69,44 +70,46 @@ final class RouteAlignmentSampleBuilderTests: XCTestCase {
         ]
         let workout = RunWorkout(routePoints: points)
         let pair = try builder.build(primary: workout, comparison: workout, policy: policy)
-        XCTAssertFalse(pair.primary.isEmpty)
-        XCTAssertTrue(pair.primary.allSatisfy { $0.xMeters.isFinite && $0.zMeters.isFinite })
+        #expect(!pair.primary.isEmpty)
+        #expect(pair.primary.allSatisfy { $0.xMeters.isFinite && $0.zMeters.isFinite })
     }
 
-    func testCancellationThrows() {
+    @Test func testCancellationThrows() {
         let workout = makeLinearWorkout(distanceMeters: 5_000, stepMeters: 25)
-        XCTAssertThrowsError(
+        let error = #expect(throws: (any Error).self) {
             try builder.build(primary: workout, comparison: workout, policy: policy, isCancelled: { true })
-        ) { error in
-            XCTAssertEqual(error as? RouteAlignmentSampleError, .cancelled)
+        }
+        if let error {
+            #expect((error as? RouteAlignmentSampleError) == .cancelled)
         }
     }
 
-    func testInsufficientRouteDataFails() {
+    @Test func testInsufficientRouteDataFails() {
         let short = makeLinearWorkout(distanceMeters: 100, stepMeters: 50)
         // 100 m at the 20 m interval gives fewer samples than
         // `minimumSamplesPerRoute` (20).
-        XCTAssertThrowsError(
+        let error = #expect(throws: (any Error).self) {
             try builder.build(primary: short, comparison: short, policy: policy)
-        ) { error in
-            XCTAssertEqual(error as? RouteAlignmentSampleError, .insufficientRouteData)
+        }
+        if let error {
+            #expect((error as? RouteAlignmentSampleError) == .insufficientRouteData)
         }
     }
 
-    func testPolicyDefaultsAreDocumented() {
+    @Test func testPolicyDefaultsAreDocumented() {
         let p = RouteAlignmentPolicy.default
-        XCTAssertEqual(p.preferredSampleIntervalMeters, 20)
-        XCTAssertEqual(p.maximumSamplesPerRoute, 2_000)
-        XCTAssertEqual(p.minimumSamplesPerRoute, 20)
-        XCTAssertEqual(p.minimumAlignedDistanceMeters, 500)
-        XCTAssertEqual(p.bandWidthFraction, 0.15, accuracy: 0.0001)
-        XCTAssertEqual(p.maximumUnmatchedPrefixSuffixMeters, 500)
-        XCTAssertEqual(p.maximumUnmatchedPrefixSuffixFraction, 0.10, accuracy: 0.0001)
-        XCTAssertEqual(p.maximumConsecutiveWarpSteps, 6)
-        XCTAssertEqual(p.minimumCoverageFraction, 0.70, accuracy: 0.0001)
-        XCTAssertEqual(p.goodMedianSeparationMeters, 35)
-        XCTAssertEqual(p.acceptableMedianSeparationMeters, 75)
-        XCTAssertEqual(p.maximumAcceptedP90SeparationMeters, 200)
+        #expect(p.preferredSampleIntervalMeters == 20)
+        #expect(p.maximumSamplesPerRoute == 2_000)
+        #expect(p.minimumSamplesPerRoute == 20)
+        #expect(p.minimumAlignedDistanceMeters == 500)
+        #expect(abs(p.bandWidthFraction - 0.15) <= 0.0001)
+        #expect(p.maximumUnmatchedPrefixSuffixMeters == 500)
+        #expect(abs(p.maximumUnmatchedPrefixSuffixFraction - 0.10) <= 0.0001)
+        #expect(p.maximumConsecutiveWarpSteps == 6)
+        #expect(abs(p.minimumCoverageFraction - 0.70) <= 0.0001)
+        #expect(p.goodMedianSeparationMeters == 35)
+        #expect(p.acceptableMedianSeparationMeters == 75)
+        #expect(p.maximumAcceptedP90SeparationMeters == 200)
     }
 
     // MARK: - Helpers

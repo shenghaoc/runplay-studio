@@ -1,18 +1,21 @@
-import XCTest
 import Foundation
+import Testing
 import ZIPFoundation
 @testable import RunPlayCore
 
 /// Platform-layer remaining-core hotspot profile (map lines + Strava archive).
 ///
 /// Skipped unless `RUNPLAY_CORE_HOTSPOT_PROFILE=1`.
-final class RemainingPlatformHotspotProfile: XCTestCase {
+@Suite(
+    .serialized,
+    .enabled(
+        if: ProcessInfo.processInfo.environment["RUNPLAY_CORE_HOTSPOT_PROFILE"] == "1",
+        "Set RUNPLAY_CORE_HOTSPOT_PROFILE=1"
+    )
+)
+struct RemainingPlatformHotspotProfile {
 
-    func testPlatformMapLineProfile() throws {
-        try XCTSkipUnless(
-            ProcessInfo.processInfo.environment["RUNPLAY_CORE_HOTSPOT_PROFILE"] == "1",
-            "Set RUNPLAY_CORE_HOTSPOT_PROFILE=1"
-        )
+    @Test func testPlatformMapLineProfile() throws {
         let family = ProcessInfo.processInfo.environment["RUNPLAY_PROFILE_FAMILY"] ?? "all"
         guard family == "all" || family == "metrics" else { return }
 
@@ -52,11 +55,11 @@ final class RemainingPlatformHotspotProfile: XCTestCase {
                 profile: profile,
                 idPrefix: "profile"
             )
-            XCTAssertEqual(lineStats.last.lines.count, again.lines.count)
-            XCTAssertEqual(lineStats.last.diagnostics.lineCount, again.diagnostics.lineCount)
+            #expect(lineStats.last.lines.count == again.lines.count)
+            #expect(lineStats.last.diagnostics.lineCount == again.diagnostics.lineCount)
 
             // Digest coordinates for parity on a sample of lines.
-            XCTAssertEqual(lineStats.last.lines.map(\.id), again.lines.map(\.id))
+            #expect(lineStats.last.lines.map(\.id) == again.lines.map(\.id))
 
             print(
                 "| \(label) | \(fmt(profileStats.medianMs)) | \(fmt(lineStats.medianMs)) | \(lineStats.last.lines.count) | ok |"
@@ -69,11 +72,7 @@ final class RemainingPlatformHotspotProfile: XCTestCase {
         print("\n<!-- END RUNPLAY PLATFORM HOTSPOT PROFILE LINES -->\n")
     }
 
-    func testPlatformStravaArchiveProfile() async throws {
-        try XCTSkipUnless(
-            ProcessInfo.processInfo.environment["RUNPLAY_CORE_HOTSPOT_PROFILE"] == "1",
-            "Set RUNPLAY_CORE_HOTSPOT_PROFILE=1"
-        )
+    @Test func testPlatformStravaArchiveProfile() async throws {
         let family = ProcessInfo.processInfo.environment["RUNPLAY_PROFILE_FAMILY"] ?? "all"
         guard family == "all" || family == "import" else { return }
 
@@ -127,11 +126,11 @@ final class RemainingPlatformHotspotProfile: XCTestCase {
         }
 
         let scanResult = try await service.scanArchive(at: zipURL, existingWorkouts: [])
-        XCTAssertTrue(scanResult.isRecognizedStravaExport)
-        XCTAssertGreaterThanOrEqual(scanResult.candidates.count, 2)
+        #expect(scanResult.isRecognizedStravaExport)
+        #expect(scanResult.candidates.count >= 2)
 
         let ready = scanResult.candidates.filter { $0.status == .ready }
-        XCTAssertFalse(ready.isEmpty)
+        #expect(!ready.isEmpty)
 
         // Import once end-to-end through the production archive path (requires a store).
         let libraryRoot = temp.appendingPathComponent("lib")
@@ -148,7 +147,7 @@ final class RemainingPlatformHotspotProfile: XCTestCase {
             storeActor: storeActor
         )
         let importMs = elapsedMs(from: t0)
-        XCTAssertGreaterThanOrEqual(report.importedCount, 1)
+        #expect(report.importedCount >= 1)
 
         print("| Phase | median/single ms | Notes |")
         print("|---|---:|---|")

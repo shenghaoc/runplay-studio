@@ -1,19 +1,17 @@
 import Foundation
-import XCTest
+import Testing
 @testable import RunPlayCore
 
-final class DEMTileSettingsStoreTests: XCTestCase {
-    private var rootURL: URL!
+@Suite final class DEMTileSettingsStoreTests {
+    private let rootURL: URL
 
-    override func setUp() {
-        super.setUp()
+    init() {
         rootURL = FileManager.default.temporaryDirectory
             .appendingPathComponent("DEMTileSettingsStoreTests-\(UUID().uuidString)")
     }
 
-    override func tearDown() {
+    deinit {
         try? FileManager.default.removeItem(at: rootURL)
-        super.tearDown()
     }
 
     private let folder = DEMTileFolder(
@@ -25,57 +23,56 @@ final class DEMTileSettingsStoreTests: XCTestCase {
         tileSize: 256
     )
 
-    func testFirstRunHasNoFolderAndCorrectsNothing() {
+    @Test func testFirstRunHasNoFolderAndCorrectsNothing() {
         let store = FileDEMTileSettingsStore(rootURL: rootURL)
-        XCTAssertEqual(store.load(), .missing)
+        #expect(store.load() == .missing)
 
         let settings = store.loadOrDefault()
-        XCTAssertNil(settings.folder)
-        XCTAssertTrue(settings.correctsNewImports, "on by default once a folder is chosen")
-        XCTAssertFalse(settings.correctsImports, "but nothing to correct with yet")
-        XCTAssertNil(settings.tileSet)
+        #expect(settings.folder == nil)
+        #expect(settings.correctsNewImports, "on by default once a folder is chosen")
+        #expect(!settings.correctsImports, "but nothing to correct with yet")
+        #expect(settings.tileSet == nil)
     }
 
-    func testSettingsRoundTripBesideTheManifest() throws {
+    @Test func testSettingsRoundTripBesideTheManifest() throws {
         let store = FileDEMTileSettingsStore(rootURL: rootURL)
         let settings = DEMTileSettings(folder: folder, correctsNewImports: false)
         try store.save(settings)
 
-        XCTAssertEqual(store.load(), .loaded(settings))
-        XCTAssertTrue(FileManager.default.fileExists(atPath: rootURL.appendingPathComponent("dem-tiles.json").path))
-        XCTAssertEqual(settings.tileSet, DEMTileSetIdentity(folderID: folder.id, zoom: 13, tileSize: 256))
-        XCTAssertFalse(settings.correctsImports)
-        XCTAssertTrue(DEMTileSettings(folder: folder).correctsImports)
+        #expect(store.load() == .loaded(settings))
+        #expect(FileManager.default.fileExists(atPath: rootURL.appendingPathComponent("dem-tiles.json").path))
+        #expect(settings.tileSet == DEMTileSetIdentity(folderID: folder.id, zoom: 13, tileSize: 256))
+        #expect(!settings.correctsImports)
+        #expect(DEMTileSettings(folder: folder).correctsImports)
     }
 
-    func testFileRecordsNoPath() throws {
+    @Test func testFileRecordsNoPath() throws {
         let store = FileDEMTileSettingsStore(rootURL: rootURL)
         try store.save(DEMTileSettings(folder: folder))
         let data = try Data(contentsOf: rootURL.appendingPathComponent("dem-tiles.json"))
-        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
 
-        let folderObject = try XCTUnwrap(object["folder"] as? [String: Any])
-        XCTAssertEqual(
-            Set(folderObject.keys),
-            ["id", "displayName", "bookmark", "availableZooms", "zoom", "tileSize"],
+        let folderObject = try #require(object["folder"] as? [String: Any])
+        #expect(
+            Set(folderObject.keys) == ["id", "displayName", "bookmark", "availableZooms", "zoom", "tileSize"],
             "the folder is reopened from its bookmark; no path is stored"
         )
     }
 
-    func testDamagedFileLoadsAsDefaults() throws {
+    @Test func testDamagedFileLoadsAsDefaults() throws {
         try FileManager.default.createDirectory(at: rootURL, withIntermediateDirectories: true)
         try Data("{ not json".utf8).write(to: rootURL.appendingPathComponent("dem-tiles.json"))
         let store = FileDEMTileSettingsStore(rootURL: rootURL)
 
-        XCTAssertEqual(store.load(), .corrupt)
-        XCTAssertEqual(store.loadOrDefault(), DEMTileSettings())
+        #expect(store.load() == .corrupt)
+        #expect(store.loadOrDefault() == DEMTileSettings())
     }
 
-    func testDefaultZoomIsTheFinestUpToFourteen() {
-        XCTAssertEqual(DEMTileFolder.defaultZoom(from: [10, 12, 13, 14, 15, 16]), 14, "fourteen present, fifteen above it")
-        XCTAssertEqual(DEMTileFolder.defaultZoom(from: [9, 11]), 11, "only coarser zooms: the finest of them")
-        XCTAssertEqual(DEMTileFolder.defaultZoom(from: [15, 17]), 15, "only finer zooms: the coarsest of them")
-        XCTAssertNil(DEMTileFolder.defaultZoom(from: []), "no zoom")
+    @Test func testDefaultZoomIsTheFinestUpToFourteen() {
+        #expect(DEMTileFolder.defaultZoom(from: [10, 12, 13, 14, 15, 16]) == 14, "fourteen present, fifteen above it")
+        #expect(DEMTileFolder.defaultZoom(from: [9, 11]) == 11, "only coarser zooms: the finest of them")
+        #expect(DEMTileFolder.defaultZoom(from: [15, 17]) == 15, "only finer zooms: the coarsest of them")
+        #expect(DEMTileFolder.defaultZoom(from: []) == nil, "no zoom")
     }
 
 }

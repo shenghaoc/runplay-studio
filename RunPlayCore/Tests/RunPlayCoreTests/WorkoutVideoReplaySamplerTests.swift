@@ -1,8 +1,9 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
-final class WorkoutVideoReplaySamplerTests: XCTestCase {
-    func testContinuousRunSamplesFinalPoint() throws {
+@Suite struct WorkoutVideoReplaySamplerTests {
+    @Test func testContinuousRunSamplesFinalPoint() throws {
         let workout = continuousWorkout()
         let sampler = WorkoutVideoReplaySampler(workout: workout)
         let plan = try WorkoutVideoFramePlan(
@@ -13,24 +14,22 @@ final class WorkoutVideoReplaySamplerTests: XCTestCase {
         let first = sampler.sample(frameIndex: 0, plan: plan)
         let last = sampler.sample(frameIndex: plan.frameCount - 1, plan: plan)
 
-        XCTAssertEqual(first.sourceElapsedSeconds, 0, accuracy: 1e-9)
-        XCTAssertEqual(first.progress, 0, accuracy: 1e-12)
-        XCTAssertEqual(last.progress, 1, accuracy: 1e-12)
-        XCTAssertEqual(
-            last.sourceElapsedSeconds,
-            plan.sourceTotalElapsedSeconds,
-            accuracy: 1e-9
+        #expect(abs(first.sourceElapsedSeconds - 0) <= 1e-9)
+        #expect(abs(first.progress - 0) <= 1e-12)
+        #expect(abs(last.progress - 1) <= 1e-12)
+        #expect(
+            abs(last.sourceElapsedSeconds - plan.sourceTotalElapsedSeconds) <= 1e-9
         )
-        XCTAssertEqual(last.routePointIndex, workout.routePoints.count - 1)
-        XCTAssertGreaterThan(last.distanceMeters, first.distanceMeters)
-        XCTAssertNotNil(last.heartRateBPM)
-        XCTAssertNotNil(last.correctedElevationMeters)
+        #expect(last.routePointIndex == workout.routePoints.count - 1)
+        #expect(last.distanceMeters > first.distanceMeters)
+        #expect(last.heartRateBPM != nil)
+        #expect(last.correctedElevationMeters != nil)
     }
 
-    func testRecordingGapAndPauseSemantics() throws {
+    @Test func testRecordingGapAndPauseSemantics() throws {
         let workout = gapWorkout()
         let sampler = WorkoutVideoReplaySampler(workout: workout)
-        XCTAssertTrue(sampler.hasPlayableTimeline)
+        #expect(sampler.hasPlayableTimeline)
         let plan = try WorkoutVideoFramePlan(
             frameCount: 11,
             framesPerSecond: 10,
@@ -45,10 +44,10 @@ final class WorkoutVideoReplaySamplerTests: XCTestCase {
                 sawGap = true
             }
         }
-        XCTAssertTrue(sawGap)
+        #expect(sawGap)
     }
 
-    func testMissingMetricsRemainNilNotZero() throws {
+    @Test func testMissingMetricsRemainNilNotZero() throws {
         let workout = metricsSparseWorkout()
         let sampler = WorkoutVideoReplaySampler(workout: workout)
         let plan = try WorkoutVideoFramePlan(
@@ -57,11 +56,11 @@ final class WorkoutVideoReplaySamplerTests: XCTestCase {
             sourceTotalElapsedSeconds: max(sampler.totalElapsedSeconds, 1)
         )
         let sample = sampler.sample(frameIndex: 5, plan: plan)
-        XCTAssertNil(sample.heartRateBPM)
+        #expect(sample.heartRateBPM == nil)
         // Elevation may be nil or present from altitude; HR must stay nil.
     }
 
-    func testPrivateSamplerDoesNotRequireLiveController() throws {
+    @Test func testPrivateSamplerDoesNotRequireLiveController() throws {
         let workout = continuousWorkout()
         let live = PlaybackEngine()
         live.load(workout)
@@ -77,15 +76,15 @@ final class WorkoutVideoReplaySamplerTests: XCTestCase {
         )
         _ = sampler.sample(frameIndex: 19, plan: plan)
 
-        XCTAssertEqual(live.state.currentTime, liveSnapshot.currentTime, accuracy: 1e-9)
-        XCTAssertEqual(live.state.playbackSpeed, liveSnapshot.playbackSpeed, accuracy: 1e-9)
-        XCTAssertEqual(live.state.currentPointIndex, liveSnapshot.currentPointIndex)
+        #expect(abs(live.state.currentTime - liveSnapshot.currentTime) <= 1e-9)
+        #expect(abs(live.state.playbackSpeed - liveSnapshot.playbackSpeed) <= 1e-9)
+        #expect(live.state.currentPointIndex == liveSnapshot.currentPointIndex)
     }
 
-    func testEligibilityGates() {
-        XCTAssertTrue(WorkoutVideoExportEligibility.canExportVideo(continuousWorkout()))
-        XCTAssertFalse(WorkoutVideoExportEligibility.canExportVideo(RunWorkout(routePoints: [])))
-        XCTAssertNotNil(WorkoutVideoExportEligibility.unavailableHelp(for: RunWorkout(routePoints: [])))
+    @Test func testEligibilityGates() {
+        #expect(WorkoutVideoExportEligibility.canExportVideo(continuousWorkout()))
+        #expect(!WorkoutVideoExportEligibility.canExportVideo(RunWorkout(routePoints: [])))
+        #expect(WorkoutVideoExportEligibility.unavailableHelp(for: RunWorkout(routePoints: [])) != nil)
 
         let start = Date(timeIntervalSince1970: 1_700_000_000)
         let onePointWithSummary = RunWorkout(
@@ -99,7 +98,7 @@ final class WorkoutVideoReplaySamplerTests: XCTestCase {
             ],
             summary: RunSummary(totalElapsedSeconds: 60)
         )
-        XCTAssertFalse(WorkoutVideoExportEligibility.hasPlayableTimeline(onePointWithSummary))
+        #expect(!WorkoutVideoExportEligibility.hasPlayableTimeline(onePointWithSummary))
 
         let timestampPlayable = RunWorkout(
             routePoints: [
@@ -118,14 +117,14 @@ final class WorkoutVideoReplaySamplerTests: XCTestCase {
             ],
             summary: RunSummary(totalElapsedSeconds: 0)
         )
-        XCTAssertTrue(WorkoutVideoExportEligibility.hasPlayableTimeline(timestampPlayable))
+        #expect(WorkoutVideoExportEligibility.hasPlayableTimeline(timestampPlayable))
     }
 
-    func testVideoFilename() {
+    @Test func testVideoFilename() {
         let workout = continuousWorkout()
         let name = ExportFilenameBuilder.videoReplayFilename(for: workout)
-        XCTAssertTrue(name.hasSuffix("-replay.mp4"))
-        XCTAssertFalse(name.contains(" "))
+        #expect(name.hasSuffix("-replay.mp4"))
+        #expect(!name.contains(" "))
     }
 
     // MARK: - Fixtures

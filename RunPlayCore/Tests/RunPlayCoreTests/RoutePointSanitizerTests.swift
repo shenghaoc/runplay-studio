@@ -1,9 +1,10 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
-final class RoutePointSanitizerTests: XCTestCase {
+@Suite struct RoutePointSanitizerTests {
 
-    func testNormalizeSortsFiltersAndKeepsMonotonicSeries() {
+    @Test func testNormalizeSortsFiltersAndKeepsMonotonicSeries() {
         let start = Date(timeIntervalSince1970: 1_000)
         let points = [
             point(start.addingTimeInterval(20), lat: 1.002, lon: 103.002, distance: 50, elapsed: 20),
@@ -16,13 +17,13 @@ final class RoutePointSanitizerTests: XCTestCase {
             distancePolicy: .useSuppliedDistancesWhenValid
         )
 
-        XCTAssertEqual(normalized.count, 2)
-        XCTAssertEqual(normalized[0].elapsedSeconds, 0, accuracy: 0.001)
-        XCTAssertEqual(normalized[1].elapsedSeconds, 10, accuracy: 0.001)
-        XCTAssertGreaterThan(normalized[1].distanceFromStartMeters, normalized[0].distanceFromStartMeters)
+        #expect(normalized.count == 2)
+        #expect(abs(normalized[0].elapsedSeconds - 0) <= 0.001)
+        #expect(abs(normalized[1].elapsedSeconds - 10) <= 0.001)
+        #expect(normalized[1].distanceFromStartMeters > normalized[0].distanceFromStartMeters)
     }
 
-    func testSuppliedDistancesAreRebasedWhenCompleteAndMonotonic() {
+    @Test func testSuppliedDistancesAreRebasedWhenCompleteAndMonotonic() {
         let start = Date(timeIntervalSince1970: 1_000)
         let points = [
             point(start, lat: 1.0, lon: 103.0, distance: 50, elapsed: 0),
@@ -34,11 +35,11 @@ final class RoutePointSanitizerTests: XCTestCase {
             distancePolicy: .useSuppliedDistancesWhenValid
         )
 
-        XCTAssertEqual(normalized[0].distanceFromStartMeters, 0, accuracy: 0.001)
-        XCTAssertEqual(normalized[1].distanceFromStartMeters, 100, accuracy: 0.001)
+        #expect(abs(normalized[0].distanceFromStartMeters - 0) <= 0.001)
+        #expect(abs(normalized[1].distanceFromStartMeters - 100) <= 0.001)
     }
 
-    func testPerSegmentDistancePolicyKeepsValidSegmentsWhenAnotherIsMissingData() {
+    @Test func testPerSegmentDistancePolicyKeepsValidSegmentsWhenAnotherIsMissingData() {
         let start = Date(timeIntervalSince1970: 1_000)
         let points = [
             point(start, lat: 1.0, lon: 103.0, distance: 500, elapsed: 0, segment: 0),
@@ -52,13 +53,13 @@ final class RoutePointSanitizerTests: XCTestCase {
             distancePolicy: .useSuppliedDistancesPerSegment
         )
 
-        XCTAssertEqual(normalized[0].distanceFromStartMeters, 0, accuracy: 0.001)
-        XCTAssertEqual(normalized[1].distanceFromStartMeters, 1_000, accuracy: 0.001)
-        XCTAssertEqual(normalized[2].distanceFromStartMeters, 1_000, accuracy: 0.001)
-        XCTAssertGreaterThan(normalized[3].distanceFromStartMeters, 1_000)
+        #expect(abs(normalized[0].distanceFromStartMeters - 0) <= 0.001)
+        #expect(abs(normalized[1].distanceFromStartMeters - 1_000) <= 0.001)
+        #expect(abs(normalized[2].distanceFromStartMeters - 1_000) <= 0.001)
+        #expect(normalized[3].distanceFromStartMeters > 1_000)
     }
 
-    func testSplitCalculationInterpolatesUnevenSamples() {
+    @Test func testSplitCalculationInterpolatesUnevenSamples() {
         let start = Date(timeIntervalSince1970: 1_000)
         let points = [
             point(start, lat: 1.0, lon: 103.0, distance: 0, elapsed: 0),
@@ -69,14 +70,14 @@ final class RoutePointSanitizerTests: XCTestCase {
 
         let splits = SplitCalculator.calculateSplits(from: workout)
 
-        XCTAssertEqual(splits.count, 2)
-        XCTAssertEqual(splits[0].distanceMeters, 1_000, accuracy: 0.001)
-        XCTAssertEqual(splits[0].elapsedSeconds, 300, accuracy: 0.001)
-        XCTAssertEqual(splits[1].distanceMeters, 200, accuracy: 0.001)
-        XCTAssertEqual(splits[1].elapsedSeconds, 60, accuracy: 0.001)
+        #expect(splits.count == 2)
+        #expect(abs(splits[0].distanceMeters - 1_000) <= 0.001)
+        #expect(abs(splits[0].elapsedSeconds - 300) <= 0.001)
+        #expect(abs(splits[1].distanceMeters - 200) <= 0.001)
+        #expect(abs(splits[1].elapsedSeconds - 60) <= 0.001)
     }
 
-    func testHeartRateSmoothingPreservesPointAlignment() {
+    @Test func testHeartRateSmoothingPreservesPointAlignment() {
         let start = Date()
         let points = [
             point(start, lat: 1, lon: 103, distance: 0, elapsed: 0, heartRate: 120),
@@ -86,13 +87,13 @@ final class RoutePointSanitizerTests: XCTestCase {
 
         let smoothed = MetricSmoother.smoothHeartRate(from: points, windowSize: 3)
 
-        XCTAssertEqual(smoothed.count, points.count)
-        XCTAssertNotNil(smoothed[0])
-        XCTAssertNil(smoothed[1])
-        XCTAssertNotNil(smoothed[2])
+        #expect(smoothed.count == points.count)
+        #expect(smoothed[0] != nil)
+        #expect(smoothed[1] == nil)
+        #expect(smoothed[2] != nil)
     }
 
-    func testNormalizeDropsInvalidRouteMetricsButPreservesSourceHeartRateAndCadence() {
+    @Test func testNormalizeDropsInvalidRouteMetricsButPreservesSourceHeartRateAndCadence() {
         let start = Date(timeIntervalSince1970: 1_000)
         let points = [
             RoutePoint(
@@ -112,16 +113,16 @@ final class RoutePointSanitizerTests: XCTestCase {
 
         let normalized = RoutePointSanitizer.normalize(points)
 
-        XCTAssertEqual(normalized.count, 1)
-        XCTAssertEqual(normalized[0].altitudeMeters, -5)
-        XCTAssertNil(normalized[0].speedMetersPerSecond)
-        XCTAssertNil(normalized[0].paceSecondsPerKilometer)
-        XCTAssertEqual(normalized[0].heartRateBPM, 500)
-        XCTAssertEqual(normalized[0].cadence, -80)
-        XCTAssertNil(normalized[0].horizontalAccuracy)
+        #expect(normalized.count == 1)
+        #expect(normalized[0].altitudeMeters == -5)
+        #expect(normalized[0].speedMetersPerSecond == nil)
+        #expect(normalized[0].paceSecondsPerKilometer == nil)
+        #expect(normalized[0].heartRateBPM == 500)
+        #expect(normalized[0].cadence == -80)
+        #expect(normalized[0].horizontalAccuracy == nil)
     }
 
-    func testNormalizeAllowsZeroOptionalMetrics() {
+    @Test func testNormalizeAllowsZeroOptionalMetrics() {
         let start = Date(timeIntervalSince1970: 1_000)
         let points = [
             RoutePoint(
@@ -138,12 +139,12 @@ final class RoutePointSanitizerTests: XCTestCase {
 
         let normalized = RoutePointSanitizer.normalize(points)
 
-        XCTAssertEqual(normalized[0].speedMetersPerSecond, 0)
-        XCTAssertEqual(normalized[0].cadence, 0)
-        XCTAssertEqual(normalized[0].horizontalAccuracy, 0)
+        #expect(normalized[0].speedMetersPerSecond == 0)
+        #expect(normalized[0].cadence == 0)
+        #expect(normalized[0].horizontalAccuracy == 0)
     }
 
-    func testBiometricAvailabilityIgnoresPreservedInvalidSourceValues() {
+    @Test func testBiometricAvailabilityIgnoresPreservedInvalidSourceValues() {
         let invalid = RunWorkout(routePoints: [
             RoutePoint(
                 timestamp: Date(),
@@ -167,13 +168,13 @@ final class RoutePointSanitizerTests: XCTestCase {
             )
         ])
 
-        XCTAssertFalse(invalid.hasHeartRateData)
-        XCTAssertFalse(invalid.hasCadenceData)
-        XCTAssertTrue(valid.hasHeartRateData)
-        XCTAssertTrue(valid.hasCadenceData)
+        #expect(!invalid.hasHeartRateData)
+        #expect(!invalid.hasCadenceData)
+        #expect(valid.hasHeartRateData)
+        #expect(valid.hasCadenceData)
     }
 
-    func testTimestampResolutionWithOneKnownValueIsLinearAtHundredThousandPoints() throws {
+    @Test func testTimestampResolutionWithOneKnownValueIsLinearAtHundredThousandPoints() throws {
         let pointCount = 100_000
         let start = Date(timeIntervalSince1970: 1_700_000_000)
         var timestamps = Array<Date?>(repeating: nil, count: pointCount)
@@ -181,12 +182,12 @@ final class RoutePointSanitizerTests: XCTestCase {
         let clock = ContinuousClock()
         let began = clock.now
 
-        let resolved = try XCTUnwrap(RouteTimestampResolver.resolve(timestamps))
+        let resolved = try #require(RouteTimestampResolver.resolve(timestamps))
 
-        XCTAssertEqual(resolved.count, pointCount)
-        XCTAssertEqual(resolved[0], start)
-        XCTAssertEqual(resolved[pointCount - 1], start.addingTimeInterval(Double(pointCount - 1)))
-        XCTAssertLessThan(began.duration(to: clock.now), .seconds(5))
+        #expect(resolved.count == pointCount)
+        #expect(resolved[0] == start)
+        #expect(resolved[pointCount - 1] == start.addingTimeInterval(Double(pointCount - 1)))
+        #expect(began.duration(to: clock.now) < .seconds(5))
     }
 
     private func point(

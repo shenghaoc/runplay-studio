@@ -1,41 +1,41 @@
+import Foundation
 import Testing
-import XCTest
 @testable import RunPlayCore
 
 /// `WorkoutComparisonService` and the `WorkoutComparison` models. The demo
 /// pair is the committed files `RunPlayStudio/Resources/sample_run.json` and
 /// `RunPlayStudio/Resources/fixtures/comparison_park_run.json`, read by path.
-final class WorkoutComparisonServiceTests: XCTestCase {
+@Suite struct WorkoutComparisonServiceTests {
 
     let service = WorkoutComparisonService()
 
     // MARK: - Summary Comparison
 
-    func testIdenticalWorkoutsGiveZeroDeltas() {
+    @Test func testIdenticalWorkoutsGiveZeroDeltas() {
         let workout = createSampleWorkout(distance: 5000, pace: 300)
         let summary = service.compare(primary: workout, comparison: workout)
 
-        XCTAssertEqual(summary.distanceDeltaMeters, 0, accuracy: 0.1)
-        XCTAssertEqual(summary.elapsedTimeDeltaSeconds, 0, accuracy: 0.1)
-        XCTAssertEqual(summary.paceDeltaSecondsPerKm, 0, accuracy: 0.1)
+        #expect(abs(summary.distanceDeltaMeters - 0) <= 0.1)
+        #expect(abs(summary.elapsedTimeDeltaSeconds - 0) <= 0.1)
+        #expect(abs(summary.paceDeltaSecondsPerKm - 0) <= 0.1)
     }
 
-    func testDifferentPauseDurationsSeparateBothClocksAndKeepActivePaceEqual() {
+    @Test func testDifferentPauseDurationsSeparateBothClocksAndKeepActivePaceEqual() {
         let paused = createPauseComparisonWorkout(pauseSeconds: 120)
         let uninterrupted = createPauseComparisonWorkout(pauseSeconds: 0)
 
         let summary = service.compare(primary: paused, comparison: uninterrupted)
 
-        XCTAssertEqual(summary.elapsedTimeDeltaSeconds, 120, accuracy: 0.001)
-        XCTAssertEqual(summary.activeTimeDeltaSeconds, 0, accuracy: 0.001)
-        XCTAssertEqual(summary.pausedTimeDeltaSeconds, 120, accuracy: 0.001)
-        XCTAssertEqual(summary.paceDeltaSecondsPerKm, 0, accuracy: 0.001)
-        XCTAssertEqual(summary.elapsedPaceDeltaSecondsPerKm, 120, accuracy: 0.001)
-        XCTAssertEqual(summary.winner, .tie)
-        XCTAssertTrue(summary.warnings.contains(.differentPauseDurations))
+        #expect(abs(summary.elapsedTimeDeltaSeconds - 120) <= 0.001)
+        #expect(abs(summary.activeTimeDeltaSeconds - 0) <= 0.001)
+        #expect(abs(summary.pausedTimeDeltaSeconds - 120) <= 0.001)
+        #expect(abs(summary.paceDeltaSecondsPerKm - 0) <= 0.001)
+        #expect(abs(summary.elapsedPaceDeltaSecondsPerKm - 120) <= 0.001)
+        #expect(summary.winner == .tie)
+        #expect(summary.warnings.contains(.differentPauseDurations))
     }
 
-    func testTrafficLightStopComparisonExposesEstimatedMovementDeltas() throws {
+    @Test func testTrafficLightStopComparisonExposesEstimatedMovementDeltas() throws {
         let stopped = createTrafficLightComparisonWorkout(includesStop: true)
         let uninterrupted = createTrafficLightComparisonWorkout(includesStop: false)
 
@@ -46,21 +46,21 @@ final class WorkoutComparisonServiceTests: XCTestCase {
             comparison: uninterrupted
         )
 
-        XCTAssertEqual(summary.primaryMovingSeconds, 40, accuracy: 0.001)
-        XCTAssertEqual(summary.comparisonMovingSeconds, 70, accuracy: 0.001)
-        XCTAssertEqual(summary.movingTimeDeltaSeconds, -30, accuracy: 0.001)
-        XCTAssertEqual(summary.primaryStoppedSeconds, 30, accuracy: 0.001)
-        XCTAssertEqual(summary.comparisonStoppedSeconds, 0, accuracy: 0.001)
-        XCTAssertEqual(summary.stoppedTimeDeltaSeconds, 30, accuracy: 0.001)
-        XCTAssertEqual(summary.movingPaceDeltaSecondsPerKm, -250, accuracy: 0.001)
-        XCTAssertTrue(summary.warnings.contains(.movementEstimated))
-        XCTAssertEqual(try XCTUnwrap(metrics.primaryMovingSeconds), 40, accuracy: 0.001)
-        XCTAssertEqual(try XCTUnwrap(metrics.comparisonMovingSeconds), 70, accuracy: 0.001)
-        XCTAssertEqual(try XCTUnwrap(metrics.primaryStoppedSeconds), 30, accuracy: 0.001)
-        XCTAssertEqual(try XCTUnwrap(metrics.comparisonStoppedSeconds), 0, accuracy: 0.001)
+        #expect(abs(summary.primaryMovingSeconds - 40) <= 0.001)
+        #expect(abs(summary.comparisonMovingSeconds - 70) <= 0.001)
+        #expect(abs(summary.movingTimeDeltaSeconds - (-30)) <= 0.001)
+        #expect(abs(summary.primaryStoppedSeconds - 30) <= 0.001)
+        #expect(abs(summary.comparisonStoppedSeconds - 0) <= 0.001)
+        #expect(abs(summary.stoppedTimeDeltaSeconds - 30) <= 0.001)
+        #expect(abs(summary.movingPaceDeltaSecondsPerKm - (-250)) <= 0.001)
+        #expect(summary.warnings.contains(.movementEstimated))
+        #expect(try abs(#require(metrics.primaryMovingSeconds) - 40) <= 0.001)
+        #expect(try abs(#require(metrics.comparisonMovingSeconds) - 70) <= 0.001)
+        #expect(try abs(#require(metrics.primaryStoppedSeconds) - 30) <= 0.001)
+        #expect(try abs(#require(metrics.comparisonStoppedSeconds) - 0) <= 0.001)
     }
 
-    func testPauseDurationWarningUsesThirtySecondThreshold() {
+    @Test func testPauseDurationWarningUsesThirtySecondThreshold() {
         let uninterrupted = createPauseComparisonWorkout(pauseSeconds: 0)
         let belowThreshold = service.compare(
             primary: createPauseComparisonWorkout(pauseSeconds: 29),
@@ -71,11 +71,11 @@ final class WorkoutComparisonServiceTests: XCTestCase {
             comparison: uninterrupted
         )
 
-        XCTAssertFalse(belowThreshold.warnings.contains(.differentPauseDurations))
-        XCTAssertTrue(atThreshold.warnings.contains(.differentPauseDurations))
+        #expect(!belowThreshold.warnings.contains(.differentPauseDurations))
+        #expect(atThreshold.warnings.contains(.differentPauseDurations))
     }
 
-    func testSelectedDistanceComparisonExposesElapsedAndActiveDeltas() {
+    @Test func testSelectedDistanceComparisonExposesElapsedAndActiveDeltas() {
         let paused = createPauseComparisonWorkout(pauseSeconds: 120)
         let uninterrupted = createPauseComparisonWorkout(pauseSeconds: 0)
 
@@ -85,16 +85,16 @@ final class WorkoutComparisonServiceTests: XCTestCase {
             comparison: uninterrupted
         )
 
-        XCTAssertEqual(metrics.primaryElapsedSeconds ?? -1, 345, accuracy: 0.001)
-        XCTAssertEqual(metrics.comparisonElapsedSeconds ?? -1, 225, accuracy: 0.001)
-        XCTAssertEqual(metrics.elapsedTimeDeltaSeconds ?? -1, 120, accuracy: 0.001)
-        XCTAssertEqual(metrics.primaryActiveSeconds ?? -1, 225, accuracy: 0.001)
-        XCTAssertEqual(metrics.comparisonActiveSeconds ?? -1, 225, accuracy: 0.001)
-        XCTAssertEqual(metrics.activeTimeDeltaSeconds ?? -1, 0, accuracy: 0.001)
-        XCTAssertEqual(metrics.paceDeltaSecondsPerKm ?? -1, 0, accuracy: 0.001)
+        #expect(abs((metrics.primaryElapsedSeconds ?? -1) - 345) <= 0.001)
+        #expect(abs((metrics.comparisonElapsedSeconds ?? -1) - 225) <= 0.001)
+        #expect(abs((metrics.elapsedTimeDeltaSeconds ?? -1) - 120) <= 0.001)
+        #expect(abs((metrics.primaryActiveSeconds ?? -1) - 225) <= 0.001)
+        #expect(abs((metrics.comparisonActiveSeconds ?? -1) - 225) <= 0.001)
+        #expect(abs((metrics.activeTimeDeltaSeconds ?? -1) - 0) <= 0.001)
+        #expect(abs((metrics.paceDeltaSecondsPerKm ?? -1) - 0) <= 0.001)
     }
 
-    func testSelectedTerminalDistanceIncludesSameSegmentStationaryTime() {
+    @Test func testSelectedTerminalDistanceIncludesSameSegmentStationaryTime() {
         let start = Date()
         let primary = RunWorkout(routePoints: [
             RoutePoint(timestamp: start, latitude: 1, longitude: 1, distanceFromStartMeters: 0, elapsedSeconds: 0),
@@ -109,47 +109,47 @@ final class WorkoutComparisonServiceTests: XCTestCase {
 
         let metrics = service.metricsAtDistance(1_000, primary: primary, comparison: comparison)
 
-        XCTAssertEqual(metrics.primaryElapsedSeconds ?? -1, 400, accuracy: 0.001)
-        XCTAssertEqual(metrics.primaryActiveSeconds ?? -1, 400, accuracy: 0.001)
-        XCTAssertEqual(metrics.comparisonElapsedSeconds ?? -1, 350, accuracy: 0.001)
-        XCTAssertEqual(metrics.comparisonActiveSeconds ?? -1, 350, accuracy: 0.001)
-        XCTAssertEqual(metrics.elapsedTimeDeltaSeconds ?? -1, 50, accuracy: 0.001)
-        XCTAssertEqual(metrics.activeTimeDeltaSeconds ?? -1, 50, accuracy: 0.001)
+        #expect(abs((metrics.primaryElapsedSeconds ?? -1) - 400) <= 0.001)
+        #expect(abs((metrics.primaryActiveSeconds ?? -1) - 400) <= 0.001)
+        #expect(abs((metrics.comparisonElapsedSeconds ?? -1) - 350) <= 0.001)
+        #expect(abs((metrics.comparisonActiveSeconds ?? -1) - 350) <= 0.001)
+        #expect(abs((metrics.elapsedTimeDeltaSeconds ?? -1) - 50) <= 0.001)
+        #expect(abs((metrics.activeTimeDeltaSeconds ?? -1) - 50) <= 0.001)
     }
 
-    func testSummaryDeltaFormattingShowsDirection() {
+    @Test func testSummaryDeltaFormattingShowsDirection() {
         let faster = createSampleWorkout(distance: 5000, pace: 270)
         let slower = createSampleWorkout(distance: 5000, pace: 330)
 
         let summary = service.compare(primary: faster, comparison: slower)
 
-        XCTAssertEqual(summary.distanceDeltaFormatted, "0.00 km even")
-        XCTAssertEqual(summary.elapsedTimeDeltaFormatted, "-5:00 shorter")
-        XCTAssertEqual(summary.paceDeltaFormatted, "-1:00 /km faster")
+        #expect(summary.distanceDeltaFormatted == "0.00 km even")
+        #expect(summary.elapsedTimeDeltaFormatted == "-5:00 shorter")
+        #expect(summary.paceDeltaFormatted == "-1:00 /km faster")
     }
 
-    func testLongerRunGivesCorrectDistanceDelta() {
+    @Test func testLongerRunGivesCorrectDistanceDelta() {
         let longer = createSampleWorkout(distance: 10000, pace: 300)
         let shorter = createSampleWorkout(distance: 5000, pace: 300)
         let summary = service.compare(primary: longer, comparison: shorter)
 
-        XCTAssertEqual(summary.distanceDeltaMeters, 5000, accuracy: 10)
-        XCTAssertEqual(summary.distanceDeltaFormatted, "+5.00 km longer")
-        XCTAssertTrue(summary.warnings.contains(.differentDistances))
+        #expect(abs(summary.distanceDeltaMeters - 5000) <= 10)
+        #expect(summary.distanceDeltaFormatted == "+5.00 km longer")
+        #expect(summary.warnings.contains(.differentDistances))
     }
 
-    func testWinnerIsCorrect() {
+    @Test func testWinnerIsCorrect() {
         let faster = createSampleWorkout(distance: 5000, pace: 270)
         let slower = createSampleWorkout(distance: 5000, pace: 330)
 
         let summary1 = service.compare(primary: faster, comparison: slower)
-        XCTAssertEqual(summary1.winner, .primary)
+        #expect(summary1.winner == .primary)
 
         let summary2 = service.compare(primary: slower, comparison: faster)
-        XCTAssertEqual(summary2.winner, .comparison)
+        #expect(summary2.winner == .comparison)
     }
 
-    func testMaxHeartRateDeltaIsReportedWhenAvailable() {
+    @Test func testMaxHeartRateDeltaIsReportedWhenAvailable() {
         var primary = createSampleWorkout(distance: 5000, pace: 300)
         var comparison = createSampleWorkout(distance: 5000, pace: 300)
         primary.summary.maxHeartRateBPM = 182
@@ -157,19 +157,19 @@ final class WorkoutComparisonServiceTests: XCTestCase {
 
         let summary = service.compare(primary: primary, comparison: comparison)
 
-        XCTAssertEqual(summary.maxHRDelta, 11)
-        XCTAssertEqual(summary.maxHRDeltaFormatted, "+11 bpm higher")
+        #expect(summary.maxHRDelta == 11)
+        #expect(summary.maxHRDeltaFormatted == "+11 bpm higher")
     }
 
-    func testSimilarPaceIsTie() {
+    @Test func testSimilarPaceIsTie() {
         let run1 = createSampleWorkout(distance: 5000, pace: 300)
         let run2 = createSampleWorkout(distance: 5000, pace: 303) // Only 3 sec difference
         let summary = service.compare(primary: run1, comparison: run2)
 
-        XCTAssertEqual(summary.winner, .tie)
+        #expect(summary.winner == .tie)
     }
 
-    func testDemoComparisonFixturesCompareSafely() throws {
+    @Test func testDemoComparisonFixturesCompareSafely() throws {
         let primary = try loadFixture("sample_run.json")
         let comparison = try loadFixture("fixtures/comparison_park_run.json")
 
@@ -177,33 +177,33 @@ final class WorkoutComparisonServiceTests: XCTestCase {
         let splits = service.compareSplits(primary: primary, comparison: comparison)
         let metrics = service.compareMetricsOverDistance(primary: primary, comparison: comparison)
 
-        XCTAssertNotEqual(primary.id, comparison.id)
-        XCTAssertFalse(summary.primaryTitle.isEmpty)
-        XCTAssertFalse(summary.comparisonTitle.isEmpty)
-        XCTAssertFalse(summary.warnings.contains(.differentRouteShape))
-        XCTAssertFalse(summary.warnings.contains(.differentDistances))
-        XCTAssertGreaterThanOrEqual(splits.count, 7)
-        XCTAssertGreaterThan(metrics.count, 10, "Demo fixtures should produce enough chart points")
-        XCTAssertLessThanOrEqual(metrics.last?.distanceMeters ?? .infinity, min(primary.summary.totalDistanceMeters, comparison.summary.totalDistanceMeters))
+        #expect(primary.id != comparison.id)
+        #expect(!summary.primaryTitle.isEmpty)
+        #expect(!summary.comparisonTitle.isEmpty)
+        #expect(!summary.warnings.contains(.differentRouteShape))
+        #expect(!summary.warnings.contains(.differentDistances))
+        #expect(splits.count >= 7)
+        #expect(metrics.count > 10, "Demo fixtures should produce enough chart points")
+        #expect((metrics.last?.distanceMeters ?? .infinity) <= min(primary.summary.totalDistanceMeters, comparison.summary.totalDistanceMeters))
     }
 
     // MARK: - Split Comparison
 
-    func testDifferentSplitCountHandled() {
+    @Test func testDifferentSplitCountHandled() {
         let primary = createSampleWorkout(distance: 5000, pace: 300)
         let comparison = createSampleWorkout(distance: 3000, pace: 300)
         let splits = service.compareSplits(primary: primary, comparison: comparison)
 
         // Should have splits for the longer workout
-        XCTAssertGreaterThan(splits.count, 0)
+        #expect(splits.count > 0)
 
         // Later splits should have nil for the shorter workout
         if splits.count > 3 {
-            XCTAssertNil(splits.last?.comparisonSplit)
+            #expect(splits.last?.comparisonSplit == nil)
         }
     }
 
-    func testSplitWinnerIsCorrect() {
+    @Test func testSplitWinnerIsCorrect() {
         let primary = createSampleWorkout(distance: 5000, pace: 270) // Faster
         let comparison = createSampleWorkout(distance: 5000, pace: 330) // Slower
         let splits = service.compareSplits(primary: primary, comparison: comparison)
@@ -211,23 +211,23 @@ final class WorkoutComparisonServiceTests: XCTestCase {
         // All splits should have a winner (not unavailable)
         for split in splits where split.winner != .unavailable {
             // Winner should be consistent
-            XCTAssertNotEqual(split.winner, .tie, "Different paces should not tie")
+            #expect(split.winner != .tie, "Different paces should not tie")
         }
     }
 
-    func testSplitDeltaFormattingShowsDirection() {
+    @Test func testSplitDeltaFormattingShowsDirection() {
         let primary = createSampleWorkout(distance: 5000, pace: 270)
         let comparison = createSampleWorkout(distance: 5000, pace: 330)
 
         let split = service.compareSplits(primary: primary, comparison: comparison)[0]
 
-        XCTAssertEqual(split.splitIndex, 1)
-        XCTAssertEqual(split.formattedPaceDelta, "-1:00 /km faster")
+        #expect(split.splitIndex == 1)
+        #expect(split.formattedPaceDelta == "-1:00 /km faster")
     }
 
     // MARK: - Recorded Lap Comparison
 
-    func testRecordedLapComparisonPairsOrdinallyAndReportsCaveats() throws {
+    @Test func testRecordedLapComparisonPairsOrdinallyAndReportsCaveats() throws {
         let primary = RunWorkout(recordedLaps: [
             recordedLap(index: 1, distance: 1_000, activeSeconds: 300, trigger: .manual),
             recordedLap(index: 2, distance: 1_000, activeSeconds: 310, trigger: .distance)
@@ -238,32 +238,32 @@ final class WorkoutComparisonServiceTests: XCTestCase {
 
         let rows = service.compareRecordedLaps(primary: primary, comparison: comparison)
 
-        XCTAssertEqual(rows.count, 2)
-        XCTAssertEqual(try XCTUnwrap(rows.first).lapIndex, 1)
-        XCTAssertNotNil(rows[0].activePaceDeltaSecondsPerKm)
-        XCTAssertTrue(rows[0].caveats.contains("Trigger types differ"))
-        XCTAssertTrue(rows[0].caveats.contains("Lap distances differ materially"))
-        XCTAssertTrue(rows[0].caveats.contains("Lap counts differ (2 vs 1)"))
-        XCTAssertNil(rows[1].comparisonLap)
-        XCTAssertEqual(rows[1].winner, .unavailable)
+        #expect(rows.count == 2)
+        #expect(try #require(rows.first).lapIndex == 1)
+        #expect(rows[0].activePaceDeltaSecondsPerKm != nil)
+        #expect(rows[0].caveats.contains("Trigger types differ"))
+        #expect(rows[0].caveats.contains("Lap distances differ materially"))
+        #expect(rows[0].caveats.contains("Lap counts differ (2 vs 1)"))
+        #expect(rows[1].comparisonLap == nil)
+        #expect(rows[1].winner == .unavailable)
     }
 
-    func testRecordedLapComparisonWithOneMissingCollectionStaysUnavailable() throws {
+    @Test func testRecordedLapComparisonWithOneMissingCollectionStaysUnavailable() throws {
         let primary = RunWorkout(recordedLaps: [
             recordedLap(index: 1, distance: 1_000, activeSeconds: 300, trigger: .manual)
         ])
 
-        let row = try XCTUnwrap(
+        let row = try #require(
             service.compareRecordedLaps(primary: primary, comparison: RunWorkout()).first
         )
 
-        XCTAssertNil(row.comparisonLap)
-        XCTAssertNil(row.activePaceDeltaSecondsPerKm)
-        XCTAssertEqual(row.winner, .unavailable)
-        XCTAssertTrue(row.caveats.contains("Compared run has no recorded laps"))
+        #expect(row.comparisonLap == nil)
+        #expect(row.activePaceDeltaSecondsPerKm == nil)
+        #expect(row.winner == .unavailable)
+        #expect(row.caveats.contains("Compared run has no recorded laps"))
     }
 
-    func testRecordedLapComparisonDoesNotTreatUnavailablePaceAsWinner() throws {
+    @Test func testRecordedLapComparisonDoesNotTreatUnavailablePaceAsWinner() throws {
         let zeroDistance = recordedLap(
             index: 1,
             distance: 0,
@@ -277,19 +277,21 @@ final class WorkoutComparisonServiceTests: XCTestCase {
             trigger: .manual
         )
 
-        let row = try XCTUnwrap(service.compareRecordedLaps(
+        let row = try #require(
+            service.compareRecordedLaps(
             primary: RunWorkout(recordedLaps: [zeroDistance]),
             comparison: RunWorkout(recordedLaps: [regular])
-        ).first)
+        ).first
+        )
 
-        XCTAssertNil(row.activePaceDeltaSecondsPerKm)
-        XCTAssertNil(row.movingPaceDeltaSecondsPerKm)
-        XCTAssertEqual(row.winner, .unavailable)
+        #expect(row.activePaceDeltaSecondsPerKm == nil)
+        #expect(row.movingPaceDeltaSecondsPerKm == nil)
+        #expect(row.winner == .unavailable)
     }
 
     // MARK: - Metric Series
 
-    func testMetricSeriesFiltersNonFiniteValues() {
+    @Test func testMetricSeriesFiltersNonFiniteValues() {
         var primary = createSampleWorkout(distance: 5000, pace: 300)
         var comparison = createSampleWorkout(distance: 5000, pace: 330)
         primary.routePoints[0].paceSecondsPerKilometer = .nan
@@ -298,12 +300,12 @@ final class WorkoutComparisonServiceTests: XCTestCase {
 
         let metrics = service.compareMetricsOverDistance(primary: primary, comparison: comparison)
 
-        XCTAssertNil(metrics.first?.primaryPace)
-        XCTAssertNil(metrics.first?.primaryElevation)
-        XCTAssertNil(metrics.first?.comparisonHR)
+        #expect(metrics.first?.primaryPace == nil)
+        #expect(metrics.first?.primaryElevation == nil)
+        #expect(metrics.first?.comparisonHR == nil)
     }
 
-    func testInvalidMetricSampleIntervalReturnsEmptySeries() {
+    @Test func testInvalidMetricSampleIntervalReturnsEmptySeries() {
         let primary = createSampleWorkout(distance: 5000, pace: 300)
         let comparison = createSampleWorkout(distance: 5000, pace: 330)
 
@@ -313,10 +315,10 @@ final class WorkoutComparisonServiceTests: XCTestCase {
             sampleIntervalMeters: 0
         )
 
-        XCTAssertTrue(metrics.isEmpty)
+        #expect(metrics.isEmpty)
     }
 
-    func testTinyMetricIntervalIsBoundedAndStillCoversCommonEndpoint() throws {
+    @Test func testTinyMetricIntervalIsBoundedAndStillCoversCommonEndpoint() throws {
         let start = Date()
         let points = [
             RoutePoint(timestamp: start, latitude: 1, longitude: 103, altitudeMeters: 10, distanceFromStartMeters: 0, elapsedSeconds: 0),
@@ -331,33 +333,33 @@ final class WorkoutComparisonServiceTests: XCTestCase {
             sampleIntervalMeters: .leastNonzeroMagnitude
         )
 
-        XCTAssertEqual(metrics.count, 1_000)
-        XCTAssertEqual(try XCTUnwrap(metrics.last).distanceMeters, 1_000_000_000, accuracy: 0.001)
+        #expect(metrics.count == 1_000)
+        #expect(try abs(#require(metrics.last).distanceMeters - 1_000_000_000) <= 0.001)
     }
 
     // MARK: - Warnings
 
-    func testMissingHRWarning() {
+    @Test func testMissingHRWarning() {
         let primary = createSampleWorkout(distance: 5000, pace: 300, includeHR: false)
         let comparison = createSampleWorkout(distance: 5000, pace: 300)
         let summary = service.compare(primary: primary, comparison: comparison)
 
-        XCTAssertTrue(summary.warnings.contains(.missingHeartRate))
+        #expect(summary.warnings.contains(.missingHeartRate))
     }
 
-    func testMissingElevationWarning() {
+    @Test func testMissingElevationWarning() {
         let primary = createSampleWorkout(distance: 5000, pace: 300, includeElevation: false)
         let comparison = createSampleWorkout(distance: 5000, pace: 300)
         let summary = service.compare(primary: primary, comparison: comparison)
 
-        XCTAssertTrue(summary.warnings.contains(.missingElevation))
-        XCTAssertNil(summary.primaryElevationGainMeters)
-        XCTAssertNotNil(summary.comparisonElevationGainMeters)
-        XCTAssertNil(summary.elevationGainDeltaMeters)
-        XCTAssertEqual(summary.elevationGainDeltaFormatted, "N/A")
+        #expect(summary.warnings.contains(.missingElevation))
+        #expect(summary.primaryElevationGainMeters == nil)
+        #expect(summary.comparisonElevationGainMeters != nil)
+        #expect(summary.elevationGainDeltaMeters == nil)
+        #expect(summary.elevationGainDeltaFormatted == "N/A")
     }
 
-    func testElevationGainComparisonUsesCorrectedProfilesInsteadOfStoredSummaryValues() throws {
+    @Test func testElevationGainComparisonUsesCorrectedProfilesInsteadOfStoredSummaryValues() throws {
         var noisyFlat = createSampleWorkout(distance: 5_000, pace: 300)
         for index in noisyFlat.routePoints.indices {
             noisyFlat.routePoints[index].altitudeMeters = 100 + Double((index % 3) - 1)
@@ -367,28 +369,28 @@ final class WorkoutComparisonServiceTests: XCTestCase {
 
         let summary = service.compare(primary: noisyFlat, comparison: climb)
 
-        XCTAssertEqual(try XCTUnwrap(summary.primaryElevationGainMeters), 0, accuracy: 1)
-        XCTAssertEqual(try XCTUnwrap(summary.comparisonElevationGainMeters), 30, accuracy: 3)
-        XCTAssertEqual(try XCTUnwrap(summary.elevationGainDeltaMeters), -30, accuracy: 3)
+        #expect(try abs(#require(summary.primaryElevationGainMeters) - 0) <= 1)
+        #expect(try abs(#require(summary.comparisonElevationGainMeters) - 30) <= 3)
+        #expect(try abs(#require(summary.elevationGainDeltaMeters) - (-30)) <= 3)
     }
 
-    func testFewPointsWarning() {
+    @Test func testFewPointsWarning() {
         let primary = createShortWorkout()
         let comparison = createSampleWorkout(distance: 5000, pace: 300)
         let summary = service.compare(primary: primary, comparison: comparison)
 
-        XCTAssertTrue(summary.warnings.contains(.tooFewPoints))
+        #expect(summary.warnings.contains(.tooFewPoints))
     }
 
-    func testInsufficientOverlapWarning() {
+    @Test func testInsufficientOverlapWarning() {
         let primary = createSampleWorkout(distance: 200, pace: 300)
         let comparison = createSampleWorkout(distance: 5000, pace: 300)
         let summary = service.compare(primary: primary, comparison: comparison)
 
-        XCTAssertTrue(summary.warnings.contains(.insufficientOverlap))
+        #expect(summary.warnings.contains(.insufficientOverlap))
     }
 
-    func testDifferentRouteShapeWarning() {
+    @Test func testDifferentRouteShapeWarning() {
         let primary = createSampleWorkout(distance: 5000, pace: 300)
         var comparison = createSampleWorkout(distance: 5000, pace: 300)
         comparison.routePoints = comparison.routePoints.map { point in
@@ -399,13 +401,13 @@ final class WorkoutComparisonServiceTests: XCTestCase {
 
         let summary = service.compare(primary: primary, comparison: comparison)
 
-        XCTAssertTrue(summary.warnings.contains(.differentRouteShape))
-        XCTAssertEqual(ComparisonWarning.differentRouteShape.rawValue, "Routes differ; comparison based on distance")
+        #expect(summary.warnings.contains(.differentRouteShape))
+        #expect(ComparisonWarning.differentRouteShape.rawValue == "Routes differ; comparison based on distance")
     }
 
     // MARK: - Distance Selection Interpolation
 
-    func testMetricsAtDistancePaceDelta() {
+    @Test func testMetricsAtDistancePaceDelta() {
         let primary = createSampleWorkout(distance: 5000, pace: 270) // 4:30/km
         let comparison = createSampleWorkout(distance: 5000, pace: 330) // 5:30/km
 
@@ -413,28 +415,28 @@ final class WorkoutComparisonServiceTests: XCTestCase {
 
         // Pace delta should indicate primary is faster (negative)
         if let delta = metrics.paceDeltaSecondsPerKm {
-            XCTAssertTrue(delta.isFinite)
-            XCTAssertLessThan(delta, 0, "Primary with shorter elapsed time should have lower pace delta")
+            #expect(delta.isFinite)
+            #expect(delta < 0, "Primary with shorter elapsed time should have lower pace delta")
         }
     }
 
-    func testMetricsAtDistanceEmptyRoute() {
+    @Test func testMetricsAtDistanceEmptyRoute() {
         let primary = RunWorkout(routePoints: [])
         let comparison = createSampleWorkout(distance: 5000, pace: 300)
 
         let metrics = service.metricsAtDistance(2500, primary: primary, comparison: comparison)
 
         // Primary is empty, so primary metrics are nil
-        XCTAssertNil(metrics.primaryElapsedSeconds)
-        XCTAssertNil(metrics.primaryPaceSecondsPerKm)
+        #expect(metrics.primaryElapsedSeconds == nil)
+        #expect(metrics.primaryPaceSecondsPerKm == nil)
         // Comparison still has data, so its metrics are non-nil
-        XCTAssertNotNil(metrics.comparisonElapsedSeconds)
+        #expect(metrics.comparisonElapsedSeconds != nil)
         // Time/pace delta are nil because primary is missing
-        XCTAssertNil(metrics.elapsedTimeDeltaSeconds)
-        XCTAssertNil(metrics.paceDeltaSecondsPerKm)
+        #expect(metrics.elapsedTimeDeltaSeconds == nil)
+        #expect(metrics.paceDeltaSecondsPerKm == nil)
     }
 
-    func testMetricsAtDistanceOnePointRoute() {
+    @Test func testMetricsAtDistanceOnePointRoute() {
         let singlePoint = RunWorkout(routePoints: [
             RoutePoint(timestamp: Date(), latitude: 37.7749, longitude: -122.4194,
                        altitudeMeters: 10, distanceFromStartMeters: 0, elapsedSeconds: 0,
@@ -444,45 +446,45 @@ final class WorkoutComparisonServiceTests: XCTestCase {
 
         let metrics = service.metricsAtDistance(0, primary: singlePoint, comparison: comparison)
 
-        XCTAssertNotNil(metrics.primaryElapsedSeconds)
-        XCTAssertNotNil(metrics.comparisonElapsedSeconds)
+        #expect(metrics.primaryElapsedSeconds != nil)
+        #expect(metrics.comparisonElapsedSeconds != nil)
     }
 
-    func testMetricsAtDistanceDifferentLengths() {
+    @Test func testMetricsAtDistanceDifferentLengths() {
         let primary = createSampleWorkout(distance: 10000, pace: 300)
         let comparison = createSampleWorkout(distance: 3000, pace: 330)
 
         // At 2.5 km, both should have values
         let metrics2500 = service.metricsAtDistance(2500, primary: primary, comparison: comparison)
-        XCTAssertNotNil(metrics2500.primaryElapsedSeconds)
-        XCTAssertNotNil(metrics2500.comparisonElapsedSeconds)
-        XCTAssertNotNil(metrics2500.elapsedTimeDeltaSeconds)
+        #expect(metrics2500.primaryElapsedSeconds != nil)
+        #expect(metrics2500.comparisonElapsedSeconds != nil)
+        #expect(metrics2500.elapsedTimeDeltaSeconds != nil)
 
         // At 5 km, primary still has data, comparison gets clamped to 3000m
         let metrics5000 = service.metricsAtDistance(5000, primary: primary, comparison: comparison)
-        XCTAssertNotNil(metrics5000.primaryElapsedSeconds)
-        XCTAssertNotNil(metrics5000.comparisonElapsedSeconds) // Clamped to 3000m
-        XCTAssertNotNil(metrics5000.elapsedTimeDeltaSeconds)
+        #expect(metrics5000.primaryElapsedSeconds != nil)
+        #expect(metrics5000.comparisonElapsedSeconds != nil) // Clamped to 3000m
+        #expect(metrics5000.elapsedTimeDeltaSeconds != nil)
 
         // At 0, both should be at start
         let metrics0 = service.metricsAtDistance(0, primary: primary, comparison: comparison)
-        XCTAssertNotNil(metrics0.primaryElapsedSeconds)
-        XCTAssertNotNil(metrics0.comparisonElapsedSeconds)
+        #expect(metrics0.primaryElapsedSeconds != nil)
+        #expect(metrics0.comparisonElapsedSeconds != nil)
     }
 
-    func testMetricsAtNegativeDistance() {
+    @Test func testMetricsAtNegativeDistance() {
         let primary = createSampleWorkout(distance: 5000, pace: 300)
         let comparison = createSampleWorkout(distance: 5000, pace: 330)
 
         let metrics = service.metricsAtDistance(-100, primary: primary, comparison: comparison)
 
         // Should return safe defaults
-        XCTAssertEqual(metrics.selectedDistanceMeters, 0)
+        #expect(metrics.selectedDistanceMeters == 0)
     }
 
     // MARK: - ComparisonDistanceMetrics Formatting
 
-    func testComparisonDistanceMetricsFormatting() {
+    @Test func testComparisonDistanceMetricsFormatting() {
         let metrics = ComparisonDistanceMetrics(
             selectedDistanceMeters: 2500,
             primaryElapsedSeconds: 750,
@@ -493,16 +495,16 @@ final class WorkoutComparisonServiceTests: XCTestCase {
             paceDeltaSecondsPerKm: -60
         )
 
-        XCTAssertEqual(metrics.selectedDistanceFormatted, "2.50 km")
-        XCTAssertEqual(metrics.primaryElapsedFormatted, "12:30")
-        XCTAssertEqual(metrics.comparisonElapsedFormatted, "13:45")
-        XCTAssertEqual(metrics.timeDeltaFormatted, "-1:15 shorter")
-        XCTAssertEqual(metrics.primaryPaceFormatted, "5:00 /km")
-        XCTAssertEqual(metrics.comparisonPaceFormatted, "5:30 /km")
-        XCTAssertEqual(metrics.paceDeltaFormatted, "-1:00 /km faster")
+        #expect(metrics.selectedDistanceFormatted == "2.50 km")
+        #expect(metrics.primaryElapsedFormatted == "12:30")
+        #expect(metrics.comparisonElapsedFormatted == "13:45")
+        #expect(metrics.timeDeltaFormatted == "-1:15 shorter")
+        #expect(metrics.primaryPaceFormatted == "5:00 /km")
+        #expect(metrics.comparisonPaceFormatted == "5:30 /km")
+        #expect(metrics.paceDeltaFormatted == "-1:00 /km faster")
     }
 
-    func testComparisonDistanceMetricsNilValues() {
+    @Test func testComparisonDistanceMetricsNilValues() {
         let metrics = ComparisonDistanceMetrics(
             selectedDistanceMeters: 0,
             primaryElapsedSeconds: nil,
@@ -513,31 +515,31 @@ final class WorkoutComparisonServiceTests: XCTestCase {
             paceDeltaSecondsPerKm: nil
         )
 
-        XCTAssertEqual(metrics.primaryElapsedFormatted, "--:--")
-        XCTAssertEqual(metrics.comparisonElapsedFormatted, "--:--")
-        XCTAssertEqual(metrics.timeDeltaFormatted, "N/A")
-        XCTAssertEqual(metrics.primaryPaceFormatted, "--:-- /km")
-        XCTAssertEqual(metrics.comparisonPaceFormatted, "--:-- /km")
-        XCTAssertEqual(metrics.paceDeltaFormatted, "N/A")
+        #expect(metrics.primaryElapsedFormatted == "--:--")
+        #expect(metrics.comparisonElapsedFormatted == "--:--")
+        #expect(metrics.timeDeltaFormatted == "N/A")
+        #expect(metrics.primaryPaceFormatted == "--:-- /km")
+        #expect(metrics.comparisonPaceFormatted == "--:-- /km")
+        #expect(metrics.paceDeltaFormatted == "N/A")
     }
 
-    func testSplitDeltaFormattingEvenSplit() {
+    @Test func testSplitDeltaFormattingEvenSplit() {
         let primary = createSampleWorkout(distance: 5000, pace: 300)
         let comparison = createSampleWorkout(distance: 5000, pace: 300) // Same pace
         let splits = service.compareSplits(primary: primary, comparison: comparison)
 
         // With same pace, delta should show "even"
         for split in splits {
-            XCTAssertEqual(split.formattedPaceDelta, "0:00 /km even")
-            XCTAssertEqual(split.winner, .tie)
+            #expect(split.formattedPaceDelta == "0:00 /km even")
+            #expect(split.winner == .tie)
         }
     }
 
-    func testComparisonResultLabels() {
-        XCTAssertEqual(ComparisonResult.primary.label, "Selected run faster")
-        XCTAssertEqual(ComparisonResult.comparison.label, "Compared run faster")
-        XCTAssertEqual(ComparisonResult.tie.label, "About the same")
-        XCTAssertEqual(ComparisonResult.unavailable.label, "N/A")
+    @Test func testComparisonResultLabels() {
+        #expect(ComparisonResult.primary.label == "Selected run faster")
+        #expect(ComparisonResult.comparison.label == "Compared run faster")
+        #expect(ComparisonResult.tie.label == "About the same")
+        #expect(ComparisonResult.unavailable.label == "N/A")
     }
 
     // MARK: - Helpers

@@ -1,27 +1,28 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
-final class SplitCalculatorTests: XCTestCase {
+@Suite struct SplitCalculatorTests {
 
-    func testShortRunReturnsOneSplit() {
+    @Test func testShortRunReturnsOneSplit() {
         let points = createPoints(distance: 500) // Less than 1km
         let workout = RunWorkout(routePoints: points)
         let splits = SplitCalculator.calculateSplits(from: workout)
-        XCTAssertEqual(splits.count, 1) // Short run still gets 1 partial split
-        XCTAssertEqual(splits[0].distanceMeters, 500, accuracy: 10)
+        #expect(splits.count == 1) // Short run still gets 1 partial split
+        #expect(abs(splits[0].distanceMeters - 500) <= 10)
     }
 
-    func testOneKilometerRunReturnsOneSplit() {
+    @Test func testOneKilometerRunReturnsOneSplit() {
         let points = createPoints(distance: 1000)
         let workout = RunWorkout(routePoints: points)
         let splits = SplitCalculator.calculateSplits(from: workout)
 
-        XCTAssertEqual(splits.count, 1)
-        XCTAssertEqual(splits[0].splitIndex, 1)
-        XCTAssertEqual(splits[0].distanceMeters, 1000, accuracy: 10)
+        #expect(splits.count == 1)
+        #expect(splits[0].splitIndex == 1)
+        #expect(abs(splits[0].distanceMeters - 1000) <= 10)
     }
 
-    func testPauseExactlyAtOneKilometerUsesStopAndResumeBoundary() {
+    @Test func testPauseExactlyAtOneKilometerUsesStopAndResumeBoundary() {
         let start = Date()
         let workout = RunWorkout(routePoints: [
             RoutePoint(timestamp: start, latitude: 37.7749, longitude: -122.4194, distanceFromStartMeters: 0, elapsedSeconds: 0, routeSegmentIndex: 0),
@@ -32,15 +33,15 @@ final class SplitCalculatorTests: XCTestCase {
 
         let splits = SplitCalculator.calculateSplits(from: workout)
 
-        XCTAssertEqual(splits.count, 2)
+        #expect(splits.count == 2)
         for split in splits {
-            XCTAssertEqual(split.elapsedSeconds, 300, accuracy: 0.001)
-            XCTAssertEqual(split.activeSeconds, 300, accuracy: 0.001)
-            XCTAssertEqual(split.paceSecondsPerKilometer, 300, accuracy: 0.001)
+            #expect(abs(split.elapsedSeconds - 300) <= 0.001)
+            #expect(abs(split.activeSeconds - 300) <= 0.001)
+            #expect(abs(split.paceSecondsPerKilometer - 300) <= 0.001)
         }
     }
 
-    func testPauseAtSixHundredMetersDoesNotResetGlobalSplits() {
+    @Test func testPauseAtSixHundredMetersDoesNotResetGlobalSplits() {
         let start = Date()
         let workout = RunWorkout(routePoints: [
             routePoint(start: start, time: 0, distance: 0, segment: 0),
@@ -52,18 +53,18 @@ final class SplitCalculatorTests: XCTestCase {
 
         let splits = SplitCalculator.calculateSplits(from: workout)
 
-        XCTAssertEqual(splits.count, 2)
-        XCTAssertEqual(splits[0].startDistanceMeters, 0, accuracy: 0.001)
-        XCTAssertEqual(splits[0].endDistanceMeters, 1_000, accuracy: 0.001)
-        XCTAssertEqual(splits[0].elapsedSeconds, 3_300, accuracy: 0.001)
-        XCTAssertEqual(splits[0].activeSeconds, 300, accuracy: 0.001)
-        XCTAssertEqual(splits[0].paceSecondsPerKilometer, 300, accuracy: 0.001)
-        XCTAssertEqual(splits[0].elapsedPaceSecondsPerKilometer, 3_300, accuracy: 0.001)
-        XCTAssertEqual(splits[1].distanceMeters, 400, accuracy: 0.001)
-        XCTAssertEqual(splits[1].activeSeconds, 120, accuracy: 0.001)
+        #expect(splits.count == 2)
+        #expect(abs(splits[0].startDistanceMeters - 0) <= 0.001)
+        #expect(abs(splits[0].endDistanceMeters - 1_000) <= 0.001)
+        #expect(abs(splits[0].elapsedSeconds - 3_300) <= 0.001)
+        #expect(abs(splits[0].activeSeconds - 300) <= 0.001)
+        #expect(abs(splits[0].paceSecondsPerKilometer - 300) <= 0.001)
+        #expect(abs(splits[0].elapsedPaceSecondsPerKilometer - 3_300) <= 0.001)
+        #expect(abs(splits[1].distanceMeters - 400) <= 0.001)
+        #expect(abs(splits[1].activeSeconds - 120) <= 0.001)
     }
 
-    func testSeveralPausesWithinOneKilometerAggregateMetricsWithoutCrossGapElevation() {
+    @Test func testSeveralPausesWithinOneKilometerAggregateMetricsWithoutCrossGapElevation() {
         let start = Date()
         let workout = RunWorkout(routePoints: [
             routePoint(start: start, time: 0, distance: 0, segment: 0, altitude: 10, heartRate: 100),
@@ -76,13 +77,13 @@ final class SplitCalculatorTests: XCTestCase {
 
         let split = SplitCalculator.calculateSplits(from: workout).first
 
-        XCTAssertEqual(split?.elapsedSeconds ?? -1, 600, accuracy: 0.001)
-        XCTAssertEqual(split?.activeSeconds ?? -1, 300, accuracy: 0.001)
-        XCTAssertEqual(split?.elevationGainMeters ?? -1, 18, accuracy: 0.001)
-        XCTAssertEqual(split?.averageHeartRateBPM ?? -1, 125, accuracy: 0.001)
+        #expect(abs((split?.elapsedSeconds ?? -1) - 600) <= 0.001)
+        #expect(abs((split?.activeSeconds ?? -1) - 300) <= 0.001)
+        #expect(abs((split?.elevationGainMeters ?? -1) - 18) <= 0.001)
+        #expect(abs((split?.averageHeartRateBPM ?? -1) - 125) <= 0.001)
     }
 
-    func testFlatNoisySplitUsesCorrectedElevationGain() {
+    @Test func testFlatNoisySplitUsesCorrectedElevationGain() {
         let start = Date()
         let jitter = [-1.0, 0, 1, 0]
         let points = (0...100).map { index in
@@ -98,17 +99,17 @@ final class SplitCalculatorTests: XCTestCase {
 
         let split = SplitCalculator.calculateSplits(from: workout).first
 
-        XCTAssertEqual(split?.elevationGainMeters ?? -1, 0, accuracy: 1)
+        #expect(abs((split?.elevationGainMeters ?? -1) - 0) <= 1)
     }
 
-    func testImplausiblyHugeDistanceDoesNotAllocateUnboundedSplits() {
+    @Test func testImplausiblyHugeDistanceDoesNotAllocateUnboundedSplits() {
         let start = Date()
         let workout = RunWorkout(routePoints: [
             routePoint(start: start, time: 0, distance: 0, segment: 0),
             routePoint(start: start, time: 100, distance: 1_000_000_000, segment: 0)
         ])
 
-        XCTAssertTrue(SplitCalculator.calculateSplits(from: workout).isEmpty)
+        #expect(SplitCalculator.calculateSplits(from: workout).isEmpty)
     }
 
     // MARK: - Helpers
