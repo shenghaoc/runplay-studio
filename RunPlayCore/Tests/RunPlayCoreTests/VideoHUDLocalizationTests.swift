@@ -26,8 +26,8 @@ final class VideoHUDLocalizationTests: XCTestCase {
         func fontNames(_ tag: String) -> [String] {
             let line = CTLineCreateWithAttributedString(VideoHUDText.attributed(
                 "距离 骨",
-                font: .systemFont(ofSize: 13),
-                color: .black,
+                font: VideoHUDText.systemFont(ofSize: 13, weight: .regular),
+                color: CGColor.black,
                 language: tag
             ))
             let runs = CTLineGetGlyphRuns(line) as? [CTRun] ?? []
@@ -49,7 +49,7 @@ final class VideoHUDLocalizationTests: XCTestCase {
     // MARK: - Measurement
 
     func testFittedLineEndsWithinItsSlot() {
-        let font = NSFont.systemFont(ofSize: 22, weight: .semibold)
+        let font = VideoHUDText.systemFont(ofSize: 22, weight: .semibold)
         let title = "周末长距离慢跑：滨江绿道往返二十一公里拉练"
         let fullWidth = VideoHUDText.width(title, font: font, language: "zh-Hans-CN")
         XCTAssertGreaterThan(fullWidth, 200)
@@ -63,8 +63,8 @@ final class VideoHUDLocalizationTests: XCTestCase {
     }
 
     func testRowColumnsStartValuesAfterTheWidestLabel() {
-        let labelFont = NSFont.systemFont(ofSize: 13, weight: .medium)
-        let valueFont = NSFont.monospacedDigitSystemFont(ofSize: 14, weight: .semibold)
+        let labelFont = VideoHUDText.systemFont(ofSize: 13, weight: .medium)
+        let valueFont = VideoHUDText.systemFont(ofSize: 14, weight: .semibold, monospacedDigits: true)
         let longLabel = "Corrected elevation above sea level"
         let columns = VideoHUDText.rowColumns(
             labels: ["Elapsed", longLabel],
@@ -135,7 +135,7 @@ final class VideoHUDLocalizationTests: XCTestCase {
                 XCTAssertLessThanOrEqual(
                     VideoHUDText.width(
                         row.label,
-                        font: .systemFont(ofSize: 13, weight: .medium),
+                        font: VideoHUDText.systemFont(ofSize: 13, weight: .medium),
                         language: VideoHUDText.languageTag(for: locale)
                     ),
                     columns.valueOffset - columns.inset

@@ -1,4 +1,3 @@
-import AppKit
 import CoreGraphics
 import CoreVideo
 import Foundation
@@ -123,29 +122,29 @@ enum VideoFrameBitmap {
 /// The HUD colours that the workout and comparison videos share. Each
 /// renderer adds only its marker colours.
 struct VideoHUDPalette {
-    let background: NSColor
-    let panelBackground: NSColor
-    let primaryText: NSColor
-    let secondaryText: NSColor
-    let progressTrack: NSColor
-    let progressFill: NSColor
+    let background: CGColor
+    let panelBackground: CGColor
+    let primaryText: CGColor
+    let secondaryText: CGColor
+    let progressTrack: CGColor
+    let progressFill: CGColor
 
     init(appearance: PNGSummaryExportAppearance) {
         switch appearance {
         case .light:
-            background = NSColor(calibratedWhite: 0.92, alpha: 1)
-            panelBackground = NSColor(calibratedWhite: 1.0, alpha: 0.88)
-            primaryText = NSColor(calibratedWhite: 0.08, alpha: 1)
-            secondaryText = NSColor(calibratedWhite: 0.28, alpha: 1)
-            progressTrack = NSColor(calibratedWhite: 0.75, alpha: 0.9)
-            progressFill = NSColor(calibratedRed: 0.04, green: 0.52, blue: 1.0, alpha: 1)
+            background = CGColor(gray: 0.92, alpha: 1)
+            panelBackground = CGColor(gray: 1.0, alpha: 0.88)
+            primaryText = CGColor(gray: 0.08, alpha: 1)
+            secondaryText = CGColor(gray: 0.28, alpha: 1)
+            progressTrack = CGColor(gray: 0.75, alpha: 0.9)
+            progressFill = CGColor(red: 0.04, green: 0.52, blue: 1.0, alpha: 1)
         case .dark:
-            background = NSColor(calibratedWhite: 0.08, alpha: 1)
-            panelBackground = NSColor(calibratedWhite: 0.12, alpha: 0.88)
-            primaryText = NSColor(calibratedWhite: 0.96, alpha: 1)
-            secondaryText = NSColor(calibratedWhite: 0.72, alpha: 1)
-            progressTrack = NSColor(calibratedWhite: 0.35, alpha: 0.9)
-            progressFill = NSColor(calibratedRed: 0.4, green: 0.72, blue: 1.0, alpha: 1)
+            background = CGColor(gray: 0.08, alpha: 1)
+            panelBackground = CGColor(gray: 0.12, alpha: 0.88)
+            primaryText = CGColor(gray: 0.96, alpha: 1)
+            secondaryText = CGColor(gray: 0.72, alpha: 1)
+            progressTrack = CGColor(gray: 0.35, alpha: 0.9)
+            progressFill = CGColor(red: 0.4, green: 0.72, blue: 1.0, alpha: 1)
         }
     }
 }
@@ -161,14 +160,14 @@ enum VideoHUDDrawing {
     static func fillRoundedPanel(
         _ rect: CGRect,
         in context: CGContext,
-        color: NSColor,
+        color: CGColor,
         radius: CGFloat
     ) {
         context.saveGState()
         let path = CGMutablePath()
         path.addRoundedRect(in: rect, cornerWidth: radius, cornerHeight: radius)
         context.addPath(path)
-        context.setFillColor(color.cgColor)
+        context.setFillColor(color)
         context.fillPath()
         context.restoreGState()
     }
@@ -194,7 +193,7 @@ enum VideoHUDDrawing {
         let trackPath = CGMutablePath()
         trackPath.addRoundedRect(in: trackRect, cornerWidth: 5, cornerHeight: 5)
         context.addPath(trackPath)
-        context.setFillColor(palette.progressTrack.cgColor)
+        context.setFillColor(palette.progressTrack)
         context.fillPath()
 
         let progress = CGFloat(min(1, max(0, progressValue)))
@@ -204,12 +203,12 @@ enum VideoHUDDrawing {
             let fillPath = CGMutablePath()
             fillPath.addRoundedRect(in: fillRect, cornerWidth: 5, cornerHeight: 5)
             context.addPath(fillPath)
-            context.setFillColor(palette.progressFill.cgColor)
+            context.setFillColor(palette.progressFill)
             context.fillPath()
         }
         context.restoreGState()
 
-        let font = NSFont.systemFont(ofSize: 13, weight: .medium)
+        let font = VideoHUDText.systemFont(ofSize: 13, weight: .medium)
         VideoHUDText.draw(
             caption,
             font: font,

@@ -1,4 +1,3 @@
-import AppKit
 import CoreGraphics
 import CoreText
 import Foundation
@@ -22,21 +21,50 @@ enum VideoHUDText {
 
     static func attributed(
         _ string: String,
-        font: NSFont,
-        color: NSColor,
+        font: CTFont,
+        color: CGColor,
         language: String
     ) -> NSAttributedString {
         NSAttributedString(string: string, attributes: [
-            .font: font,
-            .foregroundColor: color,
+            NSAttributedString.Key(kCTFontAttributeName as String): font,
+            NSAttributedString.Key(kCTForegroundColorAttributeName as String): color,
             NSAttributedString.Key(kCTLanguageAttributeName as String): language,
         ])
     }
 
+    /// System UI font weights, with the values `NSFont.Weight` gives them.
+    enum Weight: Float {
+        case regular = 0
+        case medium = 0.23
+        case semibold = 0.3
+        case bold = 0.4
+    }
+
+    /// The system UI font at `weight`, with tabular digits when
+    /// `monospacedDigits` is set: the font `NSFont.systemFont(ofSize:weight:)`
+    /// or `monospacedDigitSystemFont(ofSize:weight:)` returns.
+    static func systemFont(ofSize size: CGFloat, weight: Weight, monospacedDigits: Bool = false) -> CTFont {
+        var attributes: [CFString: Any] = [
+            kCTFontTraitsAttribute: [kCTFontWeightTrait: CGFloat(weight.rawValue)],
+        ]
+        if monospacedDigits {
+            attributes[kCTFontFeatureSettingsAttribute] = [[
+                kCTFontFeatureTypeIdentifierKey: kNumberSpacingType,
+                kCTFontFeatureSelectorIdentifierKey: kMonospacedNumbersSelector,
+            ]]
+        }
+        let base = CTFontCreateUIFontForLanguage(.system, size, nil)
+        let descriptor = CTFontDescriptorCreateCopyWithAttributes(
+            base.map(CTFontCopyFontDescriptor) ?? CTFontDescriptorCreateWithAttributes([:] as CFDictionary),
+            attributes as CFDictionary
+        )
+        return CTFontCreateWithFontDescriptor(descriptor, size, nil)
+    }
+
     /// Typographic advance width of `string` in `font`.
-    static func width(_ string: String, font: NSFont, language: String) -> CGFloat {
+    static func width(_ string: String, font: CTFont, language: String) -> CGFloat {
         let line = CTLineCreateWithAttributedString(
-            attributed(string, font: font, color: .black, language: language)
+            attributed(string, font: font, color: CGColor.black, language: language)
         )
         return CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
     }
@@ -44,8 +72,8 @@ enum VideoHUDText {
     /// A line no wider than `maxWidth`, truncated at the end with "…" when needed.
     static func fittedLine(
         _ string: String,
-        font: NSFont,
-        color: NSColor,
+        font: CTFont,
+        color: CGColor,
         language: String,
         maxWidth: CGFloat
     ) -> CTLine {
@@ -63,8 +91,8 @@ enum VideoHUDText {
 
     static func draw(
         _ string: String,
-        font: NSFont,
-        color: NSColor,
+        font: CTFont,
+        color: CGColor,
         language: String,
         at origin: CGPoint,
         maxWidth: CGFloat,
@@ -94,8 +122,8 @@ enum VideoHUDText {
     static func rowColumns(
         labels: [String],
         values: [String],
-        labelFont: NSFont,
-        valueFont: NSFont,
+        labelFont: CTFont,
+        valueFont: CTFont,
         language: String,
         inset: CGFloat,
         gap: CGFloat,
