@@ -1,86 +1,105 @@
+import Foundation
 import Testing
-import XCTest
 @testable import RunPlayCore
 
-final class WorkoutTagTests: XCTestCase {
+@Suite struct WorkoutTagTests {
     private let policy = WorkoutTagPolicy.default
 
-    func testNormalizeValidUnicodeName() throws {
+    @Test func testNormalizeValidUnicodeName() throws {
         let name = try policy.normalizeName("  Race 🏃‍♂️  ")
-        XCTAssertEqual(name.display, "Race 🏃‍♂️")
-        XCTAssertFalse(name.folded.isEmpty)
+        #expect(name.display == "Race 🏃‍♂️")
+        #expect(!name.folded.isEmpty)
     }
 
-    func testEmptyNameRejected() {
-        XCTAssertThrowsError(try policy.normalizeName("   ")) { error in
-            XCTAssertEqual(error as? WorkoutTagPolicy.ValidationError, .emptyName)
+    @Test func testEmptyNameRejected() {
+        let error = #expect(throws: (any Error).self) {
+            try policy.normalizeName("   ")
+        }
+        if let error {
+            #expect((error as? WorkoutTagPolicy.ValidationError) == .emptyName)
         }
     }
 
-    func testLineBreakRejected() {
-        XCTAssertThrowsError(try policy.normalizeName("Race\nDay")) { error in
-            XCTAssertEqual(error as? WorkoutTagPolicy.ValidationError, .containsLineBreak)
+    @Test func testLineBreakRejected() {
+        let error = #expect(throws: (any Error).self) {
+            try policy.normalizeName("Race\nDay")
+        }
+        if let error {
+            #expect((error as? WorkoutTagPolicy.ValidationError) == .containsLineBreak)
         }
     }
 
-    func testNULRejected() {
-        XCTAssertThrowsError(try policy.normalizeName("Race\0Day")) { error in
-            XCTAssertEqual(error as? WorkoutTagPolicy.ValidationError, .containsNUL)
+    @Test func testNULRejected() {
+        let error = #expect(throws: (any Error).self) {
+            try policy.normalizeName("Race\0Day")
+        }
+        if let error {
+            #expect((error as? WorkoutTagPolicy.ValidationError) == .containsNUL)
         }
     }
 
-    func testNameTooLongRejected() {
+    @Test func testNameTooLongRejected() {
         let long = String(repeating: "a", count: policy.maxNameScalars + 1)
-        XCTAssertThrowsError(try policy.normalizeName(long)) { error in
-            XCTAssertEqual(
-                error as? WorkoutTagPolicy.ValidationError,
-                .nameTooLong(limit: policy.maxNameScalars)
+        let error = #expect(throws: (any Error).self) {
+            try policy.normalizeName(long)
+        }
+        if let error {
+            #expect(
+                (error as? WorkoutTagPolicy.ValidationError) == .nameTooLong(limit: policy.maxNameScalars)
             )
         }
     }
 
-    func testTagLimit() {
-        XCTAssertThrowsError(try policy.validateCanCreate(existingCount: policy.maxTags)) { error in
-            XCTAssertEqual(
-                error as? WorkoutTagPolicy.ValidationError,
-                .tagLimitReached(limit: policy.maxTags)
+    @Test func testTagLimit() {
+        let error = #expect(throws: (any Error).self) {
+            try policy.validateCanCreate(existingCount: policy.maxTags)
+        }
+        if let error {
+            #expect(
+                (error as? WorkoutTagPolicy.ValidationError) == .tagLimitReached(limit: policy.maxTags)
             )
         }
     }
 
-    func testTagsPerWorkoutLimit() {
-        XCTAssertThrowsError(try policy.validateAssignmentCount(policy.maxTagsPerWorkout + 1))
+    @Test func testTagsPerWorkoutLimit() {
+        #expect(throws: (any Error).self) {
+            try policy.validateAssignmentCount(policy.maxTagsPerWorkout + 1)
+        }
     }
 
-    func testAssignmentNormalizesAndSortsTagIDs() {
+    @Test func testAssignmentNormalizesAndSortsTagIDs() {
         let a = UUID(uuidString: "00000000-0000-0000-0000-000000000002")!
         let b = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
         let assignment = WorkoutTagAssignment(workoutID: UUID(), tagIDs: [a, b, a])
-        XCTAssertEqual(assignment.tagIDs, [b, a])
+        #expect(assignment.tagIDs == [b, a])
     }
 
 
-    func testSmartCollectionNamePolicy() throws {
+    @Test func testSmartCollectionNamePolicy() throws {
         let policy = WorkoutSmartCollectionPolicy.default
         let name = try policy.normalizeName("  2026 Long Runs  ")
-        XCTAssertEqual(name.display, "2026 Long Runs")
-        XCTAssertThrowsError(try policy.normalizeName(""))
-        XCTAssertThrowsError(try policy.normalizeName("a\nb"))
+        #expect(name.display == "2026 Long Runs")
+        #expect(throws: (any Error).self) {
+            try policy.normalizeName("")
+        }
+        #expect(throws: (any Error).self) {
+            try policy.normalizeName("a\nb")
+        }
     }
 
-    func testSavedQueryHasNoClock() {
+    @Test func testSavedQueryHasNoClock() {
         let query = WorkoutLibrarySavedQuery(
             searchText: "race",
             filter: WorkoutLibraryFilter(tags: .untaggedOnly),
             sort: .distanceLongest
         )
         let runtime = query.makeRuntimeQuery(now: Date(timeIntervalSince1970: 1_700_000_000), calendar: .current)
-        XCTAssertEqual(runtime.searchText, "race")
-        XCTAssertEqual(runtime.sort, .distanceLongest)
+        #expect(runtime.searchText == "race")
+        #expect(runtime.sort == .distanceLongest)
         if case .untaggedOnly = runtime.filter.tags {
             // ok
         } else {
-            XCTFail("Expected untaggedOnly")
+            Issue.record("Expected untaggedOnly")
         }
     }
 }

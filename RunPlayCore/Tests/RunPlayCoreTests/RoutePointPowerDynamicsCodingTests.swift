@@ -1,9 +1,9 @@
 import Foundation
-import XCTest
+import Testing
 @testable import RunPlayCore
 
-final class RoutePointPowerDynamicsCodingTests: XCTestCase {
-    func testLegacySnapshotWithoutPowerOrDynamicsDecodesWithNilOptionals() throws {
+@Suite struct RoutePointPowerDynamicsCodingTests {
+    @Test func testLegacySnapshotWithoutPowerOrDynamicsDecodesWithNilOptionals() throws {
         // A snapshot written before power/dynamics fields existed carries no
         // matching keys; every new optional must decode as nil.
         let legacyJSON = """
@@ -19,22 +19,22 @@ final class RoutePointPowerDynamicsCodingTests: XCTestCase {
           "routeSegmentIndex": 1
         }
         """
-        let data = try XCTUnwrap(legacyJSON.data(using: .utf8))
+        let data = try #require(legacyJSON.data(using: .utf8))
 
         let point = try JSONDecoder().decode(RoutePoint.self, from: data)
 
-        XCTAssertNil(point.powerWatts)
-        XCTAssertNil(point.groundContactTimeMilliseconds)
-        XCTAssertNil(point.verticalOscillationMillimeters)
-        XCTAssertNil(point.verticalRatioPercent)
-        XCTAssertNil(point.stanceTimeBalancePercent)
-        XCTAssertNil(point.stepLengthMeters)
-        XCTAssertEqual(point.heartRateBPM, 150)
-        XCTAssertEqual(point.routeSegmentIndex, 1)
+        #expect(point.powerWatts == nil)
+        #expect(point.groundContactTimeMilliseconds == nil)
+        #expect(point.verticalOscillationMillimeters == nil)
+        #expect(point.verticalRatioPercent == nil)
+        #expect(point.stanceTimeBalancePercent == nil)
+        #expect(point.stepLengthMeters == nil)
+        #expect(point.heartRateBPM == 150)
+        #expect(point.routeSegmentIndex == 1)
     }
 
 
-    func testPowerAndDynamicsFieldsRoundTripThroughCodable() throws {
+    @Test func testPowerAndDynamicsFieldsRoundTripThroughCodable() throws {
         let point = RoutePoint(
             timestamp: Date(timeIntervalSinceReferenceDate: 700_000_100.5),
             latitude: 1.5,
@@ -55,16 +55,16 @@ final class RoutePointPowerDynamicsCodingTests: XCTestCase {
             from: encoder.encode(point)
         )
 
-        XCTAssertEqual(decoded.powerWatts, 242.5)
-        XCTAssertEqual(decoded.groundContactTimeMilliseconds, 249.25)
-        XCTAssertEqual(decoded.verticalOscillationMillimeters, 9.25)
-        XCTAssertEqual(decoded.verticalRatioPercent, 6.125)
-        XCTAssertEqual(decoded.stanceTimeBalancePercent, 50.25)
-        XCTAssertEqual(decoded.stepLengthMeters, 1.075)
-        XCTAssertEqual(decoded.routeSegmentIndex, 2)
+        #expect(decoded.powerWatts == 242.5)
+        #expect(decoded.groundContactTimeMilliseconds == 249.25)
+        #expect(decoded.verticalOscillationMillimeters == 9.25)
+        #expect(decoded.verticalRatioPercent == 6.125)
+        #expect(decoded.stanceTimeBalancePercent == 50.25)
+        #expect(decoded.stepLengthMeters == 1.075)
+        #expect(decoded.routeSegmentIndex == 2)
     }
 
-    func testInterpolationCarriesPowerAndDynamicsFields() throws {
+    @Test func testInterpolationCarriesPowerAndDynamicsFields() throws {
         let points = [
             RoutePoint(
                 timestamp: Date(timeIntervalSinceReferenceDate: 0),
@@ -94,17 +94,17 @@ final class RoutePointPowerDynamicsCodingTests: XCTestCase {
             )
         ]
 
-        let midpoint = try XCTUnwrap(RoutePointInterpolator.point(at: 75, in: points))
+        let midpoint = try #require(RoutePointInterpolator.point(at: 75, in: points))
 
-        XCTAssertEqual(midpoint.powerWatts, 250)
-        XCTAssertEqual(midpoint.groundContactTimeMilliseconds, 250)
-        XCTAssertEqual(midpoint.verticalOscillationMillimeters, 9)
-        XCTAssertEqual(midpoint.verticalRatioPercent, 6)
-        XCTAssertEqual(midpoint.stanceTimeBalancePercent, 50)
-        XCTAssertEqual(midpoint.stepLengthMeters ?? 0, 1.1, accuracy: 0.0001)
+        #expect(midpoint.powerWatts == 250)
+        #expect(midpoint.groundContactTimeMilliseconds == 250)
+        #expect(midpoint.verticalOscillationMillimeters == 9)
+        #expect(midpoint.verticalRatioPercent == 6)
+        #expect(midpoint.stanceTimeBalancePercent == 50)
+        #expect(abs((midpoint.stepLengthMeters ?? 0) - 1.1) <= 0.0001)
     }
 
-    func testInterpolationKeepsMissingPowerNilAtEndpoints() throws {
+    @Test func testInterpolationKeepsMissingPowerNilAtEndpoints() throws {
         let points = [
             RoutePoint(
                 timestamp: Date(timeIntervalSinceReferenceDate: 0),
@@ -124,13 +124,13 @@ final class RoutePointPowerDynamicsCodingTests: XCTestCase {
             )
         ]
 
-        let start = try XCTUnwrap(RoutePointInterpolator.point(at: 0, in: points))
-        let end = try XCTUnwrap(RoutePointInterpolator.point(at: 150, in: points))
-        let middle = try XCTUnwrap(RoutePointInterpolator.point(at: 75, in: points))
+        let start = try #require(RoutePointInterpolator.point(at: 0, in: points))
+        let end = try #require(RoutePointInterpolator.point(at: 150, in: points))
+        let middle = try #require(RoutePointInterpolator.point(at: 75, in: points))
 
-        XCTAssertNil(start.powerWatts)
-        XCTAssertEqual(end.powerWatts, 280)
-        XCTAssertEqual(end.groundContactTimeMilliseconds, 250)
-        XCTAssertNil(middle.powerWatts, "A half-known optional stays unknown")
+        #expect(start.powerWatts == nil)
+        #expect(end.powerWatts == 280)
+        #expect(end.groundContactTimeMilliseconds == 250)
+        #expect(middle.powerWatts == nil, "A half-known optional stays unknown")
     }
 }

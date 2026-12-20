@@ -1,33 +1,34 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
 /// Running power and running dynamics carried per route point through the
 /// native JSON importer.
-final class JSONWorkoutImporterPowerDynamicsTests: XCTestCase {
+@Suite struct JSONWorkoutImporterPowerDynamicsTests {
 
-    func testPowerAndDynamicsReachRoutePoints() throws {
+    @Test func testPowerAndDynamicsReachRoutePoints() throws {
         let workout = try importJSON(points: [
             point(second: 0, fields: #""powerWatts": 250, "groundContactTimeMilliseconds": 240, "verticalOscillationMillimeters": 82.5, "verticalRatioPercent": 7.4, "stanceTimeBalancePercent": 49.6, "stepLengthMeters": 1.12"#),
             point(second: 5, fields: #""powerWatts": 270, "groundContactTimeMilliseconds": 236"#),
             point(second: 10, fields: #""powerWatts": 260"#),
         ])
 
-        XCTAssertEqual(workout.routePoints.map(\.powerWatts), [250, 270, 260])
-        let first = try XCTUnwrap(workout.routePoints.first)
-        XCTAssertEqual(first.groundContactTimeMilliseconds, 240)
-        XCTAssertEqual(first.verticalOscillationMillimeters, 82.5)
-        XCTAssertEqual(first.verticalRatioPercent, 7.4)
-        XCTAssertEqual(first.stanceTimeBalancePercent, 49.6)
-        XCTAssertEqual(first.stepLengthMeters, 1.12)
-        XCTAssertNil(workout.routePoints[2].groundContactTimeMilliseconds)
+        #expect(workout.routePoints.map(\.powerWatts) == [250, 270, 260])
+        let first = try #require(workout.routePoints.first)
+        #expect(first.groundContactTimeMilliseconds == 240)
+        #expect(first.verticalOscillationMillimeters == 82.5)
+        #expect(first.verticalRatioPercent == 7.4)
+        #expect(first.stanceTimeBalancePercent == 49.6)
+        #expect(first.stepLengthMeters == 1.12)
+        #expect(workout.routePoints[2].groundContactTimeMilliseconds == nil)
 
-        XCTAssertTrue(workout.hasPowerData)
-        XCTAssertNotNil(workout.summary.averagePowerWatts)
-        XCTAssertEqual(workout.summary.maxPowerWatts, 270)
-        XCTAssertEqual(workout.summary.averageGroundContactTimeMilliseconds, 238)
+        #expect(workout.hasPowerData)
+        #expect(workout.summary.averagePowerWatts != nil)
+        #expect(workout.summary.maxPowerWatts == 270)
+        #expect(workout.summary.averageGroundContactTimeMilliseconds == 238)
     }
 
-    func testExportedWorkoutRoundTripsPowerAndDynamics() throws {
+    @Test func testExportedWorkoutRoundTripsPowerAndDynamics() throws {
         let start = Date(timeIntervalSince1970: 1_700_000_000)
         let points = (0..<3).map { index in
             RoutePoint(
@@ -49,64 +50,62 @@ final class JSONWorkoutImporterPowerDynamicsTests: XCTestCase {
 
         let workout = try JSONWorkoutImporter().importWorkout(from: data)
 
-        XCTAssertEqual(workout.routePoints.map(\.powerWatts), [240, 241, 242])
+        #expect(workout.routePoints.map(\.powerWatts) == [240, 241, 242])
         for imported in workout.routePoints {
-            XCTAssertEqual(imported.groundContactTimeMilliseconds, 250)
-            XCTAssertEqual(imported.verticalOscillationMillimeters, 80)
-            XCTAssertEqual(imported.verticalRatioPercent, 8)
-            XCTAssertEqual(imported.stanceTimeBalancePercent, 50)
-            XCTAssertEqual(imported.stepLengthMeters, 1.1)
+            #expect(imported.groundContactTimeMilliseconds == 250)
+            #expect(imported.verticalOscillationMillimeters == 80)
+            #expect(imported.verticalRatioPercent == 8)
+            #expect(imported.stanceTimeBalancePercent == 50)
+            #expect(imported.stepLengthMeters == 1.1)
         }
     }
 
-    func testOutOfRangeValuesAreDroppedPerFieldAndPerPoint() throws {
+    @Test func testOutOfRangeValuesAreDroppedPerFieldAndPerPoint() throws {
         let workout = try importJSON(points: [
             point(second: 0, fields: #""powerWatts": -40, "groundContactTimeMilliseconds": 1500, "verticalOscillationMillimeters": -1, "verticalRatioPercent": 101, "stanceTimeBalancePercent": 250, "stepLengthMeters": 6"#),
             point(second: 5, fields: #""powerWatts": 5001, "groundContactTimeMilliseconds": 245"#),
             point(second: 10, fields: #""powerWatts": 255, "stepLengthMeters": 0"#),
         ])
 
-        let first = try XCTUnwrap(workout.routePoints.first)
-        XCTAssertNil(first.powerWatts)
-        XCTAssertNil(first.groundContactTimeMilliseconds)
-        XCTAssertNil(first.verticalOscillationMillimeters)
-        XCTAssertNil(first.verticalRatioPercent)
-        XCTAssertNil(first.stanceTimeBalancePercent)
-        XCTAssertNil(first.stepLengthMeters)
+        let first = try #require(workout.routePoints.first)
+        #expect(first.powerWatts == nil)
+        #expect(first.groundContactTimeMilliseconds == nil)
+        #expect(first.verticalOscillationMillimeters == nil)
+        #expect(first.verticalRatioPercent == nil)
+        #expect(first.stanceTimeBalancePercent == nil)
+        #expect(first.stepLengthMeters == nil)
 
         // An invalid field does not take a valid neighbour on the same point
         // or the next point with it; range bounds are inclusive.
-        XCTAssertNil(workout.routePoints[1].powerWatts)
-        XCTAssertEqual(workout.routePoints[1].groundContactTimeMilliseconds, 245)
-        XCTAssertEqual(workout.routePoints[2].powerWatts, 255)
-        XCTAssertEqual(workout.routePoints[2].stepLengthMeters, 0)
+        #expect(workout.routePoints[1].powerWatts == nil)
+        #expect(workout.routePoints[1].groundContactTimeMilliseconds == 245)
+        #expect(workout.routePoints[2].powerWatts == 255)
+        #expect(workout.routePoints[2].stepLengthMeters == 0)
 
-        XCTAssertEqual(workout.summary.maxPowerWatts, 255)
-        XCTAssertEqual(workout.summary.averagePowerWatts, 255)
+        #expect(workout.summary.maxPowerWatts == 255)
+        #expect(workout.summary.averagePowerWatts == 255)
     }
 
-    func testOnlyInvalidPowerLeavesWorkoutWithoutPowerData() throws {
+    @Test func testOnlyInvalidPowerLeavesWorkoutWithoutPowerData() throws {
         let workout = try importJSON(points: [
             point(second: 0, fields: #""powerWatts": -1"#),
             point(second: 5, fields: #""powerWatts": 99999"#),
         ])
 
-        XCTAssertTrue(workout.routePoints.allSatisfy { $0.powerWatts == nil })
-        XCTAssertFalse(workout.hasPowerData)
-        XCTAssertNil(workout.summary.averagePowerWatts)
+        #expect(workout.routePoints.allSatisfy { $0.powerWatts == nil })
+        #expect(!workout.hasPowerData)
+        #expect(workout.summary.averagePowerWatts == nil)
     }
 
     /// JSON has no literal for NaN or infinity, and an overflowing number
     /// literal rejects the whole file exactly as it does for heart rate.
-    func testNonRepresentablePowerRejectsFile() {
-        XCTAssertThrowsError(
-            try importJSON(points: [point(second: 0, fields: #""powerWatts": 1e999"#)]),
-            "a number literal that overflows Double"
-        )
-        XCTAssertThrowsError(
-            try importJSON(points: [point(second: 0, fields: #""powerWatts": "NaN""#)]),
-            "a string where a number is expected"
-        )
+    @Test func testNonRepresentablePowerRejectsFile() {
+        #expect(throws: (any Error).self, "a number literal that overflows Double") {
+            try importJSON(points: [point(second: 0, fields: #""powerWatts": 1e999"#)])
+        }
+        #expect(throws: (any Error).self, "a string where a number is expected") {
+            try importJSON(points: [point(second: 0, fields: #""powerWatts": "NaN""#)])
+        }
     }
 
     // MARK: - Helpers

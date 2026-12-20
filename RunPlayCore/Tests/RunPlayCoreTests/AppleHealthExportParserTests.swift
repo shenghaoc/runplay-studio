@@ -1,5 +1,5 @@
 import Foundation
-import XCTest
+import Testing
 @testable import RunPlayCore
 
 /// Streaming scan of an Apple Health `export.xml`.
@@ -8,7 +8,7 @@ import XCTest
 /// here is copied from a real export. The large-document case is written to a
 /// temporary file at test time and parsed through `InputStream`, so it is never
 /// a committed fixture and never held as one `Data` value.
-final class AppleHealthExportParserTests: XCTestCase {
+@Suite struct AppleHealthExportParserTests {
 
     private let parser = AppleHealthExportParser()
 
@@ -92,15 +92,15 @@ final class AppleHealthExportParserTests: XCTestCase {
         return try subject.parse(openStream: { InputStream(data: data) })
     }
 
-    private func seconds(_ text: String, file: StaticString = #filePath, line: UInt = #line) -> Int64 {
+    private func seconds(_ text: String, sourceLocation: SourceLocation = #_sourceLocation) -> Int64 {
         let parsed = AppleHealthDateParser.parse(text)
-        XCTAssertNotNil(parsed, text, file: file, line: line)
+        #expect(parsed != nil, Comment(rawValue: text), sourceLocation: sourceLocation)
         return Int64(parsed!.date.timeIntervalSince1970.rounded(.down))
     }
 
     // MARK: - What the scan keeps
 
-    func testRunningWorkoutCarriesDistanceRouteAndOffset() throws {
+    @Test func testRunningWorkoutCarriesDistanceRouteAndOffset() throws {
         let start = "2026-09-01 08:00:00 +0800"
         let end = "2026-09-01 09:00:00 +0800"
         let scan = try parse(document(
@@ -108,29 +108,28 @@ final class AppleHealthExportParserTests: XCTestCase {
             workouts: runningWorkout(start: start, end: end)
         ))
 
-        XCTAssertEqual(scan.locale, "en_US")
-        XCTAssertEqual(scan.passCount, 1)
-        XCTAssertFalse(scan.usedFilteredSecondPass)
-        XCTAssertEqual(scan.workouts.count, 1)
-        XCTAssertEqual(scan.droppedWorkoutCount, 0, "a readable workout is not a drop")
+        #expect(scan.locale == "en_US")
+        #expect(scan.passCount == 1)
+        #expect(!scan.usedFilteredSecondPass)
+        #expect(scan.workouts.count == 1)
+        #expect(scan.droppedWorkoutCount == 0, "a readable workout is not a drop")
 
-        let workout = try XCTUnwrap(scan.workouts.first)
-        XCTAssertEqual(workout.window.activityType, "HKWorkoutActivityTypeRunning")
-        XCTAssertEqual(workout.window.startSeconds, seconds(start))
-        XCTAssertEqual(workout.window.endSeconds, seconds(end))
-        XCTAssertEqual(workout.window.utcOffsetSeconds, 28_800)
-        XCTAssertEqual(
-            workout.routeArchivePath,
-            "apple_health_export/workout-routes/route_1.gpx"
+        let workout = try #require(scan.workouts.first)
+        #expect(workout.window.activityType == "HKWorkoutActivityTypeRunning")
+        #expect(workout.window.startSeconds == seconds(start))
+        #expect(workout.window.endSeconds == seconds(end))
+        #expect(workout.window.utcOffsetSeconds == 28_800)
+        #expect(
+            workout.routeArchivePath == "apple_health_export/workout-routes/route_1.gpx"
         )
-        XCTAssertEqual(workout.statistics.count, 1)
-        XCTAssertEqual(workout.statistics[0].sum, 5.2)
-        XCTAssertEqual(workout.statistics[0].unit, "km")
-        XCTAssertEqual(workout.heartRate.count, 1)
-        XCTAssertEqual(workout.heartRate[0].beatsPerMinute, 150)
+        #expect(workout.statistics.count == 1)
+        #expect(workout.statistics[0].sum == 5.2)
+        #expect(workout.statistics[0].unit == "km")
+        #expect(workout.heartRate.count == 1)
+        #expect(workout.heartRate[0].beatsPerMinute == 150)
     }
 
-    func testHeartRateJoinsByTimeAndDropsEverythingElse() throws {
+    @Test func testHeartRateJoinsByTimeAndDropsEverythingElse() throws {
         let inside = "2026-09-01 08:30:00 +0800"
         let before = "2026-09-01 07:00:00 +0800"
         let atEnd = "2026-09-01 09:00:00 +0800"
@@ -160,15 +159,15 @@ final class AppleHealthExportParserTests: XCTestCase {
             )
         ))
 
-        XCTAssertEqual(scan.heartRateRecordCount, 3)
+        #expect(scan.heartRateRecordCount == 3)
         // The scan publishes only what it joined: the 140 bpm reading that ends
         // before the window is counted, but is not reachable from the result,
         // because whole-life heart rate never leaves the pass.
-        let joined = try XCTUnwrap(scan.workouts.first).heartRate
-        XCTAssertEqual(joined.map(\.beatsPerMinute), [151.5, 160])
+        let joined = try #require(scan.workouts.first).heartRate
+        #expect(joined.map(\.beatsPerMinute) == [151.5, 160])
     }
 
-    func testReadingThatStartsBeforeTheWindowStillJoinsWhenItOverlaps() throws {
+    @Test func testReadingThatStartsBeforeTheWindowStillJoinsWhenItOverlaps() throws {
         // 07:59:00 for 120 seconds reaches 08:01:00, so it overlaps an 08:00 start.
         let scan = try parse(document(
             records: heartRate(
@@ -182,13 +181,13 @@ final class AppleHealthExportParserTests: XCTestCase {
                 route: nil
             )
         ))
-        let joined = try XCTUnwrap(scan.workouts.first).heartRate
-        XCTAssertEqual(joined.count, 1)
-        XCTAssertEqual(joined[0].durationSeconds, 120)
-        XCTAssertEqual(joined[0].beatsPerMinute, 130)
+        let joined = try #require(scan.workouts.first).heartRate
+        #expect(joined.count == 1)
+        #expect(joined[0].durationSeconds == 120)
+        #expect(joined[0].beatsPerMinute == 130)
     }
 
-    func testNestedRecordInsideAWorkoutIsNotIndexed() throws {
+    @Test func testNestedRecordInsideAWorkoutIsNotIndexed() throws {
         let instant = "2026-09-01 08:30:00 +0800"
         let nested = record(
             type: "HKQuantityTypeIdentifierHeartRate",
@@ -205,13 +204,13 @@ final class AppleHealthExportParserTests: XCTestCase {
                 nestedRecord: nested
             )
         ))
-        XCTAssertEqual(scan.nestedRecordCount, 1)
-        XCTAssertTrue(scan.ignoredNonHeartRateRecords.isEmpty, "nested HR must not be labelled non-HR")
-        XCTAssertEqual(scan.heartRateRecordCount, 1)
-        XCTAssertEqual(scan.workouts.first?.heartRate.map(\.beatsPerMinute), [150])
+        #expect(scan.nestedRecordCount == 1)
+        #expect(scan.ignoredNonHeartRateRecords.isEmpty, "nested HR must not be labelled non-HR")
+        #expect(scan.heartRateRecordCount == 1)
+        #expect(scan.workouts.first?.heartRate.map(\.beatsPerMinute) == [150])
     }
 
-    func testIgnoredNonHeartRateRecordsAreCountedByTypeWithoutCountingTopLevelRecords() throws {
+    @Test func testIgnoredNonHeartRateRecordsAreCountedByTypeWithoutCountingTopLevelRecords() throws {
         let instant = "2026-09-01 08:30:00 +0800"
         let effortType = "HKQuantityTypeIdentifierEstimatedWorkoutEffortScore"
         let energyType = "HKQuantityTypeIdentifierActiveEnergyBurned"
@@ -226,13 +225,13 @@ final class AppleHealthExportParserTests: XCTestCase {
                 nestedRecord: effort + effort + energy + "<Record/>"
             )
         ))
-        XCTAssertEqual(scan.ignoredNonHeartRateRecords, [effortType: 2, energyType: 1, "missing-type": 1])
-        XCTAssertEqual(scan.nestedRecordCount, 4)
-        XCTAssertEqual(scan.heartRateRecordCount, 1)
-        XCTAssertEqual(scan.workouts.first?.heartRate.map(\.beatsPerMinute), [150])
+        #expect(scan.ignoredNonHeartRateRecords == [effortType: 2, energyType: 1, "missing-type": 1])
+        #expect(scan.nestedRecordCount == 4)
+        #expect(scan.heartRateRecordCount == 1)
+        #expect(scan.workouts.first?.heartRate.map(\.beatsPerMinute) == [150])
     }
 
-    func testIgnoredRecordTypesAreCappedWithTheRestCountedTogether() throws {
+    @Test func testIgnoredRecordTypesAreCappedWithTheRestCountedTogether() throws {
         // Six more distinct types than the map keeps by name.
         let cap = AppleHealthExportScan.maximumIgnoredRecordTypes
         let instant = "2026-09-01 08:30:00 +0800"
@@ -249,12 +248,12 @@ final class AppleHealthExportParserTests: XCTestCase {
             )
         ))
 
-        XCTAssertEqual(scan.ignoredNonHeartRateRecords.count, cap + 1)
-        XCTAssertEqual(scan.ignoredNonHeartRateRecords[AppleHealthExportScan.otherIgnoredRecordTypes], 6)
-        XCTAssertEqual(scan.ignoredNonHeartRateRecords.values.reduce(0, +), cap + 6)
+        #expect(scan.ignoredNonHeartRateRecords.count == cap + 1)
+        #expect(scan.ignoredNonHeartRateRecords[AppleHealthExportScan.otherIgnoredRecordTypes] == 6)
+        #expect(scan.ignoredNonHeartRateRecords.values.reduce(0, +) == cap + 6)
     }
 
-    func testOtherActivityTypesAreKeptForALaterLayerToFilter() throws {
+    @Test func testOtherActivityTypesAreKeptForALaterLayerToFilter() throws {
         let cycling = "<Workout workoutActivityType=\"HKWorkoutActivityTypeCycling\" "
             + "startDate=\"2026-09-01 10:00:00 +0800\" endDate=\"2026-09-01 11:00:00 +0800\"/>"
         let scan = try parse(document(
@@ -265,13 +264,12 @@ final class AppleHealthExportParserTests: XCTestCase {
                 route: nil
             ) + cycling
         ))
-        XCTAssertEqual(
-            scan.workouts.map(\.window.activityType),
-            ["HKWorkoutActivityTypeRunning", "HKWorkoutActivityTypeCycling"]
+        #expect(
+            scan.workouts.map(\.window.activityType) == ["HKWorkoutActivityTypeRunning", "HKWorkoutActivityTypeCycling"]
         )
     }
 
-    func testRoutePathIsResolvedAndATraversalIsRejected() throws {
+    @Test func testRoutePathIsResolvedAndATraversalIsRejected() throws {
         let ok = runningWorkout(
             start: "2026-09-01 08:00:00 +0800",
             end: "2026-09-01 09:00:00 +0800",
@@ -283,13 +281,12 @@ final class AppleHealthExportParserTests: XCTestCase {
             route: "/../secret.gpx"
         )
         let scan = try parse(document(records: "", workouts: ok + escape))
-        XCTAssertEqual(
-            scan.workouts.map(\.routeArchivePath),
-            ["apple_health_export/workout-routes/route_2.gpx", nil]
+        #expect(
+            scan.workouts.map(\.routeArchivePath) == ["apple_health_export/workout-routes/route_2.gpx", nil]
         )
     }
 
-    func testRecordWithNoBeatsPerMinuteIsDropped() throws {
+    @Test func testRecordWithNoBeatsPerMinuteIsDropped() throws {
         let instant = "2026-09-01 08:30:00 +0800"
         let missing = "<Record type=\"HKQuantityTypeIdentifierHeartRate\" "
             + "startDate=\"\(instant)\" endDate=\"\(instant)\"/>"
@@ -301,13 +298,13 @@ final class AppleHealthExportParserTests: XCTestCase {
                 route: nil
             )
         ))
-        XCTAssertEqual(scan.heartRateRecordCount, 1)
-        XCTAssertEqual(scan.workouts.first?.heartRate.count, 0)
+        #expect(scan.heartRateRecordCount == 1)
+        #expect(scan.workouts.first?.heartRate.count == 0)
     }
 
     // MARK: - Workouts dropped for an unreadable window
 
-    func testWorkoutWithUnparseableStartDateIsDroppedAndCountedWithItsOwnReason() throws {
+    @Test func testWorkoutWithUnparseableStartDateIsDroppedAndCountedWithItsOwnReason() throws {
         let first = runningWorkout(
             start: "2026-09-01 08:00:00 +0800",
             end: "2026-09-01 09:00:00 +0800",
@@ -325,17 +322,19 @@ final class AppleHealthExportParserTests: XCTestCase {
 
         // The two readable workouts survive, in order, and only the unreadable
         // one is gone.
-        XCTAssertEqual(scan.workouts.map(\.window.startSeconds), [
+        #expect(
+            scan.workouts.map(\.window.startSeconds) == [
             seconds("2026-09-01 08:00:00 +0800"),
             seconds("2026-09-02 08:00:00 +0800"),
-        ])
+        ]
+        )
         // One drop, under its own reason — not folded into the nested-record
         // count, which is a different finding.
-        XCTAssertEqual(scan.droppedWorkoutCount, 1)
-        XCTAssertEqual(scan.nestedRecordCount, 0)
+        #expect(scan.droppedWorkoutCount == 1)
+        #expect(scan.nestedRecordCount == 0)
     }
 
-    func testWorkoutWithUnparseableEndDateIsAlsoCountedAsADrop() throws {
+    @Test func testWorkoutWithUnparseableEndDateIsAlsoCountedAsADrop() throws {
         let valid = runningWorkout(
             start: "2026-09-01 08:00:00 +0800",
             end: "2026-09-01 09:00:00 +0800",
@@ -346,22 +345,25 @@ final class AppleHealthExportParserTests: XCTestCase {
 
         let scan = try parse(document(records: "", workouts: valid + malformed))
 
-        XCTAssertEqual(scan.workouts.count, 1)
-        XCTAssertEqual(scan.droppedWorkoutCount, 1)
+        #expect(scan.workouts.count == 1)
+        #expect(scan.droppedWorkoutCount == 1)
     }
 
     // MARK: - The lossless guard and document shape
 
-    func testDocumentThatIsNotAHealthExportIsRejected() {
+    @Test func testDocumentThatIsNotAHealthExportIsRejected() {
         let xml = "<?xml version=\"1.0\"?><Root><A/></Root>"
-        XCTAssertThrowsError(try parse(xml)) { error in
-            guard case AppleHealthExportError.notAHealthExport = error else {
-                return XCTFail("expected notAHealthExport, got \(error)")
+        let error = #expect(throws: (any Error).self) {
+            try parse(xml)
+        }
+        if let error {
+            if case AppleHealthExportError.notAHealthExport = error {} else {
+                Issue.record("expected notAHealthExport, got \(error)")
             }
         }
     }
 
-    func testHealthDataThatIsNotTheRootIsRejected() {
+    @Test func testHealthDataThatIsNotTheRootIsRejected() {
         // A well-formed document whose root is something else, wrapping a
         // HealthData that holds a readable running workout.
         let workout = runningWorkout(
@@ -371,20 +373,26 @@ final class AppleHealthExportParserTests: XCTestCase {
         )
         let xml = "<?xml version=\"1.0\"?><Envelope><HealthData locale=\"en_US\">"
             + "<ExportDate value=\"2026-09-02 09:00:00 +0800\"/>\(workout)</HealthData></Envelope>"
-        XCTAssertThrowsError(try parse(xml)) { error in
-            guard case AppleHealthExportError.notAHealthExport = error else {
-                return XCTFail("expected notAHealthExport, got \(error)")
+        let error = #expect(throws: (any Error).self) {
+            try parse(xml)
+        }
+        if let error {
+            if case AppleHealthExportError.notAHealthExport = error {} else {
+                Issue.record("expected notAHealthExport, got \(error)")
             }
         }
     }
 
-    func testCancellationBeforeTheParseThrows() {
+    @Test func testCancellationBeforeTheParseThrows() {
         let xml = document(records: "", workouts: "")
-        XCTAssertThrowsError(try parser.parse(
-            openStream: { InputStream(data: Data(xml.utf8)) },
-            isCancelled: { true }
-        )) { error in
-            XCTAssertTrue(error is CancellationError)
+        let error = #expect(throws: (any Error).self) {
+            try parser.parse(
+                openStream: { InputStream(data: Data(xml.utf8)) },
+                isCancelled: { true }
+            )
+        }
+        if let error {
+            #expect(error is CancellationError)
         }
     }
 
@@ -396,7 +404,7 @@ final class AppleHealthExportParserTests: XCTestCase {
     /// The join runs entirely after the parse, in `buildScan`, so a predicate
     /// that turns true partway through the workouts exercises the translation
     /// check rather than the ones around the native call.
-    func testCancellationDuringTranslationThrowsAndReturnsNoPartialScan() throws {
+    @Test func testCancellationDuringTranslationThrowsAndReturnsNoPartialScan() throws {
         let workouts = (1...6).map { day in
             runningWorkout(
                 start: "2026-09-0\(day) 08:00:00 +0800",
@@ -417,25 +425,28 @@ final class AppleHealthExportParserTests: XCTestCase {
             openStream: { InputStream(data: Data(xml.utf8)) },
             isCancelled: baseline.predicate
         )
-        XCTAssertEqual(baseline.callCount, 2 + 6 + 1)
+        #expect(baseline.callCount == 2 + 6 + 1)
 
         // Four calls in: the two around the parse, then two workouts already
         // joined, leaving four untranslated.
         let cancelling = CancellationProbe(cancelAtCall: 4)
-        XCTAssertThrowsError(try parser.parse(
-            openStream: { InputStream(data: Data(xml.utf8)) },
-            isCancelled: cancelling.predicate
-        )) { error in
-            XCTAssertTrue(error is CancellationError)
+        let error = #expect(throws: (any Error).self) {
+            try parser.parse(
+                openStream: { InputStream(data: Data(xml.utf8)) },
+                isCancelled: cancelling.predicate
+            )
+        }
+        if let error {
+            #expect(error is CancellationError)
         }
         // It stopped on the fourth call rather than running the loop out, and
         // the call threw, so no scan exists for a caller to mistake for a
         // complete one — there is no partial result to return.
-        XCTAssertEqual(cancelling.callCount, 4)
-        XCTAssertLessThan(cancelling.callCount, baseline.callCount)
+        #expect(cancelling.callCount == 4)
+        #expect(cancelling.callCount < baseline.callCount)
     }
 
-    func testCancellationDuringTheLastHeartRateQueryIsReported() {
+    @Test func testCancellationDuringTheLastHeartRateQueryIsReported() {
         // Two workouts. The pass checks cancellation before the parse and after
         // it, and the join checks before each workout's range query: four checks.
         // Cancellation arrives after the fourth, while the last query runs.
@@ -445,18 +456,21 @@ final class AppleHealthExportParserTests: XCTestCase {
                 + runningWorkout(start: "2026-09-02 08:00:00 +0800", end: "2026-09-02 09:00:00 +0800", route: nil)
         )
         let probe = CancellationProbe(cancelAtCall: 5)
-        XCTAssertThrowsError(try parser.parse(
-            openStream: { InputStream(data: Data(xml.utf8)) },
-            isCancelled: probe.predicate
-        )) { error in
-            XCTAssertTrue(error is CancellationError, "expected cancellation, got \(error)")
+        let error = #expect(throws: (any Error).self) {
+            try parser.parse(
+                openStream: { InputStream(data: Data(xml.utf8)) },
+                isCancelled: probe.predicate
+            )
         }
-        XCTAssertEqual(probe.callCount, 5)
+        if let error {
+            #expect(error is CancellationError, "expected cancellation, got \(error)")
+        }
+        #expect(probe.callCount == 5)
     }
 
     // MARK: - Ceiling and the second pass
 
-    func testCeilingForcesAFilteredSecondPassThatKeepsOnlyInWindowReadings() throws {
+    @Test func testCeilingForcesAFilteredSecondPassThatKeepsOnlyInWindowReadings() throws {
         let inside = "2026-09-01 08:30:00 +0800"
         let outsideA = "2026-09-01 06:00:00 +0800"
         let outsideB = "2026-09-01 12:00:00 +0800"
@@ -475,16 +489,16 @@ final class AppleHealthExportParserTests: XCTestCase {
             )
         )
         let scan = try parse(xml, ceiling: 2)
-        XCTAssertEqual(scan.passCount, 2)
-        XCTAssertTrue(scan.usedFilteredSecondPass)
-        XCTAssertEqual(scan.ignoredNonHeartRateRecords, ["HKQuantityTypeIdentifierEstimatedWorkoutEffortScore": 1])
-        XCTAssertEqual(scan.nestedRecordCount, 1, "the second pass must not double-count diagnostics")
+        #expect(scan.passCount == 2)
+        #expect(scan.usedFilteredSecondPass)
+        #expect(scan.ignoredNonHeartRateRecords == ["HKQuantityTypeIdentifierEstimatedWorkoutEffortScore": 1])
+        #expect(scan.nestedRecordCount == 1, "the second pass must not double-count diagnostics")
         // Only the in-window reading survives the filtered pass; both
         // out-of-window readings were dropped before they could be retained.
-        XCTAssertEqual(scan.workouts.first?.heartRate.map(\.beatsPerMinute), [150])
+        #expect(scan.workouts.first?.heartRate.map(\.beatsPerMinute) == [150])
     }
 
-    func testSingleStreamThatCannotBeRereadFailsWhenTheCeilingIsHit() {
+    @Test func testSingleStreamThatCannotBeRereadFailsWhenTheCeilingIsHit() {
         let instant = "2026-09-01 08:30:00 +0800"
         let xml = document(
             records: heartRate("150", start: instant, end: instant)
@@ -492,9 +506,12 @@ final class AppleHealthExportParserTests: XCTestCase {
             workouts: ""
         )
         let subject = AppleHealthExportParser(heartRateCeiling: 1)
-        XCTAssertThrowsError(try subject.parse(stream: InputStream(data: Data(xml.utf8)))) { error in
-            guard case AppleHealthExportError.heartRateIndexNeedsSecondPass = error else {
-                return XCTFail("expected heartRateIndexNeedsSecondPass, got \(error)")
+        let error = #expect(throws: (any Error).self) {
+            try subject.parse(stream: InputStream(data: Data(xml.utf8)))
+        }
+        if let error {
+            if case AppleHealthExportError.heartRateIndexNeedsSecondPass = error {} else {
+                Issue.record("expected heartRateIndexNeedsSecondPass, got \(error)")
             }
         }
     }
@@ -559,44 +576,49 @@ final class AppleHealthExportParserTests: XCTestCase {
 
     private func assertMalformed(
         _ data: Data,
-        file: StaticString = #filePath,
-        line: UInt = #line
+        sourceLocation: SourceLocation = #_sourceLocation
     ) {
-        XCTAssertThrowsError(try parser.parse(openStream: { InputStream(data: data) }), file: file, line: line) { error in
-            guard case AppleHealthExportError.malformedDocument = error else {
-                return XCTFail("expected malformedDocument, got \(error)", file: file, line: line)
+        let error = #expect(throws: (any Error).self, sourceLocation: sourceLocation) {
+            try parser.parse(openStream: { InputStream(data: data) })
+        }
+        if let error {
+            if case AppleHealthExportError.malformedDocument = error {} else {
+                Issue.record("expected malformedDocument, got \(error)", sourceLocation: sourceLocation)
             }
         }
     }
 
-    func testMissingClosingHealthDataIsMalformed() throws {
+    @Test func testMissingClosingHealthDataIsMalformed() throws {
         let xml = oneRunDocument()
-        let close = try XCTUnwrap(xml.range(of: "</HealthData>"))
+        let close = try #require(xml.range(of: "</HealthData>"))
         assertMalformed(Data(xml[..<close.lowerBound].utf8))
     }
 
-    func testCompleteDocumentFollowedByANulByteIsMalformed() {
+    @Test func testCompleteDocumentFollowedByANulByteIsMalformed() {
         var data = Data(oneRunDocument().utf8)
         data.append(0)
         assertMalformed(data)
     }
 
-    func testCancellationReportsAsCancelledWhenTheParserAlsoFailed() throws {
+    @Test func testCancellationReportsAsCancelledWhenTheParserAlsoFailed() throws {
         // The truncated document leaves `parserError` set; the cancellation
         // that arrived during the parse is still what is reported.
         let xml = oneRunDocument()
-        let close = try XCTUnwrap(xml.range(of: "</HealthData>"))
+        let close = try #require(xml.range(of: "</HealthData>"))
         let truncated = Data(xml[..<close.lowerBound].utf8)
         let opens = Counter()
-        XCTAssertThrowsError(try parser.parse(
-            openStream: { opens.increment(); return InputStream(data: truncated) },
-            isCancelled: { opens.value >= 1 }
-        )) { error in
-            XCTAssertTrue(error is CancellationError, "expected cancellation, got \(error)")
+        let error = #expect(throws: (any Error).self) {
+            try parser.parse(
+                openStream: { opens.increment(); return InputStream(data: truncated) },
+                isCancelled: { opens.value >= 1 }
+            )
+        }
+        if let error {
+            #expect(error is CancellationError, "expected cancellation, got \(error)")
         }
     }
 
-    func testCancellationReportsAsCancelledWhenTheFilteredPassAbortedItself() {
+    @Test func testCancellationReportsAsCancelledWhenTheFilteredPassAbortedItself() {
         // Two in-window readings exceed a ceiling of 1 on both passes, so the
         // filtered pass stops itself with `abortParsing()`, which sets
         // `parserError`. Cancellation arrives once that pass has opened.
@@ -612,16 +634,19 @@ final class AppleHealthExportParserTests: XCTestCase {
         )
         let opens = Counter()
         let subject = AppleHealthExportParser(heartRateCeiling: 1)
-        XCTAssertThrowsError(try subject.parse(
-            openStream: { opens.increment(); return InputStream(data: Data(xml.utf8)) },
-            isCancelled: { opens.value >= 2 }
-        )) { error in
-            XCTAssertTrue(error is CancellationError, "expected cancellation, got \(error)")
+        let error = #expect(throws: (any Error).self) {
+            try subject.parse(
+                openStream: { opens.increment(); return InputStream(data: Data(xml.utf8)) },
+                isCancelled: { opens.value >= 2 }
+            )
         }
-        XCTAssertEqual(opens.value, 2, "cancellation is seen after the filtered pass, not before it")
+        if let error {
+            #expect(error is CancellationError, "expected cancellation, got \(error)")
+        }
+        #expect(opens.value == 2, "cancellation is seen after the filtered pass, not before it")
     }
 
-    func testCeilingRefusalReportsAsTheCeilingWhenTheFilteredPassStopsEarly() throws {
+    @Test func testCeilingRefusalReportsAsTheCeilingWhenTheFilteredPassStopsEarly() throws {
         // Two in-window readings exceed a ceiling of 1 on both passes, so the
         // filtered pass stops itself with `abortParsing()`, which sets
         // `parserError`. The refusal is still reported as itself, not as the
@@ -643,51 +668,61 @@ final class AppleHealthExportParserTests: XCTestCase {
         ).utf8)
         var streams: [ServingStream] = []
         let subject = AppleHealthExportParser(heartRateCeiling: 1)
-        XCTAssertThrowsError(try subject.parse(openStream: {
-            let stream = ServingStream(data)
-            streams.append(stream)
-            return stream
-        })) { error in
-            guard case AppleHealthExportError.heartRateCeilingExceededEvenWhenFiltered(let ceiling) = error else {
-                return XCTFail("expected the filtered ceiling, got \(error)")
-            }
-            XCTAssertEqual(ceiling, 1)
+        let error = #expect(throws: (any Error).self) {
+            try subject.parse(openStream: {
+                let stream = ServingStream(data)
+                streams.append(stream)
+                return stream
+            })
         }
-        XCTAssertEqual(streams.count, 2, "pass one, then the filtered pass")
-        XCTAssertEqual(streams.first?.served, data.count, "pass one reads to the end to collect the windows")
+        if let error {
+            if case AppleHealthExportError.heartRateCeilingExceededEvenWhenFiltered(let ceiling) = error {
+                #expect(ceiling == 1)
+            } else {
+                Issue.record("expected the filtered ceiling, got \(error)")
+            }
+        }
+        #expect(streams.count == 2, "pass one, then the filtered pass")
+        #expect(streams.first?.served == data.count, "pass one reads to the end to collect the windows")
         // Apple's XMLParser keeps reading a stream to its end after
         // `abortParsing()` and only stops calling the delegate (measured: four
         // reads of up to 512 KB, every byte served), so the bytes served
         // cannot show the stop here.
     }
 
-    func testReadFailurePartwayThroughAValidDocumentIsReportedAsAReadFailure() {
+    @Test func testReadFailurePartwayThroughAValidDocumentIsReportedAsAReadFailure() {
         assertReadFailed(at: "<Workout ", plus: 5)
     }
 
-    func testReadFailureAfterTheLastByteIsStillAReadFailure() {
+    @Test func testReadFailureAfterTheLastByteIsStillAReadFailure() {
         // Every byte arrives, then the next read fails instead of reporting the
         // end. Apple's parser calls this a success; the stream says otherwise.
         let data = Data(oneRunDocument().utf8)
-        XCTAssertThrowsError(try parser.parse(openStream: { ServingStream(data, failAt: data.count) })) { error in
-            guard case AppleHealthExportError.readFailed = error else {
-                return XCTFail("expected readFailed, got \(error)")
+        let error = #expect(throws: (any Error).self) {
+            try parser.parse(openStream: { ServingStream(data, failAt: data.count) })
+        }
+        if let error {
+            if case AppleHealthExportError.readFailed = error {} else {
+                Issue.record("expected readFailed, got \(error)")
             }
         }
     }
 
-    func testDirectStreamFailingWithoutAnErrorIsStillAReadFailure() {
+    @Test func testDirectStreamFailingWithoutAnErrorIsStillAReadFailure() {
         // Every byte arrives, then the next read fails and the stream enters `.error` without
         // supplying an `Error`.
         let data = Data("""
             <?xml version="1.0" encoding="UTF-8"?>
             <HealthData locale="en_US"><ExportDate value="2026-09-02 09:00:00 +0800"/></HealthData>
             """.utf8)
-        XCTAssertThrowsError(try parser.parse(
-            openStream: { ServingStream(data, failAt: data.count, reportsError: false) }
-        )) { error in
-            guard case AppleHealthExportError.readFailed = error else {
-                return XCTFail("expected readFailed, got \(error)")
+        let error = #expect(throws: (any Error).self) {
+            try parser.parse(
+                openStream: { ServingStream(data, failAt: data.count, reportsError: false) }
+            )
+        }
+        if let error {
+            if case AppleHealthExportError.readFailed = error {} else {
+                Issue.record("expected readFailed, got \(error)")
             }
         }
     }
@@ -697,28 +732,26 @@ final class AppleHealthExportParserTests: XCTestCase {
     private func assertReadFailed(
         at marker: String,
         plus extra: Int = 0,
-        file: StaticString = #filePath,
-        line: UInt = #line
+        sourceLocation: SourceLocation = #_sourceLocation
     ) {
         let data = Data(oneRunDocument().utf8)
         guard let range = data.range(of: Data(marker.utf8)) else {
-            return XCTFail("\(marker) is not in the fixture", file: file, line: line)
+            Issue.record("\(marker) is not in the fixture", sourceLocation: sourceLocation); return
         }
         let failAt = range.lowerBound + extra
-        XCTAssertThrowsError(
-            try parser.parse(openStream: { ServingStream(data, failAt: failAt) }),
-            file: file,
-            line: line
-        ) { error in
-            guard case AppleHealthExportError.readFailed = error else {
-                return XCTFail("expected readFailed, got \(error)", file: file, line: line)
+        let error = #expect(throws: (any Error).self, sourceLocation: sourceLocation) {
+            try parser.parse(openStream: { ServingStream(data, failAt: failAt) })
+        }
+        if let error {
+            if case AppleHealthExportError.readFailed = error {} else {
+                Issue.record("expected readFailed, got \(error)", sourceLocation: sourceLocation)
             }
         }
     }
 
     // MARK: - Generated document, streamed from disk
 
-    func testGeneratedDocumentIsStreamedRatherThanLoadedWhole() throws {
+    @Test func testGeneratedDocumentIsStreamedRatherThanLoadedWhole() throws {
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("health-export-\(UUID().uuidString).xml")
         defer { try? FileManager.default.removeItem(at: url) }
@@ -727,14 +760,14 @@ final class AppleHealthExportParserTests: XCTestCase {
         try writeGeneratedExport(to: url, heartRateCount: recordCount)
         let fileBytes = try Data(contentsOf: url).count
 
-        let probe = ReadSizeProbe(upstream: try XCTUnwrap(InputStream(url: url)))
+        let probe = ReadSizeProbe(upstream: try #require(InputStream(url: url)))
         let scan = try parser.parse(openStream: { probe })
 
-        XCTAssertEqual(scan.heartRateRecordCount, recordCount)
-        XCTAssertEqual(scan.workouts.count, 1)
-        XCTAssertEqual(scan.workouts[0].heartRate.count, recordCount)
-        XCTAssertGreaterThan(fileBytes, probe.largestRead, "the parser must not pull the file in one read")
-        XCTAssertGreaterThan(probe.readCount, 1)
+        #expect(scan.heartRateRecordCount == recordCount)
+        #expect(scan.workouts.count == 1)
+        #expect(scan.workouts[0].heartRate.count == recordCount)
+        #expect(fileBytes > probe.largestRead, "the parser must not pull the file in one read")
+        #expect(probe.readCount > 1)
     }
 
     /// Writes `heartRateCount` instantaneous readings inside one running workout

@@ -1,19 +1,23 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
 /// `loadLibrary` decodes workout files concurrently. These tests hold it to
 /// what a serial load produces.
-final class WorkoutLibraryParallelLoadTests: XCTestCase {
+///
+/// Serialized: a held read blocks a cooperative thread until its test releases
+/// it, so two held reads at once could starve the pool.
+@Suite(.serialized) final class WorkoutLibraryParallelLoadTests {
 
-    private var root: URL!
+    private let root: URL
 
-    override func setUpWithError() throws {
+    init() throws {
         root = FileManager.default.temporaryDirectory
             .appendingPathComponent("ParallelLoadTests-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
     }
 
-    override func tearDownWithError() throws {
+    deinit {
         try? FileManager.default.removeItem(at: root)
     }
 
@@ -91,12 +95,12 @@ final class WorkoutLibraryParallelLoadTests: XCTestCase {
         let actor = WorkoutLibraryStoreActor(store: FileWorkoutLibraryStore(rootURL: library))
         let result = await actor.loadLibrary(decodeWidth: width)
         guard case .workouts(let workouts, _, _, let organization, let warning) = result else {
-            XCTFail("Expected .workouts, got \(result)")
+            Issue.record("Expected .workouts, got \(result)")
             throw CancellationError()
         }
         for workout in workouts {
             let opened = try await actor.loadWorkout(id: workout.id)
-            XCTAssertEqual(WorkoutSummary(opened), workout)
+            #expect(WorkoutSummary(opened) == workout)
         }
         return Loaded(
             workouts: workouts.map { String(describing: $0) },
@@ -106,24 +110,24 @@ final class WorkoutLibraryParallelLoadTests: XCTestCase {
         )
     }
 
-    func testConcurrentLoadMatchesSerialLoad() async throws {
+    @Test func testConcurrentLoadMatchesSerialLoad() async throws {
         let source = try makeSourceLibrary()
         let original = try contents(of: source.url)
 
         let serial = try await load(copy(source.url, as: "serial"), width: 1)
         let concurrent = try await load(copy(source.url, as: "concurrent"), width: 4)
 
-        XCTAssertEqual(serial.workouts.count, 10)
-        XCTAssertEqual(concurrent.workouts, serial.workouts)
-        XCTAssertEqual(concurrent.warning, serial.warning)
-        XCTAssertEqual(concurrent.unloadable, [source.ids[3], source.ids[7]])
-        XCTAssertEqual(concurrent.unloadable, serial.unloadable)
-        XCTAssertEqual(concurrent.files, original)
-        XCTAssertEqual(concurrent.files, serial.files)
+        #expect(serial.workouts.count == 10)
+        #expect(concurrent.workouts == serial.workouts)
+        #expect(concurrent.warning == serial.warning)
+        #expect(concurrent.unloadable == [source.ids[3], source.ids[7]])
+        #expect(concurrent.unloadable == serial.unloadable)
+        #expect(concurrent.files == original)
+        #expect(concurrent.files == serial.files)
     }
 
 
-    func testWorkoutStoredUnderAnotherManifestKeyIsUnloadable() async throws {
+    @Test func testWorkoutStoredUnderAnotherManifestKeyIsUnloadable() async throws {
         let library = root.appendingPathComponent("mismatched")
         let store = FileWorkoutLibraryStore(rootURL: library)
         let valid = makeWorkout(index: 1)
@@ -145,16 +149,16 @@ final class WorkoutLibraryParallelLoadTests: XCTestCase {
         let result = await actor.loadLibrary(decodeWidth: 4)
 
         guard case .workouts(let workouts, let selectedID, _, let organization, let warning) = result else {
-            return XCTFail("Expected .workouts, got \(result)")
+            Issue.record("Expected .workouts, got \(result)"); return
         }
-        XCTAssertEqual(workouts.map(\.id), [valid.id])
-        XCTAssertEqual(selectedID, valid.id)
-        XCTAssertEqual(organization.unloadableWorkoutIDs, [misfiled])
-        XCTAssertTrue(warning?.contains("manifest key") == true)
-        XCTAssertEqual(try contents(of: library), before)
+        #expect(workouts.map(\.id) == [valid.id])
+        #expect(selectedID == valid.id)
+        #expect(organization.unloadableWorkoutIDs == [misfiled])
+        #expect(warning?.contains("manifest key") == true)
+        #expect(try contents(of: library) == before)
     }
 
-    func testManifestKeyMismatchFailsLibraryPassAndLeavesEmbeddedWorkoutsFileUnchanged() async throws {
+    @Test func testManifestKeyMismatchFailsLibraryPassAndLeavesEmbeddedWorkoutsFileUnchanged() async throws {
         let library = root.appendingPathComponent("mismatched-pass")
         let store = FileWorkoutLibraryStore(rootURL: library)
         var valid = makeWorkout(index: 1)
@@ -172,10 +176,10 @@ final class WorkoutLibraryParallelLoadTests: XCTestCase {
         let actor = WorkoutLibraryStoreActor(store: store)
         let result = await actor.backfillPersonalRecords()
 
-        XCTAssertEqual(result.failedCount, 1)
-        XCTAssertEqual(result.skippedCount, 1)
-        XCTAssertEqual(result.computedCount, 0)
-        XCTAssertEqual(try Data(contentsOf: validURL), validBytes)
+        #expect(result.failedCount == 1)
+        #expect(result.skippedCount == 1)
+        #expect(result.computedCount == 0)
+        #expect(try Data(contentsOf: validURL) == validBytes)
     }
 
     /// Loads the library while `change` runs against it. The read of `heldID`
@@ -186,7 +190,9 @@ final class WorkoutLibraryParallelLoadTests: XCTestCase {
         change: (WorkoutLibraryStoreActor) async throws -> Void
     ) async throws -> [WorkoutSummary] {
         // The held read blocks one worker thread. The change needs another.
-        try XCTSkipIf(ProcessInfo.processInfo.activeProcessorCount < 2, "needs two worker threads")
+        if ProcessInfo.processInfo.activeProcessorCount < 2 {
+            try Test.cancel("needs two worker threads")
+        }
         let store = HeldReadStore(rootURL: library, holding: heldID)
         let actor = WorkoutLibraryStoreActor(persistenceOnlyStore: store)
         async let result = actor.loadLibrary(decodeWidth: 4)
@@ -200,13 +206,13 @@ final class WorkoutLibraryParallelLoadTests: XCTestCase {
         }
         store.releaseHeldRead()
         guard case .workouts(let workouts, _, _, _, _) = await result else {
-            XCTFail("Expected .workouts")
+            Issue.record("Expected .workouts")
             throw CancellationError()
         }
         return workouts
     }
 
-    func testWorkoutDeletedWhileDecodingIsNotReturned() async throws {
+    @Test func testWorkoutDeletedWhileDecodingIsNotReturned() async throws {
         let source = try makeSourceLibrary()
         let deleted = source.ids[0]
 
@@ -214,11 +220,11 @@ final class WorkoutLibraryParallelLoadTests: XCTestCase {
             _ = try await actor.deleteWorkout(id: deleted, newSelectedID: nil)
         }
 
-        XCTAssertEqual(workouts.count, 9)
-        XCTAssertFalse(workouts.contains { $0.id == deleted })
+        #expect(workouts.count == 9)
+        #expect(!(workouts.contains { $0.id == deleted }))
     }
 
-    func testEditMadeWhileDecodingIsReturned() async throws {
+    @Test func testEditMadeWhileDecodingIsReturned() async throws {
         let source = try makeSourceLibrary()
         let edited = source.ids[0]
 
@@ -226,7 +232,7 @@ final class WorkoutLibraryParallelLoadTests: XCTestCase {
             _ = try await actor.updateWorkoutMetadata(workoutID: edited, name: "Edited meanwhile", notes: nil)
         }
 
-        XCTAssertEqual(workouts.first { $0.id == edited }?.metadata.name, "Edited meanwhile")
+        #expect(workouts.first { $0.id == edited }?.metadata.name == "Edited meanwhile")
     }
 }
 

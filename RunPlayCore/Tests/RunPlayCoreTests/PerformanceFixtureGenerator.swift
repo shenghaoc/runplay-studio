@@ -1,5 +1,5 @@
-import XCTest
 import Foundation
+import Testing
 @testable import RunPlayCore
 
 /// Writes the synthetic performance fixtures: a marathon-length GPX route and
@@ -16,33 +16,35 @@ import Foundation
 /// Every value is generated from a fixed seed, so two runs write the same GPX
 /// bytes. Workout and route-point IDs are random, so library files differ.
 /// No real workout data is read or written.
-final class PerformanceFixtureGenerator: XCTestCase {
+@Suite struct PerformanceFixtureGenerator {
 
     /// 15,000 one-second samples at 2.8 m/s cover about 42 km.
     static let marathonPointCount = 15_000
     static let marathonSpeed = 2.8
     static let defaultWorkoutCount = 500
 
-    func testGeneratePerformanceFixtures() async throws {
-        let environment = ProcessInfo.processInfo.environment
-        try XCTSkipUnless(
-            environment["RUNPLAY_PERF_FIXTURES"] == "1",
+    @Test(
+        .enabled(
+            if: ProcessInfo.processInfo.environment["RUNPLAY_PERF_FIXTURES"] == "1",
             "Set RUNPLAY_PERF_FIXTURES=1"
         )
-        let outputPath = try XCTUnwrap(
+    )
+    func testGeneratePerformanceFixtures() async throws {
+        let environment = ProcessInfo.processInfo.environment
+        let outputPath = try #require(
             environment["RUNPLAY_PERF_FIXTURES_DIR"],
             "Set RUNPLAY_PERF_FIXTURES_DIR"
         )
         let workoutCount = Int(environment["RUNPLAY_PERF_FIXTURES_WORKOUTS"] ?? "")
             ?? Self.defaultWorkoutCount
-        XCTAssertGreaterThan(workoutCount, 0)
+        #expect(workoutCount > 0)
 
         let output = URL(fileURLWithPath: outputPath, isDirectory: true)
         let gpxDirectory = output.appendingPathComponent("gpx", isDirectory: true)
         let libraryRoot = output.appendingPathComponent("library", isDirectory: true)
         let fileManager = FileManager.default
         guard !fileManager.fileExists(atPath: libraryRoot.path) else {
-            XCTFail("Refusing to add to an existing library at \(libraryRoot.path)")
+            Issue.record("Refusing to add to an existing library at \(libraryRoot.path)")
             return
         }
         try fileManager.createDirectory(at: gpxDirectory, withIntermediateDirectories: true)
@@ -68,7 +70,7 @@ final class PerformanceFixtureGenerator: XCTestCase {
         print("workouts: \(workoutCount)")
         print("marathon route points: \(marathonPointCount)")
         print("<!-- END RUNPLAY PERF FIXTURES -->")
-        XCTAssertEqual(marathonPointCount, Self.marathonPointCount)
+        #expect(marathonPointCount == Self.marathonPointCount)
     }
 }
 

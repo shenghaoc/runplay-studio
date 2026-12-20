@@ -1,8 +1,8 @@
 import Foundation
-import XCTest
+import Testing
 @testable import RunPlayCore
 
-final class WorkoutSummaryTests: XCTestCase {
+@Suite struct WorkoutSummaryTests {
     private let start = Date(timeIntervalSince1970: 1_700_000_000)
 
     private func makeWorkout(name: String? = "Run", startDate: Date?, pointCount: Int = 3) -> RunWorkout {
@@ -21,7 +21,7 @@ final class WorkoutSummaryTests: XCTestCase {
         )
     }
 
-    func testSummaryAnswersWhatTheWorkoutAnswers() {
+    @Test func testSummaryAnswersWhatTheWorkoutAnswers() {
         var flat = makeWorkout(startDate: nil)
         flat.summary.elevationGainMeters = 0
         flat.summary.elevationLossMeters = 0
@@ -29,24 +29,23 @@ final class WorkoutSummaryTests: XCTestCase {
         hilly.summary.elevationGainMeters = 40
         for workout in [flat, hilly, makeWorkout(name: "", startDate: nil, pointCount: 0)] {
             let summary = WorkoutSummary(workout)
-            XCTAssertEqual(summary.displayName, workout.displayName)
-            XCTAssertEqual(summary.hasCorrectedElevationTotals, workout.hasCorrectedElevationTotals)
-            XCTAssertEqual(summary.pointCount, workout.pointCount)
-            XCTAssertEqual(
-                WorkoutLibraryEntry.canonicalStartDate(for: summary),
-                WorkoutLibraryEntry.canonicalStartDate(for: workout)
+            #expect(summary.displayName == workout.displayName)
+            #expect(summary.hasCorrectedElevationTotals == workout.hasCorrectedElevationTotals)
+            #expect(summary.pointCount == workout.pointCount)
+            #expect(
+                WorkoutLibraryEntry.canonicalStartDate(for: summary) == WorkoutLibraryEntry.canonicalStartDate(for: workout)
             )
         }
     }
 
-    func testReplacedRouteChangesTheSummary() {
+    @Test func testReplacedRouteChangesTheSummary() {
         let workout = makeWorkout(startDate: start)
         var rerouted = workout
         rerouted.routePoints = makeWorkout(startDate: start).routePoints
-        XCTAssertNotEqual(WorkoutSummary(workout), WorkoutSummary(rerouted))
+        #expect(WorkoutSummary(workout) != WorkoutSummary(rerouted))
     }
 
-    func testWorkoutsLoadInTheRequestedOrderOrNotAtAll() async throws {
+    @Test func testWorkoutsLoadInTheRequestedOrderOrNotAtAll() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("WorkoutSummaryTests-\(UUID())")
         defer { try? FileManager.default.removeItem(at: root) }
         let store = FileWorkoutLibraryStore(rootURL: root)
@@ -58,19 +57,19 @@ final class WorkoutSummaryTests: XCTestCase {
 
         let ids = workouts.map(\.id).reversed() as [UUID]
         let loaded = try await actor.loadWorkouts(ids: ids)
-        XCTAssertEqual(loaded.map(\.id), ids)
-        XCTAssertEqual(loaded.first?.routePoints.count, 3)
+        #expect(loaded.map(\.id) == ids)
+        #expect(loaded.first?.routePoints.count == 3)
 
         // An ID listed twice gets its workout at both positions.
         let repeated = [ids[0], ids[1], ids[0], ids[0]]
         let twice = try await actor.loadWorkouts(ids: repeated)
-        XCTAssertEqual(twice.map(\.id), repeated)
+        #expect(twice.map(\.id) == repeated)
 
         do {
             _ = try await actor.loadWorkouts(ids: ids + [UUID()])
-            XCTFail("A missing workout must not be left out")
+            Issue.record("A missing workout must not be left out")
         } catch let error as WorkoutLibraryError {
-            guard case .workoutFileMissing = error else { return XCTFail("\(error)") }
+            guard case .workoutFileMissing = error else { Issue.record("\(error)"); return }
         }
     }
 }

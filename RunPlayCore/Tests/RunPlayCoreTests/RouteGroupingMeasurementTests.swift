@@ -1,4 +1,5 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
 /// Measurement harness for the mutual-coverage match rule.
@@ -17,7 +18,7 @@ import XCTest
 /// 0.85 threshold would reject identical short routes — which is why the
 /// grid includes a 2 km identical pair and the chosen pair keeps it above
 /// the threshold with margin.
-final class RouteGroupingMeasurementTests: XCTestCase {
+@Suite struct RouteGroupingMeasurementTests {
     private let matcher = RouteGroupingMatcher()
 
     private func measure(
@@ -52,11 +53,13 @@ final class RouteGroupingMeasurementTests: XCTestCase {
         ))
     }
 
-    func testMutualCoverageGrid() throws {
-        try XCTSkipUnless(
-            ProcessInfo.processInfo.environment["RUNPLAY_ROUTE_GROUPING_MEASURE"] == "1",
+    @Test(
+        .enabled(
+            if: ProcessInfo.processInfo.environment["RUNPLAY_ROUTE_GROUPING_MEASURE"] == "1",
             "Set RUNPLAY_ROUTE_GROUPING_MEASURE=1 to print the mutual-coverage grid"
         )
+    )
+    func testMutualCoverageGrid() throws {
         let epoch = RouteGroupingFixtures.epoch
         let day: (Int) -> Date = { epoch.addingTimeInterval(Double($0) * 86_400) }
 

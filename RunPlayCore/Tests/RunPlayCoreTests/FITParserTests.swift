@@ -1,10 +1,11 @@
-import XCTest
 @testable import RunPlayCore
+import Foundation
 import RunPlayFITTestSupport
+import Testing
 
-final class FITParserTests: XCTestCase {
+@Suite struct FITParserTests {
 
-    func testNegativeFITCoordinatesUseBitPatternSemantics() throws {
+    @Test func testNegativeFITCoordinatesUseBitPatternSemantics() throws {
         let data = Self.fitData(records: [
             (timestamp: 1_000, latDegrees: 37.7749, lonDegrees: -122.4194, distanceMeters: 0),
             (timestamp: 1_010, latDegrees: 37.7750, lonDegrees: -122.4195, distanceMeters: 20)
@@ -13,13 +14,13 @@ final class FITParserTests: XCTestCase {
         let decoded = try FITParser.parse(data: data)
         let points = try FITDecoder.decode(decodedFile: decoded)
 
-        XCTAssertEqual(points.count, 2)
-        XCTAssertGreaterThan(points[0].latitude, 0)
-        XCTAssertLessThan(points[0].longitude, 0)
-        XCTAssertGreaterThan(points[1].distanceFromStartMeters, points[0].distanceFromStartMeters)
+        #expect(points.count == 2)
+        #expect(points[0].latitude > 0)
+        #expect(points[0].longitude < 0)
+        #expect(points[1].distanceFromStartMeters > points[0].distanceFromStartMeters)
     }
 
-    func testZeroHeaderCRCSkipsValidation() throws {
+    @Test func testZeroHeaderCRCSkipsValidation() throws {
         // Header CRC of 0x0000 means "not computed" — parser should skip the check
         let data = Self.fitData(
             records: [
@@ -30,10 +31,10 @@ final class FITParserTests: XCTestCase {
 
         // Should not throw — 0x0000 header CRC is treated as absent
         let decoded = try FITParser.parse(data: data)
-        XCTAssertEqual(decoded.records.count, 1)
+        #expect(decoded.records.count == 1)
     }
 
-    func testCorruptHeaderCRCThrows() {
+    @Test func testCorruptHeaderCRCThrows() {
         var data = Self.fitData(records: [
             (timestamp: 1_000, latDegrees: 37.7749, lonDegrees: -122.4194, distanceMeters: 0)
         ])
@@ -44,92 +45,102 @@ final class FITParserTests: XCTestCase {
         data[data.count - 2] = UInt8(fileCRC & 0xFF)
         data[data.count - 1] = UInt8(fileCRC >> 8)
 
-        XCTAssertThrowsError(try FITParser.parse(data: data)) { error in
-            guard case FITError.crcMismatch = error else {
-                XCTFail("Expected crcMismatch, got \(error)")
-                return
+        let error = #expect(throws: (any Error).self) {
+            try FITParser.parse(data: data)
+        }
+        if let error {
+            if case FITError.crcMismatch = error {} else {
+                Issue.record("Expected crcMismatch, got \(error)")
             }
         }
     }
 
-    func testCorruptFileCRCThrows() {
+    @Test func testCorruptFileCRCThrows() {
         var data = Self.fitData(records: [
             (timestamp: 1_000, latDegrees: 37.7749, lonDegrees: -122.4194, distanceMeters: 0)
         ])
         // Flip a byte in the file CRC (last 2 bytes)
         data[data.count - 1] ^= 0xFF
 
-        XCTAssertThrowsError(try FITParser.parse(data: data)) { error in
-            guard case FITError.crcMismatch = error else {
-                XCTFail("Expected crcMismatch, got \(error)")
-                return
+        let error = #expect(throws: (any Error).self) {
+            try FITParser.parse(data: data)
+        }
+        if let error {
+            if case FITError.crcMismatch = error {} else {
+                Issue.record("Expected crcMismatch, got \(error)")
             }
         }
     }
 
-    func testTrailingBytesAfterFileCRCThrows() {
+    @Test func testTrailingBytesAfterFileCRCThrows() {
         var data = Self.fitData(records: [
             (timestamp: 1_000, latDegrees: 37.7749, lonDegrees: -122.4194, distanceMeters: 0)
         ])
         data.append(0x00)
 
-        XCTAssertThrowsError(try FITParser.parse(data: data)) { error in
-            guard case FITError.corruptedData = error else {
-                XCTFail("Expected corruptedData, got \(error)")
-                return
+        let error = #expect(throws: (any Error).self) {
+            try FITParser.parse(data: data)
+        }
+        if let error {
+            if case FITError.corruptedData = error {} else {
+                Issue.record("Expected corruptedData, got \(error)")
             }
         }
     }
 
-    func testTruncatedDataThrows() {
+    @Test func testTruncatedDataThrows() {
         var data = Self.fitData(records: [
             (timestamp: 1_000, latDegrees: 37.7749, lonDegrees: -122.4194, distanceMeters: 0)
         ])
         // Truncate before the file CRC
         data = data.prefix(data.count - 4)
 
-        XCTAssertThrowsError(try FITParser.parse(data: data)) { error in
-            guard case FITError.unexpectedEndOfFile = error else {
-                XCTFail("Expected unexpectedEndOfFile, got \(error)")
-                return
+        let error = #expect(throws: (any Error).self) {
+            try FITParser.parse(data: data)
+        }
+        if let error {
+            if case FITError.unexpectedEndOfFile = error {} else {
+                Issue.record("Expected unexpectedEndOfFile, got \(error)")
             }
         }
     }
 
-    func testParserEnforcesDecodedMessageLimit() {
+    @Test func testParserEnforcesDecodedMessageLimit() {
         let data = Self.fitData(rawContent: Self.eventStreamContent(messageCount: 3))
 
-        XCTAssertThrowsError(
+        let error = #expect(throws: (any Error).self) {
             try FITParser.parse(
                 data: data,
                 isCancelled: { false },
                 maximumDecodedMessageCount: 2
             )
-        ) { error in
-            guard case FITError.corruptedData(let message) = error else {
-                XCTFail("Expected decoded-message limit error, got \(error)")
-                return
+        }
+        if let error {
+            if case FITError.corruptedData(let message) = error {
+                #expect(message.contains("Decoded message count exceeds maximum"))
+            } else {
+                Issue.record("Expected decoded-message limit error, got \(error)")
             }
-            XCTAssertTrue(message.contains("Decoded message count exceeds maximum"))
         }
     }
 
-    func testParserCooperativelyCancelsAtCheckpoint() {
+    @Test func testParserCooperativelyCancelsAtCheckpoint() {
         let data = Self.fitData(rawContent: Self.eventStreamContent(messageCount: 1_001))
         var cancellationChecks = 0
 
-        XCTAssertThrowsError(
+        let error = #expect(throws: (any Error).self) {
             try FITParser.parse(data: data, isCancelled: {
                 cancellationChecks += 1
                 return cancellationChecks == 2
             })
-        ) { error in
-            XCTAssertTrue(error is CancellationError)
         }
-        XCTAssertEqual(cancellationChecks, 2)
+        if let error {
+            #expect(error is CancellationError)
+        }
+        #expect(cancellationChecks == 2)
     }
 
-    func testFITDecoderReturnsEmptyWhenGPSRecordsHaveNoTimestamps() throws {
+    @Test func testFITDecoderReturnsEmptyWhenGPSRecordsHaveNoTimestamps() throws {
         let records = [
             Self.record(timestamp: nil, latDegrees: 37.7749, lonDegrees: -122.4194, distanceMeters: 0),
             Self.record(timestamp: nil, latDegrees: 37.7750, lonDegrees: -122.4195, distanceMeters: 20)
@@ -137,10 +148,10 @@ final class FITParserTests: XCTestCase {
 
         let points = try FITDecoder.decode(decodedFile: FITDecodedFile(records: records))
 
-        XCTAssertTrue(points.isEmpty)
+        #expect(points.isEmpty)
     }
 
-    func testFITDecoderInterpolatesPartialTimestamps() throws {
+    @Test func testFITDecoderInterpolatesPartialTimestamps() throws {
         let records = [
             Self.record(timestamp: 1_000, latDegrees: 37.7749, lonDegrees: -122.4194, distanceMeters: 0),
             Self.record(timestamp: nil, latDegrees: 37.7750, lonDegrees: -122.4195, distanceMeters: 20),
@@ -150,10 +161,10 @@ final class FITParserTests: XCTestCase {
 
         let points = try FITDecoder.decode(decodedFile: FITDecodedFile(records: records))
 
-        XCTAssertEqual(points.count, 4)
-        XCTAssertEqual(points[1].timestamp.timeIntervalSince(points[0].timestamp), 10, accuracy: 0.001)
-        XCTAssertEqual(points[2].timestamp.timeIntervalSince(points[1].timestamp), 10, accuracy: 0.001)
-        XCTAssertEqual(points[3].timestamp.timeIntervalSince(points[2].timestamp), 1, accuracy: 0.001)
+        #expect(points.count == 4)
+        #expect(abs(points[1].timestamp.timeIntervalSince(points[0].timestamp) - 10) <= 0.001)
+        #expect(abs(points[2].timestamp.timeIntervalSince(points[1].timestamp) - 10) <= 0.001)
+        #expect(abs(points[3].timestamp.timeIntervalSince(points[2].timestamp) - 1) <= 0.001)
     }
 
     private static func fitData(
@@ -254,7 +265,7 @@ final class FITParserTests: XCTestCase {
 
     /// Garmin's FIT SDK does not read compressed-timestamp record headers,
     /// so a file that uses one is refused with its own error.
-    func testCompressedTimestampRecordIsRefused() {
+    @Test func testCompressedTimestampRecordIsRefused() {
         var content = Data()
         Self.writeDefinition(to: &content)
         content.append(0x00) // normal data message, local type 0
@@ -267,16 +278,19 @@ final class FITParserTests: XCTestCase {
         Self.append(Self.semicircles(-122.4195), to: &content)
         Self.append(UInt32(2000), to: &content)
 
-        XCTAssertThrowsError(try FITParser.parse(data: Self.fitData(rawContent: content))) { error in
-            guard case FITError.unsupportedCompressedTimestamp = error else {
-                return XCTFail("expected .unsupportedCompressedTimestamp, got \(error)")
+        let error = #expect(throws: (any Error).self) {
+            try FITParser.parse(data: Self.fitData(rawContent: content))
+        }
+        if let error {
+            if case FITError.unsupportedCompressedTimestamp = error {} else {
+                Issue.record("expected .unsupportedCompressedTimestamp, got \(error)")
             }
         }
     }
 
     // MARK: - Multi-Message Type Tests
 
-    func testFileIDMessageIsParsed() throws {
+    @Test func testFileIDMessageIsParsed() throws {
         var content = Data()
 
         // Definition for file_id (global 0): 3 fields
@@ -308,13 +322,13 @@ final class FITParserTests: XCTestCase {
         let data = Self.fitData(rawContent: content)
         let decoded = try FITParser.parse(data: data)
 
-        XCTAssertNotNil(decoded.fileID)
-        XCTAssertEqual(decoded.fileID?.type, 4)
-        XCTAssertEqual(decoded.fileID?.manufacturer, 1)
-        XCTAssertEqual(decoded.fileID?.timeCreated, timeCreated)
+        #expect(decoded.fileID != nil)
+        #expect(decoded.fileID?.type == 4)
+        #expect(decoded.fileID?.manufacturer == 1)
+        #expect(decoded.fileID?.timeCreated == timeCreated)
     }
 
-    func testSessionMessageIsParsed() throws {
+    @Test func testSessionMessageIsParsed() throws {
         var content = Data()
 
         // Definition for session (global 18): key fields
@@ -346,13 +360,13 @@ final class FITParserTests: XCTestCase {
         let data = Self.fitData(rawContent: content)
         let decoded = try FITParser.parse(data: data)
 
-        XCTAssertEqual(decoded.sessions.count, 1)
-        XCTAssertEqual(decoded.sessions[0].sport, 1) // running
-        XCTAssertEqual(decoded.sessions[0].subSport, 0)
-        XCTAssertEqual(decoded.sessions[0].totalDistance, 500000)
+        #expect(decoded.sessions.count == 1)
+        #expect(decoded.sessions[0].sport == 1) // running
+        #expect(decoded.sessions[0].subSport == 0)
+        #expect(decoded.sessions[0].totalDistance == 500000)
     }
 
-    func testEventMessageIsParsed() throws {
+    @Test func testEventMessageIsParsed() throws {
         var content = Data()
 
         // Definition for event (global 21)
@@ -384,13 +398,13 @@ final class FITParserTests: XCTestCase {
         let data = Self.fitData(rawContent: content)
         let decoded = try FITParser.parse(data: data)
 
-        XCTAssertEqual(decoded.events.count, 1)
-        XCTAssertEqual(decoded.events[0].event, 0) // timer
-        XCTAssertEqual(decoded.events[0].eventType, 0) // start
-        XCTAssertEqual(decoded.events[0].timerEventType, .start)
+        #expect(decoded.events.count == 1)
+        #expect(decoded.events[0].event == 0) // timer
+        #expect(decoded.events[0].eventType == 0) // start
+        #expect(decoded.events[0].timerEventType == .start)
     }
 
-    func testActivityMessageAndSourceOrderAreRetained() throws {
+    @Test func testActivityMessageAndSourceOrderAreRetained() throws {
         var content = Data()
 
         content.append(0x40)
@@ -420,19 +434,19 @@ final class FITParserTests: XCTestCase {
 
         let decoded = try FITParser.parse(data: Self.fitData(rawContent: content))
 
-        XCTAssertEqual(decoded.activities.count, 1)
-        XCTAssertEqual(decoded.activities[0].timestamp, 1_000_100)
-        XCTAssertEqual(decoded.activities[0].totalTimerTime, 60_000)
-        XCTAssertEqual(decoded.activities[0].numSessions, 1)
-        XCTAssertEqual(decoded.orderedMessages.count, 2)
+        #expect(decoded.activities.count == 1)
+        #expect(decoded.activities[0].timestamp == 1_000_100)
+        #expect(decoded.activities[0].totalTimerTime == 60_000)
+        #expect(decoded.activities[0].numSessions == 1)
+        #expect(decoded.orderedMessages.count == 2)
         guard case .activity = decoded.orderedMessages[0],
               case .record = decoded.orderedMessages[1]
         else {
-            return XCTFail("Expected activity then record source order")
+            Issue.record("Expected activity then record source order"); return
         }
     }
 
-    func testDeviceInfoMessageIsParsed() throws {
+    @Test func testDeviceInfoMessageIsParsed() throws {
         var content = Data()
 
         // Definition for device_info (global 23), using official profile fields.
@@ -477,20 +491,20 @@ final class FITParserTests: XCTestCase {
         let data = Self.fitData(rawContent: content)
         let decoded = try FITParser.parse(data: data)
 
-        XCTAssertEqual(decoded.deviceInfo.count, 1)
-        XCTAssertEqual(decoded.deviceInfo[0].deviceIndex, 0)
-        XCTAssertEqual(decoded.deviceInfo[0].deviceType, 1)
-        XCTAssertEqual(decoded.deviceInfo[0].manufacturer, 1)
-        XCTAssertEqual(decoded.deviceInfo[0].serialNumber, 123_456)
-        XCTAssertEqual(decoded.deviceInfo[0].product, 3111)
-        XCTAssertEqual(decoded.deviceInfo[0].softwareVersion, 123)
-        XCTAssertEqual(decoded.deviceInfo[0].hardwareVersion, 7)
-        XCTAssertEqual(decoded.deviceInfo[0].productName, "Forerunner")
+        #expect(decoded.deviceInfo.count == 1)
+        #expect(decoded.deviceInfo[0].deviceIndex == 0)
+        #expect(decoded.deviceInfo[0].deviceType == 1)
+        #expect(decoded.deviceInfo[0].manufacturer == 1)
+        #expect(decoded.deviceInfo[0].serialNumber == 123_456)
+        #expect(decoded.deviceInfo[0].product == 3111)
+        #expect(decoded.deviceInfo[0].softwareVersion == 123)
+        #expect(decoded.deviceInfo[0].hardwareVersion == 7)
+        #expect(decoded.deviceInfo[0].productName == "Forerunner")
     }
 
     /// `source_type` is field 25 (enum) in the official profile; with a local
     /// source, `device_type` holds `local_device_type`, where 4 is barometer.
-    func testDeviceInfoSourceTypeIsParsed() throws {
+    @Test func testDeviceInfoSourceTypeIsParsed() throws {
         var content = Data()
         content.append(0x40)
         content.append(0x00)
@@ -519,17 +533,17 @@ final class FITParserTests: XCTestCase {
 
         let decoded = try FITParser.parse(data: Self.fitData(rawContent: content))
 
-        XCTAssertEqual(decoded.deviceInfo.count, 2)
-        XCTAssertEqual(decoded.deviceInfo[0].deviceIndex, 1)
-        XCTAssertEqual(decoded.deviceInfo[0].deviceType, 4)
-        XCTAssertEqual(decoded.deviceInfo[0].sourceType, 5)
-        XCTAssertNil(decoded.deviceInfo[1].deviceType, "0xFF is the uint8 invalid value")
-        XCTAssertNil(decoded.deviceInfo[1].sourceType, "0xFF is the enum invalid value")
+        #expect(decoded.deviceInfo.count == 2)
+        #expect(decoded.deviceInfo[0].deviceIndex == 1)
+        #expect(decoded.deviceInfo[0].deviceType == 4)
+        #expect(decoded.deviceInfo[0].sourceType == 5)
+        #expect(decoded.deviceInfo[1].deviceType == nil, "0xFF is the uint8 invalid value")
+        #expect(decoded.deviceInfo[1].sourceType == nil, "0xFF is the enum invalid value")
     }
 
     // MARK: - Enhanced Metrics Tests
 
-    func testEnhancedAltitudeAndSpeedAreParsed() throws {
+    @Test func testEnhancedAltitudeAndSpeedAreParsed() throws {
         var content = Data()
 
         // Definition with enhanced altitude (field 78) and enhanced speed (field 73)
@@ -558,21 +572,21 @@ final class FITParserTests: XCTestCase {
         let data = Self.fitData(rawContent: content)
         let decoded = try FITParser.parse(data: data)
 
-        XCTAssertEqual(decoded.records.count, 1)
-        XCTAssertEqual(decoded.records[0].enhancedAltitude, 100_000)
-        XCTAssertEqual(decoded.records[0].enhancedSpeed, 200_000)
+        #expect(decoded.records.count == 1)
+        #expect(decoded.records[0].enhancedAltitude == 100_000)
+        #expect(decoded.records[0].enhancedSpeed == 200_000)
 
         // Verify enhanced altitude is retained as source data while the route
         // quality pipeline rejects an impossible device speed.
         let points = try FITDecoder.decode(decodedFile: decoded)
-        XCTAssertEqual(points.count, 1)
+        #expect(points.count == 1)
         // enhanced altitude: (100000 / 5.0) - 500 = 19500.0
-        XCTAssertEqual(points[0].altitudeMeters ?? 0, 19_500.0, accuracy: 0.01)
+        #expect(abs((points[0].altitudeMeters ?? 0) - 19_500.0) <= 0.01)
         // enhanced speed decodes to 200m/s, which is not credible run data.
-        XCTAssertNil(points[0].speedMetersPerSecond)
+        #expect(points[0].speedMetersPerSecond == nil)
     }
 
-    func testInvalidEnhancedMetricFallsBackToLegacyValue() throws {
+    @Test func testInvalidEnhancedMetricFallsBackToLegacyValue() throws {
         var record = Self.record(
             timestamp: 1_000,
             latDegrees: 37.7749,
@@ -586,13 +600,13 @@ final class FITParserTests: XCTestCase {
 
         let points = try FITDecoder.decode(decodedFile: FITDecodedFile(records: [record]))
 
-        XCTAssertEqual(points[0].altitudeMeters, 10.0)
-        XCTAssertEqual(points[0].speedMetersPerSecond, 3.5)
+        #expect(points[0].altitudeMeters == 10.0)
+        #expect(points[0].speedMetersPerSecond == 3.5)
     }
 
     // MARK: - Session Selection Tests
 
-    func testSessionAssociationDerivesStartTimeFromElapsedDuration() throws {
+    @Test func testSessionAssociationDerivesStartTimeFromElapsedDuration() throws {
         var decodedFile = FITDecodedFile()
         var session = FITSessionMessage()
         session.sport = FITSport.running.rawValue
@@ -610,10 +624,10 @@ final class FITParserTests: XCTestCase {
 
         let points = try FITDecoder.decode(decodedFile: decodedFile)
 
-        XCTAssertEqual(points.count, 2)
+        #expect(points.count == 2)
     }
 
-    func testSessionSelectionRejectsMultipleRunningSessions() throws {
+    @Test func testSessionSelectionRejectsMultipleRunningSessions() throws {
         var decodedFile = FITDecodedFile()
 
         for _ in 0..<2 {
@@ -626,16 +640,19 @@ final class FITParserTests: XCTestCase {
 
         decodedFile.records = [FITRecordMessage()]
 
-        XCTAssertThrowsError(try FITDecoder.decode(decodedFile: decodedFile)) { error in
-            guard case WorkoutImportError.parsingError(let message) = error else {
-                XCTFail("Expected parsingError, got \(error)")
-                return
+        let error = #expect(throws: (any Error).self) {
+            try FITDecoder.decode(decodedFile: decodedFile)
+        }
+        if let error {
+            if case WorkoutImportError.parsingError(let message) = error {
+                #expect(message.contains("2 runs"))
+            } else {
+                Issue.record("Expected parsingError, got \(error)")
             }
-            XCTAssertTrue(message.contains("2 runs"))
         }
     }
 
-    func testSessionSelectionAcceptsWheelchairPushRun() throws {
+    @Test func testSessionSelectionAcceptsWheelchairPushRun() throws {
         var decodedFile = FITDecodedFile()
 
         var session = FITSessionMessage()
@@ -656,10 +673,10 @@ final class FITParserTests: XCTestCase {
         }
 
         let points = try FITDecoder.decode(decodedFile: decodedFile)
-        XCTAssertEqual(points.count, 5)
+        #expect(points.count == 5)
     }
 
-    func testSessionSelectionRejectsWheelchairPushWalk() throws {
+    @Test func testSessionSelectionRejectsWheelchairPushWalk() throws {
         var decodedFile = FITDecodedFile()
 
         var session = FITSessionMessage()
@@ -668,16 +685,20 @@ final class FITParserTests: XCTestCase {
         session.startPositionLong = Self.semicircles(-122.4194)
         decodedFile.sessions = [session]
 
-        XCTAssertThrowsError(try FITDecoder.decode(decodedFile: decodedFile)) { error in
-            guard case WorkoutImportError.parsingError(let message) = error else {
-                return XCTFail("Expected parsingError, got \(error)")
+        let error = #expect(throws: (any Error).self) {
+            try FITDecoder.decode(decodedFile: decodedFile)
+        }
+        if let error {
+            if case WorkoutImportError.parsingError(let message) = error {
+                #expect(message.contains("Wheelchair push walk"))
+                #expect(message.contains("Only running workouts"))
+            } else {
+                Issue.record("Expected parsingError, got \(error)")
             }
-            XCTAssertTrue(message.contains("Wheelchair push walk"))
-            XCTAssertTrue(message.contains("Only running workouts"))
         }
     }
 
-    func testSessionSelectionFallsBackWithoutSessions() throws {
+    @Test func testSessionSelectionFallsBackWithoutSessions() throws {
         var decodedFile = FITDecodedFile()
         // No sessions — should fall back to legacy
 
@@ -689,12 +710,12 @@ final class FITParserTests: XCTestCase {
         decodedFile.records = [record]
 
         let points = try FITDecoder.decode(decodedFile: decodedFile)
-        XCTAssertEqual(points.count, 1)
+        #expect(points.count == 1)
     }
 
     // MARK: - Timer Event Segmentation Tests
 
-    func testTimerEventSegmentationSplitsRoute() throws {
+    @Test func testTimerEventSegmentationSplitsRoute() throws {
         var decodedFile = FITDecodedFile()
 
         // Running session
@@ -740,22 +761,20 @@ final class FITParserTests: XCTestCase {
         let points = try FITDecoder.decode(decodedFile: decodedFile)
         // The record collected during the paused interval is excluded, and the
         // resumed route starts a new segment without a geographic distance jump.
-        XCTAssertEqual(points.count, 5)
-        XCTAssertEqual(points.map(\.routeSegmentIndex), [0, 0, 0, 1, 1])
-        XCTAssertEqual(
-            points[3].distanceFromStartMeters,
-            points[2].distanceFromStartMeters,
-            accuracy: 0.001
+        #expect(points.count == 5)
+        #expect(points.map(\.routeSegmentIndex) == [0, 0, 0, 1, 1])
+        #expect(
+            abs(points[3].distanceFromStartMeters - points[2].distanceFromStartMeters) <= 0.001
         )
 
         var workout = RunWorkout(routePoints: points)
         WorkoutAnalyzer().analyze(&workout)
-        XCTAssertEqual(workout.summary.totalElapsedSeconds, 100, accuracy: 0.001)
-        XCTAssertEqual(workout.summary.totalActiveSeconds, 60, accuracy: 0.001)
-        XCTAssertEqual(workout.summary.totalPausedSeconds, 40, accuracy: 0.001)
+        #expect(abs(workout.summary.totalElapsedSeconds - 100) <= 0.001)
+        #expect(abs(workout.summary.totalActiveSeconds - 60) <= 0.001)
+        #expect(abs(workout.summary.totalPausedSeconds - 40) <= 0.001)
     }
 
-    func testSameTimestampResumeKeepsFollowingUntimestampedRecord() throws {
+    @Test func testSameTimestampResumeKeepsFollowingUntimestampedRecord() throws {
         let baseTimestamp: UInt32 = 1_000_000
         var decodedFile = FITDecodedFile()
 
@@ -787,11 +806,11 @@ final class FITParserTests: XCTestCase {
 
         let points = try FITDecoder.decodeRaw(decodedFile: decodedFile)
 
-        XCTAssertEqual(points.count, 4)
-        XCTAssertEqual(points.map(\.routeSegmentIndex), [0, 0, 1, 1])
+        #expect(points.count == 4)
+        #expect(points.map(\.routeSegmentIndex) == [0, 0, 1, 1])
     }
 
-    func testBetweenSamplesResumeDoesNotClaimAmbiguousUntimestampedRecord() throws {
+    @Test func testBetweenSamplesResumeDoesNotClaimAmbiguousUntimestampedRecord() throws {
         let baseTimestamp: UInt32 = 1_000_000
         var decodedFile = FITDecodedFile()
 
@@ -823,12 +842,12 @@ final class FITParserTests: XCTestCase {
 
         let points = try FITDecoder.decodeRaw(decodedFile: decodedFile)
 
-        XCTAssertEqual(points.count, 3)
-        XCTAssertEqual(points.map(\.routeSegmentIndex), [0, 0, 1])
-        XCTAssertEqual(points.last?.timestamp, FITParser.timestampToDate(baseTimestamp + 10))
+        #expect(points.count == 3)
+        #expect(points.map(\.routeSegmentIndex) == [0, 0, 1])
+        #expect(points.last?.timestamp == FITParser.timestampToDate(baseTimestamp + 10))
     }
 
-    func testHundredThousandRecordsWithManyTimerSegmentsStayWithinLinearBudget() throws {
+    @Test func testHundredThousandRecordsWithManyTimerSegmentsStayWithinLinearBudget() throws {
         let pointCount = 100_000
         let recordsPerCycle = 10
         let activeRecordsPerCycle = 5
@@ -875,11 +894,11 @@ final class FITParserTests: XCTestCase {
         let points = try FITDecoder.decodeRaw(decodedFile: decodedFile)
         let duration = began.duration(to: clock.now)
 
-        XCTAssertEqual(points.count, cycleCount * activeRecordsPerCycle)
-        XCTAssertEqual(points.prefix(activeRecordsPerCycle).map(\.routeSegmentIndex), Array(repeating: 0, count: activeRecordsPerCycle))
-        XCTAssertEqual(points[activeRecordsPerCycle].routeSegmentIndex, 1)
-        XCTAssertEqual(points.last?.routeSegmentIndex, cycleCount - 1)
-        XCTAssertLessThan(duration, .seconds(20), "100,000-record FIT segmentation took \(duration)")
+        #expect(points.count == cycleCount * activeRecordsPerCycle)
+        #expect(points.prefix(activeRecordsPerCycle).map(\.routeSegmentIndex) == Array(repeating: 0, count: activeRecordsPerCycle))
+        #expect(points[activeRecordsPerCycle].routeSegmentIndex == 1)
+        #expect(points.last?.routeSegmentIndex == cycleCount - 1)
+        #expect(duration < .seconds(20), "100,000-record FIT segmentation took \(duration)")
     }
 
     // MARK: - Ordered Messages Test

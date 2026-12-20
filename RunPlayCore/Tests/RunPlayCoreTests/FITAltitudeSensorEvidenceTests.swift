@@ -1,23 +1,23 @@
 import Foundation
-import XCTest
+import Testing
 @testable import RunPlayCore
 
 /// A FIT file's recorded altitude counts as barometric only when a
 /// `device_info` message declares a local (5) barometer (4). The FIT profile
 /// citations live on `FITAltitudeSensorEvidence`.
-final class FITAltitudeSensorEvidenceTests: XCTestCase {
+@Suite struct FITAltitudeSensorEvidenceTests {
     private typealias DeviceInfoSpec = FITMultiSessionFixtureBuilder.DeviceInfoSpec
 
-    func testLocalBarometerIsBarometricEvidence() {
+    @Test func testLocalBarometerIsBarometricEvidence() {
         let messages = [
             deviceInfo(index: 0, type: nil, source: 5),
             deviceInfo(index: 1, type: 4, source: 5),
             deviceInfo(index: 2, type: 0, source: 5),
         ]
-        XCTAssertEqual(FITAltitudeSensorEvidence.recordedAltitudeSensor(in: messages), .barometric)
+        #expect(FITAltitudeSensorEvidence.recordedAltitudeSensor(in: messages) == .barometric)
     }
 
-    func testDeviceTypeFourIsNotEvidenceWithoutALocalSource() {
+    @Test func testDeviceTypeFourIsNotEvidenceWithoutALocalSource() {
         // Without a local source, device type 4 reads through another table
         // or none, so it is not the onboard barometer. Every source other
         // than local (5) is one partition: the rows are its two boundaries.
@@ -27,29 +27,28 @@ final class FITAltitudeSensorEvidenceTests: XCTestCase {
         ]
         for (label, source) in sources {
             let messages = [deviceInfo(index: 1, type: 4, source: source)]
-            XCTAssertEqual(
-                FITAltitudeSensorEvidence.recordedAltitudeSensor(in: messages),
-                .unknown,
-                label
+            #expect(
+                FITAltitudeSensorEvidence.recordedAltitudeSensor(in: messages) == .unknown,
+                Comment(rawValue: label)
             )
         }
     }
 
-    func testFilesWithoutABarometerRecordAreUnknown() {
-        XCTAssertEqual(FITAltitudeSensorEvidence.recordedAltitudeSensor(in: []), .unknown)
+    @Test func testFilesWithoutABarometerRecordAreUnknown() {
+        #expect(FITAltitudeSensorEvidence.recordedAltitudeSensor(in: []) == .unknown)
         let gpsAndHeartRate = [
             deviceInfo(index: 2, type: 0, source: 5),
             deviceInfo(index: 4, type: 10, source: 5),
         ]
-        XCTAssertEqual(FITAltitudeSensorEvidence.recordedAltitudeSensor(in: gpsAndHeartRate), .unknown)
+        #expect(FITAltitudeSensorEvidence.recordedAltitudeSensor(in: gpsAndHeartRate) == .unknown)
     }
 
-    func testImportedWorkoutCarriesTheEvidence() throws {
+    @Test func testImportedWorkoutCarriesTheEvidence() throws {
         let barometric = try importFixture(deviceInfos: [
             DeviceInfoSpec(deviceIndex: 0, deviceType: nil, sourceType: 5),
             DeviceInfoSpec(deviceIndex: 1, deviceType: 4, sourceType: 5),
         ])
-        XCTAssertEqual(barometric.recordedAltitudeSensor, .barometric)
+        #expect(barometric.recordedAltitudeSensor == .barometric)
     }
 
     // MARK: - Helpers

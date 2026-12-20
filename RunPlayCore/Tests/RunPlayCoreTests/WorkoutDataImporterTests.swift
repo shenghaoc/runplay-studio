@@ -1,9 +1,10 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
-final class WorkoutDataImporterTests: XCTestCase {
+@Suite struct WorkoutDataImporterTests {
 
-    func testJSONURLAndDataPathsEquivalent() throws {
+    @Test func testJSONURLAndDataPathsEquivalent() throws {
         let workout = makeMinimalWorkout()
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
@@ -22,12 +23,12 @@ final class WorkoutDataImporterTests: XCTestCase {
             provenance: WorkoutImportProvenance(provider: .singleFile, contentSHA256: "abc")
         ))
 
-        XCTAssertEqual(fromURL.routePoints.count, fromData.routePoints.count)
-        XCTAssertEqual(fromData.importProvenance?.contentSHA256, "abc")
-        XCTAssertEqual(fromURL.importProvenance?.provider, .singleFile)
+        #expect(fromURL.routePoints.count == fromData.routePoints.count)
+        #expect(fromData.importProvenance?.contentSHA256 == "abc")
+        #expect(fromURL.importProvenance?.provider == .singleFile)
     }
 
-    func testProvenanceDecodesFromLegacySnapshots() throws {
+    @Test func testProvenanceDecodesFromLegacySnapshots() throws {
         let workout = makeMinimalWorkout()
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
@@ -36,7 +37,7 @@ final class WorkoutDataImporterTests: XCTestCase {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         let decoded = try decoder.decode(RunWorkout.self, from: data)
-        XCTAssertNil(decoded.importProvenance)
+        #expect(decoded.importProvenance == nil)
 
         var withProv = workout
         withProv.importProvenance = WorkoutImportProvenance(
@@ -47,8 +48,8 @@ final class WorkoutDataImporterTests: XCTestCase {
         )
         data = try encoder.encode(withProv)
         let decoded2 = try decoder.decode(RunWorkout.self, from: data)
-        XCTAssertEqual(decoded2.importProvenance?.providerActivityID, "123")
-        XCTAssertEqual(decoded2.importProvenance?.contentSHA256, "deadbeef")
+        #expect(decoded2.importProvenance?.providerActivityID == "123")
+        #expect(decoded2.importProvenance?.contentSHA256 == "deadbeef")
     }
 
     private func makeMinimalWorkout() -> RunWorkout {

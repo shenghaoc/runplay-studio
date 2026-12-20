@@ -1,7 +1,8 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
-final class WatchFolderStoreTests: XCTestCase {
+@Suite struct WatchFolderStoreTests {
 
     private func makeTemporaryDirectory() throws -> URL {
         let directory = FileManager.default.temporaryDirectory
@@ -43,15 +44,15 @@ final class WatchFolderStoreTests: XCTestCase {
         )
     }
 
-    func testMissingFileLoadsMissing() {
+    @Test func testMissingFileLoadsMissing() {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("WatchFolderStore-\(UUID().uuidString)")
         let store = FileWatchFolderStore(rootURL: directory)
-        XCTAssertEqual(store.load(), .missing)
-        XCTAssertEqual(store.loadOrEmpty(), FileWatchFolderStore.WatchFolderStoreSnapshot())
+        #expect(store.load() == .missing)
+        #expect(store.loadOrEmpty() == FileWatchFolderStore.WatchFolderStoreSnapshot())
     }
 
-    func testRoundTripPersistsFoldersAndState() throws {
+    @Test func testRoundTripPersistsFoldersAndState() throws {
         let directory = try makeTemporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = FileWatchFolderStore(rootURL: directory)
@@ -60,29 +61,29 @@ final class WatchFolderStoreTests: XCTestCase {
         try store.save(snapshot)
 
         guard case .loaded(let loaded) = store.load() else {
-            return XCTFail("Expected loaded outcome")
+            Issue.record("Expected loaded outcome"); return
         }
-        XCTAssertEqual(loaded.folders, snapshot.folders)
-        XCTAssertEqual(loaded.states, snapshot.states)
+        #expect(loaded.folders == snapshot.folders)
+        #expect(loaded.states == snapshot.states)
     }
 
-    func testTagNameNormalisationTrimsAndDropsControlCharacters() {
-        XCTAssertEqual(WatchFolderConfiguration.normalizedTagName("  Garmin  "), "Garmin")
-        XCTAssertEqual(WatchFolderConfiguration.normalizedTagName("Long\tRuns\n"), "LongRuns")
-        XCTAssertEqual(WatchFolderConfiguration.normalizedTagName(" \t\n "), "")
-        XCTAssertEqual(WatchFolderConfiguration.normalizedTagName("Easy runs"), "Easy runs")
+    @Test func testTagNameNormalisationTrimsAndDropsControlCharacters() {
+        #expect(WatchFolderConfiguration.normalizedTagName("  Garmin  ") == "Garmin")
+        #expect(WatchFolderConfiguration.normalizedTagName("Long\tRuns\n") == "LongRuns")
+        #expect(WatchFolderConfiguration.normalizedTagName(" \t\n ") == "")
+        #expect(WatchFolderConfiguration.normalizedTagName("Easy runs") == "Easy runs")
     }
 
 
 
-    func testCorruptFileFallsBackToEmpty() throws {
+    @Test func testCorruptFileFallsBackToEmpty() throws {
         let directory = try makeTemporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = FileWatchFolderStore(rootURL: directory)
         try Data("{ not json".utf8).write(to: directory.appendingPathComponent("watch-folders.json"))
 
-        XCTAssertEqual(store.load(), .corrupt)
-        XCTAssertEqual(store.loadOrEmpty(), FileWatchFolderStore.WatchFolderStoreSnapshot())
+        #expect(store.load() == .corrupt)
+        #expect(store.loadOrEmpty() == FileWatchFolderStore.WatchFolderStoreSnapshot())
     }
 
 

@@ -1,23 +1,22 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
-final class TrainingLoadBackfillTests: XCTestCase {
+@Suite final class TrainingLoadBackfillTests {
 
-    private var tempDir: URL!
-    private var store: FileWorkoutLibraryStore!
-    private var actor: WorkoutLibraryStoreActor!
+    private let tempDir: URL
+    private let store: FileWorkoutLibraryStore
+    private let actor: WorkoutLibraryStoreActor
 
-    override func setUp() {
-        super.setUp()
+    init() {
         tempDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("TrainingLoadBackfillTests-\(UUID().uuidString)")
         store = FileWorkoutLibraryStore(rootURL: tempDir)
         actor = WorkoutLibraryStoreActor(store: store)
     }
 
-    override func tearDown() {
+    deinit {
         try? FileManager.default.removeItem(at: tempDir)
-        super.tearDown()
     }
 
     // MARK: - Helpers
@@ -98,7 +97,7 @@ final class TrainingLoadBackfillTests: XCTestCase {
 
     // MARK: - Backfill passes
 
-    func testBackfillFillsMissingAndSkipsCurrent() async throws {
+    @Test func testBackfillFillsMissingAndSkipsCurrent() async throws {
         let missing = makeWorkout(id: UUID())
         var current = makeWorkout(id: UUID())
         current.trainingLoad = try TrainingLoadCalculator.compute(
@@ -115,20 +114,20 @@ final class TrainingLoadBackfillTests: XCTestCase {
             recorder.append(update)
         }
 
-        XCTAssertEqual(result.computedCount, 1)
-        XCTAssertEqual(result.skippedCount, 1)
-        XCTAssertEqual(result.failedCount, 0)
-        XCTAssertEqual(result.saveFailureCount, 0)
-        XCTAssertEqual(recorder.count, 2)
+        #expect(result.computedCount == 1)
+        #expect(result.skippedCount == 1)
+        #expect(result.failedCount == 0)
+        #expect(result.saveFailureCount == 0)
+        #expect(recorder.count == 2)
 
         let reloaded = try store.loadWorkout(id: missing.id)
-        XCTAssertEqual(reloaded.trainingLoad?.kind, .measured)
-        XCTAssertEqual(reloaded.trainingLoad?.banisterTRIMP ?? 0, 30 * 0.5 * 0.64 * exp(0.96), accuracy: 1e-9)
+        #expect(reloaded.trainingLoad?.kind == .measured)
+        #expect(abs((reloaded.trainingLoad?.banisterTRIMP ?? 0) - (30 * 0.5 * 0.64 * exp(0.96))) <= 1e-9)
     }
 
     /// A computed load whose file could not be written is still reported,
     /// and says that it is newer than its file.
-    func testUpdateSaysWhenTheComputedWorkoutCouldNotBeSaved() async throws {
+    @Test func testUpdateSaysWhenTheComputedWorkoutCouldNotBeSaved() async throws {
         let workout = makeWorkout()
         let failing = WorkoutSaveFailingStore(workout: workout)
         let actor = WorkoutLibraryStoreActor(persistenceOnlyStore: failing)
@@ -138,59 +137,59 @@ final class TrainingLoadBackfillTests: XCTestCase {
             recorder.append(update)
         }
 
-        XCTAssertEqual(result.saveFailureCount, 1)
-        XCTAssertEqual(recorder.updates.map(\.isSaved), [false])
-        XCTAssertEqual(recorder.updates.first?.computedWorkout?.trainingLoad?.kind, .measured)
+        #expect(result.saveFailureCount == 1)
+        #expect(recorder.updates.map(\.isSaved) == [false])
+        #expect(recorder.updates.first?.computedWorkout?.trainingLoad?.kind == .measured)
 
         // The next pass can write it.
         failing.failsSaves = false
         let again = UpdateRecorder()
         _ = await actor.backfillTrainingLoad(profile: profile, referenceYear: 2026) { again.append($0) }
-        XCTAssertEqual(again.updates.map(\.isSaved), [true])
+        #expect(again.updates.map(\.isSaved) == [true])
     }
 
 
     /// A profile change makes previously current loads stale; the same pass
     /// corrects them. One rule covers never-computed and stale snapshots.
-    func testProfileChangeMakesLoadsStaleAndRecomputeCorrects() async throws {
+    @Test func testProfileChangeMakesLoadsStaleAndRecomputeCorrects() async throws {
         let workout = makeWorkout()
         try seed([workout])
         _ = await actor.backfillTrainingLoad(profile: profile, referenceYear: 2026)
 
         let changedProfile = AthleteProfile(restingHeartRateBPM: 55, maximumHeartRateBPM: 150)
         let stalePass = await actor.backfillTrainingLoad(profile: changedProfile, referenceYear: 2026)
-        XCTAssertEqual(stalePass.computedCount, 1)
-        XCTAssertEqual(stalePass.skippedCount, 0)
+        #expect(stalePass.computedCount == 1)
+        #expect(stalePass.skippedCount == 0)
 
         let reloaded = try store.loadWorkout(id: workout.id)
-        XCTAssertEqual(reloaded.trainingLoad?.profile, changedProfile)
+        #expect(reloaded.trainingLoad?.profile == changedProfile)
 
         let freshPass = await actor.backfillTrainingLoad(profile: changedProfile, referenceYear: 2026)
-        XCTAssertEqual(freshPass.computedCount, 0)
-        XCTAssertEqual(freshPass.skippedCount, 1)
+        #expect(freshPass.computedCount == 0)
+        #expect(freshPass.skippedCount == 1)
     }
 
-    func testHeartRatelessRunBackfillsAsEstimated() async throws {
+    @Test func testHeartRatelessRunBackfillsAsEstimated() async throws {
         let workout = makeWorkout(withHeartRate: false)
         try seed([workout])
 
         let result = await actor.backfillTrainingLoad(profile: profile, referenceYear: 2026)
-        XCTAssertEqual(result.computedCount, 1)
+        #expect(result.computedCount == 1)
 
         let reloaded = try store.loadWorkout(id: workout.id)
-        XCTAssertEqual(reloaded.trainingLoad?.kind, .estimated)
-        XCTAssertEqual(reloaded.trainingLoad?.estimateBasis, .paceDuration)
+        #expect(reloaded.trainingLoad?.kind == .estimated)
+        #expect(reloaded.trainingLoad?.estimateBasis == .paceDuration)
         // Summary carries 5,400 m over 1,800 s → 3 m/s → 10.8 km/h band.
-        XCTAssertEqual(reloaded.trainingLoad?.assumedHeartRateReserve, 0.60)
+        #expect(reloaded.trainingLoad?.assumedHeartRateReserve == 0.60)
     }
 
     /// Cancellation ends the pass without counting a failure: completed
     /// snapshots stay saved and the pass resumes on the next run.
-    func testCancellationKeepsCompletedWorkAndResumes() async throws {
+    @Test func testCancellationKeepsCompletedWorkAndResumes() async throws {
         try seed((0..<4).map { _ in makeWorkout(id: UUID()) })
 
         // Locals so the sending Task closure captures values, not the test case.
-        let storeActor = actor!
+        let storeActor = actor
         let currentProfile = profile
         let cancellable = Task<WorkoutLibraryStoreActor.TrainingLoadBackfillResult, Never> {
             await storeActor.backfillTrainingLoad(profile: currentProfile, referenceYear: 2026)
@@ -199,19 +198,19 @@ final class TrainingLoadBackfillTests: XCTestCase {
         let result = await cancellable.value
 
         // Whatever ran before cancellation is saved; nothing failed.
-        XCTAssertEqual(result.failedCount, 0)
-        XCTAssertLessThanOrEqual(result.computedCount + result.skippedCount, 4)
+        #expect(result.failedCount == 0)
+        #expect(result.computedCount + result.skippedCount <= 4)
 
         let resumed = await actor.backfillTrainingLoad(profile: profile, referenceYear: 2026)
-        XCTAssertEqual(resumed.computedCount + resumed.skippedCount, 4)
-        XCTAssertEqual(resumed.failedCount, 0)
+        #expect(resumed.computedCount + resumed.skippedCount == 4)
+        #expect(resumed.failedCount == 0)
     }
 
-    func testEmptyLibraryPassesCleanly() async {
+    @Test func testEmptyLibraryPassesCleanly() async {
         let result = await actor.backfillTrainingLoad(profile: profile, referenceYear: 2026)
-        XCTAssertEqual(result.computedCount, 0)
-        XCTAssertEqual(result.skippedCount, 0)
-        XCTAssertEqual(result.failedCount, 0)
+        #expect(result.computedCount == 0)
+        #expect(result.skippedCount == 0)
+        #expect(result.failedCount == 0)
     }
 }
 

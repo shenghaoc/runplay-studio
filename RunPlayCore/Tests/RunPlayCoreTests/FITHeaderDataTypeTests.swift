@@ -1,7 +1,7 @@
 import Foundation
-import XCTest
 @testable import RunPlayCore
 import RunPlayFITTestSupport
+import Testing
 
 /// The FIT file header's data-type field, pinned against the specification
 /// rather than against this repo's own fixtures.
@@ -18,7 +18,7 @@ import RunPlayFITTestSupport
 /// builder — a test written in terms of the thing under test would have
 /// passed before the fix too. Because the parser is pinned here, a fixture
 /// that drifts from the spec fails every fixture-based test.
-final class FITHeaderDataTypeTests: XCTestCase {
+@Suite struct FITHeaderDataTypeTests {
 
     /// The four bytes as the official SDKs spell them:
     ///  - C SDK   `example-sdk/fit.h:199` — `FIT_UINT8 data_type[4]; // ".FIT"`
@@ -29,7 +29,7 @@ final class FITHeaderDataTypeTests: XCTestCase {
     /// A header built from real-file bytes must parse. These 12 bytes are the
     /// header of a Garmin-produced activity file: header size 12, protocol
     /// 0x10, profile 0x01FF, then the data-type field.
-    func testRealDeviceHeaderShapeParses() throws {
+    @Test func testRealDeviceHeaderShapeParses() throws {
         var data = Data([0x0C, 0x10, 0xFF, 0x01])
         data.append(contentsOf: [0x00, 0x00, 0x00, 0x00]) // data size 0
         data.append(contentsOf: specDataType)
@@ -38,12 +38,14 @@ final class FITHeaderDataTypeTests: XCTestCase {
         data.append(UInt8(crc & 0xFF))
         data.append(UInt8((crc >> 8) & 0xFF))
 
-        XCTAssertNoThrow(try FITParser.validateHeaderAndCRC(data: data))
+        #expect(throws: Never.self) {
+            try FITParser.validateHeaderAndCRC(data: data)
+        }
     }
 
     /// And a header carrying the old wrong spelling must be refused, so a
     /// regression shows up as a rejection rather than as silent acceptance.
-    func testHeaderWithTransposedSpellingIsRefused() {
+    @Test func testHeaderWithTransposedSpellingIsRefused() {
         var data = Data([0x0C, 0x10, 0xFF, 0x01])
         data.append(contentsOf: [0x00, 0x00, 0x00, 0x00])
         data.append(contentsOf: [0x46, 0x49, 0x54, 0x20]) // "FIT "
@@ -51,9 +53,12 @@ final class FITHeaderDataTypeTests: XCTestCase {
         data.append(UInt8(crc & 0xFF))
         data.append(UInt8((crc >> 8) & 0xFF))
 
-        XCTAssertThrowsError(try FITParser.validateHeaderAndCRC(data: data)) { error in
-            guard case FITError.invalidDataType = error else {
-                return XCTFail("expected .invalidDataType, got \(error)")
+        let error = #expect(throws: (any Error).self) {
+            try FITParser.validateHeaderAndCRC(data: data)
+        }
+        if let error {
+            if case FITError.invalidDataType = error {} else {
+                Issue.record("expected .invalidDataType, got \(error)")
             }
         }
     }

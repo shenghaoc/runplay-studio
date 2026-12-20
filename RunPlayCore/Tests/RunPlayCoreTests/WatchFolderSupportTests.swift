@@ -1,11 +1,12 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
-final class WatchFolderSupportTests: XCTestCase {
+@Suite struct WatchFolderSupportTests {
 
     // MARK: - Bookmark round-trip
 
-    func testBookmarkRoundTripResolvesOriginalURL() throws {
+    @Test func testBookmarkRoundTripResolvesOriginalURL() throws {
         let store = SecurityScopedBookmarkStore()
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("Bookmark-\(UUID().uuidString)")
@@ -13,32 +14,39 @@ final class WatchFolderSupportTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: directory) }
 
         let bookmark = try store.createBookmark(for: directory)
-        XCTAssertFalse(bookmark.isEmpty)
+        #expect(!bookmark.isEmpty)
 
         let resolved = try store.resolve(bookmark)
-        XCTAssertEqual(resolved.url.resolvingSymlinksInPath().path,
-                       directory.resolvingSymlinksInPath().path)
+        #expect(
+            resolved.url.resolvingSymlinksInPath().path == directory.resolvingSymlinksInPath().path
+        )
         // A freshly created bookmark should not be stale.
-        XCTAssertFalse(resolved.wasStale)
+        #expect(!resolved.wasStale)
     }
 
-    func testResolveGarbageBookmarkDataThrows() throws {
+    @Test func testResolveGarbageBookmarkDataThrows() throws {
         let store = SecurityScopedBookmarkStore()
-        XCTAssertThrowsError(try store.resolve(Data([0x00, 0x01, 0x02, 0x03]))) { error in
-            XCTAssertEqual(error as? SecurityScopedBookmarkStore.BookmarkError, .resolutionFailed)
+        let error = #expect(throws: (any Error).self) {
+            try store.resolve(Data([0x00, 0x01, 0x02, 0x03]))
+        }
+        if let error {
+            #expect((error as? SecurityScopedBookmarkStore.BookmarkError) == .resolutionFailed)
         }
     }
 
-    func testCreateBookmarkForMissingFolderThrows() {
+    @Test func testCreateBookmarkForMissingFolderThrows() {
         let store = SecurityScopedBookmarkStore()
         let missing = FileManager.default.temporaryDirectory
             .appendingPathComponent("Bookmark-missing-\(UUID().uuidString)")
-        XCTAssertThrowsError(try store.createBookmark(for: missing)) { error in
-            XCTAssertEqual(error as? SecurityScopedBookmarkStore.BookmarkError, .creationFailed)
+        let error = #expect(throws: (any Error).self) {
+            try store.createBookmark(for: missing)
+        }
+        if let error {
+            #expect((error as? SecurityScopedBookmarkStore.BookmarkError) == .creationFailed)
         }
     }
 
-    func testScopedAccessStopsExactlyOnce() throws {
+    @Test func testScopedAccessStopsExactlyOnce() throws {
         let store = SecurityScopedBookmarkStore()
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("Bookmark-access-\(UUID().uuidString)")
@@ -46,7 +54,7 @@ final class WatchFolderSupportTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: directory) }
 
         let access = store.beginAccess(to: directory)
-        XCTAssertNotNil(access)
+        #expect(access != nil)
         // Double stop must be safe; deinit stops again without crashing.
         access?.stop()
     }
@@ -55,7 +63,7 @@ final class WatchFolderSupportTests: XCTestCase {
 
     /// A bookmark into a volume the user ejected must fail to resolve rather
     /// than mount the volume again.
-    func testEjectedDiskImageIsNotMountedAgainByResolution() throws {
+    @Test func testEjectedDiskImageIsNotMountedAgainByResolution() throws {
         let work = FileManager.default.temporaryDirectory
             .appendingPathComponent("BookmarkImage-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
@@ -63,13 +71,13 @@ final class WatchFolderSupportTests: XCTestCase {
         let image = work.appendingPathComponent("watch.dmg")
         let volumeName = "RPBM\(UUID().uuidString.prefix(8))"
         guard (try? Self.hdiutil(["create", "-size", "4m", "-fs", "HFS+", "-volname", volumeName, image.path])) != nil else {
-            throw XCTSkip("hdiutil cannot create a disk image here")
+            try Test.cancel("hdiutil cannot create a disk image here")
         }
         let attached = try Self.hdiutil(["attach", "-nobrowse", image.path])
         let volume = URL(fileURLWithPath: "/Volumes/\(volumeName)")
         guard FileManager.default.fileExists(atPath: volume.path) else {
             _ = try? Self.hdiutil(["detach", "-force", volume.path])
-            throw XCTSkip("the disk image did not mount at /Volumes: \(attached)")
+            try Test.cancel("the disk image did not mount at /Volumes: \(attached)")
         }
         // Registered before anything below can throw, so a failed test never
         // leaves the image attached.
@@ -80,9 +88,11 @@ final class WatchFolderSupportTests: XCTestCase {
         let bookmark = try store.createBookmark(for: folder)
         _ = try Self.hdiutil(["detach", "-force", volume.path])
 
-        XCTAssertThrowsError(try store.resolve(bookmark))
-        XCTAssertFalse(
-            FileManager.default.fileExists(atPath: volume.path),
+        #expect(throws: (any Error).self) {
+            try store.resolve(bookmark)
+        }
+        #expect(
+            !FileManager.default.fileExists(atPath: volume.path),
             "resolving a bookmark must not mount an ejected volume"
         )
     }
@@ -105,18 +115,18 @@ final class WatchFolderSupportTests: XCTestCase {
 
     // MARK: - Directory watcher
 
-    func testDirectoryWatcherDeliversEventOnFileCreation() async throws {
+    @Test func testDirectoryWatcherDeliversEventOnFileCreation() async throws {
         let watcher = DispatchSourceDirectoryWatcher()
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("Watcher-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
 
-        let expectation = expectation(description: "watcher fired")
+        let (events, fired) = AsyncStream<Void>.makeStream()
         let handle = watcher.start(directoryURL: directory) {
-            expectation.fulfill()
+            fired.yield()
         }
-        XCTAssertNotNil(handle)
+        #expect(handle != nil)
         defer { handle?.cancel() }
 
         // Create a file after the watch is live. The poll-remains-authoritative
@@ -124,6 +134,19 @@ final class WatchFolderSupportTests: XCTestCase {
         // filesystem the .write event fires promptly.
         try Data("<gpx/>".utf8).write(to: directory.appendingPathComponent("run.gpx"))
 
-        await fulfillment(of: [expectation], timeout: 5)
+        let delivered = await withTaskGroup(of: Bool.self) { group in
+            group.addTask {
+                for await _ in events { return true }
+                return false
+            }
+            group.addTask {
+                try? await Task.sleep(for: .seconds(5))
+                return false
+            }
+            let first = await group.next() ?? false
+            group.cancelAll()
+            return first
+        }
+        #expect(delivered, "watcher fired")
     }
 }

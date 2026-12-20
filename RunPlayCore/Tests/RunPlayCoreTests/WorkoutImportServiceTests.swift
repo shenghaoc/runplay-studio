@@ -1,19 +1,18 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
-final class WorkoutImportServiceTests: XCTestCase {
+@Suite final class WorkoutImportServiceTests {
 
-    private var tempDir: URL!
+    private let tempDir: URL
 
-    override func setUp() {
-        super.setUp()
+    init() {
         tempDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("ImportServiceTests-\(UUID().uuidString)")
     }
 
-    override func tearDown() {
+    deinit {
         try? FileManager.default.removeItem(at: tempDir)
-        super.tearDown()
     }
 
     // MARK: - Helpers
@@ -51,26 +50,26 @@ final class WorkoutImportServiceTests: XCTestCase {
 
     // MARK: - Tests
 
-    func testSuccessfulImport() async throws {
+    @Test func testSuccessfulImport() async throws {
         let url = try makeWorkoutJSON(name: "Import Test")
         let service = WorkoutImportService()
 
         let workout = try await service.importWorkout(from: url)
 
-        XCTAssertEqual(workout.metadata.name, "Import Test")
-        XCTAssertEqual(workout.routePoints.count, 2)
+        #expect(workout.metadata.name == "Import Test")
+        #expect(workout.routePoints.count == 2)
     }
 
-    func testParseFailurePropagates() async {
+    @Test func testParseFailurePropagates() async {
         let url = tempDir.appendingPathComponent("nonexistent.json")
         let service = WorkoutImportService()
 
         do {
             _ = try await service.importWorkout(from: url)
-            XCTFail("Expected error")
+            Issue.record("Expected error")
         } catch {
             guard case WorkoutImportError.fileNotFound = error else {
-                return XCTFail("Expected the importer's fileNotFound error, got \(error)")
+                Issue.record("Expected the importer's fileNotFound error, got \(error)"); return
             }
         }
     }

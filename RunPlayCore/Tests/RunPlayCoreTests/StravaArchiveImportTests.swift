@@ -1,21 +1,20 @@
-import XCTest
+import Foundation
+import Testing
 import ZIPFoundation
 @testable import RunPlayCore
 
-final class StravaArchiveImportTests: XCTestCase {
+@Suite final class StravaArchiveImportTests {
 
-    private var tempDir: URL!
+    private let tempDir: URL
 
-    override func setUp() {
-        super.setUp()
+    init() {
         tempDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("StravaArchive-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
     }
 
-    override func tearDown() {
+    deinit {
         try? FileManager.default.removeItem(at: tempDir)
-        super.tearDown()
     }
 
     // MARK: - Helpers
@@ -74,7 +73,7 @@ final class StravaArchiveImportTests: XCTestCase {
 
     // MARK: - Scan
 
-    func testRecognizedStravaArchiveWithRoot() async throws {
+    @Test func testRecognizedStravaArchiveWithRoot() async throws {
         let gpx = makeGPX(name: "Morning")
         let csv = activitiesCSV(rows: [
             (id: "101", name: "Morning", type: "Run", file: "activities/101.gpx")
@@ -86,24 +85,24 @@ final class StravaArchiveImportTests: XCTestCase {
 
         let service = StravaArchiveService()
         let result = try await service.scanArchive(at: zip, existingWorkouts: [])
-        XCTAssertTrue(result.isRecognizedStravaExport)
-        XCTAssertEqual(result.candidates.count, 1)
-        XCTAssertEqual(result.candidates[0].status, .ready)
-        XCTAssertTrue(result.candidates[0].isSelectedByDefault)
+        #expect(result.isRecognizedStravaExport)
+        #expect(result.candidates.count == 1)
+        #expect(result.candidates[0].status == .ready)
+        #expect(result.candidates[0].isSelectedByDefault)
     }
 
-    func testRejectsPlainGPXZip() async throws {
+    @Test func testRejectsPlainGPXZip() async throws {
         let gpx = makeGPX(name: "Only")
         let zip = try writeZip(named: "plain.zip", root: nil, entries: [
             ("run.gpx", gpx)
         ])
         let service = StravaArchiveService()
         let result = try await service.scanArchive(at: zip, existingWorkouts: [])
-        XCTAssertFalse(result.isRecognizedStravaExport)
-        XCTAssertNotNil(result.rejectionMessage)
+        #expect(!result.isRecognizedStravaExport)
+        #expect(result.rejectionMessage != nil)
     }
 
-    func testUnsupportedCyclingUnselected() async throws {
+    @Test func testUnsupportedCyclingUnselected() async throws {
         let gpx = makeGPX(name: "Ride")
         let csv = activitiesCSV(rows: [
             (id: "1", name: "Ride", type: "Ride", file: "activities/1.gpx"),
@@ -118,13 +117,13 @@ final class StravaArchiveImportTests: XCTestCase {
         let result = try await service.scanArchive(at: zip, existingWorkouts: [])
         let ride = result.candidates.first { $0.providerActivityID == "1" }
         let run = result.candidates.first { $0.providerActivityID == "2" }
-        XCTAssertEqual(ride?.status, .unsupportedActivityType)
-        XCTAssertFalse(ride?.isSelectedByDefault ?? true)
-        XCTAssertEqual(run?.status, .ready)
-        XCTAssertTrue(run?.isSelectedByDefault ?? false)
+        #expect(ride?.status == .unsupportedActivityType)
+        #expect(!(ride?.isSelectedByDefault ?? true))
+        #expect(run?.status == .ready)
+        #expect(run?.isSelectedByDefault ?? false)
     }
 
-    func testPathTraversalEntrySkippedAsUnsafe() async throws {
+    @Test func testPathTraversalEntrySkippedAsUnsafe() async throws {
         let csv = activitiesCSV(rows: [
             (id: "1", name: "Run", type: "Run", file: "activities/1.gpx")
         ])
@@ -138,15 +137,15 @@ final class StravaArchiveImportTests: XCTestCase {
 
         // The traversal entry is counted as unsafe and never listed; the
         // safe activity beside it is still offered.
-        XCTAssertTrue(result.isRecognizedStravaExport)
-        XCTAssertEqual(result.diagnostics.entryCount, 3)
-        XCTAssertEqual(result.diagnostics.unsafeEntryCount, 1)
-        XCTAssertEqual(result.candidates.count, 1)
-        XCTAssertEqual(result.candidates.first?.status, .ready)
-        XCTAssertFalse(result.candidates.contains { $0.archiveRelativePath.contains("evil") })
+        #expect(result.isRecognizedStravaExport)
+        #expect(result.diagnostics.entryCount == 3)
+        #expect(result.diagnostics.unsafeEntryCount == 1)
+        #expect(result.candidates.count == 1)
+        #expect(result.candidates.first?.status == .ready)
+        #expect(!(result.candidates.contains { $0.archiveRelativePath.contains("evil") }))
     }
 
-    func testIgnoresMacOSXAndPhotos() async throws {
+    @Test func testIgnoresMacOSXAndPhotos() async throws {
         let gpx = makeGPX(name: "Run")
         let csv = activitiesCSV(rows: [
             (id: "1", name: "Run", type: "Run", file: "activities/1.gpx")
@@ -159,11 +158,11 @@ final class StravaArchiveImportTests: XCTestCase {
         ])
         let service = StravaArchiveService()
         let result = try await service.scanArchive(at: zip, existingWorkouts: [])
-        XCTAssertTrue(result.isRecognizedStravaExport)
-        XCTAssertGreaterThan(result.diagnostics.ignoredEntryCount, 0)
+        #expect(result.isRecognizedStravaExport)
+        #expect(result.diagnostics.ignoredEntryCount > 0)
     }
 
-    func testDuplicateExactArchivePathIsSurfacedAsUnsafe() async throws {
+    @Test func testDuplicateExactArchivePathIsSurfacedAsUnsafe() async throws {
         let csv = activitiesCSV(rows: [
             (id: "1", name: "Run", type: "Run", file: "activities/1.gpx")
         ])
@@ -174,12 +173,12 @@ final class StravaArchiveImportTests: XCTestCase {
         ])
 
         let result = try await StravaArchiveService().scanArchive(at: zip, existingWorkouts: [])
-        XCTAssertTrue(result.isRecognizedStravaExport)
-        XCTAssertEqual(result.candidates.first?.status, .unsafeArchiveEntry)
-        XCTAssertGreaterThan(result.diagnostics.unsafeEntryCount, 0)
+        #expect(result.isRecognizedStravaExport)
+        #expect(result.candidates.first?.status == .unsafeArchiveEntry)
+        #expect(result.diagnostics.unsafeEntryCount > 0)
     }
 
-    func testScanAndImportEnforceTotalCandidateSizeLimit() async throws {
+    @Test func testScanAndImportEnforceTotalCandidateSizeLimit() async throws {
         let gpx = makeGPX(name: "Limited")
         let csv = activitiesCSV(rows: [
             (id: "1", name: "Limited", type: "Run", file: "activities/1.gpx")
@@ -194,8 +193,8 @@ final class StravaArchiveImportTests: XCTestCase {
         )
         let service = StravaArchiveService(policy: policy)
         let scan = try await service.scanArchive(at: zip, existingWorkouts: [])
-        XCTAssertEqual(scan.candidates.first?.status, .exceedsResourceLimit)
-        XCTAssertFalse(scan.candidates.first?.isSelectedByDefault ?? true)
+        #expect(scan.candidates.first?.status == .exceedsResourceLimit)
+        #expect(!(scan.candidates.first?.isSelectedByDefault ?? true))
 
         let store = FileWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("size-limit-lib"))
         let selection = WorkoutBatchImportSelection(
@@ -209,15 +208,15 @@ final class StravaArchiveImportTests: XCTestCase {
                 existingWorkouts: [],
                 storeActor: WorkoutLibraryStoreActor(store: store)
             )
-            XCTFail("a force-selected oversized candidate must be rejected before staging")
+            Issue.record("a force-selected oversized candidate must be rejected before staging")
         } catch let error as WorkoutArchiveError {
-            XCTAssertTrue(error.localizedDescription.contains("total size limit"))
+            #expect(error.localizedDescription.contains("total size limit"))
         }
     }
 
     // MARK: - Import end-to-end
 
-    func testImportCorrectsElevationBeforeStagingWhenAsked() async throws {
+    @Test func testImportCorrectsElevationBeforeStagingWhenAsked() async throws {
         let csv = activitiesCSV(rows: [(id: "301", name: "Hill", type: "Run", file: "activities/301.gpx")])
         let zip = try writeZip(named: "dem.zip", entries: [
             ("activities.csv", csv),
@@ -236,15 +235,15 @@ final class StravaArchiveImportTests: XCTestCase {
             elevationCorrection: DEMImportElevationCorrection(source: UniformDEMTiles(height: 1_234))
         )
 
-        XCTAssertEqual(report.importedCount, 1)
-        let record = try XCTUnwrap(report.items.first?.elevationCorrection)
-        XCTAssertEqual(record.outcome, .applied)
-        XCTAssertEqual(record.coverage.replacedRecordedPointCount, 3, "the GPX states no altitude sensor")
-        let saved = try store.loadWorkout(id: try XCTUnwrap(report.items.first?.importedWorkoutID))
-        XCTAssertTrue(saved.routePoints.allSatisfy { $0.demAltitudeMeters == 1_234 })
+        #expect(report.importedCount == 1)
+        let record = try #require(report.items.first?.elevationCorrection)
+        #expect(record.outcome == .applied)
+        #expect(record.coverage.replacedRecordedPointCount == 3, "the GPX states no altitude sensor")
+        let saved = try store.loadWorkout(id: try #require(report.items.first?.importedWorkoutID))
+        #expect(saved.routePoints.allSatisfy { $0.demAltitudeMeters == 1_234 })
     }
 
-    func testImportValidActivitiesAndSecondImportDuplicates() async throws {
+    @Test func testImportValidActivitiesAndSecondImportDuplicates() async throws {
         let gpx1 = makeGPX(name: "A", lat: 37.1)
         let gpx2 = makeGPX(name: "B", lat: 37.2)
         let csv = activitiesCSV(rows: [
@@ -263,7 +262,7 @@ final class StravaArchiveImportTests: XCTestCase {
         let service = StravaArchiveService()
 
         let scan = try await service.scanArchive(at: zip, existingWorkouts: [])
-        XCTAssertEqual(scan.readyCount, 2)
+        #expect(scan.readyCount == 2)
 
         let selection = WorkoutBatchImportSelection(
             selectedCandidateIDs: scan.candidates.map(\.id),
@@ -275,21 +274,21 @@ final class StravaArchiveImportTests: XCTestCase {
             existingWorkouts: [],
             storeActor: storeActor
         )
-        XCTAssertEqual(report.importedCount, 2)
-        XCTAssertFalse(report.commitFailed)
-        XCTAssertNotNil(report.selectedWorkoutID)
+        #expect(report.importedCount == 2)
+        #expect(!report.commitFailed)
+        #expect(report.selectedWorkoutID != nil)
 
         let loaded = await storeActor.loadLibrary()
         guard case .workouts(let workouts, _, _, _, _) = loaded else {
-            return XCTFail("expected workouts")
+            Issue.record("expected workouts"); return
         }
-        XCTAssertEqual(workouts.count, 2)
-        XCTAssertEqual(workouts.first?.importProvenance?.provider, .stravaBulkExport)
-        XCTAssertNotNil(workouts.first?.importProvenance?.contentSHA256)
+        #expect(workouts.count == 2)
+        #expect(workouts.first?.importProvenance?.provider == .stravaBulkExport)
+        #expect(workouts.first?.importProvenance?.contentSHA256 != nil)
 
         // Second import: zero new workouts.
         let scan2 = try await service.scanArchive(at: zip, existingWorkouts: workouts)
-        XCTAssertEqual(scan2.duplicateCount, 2)
+        #expect(scan2.duplicateCount == 2)
         let selection2 = WorkoutBatchImportSelection(
             selectedCandidateIDs: scan2.candidates.map(\.id),
             candidates: scan2.candidates
@@ -300,16 +299,16 @@ final class StravaArchiveImportTests: XCTestCase {
             existingWorkouts: workouts,
             storeActor: storeActor
         )
-        XCTAssertEqual(report2.importedCount, 0)
+        #expect(report2.importedCount == 0)
 
         let loaded2 = await storeActor.loadLibrary()
         guard case .workouts(let workouts2, _, _, _, _) = loaded2 else {
-            return XCTFail("expected workouts")
+            Issue.record("expected workouts"); return
         }
-        XCTAssertEqual(workouts2.count, 2)
+        #expect(workouts2.count == 2)
     }
 
-    func testProviderIDWithDifferentContentIsReportedAsConflict() async throws {
+    @Test func testProviderIDWithDifferentContentIsReportedAsConflict() async throws {
         let csv = activitiesCSV(rows: [
             (id: "301", name: "Original", type: "Run", file: "activities/301.gpx")
         ])
@@ -333,7 +332,7 @@ final class StravaArchiveImportTests: XCTestCase {
             storeActor: storeActor
         )
         guard case .workouts(let existing, _, _, _, _) = await storeActor.loadLibrary() else {
-            return XCTFail("expected imported workout")
+            Issue.record("expected imported workout"); return
         }
 
         _ = try writeZip(named: "provider-conflict.zip", entries: [
@@ -341,7 +340,7 @@ final class StravaArchiveImportTests: XCTestCase {
             ("activities/301.gpx", makeGPX(name: "Changed", lat: 38.1))
         ])
         let conflictScan = try await service.scanArchive(at: zip, existingWorkouts: existing)
-        XCTAssertEqual(conflictScan.candidates.first?.status, .duplicate)
+        #expect(conflictScan.candidates.first?.status == .duplicate)
 
         let conflictSelection = WorkoutBatchImportSelection(
             selectedCandidateIDs: conflictScan.candidates.map(\.id),
@@ -353,11 +352,11 @@ final class StravaArchiveImportTests: XCTestCase {
             existingWorkouts: existing,
             storeActor: storeActor
         )
-        XCTAssertEqual(report.importedCount, 0)
-        XCTAssertEqual(report.count(for: .providerConflict), 1)
+        #expect(report.importedCount == 0)
+        #expect(report.count(for: .providerConflict) == 1)
     }
 
-    func testImportRevalidatesEntryCountAfterArchiveChanges() async throws {
+    @Test func testImportRevalidatesEntryCountAfterArchiveChanges() async throws {
         let csv = activitiesCSV(rows: [
             (id: "401", name: "Count", type: "Run", file: "activities/401.gpx")
         ])
@@ -387,13 +386,13 @@ final class StravaArchiveImportTests: XCTestCase {
                 existingWorkouts: [],
                 storeActor: WorkoutLibraryStoreActor(store: store)
             )
-            XCTFail("the reopened archive must enforce the entry count")
+            Issue.record("the reopened archive must enforce the entry count")
         } catch let error as WorkoutArchiveError {
-            XCTAssertEqual(error, .tooManyEntries)
+            #expect(error == .tooManyEntries)
         }
     }
 
-    func testCorruptSiblingDoesNotBlockValid() async throws {
+    @Test func testCorruptSiblingDoesNotBlockValid() async throws {
         let good = makeGPX(name: "Good")
         let bad = Data("not a gpx".utf8)
         let csv = activitiesCSV(rows: [
@@ -419,29 +418,29 @@ final class StravaArchiveImportTests: XCTestCase {
             existingWorkouts: [],
             storeActor: storeActor
         )
-        XCTAssertEqual(report.importedCount, 1)
-        XCTAssertEqual(report.count(for: .parseFailed) + report.count(for: .noGPSRoute), 1)
+        #expect(report.importedCount == 1)
+        #expect(report.count(for: .parseFailed) + report.count(for: .noGPSRoute) == 1)
     }
 
     /// Twelve candidates, more than the parse window: the items, the
     /// progress and the staged order are those of a serial import, whatever
     /// the policy's bound. A bound of one is a serial import.
-    func testImportBeyondTheParseWindowKeepsSelectionOrder() async throws {
+    @Test func testImportBeyondTheParseWindowKeepsSelectionOrder() async throws {
         for concurrency in [1, 2, 4] {
             try await assertImportKeepsSelectionOrder(parsingConcurrency: concurrency)
         }
     }
 
     /// The window is the policy's bound; the default is two.
-    func testParseWindowIsThePolicysBound() {
+    @Test func testParseWindowIsThePolicysBound() {
         let processors = ProcessInfo.processInfo.activeProcessorCount
-        XCTAssertEqual(StravaArchiveService().parseWindow, min(2, processors))
+        #expect(StravaArchiveService().parseWindow == min(2, processors))
         for concurrency in [1, 2, 3, 8] {
             let service = StravaArchiveService(policy: WorkoutArchiveSecurityPolicy(parsingConcurrency: concurrency))
-            XCTAssertEqual(service.parseWindow, min(concurrency, processors))
+            #expect(service.parseWindow == min(concurrency, processors))
         }
-        XCTAssertEqual(
-            StravaArchiveService(policy: WorkoutArchiveSecurityPolicy(parsingConcurrency: 0)).parseWindow, 1
+        #expect(
+            StravaArchiveService(policy: WorkoutArchiveSecurityPolicy(parsingConcurrency: 0)).parseWindow == 1
         )
     }
 
@@ -461,7 +460,7 @@ final class StravaArchiveImportTests: XCTestCase {
             storeActor: storeActor
         )
         guard case .workouts(let library, _, _, _, _) = await storeActor.loadLibrary() else {
-            return XCTFail("expected the library")
+            Issue.record("expected the library"); return
         }
 
         // 3 does not parse, 6 repeats 2's content, 9 is already in the library.
@@ -495,23 +494,24 @@ final class StravaArchiveImportTests: XCTestCase {
         let expected: [String: WorkoutArchiveCandidateStatus] = [
             "3": .parseFailed, "6": .duplicate, "9": .duplicate,
         ]
-        XCTAssertEqual(report.items.map(\.candidateID), selection.selectedCandidates.map(\.id))
-        XCTAssertEqual(
-            report.items.map(\.status),
-            selection.selectedCandidates.map { expected[$0.providerActivityID ?? ""] ?? .ready }
+        #expect(report.items.map(\.candidateID) == selection.selectedCandidates.map(\.id))
+        #expect(
+            report.items.map(\.status) == selection.selectedCandidates.map { expected[$0.providerActivityID ?? ""] ?? .ready }
         )
         let staged = report.items.compactMap(\.importedWorkoutID)
-        XCTAssertEqual(staged.count, 9)
-        XCTAssertEqual(report.importedWorkoutIDs, staged)
-        XCTAssertEqual(try FileWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("lib-order-\(concurrency)"))
-            .loadManifest().workoutIDs.suffix(9), staged[...])
+        #expect(staged.count == 9)
+        #expect(report.importedWorkoutIDs == staged)
+        #expect(
+            try FileWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("lib-order-\(concurrency)"))
+            .loadManifest().workoutIDs.suffix(9) == staged[...]
+        )
 
         let importing = await events.events.filter { $0.phase == .importing && $0.currentFilename != nil }
-        XCTAssertEqual(importing.map(\.completedCount), Array(1...12))
-        XCTAssertEqual(importing.map(\.currentFilename), selection.selectedCandidates.map(\.displayName))
+        #expect(importing.map(\.completedCount) == Array(1...12))
+        #expect(importing.map(\.currentFilename) == selection.selectedCandidates.map(\.displayName))
     }
 
-    func testCancellationLeavesLibraryUnchanged() async throws {
+    @Test func testCancellationLeavesLibraryUnchanged() async throws {
         let gpx = makeGPX(name: "Cancel")
         let csv = activitiesCSV(rows: [
             (id: "1", name: "Cancel", type: "Run", file: "activities/1.gpx")
@@ -542,20 +542,24 @@ final class StravaArchiveImportTests: XCTestCase {
             let report = try await task.value
             // Either cancelled with zero imports or completed (race) — never partial commit.
             if report.wasCancelled {
-                XCTAssertEqual(report.importedCount, 0)
-                XCTAssertThrowsError(try store.loadManifest())
+                #expect(report.importedCount == 0)
+                #expect(throws: (any Error).self) {
+                    try store.loadManifest()
+                }
             } else {
-                XCTAssertTrue(report.importedCount == 0 || report.importedCount == 1)
+                #expect(report.importedCount == 0 || report.importedCount == 1)
             }
         } catch is CancellationError {
             // Thrown cancellation is also acceptable; library must stay empty.
-            XCTAssertThrowsError(try store.loadManifest())
+            #expect(throws: (any Error).self) {
+                try store.loadManifest()
+            }
         }
     }
 
     /// A Cancel that lands as the commit begins ends as a cancelled pass, not a
     /// failed commit: the commit refuses a cancelled task before saving anything.
-    func testCancellingAtTheCommitReportsACancelledPassNotAFailure() async throws {
+    @Test func testCancellingAtTheCommitReportsACancelledPassNotAFailure() async throws {
         let csv = activitiesCSV(rows: [
             (id: "1", name: "Commit", type: "Run", file: "activities/1.gpx")
         ])
@@ -586,33 +590,34 @@ final class StravaArchiveImportTests: XCTestCase {
         }
         let report = try await task.value
 
-        XCTAssertTrue(report.wasCancelled)
-        XCTAssertFalse(report.commitFailed)
-        XCTAssertNil(report.errorMessage)
-        XCTAssertEqual(report.importedCount, 0)
-        XCTAssertThrowsError(try store.loadManifest())
+        #expect(report.wasCancelled)
+        #expect(!report.commitFailed)
+        #expect(report.errorMessage == nil)
+        #expect(report.importedCount == 0)
+        #expect(throws: (any Error).self) {
+            try store.loadManifest()
+        }
     }
 
     // MARK: - Local file URL validation
 
-    func testScanRejectsNonFileURLBeforeFilesystemAccess() async {
+    @Test func testScanRejectsNonFileURLBeforeFilesystemAccess() async {
         let service = StravaArchiveService()
         // Network-scheme URL whose path would otherwise look like a local filesystem path.
         let remote = URL(string: "https://example.com/tmp/export.zip")!
         do {
             _ = try await service.scanArchive(at: remote, existingWorkouts: [])
-            XCTFail("Expected non-file URL to throw cannotOpenArchive")
+            Issue.record("Expected non-file URL to throw cannotOpenArchive")
         } catch let error as WorkoutArchiveError {
-            XCTAssertEqual(
-                error,
-                .cannotOpenArchive("Only local file URLs are supported")
+            #expect(
+                error == .cannotOpenArchive("Only local file URLs are supported")
             )
         } catch {
-            XCTFail("Unexpected error type: \(error)")
+            Issue.record("Unexpected error type: \(error)")
         }
     }
 
-    func testImportRejectsNonFileURL() async {
+    @Test func testImportRejectsNonFileURL() async {
         let service = StravaArchiveService()
         let remote = URL(string: "https://example.com/tmp/export.zip")!
         let store = FileWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("library-nonfile"))
@@ -628,14 +633,13 @@ final class StravaArchiveImportTests: XCTestCase {
                 existingWorkouts: [],
                 storeActor: storeActor
             ) { _ in }
-            XCTFail("Expected non-file URL to throw cannotOpenArchive")
+            Issue.record("Expected non-file URL to throw cannotOpenArchive")
         } catch let error as WorkoutArchiveError {
-            XCTAssertEqual(
-                error,
-                .cannotOpenArchive("Only local file URLs are supported")
+            #expect(
+                error == .cannotOpenArchive("Only local file URLs are supported")
             )
         } catch {
-            XCTFail("Unexpected error type: \(error)")
+            Issue.record("Unexpected error type: \(error)")
         }
     }
 

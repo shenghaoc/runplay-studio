@@ -1,4 +1,5 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
 /// Release-only benchmark comparing stage-1 candidate filtering against
@@ -15,7 +16,7 @@ import XCTest
 /// filter may only remove pairs stage 2 would reject anyway.
 ///
 /// Run via `scripts/run-route-grouping-benchmark.sh` (env-gated; never in CI).
-final class RouteGroupingBenchmark: XCTestCase {
+@Suite struct RouteGroupingBenchmark {
     private static let routeFamilyCount = 160
     private static let repeatsPerFamily = 12
     private static let uniqueRouteCount = 80
@@ -23,14 +24,15 @@ final class RouteGroupingBenchmark: XCTestCase {
         routeFamilyCount * repeatsPerFamily + uniqueRouteCount
     }
 
-    func testCandidateFilterVersusBruteForce() throws {
-        try XCTSkipUnless(
-            ProcessInfo.processInfo.environment["RUNPLAY_ROUTE_GROUPING_BENCHMARK"] == "1",
+    @Test(
+        .enabled(
+            if: ProcessInfo.processInfo.environment["RUNPLAY_ROUTE_GROUPING_BENCHMARK"] == "1",
             "Set RUNPLAY_ROUTE_GROUPING_BENCHMARK=1 to run the route-grouping benchmark"
         )
-
+    )
+    func testCandidateFilterVersusBruteForce() throws {
         let workouts = Self.makeLibrary()
-        XCTAssertEqual(workouts.count, Self.librarySize)
+        #expect(workouts.count == Self.librarySize)
         let matcher = RouteGroupingMatcher()
 
         print("BEGIN RUNPLAY ROUTE GROUPING BENCHMARK")
@@ -65,12 +67,11 @@ final class RouteGroupingBenchmark: XCTestCase {
         print("brute force: \(Self.milliseconds(from: bruteNanos)) ms, \(brute.groups.count) groups, stage2-solves \(brute.stage2Solves)")
 
         // Parity: the candidate filter never removes a pair stage 2 accepts.
-        XCTAssertEqual(
-            partitionSignature(filtered.assignments),
-            partitionSignature(brute.assignments),
+        #expect(
+            partitionSignature(filtered.assignments) == partitionSignature(brute.assignments),
             "candidate filtering must not change the resulting groups"
         )
-        XCTAssertEqual(production.groups.count, filtered.groups.count)
+        #expect(production.groups.count == filtered.groups.count)
 
         let savedSolves = brute.stage2Solves - filtered.stage2Solves
         let ratio = filtered.stage2Solves > 0

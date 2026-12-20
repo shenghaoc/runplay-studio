@@ -1,7 +1,8 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
-final class TrainingLoadRollupTests: XCTestCase {
+@Suite final class TrainingLoadRollupTests {
 
     private var calendar = Calendar(identifier: .iso8601)
     private let zone = TimeZone(secondsFromGMT: 0)!
@@ -56,7 +57,7 @@ final class TrainingLoadRollupTests: XCTestCase {
 
     /// Constant daily load L for n days from a zero start converges as
     /// `L × (1 − (1 − 1/τ)^n)` for both states — the closed-form check.
-    func testConstantLoadMatchesClosedForm() {
+    @Test func testConstantLoadMatchesClosedForm() {
         let days = (0..<30).map { TrainingLoadDay(
             date: day($0),
             measuredLoad: 50,
@@ -70,15 +71,15 @@ final class TrainingLoadRollupTests: XCTestCase {
             atlTimeConstantDays: 7,
             includeEstimatedLoads: false
         )
-        XCTAssertEqual(model.count, 30)
+        #expect(model.count == 30)
         let ctlExpected = 50 * (1 - pow(1 - 1.0 / 42.0, 30))
         let atlExpected = 50 * (1 - pow(1 - 1.0 / 7.0, 30))
-        XCTAssertEqual(model[29].ctl, ctlExpected, accuracy: 1e-9)
-        XCTAssertEqual(model[29].atl, atlExpected, accuracy: 1e-9)
-        XCTAssertEqual(model[29].tsb, model[29].ctl - model[29].atl, accuracy: 1e-12)
+        #expect(abs(model[29].ctl - ctlExpected) <= 1e-9)
+        #expect(abs(model[29].atl - atlExpected) <= 1e-9)
+        #expect(abs(model[29].tsb - (model[29].ctl - model[29].atl)) <= 1e-12)
         // Fatigue converges much faster than fitness at these constants.
-        XCTAssertGreaterThan(model[29].atl, model[29].ctl - 1)
-        XCTAssertLessThan(model[9].atl / atlExpected, 0.999)
+        #expect(model[29].atl > model[29].ctl - 1)
+        #expect(model[9].atl / atlExpected < 0.999)
     }
 
     // MARK: - Zero-contribution is not zero-load
@@ -87,7 +88,7 @@ final class TrainingLoadRollupTests: XCTestCase {
     /// exactly like rest days — while the days are flagged `noHRData`, not
     /// `restDay`. The math agrees; the semantics do not, and the flag is
     /// what the chart discloses.
-    func testMidSeriesHRlessDaysAreZeroContributionNotZeroLoad() {
+    @Test func testMidSeriesHRlessDaysAreZeroContributionNotZeroLoad() {
         var contributions: [(date: Date, recordedUTCOffsetSeconds: Int?, load: TrainingLoadSnapshot?)] = []
         // Ten measured days at 60/day.
         for offset in 0..<10 {
@@ -108,11 +109,11 @@ final class TrainingLoadRollupTests: XCTestCase {
             includeEstimatedLoads: false
         )
 
-        XCTAssertEqual(series.loadDays.count, 16)
-        XCTAssertEqual(series.loadDays[3].contribution, .hrDay)
-        XCTAssertEqual(series.loadDays[12].contribution, .noHRData)
-        XCTAssertEqual(series.loadDays[12].estimatedLoad, 45)
-        XCTAssertNotEqual(series.loadDays[12].contribution, .restDay)
+        #expect(series.loadDays.count == 16)
+        #expect(series.loadDays[3].contribution == .hrDay)
+        #expect(series.loadDays[12].contribution == .noHRData)
+        #expect(series.loadDays[12].estimatedLoad == 45)
+        #expect(series.loadDays[12].contribution != .restDay)
 
         // The model treats the stretch exactly like rest days: run the same
         // measured days without the HR-less ones and compare day-for-day.
@@ -128,8 +129,8 @@ final class TrainingLoadRollupTests: XCTestCase {
             atlTimeConstantDays: 7,
             includeEstimatedLoads: false
         )
-        XCTAssertEqual(series.modelDays.map(\.ctl), restSeries.modelDays.map(\.ctl))
-        XCTAssertEqual(series.modelDays.map(\.atl), restSeries.modelDays.map(\.atl))
+        #expect(series.modelDays.map(\.ctl) == restSeries.modelDays.map(\.ctl))
+        #expect(series.modelDays.map(\.atl) == restSeries.modelDays.map(\.atl))
 
         // Opting in changes the curve: the estimates now contribute.
         let optedIn = TrainingLoadRollup.series(
@@ -139,13 +140,13 @@ final class TrainingLoadRollupTests: XCTestCase {
             atlTimeConstantDays: 7,
             includeEstimatedLoads: true
         )
-        XCTAssertGreaterThan(optedIn.modelDays[14].atl, series.modelDays[14].atl)
-        XCTAssertEqual(optedIn.includesEstimatedLoads, true)
+        #expect(optedIn.modelDays[14].atl > series.modelDays[14].atl)
+        #expect(optedIn.includesEstimatedLoads == true)
     }
 
     /// Runs without any snapshot at all still mark their day `noHRData`, so
     /// an un-backfilled library shows honest gaps rather than fake rest.
-    func testMissingSnapshotsAreHonestGaps() {
+    @Test func testMissingSnapshotsAreHonestGaps() {
         let series = TrainingLoadRollup.series(
             contributions: [
                 contribution(0, load: measuredSnapshot(trimp: 50)),
@@ -154,18 +155,18 @@ final class TrainingLoadRollupTests: XCTestCase {
             ],
             fallbackTimeZone: zone
         )
-        XCTAssertEqual(series.loadDays.count, 5)
-        XCTAssertEqual(series.loadDays[0].contribution, .hrDay)
-        XCTAssertEqual(series.loadDays[1].contribution, .restDay)
-        XCTAssertEqual(series.loadDays[2].contribution, .noHRData)
-        XCTAssertEqual(series.loadDays[2].runCount, 1)
-        XCTAssertEqual(series.loadDays[3].contribution, .restDay)
-        XCTAssertEqual(series.loadDays[4].contribution, .hrDay)
+        #expect(series.loadDays.count == 5)
+        #expect(series.loadDays[0].contribution == .hrDay)
+        #expect(series.loadDays[1].contribution == .restDay)
+        #expect(series.loadDays[2].contribution == .noHRData)
+        #expect(series.loadDays[2].runCount == 1)
+        #expect(series.loadDays[3].contribution == .restDay)
+        #expect(series.loadDays[4].contribution == .hrDay)
     }
 
     /// A day mixing measured and estimated runs is an HR day whose measured
     /// load feeds the model by default.
-    func testMixedDayIsHRDayWithMeasuredLoadOnly() {
+    @Test func testMixedDayIsHRDayWithMeasuredLoadOnly() {
         let series = TrainingLoadRollup.series(
             contributions: [
                 contribution(0, load: measuredSnapshot(trimp: 50)),
@@ -173,14 +174,14 @@ final class TrainingLoadRollupTests: XCTestCase {
             ],
             fallbackTimeZone: zone
         )
-        XCTAssertEqual(series.loadDays[0].contribution, .hrDay)
-        XCTAssertEqual(series.loadDays[0].measuredLoad, 50)
-        XCTAssertEqual(series.loadDays[0].estimatedLoad, 30)
-        XCTAssertEqual(series.loadDays[0].runCount, 2)
-        XCTAssertEqual(series.modelDays[0].ctl, 50 / 42, accuracy: 1e-12)
+        #expect(series.loadDays[0].contribution == .hrDay)
+        #expect(series.loadDays[0].measuredLoad == 50)
+        #expect(series.loadDays[0].estimatedLoad == 30)
+        #expect(series.loadDays[0].runCount == 2)
+        #expect(abs(series.modelDays[0].ctl - (50 / 42)) <= 1e-12)
     }
 
-    func testSameDayRunsSumTheirLoads() {
+    @Test func testSameDayRunsSumTheirLoads() {
         let series = TrainingLoadRollup.series(
             contributions: [
                 contribution(0, load: measuredSnapshot(trimp: 40)),
@@ -189,19 +190,19 @@ final class TrainingLoadRollupTests: XCTestCase {
             ],
             fallbackTimeZone: zone
         )
-        XCTAssertEqual(series.loadDays.count, 2)
-        XCTAssertEqual(series.loadDays[0].measuredLoad, 60)
-        XCTAssertEqual(series.loadDays[1].measuredLoad, 10)
+        #expect(series.loadDays.count == 2)
+        #expect(series.loadDays[0].measuredLoad == 60)
+        #expect(series.loadDays[1].measuredLoad == 10)
     }
 
-    func testEmptyContributionsProduceEmptySeries() {
+    @Test func testEmptyContributionsProduceEmptySeries() {
         let series = TrainingLoadRollup.series(contributions: [], fallbackTimeZone: zone)
-        XCTAssertTrue(series.loadDays.isEmpty)
-        XCTAssertTrue(series.modelDays.isEmpty)
-        XCTAssertNil(series.hrCoverageFraction)
+        #expect(series.loadDays.isEmpty)
+        #expect(series.modelDays.isEmpty)
+        #expect(series.hrCoverageFraction == nil)
     }
 
-    func testHRCoverageFraction() {
+    @Test func testHRCoverageFraction() {
         let series = TrainingLoadRollup.series(
             contributions: [
                 contribution(0, load: measuredSnapshot(trimp: 50)),
@@ -212,13 +213,13 @@ final class TrainingLoadRollupTests: XCTestCase {
             fallbackTimeZone: zone
         )
         // 4 days with runs, 2 of them measured.
-        XCTAssertEqual(series.hrCoverageFraction ?? -1, 0.5, accuracy: 1e-12)
+        #expect(abs((series.hrCoverageFraction ?? -1) - 0.5) <= 1e-12)
     }
 
     /// A run recorded near midnight in a non-zero offset lands on its local
     /// day, re-resolved on the display-zone axis. The series spans only
     /// contributing days, so this is exactly one day: the local one.
-    func testRecordedOffsetHonoursLocalDay() {
+    @Test func testRecordedOffsetHonoursLocalDay() {
         calendar.timeZone = zone
         // 2026-01-01 23:30 UTC == 2026-01-02 01:30 at +02:00.
         let instant = day(0).addingTimeInterval(23.5 * 3_600)
@@ -226,16 +227,16 @@ final class TrainingLoadRollupTests: XCTestCase {
             contributions: [(instant, 7_200, measuredSnapshot(trimp: 50))],
             fallbackTimeZone: zone
         )
-        XCTAssertEqual(series.loadDays.count, 1)
-        XCTAssertEqual(series.loadDays[0].contribution, .hrDay)
-        XCTAssertEqual(series.loadDays[0].date, day(1))
+        #expect(series.loadDays.count == 1)
+        #expect(series.loadDays[0].contribution == .hrDay)
+        #expect(series.loadDays[0].date == day(1))
     }
 
     /// Chile skips midnight into 6 September 2026, so that day starts at
     /// 01:00. Stepping back from it must reach 5 September's 00:00 start;
     /// one day earlier at the same wall-clock time misses every earlier day.
-    func testDailySeriesStepsBackAcrossSkippedMidnight() throws {
-        let santiago = try XCTUnwrap(TimeZone(identifier: "America/Santiago"))
+    @Test func testDailySeriesStepsBackAcrossSkippedMidnight() throws {
+        let santiago = try #require(TimeZone(identifier: "America/Santiago"))
         let series = TrainingLoadRollup.series(
             contributions: [
                 (instant(2026, 9, 5, 12, utcOffsetHours: -4), nil, measuredSnapshot(trimp: 50)),
@@ -243,12 +244,14 @@ final class TrainingLoadRollupTests: XCTestCase {
             ],
             fallbackTimeZone: santiago
         )
-        XCTAssertEqual(series.loadDays.map(\.date), [
+        #expect(
+            series.loadDays.map(\.date) == [
             instant(2026, 9, 5, 0, utcOffsetHours: -4),
             instant(2026, 9, 6, 1, utcOffsetHours: -3),
             instant(2026, 9, 7, 0, utcOffsetHours: -3),
-        ])
-        XCTAssertEqual(series.loadDays.map(\.runCount), [1, 0, 1])
+        ]
+        )
+        #expect(series.loadDays.map(\.runCount) == [1, 0, 1])
     }
 
     /// The Azores leave summer time at 01:00 UTC on the last Sunday of
@@ -258,8 +261,8 @@ final class TrainingLoadRollupTests: XCTestCase {
     /// on the tz database: newer releases no longer change Cuba's clocks on
     /// 1 November 2026, and the Swift Testing runner loads newer tz data than
     /// the XCTest runner.)
-    func testDailySeriesStepsBackAcrossRepeatedMidnight() throws {
-        let azores = try XCTUnwrap(TimeZone(identifier: "Atlantic/Azores"))
+    @Test func testDailySeriesStepsBackAcrossRepeatedMidnight() throws {
+        let azores = try #require(TimeZone(identifier: "Atlantic/Azores"))
         let series = TrainingLoadRollup.series(
             contributions: [
                 (instant(2026, 10, 24, 12, utcOffsetHours: 0), nil, measuredSnapshot(trimp: 50)),
@@ -268,16 +271,18 @@ final class TrainingLoadRollupTests: XCTestCase {
             ],
             fallbackTimeZone: azores
         )
-        XCTAssertEqual(series.loadDays.map(\.date), [
-            instant(2026, 10, 24, 0, utcOffsetHours: 0),
-            instant(2026, 10, 25, 0, utcOffsetHours: 0),
-            instant(2026, 10, 26, 0, utcOffsetHours: -1),
-        ])
-        XCTAssertEqual(series.loadDays.map(\.runCount), [1, 1, 1])
+        #expect(
+            series.loadDays.map(\.date) == [
+                instant(2026, 10, 24, 0, utcOffsetHours: 0),
+                instant(2026, 10, 25, 0, utcOffsetHours: 0),
+                instant(2026, 10, 26, 0, utcOffsetHours: -1),
+            ]
+        )
+        #expect(series.loadDays.map(\.runCount) == [1, 1, 1])
     }
 
-    func testDefaultConstantsMatchBanisterConventions() {
-        XCTAssertEqual(TrainingLoadRollup.defaultCTLTimeConstantDays, 42)
-        XCTAssertEqual(TrainingLoadRollup.defaultATLTimeConstantDays, 7)
+    @Test func testDefaultConstantsMatchBanisterConventions() {
+        #expect(TrainingLoadRollup.defaultCTLTimeConstantDays == 42)
+        #expect(TrainingLoadRollup.defaultATLTimeConstantDays == 7)
     }
 }

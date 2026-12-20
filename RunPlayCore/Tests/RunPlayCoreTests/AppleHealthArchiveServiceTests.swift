@@ -1,4 +1,5 @@
-import XCTest
+import Foundation
+import Testing
 import ZIPFoundation
 @testable import RunPlayCore
 
@@ -8,9 +9,9 @@ import ZIPFoundation
 /// except the two checked-in `Fixtures/apple-health-zip64-descriptors*.zip`, which
 /// are generated from invented content by the script beside them. Both are
 /// synthetic: nothing is read from the developer's machine.
-final class AppleHealthArchiveServiceTests: XCTestCase {
+@Suite final class AppleHealthArchiveServiceTests {
 
-    private var tempDir: URL!
+    private let tempDir: URL
 
     /// A private extraction root under the test's own directory, so no test ever
     /// writes into the real app caches directory.
@@ -18,16 +19,14 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
         tempDir.appendingPathComponent("extractions", isDirectory: true)
     }
 
-    override func setUp() {
-        super.setUp()
+    init() {
         tempDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("AppleHealthArchive-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
     }
 
-    override func tearDown() {
+    deinit {
         try? FileManager.default.removeItem(at: tempDir)
-        super.tearDown()
     }
 
     /// A service pointed at the test's private extraction directory.
@@ -85,7 +84,7 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
     /// recorded checksum as written: a damaged entry that still reads.
     private func damageStoredBytes(_ stored: Data, in url: URL) throws {
         var archiveBytes = try Data(contentsOf: url)
-        let range = try XCTUnwrap(archiveBytes.range(of: stored), "the entry is not stored verbatim")
+        let range = try #require(archiveBytes.range(of: stored), "the entry is not stored verbatim")
         archiveBytes[range.lowerBound + stored.count / 2] ^= 0x20
         try archiveBytes.write(to: url)
     }
@@ -140,51 +139,48 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
 
     private func assertThrows(
         _ expected: AppleHealthArchiveError,
-        file: StaticString = #filePath,
-        line: UInt = #line,
+        sourceLocation: SourceLocation = #_sourceLocation,
         _ operation: () async throws -> Void
     ) async {
         do {
             try await operation()
-            XCTFail("expected \(expected)", file: file, line: line)
+            Issue.record("expected \(expected)", sourceLocation: sourceLocation)
         } catch let error as AppleHealthArchiveError {
-            XCTAssertEqual(error, expected, file: file, line: line)
+            #expect(error == expected, sourceLocation: sourceLocation)
         } catch {
-            XCTFail("expected \(expected), got \(error)", file: file, line: line)
+            Issue.record("expected \(expected), got \(error)", sourceLocation: sourceLocation)
         }
     }
 
     private func assertFails(
-        file: StaticString = #filePath,
-        line: UInt = #line,
+        sourceLocation: SourceLocation = #_sourceLocation,
         _ operation: () async throws -> Void
     ) async {
         do {
             try await operation()
-            XCTFail("expected the operation to fail", file: file, line: line)
+            Issue.record("expected the operation to fail", sourceLocation: sourceLocation)
         } catch {
             // Any error is acceptable here; the caller asserts the residue.
         }
     }
 
     private func assertCancels(
-        file: StaticString = #filePath,
-        line: UInt = #line,
+        sourceLocation: SourceLocation = #_sourceLocation,
         _ operation: () async throws -> Void
     ) async {
         do {
             try await operation()
-            XCTFail("expected CancellationError", file: file, line: line)
+            Issue.record("expected CancellationError", sourceLocation: sourceLocation)
         } catch is CancellationError {
             // expected
         } catch {
-            XCTFail("expected CancellationError, got \(error)", file: file, line: line)
+            Issue.record("expected CancellationError, got \(error)", sourceLocation: sourceLocation)
         }
     }
 
     // MARK: - The happy path
 
-    func testSyntheticExportIsScannedIntoCandidates() async throws {
+    @Test func testSyntheticExportIsScannedIntoCandidates() async throws {
         let url = try writeZip(named: "export.zip", entries: [
             (Self.exportPath, healthDocument(workouts: runningWorkout(route: "/workout-routes/route_1.gpx"))),
             (Self.routePath, routeGPX()),
@@ -192,27 +188,27 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
 
         let result = try await makeService().scan(archiveAt: url)
 
-        XCTAssertEqual(result.exportXMLEntryPath, Self.exportPath)
-        XCTAssertFalse(result.usedCaseInsensitiveXMLLookup)
-        XCTAssertEqual(result.report.entryCount, 2)
-        XCTAssertEqual(result.report.routeEntryCount, 1)
-        XCTAssertEqual(result.report.unmatchedRouteReferenceCount, 0)
-        XCTAssertEqual(result.report.droppedWorkoutCount, 0)
-        XCTAssertGreaterThan(result.report.uncompressedXMLBytes, 0)
+        #expect(result.exportXMLEntryPath == Self.exportPath)
+        #expect(!result.usedCaseInsensitiveXMLLookup)
+        #expect(result.report.entryCount == 2)
+        #expect(result.report.routeEntryCount == 1)
+        #expect(result.report.unmatchedRouteReferenceCount == 0)
+        #expect(result.report.droppedWorkoutCount == 0)
+        #expect(result.report.uncompressedXMLBytes > 0)
 
-        XCTAssertEqual(result.scan.workouts.count, 1)
-        XCTAssertEqual(result.candidates.count, 1)
-        let candidate = try XCTUnwrap(result.candidates.first)
-        XCTAssertEqual(candidate.routeArchivePath, Self.routePath)
-        XCTAssertTrue(candidate.hasRoute)
-        XCTAssertEqual(candidate.distanceProvenance, .gpsDerived)
-        XCTAssertEqual(candidate.status, .ready)
+        #expect(result.scan.workouts.count == 1)
+        #expect(result.candidates.count == 1)
+        let candidate = try #require(result.candidates.first)
+        #expect(candidate.routeArchivePath == Self.routePath)
+        #expect(candidate.hasRoute)
+        #expect(candidate.distanceProvenance == .gpsDerived)
+        #expect(candidate.status == .ready)
     }
 
     /// A route-less workout with one heart-rate record inside its window: the
     /// candidate has no route, reports the export's distance, and carries the
     /// heart rate the scan read.
-    func testRouteLessWorkoutCarriesNoRouteAndReportsSourceDistance() async throws {
+    @Test func testRouteLessWorkoutCarriesNoRouteAndReportsSourceDistance() async throws {
         let url = try writeZip(named: "export.zip", entries: [
             (Self.exportPath, healthDocument(
                 records: heartRateRecord(value: 152),
@@ -222,18 +218,18 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
 
         let result = try await makeService().scan(archiveAt: url)
 
-        let candidate = try XCTUnwrap(result.candidates.first)
-        XCTAssertNil(candidate.routeArchivePath)
-        XCTAssertFalse(candidate.hasRoute)
-        XCTAssertEqual(candidate.distanceProvenance, .sourceReported)
-        XCTAssertEqual(result.report.routeEntryCount, 0)
-        XCTAssertEqual(candidate.heartRate.map(\.beatsPerMinute), [152])
+        let candidate = try #require(result.candidates.first)
+        #expect(candidate.routeArchivePath == nil)
+        #expect(!candidate.hasRoute)
+        #expect(candidate.distanceProvenance == .sourceReported)
+        #expect(result.report.routeEntryCount == 0)
+        #expect(candidate.heartRate.map(\.beatsPerMinute) == [152])
     }
 
     /// Each candidate records whether the archive holds its route file, so the
     /// run that will import with a map and the one that will not are told apart
     /// before the import. Both workouts name a route; only one file is there.
-    func testEachCandidateRecordsWhetherItsRouteFileExists() async throws {
+    @Test func testEachCandidateRecordsWhetherItsRouteFileExists() async throws {
         let url = try writeZip(named: "export.zip", entries: [
             (Self.exportPath, healthDocument(workouts:
                 runningWorkout(route: "/workout-routes/route_1.gpx")
@@ -248,28 +244,28 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
 
         let result = try await makeService().scan(archiveAt: url)
 
-        XCTAssertEqual(result.candidates.count, 2)
-        let present = try XCTUnwrap(result.candidates.first { $0.routeArchivePath == Self.routePath })
-        XCTAssertFalse(present.isRouteFileMissing)
-        XCTAssertTrue(present.hasRoute)
-        XCTAssertEqual(present.distanceProvenance, .gpsDerived)
+        #expect(result.candidates.count == 2)
+        let present = try #require(result.candidates.first { $0.routeArchivePath == Self.routePath })
+        #expect(!present.isRouteFileMissing)
+        #expect(present.hasRoute)
+        #expect(present.distanceProvenance == .gpsDerived)
 
-        let missing = try XCTUnwrap(result.candidates.first { $0.routeArchivePath != Self.routePath })
-        XCTAssertEqual(missing.routeArchivePath, "apple_health_export/workout-routes/route_absent.gpx")
-        XCTAssertTrue(missing.isRouteFileMissing)
-        XCTAssertTrue(missing.namesMissingRouteFile)
-        XCTAssertFalse(missing.hasRoute)
-        XCTAssertEqual(missing.distanceProvenance, .sourceReported)
+        let missing = try #require(result.candidates.first { $0.routeArchivePath != Self.routePath })
+        #expect(missing.routeArchivePath == "apple_health_export/workout-routes/route_absent.gpx")
+        #expect(missing.isRouteFileMissing)
+        #expect(missing.namesMissingRouteFile)
+        #expect(!missing.hasRoute)
+        #expect(missing.distanceProvenance == .sourceReported)
 
         // A referenced route the archive does not hold is counted, not
         // resolved away; the one it holds is counted as an entry.
-        XCTAssertEqual(result.report.routeEntryCount, 1)
-        XCTAssertEqual(result.report.unmatchedRouteReferenceCount, 1)
+        #expect(result.report.routeEntryCount == 1)
+        #expect(result.report.unmatchedRouteReferenceCount == 1)
     }
 
     /// The import report carries both loss counts together, which is what a
     /// review screen shows after an import finishes.
-    func testReportCarriesDroppedWorkoutsAlongsideUnmatchedRoutes() async throws {
+    @Test func testReportCarriesDroppedWorkoutsAlongsideUnmatchedRoutes() async throws {
         let unreadable = "<Workout workoutActivityType=\"HKWorkoutActivityTypeRunning\" "
             + "startDate=\"not-a-date\" endDate=\"also-not-a-date\"/>"
         let url = try writeZip(named: "export.zip", entries: [
@@ -280,14 +276,14 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
 
         let result = try await makeService().scan(archiveAt: url)
 
-        XCTAssertEqual(result.report.droppedWorkoutCount, 1)
-        XCTAssertEqual(result.report.unmatchedRouteReferenceCount, 1)
-        XCTAssertEqual(result.report.candidateCount, 1)
+        #expect(result.report.droppedWorkoutCount == 1)
+        #expect(result.report.unmatchedRouteReferenceCount == 1)
+        #expect(result.report.candidateCount == 1)
         // The dropped workout is not one the scan built.
-        XCTAssertEqual(result.report.workoutCount, 1)
+        #expect(result.report.workoutCount == 1)
     }
 
-    func testScanReportsExcludedActivityTypesAndKeepsParserWorkouts() async throws {
+    @Test func testScanReportsExcludedActivityTypesAndKeepsParserWorkouts() async throws {
         let run = runningWorkout()
         let cycling = run.replacingOccurrences(of: "HKWorkoutActivityTypeRunning", with: "HKWorkoutActivityTypeCycling")
         let walking = run.replacingOccurrences(of: "HKWorkoutActivityTypeRunning", with: "HKWorkoutActivityTypeWalking")
@@ -295,20 +291,22 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
             (Self.exportPath, healthDocument(workouts: cycling + run + cycling + walking)),
         ])
         let result = try await makeService().scan(archiveAt: url)
-        XCTAssertEqual(result.scan.workouts.count, 4)
-        XCTAssertEqual(result.candidates.count, 1)
-        XCTAssertEqual(result.candidates[0].sourceIndex, 1)
-        XCTAssertEqual(result.candidates[0].status, .ready)
-        XCTAssertEqual(result.report.excludedWorkoutsByActivityType, [
+        #expect(result.scan.workouts.count == 4)
+        #expect(result.candidates.count == 1)
+        #expect(result.candidates[0].sourceIndex == 1)
+        #expect(result.candidates[0].status == .ready)
+        #expect(
+            result.report.excludedWorkoutsByActivityType == [
             "HKWorkoutActivityTypeCycling": 2, "HKWorkoutActivityTypeWalking": 1,
-        ])
-        XCTAssertEqual(result.report.excludedWorkoutCount, 3)
-        XCTAssertEqual(result.report.workoutCount, result.report.candidateCount + result.report.excludedWorkoutCount)
-        XCTAssertEqual(result.report.droppedWorkoutCount, 0)
+        ]
+        )
+        #expect(result.report.excludedWorkoutCount == 3)
+        #expect(result.report.workoutCount == result.report.candidateCount + result.report.excludedWorkoutCount)
+        #expect(result.report.droppedWorkoutCount == 0)
     }
 
     /// Duplicate flagging reaches the candidates without a second heart-rate path.
-    func testOverlappingWorkoutsAreFlaggedAsPossibleDuplicates() async throws {
+    @Test func testOverlappingWorkoutsAreFlaggedAsPossibleDuplicates() async throws {
         let first = runningWorkout("2026-09-01 08:00:00 +0000", "2026-09-01 09:00:00 +0000")
         let second = runningWorkout("2026-09-01 08:30:00 +0000", "2026-09-01 09:30:00 +0000")
         let url = try writeZip(named: "export.zip", entries: [
@@ -317,9 +315,9 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
 
         let result = try await makeService().scan(archiveAt: url)
 
-        XCTAssertEqual(result.candidates.map(\.status), [.possibleDuplicate, .possibleDuplicate])
-        XCTAssertTrue(result.candidates.allSatisfy { !$0.isSelectedByDefault })
-        XCTAssertEqual(result.report.duplicateCandidateCount, 2)
+        #expect(result.candidates.map(\.status) == [.possibleDuplicate, .possibleDuplicate])
+        #expect(result.candidates.allSatisfy { !$0.isSelectedByDefault })
+        #expect(result.report.duplicateCandidateCount == 2)
     }
 
     /// Whole seconds since the epoch for a UTC instant, computed independently of
@@ -335,13 +333,13 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
         components.minute = minute
         components.timeZone = TimeZone(secondsFromGMT: 0)
         guard let date = Calendar(identifier: .gregorian).date(from: components) else {
-            XCTFail("could not build a UTC date for \(year)-\(month)-\(day) \(hour):\(minute)")
+            Issue.record("could not build a UTC date for \(year)-\(month)-\(day) \(hour):\(minute)")
             return 0
         }
         return Int64(date.timeIntervalSince1970)
     }
 
-    func testExistingLibraryRunFlagsTheCandidateItOverlaps() async throws {
+    @Test func testExistingLibraryRunFlagsTheCandidateItOverlaps() async throws {
         let url = try writeZip(named: "export.zip", entries: [
             (Self.exportPath, healthDocument(workouts: runningWorkout())),
         ])
@@ -354,12 +352,12 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
             existingLibraryRuns: library
         )
 
-        XCTAssertEqual(result.candidates.map(\.status), [.duplicate])
+        #expect(result.candidates.map(\.status) == [.duplicate])
     }
 
     // MARK: - Locating the document
 
-    func testArchiveWithoutAnExportDocumentIsRejected() async throws {
+    @Test func testArchiveWithoutAnExportDocumentIsRejected() async throws {
         let url = try writeZip(named: "export.zip", entries: [
             ("apple_health_export/readme.txt", Data("no export here".utf8)),
         ])
@@ -369,7 +367,7 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
         }
     }
 
-    func testDocumentFoundByCaseInsensitiveMatchIsReported() async throws {
+    @Test func testDocumentFoundByCaseInsensitiveMatchIsReported() async throws {
         let upper = "apple_health_export/EXPORT.XML"
         let url = try writeZip(named: "export.zip", entries: [
             (upper, healthDocument(workouts: runningWorkout())),
@@ -377,14 +375,14 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
 
         let result = try await makeService().scan(archiveAt: url)
 
-        XCTAssertEqual(result.exportXMLEntryPath, upper)
-        XCTAssertTrue(result.usedCaseInsensitiveXMLLookup)
+        #expect(result.exportXMLEntryPath == upper)
+        #expect(result.usedCaseInsensitiveXMLLookup)
     }
 
     /// A locale-translated document name is still found: it is the one `.xml`
     /// directly inside the export directory, and its root element says it is a
     /// health export.
-    func testTranslatedDocumentNameIsFound() async throws {
+    @Test func testTranslatedDocumentNameIsFound() async throws {
         let translated = "apple_health_export/导出.xml"
         let url = try writeZip(named: "export.zip", entries: [
             (translated, healthDocument(workouts: runningWorkout())),
@@ -392,13 +390,13 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
 
         let result = try await makeService().scan(archiveAt: url)
 
-        XCTAssertEqual(result.exportXMLEntryPath, translated)
-        XCTAssertEqual(result.candidates.count, 1)
+        #expect(result.exportXMLEntryPath == translated)
+        #expect(result.candidates.count == 1)
     }
 
     /// More than one candidate document is a refusal, not a guess: the error
     /// names how many were seen so the user can fix the archive.
-    func testAmbiguousFallbackDocumentsAreRefusedNamingTheCount() async throws {
+    @Test func testAmbiguousFallbackDocumentsAreRefusedNamingTheCount() async throws {
         let url = try writeZip(named: "export.zip", entries: [
             ("apple_health_export/first.xml", healthDocument(workouts: runningWorkout())),
             ("apple_health_export/second.xml", healthDocument(workouts: runningWorkout())),
@@ -411,7 +409,7 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
 
     /// A single unrelated `.xml` in the export directory is not an export, however
     /// lonely it is: its root element has to say `HealthData`.
-    func testSingleFallbackDocumentWithAForeignRootIsRefused() async throws {
+    @Test func testSingleFallbackDocumentWithAForeignRootIsRefused() async throws {
         let note = "apple_health_export/notes.xml"
         let url = try writeZip(named: "export.zip", entries: [
             (note, Data("<?xml version=\"1.0\"?><Notes><Note>hi</Note></Notes>".utf8)),
@@ -424,7 +422,7 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
 
     /// A traversal name is dropped rather than resolved, so it cannot stand in
     /// for the real document.
-    func testTraversalEntryCannotStandInForTheDocument() async throws {
+    @Test func testTraversalEntryCannotStandInForTheDocument() async throws {
         let url = try writeZip(named: "export.zip", entries: [
             ("../../apple_health_export/export.xml", healthDocument(workouts: runningWorkout())),
         ])
@@ -435,7 +433,7 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
     }
 
     /// Entries the reader ignores still count toward the archive total.
-    func testIgnoredEntriesAreCountedButNotListed() async throws {
+    @Test func testIgnoredEntriesAreCountedButNotListed() async throws {
         let url = try writeZip(named: "export.zip", entries: [
             (Self.exportPath, healthDocument(workouts: runningWorkout())),
             ("apple_health_export/.DS_Store", Data(repeating: 0, count: 32)),
@@ -444,21 +442,21 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
 
         let result = try await makeService().scan(archiveAt: url)
 
-        XCTAssertEqual(result.report.entryCount, 3)
-        XCTAssertEqual(result.candidates.count, 1)
+        #expect(result.report.entryCount == 3)
+        #expect(result.candidates.count == 1)
     }
 
     // MARK: - Limits
 
-    func testNonFileURLIsRejected() async throws {
-        let remote = try XCTUnwrap(URL(string: "https://example.com/export.zip"))
+    @Test func testNonFileURLIsRejected() async throws {
+        let remote = try #require(URL(string: "https://example.com/export.zip"))
 
         await assertThrows(.notALocalFile) {
             _ = try await makeService().scan(archiveAt: remote)
         }
     }
 
-    func testArchiveAboveTheFileCapIsRefused() async throws {
+    @Test func testArchiveAboveTheFileCapIsRefused() async throws {
         let url = try writeZip(named: "export.zip", entries: [
             (Self.exportPath, healthDocument(workouts: runningWorkout())),
         ])
@@ -469,7 +467,7 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
         }
     }
 
-    func testStreamedDocumentAboveInjectedPayloadCapIsAccepted() async throws {
+    @Test func testStreamedDocumentAboveInjectedPayloadCapIsAccepted() async throws {
         let document = healthDocument(workouts: runningWorkout())
         let url = try writeZip(named: "export.zip", entries: [(Self.exportPath, document)])
         let service = makeService(
@@ -477,12 +475,12 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
             sourcePayloadByteLimit: 8
         )
         let result = try await service.scan(archiveAt: url)
-        XCTAssertEqual(result.candidateCount, 1)
-        XCTAssertEqual(result.report.uncompressedXMLBytes, Int64(document.count))
-        XCTAssertTrue(extractionFileNames().isEmpty)
+        #expect(result.candidateCount == 1)
+        #expect(result.report.uncompressedXMLBytes == Int64(document.count))
+        #expect(extractionFileNames().isEmpty)
     }
 
-    func testRouteAboveInjectedPayloadCapIsStillRefused() async throws {
+    @Test func testRouteAboveInjectedPayloadCapIsStillRefused() async throws {
         let url = try writeZip(named: "export.zip", entries: [(Self.routePath, routeGPX())])
         await assertThrows(.entryTooLarge(path: Self.routePath, limitBytes: 8)) {
             _ = try await self.makeService(sourcePayloadByteLimit: 8).routeGPXData(
@@ -491,7 +489,7 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
         }
     }
 
-    func testTooManyEntriesIsRefused() async throws {
+    @Test func testTooManyEntriesIsRefused() async throws {
         let url = try writeZip(named: "export.zip", entries: [
             (Self.exportPath, healthDocument(workouts: runningWorkout())),
             (Self.routePath, routeGPX()),
@@ -505,7 +503,7 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
 
     /// The policy's candidate limit applies to runs only: an export over it is
     /// refused, while workouts that are not runs never count toward it.
-    func testRunsAboveTheCandidateLimitAreRefused() async throws {
+    @Test func testRunsAboveTheCandidateLimitAreRefused() async throws {
         let policy = WorkoutArchiveSecurityPolicy(maxCandidateActivityCount: 2)
         let walk = "<Workout workoutActivityType=\"HKWorkoutActivityTypeWalking\" "
             + "startDate=\"2026-09-02 08:00:00 +0000\" endDate=\"2026-09-02 09:00:00 +0000\"/>"
@@ -521,25 +519,25 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
         ])
 
         let result = try await makeService(policy: policy).scan(archiveAt: atLimit)
-        XCTAssertEqual(result.candidates.count, 2)
+        #expect(result.candidates.count == 2)
         await assertThrows(.tooManyCandidates(limit: 2)) {
             _ = try await makeService(policy: policy).scan(archiveAt: overLimit)
         }
-        XCTAssertEqual(extractionFileNames(), [])
+        #expect(extractionFileNames() == [])
     }
 
     // MARK: - Extraction hardening
 
     /// Extraction lands in a private directory this app owns, not the shared
     /// temporary directory, and both directory and file are owner-only.
-    func testExtractionUsesAPrivateDirectoryAndOwnerOnlyPermissions() async throws {
+    @Test func testExtractionUsesAPrivateDirectoryAndOwnerOnlyPermissions() async throws {
         let defaultDirectory = AppleHealthArchiveService.defaultExtractionDirectory()
-        XCTAssertTrue(
+        #expect(
             defaultDirectory.path.hasSuffix("RunPlayStudio/AppleHealthExtractions"),
             "expected an app-owned subdirectory, got \(defaultDirectory.path)"
         )
-        XCTAssertFalse(
-            defaultDirectory.path.hasPrefix(FileManager.default.temporaryDirectory.path),
+        #expect(
+            !defaultDirectory.path.hasPrefix(FileManager.default.temporaryDirectory.path),
             "extraction must not share the temporary directory root"
         )
 
@@ -552,15 +550,15 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
         _ = try await makeService().scan(archiveAt: url, isCancelled: probe.predicate)
 
         // The file is gone by now, so the mode was captured while it existed.
-        XCTAssertEqual(probe.filePermissions, 0o600, "the extraction file must be owner-only")
+        #expect(probe.filePermissions == 0o600, "the extraction file must be owner-only")
 
         let directoryAttributes = try FileManager.default.attributesOfItem(atPath: extractionRoot.path)
         let directoryPermissions = (directoryAttributes[.posixPermissions] as? NSNumber)?.intValue
-        XCTAssertEqual(directoryPermissions, 0o700, "the extraction directory must be owner-only")
+        #expect(directoryPermissions == 0o700, "the extraction directory must be owner-only")
     }
 
     /// A parse failure still removes the extracted document.
-    func testExtractionFileIsRemovedWhenParsingThrows() async throws {
+    @Test func testExtractionFileIsRemovedWhenParsingThrows() async throws {
         let url = try writeZip(named: "export.zip", entries: [
             (Self.exportPath, Data("<HealthData><Workout".utf8)),
         ])
@@ -568,18 +566,18 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
         await assertFails {
             _ = try await makeService().scan(archiveAt: url)
         }
-        XCTAssertTrue(extractionFileNames().isEmpty, "a failed parse must leave no extraction file")
+        #expect(extractionFileNames().isEmpty, "a failed parse must leave no extraction file")
     }
 
     /// The descriptor retains the real size: Entry.uncompressedSize therefore
     /// cannot detect this mismatch. The service must consult the central directory.
-    func testUnderstatedCentralDirectorySizeAbortsAndRemovesExtraction() async throws {
+    @Test func testUnderstatedCentralDirectorySizeAbortsAndRemovesExtraction() async throws {
         let document = healthDocument(records: "<!-- " + String(repeating: "x", count: 200_000) + " -->")
         let url = try writeArchive(
             named: "understated.zip", entries: [(Self.exportPath, .file, document)], compression: .deflate
         )
         var bytes = try Data(contentsOf: url)
-        let central = try XCTUnwrap(bytes.range(of: Data([0x50, 0x4b, 0x01, 0x02]))).lowerBound
+        let central = try #require(bytes.range(of: Data([0x50, 0x4b, 0x01, 0x02]))).lowerBound
         let descriptor = Data([0x50, 0x4b, 0x07, 0x08]) + bytes.subdata(in: (central + 16)..<(central + 28))
         bytes[6] |= 8 // Local header: use a data descriptor.
         bytes.insert(contentsOf: descriptor, at: central)
@@ -592,13 +590,13 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
         }
         try bytes.write(to: url)
         let archive = try Archive(url: url, accessMode: .read)
-        XCTAssertEqual(try XCTUnwrap(archive.first { _ in true }).uncompressedSize, UInt64(document.count))
+        #expect(try #require(archive.first { _ in true }).uncompressedSize == UInt64(document.count))
         let probe = ExtractionProbe(directory: extractionRoot)
         await assertThrows(.entryExceedsDeclaredSize(path: Self.exportPath, declaredBytes: UInt64(declared))) {
             _ = try await self.makeService().scan(archiveAt: url, isCancelled: probe.predicate)
         }
-        XCTAssertEqual(probe.filePermissions, 0o600, "must abort a real partial extraction")
-        XCTAssertTrue(extractionFileNames().isEmpty)
+        #expect(probe.filePermissions == 0o600, "must abort a real partial extraction")
+        #expect(extractionFileNames().isEmpty)
     }
 
     /// Cancelling partway through extraction removes the half-written file and
@@ -606,7 +604,7 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
     /// A document whose bytes no longer match the archive's checksum is refused
     /// before it is parsed, and its extraction is removed. The damage keeps it
     /// well formed, so without the check it would scan as a different workout.
-    func testDocumentWhoseBytesDoNotMatchTheirChecksumIsRefused() async throws {
+    @Test func testDocumentWhoseBytesDoNotMatchTheirChecksumIsRefused() async throws {
         let url = try writeZip(named: "export.zip", entries: [
             (Self.exportPath, healthDocument(workouts: runningWorkout())),
         ])
@@ -615,10 +613,10 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
         await assertThrows(.entryChecksumMismatch(path: Self.exportPath)) {
             _ = try await makeService().scan(archiveAt: url)
         }
-        XCTAssertEqual(extractionFileNames(), [])
+        #expect(extractionFileNames() == [])
     }
 
-    func testCancellationDuringExtractionLeavesNoExtractionFile() async throws {
+    @Test func testCancellationDuringExtractionLeavesNoExtractionFile() async throws {
         // Larger than one 64 KiB chunk, so extraction is still running when the
         // predicate first says to stop.
         let filler = String(repeating: "x", count: 200_000)
@@ -634,12 +632,12 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
         await assertCancels {
             _ = try await makeService().scan(archiveAt: url, isCancelled: counter.predicate)
         }
-        XCTAssertGreaterThanOrEqual(counter.callCount, 3)
-        XCTAssertTrue(extractionFileNames().isEmpty)
+        #expect(counter.callCount >= 3)
+        #expect(extractionFileNames().isEmpty)
     }
 
     /// A crash skips `defer`, so the next import sweeps the orphan it left.
-    func testStaleExtractionFileFromAPreviousCrashIsSwept() async throws {
+    @Test func testStaleExtractionFileFromAPreviousCrashIsSwept() async throws {
         let staleURL = extractionRoot.appendingPathComponent("runplay-health-extraction-stale.xml")
         try FileManager.default.createDirectory(at: extractionRoot, withIntermediateDirectories: true)
         try Data("<HealthData/>".utf8).write(to: staleURL)
@@ -654,15 +652,15 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
         ])
         _ = try await makeService().scan(archiveAt: url)
 
-        XCTAssertFalse(
-            FileManager.default.fileExists(atPath: staleURL.path),
+        #expect(
+            !FileManager.default.fileExists(atPath: staleURL.path),
             "a stale extraction file must be swept on the next import"
         )
     }
 
     /// The sweep is age-gated, so it cannot delete the live file of an import
     /// running in another copy of the app.
-    func testFreshExtractionFileIsNotSwept() async throws {
+    @Test func testFreshExtractionFileIsNotSwept() async throws {
         let freshURL = extractionRoot.appendingPathComponent("runplay-health-extraction-fresh.xml")
         try FileManager.default.createDirectory(at: extractionRoot, withIntermediateDirectories: true)
         try Data("<HealthData/>".utf8).write(to: freshURL)
@@ -672,14 +670,14 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
         ])
         _ = try await makeService().scan(archiveAt: url)
 
-        XCTAssertTrue(
+        #expect(
             FileManager.default.fileExists(atPath: freshURL.path),
             "a recent extraction file is not stale and must be left alone"
         )
     }
 
     /// Too little free space is a clear refusal, not a partial file.
-    func testInsufficientFreeSpaceIsRefusedBeforeExtracting() async throws {
+    @Test func testInsufficientFreeSpaceIsRefusedBeforeExtracting() async throws {
         let document = healthDocument(workouts: runningWorkout())
         let url = try writeZip(named: "export.zip", entries: [(Self.exportPath, document)])
 
@@ -688,10 +686,10 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
         ) {
             _ = try await makeService(availableCapacity: 1).scan(archiveAt: url)
         }
-        XCTAssertTrue(extractionFileNames().isEmpty)
+        #expect(extractionFileNames().isEmpty)
     }
 
-    func testZeroImportantCapacityFallsBackToInjectedPlainCapacity() async throws {
+    @Test func testZeroImportantCapacityFallsBackToInjectedPlainCapacity() async throws {
         let document = healthDocument(workouts: runningWorkout())
         let url = try writeZip(named: "export.zip", entries: [(Self.exportPath, document)])
         let service = AppleHealthArchiveService(
@@ -705,11 +703,11 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
             }
         )
         let scan = try await service.scan(archiveAt: url)
-        XCTAssertEqual(scan.candidates.count, 1)
-        XCTAssertTrue(extractionFileNames().isEmpty)
+        #expect(scan.candidates.count == 1)
+        #expect(extractionFileNames().isEmpty)
     }
 
-    func testCapacityPreferenceAndMissingValuesUseInjectedProvider() {
+    @Test func testCapacityPreferenceAndMissingValuesUseInjectedProvider() {
         let cases: [(String, Int64?, Int64?, Int64?)] = [
             ("important capacity above zero is preferred", 5, 10, 5),
             ("no important capacity: plain capacity", nil, 10, 10),
@@ -717,15 +715,18 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
             ("important capacity zero, no plain capacity", 0, nil, nil),
         ]
         for (name, important, plain, expected) in cases {
-            XCTAssertEqual(AppleHealthArchiveService.availableCapacityOnDisk(
+            #expect(
+                AppleHealthArchiveService.availableCapacityOnDisk(
                 at: extractionRoot, capacityProvider: { _ in (important, plain) }
-            ), expected, name)
+            ) == expected,
+                Comment(rawValue: name)
+            )
         }
     }
 
     // MARK: - Routes
 
-    func testRouteDataIsReturnedForARoutePath() async throws {
+    @Test func testRouteDataIsReturnedForARoutePath() async throws {
         let gpx = routeGPX()
         let url = try writeZip(named: "export.zip", entries: [
             (Self.exportPath, healthDocument(workouts: runningWorkout(route: "/workout-routes/route_1.gpx"))),
@@ -737,10 +738,10 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
             archiveAt: url
         )
 
-        XCTAssertEqual(data, gpx)
+        #expect(data == gpx)
     }
 
-    func testRouteDataForAnUnknownPathIsRefused() async throws {
+    @Test func testRouteDataForAnUnknownPathIsRefused() async throws {
         let url = try writeZip(named: "export.zip", entries: [
             (Self.exportPath, healthDocument(workouts: runningWorkout())),
         ])
@@ -755,7 +756,7 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
 
     /// The route reader is not a general entry reader: a path outside the route
     /// directory is refused even though the entry exists.
-    func testRouteDataOutsideTheRouteDirectoryIsRefused() async throws {
+    @Test func testRouteDataOutsideTheRouteDirectoryIsRefused() async throws {
         let url = try writeZip(named: "export.zip", entries: [
             (Self.exportPath, healthDocument(workouts: runningWorkout())),
         ])
@@ -771,7 +772,7 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
     }
 
     /// An absolute path is refused rather than trimmed into a relative one.
-    func testAbsoluteRoutePathIsRefused() async throws {
+    @Test func testAbsoluteRoutePathIsRefused() async throws {
         let url = try writeZip(named: "export.zip", entries: [
             (Self.exportPath, healthDocument(workouts: runningWorkout())),
             (Self.routePath, routeGPX()),
@@ -789,7 +790,7 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
 
     /// A parent-directory segment is refused, even though resolving it would land
     /// inside the route directory.
-    func testParentDirectoryRoutePathIsRefused() async throws {
+    @Test func testParentDirectoryRoutePathIsRefused() async throws {
         let traversing = "apple_health_export/workout-routes/../workout-routes/route_1.gpx"
         let url = try writeZip(named: "export.zip", entries: [
             (Self.exportPath, healthDocument(workouts: runningWorkout())),
@@ -806,7 +807,7 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
 
     /// A backslash is a second separator, not noise: it is refused rather than
     /// unified into a slash.
-    func testBackslashRoutePathIsRefused() async throws {
+    @Test func testBackslashRoutePathIsRefused() async throws {
         let backslashed = "apple_health_export\\workout-routes\\route_1.gpx"
         let url = try writeZip(named: "export.zip", entries: [
             (Self.exportPath, healthDocument(workouts: runningWorkout())),
@@ -824,7 +825,7 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
     /// A symlink under the route directory is refused: following one would let the
     /// archive read outside itself. It does not satisfy a workout's route
     /// reference either, so the scan still reports the reference as unmatched.
-    func testSymlinkRouteEntryIsRefused() async throws {
+    @Test func testSymlinkRouteEntryIsRefused() async throws {
         let linkPath = "apple_health_export/workout-routes/link.gpx"
         let url = try writeArchive(named: "export.zip", entries: [
             (Self.exportPath, .file, healthDocument(workouts: runningWorkout(route: "/workout-routes/link.gpx"))),
@@ -832,8 +833,8 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
         ])
 
         let result = try await makeService().scan(archiveAt: url)
-        XCTAssertEqual(result.report.routeEntryCount, 0)
-        XCTAssertEqual(result.report.unmatchedRouteReferenceCount, 1)
+        #expect(result.report.routeEntryCount == 0)
+        #expect(result.report.unmatchedRouteReferenceCount == 1)
 
         await assertThrows(.routeEntryIsSymlink(path: linkPath)) {
             _ = try await makeService().routeGPXData(
@@ -846,7 +847,7 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
     /// A root and route directory that differ only in case are still the export's:
     /// the document is found ignoring case, so its routes are counted and read the
     /// same way.
-    func testRoutesUnderADifferentlyCasedDirectoryAreMatched() async throws {
+    @Test func testRoutesUnderADifferentlyCasedDirectoryAreMatched() async throws {
         let gpx = routeGPX()
         let url = try writeZip(named: "export.zip", entries: [
             ("Apple_Health_Export/export.xml", healthDocument(
@@ -857,19 +858,19 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
 
         let result = try await makeService().scan(archiveAt: url)
 
-        XCTAssertTrue(result.usedCaseInsensitiveXMLLookup)
-        XCTAssertEqual(result.report.routeEntryCount, 1)
-        XCTAssertEqual(result.report.unmatchedRouteReferenceCount, 0)
-        let path = try XCTUnwrap(result.candidates.first?.routeArchivePath)
+        #expect(result.usedCaseInsensitiveXMLLookup)
+        #expect(result.report.routeEntryCount == 1)
+        #expect(result.report.unmatchedRouteReferenceCount == 0)
+        let path = try #require(result.candidates.first?.routeArchivePath)
         let data = try await makeService().routeGPXData(forArchivePath: path, archiveAt: url)
-        XCTAssertEqual(data, gpx)
+        #expect(data == gpx)
     }
 
     /// Two route files that differ only in case, and a reference that matches
     /// neither exactly. Reading the first would be a guess that could attach
     /// another workout's route, so the read is refused and the reference counts
     /// as unmatched. A path that matches one exactly still reads that one.
-    func testAmbiguousCaseInsensitiveRouteMatchIsRefused() async throws {
+    @Test func testAmbiguousCaseInsensitiveRouteMatchIsRefused() async throws {
         let mixed = "apple_health_export/workout-routes/Route_1.gpx"
         let upper = "apple_health_export/workout-routes/ROUTE_1.gpx"
         let url = try writeZip(named: "export.zip", entries: [
@@ -880,17 +881,17 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
 
         let result = try await makeService().scan(archiveAt: url)
 
-        XCTAssertEqual(result.report.unmatchedRouteReferenceCount, 1)
+        #expect(result.report.unmatchedRouteReferenceCount == 1)
         await assertThrows(.ambiguousRouteEntry(path: Self.routePath, matchCount: 2)) {
             _ = try await makeService().routeGPXData(forArchivePath: Self.routePath, archiveAt: url)
         }
         let exact = try await makeService().routeGPXData(forArchivePath: upper, archiveAt: url)
-        XCTAssertEqual(exact, Data("upper".utf8))
+        #expect(exact == Data("upper".utf8))
     }
 
     /// A route whose bytes no longer match the archive's checksum is refused,
     /// rather than returned as though it were the route the export wrote.
-    func testRouteWhoseBytesDoNotMatchTheirChecksumIsRefused() async throws {
+    @Test func testRouteWhoseBytesDoNotMatchTheirChecksumIsRefused() async throws {
         let gpx = routeGPX()
         let url = try writeZip(named: "export.zip", entries: [
             (Self.exportPath, healthDocument(workouts: runningWorkout(route: "/workout-routes/route_1.gpx"))),
@@ -906,7 +907,7 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
     /// Two entries at one path: the first wins, and it is a symlink. A regular
     /// file after it must not make the reference look satisfied, because the
     /// symlink is the entry `routeGPXData` reads, and it refuses it.
-    func testOnlyTheWinningDuplicateDecidesWhetherARouteIsAvailable() async throws {
+    @Test func testOnlyTheWinningDuplicateDecidesWhetherARouteIsAvailable() async throws {
         let url = try writeArchive(named: "export.zip", entries: [
             (Self.exportPath, .file, healthDocument(workouts: runningWorkout(route: "/workout-routes/route_1.gpx"))),
             (Self.routePath, .symlink, Data("../export.xml".utf8)),
@@ -915,8 +916,8 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
 
         let result = try await makeService().scan(archiveAt: url)
 
-        XCTAssertEqual(result.report.routeEntryCount, 0)
-        XCTAssertEqual(result.report.unmatchedRouteReferenceCount, 1)
+        #expect(result.report.routeEntryCount == 0)
+        #expect(result.report.unmatchedRouteReferenceCount == 1)
         await assertThrows(.routeEntryIsSymlink(path: Self.routePath)) {
             _ = try await makeService().routeGPXData(forArchivePath: Self.routePath, archiveAt: url)
         }
@@ -931,8 +932,8 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
     /// The fixture is regenerated by
     /// `Fixtures/make_zip64_descriptor_fixture.py`; its doc comment records why a
     /// hand-rolled generator was needed and what limits were verified.
-    func testZip64ArchiveWithDataDescriptorsImportsLikeAPlainArchive() async throws {
-        let fixtureURL = try XCTUnwrap(
+    @Test func testZip64ArchiveWithDataDescriptorsImportsLikeAPlainArchive() async throws {
+        let fixtureURL = try #require(
             Bundle.module.url(
                 forResource: "apple-health-zip64-descriptors",
                 withExtension: "zip",
@@ -944,18 +945,18 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
         // The fixture must genuinely use both features, or the comparison proves
         // nothing about them.
         let bytes = try Data(contentsOf: fixtureURL)
-        XCTAssertNotNil(
-            bytes.range(of: Data([0x50, 0x4B, 0x06, 0x06])),
+        #expect(
+            bytes.range(of: Data([0x50, 0x4B, 0x06, 0x06])) != nil,
             "expected a ZIP64 end-of-central-directory record"
         )
-        XCTAssertNotNil(
-            bytes.range(of: Data([0x50, 0x4B, 0x06, 0x07])),
+        #expect(
+            bytes.range(of: Data([0x50, 0x4B, 0x06, 0x07])) != nil,
             "expected a ZIP64 end-of-central-directory locator"
         )
-        let localHeader = try XCTUnwrap(bytes.range(of: Data([0x50, 0x4B, 0x03, 0x04])))
+        let localHeader = try #require(bytes.range(of: Data([0x50, 0x4B, 0x03, 0x04])))
         let firstByte = bytes.startIndex + localHeader.lowerBound
         let flags = UInt16(bytes[firstByte + 6]) | (UInt16(bytes[firstByte + 7]) << 8)
-        XCTAssertEqual(flags & 0x0008, 0x0008, "expected the data-descriptor flag")
+        #expect(flags & 0x0008 == 0x0008, "expected the data-descriptor flag")
 
         let plainURL = try writeZip(named: "plain.zip", entries: [
             (Self.exportPath, healthDocument(
@@ -968,18 +969,17 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
         let zip64 = try await service.scan(archiveAt: fixtureURL)
         let plain = try await service.scan(archiveAt: plainURL)
 
-        XCTAssertEqual(zip64.candidates.count, 1)
-        XCTAssertEqual(zip64.candidates.map(\.status), plain.candidates.map(\.status))
-        XCTAssertEqual(zip64.candidates.map(\.window), plain.candidates.map(\.window))
-        XCTAssertEqual(
-            zip64.candidates.map { $0.heartRate.map(\.beatsPerMinute) },
-            plain.candidates.map { $0.heartRate.map(\.beatsPerMinute) }
+        #expect(zip64.candidates.count == 1)
+        #expect(zip64.candidates.map(\.status) == plain.candidates.map(\.status))
+        #expect(zip64.candidates.map(\.window) == plain.candidates.map(\.window))
+        #expect(
+            zip64.candidates.map { $0.heartRate.map(\.beatsPerMinute) } == plain.candidates.map { $0.heartRate.map(\.beatsPerMinute) }
         )
-        XCTAssertEqual(zip64.candidates.map(\.distanceProvenance), plain.candidates.map(\.distanceProvenance))
-        XCTAssertEqual(zip64.report.workoutCount, plain.report.workoutCount)
-        XCTAssertEqual(zip64.report.droppedWorkoutCount, plain.report.droppedWorkoutCount)
-        XCTAssertEqual(zip64.report.routeEntryCount, plain.report.routeEntryCount)
-        XCTAssertEqual(zip64.report.unmatchedRouteReferenceCount, plain.report.unmatchedRouteReferenceCount)
+        #expect(zip64.candidates.map(\.distanceProvenance) == plain.candidates.map(\.distanceProvenance))
+        #expect(zip64.report.workoutCount == plain.report.workoutCount)
+        #expect(zip64.report.droppedWorkoutCount == plain.report.droppedWorkoutCount)
+        #expect(zip64.report.routeEntryCount == plain.report.routeEntryCount)
+        #expect(zip64.report.unmatchedRouteReferenceCount == plain.report.unmatchedRouteReferenceCount)
     }
 
     /// Pins a ZIPFoundation 0.9.20 defect, and the refusal it forces on us.
@@ -1011,8 +1011,8 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
     /// says the ZIP holds no export document. That message is *wrong* for this
     /// archive — the document is in it — so a real export in this layout would
     /// report a misleading reason.
-    func testZip64OffsetSentinelArchiveIsRefusedBecauseZIPFoundationListsNoEntries() async throws {
-        let fixtureURL = try XCTUnwrap(
+    @Test func testZip64OffsetSentinelArchiveIsRefusedBecauseZIPFoundationListsNoEntries() async throws {
+        let fixtureURL = try #require(
             Bundle.module.url(
                 forResource: "apple-health-zip64-descriptors-offset-sentinel",
                 withExtension: "zip",
@@ -1025,41 +1025,41 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
 
         // The archive itself is well formed. Asserting this here keeps the claim
         // precise: a failure below is the library's listing, not a broken fixture.
-        XCTAssertNotNil(
-            bytes.range(of: Data([0x50, 0x4B, 0x06, 0x06])),
+        #expect(
+            bytes.range(of: Data([0x50, 0x4B, 0x06, 0x06])) != nil,
             "expected a ZIP64 end-of-central-directory record"
         )
-        XCTAssertNotNil(
-            bytes.range(of: Data([0x50, 0x4B, 0x06, 0x07])),
+        #expect(
+            bytes.range(of: Data([0x50, 0x4B, 0x06, 0x07])) != nil,
             "expected a ZIP64 end-of-central-directory locator"
         )
-        XCTAssertNotNil(
-            bytes.range(of: Data(Self.exportPath.utf8)),
+        #expect(
+            bytes.range(of: Data(Self.exportPath.utf8)) != nil,
             "expected the export entry's name in the archive"
         )
-        XCTAssertNotNil(
-            bytes.range(of: Data([0x50, 0x4B, 0x03, 0x04])),
+        #expect(
+            bytes.range(of: Data([0x50, 0x4B, 0x03, 0x04])) != nil,
             "expected the export entry's local file header"
         )
 
         // The defect, stated as the library's own observable behaviour.
         let archive = try Archive(url: fixtureURL, accessMode: .read)
-        XCTAssertEqual(
-            Array(archive).count,
-            0,
-            "ZIPFoundation listed entries for an entry whose ZIP64 local-header offset is 0. "
-                + "If this reached 0.9.21 or later, the library fixed Entry.swift:311 — replace this "
-                + "assertion and the refusal below with the plain-archive comparison used above."
+        #expect(
+            Array(archive).count == 0,
+            Comment(
+                rawValue: "ZIPFoundation listed entries for an entry whose ZIP64 local-header offset is 0. "
+                    + "If this reached 0.9.21 or later, the library fixed Entry.swift:311 — replace this "
+                    + "assertion and the refusal below with the plain-archive comparison used above."
+            )
         )
 
         // What the caller sees. A refusal, not a crash and not an empty import.
         do {
             _ = try await makeService().scan(archiveAt: fixtureURL)
-            XCTFail("expected the scan to refuse an archive whose sole entry cannot be listed")
+            Issue.record("expected the scan to refuse an archive whose sole entry cannot be listed")
         } catch let error as AppleHealthArchiveError {
-            XCTAssertEqual(
-                error,
-                .exportXMLNotFound,
+            #expect(
+                error == .exportXMLNotFound,
                 "the scan must surface the unreadable listing as its existing refusal"
             )
         }
@@ -1067,7 +1067,7 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
 
     // MARK: - Cancellation
 
-    func testCancellationBeforeTheScanThrowsAndReturnsNothing() async throws {
+    @Test func testCancellationBeforeTheScanThrowsAndReturnsNothing() async throws {
         let url = try writeZip(named: "export.zip", entries: [
             (Self.exportPath, healthDocument(workouts: runningWorkout())),
         ])
@@ -1078,10 +1078,10 @@ final class AppleHealthArchiveServiceTests: XCTestCase {
                 isCancelled: { true }
             )
         }
-        XCTAssertTrue(extractionFileNames().isEmpty)
+        #expect(extractionFileNames().isEmpty)
     }
 
-    func testCancellationBeforeRouteReadThrows() async throws {
+    @Test func testCancellationBeforeRouteReadThrows() async throws {
         let url = try writeZip(named: "export.zip", entries: [
             (Self.exportPath, healthDocument(workouts: runningWorkout())),
             (Self.routePath, routeGPX()),

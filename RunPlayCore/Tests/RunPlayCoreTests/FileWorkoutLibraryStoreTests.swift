@@ -1,23 +1,22 @@
 import Darwin
+import Foundation
+import Testing
 
-import XCTest
 @testable import RunPlayCore
 
-final class FileWorkoutLibraryStoreTests: XCTestCase {
+@Suite final class FileWorkoutLibraryStoreTests {
 
-    private var tempDir: URL!
-    private var store: FileWorkoutLibraryStore!
+    private let tempDir: URL
+    private let store: FileWorkoutLibraryStore
 
-    override func setUp() {
-        super.setUp()
+    init() {
         tempDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("WorkoutLibraryTests-\(UUID().uuidString)")
         store = FileWorkoutLibraryStore(rootURL: tempDir)
     }
 
-    override func tearDown() {
+    deinit {
         try? FileManager.default.removeItem(at: tempDir)
-        super.tearDown()
     }
 
     // MARK: - Helpers
@@ -55,18 +54,20 @@ final class FileWorkoutLibraryStoreTests: XCTestCase {
 
     // MARK: - Empty Library
 
-    func testLoadManifestFromEmptyLibraryThrows() {
-        XCTAssertThrowsError(try store.loadManifest()) { error in
-            guard case WorkoutLibraryError.manifestMissing = error else {
-                XCTFail("Expected manifestMissing, got \(error)")
-                return
+    @Test func testLoadManifestFromEmptyLibraryThrows() {
+        let error = #expect(throws: (any Error).self) {
+            try store.loadManifest()
+        }
+        if let error {
+            if case WorkoutLibraryError.manifestMissing = error {} else {
+                Issue.record("Expected manifestMissing, got \(error)")
             }
         }
     }
 
     // MARK: - Save and Reload One Workout
 
-    func testSaveAndReloadOneWorkout() throws {
+    @Test func testSaveAndReloadOneWorkout() throws {
         let workout = makeWorkout()
         let manifest = WorkoutLibraryManifest(workoutIDs: [workout.id])
 
@@ -74,17 +75,17 @@ final class FileWorkoutLibraryStoreTests: XCTestCase {
         try store.saveManifest(manifest)
 
         let loadedManifest = try store.loadManifest()
-        XCTAssertEqual(loadedManifest.workoutIDs, [workout.id])
+        #expect(loadedManifest.workoutIDs == [workout.id])
 
         let loadedWorkout = try store.loadWorkout(id: workout.id)
-        XCTAssertEqual(loadedWorkout.id, workout.id)
-        XCTAssertEqual(loadedWorkout.metadata.name, "Test Run")
-        XCTAssertEqual(loadedWorkout.summary.totalDistanceMeters, 5000)
-        XCTAssertEqual(loadedWorkout.summary.totalElapsedSeconds, 1800)
-        XCTAssertEqual(loadedWorkout.routePoints.count, 11)
+        #expect(loadedWorkout.id == workout.id)
+        #expect(loadedWorkout.metadata.name == "Test Run")
+        #expect(loadedWorkout.summary.totalDistanceMeters == 5000)
+        #expect(loadedWorkout.summary.totalElapsedSeconds == 1800)
+        #expect(loadedWorkout.routePoints.count == 11)
     }
 
-    func testRecordedLapsAndDiagnosticsSurviveReload() throws {
+    @Test func testRecordedLapsAndDiagnosticsSurviveReload() throws {
         var workout = makeWorkout(name: "Recorded Lap Persistence")
         workout.source = .fit
         let lapID = UUID()
@@ -115,14 +116,14 @@ final class FileWorkoutLibraryStoreTests: XCTestCase {
         try store.saveWorkout(workout)
         let loaded = try store.loadWorkout(id: workout.id)
 
-        XCTAssertEqual(loaded.recordedLaps.count, 1)
-        XCTAssertEqual(loaded.recordedLaps[0].id, lapID)
-        XCTAssertEqual(loaded.recordedLaps[0].trigger, .manual)
-        XCTAssertEqual(loaded.recordedLaps[0].reportedMetrics?.distanceMeters, 1_005)
-        XCTAssertEqual(loaded.recordedLapDiagnostics, workout.recordedLapDiagnostics)
+        #expect(loaded.recordedLaps.count == 1)
+        #expect(loaded.recordedLaps[0].id == lapID)
+        #expect(loaded.recordedLaps[0].trigger == .manual)
+        #expect(loaded.recordedLaps[0].reportedMetrics?.distanceMeters == 1_005)
+        #expect(loaded.recordedLapDiagnostics == workout.recordedLapDiagnostics)
     }
 
-    func testMalformedStoredLapIsSkippedWithoutLosingValidWorkout() throws {
+    @Test func testMalformedStoredLapIsSkippedWithoutLosingValidWorkout() throws {
         var workout = makeWorkout(name: "Partially Corrupt Laps")
         workout.recordedLaps = [RecordedLap(
             lapIndex: 1,
@@ -146,49 +147,49 @@ final class FileWorkoutLibraryStoreTests: XCTestCase {
         let workoutURL = tempDir
             .appendingPathComponent("workouts", isDirectory: true)
             .appendingPathComponent("\(workout.id.uuidString).json")
-        var json = try XCTUnwrap(
+        var json = try #require(
             JSONSerialization.jsonObject(with: Data(contentsOf: workoutURL)) as? [String: Any]
         )
-        var laps = try XCTUnwrap(json["recordedLaps"] as? [[String: Any]])
+        var laps = try #require(json["recordedLaps"] as? [[String: Any]])
         laps.append(["lapIndex": "not-an-integer"])
         json["recordedLaps"] = laps
         try JSONSerialization.data(withJSONObject: json).write(to: workoutURL, options: .atomic)
 
         let loaded = try store.loadWorkout(id: workout.id)
 
-        XCTAssertEqual(loaded.routePoints.count, workout.routePoints.count)
-        XCTAssertEqual(loaded.recordedLaps.count, 1)
-        XCTAssertEqual(loaded.recordedLapDiagnostics.sourceLapCount, 2)
-        XCTAssertEqual(loaded.recordedLapDiagnostics.importedLapCount, 1)
-        XCTAssertEqual(loaded.recordedLapDiagnostics.malformedLapCount, 1)
-        XCTAssertTrue(loaded.analysisWarnings.contains(.recordedLapsMalformedSkipped))
+        #expect(loaded.routePoints.count == workout.routePoints.count)
+        #expect(loaded.recordedLaps.count == 1)
+        #expect(loaded.recordedLapDiagnostics.sourceLapCount == 2)
+        #expect(loaded.recordedLapDiagnostics.importedLapCount == 1)
+        #expect(loaded.recordedLapDiagnostics.malformedLapCount == 1)
+        #expect(loaded.analysisWarnings.contains(.recordedLapsMalformedSkipped))
     }
 
 
     // MARK: - Order Preservation
 
-    func testOrderPreservedAcrossReload() throws {
+    @Test func testOrderPreservedAcrossReload() throws {
         let ids = (0..<5).map { _ in UUID() }
         let manifest = WorkoutLibraryManifest(workoutIDs: ids)
         try store.saveManifest(manifest)
 
         let loaded = try store.loadManifest()
-        XCTAssertEqual(loaded.workoutIDs, ids)
+        #expect(loaded.workoutIDs == ids)
     }
 
     // MARK: - Selected Workout Restoration
 
-    func testNilSelectedWorkoutPreserved() throws {
+    @Test func testNilSelectedWorkoutPreserved() throws {
         let manifest = WorkoutLibraryManifest(workoutIDs: [UUID()])
         try store.saveManifest(manifest)
 
         let loaded = try store.loadManifest()
-        XCTAssertNil(loaded.selectedWorkoutID)
+        #expect(loaded.selectedWorkoutID == nil)
     }
 
     // MARK: - Update Existing Workout
 
-    func testUpdateExistingWorkout() throws {
+    @Test func testUpdateExistingWorkout() throws {
         let id = UUID()
         var workout = makeWorkout(id: id, name: "Original")
         try store.saveWorkout(workout)
@@ -197,35 +198,37 @@ final class FileWorkoutLibraryStoreTests: XCTestCase {
         try store.saveWorkout(workout)
 
         let loaded = try store.loadWorkout(id: id)
-        XCTAssertEqual(loaded.metadata.name, "Updated")
+        #expect(loaded.metadata.name == "Updated")
     }
 
     // MARK: - Delete Workout
 
-    func testDeleteWorkout() throws {
+    @Test func testDeleteWorkout() throws {
         let workout = makeWorkout()
         try store.saveWorkout(workout)
-        XCTAssertTrue(store.workoutExists(id: workout.id))
+        #expect(store.workoutExists(id: workout.id))
 
         try store.deleteWorkout(id: workout.id)
-        XCTAssertFalse(store.workoutExists(id: workout.id))
+        #expect(!store.workoutExists(id: workout.id))
 
-        XCTAssertThrowsError(try store.loadWorkout(id: workout.id)) { error in
-            guard case WorkoutLibraryError.workoutFileMissing = error else {
-                XCTFail("Expected workoutFileMissing, got \(error)")
-                return
+        let error = #expect(throws: (any Error).self) {
+            try store.loadWorkout(id: workout.id)
+        }
+        if let error {
+            if case WorkoutLibraryError.workoutFileMissing = error {} else {
+                Issue.record("Expected workoutFileMissing, got \(error)")
             }
         }
     }
 
-    func testDeleteNonexistentWorkoutDoesNotThrow() throws {
+    @Test func testDeleteNonexistentWorkoutDoesNotThrow() throws {
         // Deleting an already-missing workout is a no-op.
         try store.deleteWorkout(id: UUID())
     }
 
     // MARK: - Corrupt Workout File Among Valid Files
 
-    func testCorruptWorkoutFileAmongValid() throws {
+    @Test func testCorruptWorkoutFileAmongValid() throws {
         let validID = UUID()
         let corruptID = UUID()
 
@@ -243,18 +246,20 @@ final class FileWorkoutLibraryStoreTests: XCTestCase {
 
         // Valid workout loads fine
         let valid = try store.loadWorkout(id: validID)
-        XCTAssertEqual(valid.metadata.name, "Valid")
+        #expect(valid.metadata.name == "Valid")
 
         // Corrupt workout throws
-        XCTAssertThrowsError(try store.loadWorkout(id: corruptID)) { error in
-            guard case WorkoutLibraryError.workoutCorrupted = error else {
-                XCTFail("Expected workoutCorrupted, got \(error)")
-                return
+        let error = #expect(throws: (any Error).self) {
+            try store.loadWorkout(id: corruptID)
+        }
+        if let error {
+            if case WorkoutLibraryError.workoutCorrupted = error {} else {
+                Issue.record("Expected workoutCorrupted, got \(error)")
             }
         }
     }
 
-    func testWorkoutMissingRequiredSummaryFieldIsReportedCorrupted() throws {
+    @Test func testWorkoutMissingRequiredSummaryFieldIsReportedCorrupted() throws {
         let workout = makeWorkout()
         try store.saveWorkout(workout)
 
@@ -262,33 +267,37 @@ final class FileWorkoutLibraryStoreTests: XCTestCase {
             .appendingPathComponent("workouts")
             .appendingPathComponent("\(workout.id.uuidString).json")
         let data = try Data(contentsOf: workoutURL)
-        var json = try XCTUnwrap(
+        var json = try #require(
             JSONSerialization.jsonObject(with: data) as? [String: Any]
         )
-        var summary = try XCTUnwrap(json["summary"] as? [String: Any])
+        var summary = try #require(json["summary"] as? [String: Any])
         summary.removeValue(forKey: "totalDistanceMeters")
         json["summary"] = summary
         try JSONSerialization.data(withJSONObject: json).write(to: workoutURL, options: .atomic)
 
-        XCTAssertThrowsError(try store.loadWorkout(id: workout.id)) { error in
-            guard case WorkoutLibraryError.workoutCorrupted = error else {
-                XCTFail("Expected workoutCorrupted, got \(error)")
-                return
+        let error = #expect(throws: (any Error).self) {
+            try store.loadWorkout(id: workout.id)
+        }
+        if let error {
+            if case WorkoutLibraryError.workoutCorrupted = error {} else {
+                Issue.record("Expected workoutCorrupted, got \(error)")
             }
         }
     }
 
     // MARK: - Corrupt Manifest
 
-    func testCorruptManifestThrows() throws {
+    @Test func testCorruptManifestThrows() throws {
         try store.ensureDirectoriesExist()
         let manifestURL = tempDir.appendingPathComponent("manifest.json")
         try "{bad json".data(using: .utf8)!.write(to: manifestURL)
 
-        XCTAssertThrowsError(try store.loadManifest()) { error in
-            guard case WorkoutLibraryError.manifestCorrupted = error else {
-                XCTFail("Expected manifestCorrupted, got \(error)")
-                return
+        let error = #expect(throws: (any Error).self) {
+            try store.loadManifest()
+        }
+        if let error {
+            if case WorkoutLibraryError.manifestCorrupted = error {} else {
+                Issue.record("Expected manifestCorrupted, got \(error)")
             }
         }
     }
@@ -297,15 +306,18 @@ final class FileWorkoutLibraryStoreTests: XCTestCase {
 
     // MARK: - Failed Write Does Not Destroy Prior Valid Data
 
-    func testFailedWorkoutWritePreservesPriorValidData() throws {
+    @Test func testFailedWorkoutWritePreservesPriorValidData() throws {
         // Failure injection relies on POSIX permission bits: a root process
         // (CAP_DAC_OVERRIDE) bypasses them, so the write would succeed and
         // this test would falsely fail. CI runs as a non-root user.
-        try XCTSkipUnless(
-            FileWorkoutLibraryStoreTests.processIsNotRoot,
-            "root bypasses POSIX permission bits, so 0o555 cannot inject a write failure; "
-                + "run the tests as a non-root user"
-        )
+        if !FileWorkoutLibraryStoreTests.processIsNotRoot {
+            try Test.cancel(
+                Comment(
+                    rawValue: "root bypasses POSIX permission bits, so 0o555 cannot inject a write failure; "
+                        + "run the tests as a non-root user"
+                )
+            )
+        }
 
         let workout = makeWorkout(name: "Original")
         try store.saveWorkout(workout)
@@ -325,15 +337,17 @@ final class FileWorkoutLibraryStoreTests: XCTestCase {
 
         var updated = workout
         updated.metadata.name = "Updated"
-        XCTAssertThrowsError(try store.saveWorkout(updated))
+        #expect(throws: (any Error).self) {
+            try store.saveWorkout(updated)
+        }
 
         let loaded = try store.loadWorkout(id: workout.id)
-        XCTAssertEqual(loaded.metadata.name, "Original")
+        #expect(loaded.metadata.name == "Original")
     }
 
     // MARK: - Date Round-Trip
 
-    func testDateRoundTrip() throws {
+    @Test func testDateRoundTrip() throws {
         let date = Date(timeIntervalSince1970: 1_700_000_000)
         let workout = makeWorkout()
         var w = workout
@@ -343,13 +357,13 @@ final class FileWorkoutLibraryStoreTests: XCTestCase {
         try store.saveWorkout(w)
         let loaded = try store.loadWorkout(id: w.id)
 
-        XCTAssertEqual(loaded.metadata.startDate!.timeIntervalSince1970, date.timeIntervalSince1970, accuracy: 1)
-        XCTAssertEqual(loaded.metadata.endDate!.timeIntervalSince1970, date.addingTimeInterval(3600).timeIntervalSince1970, accuracy: 1)
+        #expect(abs(loaded.metadata.startDate!.timeIntervalSince1970 - date.timeIntervalSince1970) <= 1)
+        #expect(abs(loaded.metadata.endDate!.timeIntervalSince1970 - date.addingTimeInterval(3600).timeIntervalSince1970) <= 1)
     }
 
     // MARK: - Route Points Round-Trip
 
-    func testRoutePointsRoundTrip() throws {
+    @Test func testRoutePointsRoundTrip() throws {
         let point = RoutePoint(
             timestamp: Date(timeIntervalSince1970: 1_000_000),
             latitude: 37.7749,
@@ -375,16 +389,16 @@ final class FileWorkoutLibraryStoreTests: XCTestCase {
         let loaded = try store.loadWorkout(id: workout.id)
 
         let lp = loaded.routePoints.first!
-        XCTAssertEqual(lp.latitude, 37.7749)
-        XCTAssertEqual(lp.longitude, -122.4194)
-        XCTAssertEqual(lp.altitudeMeters, 10.5)
-        XCTAssertEqual(lp.heartRateBPM, 155)
-        XCTAssertEqual(lp.cadence, 180)
+        #expect(lp.latitude == 37.7749)
+        #expect(lp.longitude == -122.4194)
+        #expect(lp.altitudeMeters == 10.5)
+        #expect(lp.heartRateBPM == 155)
+        #expect(lp.cadence == 180)
     }
 
     // MARK: - Summary Round-Trip
 
-    func testSummaryRoundTrip() throws {
+    @Test func testSummaryRoundTrip() throws {
         var workout = makeWorkout()
         workout.summary = RunSummary(
             totalDistanceMeters: 10000,
@@ -400,17 +414,17 @@ final class FileWorkoutLibraryStoreTests: XCTestCase {
         try store.saveWorkout(workout)
         let loaded = try store.loadWorkout(id: workout.id)
 
-        XCTAssertEqual(loaded.summary.totalDistanceMeters, 10000)
-        XCTAssertEqual(loaded.summary.totalElapsedSeconds, 3600)
-        XCTAssertEqual(loaded.summary.averagePaceSecondsPerKilometer, 360)
-        XCTAssertEqual(loaded.summary.elevationGainMeters, 150)
-        XCTAssertEqual(loaded.summary.averageHeartRateBPM, 160)
-        XCTAssertEqual(loaded.summary.maxHeartRateBPM, 185)
+        #expect(loaded.summary.totalDistanceMeters == 10000)
+        #expect(loaded.summary.totalElapsedSeconds == 3600)
+        #expect(loaded.summary.averagePaceSecondsPerKilometer == 360)
+        #expect(loaded.summary.elevationGainMeters == 150)
+        #expect(loaded.summary.averageHeartRateBPM == 160)
+        #expect(loaded.summary.maxHeartRateBPM == 185)
     }
 
     // MARK: - Splits Round-Trip
 
-    func testSplitsRoundTrip() throws {
+    @Test func testSplitsRoundTrip() throws {
         let split = RunSplit(
             splitIndex: 0,
             distanceMeters: 1000,
@@ -427,15 +441,15 @@ final class FileWorkoutLibraryStoreTests: XCTestCase {
         try store.saveWorkout(workout)
         let loaded = try store.loadWorkout(id: workout.id)
 
-        XCTAssertEqual(loaded.splits.count, 1)
-        XCTAssertEqual(loaded.splits[0].splitIndex, 0)
-        XCTAssertEqual(loaded.splits[0].paceSecondsPerKilometer, 300)
-        XCTAssertEqual(loaded.splits[0].averageHeartRateBPM, 155)
+        #expect(loaded.splits.count == 1)
+        #expect(loaded.splits[0].splitIndex == 0)
+        #expect(loaded.splits[0].paceSecondsPerKilometer == 300)
+        #expect(loaded.splits[0].averageHeartRateBPM == 155)
     }
 
     // MARK: - Segments Round-Trip
 
-    func testSegmentsRoundTrip() throws {
+    @Test func testSegmentsRoundTrip() throws {
         let segment = SegmentHighlight(
             type: .fastest1km,
             title: "Fastest Kilometer",
@@ -455,10 +469,10 @@ final class FileWorkoutLibraryStoreTests: XCTestCase {
         try store.saveWorkout(workout)
         let loaded = try store.loadWorkout(id: workout.id)
 
-        XCTAssertEqual(loaded.segments.count, 1)
-        XCTAssertEqual(loaded.segments[0].type, .fastest1km)
-        XCTAssertEqual(loaded.segments[0].title, "Fastest Kilometer")
-        XCTAssertEqual(loaded.segments[0].paceSecondsPerKilometer, 270)
+        #expect(loaded.segments.count == 1)
+        #expect(loaded.segments[0].type == .fastest1km)
+        #expect(loaded.segments[0].title == "Fastest Kilometer")
+        #expect(loaded.segments[0].paceSecondsPerKilometer == 270)
     }
 
     // MARK: - Permission-Based Failure Injection Guard
