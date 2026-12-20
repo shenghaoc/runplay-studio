@@ -1,4 +1,5 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayStudio
 
 /// `@MainActor` because the test reads `MapReferenceView.routeColorSymbolName`,
@@ -7,24 +8,23 @@ import XCTest
 /// it. Marking the suite matches the other main-actor suites and is correct on
 /// both.
 @MainActor
-final class DecorativeMenuSymbolTests: XCTestCase {
+@Suite struct DecorativeMenuSymbolTests {
 
-    func testRouteColorSymbolResolvesWithBlankDescription() throws {
+    @Test func testRouteColorSymbolResolvesWithBlankDescription() throws {
         // A missing symbol would fall back to `Image(systemName:)`, which
         // brings back the generated "Paint palette" description.
-        let image = try XCTUnwrap(
+        let image = try #require(
             DecorativeMenuSymbol.nsImage(systemName: MapReferenceView.routeColorSymbolName)
         )
-        XCTAssertEqual(
-            image.accessibilityDescription,
-            DecorativeMenuSymbol.blankAccessibilityDescription
+        #expect(
+            image.accessibilityDescription == DecorativeMenuSymbol.blankAccessibilityDescription
         )
         // AppKit treats an empty description as missing and synthesises one
         // from the symbol name; the blank must survive and speak nothing.
-        XCTAssertEqual(image.accessibilityDescription, " ")
+        #expect(image.accessibilityDescription == " ")
     }
 
-    func testUnknownSymbolHasNoImage() {
-        XCTAssertNil(DecorativeMenuSymbol.nsImage(systemName: "not.a.real.symbol.name"))
+    @Test func testUnknownSymbolHasNoImage() {
+        #expect(DecorativeMenuSymbol.nsImage(systemName: "not.a.real.symbol.name") == nil)
     }
 }

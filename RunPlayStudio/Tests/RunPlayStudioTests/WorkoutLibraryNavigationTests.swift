@@ -1,9 +1,10 @@
-import XCTest
+import Foundation
 import RunPlayCore
+import Testing
 @testable import RunPlayStudio
 
 @MainActor
-final class WorkoutLibraryNavigationTests: XCTestCase {
+@Suite struct WorkoutLibraryNavigationTests {
 
     private func makeWorkout(name: String, start: Date? = Date(timeIntervalSince1970: 1_700_000_000)) -> RunWorkout {
         RunWorkout(
@@ -29,7 +30,7 @@ final class WorkoutLibraryNavigationTests: XCTestCase {
         )
     }
 
-    func testSelectingWorkoutFromAllRunsOpensWorkoutWorkspace() {
+    @Test func testSelectingWorkoutFromAllRunsOpensWorkoutWorkspace() {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let a = makeWorkout(name: "A")
         let b = makeWorkout(name: "B")
@@ -39,11 +40,11 @@ final class WorkoutLibraryNavigationTests: XCTestCase {
 
         appState.navigation.openWorkoutFromLibrary(WorkoutSummary(b))
 
-        XCTAssertEqual(appState.workspaceMode, .workout)
-        XCTAssertEqual(appState.selectedWorkout?.id, b.id)
+        #expect(appState.workspaceMode == .workout)
+        #expect(appState.selectedWorkout?.id == b.id)
     }
 
-    func testEnteringComparisonExitsAllRuns() {
+    @Test func testEnteringComparisonExitsAllRuns() {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let a = makeWorkout(name: "A")
         let b = makeWorkout(name: "B")
@@ -53,11 +54,11 @@ final class WorkoutLibraryNavigationTests: XCTestCase {
 
         appState.comparisonViewModel.setComparison(b)
 
-        XCTAssertEqual(appState.workspaceMode, .comparison)
-        XCTAssertNotEqual(appState.workspaceMode, .workoutLibrary)
+        #expect(appState.workspaceMode == .comparison)
+        #expect(appState.workspaceMode != .workoutLibrary)
     }
 
-    func testDeletionWhileAllRunsVisibleKeepsAllRuns() async {
+    @Test func testDeletionWhileAllRunsVisibleKeepsAllRuns() async {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let a = makeWorkout(name: "A")
         let b = makeWorkout(name: "B")
@@ -67,12 +68,12 @@ final class WorkoutLibraryNavigationTests: XCTestCase {
 
         await appState.deleteWorkout(id: a.id)
 
-        XCTAssertEqual(appState.workspaceMode, .workoutLibrary)
-        XCTAssertEqual(appState.workouts.count, 1)
-        XCTAssertEqual(appState.selectedWorkout?.id, b.id)
+        #expect(appState.workspaceMode == .workoutLibrary)
+        #expect(appState.workouts.count == 1)
+        #expect(appState.selectedWorkout?.id == b.id)
     }
 
-    func testApplySidebarSelectionAllRuns() {
+    @Test func testApplySidebarSelectionAllRuns() {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let a = makeWorkout(name: "A")
         appState.showLibrary([a])
@@ -80,12 +81,12 @@ final class WorkoutLibraryNavigationTests: XCTestCase {
 
         appState.navigation.applySidebarSelection(.allRuns)
 
-        XCTAssertEqual(appState.workspaceMode, .workoutLibrary)
-        XCTAssertEqual(appState.selectedWorkout?.id, a.id)
-        XCTAssertEqual(appState.navigation.sidebarSelection, .allRuns)
+        #expect(appState.workspaceMode == .workoutLibrary)
+        #expect(appState.selectedWorkout?.id == a.id)
+        #expect(appState.navigation.sidebarSelection == .allRuns)
     }
 
-    func testWorkspaceMenuCommandOpensAllRuns() {
+    @Test func testWorkspaceMenuCommandOpensAllRuns() {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let a = makeWorkout(name: "A")
         appState.showLibrary([a])
@@ -93,24 +94,24 @@ final class WorkoutLibraryNavigationTests: XCTestCase {
 
         appState.navigation.handleWorkspaceCommand(.showAllRuns)
 
-        XCTAssertEqual(appState.workspaceMode, .workoutLibrary)
-        XCTAssertEqual(appState.selectedWorkout?.id, a.id)
+        #expect(appState.workspaceMode == .workoutLibrary)
+        #expect(appState.selectedWorkout?.id == a.id)
     }
 
-    func testDemoFavoriteDisabledWithoutPersistedLibrary() async {
+    @Test func testDemoFavoriteDisabledWithoutPersistedLibrary() async {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let a = makeWorkout(name: "Demo")
         appState.showLibrary([a])
-        XCTAssertFalse(appState.libraryOrganization.canFavorite(a))
-        XCTAssertFalse(appState.libraryOrganization.canEditLibraryMetadata(a))
+        #expect(!appState.libraryOrganization.canFavorite(a))
+        #expect(!appState.libraryOrganization.canEditLibraryMetadata(a))
         let ok = await appState.libraryOrganization.setFavorite(true, workoutID: a.id)
-        XCTAssertFalse(ok)
-        XCTAssertTrue(appState.libraryOrganization.favoriteWorkoutIDs.isEmpty)
+        #expect(!ok)
+        #expect(appState.libraryOrganization.favoriteWorkoutIDs.isEmpty)
     }
 
 
 
-    func testAllRunsFiltersDoNotAffectHeatmapInputs() async {
+    @Test func testAllRunsFiltersDoNotAffectHeatmapInputs() async {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let a = makeWorkout(name: "A")
         let b = makeWorkout(name: "B")
@@ -121,30 +122,28 @@ final class WorkoutLibraryNavigationTests: XCTestCase {
 
         appState.navigation.showPersonalHeatmap()
 
-        XCTAssertEqual(appState.workspaceMode, .personalHeatmap)
+        #expect(appState.workspaceMode == .personalHeatmap)
         for _ in 0..<500 {
             if appState.personalHeatmap.snapshot != nil { break }
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
         // Heatmap still receives full library, not All Runs filter subset: the
         // filter above matches no run, and the builder reports its input count.
-        XCTAssertEqual(appState.personalHeatmap.snapshot?.diagnostics.totalCandidateWorkouts, 2)
+        #expect(appState.personalHeatmap.snapshot?.diagnostics.totalCandidateWorkouts == 2)
     }
 }
 
 @MainActor
-final class WorkoutLibraryPersistenceIntegrationTests: XCTestCase {
-    nonisolated(unsafe) private var tempDir: URL!
+@Suite final class WorkoutLibraryPersistenceIntegrationTests {
+    private let tempDir: URL
 
-    override func setUp() {
-        super.setUp()
+    init() {
         tempDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("LibraryPersist-\(UUID().uuidString)")
     }
 
-    override func tearDown() {
+    deinit {
         try? FileManager.default.removeItem(at: tempDir)
-        super.tearDown()
     }
 
     private func makeImportableWorkout(name: String) -> RunWorkout {
@@ -171,20 +170,20 @@ final class WorkoutLibraryPersistenceIntegrationTests: XCTestCase {
         )
     }
 
-    func testFirstImportReplacesDemosAndEnablesFavoriteOnlyForLibraryID() async throws {
+    @Test func testFirstImportReplacesDemosAndEnablesFavoriteOnlyForLibraryID() async throws {
         let store = FileWorkoutLibraryStore(rootURL: tempDir)
         let actor = WorkoutLibraryStoreActor(store: store)
         let appState = AppState(storeActor: actor, importService: WorkoutImportService(), accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         await appState.start()
 
         // Empty store → demos.
-        XCTAssertFalse(appState.hasPersistedLibrary)
-        XCTAssertTrue(appState.libraryWorkoutIDs.isEmpty)
+        #expect(!appState.hasPersistedLibrary)
+        #expect(appState.libraryWorkoutIDs.isEmpty)
         let demoIDs = Set(appState.workouts.map(\.id))
-        XCTAssertFalse(demoIDs.isEmpty)
+        #expect(!demoIDs.isEmpty)
         for demo in appState.workouts {
-            XCTAssertFalse(appState.libraryOrganization.canFavorite(demo))
-            XCTAssertFalse(appState.libraryOrganization.canEditLibraryMetadata(demo))
+            #expect(!appState.libraryOrganization.canFavorite(demo))
+            #expect(!appState.libraryOrganization.canEditLibraryMetadata(demo))
         }
 
         let toImport = makeImportableWorkout(name: "Imported")
@@ -196,16 +195,16 @@ final class WorkoutLibraryPersistenceIntegrationTests: XCTestCase {
 
         await appState.imports.importWorkout(from: url)
 
-        XCTAssertTrue(appState.hasPersistedLibrary)
-        XCTAssertEqual(appState.workouts.count, 1)
-        XCTAssertEqual(appState.libraryWorkoutIDs.count, 1)
-        XCTAssertTrue(demoIDs.isDisjoint(with: appState.libraryWorkoutIDs))
-        let imported = try XCTUnwrap(appState.workouts.first)
-        XCTAssertTrue(appState.libraryOrganization.canFavorite(imported))
-        XCTAssertTrue(appState.libraryOrganization.canEditLibraryMetadata(imported))
+        #expect(appState.hasPersistedLibrary)
+        #expect(appState.workouts.count == 1)
+        #expect(appState.libraryWorkoutIDs.count == 1)
+        #expect(demoIDs.isDisjoint(with: appState.libraryWorkoutIDs))
+        let imported = try #require(appState.workouts.first)
+        #expect(appState.libraryOrganization.canFavorite(imported))
+        #expect(appState.libraryOrganization.canEditLibraryMetadata(imported))
 
         let favOK = await appState.libraryOrganization.setFavorite(true, workoutID: imported.id)
-        XCTAssertTrue(favOK)
-        XCTAssertTrue(appState.libraryOrganization.favoriteWorkoutIDs.contains(imported.id))
+        #expect(favOK)
+        #expect(appState.libraryOrganization.favoriteWorkoutIDs.contains(imported.id))
     }
 }

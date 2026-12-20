@@ -1,10 +1,11 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 @testable import RunPlayStudio
 
 /// The route filter menus' secondary line (issue #134): run count and date
 /// span per route, derived from library entries.
-final class RouteGroupMenuDetailTests: XCTestCase {
+@Suite struct RouteGroupMenuDetailTests {
     private let utc = TimeZone(identifier: "UTC")!
     private let english = Locale(identifier: "en_US")
 
@@ -31,7 +32,7 @@ final class RouteGroupMenuDetailTests: XCTestCase {
         return detail.subtitle(locale: english, calendar: calendar, timeZone: utc)
     }
 
-    func testDetailsCountMembersAndSpanTheirDates() throws {
+    @Test func testDetailsCountMembersAndSpanTheirDates() throws {
         let route = UUID()
         let other = UUID()
         let details = RouteGroupMenuDetail.details(for: [
@@ -42,48 +43,46 @@ final class RouteGroupMenuDetailTests: XCTestCase {
             entry(group: nil, start: date(2026, 1, 1))
         ])
 
-        XCTAssertEqual(details.count, 2, "ungrouped runs contribute to no route")
-        let detail = try XCTUnwrap(details[route])
-        XCTAssertEqual(detail.runCount, 3, "an undated member still counts as a run")
-        XCTAssertEqual(detail.firstRunDate, date(2026, 3, 2))
-        XCTAssertEqual(detail.lastRunDate, date(2026, 8, 20))
-        XCTAssertEqual(details[other]?.runCount, 1)
+        #expect(details.count == 2, "ungrouped runs contribute to no route")
+        let detail = try #require(details[route])
+        #expect(detail.runCount == 3, "an undated member still counts as a run")
+        #expect(detail.firstRunDate == date(2026, 3, 2))
+        #expect(detail.lastRunDate == date(2026, 8, 20))
+        #expect(details[other]?.runCount == 1)
     }
 
-    func testSubtitleShowsCountAndMonthSpan() {
+    @Test func testSubtitleShowsCountAndMonthSpan() {
         let text = subtitle(RouteGroupMenuDetail(
             runCount: 5,
             firstRunDate: date(2026, 3, 2),
             lastRunDate: date(2026, 8, 20)
         ))
-        XCTAssertTrue(text.hasPrefix("5 runs · "), "got \(text)")
-        XCTAssertTrue(text.contains("Mar"), "got \(text)")
-        XCTAssertTrue(text.hasSuffix("Aug 2026"), "got \(text)")
+        #expect(text.hasPrefix("5 runs · "), "got \(text)")
+        #expect(text.contains("Mar"), "got \(text)")
+        #expect(text.hasSuffix("Aug 2026"), "got \(text)")
     }
 
-    func testSubtitleCollapsesASingleMonthAndSingularisesOneRun() {
-        XCTAssertEqual(
-            subtitle(RouteGroupMenuDetail(runCount: 1, firstRunDate: date(2026, 3, 2), lastRunDate: date(2026, 3, 2))),
-            "1 run · Mar 2026"
+    @Test func testSubtitleCollapsesASingleMonthAndSingularisesOneRun() {
+        #expect(
+            subtitle(RouteGroupMenuDetail(runCount: 1, firstRunDate: date(2026, 3, 2), lastRunDate: date(2026, 3, 2))) == "1 run · Mar 2026"
         )
-        XCTAssertEqual(
-            subtitle(RouteGroupMenuDetail(runCount: 2, firstRunDate: date(2026, 3, 2), lastRunDate: date(2026, 3, 30))),
-            "2 runs · Mar 2026"
+        #expect(
+            subtitle(RouteGroupMenuDetail(runCount: 2, firstRunDate: date(2026, 3, 2), lastRunDate: date(2026, 3, 30))) == "2 runs · Mar 2026"
         )
     }
 
-    func testSubtitleWithoutDatesIsTheCountAlone() {
-        XCTAssertEqual(subtitle(RouteGroupMenuDetail(runCount: 4)), "4 runs")
+    @Test func testSubtitleWithoutDatesIsTheCountAlone() {
+        #expect(subtitle(RouteGroupMenuDetail(runCount: 4)) == "4 runs")
     }
 
     /// Two routes whose names collide on the bare base name still read
     /// differently on the secondary line.
-    func testSpanningYearsNamesBothYears() {
+    @Test func testSpanningYearsNamesBothYears() {
         let text = subtitle(RouteGroupMenuDetail(
             runCount: 12,
             firstRunDate: date(2025, 11, 5),
             lastRunDate: date(2026, 2, 1)
         ))
-        XCTAssertTrue(text.contains("2025") && text.contains("2026"), "got \(text)")
+        #expect(text.contains("2025") && text.contains("2026"), "got \(text)")
     }
 }

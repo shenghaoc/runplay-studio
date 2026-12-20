@@ -1,5 +1,5 @@
 import AppKit
-import XCTest
+import Testing
 @testable import RunPlayStudio
 
 @MainActor
@@ -13,21 +13,22 @@ private final class RecordingTerminatingSession: AppSessionTerminating {
 }
 
 @MainActor
-final class AppTerminationCoordinatorTests: XCTestCase {
-    func testTerminationWaitsForSessionFlushBeforeReplying() async {
+@Suite struct AppTerminationCoordinatorTests {
+    @Test(.timeLimit(.minutes(1))) func testTerminationWaitsForSessionFlushBeforeReplying() async {
         let session = RecordingTerminatingSession()
         let coordinator = AppTerminationCoordinator()
-        let replied = expectation(description: "AppKit termination reply")
         coordinator.sessionController = session
-        coordinator.terminationReply = { _, shouldTerminate in
-            XCTAssertTrue(shouldTerminate)
-            replied.fulfill()
+
+        let shouldTerminate = await withCheckedContinuation { replied in
+            coordinator.terminationReply = { _, shouldTerminate in
+                replied.resume(returning: shouldTerminate)
+            }
+
+            let reply = coordinator.applicationShouldTerminate(NSApplication.shared)
+
+            #expect(reply == .terminateLater)
         }
-
-        let reply = coordinator.applicationShouldTerminate(NSApplication.shared)
-
-        XCTAssertEqual(reply, .terminateLater)
-        await fulfillment(of: [replied], timeout: 1)
-        XCTAssertEqual(session.flushCount, 1)
+        #expect(shouldTerminate)
+        #expect(session.flushCount == 1)
     }
 }

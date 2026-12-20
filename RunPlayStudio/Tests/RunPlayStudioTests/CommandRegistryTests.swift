@@ -1,139 +1,138 @@
-import XCTest
 import RunPlayCore
 @testable import RunPlayStudio
 import SwiftUI
+import Testing
 
-final class CommandRegistryTests: XCTestCase {
+@Suite struct CommandRegistryTests {
 
-    func testNoDuplicateGlobalShortcuts() {
+    @Test func testNoDuplicateGlobalShortcuts() {
         let duplicates = CommandRegistry.duplicateGlobalShortcuts()
-        XCTAssertTrue(
+        #expect(
             duplicates.isEmpty,
             "Duplicate global shortcuts: \(duplicates.map { "\($0.0.rawValue)/\($0.1.rawValue)=\($0.2)" })"
         )
     }
 
-    func testEveryCommandIDHasDefinition() {
+    @Test func testEveryCommandIDHasDefinition() {
         for id in CommandID.allCases {
             let definition = CommandRegistry.definition(for: id)
-            XCTAssertEqual(definition.id, id)
-            XCTAssertFalse(definition.menuTitle.isEmpty)
-            XCTAssertFalse(definition.purpose.isEmpty)
-            XCTAssertFalse(definition.accessibilityDescription.isEmpty)
+            #expect(definition.id == id)
+            #expect(!definition.menuTitle.isEmpty)
+            #expect(!definition.purpose.isEmpty)
+            #expect(!definition.accessibilityDescription.isEmpty)
         }
     }
 
-    func testPreservedNavigationShortcuts() {
-        XCTAssertEqual(CommandRegistry.definition(for: .workoutOverview).keyEquivalent, "1")
-        XCTAssertEqual(CommandRegistry.definition(for: .workoutCharts).keyEquivalent, "2")
-        XCTAssertEqual(CommandRegistry.definition(for: .workoutSplits).keyEquivalent, "3")
-        XCTAssertEqual(CommandRegistry.definition(for: .workoutSegments).keyEquivalent, "4")
-        XCTAssertEqual(CommandRegistry.definition(for: .showAllRuns).keyEquivalent, "L")
-        XCTAssertEqual(CommandRegistry.definition(for: .showPersonalHeatmap).keyEquivalent, "H")
-        XCTAssertEqual(CommandRegistry.definition(for: .importFile).keyEquivalent, "I")
-        XCTAssertEqual(CommandRegistry.definition(for: .importStravaArchive).keyEquivalent, "I")
-        XCTAssertEqual(CommandRegistry.definition(for: .focusLibrarySearch).keyEquivalent, "F")
+    @Test func testPreservedNavigationShortcuts() {
+        #expect(CommandRegistry.definition(for: .workoutOverview).keyEquivalent == "1")
+        #expect(CommandRegistry.definition(for: .workoutCharts).keyEquivalent == "2")
+        #expect(CommandRegistry.definition(for: .workoutSplits).keyEquivalent == "3")
+        #expect(CommandRegistry.definition(for: .workoutSegments).keyEquivalent == "4")
+        #expect(CommandRegistry.definition(for: .showAllRuns).keyEquivalent == "L")
+        #expect(CommandRegistry.definition(for: .showPersonalHeatmap).keyEquivalent == "H")
+        #expect(CommandRegistry.definition(for: .importFile).keyEquivalent == "I")
+        #expect(CommandRegistry.definition(for: .importStravaArchive).keyEquivalent == "I")
+        #expect(CommandRegistry.definition(for: .focusLibrarySearch).keyEquivalent == "F")
     }
 
-    func testReplayShortcutMapping() {
-        XCTAssertEqual(CommandRegistry.definition(for: .replayPlayPause).keyEquivalent, "Space")
-        XCTAssertEqual(CommandRegistry.definition(for: .replaySeekBackward).keyEquivalent, "←")
-        XCTAssertEqual(CommandRegistry.definition(for: .replaySeekForward).keyEquivalent, "→")
-        XCTAssertEqual(CommandRegistry.definition(for: .replaySlower).keyEquivalent, "[")
-        XCTAssertEqual(CommandRegistry.definition(for: .replayFaster).keyEquivalent, "]")
-        XCTAssertEqual(CommandRegistry.definition(for: .replayRestart).keyEquivalent, "←")
+    @Test func testReplayShortcutMapping() {
+        #expect(CommandRegistry.definition(for: .replayPlayPause).keyEquivalent == "Space")
+        #expect(CommandRegistry.definition(for: .replaySeekBackward).keyEquivalent == "←")
+        #expect(CommandRegistry.definition(for: .replaySeekForward).keyEquivalent == "→")
+        #expect(CommandRegistry.definition(for: .replaySlower).keyEquivalent == "[")
+        #expect(CommandRegistry.definition(for: .replayFaster).keyEquivalent == "]")
+        #expect(CommandRegistry.definition(for: .replayRestart).keyEquivalent == "←")
     }
 
-    func testHelpListingMatchesRegistry() {
+    @Test func testHelpListingMatchesRegistry() {
         let helpCommands = CommandRegistry.all
-        XCTAssertEqual(helpCommands.count, CommandID.allCases.count)
-        XCTAssertTrue(helpCommands.contains { $0.id == .keyboardShortcutsHelp })
+        #expect(helpCommands.count == CommandID.allCases.count)
+        #expect(helpCommands.contains { $0.id == .keyboardShortcutsHelp })
     }
 
-    func testWorkspaceRestrictions() {
-        XCTAssertEqual(CommandRegistry.definition(for: .replayPlayPause).workspace, .workout)
-        XCTAssertEqual(CommandRegistry.definition(for: .focusLibrarySearch).workspace, .library)
-        XCTAssertEqual(CommandRegistry.definition(for: .importFile).workspace, .any)
-        XCTAssertEqual(CommandRegistry.definition(for: .mapFit).workspace, .any)
+    @Test func testWorkspaceRestrictions() {
+        #expect(CommandRegistry.definition(for: .replayPlayPause).workspace == .workout)
+        #expect(CommandRegistry.definition(for: .focusLibrarySearch).workspace == .library)
+        #expect(CommandRegistry.definition(for: .importFile).workspace == .any)
+        #expect(CommandRegistry.definition(for: .mapFit).workspace == .any)
     }
 
-    func testMapPresentationUsesNativeViewMenuWithoutSystemDockShortcut() {
+    @Test func testMapPresentationUsesNativeViewMenuWithoutSystemDockShortcut() {
         let command = CommandRegistry.definition(for: .mapTogglePresentation)
-        XCTAssertEqual(command.menu, "View")
-        XCTAssertTrue(command.keyEquivalent.isEmpty)
-        XCTAssertEqual(command.displayShortcut, "Menu")
+        #expect(command.menu == "View")
+        #expect(command.keyEquivalent.isEmpty)
+        #expect(command.displayShortcut == "Menu")
     }
 
     /// Help → Keyboard Shortcuts groups commands by `menu`, so the registry's
     /// menus must be the menu bar's: the standard menus the commands join, and
     /// the menus `CommandMenu` declares. A `CommandMenu` named after a standard
     /// menu adds a second menu of that name instead of joining it.
-    func testRegistryMenusMatchTheMenuBar() throws {
+    @Test func testRegistryMenusMatchTheMenuBar() throws {
         let declared = try Self.declaredCommandMenus()
-        XCTAssertTrue(
+        #expect(
             declared.isDisjoint(with: Self.standardMenus),
             "CommandMenu duplicates a standard menu: \(declared.intersection(Self.standardMenus).sorted())"
         )
         let registryMenus = Set(CommandRegistry.all.map(\.menu))
-        XCTAssertEqual(registryMenus.subtracting(Self.standardMenus).sorted(), declared.sorted())
+        #expect(registryMenus.subtracting(Self.standardMenus).sorted() == declared.sorted())
     }
 
-    func testLocalOnlyOpenSelectionIsNotMenuCommand() {
-        XCTAssertTrue(CommandRegistry.definition(for: .openSelectedWorkout).localOnly)
-        XCTAssertFalse(CommandRegistry.menuCommands.contains { $0.id == .openSelectedWorkout })
+    @Test func testLocalOnlyOpenSelectionIsNotMenuCommand() {
+        #expect(CommandRegistry.definition(for: .openSelectedWorkout).localOnly)
+        #expect(!CommandRegistry.menuCommands.contains { $0.id == .openSelectedWorkout })
     }
 
-    func testEveryRouteColorModeHasADistinctViewMenuCommand() {
+    @Test func testEveryRouteColorModeHasADistinctViewMenuCommand() {
         let commands = WorkoutRouteColorMode.allCases.map(CommandRegistry.routeColorCommand(for:))
-        XCTAssertEqual(Set(commands).count, WorkoutRouteColorMode.allCases.count)
+        #expect(Set(commands).count == WorkoutRouteColorMode.allCases.count)
         for (index, id) in commands.enumerated() {
             let command = CommandRegistry.definition(for: id)
-            XCTAssertEqual(command.menu, "View")
-            XCTAssertEqual(command.workspace, .workout)
-            XCTAssertEqual(command.keyEquivalent, "\(index)")
-            XCTAssertEqual(command.modifiers, [.command, .option])
-            XCTAssertEqual(command.displayShortcut, "⌥⌘\(index)")
+            #expect(command.menu == "View")
+            #expect(command.workspace == .workout)
+            #expect(command.keyEquivalent == "\(index)")
+            #expect(command.modifiers == [.command, .option])
+            #expect(command.displayShortcut == "⌥⌘\(index)")
         }
-        XCTAssertEqual(
-            CommandRegistry.definition(for: CommandRegistry.routeColorCommand(for: .solid)).menuTitle,
-            WorkoutRouteColorMode.solid.displayName
+        #expect(
+            CommandRegistry.definition(for: CommandRegistry.routeColorCommand(for: .solid)).menuTitle == WorkoutRouteColorMode.solid.displayName
         )
     }
 
-    func testExportCommandsLiveInTheFileMenu() {
+    @Test func testExportCommandsLiveInTheFileMenu() {
         let exports: [CommandID] = [
             .exportSummaryJSON, .exportDistanceSplitsCSV, .exportRecordedLapsCSV,
             .exportSegmentsCSV, .exportSummaryCardPNG, .exportRouteReplayMP4, .exportAllCSV
         ]
         for id in exports {
             let command = CommandRegistry.definition(for: id)
-            XCTAssertEqual(command.menu, "File", id.rawValue)
-            XCTAssertEqual(command.workspace, .workout, id.rawValue)
-            XCTAssertTrue(command.menuTitle.hasSuffix("…"), id.rawValue)
+            #expect(command.menu == "File", Comment(rawValue: id.rawValue))
+            #expect(command.workspace == .workout, Comment(rawValue: id.rawValue))
+            #expect(command.menuTitle.hasSuffix("…"), Comment(rawValue: id.rawValue))
         }
-        XCTAssertEqual(CommandRegistry.definition(for: .exportSummaryCardPNG).displayShortcut, "⌘E")
-        XCTAssertEqual(CommandRegistry.definition(for: .exportRouteReplayMP4).displayShortcut, "⇧⌘E")
-        XCTAssertEqual(CommandRegistry.definition(for: .exportSummaryJSON).displayShortcut, "Menu")
+        #expect(CommandRegistry.definition(for: .exportSummaryCardPNG).displayShortcut == "⌘E")
+        #expect(CommandRegistry.definition(for: .exportRouteReplayMP4).displayShortcut == "⇧⌘E")
+        #expect(CommandRegistry.definition(for: .exportSummaryJSON).displayShortcut == "Menu")
     }
 
-    func testMenuKeyboardShortcutOnlyForSingleLetterOrDigitKeys() {
+    @Test func testMenuKeyboardShortcutOnlyForSingleLetterOrDigitKeys() {
         let png = CommandRegistry.definition(for: .exportSummaryCardPNG).menuKeyboardShortcut
-        XCTAssertEqual(png?.key, KeyEquivalent("e"))
-        XCTAssertEqual(png?.modifiers, .command)
+        #expect(png?.key == KeyEquivalent("e"))
+        #expect(png?.modifiers == .command)
 
         let pace = CommandRegistry.definition(for: .routeColorPace).menuKeyboardShortcut
-        XCTAssertEqual(pace?.key, KeyEquivalent("1"))
-        XCTAssertEqual(pace?.modifiers, [.command, .option])
+        #expect(pace?.key == KeyEquivalent("1"))
+        #expect(pace?.modifiers == [.command, .option])
 
-        XCTAssertNil(CommandRegistry.definition(for: .exportSummaryJSON).menuKeyboardShortcut)
-        XCTAssertNil(CommandRegistry.definition(for: .replayPlayPause).menuKeyboardShortcut)
-        XCTAssertNil(CommandRegistry.definition(for: .replayRestart).menuKeyboardShortcut)
+        #expect(CommandRegistry.definition(for: .exportSummaryJSON).menuKeyboardShortcut == nil)
+        #expect(CommandRegistry.definition(for: .replayPlayPause).menuKeyboardShortcut == nil)
+        #expect(CommandRegistry.definition(for: .replayRestart).menuKeyboardShortcut == nil)
     }
 
     /// The menus AppKit and SwiftUI already put in RunPlay Studio's menu bar.
     private static let standardMenus: Set<String> = ["File", "Edit", "View", "Window", "Help"]
 
-    /// Titles of the `CommandMenu`s declared in Studio's sources. An XCTest
+    /// Titles of the `CommandMenu`s declared in Studio's sources. A test
     /// process runs no `App`, so SwiftUI never builds a menu bar to inspect.
     private static func declaredCommandMenus(filePath: StaticString = #filePath) throws -> Set<String> {
         let sources = URL(filePath: "\(filePath)")
@@ -141,7 +140,7 @@ final class CommandRegistryTests: XCTestCase {
             .deletingLastPathComponent() // RunPlayStudioTests
             .deletingLastPathComponent() // Tests
             .appendingPathComponent("Sources")
-        let files = try XCTUnwrap(
+        let files = try #require(
             FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil)
         )
         // Line-anchored, so a comment that mentions a declaration is not one.

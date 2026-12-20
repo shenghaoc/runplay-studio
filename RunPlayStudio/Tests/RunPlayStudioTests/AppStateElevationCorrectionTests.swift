@@ -3,177 +3,176 @@ import CoreGraphics
 import Foundation
 import ImageIO
 import SwiftUI
-import XCTest
 import RunPlayCore
+import Testing
 @testable import RunPlayStudio
 
 /// Settings → Elevation: choosing the tile folder, correcting new imports,
 /// the library pass, and refreshing what shows elevation. Tiles are real
 /// Terrarium PNGs on disk; the route sits in tile (2131, 1450) at zoom 12.
 @MainActor
-final class AppStateElevationCorrectionTests: XCTestCase {
+@Suite final class AppStateElevationCorrectionTests {
     private let root = FileManager.default.temporaryDirectory
         .appendingPathComponent("AppStateElevation-\(UUID().uuidString)", isDirectory: true)
 
-    override func tearDown() {
+    deinit {
         try? FileManager.default.removeItem(at: root)
-        super.tearDown()
     }
 
     // MARK: - Folder
 
-    func testChoosingAFolderSavesItOpensItAndArmsImports() throws {
+    @Test func testChoosingAFolderSavesItOpensItAndArmsImports() throws {
         let tiles = try writeTileBlock(height: 612)
         let settingsStore = FileDEMTileSettingsStore(rootURL: root.appendingPathComponent("library"))
         let appState = AppState(demSettingsStore: settingsStore, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
 
-        XCTAssertNil(appState.elevationCorrection.chooseDEMTileFolder(at: tiles))
+        #expect(appState.elevationCorrection.chooseDEMTileFolder(at: tiles) == nil)
 
-        XCTAssertEqual(appState.elevationCorrection.demFolderStatus, .ready)
-        let folder = try XCTUnwrap(appState.elevationCorrection.demTileSettings.folder)
-        XCTAssertEqual(folder.availableZooms, [12])
-        XCTAssertEqual(folder.zoom, 12)
-        XCTAssertEqual(folder.tileSize, 4)
-        XCTAssertEqual(settingsStore.loadOrDefault(), appState.elevationCorrection.demTileSettings, "saved beside the library")
-        XCTAssertNotNil(appState.elevationCorrection.demImportCorrection, "new imports are corrected by default")
+        #expect(appState.elevationCorrection.demFolderStatus == .ready)
+        let folder = try #require(appState.elevationCorrection.demTileSettings.folder)
+        #expect(folder.availableZooms == [12])
+        #expect(folder.zoom == 12)
+        #expect(folder.tileSize == 4)
+        #expect(settingsStore.loadOrDefault() == appState.elevationCorrection.demTileSettings, "saved beside the library")
+        #expect(appState.elevationCorrection.demImportCorrection != nil, "new imports are corrected by default")
 
         appState.elevationCorrection.setDEMCorrectsNewImports(false)
-        XCTAssertNil(appState.elevationCorrection.demImportCorrection)
-        XCTAssertFalse(settingsStore.loadOrDefault().correctsNewImports)
+        #expect(appState.elevationCorrection.demImportCorrection == nil)
+        #expect(!settingsStore.loadOrDefault().correctsNewImports)
 
         appState.elevationCorrection.forgetDEMTileFolder()
-        XCTAssertEqual(appState.elevationCorrection.demFolderStatus, .notChosen)
-        XCTAssertNil(settingsStore.loadOrDefault().folder)
+        #expect(appState.elevationCorrection.demFolderStatus == .notChosen)
+        #expect(settingsStore.loadOrDefault().folder == nil)
     }
 
-    func testAFolderWithoutTilesIsRefusedAndAMissingOneIsReported() throws {
+    @Test func testAFolderWithoutTilesIsRefusedAndAMissingOneIsReported() throws {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         let appState = AppState(accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
-        XCTAssertNotNil(appState.elevationCorrection.chooseDEMTileFolder(at: root))
-        XCTAssertNil(appState.elevationCorrection.demTileSettings.folder)
+        #expect(appState.elevationCorrection.chooseDEMTileFolder(at: root) != nil)
+        #expect(appState.elevationCorrection.demTileSettings.folder == nil)
 
         let tiles = try writeTileBlock(height: 5)
-        XCTAssertNil(appState.elevationCorrection.chooseDEMTileFolder(at: tiles))
+        #expect(appState.elevationCorrection.chooseDEMTileFolder(at: tiles) == nil)
         try FileManager.default.removeItem(at: tiles)
         appState.elevationCorrection.openDEMTileFolder()
         guard case .unavailable = appState.elevationCorrection.demFolderStatus else {
-            return XCTFail("a vanished folder is reported, not silently dropped")
+            Issue.record("a vanished folder is reported, not silently dropped")
+            return
         }
-        XCTAssertNil(appState.elevationCorrection.demImportCorrection)
+        #expect(appState.elevationCorrection.demImportCorrection == nil)
     }
 
     // MARK: - Imports
 
-    func testImportedRunsAreCorrectedBeforeTheyAreSaved() async throws {
+    @Test func testImportedRunsAreCorrectedBeforeTheyAreSaved() async throws {
         let (appState, store, recorder) = try makeLibraryAppState()
-        XCTAssertNil(appState.elevationCorrection.chooseDEMTileFolder(at: try writeTileBlock(height: 612)))
+        #expect(appState.elevationCorrection.chooseDEMTileFolder(at: try writeTileBlock(height: 612)) == nil)
 
         await appState.imports.importWorkout(from: try writeGPX())
 
-        let workout = try XCTUnwrap(appState.selectedWorkout)
-        XCTAssertEqual(workout.demElevationCorrection?.outcome, .applied)
-        XCTAssertTrue(workout.routePoints.allSatisfy { $0.demAltitudeMeters == 612 })
-        XCTAssertEqual(try store.loadWorkout(id: workout.id).demElevationCorrection?.outcome, .applied)
-        XCTAssertEqual(
-            recorder.messages.last,
-            "Imported run.gpx. Elevation corrected from DEM tiles covering 100% of the route, "
+        let workout = try #require(appState.selectedWorkout)
+        #expect(workout.demElevationCorrection?.outcome == .applied)
+        #expect(workout.routePoints.allSatisfy { $0.demAltitudeMeters == 612 })
+        #expect(try store.loadWorkout(id: workout.id).demElevationCorrection?.outcome == .applied)
+        #expect(
+            recorder.messages.last == "Imported run.gpx. Elevation corrected from DEM tiles covering 100% of the route, "
                 + "replacing recorded altitude from an unstated sensor."
         )
     }
 
-    func testWatchFolderImportsCarryTheElevationSummaryOnTheirRow() async throws {
+    @Test func testWatchFolderImportsCarryTheElevationSummaryOnTheirRow() async throws {
         let (appState, _, _) = try makeLibraryAppState()
-        XCTAssertNil(appState.elevationCorrection.chooseDEMTileFolder(at: try writeTileBlock(height: 612)))
+        #expect(appState.elevationCorrection.chooseDEMTileFolder(at: try writeTileBlock(height: 612)) == nil)
 
         let result = await appState.imports.performWatchFolderImport(
             from: try writeGPX(),
             configuration: WatchFolderConfiguration(displayName: "Inbox", bookmarkData: Data())
         )
 
-        XCTAssertEqual(result.outcome, .imported)
-        XCTAssertEqual(
-            result.detail,
-            "Elevation corrected from DEM tiles covering 100% of the route, replacing recorded altitude from an unstated sensor."
+        #expect(result.outcome == .imported)
+        #expect(
+            result.detail == "Elevation corrected from DEM tiles covering 100% of the route, replacing recorded altitude from an unstated sensor."
         )
-        XCTAssertEqual(appState.workouts.first?.demElevationCorrection?.outcome, .applied)
+        #expect(appState.workouts.first?.demElevationCorrection?.outcome == .applied)
     }
 
     // MARK: - Library pass
 
-    func testLibraryPassCorrectsEarlierImportsAndRefreshesTheSelectedRun() async throws {
+    @Test func testLibraryPassCorrectsEarlierImportsAndRefreshesTheSelectedRun() async throws {
         let (appState, store, recorder) = try makeLibraryAppState()
         await appState.imports.importWorkout(from: try writeGPX())
-        let imported = try XCTUnwrap(appState.selectedWorkout)
-        XCTAssertNil(imported.demElevationCorrection, "no folder at import time")
+        let imported = try #require(appState.selectedWorkout)
+        #expect(imported.demElevationCorrection == nil, "no folder at import time")
         let staleContext = appState.analysisContext(for: imported)
-        XCTAssertEqual(staleContext.elevationProfile.sourceCounts.demPointCount, 0)
+        #expect(staleContext.elevationProfile.sourceCounts.demPointCount == 0)
 
-        XCTAssertNil(appState.elevationCorrection.chooseDEMTileFolder(at: try writeTileBlock(height: 612)))
-        XCTAssertEqual(appState.elevationCorrection.demUncorrectedCount, 1)
+        #expect(appState.elevationCorrection.chooseDEMTileFolder(at: try writeTileBlock(height: 612)) == nil)
+        #expect(appState.elevationCorrection.demUncorrectedCount == 1)
         appState.elevationCorrection.correctLibraryElevation()
         try await waitForPass(appState)
 
         guard case .finished(let summary) = appState.elevationCorrection.demCorrectionPassState else {
-            return XCTFail("the pass reports what it did")
+            Issue.record("the pass reports what it did")
+            return
         }
-        XCTAssertEqual(summary, "Corrected 1 run; 0 runs needed no change.")
-        XCTAssertEqual(recorder.messages.last, "Elevation correction finished. Corrected 1 run; 0 runs needed no change.")
-        let corrected = try XCTUnwrap(appState.selectedWorkout)
-        XCTAssertEqual(corrected.demElevationCorrection?.outcome, .applied)
-        let listed = try XCTUnwrap(appState.workouts.first)
-        XCTAssertEqual(listed.demElevationCorrection?.coverage, corrected.demElevationCorrection?.coverage)
-        XCTAssertEqual(listed.summary, corrected.summary)
-        XCTAssertEqual(appState.elevationCorrection.demUncorrectedCount, 0)
-        XCTAssertEqual(
-            appState.analysisContext(for: corrected).elevationProfile.sourceCounts.demPointCount,
-            corrected.routePoints.count,
+        #expect(summary == "Corrected 1 run; 0 runs needed no change.")
+        #expect(recorder.messages.last == "Elevation correction finished. Corrected 1 run; 0 runs needed no change.")
+        let corrected = try #require(appState.selectedWorkout)
+        #expect(corrected.demElevationCorrection?.outcome == .applied)
+        let listed = try #require(appState.workouts.first)
+        #expect(listed.demElevationCorrection?.coverage == corrected.demElevationCorrection?.coverage)
+        #expect(listed.summary == corrected.summary)
+        #expect(appState.elevationCorrection.demUncorrectedCount == 0)
+        #expect(
+            appState.analysisContext(for: corrected).elevationProfile.sourceCounts.demPointCount == corrected.routePoints.count,
             "the cached context is rebuilt from DEM elevation"
         )
-        XCTAssertEqual(try store.loadWorkout(id: corrected.id).demElevationCorrection?.outcome, .applied)
+        #expect(try store.loadWorkout(id: corrected.id).demElevationCorrection?.outcome == .applied)
     }
 
-    func testElevationChangesRefreshTheRecordBadges() throws {
+    @Test func testElevationChangesRefreshTheRecordBadges() throws {
         let appState = AppState(accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let revision = appState.personalRecordsLibraryRevision
         appState.applyElevationChanges([RunWorkout(routePoints: [])])
-        XCTAssertEqual(appState.personalRecordsLibraryRevision, revision + 1, "biggest ascent may have changed")
+        #expect(appState.personalRecordsLibraryRevision == revision + 1, "biggest ascent may have changed")
         appState.applyElevationChanges([])
-        XCTAssertEqual(appState.personalRecordsLibraryRevision, revision + 1, "nothing changed, nothing refreshed")
+        #expect(appState.personalRecordsLibraryRevision == revision + 1, "nothing changed, nothing refreshed")
     }
 
     /// A library pass that corrects nothing hands `finishElevationPass` an
     /// empty set, so `AppState` publishes nothing: the pass end reaches the
     /// focused Workout-menu commands only if the detail view observes the
     /// elevation model itself.
-    func testSkippedPassPublishesOnTheModelTheDetailViewObserves() async throws {
+    @Test func testSkippedPassPublishesOnTheModelTheDetailViewObserves() async throws {
         let (appState, _, _) = try makeLibraryAppState()
-        XCTAssertNil(appState.elevationCorrection.chooseDEMTileFolder(at: try writeTileBlock(height: 612)))
+        #expect(appState.elevationCorrection.chooseDEMTileFolder(at: try writeTileBlock(height: 612)) == nil)
         await appState.imports.importWorkout(from: try writeGPX())
-        let workout = try XCTUnwrap(appState.selectedWorkout)
-        XCTAssertEqual(workout.demElevationCorrection?.outcome, .applied, "corrected at import, so the pass skips it")
+        let workout = try #require(appState.selectedWorkout)
+        #expect(workout.demElevationCorrection?.outcome == .applied, "corrected at import, so the pass skips it")
 
         let view = WorkoutDetailView(workout: workout, appState: appState)
-        let observed = try XCTUnwrap(
+        let observed = try #require(
             observedElevationModel(of: view),
             "the detail view observes the model that publishes the elevation pass state"
         )
-        XCTAssertTrue(observed === appState.elevationCorrection)
+        #expect(observed === appState.elevationCorrection)
 
         var publishCount = 0
         let subscription = observed.objectWillChange.sink { _ in publishCount += 1 }
         defer { subscription.cancel() }
 
         appState.elevationCorrection.correctLibraryElevation()
-        XCTAssertFalse(appState.elevationCorrection.canCorrectElevation(of: workout), "Correct Elevation is off while the pass runs")
+        #expect(!appState.elevationCorrection.canCorrectElevation(of: workout), "Correct Elevation is off while the pass runs")
         let publishesWhileRunning = publishCount
         try await waitForPass(appState)
 
         guard case .finished(let summary) = appState.elevationCorrection.demCorrectionPassState else {
-            return XCTFail("the pass reports what it did")
+            Issue.record("the pass reports what it did")
+            return
         }
-        XCTAssertEqual(summary, "Corrected 0 runs; 1 run needed no change.")
-        XCTAssertTrue(appState.elevationCorrection.canCorrectElevation(of: workout), "Correct Elevation is back on")
-        XCTAssertGreaterThan(publishCount, publishesWhileRunning, "the pass end reaches what the detail view observes")
+        #expect(summary == "Corrected 0 runs; 1 run needed no change.")
+        #expect(appState.elevationCorrection.canCorrectElevation(of: workout), "Correct Elevation is back on")
+        #expect(publishCount > publishesWhileRunning, "the pass end reaches what the detail view observes")
     }
 
     /// The elevation model `WorkoutDetailView` observes, found by reflection:
@@ -186,81 +185,79 @@ final class AppStateElevationCorrectionTests: XCTestCase {
 
     // MARK: - One run
 
-    func testUseRecordedElevationAndCorrectingAgainForOneRun() async throws {
+    @Test func testUseRecordedElevationAndCorrectingAgainForOneRun() async throws {
         let (appState, store, recorder) = try makeLibraryAppState()
-        XCTAssertNil(appState.elevationCorrection.chooseDEMTileFolder(at: try writeTileBlock(height: 612)))
+        #expect(appState.elevationCorrection.chooseDEMTileFolder(at: try writeTileBlock(height: 612)) == nil)
         await appState.imports.importWorkout(from: try writeGPX())
-        let corrected = try XCTUnwrap(appState.selectedWorkout)
-        XCTAssertTrue(appState.elevationCorrection.canCorrectElevation(of: corrected))
-        XCTAssertFalse(appState.elevationCorrection.usesRecordedElevation(corrected))
+        let corrected = try #require(appState.selectedWorkout)
+        #expect(appState.elevationCorrection.canCorrectElevation(of: corrected))
+        #expect(!appState.elevationCorrection.usesRecordedElevation(corrected))
 
         await appState.elevationCorrection.setUsesRecordedElevation(true, for: corrected)
 
-        let recorded = try XCTUnwrap(appState.selectedWorkout)
-        XCTAssertTrue(appState.elevationCorrection.usesRecordedElevation(recorded))
-        XCTAssertFalse(appState.elevationCorrection.canCorrectElevation(of: recorded), "Correct Elevation is off while recorded is chosen")
-        XCTAssertTrue(recorded.routePoints.allSatisfy { $0.demAltitudeMeters == nil })
-        XCTAssertEqual(appState.workouts.first?.demElevationCorrection?.outcome, .optedOut)
-        XCTAssertEqual(try store.loadWorkout(id: recorded.id).demElevationCorrection?.outcome, .optedOut)
-        XCTAssertEqual(recorder.messages.last, "Using recorded elevation for this run.")
-        XCTAssertEqual(
-            appState.analysisContext(for: recorded).elevationProfile.sourceCounts.demPointCount,
-            0,
+        let recorded = try #require(appState.selectedWorkout)
+        #expect(appState.elevationCorrection.usesRecordedElevation(recorded))
+        #expect(!appState.elevationCorrection.canCorrectElevation(of: recorded), "Correct Elevation is off while recorded is chosen")
+        #expect(recorded.routePoints.allSatisfy { $0.demAltitudeMeters == nil })
+        #expect(appState.workouts.first?.demElevationCorrection?.outcome == .optedOut)
+        #expect(try store.loadWorkout(id: recorded.id).demElevationCorrection?.outcome == .optedOut)
+        #expect(recorder.messages.last == "Using recorded elevation for this run.")
+        #expect(
+            appState.analysisContext(for: recorded).elevationProfile.sourceCounts.demPointCount == 0,
             "the chart reads recorded altitude again"
         )
 
         await appState.elevationCorrection.setUsesRecordedElevation(false, for: recorded)
-        let again = try XCTUnwrap(appState.selectedWorkout)
-        XCTAssertEqual(again.demElevationCorrection?.outcome, .applied, "corrected again while the folder is open")
+        let again = try #require(appState.selectedWorkout)
+        #expect(again.demElevationCorrection?.outcome == .applied, "corrected again while the folder is open")
 
-        XCTAssertNil(appState.elevationCorrection.chooseDEMTileFolder(at: try writeTileBlock(height: 700)))
+        #expect(appState.elevationCorrection.chooseDEMTileFolder(at: try writeTileBlock(height: 700)) == nil)
         await appState.elevationCorrection.correctElevation(of: again)
-        XCTAssertTrue(try XCTUnwrap(appState.selectedWorkout).routePoints.allSatisfy { $0.demAltitudeMeters == 700 })
+        #expect(try #require(appState.selectedWorkout).routePoints.allSatisfy { $0.demAltitudeMeters == 700 })
     }
 
     /// Workout ▸ Correct Elevation from the Overview tab: the result shows
     /// in the run's detail view, not only in a VoiceOver announcement.
-    func testCorrectingOneRunPublishesItsResultForTheDetailView() async throws {
+    @Test func testCorrectingOneRunPublishesItsResultForTheDetailView() async throws {
         let (appState, _, recorder) = try makeLibraryAppState()
         await appState.imports.importWorkout(from: try writeGPX())
-        let run = try XCTUnwrap(appState.selectedWorkout)
-        XCTAssertNil(appState.elevationCorrection.chooseDEMTileFolder(at: try writeTileAwayFromTheRoute()))
-        XCTAssertTrue(appState.elevationCorrection.canCorrectElevation(of: run))
+        let run = try #require(appState.selectedWorkout)
+        #expect(appState.elevationCorrection.chooseDEMTileFolder(at: try writeTileAwayFromTheRoute()) == nil)
+        #expect(appState.elevationCorrection.canCorrectElevation(of: run))
 
         await appState.elevationCorrection.correctElevation(of: run)
 
         let summary = "Elevation not corrected: no DEM tile covers this route."
-        XCTAssertEqual(recorder.messages.last, summary, "the announcement is unchanged")
-        XCTAssertEqual(
-            appState.elevationCorrection.singleRunCorrectionStatus,
-            SingleRunElevationStatus(workoutID: run.id, message: summary)
+        #expect(recorder.messages.last == summary, "the announcement is unchanged")
+        #expect(
+            appState.elevationCorrection.singleRunCorrectionStatus == SingleRunElevationStatus(workoutID: run.id, message: summary)
         )
-        XCTAssertEqual(appState.elevationCorrection.singleRunCorrectionMessage(for: run.id), summary)
-        XCTAssertNil(appState.elevationCorrection.singleRunCorrectionMessage(for: UUID()), "only that run shows it")
+        #expect(appState.elevationCorrection.singleRunCorrectionMessage(for: run.id) == summary)
+        #expect(appState.elevationCorrection.singleRunCorrectionMessage(for: UUID()) == nil, "only that run shows it")
 
         appState.elevationCorrection.dismissSingleRunCorrectionStatus()
-        XCTAssertNil(appState.elevationCorrection.singleRunCorrectionMessage(for: run.id))
+        #expect(appState.elevationCorrection.singleRunCorrectionMessage(for: run.id) == nil)
     }
 
     /// A library pass that corrects the run again supersedes the one-run
     /// result, so the detail view stops showing it.
-    func testLibraryPassThatCorrectsTheRunClearsItsOneRunResult() async throws {
+    @Test func testLibraryPassThatCorrectsTheRunClearsItsOneRunResult() async throws {
         let (appState, _, _) = try makeLibraryAppState()
         await appState.imports.importWorkout(from: try writeGPX())
-        let run = try XCTUnwrap(appState.selectedWorkout)
-        XCTAssertNil(appState.elevationCorrection.chooseDEMTileFolder(at: try writeTileAwayFromTheRoute()))
+        let run = try #require(appState.selectedWorkout)
+        #expect(appState.elevationCorrection.chooseDEMTileFolder(at: try writeTileAwayFromTheRoute()) == nil)
         await appState.elevationCorrection.correctElevation(of: run)
-        XCTAssertEqual(appState.elevationCorrection.singleRunCorrectionStatus?.workoutID, run.id)
+        #expect(appState.elevationCorrection.singleRunCorrectionStatus?.workoutID == run.id)
 
-        XCTAssertNil(appState.elevationCorrection.chooseDEMTileFolder(at: try writeTileBlock(height: 612)))
+        #expect(appState.elevationCorrection.chooseDEMTileFolder(at: try writeTileBlock(height: 612)) == nil)
         appState.elevationCorrection.correctLibraryElevation()
         try await waitForPass(appState)
 
-        XCTAssertEqual(appState.workouts.first?.demElevationCorrection?.outcome, .applied, "the pass changed this run")
-        XCTAssertNil(appState.elevationCorrection.singleRunCorrectionStatus)
+        #expect(appState.workouts.first?.demElevationCorrection?.outcome == .applied, "the pass changed this run")
+        #expect(appState.elevationCorrection.singleRunCorrectionStatus == nil)
     }
 
-    func testCachedContextNeverOutlivesAnElevationChange() throws {
+    @Test func testCachedContextNeverOutlivesAnElevationChange() throws {
         let appState = AppState(accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let points = (0..<20).map { index in
             RoutePoint(
@@ -274,7 +271,7 @@ final class AppStateElevationCorrectionTests: XCTestCase {
         }
         let recorded = RunWorkout(routePoints: points)
         _ = appState.analysisContext(for: recorded)
-        XCTAssertNotNil(appState.cachedAnalysisContext(for: recorded))
+        #expect(appState.cachedAnalysisContext(for: recorded) != nil)
 
         var corrected = recorded
         for index in corrected.routePoints.indices { corrected.routePoints[index].demAltitudeMeters = 300 }
@@ -283,26 +280,25 @@ final class AppStateElevationCorrectionTests: XCTestCase {
             tileSet: DEMTileSetIdentity(folderID: UUID(), zoom: 12, tileSize: 4),
             correctedAt: Date()
         )
-        XCTAssertNil(appState.cachedAnalysisContext(for: corrected), "same point IDs, different elevation")
+        #expect(appState.cachedAnalysisContext(for: corrected) == nil, "same point IDs, different elevation")
     }
 
     // MARK: - Report wording
 
-    func testReportTextNamesCoverageOnlyWhenTheImportCorrected() {
+    @Test func testReportTextNamesCoverageOnlyWhenTheImportCorrected() {
         var coverage = DEMElevationCoverage()
         coverage.pointCount = 10
         coverage.sampledPointCount = 9
         coverage.missingTilePointCount = 1
         let applied = DEMElevationCorrection(outcome: .applied, tileSet: nil, correctedAt: Date(), coverage: coverage)
 
-        XCTAssertEqual(DEMImportReportText.itemDetail(applied, correctsElevation: true), "DEM tiles cover 90%")
-        XCTAssertEqual(DEMImportReportText.itemDetail(nil, correctsElevation: true), "Elevation not corrected")
-        XCTAssertNil(DEMImportReportText.itemDetail(applied, correctsElevation: false))
-        XCTAssertNil(DEMImportReportText.summary(records: [applied], correctsElevation: false, commitFailed: false))
-        XCTAssertNil(DEMImportReportText.summary(records: [applied], correctsElevation: true, commitFailed: true))
-        XCTAssertEqual(
-            DEMImportReportText.summary(records: [applied, nil], correctsElevation: true, commitFailed: false),
-            "DEM elevation for 2 runs: 1 corrected, 1 not corrected after an error."
+        #expect(DEMImportReportText.itemDetail(applied, correctsElevation: true) == "DEM tiles cover 90%")
+        #expect(DEMImportReportText.itemDetail(nil, correctsElevation: true) == "Elevation not corrected")
+        #expect(DEMImportReportText.itemDetail(applied, correctsElevation: false) == nil)
+        #expect(DEMImportReportText.summary(records: [applied], correctsElevation: false, commitFailed: false) == nil)
+        #expect(DEMImportReportText.summary(records: [applied], correctsElevation: true, commitFailed: true) == nil)
+        #expect(
+            DEMImportReportText.summary(records: [applied, nil], correctsElevation: true, commitFailed: false) == "DEM elevation for 2 runs: 1 corrected, 1 not corrected after an error."
         )
     }
 
@@ -328,7 +324,7 @@ final class AppStateElevationCorrectionTests: XCTestCase {
             await Task.yield()
             try await Task.sleep(nanoseconds: 20_000_000)
         }
-        XCTFail("the elevation pass did not finish")
+        Issue.record("the elevation pass did not finish")
     }
 
     /// A 3×3 block of 4-pixel Terrarium tiles around (2131, 1450) at zoom 12.
@@ -359,17 +355,17 @@ final class AppStateElevationCorrectionTests: XCTestCase {
         let whole = Int(value.rounded(.down))
         let pixel: [UInt8] = [UInt8(whole / 256), UInt8(whole % 256), UInt8((value - Double(whole)) * 256), 255]
         let bytes = Array((0..<16).map { _ in pixel }.joined())
-        let context = try XCTUnwrap(CGContext(
+        let context = try #require(CGContext(
             data: nil, width: 4, height: 4, bitsPerComponent: 8, bytesPerRow: 16,
             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
         ))
-        let buffer = try XCTUnwrap(context.data).bindMemory(to: UInt8.self, capacity: bytes.count)
+        let buffer = try #require(context.data).bindMemory(to: UInt8.self, capacity: bytes.count)
         for (index, byte) in bytes.enumerated() { buffer[index] = byte }
-        let image = try XCTUnwrap(context.makeImage())
+        let image = try #require(context.makeImage())
         let output = NSMutableData()
-        let destination = try XCTUnwrap(CGImageDestinationCreateWithData(output, "public.png" as CFString, 1, nil))
+        let destination = try #require(CGImageDestinationCreateWithData(output, "public.png" as CFString, 1, nil))
         CGImageDestinationAddImage(destination, image, nil)
-        XCTAssertTrue(CGImageDestinationFinalize(destination))
+        #expect(CGImageDestinationFinalize(destination))
         return output as Data
     }
 

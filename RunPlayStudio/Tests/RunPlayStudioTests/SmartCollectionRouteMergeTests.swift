@@ -1,14 +1,14 @@
 import Foundation
 import RunPlayCore
-import XCTest
+import Testing
 @testable import RunPlayStudio
 
 /// Opening or managing a saved collection after its route group was merged
 /// keeps the rewritten filter.
 @MainActor
-final class SmartCollectionRouteMergeTests: XCTestCase {
-    private var root: URL!
-    private var store: FileWorkoutLibraryStore!
+@Suite final class SmartCollectionRouteMergeTests {
+    private let root: URL
+    private let store: FileWorkoutLibraryStore
 
     private struct SeededLibrary {
         let actor: WorkoutLibraryStoreActor
@@ -19,13 +19,13 @@ final class SmartCollectionRouteMergeTests: XCTestCase {
         let collection: WorkoutSmartCollection
     }
 
-    override func setUp() async throws {
+    init() async throws {
         root = FileManager.default.temporaryDirectory
             .appendingPathComponent("SmartCollectionRouteMergeTests-\(UUID())")
         store = FileWorkoutLibraryStore(rootURL: root)
     }
 
-    override func tearDown() async throws {
+    deinit {
         try? FileManager.default.removeItem(at: root)
     }
 
@@ -84,15 +84,16 @@ final class SmartCollectionRouteMergeTests: XCTestCase {
         return appState
     }
 
-    func testOpeningACollectionAfterItsGroupMergeFiltersByTargetGroup() async throws {
+    @Test func testOpeningACollectionAfterItsGroupMergeFiltersByTargetGroup() async throws {
         let seeded = try await seed()
         try await seeded.actor.mergeRouteGroups(sourceID: seeded.groupA.id, into: seeded.groupB.id)
 
         let load = await seeded.actor.loadLibrary()
         guard case .workouts(let workouts, _, _, let organization, _) = load else {
-            return XCTFail("Expected a loaded library, got \(load)")
+            Issue.record("Expected a loaded library, got \(load)")
+            return
         }
-        let collection = try XCTUnwrap(organization.smartCollections.first)
+        let collection = try #require(organization.smartCollections.first)
         let viewModel = WorkoutLibraryViewModel(announcementPolicy: .silent())
         let querySignal = QueryCompletionSignal()
         viewModel.onQueryPublished = { querySignal.signal() }
@@ -103,29 +104,28 @@ final class SmartCollectionRouteMergeTests: XCTestCase {
             organization: organization
         )
         let initialPublished = await querySignal.wait()
-        XCTAssertTrue(initialPublished, "initial library query did not publish")
+        #expect(initialPublished, "initial library query did not publish")
         viewModel.openSmartCollection(id: collection.id)
         let collectionPublished = await querySignal.wait()
-        XCTAssertTrue(collectionPublished, "collection query did not publish")
+        #expect(collectionPublished, "collection query did not publish")
 
-        XCTAssertEqual(viewModel.routeFilter, .group(seeded.groupB.id))
-        XCTAssertEqual(Set(viewModel.resultIDs), [seeded.runA.id, seeded.runB.id])
-        XCTAssertFalse(viewModel.resultIDs.isEmpty)
+        #expect(viewModel.routeFilter == .group(seeded.groupB.id))
+        #expect(Set(viewModel.resultIDs) == [seeded.runA.id, seeded.runB.id])
+        #expect(!viewModel.resultIDs.isEmpty)
     }
 
     /// A Studio merge refreshes the cached organization before the library
     /// view is handed the pre-merge collection snapshot. Opening that
     /// collection therefore filters by the surviving group without a reload.
-    func testStudioMergeAdoptsTheRewrittenCollectionWithoutAReload() async throws {
+    @Test func testStudioMergeAdoptsTheRewrittenCollectionWithoutAReload() async throws {
         let seeded = try await seed()
         let appState = AppState(
             storeActor: seeded.actor,
             accessibilityAnnouncer: RecordingAccessibilityAnnouncer()
         )
         await appState.start()
-        XCTAssertEqual(
-            appState.libraryOrganization.smartCollections.first?.query.filter.route,
-            .group(seeded.groupA.id)
+        #expect(
+            appState.libraryOrganization.smartCollections.first?.query.filter.route == .group(seeded.groupA.id)
         )
 
         await appState.routeGroupsViewModel.mergeRouteGroups(
@@ -133,30 +133,28 @@ final class SmartCollectionRouteMergeTests: XCTestCase {
             into: seeded.groupB.id
         )
 
-        XCTAssertEqual(
-            appState.libraryOrganization.smartCollections.first?.query.filter.route,
-            .group(seeded.groupB.id)
+        #expect(
+            appState.libraryOrganization.smartCollections.first?.query.filter.route == .group(seeded.groupB.id)
         )
-        XCTAssertEqual(
-            appState.workoutLibrary.smartCollections.first?.query.filter.route,
-            .group(seeded.groupB.id)
+        #expect(
+            appState.workoutLibrary.smartCollections.first?.query.filter.route == .group(seeded.groupB.id)
         )
-        let collection = try XCTUnwrap(appState.libraryOrganization.smartCollections.first)
+        let collection = try #require(appState.libraryOrganization.smartCollections.first)
         appState.workoutLibrary.openSmartCollection(id: collection.id)
-        XCTAssertEqual(appState.workoutLibrary.routeFilter, .group(seeded.groupB.id))
+        #expect(appState.workoutLibrary.routeFilter == .group(seeded.groupB.id))
     }
 
     /// Renaming from a cached collection copy must keep the stored query: a
     /// merge has already rewritten its route filter, and sending the stale
     /// copy's query back would undo that redirect.
-    func testRenamingACollectionFromAStaleCopyKeepsItsMergedRouteFilter() async throws {
+    @Test func testRenamingACollectionFromAStaleCopyKeepsItsMergedRouteFilter() async throws {
         let seeded = try await seed()
         let appState = AppState(
             storeActor: seeded.actor,
             accessibilityAnnouncer: RecordingAccessibilityAnnouncer()
         )
         await appState.start()
-        let staleCopy = try XCTUnwrap(appState.libraryOrganization.smartCollections.first)
+        let staleCopy = try #require(appState.libraryOrganization.smartCollections.first)
 
         // Merge through the store without refreshing Studio's cached copy.
         try await seeded.actor.mergeRouteGroups(
@@ -169,18 +167,19 @@ final class SmartCollectionRouteMergeTests: XCTestCase {
             query: staleCopy.query
         )
 
-        XCTAssertEqual(renamed?.name, "Renamed")
-        XCTAssertEqual(renamed?.query.filter.route, .group(seeded.groupB.id))
+        #expect(renamed?.name == "Renamed")
+        #expect(renamed?.query.filter.route == .group(seeded.groupB.id))
         let load = await seeded.actor.loadLibrary()
         guard case .workouts(_, _, _, let organization, _) = load else {
-            return XCTFail("Expected a loaded library, got \(load)")
+            Issue.record("Expected a loaded library, got \(load)")
+            return
         }
-        let reloaded = try XCTUnwrap(organization.smartCollections.first)
-        XCTAssertEqual(reloaded.name, "Renamed")
-        XCTAssertEqual(reloaded.query.filter.route, .group(seeded.groupB.id))
+        let reloaded = try #require(organization.smartCollections.first)
+        #expect(reloaded.name == "Renamed")
+        #expect(reloaded.query.filter.route == .group(seeded.groupB.id))
     }
 
-    func testMergeRedirectsLiveLibraryAndHeatmapRouteFilters() async throws {
+    @Test func testMergeRedirectsLiveLibraryAndHeatmapRouteFilters() async throws {
         let seeded = try await seed()
         let appState = await startedAppState(seeded)
         appState.workoutLibrary.routeFilter = .group(seeded.groupA.id)
@@ -191,11 +190,11 @@ final class SmartCollectionRouteMergeTests: XCTestCase {
             into: seeded.groupB.id
         )
 
-        XCTAssertEqual(appState.workoutLibrary.routeFilter, .group(seeded.groupB.id))
-        XCTAssertEqual(appState.personalHeatmap.routeFilter, .group(seeded.groupB.id))
+        #expect(appState.workoutLibrary.routeFilter == .group(seeded.groupB.id))
+        #expect(appState.personalHeatmap.routeFilter == .group(seeded.groupB.id))
     }
 
-    func testRestoringSessionAfterMergeRedirectsSavedFiltersToTarget() async throws {
+    @Test func testRestoringSessionAfterMergeRedirectsSavedFiltersToTarget() async throws {
         let seeded = try await seed()
         let appState = await startedAppState(seeded)
         await appState.routeGroupsViewModel.mergeRouteGroups(
@@ -212,27 +211,27 @@ final class SmartCollectionRouteMergeTests: XCTestCase {
             activeSmartCollectionModified: false,
             modifiedWorkingQuery: nil
         )
-        XCTAssertEqual(appState.workoutLibrary.routeFilter, .group(seeded.groupB.id))
+        #expect(appState.workoutLibrary.routeFilter == .group(seeded.groupB.id))
 
-        let collection = try XCTUnwrap(appState.workoutLibrary.smartCollections.first)
+        let collection = try #require(appState.workoutLibrary.smartCollections.first)
         appState.workoutLibrary.restoreSessionState(
             manualQuery: staleQuery,
             activeSmartCollectionID: collection.id,
             activeSmartCollectionModified: true,
             modifiedWorkingQuery: staleQuery
         )
-        XCTAssertEqual(appState.workoutLibrary.routeFilter, .group(seeded.groupB.id))
+        #expect(appState.workoutLibrary.routeFilter == .group(seeded.groupB.id))
 
         appState.personalHeatmap.restoreSessionState(
             AppSessionHeatmapState(routeGroupID: seeded.groupA.id)
         )
-        XCTAssertEqual(appState.personalHeatmap.routeFilter, .group(seeded.groupB.id))
+        #expect(appState.personalHeatmap.routeFilter == .group(seeded.groupB.id))
     }
 
-    func testReturningToStashedManualQueryAfterMergeRedirectsToTarget() async throws {
+    @Test func testReturningToStashedManualQueryAfterMergeRedirectsToTarget() async throws {
         let seeded = try await seed()
         let appState = await startedAppState(seeded)
-        let collection = try XCTUnwrap(appState.workoutLibrary.smartCollections.first)
+        let collection = try #require(appState.workoutLibrary.smartCollections.first)
         appState.workoutLibrary.routeFilter = .group(seeded.groupA.id)
         appState.workoutLibrary.openSmartCollection(id: collection.id)
 
@@ -242,18 +241,17 @@ final class SmartCollectionRouteMergeTests: XCTestCase {
         )
         appState.workoutLibrary.returnToManualQuery(clearSnapshot: true)
 
-        XCTAssertEqual(appState.workoutLibrary.routeFilter, .group(seeded.groupB.id))
+        #expect(appState.workoutLibrary.routeFilter == .group(seeded.groupB.id))
     }
 
-    func testUpdatingModifiedCollectionAfterMergeKeepsTargetRouteFilter() async throws {
+    @Test func testUpdatingModifiedCollectionAfterMergeKeepsTargetRouteFilter() async throws {
         let seeded = try await seed()
         let appState = await startedAppState(seeded)
-        let collection = try XCTUnwrap(appState.workoutLibrary.smartCollections.first)
+        let collection = try #require(appState.workoutLibrary.smartCollections.first)
         appState.workoutLibrary.openSmartCollection(id: collection.id)
         appState.workoutLibrary.searchText = "Group"
-        XCTAssertEqual(
-            appState.workoutLibrary.queryContext,
-            .smartCollection(id: collection.id, isModified: true)
+        #expect(
+            appState.workoutLibrary.queryContext == .smartCollection(id: collection.id, isModified: true)
         )
 
         await appState.routeGroupsViewModel.mergeRouteGroups(
@@ -261,14 +259,14 @@ final class SmartCollectionRouteMergeTests: XCTestCase {
             into: seeded.groupB.id
         )
 
-        XCTAssertEqual(appState.workoutLibrary.routeFilter, .group(seeded.groupB.id))
+        #expect(appState.workoutLibrary.routeFilter == .group(seeded.groupB.id))
         let updated = await appState.libraryOrganization.updateActiveSmartCollectionFromCurrentQuery()
-        XCTAssertNotNil(updated)
-        let stored = try XCTUnwrap(try store.loadManifest().smartCollections.first)
-        XCTAssertEqual(stored.query.filter.route, .group(seeded.groupB.id))
+        #expect(updated)
+        let stored = try #require(try store.loadManifest().smartCollections.first)
+        #expect(stored.query.filter.route == .group(seeded.groupB.id))
     }
 
-    func testMergingSelectedRouteGroupSelectsTarget() async throws {
+    @Test func testMergingSelectedRouteGroupSelectsTarget() async throws {
         let seeded = try await seed()
         let appState = await startedAppState(seeded)
         let routes = appState.routeGroupsViewModel
@@ -277,17 +275,17 @@ final class SmartCollectionRouteMergeTests: XCTestCase {
             organization: appState.currentOrganizationSnapshot()
         )
         routes.selectedGroupID = seeded.groupA.id
-        XCTAssertEqual(routes.selectedGroupID, seeded.groupA.id)
+        #expect(routes.selectedGroupID == seeded.groupA.id)
 
         await routes.mergeRouteGroups(sourceID: seeded.groupA.id, into: seeded.groupB.id)
 
-        XCTAssertEqual(routes.selectedGroupID, seeded.groupB.id)
+        #expect(routes.selectedGroupID == seeded.groupB.id)
     }
 
-    func testQueryCompletionSignalWaitTimesOutAfterBoundedWait() async {
+    @Test func testQueryCompletionSignalWaitTimesOutAfterBoundedWait() async {
         let signal = QueryCompletionSignal()
         let signalled = await signal.wait(timeoutNanoseconds: 20_000_000)
-        XCTAssertFalse(signalled)
+        #expect(!signalled)
     }
 }
 
