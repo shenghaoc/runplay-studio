@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// Errors from the RFC 4180-style CSV parser.
 enum WorkoutArchiveCSVError: Error, LocalizedError, Equatable, Sendable {
@@ -329,17 +330,19 @@ public struct WorkoutArchiveCSVParser: Sendable {
         }
     }
 
-    nonisolated(unsafe) private static let isoFractionalFormatter: ISO8601DateFormatter = {
+    // `ISO8601DateFormatter` is not `Sendable`, so each shared instance sits
+    // behind a mutex.
+    private static let isoFractionalFormatter = Mutex({
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         return formatter
-    }()
+    }())
 
-    nonisolated(unsafe) private static let isoBasicFormatter: ISO8601DateFormatter = {
+    private static let isoBasicFormatter = Mutex({
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime]
         return formatter
-    }()
+    }())
 
     private static let dateFormats = [
         "MMM d, yyyy, h:mm:ss a",
@@ -365,8 +368,8 @@ public struct WorkoutArchiveCSVParser: Sendable {
     public static func parseDate(_ raw: String?) -> Date? {
         guard let raw, !raw.isEmpty else { return nil }
 
-        if let d = isoFractionalFormatter.date(from: raw) { return d }
-        if let d = isoBasicFormatter.date(from: raw) { return d }
+        if let d = isoFractionalFormatter.withLock({ $0.date(from: raw) }) { return d }
+        if let d = isoBasicFormatter.withLock({ $0.date(from: raw) }) { return d }
 
         for f in fallbackFormatters {
             if let d = f.date(from: raw) { return d }

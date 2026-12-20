@@ -41,7 +41,7 @@ public struct RouteQualityProcessor: Sendable {
         sortByTimestamp: Bool = true,
         sourceInvalidCoordinatePointCount: Int = 0,
         isCancelled: @escaping @Sendable () -> Bool = {
-            withUnsafeCurrentTask { $0?.isCancelled ?? false }
+            Task.isCancelled
         }
     ) throws -> RouteQualityResult {
         // Central preflight. Importers reject oversized routes at their own

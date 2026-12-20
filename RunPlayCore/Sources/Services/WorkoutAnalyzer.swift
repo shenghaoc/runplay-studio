@@ -310,7 +310,7 @@ public struct WorkoutAnalyzer: Sendable {
         policy: RouteQualityPolicy = .runningDefault,
         sourceInvalidCoordinatePointCount: Int = 0,
         isCancelled: @escaping @Sendable () -> Bool = {
-            withUnsafeCurrentTask { $0?.isCancelled ?? false }
+            Task.isCancelled
         }
     ) throws {
         var profile: WorkoutAnalysisPhaseProfile? = nil

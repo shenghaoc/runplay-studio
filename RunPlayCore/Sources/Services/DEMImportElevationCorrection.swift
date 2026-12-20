@@ -22,7 +22,7 @@ public struct DEMImportElevationCorrection: Sendable {
     public func apply(
         to workout: inout RunWorkout,
         isCancelled: @escaping @Sendable () -> Bool = {
-            withUnsafeCurrentTask { $0?.isCancelled ?? false }
+            Task.isCancelled
         }
     ) throws -> DEMElevationCorrection? {
         do {

@@ -374,13 +374,12 @@ public struct WorkoutRouteGroup: Codable, Hashable, Identifiable, Sendable {
         // Foundation formats the distance with the locale's unit ("5.2 km",
         // "5.2公里"); the catalog only orders distance and shape.
         let distance = DisplayFormatter.formatKilometers(max(0, distanceMeters), fractionDigits: 1)
-        let format = String(
+        return String(
             localized: "route_group.default_name",
-            defaultValue: "%1$@ %2$@",
+            defaultValue: "\(distance) \(shape)",
             bundle: .module,
             comment: "Default route name: a distance such as “5.2 km”, then the shape (Loop or Route)"
         )
-        return String(format: format, distance, shape)
     }
 }
 

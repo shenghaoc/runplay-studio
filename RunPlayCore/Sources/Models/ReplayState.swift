@@ -77,7 +77,7 @@ public struct ReplayState: Sendable, Equatable {
     /// A replay speed's multiplier without the "×", locale-neutral, with no
     /// trailing zeros: "0.25", "0.5", "1", "2".
     public static func formattedSpeedMultiplier(_ speed: Double) -> String {
-        var text = String(format: "%.2f", speed)
+        var text = speed.fixedPointText(fractionDigits: 2)
         while text.hasSuffix("0") { text.removeLast() }
         if text.hasSuffix(".") { text.removeLast() }
         return text
@@ -87,7 +87,7 @@ public struct ReplayState: Sendable, Equatable {
         let clampedSeconds = Self.nonNegativeFinite(seconds)
         let mins = Int(clampedSeconds) / 60
         let secs = Int(clampedSeconds) % 60
-        return String(format: "%d:%02d", mins, secs)
+        return "\(mins):\(secs.zeroPadded(toWidth: 2))"
     }
 
     private static func nonNegativeFinite(_ value: Double) -> Double {

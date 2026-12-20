@@ -593,10 +593,10 @@ public struct TrendsChartAccessibilitySummary: Equatable, Sendable {
 private func formatDistance(_ meters: Double) -> String {
     guard meters.isFinite else { return coreLocalized("unavailable") }
     if meters >= 1000 {
-        let kilometres = String(format: "%.2f", meters / 1000)
+        let kilometres = (meters / 1000).fixedPointText(fractionDigits: 2)
         return coreLocalized("\(kilometres) kilometres")
     }
-    let metres = String(format: "%.0f", meters)
+    let metres = meters.fixedPointText(fractionDigits: 0)
     return coreLocalized("\(metres) metres")
 }
 
@@ -616,7 +616,7 @@ private func formatMetric(_ value: Double, unit: String) -> String {
     if unit == "s/km" || unit.contains("pace") {
         let mins = Int(value) / 60
         let secs = Int(value) % 60
-        let pace = String(format: "%d:%02d", mins, secs)
+        let pace = "\(mins):\(secs.zeroPadded(toWidth: 2))"
         return coreLocalized("\(pace) per kilometre")
     }
     if unit == "bpm" {
@@ -626,7 +626,7 @@ private func formatMetric(_ value: Double, unit: String) -> String {
         return coreLocalized("\(Int(value.rounded())) metres")
     }
     if unit == "m/s" {
-        let speed = String(format: "%.1f", value)
+        let speed = value.fixedPointText(fractionDigits: 1)
         return coreLocalized("\(speed) metres per second")
     }
     return "\(DisplayFormatter.formatDecimal(value, fractionDigits: 2)) \(DisplayFormatter.unitSymbol(forToken: unit))"

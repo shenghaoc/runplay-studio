@@ -60,7 +60,7 @@ let targets: [Target] = [
         dependencies: ["RunPlayEngine"],
         path: "RunPlayCore/Sources",
         resources: [.process("../Localization/Localizable.xcstrings")],
-        swiftSettings: strictWarnings
+        swiftSettings: [.strictMemorySafety()] + strictWarnings
     ),
     // Core-only tests.
     .testTarget(
@@ -84,7 +84,7 @@ let targets: [Target] = [
         resources: [
             .process("../Localization/Localizable.xcstrings")
         ],
-        swiftSettings: strictWarnings
+        swiftSettings: [.strictMemorySafety()] + strictWarnings
     ),
     // Test-only FIT fixture support shared by the Platform and Studio suites.
     .target(

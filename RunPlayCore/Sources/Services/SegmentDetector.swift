@@ -538,7 +538,7 @@ public struct SegmentDetector {
         return SegmentHighlight(
             type: type,
             title: type.canonicalTitle,
-            subtitle: String(format: "%.0f m %@", abs(delta), ascending ? "↑" : "↓"),
+            subtitle: "\(abs(delta).fixedPointText(fractionDigits: 0)) m \(ascending ? "↑" : "↓")",
             startDistanceMeters: candidate.startDistanceMeters,
             endDistanceMeters: candidate.endDistanceMeters,
             startElapsedSeconds: range.start.elapsedSeconds,

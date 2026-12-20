@@ -539,7 +539,7 @@ extension WorkoutRouteGroup {
         for byte in groupID.uuidString.utf8 {
             hash = (hash ^ UInt32(byte)) &* 0x0100_0193
         }
-        return String(format: "%08x", hash)
+        return hash.zeroPadded(toWidth: 8, radix: 16)
     }
 
     /// Today's plain fallback for a group whose representative summary is
@@ -630,8 +630,7 @@ extension WorkoutRouteGroup {
 
     /// Parenthesized disambiguator appended to a colliding base name.
     private static func disambiguatedSuffix(_ disambiguator: String) -> String {
-        let format = String(localized: "route_group.disambiguated_suffix", defaultValue: " (%@)", bundle: .module)
-        return String(format: format, disambiguator)
+        String(localized: "route_group.disambiguated_suffix", defaultValue: " (\(disambiguator))", bundle: .module)
     }
 }
 

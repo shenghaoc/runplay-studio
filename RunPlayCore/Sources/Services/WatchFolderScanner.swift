@@ -73,9 +73,10 @@ public struct WatchFolderScanner: @unchecked Sendable {
     /// an unreadable directory as zero files. Kept in Core so its tests cover
     /// the transition without the Platform layer.
     public func isDirectoryListable(_ directoryURL: URL) -> Bool {
-        var isDirectory: ObjCBool = false
-        guard fileManager.fileExists(atPath: directoryURL.path, isDirectory: &isDirectory),
-              isDirectory.boolValue else {
+        // Resolving symlinks first matches fileExists(atPath:isDirectory:), which
+        // follows a link to its target; a URL's resource values describe the link.
+        let target = try? directoryURL.resolvingSymlinksInPath().resourceValues(forKeys: [.isDirectoryKey])
+        guard fileManager.fileExists(atPath: directoryURL.path), target?.isDirectory == true else {
             return false
         }
         return fileManager.isReadableFile(atPath: directoryURL.path)

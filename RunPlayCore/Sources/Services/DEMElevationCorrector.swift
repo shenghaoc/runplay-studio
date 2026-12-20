@@ -111,7 +111,7 @@ public struct DEMElevationCorrector: Sendable {
         using source: any DEMTileSource,
         at date: Date = Date(),
         isCancelled: @escaping @Sendable () -> Bool = {
-            withUnsafeCurrentTask { $0?.isCancelled ?? false }
+            Task.isCancelled
         }
     ) throws -> DEMElevationCorrection {
         let tileSet = source.tileSet
@@ -234,7 +234,7 @@ public struct DEMElevationCorrector: Sendable {
         _ workout: inout RunWorkout,
         at date: Date = Date(),
         isCancelled: @escaping @Sendable () -> Bool = {
-            withUnsafeCurrentTask { $0?.isCancelled ?? false }
+            Task.isCancelled
         }
     ) throws {
         try apply(
