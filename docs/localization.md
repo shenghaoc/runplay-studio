@@ -8,19 +8,18 @@ are the executable truth.
 
 ## Where strings live
 
-Each Swift module owns one String Catalog. The Core and Platform catalogs
-compile into their package resource bundles. Studio is the app target of
+Each Swift module owns one String Catalog. The Core catalog compiles into
+Core's package resource bundle; it also holds the former Platform strings. Studio is the app target of
 `RunPlayStudio.xcodeproj`, so its catalog compiles into the app's main bundle:
 
 | Module | Catalog | Helper for strings built in Swift |
 |---|---|---|
-| RunPlayCore | `RunPlayCore/Localization/Localizable.xcstrings` | `coreLocalized("…")` |
-| RunPlayPlatform | `RunPlayPlatform/Localization/Localizable.xcstrings` | `platformLocalized("…")` |
+| RunPlayCore | `RunPlayCore/Localization/Localizable.xcstrings` | `coreLocalized("…")`, or `platformLocalized("…")` in the former Platform sources (it calls `coreLocalized`) |
 | RunPlayStudio | `RunPlayStudio/Localization/Localizable.xcstrings` | `studioLocalized("…")` |
 
 - The helpers take a `String.LocalizationValue` whose English text is the key.
   Each helper reads its module's own tables. `coreLocalized` and
-  `platformLocalized` read their package bundle, never the host's main bundle.
+  `platformLocalized` read Core's package bundle, never the host's main bundle.
   `studioLocalized` reads `Bundle.main`, where the app carries Studio's tables.
   The app and its tests (hosted by the app) resolve the same tables. An
   optional `locale:` pins a language (the PNG card, the video HUD, and tests).

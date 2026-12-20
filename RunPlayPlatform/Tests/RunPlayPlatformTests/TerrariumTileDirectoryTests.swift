@@ -3,8 +3,7 @@ import Foundation
 import ImageIO
 import XCTest
 import zlib
-import RunPlayCore
-@testable import RunPlayPlatform
+@testable import RunPlayCore
 
 /// Terrarium PNG tiles built byte by byte in the test, so every chunk and
 /// pixel format is exactly what the decoder sees.

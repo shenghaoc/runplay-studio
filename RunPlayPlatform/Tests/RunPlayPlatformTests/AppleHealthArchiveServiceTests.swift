@@ -1,7 +1,6 @@
 import XCTest
 import ZIPFoundation
-import RunPlayCore
-@testable import RunPlayPlatform
+@testable import RunPlayCore
 
 /// Reading a synthetic `export.zip` into a scan and candidates.
 ///

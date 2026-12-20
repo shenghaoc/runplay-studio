@@ -37,11 +37,15 @@ let targets: [Target] = [
         path: "RunPlayCore/TestSupport/Engine",
         swiftSettings: strictWarnings
     ),
-    // Core: domain logic, persistence and the computational kernels
-    // (RunPlayCore/Sources/Kernels), on Foundation and the Apple frameworks
-    // that need no UI.
+    // Core: domain logic, persistence, import, export and the computational
+    // kernels (RunPlayCore/Sources/Kernels), on Foundation and the Apple
+    // frameworks that need no UI. ZIP access and the FIT SDK live here.
     .target(
         name: "RunPlayCore",
+        dependencies: [
+            .product(name: "ZIPFoundation", package: "ZIPFoundation"),
+            .product(name: "FITSwiftSDK", package: "fit-swift-sdk"),
+        ],
         path: "RunPlayCore/Sources",
         resources: [.process("../Localization/Localizable.xcstrings")],
         swiftSettings: [.strictMemorySafety()] + strictWarnings
@@ -52,20 +56,12 @@ let targets: [Target] = [
         path: "RunPlayCore/Tests/RunPlayCoreTests",
         swiftSettings: strictWarnings
     ),
-    // macOS non-UI platform layer: AppKit value types, MapKit, ImageIO,
-    // and Combine are allowed; SwiftUI, Charts, and presentation code are not.
-    // ZIP access is confined here — never imported by RunPlayCore.
+    // Temporary shim: re-exports RunPlayCore so Studio and RunPlayPlatformTests
+    // build unchanged. Deleted, with its product, by PR 3d of this stack.
     .target(
         name: "RunPlayPlatform",
-        dependencies: [
-            "RunPlayCore",
-            .product(name: "ZIPFoundation", package: "ZIPFoundation"),
-            .product(name: "FITSwiftSDK", package: "fit-swift-sdk"),
-        ],
+        dependencies: ["RunPlayCore"],
         path: "RunPlayPlatform/Sources",
-        resources: [
-            .process("../Localization/Localizable.xcstrings")
-        ],
         swiftSettings: [.strictMemorySafety()] + strictWarnings
     ),
     // Test-only FIT fixture support shared by the Platform and Studio suites.

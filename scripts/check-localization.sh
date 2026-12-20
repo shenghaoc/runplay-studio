@@ -13,8 +13,8 @@
 #       --stringsdata-dir <dir> --xcode-derived-data <dir>
 #                                               # read builds you made yourself
 #
-# The strings come from two builds. RunPlayCore and RunPlayPlatform are
-# SwiftPM targets: their extraction is a `swift build` that passes
+# The strings come from two builds. RunPlayCore is a SwiftPM target: its
+# extraction is a `swift build` that passes
 # -Xswiftc -emit-localized-strings -Xswiftc -emit-localized-strings-path
 # -Xswiftc <stringsdata-dir>. RunPlayStudio is the app target of
 # RunPlayStudio.xcodeproj: its extraction is the `xcodebuild` build of the
