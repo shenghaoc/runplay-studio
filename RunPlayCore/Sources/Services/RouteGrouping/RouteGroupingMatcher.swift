@@ -53,7 +53,7 @@ enum RouteGroupCandidateFilter {
 ///
 /// Reuses the Route-Aware comparison machinery end to end: the compact
 /// alignment samples come from `RouteAlignmentSampleBuilder`, the path from
-/// the existing one-bulk-call `RunPlayRouteAlignmentDtwAdapter` solve, and the
+/// the existing one-bulk-call `RouteAlignmentDtw` kernel solve, and the
 /// direction probe from the aligner. No second DTW exists here — the only
 /// geometry work beyond the reuse is a scoring walk over the returned path
 /// cells, mirroring how the aligner derives its diagnostics.
@@ -187,9 +187,9 @@ public struct RouteGroupingMatcher: Sendable {
             )
             : pair.comparison
 
-        let solved: RunPlayRouteAlignmentDtwResult
+        let path: [RouteAlignmentDtwCell]
         do {
-            solved = try RunPlayRouteAlignmentDtwAdapter.solve(
+            path = try RouteAlignmentDtw.solve(
                 primary: pair.primary,
                 comparison: comparison,
                 primaryRouteDistanceMeters: pair.primaryRouteDistanceMeters,
@@ -197,22 +197,14 @@ public struct RouteGroupingMatcher: Sendable {
                 effectiveSampleIntervalMeters: pair.effectiveSampleIntervalMeters,
                 policy: policy.alignment,
                 isCancelled: isCancelled
-            )
+            ).cells
         } catch is CancellationError {
             throw CancellationError()
-        } catch {
-            // Contract violations surface as ordinary non-matches; grouping
-            // never escalates a pair failure to a pass failure.
-            return .unmatched(.noPath)
-        }
-
-        let path: [RunPlayRouteAlignmentDtwPathCell]
-        switch solved {
-        case .success(let matched, _, _, _):
-            path = matched
-        case .resourceLimit:
+        } catch RouteAlignmentDtwError.resourceLimit {
             return .unmatched(.resourceLimit)
-        case .noPath:
+        } catch {
+            // Every other kernel failure is an ordinary non-match; grouping
+            // never escalates a pair failure to a pass failure.
             return .unmatched(.noPath)
         }
 
@@ -271,12 +263,11 @@ public struct RouteGroupingMatcher: Sendable {
     /// other, which is exactly the geometry mutual coverage must price: a
     /// spur, warm-up, or longer finish traverses alone, so its distance
     /// never enters that side's numerator. Both sides are read from the
-    /// single existing solve — no second solve, no engine change, no new
-    /// bridge call.
+    /// single existing solve — no second solve and no new kernel call.
     /// The distance each route travels on diagonal steps of the path, and
     /// each diagonal step's separation weighted by its larger advance.
     private static func matchedTravel(
-        along path: [RunPlayRouteAlignmentDtwPathCell],
+        along path: [RouteAlignmentDtwCell],
         primary: [RouteAlignmentSample],
         comparison: [RouteAlignmentSample]
     ) -> (primaryMatched: Double, comparisonMatched: Double, weighted: [DistanceWeightedStatistics.WeightedSample]) {
@@ -318,7 +309,7 @@ public struct RouteGroupingMatcher: Sendable {
     }
 
     static func scorePath(
-        path: [RunPlayRouteAlignmentDtwPathCell],
+        path: [RouteAlignmentDtwCell],
         primary: [RouteAlignmentSample],
         comparison: [RouteAlignmentSample],
         primaryRouteDistanceMeters: Double,

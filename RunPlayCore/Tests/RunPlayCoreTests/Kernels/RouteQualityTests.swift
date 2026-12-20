@@ -1,5 +1,6 @@
 import Darwin
-import RunPlayCore
+import Foundation
+@testable import RunPlayCore
 import Testing
 
 struct RouteQualityTests {
@@ -10,19 +11,17 @@ struct RouteQualityTests {
         confirmationCount: 3, maximumClusterStep: 200
     )
 
+    /// One route point. `source` only labels the call site; the kernel reads
+    /// points by position.
     private func sample(
         _ source: Int, _ latitude: Double, _ seconds: Double,
-        supplied: Double = 0, segment: Int64 = 0, longitude: Double = 0,
+        supplied: Double = 0, segment: Int = 0, longitude: Double = 0,
         accuracy: Double? = nil, dem: Double? = nil
-    ) -> EngineRouteInputSample {
-        EngineRouteInputSample(
-            sourceIndex: UInt64(source), timestampSecondsSinceReferenceDate: seconds,
-            latitude: latitude, longitude: longitude, altitudeMeters: nil,
+    ) -> RoutePoint {
+        RoutePoint(
+            timestamp: Date(timeIntervalSinceReferenceDate: seconds),
+            latitude: latitude, longitude: longitude,
             demAltitudeMeters: dem, distanceFromStartMeters: supplied, elapsedSeconds: seconds,
-            speedMetersPerSecond: nil, paceSecondsPerKilometer: nil, heartRateBPM: nil,
-            cadence: nil, powerWatts: nil, groundContactTimeMilliseconds: nil,
-            verticalOscillationMillimeters: nil, verticalRatioPercent: nil,
-            stanceTimeBalancePercent: nil, stepLengthMeters: nil,
             horizontalAccuracy: accuracy, routeSegmentIndex: segment
         )
     }
@@ -40,12 +39,12 @@ struct RouteQualityTests {
         return 6_371_000 * 2 * atan2(a.squareRoot(), (1 - a).squareRoot())
     }
 
-    private func oscillating(_ metres: [Double]) -> [EngineRouteInputSample] {
+    private func oscillating(_ metres: [Double]) -> [RoutePoint] {
         metres.enumerated().map { sample($0.offset, lat($0.element), Double($0.offset)) }
     }
 
     private func process(
-        _ samples: [EngineRouteInputSample],
+        _ samples: [RoutePoint],
         _ strategy: EngineRouteDistancePolicy = .coordinates,
         selection: [UInt8]? = nil,
         geometry: EngineRouteQualityPolicy? = nil
@@ -75,7 +74,7 @@ struct RouteQualityTests {
         var largest = (0..<ceiling).map { sample($0, 0, Double($0)) }
         let atCeiling = try process(largest)
         #expect(atCeiling.samples.count == ceiling, "at the ceiling: every element is written")
-        #expect(atCeiling.samples[ceiling - 1].sourceIndex == UInt64(ceiling - 1), "at the ceiling: the last element")
+        #expect(atCeiling.samples[ceiling - 1].retained, "at the ceiling: the last element")
         largest.append(sample(ceiling, 0, Double(ceiling)))
         #expect(throws: RouteQualityError.resourceLimit, "one past the ceiling") { try process(largest) }
 
@@ -95,8 +94,7 @@ struct RouteQualityTests {
         #expect(ordinary.distanceSource == .coordinates)
         #expect(ordinary.samples[0].normalizedDistance.bitPattern == 0)
         #expect(abs(ordinary.samples[4].normalizedDistance - 400) <= 5)
-        for (input, output) in zip(straight, ordinary.samples) {
-            #expect(output.sourceIndex == input.sourceIndex)
+        for output in ordinary.samples {
             #expect(output.retained && !output.rejected)
         }
 
@@ -178,7 +176,7 @@ struct RouteQualityTests {
                        sample(99, 1, 2, segment: 1), sample(3, 1 + lat(50), 3, segment: 1)]
         let result = try process(samples)
         #expect(result.segmentCount == 2)
-        #expect(result.samples.map(\.sourceIndex) == [42, 7, 99, 3])
+        #expect(result.samples.map(\.normalizedSegmentIndex) == [0, 0, 1, 1])
         #expect(abs(result.samples[2].normalizedDistance - result.samples[1].normalizedDistance) <= 1e-9)
         samples[2] = sample(99, 1, 2, segment: 2)
         #expect(throws: RouteQualityError.invalidInputContract) { try process(samples) }
@@ -188,13 +186,13 @@ struct RouteQualityTests {
         let count = 100_000
         let length = 100
         let samples = (0..<count).map {
-            sample($0, lat(Double($0)), Double($0), supplied: Double($0 % length), segment: Int64($0 / length))
+            sample($0, lat(Double($0)), Double($0), supplied: Double($0 % length), segment: $0 / length)
         }
         for strategy in [EngineRouteDistancePolicy.coordinates, .suppliedPerSegment, .allSupplied] {
             let result = try process(samples, strategy)
             #expect(result.retainedCount == count)
             #expect(result.segmentCount == count / length)
-            #expect(result.samples[count - 1].normalizedSegmentIndex == Int64(count / length - 1))
+            #expect(result.samples[count - 1].normalizedSegmentIndex == count / length - 1)
             var previous = -1.0
             var monotone = true
             for entry in result.samples {
@@ -208,7 +206,7 @@ struct RouteQualityTests {
     }
 
     @Test func test_dem_altitude_is_never_read() throws {
-        var rows: [(Double, Double, Double, Int64)] = []
+        var rows: [(Double, Double, Double, Int)] = []
         for i in 0..<6 { let p = Double(i); rows.append((10*p, p, 10*p, 0)) }
         rows.append((5_000, 6, 60, 0))
         for i in 7..<10 { let p = Double(i); rows.append((10*p, p, 10*p, 0)) }
@@ -239,7 +237,6 @@ struct RouteQualityTests {
         #expect(actual.distanceSource == expected.distanceSource)
         #expect(actual.totalDistance.bitPattern == expected.totalDistance.bitPattern)
         for (lhs, rhs) in zip(actual.samples, expected.samples) {
-            #expect(lhs.sourceIndex == rhs.sourceIndex)
             #expect(lhs.normalizedSegmentIndex == rhs.normalizedSegmentIndex)
             #expect(lhs.normalizedDistance.bitPattern == rhs.normalizedDistance.bitPattern)
             #expect(lhs.distanceSource == rhs.distanceSource)

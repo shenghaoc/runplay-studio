@@ -6,46 +6,46 @@ import Darwin
 /// The engine returns exactly the cells it found, so there is no buffer or
 /// capacity failure. `invalidInputContract` is kept from the former C++ status
 /// set; the kernel never throws it.
-package enum PersonalHeatmapCoverageError: Error, Equatable {
+enum PersonalHeatmapCoverageError: Error, Equatable {
     case invalidConfiguration
     case invalidInputContract
     case internalFailure
 }
 
-package struct PersonalHeatmapRouteSample: Sendable {
-    package var latitude: Double
-    package var longitude: Double
-    package var routeSegmentIndex: Int64
+struct PersonalHeatmapRouteSample: Sendable {
+    var latitude: Double
+    var longitude: Double
+    var routeSegmentIndex: Int64
 
-    package init(latitude: Double = 0, longitude: Double = 0, routeSegmentIndex: Int64 = 0) {
+    init(latitude: Double = 0, longitude: Double = 0, routeSegmentIndex: Int64 = 0) {
         self.latitude = latitude
         self.longitude = longitude
         self.routeSegmentIndex = routeSegmentIndex
     }
 }
 
-package struct PersonalHeatmapCellIndex: Sendable, Equatable {
-    package var x: Int64
-    package var y: Int64
+struct PersonalHeatmapCellIndex: Sendable, Equatable {
+    var x: Int64
+    var y: Int64
 
-    package init(x: Int64 = 0, y: Int64 = 0) {
+    init(x: Int64 = 0, y: Int64 = 0) {
         self.x = x
         self.y = y
     }
 }
 
-package struct PersonalHeatmapCoverageResult: Sendable {
-    package var validProjectedPointCount: UInt64 = 0
-    package var effectiveSegmentCount: UInt64 = 0
-    package var invalidIntervalCount: UInt64 = 0
+struct PersonalHeatmapCoverageResult: Sendable {
+    var validProjectedPointCount: UInt64 = 0
+    var effectiveSegmentCount: UInt64 = 0
+    var invalidIntervalCount: UInt64 = 0
     /// De-duplicated cells, strictly ascending by `(y, x)`.
-    package var cells: [PersonalHeatmapCellIndex] = []
+    var cells: [PersonalHeatmapCellIndex] = []
 
-    package init() {}
+    init() {}
 }
 
-package enum PersonalHeatmapCoverage {
-    package static let maximumLatitudeDegrees = 85.05112878
+enum PersonalHeatmapCoverage {
+    static let maximumLatitudeDegrees = 85.05112878
 
     private static let halfWorldMeters = Double.pi * EngineGeodesy.earthRadiusMeters
 
@@ -293,7 +293,7 @@ package enum PersonalHeatmapCoverage {
     /// Per-workout coverage: Web Mercator projection, grid-cell quantization,
     /// effective-segment gap breaking, supercover traversal, de-duplication and
     /// deterministic ordering, in one bulk call.
-    package static func compute(
+    static func compute(
         samples: Span<PersonalHeatmapRouteSample>,
         cellSizeMeters: Double,
         maximumIntervalMeters: Double,

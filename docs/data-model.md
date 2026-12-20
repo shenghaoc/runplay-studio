@@ -153,52 +153,18 @@ discarded. A poor finite accuracy value can support an isolated-coordinate
 decision only when the neighbouring trajectory has better accuracy. It is
 never sufficient evidence by itself.
 
-### Non-persisted engine route projection
+### Route quality reads route points in place
 
-Core projects a complete route into this kernel value without changing
-`RoutePoint` or its `Codable` shape:
-
-```swift
-package struct EngineRouteInputSample: Sendable {
-    package let sourceIndex: UInt64
-    package let timestampSecondsSinceReferenceDate: Double
-    package let latitude: Double
-    package let longitude: Double
-    package let altitudeMeters: Double?
-    package let demAltitudeMeters: Double?
-    package let distanceFromStartMeters: Double
-    package let elapsedSeconds: Double
-    package let speedMetersPerSecond: Double?
-    package let paceSecondsPerKilometer: Double?
-    package let heartRateBPM: Double?
-    package let cadence: Double?
-    package let powerWatts: Double?
-    package let groundContactTimeMilliseconds: Double?
-    package let verticalOscillationMillimeters: Double?
-    package let verticalRatioPercent: Double?
-    package let stanceTimeBalancePercent: Double?
-    package let stepLengthMeters: Double?
-    package let horizontalAccuracy: Double?
-    package let routeSegmentIndex: Int64
-}
-```
-
-`sourceIndex` is the original Core array offset, not the point UUID. Core
-retains authoritative identity and maps an engine result back through that
-offset. The timestamp is exactly
-`RoutePoint.timestamp.timeIntervalSinceReferenceDate`. This boundary performs
-no rounding or epoch conversion. Each optional is a `Double?`, so absence
-remains distinct from every numeric bit pattern, including zero and non-finite
-values. The segment index converts exactly to `Int64` and never truncates.
-
-Core owns one contiguous temporary array. The engine borrows it as a `Span` for
-one synchronous call and retains nothing. It returns a value that Core converts
-back to its own models. The projection is not persisted and does not change any
-schema or version. The production `EngineRouteQuality.process` kernel reads only
-source index, timestamp, coordinates, supplied distance, elapsed time,
-horizontal accuracy, and segment index. No kernel reads `demAltitudeMeters`.
-An engine test shows that route quality produces bit-identical output for any
-DEM values in the samples.
+The route-quality kernel borrows Core's ordered `[RoutePoint]` as a `Span` for
+one synchronous call and retains nothing; there is no separate kernel copy of
+the route. It reads only the timestamp (exactly
+`RoutePoint.timestamp.timeIntervalSinceReferenceDate`, with no rounding or
+epoch conversion), coordinates, supplied distance, elapsed time, horizontal
+accuracy, and segment index. Its output has one entry per input point, at the
+same index, and Core maps each result back by that index; point identity stays
+with the `RoutePoint`. No kernel reads `demAltitudeMeters`. A kernel test
+shows that route quality produces bit-identical output for any DEM values in
+the points.
 
 ### Non-persisted engine local-metre value
 
@@ -206,9 +172,9 @@ The engine geodesy primitives return planar offsets through a named value rather
 than a positional pair:
 
 ```swift
-package struct EngineLocalMeters: Equatable, Sendable {
-    package let xMeters: Double
-    package let zMeters: Double
+struct EngineLocalMeters: Equatable, Sendable {
+    let xMeters: Double
+    let zMeters: Double
 }
 ```
 

@@ -21,7 +21,12 @@ public struct PersonalHeatmapRoutes: Sendable {
     let selectedIndices: [Int]
     /// The total distance of each appended workout.
     private(set) var distances: [Double] = []
-    private(set) var samples: RunPlayPersonalHeatmapSampleCollector
+    /// The coverage kernel's samples of every appended route, in order.
+    private(set) var samples: [PersonalHeatmapRouteSample] = []
+    /// The range of `samples` that holds each appended route.
+    private(set) var workoutRanges: [Range<Int>] = []
+    /// Points appended across all routes, for the cancellation check.
+    private var pointCounter = 0
 
     /// - Parameters:
     ///   - workouts: The workouts the heatmap covers.
@@ -58,7 +63,19 @@ public struct PersonalHeatmapRoutes: Sendable {
             "append the workouts of workoutIDsToRead in order"
         )
         if isCancelled() { throw CancellationError() }
-        try samples.append(workout.routePoints, isCancelled: isCancelled)
+        let start = samples.count
+        for point in workout.routePoints {
+            pointCounter += 1
+            if pointCounter.isMultiple(of: 2_048), isCancelled() {
+                samples.removeSubrange(start...)
+                throw CancellationError()
+            }
+            samples.append(PersonalHeatmapRouteSample(
+                latitude: point.latitude, longitude: point.longitude,
+                routeSegmentIndex: Int64(point.routeSegmentIndex)
+            ))
+        }
+        workoutRanges.append(start..<samples.count)
         distances.append(workout.summary.totalDistanceMeters)
     }
 
@@ -110,9 +127,7 @@ public struct PersonalHeatmapRoutes: Sendable {
         candidateCount = candidates.count
         self.excludedUndated = excludedUndated
         self.excludedNoRoute = excludedNoRoute
-        samples = RunPlayPersonalHeatmapSampleCollector(
-            expectedPointCount: expectedPointCount,
-            workoutCount: eligible.count
-        )
+        samples.reserveCapacity(expectedPointCount)
+        workoutRanges.reserveCapacity(eligible.count)
     }
 }

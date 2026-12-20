@@ -1,5 +1,5 @@
-package enum EngineElevationProfile {
-    package static func build(
+enum EngineElevationProfile {
+    static func build(
         samples: Span<EngineElevationProfileInput>, policy: EngineElevationProfilePolicy
     ) throws(ElevationProfileError) -> EngineElevationProfileResult {
         let count = samples.count

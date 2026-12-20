@@ -1,6 +1,5 @@
 import XCTest
 @testable import RunPlayCore
-import RunPlayEngineTestSupport
 
 /// Behaviour coverage for the segment-detection bridge candidate selection.
 /// The golden digest in `SegmentDetectionGoldenTests` pins the full output

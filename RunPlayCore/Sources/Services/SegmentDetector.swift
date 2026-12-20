@@ -6,9 +6,9 @@ import Foundation
 /// Fastest and slowest windows use active pace. Windows may span recording
 /// gaps, but elevation never connects points from different route segments.
 ///
-/// The Swift engine selects at most ten winning distance windows — the five
+/// The `SegmentDetection` kernel selects at most ten winning distance windows — the five
 /// segment highlights plus five fixed-distance personal-record windows —
-/// through one bulk engine call per detection pass. Swift retains public
+/// through one bulk kernel call per detection pass. Swift retains public
 /// highlight and record materialization, UUIDs, titles, subtitles, final
 /// range metadata, HR averages, and cancellation.
 public struct SegmentDetector {
@@ -44,7 +44,7 @@ public struct SegmentDetector {
 
     /// Computes the best fixed-distance personal-record windows for one
     /// workout. Convenience for callers (such as the library backfill) that
-    /// only need records; it shares the same single engine call per pass.
+    /// only need records; it shares the same single kernel call per pass.
     public static func detectPersonalRecords(
         from workout: RunWorkout,
         context: WorkoutAnalysisContext
@@ -59,7 +59,7 @@ public struct SegmentDetector {
     }
 
     /// Segment-only throwing entry retained for parity tests and benchmarks.
-    /// Delegates to the combined pass, so a call remains exactly one engine
+    /// Delegates to the combined pass, so a call remains exactly one kernel
     /// detection invocation.
     static func detectSegments(
         from workout: RunWorkout,
@@ -76,7 +76,7 @@ public struct SegmentDetector {
     }
 
     /// Result of one detection pass: the five segment highlights and the
-    /// fixed-distance record windows, both produced by one engine call.
+    /// fixed-distance record windows, both produced by one kernel call.
     struct DetectionResult {
         let segments: [SegmentHighlight]
         let records: [PersonalRecordWindow]
@@ -116,13 +116,13 @@ public struct SegmentDetector {
             policy: policy
         )
 
-        // One engine call
-        let result = try RunPlaySegmentDetectorBridge.search(
-            routePoints: points,
+        // One kernel call
+        let candidates = try searchWindows(
+            points: points,
             timeline: timeline,
             elevationProfile: elevationProfile,
             configuration: config,
-            cancellationCheckStride: policy.cancellationCheckStride,
+            cancellationCheckStride: max(1, policy.cancellationCheckStride),
             isCancelled: isCancelled
         )
 
@@ -130,7 +130,7 @@ public struct SegmentDetector {
         var segments: [SegmentHighlight] = []
         var records: [PersonalRecordWindow] = []
 
-        for candidate in result.candidates {
+        for candidate in candidates {
             if isCancelled() { throw CancellationError() }
             finalize(
                 candidate, context: context, timeline: timeline, segments: &segments, records: &records
@@ -143,17 +143,132 @@ public struct SegmentDetector {
         )
     }
 
-    /// Finalizes one engine candidate into its segment highlight, its
+    /// The distance-window searches of one route in one `SegmentDetection`
+    /// kernel call: at most one candidate per window kind, in the kernel's
+    /// emission order. Cancellation is checked while the samples are built and
+    /// before and after the call, never inside it.
+    static func searchWindows(
+        points: [RoutePoint],
+        timeline: WorkoutTimeline,
+        elevationProfile: ElevationProfile,
+        configuration: SegmentDetectionConfiguration,
+        cancellationCheckStride: Int,
+        isCancelled: @Sendable () -> Bool
+    ) throws -> [SegmentDetectionCandidate] {
+        guard points.count <= WorkoutImportResourceLimits.maxRoutePointCount else {
+            throw SegmentDetectionError.resourceLimit
+        }
+        guard points.count > 1 else { return [] }
+        let samples = try searchSamples(
+            points: points, timeline: timeline, elevationProfile: elevationProfile,
+            cancellationCheckStride: cancellationCheckStride, isCancelled: isCancelled
+        )
+
+        if isCancelled() { throw CancellationError() }
+        let result: SegmentDetectionResult
+        do {
+            result = try SegmentDetection.search(samples.span, configuration: configuration)
+        } catch {
+            if isCancelled() { throw CancellationError() }
+            throw error
+        }
+        if isCancelled() { throw CancellationError() }
+        return (0..<result.candidateCount).map { result.candidates[$0] }
+    }
+
+    /// One kernel sample per route point, from the timeline and elevation
+    /// snapshots. Continuity groups and reliable runs are compacted to 0-based
+    /// identifiers in route order; -1 marks a sample in no reliable run.
+    private static func searchSamples(
+        points: [RoutePoint],
+        timeline: WorkoutTimeline,
+        elevationProfile: ElevationProfile,
+        cancellationCheckStride: Int,
+        isCancelled: @Sendable () -> Bool
+    ) throws -> [SegmentDetectionSample] {
+        let count = points.count
+        let timelineSnapshot = timeline.segmentDetectionSnapshot()
+        let elevationSnapshot = elevationProfile.segmentDetectionSnapshot()
+        try validateAlignment(timelineSnapshot, elevationSnapshot, count: count)
+
+        var samples: [SegmentDetectionSample] = []
+        samples.reserveCapacity(count)
+        var compactGroup: Int32 = 0
+        var previousRouteSegment: Int?
+        var reliableRuns = ReliableRunCompactor()
+
+        for index in 0..<count {
+            if index.isMultiple(of: cancellationCheckStride), isCancelled() {
+                throw CancellationError()
+            }
+            let segment = points[index].routeSegmentIndex
+            if let previous = previousRouteSegment, segment != previous {
+                compactGroup += 1
+            }
+            previousRouteSegment = segment
+            let reliableRun = reliableRuns.compactIdentifier(for: elevationSnapshot.reliableRunIdentifiers[index])
+
+            var sample = SegmentDetectionSample()
+            sample.distance = timelineSnapshot.distancesMeters[index]
+            sample.elapsed = timelineSnapshot.elapsedSeconds[index]
+            sample.active = timelineSnapshot.activeSeconds[index]
+            sample.ascent = elevationSnapshot.cumulativeAscentMeters[index]
+            sample.descent = elevationSnapshot.cumulativeDescentMeters[index]
+            sample.reliableCount = elevationSnapshot.reliableIntervalCounts[index]
+            sample.continuityGroup = compactGroup
+            sample.reliableRun = reliableRun
+            samples.append(sample)
+        }
+        return samples
+    }
+
+    /// Every timeline and elevation snapshot array has one entry per route point.
+    private static func validateAlignment(
+        _ timelineSnapshot: WorkoutTimeline.WorkoutTimelineSegmentDetectionSnapshot,
+        _ elevationSnapshot: ElevationProfile.ElevationSegmentDetectionSnapshot,
+        count: Int
+    ) throws {
+        guard timelineSnapshot.distancesMeters.count == count,
+              timelineSnapshot.elapsedSeconds.count == count,
+              timelineSnapshot.activeSeconds.count == count,
+              elevationSnapshot.cumulativeAscentMeters.count == count,
+              elevationSnapshot.cumulativeDescentMeters.count == count,
+              elevationSnapshot.reliableIntervalCounts.count == count,
+              elevationSnapshot.reliableRunIdentifiers.count == count
+        else {
+            throw SegmentDetectionError.invalidInputContract
+        }
+    }
+
+    /// Compact 0-based reliable run identifiers in route order; -1 marks a
+    /// sample in no reliable run.
+    private struct ReliableRunCompactor {
+        private var compactReliableRun: Int32 = 0
+        // Kept across samples in no reliable run: a missing elevation interval
+        // separates runs, so the next reliable run advances the identifier.
+        private var previousRawReliableRun: Int?
+
+        mutating func compactIdentifier(for rawRun: Int?) -> Int32 {
+            guard let raw = rawRun else { return -1 }
+            if let previous = previousRawReliableRun, raw != previous {
+                compactReliableRun += 1
+            }
+            previousRawReliableRun = raw
+            return compactReliableRun
+        }
+    }
+
+    /// Finalizes one kernel candidate into its segment highlight, its
     /// personal-record window, or both.
     private static func finalize(
-        _ candidate: RunPlaySegmentWindowCandidate,
+        _ candidate: SegmentDetectionCandidate,
         context: WorkoutAnalysisContext,
         timeline: WorkoutTimeline,
         segments: inout [SegmentHighlight],
         records: inout [PersonalRecordWindow]
     ) {
         // #lizard forgives(cyclomatic_complexity): an exhaustive mapping from
-        // each engine candidate kind to the highlight and record it finalizes.
+        // each kernel candidate kind to the highlight and record it finalizes.
         switch candidate.kind {
         case .fastest400m:
             if let highlight = finalizePaceCandidate(
@@ -256,7 +371,7 @@ public struct SegmentDetector {
     /// materializes the public window model.
     private static func appendRecordWindow(
         for category: PersonalRecordCategory,
-        candidate: RunPlaySegmentWindowCandidate,
+        candidate: SegmentDetectionCandidate,
         timeline: WorkoutTimeline,
         into records: inout [PersonalRecordWindow]
     ) {
@@ -300,14 +415,14 @@ public struct SegmentDetector {
 
     // MARK: - Configuration
 
-    // Also consumed by the release adapter comparison so both arms use
-    // exactly the production search policy.
+    // Also used by the segment-detector benchmark, so it measures exactly
+    // the production search policy.
     static func searchConfiguration(
         points: [RoutePoint],
         timeline: WorkoutTimeline,
         elevationProfile: ElevationProfile,
         policy: RouteQualityPolicy
-    ) -> SegmentDetectorSearchConfiguration {
+    ) -> SegmentDetectionConfiguration {
         let distanceSpan = timeline.totalDistanceMeters - timeline.startDistanceMeters
         let routePointCount = points.count
 
@@ -332,7 +447,7 @@ public struct SegmentDetector {
         // so one bounded value serves all five searches. `boundedStep` never
         // returns less than distanceSpan / (maximumEvaluations - 1), so each
         // search fits the per-search evaluation budget regardless of window
-        // length and the engine pre-check cannot trip.
+        // length and the kernel pre-check cannot trip.
         let oneMileDistance = PersonalRecordCategory.fastest1mile.nominalWindowDistanceMeters ?? 0
         let preferredRecordStep = min(50.0, oneMileDistance / 4)
         let boundedRecordStep = RouteAnalysisBudget.boundedStep(
@@ -374,30 +489,22 @@ public struct SegmentDetector {
             elevationStep = 0
         }
 
-        return SegmentDetectorSearchConfiguration(
-            fastest400mDistanceMeters: 400,
-            fastest400mStepMeters: bounded400Step,
-            oneKilometerDistanceMeters: 1_000,
-            oneKilometerStepMeters: bounded1kmStep,
-            oneMileDistanceMeters: oneMileDistance,
-            oneMileStepMeters: boundedRecordStep,
-            fiveKilometerDistanceMeters: fiveKmDistance,
-            fiveKilometerStepMeters: boundedRecordStep,
-            tenKilometerDistanceMeters: tenKmDistance,
-            tenKilometerStepMeters: boundedRecordStep,
-            halfMarathonDistanceMeters: halfMarathonDistance,
-            halfMarathonStepMeters: boundedRecordStep,
-            marathonDistanceMeters: marathonDistance,
-            marathonStepMeters: boundedRecordStep,
-            minimumValidPaceSecondsPerKilometer: 120,
-            maximumValidPaceSecondsPerKilometer: 1_200,
-            elevationEnabled: elevationEnabled,
-            elevationWindowDistanceMeters: elevationWindowDistance,
-            elevationStepMeters: elevationStep,
-            maximumEvaluationsPerSearch: UInt64(
-                RouteAnalysisBudget.maximumEvaluations(forRoutePointCount: routePointCount)
-            )
+        var configuration = SegmentDetectionConfiguration()
+        configuration.fastest400m = .init(400, bounded400Step)
+        configuration.oneKilometer = .init(1_000, bounded1kmStep)
+        configuration.oneMile = .init(oneMileDistance, boundedRecordStep)
+        configuration.fiveKilometers = .init(fiveKmDistance, boundedRecordStep)
+        configuration.tenKilometers = .init(tenKmDistance, boundedRecordStep)
+        configuration.halfMarathon = .init(halfMarathonDistance, boundedRecordStep)
+        configuration.marathon = .init(marathonDistance, boundedRecordStep)
+        configuration.minimumPace = 120
+        configuration.maximumPace = 1_200
+        configuration.elevation = .init(elevationWindowDistance, elevationStep)
+        configuration.elevationEnabled = elevationEnabled ? 1 : 0
+        configuration.maximumEvaluations = UInt64(
+            RouteAnalysisBudget.maximumEvaluations(forRoutePointCount: routePointCount)
         )
+        return configuration
     }
 
     // MARK: - Pace finalization
@@ -411,7 +518,7 @@ public struct SegmentDetector {
     }
 
     private static func finalizePaceCandidate(
-        _ candidate: RunPlaySegmentWindowCandidate,
+        _ candidate: SegmentDetectionCandidate,
         type: SegmentType,
         timeline: WorkoutTimeline,
         displayPriority: Int
@@ -419,24 +526,24 @@ public struct SegmentDetector {
         // Evaluate the winning window to get range and metadata
         guard let result = evaluateWindow(
             timeline: timeline,
-            startDistance: candidate.startDistanceMeters,
-            endDistance: candidate.endDistanceMeters
+            startDistance: candidate.start,
+            endDistance: candidate.end
         ) else {
             return nil
         }
 
-        // Verify pace matches the engine selection within tolerance
-        let tolerance = max(1e-9, abs(candidate.selectionValue) * 1e-12)
-        guard abs(result.pace - candidate.selectionValue) <= tolerance else {
+        // Verify pace matches the kernel selection within tolerance
+        let tolerance = max(1e-9, abs(candidate.value) * 1e-12)
+        guard abs(result.pace - candidate.value) <= tolerance else {
             return nil
         }
 
-        let distanceMeters = candidate.endDistanceMeters - candidate.startDistanceMeters
+        let distanceMeters = candidate.end - candidate.start
         return makePaceHighlight(
             type: type,
             result: result,
-            startDistance: candidate.startDistanceMeters,
-            endDistance: candidate.endDistanceMeters,
+            startDistance: candidate.start,
+            endDistance: candidate.end,
             distanceMeters: distanceMeters,
             displayPriority: displayPriority
         )
@@ -495,7 +602,7 @@ public struct SegmentDetector {
     // MARK: - Elevation finalization
 
     private static func finalizeElevationCandidate(
-        _ candidate: RunPlaySegmentWindowCandidate,
+        _ candidate: SegmentDetectionCandidate,
         ascending: Bool,
         context: WorkoutAnalysisContext,
         timeline: WorkoutTimeline,
@@ -505,31 +612,31 @@ public struct SegmentDetector {
 
         // Verify continuous reliable elevation
         guard elevationProfile.hasContinuousReliableElevation(
-            from: candidate.startDistanceMeters,
-            to: candidate.endDistanceMeters
+            from: candidate.start,
+            to: candidate.end
         ) else {
             return nil
         }
 
-        // Get change from profile and verify against the engine selection
+        // Get change from profile and verify against the kernel selection
         guard let change = elevationProfile.change(
-            from: candidate.startDistanceMeters,
-            to: candidate.endDistanceMeters
+            from: candidate.start,
+            to: candidate.end
         ) else {
             return nil
         }
 
         let delta = ascending ? change.ascentMeters : -change.descentMeters
-        let tolerance = max(1e-9, abs(candidate.selectionValue) * 1e-12)
-        guard abs(delta - candidate.selectionValue) <= tolerance else {
+        let tolerance = max(1e-9, abs(candidate.value) * 1e-12)
+        guard abs(delta - candidate.value) <= tolerance else {
             return nil
         }
         guard delta != 0 else { return nil }
 
         // Get timeline range
         guard let range = timeline.distanceRange(
-            from: candidate.startDistanceMeters,
-            to: candidate.endDistanceMeters
+            from: candidate.start,
+            to: candidate.end
         ) else {
             return nil
         }
@@ -539,20 +646,20 @@ public struct SegmentDetector {
             type: type,
             title: type.canonicalTitle,
             subtitle: "\(abs(delta).fixedPointText(fractionDigits: 0)) m \(ascending ? "↑" : "↓")",
-            startDistanceMeters: candidate.startDistanceMeters,
-            endDistanceMeters: candidate.endDistanceMeters,
+            startDistanceMeters: candidate.start,
+            endDistanceMeters: candidate.end,
             startElapsedSeconds: range.start.elapsedSeconds,
             endElapsedSeconds: range.end.elapsedSeconds,
             durationSeconds: range.activeSeconds,
-            distanceMeters: candidate.endDistanceMeters - candidate.startDistanceMeters,
+            distanceMeters: candidate.end - candidate.start,
             elevationDeltaMeters: delta,
             averageHeartRate: timeline.averageHeartRate(
-                from: candidate.startDistanceMeters,
-                to: candidate.endDistanceMeters
+                from: candidate.start,
+                to: candidate.end
             ),
             averagePowerWatts: timeline.averagePower(
-                from: candidate.startDistanceMeters,
-                to: candidate.endDistanceMeters
+                from: candidate.start,
+                to: candidate.end
             ),
             sourcePointRange: range.sourcePointRange,
             displayPriority: displayPriority

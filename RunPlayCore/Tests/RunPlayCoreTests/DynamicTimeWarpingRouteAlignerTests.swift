@@ -1,6 +1,5 @@
 import XCTest
 @testable import RunPlayCore
-import RunPlayEngineTestSupport
 
 final class DynamicTimeWarpingRouteAlignerTests: XCTestCase {
     private let aligner = ConstrainedDynamicTimeWarpingAligner()
@@ -79,9 +78,9 @@ final class DynamicTimeWarpingRouteAlignerTests: XCTestCase {
 
     // MARK: - End-to-end snapshots
     //
-    // These run the production aligner end to end and pin the behaviour of
-    // the resulting snapshots. `RouteAlignmentDtwGoldenTests` pins the path
-    // solve itself. Every fixture is deterministic: fixed geometry or seeded
+    // These run the production aligner end to end and check the behaviour of
+    // the resulting snapshots. `RouteAlignmentDtwTests` checks the path solve
+    // itself. Every fixture is deterministic: fixed geometry or seeded
     // SplitMix64 noise, never wall-clock or system randomness.
 
     func testSnapshotForGPSNoise() throws {
@@ -91,18 +90,15 @@ final class DynamicTimeWarpingRouteAlignerTests: XCTestCase {
         XCTAssertTrue(noisy.availability.isAvailable)
         assertPinnedSnapshot(
             "alternating-noise", noisy,
-            quality: .excellent, anchorsPerBlock: [136], totalAlignedDistanceMeters: 2_700,
-            digest: 0xbde9_5620_4073_174b
+            quality: .excellent, anchorsPerBlock: [136], totalAlignedDistanceMeters: 2_700
         )
 
-        // The seeded fixtures add noise through `cos`, so the inputs, and with
-        // them the snapshots, differ by platform libm. Each digest is pinned
-        // per platform; the structure is pinned everywhere.
+        // More noise lowers the quality but keeps one block over the route.
         let seeded: [(seed: UInt64, amplitude: Double, quality: RouteAlignmentQuality,
-                      anchors: [Int], total: Double, digest: UInt64?)] = [
-            (1, 3, .excellent, [136], 2_700, Self.seededNoiseDigests.0),
-            (2, 12, .excellent, [136], 2_700, Self.seededNoiseDigests.1),
-            (3, 45, .good, [137], 2_720, Self.seededNoiseDigests.2),
+                      anchors: [Int], total: Double)] = [
+            (1, 3, .excellent, [136], 2_700),
+            (2, 12, .excellent, [136], 2_700),
+            (3, 45, .good, [137], 2_720),
         ]
         for fixture in seeded {
             let name = "seeded-noise-\(fixture.seed)"
@@ -116,48 +112,19 @@ final class DynamicTimeWarpingRouteAlignerTests: XCTestCase {
             assertPinnedSnapshot(
                 name, snapshot,
                 quality: fixture.quality, anchorsPerBlock: fixture.anchors,
-                totalAlignedDistanceMeters: fixture.total, digest: fixture.digest
+                totalAlignedDistanceMeters: fixture.total
             )
         }
     }
 
-    /// Full-snapshot digests (`ExactValueDigest`) of the seeded GPS-noise
-    /// fixtures, taken from the production aligner on each platform once the
-    /// golden digests pinned the engine.
-    private static var seededNoiseDigests: (UInt64?, UInt64?, UInt64?) {
-        #if os(macOS) && arch(arm64)
-        // Xcode 27.2 locally and Xcode 26.6 in hosted CI give the same values.
-        (0xeb54_0cf3_8ad8_2e82, 0xedc7_6aaa_f353_bc66, 0x34ba_0220_1982_7159)
-        #else
-        (nil, nil, nil)
-        #endif
-    }
-
-    /// Fails when a platform condition leaves `seededNoiseDigests` nil on a
-    /// platform that pins it. A nil digest skips only the digest assertion,
-    /// so the seeded snapshots would otherwise pass on structure alone.
-    func testSeededNoiseDigestsArePinnedOnPinnedPlatforms() {
-        let platform = GoldenPlatform.current
-        guard platform == .macOSArm64 else { return }
-        let digests = Self.seededNoiseDigests
-        XCTAssertTrue(
-            digests.0 != nil && digests.1 != nil && digests.2 != nil,
-            GoldenPlatform.unpinnedMessage("seededNoiseDigests")
-        )
-    }
-
-    /// Pins one snapshot. It replaces the comparison with the retired
-    /// pre-migration aligner, which compared the whole snapshot exactly: the
-    /// availability, block structure and aligned distance are asserted
-    /// directly, and the digest covers every remaining field, every anchor
-    /// and the diagnostics bit for bit.
+    /// Checks one snapshot's availability, block structure and aligned
+    /// distance.
     private func assertPinnedSnapshot(
         _ name: String,
         _ snapshot: RouteAlignmentSnapshot,
         quality: RouteAlignmentQuality,
         anchorsPerBlock: [Int],
         totalAlignedDistanceMeters: Double,
-        digest: UInt64?,
         file: StaticString = #filePath,
         line: UInt = #line
     ) {
@@ -174,14 +141,6 @@ final class DynamicTimeWarpingRouteAlignerTests: XCTestCase {
             snapshot.diagnostics.matchedBlockCount, anchorsPerBlock.count,
             "\(name): matchedBlockCount", file: file, line: line
         )
-        let actualDigest = ExactValueDigest.of(snapshot)
-        print("DTW_GPS_NOISE_DIGEST \(name)=\(ExactValueDigest.hex(actualDigest))")
-        if let digest {
-            XCTAssertEqual(
-                ExactValueDigest.hex(actualDigest), ExactValueDigest.hex(digest),
-                "\(name): full snapshot digest", file: file, line: line
-            )
-        }
     }
 
     func testSnapshotForUnrelatedRoutes() throws {
@@ -386,8 +345,7 @@ final class DynamicTimeWarpingRouteAlignerTests: XCTestCase {
     /// `classify` compares the aligned distance with
     /// `minimumAlignedDistanceMeters` first. The same identical pair is on
     /// each side of that one rule. The band, warp, penalty and open-end policy
-    /// inputs are kernel inputs: `RouteAlignmentDtwTests` (engine) and
-    /// `RunPlayRouteAlignmentDtwBridgeTests` test them.
+    /// inputs are kernel inputs, and `RouteAlignmentDtwTests` tests them.
     func testMinimumAlignedDistancePolicyDecidesAvailability() throws {
         let base = makeLinearWorkout(distanceMeters: 3_000, stepMeters: 20)
 

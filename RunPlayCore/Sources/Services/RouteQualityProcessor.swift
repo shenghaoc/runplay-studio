@@ -70,15 +70,9 @@ public struct RouteQualityProcessor: Sendable {
             )
         }
 
-        // Stages 2–4 run through one bulk engine geometry call. Stage 1 ordering
-        // is converted once.
-        let geometry = try RunPlayRouteQualityBridge.process(
-            ordered,
-            policy: policy,
-            distancePolicy: distancePolicy,
-            cancellationCheckStride: policy.cancellationCheckStride,
-            isCancelled: isCancelled
-        )
+        // Stages 2–4 run in one route-quality kernel call over the stage 1
+        // ordering.
+        let geometry = try processGeometry(ordered, distancePolicy: distancePolicy, isCancelled: isCancelled)
         diagnostics.discardedCoordinatePointCount = geometry.discardedCoordinatePointCount
         diagnostics.inferredRouteGapCount = geometry.inferredRouteGapCount
 
@@ -119,6 +113,97 @@ public struct RouteQualityProcessor: Sendable {
             distanceProvenance: geometry.distanceProvenance,
             analysisWarnings: warnings
         )
+    }
+
+    /// The route after the geometry stages, with its distance provenance.
+    struct GeometryResult {
+        var routePoints: [RoutePoint]
+        var discardedCoordinatePointCount: Int
+        var inferredRouteGapCount: Int
+        var distanceSource: RouteDistanceSource
+        var distanceProvenance: RouteDistanceProvenance
+    }
+
+    /// Outlier evidence, isolated-point rejection, implicit gap inference,
+    /// segment compaction, and distance normalization: one `EngineRouteQuality`
+    /// kernel call, with cancellation checked before and after it and while
+    /// the retained points are built.
+    func processGeometry(
+        _ ordered: [RoutePoint],
+        distancePolicy: RouteDistancePolicy,
+        isCancelled: @Sendable () -> Bool
+    ) throws -> GeometryResult {
+        let kernelPolicy = EngineRouteQualityPolicy(
+            maximumRunningSpeed: policy.maximumPlausibleRunningSpeedMetersPerSecond,
+            usefulAccuracy: policy.maximumUsefulHorizontalAccuracyMeters,
+            minimumSpikeExcess: policy.coordinateSpikeMinimumExcessDistanceMeters,
+            minimumSpikeDistortion: policy.coordinateSpikeMinimumDistortionRatio,
+            poorAccuracyMultiplier: policy.poorAccuracyEvidenceMultiplier,
+            minimumGapDistance: policy.implicitGapMinimumDistanceMeters,
+            minimumGapInterval: policy.implicitGapMinimumTimeIntervalSeconds,
+            minimumGapRatio: policy.implicitGapMinimumTimeDiscontinuityRatio,
+            confirmationCount: UInt64(policy.relocatedClusterConfirmationPointCount),
+            maximumClusterStep: policy.relocatedClusterMaximumStepMeters
+        )
+        if isCancelled() { throw CancellationError() }
+        let result: EngineRouteQualityResult
+        switch distancePolicy {
+        case .computeFromCoordinates:
+            result = try EngineRouteQuality.process(
+                ordered.span, policy: kernelPolicy, distancePolicy: .coordinates,
+                selection: nil, distanceMeters: GeoDistance.engineDistanceMeters
+            )
+        case .useSuppliedDistancesWhenValid:
+            result = try EngineRouteQuality.process(
+                ordered.span, policy: kernelPolicy, distancePolicy: .allSupplied,
+                selection: nil, distanceMeters: GeoDistance.engineDistanceMeters
+            )
+        case .useSuppliedDistancesPerSegment:
+            result = try EngineRouteQuality.process(
+                ordered.span, policy: kernelPolicy, distancePolicy: .suppliedPerSegment,
+                selection: nil, distanceMeters: GeoDistance.engineDistanceMeters
+            )
+        case .useSuppliedDistancesForSegments(let selected):
+            let selection: [UInt8] = ordered.map { selected.contains($0.routeSegmentIndex) ? 1 : 0 }
+            result = try EngineRouteQuality.process(
+                ordered.span, policy: kernelPolicy, distancePolicy: .suppliedForSelection,
+                selection: selection.span, distanceMeters: GeoDistance.engineDistanceMeters
+            )
+        }
+        if isCancelled() { throw CancellationError() }
+
+        var retained: [RoutePoint] = []
+        retained.reserveCapacity(result.retainedCount)
+        var previousSegment: Int?
+        var segmentSources: [RouteDistanceSource] = []
+        for (index, sample) in result.samples.enumerated() {
+            try checkCancellation(index: index, isCancelled: isCancelled)
+            guard sample.retained else { continue }
+            if sample.normalizedSegmentIndex != previousSegment {
+                segmentSources.append(Self.distanceSource(sample.distanceSource))
+                previousSegment = sample.normalizedSegmentIndex
+            }
+            var point = ordered[index]
+            point.routeSegmentIndex = sample.normalizedSegmentIndex
+            point.distanceFromStartMeters = sample.normalizedDistance
+            retained.append(point)
+        }
+
+        return GeometryResult(
+            routePoints: retained,
+            discardedCoordinatePointCount: result.discardedCount,
+            inferredRouteGapCount: result.inferredGapCount,
+            distanceSource: Self.distanceSource(result.distanceSource),
+            distanceProvenance: RouteDistanceProvenance(segmentSources: segmentSources)
+        )
+    }
+
+    private static func distanceSource(_ source: EngineRouteDistanceSource) -> RouteDistanceSource {
+        switch source {
+        case .coordinates: .coordinateDerived
+        case .supplied: .deviceSupplied
+        case .mixed: .mixed
+        }
     }
 
     /// Compatibility path for synchronous callers that do not own an async task.

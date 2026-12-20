@@ -33,17 +33,17 @@ public enum PersonalRecordCategory: String, Codable, Hashable, CaseIterable, Sen
         }
     }
 
-    /// Nominal window length for the pace categories, matching the engine
+    /// Nominal window length for the pace categories, matching the kernel
     /// constants exactly. `nil` for the whole-run categories.
     public var nominalWindowDistanceMeters: Double? {
         switch self {
         case .fastest400m: return 400
         case .fastest1km: return 1_000
-        case .fastest1mile: return RunPlaySegmentDetectorBridge.personalRecordOneMileMeters
-        case .fastest5km: return RunPlaySegmentDetectorBridge.personalRecordFiveKmMeters
-        case .fastest10km: return RunPlaySegmentDetectorBridge.personalRecordTenKmMeters
-        case .fastestHalfMarathon: return RunPlaySegmentDetectorBridge.personalRecordHalfMarathonMeters
-        case .fastestMarathon: return RunPlaySegmentDetectorBridge.personalRecordMarathonMeters
+        case .fastest1mile: return SegmentDetection.oneMileMeters
+        case .fastest5km: return SegmentDetection.fiveKilometersMeters
+        case .fastest10km: return SegmentDetection.tenKilometersMeters
+        case .fastestHalfMarathon: return SegmentDetection.halfMarathonMeters
+        case .fastestMarathon: return SegmentDetection.marathonMeters
         case .longestRun, .biggestAscent: return nil
         }
     }

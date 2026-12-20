@@ -928,7 +928,7 @@ public struct RouteMetricProfileBuilder: Sendable {
         if isCancelled() { throw CancellationError() }
 
         guard smoothedValues.count == rawIntervals.count else {
-            throw RunPlayRouteMetricScaleBucketBridgeError.invalidInputContract
+            throw RouteMetricScaleBucketError.invalidInputContract
         }
 
         // Structural no-scale: interval count alone cannot satisfy the minimum
@@ -984,23 +984,19 @@ public struct RouteMetricProfileBuilder: Sendable {
             validCount = swiftResult.validIntervalCount
             noDataCount = swiftResult.noDataIntervalCount
         } else {
-            let numeric = try RunPlayRouteMetricScaleBucketBridge.assign(
+            let numeric = try assignScaleBucketsInKernel(
                 metricValues: smoothedValues,
                 weightsMeters: weightsMeters,
-                lowerQuantile: policy.lowerQuantile,
-                upperQuantile: policy.upperQuantile,
                 minimumScaleSpan: minimumScaleSpan,
-                minimumValidIntervalCount: policy.minimumValidIntervalCount,
-                bucketCount: policy.bucketCount,
-                cancellationCheckStride: policy.cancellationStride,
+                policy: policy,
                 isCancelled: isCancelled
             )
-            scaleValues = numeric.scale.map { ($0.lowerBound, $0.median, $0.upperBound) }
-            assignmentNormalized = numeric.assignments.map(\.normalizedValue)
-            assignmentBuckets = numeric.assignments.map(\.bucketIndex)
+            scaleValues = numeric.hasScale ? (numeric.lowerBound, numeric.median, numeric.upperBound) : nil
+            assignmentNormalized = numeric.samples.map { $0.hasNormalizedValue == 0 ? nil : $0.normalizedValue }
+            assignmentBuckets = numeric.samples.map { $0.hasNormalizedValue == 0 ? nil : Int($0.bucketIndex) }
             validCoverage = numeric.validCoverageDistanceMeters
-            validCount = numeric.validIntervalCount
-            noDataCount = numeric.noDataIntervalCount
+            validCount = Int(numeric.validIntervalCount)
+            noDataCount = Int(numeric.noDataIntervalCount)
         }
 
         let totalDistance = totalRouteDistance(routePoints)
@@ -1055,6 +1051,39 @@ public struct RouteMetricProfileBuilder: Sendable {
                 bucketCount: policy.bucketCount
             )
         )
+    }
+
+    /// Pace and heart-rate scale and buckets: one `RouteMetricScaleBuckets`
+    /// kernel call, with cancellation checked while the samples are built and
+    /// before and after the call.
+    func assignScaleBucketsInKernel(
+        metricValues: [Double?],
+        weightsMeters: [Double],
+        minimumScaleSpan: Double,
+        policy: RouteMetricColorPolicy,
+        isCancelled: @Sendable () -> Bool
+    ) throws -> RouteMetricScaleBucketResult {
+        guard let minimumValidIntervalCount = UInt64(exactly: policy.minimumValidIntervalCount) else {
+            throw RouteMetricScaleBucketError.invalidPolicy
+        }
+        let stride = max(1, policy.cancellationStride)
+        var samples: [RouteMetricScaleBucketSample] = []
+        samples.reserveCapacity(metricValues.count)
+        for (index, metric) in metricValues.enumerated() {
+            if index.isMultiple(of: stride), isCancelled() { throw CancellationError() }
+            samples.append(RouteMetricScaleBucketSample(
+                metricValue: metric ?? 0, weightMeters: weightsMeters[index], hasMetricValue: metric == nil ? 0 : 1
+            ))
+        }
+        let kernelPolicy = RouteMetricScaleBucketPolicy(
+            lowerQuantile: policy.lowerQuantile, upperQuantile: policy.upperQuantile,
+            minimumScaleSpan: minimumScaleSpan, minimumValidIntervalCount: minimumValidIntervalCount,
+            bucketCount: Int64(policy.bucketCount)
+        )
+        if isCancelled() { throw CancellationError() }
+        let result = try RouteMetricScaleBuckets.assign(samples: samples.span, policy: kernelPolicy)
+        if isCancelled() { throw CancellationError() }
+        return result
     }
 
     /// Mode-owned Swift numeric finalization for corrected elevation only.

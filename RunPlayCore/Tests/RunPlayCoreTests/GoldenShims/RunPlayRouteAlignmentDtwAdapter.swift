@@ -1,3 +1,6 @@
+import Foundation
+@testable import RunPlayCore
+
 
 /// Transition that produced one matched path cell.
 ///
@@ -140,7 +143,6 @@ enum RunPlayRouteAlignmentDtwAdapter {
         let enginePolicy = engineDtwPolicy(policy)
 
         let solved: RouteAlignmentDtwPath
-        EngineCallObserver.record(.routeAlignmentDtw)
         do {
             solved = try RouteAlignmentDtw.solve(
                 primary: enginePrimary.span,

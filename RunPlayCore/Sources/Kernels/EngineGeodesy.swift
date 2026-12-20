@@ -1,22 +1,22 @@
 import Darwin
 
-package struct EngineLocalMeters: Equatable, Sendable {
-    package let xMeters: Double
-    package let zMeters: Double
+struct EngineLocalMeters: Equatable, Sendable {
+    let xMeters: Double
+    let zMeters: Double
 }
 
-package enum EngineGeodesy {
+enum EngineGeodesy {
     /// The sphere radius of the personal heatmap's Web Mercator grid. Route
     /// distances do not use it: Core measures them with Core Location.
-    package static let earthRadiusMeters = 6_371_000.0
+    static let earthRadiusMeters = 6_371_000.0
 
-    package static func isValidCoordinate(latitude: Double, longitude: Double) -> Bool {
+    static func isValidCoordinate(latitude: Double, longitude: Double) -> Bool {
         latitude.isFinite && longitude.isFinite
             && latitude >= -90.0 && latitude <= 90.0
             && longitude >= -180.0 && longitude <= 180.0
     }
 
-    package static func projectToLocalMeters(
+    static func projectToLocalMeters(
         latitude: Double, longitude: Double, centerLatitude: Double, centerLongitude: Double
     ) -> EngineLocalMeters {
         let centerLatitudeRadians = degreesToRadians(centerLatitude)

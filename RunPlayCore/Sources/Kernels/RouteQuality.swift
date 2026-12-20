@@ -1,25 +1,37 @@
+import Foundation
+
+/// The kernels' safety ceiling on route samples per call.
+///
+/// This is not a product limit and must not be used as one: Core bounds
+/// supported workout size with `WorkoutImportResourceLimits`. The ceiling
+/// stays 25% above that product limit, so a route Core accepts never fails a
+/// kernel's size check.
+enum EngineRouteLimits {
+    static let maxRouteInputSamples = 1_250_000
+}
+
 /// Selection strategies and diagnostic values of the route-quality kernel.
-package enum EngineRouteDistancePolicy {
+enum EngineRouteDistancePolicy {
     case coordinates, allSupplied, suppliedPerSegment, suppliedForSelection
 }
 
-package enum EngineRouteDistanceSource: UInt8 {
+enum EngineRouteDistanceSource: UInt8 {
     case coordinates, supplied, mixed
 }
 
-package struct EngineRouteQualityPolicy {
-    package var maximumRunningSpeed: Double
-    package var usefulAccuracy: Double
-    package var minimumSpikeExcess: Double
-    package var minimumSpikeDistortion: Double
-    package var poorAccuracyMultiplier: Double
-    package var minimumGapDistance: Double
-    package var minimumGapInterval: Double
-    package var minimumGapRatio: Double
-    package var confirmationCount: UInt64
-    package var maximumClusterStep: Double
+struct EngineRouteQualityPolicy {
+    var maximumRunningSpeed: Double
+    var usefulAccuracy: Double
+    var minimumSpikeExcess: Double
+    var minimumSpikeDistortion: Double
+    var poorAccuracyMultiplier: Double
+    var minimumGapDistance: Double
+    var minimumGapInterval: Double
+    var minimumGapRatio: Double
+    var confirmationCount: UInt64
+    var maximumClusterStep: Double
 
-    package init(
+    init(
         maximumRunningSpeed: Double, usefulAccuracy: Double,
         minimumSpikeExcess: Double, minimumSpikeDistortion: Double, poorAccuracyMultiplier: Double,
         minimumGapDistance: Double, minimumGapInterval: Double, minimumGapRatio: Double,
@@ -57,45 +69,42 @@ package struct EngineRouteQualityPolicy {
     }
 }
 
-package struct EngineRouteQualityOutput {
-    package let sourceIndex: UInt64
-    package fileprivate(set) var normalizedSegmentIndex: Int64 = 0
-    package fileprivate(set) var normalizedDistance: Double = 0
-    package fileprivate(set) var distanceSource: EngineRouteDistanceSource = .coordinates
-    package fileprivate(set) var retained = true
-    package fileprivate(set) var rejected = false
-    package fileprivate(set) var inferredBoundary = false
+struct EngineRouteQualityOutput {
+    fileprivate(set) var normalizedSegmentIndex = 0
+    fileprivate(set) var normalizedDistance: Double = 0
+    fileprivate(set) var distanceSource: EngineRouteDistanceSource = .coordinates
+    fileprivate(set) var retained = true
+    fileprivate(set) var rejected = false
+    fileprivate(set) var inferredBoundary = false
 
-    fileprivate init(sourceIndex: UInt64) {
-        self.sourceIndex = sourceIndex
-    }
+    fileprivate init() {}
 }
 
-package struct EngineRouteQualityResult {
-    package let samples: [EngineRouteQualityOutput]
-    package let retainedCount: Int
-    package let discardedCount: Int
-    package let inferredGapCount: Int
-    package let segmentCount: Int
-    package let distanceSource: EngineRouteDistanceSource
-    package let totalDistance: Double
+struct EngineRouteQualityResult {
+    let samples: [EngineRouteQualityOutput]
+    let retainedCount: Int
+    let discardedCount: Int
+    let inferredGapCount: Int
+    let segmentCount: Int
+    let distanceSource: EngineRouteDistanceSource
+    let totalDistance: Double
 }
 
 /// Metres between two valid coordinates, given in degrees as (latitude 1,
 /// longitude 1, latitude 2, longitude 2). Core supplies Core Location's
 /// ellipsoidal distance; the engine itself imports no Apple framework.
-package typealias EngineDistanceMeters = (Double, Double, Double, Double) -> Double
+typealias EngineDistanceMeters = (Double, Double, Double, Double) -> Double
 
-package enum RouteQualityError: Error, Equatable {
+enum RouteQualityError: Error, Equatable {
     case invalidSelectionBuffer
     case invalidPolicy
     case invalidInputContract
     case resourceLimit
 }
 
-package enum EngineRouteQuality {
-    package static func process(
-        _ samples: borrowing Span<EngineRouteInputSample>,
+enum EngineRouteQuality {
+    static func process(
+        _ samples: borrowing Span<RoutePoint>,
         policy: EngineRouteQualityPolicy,
         distancePolicy: EngineRouteDistancePolicy,
         selection: consuming Span<UInt8>?,
@@ -123,14 +132,12 @@ package enum EngineRouteQuality {
     }
 
     private static func processValidated(
-        _ samples: borrowing Span<EngineRouteInputSample>, _ policy: EngineRouteQualityPolicy,
+        _ samples: borrowing Span<RoutePoint>, _ policy: EngineRouteQualityPolicy,
         _ distancePolicy: EngineRouteDistancePolicy, _ selection: borrowing Span<UInt8>,
         _ measure: EngineDistanceMeters
     ) -> EngineRouteQualityResult {
 
-        var output = samples.indices.map { index in
-            EngineRouteQualityOutput(sourceIndex: samples[index].sourceIndex)
-        }
+        var output = [EngineRouteQualityOutput](repeating: EngineRouteQualityOutput(), count: samples.count)
         var discarded = 0
         var retained = 0
         let inferredGaps: Int
@@ -156,10 +163,10 @@ package enum EngineRouteQuality {
         )
     }
 
-    private static func validateInput(_ samples: borrowing Span<EngineRouteInputSample>) -> Bool {
-        var expectedSegment: Int64 = 0
+    private static func validateInput(_ samples: borrowing Span<RoutePoint>) -> Bool {
+        var expectedSegment = 0
         var previousElapsed = -Double.infinity
-        var previousSegment: Int64 = -1
+        var previousSegment = -1
         for index in 0..<samples.count {
             let sample = samples[index]
             guard hasValidFixAndTime(sample, previousElapsed: previousElapsed) else { return false }
@@ -184,9 +191,9 @@ package enum EngineRouteQuality {
 
     /// A valid coordinate, finite times, and an elapsed time that does not go back.
     @inline(__always)
-    private static func hasValidFixAndTime(_ sample: EngineRouteInputSample, previousElapsed: Double) -> Bool {
+    private static func hasValidFixAndTime(_ sample: RoutePoint, previousElapsed: Double) -> Bool {
         guard EngineGeodesy.isValidCoordinate(latitude: sample.latitude, longitude: sample.longitude),
-              sample.timestampSecondsSinceReferenceDate.isFinite,
+              sample.timestamp.timeIntervalSinceReferenceDate.isFinite,
               sample.elapsedSeconds.isFinite,
               sample.elapsedSeconds >= 0,
               sample.elapsedSeconds >= previousElapsed
@@ -197,7 +204,7 @@ package enum EngineRouteQuality {
     /// Whether `segment` stays in the previous segment or starts the next one;
     /// records it as the previous segment when it does.
     @inline(__always)
-    private static func continuesSegments(_ segment: Int64, previous: inout Int64, expected: inout Int64) -> Bool {
+    private static func continuesSegments(_ segment: Int, previous: inout Int, expected: inout Int) -> Bool {
         guard segment >= previous else { return false }
         if segment > previous {
             guard segment == previous + 1 else { return false }
@@ -210,7 +217,7 @@ package enum EngineRouteQuality {
     }
 
     private static func validateSelection(
-        _ samples: borrowing Span<EngineRouteInputSample>, _ selection: borrowing Span<UInt8>
+        _ samples: borrowing Span<RoutePoint>, _ selection: borrowing Span<UInt8>
     ) -> Bool {
         guard selection.count == samples.count else { return false }
         var segment = samples[0].routeSegmentIndex
@@ -228,18 +235,18 @@ package enum EngineRouteQuality {
         return true
     }
 
-    private static func duration(_ first: EngineRouteInputSample, _ second: EngineRouteInputSample) -> Double {
-        second.timestampSecondsSinceReferenceDate - first.timestampSecondsSinceReferenceDate
+    private static func duration(_ first: RoutePoint, _ second: RoutePoint) -> Double {
+        second.timestamp.timeIntervalSinceReferenceDate - first.timestamp.timeIntervalSinceReferenceDate
     }
 
     private static func distance(
-        _ measure: EngineDistanceMeters, _ first: EngineRouteInputSample, _ second: EngineRouteInputSample
+        _ measure: EngineDistanceMeters, _ first: RoutePoint, _ second: RoutePoint
     ) -> Double {
         measure(first.latitude, first.longitude, second.latitude, second.longitude)
     }
 
     private static func impliedSpeed(
-        _ measure: EngineDistanceMeters, _ first: EngineRouteInputSample, _ second: EngineRouteInputSample
+        _ measure: EngineDistanceMeters, _ first: RoutePoint, _ second: RoutePoint
     ) -> Double? {
         let interval = duration(first, second)
         guard interval.isFinite, interval > 0 else { return nil }
@@ -249,8 +256,8 @@ package enum EngineRouteQuality {
     }
 
     private static func poorAccuracySupportsRejection(
-        _ previous: EngineRouteInputSample, _ candidate: EngineRouteInputSample,
-        _ next: EngineRouteInputSample, _ policy: EngineRouteQualityPolicy
+        _ previous: RoutePoint, _ candidate: RoutePoint,
+        _ next: RoutePoint, _ policy: EngineRouteQualityPolicy
     ) -> Bool {
         guard let accuracy = candidate.horizontalAccuracy, accuracy > policy.usefulAccuracy else { return false }
         var anyNeighbour = false
@@ -269,8 +276,8 @@ package enum EngineRouteQuality {
     /// bridge that skips it is not, and the detour is long and distorted enough.
     @inline(__always)
     private static func isSpikeCandidate(
-        _ previous: EngineRouteInputSample, _ candidate: EngineRouteInputSample,
-        _ next: EngineRouteInputSample, _ policy: EngineRouteQualityPolicy, _ measure: EngineDistanceMeters
+        _ previous: RoutePoint, _ candidate: RoutePoint,
+        _ next: RoutePoint, _ policy: EngineRouteQualityPolicy, _ measure: EngineDistanceMeters
     ) -> Bool {
         guard previous.routeSegmentIndex == candidate.routeSegmentIndex,
               candidate.routeSegmentIndex == next.routeSegmentIndex,
@@ -289,7 +296,7 @@ package enum EngineRouteQuality {
     }
 
     private static func markCandidates(
-        _ samples: borrowing Span<EngineRouteInputSample>, _ output: inout MutableSpan<EngineRouteQualityOutput>,
+        _ samples: borrowing Span<RoutePoint>, _ output: inout MutableSpan<EngineRouteQualityOutput>,
         _ policy: EngineRouteQualityPolicy, _ measure: EngineDistanceMeters
     ) {
         guard samples.count >= 3 else { return }
@@ -324,7 +331,7 @@ extension EngineRouteQuality {
     }
 
     private static func confirmsTimeDiscontinuity(
-        _ interval: Double, _ samples: borrowing Span<EngineRouteInputSample>,
+        _ interval: Double, _ samples: borrowing Span<RoutePoint>,
         _ output: borrowing Span<EngineRouteQualityOutput>, start: Int, policy: EngineRouteQualityPolicy
     ) -> Bool {
         guard interval.isFinite, interval > 0 else { return false }
@@ -344,7 +351,7 @@ extension EngineRouteQuality {
     }
 
     private static func confirmsRelocatedCluster(
-        _ samples: borrowing Span<EngineRouteInputSample>, _ output: borrowing Span<EngineRouteQualityOutput>,
+        _ samples: borrowing Span<RoutePoint>, _ output: borrowing Span<EngineRouteQualityOutput>,
         start: Int, policy: EngineRouteQualityPolicy, measure: EngineDistanceMeters
     ) -> Bool {
         let end = confirmationEnd(output, start: start, count: policy.confirmationCount)
@@ -373,7 +380,7 @@ extension EngineRouteQuality {
     }
 
     private static func inferGaps(
-        _ samples: borrowing Span<EngineRouteInputSample>, _ output: inout MutableSpan<EngineRouteQualityOutput>,
+        _ samples: borrowing Span<RoutePoint>, _ output: inout MutableSpan<EngineRouteQualityOutput>,
         _ policy: EngineRouteQualityPolicy, _ measure: EngineDistanceMeters
     ) -> Int {
         var retainedCount: UInt64 = 0
@@ -406,10 +413,10 @@ extension EngineRouteQuality {
     }
 
     private static func compactSegments(
-        _ samples: borrowing Span<EngineRouteInputSample>, _ output: inout MutableSpan<EngineRouteQualityOutput>
+        _ samples: borrowing Span<RoutePoint>, _ output: inout MutableSpan<EngineRouteQualityOutput>
     ) -> Int {
-        var outputSegment: Int64 = -1
-        var sourceSegment = Int64.min
+        var outputSegment = -1
+        var sourceSegment = Int.min
         for index in 0..<samples.count {
             if !output[index].retained {
                 output[index].normalizedSegmentIndex = 0
@@ -431,8 +438,8 @@ extension EngineRouteQuality {
     }
 
     private static func scanSegment(
-        _ samples: borrowing Span<EngineRouteInputSample>, _ output: borrowing Span<EngineRouteQualityOutput>,
-        start: Int, segment: Int64
+        _ samples: borrowing Span<RoutePoint>, _ output: borrowing Span<EngineRouteQualityOutput>,
+        start: Int, segment: Int
     ) -> SegmentScan {
         var previous = -Double.infinity
         var valid = true
@@ -459,7 +466,7 @@ extension EngineRouteQuality {
     }
 
     private static func everySegmentSupplied(
-        _ samples: borrowing Span<EngineRouteInputSample>, _ output: borrowing Span<EngineRouteQualityOutput>
+        _ samples: borrowing Span<RoutePoint>, _ output: borrowing Span<EngineRouteQualityOutput>
     ) -> Bool {
         var index = nextRetained(output, from: 0)
         while index < samples.count {
@@ -476,7 +483,7 @@ extension EngineRouteQuality {
     }
 
     private static func normalizeDistances(
-        _ samples: borrowing Span<EngineRouteInputSample>, _ output: inout MutableSpan<EngineRouteQualityOutput>,
+        _ samples: borrowing Span<RoutePoint>, _ output: inout MutableSpan<EngineRouteQualityOutput>,
         _ policy: EngineRouteDistancePolicy, _ selection: borrowing Span<UInt8>, _ segmentCount: Int,
         _ measure: EngineDistanceMeters
     ) -> (source: EngineRouteDistanceSource, distance: Double) {

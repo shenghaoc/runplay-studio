@@ -1,5 +1,5 @@
 /// The status failures DTW can report with borrowed input spans and owned output.
-package enum RouteAlignmentDtwError: Error, Equatable {
+enum RouteAlignmentDtwError: Error, Equatable {
     case invalidPolicy
     case invalidInputContract
     case resourceLimit
@@ -8,14 +8,14 @@ package enum RouteAlignmentDtwError: Error, Equatable {
 }
 
 /// Projected route point consumed by the geometry-only cost function.
-package struct RouteAlignmentDtwSample: Sendable {
-    package var xMeters: Double
-    package var zMeters: Double
-    package var normalizedProgress: Double
-    package var headingRadians: Double
-    package var hasHeading: UInt8
+struct RouteAlignmentDtwSample: Sendable {
+    var xMeters: Double
+    var zMeters: Double
+    var normalizedProgress: Double
+    var headingRadians: Double
+    var hasHeading: UInt8
 
-    package init(
+    init(
         xMeters: Double = 0, zMeters: Double = 0, normalizedProgress: Double = 0,
         headingRadians: Double = 0, hasHeading: UInt8 = 0
     ) {
@@ -27,19 +27,19 @@ package struct RouteAlignmentDtwSample: Sendable {
     }
 }
 
-package struct RouteAlignmentDtwPolicy: Sendable {
-    package var bandWidthFraction: Double = 0
-    package var maximumUnmatchedPrefixSuffixMeters: Double = 0
-    package var maximumUnmatchedPrefixSuffixFraction: Double = 0
-    package var nonDiagonalStepPenalty: Double = 0
-    package var maximumConsecutiveWarpSteps: UInt64 = 0
-    package var spatialDistanceCostScaleMeters: Double = 0
-    package var maximumSpatialCost: Double = 0
-    package var headingPenaltyWeight: Double = 0
-    package var progressPenaltyWeight: Double = 0
-    package var maximumBandCells: UInt64 = 0
+struct RouteAlignmentDtwPolicy: Sendable {
+    var bandWidthFraction: Double = 0
+    var maximumUnmatchedPrefixSuffixMeters: Double = 0
+    var maximumUnmatchedPrefixSuffixFraction: Double = 0
+    var nonDiagonalStepPenalty: Double = 0
+    var maximumConsecutiveWarpSteps: UInt64 = 0
+    var spatialDistanceCostScaleMeters: Double = 0
+    var maximumSpatialCost: Double = 0
+    var headingPenaltyWeight: Double = 0
+    var progressPenaltyWeight: Double = 0
+    var maximumBandCells: UInt64 = 0
 
-    package init() {}
+    init() {}
 
     fileprivate var isFinite: Bool {
         bandWidthFraction.isFinite
@@ -53,34 +53,34 @@ package struct RouteAlignmentDtwPolicy: Sendable {
     }
 }
 
-package enum RouteAlignmentDtwStep: UInt8, Sendable {
+enum RouteAlignmentDtwStep: UInt8, Sendable {
     case diagonal = 0
     case primaryOnly = 1
     case comparisonOnly = 2
 }
 
-package struct RouteAlignmentDtwCell: Equatable, Sendable {
-    package let primaryIndex: Int
-    package let comparisonIndex: Int
-    package let step: RouteAlignmentDtwStep
+struct RouteAlignmentDtwCell: Equatable, Sendable {
+    let primaryIndex: Int
+    let comparisonIndex: Int
+    let step: RouteAlignmentDtwStep
 
-    package init(primaryIndex: Int, comparisonIndex: Int, step: RouteAlignmentDtwStep) {
+    init(primaryIndex: Int, comparisonIndex: Int, step: RouteAlignmentDtwStep) {
         self.primaryIndex = primaryIndex
         self.comparisonIndex = comparisonIndex
         self.step = step
     }
 }
 
-package struct RouteAlignmentDtwPath: Sendable {
-    package let cells: [RouteAlignmentDtwCell]
-    package let bandRadius: Int
-    package let bandCellCount: Int
-    package let bestEndCost: Double
+struct RouteAlignmentDtwPath: Sendable {
+    let cells: [RouteAlignmentDtwCell]
+    let bandRadius: Int
+    let bandCellCount: Int
+    let bestEndCost: Double
 }
 
 /// Literal port of RouteAlignmentDtw.cpp. All floating-point operations stay
 /// in source order, including each term of the point cost and transition cost.
-package enum RouteAlignmentDtw {
+enum RouteAlignmentDtw {
     private static let unreachable = Double.greatestFiniteMagnitude / 4
     private static let unset = UInt8.max
 
@@ -176,7 +176,7 @@ package enum RouteAlignmentDtw {
         return true
     }
 
-    package static func solve(
+    static func solve(
         primary: borrowing Span<RouteAlignmentDtwSample>,
         comparison: borrowing Span<RouteAlignmentDtwSample>,
         primaryRouteDistanceMeters: Double,
@@ -406,6 +406,75 @@ package enum RouteAlignmentDtw {
         guard !invalidStep else { throw .internalFailure }
         guard !result.isEmpty else { throw .noPath }
         result.reverse()
+        return result
+    }
+}
+
+// MARK: - Core entry point
+
+extension RouteAlignmentDtw {
+    /// Solves one alignment attempt from Core's samples and policy, in one
+    /// kernel call; none is made per row, cell or sample. Cancellation is
+    /// checked while the samples are converted and before and after the solve,
+    /// never inside it, and takes precedence over every kernel outcome.
+    ///
+    /// - Throws: `CancellationError`, or the kernel's `RouteAlignmentDtwError`.
+    static func solve(
+        primary: [RouteAlignmentSample],
+        comparison: [RouteAlignmentSample],
+        primaryRouteDistanceMeters: Double,
+        comparisonRouteDistanceMeters: Double,
+        effectiveSampleIntervalMeters: Double,
+        policy: RouteAlignmentPolicy,
+        isCancelled: @Sendable () -> Bool
+    ) throws -> RouteAlignmentDtwPath {
+        let stride = max(1, policy.cancellationStride)
+        let primarySamples = try costSamples(primary, stride: stride, isCancelled: isCancelled)
+        let comparisonSamples = try costSamples(comparison, stride: stride, isCancelled: isCancelled)
+        if isCancelled() { throw CancellationError() }
+
+        var kernelPolicy = RouteAlignmentDtwPolicy()
+        kernelPolicy.bandWidthFraction = policy.bandWidthFraction
+        kernelPolicy.maximumUnmatchedPrefixSuffixMeters = policy.maximumUnmatchedPrefixSuffixMeters
+        kernelPolicy.maximumUnmatchedPrefixSuffixFraction = policy.maximumUnmatchedPrefixSuffixFraction
+        kernelPolicy.nonDiagonalStepPenalty = policy.nonDiagonalStepPenalty
+        kernelPolicy.maximumConsecutiveWarpSteps = UInt64(max(0, policy.maximumConsecutiveWarpSteps))
+        kernelPolicy.spatialDistanceCostScaleMeters = policy.spatialDistanceCostScaleMeters
+        kernelPolicy.maximumSpatialCost = policy.maximumSpatialCost
+        kernelPolicy.headingPenaltyWeight = policy.headingPenaltyWeight
+        kernelPolicy.progressPenaltyWeight = policy.progressPenaltyWeight
+        kernelPolicy.maximumBandCells = UInt64(max(0, policy.maximumBandCells))
+
+        let solved: RouteAlignmentDtwPath
+        do {
+            solved = try solve(
+                primary: primarySamples.span,
+                comparison: comparisonSamples.span,
+                primaryRouteDistanceMeters: primaryRouteDistanceMeters,
+                comparisonRouteDistanceMeters: comparisonRouteDistanceMeters,
+                effectiveSampleIntervalMeters: effectiveSampleIntervalMeters,
+                policy: kernelPolicy
+            )
+        } catch {
+            if isCancelled() { throw CancellationError() }
+            throw error
+        }
+        if isCancelled() { throw CancellationError() }
+        return solved
+    }
+
+    private static func costSamples(
+        _ samples: [RouteAlignmentSample], stride: Int, isCancelled: @Sendable () -> Bool
+    ) throws -> [RouteAlignmentDtwSample] {
+        var result: [RouteAlignmentDtwSample] = []
+        result.reserveCapacity(samples.count)
+        for (index, sample) in samples.enumerated() {
+            if index.isMultiple(of: stride), isCancelled() { throw CancellationError() }
+            result.append(RouteAlignmentDtwSample(
+                xMeters: sample.xMeters, zMeters: sample.zMeters, normalizedProgress: sample.normalizedProgress,
+                headingRadians: sample.headingRadians ?? 0, hasHeading: sample.headingRadians == nil ? 0 : 1
+            ))
+        }
         return result
     }
 }

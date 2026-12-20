@@ -90,7 +90,7 @@ public struct DEMElevationCorrector: Sendable {
         public func tileBudget(tileSize: Int) -> Int {
             let tileBytes = max(1, tileSize * tileSize * MemoryLayout<Float>.size)
             return min(
-                RunPlayEngineLimits.demMaximumTileCount,
+                EngineDemLimits.maximumTileCount,
                 max(1, maximumDecodedTileBytes / tileBytes)
             )
         }
@@ -115,70 +115,33 @@ public struct DEMElevationCorrector: Sendable {
         }
     ) throws -> DEMElevationCorrection {
         let tileSet = source.tileSet
-        guard RunPlayEngineLimits.demZoomRange.contains(tileSet.zoom),
-              RunPlayEngineLimits.demTileSizeRange.contains(tileSet.tileSize)
+        guard (0...EngineDemLimits.maximumZoom).contains(tileSet.zoom),
+              (EngineDemLimits.minimumTileSize...EngineDemLimits.maximumTileSize).contains(tileSet.tileSize)
         else {
             throw DEMElevationCorrectionError.unsupportedTileSet
         }
-        let grid = RunPlayDemSamplingGrid(
-            zoom: tileSet.zoom,
-            tileSize: tileSet.tileSize,
-            maximumTileCount: policy.tileBudget(tileSize: tileSet.tileSize),
-            plausibleElevationMeters: policy.plausibleElevationMeters
-        )
-
-        var loadedKeys = Set<DEMTileKey>()
-        var unreadableKeys = Set<DEMTileKey>()
-        let outcome: RunPlayDemSamplingOutcome
-        do {
-            outcome = try RunPlayDemElevationBridge.sampleElevations(
-                routePoints: workout.routePoints,
-                grid: grid,
-                cancellationCheckStride: policy.cancellationCheckStride,
-                loadTiles: { planned in
-                    let accepted = Self.acceptedTiles(
-                        try source.loadTiles(planned.map(DEMTileKey.init), isCancelled: isCancelled),
-                        planned: planned,
-                        tileSize: tileSet.tileSize
-                    )
-                    loadedKeys = accepted.loaded
-                    unreadableKeys = accepted.unreadable
-                    return accepted.tiles
-                },
-                isCancelled: isCancelled
-            )
-        } catch let error as RunPlayDemElevationBridgeError {
-            throw error == .resourceLimit
-                ? DEMElevationCorrectionError.routeTooLarge
-                : DEMElevationCorrectionError.samplingFailed
-        }
+        let tileBudget = policy.tileBudget(tileSize: tileSet.tileSize)
+        let samplingPolicy = samplingPolicy(for: tileSet)
 
         let record: DEMElevationCorrection
         var demAltitudes = [Double?](repeating: nil, count: workout.routePoints.count)
-        switch outcome {
-        case .tileBudgetExceeded(let minimumRequiredTileCount):
-            record = DEMElevationCorrection(
-                outcome: .tileBudgetExceeded(
-                    minimumRequiredTileCount: minimumRequiredTileCount,
-                    tileBudget: grid.maximumTileCount
-                ),
-                tileSet: tileSet,
-                correctedAt: date
-            )
-        case .sampled(let result):
+        if let sampling = try sampleRoute(
+            workout.routePoints, source: source, samplingPolicy: samplingPolicy, isCancelled: isCancelled
+        ) {
+            let result = sampling.result
             var coverage = DEMElevationCoverage()
             coverage.pointCount = workout.routePoints.count
-            coverage.sampledPointCount = result.sampledCount
-            coverage.missingTilePointCount = result.missingTileCount
-            coverage.implausibleHeightPointCount = result.implausibleHeightCount
-            coverage.invalidCoordinatePointCount = result.invalidCoordinateCount
-            coverage.outsideProjectionPointCount = result.outsideProjectionCount
-            coverage.plannedTileCount = result.plannedTiles.count
-            coverage.loadedTileCount = result.loadedTileCount
-            coverage.unreadableTileCount = unreadableKeys.count
+            coverage.sampledPointCount = Int(result.sampledCount)
+            coverage.missingTilePointCount = Int(result.missingTileCount)
+            coverage.implausibleHeightPointCount = Int(result.implausibleHeightCount)
+            coverage.invalidCoordinatePointCount = Int(result.invalidCoordinateCount)
+            coverage.outsideProjectionPointCount = Int(result.outsideProjectionCount)
+            coverage.plannedTileCount = sampling.plannedTiles.count
+            coverage.loadedTileCount = sampling.loaded.count
+            coverage.unreadableTileCount = sampling.unreadable.count
 
             try applyPrecedence(
-                elevationsMeters: result.elevationsMeters, to: workout,
+                result.samples, to: workout,
                 demAltitudes: &demAltitudes, coverage: &coverage, isCancelled: isCancelled
             )
             record = DEMElevationCorrection(
@@ -186,10 +149,20 @@ public struct DEMElevationCorrector: Sendable {
                 tileSet: tileSet,
                 correctedAt: date,
                 coverage: coverage,
-                missingTiles: result.plannedTiles.lazy
-                    .map(DEMTileKey.init)
-                    .filter { !loadedKeys.contains($0) && !unreadableKeys.contains($0) },
-                unreadableTiles: Array(unreadableKeys)
+                missingTiles: sampling.plannedTiles
+                    .filter { !sampling.loaded.contains($0) && !sampling.unreadable.contains($0) },
+                unreadableTiles: Array(sampling.unreadable)
+            )
+        } else {
+            // Nothing was loaded or sampled, so the workout keeps recorded
+            // elevation. The count is a lower bound.
+            record = DEMElevationCorrection(
+                outcome: .tileBudgetExceeded(
+                    minimumRequiredTileCount: tileBudget + 1,
+                    tileBudget: tileBudget
+                ),
+                tileSet: tileSet,
+                correctedAt: date
             )
         }
 
@@ -197,11 +170,133 @@ public struct DEMElevationCorrector: Sendable {
         return record
     }
 
+    /// The kernel policy for one tile set: its grid, the tile budget, and
+    /// the plausible heights. The tile set must be inside the kernel's limits.
+    func samplingPolicy(for tileSet: DEMTileSetIdentity) -> DemSamplingPolicy {
+        DemSamplingPolicy(
+            zoom: UInt32(tileSet.zoom),
+            tileSize: UInt32(tileSet.tileSize),
+            maximumTileCount: UInt64(policy.tileBudget(tileSize: tileSet.tileSize)),
+            minimumPlausibleElevationMeters: policy.plausibleElevationMeters.lowerBound,
+            maximumPlausibleElevationMeters: policy.plausibleElevationMeters.upperBound
+        )
+    }
+
+    /// One route's DEM samples and the tiles planned for them.
+    struct RouteSampling {
+        var result: DemSamplingResult
+        /// Every planned tile, ascending by (y, x).
+        var plannedTiles: [DEMTileKey]
+        var loaded: Set<DEMTileKey>
+        var unreadable: Set<DEMTileKey>
+    }
+
+    /// Plans the tiles the route reads, loads them from `source`, and samples
+    /// them. That is two kernel calls per route; `source` runs in Swift
+    /// between them, and the kernels never call back. Returns nil when the
+    /// route needs more tiles than the budget allows. Cancellation is checked
+    /// during conversion and around each kernel call and the tile load, never
+    /// inside a kernel call.
+    func sampleRoute(
+        _ routePoints: [RoutePoint],
+        source: any DEMTileSource,
+        samplingPolicy: DemSamplingPolicy,
+        isCancelled: @escaping @Sendable () -> Bool
+    ) throws -> RouteSampling? {
+        guard routePoints.count <= WorkoutImportResourceLimits.maxRoutePointCount else {
+            throw DEMElevationCorrectionError.routeTooLarge
+        }
+        if isCancelled() { throw CancellationError() }
+        let samples = try routeSamples(routePoints, isCancelled: isCancelled)
+
+        if isCancelled() { throw CancellationError() }
+        guard let planned = try Self.planTiles(samples, policy: samplingPolicy) else { return nil }
+        if isCancelled() { throw CancellationError() }
+
+        // Swift decodes whichever planned tiles exist.
+        let accepted = planned.isEmpty
+            ? (tiles: [], loaded: [], unreadable: [])
+            : Self.acceptedTiles(
+                try source.loadTiles(planned, isCancelled: isCancelled),
+                planned: planned,
+                tileSize: Int(samplingPolicy.tileSize)
+            )
+        if isCancelled() { throw CancellationError() }
+        let directory = try Self.tileDirectory(
+            accepted.tiles, tileSize: Int(samplingPolicy.tileSize), isCancelled: isCancelled
+        )
+
+        if isCancelled() { throw CancellationError() }
+        let result: DemSamplingResult
+        do {
+            result = try DemElevationSampling.sample(
+                samples: samples.span, policy: samplingPolicy,
+                tiles: directory.keys.span, tileHeights: directory.heights.span
+            )
+        } catch {
+            throw error == .resourceLimit
+                ? DEMElevationCorrectionError.routeTooLarge
+                : DEMElevationCorrectionError.samplingFailed
+        }
+        if isCancelled() { throw CancellationError() }
+        return RouteSampling(
+            result: result, plannedTiles: planned, loaded: accepted.loaded, unreadable: accepted.unreadable
+        )
+    }
+
+    /// One kernel sample per route point.
+    private func routeSamples(
+        _ routePoints: [RoutePoint], isCancelled: @Sendable () -> Bool
+    ) throws -> [DemRouteSample] {
+        let stride = max(1, policy.cancellationCheckStride)
+        var samples = [DemRouteSample]()
+        samples.reserveCapacity(routePoints.count)
+        for (index, point) in routePoints.enumerated() {
+            if index.isMultiple(of: stride), isCancelled() { throw CancellationError() }
+            samples.append(DemRouteSample(latitudeDegrees: point.latitude, longitudeDegrees: point.longitude))
+        }
+        return samples
+    }
+
+    /// The planning kernel call: every tile the samples read, ascending by
+    /// (y, x), or nil when the route needs more tiles than the budget allows.
+    private static func planTiles(
+        _ samples: [DemRouteSample], policy: DemSamplingPolicy
+    ) throws -> [DEMTileKey]? {
+        do {
+            return try DemTilePlanning.plan(samples: samples.span, policy: policy)
+                .tiles.map { DEMTileKey(x: Int($0.x), y: Int($0.y)) }
+        } catch {
+            switch error {
+            case .tileBudgetExceeded: return nil
+            case .resourceLimit: throw DEMElevationCorrectionError.routeTooLarge
+            case .invalidPolicy, .internalFailure: throw DEMElevationCorrectionError.samplingFailed
+            }
+        }
+    }
+
+    /// The tile directory the sampling kernel reads: keys ascending by
+    /// (y, x), with every tile's heights in directory order.
+    private static func tileDirectory(
+        _ tiles: [DEMDecodedTile], tileSize: Int, isCancelled: @Sendable () -> Bool
+    ) throws -> (keys: [DemTileKey], heights: [Float]) {
+        var keys = [DemTileKey]()
+        keys.reserveCapacity(tiles.count)
+        var heights = [Float]()
+        heights.reserveCapacity(tiles.count * tileSize * tileSize)
+        for tile in tiles.sorted(by: { $0.key < $1.key }) {
+            if isCancelled() { throw CancellationError() }
+            keys.append(DemTileKey(x: UInt32(tile.key.x), y: UInt32(tile.key.y)))
+            heights.append(contentsOf: tile.heightsMeters)
+        }
+        return (keys, heights)
+    }
+
     /// Elevation precedence per point: a recorded barometric altitude is
     /// kept; otherwise a sampled DEM elevation replaces a recorded altitude or
     /// fills a missing one. Counts each outcome in `coverage`.
     private func applyPrecedence(
-        elevationsMeters: [Double?],
+        _ demSamples: [DemElevationOutputSample],
         to workout: RunWorkout,
         demAltitudes: inout [Double?],
         coverage: inout DEMElevationCoverage,
@@ -213,7 +308,8 @@ public struct DEMElevationCorrector: Sendable {
             if index.isMultiple(of: stride), isCancelled() {
                 throw CancellationError()
             }
-            guard let elevation = elevationsMeters[index] else { continue }
+            guard demSamples[index].status == .sampled else { continue }
+            let elevation = demSamples[index].elevationMeters
             let hasRecorded = point.altitudeMeters?.isFinite == true
             if hasRecorded && keepsRecorded {
                 coverage.keptBarometricPointCount += 1
@@ -274,13 +370,13 @@ public struct DEMElevationCorrector: Sendable {
     /// that was never requested, or a repeat, is dropped.
     static func acceptedTiles(
         _ load: DEMTileLoadResult,
-        planned: [RunPlayDemTileKey],
+        planned: [DEMTileKey],
         tileSize: Int
-    ) -> (tiles: [RunPlayDemDecodedTile], loaded: Set<DEMTileKey>, unreadable: Set<DEMTileKey>) {
-        let plannedKeys = Set(planned.map(DEMTileKey.init))
+    ) -> (tiles: [DEMDecodedTile], loaded: Set<DEMTileKey>, unreadable: Set<DEMTileKey>) {
+        let plannedKeys = Set(planned)
         var unreadable = Set(load.unreadableTiles).intersection(plannedKeys)
         var loaded = Set<DEMTileKey>()
-        var tiles: [RunPlayDemDecodedTile] = []
+        var tiles: [DEMDecodedTile] = []
         tiles.reserveCapacity(min(load.tiles.count, plannedKeys.count))
         for tile in load.tiles
         where plannedKeys.contains(tile.key)
@@ -291,17 +387,8 @@ public struct DEMElevationCorrector: Sendable {
                 continue
             }
             loaded.insert(tile.key)
-            tiles.append(RunPlayDemDecodedTile(
-                key: RunPlayDemTileKey(x: UInt32(tile.key.x), y: UInt32(tile.key.y)),
-                heightsMeters: tile.heightsMeters
-            ))
+            tiles.append(tile)
         }
         return (tiles, loaded, unreadable)
-    }
-}
-
-extension DEMTileKey {
-    init(_ key: RunPlayDemTileKey) {
-        self.init(x: Int(key.x), y: Int(key.y))
     }
 }

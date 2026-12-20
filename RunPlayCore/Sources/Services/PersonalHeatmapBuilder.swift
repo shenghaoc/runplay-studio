@@ -148,13 +148,12 @@ public struct PersonalHeatmapBuilder: Sendable {
         try validate(configuration)
         if isCancelled() { throw CancellationError() }
 
-        let preparedBatch = routes.samples.preparedBatch()
         var cellSize = configuration.cellSizeMeters
         var adaptiveRetries = 0
         let maxRetries = 16
         var capacityHint = PersonalHeatmapAggregationCapacityPolicy.initialHint(
             cappedTotalRoutePointCount: PersonalHeatmapAggregationCapacityPolicy.cappedRoutePointCount(
-                routePointCounts: routes.samples.routePointCounts
+                routePointCounts: routes.workoutRanges.lazy.map(\.count)
             ),
             maximumRenderedCellCount: configuration.maximumRenderedCellCount
         )
@@ -163,8 +162,7 @@ public struct PersonalHeatmapBuilder: Sendable {
             if isCancelled() { throw CancellationError() }
 
             let pass = try aggregatePass(
-                distances: routes.distances,
-                preparedBatch: preparedBatch,
+                routes: routes,
                 cellSizeMeters: cellSize,
                 maximumIntervalMeters: configuration.maximumIntervalMeters,
                 capacityHint: capacityHint,
@@ -226,8 +224,7 @@ public struct PersonalHeatmapBuilder: Sendable {
     }
 
     private func aggregatePass(
-        distances: [Double],
-        preparedBatch: RunPlayPersonalHeatmapPreparedBatch,
+        routes: PersonalHeatmapRoutes,
         cellSizeMeters: Double,
         maximumIntervalMeters: Double,
         capacityHint: Int,
@@ -239,25 +236,29 @@ public struct PersonalHeatmapBuilder: Sendable {
         var includedWorkoutCount = 0
         var totalDistanceMeters = 0.0
 
-        for (index, distance) in distances.enumerated() {
+        for (range, distance) in zip(routes.workoutRanges, routes.distances) {
             if isCancelled() { throw CancellationError() }
+            // An empty route makes no kernel call and gives no cell.
+            if range.isEmpty { continue }
 
-            let metadata = try preparedBatch.accumulateCoverage(
-                workoutIndex: index,
+            // One kernel call per workout. Its cells increment the
+            // cross-workout dictionary directly.
+            let coverage = try PersonalHeatmapCoverage.compute(
+                samples: routes.samples[range].span,
                 cellSizeMeters: cellSizeMeters,
                 maximumIntervalMeters: maximumIntervalMeters,
-                maximumCellsPerInterval: Self.maximumCellsPerInterval,
-                into: &counts,
-                isCancelled: isCancelled
+                maximumCellsPerInterval: UInt(Self.maximumCellsPerInterval)
             )
+            if isCancelled() { throw CancellationError() }
+            try Self.count(coverage.cells, into: &counts, isCancelled: isCancelled)
 
-            if metadata.cellCount == 0 {
+            if coverage.cells.isEmpty {
                 continue
             }
 
             includedWorkoutCount += 1
             totalDistanceMeters += (distance.isFinite && distance >= 0 ? distance : 0)
-            invalidIntervals += metadata.invalidIntervalCount
+            invalidIntervals += Int(coverage.invalidIntervalCount)
         }
 
         return AggregatePassResult(
@@ -266,6 +267,19 @@ public struct PersonalHeatmapBuilder: Sendable {
             totalDistanceMeters: totalDistanceMeters,
             invalidIntervals: invalidIntervals
         )
+    }
+
+    /// Adds one workout's cells to the cross-workout counts, checking
+    /// cancellation every 2,048 cells.
+    private static func count(
+        _ cells: [PersonalHeatmapCellIndex],
+        into counts: inout [PersonalHeatmapCellID: Int],
+        isCancelled: @Sendable () -> Bool
+    ) throws {
+        for (index, cell) in cells.enumerated() {
+            if index.isMultiple(of: 2_048), isCancelled() { throw CancellationError() }
+            counts[PersonalHeatmapCellID(x: cell.x, y: cell.y), default: 0] += 1
+        }
     }
 
     // MARK: - Finalize

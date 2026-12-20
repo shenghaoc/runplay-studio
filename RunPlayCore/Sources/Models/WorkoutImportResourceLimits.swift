@@ -6,10 +6,10 @@ import Foundation
 /// them from here so the maximum supported workout size is defined exactly
 /// once rather than duplicated per format.
 ///
-/// The engine carries its own `maxRouteInputSamples` ceiling. That value
+/// The kernels carry their own `maxRouteInputSamples` ceiling. That value
 /// is an internal safety ceiling sized above `maxRoutePointCount`, not the
-/// product limit; see `RunPlayEngineLimits`. `WorkoutImportResourceLimitsTests`
-/// asserts the engine ceiling keeps at least the documented margin.
+/// product limit; see `EngineRouteLimits`. `WorkoutImportResourceLimitsTests`
+/// asserts the kernel ceiling keeps at least the documented margin.
 public enum WorkoutImportResourceLimits {
 
     /// Maximum route points in one imported or processed workout.

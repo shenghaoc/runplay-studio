@@ -89,44 +89,47 @@ final class ElevationProfileDEMSourceTests: XCTestCase {
     /// range.
     func testDEMRoutesMatchSubstitutedAltitudeAndSplitSegments() throws {
         let points = Self.mixedSourceRoute()
-        let native = try RunPlayElevationProfileBridge.build(
+        let native = try ElevationProfile.build(
             routePoints: points,
             policy: .runningDefault,
             isCancelled: { false }
         )
-        let substituted = try RunPlayElevationProfileBridge.build(
+        let substituted = try ElevationProfile.build(
             routePoints: Self.substitutedInput(points),
             policy: .runningDefault,
             isCancelled: { false }
         )
+        let built = native.profile
+        let expected = substituted.profile
 
         // One run per continuity group; the segment change that is also a
         // source switch (point 6) starts exactly one new run.
         XCTAssertEqual(
-            native.samples.map(\.runIdentifier),
+            built.runIdentifiers,
             [0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, nil, 4, 4, 5, 5]
         )
         // The 12,000 m DEM elevation is the analysed altitude: it is rejected
         // by range, and the recorded 111 m does not replace it.
         XCTAssertEqual(native.rejectedAltitudeCount, 1)
-        XCTAssertTrue(native.samples[11].sourceAltitudeWasRejected)
-        XCTAssertNil(native.samples[11].correctedAltitudeMeters)
+        XCTAssertTrue(built.samples[11].sourceAltitudeWasRejected)
+        XCTAssertNil(built.samples[11].correctedAltitudeMeters)
 
-        XCTAssertEqual(native.samples.count, substituted.samples.count)
+        XCTAssertEqual(built.samples.count, expected.samples.count)
         XCTAssertEqual(native.rejectedAltitudeCount, substituted.rejectedAltitudeCount)
-        XCTAssertEqual(native.hasMeaningfulElevation, substituted.hasMeaningfulElevation)
-        XCTAssertTrue(Self.near(native.totalAscentMeters, substituted.totalAscentMeters))
-        XCTAssertTrue(Self.near(native.totalDescentMeters, substituted.totalDescentMeters))
-        for (index, (built, expected)) in zip(native.samples, substituted.samples).enumerated() {
+        XCTAssertEqual(built.hasMeaningfulElevation, expected.hasMeaningfulElevation)
+        XCTAssertTrue(Self.near(built.totalAscentMeters, expected.totalAscentMeters))
+        XCTAssertTrue(Self.near(built.totalDescentMeters, expected.totalDescentMeters))
+        XCTAssertEqual(built.runIdentifiers, expected.runIdentifiers)
+        let builtSnapshot = built.segmentDetectionSnapshot()
+        let expectedSnapshot = expected.segmentDetectionSnapshot()
+        XCTAssertEqual(builtSnapshot.reliableIntervalCounts, expectedSnapshot.reliableIntervalCounts)
+        XCTAssertEqual(builtSnapshot.reliableRunIdentifiers, expectedSnapshot.reliableRunIdentifiers)
+        for (index, (builtSample, expectedSample)) in zip(built.samples, expected.samples).enumerated() {
             let label = "point \(index)"
-            XCTAssertTrue(Self.near(built.correctedAltitudeMeters, expected.correctedAltitudeMeters), label)
-            XCTAssertEqual(built.sourceAltitudeWasRejected, expected.sourceAltitudeWasRejected, label)
-            XCTAssertTrue(Self.near(built.cumulativeAscentMeters, expected.cumulativeAscentMeters), label)
-            XCTAssertTrue(Self.near(built.cumulativeDescentMeters, expected.cumulativeDescentMeters), label)
-            XCTAssertTrue(Self.near(built.cumulativeSignedChangeMeters, expected.cumulativeSignedChangeMeters), label)
-            XCTAssertEqual(built.reliableIntervalCount, expected.reliableIntervalCount, label)
-            XCTAssertEqual(built.runIdentifier, expected.runIdentifier, label)
-            XCTAssertEqual(built.reliableRunIdentifier, expected.reliableRunIdentifier, label)
+            XCTAssertTrue(Self.near(builtSample.correctedAltitudeMeters, expectedSample.correctedAltitudeMeters), label)
+            XCTAssertEqual(builtSample.sourceAltitudeWasRejected, expectedSample.sourceAltitudeWasRejected, label)
+            XCTAssertTrue(Self.near(builtSample.cumulativeAscentMeters, expectedSample.cumulativeAscentMeters), label)
+            XCTAssertTrue(Self.near(builtSample.cumulativeDescentMeters, expectedSample.cumulativeDescentMeters), label)
         }
     }
 

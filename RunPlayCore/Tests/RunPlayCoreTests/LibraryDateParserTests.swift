@@ -84,7 +84,7 @@ final class LibraryDateParserTests: XCTestCase {
 
     /// The seed is fixed, so a failure can be repeated.
     func testRandomDatesRoundTripAsInFoundation() throws {
-        var generator = SplitMix64(state: 360)
+        var generator = SplitMix64(seed: 360)
         let recent = (0..<2_500).map { _ in Int.random(in: 0..<4_102_444_800, using: &generator) }
         let fullRange = (0..<2_500).map { _ in Int.random(in: -11_676_096_000..<253_402_300_800, using: &generator) }
         let dates = (recent + fullRange).map { Date(timeIntervalSince1970: TimeInterval($0)) }
@@ -110,17 +110,5 @@ final class LibraryDateParserTests: XCTestCase {
                 guard case DecodingError.typeMismatch = error else { return XCTFail("\(error)") }
             }
         }
-    }
-}
-
-private struct SplitMix64: RandomNumberGenerator {
-    var state: UInt64
-
-    mutating func next() -> UInt64 {
-        state &+= 0x9E37_79B9_7F4A_7C15
-        var value = state
-        value = (value ^ (value >> 30)) &* 0xBF58_476D_1CE4_E5B9
-        value = (value ^ (value >> 27)) &* 0x94D0_49BB_1331_11EB
-        return value ^ (value >> 31)
     }
 }

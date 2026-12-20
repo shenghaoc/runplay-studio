@@ -7,7 +7,7 @@ import XCTest
 /// `scripts/run-segment-detector-benchmark.sh`. Each case prints one
 /// `BenchmarkBaselineLine`: an absolute Swift timing with no ratio gate. The
 /// only assertions are that repeated runs give identical durable highlights
-/// and identical adapter candidates.
+/// and identical kernel candidates.
 final class SegmentDetectorBenchmark: XCTestCase {
     private static let benchmarkName = "SegmentDetectorBenchmark"
     private static let standardPointCount = 100_000
@@ -56,7 +56,7 @@ final class SegmentDetectorBenchmark: XCTestCase {
             points: workout.routePoints, timeline: context.timeline, elevationProfile: context.elevationProfile,
             policy: .runningDefault
         )
-        var swiftAdapterTimes: [Double] = []
+        var searchTimes: [Double] = []
         var productionSamples: [Double] = []
         var referenceHighlights: [String]?
         var referenceCandidates: [UInt64]?
@@ -78,16 +78,16 @@ final class SegmentDetectorBenchmark: XCTestCase {
             }
             referenceHighlights = highlights
 
-            var swift: RunPlaySegmentWindowSearchResult?
+            var swift: [SegmentDetectionCandidate]?
             let swiftElapsed = try timeThrowing {
-                swift = try RunPlaySegmentDetectorAdapter.search(
-                    routePoints: workout.routePoints, timeline: context.timeline, elevationProfile: context.elevationProfile,
+                swift = try SegmentDetector.searchWindows(
+                    points: workout.routePoints, timeline: context.timeline, elevationProfile: context.elevationProfile,
                     configuration: config, cancellationCheckStride: RouteQualityPolicy.runningDefault.cancellationCheckStride,
                     isCancelled: { false }
                 )
             }
             let searchResult = try XCTUnwrap(swift)
-            candidateCount = searchResult.candidates.count
+            candidateCount = searchResult.count
             let candidates = candidateDigest(searchResult)
             if let referenceCandidates {
                 XCTAssertEqual(candidates, referenceCandidates)
@@ -95,7 +95,7 @@ final class SegmentDetectorBenchmark: XCTestCase {
             referenceCandidates = candidates
 
             guard iteration >= warmups else { continue }
-            swiftAdapterTimes.append(swiftElapsed)
+            searchTimes.append(swiftElapsed)
             productionSamples.append(productionElapsed)
         }
 
@@ -108,10 +108,10 @@ final class SegmentDetectorBenchmark: XCTestCase {
         ))
         print(BenchmarkBaselineLine.make(
             benchmarkName,
-            "\(casePrefix)adapter",
+            "\(casePrefix)search",
             counts: ["points": pointCount, "candidates": candidateCount],
             iterations: measurements,
-            medianMilliseconds: median(swiftAdapterTimes)
+            medianMilliseconds: median(searchTimes)
         ))
     }
 
@@ -138,15 +138,13 @@ final class SegmentDetectorBenchmark: XCTestCase {
         return points
     }
 
-    private static func candidateDigest(_ result: RunPlaySegmentWindowSearchResult) -> [UInt64] {
-        var words = [
-            UInt64(result.paceEvaluationCount), UInt64(result.elevationEvaluationCount), UInt64(result.candidates.count),
-        ]
-        for c in result.candidates {
+    private static func candidateDigest(_ candidates: [SegmentDetectionCandidate]) -> [UInt64] {
+        var words = [UInt64(candidates.count)]
+        for c in candidates {
             words.append(UInt64(c.kind.rawValue))
-            words.append(c.startDistanceMeters.bitPattern)
-            words.append(c.endDistanceMeters.bitPattern)
-            words.append(c.selectionValue.bitPattern)
+            words.append(c.start.bitPattern)
+            words.append(c.end.bitPattern)
+            words.append(c.value.bitPattern)
         }
         return words
     }

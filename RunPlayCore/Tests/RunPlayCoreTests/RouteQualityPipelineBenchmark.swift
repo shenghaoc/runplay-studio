@@ -24,23 +24,19 @@ final class RouteQualityPipelineBenchmark: XCTestCase {
         let distancePolicy: RouteDistancePolicy = .useSuppliedDistancesPerSegment
         let processor = RouteQualityProcessor(policy: policy)
 
-        var bridgeSamples: [Double] = []
+        var geometrySamples: [Double] = []
         var processSamples: [Double] = []
 
-        var bridgeDistance = 0.0
+        var geometryDistance = 0.0
         var processDistance = 0.0
 
         let total = Self.warmupIterations + Self.measuredIterations
         for iteration in 0..<total {
-            let bridgeElapsed = try Self.timeThrowing {
-                let result = try RunPlayRouteQualityBridge.process(
-                    points,
-                    policy: policy,
-                    distancePolicy: distancePolicy,
-                    cancellationCheckStride: policy.cancellationCheckStride,
-                    isCancelled: { false }
+            let geometryElapsed = try Self.timeThrowing {
+                let result = try processor.processGeometry(
+                    points, distancePolicy: distancePolicy, isCancelled: { false }
                 )
-                bridgeDistance = result.routePoints.last?.distanceFromStartMeters ?? 0
+                geometryDistance = result.routePoints.last?.distanceFromStartMeters ?? 0
             }
             let processElapsed = try Self.timeThrowing {
                 let result = try processor.process(
@@ -52,19 +48,19 @@ final class RouteQualityPipelineBenchmark: XCTestCase {
             }
 
             guard iteration >= Self.warmupIterations else { continue }
-            bridgeSamples.append(bridgeElapsed)
+            geometrySamples.append(geometryElapsed)
             processSamples.append(processElapsed)
         }
 
-        XCTAssertGreaterThan(bridgeDistance, 0)
+        XCTAssertGreaterThan(geometryDistance, 0)
         XCTAssertGreaterThan(processDistance, 0)
 
-        let adapterLine = BenchmarkBaselineLine.make(
+        let geometryLine = BenchmarkBaselineLine.make(
             Self.benchmarkName,
-            "adapter",
+            "geometry",
             counts: ["points": Self.pointCount],
             iterations: Self.measuredIterations,
-            medianMilliseconds: Self.median(bridgeSamples)
+            medianMilliseconds: Self.median(geometrySamples)
         )
         let processorLine = BenchmarkBaselineLine.make(
             Self.benchmarkName,
@@ -79,7 +75,7 @@ final class RouteQualityPipelineBenchmark: XCTestCase {
         RunPlay route-quality geometry benchmark
         fixture: \(Self.pointCount) points, mixed segments/outliers/gaps/supplied
         \(Self.warmupIterations) warm-ups + \(Self.measuredIterations) measured iterations, medians in ms
-        \(adapterLine)
+        \(geometryLine)
         \(processorLine)
         """)
 
@@ -88,78 +84,21 @@ final class RouteQualityPipelineBenchmark: XCTestCase {
         }
     }
 
-    // Complete Swift bridge: model conversion + engine call + projection.
-    func testSwiftEngineRouteQualityCompleteBridgeBenchmark() throws {
-        try XCTSkipUnless(
-            ProcessInfo.processInfo.environment["RUNPLAY_BENCHMARK"] == "1",
-            "Set RUNPLAY_BENCHMARK=1 to run the release benchmark."
-        )
-        try Self.measureCompleteBridge(
-            "complete-bridge-supplied-distances",
-            count: Self.pointCount, warmup: Self.warmupIterations, measured: Self.measuredIterations,
-            distancePolicy: .useSuppliedDistancesPerSegment
-        )
-        if ProcessInfo.processInfo.environment["RUNPLAY_BENCHMARK_PRODUCT_LIMIT"] == "1" {
-            try Self.measureCompleteBridge(
-                "complete-bridge-coordinate-distances",
-                count: Self.productLimitCount, warmup: 1, measured: 3, distancePolicy: .computeFromCoordinates
-            )
-        }
-    }
-
-    private static func measureCompleteBridge(
-        _ caseName: String,
-        count: Int, warmup: Int, measured: Int, distancePolicy: RouteDistancePolicy
-    ) throws {
-        let points = makeFixture(count)
-        let policy = RouteQualityPolicy.runningDefault
-        var swiftSamples: [Double] = []
-        var reference: UInt64?
-
-        for iteration in 0..<(warmup + measured) {
-            var distance: UInt64 = 0
-            let elapsed = try timeThrowing {
-                let result = try RunPlayRouteQualityBridge.process(
-                    points, policy: policy, distancePolicy: distancePolicy,
-                    cancellationCheckStride: policy.cancellationCheckStride, isCancelled: { false }
-                )
-                distance = result.routePoints.last?.distanceFromStartMeters.bitPattern ?? 0
-            }
-            if let reference {
-                XCTAssertEqual(distance, reference)
-            }
-            reference = distance
-            guard iteration >= warmup else { continue }
-            swiftSamples.append(elapsed)
-        }
-
-        print(BenchmarkBaselineLine.make(
-            benchmarkName,
-            caseName,
-            counts: ["points": count],
-            iterations: measured,
-            medianMilliseconds: median(swiftSamples)
-        ))
-    }
-
     private static func runProductLimitProbe() throws {
         let points = makeFixture(productLimitCount)
-        let policy = RouteQualityPolicy.runningDefault
+        let processor = RouteQualityProcessor(policy: .runningDefault)
         let iterations = 3
         var samples: [Double] = []
         for _ in 0..<iterations {
             let elapsed = try timeThrowing {
-                _ = try RunPlayRouteQualityBridge.process(
-                    points, policy: policy, distancePolicy: .computeFromCoordinates,
-                    cancellationCheckStride: policy.cancellationCheckStride, isCancelled: { false }
-                )
+                _ = try processor.processGeometry(points, distancePolicy: .computeFromCoordinates, isCancelled: { false })
             }
             samples.append(elapsed)
         }
         let peak = Self.peakResidentMemoryBytes()
         print(BenchmarkBaselineLine.make(
             benchmarkName,
-            "product-limit-adapter",
+            "product-limit-geometry",
             counts: ["points": productLimitCount],
             iterations: iterations,
             medianMilliseconds: median(samples),

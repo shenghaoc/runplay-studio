@@ -136,12 +136,12 @@ final class RouteMetricScaleBucketBenchmark: XCTestCase {
         }
 
         for _ in 0..<warmups {
-            _ = try bridge(metrics, weights, policy)
+            _ = try kernel(metrics, weights, policy)
         }
         let swiftTimes = try timings(iterations: iterations) {
-            _ = try bridge(metrics, weights, policy)
+            _ = try kernel(metrics, weights, policy)
         }
-        let result = try bridge(metrics, weights, policy)
+        let result = try kernel(metrics, weights, policy)
 
         let context = WorkoutAnalysisContext(workout: workout)
         let builder = RouteMetricProfileBuilder()
@@ -157,7 +157,7 @@ final class RouteMetricScaleBucketBenchmark: XCTestCase {
         }
         print(BenchmarkBaselineLine.make(
             Self.benchmarkName,
-            "\(label)-adapter",
+            "\(label)-kernel",
             counts: ["intervals": count],
             iterations: iterations,
             medianMilliseconds: median(swiftTimes)
@@ -181,7 +181,7 @@ final class RouteMetricScaleBucketBenchmark: XCTestCase {
     private func materializeIntervals(
         metrics: [Double?],
         weights: [Double],
-        result: RunPlayRouteMetricScaleBucketResult
+        result: RouteMetricScaleBucketResult
     ) -> [RouteMetricInterval] {
         var intervals: [RouteMetricInterval] = []
         intervals.reserveCapacity(metrics.count)
@@ -189,7 +189,8 @@ final class RouteMetricScaleBucketBenchmark: XCTestCase {
         for index in metrics.indices {
             let start = distance
             distance += weights[index]
-            let assignment = result.assignments[index]
+            let assignment = result.samples[index]
+            let hasValue = assignment.hasNormalizedValue == 1
             intervals.append(RouteMetricInterval(
                 startPointIndex: index,
                 endPointIndex: index + 1,
@@ -197,27 +198,23 @@ final class RouteMetricScaleBucketBenchmark: XCTestCase {
                 startDistanceMeters: start,
                 endDistanceMeters: distance,
                 metricValue: metrics[index],
-                normalizedValue: assignment.normalizedValue,
-                bucket: assignment.bucketIndex.map(RouteMetricColorBucket.level) ?? .noData
+                normalizedValue: hasValue ? assignment.normalizedValue : nil,
+                bucket: hasValue ? RouteMetricColorBucket.level(Int(assignment.bucketIndex)) : .noData
             ))
         }
         return intervals
     }
 
-    private func bridge(
+    private func kernel(
         _ metrics: [Double?],
         _ weights: [Double],
         _ policy: RouteMetricColorPolicy
-    ) throws -> RunPlayRouteMetricScaleBucketResult {
-        try RunPlayRouteMetricScaleBucketBridge.assign(
+    ) throws -> RouteMetricScaleBucketResult {
+        try RouteMetricProfileBuilder().assignScaleBucketsInKernel(
             metricValues: metrics,
             weightsMeters: weights,
-            lowerQuantile: policy.lowerQuantile,
-            upperQuantile: policy.upperQuantile,
             minimumScaleSpan: 0,
-            minimumValidIntervalCount: policy.minimumValidIntervalCount,
-            bucketCount: policy.bucketCount,
-            cancellationCheckStride: policy.cancellationStride,
+            policy: policy,
             isCancelled: { false }
         )
     }

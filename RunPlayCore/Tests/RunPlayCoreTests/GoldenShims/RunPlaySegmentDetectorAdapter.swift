@@ -1,3 +1,6 @@
+import Foundation
+@testable import RunPlayCore
+
 
 // MARK: - Pure-Swift types used by Core
 
@@ -182,7 +185,6 @@ enum RunPlaySegmentDetectorAdapter {
         let engineConfig = engineConfiguration(configuration)
 
         if isCancelled() { throw CancellationError() }
-        EngineCallObserver.record(.segmentDetection)
         let summary: SegmentDetectionResult
         do {
             summary = try SegmentDetection.search(samples.span, configuration: engineConfig)

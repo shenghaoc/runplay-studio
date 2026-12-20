@@ -31,12 +31,6 @@ let strictWarnings: [SwiftSetting] = [
 ]
 
 let targets: [Target] = [
-    // Test-only parity primitives shared by the kernel and Core suites.
-    .target(
-        name: "RunPlayEngineTestSupport",
-        path: "RunPlayCore/TestSupport/Engine",
-        swiftSettings: strictWarnings
-    ),
     // Core: domain logic, persistence, import, export and the computational
     // kernels (RunPlayCore/Sources/Kernels), on Foundation and the Apple
     // frameworks that need no UI. ZIP access and the FIT SDK live here.
@@ -52,7 +46,7 @@ let targets: [Target] = [
     ),
     .testTarget(
         name: "RunPlayCoreTests",
-        dependencies: ["RunPlayCore", "RunPlayEngineTestSupport", "RunPlayFITTestSupport"],
+        dependencies: ["RunPlayCore", "RunPlayFITTestSupport"],
         path: "RunPlayCore/Tests/RunPlayCoreTests",
         // `Fixtures` holds one generated archive plus the script that wrote it.
         // Copied rather than processed so the bytes are exactly what the
