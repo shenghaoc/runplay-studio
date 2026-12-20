@@ -63,7 +63,7 @@ enum VideoHUDText {
     /// Typographic advance width of `string` in `font`.
     static func width(_ string: String, font: CTFont, language: String) -> CGFloat {
         let line = CTLineCreateWithAttributedString(
-            attributed(string, font: font, color: CGColor.black, language: language)
+            attributed(string, font: font, color: CGColor(gray: 0, alpha: 1), language: language)
         )
         return CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
     }

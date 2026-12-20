@@ -1,4 +1,8 @@
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import Foundation
 import MapKit
 import Synchronization
@@ -51,14 +55,19 @@ public struct MapKitWorkoutMapSnapshotter: WorkoutMapSnapshotting, Sendable {
         mapRect: MKMapRect
     ) -> MKMapSnapshotter.Options {
         let options = MKMapSnapshotter.Options()
-        // Unlike the iOS API, macOS exposes no snapshot scale option. Request
-        // the fixed canvas here, then normalize the returned NSImage to these
-        // exact pixel dimensions before compositing overlays.
-        options.size = NSSize(width: request.size.width, height: request.size.height)
+        // Request the fixed canvas here, then normalize the returned image to
+        // these exact pixel dimensions before compositing overlays.
+        options.size = CGSize(width: request.size.width, height: request.size.height)
         options.preferredConfiguration = MKStandardMapConfiguration(elevationStyle: .flat)
+        #if os(macOS)
         options.appearance = NSAppearance(
             named: request.appearance == .dark ? .darkAqua : .aqua
         )
+        #else
+        options.traitCollection = UITraitCollection(
+            userInterfaceStyle: request.appearance == .dark ? .dark : .light
+        )
+        #endif
 
         // Explicit top-down camera — never export pitched 3D.
         let center = MKMapPoint(x: mapRect.midX, y: mapRect.midY).coordinate
@@ -180,22 +189,26 @@ final class MapKitSnapshotterSession<Output: Sendable>: Sendable {
     }
 }
 
-/// MapKit on macOS exposes only `NSImage`; take its CGImage immediately while
-/// the live snapshot is still valid on the snapshot queue.
+/// Take the snapshot's CGImage immediately while the live snapshot is still
+/// valid on the snapshot queue.
 private extension MKMapSnapshotter.Snapshot {
     func takeCGImage() -> CGImage? {
+        #if os(macOS)
         var proposedRect = CGRect(origin: .zero, size: image.size)
         return unsafe image.cgImage(
             forProposedRect: &proposedRect,
             context: nil,
             hints: nil
         )
+        #else
+        return image.cgImage
+        #endif
     }
 }
 
 /// Converts MapKit's snapshot into the exact one-pixel-per-point canvas used
 /// by snapshot coordinate conversion. The snapshot's CGImage is taken
-/// immediately on the snapshot queue rather than carrying an NSImage around.
+/// immediately on the snapshot queue rather than carrying a platform image around.
 enum WorkoutMapSnapshotImageNormalizer {
     static func normalizedCGImage(
         from snapshot: MKMapSnapshotter.Snapshot,

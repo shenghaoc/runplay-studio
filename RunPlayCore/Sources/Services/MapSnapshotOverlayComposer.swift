@@ -123,7 +123,7 @@ public enum MapSnapshotOverlayComposer: Sendable {
             }
 
             let fill = markerFillColor(marker.style)
-            let border = CGColor.white
+            let border = CGColor(gray: 1, alpha: 1)
 
             context.saveGState()
             let diameter = markerRadius * 2
@@ -143,7 +143,7 @@ public enum MapSnapshotOverlayComposer: Sendable {
             let font = VideoHUDText.systemFont(ofSize: 11, weight: .bold)
             let attrs: [NSAttributedString.Key: Any] = [
                 NSAttributedString.Key(kCTFontAttributeName as String): font,
-                NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGColor.white,
+                NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGColor(gray: 1, alpha: 1),
             ]
             let line = CTLineCreateWithAttributedString(
                 NSAttributedString(string: marker.style.glyph, attributes: attrs)

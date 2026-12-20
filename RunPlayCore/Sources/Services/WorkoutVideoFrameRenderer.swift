@@ -231,9 +231,9 @@ public struct WorkoutVideoFrameRenderer: Sendable {
             markerFill = CGColor(red: 1.0, green: 0.84, blue: 0.04, alpha: 1)
             switch appearance {
             case .light:
-                markerBorder = CGColor.black
+                markerBorder = CGColor(gray: 0, alpha: 1)
             case .dark:
-                markerBorder = CGColor.white
+                markerBorder = CGColor(gray: 1, alpha: 1)
             }
         }
 
