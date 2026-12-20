@@ -15,10 +15,12 @@ import Testing
         #expect(AppleHealthRouteWindowPolicy.decision(for: points([-61, -60, 0, 600, 660, 661]), window: window) == .trim(1..<5))
     }
 
-    @Test func testFiveMinuteLimitIsInclusiveAtEitherEnd() {
-        for excess in [299.0, 300.0] {
-            #expect(AppleHealthRouteWindowPolicy.decision(for: points([-excess, -60, 0, 600, 660, 600 + excess]), window: window) == .trim(1..<5))
-        }
+    @Test(arguments: [299.0, 300.0])
+    func testFiveMinuteLimitIsInclusiveAtEitherEnd(excess: Double) {
+        #expect(AppleHealthRouteWindowPolicy.decision(for: points([-excess, -60, 0, 600, 660, 600 + excess]), window: window) == .trim(1..<5))
+    }
+
+    @Test func testBeyondFiveMinuteLimitIsMismatch() {
         #expect(AppleHealthRouteWindowPolicy.decision(for: points([-301, 0, 600]), window: window) == .mismatch)
         #expect(AppleHealthRouteWindowPolicy.decision(for: points([0, 600, 901]), window: window) == .mismatch)
     }
@@ -52,9 +54,16 @@ import Testing
         #expect(AppleHealthRouteWindowPolicy.decision(for: route, window: window) == .mismatch)
     }
 
-    @Test func testEmptyAndSinglePointRoutesAreMismatches() {
-        for route in [points([]), points([0])] {
-            #expect(AppleHealthRouteWindowPolicy.decision(for: route, window: window) == .mismatch)
-        }
+    private static let emptyRouteCases: [(offsets: [Double], label: String)] = [
+        ([], "empty"),
+        ([0.0], "single point"),
+    ]
+
+    @Test(arguments: AppleHealthRouteWindowPolicyTests.emptyRouteCases)
+    func testEmptyAndSinglePointRoutesAreMismatches(offsets: [Double], label: String) {
+        #expect(
+            AppleHealthRouteWindowPolicy.decision(for: points(offsets), window: window) == .mismatch,
+            Comment(rawValue: label)
+        )
     }
 }

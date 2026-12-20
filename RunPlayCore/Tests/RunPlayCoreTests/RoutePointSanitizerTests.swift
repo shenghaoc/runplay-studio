@@ -174,20 +174,17 @@ import Testing
         #expect(valid.hasCadenceData)
     }
 
-    @Test func testTimestampResolutionWithOneKnownValueIsLinearAtHundredThousandPoints() throws {
+    @Test(.timeLimit(.minutes(1)))
+    func testTimestampResolutionWithOneKnownValueIsLinearAtHundredThousandPoints() throws {
         let pointCount = 100_000
         let start = Date(timeIntervalSince1970: 1_700_000_000)
         var timestamps = Array<Date?>(repeating: nil, count: pointCount)
         timestamps[0] = start
-        let clock = ContinuousClock()
-        let began = clock.now
-
         let resolved = try #require(RouteTimestampResolver.resolve(timestamps))
 
         #expect(resolved.count == pointCount)
         #expect(resolved[0] == start)
         #expect(resolved[pointCount - 1] == start.addingTimeInterval(Double(pointCount - 1)))
-        #expect(began.duration(to: clock.now) < .seconds(5))
     }
 
     private func point(

@@ -21,21 +21,29 @@ import Testing
         )
     }
 
-    @Test func testSummaryAnswersWhatTheWorkoutAnswers() {
-        var flat = makeWorkout(startDate: nil)
-        flat.summary.elevationGainMeters = 0
-        flat.summary.elevationLossMeters = 0
-        var hilly = makeWorkout(name: nil, startDate: start.addingTimeInterval(-60))
-        hilly.summary.elevationGainMeters = 40
-        for workout in [flat, hilly, makeWorkout(name: "", startDate: nil, pointCount: 0)] {
-            let summary = WorkoutSummary(workout)
-            #expect(summary.displayName == workout.displayName)
-            #expect(summary.hasCorrectedElevationTotals == workout.hasCorrectedElevationTotals)
-            #expect(summary.pointCount == workout.pointCount)
-            #expect(
-                WorkoutLibraryEntry.canonicalStartDate(for: summary) == WorkoutLibraryEntry.canonicalStartDate(for: workout)
-            )
+    @Test(arguments: ["flat", "hilly", "empty"])
+    func testSummaryAnswersWhatTheWorkoutAnswers(variant: String) {
+        let workout: RunWorkout
+        switch variant {
+        case "flat":
+            var flat = makeWorkout(startDate: nil)
+            flat.summary.elevationGainMeters = 0
+            flat.summary.elevationLossMeters = 0
+            workout = flat
+        case "hilly":
+            var hilly = makeWorkout(name: nil, startDate: start.addingTimeInterval(-60))
+            hilly.summary.elevationGainMeters = 40
+            workout = hilly
+        default:
+            workout = makeWorkout(name: "", startDate: nil, pointCount: 0)
         }
+        let summary = WorkoutSummary(workout)
+        #expect(summary.displayName == workout.displayName)
+        #expect(summary.hasCorrectedElevationTotals == workout.hasCorrectedElevationTotals)
+        #expect(summary.pointCount == workout.pointCount)
+        #expect(
+            WorkoutLibraryEntry.canonicalStartDate(for: summary) == WorkoutLibraryEntry.canonicalStartDate(for: workout)
+        )
     }
 
     @Test func testReplacedRouteChangesTheSummary() {
@@ -65,11 +73,12 @@ import Testing
         let twice = try await actor.loadWorkouts(ids: repeated)
         #expect(twice.map(\.id) == repeated)
 
-        do {
+        let error = await #expect(throws: WorkoutLibraryError.self) {
             _ = try await actor.loadWorkouts(ids: ids + [UUID()])
-            Issue.record("A missing workout must not be left out")
-        } catch let error as WorkoutLibraryError {
-            guard case .workoutFileMissing = error else { Issue.record("\(error)"); return }
+        }
+        guard let error, case .workoutFileMissing = error else {
+            Issue.record("\(String(describing: error))")
+            return
         }
     }
 }

@@ -104,17 +104,16 @@ import Testing
         #expect(try foundation.decode([Date].self, from: data) == dates)
     }
 
-    @Test func testValueThatIsNotAStringFailsAsFoundationDoes() {
-        for strategy in [JSONDecoder.DateDecodingStrategy.iso8601, LibraryDateParser.decodingStrategy] {
-            let decoder = JSONDecoder()
-            decoder.dateDecodingStrategy = strategy
-            let error = #expect(throws: (any Error).self) {
-                try decoder.decode([Date].self, from: Data("[12]".utf8))
-            }
-            if let error {
-                if case DecodingError.typeMismatch = error {} else {
-                    Issue.record("\(error)")
-                }
+    @Test(arguments: [false, true])
+    func testValueThatIsNotAStringFailsAsFoundationDoes(usesFoundationStrategy: Bool) {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = usesFoundationStrategy ? .iso8601 : LibraryDateParser.decodingStrategy
+        let error = #expect(throws: (any Error).self) {
+            try decoder.decode([Date].self, from: Data("[12]".utf8))
+        }
+        if let error {
+            if case DecodingError.typeMismatch = error {} else {
+                Issue.record("\(error)")
             }
         }
     }

@@ -287,11 +287,8 @@ import Testing
         let actor = WorkoutLibraryStoreActor(persistenceOnlyStore: failingStore)
         let workout = makeWorkout(name: "Rollback")
 
-        do {
+        await #expect(throws: (any Error).self) {
             try await actor.addWorkout(workout, select: true)
-            Issue.record("Expected error")
-        } catch {
-            // Expected: manifest write failed
         }
 
         // Verify the rollback path was triggered: saveManifest was called,
@@ -307,15 +304,12 @@ import Testing
         let actor = WorkoutLibraryStoreActor(persistenceOnlyStore: corruptedStore)
         let workout = makeWorkout(name: "Corrupted")
 
-        do {
+        let error = await #expect(throws: WorkoutLibraryError.self) {
             try await actor.addWorkout(workout, select: true)
-            Issue.record("Expected manifestCorrupted error")
-        } catch let error as WorkoutLibraryError {
-            if case .manifestCorrupted = error {
-                // Expected
-            } else {
-                Issue.record("Expected manifestCorrupted, got \(error)")
-            }
+        }
+        guard let error, case .manifestCorrupted = error else {
+            Issue.record("Expected manifestCorrupted, got \(String(describing: error))")
+            return
         }
     }
 
@@ -355,11 +349,8 @@ import Testing
         )
         let actor = WorkoutLibraryStoreActor(persistenceOnlyStore: failingStore)
 
-        do {
+        await #expect(throws: (any Error).self) {
             try await actor.deleteWorkout(id: workout.id, newSelectedID: nil)
-            Issue.record("Expected error")
-        } catch {
-            // Expected: manifest save failed
         }
 
         // Workout file should still exist (we used the real store for writes).
@@ -381,15 +372,12 @@ import Testing
         ))
 
         // Use the file-failing store which commits manifest but fails file delete.
-        do {
+        let error = await #expect(throws: WorkoutLibraryStoreError.self) {
             try await actor.deleteWorkout(id: workout.id, newSelectedID: nil)
-            Issue.record("Expected orphanedFile error")
-        } catch let error as WorkoutLibraryStoreError {
-            if case .orphanedFile = error {
-                // Expected
-            } else {
-                Issue.record("Expected orphanedFile, got \(error)")
-            }
+        }
+        guard let error, case .orphanedFile = error else {
+            Issue.record("Expected orphanedFile, got \(String(describing: error))")
+            return
         }
     }
 
@@ -505,16 +493,12 @@ import Testing
 
     @Test func testSetFavoriteMissingIDThrows() async {
         let actor = WorkoutLibraryStoreActor(store: store)
-        do {
+        let error = await #expect(throws: WorkoutLibraryStoreError.self) {
             try await actor.setFavorite(true, workoutID: UUID())
-            Issue.record("Expected error")
-        } catch let error as WorkoutLibraryStoreError {
-            guard case .workoutNotInLibrary = error else {
-                Issue.record("Unexpected \(error)")
-                return
-            }
-        } catch {
-            Issue.record("Unexpected \(error)")
+        }
+        guard let error, case .workoutNotInLibrary = error else {
+            Issue.record("Unexpected \(String(describing: error))")
+            return
         }
     }
 
@@ -581,21 +565,17 @@ import Testing
     @Test func testUpdateMetadataRejectsNUL() async {
         let workout = makeWorkout()
         let actor = WorkoutLibraryStoreActor(store: store)
-        do {
+        let error = await #expect(throws: WorkoutLibraryStoreError.self) {
             try await actor.addWorkout(workout, select: true)
             _ = try await actor.updateWorkoutMetadata(
                 workoutID: workout.id,
                 name: "bad\0name",
                 notes: nil
             )
-            Issue.record("Expected invalid metadata")
-        } catch let error as WorkoutLibraryStoreError {
-            guard case .invalidMetadata = error else {
-                Issue.record("Unexpected \(error)")
-                return
-            }
-        } catch {
-            Issue.record("Unexpected \(error)")
+        }
+        guard let error, case .invalidMetadata = error else {
+            Issue.record("Unexpected \(String(describing: error))")
+            return
         }
     }
 
@@ -722,12 +702,9 @@ import Testing
         let actor = WorkoutLibraryStoreActor(persistenceOnlyStore: persistenceOnly)
         let token = try await actor.beginBatchImport()
 
-        do {
+        // The error that the unsplit protocol's default stageWorkout threw.
+        await #expect(throws: WorkoutLibraryError.writeFailed(coreLocalized("Batch staging is not supported by this store"))) {
             try await actor.stageWorkout(makeWorkout(), in: token)
-            Issue.record("Expected the staging refusal")
-        } catch let error as WorkoutLibraryError {
-            // The error that the unsplit protocol's default stageWorkout threw.
-            #expect(error == .writeFailed(coreLocalized("Batch staging is not supported by this store")))
         }
 
         await actor.rollbackBatchImport(token)

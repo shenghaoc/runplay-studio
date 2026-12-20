@@ -337,15 +337,12 @@ import Testing
         // Cancel after the first check, using a lock-based token so the
         // @Sendable closure stays Swift-6 clean.
         let token = CancelAfterFirstCallCheckToken()
-        do {
+        #expect(throws: CancellationError.self) {
             _ = try service.recluster(
                 workouts: runs,
                 policy: .default,
                 isCancelled: { token.isCancelled }
             )
-            Issue.record("expected cancellation")
-        } catch is CancellationError {
-            // Expected: the pass aborts rather than returning partial groups.
         }
     }
 }

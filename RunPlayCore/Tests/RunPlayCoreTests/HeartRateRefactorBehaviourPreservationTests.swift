@@ -29,6 +29,7 @@ import Testing
 /// - F: measured path with nil readings interspersed among valid ones.
 /// - G: a varied heart-rate distribution for the summary and timeline.
 @Suite struct HeartRateRefactorBehaviourPreservationTests {
+    private static let fixtureNames = ["A", "B", "C", "D", "E", "F", "G"]
 
     private func point(
         elapsed: Double,
@@ -107,8 +108,9 @@ import Testing
 
     // MARK: - Summary heart rate
 
-    @Test func testSummaryHeartRateIsUnchanged() {
-        for (name, points) in fixtures() {
+    @Test(arguments: HeartRateRefactorBehaviourPreservationTests.fixtureNames)
+    func testSummaryHeartRateIsUnchanged(name: String) throws {
+        let points = try #require(fixtures().first { $0.0 == name }).1
             let golden = BehaviourPreservationGoldens.summary[name]!
             var workout = RunWorkout(
                 metadata: WorkoutMetadata(name: "golden-\(name)"),
@@ -134,13 +136,13 @@ import Testing
                 summary.totalDistanceMeters == golden.totalDistanceMeters,
                 "\(name): distance moved"
             )
-        }
     }
 
     // MARK: - Timeline distance-range heart rate
 
-    @Test func testTimelineDistanceRangeHeartRateIsUnchanged() {
-        for (name, points) in fixtures() {
+    @Test(arguments: HeartRateRefactorBehaviourPreservationTests.fixtureNames)
+    func testTimelineDistanceRangeHeartRateIsUnchanged(name: String) throws {
+        let points = try #require(fixtures().first { $0.0 == name }).1
             let golden = BehaviourPreservationGoldens.timeline[name]!
             let timeline = WorkoutTimeline(routePoints: points)
 
@@ -169,7 +171,6 @@ import Testing
                 timeline.averageHeartRate(from: total, to: total * 2) == golden.outOfBounds,
                 "\(name): out-of-bounds average heart rate moved"
             )
-        }
     }
 
     // MARK: - Legacy snapshot bytes

@@ -131,7 +131,8 @@ import Testing
     }
 
     /// Points timed in every form, through the GPX and TCX importers.
-    @Test func testImportedPointTimesAreTheWrittenInstants() throws {
+    @Test(arguments: ["GPX", "TCX"])
+    func testImportedPointTimesAreTheWrittenInstants(label: String) throws {
         let start = 1_766_000_000
         // Each point is 2 s after the one before, written as wall time in
         // its own zone.
@@ -160,18 +161,20 @@ import Testing
         gpx += "</trkseg></trk></gpx>"
         tcx += "</Track></Lap></Activity></Activities></TrainingCenterDatabase>"
 
-        let fromGPX = try GPXImporter().importWorkout(from: WorkoutImportInput(
-            data: Data(gpx.utf8), fileExtension: "gpx", suggestedName: "forms"
-        ))
-        let fromTCX = try TCXImporter().importWorkout(from: WorkoutImportInput(
-            data: Data(tcx.utf8), fileExtension: "tcx", suggestedName: "forms"
-        ))
-        for (workout, label) in [(fromGPX, "GPX"), (fromTCX, "TCX")] {
-            #expect(workout.routePoints.count == expected.count, Comment(rawValue: label))
-            for (point, form) in zip(workout.routePoints, forms) {
-                assertInstant(point.timestamp, form.instant, "\(label) \(form.text)")
-            }
-            assertInstant(workout.metadata.startDate, expected[0], "\(label) start")
+        let workout: RunWorkout
+        if label == "GPX" {
+            workout = try GPXImporter().importWorkout(from: WorkoutImportInput(
+                data: Data(gpx.utf8), fileExtension: "gpx", suggestedName: "forms"
+            ))
+        } else {
+            workout = try TCXImporter().importWorkout(from: WorkoutImportInput(
+                data: Data(tcx.utf8), fileExtension: "tcx", suggestedName: "forms"
+            ))
         }
+        #expect(workout.routePoints.count == expected.count, Comment(rawValue: label))
+        for (point, form) in zip(workout.routePoints, forms) {
+            assertInstant(point.timestamp, form.instant, "\(label) \(form.text)")
+        }
+        assertInstant(workout.metadata.startDate, expected[0], "\(label) start")
     }
 }

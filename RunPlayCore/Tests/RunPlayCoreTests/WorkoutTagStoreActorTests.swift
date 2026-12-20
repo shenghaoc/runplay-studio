@@ -68,45 +68,40 @@ import Testing
     @Test func testDuplicateNameRejected() async throws {
         _ = try await seedWorkout()
         _ = try await actor.createTag(name: "Easy", color: .green)
-        do {
+        let error = await #expect(throws: WorkoutLibraryStoreError.self) {
             _ = try await actor.createTag(name: "easy", color: .blue)
-            Issue.record("expected duplicate failure")
-        } catch let error as WorkoutLibraryStoreError {
-            if case .invalidTag = error {
-                // ok
-            } else {
-                Issue.record("unexpected \(error)")
-            }
+        }
+        guard let error, case .invalidTag = error else {
+            Issue.record("unexpected \(String(describing: error))")
+            return
         }
     }
 
     @Test func testCreateLimitsUseStoreErrorSurface() async throws {
         _ = try await seedWorkout()
 
-        do {
+        let error = await #expect(throws: WorkoutLibraryStoreError.self) {
             _ = try await actor.createTag(
                 name: "Too Many",
                 color: .blue,
                 policy: WorkoutTagPolicy(maxTags: 0)
             )
-            Issue.record("expected tag limit failure")
-        } catch let error as WorkoutLibraryStoreError {
-            guard case .invalidTag = error else {
-                Issue.record("unexpected \(String(describing: error))"); return
-            }
+        }
+        guard let error, case .invalidTag = error else {
+            Issue.record("unexpected \(String(describing: error))")
+            return
         }
 
-        do {
+        let collectionError = await #expect(throws: WorkoutLibraryStoreError.self) {
             _ = try await actor.createSmartCollection(
                 name: "Too Many Collections",
                 query: WorkoutLibrarySavedQuery(),
                 policy: WorkoutSmartCollectionPolicy(maxCollections: 0)
             )
-            Issue.record("expected collection limit failure")
-        } catch let error as WorkoutLibraryStoreError {
-            guard case .invalidSmartCollection = error else {
-                Issue.record("unexpected \(String(describing: error))"); return
-            }
+        }
+        guard let collectionError, case .invalidSmartCollection = collectionError else {
+            Issue.record("unexpected \(String(describing: collectionError))")
+            return
         }
     }
 
@@ -192,15 +187,12 @@ import Testing
     @Test func testMissingWorkoutTagAssignmentFails() async throws {
         _ = try await seedWorkout()
         let tag = try await actor.createTag(name: "X", color: .gray)
-        do {
+        let error = await #expect(throws: WorkoutLibraryStoreError.self) {
             try await actor.setTags([tag.id], forWorkoutID: UUID())
-            Issue.record("expected missing workout")
-        } catch let error as WorkoutLibraryStoreError {
-            if case .workoutNotInLibrary = error {
-                // ok
-            } else {
-                Issue.record("unexpected \(error)")
-            }
+        }
+        guard let error, case .workoutNotInLibrary = error else {
+            Issue.record("unexpected \(String(describing: error))")
+            return
         }
     }
 

@@ -18,14 +18,19 @@ import Testing
         #expect(abs(wrapped.longitude - (-90)) <= 1e-9)
     }
 
-    @Test func testCellBoundsAreOrderedAndOneCellWide() {
+    private static let cellIDs: [PersonalHeatmapCellID] = [
+        PersonalHeatmapCellID(x: 0, y: 0),
+        PersonalHeatmapCellID(x: -3, y: -7),
+        PersonalHeatmapCellID(x: 400_000, y: 30_000),
+    ]
+
+    @Test(arguments: PersonalHeatmapProjectionTests.cellIDs)
+    func testCellBoundsAreOrderedAndOneCellWide(id: PersonalHeatmapCellID) {
         let cellSize: Double = 50
-        for id in [PersonalHeatmapCellID(x: 0, y: 0), PersonalHeatmapCellID(x: -3, y: -7), PersonalHeatmapCellID(x: 400_000, y: 30_000)] {
-            let bounds = PersonalHeatmapProjection.cellBounds(id: id, cellSizeMeters: cellSize)!
-            #expect(bounds.minLatitude < bounds.maxLatitude)
-            #expect(bounds.minLongitude < bounds.maxLongitude)
-            let widthDegrees = bounds.maxLongitude - bounds.minLongitude
-            #expect(abs(widthDegrees - (cellSize / PersonalHeatmapProjection.halfWorldMeters * 180)) <= 1e-9)
-        }
+        let bounds = PersonalHeatmapProjection.cellBounds(id: id, cellSizeMeters: cellSize)!
+        #expect(bounds.minLatitude < bounds.maxLatitude)
+        #expect(bounds.minLongitude < bounds.maxLongitude)
+        let widthDegrees = bounds.maxLongitude - bounds.minLongitude
+        #expect(abs(widthDegrees - (cellSize / PersonalHeatmapProjection.halfWorldMeters * 180)) <= 1e-9)
     }
 }

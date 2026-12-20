@@ -345,18 +345,17 @@ import Testing
         }
     }
 
-    @Test func testPaletteBucketCoverage() {
+    @Test(arguments: [WorkoutRouteColorMode.pace, .heartRate, .power, .correctedElevation])
+    func testPaletteBucketCoverage(mode: WorkoutRouteColorMode) {
         #expect(RouteMetricPalette.paceHexStops.count == RouteMetricPalette.policyBucketCount)
         #expect(RouteMetricPalette.heartRateHexStops.count == RouteMetricPalette.policyBucketCount)
         #expect(RouteMetricPalette.elevationHexStops.count == RouteMetricPalette.policyBucketCount)
         #expect(RouteMetricPalette.powerHexStops.count == RouteMetricPalette.policyBucketCount)
 
-        for mode in [WorkoutRouteColorMode.pace, .heartRate, .power, .correctedElevation] {
-            _ = RouteMetricPalette.cgColor(mode: mode, bucket: .noData)
-            for i in 0..<RouteMetricPalette.policyBucketCount {
-                let color = RouteMetricPalette.cgColor(mode: mode, bucket: .level(i))
-                #expect(color.alpha > 0.5)
-            }
+        _ = RouteMetricPalette.cgColor(mode: mode, bucket: .noData)
+        for i in 0..<RouteMetricPalette.policyBucketCount {
+            let color = RouteMetricPalette.cgColor(mode: mode, bucket: .level(i))
+            #expect(color.alpha > 0.5)
         }
     }
 

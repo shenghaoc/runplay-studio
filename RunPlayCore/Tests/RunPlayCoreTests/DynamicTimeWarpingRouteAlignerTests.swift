@@ -154,24 +154,25 @@ import Testing
         let east = makeLinearWorkout(distanceMeters: 2_500, stepMeters: 20, lat: 40.71, lon: -74.00)
         let continental = try alignSnapshot("continental", primary: west, comparison: east)
         #expect(continental.availability.unavailableReason == .unsupportedGeographicExtent)
+    }
 
-        // Same city, parallel streets: rejected by separation, not by extent.
-        // Rows, one per rule of the direction probe that returns `.same`:
-        // - 200 m apart: the forward ordered cost is far below the reversed
-        //   cost, so the cost ratio decides.
-        // - 5,000 m apart (more than the 3,000 m route length): the two costs
-        //   are within the ratio, so the heading agreement decides.
+    // Same city, parallel streets: rejected by separation, not by extent.
+    // Rows, one per rule of the direction probe that returns `.same`:
+    // - 200 m apart: the forward ordered cost is far below the reversed cost,
+    //   so the cost ratio decides.
+    // - 5,000 m apart (more than the 3,000 m route length): the two costs are
+    //   within the ratio, so the heading agreement decides.
+    @Test(arguments: [200.0, 5_000.0])
+    func testSnapshotForParallelRoutes(offset: Double) throws {
         let base = makeLinearWorkout(distanceMeters: 3_000, stepMeters: 20)
-        for offset in [200.0, 5_000.0] {
-            let parallel = makeParallelWorkout(
-                distanceMeters: 3_000,
-                stepMeters: 20,
-                lateralOffsetMeters: offset
-            )
-            let snapshot = try alignSnapshot("parallel-\(offset)", primary: base, comparison: parallel)
-            #expect(snapshot.availability.unavailableReason == .routesTooFarApart, "offset \(offset)")
-            #expect(snapshot.diagnostics.detectedDirection == .same, "offset \(offset)")
-        }
+        let parallel = makeParallelWorkout(
+            distanceMeters: 3_000,
+            stepMeters: 20,
+            lateralOffsetMeters: offset
+        )
+        let snapshot = try alignSnapshot("parallel-\(offset)", primary: base, comparison: parallel)
+        #expect(snapshot.availability.unavailableReason == .routesTooFarApart, "offset \(offset)")
+        #expect(snapshot.diagnostics.detectedDirection == .same, "offset \(offset)")
     }
 
     @Test func testSnapshotForRecordingGapsProducingMultipleBlocks() throws {
@@ -242,22 +243,23 @@ import Testing
         )
     }
 
-    @Test func testSnapshotForResourceLimits() throws {
+    // Tiny budget: the sample builder refuses before any solve. Rows: the
+    // zero-budget boundary, and the largest budget of the old sweep.
+    @Test(arguments: [0, 512])
+    func testSnapshotForBuilderResourceLimit(cells: Int) throws {
         let workout = makeLinearWorkout(distanceMeters: 3_000, stepMeters: 20)
+        let snapshot = try alignSnapshot(
+            "builder-band-cells-\(cells)",
+            primary: workout,
+            comparison: workout,
+            policy: RouteAlignmentPolicy(maximumBandCells: cells)
+        )
+        #expect(snapshot.availability.unavailableReason == .resourceLimit)
+        #expect(snapshot.diagnostics.primarySampleCount == 0)
+    }
 
-        // Tiny budget: the sample builder refuses before any solve. Rows: the
-        // zero-budget boundary, and the largest budget of the old sweep.
-        for cells in [0, 512] {
-            let snapshot = try alignSnapshot(
-                "builder-band-cells-\(cells)",
-                primary: workout,
-                comparison: workout,
-                policy: RouteAlignmentPolicy(maximumBandCells: cells)
-            )
-            #expect(snapshot.availability.unavailableReason == .resourceLimit)
-            #expect(snapshot.diagnostics.primarySampleCount == 0)
-        }
-
+    @Test func testSnapshotForSolverResourceLimit() throws {
+        let workout = makeLinearWorkout(distanceMeters: 3_000, stepMeters: 20)
         // Budget tuned so the builder estimate passes and the wide open-ended
         // band inside the solve is what exceeds it.
         let solverLimited = try alignSnapshot(

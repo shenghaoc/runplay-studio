@@ -17,21 +17,21 @@ import Testing
         #expect(FITAltitudeSensorEvidence.recordedAltitudeSensor(in: messages) == .barometric)
     }
 
-    @Test func testDeviceTypeFourIsNotEvidenceWithoutALocalSource() {
-        // Without a local source, device type 4 reads through another table
-        // or none, so it is not the onboard barometer. Every source other
-        // than local (5) is one partition: the rows are its two boundaries.
-        let sources: [(label: String, source: UInt8?)] = [
-            ("absent source", nil),
-            ("Wi-Fi (4), one below local (5)", 4),
-        ]
-        for (label, source) in sources {
-            let messages = [deviceInfo(index: 1, type: 4, source: source)]
-            #expect(
-                FITAltitudeSensorEvidence.recordedAltitudeSensor(in: messages) == .unknown,
-                Comment(rawValue: label)
-            )
-        }
+    private static let nonLocalSources: [(label: String, source: UInt8?)] = [
+        ("absent source", nil),
+        ("Wi-Fi (4), one below local (5)", 4),
+    ]
+
+    // Without a local source, device type 4 reads through another table or
+    // none, so it is not the onboard barometer. Every source other than local
+    // (5) is one partition: the cases are its two boundaries.
+    @Test(arguments: FITAltitudeSensorEvidenceTests.nonLocalSources)
+    func testDeviceTypeFourIsNotEvidenceWithoutALocalSource(label: String, source: UInt8?) {
+        let messages = [deviceInfo(index: 1, type: 4, source: source)]
+        #expect(
+            FITAltitudeSensorEvidence.recordedAltitudeSensor(in: messages) == .unknown,
+            Comment(rawValue: label)
+        )
     }
 
     @Test func testFilesWithoutABarometerRecordAreUnknown() {

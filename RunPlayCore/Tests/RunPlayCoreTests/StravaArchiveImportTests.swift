@@ -201,17 +201,15 @@ import ZIPFoundation
             selectedCandidateIDs: scan.candidates.map(\.id),
             candidates: scan.candidates
         )
-        do {
+        let error = await #expect(throws: WorkoutArchiveError.self) {
             _ = try await service.importCandidates(
                 selection,
                 from: zip,
                 existingWorkouts: [],
                 storeActor: WorkoutLibraryStoreActor(store: store)
             )
-            Issue.record("a force-selected oversized candidate must be rejected before staging")
-        } catch let error as WorkoutArchiveError {
-            #expect(error.localizedDescription.contains("total size limit"))
         }
+        #expect(error?.localizedDescription.contains("total size limit") == true)
     }
 
     // MARK: - Import end-to-end
@@ -379,16 +377,13 @@ import ZIPFoundation
             ("later-added.txt", Data("changed after scan".utf8))
         ])
         let store = FileWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("entry-count-lib"))
-        do {
+        await #expect(throws: WorkoutArchiveError.tooManyEntries) {
             _ = try await service.importCandidates(
                 selection,
                 from: zip,
                 existingWorkouts: [],
                 storeActor: WorkoutLibraryStoreActor(store: store)
             )
-            Issue.record("the reopened archive must enforce the entry count")
-        } catch let error as WorkoutArchiveError {
-            #expect(error == .tooManyEntries)
         }
     }
 
@@ -425,20 +420,21 @@ import ZIPFoundation
     /// Twelve candidates, more than the parse window: the items, the
     /// progress and the staged order are those of a serial import, whatever
     /// the policy's bound. A bound of one is a serial import.
-    @Test func testImportBeyondTheParseWindowKeepsSelectionOrder() async throws {
-        for concurrency in [1, 2, 4] {
-            try await assertImportKeepsSelectionOrder(parsingConcurrency: concurrency)
-        }
+    @Test(arguments: [1, 2, 4])
+    func testImportBeyondTheParseWindowKeepsSelectionOrder(parsingConcurrency concurrency: Int) async throws {
+        try await assertImportKeepsSelectionOrder(parsingConcurrency: concurrency)
     }
 
     /// The window is the policy's bound; the default is two.
-    @Test func testParseWindowIsThePolicysBound() {
+    @Test(arguments: [1, 2, 3, 8])
+    func testParseWindowIsThePolicysBound(concurrency: Int) {
         let processors = ProcessInfo.processInfo.activeProcessorCount
         #expect(StravaArchiveService().parseWindow == min(2, processors))
-        for concurrency in [1, 2, 3, 8] {
-            let service = StravaArchiveService(policy: WorkoutArchiveSecurityPolicy(parsingConcurrency: concurrency))
-            #expect(service.parseWindow == min(concurrency, processors))
-        }
+        let service = StravaArchiveService(policy: WorkoutArchiveSecurityPolicy(parsingConcurrency: concurrency))
+        #expect(service.parseWindow == min(concurrency, processors))
+    }
+
+    @Test func testZeroParseWindowClampsToOne() {
         #expect(
             StravaArchiveService(policy: WorkoutArchiveSecurityPolicy(parsingConcurrency: 0)).parseWindow == 1
         )
@@ -605,15 +601,8 @@ import ZIPFoundation
         let service = StravaArchiveService()
         // Network-scheme URL whose path would otherwise look like a local filesystem path.
         let remote = URL(string: "https://example.com/tmp/export.zip")!
-        do {
+        await #expect(throws: WorkoutArchiveError.cannotOpenArchive("Only local file URLs are supported")) {
             _ = try await service.scanArchive(at: remote, existingWorkouts: [])
-            Issue.record("Expected non-file URL to throw cannotOpenArchive")
-        } catch let error as WorkoutArchiveError {
-            #expect(
-                error == .cannotOpenArchive("Only local file URLs are supported")
-            )
-        } catch {
-            Issue.record("Unexpected error type: \(error)")
         }
     }
 
@@ -626,20 +615,13 @@ import ZIPFoundation
             selectedCandidateIDs: [],
             candidates: []
         )
-        do {
+        await #expect(throws: WorkoutArchiveError.cannotOpenArchive("Only local file URLs are supported")) {
             _ = try await service.importCandidates(
                 selection,
                 from: remote,
                 existingWorkouts: [],
                 storeActor: storeActor
             ) { _ in }
-            Issue.record("Expected non-file URL to throw cannotOpenArchive")
-        } catch let error as WorkoutArchiveError {
-            #expect(
-                error == .cannotOpenArchive("Only local file URLs are supported")
-            )
-        } catch {
-            Issue.record("Unexpected error type: \(error)")
         }
     }
 

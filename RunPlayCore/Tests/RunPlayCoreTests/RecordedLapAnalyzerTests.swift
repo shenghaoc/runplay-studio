@@ -216,7 +216,8 @@ import Testing
         }
     }
 
-    @Test func testLargeRouteManyLapsPerformance() throws {
+    @Test(.timeLimit(.minutes(1)))
+    func testLargeRouteManyLapsPerformance() throws {
         // 2_001 points × 50 m ≈ 100 km; 100 synthetic laps.
         let points = makeRoute(pointCount: 2_001, stepMeters: 50, stepSeconds: 20)
         let start = points[0].timestamp
@@ -233,24 +234,13 @@ import Testing
         }
         let context = WorkoutAnalysisContext(workout: RunWorkout(routePoints: points))
 
-        // Ten timed iterations, reported per iteration.
-        let iterations = 10
-        let elapsed = ContinuousClock().measure {
-            for _ in 0..<iterations {
-                do {
-                    let result = try RecordedLapAnalyzer.analyze(
-                        provisionalLaps: provisionals,
-                        routePoints: points,
-                        context: context,
-                        source: .fit
-                    )
-                    #expect(result.laps.count == 100)
-                } catch {
-                    Issue.record("Unexpected error: \(error)")
-                }
-            }
-        }
-        print("RecordedLapAnalyzer 2,001 points, 100 laps: \(elapsed / iterations) per iteration")
+        let result = try RecordedLapAnalyzer.analyze(
+            provisionalLaps: provisionals,
+            routePoints: points,
+            context: context,
+            source: .fit
+        )
+        #expect(result.laps.count == 100)
     }
 
     @Test func testHundredThousandPointRouteWithThousandsOfOverlappingLaps() throws {

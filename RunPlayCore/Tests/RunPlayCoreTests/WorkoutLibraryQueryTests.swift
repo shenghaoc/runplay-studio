@@ -180,21 +180,23 @@ import Testing
         #expect(result.matchingIDs == [a.id])
     }
 
-    @Test func testSourceFilters() async throws {
+    @Test(arguments: [WorkoutLibrarySourceFilter.gpx, .tcx, .fit, .json])
+    func testSourceFilters(filter: WorkoutLibrarySourceFilter) async throws {
         let gpx = makeEntry(source: .gpx)
         let tcx = makeEntry(source: .tcx)
         let fit = makeEntry(source: .fit)
         let json = makeEntry(source: .json)
         let all = [gpx, tcx, fit, json]
-        for (filter, expected) in [
-            (WorkoutLibrarySourceFilter.gpx, gpx.id),
-            (.tcx, tcx.id),
-            (.fit, fit.id),
-            (.json, json.id)
-        ] as [(WorkoutLibrarySourceFilter, UUID)] {
-            let result = try await run(all, query: query(filter: WorkoutLibraryFilter(source: filter)))
-            #expect(result.matchingIDs == [expected], "Failed for \(filter)")
+        let expected: UUID
+        switch filter {
+        case .gpx: expected = gpx.id
+        case .tcx: expected = tcx.id
+        case .fit: expected = fit.id
+        case .json: expected = json.id
+        default: Issue.record("unexpected source filter \(filter)"); return
         }
+        let result = try await run(all, query: query(filter: WorkoutLibraryFilter(source: filter)))
+        #expect(result.matchingIDs == [expected], "Failed for \(filter)")
     }
 
     @Test func testDataFilters() async throws {
@@ -365,7 +367,8 @@ import Testing
         #expect(result.matchingIDs == [b.id, a.id])
     }
 
-    @Test func testSortComparatorTransitivitySample() {
+    @Test(arguments: WorkoutLibrarySort.allCases)
+    func testSortComparatorTransitivitySample(sort: WorkoutLibrarySort) {
         var entries: [WorkoutLibraryEntry] = []
         entries.reserveCapacity(20)
         for i in 0..<20 {
@@ -374,14 +377,12 @@ import Testing
             let pace: Double = (i % 4 == 0) ? 0 : Double(200 + i)
             entries.append(makeEntry(index: i, start: start, distance: distance, pace: pace))
         }
-        for sort in WorkoutLibrarySort.allCases {
-            let sorted = WorkoutLibraryQueryService.sort(entries, by: sort)
-            #expect(sorted.count == entries.count)
-            for i in 0..<sorted.count {
-                for j in (i + 1)..<sorted.count {
-                    let ordered = WorkoutLibraryQueryService.compare(sorted[i], sorted[j], by: sort)
-                    #expect(ordered || sorted[i].id == sorted[j].id, "Order violated for \(sort) at \(i),\(j)")
-                }
+        let sorted = WorkoutLibraryQueryService.sort(entries, by: sort)
+        #expect(sorted.count == entries.count)
+        for i in 0..<sorted.count {
+            for j in (i + 1)..<sorted.count {
+                let ordered = WorkoutLibraryQueryService.compare(sorted[i], sorted[j], by: sort)
+                #expect(ordered || sorted[i].id == sorted[j].id, "Order violated for \(sort) at \(i),\(j)")
             }
         }
     }
@@ -499,13 +500,8 @@ import Testing
         }
         task.cancel()
         openGate.finish()
-        do {
+        await #expect(throws: CancellationError.self) {
             _ = try await task.value
-            Issue.record("A query in a cancelled task must throw CancellationError")
-        } catch is CancellationError {
-            // Expected.
-        } catch {
-            Issue.record("Unexpected error \(error)")
         }
     }
 
