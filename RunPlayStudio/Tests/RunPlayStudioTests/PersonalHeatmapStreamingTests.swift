@@ -5,7 +5,6 @@ import Testing
 
 /// The heatmap reads its routes from the library one batch at a time. Its
 /// cells are those that the builder makes from the workouts in memory.
-@MainActor
 @Suite final class PersonalHeatmapStreamingTests {
     private let root: URL
     private let start = Date(timeIntervalSince1970: 1_780_000_000)

@@ -5,7 +5,6 @@ import RunPlayCore
 import UniformTypeIdentifiers
 
 /// Owns PNG summary export configuration, preview generation, and save.
-@MainActor
 @Observable
 final class PNGSummaryExportViewModel: Identifiable {
     let id = UUID()

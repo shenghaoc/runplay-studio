@@ -123,7 +123,6 @@ enum DemoAssetCommandLine {
 }
 
 /// Runs a `--demo-assets` launch to completion and exits the process.
-@MainActor
 enum DemoAssetCommand {
     /// Process exit codes the script interprets.
     enum ExitStatus: Int32 {

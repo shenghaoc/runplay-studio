@@ -15,7 +15,6 @@ enum FITSessionImportUIPhase: Equatable {
 /// Holds descriptors only. Decoded FIT messages stay inside
 /// `FITSessionImportService` and are released between the scan and the import,
 /// so an open review sheet never pins a parsed container in memory.
-@MainActor
 @Observable
 final class FITSessionImportSession {
     var phase: FITSessionImportUIPhase = .reviewing

@@ -4,7 +4,6 @@ import Testing
 @testable import RunPlayStudio
 
 /// Routes workspace navigation and the Routes view-model derivation.
-@MainActor
 @Suite struct RouteGroupsWorkspaceTests {
 
     // MARK: - Navigation

@@ -41,7 +41,6 @@ struct RouteGroupProgressionPoint: Identifiable, Hashable {
 }
 
 /// What the Routes workspace needs from the application state.
-@MainActor
 protocol RouteGroupsHost: AnyObject {
     var workouts: [WorkoutSummary] { get }
     var hasPersistedLibrary: Bool { get }
@@ -66,7 +65,6 @@ protocol RouteGroupsHost: AnyObject {
 /// progression, the route-group passes (incremental assignment, backfill,
 /// re-cluster) and the manual route controls. The library-wide
 /// route-groups revision bumps once per pass.
-@MainActor
 @Observable
 final class RouteGroupsViewModel {
     private(set) var rows: [RouteGroupRow] = []

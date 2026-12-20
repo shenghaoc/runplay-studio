@@ -4,7 +4,6 @@ import AppKit
 
 /// The SwiftUI app. `RunPlayStudioEntryPoint` is the process entry point and
 /// launches it.
-@MainActor
 struct RunPlayStudioApp: App {
     @State private var appState: AppState
 

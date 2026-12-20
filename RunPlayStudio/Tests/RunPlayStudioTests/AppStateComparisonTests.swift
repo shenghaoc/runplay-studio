@@ -3,7 +3,6 @@ import RunPlayCore
 import Testing
 @testable import RunPlayStudio
 
-@MainActor
 @Suite struct AppStateComparisonTests {
 
     @Test func testSetComparisonRejectsSelectedWorkout() {

@@ -1,9 +1,9 @@
 import Foundation
+import Synchronization
 import RunPlayCore
 import Testing
 @testable import RunPlayStudio
 
-@MainActor
 @Suite struct WorkoutRouteMapViewModelTests {
 
     @Test func testInitialSolidMode() async throws {
@@ -141,7 +141,7 @@ import Testing
 
     // MARK: - Helpers
 
-    private struct CancellationIgnoringProfileBuilder: RouteMetricProfileBuilding {
+    private nonisolated struct CancellationIgnoringProfileBuilder: RouteMetricProfileBuilding {
         let delay: TimeInterval
         private let builder = RouteMetricProfileBuilder()
 
@@ -178,29 +178,32 @@ import Testing
         }
     }
 
-    private final class ProfileBuilderRecorder: @unchecked Sendable {
-        private let lock = NSLock()
-        private var _probeCount = 0
-        private var _buildModes: [WorkoutRouteColorMode] = []
+    private nonisolated final class ProfileBuilderRecorder: Sendable {
+        private struct State {
+            var probeCount = 0
+            var buildModes: [WorkoutRouteColorMode] = []
+        }
+
+        private let state = Mutex(State())
 
         var probeCount: Int {
-            lock.withLock { _probeCount }
+            state.withLock { $0.probeCount }
         }
 
         var buildModes: [WorkoutRouteColorMode] {
-            lock.withLock { _buildModes }
+            state.withLock { $0.buildModes }
         }
 
         func recordProbe() {
-            lock.withLock { _probeCount += 1 }
+            state.withLock { $0.probeCount += 1 }
         }
 
         func recordBuild(_ mode: WorkoutRouteColorMode) {
-            lock.withLock { _buildModes.append(mode) }
+            state.withLock { $0.buildModes.append(mode) }
         }
     }
 
-    private struct RecordingProfileBuilder: RouteMetricProfileBuilding {
+    private nonisolated struct RecordingProfileBuilder: RouteMetricProfileBuilding {
         let recorder: ProfileBuilderRecorder
         private let builder = RouteMetricProfileBuilder()
 
@@ -237,7 +240,7 @@ import Testing
         }
     }
 
-    private struct CancellationIgnoringLineBuilder: RouteMetricMapLineBuilding {
+    private nonisolated struct CancellationIgnoringLineBuilder: RouteMetricMapLineBuilding {
         let delay: TimeInterval
         private let builder = RouteMetricMapLineBuilder()
 

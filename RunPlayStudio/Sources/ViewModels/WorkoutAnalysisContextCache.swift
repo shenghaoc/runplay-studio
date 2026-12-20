@@ -6,7 +6,6 @@ import RunPlayCore
 /// Avoids rebuilding 100k-point elevation profiles from multiple SwiftUI
 /// computed properties. An entry is valid only while the workout's route and
 /// DEM correction are unchanged.
-@MainActor
 final class WorkoutAnalysisContextCache {
     private struct Entry {
         let pointCount: Int

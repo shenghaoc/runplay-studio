@@ -2,25 +2,6 @@ import Foundation
 import Observation
 import RunPlayCore
 
-/// Thread-safe flag for cooperative DTW cancellation inside `Task.detached`,
-/// where `Task.isCancelled` would only reflect the detached task's own status.
-private final class AlignmentCancellationToken: @unchecked Sendable {
-    private let lock = NSLock()
-    private var _cancelled = false
-
-    var isCancelled: Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        return _cancelled
-    }
-
-    func cancel() {
-        lock.lock()
-        _cancelled = true
-        lock.unlock()
-    }
-}
-
 /// Cache key for in-memory route alignment results.
 struct RouteAlignmentCacheKey: Hashable, Sendable {
     let primaryID: UUID
@@ -57,7 +38,6 @@ struct RouteAlignmentCacheKey: Hashable, Sendable {
 ///
 /// Heavy DTW work runs off the main actor via an immutable Sendable request.
 /// Slider interaction never recomputes DTW.
-@MainActor
 @Observable
 final class ComparisonViewModel {
     private(set) var alignmentMode: ComparisonAlignmentMode = .distance
@@ -90,7 +70,6 @@ final class ComparisonViewModel {
     private var cache: [RouteAlignmentCacheKey: RouteAlignmentSnapshot] = [:]
     @ObservationIgnored
     private var alignmentTask: Task<Void, Never>?
-    private var alignmentCancellationToken: AlignmentCancellationToken?
     private var requestGeneration = 0
     private var activePairIDs: (primary: UUID, comparison: UUID)?
 
@@ -240,9 +219,6 @@ final class ComparisonViewModel {
         let generation = requestGeneration
         routeAlignmentLoadState = .loading
 
-        let token = AlignmentCancellationToken()
-        alignmentCancellationToken = token
-
         let primary = pair.primary
         let comparison = pair.comparison
         let aligner = self.aligner
@@ -252,19 +228,24 @@ final class ComparisonViewModel {
         let comparisonCtx = comparisonContext
 
         alignmentTask = Task(name: "alignComparison") { [weak self] in
-            let isCancelled: @Sendable () -> Bool = { token.isCancelled || Task.isCancelled }
             let snapshot: RouteAlignmentSnapshot
             do {
-                snapshot = try await Task.detached(name: "alignRoutes", priority: .userInitiated) {
+                try Task.checkCancellation()
+                let work = Task.detached(name: "alignRoutes", priority: .userInitiated) {
                     try aligner.align(
                         primary: primary,
                         comparison: comparison,
                         primaryContext: primaryCtx,
                         comparisonContext: comparisonCtx,
                         policy: policy,
-                        isCancelled: isCancelled
+                        isCancelled: { Task.isCancelled }
                     )
-                }.value
+                }
+                snapshot = try await withTaskCancellationHandler {
+                    try await work.value
+                } onCancel: {
+                    work.cancel()
+                }
             } catch {
                 await MainActor.run {
                     guard let self, self.requestGeneration == generation else { return }
@@ -361,8 +342,6 @@ final class ComparisonViewModel {
     }
 
     private func cancelAlignmentWork() {
-        alignmentCancellationToken?.cancel()
-        alignmentCancellationToken = nil
         alignmentTask?.cancel()
         alignmentTask = nil
         requestGeneration += 1

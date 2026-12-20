@@ -6,7 +6,7 @@ import Foundation
 /// - `<wpt>` (waypoint) elements are ignored.
 /// - `<rte>` / `<rtept>` (route) elements are not supported.
 /// - Each `<trkseg>` starts a new `routeSegmentIndex`.
-public struct GPXImporter: WorkoutImporting, @unchecked Sendable {
+public struct GPXImporter: WorkoutImporting {
     public init() {}
     public var supportedExtensions: [String] { ["gpx"] }
 

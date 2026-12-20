@@ -94,7 +94,7 @@ struct PersonalHeatmapRequestKey: Hashable, Sendable {
 }
 
 /// Protocol for injectable heatmap building (production + tests).
-protocol PersonalHeatmapBuilding: Sendable {
+nonisolated protocol PersonalHeatmapBuilding: Sendable {
     func build(
         routes: PersonalHeatmapRoutes,
         configuration: PersonalHeatmapConfiguration,
@@ -104,32 +104,10 @@ protocol PersonalHeatmapBuilding: Sendable {
 
 extension PersonalHeatmapBuilder: PersonalHeatmapBuilding {}
 
-/// Thread-safe cancel flag shared with off-main builder work.
-///
-/// `Task.detached` is not a child of the requesting `Task`, so parent
-/// cancellation alone does not stop detached work. The flag bridges both.
-private final class HeatmapCancelFlag: @unchecked Sendable {
-    private let lock = NSLock()
-    private var cancelled = false
-
-    func cancel() {
-        lock.lock()
-        cancelled = true
-        lock.unlock()
-    }
-
-    var isCancelled: Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        return cancelled
-    }
-}
-
 /// Dedicated view model for the Personal Heatmap workspace.
 ///
 /// Owns filter selections, background aggregation, stale-request suppression,
 /// and an in-memory cache. Does not block global app interaction.
-@MainActor
 @Observable
 final class PersonalHeatmapViewModel {
     private(set) var loadState: PersonalHeatmapLoadState = .idle
@@ -158,8 +136,6 @@ final class PersonalHeatmapViewModel {
     private let announcementPolicy: AccessibilityAnnouncementPolicy
     @ObservationIgnored
     private var computeTask: Task<Void, Never>?
-    @ObservationIgnored
-    private var cancelFlag: HeatmapCancelFlag?
     private var cache: [PersonalHeatmapRequestKey: PersonalHeatmapSnapshot] = [:]
     private var routeGroupIDByWorkout: [UUID: UUID] = [:]
     /// Merged-away groups seen in this session, following chained merges.
@@ -235,14 +211,11 @@ final class PersonalHeatmapViewModel {
     }
 
     deinit {
-        cancelFlag?.cancel()
         computeTask?.cancel()
     }
 
     /// Cancel in-flight work when leaving the heatmap workspace.
     func cancel() {
-        cancelFlag?.cancel()
-        cancelFlag = nil
         computeTask?.cancel()
         computeTask = nil
         isComputing = false
@@ -289,9 +262,7 @@ final class PersonalHeatmapViewModel {
         // cache miss can. Always stop the old request before publishing the
         // cached snapshot, otherwise its cooperative work continues needlessly.
         lastKey = key
-        cancelFlag?.cancel()
         computeTask?.cancel()
-        cancelFlag = nil
         computeTask = nil
 
         if let cached = cache[key] {
@@ -301,8 +272,6 @@ final class PersonalHeatmapViewModel {
 
         // Retain previous snapshot while recomputing when filters change.
 
-        let flag = HeatmapCancelFlag()
-        cancelFlag = flag
         isComputing = true
         loadState = .loading
 
@@ -314,14 +283,20 @@ final class PersonalHeatmapViewModel {
         computeTask = Task(name: "computeHeatmap") { [weak self] in
             let result: Result<PersonalHeatmapSnapshot, Error>
             do {
-                let routes = try await Self.read(routes, from: workoutDetails, flag: flag)
-                let snapshot = try await Task.detached(name: "buildHeatmapSnapshot", priority: .userInitiated) {
+                let routes = try await Self.read(routes, from: workoutDetails)
+                try Task.checkCancellation()
+                let build = Task.detached(name: "buildHeatmapSnapshot", priority: .userInitiated) {
                     try builder.build(
                         routes: routes,
                         configuration: configuration,
-                        isCancelled: { flag.isCancelled || Task.isCancelled }
+                        isCancelled: { Task.isCancelled }
                     )
-                }.value
+                }
+                let snapshot = try await withTaskCancellationHandler {
+                    try await build.value
+                } onCancel: {
+                    build.cancel()
+                }
                 result = .success(snapshot)
             } catch {
                 result = .failure(error)
@@ -329,7 +304,7 @@ final class PersonalHeatmapViewModel {
 
             guard let self else { return }
             // Ignore superseded or cancelled requests — do not publish stale work.
-            guard self.lastKey == key, !flag.isCancelled, !Task.isCancelled else { return }
+            guard self.lastKey == key, !Task.isCancelled else { return }
 
             self.publish(result, key: key)
         }
@@ -342,16 +317,16 @@ final class PersonalHeatmapViewModel {
     ///
     /// The batches are child tasks of the caller: cancelling the build's task
     /// cancels every read in flight, and a cancelled build starts no read.
+    @concurrent
     nonisolated private static func read(
         _ routes: PersonalHeatmapRoutes,
-        from workoutDetails: WorkoutDetailLoader,
-        flag: HeatmapCancelFlag
+        from workoutDetails: WorkoutDetailLoader
     ) async throws -> PersonalHeatmapRoutes {
         let ids = routes.workoutIDsToRead
         let batches = stride(from: 0, to: ids.count, by: readBatchSize).map {
             Array(ids[$0..<min($0 + readBatchSize, ids.count)])
         }
-        let isCancelled: @Sendable () -> Bool = { flag.isCancelled || Task.isCancelled }
+        let isCancelled: @Sendable () -> Bool = { Task.isCancelled }
         return try await withThrowingTaskGroup(of: (Int, [RunWorkout]).self) { group in
             var routes = routes
             var started = 0

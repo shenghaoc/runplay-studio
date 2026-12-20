@@ -5,7 +5,6 @@ import Testing
 
 /// Opening or managing a saved collection after its route group was merged
 /// keeps the rewritten filter.
-@MainActor
 @Suite final class SmartCollectionRouteMergeTests {
     private let root: URL
     private let store: FileWorkoutLibraryStore
@@ -255,7 +254,6 @@ import Testing
     }
 }
 
-@MainActor
 private final class QueryCompletionSignal {
     private var continuation: CheckedContinuation<Void, Never>?
     private var signalled = false

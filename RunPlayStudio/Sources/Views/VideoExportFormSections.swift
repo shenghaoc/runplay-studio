@@ -2,7 +2,6 @@ import RunPlayCore
 import SwiftUI
 
 /// The export state that the shared video export form sections show.
-@MainActor
 protocol VideoExportStatusModel: AnyObject {
     var isPreviewFailure: Bool { get }
     var canRetryPreview: Bool { get }

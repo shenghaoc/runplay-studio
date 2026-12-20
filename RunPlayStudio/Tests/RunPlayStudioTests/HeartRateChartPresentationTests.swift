@@ -55,7 +55,6 @@ enum HeartRateDisplayFixtures {
 /// chart says. A Health export run keeps its heart rate in a standalone series,
 /// so the chart reads it through the workout's single accessor, not from route
 /// points.
-@MainActor
 @Suite struct HeartRateChartPresentationTests {
     private typealias Fixtures = HeartRateDisplayFixtures
 

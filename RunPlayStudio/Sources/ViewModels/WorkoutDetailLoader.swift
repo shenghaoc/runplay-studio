@@ -8,7 +8,6 @@ import RunPlayCore
 /// does not hold (a bundled demo, or any workout in an application state
 /// without a store) stays in memory. The runs opened last stay too, so going
 /// back to one does not read its file again.
-@MainActor
 final class WorkoutDetailLoader {
     private let store: (any WorkoutLoading)?
     private var unsaved: [UUID: RunWorkout] = [:]

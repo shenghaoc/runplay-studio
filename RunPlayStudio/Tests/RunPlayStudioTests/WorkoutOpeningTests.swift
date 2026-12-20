@@ -4,7 +4,6 @@ import Testing
 @testable import RunPlayStudio
 
 /// The library holds summaries; opening a workout reads its route from disk.
-@MainActor
 @Suite final class WorkoutOpeningTests {
     private let root: URL
     private let store: FileWorkoutLibraryStore

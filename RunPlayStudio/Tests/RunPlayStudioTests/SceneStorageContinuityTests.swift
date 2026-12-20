@@ -7,7 +7,6 @@ import Testing
 /// workout, a stale or malformed ID falls back to no selection, an unreadable
 /// one is remembered for the next launch, and an absent ID leaves the library's
 /// normal startup choice alone.
-@MainActor
 @Suite final class SceneStorageContinuityTests {
     private let root: URL
 

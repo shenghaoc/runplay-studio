@@ -7,8 +7,7 @@ import XCTest
 /// `RunPlayStudioDemoScreenshots` scheme and passes the library directory in
 /// the test runner's environment. The runner is sandboxed and cannot write to
 /// the output directory, so the script exports the attached screenshot.
-@MainActor
-final class DemoScreenshotTests: XCTestCase {
+nonisolated final class DemoScreenshotTests: XCTestCase {
     func testCaptureAppWindow() throws {
         let libraryRoot = try XCTUnwrap(
             ProcessInfo.processInfo.environment["DEMO_LIBRARY_ROOT"],

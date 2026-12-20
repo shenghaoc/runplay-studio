@@ -23,7 +23,6 @@ extension InsetTableColumnLayout {
 
     /// Legacy vertical scrollbars use space outside the table's clip view;
     /// reserve it before the table needs it so gaining rows cannot clip a column.
-    @MainActor
     static func minimumSheetWidth(
         scrollerStyle: NSScroller.Style,
         visibleFrameWidth: CGFloat?

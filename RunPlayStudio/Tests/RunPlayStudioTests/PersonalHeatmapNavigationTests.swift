@@ -3,7 +3,6 @@ import RunPlayCore
 import Testing
 @testable import RunPlayStudio
 
-@MainActor
 @Suite struct PersonalHeatmapNavigationTests {
 
     private func makeWorkout(name: String, distanceMeters: Double = 1_000) -> RunWorkout {

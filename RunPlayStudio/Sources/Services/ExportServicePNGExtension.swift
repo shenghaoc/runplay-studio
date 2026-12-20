@@ -10,7 +10,6 @@ struct PNGExportService {
     static let mapImageSize = CGSize(width: 1_120, height: 560)
 
     /// Configurable async export with optional map snapshot.
-    @MainActor
     static func exportSummaryPNG(
         workout: RunWorkout,
         segments: [SegmentHighlight],
@@ -162,7 +161,6 @@ struct PNGExportService {
         }
     }
 
-    @MainActor
     private static func renderMetricsOnly(
         workout: RunWorkout,
         segments: [SegmentHighlight],

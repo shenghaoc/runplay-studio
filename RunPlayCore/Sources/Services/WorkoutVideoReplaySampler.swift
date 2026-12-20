@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// Lightweight metrics for one planned video frame, sampled from the canonical
 /// elapsed timeline without mutating live UI replay state.
@@ -91,22 +92,23 @@ public struct WorkoutVideoFrameSample: Hashable, Sendable {
 /// Portable sampler that seeks a private `PlaybackEngine` for each planned
 /// source time. Safe for serial use from a background export task; never
 /// touches the app’s live `ReplayController`.
-public final class WorkoutVideoReplaySampler: @unchecked Sendable {
+public final class WorkoutVideoReplaySampler: Sendable {
     private let workout: RunWorkout
-    private let engine: PlaybackEngine
+    private let engine: Mutex<PlaybackEngine>
     private let analysisContext: WorkoutAnalysisContext
-    private let lock = NSLock()
 
     public init(workout: RunWorkout, analysisContext: WorkoutAnalysisContext? = nil) {
         self.workout = workout
-        self.analysisContext = analysisContext ?? WorkoutAnalysisContext(workout: workout)
-        self.engine = PlaybackEngine()
-        self.engine.load(workout, analysisContext: self.analysisContext)
+        let context = analysisContext ?? WorkoutAnalysisContext(workout: workout)
+        self.analysisContext = context
+        let playbackEngine = PlaybackEngine()
+        playbackEngine.load(workout, analysisContext: context)
+        self.engine = Mutex(playbackEngine)
     }
 
     /// Total source elapsed duration used for frame planning.
     public var totalElapsedSeconds: Double {
-        lock.withLock { engine.state.totalDuration }
+        engine.withLock { $0.state.totalDuration }
     }
 
     /// Whether the workout has a positive finite playable elapsed timeline.
@@ -117,59 +119,59 @@ public final class WorkoutVideoReplaySampler: @unchecked Sendable {
 
     /// Sample canonical metrics at a planned frame index.
     public func sample(frameIndex: Int, plan: WorkoutVideoFramePlan) -> WorkoutVideoFrameSample {
-        lock.lock()
-        defer { lock.unlock() }
-        let elapsed = plan.sourceElapsedSeconds(atFrameIndex: frameIndex)
-        let progress = plan.progress(atFrameIndex: frameIndex)
-        engine.seekToTime(elapsed)
-        let metrics = engine.selectedMetrics
-        let state = engine.state
-        let pointIndex = state.currentPointIndex
-        let point = workout.routePoints.indices.contains(pointIndex)
-            ? workout.routePoints[pointIndex]
-            : nil
+        engine.withLock { engine in
+            let elapsed = plan.sourceElapsedSeconds(atFrameIndex: frameIndex)
+            let progress = plan.progress(atFrameIndex: frameIndex)
+            engine.seekToTime(elapsed)
+            let metrics = engine.selectedMetrics
+            let state = engine.state
+            let pointIndex = state.currentPointIndex
+            let point = workout.routePoints.indices.contains(pointIndex)
+                ? workout.routePoints[pointIndex]
+                : nil
 
-        let pace: Double?
-        if let p = metrics.paceSecondsPerKilometer, p.isFinite, p > 0 {
-            pace = p
-        } else {
-            pace = nil
-        }
-        let hr: Double?
-        if let h = metrics.heartRateBPM, MetricValidation.isValidHeartRate(h) {
-            hr = h
-        } else {
-            hr = nil
-        }
-        let elev: Double?
-        if let e = metrics.altitudeMeters, e.isFinite {
-            elev = e
-        } else {
-            elev = nil
-        }
+            let pace: Double?
+            if let p = metrics.paceSecondsPerKilometer, p.isFinite, p > 0 {
+                pace = p
+            } else {
+                pace = nil
+            }
+            let hr: Double?
+            if let h = metrics.heartRateBPM, MetricValidation.isValidHeartRate(h) {
+                hr = h
+            } else {
+                hr = nil
+            }
+            let elev: Double?
+            if let e = metrics.altitudeMeters, e.isFinite {
+                elev = e
+            } else {
+                elev = nil
+            }
 
-        return WorkoutVideoFrameSample(
-            frameIndex: frameIndex,
-            frameCount: plan.frameCount,
-            sourceElapsedSeconds: elapsed,
-            sourceTotalElapsedSeconds: plan.sourceTotalElapsedSeconds,
-            progress: progress,
-            routePointIndex: pointIndex,
-            routePointID: point?.id,
-            routeSegmentIndex: point?.routeSegmentIndex ?? 0,
-            elapsedSeconds: metrics.elapsedSeconds ?? state.currentTime,
-            activeSeconds: metrics.activeSeconds,
-            movingSeconds: metrics.movingSeconds,
-            stoppedSeconds: metrics.stoppedSeconds,
-            distanceMeters: metrics.distanceMeters ?? state.currentDistance,
-            activePaceSecondsPerKilometer: pace,
-            heartRateBPM: hr,
-            correctedElevationMeters: elev,
-            movementState: metrics.movementState,
-            isInRecordingGap: metrics.isInRecordingGap,
-            splitIndex: metrics.splitIndex,
-            recordedLapIndex: metrics.recordedLapIndex
-        )
+            return WorkoutVideoFrameSample(
+                frameIndex: frameIndex,
+                frameCount: plan.frameCount,
+                sourceElapsedSeconds: elapsed,
+                sourceTotalElapsedSeconds: plan.sourceTotalElapsedSeconds,
+                progress: progress,
+                routePointIndex: pointIndex,
+                routePointID: point?.id,
+                routeSegmentIndex: point?.routeSegmentIndex ?? 0,
+                elapsedSeconds: metrics.elapsedSeconds ?? state.currentTime,
+                activeSeconds: metrics.activeSeconds,
+                movingSeconds: metrics.movingSeconds,
+                stoppedSeconds: metrics.stoppedSeconds,
+                distanceMeters: metrics.distanceMeters ?? state.currentDistance,
+                activePaceSecondsPerKilometer: pace,
+                heartRateBPM: hr,
+                correctedElevationMeters: elev,
+                movementState: metrics.movementState,
+                isInRecordingGap: metrics.isInRecordingGap,
+                splitIndex: metrics.splitIndex,
+                recordedLapIndex: metrics.recordedLapIndex
+            )
+        }
     }
 }
 

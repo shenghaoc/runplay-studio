@@ -1,9 +1,37 @@
 import Foundation
 import RunPlayCore
+import Synchronization
 import Testing
 @testable import RunPlayStudio
 
-@MainActor
+/// Holds every alignment until it is cancelled, for at most five seconds.
+private nonisolated final class HeldAligner: RouteComparisonAligning {
+    struct Counts: Equatable {
+        var started = 0
+        var cancelled = 0
+    }
+
+    private let state = Mutex(Counts())
+    var counts: Counts { state.withLock { $0 } }
+
+    func align(
+        primary: RunWorkout,
+        comparison: RunWorkout,
+        primaryContext: WorkoutAnalysisContext,
+        comparisonContext: WorkoutAnalysisContext,
+        policy: RouteAlignmentPolicy,
+        isCancelled: @Sendable () -> Bool
+    ) throws -> RouteAlignmentSnapshot {
+        state.withLock { $0.started += 1 }
+        let deadline = Date().addingTimeInterval(5)
+        while !isCancelled(), Date() < deadline {
+            Thread.sleep(forTimeInterval: 0.01)
+        }
+        if isCancelled() { state.withLock { $0.cancelled += 1 } }
+        return .unavailable(reason: .cancelled)
+    }
+}
+
 @Suite struct ComparisonViewModelTests {
 
     @Test func testInitialModeIsDistance() {
@@ -75,6 +103,30 @@ import Testing
         #expect(vm.routeAlignmentLoadState == .loading)
         #expect(vm.alignedChartPoints.isEmpty)
         #expect(vm.selectedAlignedProgressMeters == 0)
+    }
+
+    @Test func testSupersededCleanupLeavesTheNewerAlignmentCancellable() async {
+        let aligner = HeldAligner()
+        let vm = ComparisonViewModel(aligner: aligner, announcementPolicy: .silent())
+        vm.setComparisonAlignmentMode(.routeAware)
+        let primary = makeWorkout(distanceMeters: 2_500)
+        for (index, distance) in [2_500.0, 2_800].enumerated() {
+            let comparison = makeWorkout(distanceMeters: distance)
+            vm.pairDidChange(
+                pair: ComparisonPair(primary: primary, comparison: comparison),
+                primaryContext: WorkoutAnalysisContext(workout: primary),
+                comparisonContext: WorkoutAnalysisContext(workout: comparison)
+            )
+            await waitUntil(timeout: 5) { aligner.counts == HeldAligner.Counts(started: index + 1, cancelled: index) }
+        }
+        #expect(aligner.counts == HeldAligner.Counts(started: 2, cancelled: 1), "the newer pair superseded the first")
+        // Let the first request finish its cleanup before the second is cancelled.
+        for _ in 0..<100 { await Task.yield() }
+
+        vm.clear()
+        await waitUntil(timeout: 5) { aligner.counts.cancelled == 2 }
+        #expect(aligner.counts.cancelled == 2)
+        #expect(vm.routeAlignmentLoadState == .idle)
     }
 
     @Test func testSliderMovementDoesNotChangeLoadState() async {

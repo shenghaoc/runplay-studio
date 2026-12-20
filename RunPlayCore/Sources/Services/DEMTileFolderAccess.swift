@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// Creates and resolves security-scoped bookmarks for user-chosen folders
 /// such as the DEM tile folder.
@@ -87,9 +88,9 @@ public struct SecurityScopedBookmarkStore: Sendable {
     }
 
     /// Holds one folder's security scope until released.
-    public final class ScopedAccess: @unchecked Sendable {
+    public final class ScopedAccess: Sendable {
         private let folderURL: URL
-        private var released = false
+        private let released = Mutex(false)
 
         fileprivate init(folderURL: URL) {
             self.folderURL = folderURL
@@ -100,9 +101,14 @@ public struct SecurityScopedBookmarkStore: Sendable {
         }
 
         public func stop() {
-            guard !released else { return }
-            released = true
-            folderURL.stopAccessingSecurityScopedResource()
+            let shouldStop = released.withLock { released in
+                guard !released else { return false }
+                released = true
+                return true
+            }
+            if shouldStop {
+                folderURL.stopAccessingSecurityScopedResource()
+            }
         }
     }
 }
@@ -113,7 +119,7 @@ public struct SecurityScopedBookmarkStore: Sendable {
 /// Resolution is stale-tolerant: a folder that moved still opens, and
 /// `refreshedBookmark` carries fresh bookmark data for the caller to save
 /// into the settings.
-public final class DEMTileFolderAccess: @unchecked Sendable {
+public final class DEMTileFolderAccess: Sendable {
     public let directory: TerrariumTileDirectory
     /// New bookmark data when the stored bookmark was stale; `nil` otherwise.
     public let refreshedBookmark: Data?

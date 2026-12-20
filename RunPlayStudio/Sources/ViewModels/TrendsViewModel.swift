@@ -43,7 +43,7 @@ extension WorkoutTrendsRange {
 }
 
 /// One chart-ready period value. `value` is `nil` for a gap.
-struct TrendsChartPoint: Identifiable, Hashable {
+nonisolated struct TrendsChartPoint: Identifiable, Hashable {
     let key: WorkoutTrendsPeriodKey
     /// Period start in the display zone (chart x position).
     let periodStart: Date
@@ -79,7 +79,7 @@ struct TrendsChartPoint: Identifiable, Hashable {
 }
 
 /// The four Trends metrics.
-enum TrendsMetric: CaseIterable, Identifiable {
+nonisolated enum TrendsMetric: CaseIterable, Identifiable {
     case distance
     case pace
     case heartRate
@@ -175,7 +175,6 @@ private struct TrendsResult: Sendable {
 /// Owns period/range/scope selections and a cancellable, stale-suppressed
 /// aggregation pipeline. Rows derive from stored summaries only; no source
 /// files are re-parsed and no route points are walked.
-@MainActor
 @Observable
 final class TrendsViewModel {
     private(set) var loadState: TrendsLoadState = .idle
@@ -216,7 +215,7 @@ final class TrendsViewModel {
     /// One set per aggregation, built where the labels are: `DateFormatter` is
     /// not safe to share across actors, and labels are produced off the main
     /// actor alongside the chart points.
-    private struct PeriodLabelFormatters {
+    private nonisolated struct PeriodLabelFormatters {
         let week: DateFormatter
         let month: DateFormatter
         let year: DateFormatter
@@ -344,7 +343,7 @@ final class TrendsViewModel {
         // A structured child task, not `Task.detached`: a detached task does
         // not inherit cancellation, so cancelling would discard the result
         // while the work ran on to completion. `computeResult` is
-        // `nonisolated`, so the aggregation still runs off the main actor.
+        // `@concurrent`, so the aggregation still runs off the main actor.
         computeTask = Task { [weak self] in
             do {
                 let result = try await Self.computeResult(
@@ -379,6 +378,7 @@ final class TrendsViewModel {
     /// Cancellation is cooperative Swift work checked around each stage; the
     /// synchronous aggregation itself cannot be interrupted, so it is bracketed
     /// rather than polled.
+    @concurrent
     private nonisolated static func computeResult(
         inputs: TrendsRefreshInputs,
         scope: WorkoutTrendsScope,

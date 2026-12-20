@@ -3,7 +3,6 @@ import Observation
 /// Re-registers an Observation observer for tests that need to observe a
 /// sequence of changes from an `@Observable` model. `onChange` runs after the
 /// mutation, on the main actor, so it can read the new value.
-@MainActor
 final class ObservationRecorder {
     private var isCancelled = false
     private var read: (@MainActor () -> Void)?

@@ -37,7 +37,6 @@ private struct ManualQuerySnapshot: Equatable {
 /// Dedicated view model for All Runs search, filter, sort, and result state.
 ///
 /// Keeps heavy query work out of `AppState`. Search documents are in-memory only.
-@MainActor
 @Observable
 final class WorkoutLibraryViewModel {
     private(set) var entries: [WorkoutLibraryEntry] = []

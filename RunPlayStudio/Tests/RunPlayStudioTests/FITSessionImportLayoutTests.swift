@@ -13,7 +13,6 @@ import Testing
 /// ("Unsupported sp"). The Sport column cut "Wheelchair push run" and
 /// "Wheelchair push walk" to the same "Wheelchai…", and the Date column cut
 /// "Sep 8, 2021 at 10:03 AM" and "2021年9月8日 上午10:03".
-@MainActor
 @Suite struct FITSessionImportLayoutTests {
 
     private typealias Column = FITSessionTableColumn

@@ -2,7 +2,6 @@ import Foundation
 import RunPlayCore
 
 /// What workspace navigation needs from the application state.
-@MainActor
 protocol WorkspaceNavigationHost: AnyObject {
     var workouts: [WorkoutSummary] { get }
     var selectedWorkout: RunWorkout? { get }
@@ -26,7 +25,6 @@ protocol WorkspaceNavigationHost: AnyObject {
 /// Each transition cancels the work the workspace being left owns, and
 /// opening a workspace starts the work it needs. The workspace mode itself
 /// stays published by the application state.
-@MainActor
 final class WorkspaceNavigationModel {
     weak var host: (any WorkspaceNavigationHost)?
 

@@ -60,6 +60,7 @@ public struct WorkoutVideoMapPreparationRequest: Sendable {
 }
 
 /// Static map preparation for video: basemap with route overlays and pixels.
+/// `@unchecked Sendable` only bridges `CGImage`'s missing SDK annotation; images are immutable.
 public struct WorkoutVideoMapPreparation: @unchecked Sendable {
     public let staticMapImage: CGImage
     /// One entry per source route point index; `nil` when coordinate invalid.

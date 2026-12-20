@@ -1,50 +1,50 @@
 import Foundation
+import Synchronization
 import RunPlayCore
 import Testing
 @testable import RunPlayStudio
 
 // MARK: - Controllable fake builder
 
-private final class ControllableHeatmapBuilder: PersonalHeatmapBuilding, @unchecked Sendable {
-    private let lock = NSLock()
-    private var _continue: CheckedContinuation<Void, Never>?
-    private var _shouldWait = false
-    private var _error: Error?
-    private var _snapshot: PersonalHeatmapSnapshot?
-    private var _buildCount = 0
-    private var _cancellationCount = 0
+private nonisolated final class ControllableHeatmapBuilder: PersonalHeatmapBuilding, Sendable {
+    private struct State {
+        var shouldWait = false
+        var error: Error?
+        var snapshot: PersonalHeatmapSnapshot?
+        var buildCount = 0
+        var cancellationCount = 0
+        var continueContinuation: CheckedContinuation<Void, Never>?
+    }
+
+    private let state = Mutex(State())
 
     var buildCount: Int {
-        lock.lock(); defer { lock.unlock() }
-        return _buildCount
+        state.withLock { $0.buildCount }
     }
 
     var cancellationCount: Int {
-        lock.lock(); defer { lock.unlock() }
-        return _cancellationCount
+        state.withLock { $0.cancellationCount }
     }
 
     func setShouldWait(_ value: Bool) {
-        lock.lock(); defer { lock.unlock() }
-        _shouldWait = value
+        state.withLock { $0.shouldWait = value }
     }
 
     func setError(_ error: Error?) {
-        lock.lock(); defer { lock.unlock() }
-        _error = error
+        state.withLock { $0.error = error }
     }
 
     func setSnapshot(_ snapshot: PersonalHeatmapSnapshot?) {
-        lock.lock(); defer { lock.unlock() }
-        _snapshot = snapshot
+        state.withLock { $0.snapshot = snapshot }
     }
 
     func resumeWaitingBuild() {
-        lock.lock()
-        let cont = _continue
-        _continue = nil
-        lock.unlock()
-        cont?.resume()
+        let continuation = state.withLock { state -> CheckedContinuation<Void, Never>? in
+            let continuation = state.continueContinuation
+            state.continueContinuation = nil
+            return continuation
+        }
+        continuation?.resume()
     }
 
     func build(
@@ -52,44 +52,32 @@ private final class ControllableHeatmapBuilder: PersonalHeatmapBuilding, @unchec
         configuration: PersonalHeatmapConfiguration,
         isCancelled: @Sendable () -> Bool
     ) throws -> PersonalHeatmapSnapshot {
-        lock.lock()
-        _buildCount += 1
-        let shouldWait = _shouldWait
-        let error = _error
-        let snapshot = _snapshot
-        lock.unlock()
+        let input = state.withLock { state in
+            state.buildCount += 1
+            return (state.shouldWait, state.error, state.snapshot)
+        }
 
-        if shouldWait {
-            let semaphore = DispatchSemaphore(value: 0)
-            lock.lock()
-            // Store a resume hook via semaphore path for tests that gate progress.
-            lock.unlock()
-            // Cooperative wait: poll cancellation and a flag.
+        if input.0 {
             while true {
                 if isCancelled() {
                     recordCancellation()
                     throw CancellationError()
                 }
-                lock.lock()
-                let stillWait = _shouldWait
-                lock.unlock()
-                if !stillWait { break }
+                if !state.withLock({ $0.shouldWait }) { break }
                 Thread.sleep(forTimeInterval: 0.01)
             }
             if isCancelled() {
                 recordCancellation()
                 throw CancellationError()
             }
-            _ = semaphore
         }
 
         if isCancelled() {
             recordCancellation()
             throw CancellationError()
         }
-        if let error { throw error }
-
-        if let snapshot { return snapshot }
+        if let error = input.1 { throw error }
+        if let snapshot = input.2 { return snapshot }
 
         // Default: empty or simple snapshot based on the workouts with points.
         let withRoute = routes.appendedCount
@@ -132,13 +120,10 @@ private final class ControllableHeatmapBuilder: PersonalHeatmapBuilding, @unchec
     }
 
     private func recordCancellation() {
-        lock.lock()
-        _cancellationCount += 1
-        lock.unlock()
+        state.withLock { $0.cancellationCount += 1 }
     }
 }
 
-@MainActor
 @Suite struct PersonalHeatmapViewModelTests {
 
     private let fixedNow = Date(timeIntervalSince1970: 1_700_000_000)
@@ -306,6 +291,26 @@ private final class ControllableHeatmapBuilder: PersonalHeatmapBuilding, @unchec
         #expect(vm.loadState == .ready)
         #expect(!vm.isComputing)
         builder.setShouldWait(false)
+    }
+
+    @Test func testSupersededCleanupLeavesTheNewerBuildCancellable() async {
+        let builder = ControllableHeatmapBuilder()
+        builder.setShouldWait(true)
+        defer { builder.setShouldWait(false) }
+        let vm = PersonalHeatmapViewModel(workoutDetails: details, builder: builder, now: fixedNow, announcementPolicy: .silent())
+        vm.nowProvider = { self.fixedNow }
+        let workouts = [makeWorkout(name: "A")]
+
+        vm.refresh(workouts: kept(workouts))
+        await waitUntil { builder.buildCount == 1 }
+        vm.minimumWorkoutCount = 2
+        vm.refresh(workouts: kept(workouts))
+        await waitUntil { builder.buildCount == 2 && builder.cancellationCount == 1 }
+        // Let the first request finish its cleanup before the second is cancelled.
+        for _ in 0..<100 { await Task.yield() }
+
+        vm.cancel()
+        await waitUntil { builder.cancellationCount == 2 }
     }
 
     @Test func testLibraryChangeInvalidatesCache() async {

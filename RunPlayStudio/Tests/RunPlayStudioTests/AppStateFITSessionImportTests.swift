@@ -4,7 +4,6 @@ import Testing
 @testable import RunPlayStudio
 
 /// Routing between direct FIT import and the multi-session review sheet.
-@MainActor
 @Suite final class AppStateFITSessionImportTests {
 
     private let tempDir: URL

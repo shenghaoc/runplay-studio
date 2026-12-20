@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import ImageIO
+import Synchronization
 
 /// A folder of Terrarium PNG DEM tiles laid out `z/x/y.png`, with `y` counted
 /// from the north (slippy-map folders, not TMS), read with ImageIO.
@@ -11,7 +12,7 @@ import ImageIO
 /// any other form is unreadable, and a pixel that is not fully opaque has no
 /// height. The pixel bytes are read as stored, never drawn, so no colour
 /// management or gamma touches them. Files are local; nothing is downloaded.
-public final class TerrariumTileDirectory: DEMTileSource, @unchecked Sendable {
+public final class TerrariumTileDirectory: DEMTileSource {
     /// A tile file larger than this is unreadable. Terrarium tiles are well
     /// under a megabyte even at 512 pixels.
     public static let maximumTileFileBytes = 16 << 20
@@ -231,42 +232,45 @@ public final class TerrariumTileDirectory: DEMTileSource, @unchecked Sendable {
 }
 
 /// Decoded tiles, least recently used evicted first once over capacity.
-final class DecodedTileCache: @unchecked Sendable {
-    private let lock = NSLock()
+final class DecodedTileCache: Sendable {
+    private struct State {
+        var entries: [DEMTileKey: (heights: [Float], lastUse: UInt64)] = [:]
+        var clock: UInt64 = 0
+        var storedBytes = 0
+    }
+
     private let capacityBytes: Int
-    private var entries: [DEMTileKey: (heights: [Float], lastUse: UInt64)] = [:]
-    private var clock: UInt64 = 0
-    private var storedBytes = 0
+    private let state = Mutex(State())
 
     init(capacityBytes: Int) {
         self.capacityBytes = max(0, capacityBytes)
     }
 
     var count: Int {
-        lock.withLock { entries.count }
+        state.withLock { $0.entries.count }
     }
 
     func heights(for key: DEMTileKey) -> [Float]? {
-        lock.withLock {
-            guard let entry = entries[key] else { return nil }
-            clock += 1
-            entries[key] = (entry.heights, clock)
+        state.withLock { state in
+            guard let entry = state.entries[key] else { return nil }
+            state.clock += 1
+            state.entries[key] = (entry.heights, state.clock)
             return entry.heights
         }
     }
 
     func insert(_ heights: [Float], for key: DEMTileKey) {
         let bytes = heights.count * MemoryLayout<Float>.size
-        lock.withLock {
-            guard bytes <= capacityBytes, entries[key] == nil else { return }
-            while storedBytes + bytes > capacityBytes,
-                  let oldest = entries.min(by: { $0.value.lastUse < $1.value.lastUse }) {
-                storedBytes -= oldest.value.heights.count * MemoryLayout<Float>.size
-                entries.removeValue(forKey: oldest.key)
+        state.withLock { state in
+            guard bytes <= capacityBytes, state.entries[key] == nil else { return }
+            while state.storedBytes + bytes > capacityBytes,
+                  let oldest = state.entries.min(by: { $0.value.lastUse < $1.value.lastUse }) {
+                state.storedBytes -= oldest.value.heights.count * MemoryLayout<Float>.size
+                state.entries.removeValue(forKey: oldest.key)
             }
-            clock += 1
-            entries[key] = (heights, clock)
-            storedBytes += bytes
+            state.clock += 1
+            state.entries[key] = (heights, state.clock)
+            state.storedBytes += bytes
         }
     }
 }

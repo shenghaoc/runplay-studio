@@ -229,7 +229,6 @@ struct DemoAssetSampleRuns: Sendable {
 /// Renders the README demo media through the production export services:
 /// the PNG summary card and Route Replay MP4. It never records the screen or
 /// the live replay, and it writes only into `outputDirectory`.
-@MainActor
 struct DemoAssetGenerator {
     /// Attempts per MapKit basemap before a video fails; map content comes
     /// from Apple's servers, so a transient network error should not fail the

@@ -8,7 +8,6 @@ import Testing
 /// Parse-level failures are worded in exactly one place so every file-based
 /// entry point cannot drift. `.unsupportedFormat` and `.fileNotFound` are
 /// deliberately caller-owned: they name what the picker or import action saw.
-@MainActor
 @Suite struct ImportErrorMessagesTests {
 
     private let fileNotFoundURL = URL(fileURLWithPath: "/tmp/run.gpx")

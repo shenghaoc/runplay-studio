@@ -5,7 +5,6 @@ import RunPlayCore
 import SwiftUI
 import Testing
 
-@MainActor
 @Suite struct PNGExportRendererTests {
     @Test func testDarkAndLightBothExactSizeAndDiffer() throws {
         let model = ExportSummaryCardModel(workout: sampleWorkout(), segments: [])

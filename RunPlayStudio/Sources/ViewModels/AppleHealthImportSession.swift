@@ -16,7 +16,6 @@ enum AppleHealthImportUIPhase: Equatable {
 /// the library belong to `RunPlayCore`, and this type never opens the ZIP:
 /// the sheet is a view of values another layer produced, so a bug in it can
 /// mislabel a row but cannot misread an archive or half-write a library.
-@MainActor
 @Observable
 final class AppleHealthImportSession {
 

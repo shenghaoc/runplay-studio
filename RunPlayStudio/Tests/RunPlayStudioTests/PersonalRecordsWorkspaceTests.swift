@@ -5,7 +5,6 @@ import Testing
 
 /// Records workspace wiring: transitions, scoping, navigation, and session
 /// restoration. All fixtures are synthetic.
-@MainActor
 @Suite struct PersonalRecordsWorkspaceTests {
 
     private func makeWorkout(
@@ -308,7 +307,6 @@ import Testing
         )
     }
 
-    @MainActor
     @Test func testCancelledPassReportsNoFailureBanner() {
         // A user-cancelled pass computes fewer runs than the library holds
         // but nothing failed, so the banner must stay silent.
@@ -317,7 +315,6 @@ import Testing
         ) == nil)
     }
 
-    @MainActor
     @Test func testFailureBannerAgreesWithCountAndRetryPath() {
         let analysisOnly = PersonalRecordsViewModel.personalRecordsBackfillFailureMessage(
             result(computed: 2, failed: 1)
@@ -386,7 +383,6 @@ import Testing
         return workout
     }
 
-    @MainActor
     @Test func testChipsShowOnlyCurrentStandingHolders() {
         // Older run set every record first; a newer, strictly faster run
         // beats the pace records, but the equal-distance longest run stays

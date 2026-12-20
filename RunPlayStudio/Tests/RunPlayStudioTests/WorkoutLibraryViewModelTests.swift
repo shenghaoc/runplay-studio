@@ -1,9 +1,9 @@
 import Foundation
+import Synchronization
 import RunPlayCore
 import Testing
 @testable import RunPlayStudio
 
-@MainActor
 @Suite struct WorkoutLibraryViewModelTests {
 
     private struct ControllableQueryService: WorkoutLibraryQuerying {
@@ -22,20 +22,15 @@ import Testing
         }
     }
 
-    private final class CallCounter: @unchecked Sendable {
-        private let lock = NSLock()
-        private var count = 0
+    private nonisolated final class CallCounter: Sendable {
+        private let count = Mutex(0)
 
         var value: Int {
-            lock.lock()
-            defer { lock.unlock() }
-            return count
+            count.withLock { $0 }
         }
 
         func increment() {
-            lock.lock()
-            defer { lock.unlock() }
-            count += 1
+            count.withLock { $0 += 1 }
         }
     }
 
@@ -382,30 +377,32 @@ import Testing
     }
 
     @Test func testStaleResultSuppression() async {
-        final class Gate: @unchecked Sendable {
-            private let lock = NSLock()
-            private var allowSecond = false
-            private var firstWaiting: CheckedContinuation<Void, Never>?
+        nonisolated final class Gate: Sendable {
+            private struct State {
+                var allowSecond = false
+                var firstWaiting: CheckedContinuation<Void, Never>?
+            }
+
+            private let state = Mutex(State())
 
             func waitUntilReleased() async {
                 await withCheckedContinuation { cont in
-                    lock.lock()
-                    if allowSecond {
-                        lock.unlock()
-                        cont.resume()
-                    } else {
-                        firstWaiting = cont
-                        lock.unlock()
+                    let resumeNow = state.withLock { state in
+                        if state.allowSecond { return true }
+                        state.firstWaiting = cont
+                        return false
                     }
+                    if resumeNow { cont.resume() }
                 }
             }
 
             func release() {
-                lock.lock()
-                allowSecond = true
-                let waiting = firstWaiting
-                firstWaiting = nil
-                lock.unlock()
+                let waiting = state.withLock { state in
+                    state.allowSecond = true
+                    let waiting = state.firstWaiting
+                    state.firstWaiting = nil
+                    return waiting
+                }
                 waiting?.resume()
             }
         }

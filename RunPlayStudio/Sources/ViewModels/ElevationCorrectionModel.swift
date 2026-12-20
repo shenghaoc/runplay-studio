@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import Synchronization
 import RunPlayCore
 
 /// Whether the chosen DEM tile folder is open for reading.
@@ -28,7 +29,6 @@ struct SingleRunElevationStatus: Equatable {
 }
 
 /// What the elevation model needs from the application state.
-@MainActor
 protocol ElevationCorrectionHost: AnyObject {
     var workouts: [WorkoutSummary] { get }
     var hasPersistedLibrary: Bool { get }
@@ -47,7 +47,6 @@ protocol ElevationCorrectionHost: AnyObject {
 
 /// DEM elevation correction: the tile folder, correcting new imports, the
 /// manual library pass, and one-run corrections.
-@MainActor
 @Observable
 final class ElevationCorrectionModel {
     /// DEM tile folder and import setting (Settings → Elevation). Loaded once
@@ -397,20 +396,23 @@ final class ElevationCorrectionModel {
 /// Corrected runs and progress handed from the store-actor pass to the main
 /// actor. Drained as updates arrive, so the library never holds two copies
 /// of many runs at once.
-final class ElevationPassInbox: @unchecked Sendable {
-    private let lock = NSLock()
-    /// Each corrected run, and whether its file was written.
-    private var pending: [(workout: RunWorkout, isSaved: Bool)] = []
-    private var latest: WorkoutLibraryStoreActor.DEMElevationPassUpdate?
-    private var corrected: Set<UUID> = []
+nonisolated final class ElevationPassInbox: Sendable {
+    private struct State {
+        /// Each corrected run, and whether its file was written.
+        var pending: [(workout: RunWorkout, isSaved: Bool)] = []
+        var latest: WorkoutLibraryStoreActor.DEMElevationPassUpdate?
+        var corrected: Set<UUID> = []
+    }
+
+    private let state = Mutex(State())
 
     func push(_ update: WorkoutLibraryStoreActor.DEMElevationPassUpdate) {
-        lock.withLock {
+        state.withLock { state in
             if let workout = update.correctedWorkout {
-                pending.append((workout, update.isSaved))
-                corrected.insert(workout.id)
+                state.pending.append((workout, update.isSaved))
+                state.corrected.insert(workout.id)
             }
-            latest = WorkoutLibraryStoreActor.DEMElevationPassUpdate(
+            state.latest = WorkoutLibraryStoreActor.DEMElevationPassUpdate(
                 completedCount: update.completedCount,
                 totalCount: update.totalCount,
                 currentWorkoutName: update.currentWorkoutName,
@@ -423,14 +425,14 @@ final class ElevationPassInbox: @unchecked Sendable {
         progress: WorkoutLibraryStoreActor.DEMElevationPassUpdate?,
         workouts: [(workout: RunWorkout, isSaved: Bool)]
     ) {
-        lock.withLock {
-            defer { pending = [] }
-            return (latest, pending)
+        state.withLock { state in
+            defer { state.pending = [] }
+            return (state.latest, state.pending)
         }
     }
 
     /// Every run corrected so far, drained or not.
     var correctedIDs: Set<UUID> {
-        lock.withLock { corrected }
+        state.withLock { $0.corrected }
     }
 }

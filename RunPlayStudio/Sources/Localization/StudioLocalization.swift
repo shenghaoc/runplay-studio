@@ -18,7 +18,7 @@ import Foundation
 ///
 /// The explicit-locale path costs tens of microseconds per call; render
 /// paths resolve once and reuse the text.
-func studioLocalized(_ keyAndValue: String.LocalizationValue, locale: Locale? = nil) -> String {
+nonisolated func studioLocalized(_ keyAndValue: String.LocalizationValue, locale: Locale? = nil) -> String {
     guard let locale else {
         return String(localized: keyAndValue, bundle: .main)
     }
@@ -32,6 +32,6 @@ func studioLocalized(_ keyAndValue: String.LocalizationValue, locale: Locale? = 
 }
 
 /// Studio's resource bundle. Tests read its compiled tables directly.
-enum StudioLocalization {
+nonisolated enum StudioLocalization {
     static var bundle: Bundle { .main }
 }

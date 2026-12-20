@@ -2,7 +2,6 @@ import Foundation
 import RunPlayCore
 
 /// What library loading needs from the application state.
-@MainActor
 protocol WorkoutLibraryLoadHost: AnyObject {
     var workouts: [WorkoutSummary] { get set }
     var libraryWorkoutIDs: Set<UUID> { get set }
@@ -27,7 +26,6 @@ protocol WorkoutLibraryLoadHost: AnyObject {
 /// Puts a loaded, imported or reloaded library into memory: the workouts,
 /// their organization, the library index and the selection, or the bundled
 /// demos when no persisted library exists.
-@MainActor
 final class WorkoutLibraryLoadModel {
     weak var host: (any WorkoutLibraryLoadHost)?
 

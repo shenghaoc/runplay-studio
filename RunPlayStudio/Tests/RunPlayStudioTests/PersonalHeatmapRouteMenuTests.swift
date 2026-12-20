@@ -7,7 +7,6 @@ import Testing
 /// The Personal Heatmap route menu's Any Route row, through the binding that
 /// `PersonalHeatmapView` gives it: which states check it, and what choosing
 /// it does.
-@MainActor
 @Suite struct PersonalHeatmapRouteMenuTests {
     private let group = RouteGroupsWorkspaceFixtures.namingGroup(bearingDegrees: 45, totalDistanceMeters: 1_200)
 

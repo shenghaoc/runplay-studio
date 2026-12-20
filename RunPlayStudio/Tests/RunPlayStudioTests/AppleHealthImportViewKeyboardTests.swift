@@ -10,7 +10,6 @@ import Testing
 /// shortcut on one says nothing about the other. The sheet is hosted in an
 /// offscreen window and Escape is sent as a key equivalent, the path AppKit
 /// gives a keypress, so these tests exercise what a keyboard user does.
-@MainActor
 @Suite struct AppleHealthImportViewKeyboardTests {
 
     /// Also proves the harness delivers Escape at all, which the committing

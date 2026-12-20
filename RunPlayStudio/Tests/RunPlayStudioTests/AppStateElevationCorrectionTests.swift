@@ -9,7 +9,6 @@ import Testing
 /// Settings → Elevation: choosing the tile folder, correcting new imports,
 /// the library pass, and refreshing what shows elevation. Tiles are real
 /// Terrarium PNGs on disk; the route sits in tile (2131, 1450) at zoom 12.
-@MainActor
 @Suite final class AppStateElevationCorrectionTests {
     private let root = FileManager.default.temporaryDirectory
         .appendingPathComponent("AppStateElevation-\(UUID().uuidString)", isDirectory: true)

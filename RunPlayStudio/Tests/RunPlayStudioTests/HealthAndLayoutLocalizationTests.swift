@@ -12,7 +12,6 @@ import Testing
 /// those calls and compiles without it; Swift 6.3.3 does not, and rejects them
 /// as actor-isolated calls from a nonisolated context. Matching the other
 /// main-actor suites here keeps it correct on both.
-@MainActor
 @Suite struct HealthAndLayoutLocalizationTests {
     private let english = Locale(identifier: "en_US")
     private let simplified = Locale(identifier: "zh-Hans_CN")
