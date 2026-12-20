@@ -178,9 +178,11 @@ so a stale Xcode lockfile fails the build instead of re-resolving. See the
 
 The nightly workflow (nightly.yml, via the reusable macos-verify.yml workflow)
 compiles the package and Studio unit-test targets in release mode. The PR lane
-does not. No binaries are published
-([ruling](rulings.md#distribution-build-from-source)). The macOS PR lane runs
-`scripts/build-app.sh`, the build that the README gives to users.
+does not. A `v*` tag builds the portable release zip through
+`.github/workflows/release.yml`
+([ruling](rulings.md#distribution-portable-zip-on-github-releases)). The macOS
+PR lane runs `scripts/build-app.sh`, the local build that `CONTRIBUTING.md`
+gives to source builders.
 
 A change to the app's UI is also checked in the running app. The PR's Results
 section states what was exercised and what was seen. There is no fixed
