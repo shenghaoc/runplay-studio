@@ -92,7 +92,7 @@ import Testing
         window.contentView = host
         defer { window.contentView = nil }
         host.layoutSubtreeIfNeeded()
-        for _ in 0..<5 { try await Task.sleep(for: .milliseconds(100)) }
+        for _ in 0..<20 { await Task.yield() }
 
         let table = try #require(firstTable(in: host), "the review has no table view")
         #expect(window.makeFirstResponder(table))
@@ -112,7 +112,7 @@ import Testing
                 keyCode: code
             ))
             if !window.performKeyEquivalent(with: event) { window.sendEvent(event) }
-            try await Task.sleep(for: .milliseconds(200))
+            for _ in 0..<20 { await Task.yield() }
         }
         return (session, imports, cancels)
     }

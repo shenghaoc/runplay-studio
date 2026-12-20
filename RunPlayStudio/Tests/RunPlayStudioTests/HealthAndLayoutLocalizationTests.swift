@@ -12,6 +12,17 @@ import Testing
 /// those calls and compiles without it; Swift 6.3.3 does not, and rejects them
 /// as actor-isolated calls from a nonisolated context. Matching the other
 /// main-actor suites here keeps it correct on both.
+private nonisolated enum HealthTranslationRows {
+    static let all: [(key: String.LocalizationValue, hans: String, hant: String)] = [
+        ("Workouts", "运动", "運動"),
+        ("With a route", "含路线", "含路線"),
+        ("Running", "跑步", "跑步"),
+        ("Import cancelled", "导入已取消", "匯入已取消"),
+        ("Import Apple Health Export…", "导入 Apple 健康导出文件…", "匯入 Apple 健康匯出檔案…"),
+        ("No GPS route", "无 GPS 路线", "無 GPS 路線"),
+    ]
+}
+
 @Suite struct HealthAndLayoutLocalizationTests {
     private let english = Locale(identifier: "en_US")
     private let simplified = Locale(identifier: "zh-Hans_CN")
@@ -46,19 +57,14 @@ import Testing
 
     /// Health report titles, chips, row labels and the route-less notices all
     /// resolve in both scripts, not just the keys the catalog check can see.
-    @Test func testHealthAndRouteLessTextIsTranslated() {
-        let expected: [(String.LocalizationValue, String, String)] = [
-            ("Workouts", "运动", "運動"),
-            ("With a route", "含路线", "含路線"),
-            ("Running", "跑步", "跑步"),
-            ("Import cancelled", "导入已取消", "匯入已取消"),
-            ("Import Apple Health Export…", "导入 Apple 健康导出文件…", "匯入 Apple 健康匯出檔案…"),
-            ("No GPS route", "无 GPS 路线", "無 GPS 路線"),
-        ]
-        for (key, hans, hant) in expected {
-            #expect(studioLocalized(key, locale: simplified) == hans)
-            #expect(studioLocalized(key, locale: traditional) == hant)
-        }
+    @Test(arguments: HealthTranslationRows.all)
+    func testHealthAndRouteLessTextIsTranslated(
+        key: String.LocalizationValue, hans: String, hant: String
+    ) {
+        let simplified = Locale(identifier: "zh-Hans_CN")
+        let traditional = Locale(identifier: "zh-Hant_TW")
+        #expect(studioLocalized(key, locale: simplified) == hans)
+        #expect(studioLocalized(key, locale: traditional) == hant)
     }
 
     /// Durations and distances go through formatters, so a Chinese reader does

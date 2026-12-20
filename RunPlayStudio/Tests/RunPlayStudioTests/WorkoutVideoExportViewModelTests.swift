@@ -60,7 +60,7 @@ import Synchronization
         )
 
         vm.onAppear()
-        try await waitUntil(timeout: 5) { vm.posterImage != nil || vm.mapFailureMessage != nil }
+        await vm.previewTask?.value
         #expect(vm.posterImage != nil, "Poster should be ready before duration change")
         let preparesAfterFirst = preparer.prepareCount
         #expect(preparesAfterFirst >= 1)
@@ -69,7 +69,7 @@ import Synchronization
         var updated = vm.configuration
         updated.duration = .fifteenSeconds
         vm.configuration = updated
-        try await waitUntil(timeout: 5) { !vm.isPreparingPoster }
+        await vm.previewTask?.value
         #expect(preparer.prepareCount == preparesAfterFirst)
         #expect(vm.posterImage != nil)
     }
@@ -110,11 +110,13 @@ import Synchronization
         var updated = vm.configuration
         updated.duration = .fifteenSeconds
         vm.configuration = updated
-        try await Task.sleep(for: .milliseconds(50))
+        let preview = vm.previewTask
+        for _ in 0..<20 { await Task.yield() }
         #expect(preparer.prepareCount == 1)
 
         await preparer.release()
-        try await waitUntil(timeout: 5) { vm.canExport }
+        await preview?.value
+        #expect(vm.canExport)
         #expect(preparer.prepareCount == 1)
         #expect(vm.configuration.duration == .fifteenSeconds)
     }
@@ -146,14 +148,12 @@ import Synchronization
             )
         )
         vm.onAppear()
-        try await waitUntil(timeout: 5) { vm.posterImage != nil || vm.phase == .failed }
+        await vm.previewTask?.value
         let first = preparer.prepareCount
         var updated = vm.configuration
         updated.appearance = .dark
         vm.configuration = updated
-        try await waitUntil(timeout: 5) {
-            preparer.prepareCount > first || vm.mapFailureMessage != nil
-        }
+        await vm.previewTask?.value
         #expect(preparer.prepareCount > first)
     }
 
@@ -185,7 +185,8 @@ import Synchronization
             )
         )
         vm.onAppear()
-        try await waitUntil(timeout: 5) { vm.posterImage != nil }
+        await vm.previewTask?.value
+        #expect(vm.posterImage != nil)
 
         await vm.export()
 
@@ -227,7 +228,8 @@ import Synchronization
             announcementPolicy: AccessibilityAnnouncementPolicy(announcer: recorder)
         )
         vm.onAppear()
-        try await waitUntil(timeout: 5) { vm.canExport }
+        await vm.previewTask?.value
+        #expect(vm.canExport)
 
         await vm.export()
         #expect(vm.phase == .failed)
@@ -250,6 +252,7 @@ import Synchronization
 
     @Test func testCancellationStaysBusyUntilExporterCleanupAcknowledges() async throws {
         let gate = ExportCleanupGate()
+        let cancellationGate = TestCancellationGate()
         let folder = Mutex<URL?>(nil)
         let client = TestVideoExportClient { url, progress in
             folder.withLock { $0 = url.deletingLastPathComponent() }
@@ -261,7 +264,7 @@ import Synchronization
             ))
             await gate.markStarted()
             do {
-                try await Task.sleep(for: .seconds(60))
+                try await cancellationGate.suspendUntilCancelled()
             } catch {
                 // Hold the task until deterministic cleanup is released.
             }
@@ -270,7 +273,8 @@ import Synchronization
         }
         let vm = makeViewModel(workout: sampleWorkout(), exporter: client)
         vm.onAppear()
-        try await waitUntil(timeout: 5) { vm.canExport }
+        await vm.previewTask?.value
+        #expect(vm.canExport)
 
         let export = Task { await vm.export() }
         await gate.waitUntilStarted()
@@ -300,7 +304,8 @@ import Synchronization
             throw WorkoutVideoExportError.finalizationFailed("disk full")
         })
         vm.onAppear()
-        try await waitUntil(timeout: 5) { vm.canExport }
+        await vm.previewTask?.value
+        #expect(vm.canExport)
 
         await vm.export()
 
@@ -322,7 +327,8 @@ import Synchronization
             return Self.fakeResult(url: url)
         })
         vm.onAppear()
-        try await waitUntil(timeout: 5) { vm.canExport }
+        await vm.previewTask?.value
+        #expect(vm.canExport)
         await vm.export()
         let encoded = try #require(vm.encodedVideoURL)
         #expect(FileManager.default.fileExists(atPath: encoded.path))
@@ -356,7 +362,7 @@ import Synchronization
         )
         vm.onAppear()
         await vm.updateAvailabilityProbe()
-        try await waitUntil(timeout: 5) { !vm.isPreparingPoster }
+        await vm.previewTask?.value
 
         #expect(vm.configuration.routeColorMode == .solid)
         #expect(vm.posterAccessibilityLabel.contains("Solid route color"))
@@ -370,14 +376,14 @@ import Synchronization
         let vm = makeViewModel(workout: sampleWorkout(), exporter: client)
 
         vm.onAppear()
-        try await waitUntil(timeout: 5) { vm.canRetryPreview }
+        await vm.previewTask?.value
 
         #expect(vm.phase == .failed)
         #expect(vm.posterImage == nil)
         #expect(!vm.canExport)
 
         vm.retryPreview()
-        try await waitUntil(timeout: 5) { vm.canExport }
+        await vm.previewTask?.value
 
         #expect(vm.phase == .awaitingDestination)
         #expect(vm.posterImage != nil)
@@ -411,15 +417,6 @@ import Synchronization
             routePoints: points,
             summary: RunSummary(totalDistanceMeters: 288, totalElapsedSeconds: 96)
         )
-    }
-
-    private func waitUntil(timeout: TimeInterval, predicate: @escaping () -> Bool) async throws {
-        let deadline = Date().addingTimeInterval(timeout)
-        while Date() < deadline {
-            if predicate() { return }
-            try await Task.sleep(nanoseconds: 20_000_000)
-        }
-        Issue.record("Timed out waiting for condition")
     }
 
     private func makeViewModel(
@@ -514,35 +511,44 @@ private nonisolated final class GatedCountingVideoMapPreparer: WorkoutVideoMapPr
 }
 
 private actor MapPreparationGate {
+    private let startedStream: AsyncStream<Void>
+    private let startedContinuation: AsyncStream<Void>.Continuation
+    private let releaseStream: AsyncStream<Void>
+    private let releaseContinuation: AsyncStream<Void>.Continuation
     private var started = false
     private var released = false
-    private var startWaiters: [CheckedContinuation<Void, Never>] = []
-    private var releaseWaiters: [CheckedContinuation<Void, Never>] = []
+
+    init() {
+        let startedPair = AsyncStream<Void>.makeStream()
+        startedStream = startedPair.stream
+        startedContinuation = startedPair.continuation
+        let releasePair = AsyncStream<Void>.makeStream()
+        releaseStream = releasePair.stream
+        releaseContinuation = releasePair.continuation
+    }
 
     func markStarted() {
+        guard !started else { return }
         started = true
-        startWaiters.forEach { $0.resume() }
-        startWaiters.removeAll()
+        startedContinuation.yield()
     }
 
     func waitUntilStarted() async {
         guard !started else { return }
-        await withCheckedContinuation { continuation in
-            startWaiters.append(continuation)
-        }
+        var iterator = startedStream.makeAsyncIterator()
+        _ = await iterator.next()
     }
 
     func waitForRelease() async {
         guard !released else { return }
-        await withCheckedContinuation { continuation in
-            releaseWaiters.append(continuation)
-        }
+        var iterator = releaseStream.makeAsyncIterator()
+        _ = await iterator.next()
     }
 
     func release() {
+        guard !released else { return }
         released = true
-        releaseWaiters.forEach { $0.resume() }
-        releaseWaiters.removeAll()
+        releaseContinuation.finish()
     }
 }
 
@@ -655,35 +661,42 @@ private actor AttemptCounter {
 }
 
 private actor ExportCleanupGate {
+    private let startedStream: AsyncStream<Void>
+    private let startedContinuation: AsyncStream<Void>.Continuation
+    private var cleanupWaiter: CheckedContinuation<Void, Never>?
     private var started = false
     private var released = false
-    private var startWaiters: [CheckedContinuation<Void, Never>] = []
-    private var cleanupWaiters: [CheckedContinuation<Void, Never>] = []
+
+    init() {
+        let startedPair = AsyncStream<Void>.makeStream()
+        startedStream = startedPair.stream
+        startedContinuation = startedPair.continuation
+    }
 
     func markStarted() {
+        guard !started else { return }
         started = true
-        startWaiters.forEach { $0.resume() }
-        startWaiters.removeAll()
+        startedContinuation.yield()
     }
 
     func waitUntilStarted() async {
         guard !started else { return }
-        await withCheckedContinuation { continuation in
-            startWaiters.append(continuation)
-        }
+        var iterator = startedStream.makeAsyncIterator()
+        _ = await iterator.next()
     }
 
+    /// Ignores cancellation, unlike a stream: the export task is already
+    /// cancelled when it gets here.
     func waitForCleanupRelease() async {
         guard !released else { return }
-        await withCheckedContinuation { continuation in
-            cleanupWaiters.append(continuation)
-        }
+        await withCheckedContinuation { cleanupWaiter = $0 }
     }
 
     func releaseCleanup() {
+        guard !released else { return }
         released = true
-        cleanupWaiters.forEach { $0.resume() }
-        cleanupWaiters.removeAll()
+        cleanupWaiter?.resume()
+        cleanupWaiter = nil
     }
 }
 #endif

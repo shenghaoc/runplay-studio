@@ -8,12 +8,11 @@ import Testing
 /// position. An automatic domain widened to fit the position's label, so the
 /// axis ran to negative kilometres when replay started and moved on every tick.
 @Suite struct MetricsChartAxisTests {
-    @Test func testTheReplayPositionDoesNotMoveTheXAxis() throws {
+    @Test(arguments: [100.0, 20_000, 39_800])
+    func testTheReplayPositionDoesNotMoveTheXAxis(distance: Double) throws {
         let start = try #require(try leftmostSeriesColumn(currentDistance: 0), "no series was drawn")
-        for distance in [100.0, 20_000, 39_800] {
-            let column = try #require(try leftmostSeriesColumn(currentDistance: distance), "no series was drawn")
-            #expect(abs(column - start) <= 2, "the series moved at \(distance) m")
-        }
+        let column = try #require(try leftmostSeriesColumn(currentDistance: distance), "no series was drawn")
+        #expect(abs(column - start) <= 2, "the series moved at \(distance) m")
     }
 
     @Test func testTheXDomainIsTheWholeWorkout() {

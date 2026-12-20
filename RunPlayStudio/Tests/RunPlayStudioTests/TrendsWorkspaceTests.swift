@@ -57,17 +57,14 @@ import Testing
         ))!
     }
 
-    /// Polls until the async trends build publishes, bounded in time.
-    private func waitForTrendsReady(_ viewModel: TrendsViewModel, timeout: TimeInterval = 2) async -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
-        while Date() < deadline {
-            if case .ready = viewModel.loadState { return true }
-            if case .empty = viewModel.loadState { return true }
-            if case .failed = viewModel.loadState { return false }
-            await Task.yield()
-            try? await Task.sleep(nanoseconds: 10_000_000)
+    /// Awaits the trends build instead of polling its published state.
+    private func waitForTrendsReady(_ viewModel: TrendsViewModel) async -> Bool {
+        await viewModel.computeTask?.value
+        switch viewModel.loadState {
+        case .ready, .empty: return true
+        case .failed: return false
+        default: return false
         }
-        return false
     }
 
     // MARK: - Workspace transitions
@@ -166,13 +163,8 @@ import Testing
         )
         #expect(appState.workoutLibrary.customDateStart == expectedBounds.start)
 
-        // The filtered result publishes asynchronously; poll bounded in time.
-        let deadline = Date().addingTimeInterval(2)
-        while Date() < deadline,
-              !appState.workoutLibrary.resultIDs.contains(inPeriod.id) {
-            await Task.yield()
-            try? await Task.sleep(nanoseconds: 10_000_000)
-        }
+        // Await the query published for the filtered result.
+        await appState.workoutLibrary.queryTask?.value
         #expect(appState.workoutLibrary.resultIDs.contains(inPeriod.id))
         #expect(!appState.workoutLibrary.resultIDs.contains(outOfPeriod.id))
     }
@@ -318,16 +310,38 @@ import Testing
     }
 
     private actor CancellationRecorder {
+        let started: AsyncStream<Void>
+        let cancelled: AsyncStream<Void>
+        private let startedContinuation: AsyncStream<Void>.Continuation
+        private let cancelledContinuation: AsyncStream<Void>.Continuation
         private(set) var didStart = false
         private(set) var sawCancellation = false
-        func recordStart() { didStart = true }
-        func record() { sawCancellation = true }
+
+        init() {
+            let startedPair = AsyncStream<Void>.makeStream()
+            started = startedPair.stream
+            startedContinuation = startedPair.continuation
+            let cancelledPair = AsyncStream<Void>.makeStream()
+            cancelled = cancelledPair.stream
+            cancelledContinuation = cancelledPair.continuation
+        }
+
+        func recordStart() {
+            didStart = true
+            startedContinuation.yield()
+        }
+
+        func recordCancellation() {
+            sawCancellation = true
+            cancelledContinuation.yield()
+        }
     }
 
-    /// Query service that blocks long enough to be cancelled, and records
-    /// whether cancellation actually reached it.
+    /// Query service that suspends until cancelled, and records whether
+    /// cancellation actually reached it.
     private final class SlowQueryService: WorkoutLibraryQuerying {
         let recorder = CancellationRecorder()
+        private let gate = TestCancellationGate()
 
         func execute(
             entries: [WorkoutLibraryEntry],
@@ -335,12 +349,11 @@ import Testing
             query: WorkoutLibraryQuery
         ) async throws -> WorkoutLibraryQueryResult {
             await recorder.recordStart()
-            for _ in 0..<200 {
-                if Task.isCancelled {
-                    await recorder.record()
-                    throw CancellationError()
-                }
-                try? await Task.sleep(nanoseconds: 5_000_000)
+            do {
+                try await gate.suspendUntilCancelled()
+            } catch {
+                await recorder.recordCancellation()
+                throw error
             }
             return WorkoutLibraryQueryResult(
                 matchingIDs: entries.map(\.id),
@@ -380,27 +393,19 @@ import Testing
 
         // Let the query actually start, so cancellation has to travel into
         // in-flight work rather than being caught at the first checkpoint.
-        let startDeadline = Date().addingTimeInterval(2)
-        var didStart = await service.recorder.didStart
-        while Date() < startDeadline, !didStart {
-            await Task.yield()
-            try? await Task.sleep(nanoseconds: 10_000_000)
-            didStart = await service.recorder.didStart
-        }
-        #expect(didStart)
+        let startedStream = service.recorder.started
+        var started = startedStream.makeAsyncIterator()
+        _ = await started.next()
+        #expect(await service.recorder.didStart)
 
         viewModel.cancel()
 
         // A detached task would run on regardless; a structured child task
         // carries the cancellation into the query.
-        let deadline = Date().addingTimeInterval(2)
-        var sawCancellation = await service.recorder.sawCancellation
-        while Date() < deadline, !sawCancellation {
-            await Task.yield()
-            try? await Task.sleep(nanoseconds: 10_000_000)
-            sawCancellation = await service.recorder.sawCancellation
-        }
-        #expect(sawCancellation)
+        let cancelledStream = service.recorder.cancelled
+        var cancelled = cancelledStream.makeAsyncIterator()
+        _ = await cancelled.next()
+        #expect(await service.recorder.sawCancellation)
         #expect(!viewModel.isComputing)
     }
 

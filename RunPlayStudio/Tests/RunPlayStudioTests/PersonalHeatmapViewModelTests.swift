@@ -13,10 +13,45 @@ private nonisolated final class ControllableHeatmapBuilder: PersonalHeatmapBuild
         var snapshot: PersonalHeatmapSnapshot?
         var buildCount = 0
         var cancellationCount = 0
-        var continueContinuation: CheckedContinuation<Void, Never>?
     }
 
+    private final class WaitGate: Sendable {
+        private let condition = NSCondition()
+        private let open = Mutex(false)
+
+        func close() {
+            condition.withLock { open.withLock { $0 = false } }
+        }
+
+        func openGate() {
+            condition.withLock {
+                open.withLock { $0 = true }
+                condition.broadcast()
+            }
+        }
+
+        func wait() {
+            condition.withLock {
+                while !open.withLock({ $0 }) { condition.wait() }
+            }
+        }
+    }
+
+    let waitingBuildStarted: AsyncStream<Void>
+    let cancellationObserved: AsyncStream<Void>
+    private let startedContinuation: AsyncStream<Void>.Continuation
+    private let cancellationContinuation: AsyncStream<Void>.Continuation
+    private let gate = WaitGate()
     private let state = Mutex(State())
+
+    init() {
+        let startedPair = AsyncStream<Void>.makeStream()
+        waitingBuildStarted = startedPair.stream
+        startedContinuation = startedPair.continuation
+        let cancelledPair = AsyncStream<Void>.makeStream()
+        cancellationObserved = cancelledPair.stream
+        cancellationContinuation = cancelledPair.continuation
+    }
 
     var buildCount: Int {
         state.withLock { $0.buildCount }
@@ -27,7 +62,9 @@ private nonisolated final class ControllableHeatmapBuilder: PersonalHeatmapBuild
     }
 
     func setShouldWait(_ value: Bool) {
+        if value { gate.close() }
         state.withLock { $0.shouldWait = value }
+        if !value { gate.openGate() }
     }
 
     func setError(_ error: Error?) {
@@ -38,13 +75,14 @@ private nonisolated final class ControllableHeatmapBuilder: PersonalHeatmapBuild
         state.withLock { $0.snapshot = snapshot }
     }
 
-    func resumeWaitingBuild() {
-        let continuation = state.withLock { state -> CheckedContinuation<Void, Never>? in
-            let continuation = state.continueContinuation
-            state.continueContinuation = nil
-            return continuation
-        }
-        continuation?.resume()
+    func waitForWaitingBuildStart() async {
+        var iterator = waitingBuildStarted.makeAsyncIterator()
+        _ = await iterator.next()
+    }
+
+    func waitForCancellation() async {
+        var iterator = cancellationObserved.makeAsyncIterator()
+        _ = await iterator.next()
     }
 
     func build(
@@ -58,14 +96,8 @@ private nonisolated final class ControllableHeatmapBuilder: PersonalHeatmapBuild
         }
 
         if input.0 {
-            while true {
-                if isCancelled() {
-                    recordCancellation()
-                    throw CancellationError()
-                }
-                if !state.withLock({ $0.shouldWait }) { break }
-                Thread.sleep(forTimeInterval: 0.01)
-            }
+            startedContinuation.yield()
+            gate.wait()
             if isCancelled() {
                 recordCancellation()
                 throw CancellationError()
@@ -121,10 +153,25 @@ private nonisolated final class ControllableHeatmapBuilder: PersonalHeatmapBuild
 
     private func recordCancellation() {
         state.withLock { $0.cancellationCount += 1 }
+        cancellationContinuation.yield()
     }
 }
 
-@Suite struct PersonalHeatmapViewModelTests {
+/// Holds every build until it is cancelled.
+private nonisolated struct HeldHeatmapBuilder: PersonalHeatmapBuilding {
+    let worker = HeldWorker()
+
+    func build(
+        routes: PersonalHeatmapRoutes,
+        configuration: PersonalHeatmapConfiguration,
+        isCancelled: @Sendable () -> Bool
+    ) throws -> PersonalHeatmapSnapshot {
+        worker.hold(isCancelled: isCancelled)
+        throw CancellationError()
+    }
+}
+
+@Suite(.timeLimit(.minutes(1))) struct PersonalHeatmapViewModelTests {
 
     private let fixedNow = Date(timeIntervalSince1970: 1_700_000_000)
     private let details = WorkoutDetailLoader(store: nil)
@@ -180,19 +227,6 @@ private nonisolated final class ControllableHeatmapBuilder: PersonalHeatmapBuild
         ))!
     }
 
-    private func waitUntil(
-        _ condition: @escaping @MainActor () -> Bool,
-        timeout: TimeInterval = 2.0,
-        sourceLocation: SourceLocation = #_sourceLocation
-    ) async {
-        let deadline = Date().addingTimeInterval(timeout)
-        while Date() < deadline {
-            if condition() { return }
-            try? await Task.sleep(nanoseconds: 10_000_000)
-        }
-        Issue.record("Condition not met within \(timeout)s", sourceLocation: sourceLocation)
-    }
-
     @Test func testSuccessfulResult() async {
         let builder = ControllableHeatmapBuilder()
         let vm = PersonalHeatmapViewModel(workoutDetails: details, builder: builder, now: fixedNow, announcementPolicy: .silent())
@@ -201,7 +235,7 @@ private nonisolated final class ControllableHeatmapBuilder: PersonalHeatmapBuild
         let workouts = [makeWorkout(name: "A"), makeWorkout(name: "B")]
         vm.refresh(workouts: kept(workouts))
 
-        await waitUntil { vm.loadState == .ready && vm.snapshot != nil }
+        await vm.computeTask?.value
         #expect(vm.snapshot?.statistics.includedWorkoutCount == 2)
         #expect(!vm.mapAreas.isEmpty)
         #expect(!vm.isComputing)
@@ -216,7 +250,7 @@ private nonisolated final class ControllableHeatmapBuilder: PersonalHeatmapBuild
         let first = [makeWorkout(name: "A")]
         vm.refresh(workouts: kept(first))
         // The first build is in flight and held by the builder.
-        await waitUntil { builder.buildCount == 1 && vm.isComputing }
+        await builder.waitForWaitingBuildStart()
 
         // A newer request for a different key supersedes it.
         vm.minimumWorkoutCount = 2
@@ -224,14 +258,15 @@ private nonisolated final class ControllableHeatmapBuilder: PersonalHeatmapBuild
         vm.refresh(workouts: kept(second))
         builder.setShouldWait(false)
 
-        await waitUntil { !vm.isComputing && vm.snapshot != nil }
+        await vm.computeTask?.value
+        await builder.waitForCancellation()
         // The fake counts the workouts it was given: 2 for the newer request,
         // 1 for the superseded one.
         #expect(vm.snapshot?.statistics.includedWorkoutCount == 2)
         #expect(vm.loadState == .ready)
         #expect(builder.buildCount == 2)
-        // The superseded build was told to stop.
-        await waitUntil { builder.cancellationCount == 1 }
+        // The superseded build was told to stop and recorded cancellation.
+        #expect(builder.cancellationCount == 1)
     }
 
     @Test func testAbsoluteDatePresetsIgnoreWallClockForCacheKeys() async {
@@ -242,7 +277,7 @@ private nonisolated final class ControllableHeatmapBuilder: PersonalHeatmapBuild
         let workouts = [makeWorkout(name: "A")]
 
         vm.refresh(workouts: kept(workouts))
-        await waitUntil { vm.loadState == .ready }
+        await vm.computeTask?.value
         let allTimeBuildCount = builder.buildCount
 
         currentNow = currentNow.addingTimeInterval(3_600)
@@ -256,7 +291,9 @@ private nonisolated final class ControllableHeatmapBuilder: PersonalHeatmapBuild
         vm.customStartDate = fixedNow.addingTimeInterval(-86_400)
         vm.customEndDate = fixedNow
         vm.refresh(workouts: kept(workouts))
-        await waitUntil { builder.buildCount == allTimeBuildCount + 1 && !vm.isComputing }
+        await vm.computeTask?.value
+        #expect(builder.buildCount == allTimeBuildCount + 1)
+        #expect(!vm.isComputing)
         let customBuildCount = builder.buildCount
 
         currentNow = currentNow.addingTimeInterval(3_600)
@@ -274,7 +311,7 @@ private nonisolated final class ControllableHeatmapBuilder: PersonalHeatmapBuild
 
         // Populate the All Time cache first.
         vm.refresh(workouts: kept(workouts))
-        await waitUntil { vm.loadState == .ready }
+        await vm.computeTask?.value
         let cachedBuildCount = builder.buildCount
 
         // Start an uncached relative-filter build, then switch back to the
@@ -282,35 +319,40 @@ private nonisolated final class ControllableHeatmapBuilder: PersonalHeatmapBuild
         builder.setShouldWait(true)
         vm.datePreset = .last30Days
         vm.refresh(workouts: kept(workouts))
-        await waitUntil { builder.buildCount == cachedBuildCount + 1 && vm.isComputing }
+        await builder.waitForWaitingBuildStart()
+        #expect(builder.buildCount == cachedBuildCount + 1)
+        #expect(vm.isComputing)
 
         vm.datePreset = .allTime
         vm.refresh(workouts: kept(workouts))
+        builder.setShouldWait(false)
 
-        await waitUntil { builder.cancellationCount == 1 }
+        await builder.waitForCancellation()
+        #expect(builder.cancellationCount == 1)
         #expect(vm.loadState == .ready)
         #expect(!vm.isComputing)
-        builder.setShouldWait(false)
     }
 
     @Test func testSupersededCleanupLeavesTheNewerBuildCancellable() async {
-        let builder = ControllableHeatmapBuilder()
-        builder.setShouldWait(true)
-        defer { builder.setShouldWait(false) }
+        let builder = HeldHeatmapBuilder()
         let vm = PersonalHeatmapViewModel(workoutDetails: details, builder: builder, now: fixedNow, announcementPolicy: .silent())
         vm.nowProvider = { self.fixedNow }
         let workouts = [makeWorkout(name: "A")]
 
         vm.refresh(workouts: kept(workouts))
-        await waitUntil { builder.buildCount == 1 }
+        let superseded = vm.computeTask
+        await builder.worker.waitForStart()
         vm.minimumWorkoutCount = 2
         vm.refresh(workouts: kept(workouts))
-        await waitUntil { builder.buildCount == 2 && builder.cancellationCount == 1 }
-        // Let the first request finish its cleanup before the second is cancelled.
-        for _ in 0..<100 { await Task.yield() }
+        let newer = vm.computeTask
+        await builder.worker.waitForStart()
+        // The superseded request ends, cleanup included, before the newer one is cancelled.
+        await superseded?.value
+        #expect(builder.worker.cancellationCount == 1)
 
         vm.cancel()
-        await waitUntil { builder.cancellationCount == 2 }
+        await newer?.value
+        #expect(builder.worker.cancellationCount == 2)
     }
 
     @Test func testLibraryChangeInvalidatesCache() async {
@@ -320,12 +362,13 @@ private nonisolated final class ControllableHeatmapBuilder: PersonalHeatmapBuild
 
         let a = makeWorkout(name: "A")
         vm.refresh(workouts: kept([a]))
-        await waitUntil { vm.loadState == .ready }
+        await vm.computeTask?.value
         let countAfterFirst = builder.buildCount
 
         let b = makeWorkout(name: "B")
         vm.refresh(workouts: kept([a, b]))
-        await waitUntil { builder.buildCount > countAfterFirst }
+        await vm.computeTask?.value
+        #expect(builder.buildCount > countAfterFirst)
         #expect(vm.snapshot?.statistics.includedWorkoutCount == 2)
     }
 
@@ -336,13 +379,14 @@ private nonisolated final class ControllableHeatmapBuilder: PersonalHeatmapBuild
         vm.nowProvider = { self.fixedNow }
 
         vm.refresh(workouts: kept([makeWorkout(name: "A")]))
-        await waitUntil { vm.isComputing }
+        await builder.waitForWaitingBuildStart()
         vm.cancel()
+        builder.setShouldWait(false)
+        await builder.waitForCancellation()
         #expect(!vm.isComputing)
         if case .failed = vm.loadState {
             Issue.record("cancel should not publish failure")
         }
-        builder.setShouldWait(false)
     }
 
     // MARK: - Duplicate-request coalescing
@@ -354,7 +398,7 @@ private nonisolated final class ControllableHeatmapBuilder: PersonalHeatmapBuild
         let workouts = [makeWorkout(name: "A")]
 
         vm.refresh(workouts: kept(workouts))
-        await waitUntil { vm.loadState == .ready }
+        await vm.computeTask?.value
         #expect(builder.buildCount == 1)
 
         // The workspace view refreshes from `onChange` as well as from the
@@ -376,7 +420,8 @@ private nonisolated final class ControllableHeatmapBuilder: PersonalHeatmapBuild
         vm.nowProvider = { self.fixedNow }
 
         vm.refresh(workouts: kept([]))
-        await waitUntil { vm.loadState == .empty(.noGPSWorkouts) }
+        await vm.computeTask?.value
+        #expect(vm.loadState == .empty(.noGPSWorkouts))
         #expect(builder.buildCount == 1)
 
         // Each duplicate used to take the cache-hit path and re-announce
@@ -397,21 +442,23 @@ private nonisolated final class ControllableHeatmapBuilder: PersonalHeatmapBuild
         let workouts = [makeWorkout(name: "A")]
 
         vm.refresh(workouts: kept(workouts))
-        await waitUntil { vm.loadState == .ready }
+        await vm.computeTask?.value
 
         // The failed retry leaves the old snapshot and fit in place for the
         // same key; that must not make the failure look settled.
         builder.setError(PersonalHeatmapError.invalidConfiguration)
         vm.retry(workouts: kept(workouts))
-        await waitUntil {
-            if case .failed = vm.loadState { return true }
-            return false
+        await vm.computeTask?.value
+        guard case .failed = vm.loadState else {
+            Issue.record("expected the retry to fail")
+            return
         }
 
         builder.setError(nil)
         vm.refresh(workouts: kept(workouts))
-        await waitUntil { builder.buildCount == 3 }
-        await waitUntil { vm.loadState == .ready }
+        await vm.computeTask?.value
+        #expect(builder.buildCount == 3)
+        #expect(vm.loadState == .ready)
     }
 
     @Test func testBulkFilterChangeBuildsOnce() async {
@@ -433,7 +480,8 @@ private nonisolated final class ControllableHeatmapBuilder: PersonalHeatmapBuild
         vm.refresh(workouts: kept(workouts))
         vm.refresh(workouts: kept(workouts))
 
-        await waitUntil { vm.loadState == .ready }
+        await vm.computeTask?.value
+        #expect(vm.loadState == .ready)
         #expect(builder.buildCount == 1)
         #expect(builder.cancellationCount == 0)
     }
@@ -445,14 +493,15 @@ private nonisolated final class ControllableHeatmapBuilder: PersonalHeatmapBuild
         let workouts = [makeWorkout(name: "A")]
 
         vm.refresh(workouts: kept(workouts))
-        await waitUntil { vm.loadState == .ready }
+        await vm.computeTask?.value
         let fitsAfterFirst = vm.fitRequest
 
         // Leaving and re-entering recreates the map surface, so the unchanged
         // key must still re-fit rather than be coalesced away.
         vm.cancel()
         vm.refresh(workouts: kept(workouts))
-        await waitUntil { vm.fitRequest > fitsAfterFirst }
+        await vm.computeTask?.value
+        #expect(vm.fitRequest > fitsAfterFirst)
     }
 
     // MARK: - Custom range
@@ -477,7 +526,7 @@ private nonisolated final class ControllableHeatmapBuilder: PersonalHeatmapBuild
         vm.customStartDate = fixedNow
         vm.customEndDate = early
         vm.refresh(workouts: kept(workouts))
-        await waitUntil { vm.loadState == .ready }
+        await vm.computeTask?.value
         #expect(builder.buildCount == 1)
 
         // `makeConfiguration` orders the pair, so the ordered range is the same
@@ -556,7 +605,7 @@ private nonisolated final class ControllableHeatmapBuilder: PersonalHeatmapBuild
         vm.customStartDate = day
         vm.customEndDate = day
         vm.refresh(workouts: kept(workouts))
-        await waitUntil { !vm.isComputing && vm.snapshot != nil }
+        await vm.computeTask?.value
         return try #require(vm.snapshot)
     }
 

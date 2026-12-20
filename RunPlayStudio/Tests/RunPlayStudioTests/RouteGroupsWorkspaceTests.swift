@@ -109,9 +109,7 @@ import Testing
 
         let routes = appState.routeGroupsViewModel
         routes.reclusterRouteGroups()
-        for _ in 0..<500 where appState.errorMessage == nil || routes.isRouteGroupPassRunning {
-            try? await Task.sleep(nanoseconds: 10_000_000)
-        }
+        await routes.routeGroupReclusterTask?.value
 
         let message = try #require(appState.errorMessage)
         #expect(message.contains("1"), "error must include the failed workout count: \(message)")

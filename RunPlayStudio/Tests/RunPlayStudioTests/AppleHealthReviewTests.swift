@@ -193,40 +193,31 @@ import Testing
         """
     }
 
-    /// Wait for the sheet to reach a terminal phase, or to be dismissed.
+    /// Await the import task instead of polling the sheet's phase.
     private func waitForTerminalPhase(_ appState: AppState) async {
-        for _ in 0..<400 {
-            guard let session = appState.imports.appleHealthSession else { return }
-            if session.phase == .report { return }
-            try? await Task.sleep(nanoseconds: 10_000_000)
-        }
-        Issue.record("Apple Health import did not reach a terminal phase")
+        await appState.imports.appleHealthTask?.value
     }
 
     // MARK: - Row wording
 
-    @Test func testActivityNamesAreReadableAndAnUnknownShapeIsLeftAlone() {
-        let expected = [
-            ("HKWorkoutActivityTypeRunning", "Running"),
-            ("HKWorkoutActivityTypeHighIntensityIntervalTraining", "High Intensity Interval Training"),
-            ("Cycling", "Cycling"),
-            ("", "Workout"),
-        ]
-        for (raw, readable) in expected {
-            #expect(AppleHealthReviewPresentation.activityName(raw) == readable, Comment(rawValue: raw))
-        }
+    @Test(arguments: [
+        (raw: "HKWorkoutActivityTypeRunning", readable: "Running"),
+        (raw: "HKWorkoutActivityTypeHighIntensityIntervalTraining", readable: "High Intensity Interval Training"),
+        (raw: "Cycling", readable: "Cycling"),
+        (raw: "", readable: "Workout"),
+    ])
+    func testActivityNamesAreReadableAndAnUnknownShapeIsLeftAlone(raw: String, readable: String) {
+        #expect(AppleHealthReviewPresentation.activityName(raw) == readable, Comment(rawValue: raw))
     }
 
-    @Test func testDurationComesFromTheWindowInHoursAndMinutes() {
-        let expected: [(Int64, String)] = [(2_645, "44m 5s"), (-5, "0m 0s")]
-        for (span, text) in expected {
-            let window = AppleHealthWorkoutWindow(
-                startSeconds: 0, endSeconds: span, activityType: Self.running, utcOffsetSeconds: 0
-            )
-            #expect(
-                AppleHealthReviewPresentation.durationText(window, locale: Locale(identifier: "en_US")) == text
-            )
-        }
+    @Test(arguments: [(span: Int64(2_645), text: "44m 5s"), (span: Int64(-5), text: "0m 0s")])
+    func testDurationComesFromTheWindowInHoursAndMinutes(span: Int64, text: String) {
+        let window = AppleHealthWorkoutWindow(
+            startSeconds: 0, endSeconds: span, activityType: Self.running, utcOffsetSeconds: 0
+        )
+        #expect(
+            AppleHealthReviewPresentation.durationText(window, locale: Locale(identifier: "en_US")) == text
+        )
     }
 
     /// A row's date is the clock time where the workout was recorded, not where
@@ -354,11 +345,9 @@ import Testing
         #expect(AppleHealthReviewPresentation.flagText(candidate(index: 2, start: 300, end: 400)) == nil)
     }
 
-    @Test func testRecordedOffsetIsShownOnlyWhenTheExportStatedOne() {
-        let expected = [(0, ""), (19_800, " (UTC+05:30)")]
-        for (offset, text) in expected {
-            #expect(AppleHealthReviewPresentation.offsetText(offset) == text)
-        }
+    @Test(arguments: [(offset: 0, text: ""), (offset: 19_800, text: " (UTC+05:30)")])
+    func testRecordedOffsetIsShownOnlyWhenTheExportStatedOne(offset: Int, text: String) {
+        #expect(AppleHealthReviewPresentation.offsetText(offset) == text)
     }
 
     // MARK: - Selection and filtering
@@ -462,18 +451,17 @@ import Testing
         )
     }
 
-    @Test func testReportNamesTimeMismatchesWithoutCallingTheirFilesMissing() {
-        for count in [1, 8] {
-            let items = (0..<count).map { index in
-                AppleHealthImportItemResult(candidateID: "mismatch-\(index)", activityType: Self.running,
-                    startSeconds: 0, outcome: .importedWithoutRoute, routeFallbackReason: .routeWindowMismatch)
-            }
-            let summary = AppleHealthImportSummary(report: AppleHealthImportReport(items: items))
-            let expected = count == 1
-                ? "1 run imported without a map because its route file didn't match the run's time."
-                : "\(count) runs imported without a map because their route file didn't match the run's time."
-            #expect(summary.lines == [expected])
+    @Test(arguments: [1, 8])
+    func testReportNamesTimeMismatchesWithoutCallingTheirFilesMissing(count: Int) {
+        let items = (0..<count).map { index in
+            AppleHealthImportItemResult(candidateID: "mismatch-\(index)", activityType: Self.running,
+                startSeconds: 0, outcome: .importedWithoutRoute, routeFallbackReason: .routeWindowMismatch)
         }
+        let summary = AppleHealthImportSummary(report: AppleHealthImportReport(items: items))
+        let expected = count == 1
+            ? "1 run imported without a map because its route file didn't match the run's time."
+            : "\(count) runs imported without a map because their route file didn't match the run's time."
+        #expect(summary.lines == [expected])
     }
 
     @Test func testReportSeparatesTrimmedRoutesFromUnavailableFilesAndIgnoresDiscardedItems() {
@@ -619,11 +607,7 @@ import Testing
         let waitForEntered: @Sendable () -> Bool = {
             entered.wait(timeout: .now() + 10) == .success
         }
-        let began = await withCheckedContinuation { continuation in
-            _ = Task.detached {
-                continuation.resume(returning: waitForEntered())
-            }
-        }
+        let began = await Task.detached { waitForEntered() }.value
         #expect(began)
         guard began else { return }
 
@@ -759,7 +743,7 @@ import Testing
         #expect(appState.imports.appleHealthSession?.selectedIDs == [])
 
         appState.imports.confirmAppleHealthImport()
-        try? await Task.sleep(nanoseconds: 100_000_000)
+        await appState.imports.appleHealthTask?.value
 
         #expect(appState.imports.appleHealthSession?.phase == .reviewing)
         #expect(appState.workouts.count == 2)
@@ -878,8 +862,9 @@ import Testing
         // The task has not started when the cancel arrives, so the service
         // stops before it stages anything.
         appState.imports.confirmAppleHealthImport()
+        let importTask = appState.imports.appleHealthTask
         appState.imports.cancelAppleHealthImport()
-        await waitForTerminalPhase(appState)
+        await importTask?.value
 
         let open = try #require(appState.imports.appleHealthSession, "a cancelled import must not close the sheet")
         #expect(open.phase == .report)

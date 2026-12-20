@@ -5,7 +5,7 @@ import Synchronization
 import RunPlayCore
 import Testing
 
-@Suite struct PNGSummaryExportViewModelTests {
+@Suite(.timeLimit(.minutes(1))) struct PNGSummaryExportViewModelTests {
     @Test func testInitialConfigurationRespectsNoRoute() async {
         let workout = noGPSWorkout()
         let vm = PNGSummaryExportViewModel(
@@ -194,6 +194,7 @@ import Testing
 
     @Test func testCancellationDoesNotSurfaceAsError() async {
         let workout = sampleRouteWorkout()
+        let snapshotter = SlowMapSnapshotter()
         let vm = PNGSummaryExportViewModel(
             workout: workout,
             segments: [],
@@ -202,14 +203,15 @@ import Testing
                 appearance: .light,
                 routeColorMode: .solid
             ),
-            mapSnapshotter: SlowMapSnapshotter(),
+            mapSnapshotter: snapshotter,
             announcementPolicy: .silent()
         )
+        var started = snapshotter.started.makeAsyncIterator()
         vm.onAppear()
-        // Let generation start then cancel.
-        try? await Task.sleep(nanoseconds: 20_000_000)
+        let generation = vm.generateTask
+        _ = await started.next()
         vm.cancel()
-        try? await Task.sleep(nanoseconds: 50_000_000)
+        await generation?.value
         #expect(vm.errorMessage == nil)
         #expect(vm.phase != .failed)
     }
@@ -231,12 +233,12 @@ import Testing
         )
 
         vm.onAppear()
-        let started = await waitForCondition { recorder.started }
-        #expect(started)
-
+        let generation = vm.generateTask
+        await recorder.waitForStarted()
         vm.cancel()
-        let observedCancellation = await waitForCondition { recorder.observedCancellation }
-        #expect(observedCancellation)
+        recorder.releaseProbe()
+        await recorder.waitForObservedCancellation()
+        await generation?.value
         #expect(vm.errorMessage == nil)
         #expect(vm.phase != .failed)
     }
@@ -258,13 +260,11 @@ import Testing
         )
 
         let probeTask = Task { await vm.updateAvailabilityProbe() }
-        let started = await waitForCondition { recorder.started }
-        #expect(started)
-
+        await recorder.waitForStarted()
         probeTask.cancel()
+        recorder.releaseProbe()
         await probeTask.value
-        let observedCancellation = await waitForCondition { recorder.observedCancellation }
-        #expect(observedCancellation)
+        await recorder.waitForObservedCancellation()
     }
 
     @Test func testNoPhaseArrivesAfterThePreviewIsReady() async {
@@ -346,33 +346,19 @@ import Testing
 
     // MARK: - Helpers
 
-    private func waitForReady(_ vm: PNGSummaryExportViewModel, timeout: TimeInterval = 5) async {
-        await waitForPhase(vm, timeout: timeout) { $0.phase == .ready && $0.previewData != nil }
+    private func waitForReady(_ vm: PNGSummaryExportViewModel) async {
+        await waitForPhase(vm) { $0.phase == .ready && $0.previewData != nil }
     }
 
     private func waitForPhase(
         _ vm: PNGSummaryExportViewModel,
-        timeout: TimeInterval = 5,
         predicate: @escaping (PNGSummaryExportViewModel) -> Bool
     ) async {
-        let deadline = Date().addingTimeInterval(timeout)
-        while Date() < deadline {
-            if predicate(vm) { return }
-            try? await Task.sleep(nanoseconds: 20_000_000)
-        }
-        Issue.record("Timed out waiting for view model phase (last=\(vm.phase), error=\(vm.errorMessage ?? "nil"), map=\(vm.mapFailureMessage ?? "nil"))")
-    }
-
-    private func waitForCondition(
-        timeout: TimeInterval = 2,
-        predicate: @escaping () -> Bool
-    ) async -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
-        while Date() < deadline {
-            if predicate() { return true }
-            try? await Task.sleep(nanoseconds: 10_000_000)
-        }
-        return predicate()
+        await vm.generateTask?.value
+        #expect(
+            predicate(vm),
+            "unexpected view model phase (last=\(vm.phase), error=\(vm.errorMessage ?? "nil"), map=\(vm.mapFailureMessage ?? "nil"))"
+        )
     }
 
     private func sampleRouteWorkout() -> RunWorkout {
@@ -486,10 +472,20 @@ private struct CountingFailThenSucceedSnapshotter: WorkoutMapSnapshotting {
     }
 }
 
-private struct SlowMapSnapshotter: WorkoutMapSnapshotting {
+private nonisolated final class SlowMapSnapshotter: WorkoutMapSnapshotting, Sendable {
+    let started: AsyncStream<Void>
+    private let startedContinuation: AsyncStream<Void>.Continuation
+    private let gate = TestCancellationGate()
+
+    init() {
+        let pair = AsyncStream<Void>.makeStream()
+        started = pair.stream
+        startedContinuation = pair.continuation
+    }
+
     func makeSnapshot(request: WorkoutMapSnapshotRequest) async throws -> WorkoutMapSnapshotResult {
-        try await Task.sleep(nanoseconds: 500_000_000)
-        try Task.checkCancellation()
+        startedContinuation.yield()
+        try await gate.suspendUntilCancelled()
         return try await BlankMapSnapshotter().makeSnapshot(request: request)
     }
 }
@@ -548,22 +544,58 @@ private nonisolated final class CancellationProbeRecorder: Sendable {
         var observedCancellation = false
     }
 
+    let started: AsyncStream<Void>
+    let cancellationObserved: AsyncStream<Void>
+    private let startedContinuation: AsyncStream<Void>.Continuation
+    private let cancellationContinuation: AsyncStream<Void>.Continuation
     private let state = Mutex(State())
+    private let probeGate = DispatchSemaphore(value: 0)
 
-    var started: Bool {
+    init() {
+        let startedPair = AsyncStream<Void>.makeStream()
+        started = startedPair.stream
+        startedContinuation = startedPair.continuation
+        let cancelledPair = AsyncStream<Void>.makeStream()
+        cancellationObserved = cancelledPair.stream
+        cancellationContinuation = cancelledPair.continuation
+    }
+
+    var didStart: Bool {
         state.withLock { $0.started }
     }
 
-    var observedCancellation: Bool {
+    var didObserveCancellation: Bool {
         state.withLock { $0.observedCancellation }
     }
 
     func markStarted() {
         state.withLock { $0.started = true }
+        startedContinuation.yield()
     }
 
     func markObservedCancellation() {
         state.withLock { $0.observedCancellation = true }
+        cancellationContinuation.yield()
+    }
+
+    func waitForStarted() async {
+        guard !didStart else { return }
+        var iterator = started.makeAsyncIterator()
+        _ = await iterator.next()
+    }
+
+    func waitForObservedCancellation() async {
+        guard !didObserveCancellation else { return }
+        var iterator = cancellationObserved.makeAsyncIterator()
+        _ = await iterator.next()
+    }
+
+    func waitForProbeRelease() {
+        probeGate.wait()
+    }
+
+    func releaseProbe() {
+        probeGate.signal()
     }
 }
 
@@ -594,15 +626,12 @@ private nonisolated struct CancellationObservingProfileBuilder: RouteMetricProfi
         isCancelled: @Sendable () -> Bool
     ) throws -> RouteMetricProfileProbe {
         recorder.markStarted()
-        let deadline = Date().addingTimeInterval(2)
-        while Date() < deadline {
-            if isCancelled() {
-                recorder.markObservedCancellation()
-                throw CancellationError()
-            }
-            Thread.sleep(forTimeInterval: 0.005)
+        recorder.waitForProbeRelease()
+        guard isCancelled() else {
+            throw CancellationProbeTestError.timedOut
         }
-        throw CancellationProbeTestError.timedOut
+        recorder.markObservedCancellation()
+        throw CancellationError()
     }
 }
 

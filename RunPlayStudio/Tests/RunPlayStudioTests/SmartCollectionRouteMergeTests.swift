@@ -94,19 +94,18 @@ import Testing
         }
         let collection = try #require(organization.smartCollections.first)
         let viewModel = WorkoutLibraryViewModel(announcementPolicy: .silent())
-        let querySignal = QueryCompletionSignal()
-        viewModel.onQueryPublished = { querySignal.signal() }
+        let (publishedStream, publishedContinuation) = AsyncStream<Void>.makeStream()
+        var publications = publishedStream.makeAsyncIterator()
+        viewModel.onQueryPublished = { publishedContinuation.yield() }
 
         viewModel.replaceLibrary(
             workouts: workouts,
             favoriteIDs: [],
             organization: organization
         )
-        let initialPublished = await querySignal.wait()
-        #expect(initialPublished, "initial library query did not publish")
+        _ = await publications.next()
         viewModel.openSmartCollection(id: collection.id)
-        let collectionPublished = await querySignal.wait()
-        #expect(collectionPublished, "collection query did not publish")
+        _ = await publications.next()
 
         #expect(viewModel.routeFilter == .group(seeded.groupB.id))
         #expect(Set(viewModel.resultIDs) == [seeded.runA.id, seeded.runB.id])
@@ -247,51 +246,4 @@ import Testing
         #expect(routes.selectedGroupID == seeded.groupB.id)
     }
 
-    @Test func testQueryCompletionSignalWaitTimesOutAfterBoundedWait() async {
-        let signal = QueryCompletionSignal()
-        let signalled = await signal.wait(timeoutNanoseconds: 20_000_000)
-        #expect(!signalled)
-    }
-}
-
-private final class QueryCompletionSignal {
-    private var continuation: CheckedContinuation<Void, Never>?
-    private var signalled = false
-    private var timedOut = false
-
-    func signal() {
-        if let continuation {
-            self.continuation = nil
-            continuation.resume()
-        } else {
-            signalled = true
-        }
-    }
-
-    func wait(timeoutNanoseconds: UInt64 = 2_000_000_000) async -> Bool {
-        if signalled {
-            signalled = false
-            return true
-        }
-        let timeoutTask = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: timeoutNanoseconds)
-            guard !Task.isCancelled else { return }
-            self.timedOut = true
-            self.signal()
-        }
-        await withCheckedContinuation { continuation in
-            if signalled {
-                signalled = false
-                continuation.resume()
-                return
-            }
-            self.continuation = continuation
-        }
-        timeoutTask.cancel()
-        if timedOut {
-            timedOut = false
-            return false
-        }
-        return true
-    }
 }

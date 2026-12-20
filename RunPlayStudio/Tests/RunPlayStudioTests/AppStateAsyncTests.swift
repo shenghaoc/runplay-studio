@@ -119,16 +119,16 @@ import Testing
         let workout = makeWorkout(name: "Cancelled Import")
         let url = try writeImportFile(for: workout)
 
-        // Use a slow import service that we can cancel before it completes.
-        let slowService = SlowImportService(delaySeconds: 5.0)
-        let appState = AppState(storeActor: storeActor, importService: slowService, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
+        // Use a service that suspends until cancelled, so cancellation is deterministic.
+        let importService = SuspendingImportService()
+        let appState = AppState(storeActor: storeActor, importService: importService, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
 
+        let startedStream = importService.started
+        var started = startedStream.makeAsyncIterator()
         let task = Task { await appState.imports.importWorkout(from: url) }
 
-        // Give the task time to start and set operationState.
-        try await Task.sleep(nanoseconds: 50_000_000)
-
-        // Cancel before the slow import completes.
+        // Wait until the import has actually entered the service, then cancel it.
+        _ = await started.next()
         task.cancel()
 
         // Wait for the task to finish.
@@ -160,8 +160,8 @@ import Testing
         appState.selectWorkout(w1)
         appState.selectWorkout(w2)
 
-        // Wait for persistence.
-        try await Task.sleep(nanoseconds: 500_000_000)
+        // Await the latest selection persistence task.
+        await appState.selectionTask?.value
 
         // Neither write shows an error, and the last selection wins.
         #expect(!appState.showingError)
@@ -175,23 +175,31 @@ import Testing
 
 // MARK: - Test Fakes
 
-/// Import service that delays for a controllable duration, allowing cancellation testing.
-private actor SlowImportService: WorkoutImportServicing {
-    private let delaySeconds: Double
+/// Import service that suspends until cancelled, allowing deterministic
+/// cancellation tests without a wall-clock delay.
+private actor SuspendingImportService: WorkoutImportServicing {
+    let started: AsyncStream<Void>
+    private let startedContinuation: AsyncStream<Void>.Continuation
+    private let gate = TestCancellationGate()
 
-    init(delaySeconds: Double) {
-        self.delaySeconds = delaySeconds
+    init() {
+        let pair = AsyncStream<Void>.makeStream()
+        started = pair.stream
+        startedContinuation = pair.continuation
+    }
+
+    private func suspendImport() async throws {
+        startedContinuation.yield()
+        try await gate.suspendUntilCancelled()
     }
 
     func importWorkout(from url: URL) async throws -> RunWorkout {
-        try await Task.sleep(nanoseconds: UInt64(delaySeconds * 1_000_000_000))
-        try Task.checkCancellation()
+        try await suspendImport()
         return try WorkoutImporterFactory.importWorkout(from: url)
     }
 
     func importWorkout(from input: WorkoutImportInput) async throws -> RunWorkout {
-        try await Task.sleep(nanoseconds: UInt64(delaySeconds * 1_000_000_000))
-        try Task.checkCancellation()
+        try await suspendImport()
         return try WorkoutImporterFactory.importWorkout(from: input)
     }
 }

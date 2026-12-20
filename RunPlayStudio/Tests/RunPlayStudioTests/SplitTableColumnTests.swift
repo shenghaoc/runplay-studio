@@ -25,14 +25,13 @@ import Testing
 
     /// Power is the only conditional column; nothing else depends on the
     /// workout's contents, so a no-power workout loses Power and nothing else.
-    @Test func testPowerIsTheOnlyConditionalColumn() {
+    @Test(arguments: SplitTableColumn.allCases.filter { $0 != .power })
+    func testPowerIsTheOnlyConditionalColumn(column: SplitTableColumn) {
         let withoutPower = SplitTableColumn.visibleColumns(showsPower: false)
 
         #expect(!withoutPower.contains(.power))
         #expect(withoutPower.count == SplitTableColumn.allCases.count - 1)
-        for column in SplitTableColumn.allCases where column != .power {
-            #expect(withoutPower.contains(column), "missing \(column)")
-        }
+        #expect(withoutPower.contains(column), "missing \(column)")
     }
 
     /// Display order is stable and matches the declaration order in the view.

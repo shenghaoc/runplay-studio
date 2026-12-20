@@ -76,16 +76,14 @@ import Testing
         #expect(output.filter { $0.seriesID == 2 }.map(\.id) == [3_000, 3_001])
     }
 
-    @Test func testPointsOnAndBeyondTheDomainEdgesAreKept() {
+    // The last point sits on the upper bound; the narrower domain puts
+    // points on both sides of it.
+    @Test(arguments: [0...10, 2...8] as [ClosedRange<Double>])
+    func testPointsOnAndBeyondTheDomainEdgesAreKept(domain: ClosedRange<Double>) {
         let input = points(1_000)
-
-        // The last point sits on the upper bound; the narrower domain puts
-        // points on both sides of it.
-        for domain in [0...10, 2...8] as [ClosedRange<Double>] {
-            let output = MetricChartDownsampler.downsample(input, xDomain: domain, columns: 100)
-            #expect(output.first?.id == 0)
-            #expect(output.last?.id == 999)
-        }
+        let output = MetricChartDownsampler.downsample(input, xDomain: domain, columns: 100)
+        #expect(output.first?.id == 0)
+        #expect(output.last?.id == 999)
     }
 
     @Test func testDomainWithoutWidthLeavesTheSeries() {

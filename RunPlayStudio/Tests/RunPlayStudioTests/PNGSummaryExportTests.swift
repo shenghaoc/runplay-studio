@@ -43,7 +43,7 @@ import Testing
     }
 
     @Test func testMapFailurePropagatesAndMetricsPathRemains() async throws {
-        do {
+        let error = await #expect(throws: (any Error).self) {
             _ = try await PNGExportService.exportSummaryPNG(
                 workout: sampleWorkout(),
                 segments: [],
@@ -54,8 +54,8 @@ import Testing
                 ),
                 mapSnapshotter: AlwaysFailSnapshotter()
             )
-            Issue.record("Expected map failure")
-        } catch {
+        }
+        if let error {
             #expect(error is WorkoutMapSnapshotError || "\(error)".contains("Map") || "\(error)".contains("unavailable"))
         }
 

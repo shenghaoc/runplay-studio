@@ -58,20 +58,14 @@ import Testing
         return workout
     }
 
-    /// Polls until the async records build publishes, bounded in time.
-    private func waitForReady(
-        _ viewModel: PersonalRecordsViewModel,
-        timeout: TimeInterval = 2
-    ) async -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
-        while Date() < deadline {
-            if case .ready = viewModel.loadState { return true }
-            if case .empty = viewModel.loadState { return true }
-            if case .failed = viewModel.loadState { return false }
-            await Task.yield()
-            try? await Task.sleep(nanoseconds: 10_000_000)
+    /// Awaits the records build instead of polling its published state.
+    private func waitForReady(_ viewModel: PersonalRecordsViewModel) async -> Bool {
+        await viewModel.computeTask?.value
+        switch viewModel.loadState {
+        case .ready, .empty: return true
+        case .failed: return false
+        default: return false
         }
-        return false
     }
 
     // MARK: - Workspace transitions

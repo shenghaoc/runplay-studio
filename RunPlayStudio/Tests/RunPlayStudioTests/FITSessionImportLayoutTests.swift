@@ -19,22 +19,20 @@ import Testing
 
     // MARK: - Width arithmetic
 
-    @Test func testNoColumnStartsNarrowerThanItsMinimum() {
-        for column in Column.allCases {
-            #expect((column.minimumWidth ?? column.idealWidth) <= column.idealWidth, "\(column)")
-        }
+    @Test(arguments: Column.allCases)
+    private func testNoColumnStartsNarrowerThanItsMinimum(column: Column) {
+        #expect((column.minimumWidth ?? column.idealWidth) <= column.idealWidth, "\(column)")
     }
 
-    @Test func testSheetWidthUsesVisibleFrameAfterSideDock() {
+    @Test(arguments: [SheetScrollerStyle.overlay, .legacy])
+    func testSheetWidthUsesVisibleFrameAfterSideDock(style: SheetScrollerStyle) {
         let display = NSRect(x: 0, y: 0, width: 1_024, height: 768)
         let visibleFrame = display.divided(atDistance: 176, from: .minXEdge).remainder
         #expect(visibleFrame.width == 848)
         #expect(Column.maximumSheetWidth(visibleFrameWidth: visibleFrame.width) == 832)
-        for style in [SheetScrollerStyle.overlay, .legacy] {
-            #expect(
-                Column.minimumSheetWidth(scrollerStyle: style, visibleFrameWidth: visibleFrame.width) == 832
-            )
-        }
+        #expect(
+            Column.minimumSheetWidth(scrollerStyle: style, visibleFrameWidth: visibleFrame.width) == 832
+        )
     }
 
     // MARK: - Hosted layout

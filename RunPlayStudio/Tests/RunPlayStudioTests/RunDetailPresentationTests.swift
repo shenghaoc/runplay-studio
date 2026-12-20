@@ -153,15 +153,14 @@ import RunPlayCore
         #expect(workout.summary.maxHeartRateBPM == 142)
     }
 
-    @Test func testRunsWithoutHeartRateShowNoAverageRatherThanZero() {
-        for workout in [
-            Fixtures.workout(),
-            Fixtures.workout(routePoints: Fixtures.routePoints(count: 4)),
-        ] {
-            #expect(workout.summary.averageHeartRateBPM == nil)
-            #expect(workout.summary.maxHeartRateBPM == nil)
-            #expect(AverageHeartRateDisplay.value(for: workout.summary) == nil)
-        }
+    @Test(arguments: [false, true])
+    func testRunsWithoutHeartRateShowNoAverageRatherThanZero(hasRoutePoints: Bool) {
+        let workout = hasRoutePoints
+            ? Fixtures.workout(routePoints: Fixtures.routePoints(count: 4))
+            : Fixtures.workout()
+        #expect(workout.summary.averageHeartRateBPM == nil)
+        #expect(workout.summary.maxHeartRateBPM == nil)
+        #expect(AverageHeartRateDisplay.value(for: workout.summary) == nil)
     }
 }
 

@@ -205,10 +205,9 @@ import Testing
             source?.remove(workout.id)
             loader?.forget(workout.id)
         }
-        do {
+        await #expect(throws: (any Error).self) {
             _ = try await loader.workout(id: workout.id)
-            Issue.record("the deleted run must not open")
-        } catch {}
+        }
         #expect(loader.workoutInMemory(id: workout.id) == nil)
     }
 

@@ -122,18 +122,22 @@ import Testing
 
     @Test func testCancelledBuildCannotPublishQueuedResult() async throws {
         let workout = makeWorkout(pointCount: 40, withHR: true, withAltitude: true)
+        let buildGate = BlockingBuildGate()
         let vm = WorkoutRouteMapViewModel(
-            profileBuilder: CancellationIgnoringProfileBuilder(delay: 0.08),
-            lineBuilder: CancellationIgnoringLineBuilder(delay: 0.08)
+            profileBuilder: CancellationIgnoringProfileBuilder(gate: buildGate),
+            lineBuilder: CancellationIgnoringLineBuilder()
         )
+        var started = buildGate.started.makeAsyncIterator()
         vm.preferredMode = .pace
         vm.update(workout: workout, analysisContext: WorkoutAnalysisContext(workout: workout))
 
-        // Let the detached task enter the injected synchronous builder before
-        // cancellation so this exercises serial suppression, not just Task state.
-        try await Task.sleep(nanoseconds: 20_000_000)
+        // Wait until the detached task entered the injected synchronous builder,
+        // then cancel and only release the builder afterwards.
+        _ = await started.next()
+        let build = vm.buildTask
         vm.cancel()
-        try await Task.sleep(nanoseconds: 400_000_000)
+        buildGate.release()
+        await build?.value
 
         #expect(vm.presentation == nil)
         #expect(!vm.isBuilding)
@@ -141,8 +145,36 @@ import Testing
 
     // MARK: - Helpers
 
+    private nonisolated final class BlockingBuildGate: Sendable {
+        let started: AsyncStream<Void>
+        private let startedContinuation: AsyncStream<Void>.Continuation
+        private let semaphore = DispatchSemaphore(value: 0)
+        private let entered = Mutex(false)
+
+        init() {
+            let pair = AsyncStream<Void>.makeStream()
+            started = pair.stream
+            startedContinuation = pair.continuation
+        }
+
+        func enter() {
+            let isFirst = entered.withLock { value -> Bool in
+                guard !value else { return false }
+                value = true
+                return true
+            }
+            guard isFirst else { return }
+            startedContinuation.yield()
+            semaphore.wait()
+        }
+
+        func release() {
+            semaphore.signal()
+        }
+    }
+
     private nonisolated struct CancellationIgnoringProfileBuilder: RouteMetricProfileBuilding {
-        let delay: TimeInterval
+        let gate: BlockingBuildGate
         private let builder = RouteMetricProfileBuilder()
 
         func build(
@@ -152,7 +184,7 @@ import Testing
             policy: RouteMetricColorPolicy,
             isCancelled: @Sendable () -> Bool
         ) throws -> RouteMetricProfile {
-            Thread.sleep(forTimeInterval: delay)
+            gate.enter()
             return try builder.build(
                 routePoints: routePoints,
                 context: context,
@@ -168,7 +200,7 @@ import Testing
             policy: RouteMetricColorPolicy,
             isCancelled: @Sendable () -> Bool
         ) throws -> RouteMetricProfileProbe {
-            Thread.sleep(forTimeInterval: delay)
+            gate.enter()
             return try builder.probe(
                 routePoints: routePoints,
                 context: context,
@@ -241,7 +273,6 @@ import Testing
     }
 
     private nonisolated struct CancellationIgnoringLineBuilder: RouteMetricMapLineBuilding {
-        let delay: TimeInterval
         private let builder = RouteMetricMapLineBuilder()
 
         func build(
@@ -251,8 +282,7 @@ import Testing
             policy: RouteMetricColorPolicy,
             isCancelled: @Sendable () -> Bool
         ) throws -> RouteMetricMapLineBuildResult {
-            Thread.sleep(forTimeInterval: delay)
-            return try builder.build(
+            try builder.build(
                 routePoints: routePoints,
                 profile: profile,
                 idPrefix: idPrefix,
@@ -264,25 +294,21 @@ import Testing
 
     private func waitForPresentation(
         _ vm: WorkoutRouteMapViewModel,
-        mode: WorkoutRouteColorMode? = nil,
-        timeout: TimeInterval = 5
+        mode: WorkoutRouteColorMode? = nil
     ) async throws -> WorkoutRouteMapPresentation {
-        let deadline = Date().addingTimeInterval(timeout)
-        while Date() < deadline {
-            if let presentation = vm.presentation, !vm.isBuilding {
-                if let mode {
-                    // Wait until preferred mode has been applied (or fell back).
-                    if presentation.key.mode == mode || presentation.effectiveMode == mode || presentation.fallbackReason != nil {
-                        return presentation
-                    }
-                } else {
-                    return presentation
-                }
-            }
-            try await Task.sleep(nanoseconds: 20_000_000)
+        await vm.buildTask?.value
+        guard let presentation = vm.presentation, !vm.isBuilding else {
+            Issue.record("No map presentation after build")
+            throw CancellationError()
         }
-        Issue.record("Timed out waiting for map presentation")
-        throw CancellationError()
+        if let mode,
+           presentation.key.mode != mode,
+           presentation.effectiveMode != mode,
+           presentation.fallbackReason == nil {
+            Issue.record("Expected map presentation for \(mode), got \(presentation.effectiveMode)")
+            throw CancellationError()
+        }
+        return presentation
     }
 
     private func makeWorkout(

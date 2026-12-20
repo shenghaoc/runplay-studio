@@ -311,12 +311,8 @@ import Testing
     }
 
     private func waitForPass(_ appState: AppState) async throws {
-        let deadline = Date().addingTimeInterval(10)
-        while Date() < deadline {
-            if case .finished = appState.elevationCorrection.demCorrectionPassState { return }
-            await Task.yield()
-            try await Task.sleep(nanoseconds: 20_000_000)
-        }
+        await appState.elevationCorrection.demCorrectionTask?.value
+        if case .finished = appState.elevationCorrection.demCorrectionPassState { return }
         Issue.record("the elevation pass did not finish")
     }
 
