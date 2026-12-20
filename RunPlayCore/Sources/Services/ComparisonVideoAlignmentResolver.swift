@@ -2,15 +2,11 @@ import Foundation
 
 /// Immutable seed that proves a snapshot belongs to a specific ordered pair.
 ///
-/// Uses the same revision facts as `RouteAlignmentCacheKey` so UUID-only reuse
-/// cannot apply a snapshot from a different normalization or analysis revision.
+/// Uses the same route revision facts as `RouteAlignmentCacheKey` so UUID-only
+/// reuse cannot apply a snapshot from a different route.
 public struct ComparisonVideoAlignmentSeed: Sendable {
     public let primaryWorkoutID: UUID
     public let comparisonWorkoutID: UUID
-    public let primaryNormalizationVersion: Int
-    public let comparisonNormalizationVersion: Int
-    public let primaryAnalysisVersion: Int
-    public let comparisonAnalysisVersion: Int
     public let primaryPointCount: Int
     public let comparisonPointCount: Int
     public let primaryFirstPointID: UUID?
@@ -32,10 +28,6 @@ public struct ComparisonVideoAlignmentSeed: Sendable {
     ) {
         self.primaryWorkoutID = primary.id
         self.comparisonWorkoutID = comparison.id
-        self.primaryNormalizationVersion = primary.normalizationVersion
-        self.comparisonNormalizationVersion = comparison.normalizationVersion
-        self.primaryAnalysisVersion = primary.analysisVersion
-        self.comparisonAnalysisVersion = comparison.analysisVersion
         self.primaryPointCount = primary.routePoints.count
         self.comparisonPointCount = comparison.routePoints.count
         self.primaryFirstPointID = primary.routePoints.first?.id
@@ -65,20 +57,11 @@ public struct ComparisonVideoAlignmentSeed: Sendable {
         )
     }
 
-    /// The same workouts, in the same order, at the same normalization and
-    /// analysis versions.
-    private func matchesWorkoutRevisions(_ pair: ComparisonPair) -> Bool {
-        primaryWorkoutID == pair.primary.id
-            && comparisonWorkoutID == pair.comparison.id
-            && primaryNormalizationVersion == pair.primary.normalizationVersion
-            && comparisonNormalizationVersion == pair.comparison.normalizationVersion
-            && primaryAnalysisVersion == pair.primary.analysisVersion
-            && comparisonAnalysisVersion == pair.comparison.analysisVersion
-    }
-
     /// The same route-point counts and first and last route-point IDs.
     private func matchesRoutePoints(_ pair: ComparisonPair) -> Bool {
-        primaryPointCount == pair.primary.routePoints.count
+        primaryWorkoutID == pair.primary.id
+            && comparisonWorkoutID == pair.comparison.id
+            && primaryPointCount == pair.primary.routePoints.count
             && comparisonPointCount == pair.comparison.routePoints.count
             && primaryFirstPointID == pair.primary.routePoints.first?.id
             && primaryLastPointID == pair.primary.routePoints.last?.id
@@ -86,15 +69,14 @@ public struct ComparisonVideoAlignmentSeed: Sendable {
             && comparisonLastPointID == pair.comparison.routePoints.last?.id
     }
 
-    /// Whether this seed matches the ordered pair, revisions, and policy.
+    /// Whether this seed matches the ordered pair, route points, and policy.
     public func matches(
         pair: ComparisonPair,
         primaryContext: WorkoutAnalysisContext,
         comparisonContext: WorkoutAnalysisContext,
         policy: RouteAlignmentPolicy = .default
     ) -> Bool {
-        guard matchesWorkoutRevisions(pair),
-              matchesRoutePoints(pair),
+        guard matchesRoutePoints(pair),
               policyVersion == policy.algorithmVersion,
               snapshot.policyVersion == policy.algorithmVersion
         else {

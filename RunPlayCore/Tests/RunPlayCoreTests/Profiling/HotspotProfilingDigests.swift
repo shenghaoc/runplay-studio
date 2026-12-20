@@ -21,8 +21,6 @@ enum HotspotProfilingDigests {
         parts.append("name=\(workout.metadata.name ?? "")")
         parts.append("src=\(workout.source.rawValue)")
         parts.append("pts=\(workout.routePoints.count)")
-        parts.append("av=\(workout.analysisVersion)")
-        parts.append("nv=\(workout.normalizationVersion)")
         parts.append("rds=\(String(describing: workout.routeDistanceSource))")
         parts.append("rdp=\(String(describing: workout.routeDistanceProvenance))")
         parts.append("sum=\(summaryDigest(workout.summary))")
@@ -161,7 +159,7 @@ enum HotspotProfilingDigests {
     }
 
     private static func lapDiagnosticsDigest(_ d: RecordedLapDiagnostics) -> String {
-        "\(d.sourceLapCount):\(d.importedLapCount):\(d.malformedLapCount):\(d.requiresReimportForSourceLaps)"
+        "\(d.sourceLapCount):\(d.importedLapCount):\(d.malformedLapCount)"
     }
 
     private static func mix(_ hash: inout UInt64, _ string: String) {

@@ -82,23 +82,17 @@ public final class FileWorkoutLibraryStore: WorkoutLibraryPersisting, WorkoutBat
             throw WorkoutLibraryError.manifestCorrupted(coreLocalized("Cannot decode manifest: \(error.localizedDescription)"))
         }
 
-        guard WorkoutLibraryManifest.isSupportedSchemaVersion(manifest.version) else {
-            throw WorkoutLibraryError.unsupportedSchemaVersion(manifest.version)
-        }
-
-        var migrated = manifest
-        migrated.upgradeSchemaVersionIfNeeded()
         // Keep dangling favourite IDs visible to WorkoutLibraryStoreActor so
         // library recovery can remove and atomically persist them. Saves
-        // always sanitize favourites before writing the manifest.
-        return migrated
+        // always normalize the manifest before writing it.
+        return manifest
     }
 
     public func saveManifest(_ manifest: WorkoutLibraryManifest) throws {
         try ensureDirectoriesExist()
 
         var toSave = manifest
-        toSave.migrateToCurrentVersionIfNeeded()
+        toSave.normalizeForPersistence()
 
         let data: Data
         do {

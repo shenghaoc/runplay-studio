@@ -27,9 +27,9 @@ paused replay scalars, tab/map presentation, and sidebar visibility. It does
 not contain route points, map images, generated heatmap cells, query result
 IDs, table selections, timer/playing state, sheets, alerts, or editor content.
 
-The snapshot is bounded and versioned. An actor writes it atomically. The app
-repairs or discards the snapshot when it is malformed or no longer compatible
-with the loaded local library. No session data is uploaded or synchronized.
+The snapshot is bounded. An actor writes it atomically. The app repairs or
+discards the snapshot when it is malformed or no longer compatible with the
+loaded local library. No session data is uploaded or synchronized.
 The operating system owns native macOS window frame restoration.
 
 ## MapKit / Apple Maps

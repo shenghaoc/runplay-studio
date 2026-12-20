@@ -43,7 +43,6 @@ enum HeartRateDisplayFixtures {
             source: source,
             routePoints: routePoints,
             summary: RunSummary(totalDistanceMeters: 5_000, totalElapsedSeconds: 1_500),
-            analysisVersion: RunWorkout.currentAnalysisVersion,
             heartRateSeries: series
         )
         WorkoutAnalyzer().analyze(&workout)

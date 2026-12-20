@@ -6,7 +6,6 @@ final class RecordedLapTests: XCTestCase {
     func testEmptyCollectionOnNewWorkout() {
         let workout = RunWorkout()
         XCTAssertTrue(workout.recordedLaps.isEmpty)
-        XCTAssertEqual(workout.sourceStructureVersion, RunWorkout.currentSourceStructureVersion)
     }
 
     func testOneLapRoundTrip() throws {
@@ -40,8 +39,7 @@ final class RecordedLapTests: XCTestCase {
             )
         )
 
-        var workout = RunWorkout(source: .fit, recordedLaps: [lap])
-        workout.sourceStructureVersion = RunWorkout.currentSourceStructureVersion
+        let workout = RunWorkout(source: .fit, recordedLaps: [lap])
 
         let data = try JSONEncoder().encode(workout)
         let decoded = try JSONDecoder().decode(RunWorkout.self, from: data)
@@ -82,36 +80,6 @@ final class RecordedLapTests: XCTestCase {
         )
     }
 
-    func testLegacySnapshotWithoutLapsDecodesEmpty() throws {
-        // Minimal legacy-shaped payload without recordedLaps / sourceStructureVersion.
-        let json = """
-        {
-          "id": "00000000-0000-0000-0000-000000000001",
-          "metadata": { "activityType": "running" },
-          "source": "fit",
-          "routePoints": [],
-          "splits": [],
-          "summary": {
-            "totalDistanceMeters": 0,
-            "totalElapsedSeconds": 0,
-            "totalActiveSeconds": 0,
-            "totalPausedSeconds": 0,
-            "averagePaceSecondsPerKilometer": 0,
-            "averageSpeedMetersPerSecond": 0,
-            "elevationGainMeters": 0,
-            "elevationLossMeters": 0
-          },
-          "segments": []
-        }
-        """
-        let data = try XCTUnwrap(json.data(using: .utf8))
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        let workout = try decoder.decode(RunWorkout.self, from: data)
-        XCTAssertTrue(workout.recordedLaps.isEmpty)
-        XCTAssertEqual(workout.sourceStructureVersion, RunWorkout.legacySourceStructureVersion)
-        XCTAssertTrue(workout.mayRequireReimportForRecordedLaps)
-    }
 
     func testInvariantEnforcement() {
         let lap = RecordedLap(
@@ -284,7 +252,7 @@ final class RecordedLapTests: XCTestCase {
         XCTAssertGreaterThan(workout.recordedLaps[0].distanceMeters, 0)
 
         let preservedID = workout.recordedLaps[0].id
-        WorkoutAnalyzer().reanalyzePreservingRoutePoints(&workout)
+        WorkoutAnalyzer().analyze(&workout)
         XCTAssertEqual(workout.recordedLaps[0].id, preservedID)
     }
 

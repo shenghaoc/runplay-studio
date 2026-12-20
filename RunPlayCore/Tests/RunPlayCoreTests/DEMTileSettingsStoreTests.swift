@@ -48,13 +48,12 @@ final class DEMTileSettingsStoreTests: XCTestCase {
         XCTAssertTrue(DEMTileSettings(folder: folder).correctsImports)
     }
 
-    func testFileRecordsItsVersionAndNoPath() throws {
+    func testFileRecordsNoPath() throws {
         let store = FileDEMTileSettingsStore(rootURL: rootURL)
         try store.save(DEMTileSettings(folder: folder))
         let data = try Data(contentsOf: rootURL.appendingPathComponent("dem-tiles.json"))
         let object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
 
-        XCTAssertEqual(object["version"] as? Int, 1)
         let folderObject = try XCTUnwrap(object["folder"] as? [String: Any])
         XCTAssertEqual(
             Set(folderObject.keys),
@@ -79,25 +78,4 @@ final class DEMTileSettingsStoreTests: XCTestCase {
         XCTAssertNil(DEMTileFolder.defaultZoom(from: []), "no zoom")
     }
 
-    func testDecodingToleratesLaterAndPartialFiles() throws {
-        let later = Data("""
-        {"version": 7, "correctsNewImports": false, "somethingNew": [1, 2],
-         "folder": {"id": "3C1E9A57-2B7D-4E0F-9C44-8A1D2E3F4B5C", "displayName": "Tiles",
-                    "bookmark": "Ym9vaw==", "availableZooms": [12], "zoom": 12, "tileSize": 512,
-                    "format": "terrarium-webp"}}
-        """.utf8)
-        let decoded = try JSONDecoder().decode(DEMTileSettings.self, from: later)
-        XCTAssertEqual(decoded.folder?.tileSize, 512)
-        XCTAssertFalse(decoded.correctsNewImports)
-
-        let unreadableFolder = Data("""
-        {"version": 1, "correctsNewImports": false, "folder": {"id": 12}}
-        """.utf8)
-        let dropped = try JSONDecoder().decode(DEMTileSettings.self, from: unreadableFolder)
-        XCTAssertNil(dropped.folder, "the folder is chosen again; the flag survives")
-        XCTAssertFalse(dropped.correctsNewImports)
-
-        let empty = try JSONDecoder().decode(DEMTileSettings.self, from: Data("{}".utf8))
-        XCTAssertEqual(empty, DEMTileSettings())
-    }
 }

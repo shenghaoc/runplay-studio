@@ -303,7 +303,7 @@ enum WorkoutLibraryManifestEdits {
                 manifest.routeGroupAssignments[index] = WorkoutRouteGroupAssignment(
                     workoutID: manifest.routeGroupAssignments[index].workoutID,
                     groupID: targetID,
-                    algorithmVersion: manifest.routeGroupAssignments[index].algorithmVersion
+                    removedByUser: manifest.routeGroupAssignments[index].removedByUser
                 )
             }
         }
@@ -344,7 +344,6 @@ enum WorkoutLibraryManifestEdits {
         manifest.setRouteGroupAssignment(WorkoutRouteGroupAssignment(
             workoutID: workoutID,
             groupID: nil,
-            algorithmVersion: RouteGroupingPolicy.default.algorithmVersion,
             removedByUser: true
         ))
 

@@ -1,8 +1,7 @@
 import XCTest
 @testable import RunPlayCore
 
-/// Manifest schema v4 route-group persistence: migration, repair, and the
-/// nil-marker semantics.
+/// Route-group manifest persistence, repair, and the nil-marker semantics.
 final class RouteGroupingManifestTests: XCTestCase {
     private func makeGroup(
         name: String? = nil,
@@ -35,26 +34,6 @@ final class RouteGroupingManifestTests: XCTestCase {
 
     // MARK: - Migration
 
-    func testVersionThreeManifestDecodesWithEmptyRouteGroups() throws {
-        let legacy = """
-        {
-          "version": 3,
-          "workoutIDs": [],
-          "tags": [],
-          "tagAssignments": [],
-          "smartCollections": []
-        }
-        """
-        let decoded = try JSONDecoder().decode(WorkoutLibraryManifest.self, from: Data(legacy.utf8))
-        XCTAssertEqual(decoded.version, 3)
-        XCTAssertTrue(decoded.routeGroups.isEmpty)
-        XCTAssertTrue(decoded.routeGroupAssignments.isEmpty)
-
-        var upgraded = decoded
-        upgraded.upgradeSchemaVersionIfNeeded()
-        XCTAssertEqual(upgraded.version, WorkoutLibraryManifest.currentVersion)
-        XCTAssertEqual(WorkoutLibraryManifest.currentVersion, 4)
-    }
 
     func testRouteGroupsRoundTripThroughJSON() throws {
         let workoutA = UUID()
@@ -68,8 +47,8 @@ final class RouteGroupingManifestTests: XCTestCase {
             workoutIDs: [workoutA, workoutB],
             routeGroups: [group],
             routeGroupAssignments: [
-                WorkoutRouteGroupAssignment(workoutID: workoutA, groupID: group.id, algorithmVersion: 1),
-                WorkoutRouteGroupAssignment(workoutID: workoutB, groupID: nil, algorithmVersion: 1)
+                WorkoutRouteGroupAssignment(workoutID: workoutA, groupID: group.id),
+                WorkoutRouteGroupAssignment(workoutID: workoutB, groupID: nil)
             ]
         )
 
@@ -123,12 +102,12 @@ final class RouteGroupingManifestTests: XCTestCase {
             workoutIDs: [present],
             routeGroups: [group, emptiedGroup],
             routeGroupAssignments: [
-                WorkoutRouteGroupAssignment(workoutID: present, groupID: group.id, algorithmVersion: 1),
-                WorkoutRouteGroupAssignment(workoutID: deleted, groupID: emptiedGroup.id, algorithmVersion: 1)
+                WorkoutRouteGroupAssignment(workoutID: present, groupID: group.id),
+                WorkoutRouteGroupAssignment(workoutID: deleted, groupID: emptiedGroup.id)
             ]
         )
 
-        manifest.migrateToCurrentVersionIfNeeded()
+        manifest.normalizeForPersistence()
 
         // Compared by id: repair also materializes the kept group's derived name.
         XCTAssertEqual(
@@ -152,12 +131,12 @@ final class RouteGroupingManifestTests: XCTestCase {
             workoutIDs: [member, leaver],
             routeGroups: [group],
             routeGroupAssignments: [
-                WorkoutRouteGroupAssignment(workoutID: member, groupID: group.id, algorithmVersion: 1),
-                WorkoutRouteGroupAssignment(workoutID: leaver, groupID: nil, algorithmVersion: 1)
+                WorkoutRouteGroupAssignment(workoutID: member, groupID: group.id),
+                WorkoutRouteGroupAssignment(workoutID: leaver, groupID: nil)
             ]
         )
 
-        manifest.migrateToCurrentVersionIfNeeded()
+        manifest.normalizeForPersistence()
 
         let repaired = manifest.routeGroups.first { $0.id == group.id }
         XCTAssertNotNil(repaired)
@@ -177,24 +156,20 @@ final class RouteGroupingManifestTests: XCTestCase {
         var manifest = WorkoutLibraryManifest(
             workoutIDs: [workout],
             routeGroupAssignments: [
-                WorkoutRouteGroupAssignment(workoutID: workout, groupID: groupA, algorithmVersion: 1)
+                WorkoutRouteGroupAssignment(workoutID: workout, groupID: groupA)
             ]
         )
 
         manifest.setRouteGroupAssignment(WorkoutRouteGroupAssignment(
             workoutID: workout,
-            groupID: groupB,
-            algorithmVersion: 2
-        ))
+            groupID: groupB))
 
         XCTAssertEqual(manifest.routeGroupAssignments.count, 1)
         XCTAssertEqual(manifest.routeGroupID(forWorkoutID: workout), groupB)
         // A nil-group record is meaningful and persists.
         manifest.setRouteGroupAssignment(WorkoutRouteGroupAssignment(
             workoutID: workout,
-            groupID: nil,
-            algorithmVersion: 2
-        ))
+            groupID: nil))
         XCTAssertEqual(manifest.routeGroupAssignments.count, 1)
         XCTAssertNil(manifest.routeGroupID(forWorkoutID: workout))
     }
@@ -228,6 +203,7 @@ final class RouteGroupingQueryFilterTests: XCTestCase {
         XCTAssertFalse(WorkoutLibraryQueryService.matchesRouteFilter(entry: ungrouped, filter: .group(group)))
     }
 
+
     func testSavedQueryFilterDecodesLegacyJSONWithoutRouteField() throws {
         // Saved queries from before the route filter have no "route" key;
         // decoding must fall back to Any Route instead of failing.
@@ -241,6 +217,7 @@ final class RouteGroupingQueryFilterTests: XCTestCase {
         XCTAssertEqual(decoded.route, .anyRoute)
         XCTAssertEqual(decoded.favorite, .favoritesOnly)
     }
+
 
     func testSavedQueryFilterRoundTripsRoute() throws {
         let group = UUID()

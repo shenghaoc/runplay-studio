@@ -34,7 +34,6 @@ final class AthleteProfileSettingsTests: XCTestCase {
                 averageSpeedMetersPerSecond: 2.8
             ),
             trainingLoad: trainingLoad,
-            analysisVersion: RunWorkout.currentAnalysisVersion
         )
     }
 
@@ -88,36 +87,6 @@ final class AthleteProfileSettingsTests: XCTestCase {
         XCTAssertEqual(appState.trainingLoad.staleTrainingLoadCount, 2)
     }
 
-    /// A load computed before a derivation rule change counts as stale when
-    /// the change affects the profile, and a load computed under the current
-    /// rules does not.
-    func testStaleCountIncludesLoadsThatPredateADerivationRuleChange() {
-        let appState = AppState(storeActor: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
-        let ignoredYear = AthleteProfile(birthYear: 1900)
-        let start = Date(timeIntervalSince1970: 1_767_225_600)
-        func load(version: Int) -> TrainingLoadSnapshot {
-            TrainingLoadSnapshot(
-                kind: .measured,
-                banisterTRIMP: 50,
-                zoneSeconds: [0, 50, 0, 0, 0],
-                meanHeartRateBPM: 140,
-                validHeartRateSeconds: 1_800,
-                coveredActiveSeconds: 1_800,
-                profile: ignoredYear,
-                derivationVersion: version
-            )
-        }
-        appState.showLibrary([
-            makeWorkout(start: start, trainingLoad: load(version: 0)),
-            makeWorkout(
-                start: start.addingTimeInterval(86_400),
-                trainingLoad: load(version: AthleteProfile.derivationVersion)
-            ),
-        ])
-
-        appState.trainingLoad.updateAthleteProfile(ignoredYear)
-        XCTAssertEqual(appState.trainingLoad.staleTrainingLoadCount, 1)
-    }
 
     func testRecomputePassRefreshesSnapshotsUnderCurrentProfile() async throws {
         let tempDir = FileManager.default.temporaryDirectory

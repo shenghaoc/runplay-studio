@@ -18,7 +18,6 @@ final class AppleHealthLibraryRunWindowTests: XCTestCase {
             metadata: WorkoutMetadata(startDate: start, endDate: end),
             routePoints: routeTimestamps.map { RoutePoint(timestamp: $0, latitude: 1.3, longitude: 103.8) },
             summary: summary,
-            analysisVersion: RunWorkout.currentAnalysisVersion
         )
     }
 
@@ -130,7 +129,6 @@ final class AppleHealthLibraryRunWindowTests: XCTestCase {
         let run = RunWorkout(
             metadata: WorkoutMetadata(startDate: instant(1_756_650_000)),
             source: .healthKit,
-            analysisVersion: RunWorkout.currentAnalysisVersion,
             importProvenance: provenance
         )
         let entry = WorkoutLibraryEntry.make(from: WorkoutSummary(run), manifestIndex: 0, isFavorite: false)

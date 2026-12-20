@@ -548,8 +548,7 @@ final class WatchFolderCoordinator: ObservableObject {
     }
 
     /// A queued file whose review cannot open leaves the queue with a
-    /// visible outcome. An unreadable file is ledgered as failed under the
-    /// current decoder version, so a later decoder retries it; a file that
+    /// visible outcome. An unreadable file is ledgered as failed; a file that
     /// now has one session imports the way a watch folder imports any file,
     /// with the same admission checks and announcement. An import that the
     /// coordinator cannot admit now leaves the file queued.
@@ -1045,8 +1044,7 @@ final class WatchFolderCoordinator: ObservableObject {
         let result = scanner.classify(
             files: hashedFiles,
             state: state,
-            contentHashes: hashes,
-            decoderVersion: WorkoutImporterFactory.decoderVersion
+            contentHashes: hashes
         )
 
         // Ledgered content whose file is unchanged needs no new record and
@@ -1194,8 +1192,7 @@ final class WatchFolderCoordinator: ObservableObject {
                     contentSHA256: hash,
                     fileName: fileURL.lastPathComponent,
                     outcome: outcome,
-                    processedAt: Date(),
-                    decoderVersion: WorkoutImporterFactory.decoderVersion
+                    processedAt: Date()
                 ))
                 trimLedger(&state)
             }
@@ -1238,8 +1235,7 @@ final class WatchFolderCoordinator: ObservableObject {
             contentSHA256: hash,
             fileName: file.url.lastPathComponent,
             outcome: outcome,
-            processedAt: Date(),
-            decoderVersion: WorkoutImporterFactory.decoderVersion
+            processedAt: Date()
         ))
         trimLedger(&state)
         folderStates[folderID] = state

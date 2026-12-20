@@ -46,8 +46,6 @@ public enum WorkoutMapSnapshotError: Error, LocalizedError, Sendable, Equatable 
 /// Identity fields that must match for cache reuse.
 public struct WorkoutMapSnapshotCacheKey: Hashable, Sendable {
     public let workoutID: UUID
-    public let normalizationVersion: Int
-    public let analysisVersion: Int
     public let pointCount: Int
     public let firstPointID: UUID?
     public let lastPointID: UUID?
@@ -62,8 +60,6 @@ public struct WorkoutMapSnapshotCacheKey: Hashable, Sendable {
 
     public init(
         workoutID: UUID,
-        normalizationVersion: Int,
-        analysisVersion: Int,
         pointCount: Int,
         firstPointID: UUID?,
         lastPointID: UUID?,
@@ -77,8 +73,6 @@ public struct WorkoutMapSnapshotCacheKey: Hashable, Sendable {
         regionPlannerVersion: Int = MapSnapshotRegionPlanner.version
     ) {
         self.workoutID = workoutID
-        self.normalizationVersion = normalizationVersion
-        self.analysisVersion = analysisVersion
         self.pointCount = pointCount
         self.firstPointID = firstPointID
         self.lastPointID = lastPointID
@@ -103,8 +97,6 @@ public struct WorkoutMapSnapshotCacheKey: Hashable, Sendable {
     ) {
         self.init(
             workoutID: workout.id,
-            normalizationVersion: workout.normalizationVersion,
-            analysisVersion: workout.analysisVersion,
             pointCount: workout.routePoints.count,
             firstPointID: workout.routePoints.first?.id,
             lastPointID: workout.routePoints.last?.id,

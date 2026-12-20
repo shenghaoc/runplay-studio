@@ -118,7 +118,6 @@ final class SummaryProvenanceTests: XCTestCase {
             ),
             source: source,
             routePoints: points,
-            analysisVersion: RunWorkout.currentAnalysisVersion
         )
         try WorkoutAnalyzer().normalizeAndAnalyze(
             &workout,
@@ -142,7 +141,6 @@ final class SummaryProvenanceTests: XCTestCase {
                 totalDistanceMeters: 99_999,
                 totalElapsedSeconds: 12_345
             ),
-            analysisVersion: RunWorkout.currentAnalysisVersion
         )
 
         try WorkoutAnalyzer().normalizeAndAnalyze(
@@ -171,7 +169,6 @@ final class SummaryProvenanceTests: XCTestCase {
                 totalDistanceMeters: 6_400,
                 totalElapsedSeconds: 1_920
             ),
-            analysisVersion: RunWorkout.currentAnalysisVersion
         )
 
         try WorkoutAnalyzer().normalizeAndAnalyze(
@@ -223,7 +220,6 @@ final class SummaryProvenanceTests: XCTestCase {
                 totalDistanceMeters: 10_000,
                 totalElapsedSeconds: 3_000
             ),
-            analysisVersion: RunWorkout.currentAnalysisVersion
         )
 
         WorkoutAnalyzer().analyze(&workout)
@@ -248,7 +244,6 @@ final class SummaryProvenanceTests: XCTestCase {
                 totalDistanceMeters: 7_500,
                 totalElapsedSeconds: 2_250
             ),
-            analysisVersion: RunWorkout.currentAnalysisVersion
         )
 
         WorkoutAnalyzer().analyze(&workout)
@@ -269,7 +264,6 @@ final class SummaryProvenanceTests: XCTestCase {
         var distanceOnly = RunWorkout(
             routePoints: [],
             summary: RunSummary(totalDistanceMeters: 4_200),
-            analysisVersion: RunWorkout.currentAnalysisVersion
         )
         WorkoutAnalyzer().analyze(&distanceOnly)
         XCTAssertEqual(distanceOnly.summary.totalDistanceMeters, 4_200, accuracy: 1e-9)
@@ -280,7 +274,6 @@ final class SummaryProvenanceTests: XCTestCase {
         var durationOnly = RunWorkout(
             routePoints: [],
             summary: RunSummary(totalElapsedSeconds: 1_800),
-            analysisVersion: RunWorkout.currentAnalysisVersion
         )
         WorkoutAnalyzer().analyze(&durationOnly)
         XCTAssertEqual(durationOnly.summary.totalElapsedSeconds, 1_800, accuracy: 1e-9)
@@ -311,25 +304,6 @@ final class SummaryProvenanceTests: XCTestCase {
 
     // MARK: - Legacy snapshots are untouched
 
-    /// The committed v0 snapshot still decodes and re-analyses without
-    /// acquiring provenance, because its route is not empty.
-    func testLegacyPausedSnapshotKeepsGPSDerivedProvenance() throws {
-        let url = try XCTUnwrap(Bundle.module.url(
-            forResource: "legacy-paused-workout-v0",
-            withExtension: "json"
-        ))
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        let data = try Data(contentsOf: url)
-
-        var decoded = try decoder.decode(RunWorkout.self, from: data)
-        XCTAssertEqual(decoded.summary.distanceProvenance, .gpsDerived)
-        XCTAssertFalse(decoded.routePoints.isEmpty)
-
-        WorkoutAnalyzer().analyze(&decoded)
-        XCTAssertEqual(decoded.summary.distanceProvenance, .gpsDerived)
-        XCTAssertEqual(decoded.summary.totalDistanceMeters, 2_000, accuracy: 1e-9)
-    }
 
     // MARK: - Codable contract
 
@@ -364,6 +338,7 @@ final class SummaryProvenanceTests: XCTestCase {
         XCTAssertEqual(decoded, summary)
     }
 
+
     /// A snapshot written before provenance existed has no key at all; it must
     /// decode to the historical default rather than fail.
     func testSnapshotWithoutProvenanceKeyDecodesAsGPSDerived() throws {
@@ -389,6 +364,7 @@ final class SummaryProvenanceTests: XCTestCase {
         )
         XCTAssertFalse(reencoded.contains("distanceProvenance"))
     }
+
 
     // MARK: - Byte-identical goldens
 
@@ -472,7 +448,6 @@ final class SummaryProvenanceTests: XCTestCase {
 
         var emptyWorkout = RunWorkout(
             routePoints: [],
-            analysisVersion: RunWorkout.currentAnalysisVersion
         )
         WorkoutAnalyzer().analyze(&emptyWorkout)
         XCTAssertEqual(try encodedSummaryBytes(emptyWorkout), goldenEmpty)

@@ -2069,22 +2069,6 @@
         }
       }
     },
-    "Compared run may require reimport to recover source laps" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "对比跑步可能需要重新导入才能恢复源文件中的圈"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "比較跑步可能需要重新匯入才能復原來源檔案中的圈"
-          }
-        }
-      }
-    },
     "Comparison C: %@." : {
       "localizations" : {
         "zh-Hans" : {
@@ -6896,22 +6880,6 @@
         }
       }
     },
-    "Selected run may require reimport to recover source laps" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "所选跑步可能需要重新导入才能恢复源文件中的圈"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "所選跑步可能需要重新匯入才能復原來源檔案中的圈"
-          }
-        }
-      }
-    },
     "Session end" : {
       "localizations" : {
         "zh-Hans" : {
@@ -7516,22 +7484,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此檔案大於 RunPlay Studio 可讀取的上限 %lld MB，因此未匯入。"
-          }
-        }
-      }
-    },
-    "This saved workout was imported before recorded laps were preserved. Reimport the original FIT or TCX file to recover device laps." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此已保存的运动是在支持保留记录圈之前导入的。请重新导入原始 FIT 或 TCX 文件，以恢复设备记录的圈。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此已儲存的運動是在支援保留記錄圈之前匯入的。請重新匯入原始 FIT 或 TCX 檔案，以復原裝置記錄的圈。"
           }
         }
       }
@@ -8150,22 +8102,6 @@
         }
       }
     },
-    "Unsupported library schema version: %lld" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不支持的资料库架构版本：%lld"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不支援的資料庫結構版本：%lld"
-          }
-        }
-      }
-    },
     "Untagged" : {
       "localizations" : {
         "zh-Hans" : {
@@ -8318,50 +8254,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "運動 %1$@ 已從資料庫中移除，但無法刪除其檔案：%2$@"
-          }
-        }
-      }
-    },
-    "Workout %@… route quality could not be upgraded: %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Workout %1$@… route quality could not be upgraded: %2$@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "运动 %1$@… 无法升级路线质量：%2$@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "運動 %1$@… 無法升級路線品質：%2$@"
-          }
-        }
-      }
-    },
-    "Workout %@… was upgraded in memory but could not be saved: %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Workout %1$@… was upgraded in memory but could not be saved: %2$@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "运动 %1$@… 已在内存中升级，但无法保存：%2$@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "運動 %1$@… 已在記憶體中升級，但無法儲存：%2$@"
           }
         }
       }

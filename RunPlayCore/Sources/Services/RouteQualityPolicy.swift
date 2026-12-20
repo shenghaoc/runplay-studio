@@ -33,10 +33,6 @@ public struct RouteQualityPolicy: Hashable, Sendable {
     public var relocatedClusterConfirmationPointCount: Int
     /// Maximum geographic step used only when relocated-cluster timing is unusable.
     public var relocatedClusterMaximumStepMeters: Double
-    /// Absolute tolerance used to infer whether a legacy distance series was device supplied.
-    public var legacyDistanceInferenceAbsoluteToleranceMeters: Double
-    /// Geometry-relative tolerance used for the same legacy inference.
-    public var legacyDistanceInferenceRelativeTolerance: Double
     /// Broad physical Earth range, preserving below-sea-level activity.
     public var plausibleAltitudeRangeMeters: ClosedRange<Double>
     /// Minimum isolated vertical deviation considered an altitude spike.
@@ -83,8 +79,6 @@ public struct RouteQualityPolicy: Hashable, Sendable {
         implicitGapMinimumTimeDiscontinuityRatio: Double = 3,
         relocatedClusterConfirmationPointCount: Int = 3,
         relocatedClusterMaximumStepMeters: Double = 200,
-        legacyDistanceInferenceAbsoluteToleranceMeters: Double = 20,
-        legacyDistanceInferenceRelativeTolerance: Double = 0.05,
         plausibleAltitudeRangeMeters: ClosedRange<Double> = -500...9_000,
         altitudeSpikeMinimumDeviationMeters: Double = 35,
         altitudeShortExcursionMinimumDeviationMeters: Double = 100,
@@ -124,14 +118,6 @@ public struct RouteQualityPolicy: Hashable, Sendable {
         )
         self.relocatedClusterConfirmationPointCount = max(2, relocatedClusterConfirmationPointCount)
         self.relocatedClusterMaximumStepMeters = max(0, relocatedClusterMaximumStepMeters)
-        self.legacyDistanceInferenceAbsoluteToleranceMeters = max(
-            0,
-            legacyDistanceInferenceAbsoluteToleranceMeters
-        )
-        self.legacyDistanceInferenceRelativeTolerance = max(
-            0,
-            legacyDistanceInferenceRelativeTolerance
-        )
         self.plausibleAltitudeRangeMeters = plausibleAltitudeRangeMeters
         self.altitudeSpikeMinimumDeviationMeters = max(0, altitudeSpikeMinimumDeviationMeters)
         self.altitudeShortExcursionMinimumDeviationMeters = max(

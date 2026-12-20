@@ -47,7 +47,6 @@ final class TrainingLoadTrendsTests: XCTestCase {
                 averageSpeedMetersPerSecond: 2.8
             ),
             trainingLoad: trainingLoad,
-            analysisVersion: RunWorkout.currentAnalysisVersion
         )
     }
 

@@ -23,7 +23,7 @@ Import File → Importer → RouteQualityProcessor → Normalized Route + Diagno
 4. **Correct elevation**: `ElevationProfile` preserves source altitude on each `RoutePoint`. It derives an aligned, gap-safe corrected profile and threshold-confirmed ascent/descent
 5. **Build context**: `WorkoutAnalysisContext` owns one immutable profile and a `WorkoutTimeline` built from that same profile
 6. **Analyze**: `WorkoutAnalyzer` passes the context to summary, global-distance splits, source-recorded laps (`RecordedLapAnalyzer`), and notable-segment detection. Thus every elevation consumer shares one correction
-7. **Persist**: `FileWorkoutLibraryStore` atomically stores the normalized route, provenance, diagnostics, warnings, and versioned analysis snapshot
+7. **Persist**: `FileWorkoutLibraryStore` atomically stores the normalized route, provenance, diagnostics, warnings, and analysis snapshot
 8. **Control**: `ReplayController` drives an elapsed-clock `PlaybackEngine` whose selected elevation comes from the corrected profile
 9. **Render and export**: Charts, route projection/colouring, comparison, and exports consume corrected analysis. Raw imported altitude remains source data. Video export uses an independent `WorkoutVideoReplaySampler` (private `PlaybackEngine`), so live replay state is never mutated. Platform owns MapKit map preparation, Core Graphics frames, and AVFoundation encoding. Studio owns the sheet and save panel.
 
@@ -46,9 +46,9 @@ not import `RunPlayEngine` directly
   [engine policy](engine.md#engine-policy) and the
   [kernel ownership](engine.md#kernel-ownership) define its rules.
 - **RunPlayCore** is the stable Swift-facing core facade. It contains domain
-  models, `Codable` compatibility, Swift errors/diagnostics, actors and
-  concurrency adaptation, filesystem persistence, schema migration, and
-  translation between Core models and engine values. Engine types must not
+  models, `Codable` models, Swift errors/diagnostics, actors and concurrency
+  adaptation, filesystem persistence, and translation between Core models and
+  engine values. Engine types must not
   appear in public `RunPlayCore` APIs. Core uses the Apple frameworks that
   need no UI, such as Core Location for route distance
   ([ruling](rulings.md#apple-frameworks-first)). File importers live in
@@ -279,9 +279,8 @@ detection, blocks, diagnostics, quality, and aligned metrics remain in Core.
 See [WorkoutComparisonService](#workoutcomparisonservice).
 
 `RunPlayCore` remains the only Swift-facing core API and continues to own
-app-facing models, `Codable` compatibility, errors/diagnostics, actors,
-filesystem persistence, schema migration, and translation between Core models
-and engine values.
+app-facing models, `Codable` models, errors/diagnostics, actors,
+filesystem persistence, and translation between Core models and engine values.
 
 Each route operation must cross the engine boundary in one call, never one
 call per point. Platform and Studio must not import the engine.
@@ -527,8 +526,7 @@ request keys and is never persisted.
 ## Personal Heatmap
 
 The Personal Heatmap is a **derived, library-level** visualization. It is not
-stored on each `RunWorkout` and does not bump analysis, normalization, or
-library manifest versions.
+stored on each `RunWorkout` and adds no persisted format version.
 
 | Layer | Responsibility |
 | --- | --- |
@@ -640,7 +638,8 @@ disk sidecar**. `AppState` already holds
 a summary of every stored snapshot in memory, so a parallel cache file would be a second
 source of truth whose only job is defending against itself. Freshness comes
 from the same in-memory revision-keyed cache pattern that the heatmap uses. The
-row revision is (id, analysis version, start date, recorded UTC offset).
+row revision is (id, start date, recorded UTC offset, and the derived fields
+in the request key).
 
 The **raw ascent fallback** is persisted once at analysis time: `WorkoutAnalyzer`
 adds `rawElevationGainMeters` / `rawElevationLossMeters` (sum of positive and
@@ -707,27 +706,25 @@ period boundary can contribute to a nominal period whose system-zone filter
 excludes it.
 
 Trends state (period, range, scope kind + collection) participates in session
-restoration as of session version 3. Older sessions decode with default
-selections, and the validator repairs raw values, dangling collections, and
-unknown destinations. Restoring a session into Trends starts the
-training-load backfill, as opening Trends does.
+restoration. The validator repairs raw values, dangling collections, and
+unknown destinations. Restoring a session into Trends starts the training-load
+backfill, as opening Trends does.
 
 ### Personal Records
 
 Personal Records is a **derived, library-level** table like Trends. Best
 fixed-distance windows are computed once per workout in the same analysis
 pass as segments (one engine detection call produces both) and stored on the
-snapshot as `RunWorkout.personalRecords`. The field is decode-tolerant and
-**deliberately not gated on `analysisVersion`**. Absence (`nil`) is the
-backfill marker. A non-`nil` value with zero windows means the run
-attempted no window.
+snapshot as `RunWorkout.personalRecords`. The field is optional: absence
+(`nil`) is the backfill marker, and a non-`nil` value with zero windows means
+the run attempted no window.
 
 | Layer | Responsibility |
 | --- | --- |
 | **RunPlayEngine** | The five extra fixed-window fastest searches (1 mile, 5 km, 10 km, half marathon, marathon) inside the existing single segment-detection engine call; canonical window lengths live in engine constants so Core record identity cannot drift |
 | **RunPlayCore** | `PersonalRecordCategory`/`PersonalRecordWindow`/`WorkoutPersonalRecords` models, window finalization (HR averages, point ranges), `PersonalRecordsAggregator` (standing bests, strict-improvement progression capped at 10, longest run, corrected-else-raw biggest ascent), the resumable store-actor backfill, `PersonalRecordsAccessibilitySummary` |
 | **RunPlayPlatform** | `RouteMapLineStyle.highlight` and gap-split `highlightedRangeLines` for the map emphasis overlay |
-| **RunPlayStudio** | `PersonalRecordsViewModel` (scope, off-main aggregation, revision cache, inline backfill state), `PersonalRecordsView`, record click-through, Overview standing-record chips, session restoration (session version 4) |
+| **RunPlayStudio** | `PersonalRecordsViewModel` (scope, off-main aggregation, revision cache, inline backfill state), `PersonalRecordsView`, record click-through, Overview standing-record chips, session restoration |
 
 Semantics:
 
@@ -790,10 +787,8 @@ Semantics:
   depend on sort stability, and the row keeps one identity across view
   updates.
 
-Records state (scope kind + collection) participates in session restoration
-as of session version 4. Older sessions decode with the entire-library
-default, and the validator repairs dangling scope collections and unknown
-destinations.
+Records state (scope kind + collection) participates in session restoration.
+The validator repairs dangling scope collections and unknown destinations.
 
 ### Heart-rate training load
 
@@ -821,15 +816,14 @@ Semantics:
   0.75 cap (duration-only floor 0.50 when pace is unusable). The assumed
   reserve and basis are stored on the snapshot. The bands deliberately
   understate hard strapless efforts rather than inflating load.
-- **`analysisVersion` is unchanged.** `trainingLoad` follows the records
-  pattern. Absence is the backfill marker. A present snapshot whose
-  stored `profile` differs from the current `AthleteProfile` is the stale
-  marker. One rule covers both. It drives the same resumable
-  `WorkoutLibraryStoreActor.backfillTrainingLoad` pass (yields between
-  workouts, cancellation keeps completed snapshots and never counts as a
-  failure) and leaves `loadLibrary` untouched. Importers and load-time
-  migration analyze with the default profile. Those snapshots are stale by
-  exactly this rule whenever the user configures a profile.
+- **`trainingLoad` follows the records pattern.** Absence is the backfill
+  marker. A present snapshot whose stored `profile` differs from the current
+  `AthleteProfile` is the stale marker. One rule covers both. It drives the
+  same resumable `WorkoutLibraryStoreActor.backfillTrainingLoad` pass (yields
+  between workouts, cancellation keeps completed snapshots and never counts
+  as a failure) and leaves `loadLibrary` untouched. Importers analyze with the
+  default profile; those snapshots are stale by exactly this rule whenever the
+  user configures a profile.
 - **The profile is local-only.** It is the only Core-owned persistence
   besides the library store. A corrupt file falls back to the default
   profile rather than blocking anything.
@@ -857,8 +851,8 @@ Semantics:
 
 Automatic route grouping clusters runs that follow substantially the same
 route and shows progression on each route. It is derived library-level
-state. Membership lives in the manifest (schema **v4**), while geometry
-never persists beyond each group's cached representative summary.
+state. Membership lives in the manifest, while geometry never persists beyond
+each group's cached representative summary.
 
 Two-stage matching, both owned by RunPlayCore:
 
@@ -932,14 +926,10 @@ drift.
 the nil marker. *Absence* means assignment has not run, and a later pass
 picks it up (the records-backfill argument). A present record with a `nil`
 group ID means evaluated and deliberately ungrouped (below participation
-minimums, or removed by the user — never auto re-added). A removal sets
-`removedByUser`; a `nil` record from before version 2 may be a removal,
-so a version bump keeps it too. A version bump also recomputes each
-group's cached representative facts before matching, and a pass skips a
-workout whose snapshot still needs an upgrade, so no record comes from
-old data. New imports assign
-asynchronously after the commit. An interrupted pass leaves its
-workouts pending. Because the pass suspends while matching representatives,
+minimums, or removed by the user — never auto re-added). Only a manual
+removal sets `removedByUser`; there is no version-based reassignment rule.
+New imports assign asynchronously after the commit. An interrupted pass
+leaves its workouts pending. Because the pass suspends while matching representatives,
 it merges its route-group result into a re-read manifest snapshot before
 that single write: deletes and manual decisions committed inside the
 window (rename, re-pin, merge, deliberate removal — never auto re-added)
@@ -999,10 +989,10 @@ representative) moves neither the base name nor the compass token. The
 trade-off is that a stored name describes the representative the group had
 when it was first saved, and only a rename changes it. Renaming is
 non-destructive: clearing a rename returns the stored original. User-named groups get a derived name too, chosen
-after the unnamed ones so it collides with nothing. A manifest that
-predates the field is migrated on its first load, whole set at once, and
-persists exactly the names its surfaces were already showing. Both fields
-are additive optionals, so the schema stays at v4.
+after the unnamed ones so it collides with nothing. Repair materializes
+missing names once, against the whole set, and persists exactly the names its
+surfaces were showing. Both fields are optional on the value type until
+materialization.
 
 Manual controls: rename, merge two routes, remove a run from a route
 (evaluated-nil marker), and pin a representative. A full re-cluster action
@@ -1252,7 +1242,6 @@ running defaults deliberately favour retention:
 | Implicit-gap minimum jump / long interval | 200 m / 120 s | A long interval is supporting evidence only when the route also relocates |
 | Long-gap cadence discontinuity | 3× | The suspected gap must be at least three times the resumed sampling cadence, avoiding false gaps in uniformly sparse tracks |
 | Relocated-cluster confirmation | 3 points | Uses time-derived plausible speed when timestamps are valid; falls back to a 200 m maximum step only when timing is unavailable |
-| Legacy distance inference tolerance | max(20 m, 5% of geometry) | Preserves a legacy non-GPX series as device-supplied only when it materially differs from raw geometry |
 | Plausible altitude range | -500...9,000 m | Preserves below-sea-level routes while rejecting impossible values |
 | Altitude-spike evidence | 35 m deviation, neighbours within 12 m, at most 150 m travelled span | Rejects only a locally unsupported interior or one-sided endpoint vertical spike |
 | Short altitude-excursion evidence | At most 2 samples, each at least 100 m from the returned baseline, at most 150 m travelled span | Rejects only an extreme, tightly bounded receiver plateau while retaining sustained terrain changes |
@@ -1275,11 +1264,9 @@ adds a jump across a gap.
 
 `RouteDistanceSource` records the normalized workout as coordinate-derived,
 device-supplied, mixed, or legacy-unknown. `RouteDistanceProvenance` records the
-decision for each compact segment. Persisting both prevents a later migration
-from guessing away a valid device series. Legacy snapshots without provenance
-use a conservative source-aware inference. GPX remains coordinate-derived.
-Other complete monotonic series are retained only when they materially differ
-from raw geometry.
+decision for each compact segment. Both are required snapshot fields. GPX
+remains coordinate-derived, and other complete monotonic series follow the
+importer's distance policy.
 
 ### ElevationProfile and WorkoutAnalysisContext
 
@@ -1338,10 +1325,10 @@ active time counts as moving. Sparse or irregular timing uses the conservative
 fallback `moving = active`, `stopped = 0`. Compact `MovementDiagnostics` are
 persisted, while detailed interval state is derived at runtime.
 
-JSON summary export carries normalization version, route-distance provenance,
-quality diagnostics, warnings, and an `elevationAnalysis` description. Segment
-JSON pairs `elevationMetric` with `correctedElevationValueMeters`. Corrected
-ascent/descent are positive magnitudes matching the UI subtitle, while the
+JSON summary export carries route-distance provenance, quality diagnostics,
+warnings, and an `elevationAnalysis` description. Segment JSON pairs
+`elevationMetric` with `correctedElevationValueMeters`. Corrected ascent and
+descent are positive magnitudes matching the UI subtitle, while the
 legacy `elevationDeltaMeters` field remains a signed compatibility value. Split
 CSV uses `Corrected_Elevation_Gain_m`. Segment CSV pairs `Elevation_Metric` with
 `Corrected_Elevation_Value_m`. PNG summary labels use `Corrected Gain` and
@@ -1424,11 +1411,12 @@ one-row Selected Run section when the selection is outside those bounds.
 complete favourites collection as a manual All Runs query. **Delete Run** asks
 for confirmation. Deleting the comparison workout clears comparison mode.
 
-Manifest schema version **3** stores `favoriteWorkoutIDs`, ordered `tags`,
-`tagAssignments`, and `smartCollections`. Version-1/2 manifests decode with empty
-organisation fields. Order, selection, and favourites are preserved. Tags are not
-written into workout snapshots. Smart collections store `WorkoutLibrarySavedQuery`
-(no membership IDs). Relative date filters resolve when opened.
+The manifest stores `favoriteWorkoutIDs`, ordered `tags`, `tagAssignments`,
+`smartCollections`, `routeGroups`, and `routeGroupAssignments`. Order,
+selection, and favourites are preserved. Tags are not written into workout
+snapshots. Smart collections store `WorkoutLibrarySavedQuery` (no membership
+IDs). Relative date filters resolve when opened. There is no manifest schema
+version and no migration; missing required fields fail decoding.
 `WorkoutLibraryStoreActor.setFavorite` and `updateWorkoutMetadata` persist
 favourites and editable name/notes without rerunning analysis.
 
@@ -1445,20 +1433,14 @@ When the user library is empty, the two bundled demo runs appear. They are not
 persisted, not inserted alongside the persisted library, and cannot be
 favourited. An empty persisted library keeps its tags and collections.
 
-`RunWorkout.normalizationVersion` versions route-point normalization separately
-from `analysisVersion`. Missing fields decode as legacy version `0`. During
-actor-isolated loading, migration first decodes the compatible source model,
-then upgrades normalization when required, builds the shared context,
-recomputes analysis, and atomically replaces the snapshot. An analysis-only
-upgrade may preserve already-current normalized route points. Current snapshots
-are not rewritten on every launch.
-
-Normalization preserves workout identity, metadata, source, retained
-route-point IDs, library order, and selection. Deliberately rejected points are
-removed, and segment indexes are compacted. A failed upgrade write leaves the
-original disk snapshot intact, keeps the upgraded or decoded workout visible in
-memory, reports a library warning, and retries on the next launch. The manifest
-schema does not change.
+Stored workout snapshots are current-format only. Loading decodes them without
+renormalizing, reanalyzing, or rewriting them, and missing required fields fail
+decoding. Normalization still preserves workout identity, metadata, source,
+retained route-point IDs, library order, and selection: deliberately rejected
+points are removed and segment indexes are compacted when an importer analyzes
+a new workout. To use a pre-release library, choose a new, empty library folder
+and import the original files there; remove and re-add any watch folder so its
+old ledger does not skip files.
 
 ### Performance and cancellation
 
@@ -1482,9 +1464,8 @@ parse failure. Analyzer work is assembled in a local copy and assigned only
 after quality, summary, splits, and highlights complete. Persistence
 checks cancellation before it begins the transaction. A cancelled pass
 therefore cannot expose a partially analyzed workout or leave a partial library
-entry. Synchronous library migration uses the same deterministic processor
-without task cancellation because its recovery path must return every decodable
-workout.
+entry. `RoutePointSanitizer` uses the same deterministic processor without
+task cancellation for synchronous callers.
 
 Hot-path conventions for route-sized work (importers, analysis, map and export
 preparation):
@@ -1731,13 +1712,12 @@ reversed.
     queue keyed by content hash), `WatchFolderLedgerEntry`,
     `WatchFolderImportRecord`, `WatchFolderPendingReviewEntry`, and the
     `WatchFolderScanPolicy` tunables.
-  * `FileWatchFolderStore` persists a versioned envelope to
+  * `FileWatchFolderStore` persists the folder configuration and state to
     `watch-folders.json` beside the library manifest and athlete profile, with
-    atomic writes and tolerant load: a missing, undecodable, or newer-version
-    file loads empty rather than throwing or wedging the library. Bookmark
-    bytes are stored but never interpreted in Core. The envelope also stores
-    master pause independently of each folder's paused flag. Older envelopes
-    without it start with master pause off and retain each folder's choice.
+    atomic writes. A missing or undecodable file loads empty rather than
+    throwing or wedging the library. Bookmark bytes are stored but never
+    interpreted in Core. The envelope also stores master pause independently
+    of each folder's paused flag.
   * `WatchFolderScanner` is the pure, clock-injectable decision layer. It
     lists non-recursive eligible files (skipping hidden files, directories, and
     unsupported extensions). It classifies them against a folder state and a
@@ -1826,9 +1806,7 @@ reversed.
 - **Dedupe identity is content, not filename.** Every processed outcome
   (imported, skipped-duplicate, and failed) is ledgered. Thus a failed file is
   never retried on every scan, and a renamed or copied file with identical bytes
-  is recognized as a duplicate. A failure records the importers'
-  `decoderVersion`, and a build with another version tries that content once
-  more, so a file that an update can now read is not refused for good. Steady-state duplicates are silent. A skip row
+  is recognized as a duplicate. Steady-state duplicates are silent. A skip row
   appears only when the same content shows up under a new filename.
 - **A file too large to read has no hash, so it cannot be ledgered.** It is
   instead suppressed by an in-memory size/mtime/path fingerprint, which is

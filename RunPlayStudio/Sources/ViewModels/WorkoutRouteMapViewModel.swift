@@ -6,8 +6,6 @@ import Observation
 /// Cache key for native metric route map lines.
 struct WorkoutRouteMapCacheKey: Hashable, Sendable {
     let workoutID: UUID
-    let normalizationVersion: Int
-    let analysisVersion: Int
     let pointCount: Int
     let firstPointID: UUID?
     let lastPointID: UUID?
@@ -22,8 +20,6 @@ struct WorkoutRouteMapCacheKey: Hashable, Sendable {
 
     init(workout: RunWorkout, mode: WorkoutRouteColorMode, policy: RouteMetricColorPolicy) {
         self.workoutID = workout.id
-        self.normalizationVersion = workout.normalizationVersion
-        self.analysisVersion = workout.analysisVersion
         self.pointCount = workout.routePoints.count
         self.firstPointID = workout.routePoints.first?.id
         self.lastPointID = workout.routePoints.last?.id
@@ -37,8 +33,6 @@ struct WorkoutRouteMapCacheKey: Hashable, Sendable {
     var workoutRevision: WorkoutRouteMapWorkoutRevision {
         WorkoutRouteMapWorkoutRevision(
             workoutID: workoutID,
-            normalizationVersion: normalizationVersion,
-            analysisVersion: analysisVersion,
             pointCount: pointCount,
             firstPointID: firstPointID,
             lastPointID: lastPointID,
@@ -52,8 +46,6 @@ struct WorkoutRouteMapCacheKey: Hashable, Sendable {
 /// Identifies a workout analysis revision for availability caching.
 struct WorkoutRouteMapWorkoutRevision: Hashable, Sendable {
     let workoutID: UUID
-    let normalizationVersion: Int
-    let analysisVersion: Int
     let pointCount: Int
     let firstPointID: UUID?
     let lastPointID: UUID?

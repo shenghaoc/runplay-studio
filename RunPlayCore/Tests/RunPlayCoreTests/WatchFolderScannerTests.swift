@@ -135,8 +135,7 @@ final class WatchFolderScannerTests: XCTestCase {
         let result = scanner.classify(
             files: files,
             state: state,
-            contentHashes: [urlA: hashA, urlB: hashB],
-            decoderVersion: "v1"
+            contentHashes: [urlA: hashA, urlB: hashB]
         )
         // urlC has no hash yet: the coordinator has not read it, so it is a
         // candidate.
@@ -167,45 +166,12 @@ final class WatchFolderScannerTests: XCTestCase {
         let result = scanner.classify(
             files: files,
             state: state,
-            contentHashes: [urlRenamed: hash],
-            decoderVersion: "v1"
+            contentHashes: [urlRenamed: hash]
         )
         XCTAssertEqual(result.duplicates.map(\.url), [urlRenamed])
         XCTAssertTrue(result.candidates.isEmpty)
     }
 
-    func testFailureIsRetriedOnlyUnderAnotherDecoderVersion() {
-        // A failure is final for the decoder that refused it, not for a build
-        // that may read the file; an entry without a version predates the
-        // field and is tried once more as well.
-        let url = URL(fileURLWithPath: "/tmp/refused.fit")
-        let hash = digest.sha256Hex(of: Data("refused".utf8))
-        let files = [WatchFolderScanner.DiscoveredFile(url: url, byteSize: 7, contentModificationDate: Date())]
-        func classify(_ entry: WatchFolderLedgerEntry, version: String) -> WatchFolderScanner.ScanResult {
-            scanner.classify(
-                files: files,
-                state: WatchFolderState(folderID: UUID(), ledger: [entry]),
-                contentHashes: [url: hash],
-                decoderVersion: version
-            )
-        }
-        let failed = WatchFolderLedgerEntry(
-            contentSHA256: hash, fileName: "refused.fit", outcome: .failed,
-            processedAt: Date(), decoderVersion: "v1"
-        )
-        XCTAssertEqual(classify(failed, version: "v1").duplicates.map(\.url), [url])
-        XCTAssertEqual(classify(failed, version: "v2").candidates.map(\.url), [url])
-        let unversioned = WatchFolderLedgerEntry(
-            contentSHA256: hash, fileName: "refused.fit", outcome: .failed, processedAt: Date()
-        )
-        XCTAssertEqual(classify(unversioned, version: "v1").candidates.map(\.url), [url])
-        // An import stays handled whatever the version.
-        let imported = WatchFolderLedgerEntry(
-            contentSHA256: hash, fileName: "refused.fit", outcome: .imported,
-            processedAt: Date(), decoderVersion: "v1"
-        )
-        XCTAssertEqual(classify(imported, version: "v2").duplicates.map(\.url), [url])
-    }
 
     // MARK: - Settle
 

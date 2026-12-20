@@ -171,14 +171,14 @@ extension WorkoutRouteGroup {
     ///
     /// Two passes, unnamed groups first. The first pass sees exactly the set
     /// the read-time derivation has always named — unnamed groups, never
-    /// user-named ones — so migrating a manifest that predates the field
+    /// user-named ones — so materializing a manifest without names
     /// persists precisely the names its surfaces were already showing. The
     /// second pass gives user-named groups a derived name too, avoiding every
     /// name the first pass stored, so clearing a rename later returns a
     /// stable name that collides with nothing.
     ///
     /// The whole-set derivation runs once per pass, so a first-load
-    /// migration sees every name simultaneously; after that only newly
+    /// materialization sees every name simultaneously; after that only newly
     /// created groups are pending. Deterministic: stored-duplicate repair and
     /// every tiebreak below it are in id order, never input order.
     public static func materializeDerivedNames(

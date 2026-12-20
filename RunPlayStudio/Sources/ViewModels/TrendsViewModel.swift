@@ -136,15 +136,13 @@ struct TrendsRefreshInputs: Sendable {
 private struct TrendsRequestKey: Hashable {
     struct WorkoutRevision: Hashable {
         let id: UUID
-        let analysisVersion: Int
         let startDate: Date?
         let recordedUTCOffsetSeconds: Int?
-        /// Training-load snapshots do not bump `analysisVersion`; this
-        /// in-session digest is what makes a backfilled or recomputed load
+        /// This in-session digest makes a backfilled or recomputed load
         /// visible to the cache.
         let trainingLoadRevision: Int?
-        /// A DEM correction changes ascent and descent without bumping
-        /// `analysisVersion`; the summary totals themselves key the cache.
+        /// A DEM correction changes ascent and descent; the summary totals
+        /// themselves key the cache.
         let elevationGainMeters: Double
         let elevationLossMeters: Double
     }
@@ -363,7 +361,6 @@ final class TrendsViewModel: ObservableObject {
             workouts: inputs.workouts.map {
                 TrendsRequestKey.WorkoutRevision(
                     id: $0.id,
-                    analysisVersion: $0.analysisVersion,
                     startDate: WorkoutLibraryEntry.canonicalStartDate(for: $0),
                     recordedUTCOffsetSeconds: $0.metadata.recordedUTCOffsetSeconds,
                     trainingLoadRevision: $0.trainingLoad.map(\.hashValue),

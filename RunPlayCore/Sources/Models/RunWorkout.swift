@@ -2,22 +2,6 @@ import Foundation
 
 /// A complete running workout with route data, analysis, and metadata.
 public struct RunWorkout: Identifiable, Codable, Hashable, Sendable {
-    /// Snapshots without a version predate pause-aware analysis.
-    public static let legacyAnalysisVersion = 0
-    /// Version 5 introduces route-derived recorded-lap analysis.
-    /// Version 6 persists raw elevation ascent/descent totals in the summary.
-    public static let currentAnalysisVersion = 6
-    /// Snapshots without this version predate route-quality normalization.
-    public static let legacyNormalizationVersion = 0
-    /// Version 2 measures coordinate distances on the WGS-84 ellipsoid with
-    /// Core Location instead of a sphere, so every stored route re-normalizes.
-    public static let currentNormalizationVersion = 2
-    /// Snapshots without this version predate recorded-lap source preservation.
-    /// Version 0: source FIT/TCX lap messages may have been discarded.
-    /// Version 1: importers preserve source-recorded laps (possibly empty).
-    public static let legacySourceStructureVersion = 0
-    public static let currentSourceStructureVersion = 1
-
     public let id: UUID
     public var metadata: WorkoutMetadata
     public var source: WorkoutSource
@@ -29,20 +13,13 @@ public struct RunWorkout: Identifiable, Codable, Hashable, Sendable {
     public var summary: RunSummary
     public var segments: [SegmentHighlight]
     /// Best fixed-distance record windows, computed in the same analysis pass
-    /// as segments. `nil` on snapshots that predate record computation — that
-    /// absence is the backfill marker, while an empty value means the run
-    /// attempted no window. Deliberately not gated on `analysisVersion`.
+    /// as segments. `nil` is the backfill marker; an empty value means the run
+    /// attempted no window.
     public var personalRecords: WorkoutPersonalRecords?
-    /// Heart-rate training load. `nil` on snapshots that predate training-load
-    /// computation — that absence is the backfill marker, while a present
+    /// Heart-rate training load. `nil` is the backfill marker; a present
     /// value whose `profile` differs from the current athlete profile is the
-    /// stale marker that drives recompute. Deliberately not gated on
-    /// `analysisVersion`, exactly like `personalRecords`.
+    /// stale marker that drives recompute.
     public var trainingLoad: TrainingLoadSnapshot?
-    public var analysisVersion: Int
-    public var normalizationVersion: Int
-    /// Whether source-structure fields such as recorded laps were preserved at import.
-    public var sourceStructureVersion: Int
     public var analysisWarnings: [WorkoutAnalysisWarning]
     /// Persisted detector metadata; detailed interval state is derived at runtime.
     public var movementDiagnostics: MovementDiagnostics
@@ -50,17 +27,15 @@ public struct RunWorkout: Identifiable, Codable, Hashable, Sendable {
     public var recordedLapDiagnostics: RecordedLapDiagnostics
     public var routeDistanceSource: RouteDistanceSource
     public var routeDistanceProvenance: RouteDistanceProvenance
-    /// Optional import provenance (provider, content hash). Nil for legacy snapshots.
+    /// Optional import provenance (provider, content hash), nil when absent.
     public var importProvenance: WorkoutImportProvenance?
-    /// FIT developer-field provenance and diagnostics. Nil for legacy
-    /// snapshots and workouts whose source carried no developer data.
-    /// Deliberately not gated on any snapshot version: the fields decode as
-    /// nil on older snapshots and reimport is the upgrade path.
+    /// FIT developer-field provenance and diagnostics, nil when the source
+    /// carried no developer data.
     public var developerFieldSummary: WorkoutDeveloperFieldSummary?
     /// What the source says about the sensor behind recorded altitude.
-    /// `.unknown` for every non-FIT source and for snapshots that predate the
-    /// field; reimporting a FIT file is the upgrade path. Written only when
-    /// `.barometric`, so other snapshots do not grow.
+    /// `.unknown` for every non-FIT source and when the source gives no
+    /// evidence. Written only when `.barometric`, so other snapshots do not
+    /// grow.
     public var recordedAltitudeSensor: RecordedAltitudeSensor
     /// The last DEM elevation correction, describing the
     /// `RoutePoint.demAltitudeMeters` values. `nil` when never corrected.
@@ -68,9 +43,8 @@ public struct RunWorkout: Identifiable, Codable, Hashable, Sendable {
     /// Standalone time-indexed heart rate, for sources whose route carries no
     /// heart rate at all.
     ///
-    /// Nil on every snapshot written before this field existed, and on every
-    /// workout imported from FIT/TCX/GPX/JSON where heart rate rides on
-    /// `routePoints`. The single-heart-rate-source invariant is enforced at
+    /// Nil on every workout imported from FIT/TCX/GPX/JSON where heart rate
+    /// rides on `routePoints`. The single-heart-rate-source invariant is enforced at
     /// construction and on every later write of this property: when
     /// `routePoints` carry heart rate this series is cleared, so the two
     /// representations can never both hold data. A later write of `routePoints`
@@ -105,9 +79,6 @@ public struct RunWorkout: Identifiable, Codable, Hashable, Sendable {
             recordedLaps: recordedLaps,
             summary: summary,
             segments: segments,
-            analysisVersion: RunWorkout.currentAnalysisVersion,
-            normalizationVersion: RunWorkout.currentNormalizationVersion,
-            sourceStructureVersion: RunWorkout.currentSourceStructureVersion,
             analysisWarnings: [],
             movementDiagnostics: .init(),
             qualityDiagnostics: .empty,
@@ -127,9 +98,6 @@ public struct RunWorkout: Identifiable, Codable, Hashable, Sendable {
         segments: [SegmentHighlight] = [],
         personalRecords: WorkoutPersonalRecords? = nil,
         trainingLoad: TrainingLoadSnapshot? = nil,
-        analysisVersion: Int,
-        normalizationVersion: Int = RunWorkout.currentNormalizationVersion,
-        sourceStructureVersion: Int = RunWorkout.currentSourceStructureVersion,
         analysisWarnings: [WorkoutAnalysisWarning] = [],
         movementDiagnostics: MovementDiagnostics = .init(),
         qualityDiagnostics: RouteQualityDiagnostics = .empty,
@@ -152,9 +120,6 @@ public struct RunWorkout: Identifiable, Codable, Hashable, Sendable {
         self.segments = segments
         self.personalRecords = personalRecords
         self.trainingLoad = trainingLoad
-        self.analysisVersion = max(RunWorkout.legacyAnalysisVersion, analysisVersion)
-        self.normalizationVersion = max(RunWorkout.legacyNormalizationVersion, normalizationVersion)
-        self.sourceStructureVersion = max(RunWorkout.legacySourceStructureVersion, sourceStructureVersion)
         self.analysisWarnings = analysisWarnings
         self.movementDiagnostics = movementDiagnostics
         self.qualityDiagnostics = qualityDiagnostics
@@ -476,19 +441,11 @@ public struct RunWorkout: Identifiable, Codable, Hashable, Sendable {
         }
     }
 
-    /// Whether this snapshot may be missing discarded source laps.
-    public var mayRequireReimportForRecordedLaps: Bool {
-        sourceStructureVersion < RunWorkout.currentSourceStructureVersion
-            && recordedLaps.isEmpty
-            && (source == .fit || source == .tcx)
-    }
-
-    // MARK: - Backward-compatible Codable
+    // MARK: - Codable
 
     private enum CodingKeys: String, CodingKey {
         case id, metadata, source, routePoints, splits, recordedLaps, summary, segments
         case personalRecords, trainingLoad
-        case analysisVersion, normalizationVersion, sourceStructureVersion
         case analysisWarnings, movementDiagnostics
         case qualityDiagnostics, recordedLapDiagnostics
         case routeDistanceSource, routeDistanceProvenance, importProvenance
@@ -504,12 +461,12 @@ public struct RunWorkout: Identifiable, Codable, Hashable, Sendable {
         source = try container.decode(WorkoutSource.self, forKey: .source)
         routePoints = try container.decode([RoutePoint].self, forKey: .routePoints)
         splits = try container.decode([RunSplit].self, forKey: .splits)
-        let decodedLapCollection = try container.decodeIfPresent(
+        let decodedLapCollection = try container.decode(
             LossyRecordedLapCollection.self,
             forKey: .recordedLaps
         )
-        recordedLaps = Self.sanitizedRecordedLaps(decodedLapCollection?.values ?? [])
-        let structurallyMalformedLapCount = decodedLapCollection?.malformedElementCount ?? 0
+        recordedLaps = Self.sanitizedRecordedLaps(decodedLapCollection.values)
+        let structurallyMalformedLapCount = decodedLapCollection.malformedElementCount
         summary = try container.decode(RunSummary.self, forKey: .summary)
         segments = try container.decode([SegmentHighlight].self, forKey: .segments)
         personalRecords = try container.decodeIfPresent(
@@ -520,25 +477,20 @@ public struct RunWorkout: Identifiable, Codable, Hashable, Sendable {
             TrainingLoadSnapshot.self,
             forKey: .trainingLoad
         )
-        analysisVersion = try container.decodeIfPresent(Int.self, forKey: .analysisVersion)
-            ?? RunWorkout.legacyAnalysisVersion
-        normalizationVersion = try container.decodeIfPresent(Int.self, forKey: .normalizationVersion)
-            ?? RunWorkout.legacyNormalizationVersion
-        sourceStructureVersion = try container.decodeIfPresent(Int.self, forKey: .sourceStructureVersion)
-            ?? RunWorkout.legacySourceStructureVersion
-        analysisWarnings = try container.decodeIfPresent([WorkoutAnalysisWarning].self, forKey: .analysisWarnings) ?? []
-        movementDiagnostics = try container.decodeIfPresent(
-            MovementDiagnostics.self, forKey: .movementDiagnostics
-        ) ?? .init()
-        qualityDiagnostics = try container.decodeIfPresent(
+        analysisWarnings = try container.decode([WorkoutAnalysisWarning].self, forKey: .analysisWarnings)
+        movementDiagnostics = try container.decode(
+            MovementDiagnostics.self,
+            forKey: .movementDiagnostics
+        )
+        qualityDiagnostics = try container.decode(
             RouteQualityDiagnostics.self,
             forKey: .qualityDiagnostics
-        ) ?? .empty
+        )
         recordedLapDiagnostics = Self.sanitizedRecordedLapDiagnostics(
-            try container.decodeIfPresent(
+            try container.decode(
                 RecordedLapDiagnostics.self,
                 forKey: .recordedLapDiagnostics
-            ) ?? .empty
+            )
         )
         if structurallyMalformedLapCount > 0 {
             recordedLapDiagnostics = recordedLapDiagnostics.includingStructurallyMalformedLaps(
@@ -549,14 +501,14 @@ public struct RunWorkout: Identifiable, Codable, Hashable, Sendable {
                 analysisWarnings.append(.recordedLapsMalformedSkipped)
             }
         }
-        routeDistanceSource = try container.decodeIfPresent(
+        routeDistanceSource = try container.decode(
             RouteDistanceSource.self,
             forKey: .routeDistanceSource
-        ) ?? .legacyUnknown
-        routeDistanceProvenance = try container.decodeIfPresent(
+        )
+        routeDistanceProvenance = try container.decode(
             RouteDistanceProvenance.self,
             forKey: .routeDistanceProvenance
-        ) ?? .legacyUnknown
+        )
         importProvenance = try container.decodeIfPresent(
             WorkoutImportProvenance.self,
             forKey: .importProvenance
@@ -567,7 +519,8 @@ public struct RunWorkout: Identifiable, Codable, Hashable, Sendable {
         )
         // Both decode lossily: a value this build cannot read degrades to
         // "sensor unknown" or "no correction record" instead of failing the
-        // whole snapshot, which the library would then drop (#207).
+        // whole snapshot, which the library would then drop (#207). An absent
+        // sensor means `.unknown` because that default is omitted when encoded.
         recordedAltitudeSensor = (try? container.decodeIfPresent(
             RecordedAltitudeSensor.self,
             forKey: .recordedAltitudeSensor
@@ -576,10 +529,9 @@ public struct RunWorkout: Identifiable, Codable, Hashable, Sendable {
             DEMElevationCorrection.self,
             forKey: .demElevationCorrection
         )) ?? nil
-        // Absent on every snapshot written before standalone heart rate
-        // existed; those snapshots all carried heart rate on route points.
-        // Route through the same sanitizer as construction so a hand-edited or
-        // cross-imported snapshot cannot break the single-source invariant.
+        // Optional: route through the same sanitizer as construction so a
+        // hand-edited or cross-imported snapshot cannot break the single-source
+        // invariant.
         heartRateSeries = Self.sanitizedHeartRateSeries(
             try container.decodeIfPresent([HeartRateSample].self, forKey: .heartRateSeries),
             routePoints: routePoints
@@ -598,9 +550,6 @@ public struct RunWorkout: Identifiable, Codable, Hashable, Sendable {
         try container.encode(segments, forKey: .segments)
         try container.encodeIfPresent(personalRecords, forKey: .personalRecords)
         try container.encodeIfPresent(trainingLoad, forKey: .trainingLoad)
-        try container.encode(analysisVersion, forKey: .analysisVersion)
-        try container.encode(normalizationVersion, forKey: .normalizationVersion)
-        try container.encode(sourceStructureVersion, forKey: .sourceStructureVersion)
         try container.encode(analysisWarnings, forKey: .analysisWarnings)
         try container.encode(movementDiagnostics, forKey: .movementDiagnostics)
         try container.encode(qualityDiagnostics, forKey: .qualityDiagnostics)
@@ -634,8 +583,7 @@ public struct RunWorkout: Identifiable, Codable, Hashable, Sendable {
             clampedBoundaryCount: diagnostics.clampedBoundaryCount,
             timeMismatchCount: diagnostics.timeMismatchCount,
             distanceMismatchCount: diagnostics.distanceMismatchCount,
-            triggersAvailable: diagnostics.triggersAvailable,
-            requiresReimportForSourceLaps: diagnostics.requiresReimportForSourceLaps
+            triggersAvailable: diagnostics.triggersAvailable
         )
     }
 

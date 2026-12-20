@@ -85,7 +85,6 @@ final class WorkoutRawElevationTests: XCTestCase {
         )
         let analyzer = WorkoutAnalyzer()
         try analyzer.normalizeAndAnalyze(&workout, distancePolicy: .computeFromCoordinates)
-        XCTAssertEqual(workout.analysisVersion, RunWorkout.currentAnalysisVersion)
         XCTAssertEqual(workout.summary.rawElevationGainMeters ?? 0, 4, accuracy: 1e-9)
         XCTAssertEqual(workout.summary.rawElevationLossMeters ?? 0, 2, accuracy: 1e-9)
     }

@@ -64,8 +64,6 @@ final class WatchFolderFITReviewResolutionTests: XCTestCase {
         XCTAssertEqual(persistedPendingReviewCount(), 0)
         let ledger = FileWatchFolderStore(rootURL: watchStoreRoot).loadOrEmpty().states.flatMap(\.ledger)
         XCTAssertEqual(ledger.map(\.outcome), [.failed])
-        XCTAssertEqual(ledger.first?.decoderVersion, WorkoutImporterFactory.decoderVersion,
-                       "the failure is retried only under another decoder")
         XCTAssertTrue(appState.workouts.isEmpty)
         coordinator.shutdown()
 

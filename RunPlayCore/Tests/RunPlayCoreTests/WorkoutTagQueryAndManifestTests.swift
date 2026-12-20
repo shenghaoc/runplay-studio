@@ -3,9 +3,9 @@ import XCTest
 
 final class WorkoutTagQueryAndManifestTests: XCTestCase {
 
-    // MARK: - Manifest migration
+    // MARK: - Manifest round trip
 
-    func testVersion3RoundTrip() throws {
+    func testTagAndCollectionManifestRoundTrip() throws {
         let workoutID = UUID()
         let tag = WorkoutTag(name: "Race", color: .red)
         let collection = WorkoutSmartCollection(
@@ -19,7 +19,6 @@ final class WorkoutTagQueryAndManifestTests: XCTestCase {
             )
         )
         let original = WorkoutLibraryManifest(
-            version: 3,
             workoutIDs: [workoutID],
             selectedWorkoutID: workoutID,
             favoriteWorkoutIDs: [workoutID],
@@ -66,11 +65,6 @@ final class WorkoutTagQueryAndManifestTests: XCTestCase {
         )
     }
 
-    func testMigratePromotesToVersion4() {
-        var manifest = WorkoutLibraryManifest(version: 1, workoutIDs: [UUID()])
-        manifest.migrateToCurrentVersionIfNeeded()
-        XCTAssertEqual(manifest.version, 4)
-    }
 
     func testRepairRemovesMissingWorkoutAssignments() {
         let workoutID = UUID()

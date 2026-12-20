@@ -46,60 +46,6 @@ final class WorkoutLibraryStoreActorTests: XCTestCase {
         )
     }
 
-    private func makeLegacyCoordinateSpikeWorkout(id: UUID = UUID()) -> RunWorkout {
-        let start = Date(timeIntervalSince1970: 1_700_000_000)
-        let points = [
-            RoutePoint(
-                id: UUID(),
-                timestamp: start,
-                latitude: 37,
-                longitude: -122,
-                altitudeMeters: 100,
-                distanceFromStartMeters: 0,
-                elapsedSeconds: 0
-            ),
-            RoutePoint(
-                id: UUID(),
-                timestamp: start.addingTimeInterval(10),
-                latitude: 37.01,
-                longitude: -121.99,
-                altitudeMeters: 450,
-                distanceFromStartMeters: 1_500,
-                elapsedSeconds: 10
-            ),
-            RoutePoint(
-                id: UUID(),
-                timestamp: start.addingTimeInterval(20),
-                latitude: 37,
-                longitude: -121.9999,
-                altitudeMeters: 101,
-                distanceFromStartMeters: 3_000,
-                elapsedSeconds: 20
-            ),
-        ]
-        return RunWorkout(
-            id: id,
-            metadata: WorkoutMetadata(
-                name: "Legacy Spike",
-                notes: "Retain this metadata",
-                activityType: "running",
-                startDate: start,
-                endDate: start.addingTimeInterval(20),
-                deviceName: "Legacy GPS"
-            ),
-            source: .gpx,
-            routePoints: points,
-            splits: [],
-            summary: RunSummary(totalDistanceMeters: 3_000, totalElapsedSeconds: 20),
-            segments: [],
-            analysisVersion: RunWorkout.currentAnalysisVersion,
-            normalizationVersion: RunWorkout.legacyNormalizationVersion,
-            analysisWarnings: [.sourceElapsedTimeMismatch],
-            qualityDiagnostics: .empty,
-            routeDistanceSource: .legacyUnknown
-        )
-    }
-
     // MARK: - Load Library
 
     func testLoadLibraryFromEmptyReturnsDemos() async {
@@ -124,7 +70,7 @@ final class WorkoutLibraryStoreActorTests: XCTestCase {
         let group = WorkoutRouteGroup(name: "Synthetic route", pinnedRepresentativeWorkoutID: linked.id)
         let tagAssignment = WorkoutTagAssignment(workoutID: linked.id, tagIDs: [tag.id])
         let routeAssignment = WorkoutRouteGroupAssignment(
-            workoutID: linked.id, groupID: group.id, algorithmVersion: 1
+            workoutID: linked.id, groupID: group.id
         )
         try store.saveManifest(WorkoutLibraryManifest(
             workoutIDs: [linked.id, neighbor.id],
@@ -176,8 +122,7 @@ final class WorkoutLibraryStoreActorTests: XCTestCase {
     }
 
     func testSnapshotRewriteRefusesUnknownNestedFields() async throws {
-        var workout = makeWorkout(name: "Forward-readable")
-        workout.analysisVersion = RunWorkout.legacyAnalysisVersion
+        let workout = makeWorkout(name: "Forward-readable")
         try store.saveWorkout(workout)
         try store.saveManifest(WorkoutLibraryManifest(workoutIDs: [workout.id]))
         let url = tempDir.appendingPathComponent("workouts/\(workout.id.uuidString).json")
@@ -194,7 +139,7 @@ final class WorkoutLibraryStoreActorTests: XCTestCase {
             return XCTFail("The recognized fields remain readable")
         }
         XCTAssertEqual(loaded.map(\.id), [workout.id])
-        XCTAssertNotNil(warning, "The in-memory analysis upgrade could not be safely saved")
+        XCTAssertNil(warning)
         XCTAssertEqual(try Data(contentsOf: url), original)
         XCTAssertThrowsError(try store.saveWorkout(workout))
         XCTAssertEqual(try Data(contentsOf: url), original)
@@ -239,172 +184,13 @@ final class WorkoutLibraryStoreActorTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: protected), original)
     }
 
-    func testLegacyFixtureDecodesWithVersionZeroAndSafeFieldFallbacks() throws {
-        let workout = try decodeLegacyPausedFixture()
 
-        XCTAssertEqual(workout.analysisVersion, RunWorkout.legacyAnalysisVersion)
-        XCTAssertEqual(workout.normalizationVersion, RunWorkout.legacyNormalizationVersion)
-        XCTAssertEqual(workout.analysisWarnings, [])
-        XCTAssertEqual(workout.qualityDiagnostics, .empty)
-        XCTAssertEqual(workout.routeDistanceSource, .legacyUnknown)
-        XCTAssertEqual(workout.summary.totalElapsedSeconds, 600, accuracy: 0.001)
-        XCTAssertEqual(workout.summary.totalActiveSeconds, 600, accuracy: 0.001)
-        XCTAssertEqual(workout.summary.totalPausedSeconds, 0, accuracy: 0.001)
-        XCTAssertEqual(workout.splits.first?.activeSeconds ?? -1, 300, accuracy: 0.001)
-        XCTAssertEqual(
-            workout.splits.first?.elapsedPaceSecondsPerKilometer ?? -1,
-            300,
-            accuracy: 0.001
-        )
-    }
 
-    func testLoadMigratesLegacyFixtureAndPersistsWithoutChangingLibraryIdentity() async throws {
-        let legacy = try decodeLegacyPausedFixture()
-        try store.ensureDirectoriesExist()
-        let fixtureData = try Data(contentsOf: legacyFixtureURL())
-        let workoutURL = tempDir
-            .appendingPathComponent("workouts", isDirectory: true)
-            .appendingPathComponent("\(legacy.id.uuidString).json")
-        try fixtureData.write(to: workoutURL, options: .atomic)
 
-        let second = makeWorkout(name: "Second")
-        try store.saveWorkout(second)
-        try store.saveManifest(WorkoutLibraryManifest(
-            workoutIDs: [legacy.id, second.id],
-            selectedWorkoutID: legacy.id
-        ))
-
-        let originalPointIDs = legacy.routePoints.map(\.id)
-        let originalSegments = legacy.routePoints.map(\.routeSegmentIndex)
-        let actor = WorkoutLibraryStoreActor(store: store)
-        let result = await actor.loadLibrary()
-
-        guard case .workouts(let loaded, let selectedID, _, _, let warning) = result else {
-            XCTFail("Expected migrated workouts, got \(result)")
-            return
-        }
-
-        XCTAssertNil(warning)
-        XCTAssertEqual(loaded.map(\.id), [legacy.id, second.id])
-        XCTAssertEqual(selectedID, legacy.id)
-        XCTAssertEqual(loaded.first?.analysisVersion, RunWorkout.currentAnalysisVersion)
-        let migrated = try await actor.loadWorkout(id: XCTUnwrap(loaded.first).id)
-        XCTAssertEqual(migrated.id, legacy.id)
-        XCTAssertEqual(migrated.metadata, legacy.metadata)
-        XCTAssertEqual(migrated.source, legacy.source)
-        XCTAssertEqual(migrated.routePoints.map(\.id), originalPointIDs)
-        XCTAssertEqual(migrated.routePoints.map(\.routeSegmentIndex), originalSegments)
-        XCTAssertEqual(migrated.analysisVersion, RunWorkout.currentAnalysisVersion)
-        XCTAssertEqual(migrated.normalizationVersion, RunWorkout.currentNormalizationVersion)
-        XCTAssertEqual(migrated.summary.totalElapsedSeconds, 3_900, accuracy: 0.001)
-        XCTAssertEqual(migrated.summary.totalActiveSeconds, 600, accuracy: 0.001)
-        XCTAssertEqual(migrated.summary.totalPausedSeconds, 3_300, accuracy: 0.001)
-
-        let persisted = try store.loadWorkout(id: legacy.id)
-        XCTAssertEqual(persisted.analysisVersion, RunWorkout.currentAnalysisVersion)
-        XCTAssertEqual(persisted.normalizationVersion, RunWorkout.currentNormalizationVersion)
-        XCTAssertEqual(persisted.summary.totalElapsedSeconds, 3_900, accuracy: 0.001)
-        let manifest = try store.loadManifest()
-        XCTAssertEqual(manifest.workoutIDs, [legacy.id, second.id])
-        XCTAssertEqual(manifest.selectedWorkoutID, legacy.id)
-        XCTAssertEqual(manifest.version, WorkoutLibraryManifest.currentVersion)
-    }
-
-    func testMigrationWriteFailureKeepsUpgradedWorkoutVisibleAndLegacySnapshotRetryable() async throws {
-        let legacy = try decodeLegacyPausedFixture()
-        let failingStore = UpgradeWriteFailingStore(workout: legacy)
-        let actor = WorkoutLibraryStoreActor(persistenceOnlyStore: failingStore)
-
-        let result = await actor.loadLibrary()
-
-        guard case .workouts(let loaded, let selectedID, _, _, let warning) = result else {
-            XCTFail("Expected in-memory workout, got \(result)")
-            return
-        }
-        let migrated = try XCTUnwrap(loaded.first)
-        XCTAssertEqual(selectedID, legacy.id)
-        XCTAssertEqual(migrated.analysisVersion, RunWorkout.currentAnalysisVersion)
-        XCTAssertEqual(migrated.normalizationVersion, RunWorkout.currentNormalizationVersion)
-        XCTAssertEqual(migrated.summary.totalElapsedSeconds, 3_900, accuracy: 0.001)
-        XCTAssertTrue(warning?.contains("upgraded in memory") == true)
-        XCTAssertEqual(failingStore.saveWorkoutCallCount, 1)
-        XCTAssertEqual(failingStore.storedWorkout.analysisVersion, RunWorkout.legacyAnalysisVersion)
-        XCTAssertEqual(
-            failingStore.storedWorkout.normalizationVersion,
-            RunWorkout.legacyNormalizationVersion
-        )
-
-        // Opening the workout upgrades the old file again, without a save.
-        let opened = try await actor.loadWorkout(id: legacy.id)
-        XCTAssertEqual(opened.normalizationVersion, RunWorkout.currentNormalizationVersion)
-        XCTAssertEqual(WorkoutSummary(opened).summary, migrated.summary)
-        XCTAssertEqual(failingStore.saveWorkoutCallCount, 1)
-
-        let retryResult = await actor.loadLibrary()
-        guard case .workouts(let retried, _, _, _, _) = retryResult else {
-            XCTFail("Expected the original snapshot to remain retryable, got \(retryResult)")
-            return
-        }
-        XCTAssertEqual(retried.first?.normalizationVersion, RunWorkout.currentNormalizationVersion)
-        XCTAssertEqual(failingStore.saveWorkoutCallCount, 2)
-    }
-
-    func testNormalizationMigrationRemovesSpikeAndRecomputesAnalysisWithoutChangingLibraryIdentity() async throws {
-        let legacy = makeLegacyCoordinateSpikeWorkout()
-        let current = makeWorkout(name: "Current")
-        try store.saveWorkout(legacy)
-        try store.saveWorkout(current)
-        try store.saveManifest(WorkoutLibraryManifest(
-            workoutIDs: [current.id, legacy.id],
-            selectedWorkoutID: legacy.id
-        ))
-
-        let retainedPointIDs = [legacy.routePoints[0].id, legacy.routePoints[2].id]
-        let actor = WorkoutLibraryStoreActor(store: store)
-        let result = await actor.loadLibrary()
-
-        guard case .workouts(let loaded, let selectedID, _, _, let warning) = result else {
-            XCTFail("Expected migrated workouts, got \(result)")
-            return
-        }
-        XCTAssertNil(warning)
-        XCTAssertEqual(loaded.map(\.id), [current.id, legacy.id])
-        XCTAssertEqual(selectedID, legacy.id)
-
-        let migrated = try await actor.loadWorkout(id: XCTUnwrap(loaded.last).id)
-        XCTAssertEqual(loaded.last, WorkoutSummary(migrated))
-        XCTAssertEqual(migrated.id, legacy.id)
-        XCTAssertEqual(migrated.metadata, legacy.metadata)
-        XCTAssertEqual(migrated.source, legacy.source)
-        XCTAssertEqual(migrated.routePoints.map(\.id), retainedPointIDs)
-        XCTAssertEqual(migrated.normalizationVersion, RunWorkout.currentNormalizationVersion)
-        XCTAssertEqual(migrated.analysisVersion, RunWorkout.currentAnalysisVersion)
-        XCTAssertEqual(migrated.qualityDiagnostics.discardedCoordinatePointCount, 1)
-        XCTAssertEqual(migrated.routeDistanceSource, .coordinateDerived)
-        XCTAssertTrue(migrated.analysisWarnings.contains(.sourceElapsedTimeMismatch))
-        XCTAssertTrue(migrated.analysisWarnings.contains(.coordinateOutliersRemoved))
-        XCTAssertLessThan(migrated.summary.totalDistanceMeters, 100)
-        XCTAssertEqual(
-            migrated.summary.totalDistanceMeters,
-            try XCTUnwrap(migrated.routePoints.last).distanceFromStartMeters,
-            accuracy: 0.001
-        )
-        XCTAssertEqual(migrated.summary.totalElapsedSeconds, 20, accuracy: 0.001)
-
-        let persisted = try store.loadWorkout(id: legacy.id)
-        XCTAssertEqual(persisted.routePoints.map(\.id), retainedPointIDs)
-        XCTAssertEqual(persisted.normalizationVersion, RunWorkout.currentNormalizationVersion)
-        XCTAssertEqual(persisted.qualityDiagnostics.discardedCoordinatePointCount, 1)
-        XCTAssertLessThan(persisted.summary.totalDistanceMeters, 100)
-
-        let manifest = try store.loadManifest()
-        XCTAssertEqual(manifest.workoutIDs, [current.id, legacy.id])
-        XCTAssertEqual(manifest.selectedWorkoutID, legacy.id)
-    }
 
     func testCurrentSnapshotLoadsWithoutRewrite() async throws {
         let current = makeWorkout(name: "Already Current")
-        let rewriteFailingStore = UpgradeWriteFailingStore(workout: current)
+        let rewriteFailingStore = WriteFailingStore(workout: current)
         let actor = WorkoutLibraryStoreActor(persistenceOnlyStore: rewriteFailingStore)
 
         let result = await actor.loadLibrary()
@@ -692,23 +478,6 @@ final class WorkoutLibraryStoreActorTests: XCTestCase {
         XCTAssertEqual(result, .notInManifest)
     }
 
-    // MARK: - Legacy fixture
-
-    private func legacyFixtureURL() throws -> URL {
-        try XCTUnwrap(
-            Bundle.module.url(
-                forResource: "legacy-paused-workout-v0",
-                withExtension: "json"
-            )
-        )
-    }
-
-    private func decodeLegacyPausedFixture() throws -> RunWorkout {
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        return try decoder.decode(RunWorkout.self, from: Data(contentsOf: legacyFixtureURL()))
-    }
-
     // MARK: - Favourites & Metadata
 
     func testSetFavoritePersistsAndIsIdempotent() async throws {
@@ -721,7 +490,6 @@ final class WorkoutLibraryStoreActorTests: XCTestCase {
 
         let manifest = try store.loadManifest()
         XCTAssertEqual(manifest.favoriteWorkoutIDs, [workout.id])
-        XCTAssertEqual(manifest.version, WorkoutLibraryManifest.currentVersion)
 
         try await actor.setFavorite(false, workoutID: workout.id)
         let cleared = try store.loadManifest()
@@ -785,8 +553,6 @@ final class WorkoutLibraryStoreActorTests: XCTestCase {
         XCTAssertEqual(updated.metadata.notes, "Personal note")
         XCTAssertEqual(updated.id, workout.id)
         XCTAssertEqual(updated.routePoints.count, workout.routePoints.count)
-        XCTAssertEqual(updated.analysisVersion, workout.analysisVersion)
-        XCTAssertEqual(updated.normalizationVersion, workout.normalizationVersion)
 
         let loaded = try store.loadWorkout(id: workout.id)
         XCTAssertEqual(loaded.metadata.name, "Renamed")
@@ -832,7 +598,7 @@ final class WorkoutLibraryStoreActorTests: XCTestCase {
         try store.ensureDirectoriesExist()
         let missingFavoriteID = UUID()
         let raw = """
-        {"version":2,"workoutIDs":["\(workout.id.uuidString)"],"selectedWorkoutID":"\(workout.id.uuidString)","favoriteWorkoutIDs":["\(workout.id.uuidString)","\(missingFavoriteID.uuidString)"]}
+        {"workoutIDs":["\(workout.id.uuidString)"],"selectedWorkoutID":"\(workout.id.uuidString)","favoriteWorkoutIDs":["\(workout.id.uuidString)","\(missingFavoriteID.uuidString)"],"tags":[],"tagAssignments":[],"smartCollections":[],"routeGroups":[],"routeGroupAssignments":[]}
         """
         let manifestURL = tempDir.appendingPathComponent("manifest.json")
         try Data(raw.utf8).write(to: manifestURL)
@@ -855,7 +621,7 @@ final class WorkoutLibraryStoreActorTests: XCTestCase {
         try store.ensureDirectoriesExist()
         let missingFavoriteID = UUID()
         let raw = """
-        {"version":2,"workoutIDs":[],"favoriteWorkoutIDs":["\(missingFavoriteID.uuidString)"]}
+        {"workoutIDs":[],"favoriteWorkoutIDs":["\(missingFavoriteID.uuidString)"],"tags":[],"tagAssignments":[],"smartCollections":[],"routeGroups":[],"routeGroupAssignments":[]}
         """
         let manifestURL = tempDir.appendingPathComponent("manifest.json")
         try Data(raw.utf8).write(to: manifestURL)
@@ -887,7 +653,6 @@ final class WorkoutLibraryStoreActorTests: XCTestCase {
         )
         try store.saveManifest(
             WorkoutLibraryManifest(
-                version: 3,
                 workoutIDs: [],
                 tags: [tag],
                 tagAssignments: [WorkoutTagAssignment(workoutID: UUID(), tagIDs: [tag.id])],
@@ -1074,7 +839,7 @@ private final class ManifestCorruptedStore: WorkoutLibraryStoring, @unchecked Se
     func workoutExists(id: UUID) -> Bool { false }
 }
 
-private final class UpgradeWriteFailingStore: WorkoutLibraryStoring, @unchecked Sendable {
+private final class WriteFailingStore: WorkoutLibraryStoring, @unchecked Sendable {
     let storedWorkout: RunWorkout
     private var manifest: WorkoutLibraryManifest
     private(set) var saveWorkoutCallCount = 0
@@ -1097,7 +862,7 @@ private final class UpgradeWriteFailingStore: WorkoutLibraryStoring, @unchecked 
 
     func saveWorkout(_ workout: RunWorkout) throws {
         saveWorkoutCallCount += 1
-        throw WorkoutLibraryError.writeFailed("simulated analysis-upgrade write failure")
+        throw WorkoutLibraryError.writeFailed("simulated write failure")
     }
 
     func deleteWorkout(id: UUID) throws {}

@@ -48,13 +48,12 @@ struct PersonalRecordsRefreshInputs: Sendable {
 private struct PersonalRecordsRequestKey: Hashable {
     struct WorkoutRevision: Hashable {
         let id: UUID
-        let analysisVersion: Int
         let startDate: Date?
         /// Record windows are the only persisted input; their identity is the
         /// marker plus per-category window bounds.
         let recordWindowsDigest: String
         /// The biggest-ascent input, which a DEM correction changes without
-        /// touching any record window or `analysisVersion`.
+        /// touching any record window.
         let ascentMeters: Double?
     }
 
@@ -202,7 +201,6 @@ final class PersonalRecordsViewModel: ObservableObject {
             workouts: inputs.workouts.map {
                 PersonalRecordsRequestKey.WorkoutRevision(
                     id: $0.id,
-                    analysisVersion: $0.analysisVersion,
                     startDate: WorkoutLibraryEntry.canonicalStartDate(for: $0),
                     recordWindowsDigest: Self.recordWindowsDigest($0.personalRecords),
                     ascentMeters: Self.ascentRevision($0)
@@ -312,7 +310,6 @@ final class PersonalRecordsViewModel: ObservableObject {
                 workouts: inputs.workouts.map {
                     PersonalRecordsRequestKey.WorkoutRevision(
                         id: $0.id,
-                        analysisVersion: $0.analysisVersion,
                         startDate: WorkoutLibraryEntry.canonicalStartDate(for: $0),
                         recordWindowsDigest: recordWindowsDigest($0.personalRecords),
                         ascentMeters: ascentRevision($0)

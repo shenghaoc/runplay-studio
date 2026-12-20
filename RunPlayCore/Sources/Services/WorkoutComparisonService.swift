@@ -149,9 +149,8 @@ public struct WorkoutComparisonService: Sendable {
 
     /// Ordinal recorded-lap comparison only. Does not invent route-aligned laps.
     /// The caveats for one row of the recorded-lap comparison: a run without
-    /// laps, a run that may need a reimport, different lap counts, and, for a
-    /// lap present in both runs, different triggers or materially different
-    /// distances.
+    /// laps, different lap counts, and, for a lap present in both runs,
+    /// different triggers or materially different distances.
     private func lapCaveats(
         primary: RunWorkout, comparison: RunWorkout, primaryLap: RecordedLap?, comparisonLap: RecordedLap?
     ) -> [String] {
@@ -163,12 +162,6 @@ public struct WorkoutComparisonService: Sendable {
             caveats.append(coreLocalized("Selected run has no recorded laps"))
         } else if comparisonLaps.isEmpty {
             caveats.append(coreLocalized("Compared run has no recorded laps"))
-        }
-        if primary.mayRequireReimportForRecordedLaps {
-            caveats.append(coreLocalized("Selected run may require reimport to recover source laps"))
-        }
-        if comparison.mayRequireReimportForRecordedLaps {
-            caveats.append(coreLocalized("Compared run may require reimport to recover source laps"))
         }
         if primaryLaps.count != comparisonLaps.count {
             caveats.append(coreLocalized("Lap counts differ (\(primaryLaps.count) vs \(comparisonLaps.count))"))

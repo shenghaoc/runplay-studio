@@ -185,8 +185,7 @@ struct RecordedLapAnalyzer: Sendable {
             clampedBoundaryCount: clamped,
             timeMismatchCount: timeMismatches,
             distanceMismatchCount: distanceMismatches,
-            triggersAvailable: triggersAvailable,
-            requiresReimportForSourceLaps: false
+            triggersAvailable: triggersAvailable
         )
 
         let warnings = lapWarnings(

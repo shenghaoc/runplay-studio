@@ -50,7 +50,6 @@ struct PersonalHeatmapRequestKey: Hashable, Sendable {
     /// invalidates on exactly what this key re-keys on.
     struct WorkoutRevision: Hashable, Sendable {
         let id: UUID
-        let normalizationVersion: Int
         let pointCount: Int
         let firstPointID: UUID?
         let lastPointID: UUID?
@@ -58,7 +57,6 @@ struct PersonalHeatmapRequestKey: Hashable, Sendable {
 
         init(_ workout: WorkoutSummary) {
             self.id = workout.id
-            self.normalizationVersion = workout.normalizationVersion
             self.pointCount = workout.pointCount
             self.firstPointID = workout.firstPointID
             self.lastPointID = workout.lastPointID

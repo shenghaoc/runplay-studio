@@ -185,7 +185,6 @@ final class JSONWorkoutImporterTests: XCTestCase {
         XCTAssertEqual(workout.summary.totalElapsedSeconds, 3_300, accuracy: 0.001)
         XCTAssertEqual(workout.summary.totalActiveSeconds, 300, accuracy: 0.001)
         XCTAssertEqual(workout.summary.totalPausedSeconds, 3_000, accuracy: 0.001)
-        XCTAssertEqual(workout.analysisVersion, RunWorkout.currentAnalysisVersion)
         XCTAssertEqual(workout.splits.count, 1)
     }
 
@@ -196,10 +195,6 @@ final class JSONWorkoutImporterTests: XCTestCase {
         XCTAssertEqual(workout.recordedLaps[0].trigger, .manual)
         XCTAssertEqual(workout.recordedLaps[0].distanceMeters, 1_000, accuracy: 0.001)
         XCTAssertEqual(workout.recordedLaps[0].reportedMetrics?.rawIntensityValue, "Active")
-        XCTAssertEqual(
-            workout.sourceStructureVersion,
-            RunWorkout.currentSourceStructureVersion
-        )
     }
 
     func testMalformedOptionalJSONLapDoesNotRejectValidRoute() throws {

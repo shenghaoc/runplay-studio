@@ -192,14 +192,6 @@ struct WorkoutDetailView: View {
             refreshRouteMapModel()
             refreshHeartRateChartPlan()
         }
-        .onChange(of: workout.normalizationVersion) { _, _ in
-            refreshRouteMapModel()
-            refreshHeartRateChartPlan()
-        }
-        .onChange(of: workout.analysisVersion) { _, _ in
-            refreshRouteMapModel()
-            refreshHeartRateChartPlan()
-        }
         .onDisappear {
             routeMapViewModel.cancel()
         }

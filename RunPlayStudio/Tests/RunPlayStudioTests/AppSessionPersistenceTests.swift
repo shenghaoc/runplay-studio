@@ -163,35 +163,6 @@ final class AppSessionPersistenceTests: XCTestCase {
         XCTAssertFalse(result.snapshot.replay?.elapsedSeconds == 0)
     }
 
-    func testVersion1ComparisonSessionMigratesToDistanceAlignment() throws {
-        let peerID = UUID()
-        // Encode a v1-shaped payload by omitting alignment fields from a full
-        // snapshot JSON, then decode as the current schema.
-        let v1Base = AppSessionSnapshot(
-            version: 1,
-            destination: .comparison,
-            comparison: AppSessionComparisonState(peerWorkoutID: peerID, distanceMeters: 250)
-        )
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys]
-        encoder.dateEncodingStrategy = .iso8601
-        var object = try JSONSerialization.jsonObject(with: encoder.encode(v1Base)) as! [String: Any]
-        object["version"] = 1
-        if var comparison = object["comparison"] as? [String: Any] {
-            comparison.removeValue(forKey: "alignmentModeRaw")
-            comparison.removeValue(forKey: "alignedProgressMeters")
-            object["comparison"] = comparison
-        }
-        let data = try JSONSerialization.data(withJSONObject: object)
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        let decoded = try decoder.decode(AppSessionSnapshot.self, from: data)
-        XCTAssertEqual(decoded.version, AppSessionSnapshot.currentVersion)
-        XCTAssertEqual(decoded.comparison?.peerWorkoutID, peerID)
-        XCTAssertEqual(decoded.comparison?.distanceMeters, 250)
-        XCTAssertEqual(decoded.comparison?.alignmentModeRaw, ComparisonAlignmentMode.distance.rawValue)
-        XCTAssertEqual(decoded.comparison?.alignedProgressMeters, 0)
-    }
 
     func testInvalidAlignmentModeFallsBackToDistance() {
         let selectedID = UUID()
@@ -259,21 +230,6 @@ final class AppSessionPersistenceTests: XCTestCase {
         XCTAssertNil(danglingResult.snapshot.heatmap.routeGroupID)
     }
 
-    func testValidatorFutureVersionUsesSafeDefault() {
-        let selectedID = UUID()
-        let result = AppSessionValidator.validate(
-            AppSessionSnapshot(version: AppSessionSnapshot.currentVersion + 1),
-            context: AppSessionValidationContext(
-                workoutIDs: [selectedID],
-                selectedWorkoutID: selectedID
-            )
-        )
-
-        XCTAssertTrue(result.usedFallback)
-        XCTAssertEqual(result.snapshot.destination, .workout)
-        XCTAssertEqual(result.snapshot.replay?.workoutID, selectedID)
-        XCTAssertEqual(result.snapshot.replay?.elapsedSeconds, 0)
-    }
 
     func testFileStoreSavesAndLoadsAtomically() async throws {
         let store = FileAppSessionStore(rootURL: tempDir)

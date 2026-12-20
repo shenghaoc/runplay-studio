@@ -25,12 +25,10 @@ final class RouteGroupsWorkspaceTests: XCTestCase {
         XCTAssertEqual(appState.workspaceMode, .routeGroups)
     }
 
-    // MARK: - Session (v5)
+    // MARK: - Session
 
     func testSessionDestinationRouteGroupsRoundTrips() throws {
         let snapshot = AppSessionSnapshot(destination: .routeGroups)
-        XCTAssertEqual(snapshot.version, AppSessionSnapshot.currentVersion)
-        XCTAssertEqual(AppSessionSnapshot.currentVersion, 5)
 
         let data = try JSONEncoder().encode(snapshot)
         let decoded = try JSONDecoder().decode(AppSessionSnapshot.self, from: data)
@@ -63,7 +61,7 @@ final class RouteGroupsWorkspaceTests: XCTestCase {
             )
         )
         let assignments = runs.map {
-            WorkoutRouteGroupAssignment(workoutID: $0.id, groupID: group.id, algorithmVersion: RouteGroupingPolicy.default.algorithmVersion)
+            WorkoutRouteGroupAssignment(workoutID: $0.id, groupID: group.id, )
         }
         return WorkoutLibraryOrganizationSnapshot(
             routeGroups: [group],
@@ -253,7 +251,7 @@ final class RouteGroupsWorkspaceTests: XCTestCase {
         appState.routeGroupsViewModel.applyRouteGroupPassResult(
             groups: [group],
             assignments: [
-                WorkoutRouteGroupAssignment(workoutID: workoutID, groupID: group.id, algorithmVersion: 1)
+                WorkoutRouteGroupAssignment(workoutID: workoutID, groupID: group.id)
             ]
         )
 

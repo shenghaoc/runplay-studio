@@ -4,7 +4,7 @@ import Foundation
 public enum WorkoutLibraryError: Error, LocalizedError, Equatable {
     /// The manifest file is missing or unreadable.
     case manifestMissing(String)
-    /// The manifest data is corrupted or has an unsupported schema version.
+    /// The manifest data is corrupted.
     case manifestCorrupted(String)
     /// A workout file referenced by the manifest is missing.
     case workoutFileMissing(UUID)
@@ -12,8 +12,6 @@ public enum WorkoutLibraryError: Error, LocalizedError, Equatable {
     case workoutCorrupted(UUID, String)
     /// A file write failed.
     case writeFailed(String)
-    /// The schema version is not supported by this app.
-    case unsupportedSchemaVersion(Int)
 
     public var errorDescription: String? {
         switch self {
@@ -27,8 +25,6 @@ public enum WorkoutLibraryError: Error, LocalizedError, Equatable {
             return coreLocalized("Workout \(id.uuidString) corrupted: \(detail)")
         case .writeFailed(let detail):
             return coreLocalized("Write failed: \(detail)")
-        case .unsupportedSchemaVersion(let v):
-            return coreLocalized("Unsupported library schema version: \(v)")
         }
     }
 }

@@ -45,7 +45,7 @@ final class HeartRateSingleAccessorTests: XCTestCase {
     /// and no standalone series is stored.
     func testRoutedWorkoutReadsHeartRateFromRoutePoints() {
         let points = (0...10).map { point(elapsed: Double($0) * 30, rate: 140) }
-        let workout = RunWorkout(routePoints: points, analysisVersion: 1)
+        let workout = RunWorkout(routePoints: points)
 
         XCTAssertEqual(workout.heartRateSampleSource, .routePoints)
         XCTAssertNil(workout.heartRateSeries)
@@ -65,7 +65,6 @@ final class HeartRateSingleAccessorTests: XCTestCase {
     func testRouteLessWorkoutReadsHeartRateFromStandaloneSeries() {
         let series = (0...10).map { sample(elapsed: Double($0) * 30, rate: 150) }
         let workout = RunWorkout(
-            analysisVersion: 1,
             heartRateSeries: series
         )
 
@@ -85,7 +84,6 @@ final class HeartRateSingleAccessorTests: XCTestCase {
         let series = (0...10).map { sample(elapsed: Double($0) * 30, rate: 155) }
         let workout = RunWorkout(
             routePoints: points,
-            analysisVersion: 1,
             heartRateSeries: series
         )
 
@@ -105,7 +103,7 @@ final class HeartRateSingleAccessorTests: XCTestCase {
     /// evidence for interval weighting, not noise to compact away.
     func testWorkoutWithoutHeartRateResolvesToNone() {
         let points = (0...10).map { point(elapsed: Double($0) * 30, rate: nil) }
-        let workout = RunWorkout(routePoints: points, analysisVersion: 1)
+        let workout = RunWorkout(routePoints: points)
 
         XCTAssertEqual(workout.heartRateSampleSource, .none)
         XCTAssertNil(workout.heartRateSeries)
@@ -118,7 +116,6 @@ final class HeartRateSingleAccessorTests: XCTestCase {
     /// counts as having heart-rate data; the run detail's notice reads this.
     func testRouteLessWorkoutWithASeriesHasHeartRateData() {
         let workout = RunWorkout(
-            analysisVersion: 1,
             heartRateSeries: [sample(elapsed: 0, rate: 120), sample(elapsed: 60, rate: 130)]
         )
 
@@ -134,7 +131,6 @@ final class HeartRateSingleAccessorTests: XCTestCase {
         let series = (0...10).map { sample(elapsed: Double($0) * 30, rate: 999) }
         let workout = RunWorkout(
             routePoints: points,
-            analysisVersion: 1,
             heartRateSeries: series
         )
 
@@ -149,7 +145,7 @@ final class HeartRateSingleAccessorTests: XCTestCase {
     /// so the workout reports `.none` rather than a series of nils.
     func testSeriesWithoutAnyValidReadingIsNotStored() {
         let series = (0...10).map { sample(elapsed: Double($0) * 30, rate: nil) }
-        let workout = RunWorkout(analysisVersion: 1, heartRateSeries: series)
+        let workout = RunWorkout(heartRateSeries: series)
 
         XCTAssertNil(workout.heartRateSeries)
         XCTAssertEqual(workout.heartRateSampleSource, .none)
@@ -165,7 +161,7 @@ final class HeartRateSingleAccessorTests: XCTestCase {
             sample(elapsed: 30, rate: 145),
             sample(elapsed: -15, rate: 135),
         ]
-        let workout = RunWorkout(analysisVersion: 1, heartRateSeries: shuffled)
+        let workout = RunWorkout(heartRateSeries: shuffled)
 
         XCTAssertEqual(workout.heartRateSamples.map(\.elapsedSeconds), [0, 0, 30, 60])
         XCTAssertEqual(workout.heartRateSamples.map(\.heartRateBPM), [135, 140, 145, 150])
@@ -176,7 +172,7 @@ final class HeartRateSingleAccessorTests: XCTestCase {
     /// Assigning the series after construction runs the same sanitizer, so a
     /// caller cannot store an unsorted, non-finite or inert series that way.
     func testAssigningTheSeriesAfterConstructionIsSanitized() throws {
-        var workout = RunWorkout(analysisVersion: 1)
+        var workout = RunWorkout()
         workout.heartRateSeries = [
             sample(elapsed: 120, rate: 150),
             sample(elapsed: .nan, rate: 155),
@@ -199,7 +195,7 @@ final class HeartRateSingleAccessorTests: XCTestCase {
     /// leaves the route as the only source, exactly as construction does.
     func testAssigningASeriesToARouteThatCarriesHeartRateDropsIt() {
         let points = (0...10).map { point(elapsed: Double($0) * 30, rate: 140) }
-        var workout = RunWorkout(routePoints: points, analysisVersion: 1)
+        var workout = RunWorkout(routePoints: points)
         workout.heartRateSeries = (0...10).map { sample(elapsed: Double($0) * 30, rate: 999) }
 
         XCTAssertNil(workout.heartRateSeries)
@@ -215,7 +211,6 @@ final class HeartRateSingleAccessorTests: XCTestCase {
         let series = (0...10).map { sample(elapsed: Double($0) * 30, rate: 140 + Double($0)) }
         var workout = RunWorkout(
             summary: RunSummary(totalDistanceMeters: 3_000, totalElapsedSeconds: 300),
-            analysisVersion: RunWorkout.currentAnalysisVersion,
             heartRateSeries: series
         )
         WorkoutAnalyzer().analyze(&workout)
@@ -226,70 +221,40 @@ final class HeartRateSingleAccessorTests: XCTestCase {
         XCTAssertEqual(workout.summary.averageHeartRateBPM ?? 0, 145, accuracy: 0.5)
     }
 
-    // MARK: - Legacy snapshot compatibility
+    // MARK: - Route-carried heart rate
 
-    /// A legacy persisted snapshot predating `heartRateSeries` decodes with a nil
-    /// series and resolves its source from the route points alone — no migration
-    /// required, and re-encoding omits the absent key so the payload stays
-    /// byte-identical.
-    func testLegacySnapshotDecodesWithoutHeartRateSeries() throws {
-        let json = """
-        {
-          "id": "00000000-0000-0000-0000-000000000001",
-          "metadata": { "activityType": "running" },
-          "source": "fit",
-          "routePoints": [
-            {
-              "id": "11111111-1111-1111-1111-111111111111",
-              "timestamp": "2023-11-14T22:13:20Z",
-              "latitude": 47.3769,
-              "longitude": 8.5417,
-              "distanceFromStartMeters": 0,
-              "elapsedSeconds": 0,
-              "heartRateBPM": 141,
-              "routeSegmentIndex": 0
-            },
-            {
-              "id": "22222222-2222-2222-2222-222222222222",
-              "timestamp": "2023-11-14T22:13:50Z",
-              "latitude": 47.3770,
-              "longitude": 8.5418,
-              "distanceFromStartMeters": 90,
-              "elapsedSeconds": 30,
-              "heartRateBPM": 143,
-              "routeSegmentIndex": 0
-            }
-          ],
-          "splits": [],
-          "summary": {
-            "totalDistanceMeters": 90,
-            "totalElapsedSeconds": 30,
-            "totalActiveSeconds": 30,
-            "averagePaceSecondsPerKilometer": 333,
-            "averageSpeedMetersPerSecond": 3,
-            "elevationGainMeters": 0,
-            "elevationLossMeters": 0
-          },
-          "segments": []
-        }
-        """
-        let data = try XCTUnwrap(json.data(using: .utf8))
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        let workout = try decoder.decode(RunWorkout.self, from: data)
+    /// A snapshot whose heart rate rides on its route points omits the
+    /// standalone series key and decodes with a nil series.
+    func testRouteHeartRateSnapshotDecodesWithoutHeartRateSeries() throws {
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let workout = RunWorkout(
+            source: .fit,
+            routePoints: [
+                RoutePoint(
+                    timestamp: start, latitude: 47.3769, longitude: 8.5417,
+                    distanceFromStartMeters: 0, elapsedSeconds: 0, heartRateBPM: 141
+                ),
+                RoutePoint(
+                    timestamp: start.addingTimeInterval(30), latitude: 47.377,
+                    longitude: 8.5418, distanceFromStartMeters: 90,
+                    elapsedSeconds: 30, heartRateBPM: 143
+                )
+            ],
+            summary: RunSummary(totalDistanceMeters: 90, totalElapsedSeconds: 30)
+        )
 
-        XCTAssertNil(workout.heartRateSeries)
-        XCTAssertEqual(workout.heartRateSampleSource, .routePoints)
-        XCTAssertEqual(workout.heartRateSamples.count, 2)
-        XCTAssertEqual(workout.heartRateBPM(atRoutePointIndex: 1), 143)
-
-        // Re-encoding must not introduce the heartRateSeries key.
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
-        encoder.outputFormatting = [.sortedKeys]
-        let reencoded = try encoder.encode(workout)
-        let text = try XCTUnwrap(String(data: reencoded, encoding: .utf8))
-        XCTAssertFalse(text.contains("heartRateSeries"))
+        let data = try encoder.encode(workout)
+        XCTAssertFalse(String(decoding: data, as: UTF8.self).contains("heartRateSeries"))
+
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let decoded = try decoder.decode(RunWorkout.self, from: data)
+        XCTAssertNil(decoded.heartRateSeries)
+        XCTAssertEqual(decoded.heartRateSampleSource, .routePoints)
+        XCTAssertEqual(decoded.heartRateSamples.count, 2)
+        XCTAssertEqual(decoded.heartRateBPM(atRoutePointIndex: 1), 143)
     }
 
     /// A snapshot that *does* carry a standalone series round-trips it exactly,
@@ -298,7 +263,6 @@ final class HeartRateSingleAccessorTests: XCTestCase {
         let series = (0...4).map { sample(elapsed: Double($0) * 60, rate: 148 + Double($0)) }
         let workout = RunWorkout(
             summary: RunSummary(totalDistanceMeters: 1_500, totalElapsedSeconds: 240),
-            analysisVersion: RunWorkout.currentAnalysisVersion,
             heartRateSeries: series
         )
 
@@ -320,7 +284,6 @@ final class HeartRateSingleAccessorTests: XCTestCase {
     private func routedRunWithStandaloneSeries() -> RunWorkout {
         RunWorkout(
             routePoints: (0...40).map { point(elapsed: Double($0) * 30, rate: nil) },
-            analysisVersion: 1,
             heartRateSeries: (0...40).map { sample(elapsed: Double($0) * 30, rate: $0 < 20 ? 120 : 160) }
         )
     }

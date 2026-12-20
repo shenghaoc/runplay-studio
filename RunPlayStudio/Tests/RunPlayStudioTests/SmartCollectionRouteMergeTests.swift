@@ -53,8 +53,8 @@ final class SmartCollectionRouteMergeTests: XCTestCase {
             workoutIDs: [runA.id, runB.id],
             routeGroups: [groupA, groupB],
             routeGroupAssignments: [
-                WorkoutRouteGroupAssignment(workoutID: runA.id, groupID: groupA.id, algorithmVersion: 2),
-                WorkoutRouteGroupAssignment(workoutID: runB.id, groupID: groupB.id, algorithmVersion: 2)
+                WorkoutRouteGroupAssignment(workoutID: runA.id, groupID: groupA.id),
+                WorkoutRouteGroupAssignment(workoutID: runB.id, groupID: groupB.id)
             ]
         ))
         let actor = WorkoutLibraryStoreActor(store: store)

@@ -195,7 +195,7 @@ final class WorkoutReadFailureTests: XCTestCase {
             )
         )
         let assignments = runs.map {
-            WorkoutRouteGroupAssignment(workoutID: $0.id, groupID: group.id, algorithmVersion: 1)
+            WorkoutRouteGroupAssignment(workoutID: $0.id, groupID: group.id)
         }
         return WorkoutLibraryOrganizationSnapshot(
             routeGroups: [group],

@@ -74,8 +74,8 @@ RUNPLAY_LIBRARY_ROOT=/tmp/runplay-check .build/xcode/Build/Products/Debug/RunPla
 
 `HOME` does not do this. Application Support resolves through the OS, not the
 environment. Without the override, a Release app opens the real library and a
-Debug app opens the Debug library. On an analysis-version bump, that launch also
-migrates and rewrites every workout in the library it opens. A re-signed Release
-copy still opens the real library: its identifier separates only preferences. Use
-the override for any check that imports, deletes or migrates. To run a Debug
+Debug app opens the Debug library. Loading never migrates or rewrites stored
+workouts. A re-signed Release copy still opens the real library: its identifier
+separates only preferences. Use the override for any check that imports,
+deletes, or rewrites the library. To run a Debug
 build on the real library on purpose, set the override to it.

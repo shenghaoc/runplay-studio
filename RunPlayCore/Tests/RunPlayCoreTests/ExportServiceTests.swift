@@ -78,10 +78,6 @@ final class ExportServiceTests: XCTestCase {
         XCTAssertEqual(reported["rawIntensityValue"] as? String, "Active")
         XCTAssertEqual(diagnostics["sourceLapCount"] as? Int, 1)
         XCTAssertEqual(
-            json["sourceStructureVersion"] as? Int,
-            RunWorkout.currentSourceStructureVersion
-        )
-        XCTAssertEqual(
             ExportSummaryCardModel(workout: workout, segments: []).recordedLapCountText,
             "Recorded laps: 1"
         )
@@ -228,10 +224,6 @@ final class ExportServiceTests: XCTestCase {
         let note = json?["privacyNote"] as? String
         XCTAssertTrue(note?.contains("local") == true || note?.contains("Local") == true)
         XCTAssertNotNil(json?["workoutTitle"])
-        XCTAssertEqual(
-            json?["normalizationVersion"] as? Int,
-            RunWorkout.currentNormalizationVersion
-        )
         XCTAssertEqual(json?["elevationAnalysisAvailable"] as? Bool, true)
         XCTAssertEqual(
             json?["elevationAnalysis"] as? String,

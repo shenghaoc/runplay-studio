@@ -286,9 +286,6 @@ public struct RecordedLapDiagnostics: Codable, Hashable, Sendable {
     public var timeMismatchCount: Int
     public var distanceMismatchCount: Int
     public var triggersAvailable: Bool
-    /// Legacy FIT/TCX snapshots that discarded source lap messages before
-    /// recorded-lap preservation. Reimport is required; do not fabricate laps.
-    public var requiresReimportForSourceLaps: Bool
 
     public static let empty = RecordedLapDiagnostics()
 
@@ -299,8 +296,7 @@ public struct RecordedLapDiagnostics: Codable, Hashable, Sendable {
         clampedBoundaryCount: Int = 0,
         timeMismatchCount: Int = 0,
         distanceMismatchCount: Int = 0,
-        triggersAvailable: Bool = false,
-        requiresReimportForSourceLaps: Bool = false
+        triggersAvailable: Bool = false
     ) {
         self.sourceLapCount = max(0, sourceLapCount)
         self.importedLapCount = max(0, importedLapCount)
@@ -309,7 +305,6 @@ public struct RecordedLapDiagnostics: Codable, Hashable, Sendable {
         self.timeMismatchCount = max(0, timeMismatchCount)
         self.distanceMismatchCount = max(0, distanceMismatchCount)
         self.triggersAvailable = triggersAvailable
-        self.requiresReimportForSourceLaps = requiresReimportForSourceLaps
     }
 
     /// Returns diagnostics reconciled with a lossy decode of the persisted lap
@@ -330,8 +325,7 @@ public struct RecordedLapDiagnostics: Codable, Hashable, Sendable {
             clampedBoundaryCount: clampedBoundaryCount,
             timeMismatchCount: timeMismatchCount,
             distanceMismatchCount: distanceMismatchCount,
-            triggersAvailable: triggersAvailable,
-            requiresReimportForSourceLaps: requiresReimportForSourceLaps
+            triggersAvailable: triggersAvailable
         )
     }
 

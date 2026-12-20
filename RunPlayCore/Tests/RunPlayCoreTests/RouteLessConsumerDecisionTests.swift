@@ -40,7 +40,6 @@ final class RouteLessConsumerDecisionTests: XCTestCase {
                 totalElapsedSeconds: elapsedSeconds,
                 averageHeartRateBPM: 150
             ),
-            analysisVersion: RunWorkout.currentAnalysisVersion,
             heartRateSeries: (0...40).map { index in
                 HeartRateSample(
                     elapsedSeconds: Double(index) * 75,
@@ -78,7 +77,6 @@ final class RouteLessConsumerDecisionTests: XCTestCase {
                 totalElapsedSeconds: points.last?.elapsedSeconds ?? 0,
                 averageHeartRateBPM: 150
             ),
-            analysisVersion: RunWorkout.currentAnalysisVersion
         )
     }
 

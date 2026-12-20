@@ -66,7 +66,6 @@ final class FITImporterTests: XCTestCase {
         XCTAssertGreaterThan(workout.summary.totalDistanceMeters, 0)
         XCTAssertGreaterThan(workout.summary.totalElapsedSeconds, 0)
         XCTAssertTrue(workout.recordedLaps.isEmpty)
-        XCTAssertEqual(workout.sourceStructureVersion, RunWorkout.currentSourceStructureVersion)
 
         // Route points: ordered, in range and finite.
         let points = workout.routePoints
@@ -161,7 +160,6 @@ final class FITImporterTests: XCTestCase {
         XCTAssertEqual(workout.recordedLaps[0].reportedMetrics?.distanceMeters ?? -1, 2_500, accuracy: 0.1)
         XCTAssertEqual(workout.recordedLaps[0].reportedMetrics?.calories, 180)
         XCTAssertEqual(workout.recordedLaps[1].reportedMetrics?.calories, 190)
-        XCTAssertEqual(workout.sourceStructureVersion, RunWorkout.currentSourceStructureVersion)
 
         // Lap messages must not create route segments by themselves.
         // Without timer events, the sample remains a single continuous segment.
@@ -248,9 +246,6 @@ final class FITImporterTests: XCTestCase {
             direct.recordedLaps.map(\.reportedMetrics)
         )
         XCTAssertEqual(viaBuilder.analysisWarnings, direct.analysisWarnings)
-        XCTAssertEqual(viaBuilder.normalizationVersion, direct.normalizationVersion)
-        XCTAssertEqual(viaBuilder.analysisVersion, direct.analysisVersion)
-        XCTAssertEqual(viaBuilder.sourceStructureVersion, direct.sourceStructureVersion)
         XCTAssertEqual(viaBuilder.routeDistanceSource, direct.routeDistanceSource)
         XCTAssertEqual(
             viaBuilder.routeDistanceProvenance.segmentSources,

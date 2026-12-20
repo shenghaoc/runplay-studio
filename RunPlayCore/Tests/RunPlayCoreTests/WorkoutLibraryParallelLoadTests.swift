@@ -41,19 +41,13 @@ final class WorkoutLibraryParallelLoadTests: XCTestCase {
         )
     }
 
-    /// Twelve workouts: current ones, ones due either upgrade, a corrupt file
-    /// and a missing one.
+    /// Twelve workouts, including a corrupt file and a missing one.
     private func makeSourceLibrary() throws -> (url: URL, ids: [UUID]) {
         let url = root.appendingPathComponent("source")
         let store = FileWorkoutLibraryStore(rootURL: url)
         var ids: [UUID] = []
         for index in 0..<12 {
-            var workout = makeWorkout(index: index)
-            if index % 4 == 1 {
-                workout.normalizationVersion = RunWorkout.legacyNormalizationVersion
-            } else if index % 4 == 2 {
-                workout.analysisVersion = RunWorkout.legacyAnalysisVersion
-            }
+            let workout = makeWorkout(index: index)
             try store.saveWorkout(workout)
             ids.append(workout.id)
         }
@@ -86,22 +80,6 @@ final class WorkoutLibraryParallelLoadTests: XCTestCase {
         return files
     }
 
-    /// Upgrading a workout gives its derived records new identifiers, which
-    /// differ between any two loads. Replace the identifiers that `known`
-    /// does not contain.
-    private func maskingNewIdentifiers(in text: String, known: String) throws -> String {
-        let pattern = try NSRegularExpression(
-            pattern: "[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}"
-        )
-        var result = text
-        let matches = pattern.matches(in: text, range: NSRange(text.startIndex..., in: text))
-        for match in matches.reversed() {
-            guard let range = Range(match.range, in: text), !known.contains(text[range]) else { continue }
-            result.replaceSubrange(range, with: "<new>")
-        }
-        return result
-    }
-
     private struct Loaded {
         var workouts: [String]
         var warning: String?
@@ -109,7 +87,7 @@ final class WorkoutLibraryParallelLoadTests: XCTestCase {
         var files: [String: String]
     }
 
-    private func load(_ library: URL, width: Int, known: String) async throws -> Loaded {
+    private func load(_ library: URL, width: Int) async throws -> Loaded {
         let actor = WorkoutLibraryStoreActor(store: FileWorkoutLibraryStore(rootURL: library))
         let result = await actor.loadLibrary(decodeWidth: width)
         guard case .workouts(let workouts, _, _, let organization, let warning) = result else {
@@ -121,65 +99,29 @@ final class WorkoutLibraryParallelLoadTests: XCTestCase {
             XCTAssertEqual(WorkoutSummary(opened), workout)
         }
         return Loaded(
-            workouts: try workouts.map { workout in
-                try maskingNewIdentifiers(in: String(describing: workout), known: known)
-            },
+            workouts: workouts.map { String(describing: $0) },
             warning: warning,
             unloadable: organization.unloadableWorkoutIDs,
-            files: try contents(of: library).mapValues { try maskingNewIdentifiers(in: $0, known: known) }
+            files: try contents(of: library)
         )
     }
 
     func testConcurrentLoadMatchesSerialLoad() async throws {
         let source = try makeSourceLibrary()
         let original = try contents(of: source.url)
-        let known = original.values.joined() + source.ids.map(\.uuidString).joined()
 
-        let serial = try await load(copy(source.url, as: "serial"), width: 1, known: known)
-        let concurrent = try await load(copy(source.url, as: "concurrent"), width: 4, known: known)
+        let serial = try await load(copy(source.url, as: "serial"), width: 1)
+        let concurrent = try await load(copy(source.url, as: "concurrent"), width: 4)
 
         XCTAssertEqual(serial.workouts.count, 10)
         XCTAssertEqual(concurrent.workouts, serial.workouts)
         XCTAssertEqual(concurrent.warning, serial.warning)
         XCTAssertEqual(concurrent.unloadable, [source.ids[3], source.ids[7]])
         XCTAssertEqual(concurrent.unloadable, serial.unloadable)
+        XCTAssertEqual(concurrent.files, original)
         XCTAssertEqual(concurrent.files, serial.files)
-        // The upgrades really were written.
-        let upgraded = "workouts/\(source.ids[1].uuidString).json"
-        XCTAssertNotEqual(concurrent.files[upgraded], try maskingNewIdentifiers(in: XCTUnwrap(original[upgraded]), known: known))
     }
 
-    /// A file whose snapshot carries another workout's ID is upgraded under
-    /// that ID, which replaces the other workout's file. A serial load reads
-    /// the replacement when it reaches that workout, so a prefetched copy of
-    /// the old file must not be returned.
-    func testUpgradeThatReplacesALaterFileIsReadBack() async throws {
-        let url = root.appendingPathComponent("replaced")
-        let store = FileWorkoutLibraryStore(rootURL: url)
-        var legacy = makeWorkout(index: 3)
-        legacy.normalizationVersion = RunWorkout.legacyNormalizationVersion
-        try store.saveWorkout(legacy)
-        let misfiled = UUID()
-        try FileManager.default.copyItem(at: file(legacy.id, in: url), to: file(misfiled, in: url))
-
-        // The file under `legacy.id` now holds a different, current workout.
-        let current = makeWorkout(index: 5)
-        try store.saveWorkout(current)
-        let currentJSON = try Data(contentsOf: file(current.id, in: url))
-        try FileManager.default.removeItem(at: file(current.id, in: url))
-        let relabeled = String(decoding: currentJSON, as: UTF8.self)
-            .replacingOccurrences(of: current.id.uuidString, with: legacy.id.uuidString)
-        try Data(relabeled.utf8).write(to: file(legacy.id, in: url))
-        try store.saveManifest(WorkoutLibraryManifest(workoutIDs: [misfiled, legacy.id], selectedWorkoutID: nil))
-
-        let actor = WorkoutLibraryStoreActor(store: store)
-        let result = await actor.loadLibrary(decodeWidth: 4)
-
-        guard case .workouts(let workouts, _, _, _, _) = result else {
-            return XCTFail("Expected .workouts, got \(result)")
-        }
-        XCTAssertEqual(workouts.map(\.metadata.name), ["Run 3", "Run 3"])
-    }
 
     /// Loads the library while `change` runs against it. The read of `heldID`
     /// has finished when `change` starts, and returns only after it ends.

@@ -76,7 +76,7 @@ public struct FITImporter: WorkoutImporting {
     ///
     /// Owns session-scoped record decoding, timer-event segmentation, metadata,
     /// recorded-lap extraction, normalisation, analysis, source timing warnings,
-    /// source-structure version, and provenance.
+    /// and provenance.
     ///
     /// - Parameter sessionIndex: `nil` selects the legacy whole-file fallback
     ///   used when the container has no GPS-bearing session.
@@ -132,7 +132,6 @@ public struct FITImporter: WorkoutImporting {
             routePoints: routePoints,
             recordedLaps: provisionalLaps
         )
-        workout.sourceStructureVersion = RunWorkout.currentSourceStructureVersion
         workout.recordedAltitudeSensor = FITAltitudeSensorEvidence.recordedAltitudeSensor(
             in: decodedFile.deviceInfo
         )

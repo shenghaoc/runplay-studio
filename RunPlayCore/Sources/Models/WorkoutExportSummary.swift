@@ -11,7 +11,6 @@ struct WorkoutExportSummary: Codable, Sendable {
     public let startDate: Date?
     public let endDate: Date?
     public let routePointCount: Int
-    public let normalizationVersion: Int
     public let routeDistanceSource: String
     let routeDistanceSegmentSources: [String]
     public let elevationAnalysis: String
@@ -56,7 +55,6 @@ struct WorkoutExportSummary: Codable, Sendable {
     public let splits: [SplitExport]
     public let recordedLaps: [RecordedLapExport]
     public let recordedLapDiagnostics: RecordedLapDiagnostics
-    public let sourceStructureVersion: Int
     public let segments: [SegmentExport]
 
     public init(workout: RunWorkout, segments: [SegmentHighlight]) {
@@ -69,7 +67,6 @@ struct WorkoutExportSummary: Codable, Sendable {
         startDate = workout.metadata.startDate
         endDate = workout.metadata.endDate
         routePointCount = workout.routePoints.count
-        normalizationVersion = workout.normalizationVersion
         routeDistanceSource = workout.routeDistanceSource.rawValue
         routeDistanceSegmentSources = workout.routeDistanceProvenance.segmentSources.map(\.rawValue)
         elevationAnalysis = "Distance-smoothed altitude with threshold-confirmed ascent and descent"
@@ -110,7 +107,6 @@ struct WorkoutExportSummary: Codable, Sendable {
         splits = workout.splits.map(SplitExport.init)
         recordedLaps = workout.recordedLaps.map(RecordedLapExport.init)
         recordedLapDiagnostics = workout.recordedLapDiagnostics
-        sourceStructureVersion = workout.sourceStructureVersion
         self.segments = segments.map(SegmentExport.init)
     }
 }
