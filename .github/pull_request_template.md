@@ -32,7 +32,7 @@ State the effects on:
 - import behaviour, per format;
 - engine outputs and golden digests;
 - performance, measured with the benchmark runners in
-  docs/engine.md#benchmark-and-profile-runners when the change can affect it;
+  docs/architecture.md#benchmark-and-profile-runners when the change can affect it;
 - localization strings;
 - privacy: no private workout data, screenshots or exports in the repository
   (docs/privacy.md#private-workout-files).

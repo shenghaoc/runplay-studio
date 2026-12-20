@@ -5,67 +5,36 @@ states the rule, what it governs, and the reason the sources give. It also
 lists the code, CI or configuration that enforces or embodies the rule. Other
 documents state a ruling in one line and link here.
 
-## Pure-Swift engine
+## Kernels inside Core
 
-**Rule.** The package has no C or C++ target and enables no C++
-interoperability. No target may set `.interoperabilityMode(.Cxx)`. The package
-must not set `cLanguageStandard` or `cxxLanguageStandard`. No C-family
-source file (`.c`, `.cc`, `.cpp`, `.cxx`, `.m`, `.mm`, `.h`, `.hpp`, `.hh`,
-`.s`, `.S`) may appear in a target directory.
-`RunPlayEngine` is the pure Swift computational engine.
+**Rule.** The computational kernels are part of `RunPlayCore`. They live in
+`RunPlayCore/Sources/Kernels`, have `package` access, and build with Core's
+strict memory safety. Core calls each kernel from exactly one adapter in
+`RunPlayCore/Sources/Engine`, with one call per production operation and none
+per sample, row, cell, window, tile or interval. No kernel type appears in a
+public `RunPlayCore` signature. Kernels do no I/O, retain nothing between
+calls, and call nothing back. Their tests live in
+`RunPlayCore/Tests/RunPlayCoreTests/Kernels` and run in `RunPlayCoreTests`;
+the test-only parity primitives are the `RunPlayEngineTestSupport` target
+(`RunPlayCore/TestSupport/Engine`), which no product exposes.
 
-**Scope.** Every SwiftPM target in `Package.swift`, and `RunPlayEngine` in
-particular.
+**Scope.** `RunPlayCore/Sources/Kernels`, the adapters in
+`RunPlayCore/Sources/Engine`, and their tests.
 
-**Reason.** The validator gives the mechanism: "SwiftPM builds a target that
-holds any of these files as a C-family target, and a stray header in a Swift
-target is the start of one", and "An interoperability setting or a language
-standard for another language would let a C or C++ target back in." The
-sources record no reason for the original decision to remove the C++ engine.
+**Reason.** The kernels were a separate `RunPlayEngine` target with its own
+import-boundary validator. The project is moving to two modules, a logic
+library and the app, and `package` access already keeps kernel types out of
+the public `RunPlayCore` API, so the separate module and its validator
+guarded no user-visible property. One call
+per production operation keeps conversion out of per-sample loops, and the
+cardinality tests enforce it.
 
-**Evidence.** [`Package.swift`, `RunPlayEngine` target](../Package.swift),
-[`validate-swift-engine-boundaries.py`, `C_FAMILY_SUFFIXES`](../scripts/validate-swift-engine-boundaries.py),
-[`validate-swift-engine-boundaries.py`, `graph_violations` (language settings)](../scripts/validate-swift-engine-boundaries.py),
-[`macos-verify.yml`, step "Validate the engine boundaries"](../.github/workflows/macos-verify.yml).
+**Evidence.** [`Package.swift`, `RunPlayCore` target](../Package.swift),
+[`Package.swift`, `RunPlayEngineTestSupport` target](../Package.swift),
+`EngineCallCardinalityTests` and
+`RouteMetricScaleBucketParityTests.testNativeCallCountsByMode` (call counts).
 C++ engine removed in
 [#314](https://github.com/shenghaoc/runplay-studio/pull/314).
-
-## Engine import boundary
-
-**Rule.** `RunPlayEngine` has no target dependencies, so its sources import
-only the Swift standard library and Apple system frameworks (for example
-Accelerate). It does no I/O. Only these
-files may import `RunPlayEngine`: `RunPlayCore/Sources` with `internal import`,
-the engine's own tests (`RunPlayEngine/Tests`), and, in
-`RunPlayCore/Tests/RunPlayCoreTests`, a `*GoldenTests.swift` file. No file may `@_exported import` it.
-In the target graph, `RunPlayEngine` and `RunPlayEngineTestSupport` are regular
-targets with no dependencies. Only `RunPlayCore` and `RunPlayEngineTests`
-depend on `RunPlayEngine`. Only `RunPlayCoreTests` and `RunPlayEngineTests`
-depend on `RunPlayEngineTestSupport`. No product exposes either. `RunPlayPlatform`
-and `RunPlayStudio` must not import `RunPlayEngine` directly. The Xcode
-project's `RunPlayStudio` target must link exactly `RunPlayCore` and
-`RunPlayPlatform`. `RunPlayStudioTests` may link only those products and
-the test-only `RunPlayFITTestSupport`.
-
-**Scope.** All Swift sources in `RunPlayEngine`, `RunPlayCore`,
-`RunPlayPlatform` and `RunPlayStudio`; the
-SwiftPM target graph; `RunPlayStudio.xcodeproj/project.xcproj`.
-
-**Reason.** Engine types have `package` access and Core imports the engine
-with `internal import`, "so no engine type can appear in a public `RunPlayCore`
-signature" (docs/engine.md, Boundary contract). A golden digest test "hashes
-engine output directly, so it is the one kind of Core test file that may
-import the engine" (validator comment). The validator also reads the target
-graph, because "a source scan misses a manifest edge without an import"
-(macos-verify.yml comment).
-
-**Evidence.** [`validate-swift-engine-boundaries.py`, `PROJECT` package-link rule](../scripts/validate-swift-engine-boundaries.py),
-[`validate-swift-engine-boundaries.py`, `import_violations`](../scripts/validate-swift-engine-boundaries.py),
-[`validate-swift-engine-boundaries.py`, `graph_violations`](../scripts/validate-swift-engine-boundaries.py),
-[`validate-swift-engine-boundaries.py`, `project_violations`](../scripts/validate-swift-engine-boundaries.py),
-[`Package.swift`, `RunPlayCore` target](../Package.swift),
-[`Package.swift`, `RunPlayPlatform` target](../Package.swift),
-[`macos-verify.yml`, step "Validate the engine boundaries"](../.github/workflows/macos-verify.yml).
 
 ## Kernels that stay in Swift Core
 
@@ -85,7 +54,7 @@ graph, because "a source scan misses a manifest edge without an import"
   post-DTW block/diagnostics work, and `WorkoutLibraryQueryService` stay in
   Core.
 
-**Scope.** `RunPlayCore` and `RunPlayEngine` kernel ownership.
+**Scope.** Kernel ownership in `RunPlayCore`.
 
 **Reason.**
 
@@ -154,10 +123,10 @@ the outputs bit for bit. A change that moves a digest is a behaviour change and
 needs an explicit decision. Do not re-pin a digest to make a test pass. A
 kernel whose outputs depend on the platform math library has no golden digest;
 its unit tests are its check. In
-`RunPlayEngine` a complexity split may only move statements, and every golden
+the kernels a complexity split may only move statements, and every golden
 digest stays unchanged.
 
-**Scope.** `RunPlayEngine/Sources`; the golden tests in
+**Scope.** `RunPlayCore/Sources/Kernels`; the golden tests in
 `RunPlayCore/Tests/RunPlayCoreTests/*GoldenTests.swift`.
 
 **Reason.** Keeping each multiply and add in its own statement means "every
@@ -174,10 +143,10 @@ Ubuntu 26.04 the DEM digest moved with the last bit of libm's `tan` and
 `asinh`, a difference no user sees, while each kernel's unit tests cover its
 behaviour.
 
-**Evidence.** [`RouteMetricScaleBuckets.swift`, metric sort key](../RunPlayEngine/Sources/RouteMetricScaleBuckets.swift),
+**Evidence.** [`RouteMetricScaleBuckets.swift`, metric sort key](../RunPlayCore/Sources/Kernels/RouteMetricScaleBuckets.swift),
 [`RouteMetricScaleBucketGoldenTests`, type documentation](../RunPlayCore/Tests/RunPlayCoreTests/RouteMetricScaleBucketGoldenTests.swift),
 [`RouteMetricScaleBucketGoldenTests`, pinned digest](../RunPlayCore/Tests/RunPlayCoreTests/RouteMetricScaleBucketGoldenTests.swift),
-[`EngineParitySupport.swift`, `FNV1a64`](../RunPlayEngine/TestSupport/EngineParitySupport.swift),
+[`EngineParitySupport.swift`, `FNV1a64`](../RunPlayCore/TestSupport/Engine/EngineParitySupport.swift),
 the three golden tests in `RunPlayCore/Tests/RunPlayCoreTests/`
 (`RouteAlignmentDtw`, `RouteMetricScaleBucket`, `SegmentDetection`). The
 libm-dependent goldens were removed: `DemElevation` in
@@ -191,9 +160,8 @@ C++ removed in [#314](https://github.com/shenghaoc/runplay-studio/pull/314).
 
 **Rule.** When an Apple framework does a job, use it, and remove the
 hand-rolled or Linux-only code that did it. The app and its package build for
-macOS only: there is no Linux build and no Linux CI. Every target, the engine
-included, may use Apple frameworks
-([engine import boundary](#engine-import-boundary)). Route distance is the
+macOS only: there is no Linux build and no Linux CI. Every target, the kernels
+included, may use Apple frameworks. Route distance is the
 first case: `GeoDistance` measures it with `CLLocation.distance(from:)` on the
 WGS-84 ellipsoid, and `EngineRouteQuality.process` takes it as an
 `EngineDistanceMeters` argument. Pre-release libraries are re-imported rather
@@ -211,7 +179,7 @@ stored routes and route groups from pre-release builds are re-imported and
 recomputed instead of version-migrated.
 
 **Evidence.** [`GeoDistance.swift`](../RunPlayCore/Sources/Engine/GeoDistance.swift),
-[`RouteQuality.swift`, `EngineDistanceMeters`](../RunPlayEngine/Sources/RouteQuality.swift),
+[`RouteQuality.swift`, `EngineDistanceMeters`](../RunPlayCore/Sources/Kernels/RouteQuality.swift),
 [`ci.yml`, `gate` job](../.github/workflows/ci.yml).
 
 ## Third-party dependencies
@@ -401,7 +369,7 @@ decoding (`TerrariumTileDirectory`).
 cyclomatic complexity (CCN) 15, checked with:
 
 ```bash
-uv run --locked --only-group complexity --managed-python python -X utf8 -m lizard RunPlayEngine RunPlayCore RunPlayPlatform RunPlayStudio Tests -l swift -C 15 -w
+uv run --locked --only-group complexity --managed-python python -X utf8 -m lizard RunPlayCore RunPlayPlatform RunPlayStudio Tests -l swift -C 15 -w
 ```
 
 The limit is plain CCN: no `-m` and no nesting limit. Lizard's default limits
@@ -409,11 +377,11 @@ of 1,000 lines and 100 parameters per function stay on as a backstop. The one
 exception is a `#lizard forgives(cyclomatic_complexity)` comment inside the
 function with a one-sentence reason: one ordered operation, an exhaustive
 mapping, or mutually exclusive implementations. It waives only CCN for that
-function. In `RunPlayEngine` a split may only move statements. Lizard is a
+function. In the kernels (`RunPlayCore/Sources/Kernels`) a split may only move statements. Lizard is a
 tool, not a package dependency.
 
-**Scope.** All Swift functions in `RunPlayEngine`, `RunPlayCore`,
-`RunPlayPlatform`, `RunPlayStudio` and `Tests`; the `lint` job on every pull
+**Scope.** All Swift functions in `RunPlayCore`, `RunPlayPlatform`,
+`RunPlayStudio` and `Tests`; the `lint` job on every pull
 request.
 
 **Reason.** CCN counts the linearly independent paths through a function.
@@ -428,5 +396,5 @@ old one without failing").
 **Evidence.** [`ci.yml`, `lint` step "Lizard complexity limit"](../.github/workflows/ci.yml),
 [`pyproject.toml`, `complexity` dependency group](../pyproject.toml), `uv.lock`, `uv.toml`,
 `.python-version`, ten `#lizard forgives` sites (for example
-[`RouteAlignmentDtw.swift`](../RunPlayEngine/Sources/RouteAlignmentDtw.swift)),
+[`RouteAlignmentDtw.swift`](../RunPlayCore/Sources/Kernels/RouteAlignmentDtw.swift)),
 [#329](https://github.com/shenghaoc/runplay-studio/pull/329).

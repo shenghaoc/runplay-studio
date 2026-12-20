@@ -50,5 +50,5 @@ detail.
   status.
 
 The [architecture](architecture.md#module-structure) and the
-[engine policy](engine.md#engine-policy) define the module boundaries, and
+[kernel policy](architecture.md#kernel-policy) define the module boundaries, and
 [verification](verification.md) defines the checks.
