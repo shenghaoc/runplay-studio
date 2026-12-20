@@ -1367,6 +1367,11 @@ continuous runs while interpolation remains confined to each run.
 few facts about its route. The route points are released with the decoded
 `RunWorkout`. Nothing derived from them is written to disk.
 
+A workout's manifest key must equal the embedded `RunWorkout.id`. A file whose
+embedded ID names another workout cannot be opened later by the ID its summary
+reports, so it is not listed: the file and its manifest entry stay, reported
+as unloadable like any other unreadable workout.
+
 `AppState.workouts`, All Runs, the sidebar, Trends, Personal Records and the
 duplicate checks of the importers work on summaries. `WorkoutSummary` has no
 route, so code that needs one must load the `RunWorkout`.

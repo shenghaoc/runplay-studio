@@ -60,11 +60,6 @@ final class ExportServiceTests: XCTestCase {
 
     /// The Studio half of the paused-workout export test; its JSON, split and
     /// card-text half is in RunPlayCoreTests' ExportServiceTests.
-    ///
-    /// Do not remove without reading #354: the second summary render in a
-    /// process differs from later ones by one level in some pixels. With
-    /// this export and the one above, two renders precede
-    /// `ExportSummaryCardLocalizationTests`, whose byte comparison then holds.
     func testPausedWorkoutSummaryExportsAsPNG() async throws {
         let start = Date(timeIntervalSince1970: 1_700_000_000)
         let points = [

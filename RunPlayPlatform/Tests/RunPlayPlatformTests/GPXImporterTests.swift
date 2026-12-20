@@ -465,6 +465,32 @@ final class GPXImporterTests: XCTestCase {
         }
     }
 
+    /// An inline ATTLIST DTD with a default keyword crashed XMLParser on
+    /// Linux (#228). Linux is unsupported; this macOS test pins that the
+    /// importer still reads the file, matching the same file without the DTD.
+    func testGPXWithInlineAttlistDTDImports() throws {
+        let body = """
+        <gpx xmlns="http://www.topografix.com/GPX/1/1" version="1.1">
+          <trk><trkseg>
+            <trkpt lat="1.2966" lon="103.7764"><ele>10.0</ele><time>2026-07-05T07:00:00Z</time></trkpt>
+            <trkpt lat="1.2970" lon="103.7770"><ele>15.0</ele><time>2026-07-05T07:05:00Z</time></trkpt>
+          </trkseg></trk>
+        </gpx>
+        """
+        let declaration = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+        let dtd = "<!DOCTYPE gpx [ <!ATTLIST gpx version CDATA #REQUIRED> ]>\n"
+        let plainData = Data((declaration + body).utf8)
+        let dtdData = Data((declaration + dtd + body).utf8)
+
+        let plain = try GPXImporter().importWorkout(from: writeTempFile(data: plainData, extension: "gpx"))
+        let withDTD = try GPXImporter().importWorkout(from: writeTempFile(data: dtdData, extension: "gpx"))
+
+        XCTAssertEqual(withDTD.routePoints.count, 2)
+        XCTAssertEqual(withDTD.routePoints.map(\.latitude), plain.routePoints.map(\.latitude))
+        XCTAssertEqual(withDTD.routePoints.map(\.longitude), plain.routePoints.map(\.longitude))
+        XCTAssertEqual(withDTD.routePoints.map(\.timestamp), plain.routePoints.map(\.timestamp))
+    }
+
     private func fixtureURL(_ name: String) throws -> URL {
         let fixtureURL = URL(filePath: #filePath)
             .deletingLastPathComponent()  // RunPlayPlatformTests

@@ -363,10 +363,13 @@ semantics; the explicit elapsed variants are separate.
 Moving pace and speed are additive estimated fields. They never replace
 canonical active pace/speed.
 `best20MinutePowerWatts` is the highest mean valid power over a 1,200 s window
-inside one route segment. The analyzer accepts a window only when its first and
-last samples are exactly 1,200 s apart. The value is therefore nil when no
-segment has such a pair of samples, even if a segment is longer than 1,200 s
-([#348](https://github.com/shenghaoc/runplay-studio/issues/348)).
+inside one route segment. A window qualifies when its own samples span at least
+1,200 s minus the workout's normal sample gap: the median positive gap between
+consecutive same-segment samples, capped at 60 s. No gap between consecutive
+samples inside the window may exceed max(3 × that normal gap, 30 s). No two
+samples need to sit exactly 1,200 s apart, and a long stop inside one segment
+does not make a shorter stretch count as a full window. The value is nil when
+no window qualifies.
 
 Elevation gain and loss come from the shared corrected profile. Persisted
 numeric summary fields are finite and non-negative.

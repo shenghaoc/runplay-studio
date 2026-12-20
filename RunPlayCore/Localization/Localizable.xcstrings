@@ -8274,6 +8274,22 @@
         }
       }
     },
+    "Workout file's embedded ID does not match its manifest key" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "运动文件中内嵌的 ID 与清单键不匹配"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "運動檔案中內嵌的 ID 與清單鍵不匹配"
+          }
+        }
+      }
+    },
     "Workout total elapsed duration must be positive and finite" : {
       "localizations" : {
         "zh-Hans" : {
