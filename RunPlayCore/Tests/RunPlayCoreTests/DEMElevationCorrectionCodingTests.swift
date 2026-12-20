@@ -1,12 +1,12 @@
 import Foundation
-import XCTest
+import Testing
 @testable import RunPlayCore
 
 /// `RunWorkout.recordedAltitudeSensor` and `RunWorkout.demElevationCorrection`
 /// persist with the snapshot. Defaults stay omitted from the keys, and a
 /// value this build cannot read degrades instead of failing the whole workout
 /// (#207).
-final class DEMElevationCorrectionCodingTests: XCTestCase {
+@Suite struct DEMElevationCorrectionCodingTests {
     private let tileSet = DEMTileSetIdentity(
         folderID: UUID(uuidString: "0F3C2A71-8E43-4C8B-9D6E-2B7A1C5D9E04")!,
         zoom: 12,
@@ -15,20 +15,20 @@ final class DEMElevationCorrectionCodingTests: XCTestCase {
 
     // MARK: - Round trips
 
-    func testBarometricSensorAndCorrectionRoundTrip() throws {
+    @Test func testBarometricSensorAndCorrectionRoundTrip() throws {
         var workout = makeWorkout()
         workout.recordedAltitudeSensor = .barometric
         workout.demElevationCorrection = makeCorrection(outcome: .applied)
 
         let decoded = try roundTrip(workout)
 
-        XCTAssertEqual(decoded.recordedAltitudeSensor, .barometric)
-        XCTAssertEqual(decoded.demElevationCorrection, workout.demElevationCorrection)
+        #expect(decoded.recordedAltitudeSensor == .barometric)
+        #expect(decoded.demElevationCorrection == workout.demElevationCorrection)
     }
 
     /// One row per outcome with its own encode and decode branch; `.applied`
     /// round-trips in `testBarometricSensorAndCorrectionRoundTrip`.
-    func testEveryOutcomeRoundTrips() throws {
+    @Test func testEveryOutcomeRoundTrips() throws {
         let outcomes: [DEMElevationCorrection.Outcome] = [
             .noCoverage,
             .tileBudgetExceeded(minimumRequiredTileCount: 513, tileBudget: 512),
@@ -40,31 +40,31 @@ final class DEMElevationCorrectionCodingTests: XCTestCase {
                 outcome: outcome,
                 tileSet: outcome == .optedOut ? nil : tileSet
             )
-            XCTAssertEqual(try roundTrip(workout).demElevationCorrection, workout.demElevationCorrection, "\(outcome)")
+            #expect(try roundTrip(workout).demElevationCorrection == workout.demElevationCorrection, "\(outcome)")
         }
     }
 
     // MARK: - No growth for workouts without the data
 
-    func testUnknownSensorAndNoCorrectionWriteNoKeys() throws {
+    @Test func testUnknownSensorAndNoCorrectionWriteNoKeys() throws {
         let object = try jsonObject(Self.libraryStoreEncoder().encode(makeWorkout()))
 
-        XCTAssertNil(object["recordedAltitudeSensor"], "the default sensor is not written")
-        XCTAssertNil(object["demElevationCorrection"], "an uncorrected workout has no record key")
+        #expect(object["recordedAltitudeSensor"] == nil, "the default sensor is not written")
+        #expect(object["demElevationCorrection"] == nil, "an uncorrected workout has no record key")
     }
 
     // MARK: - Older and newer snapshots
 
 
-    func testUnknownSensorValueDecodesAsUnknown() throws {
+    @Test func testUnknownSensorValueDecodesAsUnknown() throws {
         let object = try snapshotObject { object in
             object["recordedAltitudeSensor"] = "laserAltimeter"
         }
         let workout = try decodeSnapshot(object)
-        XCTAssertEqual(workout.recordedAltitudeSensor, .unknown)
+        #expect(workout.recordedAltitudeSensor == .unknown)
     }
 
-    func testUnreadableCorrectionRecordDropsTheRecordNotTheWorkout() throws {
+    @Test func testUnreadableCorrectionRecordDropsTheRecordNotTheWorkout() throws {
         var corrected = makeWorkout()
         corrected.demElevationCorrection = makeCorrection(outcome: .applied)
         let encoded = try jsonObject(Self.libraryStoreEncoder().encode(corrected))
@@ -86,46 +86,46 @@ final class DEMElevationCorrectionCodingTests: XCTestCase {
             var object = encoded
             object["demElevationCorrection"] = record
             let workout = try decodeSnapshot(object)
-            XCTAssertNil(workout.demElevationCorrection, name)
-            XCTAssertEqual(workout.id, corrected.id, "\(name): the workout still loads")
-            XCTAssertEqual(workout.routePoints.count, corrected.routePoints.count, name)
+            #expect(workout.demElevationCorrection == nil, Comment(rawValue: name))
+            #expect(workout.id == corrected.id, "\(name): the workout still loads")
+            #expect(workout.routePoints.count == corrected.routePoints.count, Comment(rawValue: name))
         }
     }
 
 
     // MARK: - Coverage and staleness
 
-    func testCoverageFractionCountsOnlyCoverablePoints() {
+    @Test func testCoverageFractionCountsOnlyCoverablePoints() throws {
         var coverage = DEMElevationCoverage()
-        XCTAssertNil(coverage.tileCoverageFraction, "no coverable point")
+        #expect(coverage.tileCoverageFraction == nil, "no coverable point")
         coverage.pointCount = 100
         coverage.sampledPointCount = 45
         coverage.missingTilePointCount = 4
         coverage.implausibleHeightPointCount = 1
         coverage.invalidCoordinatePointCount = 30
         coverage.outsideProjectionPointCount = 20
-        XCTAssertEqual(coverage.coverablePointCount, 50)
-        XCTAssertEqual(try XCTUnwrap(coverage.tileCoverageFraction), 0.9, accuracy: 1e-12)
+        #expect(coverage.coverablePointCount == 50)
+        #expect(try abs(#require(coverage.tileCoverageFraction) - 0.9) <= 1e-12)
 
         coverage.plannedTileCount = 10
         coverage.loadedTileCount = 7
         coverage.unreadableTileCount = 1
-        XCTAssertEqual(coverage.missingTileCount, 2)
+        #expect(coverage.missingTileCount == 2)
     }
 
-    func testShouldRecorrectMatrix() {
+    @Test func testShouldRecorrectMatrix() {
         let otherZoom = DEMTileSetIdentity(folderID: tileSet.folderID, zoom: 14, tileSize: 256)
         let otherFolder = DEMTileSetIdentity(folderID: UUID(), zoom: 12, tileSize: 256)
 
         let covered = makeCorrection(outcome: .applied, missingPoints: 0, unreadableTiles: 0)
-        XCTAssertFalse(covered.shouldRecorrect(with: tileSet), "fully covered with the same tiles")
-        XCTAssertTrue(covered.shouldRecorrect(with: otherFolder), "fully covered with another tile set")
+        #expect(!covered.shouldRecorrect(with: tileSet), "fully covered with the same tiles")
+        #expect(covered.shouldRecorrect(with: otherFolder), "fully covered with another tile set")
 
-        XCTAssertTrue(
+        #expect(
             makeCorrection(outcome: .applied, missingPoints: 3, unreadableTiles: 0).shouldRecorrect(with: tileSet),
             "missing tiles may have been added"
         )
-        XCTAssertTrue(
+        #expect(
             makeCorrection(outcome: .noCoverage, missingPoints: 0, unreadableTiles: 1).shouldRecorrect(with: tileSet),
             "an unreadable tile may have been repaired"
         )
@@ -135,14 +135,14 @@ final class DEMElevationCorrectionCodingTests: XCTestCase {
             missingPoints: 0,
             unreadableTiles: 0
         )
-        XCTAssertFalse(overBudget.shouldRecorrect(with: tileSet), "the same tiles still exceed the budget")
-        XCTAssertTrue(overBudget.shouldRecorrect(with: otherZoom), "a coarser zoom may fit")
+        #expect(!overBudget.shouldRecorrect(with: tileSet), "the same tiles still exceed the budget")
+        #expect(overBudget.shouldRecorrect(with: otherZoom), "a coarser zoom may fit")
 
         let optedOut = makeCorrection(outcome: .optedOut, tileSet: nil)
-        XCTAssertFalse(optedOut.shouldRecorrect(with: tileSet), "the user chose recorded elevation")
+        #expect(!optedOut.shouldRecorrect(with: tileSet), "the user chose recorded elevation")
     }
 
-    func testListedTilesAreSortedAndCapped() {
+    @Test func testListedTilesAreSortedAndCapped() {
         let keys = (0..<40).map { DEMTileKey(x: 40 - $0, y: $0 % 3) }
         let correction = DEMElevationCorrection(
             outcome: .applied,
@@ -151,9 +151,9 @@ final class DEMElevationCorrectionCodingTests: XCTestCase {
             missingTiles: keys,
             unreadableTiles: keys
         )
-        XCTAssertEqual(correction.missingTiles.count, DEMElevationCorrection.listedTileLimit)
-        XCTAssertEqual(correction.missingTiles, Array(keys.sorted().prefix(DEMElevationCorrection.listedTileLimit)))
-        XCTAssertEqual(correction.unreadableTiles, correction.missingTiles)
+        #expect(correction.missingTiles.count == DEMElevationCorrection.listedTileLimit)
+        #expect(correction.missingTiles == Array(keys.sorted().prefix(DEMElevationCorrection.listedTileLimit)))
+        #expect(correction.unreadableTiles == correction.missingTiles)
     }
 
     // MARK: - Helpers
@@ -217,7 +217,7 @@ final class DEMElevationCorrectionCodingTests: XCTestCase {
     }
 
     private func jsonObject(_ data: Data) throws -> [String: Any] {
-        try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
     }
 
     private static func libraryStoreEncoder() -> JSONEncoder {

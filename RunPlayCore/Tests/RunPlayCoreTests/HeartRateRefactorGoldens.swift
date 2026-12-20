@@ -9,7 +9,8 @@
 //  this field is compared by accuracy instead of pinned. Every other field
 //  is pure IEEE accumulation, comparison or division, so it is pinned exactly.
 
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
 /// One fixture's pre-refactor training-load result.

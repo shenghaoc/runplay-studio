@@ -1,20 +1,20 @@
+import Foundation
 import Testing
-import XCTest
 @testable import RunPlayCore
 
-final class MetricValidationTests: XCTestCase {
+@Suite struct MetricValidationTests {
 
     // MARK: - isValidCadence
 
-    func testCadenceValidationAcceptsSupportedRange() {
-        XCTAssertTrue(MetricValidation.isValidCadence(0))
-        XCTAssertTrue(MetricValidation.isValidCadence(300))
+    @Test func testCadenceValidationAcceptsSupportedRange() {
+        #expect(MetricValidation.isValidCadence(0))
+        #expect(MetricValidation.isValidCadence(300))
     }
 
-    func testCadenceValidationRejectsMalformedValues() {
-        XCTAssertFalse(MetricValidation.isValidCadence(-1))
-        XCTAssertFalse(MetricValidation.isValidCadence(301))
-        XCTAssertFalse(MetricValidation.isValidCadence(.nan))
+    @Test func testCadenceValidationRejectsMalformedValues() {
+        #expect(!MetricValidation.isValidCadence(-1))
+        #expect(!MetricValidation.isValidCadence(301))
+        #expect(!MetricValidation.isValidCadence(.nan))
     }
 }
 

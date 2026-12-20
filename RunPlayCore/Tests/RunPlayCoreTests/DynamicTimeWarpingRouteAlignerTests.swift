@@ -1,11 +1,12 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
-final class DynamicTimeWarpingRouteAlignerTests: XCTestCase {
+@Suite struct DynamicTimeWarpingRouteAlignerTests {
     private let aligner = ConstrainedDynamicTimeWarpingAligner()
     private let policy = RouteAlignmentPolicy.default
 
-    func testIdenticalRoutesProduceAvailableHighQualityAlignment() throws {
+    @Test func testIdenticalRoutesProduceAvailableHighQualityAlignment() throws {
         let workout = makeLinearWorkout(distanceMeters: 4_000, stepMeters: 20, lat: 37.77, lon: -122.42)
         let snapshot = try aligner.align(
             primary: workout,
@@ -15,18 +16,18 @@ final class DynamicTimeWarpingRouteAlignerTests: XCTestCase {
             policy: policy
         )
         guard case .available(let quality) = snapshot.availability else {
-            return XCTFail("Expected available, got \(snapshot.availability)")
+            Issue.record("Expected available, got \(snapshot.availability)"); return
         }
-        XCTAssertTrue([RouteAlignmentQuality.excellent, .good].contains(quality))
-        XCTAssertGreaterThan(snapshot.diagnostics.primaryCoverageFraction, 0.85)
-        XCTAssertLessThan(snapshot.diagnostics.medianSpatialSeparationMeters, 25)
-        XCTAssertGreaterThan(snapshot.totalAlignedDistanceMeters, 2_000)
-        XCTAssertFalse(snapshot.blocks.isEmpty)
+        #expect([RouteAlignmentQuality.excellent, .good].contains(quality))
+        #expect(snapshot.diagnostics.primaryCoverageFraction > 0.85)
+        #expect(snapshot.diagnostics.medianSpatialSeparationMeters < 25)
+        #expect(snapshot.totalAlignedDistanceMeters > 2_000)
+        #expect(!snapshot.blocks.isEmpty)
         assertMonotonic(snapshot)
         assertFiniteDiagnostics(snapshot.diagnostics)
     }
 
-    func testDifferentSampleRatesStillAlign() throws {
+    @Test func testDifferentSampleRatesStillAlign() throws {
         let dense = makeLinearWorkout(distanceMeters: 3_000, stepMeters: 10)
         let sparse = makeLinearWorkout(distanceMeters: 3_000, stepMeters: 40)
         let snapshot = try aligner.align(
@@ -36,11 +37,11 @@ final class DynamicTimeWarpingRouteAlignerTests: XCTestCase {
             comparisonContext: WorkoutAnalysisContext(workout: sparse),
             policy: policy
         )
-        XCTAssertTrue(snapshot.availability.isAvailable)
+        #expect(snapshot.availability.isAvailable)
         assertMonotonic(snapshot)
     }
 
-    func testModestPrefixOffsetStillAligns() throws {
+    @Test func testModestPrefixOffsetStillAligns() throws {
         // Comparison starts ~80 m further along the same line (shared geography,
         // different start). Route-Aware should still produce an available mapping.
         let base = makeLinearWorkout(distanceMeters: 3_000, stepMeters: 20)
@@ -52,14 +53,14 @@ final class DynamicTimeWarpingRouteAlignerTests: XCTestCase {
             comparisonContext: WorkoutAnalysisContext(workout: offset),
             policy: policy
         )
-        XCTAssertTrue(
+        #expect(
             snapshot.availability.isAvailable,
             "availability=\(snapshot.availability) coverage=\(snapshot.diagnostics.primaryCoverageFraction)/\(snapshot.diagnostics.comparisonCoverageFraction)"
         )
-        XCTAssertGreaterThan(snapshot.totalAlignedDistanceMeters, 2_000)
+        #expect(snapshot.totalAlignedDistanceMeters > 2_000)
     }
 
-    func testOppositeDirectionIsUnavailable() throws {
+    @Test func testOppositeDirectionIsUnavailable() throws {
         let forward = makeLinearWorkout(distanceMeters: 2_500, stepMeters: 20)
         let reverse = reverseWorkout(forward)
         let snapshot = try aligner.align(
@@ -70,10 +71,10 @@ final class DynamicTimeWarpingRouteAlignerTests: XCTestCase {
             policy: policy
         )
         guard case .unavailable(let reason) = snapshot.availability else {
-            return XCTFail("Expected unavailable for opposite direction")
+            Issue.record("Expected unavailable for opposite direction"); return
         }
-        XCTAssertEqual(reason, .oppositeDirection)
-        XCTAssertEqual(snapshot.diagnostics.detectedDirection, .opposite)
+        #expect(reason == .oppositeDirection)
+        #expect(snapshot.diagnostics.detectedDirection == .opposite)
     }
 
     // MARK: - End-to-end snapshots
@@ -83,11 +84,11 @@ final class DynamicTimeWarpingRouteAlignerTests: XCTestCase {
     // itself. Every fixture is deterministic: fixed geometry or seeded
     // SplitMix64 noise, never wall-clock or system randomness.
 
-    func testSnapshotForGPSNoise() throws {
+    @Test func testSnapshotForGPSNoise() throws {
         let clean = makeLinearWorkout(distanceMeters: 3_000, stepMeters: 20)
         let alternating = makeNoisyWorkout(from: clean, noiseMeters: 4)
         let noisy = try alignSnapshot("alternating-noise", primary: clean, comparison: alternating)
-        XCTAssertTrue(noisy.availability.isAvailable)
+        #expect(noisy.availability.isAvailable)
         assertPinnedSnapshot(
             "alternating-noise", noisy,
             quality: .excellent, anchorsPerBlock: [136], totalAlignedDistanceMeters: 2_700
@@ -125,30 +126,32 @@ final class DynamicTimeWarpingRouteAlignerTests: XCTestCase {
         quality: RouteAlignmentQuality,
         anchorsPerBlock: [Int],
         totalAlignedDistanceMeters: Double,
-        file: StaticString = #filePath,
-        line: UInt = #line
+        sourceLocation: SourceLocation = #_sourceLocation
     ) {
-        XCTAssertEqual(snapshot.availability, .available(quality), "\(name): availability", file: file, line: line)
-        XCTAssertEqual(
-            snapshot.blocks.map(\.anchors.count), anchorsPerBlock,
-            "\(name): anchors per block", file: file, line: line
+        #expect(snapshot.availability == .available(quality), "\(name): availability", sourceLocation: sourceLocation)
+        #expect(
+            snapshot.blocks.map(\.anchors.count) == anchorsPerBlock,
+            "\(name): anchors per block",
+            sourceLocation: sourceLocation
         )
-        XCTAssertEqual(
-            snapshot.totalAlignedDistanceMeters, totalAlignedDistanceMeters,
-            "\(name): totalAlignedDistanceMeters", file: file, line: line
+        #expect(
+            snapshot.totalAlignedDistanceMeters == totalAlignedDistanceMeters,
+            "\(name): totalAlignedDistanceMeters",
+            sourceLocation: sourceLocation
         )
-        XCTAssertEqual(
-            snapshot.diagnostics.matchedBlockCount, anchorsPerBlock.count,
-            "\(name): matchedBlockCount", file: file, line: line
+        #expect(
+            snapshot.diagnostics.matchedBlockCount == anchorsPerBlock.count,
+            "\(name): matchedBlockCount",
+            sourceLocation: sourceLocation
         )
     }
 
-    func testSnapshotForUnrelatedRoutes() throws {
+    @Test func testSnapshotForUnrelatedRoutes() throws {
         // Far enough apart that the shared local projection is rejected.
         let west = makeLinearWorkout(distanceMeters: 2_500, stepMeters: 20, lat: 37.77, lon: -122.42)
         let east = makeLinearWorkout(distanceMeters: 2_500, stepMeters: 20, lat: 40.71, lon: -74.00)
         let continental = try alignSnapshot("continental", primary: west, comparison: east)
-        XCTAssertEqual(continental.availability.unavailableReason, .unsupportedGeographicExtent)
+        #expect(continental.availability.unavailableReason == .unsupportedGeographicExtent)
 
         // Same city, parallel streets: rejected by separation, not by extent.
         // Rows, one per rule of the direction probe that returns `.same`:
@@ -164,20 +167,20 @@ final class DynamicTimeWarpingRouteAlignerTests: XCTestCase {
                 lateralOffsetMeters: offset
             )
             let snapshot = try alignSnapshot("parallel-\(offset)", primary: base, comparison: parallel)
-            XCTAssertEqual(snapshot.availability.unavailableReason, .routesTooFarApart, "offset \(offset)")
-            XCTAssertEqual(snapshot.diagnostics.detectedDirection, .same, "offset \(offset)")
+            #expect(snapshot.availability.unavailableReason == .routesTooFarApart, "offset \(offset)")
+            #expect(snapshot.diagnostics.detectedDirection == .same, "offset \(offset)")
         }
     }
 
-    func testSnapshotForRecordingGapsProducingMultipleBlocks() throws {
+    @Test func testSnapshotForRecordingGapsProducingMultipleBlocks() throws {
         let twoSegments = makeGappedWorkout(segmentDistances: [1_500, 1_500])
         let paired = try alignSnapshot(
             "gapped-vs-gapped",
             primary: twoSegments,
             comparison: twoSegments
         )
-        XCTAssertEqual(paired.blocks.count, 2)
-        XCTAssertEqual(paired.diagnostics.matchedBlockCount, 2)
+        #expect(paired.blocks.count == 2)
+        #expect(paired.diagnostics.matchedBlockCount == 2)
 
         let continuous = makeLinearWorkout(distanceMeters: 3_050, stepMeters: 20)
         let mixed = try alignSnapshot(
@@ -185,7 +188,7 @@ final class DynamicTimeWarpingRouteAlignerTests: XCTestCase {
             primary: continuous,
             comparison: twoSegments
         )
-        XCTAssertGreaterThanOrEqual(mixed.blocks.count, 2)
+        #expect(mixed.blocks.count >= 2)
 
         let threeSegments = makeGappedWorkout(
             segmentDistances: [1_200, 900, 1_100],
@@ -196,18 +199,18 @@ final class DynamicTimeWarpingRouteAlignerTests: XCTestCase {
             primary: threeSegments,
             comparison: threeSegments
         )
-        XCTAssertEqual(triple.blocks.count, 3)
+        #expect(triple.blocks.count == 3)
     }
 
-    func testSnapshotForAmbiguousDirection() throws {
+    @Test func testSnapshotForAmbiguousDirection() throws {
         // The same loop, started a quarter of the way around.
         let loop = makeSquareLoopWorkout(sideMeters: 500, stepMeters: 20, startFraction: 0)
         let rotated = makeSquareLoopWorkout(sideMeters: 500, stepMeters: 20, startFraction: 0.25)
 
         // Default policy: ambiguous geometry that never becomes available.
         let rejected = try alignSnapshot("ambiguous-loop", primary: loop, comparison: rotated)
-        XCTAssertEqual(rejected.diagnostics.detectedDirection, .ambiguous)
-        XCTAssertFalse(rejected.availability.isAvailable)
+        #expect(rejected.diagnostics.detectedDirection == .ambiguous)
+        #expect(!rejected.availability.isAvailable)
 
         // Permissive policy: ambiguous geometry that survives classification and
         // therefore carries the ambiguity warning.
@@ -230,15 +233,14 @@ final class DynamicTimeWarpingRouteAlignerTests: XCTestCase {
             comparison: rotated,
             policy: permissive
         )
-        XCTAssertEqual(accepted.diagnostics.detectedDirection, .ambiguous)
-        XCTAssertTrue(accepted.availability.isAvailable)
-        XCTAssertEqual(
-            accepted.diagnostics.warnings,
-            ["Route geometry is somewhat ambiguous; treat local deltas cautiously."]
+        #expect(accepted.diagnostics.detectedDirection == .ambiguous)
+        #expect(accepted.availability.isAvailable)
+        #expect(
+            accepted.diagnostics.warnings == ["Route geometry is somewhat ambiguous; treat local deltas cautiously."]
         )
     }
 
-    func testSnapshotForResourceLimits() throws {
+    @Test func testSnapshotForResourceLimits() throws {
         let workout = makeLinearWorkout(distanceMeters: 3_000, stepMeters: 20)
 
         // Tiny budget: the sample builder refuses before any solve. Rows: the
@@ -250,8 +252,8 @@ final class DynamicTimeWarpingRouteAlignerTests: XCTestCase {
                 comparison: workout,
                 policy: RouteAlignmentPolicy(maximumBandCells: cells)
             )
-            XCTAssertEqual(snapshot.availability.unavailableReason, .resourceLimit)
-            XCTAssertEqual(snapshot.diagnostics.primarySampleCount, 0)
+            #expect(snapshot.availability.unavailableReason == .resourceLimit)
+            #expect(snapshot.diagnostics.primarySampleCount == 0)
         }
 
         // Budget tuned so the builder estimate passes and the wide open-ended
@@ -266,16 +268,16 @@ final class DynamicTimeWarpingRouteAlignerTests: XCTestCase {
                 maximumBandCells: 10_000
             )
         )
-        XCTAssertEqual(solverLimited.availability.unavailableReason, .resourceLimit)
-        XCTAssertGreaterThan(solverLimited.diagnostics.primarySampleCount, 0)
+        #expect(solverLimited.availability.unavailableReason == .resourceLimit)
+        #expect(solverLimited.diagnostics.primarySampleCount > 0)
     }
 
-    func testSnapshotIsIdenticalWhenRepeated() throws {
+    @Test func testSnapshotIsIdenticalWhenRepeated() throws {
         let base = makeLinearWorkout(distanceMeters: 2_200, stepMeters: 20)
         let noisy = makeSeededNoisyWorkout(from: base, noiseMeters: 6, seed: 99)
         let first = try alignSnapshot("repeat-1", primary: base, comparison: noisy)
         let second = try alignSnapshot("repeat-2", primary: base, comparison: noisy)
-        XCTAssertEqual(first, second, "repeated production alignment must be identical")
+        #expect(first == second, "repeated production alignment must be identical")
     }
 
     /// The aligner does not poll cancellation per dynamic-programming cell.
@@ -283,7 +285,7 @@ final class DynamicTimeWarpingRouteAlignerTests: XCTestCase {
     /// token at *any* observation point — including the one immediately after the
     /// engine solve returns — yields `.unavailable(.cancelled)` and never an
     /// available snapshot.
-    func testCancellationAfterNativeWorkNeverPublishesAnAvailableResult() throws {
+    @Test func testCancellationAfterNativeWorkNeverPublishesAnAvailableResult() throws {
         let workout = makeLinearWorkout(distanceMeters: 1_400, stepMeters: 20)
         let context = WorkoutAnalysisContext(workout: workout)
 
@@ -296,10 +298,10 @@ final class DynamicTimeWarpingRouteAlignerTests: XCTestCase {
             policy: policy,
             isCancelled: { probe.observe() }
         )
-        XCTAssertTrue(uncancelled.availability.isAvailable, "baseline must complete")
+        #expect(uncancelled.availability.isAvailable, "baseline must complete")
         let totalObservations = probe.observationCount
         // Guards against the sweep silently shrinking to a couple of call sites.
-        XCTAssertGreaterThan(totalObservations, 50, "cancellation observation points")
+        #expect(totalObservations > 50, "cancellation observation points")
 
         for threshold in 0..<totalObservations {
             let counted = CancellationProbe(cancelAfter: threshold)
@@ -311,12 +313,11 @@ final class DynamicTimeWarpingRouteAlignerTests: XCTestCase {
                 policy: policy,
                 isCancelled: { counted.observe() }
             )
-            XCTAssertEqual(
-                snapshot.availability,
-                .unavailable(.cancelled),
+            #expect(
+                snapshot.availability == .unavailable(.cancelled),
                 "cancelling at observation \(threshold) of \(totalObservations)"
             )
-            XCTAssertTrue(snapshot.blocks.isEmpty, "cancelled snapshot must expose no blocks")
+            #expect(snapshot.blocks.isEmpty, "cancelled snapshot must expose no blocks")
         }
 
         // Never cancelling reproduces the baseline exactly.
@@ -329,24 +330,24 @@ final class DynamicTimeWarpingRouteAlignerTests: XCTestCase {
             policy: policy,
             isCancelled: { neverCancelled.observe() }
         )
-        XCTAssertEqual(repeated, uncancelled)
+        #expect(repeated == uncancelled)
     }
 
-    func testSnapshotAtMaximumSampleCount() throws {
+    @Test func testSnapshotAtMaximumSampleCount() throws {
         // 39,980 m at the 20 m preferred interval resamples to exactly
         // `maximumSamplesPerRoute` alignment samples on each route.
         let dense = makeLinearWorkout(distanceMeters: 39_980, stepMeters: 20)
         let snapshot = try alignSnapshot("maximum-samples", primary: dense, comparison: dense)
-        XCTAssertEqual(snapshot.diagnostics.primarySampleCount, policy.maximumSamplesPerRoute)
-        XCTAssertEqual(snapshot.diagnostics.comparisonSampleCount, policy.maximumSamplesPerRoute)
-        XCTAssertTrue(snapshot.availability.isAvailable)
+        #expect(snapshot.diagnostics.primarySampleCount == policy.maximumSamplesPerRoute)
+        #expect(snapshot.diagnostics.comparisonSampleCount == policy.maximumSamplesPerRoute)
+        #expect(snapshot.availability.isAvailable)
     }
 
     /// `classify` compares the aligned distance with
     /// `minimumAlignedDistanceMeters` first. The same identical pair is on
     /// each side of that one rule. The band, warp, penalty and open-end policy
     /// inputs are kernel inputs, and `RouteAlignmentDtwTests` tests them.
-    func testMinimumAlignedDistancePolicyDecidesAvailability() throws {
+    @Test func testMinimumAlignedDistancePolicyDecidesAvailability() throws {
         let base = makeLinearWorkout(distanceMeters: 3_000, stepMeters: 20)
 
         // Boundary: a zero minimum accepts any aligned distance.
@@ -356,7 +357,7 @@ final class DynamicTimeWarpingRouteAlignerTests: XCTestCase {
             comparison: base,
             policy: RouteAlignmentPolicy(minimumAlignedDistanceMeters: 0)
         )
-        XCTAssertTrue(accepted.availability.isAvailable, "availability=\(accepted.availability)")
+        #expect(accepted.availability.isAvailable, "availability=\(accepted.availability)")
 
         // A minimum above the route length rejects for that reason alone.
         let rejected = try alignSnapshot(
@@ -365,7 +366,7 @@ final class DynamicTimeWarpingRouteAlignerTests: XCTestCase {
             comparison: base,
             policy: RouteAlignmentPolicy(minimumAlignedDistanceMeters: 100_000)
         )
-        XCTAssertEqual(rejected.availability, .unavailable(.insufficientMatchedDistance))
+        #expect(rejected.availability == .unavailable(.insufficientMatchedDistance))
     }
 
     /// One row of the old policy sweep ("warp-0" against the shifted route):
@@ -375,7 +376,7 @@ final class DynamicTimeWarpingRouteAlignerTests: XCTestCase {
     /// to the open prefix, so the run of 1 is above the limit of 0 while the
     /// warp fraction stays far below `maximumAcceptedWarpFraction`: only the
     /// second operand of the warp rule in `classify` rejects this pair.
-    func testZeroConsecutiveWarpLimitRejectsAnOpenPrefixStep() throws {
+    @Test func testZeroConsecutiveWarpLimitRejectsAnOpenPrefixStep() throws {
         let base = makeLinearWorkout(distanceMeters: 3_000, stepMeters: 20)
         let shifted = makeLinearWorkout(distanceMeters: 3_000, stepMeters: 25, startOffsetMeters: 12)
         let snapshot = try alignSnapshot(
@@ -384,8 +385,8 @@ final class DynamicTimeWarpingRouteAlignerTests: XCTestCase {
             comparison: shifted,
             policy: RouteAlignmentPolicy(maximumConsecutiveWarpSteps: 0)
         )
-        XCTAssertEqual(snapshot.availability, .unavailable(.excessiveWarping))
-        XCTAssertGreaterThan(snapshot.diagnostics.maximumConsecutiveWarpRun, 0)
+        #expect(snapshot.availability == .unavailable(.excessiveWarping))
+        #expect(snapshot.diagnostics.maximumConsecutiveWarpRun > 0)
     }
 
     // MARK: - Alignment helper
@@ -421,9 +422,9 @@ final class DynamicTimeWarpingRouteAlignerTests: XCTestCase {
             var lastC = -1.0
             var lastA = -1.0
             for anchor in block.anchors {
-                XCTAssertGreaterThanOrEqual(anchor.primaryDistanceMeters, lastP - 1e-6)
-                XCTAssertGreaterThanOrEqual(anchor.comparisonDistanceMeters, lastC - 1e-6)
-                XCTAssertGreaterThanOrEqual(anchor.alignedProgressMeters, lastA - 1e-6)
+                #expect(anchor.primaryDistanceMeters >= lastP - 1e-6)
+                #expect(anchor.comparisonDistanceMeters >= lastC - 1e-6)
+                #expect(anchor.alignedProgressMeters >= lastA - 1e-6)
                 lastP = anchor.primaryDistanceMeters
                 lastC = anchor.comparisonDistanceMeters
                 lastA = anchor.alignedProgressMeters
@@ -432,13 +433,13 @@ final class DynamicTimeWarpingRouteAlignerTests: XCTestCase {
     }
 
     private func assertFiniteDiagnostics(_ d: RouteAlignmentDiagnostics) {
-        XCTAssertTrue(d.alignedDistanceMeters.isFinite)
-        XCTAssertTrue(d.medianSpatialSeparationMeters.isFinite)
-        XCTAssertTrue(d.p90SpatialSeparationMeters.isFinite)
-        XCTAssertTrue(d.primaryCoverageFraction.isFinite)
-        XCTAssertTrue(d.comparisonCoverageFraction.isFinite)
-        XCTAssertGreaterThanOrEqual(d.primaryCoverageFraction, 0)
-        XCTAssertLessThanOrEqual(d.primaryCoverageFraction, 1)
+        #expect(d.alignedDistanceMeters.isFinite)
+        #expect(d.medianSpatialSeparationMeters.isFinite)
+        #expect(d.p90SpatialSeparationMeters.isFinite)
+        #expect(d.primaryCoverageFraction.isFinite)
+        #expect(d.comparisonCoverageFraction.isFinite)
+        #expect(d.primaryCoverageFraction >= 0)
+        #expect(d.primaryCoverageFraction <= 1)
     }
 
     /// Fixed timestamp origin so every fixture is reproducible run to run.

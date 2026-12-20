@@ -1,13 +1,13 @@
 import Foundation
-import XCTest
+import Testing
 @testable import RunPlayCore
 
 /// The words the elevation chart, its source note, the import summary,
 /// VoiceOver, and the JSON export use for a workout's elevation source.
-final class ElevationSourceSummaryTests: XCTestCase {
+@Suite struct ElevationSourceSummaryTests {
     private let tileSet = DEMTileSetIdentity(folderID: UUID(), zoom: 13, tileSize: 256)
 
-    func testLabelsNameEverySourceAndSensor() {
+    @Test func testLabelsNameEverySourceAndSensor() {
         // One row per label. Only `.recorded` and `.demAndRecorded` read the
         // sensor, so each has a row per sensor.
         let cases: [(ElevationSourceSummary.Source, RecordedAltitudeSensor, String)] = [
@@ -20,12 +20,12 @@ final class ElevationSourceSummaryTests: XCTestCase {
         ]
         for (source, sensor, label) in cases {
             let summary = ElevationSourceSummary(source: source, recordedAltitudeSensor: sensor, correction: nil)
-            XCTAssertEqual(summary.label, label, "\(source), \(sensor)")
-            XCTAssertTrue(summary.notes.isEmpty, "never corrected: nothing to add")
+            #expect(summary.label == label, "\(source), \(sensor)")
+            #expect(summary.notes.isEmpty, "never corrected: nothing to add")
         }
     }
 
-    func testSourceFollowsTheProfileCounts() throws {
+    @Test func testSourceFollowsTheProfileCounts() throws {
         let workout = RunWorkout(routePoints: [])
         // One decision reads both counts, so every pair of zero and non-zero.
         let cases: [(String, Int, Int, ElevationSourceSummary.Source)] = [
@@ -36,30 +36,31 @@ final class ElevationSourceSummaryTests: XCTestCase {
         ]
         for (name, dem, recorded, source) in cases {
             let counts = ElevationSourceCounts(demPointCount: dem, recordedPointCount: recorded)
-            XCTAssertEqual(ElevationSourceSummary(workout: workout, sourceCounts: counts).source, source, name)
+            #expect(ElevationSourceSummary(workout: workout, sourceCounts: counts).source == source, Comment(rawValue: name))
         }
     }
 
     /// Decision 5: a barometric GPX or TCX overridden by DEM must be visible.
-    func testReplacingAltitudeFromAnUnstatedSensorSaysSoPlainly() {
+    @Test func testReplacingAltitudeFromAnUnstatedSensorSaysSoPlainly() {
         var coverage = DEMElevationCoverage()
         coverage.pointCount = 1_000
         coverage.sampledPointCount = 1_000
         coverage.replacedRecordedPointCount = 1_000
         let summary = summary(.dem, .unknown, outcome: .applied, coverage: coverage)
 
-        XCTAssertEqual(summary.notes, [
+        #expect(
+            summary.notes == [
             "DEM tiles replaced the recorded altitude at 100% of points. This file does not say which "
                 + "sensor recorded that altitude; if it was a barometric altimeter, choose Use Recorded "
                 + "Elevation to keep it."
-        ])
-        XCTAssertEqual(
-            summary.spokenSummary,
-            "Elevation source: DEM tiles. " + summary.notes[0]
+        ]
+        )
+        #expect(
+            summary.spokenSummary == "Elevation source: DEM tiles. " + summary.notes[0]
         )
     }
 
-    func testBarometricGapFillAndPartialCoverageNotes() {
+    @Test func testBarometricGapFillAndPartialCoverageNotes() {
         var coverage = DEMElevationCoverage()
         coverage.pointCount = 1_000
         coverage.sampledPointCount = 996
@@ -77,94 +78,91 @@ final class ElevationSourceSummaryTests: XCTestCase {
             "DEM tiles covered 99% of the route; 1 tile is missing from the folder.",
             "1 tile could not be read.",
         ]
-        XCTAssertEqual(
-            summary(.demAndRecorded, .barometric, outcome: .applied, coverage: coverage).notes,
-            expected
+        #expect(
+            summary(.demAndRecorded, .barometric, outcome: .applied, coverage: coverage).notes == expected
         )
     }
 
-    func testOutcomesWithoutDEMExplainThemselves() {
-        XCTAssertEqual(summary(.recorded, .unknown, outcome: .noCoverage).notes, [
+    @Test func testOutcomesWithoutDEMExplainThemselves() {
+        #expect(
+            summary(.recorded, .unknown, outcome: .noCoverage).notes == [
             "Not corrected: no DEM tile in the folder covers this route."
-        ])
-        XCTAssertEqual(summary(.recorded, .unknown, outcome: .optedOut).notes, [
+        ]
+        )
+        #expect(
+            summary(.recorded, .unknown, outcome: .optedOut).notes == [
             "DEM correction is off for this workout because Use Recorded Elevation is chosen."
-        ])
-        XCTAssertEqual(
-            summary(.recorded, .unknown, outcome: .tileBudgetExceeded(minimumRequiredTileCount: 300, tileBudget: 256)).notes,
-            ["Not corrected: this route needs at least 300 DEM tiles, more than the 256 one correction may read. "
+        ]
+        )
+        #expect(
+            summary(.recorded, .unknown, outcome: .tileBudgetExceeded(minimumRequiredTileCount: 300, tileBudget: 256)).notes == ["Not corrected: this route needs at least 300 DEM tiles, more than the 256 one correction may read. "
                 + "Tiles at a lower zoom cover more ground each."]
         )
     }
 
-    func testPercentagesNeverOverstateCoverage() {
-        XCTAssertEqual(ElevationSourceSummary.percent(1), "100%", "the whole")
-        XCTAssertEqual(ElevationSourceSummary.percent(0.999), "99%", "just below the whole rounds down")
-        XCTAssertEqual(ElevationSourceSummary.percent(0.004), "less than 1%", "above zero, below one percent")
-        XCTAssertEqual(ElevationSourceSummary.percent(0), "0%", "zero")
-        XCTAssertEqual(ElevationSourceSummary.percent(.nan), "0%", "not a number")
-        XCTAssertEqual(ElevationSourceSummary.percent(3, of: 0), "0%", "zero denominator")
+    @Test func testPercentagesNeverOverstateCoverage() {
+        #expect(ElevationSourceSummary.percent(1) == "100%", "the whole")
+        #expect(ElevationSourceSummary.percent(0.999) == "99%", "just below the whole rounds down")
+        #expect(ElevationSourceSummary.percent(0.004) == "less than 1%", "above zero, below one percent")
+        #expect(ElevationSourceSummary.percent(0) == "0%", "zero")
+        #expect(ElevationSourceSummary.percent(.nan) == "0%", "not a number")
+        #expect(ElevationSourceSummary.percent(3, of: 0) == "0%", "zero denominator")
     }
 
-    func testImportSummaries() {
+    @Test func testImportSummaries() {
         var coverage = DEMElevationCoverage()
         coverage.pointCount = 100
         coverage.sampledPointCount = 92
         coverage.missingTilePointCount = 8
         coverage.replacedRecordedPointCount = 92
         let replaced = record(.applied, coverage: coverage)
-        XCTAssertEqual(
-            replaced.importSummary(recordedAltitudeSensor: .unknown),
-            "Elevation corrected from DEM tiles covering 92% of the route, replacing recorded altitude from an unstated sensor."
+        #expect(
+            replaced.importSummary(recordedAltitudeSensor: .unknown) == "Elevation corrected from DEM tiles covering 92% of the route, replacing recorded altitude from an unstated sensor."
         )
 
         coverage.replacedRecordedPointCount = 0
         coverage.filledMissingPointCount = 92
-        XCTAssertEqual(
-            record(.applied, coverage: coverage).importSummary(recordedAltitudeSensor: .unknown),
-            "Elevation corrected from DEM tiles covering 92% of the route."
+        #expect(
+            record(.applied, coverage: coverage).importSummary(recordedAltitudeSensor: .unknown) == "Elevation corrected from DEM tiles covering 92% of the route."
         )
 
         coverage.filledMissingPointCount = 2
         coverage.keptBarometricPointCount = 90
-        XCTAssertEqual(
-            record(.applied, coverage: coverage).importSummary(recordedAltitudeSensor: .barometric),
-            "Barometric elevation kept; DEM tiles filled 2 points without it."
+        #expect(
+            record(.applied, coverage: coverage).importSummary(recordedAltitudeSensor: .barometric) == "Barometric elevation kept; DEM tiles filled 2 points without it."
         )
-        XCTAssertEqual(
-            record(.noCoverage).importSummary(recordedAltitudeSensor: .unknown),
-            "Elevation not corrected: no DEM tile covers this route."
+        #expect(
+            record(.noCoverage).importSummary(recordedAltitudeSensor: .unknown) == "Elevation not corrected: no DEM tile covers this route."
         )
     }
 
-    func testBatchImportSummaryTotalsOutcomes() {
-        XCTAssertNil(DEMElevationCorrection.batchImportSummary([]))
-        XCTAssertEqual(
+    @Test func testBatchImportSummaryTotalsOutcomes() {
+        #expect(DEMElevationCorrection.batchImportSummary([]) == nil)
+        #expect(
             DEMElevationCorrection.batchImportSummary([
                 record(.applied), record(.applied), record(.noCoverage),
                 record(.tileBudgetExceeded(minimumRequiredTileCount: 9, tileBudget: 4)), nil,
-            ]),
-            "DEM elevation for 5 runs: 2 corrected, 1 outside the tiles, "
+            ]) == "DEM elevation for 5 runs: 2 corrected, 1 outside the tiles, "
                 + "1 needing more tiles than one correction may read, 1 not corrected after an error."
         )
     }
 
-    func testExportNamesTheSourceWithoutTheFolder() throws {
+    @Test func testExportNamesTheSourceWithoutTheFolder() throws {
         var workout = try SyntheticDEMTiles.importedWorkout(recorded: { _ in 100 })
         try DEMElevationCorrector().correct(&workout, using: SyntheticDEMTiles(height: 250))
 
         let data = try JSONEncoder().encode(WorkoutExportSummary(workout: workout, segments: []))
-        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
-        XCTAssertNil(object["exportVersion"])
-        let source = try XCTUnwrap(object["elevationSource"] as? [String: Any])
-        XCTAssertEqual(source["source"] as? String, "dem")
-        XCTAssertEqual(source["recordedAltitudeSensor"] as? String, "unknown")
-        XCTAssertEqual(source["demPointCount"] as? Int, workout.routePoints.count)
-        let correction = try XCTUnwrap(source["demCorrection"] as? [String: Any])
-        XCTAssertEqual(correction["outcome"] as? String, "applied")
-        XCTAssertEqual(correction["zoom"] as? Int, SyntheticDEMTiles.zoom)
-        XCTAssertEqual(correction["tileCoverageFraction"] as? Double, 1)
-        XCTAssertNil(correction["folderID"], "the export never identifies the tile folder")
+        let object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect(object["exportVersion"] == nil)
+        let source = try #require(object["elevationSource"] as? [String: Any])
+        #expect((source["source"] as? String) == "dem")
+        #expect((source["recordedAltitudeSensor"] as? String) == "unknown")
+        #expect((source["demPointCount"] as? Int) == workout.routePoints.count)
+        let correction = try #require(source["demCorrection"] as? [String: Any])
+        #expect((correction["outcome"] as? String) == "applied")
+        #expect((correction["zoom"] as? Int) == SyntheticDEMTiles.zoom)
+        #expect((correction["tileCoverageFraction"] as? Double) == 1)
+        #expect(correction["folderID"] == nil, "the export never identifies the tile folder")
     }
 
     // MARK: - Helpers

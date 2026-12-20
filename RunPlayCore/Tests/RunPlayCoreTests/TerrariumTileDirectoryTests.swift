@@ -1,37 +1,35 @@
 import CoreGraphics
 import Foundation
 import ImageIO
-import XCTest
+import Testing
 import zlib
 @testable import RunPlayCore
 
 /// Terrarium PNG tiles built byte by byte in the test, so every chunk and
 /// pixel format is exactly what the decoder sees.
-final class TerrariumTileDirectoryTests: XCTestCase {
-    private var root: URL!
+@Suite final class TerrariumTileDirectoryTests {
+    private let root: URL
     private let tileSet = DEMTileSetIdentity(folderID: UUID(), zoom: 12, tileSize: 4)
 
-    override func setUp() {
-        super.setUp()
+    init() {
         root = FileManager.default.temporaryDirectory
             .appendingPathComponent("TerrariumTileDirectoryTests-\(UUID().uuidString)", isDirectory: true)
     }
 
-    override func tearDown() {
+    deinit {
         try? FileManager.default.removeItem(at: root)
-        super.tearDown()
     }
 
     // MARK: - Decoding
 
-    func testHeightsDecodeExactlyRowByRowFromTheNorthWest() throws {
+    @Test func testHeightsDecodeExactlyRowByRowFromTheNorthWest() throws {
         let heights: [Float] = (0..<16).map { -432.25 + Float($0) * 611.5 + Float($0 % 3) / 256 }
         let png = TerrariumPNG.rgb(size: 4, heights: heights)
 
-        XCTAssertEqual(TerrariumTileDirectory.decodeTerrarium(png, tileSize: 4), heights)
+        #expect(TerrariumTileDirectory.decodeTerrarium(png, tileSize: 4) == heights)
     }
 
-    func testColourChunksNeverChangeHeights() throws {
+    @Test func testColourChunksNeverChangeHeights() throws {
         let heights: [Float] = (0..<16).map { 8_848 - Float($0) * 97.75 }
         let chunks: [(String, Data)] = [
             ("gAMA chunk", TerrariumPNG.gammaChunk(45_455)),
@@ -39,20 +37,20 @@ final class TerrariumTileDirectoryTests: XCTestCase {
         ]
         for (name, chunk) in chunks {
             let png = TerrariumPNG.rgb(size: 4, heights: heights, ancillary: [chunk])
-            XCTAssertEqual(TerrariumTileDirectory.decodeTerrarium(png, tileSize: 4), heights, name)
+            #expect(TerrariumTileDirectory.decodeTerrarium(png, tileSize: 4) == heights, Comment(rawValue: name))
         }
     }
 
-    func testTransparentPixelsHaveNoHeight() throws {
+    @Test func testTransparentPixelsHaveNoHeight() throws {
         let png = TerrariumPNG.rgba(size: 4, heights: Array(repeating: 250, count: 16)) { $0 == 5 ? 0 : ($0 == 6 ? 254 : 255) }
-        let decoded = try XCTUnwrap(TerrariumTileDirectory.decodeTerrarium(png, tileSize: 4))
+        let decoded = try #require(TerrariumTileDirectory.decodeTerrarium(png, tileSize: 4))
 
-        XCTAssertTrue(decoded[5].isNaN)
-        XCTAssertTrue(decoded[6].isNaN)
-        XCTAssertEqual(decoded.filter { $0 == 250 }.count, 14)
+        #expect(decoded[5].isNaN)
+        #expect(decoded[6].isNaN)
+        #expect(decoded.filter { $0 == 250 }.count == 14)
     }
 
-    func testTilesOfAnyOtherShapeAreUnreadable() throws {
+    @Test func testTilesOfAnyOtherShapeAreUnreadable() throws {
         let rgb = TerrariumPNG.rgb(size: 4, heights: Array(repeating: 10, count: 16))
         let cases: [(String, Data, Int)] = [
             ("wrong size", rgb, 8),
@@ -62,11 +60,11 @@ final class TerrariumTileDirectoryTests: XCTestCase {
             ("a JPEG", try TerrariumPNG.jpeg(size: 4), 4),
         ]
         for (name, data, size) in cases {
-            XCTAssertNil(TerrariumTileDirectory.decodeTerrarium(data, tileSize: size), name)
+            #expect(TerrariumTileDirectory.decodeTerrarium(data, tileSize: size) == nil, Comment(rawValue: name))
         }
     }
 
-    func testEveryByteOrderAndAlphaLayoutLocatesTheChannels() {
+    @Test func testEveryByteOrderAndAlphaLayoutLocatesTheChannels() {
         typealias Layout = TerrariumTileDirectory.PixelLayout
         let big: CGImageByteOrderInfo = .order32Big
         let little: CGImageByteOrderInfo = .order32Little
@@ -81,17 +79,17 @@ final class TerrariumTileDirectoryTests: XCTestCase {
         ]
         for (bits, alpha, order, channels) in expectations {
             let layout = Layout(bitsPerPixel: bits, alphaInfo: alpha, byteOrder: order)
-            XCTAssertEqual(layout.map { [$0.red, $0.green, $0.blue, $0.alpha] }, channels, "\(bits) \(alpha.rawValue) \(order.rawValue)")
+            #expect(layout.map { [$0.red, $0.green, $0.blue, $0.alpha] } == channels, "\(bits) \(alpha.rawValue) \(order.rawValue)")
         }
-        XCTAssertNil(Layout(bitsPerPixel: 24, alphaInfo: .none, byteOrder: little))
-        XCTAssertNil(Layout(bitsPerPixel: 32, alphaInfo: .alphaOnly, byteOrder: big))
-        XCTAssertNil(Layout(bitsPerPixel: 48, alphaInfo: .none, byteOrder: .orderDefault))
-        XCTAssertNil(Layout(bitsPerPixel: 32, alphaInfo: .last, byteOrder: .order16Little))
+        #expect(Layout(bitsPerPixel: 24, alphaInfo: .none, byteOrder: little) == nil)
+        #expect(Layout(bitsPerPixel: 32, alphaInfo: .alphaOnly, byteOrder: big) == nil)
+        #expect(Layout(bitsPerPixel: 48, alphaInfo: .none, byteOrder: .orderDefault) == nil)
+        #expect(Layout(bitsPerPixel: 32, alphaInfo: .last, byteOrder: .order16Little) == nil)
     }
 
     // MARK: - Loading tiles from the folder
 
-    func testLoadingReportsPresentMissingAndUnreadableTiles() throws {
+    @Test func testLoadingReportsPresentMissingAndUnreadableTiles() throws {
         let present = DEMTileKey(x: 2_130, y: 1_450)
         let unreadable = DEMTileKey(x: 2_131, y: 1_450)
         let missing = DEMTileKey(x: 2_130, y: 1_451)
@@ -101,16 +99,15 @@ final class TerrariumTileDirectoryTests: XCTestCase {
 
         let result = try directory.loadTiles([present, unreadable, missing], isCancelled: { false })
 
-        XCTAssertEqual(result.tiles.map(\.key), [present])
-        XCTAssertEqual(result.tiles.first?.heightsMeters, Array(repeating: 321.5, count: 16))
-        XCTAssertEqual(result.unreadableTiles, [unreadable])
-        XCTAssertEqual(
-            directory.tileURL(for: present).path,
-            root.appendingPathComponent("12/2130/1450.png").path
+        #expect(result.tiles.map(\.key) == [present])
+        #expect(result.tiles.first?.heightsMeters == Array(repeating: 321.5, count: 16))
+        #expect(result.unreadableTiles == [unreadable])
+        #expect(
+            directory.tileURL(for: present).path == root.appendingPathComponent("12/2130/1450.png").path
         )
     }
 
-    func testDecodedTilesAreServedFromMemoryUntilEvicted() throws {
+    @Test func testDecodedTilesAreServedFromMemoryUntilEvicted() throws {
         let key = DEMTileKey(x: 5, y: 6)
         try writeTile(key, TerrariumPNG.rgb(size: 4, heights: Array(repeating: 7, count: 16)))
         let directory = TerrariumTileDirectory(rootURL: root, tileSet: tileSet)
@@ -118,7 +115,7 @@ final class TerrariumTileDirectoryTests: XCTestCase {
         try FileManager.default.removeItem(at: directory.tileURL(for: key))
 
         let again = try directory.loadTiles([key], isCancelled: { false })
-        XCTAssertEqual(again.tiles.first?.heightsMeters, Array(repeating: 7, count: 16))
+        #expect(again.tiles.first?.heightsMeters == Array(repeating: 7, count: 16))
 
         let cache = DecodedTileCache(capacityBytes: 2 * 16 * MemoryLayout<Float>.size)
         let keys = (0..<3).map { DEMTileKey(x: $0, y: 0) }
@@ -126,69 +123,72 @@ final class TerrariumTileDirectoryTests: XCTestCase {
         cache.insert(Array(repeating: 1, count: 16), for: keys[1])
         _ = cache.heights(for: keys[0])
         cache.insert(Array(repeating: 2, count: 16), for: keys[2])
-        XCTAssertNotNil(cache.heights(for: keys[0]), "recently used")
-        XCTAssertNil(cache.heights(for: keys[1]), "least recently used goes first")
-        XCTAssertEqual(cache.count, 2)
+        #expect(cache.heights(for: keys[0]) != nil, "recently used")
+        #expect(cache.heights(for: keys[1]) == nil, "least recently used goes first")
+        #expect(cache.count == 2)
     }
 
-    func testLoadingStopsWhenCancelled() throws {
+    @Test func testLoadingStopsWhenCancelled() throws {
         let directory = TerrariumTileDirectory(rootURL: root, tileSet: tileSet)
-        XCTAssertThrowsError(try directory.loadTiles([DEMTileKey(x: 0, y: 0)], isCancelled: { true })) {
-            XCTAssertTrue($0 is CancellationError)
+        let error = #expect(throws: (any Error).self) {
+            try directory.loadTiles([DEMTileKey(x: 0, y: 0)], isCancelled: { true })
+        }
+        if let error {
+            #expect(error is CancellationError)
         }
     }
 
     // MARK: - Choosing a folder
 
-    func testScanningFindsIntegerZoomsAndTheirTileSize() throws {
+    @Test func testScanningFindsIntegerZoomsAndTheirTileSize() throws {
         for name in ["12", "13", "012", "abc", "25"] {
             try FileManager.default.createDirectory(at: root.appendingPathComponent(name), withIntermediateDirectories: true)
         }
         try Data().write(to: root.appendingPathComponent("14"))
         try writeTile(DEMTileKey(x: 9, y: 9), TerrariumPNG.rgb(size: 4, heights: Array(repeating: 1, count: 16)))
 
-        XCTAssertEqual(TerrariumTileDirectory.availableZooms(in: root), [12, 13])
-        XCTAssertEqual(TerrariumTileDirectory.tileSize(in: root, zoom: 12), 4)
-        XCTAssertNil(TerrariumTileDirectory.tileSize(in: root, zoom: 13), "no tile at zoom 13")
+        #expect(TerrariumTileDirectory.availableZooms(in: root) == [12, 13])
+        #expect(TerrariumTileDirectory.tileSize(in: root, zoom: 12) == 4)
+        #expect(TerrariumTileDirectory.tileSize(in: root, zoom: 13) == nil, "no tile at zoom 13")
 
         // A buffered tile (2 pixels of overlap on each edge) is never read as a grid.
         try writeTile(DEMTileKey(x: 3, y: 3), TerrariumPNG.rgb(size: 6, heights: Array(repeating: 1, count: 36)), zoom: 13)
-        XCTAssertNil(TerrariumTileDirectory.tileSize(in: root, zoom: 13), "6 = 2 + 2 × 2 buffered pixels")
-        XCTAssertEqual(TerrariumTileDirectory.canonicalInteger("2130"), 2_130)
-        XCTAssertNil(TerrariumTileDirectory.canonicalInteger("-1"))
-        XCTAssertNil(TerrariumTileDirectory.canonicalInteger("07"))
+        #expect(TerrariumTileDirectory.tileSize(in: root, zoom: 13) == nil, "6 = 2 + 2 × 2 buffered pixels")
+        #expect(TerrariumTileDirectory.canonicalInteger("2130") == 2_130)
+        #expect(TerrariumTileDirectory.canonicalInteger("-1") == nil)
+        #expect(TerrariumTileDirectory.canonicalInteger("07") == nil)
     }
 
-    func testDescribingAFolderPrefersZoomFourteenAndReopensItFromTheBookmark() throws {
+    @Test func testDescribingAFolderPrefersZoomFourteenAndReopensItFromTheBookmark() throws {
         for zoom in [12, 14, 16] {
             let tile = TerrariumPNG.rgb(size: 4, heights: Array(repeating: Float(zoom), count: 16))
             try writeTile(DEMTileKey(x: 1, y: 1), tile, zoom: zoom)
         }
-        let folder = try XCTUnwrap(DEMTileFolderAccess.describeFolder(at: root))
-        XCTAssertEqual(folder.availableZooms, [12, 14, 16])
-        XCTAssertEqual(folder.zoom, 14)
-        XCTAssertEqual(folder.tileSize, 4)
-        XCTAssertEqual(folder.displayName, root.lastPathComponent)
+        let folder = try #require(try DEMTileFolderAccess.describeFolder(at: root))
+        #expect(folder.availableZooms == [12, 14, 16])
+        #expect(folder.zoom == 14)
+        #expect(folder.tileSize == 4)
+        #expect(folder.displayName == root.lastPathComponent)
 
         let access = try DEMTileFolderAccess(folder: folder)
-        XCTAssertEqual(access.directory.rootURL.standardizedFileURL.path, root.standardizedFileURL.path)
-        XCTAssertEqual(access.directory.tileSet, folder.tileSet)
+        #expect(access.directory.rootURL.standardizedFileURL.path == root.standardizedFileURL.path)
+        #expect(access.directory.tileSet == folder.tileSet)
         let loaded = try access.directory.loadTiles([DEMTileKey(x: 1, y: 1)], isCancelled: { false })
-        XCTAssertEqual(loaded.tiles.first?.heightsMeters.first, 14)
+        #expect(loaded.tiles.first?.heightsMeters.first == 14)
     }
 
-    func testDescribingFallsBackFromAnUnreadableDefaultZoomAndRejectsEmptyFolders() throws {
+    @Test func testDescribingFallsBackFromAnUnreadableDefaultZoomAndRejectsEmptyFolders() throws {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        XCTAssertNil(try DEMTileFolderAccess.describeFolder(at: root))
+        #expect(try DEMTileFolderAccess.describeFolder(at: root) == nil)
 
         try writeTile(DEMTileKey(x: 1, y: 1), Data("corrupt".utf8), zoom: 14)
         try writeTile(DEMTileKey(x: 1, y: 1), TerrariumPNG.rgb(size: 4, heights: Array(repeating: 3, count: 16)), zoom: 11)
-        XCTAssertEqual(try DEMTileFolderAccess.describeFolder(at: root)?.zoom, 11)
+        #expect(try DEMTileFolderAccess.describeFolder(at: root)?.zoom == 11)
     }
 
     // MARK: - End to end through the corrector
 
-    func testCorrectorReadsAPNGTileFolder() throws {
+    @Test func testCorrectorReadsAPNGTileFolder() throws {
         let zoom = 12
         let origin = DEMTileKey(x: 2_130, y: 1_450)
         let tiles = [origin, DEMTileKey(x: origin.x + 1, y: origin.y)]
@@ -215,10 +215,10 @@ final class TerrariumTileDirectoryTests: XCTestCase {
 
         let record = try DEMElevationCorrector().correct(&workout, using: directory)
 
-        XCTAssertEqual(record.outcome, .applied)
-        XCTAssertEqual(record.coverage.plannedTileCount, 2)
-        XCTAssertEqual(record.coverage.sampledPointCount, workout.routePoints.count)
-        XCTAssertTrue(workout.routePoints.allSatisfy { $0.demAltitudeMeters == 612.25 })
+        #expect(record.outcome == .applied)
+        #expect(record.coverage.plannedTileCount == 2)
+        #expect(record.coverage.sampledPointCount == workout.routePoints.count)
+        #expect(workout.routePoints.allSatisfy { $0.demAltitudeMeters == 612.25 })
     }
 
     // MARK: - Helpers
@@ -278,15 +278,17 @@ enum TerrariumPNG {
     static let sRGBChunk = chunk("sRGB", [0])
 
     static func jpeg(size: Int) throws -> Data {
-        let context = try XCTUnwrap(CGContext(
+        let context = try #require(
+            CGContext(
             data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0,
             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
-        ))
-        let image = try XCTUnwrap(context.makeImage())
+        )
+        )
+        let image = try #require(context.makeImage())
         let output = NSMutableData()
-        let destination = try XCTUnwrap(CGImageDestinationCreateWithData(output, "public.jpeg" as CFString, 1, nil))
+        let destination = try #require(CGImageDestinationCreateWithData(output, "public.jpeg" as CFString, 1, nil))
         CGImageDestinationAddImage(destination, image, nil)
-        XCTAssertTrue(CGImageDestinationFinalize(destination))
+        #expect(CGImageDestinationFinalize(destination))
         return output as Data
     }
 

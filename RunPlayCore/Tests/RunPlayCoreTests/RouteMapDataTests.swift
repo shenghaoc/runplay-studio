@@ -1,10 +1,11 @@
+import Foundation
 import MapKit
 import RunPlayCore
-import XCTest
+import Testing
 
-final class RouteMapDataTests: XCTestCase {
+@Suite struct RouteMapDataTests {
 
-    func testAreasFromSnapshotHaveStableIDsAndPolygonOrder() {
+    @Test func testAreasFromSnapshotHaveStableIDsAndPolygonOrder() {
         let cellID = PersonalHeatmapCellID(x: 10, y: -3)
         let bounds = PersonalHeatmapProjection.cellBounds(id: cellID, cellSizeMeters: 50)!
         let cell = PersonalHeatmapCell(
@@ -22,16 +23,16 @@ final class RouteMapDataTests: XCTestCase {
         )
 
         let areas = RouteMapContent.areas(from: snapshot)
-        XCTAssertEqual(areas.count, 1)
-        XCTAssertEqual(areas[0].id, "heatmap-10--3")
-        XCTAssertEqual(areas[0].workoutCount, 3)
-        XCTAssertEqual(areas[0].normalizedIntensity, 0.7, accuracy: 1e-9)
+        #expect(areas.count == 1)
+        #expect(areas[0].id == "heatmap-10--3")
+        #expect(areas[0].workoutCount == 3)
+        #expect(abs(areas[0].normalizedIntensity - 0.7) <= 1e-9)
         // Closed ring: 5 coordinates (SW→SE→NE→NW→SW).
-        XCTAssertEqual(areas[0].coordinates.count, 5)
-        XCTAssertEqual(areas[0].coordinates.first, areas[0].coordinates.last)
+        #expect(areas[0].coordinates.count == 5)
+        #expect(areas[0].coordinates.first == areas[0].coordinates.last)
     }
 
-    func testMapRectFromAreasOnly() {
+    @Test func testMapRectFromAreasOnly() {
         let coords = [
             RouteMapCoordinate(latitude: 1.30, longitude: 103.80)!,
             RouteMapCoordinate(latitude: 1.30, longitude: 103.81)!,
@@ -46,12 +47,12 @@ final class RouteMapDataTests: XCTestCase {
             workoutCount: 2
         )
         let rect = RouteMapContent.mapRect(routes: [], areas: [area])
-        XCTAssertNotNil(rect)
-        XCTAssertGreaterThan(rect!.width, 0)
-        XCTAssertGreaterThan(rect!.height, 0)
+        #expect(rect != nil)
+        #expect(rect!.width > 0)
+        #expect(rect!.height > 0)
     }
 
-    func testMapRectFromRoutesAndAreas() {
+    @Test func testMapRectFromRoutesAndAreas() {
         let route = RouteMapLine(
             id: "r",
             coordinates: [
@@ -74,21 +75,21 @@ final class RouteMapDataTests: XCTestCase {
         )
         let combined = RouteMapContent.mapRect(routes: [route], areas: [area])
         let routesOnly = RouteMapContent.mapRect(routes: [route])
-        XCTAssertNotNil(combined)
-        XCTAssertNotNil(routesOnly)
+        #expect(combined != nil)
+        #expect(routesOnly != nil)
         // Routes alone: the minimum span still gives a rect with a width.
-        XCTAssertGreaterThan(routesOnly!.width, 0)
+        #expect(routesOnly!.width > 0)
         // Combined should be at least as large as routes-only.
-        XCTAssertGreaterThanOrEqual(combined!.width, routesOnly!.width - 1)
-        XCTAssertGreaterThanOrEqual(combined!.height, routesOnly!.height - 1)
+        #expect(combined!.width >= routesOnly!.width - 1)
+        #expect(combined!.height >= routesOnly!.height - 1)
     }
 
-    func testEmptyMapRectIsNil() {
-        XCTAssertNil(RouteMapContent.mapRect(routes: [], areas: []))
-        XCTAssertNil(RouteMapContent.mapRect(routes: []))
+    @Test func testEmptyMapRectIsNil() {
+        #expect(RouteMapContent.mapRect(routes: [], areas: []) == nil)
+        #expect(RouteMapContent.mapRect(routes: []) == nil)
     }
 
-    func testCameraPlanWithAreas() {
+    @Test func testCameraPlanWithAreas() {
         let area = RouteMapArea(
             id: "a",
             coordinates: [
@@ -102,14 +103,14 @@ final class RouteMapDataTests: XCTestCase {
             workoutCount: 1
         )
         let plan = RouteMapContent.cameraPlan(routes: [], areas: [area])
-        XCTAssertNotNil(plan)
-        XCTAssertGreaterThan(plan!.distance, 0)
+        #expect(plan != nil)
+        #expect(plan!.distance > 0)
     }
 }
 
 // MARK: - Highlighted range overlay (personal-record windows)
 
-final class RouteMapHighlightTests: XCTestCase {
+@Suite struct RouteMapHighlightTests {
 
     /// Synthetic route: 0–5 km in one segment, a pause (distance plateau)
     /// across a relocation into segment 1, then 5–12 km. A 10 km record
@@ -148,7 +149,7 @@ final class RouteMapHighlightTests: XCTestCase {
         return points
     }
 
-    func testWindowSpanningPauseSplitsHighlightPerSegment() {
+    @Test func testWindowSpanningPauseSplitsHighlightPerSegment() {
         let points = makePausedRoute()
         let lines = RouteMapContent.highlightedRangeLines(
             idPrefix: "route",
@@ -159,20 +160,24 @@ final class RouteMapHighlightTests: XCTestCase {
 
         // One line per covered segment — the overlay never bridges the
         // relocation gap with a single polyline.
-        XCTAssertEqual(lines.count, 2, "window spans a pause; overlay must split per segment")
-        XCTAssertTrue(lines.allSatisfy { $0.style == .highlight })
-        XCTAssertTrue(lines.allSatisfy { $0.coordinates.count >= 2 })
+        #expect(lines.count == 2, "window spans a pause; overlay must split per segment")
+        #expect(lines.allSatisfy { $0.style == .highlight })
+        #expect(lines.allSatisfy { $0.coordinates.count >= 2 })
 
         // Segment-0 side covers [0, 5000]; segment-1 side covers the rest.
         let segmentZeroLatitudes = lines[0].coordinates.map(\.latitude)
-        XCTAssertTrue(segmentZeroLatitudes.allSatisfy { $0 < 38.0 },
-                      "first line stays on the pre-pause side of the relocation")
+        #expect(
+            segmentZeroLatitudes.allSatisfy { $0 < 38.0 },
+            "first line stays on the pre-pause side of the relocation"
+        )
         let segmentOneLatitudes = lines[1].coordinates.map(\.latitude)
-        XCTAssertTrue(segmentOneLatitudes.allSatisfy { $0 > 38.0 },
-                      "second line stays on the relocated side")
+        #expect(
+            segmentOneLatitudes.allSatisfy { $0 > 38.0 },
+            "second line stays on the relocated side"
+        )
     }
 
-    func testHighlightBoundaryInterpolatesInsideASegment() {
+    @Test func testHighlightBoundaryInterpolatesInsideASegment() {
         let points = makePausedRoute()
         // End boundary at 7'350 m falls strictly inside segment 1 between
         // the 7'300 and 7'400 samples: the overlay interpolates it exactly.
@@ -182,30 +187,36 @@ final class RouteMapHighlightTests: XCTestCase {
             startDistanceMeters: 7_000,
             endDistanceMeters: 7_350
         )
-        XCTAssertEqual(lines.count, 1)
+        #expect(lines.count == 1)
         let line = lines[0]
-        XCTAssertEqual(line.coordinates.count, 5,
-                       "samples at 7000/7100/7200/7300 plus the interpolated 7350 boundary")
+        #expect(
+            line.coordinates.count == 5,
+            "samples at 7000/7100/7200/7300 plus the interpolated 7350 boundary"
+        )
         // All coordinates live on the relocated side; nothing crosses the gap.
-        XCTAssertTrue(line.coordinates.map(\.latitude).allSatisfy { $0 > 38.0 })
+        #expect(line.coordinates.map(\.latitude).allSatisfy { $0 > 38.0 })
     }
 
-    func testWindowInsideGapProducesNoLine() {
+    @Test func testWindowInsideGapProducesNoLine() {
         let points = makePausedRoute()
         // The pause is a zero-distance plateau: no window can sit inside it,
         // but a degenerate/inverted range must still produce nothing.
-        XCTAssertTrue(RouteMapContent.highlightedRangeLines(
+        #expect(
+            RouteMapContent.highlightedRangeLines(
             idPrefix: "route",
             points: points,
             startDistanceMeters: 4_000,
             endDistanceMeters: 4_000
-        ).isEmpty)
+        ).isEmpty
+        )
         // A window with no valid coordinates inside (beyond the route) is empty.
-        XCTAssertTrue(RouteMapContent.highlightedRangeLines(
+        #expect(
+            RouteMapContent.highlightedRangeLines(
             idPrefix: "route",
             points: points,
             startDistanceMeters: 20_000,
             endDistanceMeters: 21_000
-        ).isEmpty)
+        ).isEmpty
+        )
     }
 }

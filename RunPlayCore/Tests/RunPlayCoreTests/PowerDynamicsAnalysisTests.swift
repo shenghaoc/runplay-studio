@@ -1,11 +1,11 @@
 import Foundation
-import XCTest
+import Testing
 @testable import RunPlayCore
 
 /// Power and running-dynamics analysis: summary aggregates, the segment-safe
 /// best-20-minute window, timeline/split/segment means, the `.power`
 /// route-metric mode, and JSON/CSV export fields.
-final class PowerDynamicsAnalysisTests: XCTestCase {
+@Suite struct PowerDynamicsAnalysisTests {
 
     private func point(
         index: Int,
@@ -31,7 +31,7 @@ final class PowerDynamicsAnalysisTests: XCTestCase {
 
     // MARK: - Summary aggregates
 
-    func testPowerAndDynamicsAveragesExcludeInvalidSamples() {
+    @Test func testPowerAndDynamicsAveragesExcludeInvalidSamples() {
         let points = [
             point(index: 0, seconds: 0, power: 200, groundContact: 240, verticalOscillation: 8),
             point(index: 1, seconds: 10, power: 300, groundContact: 260, verticalOscillation: 10),
@@ -42,16 +42,16 @@ final class PowerDynamicsAnalysisTests: XCTestCase {
 
         let averages = WorkoutAnalyzer.powerAndDynamicsAverages(in: points)
 
-        XCTAssertEqual(averages.averagePowerWatts, 250)
-        XCTAssertEqual(averages.maxPowerWatts, 300)
-        XCTAssertEqual(averages.averageGroundContactTimeMilliseconds, 250)
-        XCTAssertEqual(averages.averageVerticalOscillationMillimeters, 9)
-        XCTAssertNil(averages.averageVerticalRatioPercent)
-        XCTAssertNil(averages.averageStanceTimeBalancePercent)
-        XCTAssertNil(averages.averageStepLengthMeters)
+        #expect(averages.averagePowerWatts == 250)
+        #expect(averages.maxPowerWatts == 300)
+        #expect(averages.averageGroundContactTimeMilliseconds == 250)
+        #expect(averages.averageVerticalOscillationMillimeters == 9)
+        #expect(averages.averageVerticalRatioPercent == nil)
+        #expect(averages.averageStanceTimeBalancePercent == nil)
+        #expect(averages.averageStepLengthMeters == nil)
     }
 
-    func testBestTwentyMinutePowerSelectsHighestQualifyingWindow() {
+    @Test func testBestTwentyMinutePowerSelectsHighestQualifyingWindow() {
         // 40 minutes at 30-second sampling. Power is 300 W from t=1140 on,
         // so the trailing 1200-second window [t-1200, t] contains only 300 W
         // samples (the sample exactly at the window edge is included).
@@ -63,20 +63,20 @@ final class PowerDynamicsAnalysisTests: XCTestCase {
 
         let best = WorkoutAnalyzer.bestTimeWindowMeanPower(in: points, windowSeconds: 1_200)
 
-        XCTAssertEqual(best ?? 0, 300, accuracy: 0.0001)
+        #expect(abs((best ?? 0) - 300) <= 0.0001)
     }
 
-    func testBestTwentyMinutePowerRequiresFullWindow() {
+    @Test func testBestTwentyMinutePowerRequiresFullWindow() {
         // 19 minutes of samples: no qualifying window.
         var points: [RoutePoint] = []
         for index in 0..<39 {
             points.append(point(index: index, seconds: Double(index) * 30, power: 250))
         }
 
-        XCTAssertNil(WorkoutAnalyzer.bestTimeWindowMeanPower(in: points, windowSeconds: 1_200))
+        #expect(WorkoutAnalyzer.bestTimeWindowMeanPower(in: points, windowSeconds: 1_200) == nil)
     }
 
-    func testBestTwentyMinutePowerAcceptsIrregularSampleSpacing() {
+    @Test func testBestTwentyMinutePowerAcceptsIrregularSampleSpacing() {
         // 7-second sampling never lands a sample exactly 1,200 s after
         // another: 1,204 / 7 is not an integer. The 1,204 s segment still
         // holds a 20-minute window and its trailing window means 250 W.
@@ -87,20 +87,20 @@ final class PowerDynamicsAnalysisTests: XCTestCase {
 
         let best = WorkoutAnalyzer.bestTimeWindowMeanPower(in: points, windowSeconds: 1_200)
 
-        XCTAssertEqual(best ?? 0, 250, accuracy: 0.0001)
+        #expect(abs((best ?? 0) - 250) <= 0.0001)
     }
 
-    func testBestTwentyMinutePowerStillRequiresAFullSegment() {
+    @Test func testBestTwentyMinutePowerStillRequiresAFullSegment() {
         // 7-second sampling, but the segment ends 14 s short of 1,200 s.
         var points: [RoutePoint] = []
         for index in 0...170 {
             points.append(point(index: index, seconds: Double(index) * 7, power: 250))
         }
 
-        XCTAssertNil(WorkoutAnalyzer.bestTimeWindowMeanPower(in: points, windowSeconds: 1_200))
+        #expect(WorkoutAnalyzer.bestTimeWindowMeanPower(in: points, windowSeconds: 1_200) == nil)
     }
 
-    func testBestTwentyMinutePowerRejectsStretchAfterAStopInsideOneSegment() {
+    @Test func testBestTwentyMinutePowerRejectsStretchAfterAStopInsideOneSegment() {
         // 25 minutes at 250 W, then a 25-minute stop that is still one route
         // segment (no pause), then 10 minutes at 400 W. The stretch after the
         // stop does not cover a 20-minute window and must not win.
@@ -118,7 +118,7 @@ final class PowerDynamicsAnalysisTests: XCTestCase {
 
         let best = WorkoutAnalyzer.bestTimeWindowMeanPower(in: points, windowSeconds: 1_200)
 
-        XCTAssertEqual(best ?? 0, 250, accuracy: 0.0001)
+        #expect(abs((best ?? 0) - 250) <= 0.0001)
     }
 
     private func powerPoints(
@@ -136,7 +136,7 @@ final class PowerDynamicsAnalysisTests: XCTestCase {
         }
     }
 
-    func testBestTwentyMinutePowerRejectsFourMinutesAroundA16MinuteStop() {
+    @Test func testBestTwentyMinutePowerRejectsFourMinutesAroundA16MinuteStop() {
         // 2 minutes at 250 W, a 16-minute stop within the segment, then 2
         // minutes at 400 W: 4 minutes of effort spans exactly 20 minutes.
         var points = (0...12).map { index in
@@ -150,26 +150,26 @@ final class PowerDynamicsAnalysisTests: XCTestCase {
             ))
         }
 
-        XCTAssertNil(WorkoutAnalyzer.bestTimeWindowMeanPower(in: points, windowSeconds: 1_200))
+        #expect(WorkoutAnalyzer.bestTimeWindowMeanPower(in: points, windowSeconds: 1_200) == nil)
     }
 
-    func testBestTwentyMinutePowerCountsAGapAtTheThreshold() {
+    @Test func testBestTwentyMinutePowerCountsAGapAtTheThreshold() {
         // 20-second sampling: the normal gap is 20 s and the allowed gap is
         // max(3 x 20, 30) = 60 s. A 60 s gap is exactly at the threshold.
         let points = powerPoints(interval: 20, intervals: 60, gapAt: 30, gap: 60)
 
         let best = WorkoutAnalyzer.bestTimeWindowMeanPower(in: points, windowSeconds: 1_200)
 
-        XCTAssertEqual(best ?? 0, 250, accuracy: 0.0001)
+        #expect(abs((best ?? 0) - 250) <= 0.0001)
     }
 
-    func testBestTwentyMinutePowerRejectsAGapJustOverTheThreshold() {
+    @Test func testBestTwentyMinutePowerRejectsAGapJustOverTheThreshold() {
         let points = powerPoints(interval: 20, intervals: 60, gapAt: 30, gap: 60.1)
 
-        XCTAssertNil(WorkoutAnalyzer.bestTimeWindowMeanPower(in: points, windowSeconds: 1_200))
+        #expect(WorkoutAnalyzer.bestTimeWindowMeanPower(in: points, windowSeconds: 1_200) == nil)
     }
 
-    func testBestTwentyMinutePowerAveragesTheTwoMiddleGaps() {
+    @Test func testBestTwentyMinutePowerAveragesTheTwoMiddleGaps() {
         // 80 gaps: 4 x 5 s, 36 x 10 s, 40 x 20 s. Their median is (10 + 20) / 2
         // = 15 s, so the minimum span is 1,200 - 15 = 1,185 s. The 1,180 s
         // total is just short; using the upper middle gap (20 s) would accept.
@@ -183,20 +183,20 @@ final class PowerDynamicsAnalysisTests: XCTestCase {
             points.append(point(index: offset + 1, seconds: seconds, power: 250))
         }
 
-        XCTAssertNil(WorkoutAnalyzer.bestTimeWindowMeanPower(in: points, windowSeconds: 1_200))
+        #expect(WorkoutAnalyzer.bestTimeWindowMeanPower(in: points, windowSeconds: 1_200) == nil)
     }
 
-    func testBestTwentyMinutePowerCountsA30SecondGapOnOneSecondSampling() {
+    @Test func testBestTwentyMinutePowerCountsA30SecondGapOnOneSecondSampling() {
         // The floor is 30 s: on a 1-second recording a 30 s dropout is
         // allowed even though 3 x the normal gap is only 3 s.
         let points = powerPoints(interval: 1, intervals: 1_200, gapAt: 600, gap: 30)
 
         let best = WorkoutAnalyzer.bestTimeWindowMeanPower(in: points, windowSeconds: 1_200)
 
-        XCTAssertEqual(best ?? 0, 250, accuracy: 0.0001)
+        #expect(abs((best ?? 0) - 250) <= 0.0001)
     }
 
-    func testBestTwentyMinuteWindowNeverSpansSegments() {
+    @Test func testBestTwentyMinuteWindowNeverSpansSegments() {
         // Two 15-minute segments of constant power; no 20-minute window fits
         // inside either segment, so the best value is nil even though the
         // whole run spans 30 minutes.
@@ -218,10 +218,10 @@ final class PowerDynamicsAnalysisTests: XCTestCase {
             ))
         }
 
-        XCTAssertNil(WorkoutAnalyzer.bestTimeWindowMeanPower(in: points, windowSeconds: 1_200))
+        #expect(WorkoutAnalyzer.bestTimeWindowMeanPower(in: points, windowSeconds: 1_200) == nil)
     }
 
-    func testSummaryJSONWithoutPowerFieldsDecodesNil() throws {
+    @Test func testSummaryJSONWithoutPowerFieldsDecodesNil() throws {
         let json = """
         {
           "totalDistanceMeters": 1000,
@@ -245,15 +245,15 @@ final class PowerDynamicsAnalysisTests: XCTestCase {
             from: Data(json.utf8)
         )
 
-        XCTAssertNil(summary.averagePowerWatts)
-        XCTAssertNil(summary.maxPowerWatts)
-        XCTAssertNil(summary.best20MinutePowerWatts)
-        XCTAssertNil(summary.averageGroundContactTimeMilliseconds)
+        #expect(summary.averagePowerWatts == nil)
+        #expect(summary.maxPowerWatts == nil)
+        #expect(summary.best20MinutePowerWatts == nil)
+        #expect(summary.averageGroundContactTimeMilliseconds == nil)
     }
 
     // MARK: - Timeline, splits, segments
 
-    func testEndToEndAnalysisPopulatesSummarySplitsAndSegments() throws {
+    @Test func testEndToEndAnalysisPopulatesSummarySplitsAndSegments() throws {
         // 2.5 km at 10 m / 4 s spacing with alternating power.
         var points: [RoutePoint] = []
         for index in 0..<250 {
@@ -281,24 +281,24 @@ final class PowerDynamicsAnalysisTests: XCTestCase {
 
         // Summary aggregates over alternating 220/260 → mean 240 (small
         // tolerance: normalization may drop isolated points, shifting parity).
-        XCTAssertEqual(workout.summary.averagePowerWatts ?? 0, 240, accuracy: 0.5)
-        XCTAssertEqual(workout.summary.maxPowerWatts, 260)
+        #expect(abs((workout.summary.averagePowerWatts ?? 0) - 240) <= 0.5)
+        #expect(workout.summary.maxPowerWatts == 260)
         // The run spans 1000 s (< 1200 s): no qualifying 20-minute window.
-        XCTAssertNil(workout.summary.best20MinutePowerWatts)
-        XCTAssertEqual(workout.summary.averageGroundContactTimeMilliseconds, 250)
-        XCTAssertEqual(workout.summary.averageVerticalOscillationMillimeters, 9)
+        #expect(workout.summary.best20MinutePowerWatts == nil)
+        #expect(workout.summary.averageGroundContactTimeMilliseconds == 250)
+        #expect(workout.summary.averageVerticalOscillationMillimeters == 9)
 
         // Splits carry per-split means.
-        let firstSplit = try XCTUnwrap(workout.splits.first)
-        XCTAssertEqual(firstSplit.averagePowerWatts ?? 0, 240, accuracy: 0.5)
+        let firstSplit = try #require(workout.splits.first)
+        #expect(abs((firstSplit.averagePowerWatts ?? 0) - 240) <= 0.5)
 
         // Segment highlights carry power. A 2.49 km run at 400 s/km has at
         // least the fastest 400 m highlight.
-        let segment = try XCTUnwrap(workout.segments.first)
-        XCTAssertEqual(try XCTUnwrap(segment.averagePowerWatts), 240, accuracy: 1.5)
+        let segment = try #require(workout.segments.first)
+        #expect(try abs(#require(segment.averagePowerWatts) - 240) <= 1.5)
     }
 
-    func testTimelineAveragePowerOverDistanceRange() throws {
+    @Test func testTimelineAveragePowerOverDistanceRange() throws {
         let timeline = WorkoutTimeline(
             routePoints: [
                 point(index: 0, seconds: 0, power: 100),
@@ -309,14 +309,14 @@ final class PowerDynamicsAnalysisTests: XCTestCase {
             elevationProfile: ElevationProfile(routePoints: [])
         )
 
-        let average = try XCTUnwrap(timeline.averagePower(from: 0, to: 200))
+        let average = try #require(timeline.averagePower(from: 0, to: 200))
         // The invalid 9,999 W sample is excluded, not averaged in.
-        XCTAssertEqual(average, 200, accuracy: 0.001)
+        #expect(abs(average - 200) <= 0.001)
     }
 
     // MARK: - Route metric power mode
 
-    func testPowerProfileProducesScaleAndBuckets() throws {
+    @Test func testPowerProfileProducesScaleAndBuckets() throws {
         var points: [RoutePoint] = []
         for index in 0..<60 {
             points.append(RoutePoint(
@@ -341,13 +341,13 @@ final class PowerDynamicsAnalysisTests: XCTestCase {
             mode: .power
         )
 
-        XCTAssertNotNil(profile.scale)
-        XCTAssertEqual(profile.scale?.direction, .higherIsMore)
-        XCTAssertGreaterThan(profile.validCoverageFraction, 0.99)
-        XCTAssertTrue(profile.intervals.allSatisfy { $0.bucket != .noData })
+        #expect(profile.scale != nil)
+        #expect(profile.scale?.direction == .higherIsMore)
+        #expect(profile.validCoverageFraction > 0.99)
+        #expect(profile.intervals.allSatisfy { $0.bucket != .noData })
     }
 
-    func testPowerModeUnavailableWithoutPowerData() throws {
+    @Test func testPowerModeUnavailableWithoutPowerData() throws {
         var points: [RoutePoint] = []
         for index in 0..<20 {
             points.append(point(index: index, seconds: Double(index) * 5))
@@ -362,18 +362,17 @@ final class PowerDynamicsAnalysisTests: XCTestCase {
             context: context
         )
 
-        XCTAssertFalse(availability.power)
-        XCTAssertNotNil(WorkoutRouteColorMode.power.unavailableReason)
-        XCTAssertFalse(availability.isAvailable(.power))
-        XCTAssertEqual(
-            WorkoutRouteColorMode.power.relativeScaleCaption,
-            "Relative power within this workout"
+        #expect(!availability.power)
+        #expect(WorkoutRouteColorMode.power.unavailableReason != nil)
+        #expect(!availability.isAvailable(.power))
+        #expect(
+            WorkoutRouteColorMode.power.relativeScaleCaption == "Relative power within this workout"
         )
     }
 
     // MARK: - Exports
 
-    func testExportSummaryCarriesPowerDynamicsAndDeveloperFields() throws {
+    @Test func testExportSummaryCarriesPowerDynamicsAndDeveloperFields() throws {
         var workout = RunWorkout(
             metadata: WorkoutMetadata(name: "Power Run"),
             source: .fit,
@@ -395,23 +394,23 @@ final class PowerDynamicsAnalysisTests: XCTestCase {
 
         let export = WorkoutExportSummary(workout: workout, segments: [])
 
-        XCTAssertEqual(export.averagePowerWatts, 250)
-        XCTAssertEqual(export.maxPowerWatts, 310)
-        XCTAssertEqual(export.best20MinutePowerWatts, 295)
-        let dynamics = try XCTUnwrap(export.runningDynamics)
-        XCTAssertEqual(dynamics.averageGroundContactTimeMilliseconds, 252)
-        XCTAssertEqual(dynamics.averageStepLengthMeters ?? 0, 1.05, accuracy: 0.0001)
-        XCTAssertNotNil(export.developerFields)
+        #expect(export.averagePowerWatts == 250)
+        #expect(export.maxPowerWatts == 310)
+        #expect(export.best20MinutePowerWatts == 295)
+        let dynamics = try #require(export.runningDynamics)
+        #expect(dynamics.averageGroundContactTimeMilliseconds == 252)
+        #expect(abs((dynamics.averageStepLengthMeters ?? 0) - 1.05) <= 0.0001)
+        #expect(export.developerFields != nil)
 
         let encoded = try JSONEncoder().encode(export)
         let json = String(data: encoded, encoding: .utf8) ?? ""
-        XCTAssertTrue(json.contains("\"averagePowerWatts\""))
-        XCTAssertTrue(json.contains("\"best20MinutePowerWatts\""))
-        XCTAssertTrue(json.contains("\"runningDynamics\""))
-        XCTAssertTrue(json.contains("\"developerFields\""))
+        #expect(json.contains("\"averagePowerWatts\""))
+        #expect(json.contains("\"best20MinutePowerWatts\""))
+        #expect(json.contains("\"runningDynamics\""))
+        #expect(json.contains("\"developerFields\""))
     }
 
-    func testExportSummaryOmitsDynamicsWhenAbsent() throws {
+    @Test func testExportSummaryOmitsDynamicsWhenAbsent() throws {
         let workout = RunWorkout(
             metadata: WorkoutMetadata(name: "Plain Run"),
             source: .gpx,
@@ -419,12 +418,12 @@ final class PowerDynamicsAnalysisTests: XCTestCase {
         )
         let export = WorkoutExportSummary(workout: workout, segments: [])
 
-        XCTAssertNil(export.averagePowerWatts)
-        XCTAssertNil(export.runningDynamics?.averageGroundContactTimeMilliseconds)
-        XCTAssertNil(export.developerFields)
+        #expect(export.averagePowerWatts == nil)
+        #expect(export.runningDynamics?.averageGroundContactTimeMilliseconds == nil)
+        #expect(export.developerFields == nil)
     }
 
-    func testCSVExportsCarryPowerColumnsAndDynamicsSection() {
+    @Test func testCSVExportsCarryPowerColumnsAndDynamicsSection() {
         var workout = RunWorkout(
             metadata: WorkoutMetadata(name: "Power Run"),
             source: .fit,
@@ -444,14 +443,14 @@ final class PowerDynamicsAnalysisTests: XCTestCase {
         ]
 
         let splitsCSV = ExportService().generateSplitsCSV(workout: workout)
-        XCTAssertTrue(splitsCSV.contains("Avg_Power_W"))
-        XCTAssertTrue(splitsCSV.contains("240"))
+        #expect(splitsCSV.contains("Avg_Power_W"))
+        #expect(splitsCSV.contains("240"))
 
         let combined = ExportService().generateCombinedCSV(workout: workout, segments: [])
-        XCTAssertTrue(combined.contains("# Running Dynamics"))
+        #expect(combined.contains("# Running Dynamics"))
         // Metric, value and unit in one row.
-        XCTAssertTrue(combined.contains("Average Power,240,W"))
-        XCTAssertTrue(combined.contains("Best 20 Minute Power,280,W"))
+        #expect(combined.contains("Average Power,240,W"))
+        #expect(combined.contains("Best 20 Minute Power,280,W"))
 
         // Without power the dynamics section is omitted entirely.
         var plain = RunWorkout(
@@ -461,6 +460,6 @@ final class PowerDynamicsAnalysisTests: XCTestCase {
         )
         plain.splits = []
         let plainCombined = ExportService().generateCombinedCSV(workout: plain, segments: [])
-        XCTAssertFalse(plainCombined.contains("# Running Dynamics"))
+        #expect(!plainCombined.contains("# Running Dynamics"))
     }
 }

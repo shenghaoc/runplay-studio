@@ -1,19 +1,20 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
-final class WorkoutAnalyzerTests: XCTestCase {
+@Suite struct WorkoutAnalyzerTests {
 
-    func testCalculateSummaryEmptyPoints() {
+    @Test func testCalculateSummaryEmptyPoints() {
         let workout = RunWorkout(routePoints: [])
         var mutableWorkout = workout
         let analyzer = WorkoutAnalyzer()
         analyzer.analyze(&mutableWorkout)
 
-        XCTAssertEqual(mutableWorkout.summary.totalDistanceMeters, 0)
-        XCTAssertEqual(mutableWorkout.summary.totalElapsedSeconds, 0)
+        #expect(mutableWorkout.summary.totalDistanceMeters == 0)
+        #expect(mutableWorkout.summary.totalElapsedSeconds == 0)
     }
 
-    func testElevationCalculation() {
+    @Test func testElevationCalculation() {
         var points = createSamplePoints(count: 50, totalDistance: 1000, totalSeconds: 300)
         // Add altitude data
         for i in 0..<points.count {
@@ -24,11 +25,11 @@ final class WorkoutAnalyzerTests: XCTestCase {
         let analyzer = WorkoutAnalyzer()
         analyzer.analyze(&workout)
 
-        XCTAssertEqual(workout.summary.elevationGainMeters, 98, accuracy: 3)
-        XCTAssertEqual(workout.summary.elevationLossMeters, 0, accuracy: 0.1)
+        #expect(abs(workout.summary.elevationGainMeters - 98) <= 3)
+        #expect(abs(workout.summary.elevationLossMeters - 0) <= 0.1)
     }
 
-    func testFlatAltitudeJitterDoesNotInflateSummaryGainOrLoss() {
+    @Test func testFlatAltitudeJitterDoesNotInflateSummaryGainOrLoss() {
         var points = createSamplePoints(count: 101, totalDistance: 1_000, totalSeconds: 300)
         let jitter = [-1.0, 0, 1, 0]
         for index in points.indices {
@@ -38,11 +39,11 @@ final class WorkoutAnalyzerTests: XCTestCase {
 
         WorkoutAnalyzer().analyze(&workout)
 
-        XCTAssertEqual(workout.summary.elevationGainMeters, 0, accuracy: 1)
-        XCTAssertEqual(workout.summary.elevationLossMeters, 0, accuracy: 1)
+        #expect(abs(workout.summary.elevationGainMeters - 0) <= 1)
+        #expect(abs(workout.summary.elevationLossMeters - 0) <= 1)
     }
 
-    func testNoAltitudeIsRetainedAsUnavailableQualityWarning() throws {
+    @Test func testNoAltitudeIsRetainedAsUnavailableQualityWarning() throws {
         var points = createSamplePoints(count: 10, totalDistance: 100, totalSeconds: 30)
         for index in points.indices {
             points[index].altitudeMeters = nil
@@ -54,8 +55,8 @@ final class WorkoutAnalyzerTests: XCTestCase {
             distancePolicy: .useSuppliedDistancesWhenValid
         )
 
-        XCTAssertEqual(workout.summary.elevationGainMeters, 0)
-        XCTAssertTrue(workout.analysisWarnings.contains(.insufficientReliableElevation))
+        #expect(workout.summary.elevationGainMeters == 0)
+        #expect(workout.analysisWarnings.contains(.insufficientReliableElevation))
     }
 
     // MARK: - Helpers

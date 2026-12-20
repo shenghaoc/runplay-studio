@@ -1,33 +1,33 @@
 import Foundation
-import XCTest
+import Testing
 @testable import RunPlayCore
 
-final class WorkoutTimelineTests: XCTestCase {
+@Suite struct WorkoutTimelineTests {
     private let start = Date(timeIntervalSince1970: 1_700_000_000)
 
-    func testNoPauseUsesSameElapsedAndActiveClock() {
+    @Test func testNoPauseUsesSameElapsedAndActiveClock() {
         let timeline = WorkoutTimeline(routePoints: [
             point(time: 0, distance: 0),
             point(time: 10, distance: 100),
             point(time: 20, distance: 200)
         ])
 
-        XCTAssertEqual(timeline.totalElapsedSeconds, 20, accuracy: 0.001)
-        XCTAssertEqual(timeline.totalActiveSeconds, 20, accuracy: 0.001)
-        XCTAssertEqual(timeline.totalPausedSeconds, 0, accuracy: 0.001)
-        XCTAssertEqual(timeline.activeElapsedSecondsByPoint, [0, 10, 20])
+        #expect(abs(timeline.totalElapsedSeconds - 20) <= 0.001)
+        #expect(abs(timeline.totalActiveSeconds - 20) <= 0.001)
+        #expect(abs(timeline.totalPausedSeconds - 0) <= 0.001)
+        #expect(timeline.activeElapsedSecondsByPoint == [0, 10, 20])
     }
 
-    func testOnePauseExcludesOnlyCrossSegmentDelta() {
+    @Test func testOnePauseExcludesOnlyCrossSegmentDelta() {
         let timeline = WorkoutTimeline(routePoints: pausedRoute())
 
-        XCTAssertEqual(timeline.totalElapsedSeconds, 3_300, accuracy: 0.001)
-        XCTAssertEqual(timeline.totalActiveSeconds, 300, accuracy: 0.001)
-        XCTAssertEqual(timeline.totalPausedSeconds, 3_000, accuracy: 0.001)
-        XCTAssertEqual(timeline.activeElapsedSecondsByPoint, [0, 180, 180, 300])
+        #expect(abs(timeline.totalElapsedSeconds - 3_300) <= 0.001)
+        #expect(abs(timeline.totalActiveSeconds - 300) <= 0.001)
+        #expect(abs(timeline.totalPausedSeconds - 3_000) <= 0.001)
+        #expect(timeline.activeElapsedSecondsByPoint == [0, 180, 180, 300])
     }
 
-    func testZeroDurationSegmentBoundaryDoesNotCreatePauseTime() {
+    @Test func testZeroDurationSegmentBoundaryDoesNotCreatePauseTime() {
         let timeline = WorkoutTimeline(routePoints: [
             point(time: 0, distance: 0, segment: 0),
             point(time: 10, distance: 100, segment: 0),
@@ -35,12 +35,12 @@ final class WorkoutTimelineTests: XCTestCase {
             point(time: 20, distance: 200, segment: 1)
         ])
 
-        XCTAssertEqual(timeline.totalElapsedSeconds, 20, accuracy: 0.001)
-        XCTAssertEqual(timeline.totalActiveSeconds, 20, accuracy: 0.001)
-        XCTAssertEqual(timeline.totalPausedSeconds, 0, accuracy: 0.001)
+        #expect(abs(timeline.totalElapsedSeconds - 20) <= 0.001)
+        #expect(abs(timeline.totalActiveSeconds - 20) <= 0.001)
+        #expect(abs(timeline.totalPausedSeconds - 0) <= 0.001)
     }
 
-    func testInvalidTimestampDeltaDoesNotFabricateActiveTime() {
+    @Test func testInvalidTimestampDeltaDoesNotFabricateActiveTime() {
         let invalidTimestamp = Date(timeIntervalSinceReferenceDate: .nan)
         let timeline = WorkoutTimeline(routePoints: [
             point(time: 0, distance: 0),
@@ -54,58 +54,56 @@ final class WorkoutTimelineTests: XCTestCase {
             point(time: 20, distance: 200)
         ])
 
-        XCTAssertEqual(timeline.totalElapsedSeconds, 20, accuracy: 0.001)
-        XCTAssertEqual(timeline.totalActiveSeconds, 0, accuracy: 0.001)
-        XCTAssertEqual(timeline.totalPausedSeconds, 20, accuracy: 0.001)
-        XCTAssertEqual(
-            timeline.replaySample(atElapsedTime: 10)?.activeSeconds ?? -1,
-            0,
-            accuracy: 0.001
+        #expect(abs(timeline.totalElapsedSeconds - 20) <= 0.001)
+        #expect(abs(timeline.totalActiveSeconds - 0) <= 0.001)
+        #expect(abs(timeline.totalPausedSeconds - 20) <= 0.001)
+        #expect(
+            abs((timeline.replaySample(atElapsedTime: 10)?.activeSeconds ?? -1) - 0) <= 0.001
         )
-        XCTAssertTrue(timeline.totalPausedSeconds.isFinite)
+        #expect(timeline.totalPausedSeconds.isFinite)
     }
 
-    func testDuplicateTimestampAddsNoActiveTime() {
+    @Test func testDuplicateTimestampAddsNoActiveTime() {
         let timeline = WorkoutTimeline(routePoints: [
             point(time: 0, distance: 0),
             point(time: 0, distance: 10),
             point(time: 10, distance: 100)
         ])
 
-        XCTAssertEqual(timeline.totalElapsedSeconds, 10, accuracy: 0.001)
-        XCTAssertEqual(timeline.totalActiveSeconds, 10, accuracy: 0.001)
-        XCTAssertEqual(timeline.replayPointIndex(atElapsedTime: -1), 0)
-        XCTAssertEqual(timeline.replaySample(atElapsedTime: -1)?.pointIndex, 0)
-        XCTAssertEqual(timeline.replayPointIndex(atElapsedTime: 0), 1)
+        #expect(abs(timeline.totalElapsedSeconds - 10) <= 0.001)
+        #expect(abs(timeline.totalActiveSeconds - 10) <= 0.001)
+        #expect(timeline.replayPointIndex(atElapsedTime: -1) == 0)
+        #expect(timeline.replaySample(atElapsedTime: -1)?.pointIndex == 0)
+        #expect(timeline.replayPointIndex(atElapsedTime: 0) == 1)
     }
 
-    func testEmptyAndOnePointRoutesAreSafe() {
+    @Test func testEmptyAndOnePointRoutesAreSafe() {
         let empty = WorkoutTimeline(routePoints: [])
-        XCTAssertEqual(empty.totalElapsedSeconds, 0)
-        XCTAssertEqual(empty.totalActiveSeconds, 0)
-        XCTAssertNil(empty.replaySample(atElapsedTime: 10))
+        #expect(empty.totalElapsedSeconds == 0)
+        #expect(empty.totalActiveSeconds == 0)
+        #expect(empty.replaySample(atElapsedTime: 10) == nil)
 
         let single = WorkoutTimeline(routePoints: [point(time: 0, distance: 42)])
-        XCTAssertEqual(single.totalElapsedSeconds, 0)
-        XCTAssertEqual(single.totalActiveSeconds, 0)
-        XCTAssertEqual(single.replaySample(atElapsedTime: 10)?.pointIndex, 0)
-        XCTAssertEqual(single.distanceSample(at: 42, boundary: .rangeEnd)?.distanceMeters, 42)
+        #expect(single.totalElapsedSeconds == 0)
+        #expect(single.totalActiveSeconds == 0)
+        #expect(single.replaySample(atElapsedTime: 10)?.pointIndex == 0)
+        #expect(single.distanceSample(at: 42, boundary: .rangeEnd)?.distanceMeters == 42)
     }
 
-    func testDistanceSamplingExposesBothClocksAcrossPause() throws {
+    @Test func testDistanceSamplingExposesBothClocksAcrossPause() throws {
         let timeline = WorkoutTimeline(routePoints: pausedRoute())
-        let sample = try XCTUnwrap(timeline.distanceSample(at: 800, boundary: .rangeEnd))
+        let sample = try #require(timeline.distanceSample(at: 800, boundary: .rangeEnd))
 
-        XCTAssertEqual(sample.elapsedSeconds, 3_240, accuracy: 0.001)
-        XCTAssertEqual(sample.activeSeconds, 240, accuracy: 0.001)
+        #expect(abs(sample.elapsedSeconds - 3_240) <= 0.001)
+        #expect(abs(sample.activeSeconds - 240) <= 0.001)
 
-        let range = try XCTUnwrap(timeline.distanceRange(from: 0, to: 1_000))
-        XCTAssertEqual(range.elapsedSeconds, 3_300, accuracy: 0.001)
-        XCTAssertEqual(range.activeSeconds, 300, accuracy: 0.001)
-        XCTAssertEqual(range.pausedSeconds, 3_000, accuracy: 0.001)
+        let range = try #require(timeline.distanceRange(from: 0, to: 1_000))
+        #expect(abs(range.elapsedSeconds - 3_300) <= 0.001)
+        #expect(abs(range.activeSeconds - 300) <= 0.001)
+        #expect(abs(range.pausedSeconds - 3_000) <= 0.001)
     }
 
-    func testElevationInterpolationPreservesBelowSeaLevelAltitudes() {
+    @Test func testElevationInterpolationPreservesBelowSeaLevelAltitudes() {
         let timeline = WorkoutTimeline(routePoints: [
             RoutePoint(
                 timestamp: start,
@@ -125,31 +123,27 @@ final class WorkoutTimelineTests: XCTestCase {
             )
         ])
 
-        XCTAssertEqual(
-            timeline.signedElevationChange(from: 250, to: 750) ?? -1,
-            10,
-            accuracy: 0.001
+        #expect(
+            abs((timeline.signedElevationChange(from: 250, to: 750) ?? -1) - 10) <= 0.001
         )
-        XCTAssertEqual(
-            timeline.elevationGain(from: 250, to: 750) ?? -1,
-            10,
-            accuracy: 0.001
+        #expect(
+            abs((timeline.elevationGain(from: 250, to: 750) ?? -1) - 10) <= 0.001
         )
     }
 
-    func testDuplicateDistanceBoundaryUsesStopForEndAndResumeForStart() throws {
+    @Test func testDuplicateDistanceBoundaryUsesStopForEndAndResumeForStart() throws {
         let timeline = WorkoutTimeline(routePoints: pausedRoute())
-        let end = try XCTUnwrap(timeline.distanceSample(at: 600, boundary: .rangeEnd))
-        let start = try XCTUnwrap(timeline.distanceSample(at: 600, boundary: .rangeStart))
+        let end = try #require(timeline.distanceSample(at: 600, boundary: .rangeEnd))
+        let start = try #require(timeline.distanceSample(at: 600, boundary: .rangeStart))
 
-        XCTAssertEqual(end.pointIndex, 1)
-        XCTAssertEqual(end.elapsedSeconds, 180, accuracy: 0.001)
-        XCTAssertEqual(start.pointIndex, 2)
-        XCTAssertEqual(start.elapsedSeconds, 3_180, accuracy: 0.001)
-        XCTAssertEqual(end.activeSeconds, start.activeSeconds, accuracy: 0.001)
+        #expect(end.pointIndex == 1)
+        #expect(abs(end.elapsedSeconds - 180) <= 0.001)
+        #expect(start.pointIndex == 2)
+        #expect(abs(start.elapsedSeconds - 3_180) <= 0.001)
+        #expect(abs(end.activeSeconds - start.activeSeconds) <= 0.001)
     }
 
-    func testSameSegmentDistancePlateauIsNotDoubleCountedAcrossRanges() throws {
+    @Test func testSameSegmentDistancePlateauIsNotDoubleCountedAcrossRanges() throws {
         let timeline = WorkoutTimeline(routePoints: [
             point(time: 0, distance: 0),
             point(time: 300, distance: 1_000),
@@ -157,33 +151,33 @@ final class WorkoutTimelineTests: XCTestCase {
             point(time: 700, distance: 2_000)
         ])
 
-        let first = try XCTUnwrap(timeline.distanceRange(from: 0, to: 1_000))
-        let second = try XCTUnwrap(timeline.distanceRange(from: 1_000, to: 2_000))
+        let first = try #require(timeline.distanceRange(from: 0, to: 1_000))
+        let second = try #require(timeline.distanceRange(from: 1_000, to: 2_000))
 
-        XCTAssertEqual(first.activeSeconds, 300, accuracy: 0.001)
-        XCTAssertEqual(second.activeSeconds, 400, accuracy: 0.001)
-        XCTAssertEqual(first.activeSeconds + second.activeSeconds, timeline.totalActiveSeconds, accuracy: 0.001)
-        XCTAssertEqual(first.elapsedSeconds + second.elapsedSeconds, timeline.totalElapsedSeconds, accuracy: 0.001)
+        #expect(abs(first.activeSeconds - 300) <= 0.001)
+        #expect(abs(second.activeSeconds - 400) <= 0.001)
+        #expect(abs((first.activeSeconds + second.activeSeconds) - timeline.totalActiveSeconds) <= 0.001)
+        #expect(abs((first.elapsedSeconds + second.elapsedSeconds) - timeline.totalElapsedSeconds) <= 0.001)
     }
 
-    func testTerminalSameSegmentDistancePlateauUsesFinalTimerSample() throws {
+    @Test func testTerminalSameSegmentDistancePlateauUsesFinalTimerSample() throws {
         let timeline = WorkoutTimeline(routePoints: [
             point(time: 0, distance: 0),
             point(time: 300, distance: 1_000),
             point(time: 400, distance: 1_000)
         ])
 
-        let sample = try XCTUnwrap(timeline.distanceSample(at: 1_000, boundary: .rangeEnd))
-        let range = try XCTUnwrap(timeline.distanceRange(from: 0, to: 1_000))
+        let sample = try #require(timeline.distanceSample(at: 1_000, boundary: .rangeEnd))
+        let range = try #require(timeline.distanceRange(from: 0, to: 1_000))
 
-        XCTAssertEqual(sample.pointIndex, 2)
-        XCTAssertEqual(sample.elapsedSeconds, timeline.totalElapsedSeconds, accuracy: 0.001)
-        XCTAssertEqual(sample.activeSeconds, timeline.totalActiveSeconds, accuracy: 0.001)
-        XCTAssertEqual(range.elapsedSeconds, 400, accuracy: 0.001)
-        XCTAssertEqual(range.activeSeconds, 400, accuracy: 0.001)
+        #expect(sample.pointIndex == 2)
+        #expect(abs(sample.elapsedSeconds - timeline.totalElapsedSeconds) <= 0.001)
+        #expect(abs(sample.activeSeconds - timeline.totalActiveSeconds) <= 0.001)
+        #expect(abs(range.elapsedSeconds - 400) <= 0.001)
+        #expect(abs(range.activeSeconds - 400) <= 0.001)
     }
 
-    func testFallsBackToSuppliedElapsedWhenTimestampsDoNotSpan() {
+    @Test func testFallsBackToSuppliedElapsedWhenTimestampsDoNotSpan() {
         // Simulate a route whose timestamps are all equal but whose
         // RoutePoint.elapsedSeconds carries valid values — the scenario
         // RoutePointSanitizer already handles for imported/legacy data.
@@ -218,25 +212,23 @@ final class WorkoutTimelineTests: XCTestCase {
             )
         ])
 
-        XCTAssertEqual(timeline.totalElapsedSeconds, 300, accuracy: 0.001)
-        XCTAssertEqual(timeline.totalActiveSeconds, 300, accuracy: 0.001)
-        XCTAssertEqual(timeline.totalPausedSeconds, 0, accuracy: 0.001)
-        XCTAssertEqual(
-            timeline.elapsedSeconds(atPointIndex: 2) ?? -1,
-            300,
-            accuracy: 0.001
+        #expect(abs(timeline.totalElapsedSeconds - 300) <= 0.001)
+        #expect(abs(timeline.totalActiveSeconds - 300) <= 0.001)
+        #expect(abs(timeline.totalPausedSeconds - 0) <= 0.001)
+        #expect(
+            abs((timeline.elapsedSeconds(atPointIndex: 2) ?? -1) - 300) <= 0.001
         )
 
         let sample = timeline.distanceSample(at: 500, boundary: .rangeEnd)
-        XCTAssertEqual(sample?.elapsedSeconds ?? -1, 180, accuracy: 0.001)
-        XCTAssertEqual(sample?.activeSeconds ?? -1, 180, accuracy: 0.001)
+        #expect(abs((sample?.elapsedSeconds ?? -1) - 180) <= 0.001)
+        #expect(abs((sample?.activeSeconds ?? -1) - 180) <= 0.001)
 
         let range = timeline.distanceRange(from: 0, to: 1_000)
-        XCTAssertEqual(range?.elapsedSeconds ?? -1, 300, accuracy: 0.001)
-        XCTAssertEqual(range?.activeSeconds ?? -1, 300, accuracy: 0.001)
+        #expect(abs((range?.elapsedSeconds ?? -1) - 300) <= 0.001)
+        #expect(abs((range?.activeSeconds ?? -1) - 300) <= 0.001)
     }
 
-    func testSuppliedElapsedFallbackRejectsRegressingElapsedValues() {
+    @Test func testSuppliedElapsedFallbackRejectsRegressingElapsedValues() {
         let commonDate = Date(timeIntervalSince1970: 1_700_000_000)
         let timeline = WorkoutTimeline(routePoints: [
             RoutePoint(
@@ -264,59 +256,57 @@ final class WorkoutTimelineTests: XCTestCase {
 
         // The last point sets elapsedTotal = 120, so the regressing middle
         // value (180) is clamped to the total and the final total is 120.
-        XCTAssertEqual(timeline.totalElapsedSeconds, 120, accuracy: 0.001)
-        XCTAssertEqual(timeline.totalActiveSeconds, 120, accuracy: 0.001)
-        XCTAssertEqual(
-            timeline.elapsedSeconds(atPointIndex: 2) ?? -1,
-            120,
-            accuracy: 0.001
+        #expect(abs(timeline.totalElapsedSeconds - 120) <= 0.001)
+        #expect(abs(timeline.totalActiveSeconds - 120) <= 0.001)
+        #expect(
+            abs((timeline.elapsedSeconds(atPointIndex: 2) ?? -1) - 120) <= 0.001
         )
     }
 
-    func testReplayHoldsDuringGapAndJumpsAtExactResumeTime() throws {
+    @Test func testReplayHoldsDuringGapAndJumpsAtExactResumeTime() throws {
         let timeline = WorkoutTimeline(routePoints: pausedRoute())
-        let duringPause = try XCTUnwrap(timeline.replaySample(atElapsedTime: 1_500))
+        let duringPause = try #require(timeline.replaySample(atElapsedTime: 1_500))
 
-        XCTAssertEqual(duringPause.pointIndex, 1)
-        XCTAssertEqual(duringPause.distanceMeters, 600, accuracy: 0.001)
-        XCTAssertEqual(duringPause.elapsedSeconds, 1_500, accuracy: 0.001)
-        XCTAssertEqual(duringPause.activeSeconds, 180, accuracy: 0.001)
-        XCTAssertTrue(duringPause.isInRecordingGap)
+        #expect(duringPause.pointIndex == 1)
+        #expect(abs(duringPause.distanceMeters - 600) <= 0.001)
+        #expect(abs(duringPause.elapsedSeconds - 1_500) <= 0.001)
+        #expect(abs(duringPause.activeSeconds - 180) <= 0.001)
+        #expect(duringPause.isInRecordingGap)
 
-        let resume = try XCTUnwrap(timeline.replaySample(atElapsedTime: 3_180))
-        XCTAssertEqual(resume.pointIndex, 2)
-        XCTAssertEqual(resume.activeSeconds, 180, accuracy: 0.001)
-        XCTAssertFalse(resume.isInRecordingGap)
+        let resume = try #require(timeline.replaySample(atElapsedTime: 3_180))
+        #expect(resume.pointIndex == 2)
+        #expect(abs(resume.activeSeconds - 180) <= 0.001)
+        #expect(!resume.isInRecordingGap)
     }
 
     // MARK: - Elapsed-time boundary sampling
 
-    func testElapsedSampleExactlyOnPoint() throws {
+    @Test func testElapsedSampleExactlyOnPoint() throws {
         let timeline = WorkoutTimeline(routePoints: [
             point(time: 0, distance: 0),
             point(time: 10, distance: 100),
             point(time: 20, distance: 200)
         ])
-        let sample = try XCTUnwrap(timeline.elapsedSample(at: 10, boundary: .rangeStart))
-        XCTAssertEqual(sample.elapsedSeconds, 10, accuracy: 0.001)
-        XCTAssertEqual(sample.distanceMeters, 100, accuracy: 0.001)
-        XCTAssertFalse(sample.isInterpolated)
+        let sample = try #require(timeline.elapsedSample(at: 10, boundary: .rangeStart))
+        #expect(abs(sample.elapsedSeconds - 10) <= 0.001)
+        #expect(abs(sample.distanceMeters - 100) <= 0.001)
+        #expect(!sample.isInterpolated)
     }
 
-    func testElapsedSampleBetweenPointsInterpolates() throws {
+    @Test func testElapsedSampleBetweenPointsInterpolates() throws {
         let timeline = WorkoutTimeline(routePoints: [
             point(time: 0, distance: 0),
             point(time: 10, distance: 100),
             point(time: 20, distance: 200)
         ])
-        let sample = try XCTUnwrap(timeline.elapsedSample(at: 15, boundary: .rangeEnd))
-        XCTAssertEqual(sample.elapsedSeconds, 15, accuracy: 0.001)
-        XCTAssertEqual(sample.distanceMeters, 150, accuracy: 0.001)
-        XCTAssertTrue(sample.isInterpolated)
-        XCTAssertEqual(sample.activeSeconds, 15, accuracy: 0.001)
+        let sample = try #require(timeline.elapsedSample(at: 15, boundary: .rangeEnd))
+        #expect(abs(sample.elapsedSeconds - 15) <= 0.001)
+        #expect(abs(sample.distanceMeters - 150) <= 0.001)
+        #expect(sample.isInterpolated)
+        #expect(abs(sample.activeSeconds - 15) <= 0.001)
     }
 
-    func testExactDuplicateElapsedRangeEndUsesLastSameSegmentPoint() throws {
+    @Test func testExactDuplicateElapsedRangeEndUsesLastSameSegmentPoint() throws {
         let timeline = WorkoutTimeline(routePoints: [
             point(time: 0, distance: 0),
             point(time: 10, distance: 100),
@@ -324,53 +314,53 @@ final class WorkoutTimelineTests: XCTestCase {
             point(time: 20, distance: 200)
         ])
 
-        let start = try XCTUnwrap(timeline.elapsedSample(at: 10, boundary: .rangeStart))
-        let end = try XCTUnwrap(timeline.elapsedSample(at: 10, boundary: .rangeEnd))
-        XCTAssertEqual(start.pointIndex, 1)
-        XCTAssertEqual(end.pointIndex, 2)
-        XCTAssertEqual(end.distanceMeters, 120, accuracy: 0.001)
+        let start = try #require(timeline.elapsedSample(at: 10, boundary: .rangeStart))
+        let end = try #require(timeline.elapsedSample(at: 10, boundary: .rangeEnd))
+        #expect(start.pointIndex == 1)
+        #expect(end.pointIndex == 2)
+        #expect(abs(end.distanceMeters - 120) <= 0.001)
     }
 
-    func testElapsedSampleInsideRecordingGap() throws {
+    @Test func testElapsedSampleInsideRecordingGap() throws {
         let timeline = WorkoutTimeline(routePoints: pausedRoute())
-        let startSide = try XCTUnwrap(timeline.elapsedSample(at: 1_500, boundary: .rangeStart))
-        let endSide = try XCTUnwrap(timeline.elapsedSample(at: 1_500, boundary: .rangeEnd))
-        XCTAssertTrue(startSide.isInRecordingGap)
-        XCTAssertTrue(endSide.isInRecordingGap)
+        let startSide = try #require(timeline.elapsedSample(at: 1_500, boundary: .rangeStart))
+        let endSide = try #require(timeline.elapsedSample(at: 1_500, boundary: .rangeEnd))
+        #expect(startSide.isInRecordingGap)
+        #expect(endSide.isInRecordingGap)
         // Range end holds pre-pause distance; range start resumes after gap.
-        XCTAssertEqual(endSide.distanceMeters, 600, accuracy: 0.001)
-        XCTAssertEqual(startSide.distanceMeters, 600, accuracy: 0.001)
-        XCTAssertEqual(endSide.pointIndex, 1)
-        XCTAssertEqual(startSide.pointIndex, 2)
+        #expect(abs(endSide.distanceMeters - 600) <= 0.001)
+        #expect(abs(startSide.distanceMeters - 600) <= 0.001)
+        #expect(endSide.pointIndex == 1)
+        #expect(startSide.pointIndex == 2)
     }
 
-    func testElapsedSampleBeforeStartAndAfterEndClamps() throws {
+    @Test func testElapsedSampleBeforeStartAndAfterEndClamps() throws {
         let timeline = WorkoutTimeline(routePoints: [
             point(time: 0, distance: 0),
             point(time: 20, distance: 200)
         ])
-        let before = try XCTUnwrap(timeline.elapsedSample(at: -5, boundary: .rangeStart))
-        let after = try XCTUnwrap(timeline.elapsedSample(at: 100, boundary: .rangeEnd))
-        XCTAssertEqual(before.elapsedSeconds, 0, accuracy: 0.001)
-        XCTAssertEqual(after.elapsedSeconds, 20, accuracy: 0.001)
+        let before = try #require(timeline.elapsedSample(at: -5, boundary: .rangeStart))
+        let after = try #require(timeline.elapsedSample(at: 100, boundary: .rangeEnd))
+        #expect(abs(before.elapsedSeconds - 0) <= 0.001)
+        #expect(abs(after.elapsedSeconds - 20) <= 0.001)
     }
 
-    func testTimeRangeAcrossPause() throws {
+    @Test func testTimeRangeAcrossPause() throws {
         let timeline = WorkoutTimeline(routePoints: pausedRoute())
-        let range = try XCTUnwrap(timeline.timeRange(from: 0, to: 3_300))
-        XCTAssertEqual(range.elapsedSeconds, 3_300, accuracy: 0.001)
-        XCTAssertEqual(range.activeSeconds, 300, accuracy: 0.001)
-        XCTAssertEqual(range.pausedSeconds, 3_000, accuracy: 0.001)
+        let range = try #require(timeline.timeRange(from: 0, to: 3_300))
+        #expect(abs(range.elapsedSeconds - 3_300) <= 0.001)
+        #expect(abs(range.activeSeconds - 300) <= 0.001)
+        #expect(abs(range.pausedSeconds - 3_000) <= 0.001)
     }
 
-    func testZeroDurationTimeRange() throws {
+    @Test func testZeroDurationTimeRange() throws {
         let timeline = WorkoutTimeline(routePoints: [
             point(time: 0, distance: 0),
             point(time: 10, distance: 100)
         ])
-        let range = try XCTUnwrap(timeline.timeRange(from: 5, to: 5))
-        XCTAssertEqual(range.elapsedSeconds, 0, accuracy: 0.001)
-        XCTAssertEqual(range.activeSeconds, 0, accuracy: 0.001)
+        let range = try #require(timeline.timeRange(from: 5, to: 5))
+        #expect(abs(range.elapsedSeconds - 0) <= 0.001)
+        #expect(abs(range.activeSeconds - 0) <= 0.001)
     }
 
     private func pausedRoute() -> [RoutePoint] {

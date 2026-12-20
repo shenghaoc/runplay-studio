@@ -1,4 +1,5 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
 /// Proves the heart-rate single-accessor refactor changes no computed value for
@@ -33,7 +34,7 @@ import XCTest
 /// - G: measured path with interval rates in all five zones (analysed with the
 ///   max-150 profile, so the zone lower bounds are 0/90/105/120/135), pinning
 ///   zone bucketing.
-final class HeartRateRefactorBehaviourPreservationTests: XCTestCase {
+@Suite struct HeartRateRefactorBehaviourPreservationTests {
 
     private let profile = AthleteProfile(
         restingHeartRateBPM: 50,
@@ -119,7 +120,7 @@ final class HeartRateRefactorBehaviourPreservationTests: XCTestCase {
 
     // MARK: - Summary heart rate
 
-    func testSummaryHeartRateIsUnchanged() {
+    @Test func testSummaryHeartRateIsUnchanged() {
         for (name, points) in fixtures() {
             let golden = BehaviourPreservationGoldens.summary[name]!
             var workout = RunWorkout(
@@ -130,20 +131,20 @@ final class HeartRateRefactorBehaviourPreservationTests: XCTestCase {
             WorkoutAnalyzer(athleteProfile: profile).analyze(&workout)
             let summary = workout.summary
 
-            XCTAssertEqual(
-                summary.averageHeartRateBPM, golden.averageHeartRateBPM,
+            #expect(
+                summary.averageHeartRateBPM == golden.averageHeartRateBPM,
                 "\(name): average heart rate moved"
             )
-            XCTAssertEqual(
-                summary.maxHeartRateBPM, golden.maxHeartRateBPM,
+            #expect(
+                summary.maxHeartRateBPM == golden.maxHeartRateBPM,
                 "\(name): maximum heart rate moved"
             )
-            XCTAssertEqual(
-                summary.totalActiveSeconds, golden.totalActiveSeconds,
+            #expect(
+                summary.totalActiveSeconds == golden.totalActiveSeconds,
                 "\(name): active seconds moved"
             )
-            XCTAssertEqual(
-                summary.totalDistanceMeters, golden.totalDistanceMeters,
+            #expect(
+                summary.totalDistanceMeters == golden.totalDistanceMeters,
                 "\(name): distance moved"
             )
         }
@@ -151,7 +152,7 @@ final class HeartRateRefactorBehaviourPreservationTests: XCTestCase {
 
     // MARK: - Training load
 
-    func testTrainingLoadIsUnchanged() throws {
+    @Test func testTrainingLoadIsUnchanged() throws {
         for (name, points) in fixtures() {
             let golden = BehaviourPreservationGoldens.load[name]!
             var workout = RunWorkout(
@@ -160,26 +161,25 @@ final class HeartRateRefactorBehaviourPreservationTests: XCTestCase {
                 summary: RunSummary(totalActiveSeconds: 0)
             )
             WorkoutAnalyzer(athleteProfile: profile).analyze(&workout)
-            let load = try XCTUnwrap(workout.trainingLoad, "\(name): no training load")
+            let load = try #require(workout.trainingLoad, "\(name): no training load")
 
-            XCTAssertEqual(load.kind, golden.kind, "\(name): measured/estimated decision moved")
-            XCTAssertEqual(
-                load.banisterTRIMP, golden.banisterTRIMP,
-                accuracy: BehaviourPreservationGoldens.trimpAccuracy,
+            #expect(load.kind == golden.kind, "\(name): measured/estimated decision moved")
+            #expect(
+                abs(load.banisterTRIMP - golden.banisterTRIMP) <= BehaviourPreservationGoldens.trimpAccuracy,
                 "\(name): TRIMP moved beyond the libm tolerance"
             )
-            XCTAssertEqual(load.meanHeartRateBPM, golden.meanHeartRateBPM, "\(name): mean heart rate moved")
-            XCTAssertEqual(
-                load.validHeartRateSeconds, golden.validHeartRateSeconds,
+            #expect(load.meanHeartRateBPM == golden.meanHeartRateBPM, "\(name): mean heart rate moved")
+            #expect(
+                load.validHeartRateSeconds == golden.validHeartRateSeconds,
                 "\(name): valid heart-rate seconds moved"
             )
-            XCTAssertEqual(
-                load.coveredActiveSeconds, golden.coveredActiveSeconds,
+            #expect(
+                load.coveredActiveSeconds == golden.coveredActiveSeconds,
                 "\(name): covered seconds moved"
             )
-            XCTAssertEqual(load.estimateBasis, golden.estimateBasis, "\(name): estimate basis moved")
-            XCTAssertEqual(
-                load.assumedHeartRateReserve, golden.assumedHeartRateReserve,
+            #expect(load.estimateBasis == golden.estimateBasis, "\(name): estimate basis moved")
+            #expect(
+                load.assumedHeartRateReserve == golden.assumedHeartRateReserve,
                 "\(name): assumed reserve moved"
             )
 
@@ -188,28 +188,28 @@ final class HeartRateRefactorBehaviourPreservationTests: XCTestCase {
             case (nil, nil):
                 break
             case let (actual?, golden?):
-                XCTAssertEqual(actual.count, golden.count, "\(name): zone count moved")
+                #expect(actual.count == golden.count, "\(name): zone count moved")
                 for (index, value) in actual.enumerated() {
-                    XCTAssertEqual(
-                        value.bitPattern, golden[index].bitPattern,
+                    #expect(
+                        value.bitPattern == golden[index].bitPattern,
                         "\(name): zone \(index + 1) seconds moved"
                     )
                 }
             default:
-                XCTFail("\(name): zone presence moved")
+                Issue.record("\(name): zone presence moved")
             }
         }
     }
 
     // MARK: - Timeline distance-range heart rate
 
-    func testTimelineDistanceRangeHeartRateIsUnchanged() {
+    @Test func testTimelineDistanceRangeHeartRateIsUnchanged() {
         for (name, points) in fixtures() {
             let golden = BehaviourPreservationGoldens.timeline[name]!
             let timeline = WorkoutTimeline(routePoints: points)
 
-            XCTAssertEqual(
-                timeline.totalDistanceMeters, golden.totalDistanceMeters,
+            #expect(
+                timeline.totalDistanceMeters == golden.totalDistanceMeters,
                 "\(name): total distance moved"
             )
 
@@ -219,20 +219,18 @@ final class HeartRateRefactorBehaviourPreservationTests: XCTestCase {
                     from: total * Double(index) / 4,
                     to: total * Double(index + 1) / 4
                 )
-                XCTAssertEqual(
-                    actual, golden.quarters[index],
+                #expect(
+                    actual == golden.quarters[index],
                     "\(name): quarter \(index + 1) average heart rate moved"
                 )
             }
 
-            XCTAssertEqual(
-                timeline.averageHeartRate(from: 0, to: total),
-                golden.whole,
+            #expect(
+                timeline.averageHeartRate(from: 0, to: total) == golden.whole,
                 "\(name): whole-range average heart rate moved"
             )
-            XCTAssertEqual(
-                timeline.averageHeartRate(from: total, to: total * 2),
-                golden.outOfBounds,
+            #expect(
+                timeline.averageHeartRate(from: total, to: total * 2) == golden.outOfBounds,
                 "\(name): out-of-bounds average heart rate moved"
             )
         }
@@ -244,7 +242,7 @@ final class HeartRateRefactorBehaviourPreservationTests: XCTestCase {
     /// byte for byte identically: the new field is optional, absent keys decode
     /// to nil, and nil is omitted on encode. Without this, opening an existing
     /// library and saving it would rewrite every file.
-    func testLegacySnapshotReEncodesWithoutTheNewKey() throws {
+    @Test func testLegacySnapshotReEncodesWithoutTheNewKey() throws {
         let points = [
             point(elapsed: 0, rate: 120),
             point(elapsed: 30, rate: 128),
@@ -260,9 +258,9 @@ final class HeartRateRefactorBehaviourPreservationTests: XCTestCase {
         encoder.outputFormatting = [.sortedKeys]
 
         let first = try encoder.encode(workout)
-        let text = try XCTUnwrap(String(data: first, encoding: .utf8))
-        XCTAssertFalse(
-            text.contains("heartRateSeries"),
+        let text = try #require(String(data: first, encoding: .utf8))
+        #expect(
+            !text.contains("heartRateSeries"),
             "a workout with no standalone series must not emit the key"
         )
 
@@ -271,6 +269,6 @@ final class HeartRateRefactorBehaviourPreservationTests: XCTestCase {
         let decoded = try decoder.decode(RunWorkout.self, from: first)
         let second = try encoder.encode(decoded)
 
-        XCTAssertEqual(first, second, "legacy bytes are not stable across a decode/encode round trip")
+        #expect(first == second, "legacy bytes are not stable across a decode/encode round trip")
     }
 }

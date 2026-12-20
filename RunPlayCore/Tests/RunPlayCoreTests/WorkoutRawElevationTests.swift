@@ -1,7 +1,8 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
-final class WorkoutRawElevationTests: XCTestCase {
+@Suite struct WorkoutRawElevationTests {
     private let origin = Date(timeIntervalSince1970: 1_700_000_000)
 
     private func point(
@@ -23,18 +24,18 @@ final class WorkoutRawElevationTests: XCTestCase {
 
     // MARK: - Extraction-stage totals
 
-    func testRawTotalsSumAdjacentDeltasWithinSegment() {
+    @Test func testRawTotalsSumAdjacentDeltasWithinSegment() {
         let totals = WorkoutAnalyzer.rawElevationTotals(in: [
             point(altitude: 100, elapsed: 0, index: 0),
             point(altitude: 103, elapsed: 10, index: 1),
             point(altitude: 101, elapsed: 20, index: 2),
             point(altitude: 105, elapsed: 30, index: 3)
         ])
-        XCTAssertEqual(totals.gain ?? 0, 7, accuracy: 1e-9)
-        XCTAssertEqual(totals.loss ?? 0, 2, accuracy: 1e-9)
+        #expect(abs((totals.gain ?? 0) - 7) <= 1e-9)
+        #expect(abs((totals.loss ?? 0) - 2) <= 1e-9)
     }
 
-    func testRawTotalsSkipSegmentBoundaries() {
+    @Test func testRawTotalsSkipSegmentBoundaries() {
         let totals = WorkoutAnalyzer.rawElevationTotals(in: [
             point(altitude: 100, elapsed: 0, segment: 0, index: 0),
             point(altitude: 102, elapsed: 10, segment: 0, index: 1),
@@ -42,11 +43,11 @@ final class WorkoutRawElevationTests: XCTestCase {
             point(altitude: 190, elapsed: 310, segment: 1, index: 3)
         ])
         // The 102→200 jump across the segment boundary contributes nothing.
-        XCTAssertEqual(totals.gain ?? 0, 2, accuracy: 1e-9)
-        XCTAssertEqual(totals.loss ?? 0, 10, accuracy: 1e-9)
+        #expect(abs((totals.gain ?? 0) - 2) <= 1e-9)
+        #expect(abs((totals.loss ?? 0) - 10) <= 1e-9)
     }
 
-    func testRawTotalsSkipMissingAltitudePairs() {
+    @Test func testRawTotalsSkipMissingAltitudePairs() {
         let totals = WorkoutAnalyzer.rawElevationTotals(in: [
             point(altitude: 100, elapsed: 0, index: 0),
             point(altitude: nil, elapsed: 10, index: 1),
@@ -57,24 +58,24 @@ final class WorkoutRawElevationTests: XCTestCase {
         ])
         // Only 104→106 forms a pair: 100 is isolated by the nil sample and
         // 108 is isolated by the non-finite sample.
-        XCTAssertEqual(totals.gain ?? 0, 2, accuracy: 1e-9)
-        XCTAssertEqual(totals.loss ?? 0, 0, accuracy: 1e-9)
+        #expect(abs((totals.gain ?? 0) - 2) <= 1e-9)
+        #expect(abs((totals.loss ?? 0) - 0) <= 1e-9)
     }
 
-    func testRawTotalsNilWithoutFinitePairs() {
-        XCTAssertNil(WorkoutAnalyzer.rawElevationTotals(in: []).gain)
-        XCTAssertNil(WorkoutAnalyzer.rawElevationTotals(in: [point(altitude: 10, elapsed: 0)]).gain)
-        XCTAssertNil(
+    @Test func testRawTotalsNilWithoutFinitePairs() {
+        #expect(WorkoutAnalyzer.rawElevationTotals(in: []).gain == nil)
+        #expect(WorkoutAnalyzer.rawElevationTotals(in: [point(altitude: 10, elapsed: 0)]).gain == nil)
+        #expect(
             WorkoutAnalyzer.rawElevationTotals(in: [
                 point(altitude: nil, elapsed: 0, index: 0),
                 point(altitude: nil, elapsed: 10, index: 1)
-            ]).gain
+            ]).gain == nil
         )
     }
 
     // MARK: - Analysis persistence
 
-    func testAnalysisPersistsRawTotalsAndBumpsVersion() throws {
+    @Test func testAnalysisPersistsRawTotalsAndBumpsVersion() throws {
         var workout = RunWorkout(
             metadata: WorkoutMetadata(startDate: origin),
             routePoints: [
@@ -85,11 +86,11 @@ final class WorkoutRawElevationTests: XCTestCase {
         )
         let analyzer = WorkoutAnalyzer()
         try analyzer.normalizeAndAnalyze(&workout, distancePolicy: .computeFromCoordinates)
-        XCTAssertEqual(workout.summary.rawElevationGainMeters ?? 0, 4, accuracy: 1e-9)
-        XCTAssertEqual(workout.summary.rawElevationLossMeters ?? 0, 2, accuracy: 1e-9)
+        #expect(abs((workout.summary.rawElevationGainMeters ?? 0) - 4) <= 1e-9)
+        #expect(abs((workout.summary.rawElevationLossMeters ?? 0) - 2) <= 1e-9)
     }
 
-    func testSummaryJSONWithoutRawTotalsDecodesNil() throws {
+    @Test func testSummaryJSONWithoutRawTotalsDecodesNil() throws {
         let json = """
         {
           "totalDistanceMeters": 10000,
@@ -109,14 +110,14 @@ final class WorkoutRawElevationTests: XCTestCase {
         }
         """
         let summary = try JSONDecoder().decode(RunSummary.self, from: Data(json.utf8))
-        XCTAssertNil(summary.rawElevationGainMeters)
-        XCTAssertNil(summary.rawElevationLossMeters)
-        XCTAssertEqual(summary.elevationGainMeters, 120)
+        #expect(summary.rawElevationGainMeters == nil)
+        #expect(summary.rawElevationLossMeters == nil)
+        #expect(summary.elevationGainMeters == 120)
 
         let roundTrip = try JSONDecoder().decode(
             RunSummary.self,
             from: try JSONEncoder().encode(summary)
         )
-        XCTAssertNil(roundTrip.rawElevationGainMeters)
+        #expect(roundTrip.rawElevationGainMeters == nil)
     }
 }

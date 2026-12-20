@@ -1,13 +1,13 @@
 import Foundation
-import XCTest
+import Testing
 @testable import RunPlayCore
 
 /// Elevation analysis reads a point's DEM elevation in place of its recorded
 /// altitude, and a switch between the two sources ends one elevation run and
 /// starts the next, so the offset between sources never becomes ascent,
 /// descent, or a climb highlight.
-final class ElevationProfileDEMSourceTests: XCTestCase {
-    func testDEMElevationIsTheAnalysedAltitudeWhereverPresent() {
+@Suite struct ElevationProfileDEMSourceTests {
+    @Test func testDEMElevationIsTheAnalysedAltitudeWhereverPresent() throws {
         let points = makePoints(count: 40) { index in
             (recorded: 100 + Double(index), dem: (10..<30).contains(index) ? 500 : nil)
         }
@@ -15,43 +15,43 @@ final class ElevationProfileDEMSourceTests: XCTestCase {
 
         for (index, sample) in profile.samples.enumerated() {
             let fromDEM = (10..<30).contains(index)
-            XCTAssertEqual(sample.sourceAltitudeIsDEM, fromDEM, "point \(index)")
+            #expect(sample.sourceAltitudeIsDEM == fromDEM, "point \(index)")
             if fromDEM {
-                XCTAssertEqual(sample.correctedAltitudeMeters, 500, "point \(index)")
+                #expect(sample.correctedAltitudeMeters == 500, "point \(index)")
             } else {
-                XCTAssertEqual(try XCTUnwrap(sample.correctedAltitudeMeters), 100 + Double(index), accuracy: 1)
+                #expect(try abs(#require(sample.correctedAltitudeMeters) - (100 + Double(index))) <= 1)
             }
         }
-        XCTAssertEqual(profile.sourceCounts, ElevationSourceCounts(demPointCount: 20, recordedPointCount: 20))
+        #expect(profile.sourceCounts == ElevationSourceCounts(demPointCount: 20, recordedPointCount: 20))
     }
 
-    func testNonFiniteDEMReadsAsAbsent() {
+    @Test func testNonFiniteDEMReadsAsAbsent() {
         let points = makePoints(count: 12) { index in
             (recorded: index == 4 ? nil : 100, dem: [Double.nan, .infinity, -.infinity][index % 3])
         }
         let profile = ElevationProfile(routePoints: points)
 
-        XCTAssertFalse(profile.samples.contains(where: \.sourceAltitudeIsDEM))
-        XCTAssertEqual(profile.sourceCounts, ElevationSourceCounts(demPointCount: 0, recordedPointCount: 11))
-        XCTAssertEqual(profile.samples[0].correctedAltitudeMeters, 100)
+        #expect(!profile.samples.contains(where: { $0.sourceAltitudeIsDEM }))
+        #expect(profile.sourceCounts == ElevationSourceCounts(demPointCount: 0, recordedPointCount: 11))
+        #expect(profile.samples[0].correctedAltitudeMeters == 100)
     }
 
     /// The step between recorded altitude at 100 m and DEM at 130 m is 30 m
     /// either way; only a single-source route may count it.
-    func testASourceSwitchEndsTheRunSoTheStepIsNotAscent() throws {
+    @Test func testASourceSwitchEndsTheRunSoTheStepIsNotAscent() throws {
         let demPlateau = makePoints(count: 60) { index in
             (recorded: 100, dem: (20..<40).contains(index) ? 130 : nil)
         }
         let profile = ElevationProfile(routePoints: demPlateau)
-        XCTAssertTrue(profile.hasMeaningfulElevation)
-        XCTAssertEqual(profile.totalAscentMeters, 0)
-        XCTAssertEqual(profile.totalDescentMeters, 0)
+        #expect(profile.hasMeaningfulElevation)
+        #expect(profile.totalAscentMeters == 0)
+        #expect(profile.totalDescentMeters == 0)
 
         let distance = { (index: Int) in demPlateau[index].distanceFromStartMeters }
-        XCTAssertFalse(profile.hasContinuousReliableElevation(from: distance(10), to: distance(30)))
-        XCTAssertTrue(profile.hasContinuousReliableElevation(from: distance(21), to: distance(38)))
-        XCTAssertNil(
-            profile.correctedAltitude(atDistance: (distance(19) + distance(20)) / 2),
+        #expect(!profile.hasContinuousReliableElevation(from: distance(10), to: distance(30)))
+        #expect(profile.hasContinuousReliableElevation(from: distance(21), to: distance(38)))
+        #expect(
+            profile.correctedAltitude(atDistance: (distance(19) + distance(20)) / 2) == nil,
             "no interpolation across the switch"
         )
 
@@ -59,26 +59,26 @@ final class ElevationProfileDEMSourceTests: XCTestCase {
             (recorded: (20..<40).contains(index) ? 130 : 100, dem: nil)
         }
         let recorded = ElevationProfile(routePoints: recordedPlateau)
-        XCTAssertEqual(try XCTUnwrap(recorded.totalAscentMeters), 30, accuracy: 0.5)
-        XCTAssertEqual(try XCTUnwrap(recorded.totalDescentMeters), 30, accuracy: 0.5)
+        #expect(try abs(#require(recorded.totalAscentMeters) - 30) <= 0.5)
+        #expect(try abs(#require(recorded.totalDescentMeters) - 30) <= 0.5)
     }
 
     /// Where DEM ends and recorded altitude 30 m higher takes over, a climb
     /// window must not find a 30 m climb; the same altitudes from one source
     /// are a real climb.
-    func testBiggestClimbIgnoresTheStepAtASourceSwitch() throws {
+    @Test func testBiggestClimbIgnoresTheStepAtASourceSwitch() throws {
         let switched = makeWorkout(count: 201) { index in
             (recorded: 100, dem: index <= 100 ? 70 : nil)
         }
         let switchedSegments = SegmentDetector.detectSegments(from: switched)
-        XCTAssertFalse(switchedSegments.contains { $0.type == .biggestClimb })
-        XCTAssertFalse(switchedSegments.contains { $0.type == .biggestDescent })
+        #expect(!(switchedSegments.contains { $0.type == .biggestClimb }))
+        #expect(!(switchedSegments.contains { $0.type == .biggestDescent }))
 
         let singleSource = makeWorkout(count: 201) { index in
             (recorded: index <= 100 ? 70 : 100, dem: nil)
         }
-        let climb = try XCTUnwrap(SegmentDetector.detectSegments(from: singleSource).first { $0.type == .biggestClimb })
-        XCTAssertEqual(try XCTUnwrap(climb.elevationDeltaMeters), 30, accuracy: 0.5)
+        let climb = try #require(SegmentDetector.detectSegments(from: singleSource).first { $0.type == .biggestClimb })
+        #expect(try abs(#require(climb.elevationDeltaMeters) - 30) <= 0.5)
     }
 
     /// The source rule is an input mapping and nothing more: a route with DEM
@@ -87,7 +87,7 @@ final class ElevationProfileDEMSourceTests: XCTestCase {
     /// altitude source changes. One route holds each pair of (segment change,
     /// source switch) once, and one finite DEM elevation outside the plausible
     /// range.
-    func testDEMRoutesMatchSubstitutedAltitudeAndSplitSegments() throws {
+    @Test func testDEMRoutesMatchSubstitutedAltitudeAndSplitSegments() throws {
         let points = Self.mixedSourceRoute()
         let native = try ElevationProfile.build(
             routePoints: points,
@@ -104,32 +104,31 @@ final class ElevationProfileDEMSourceTests: XCTestCase {
 
         // One run per continuity group; the segment change that is also a
         // source switch (point 6) starts exactly one new run.
-        XCTAssertEqual(
-            built.runIdentifiers,
-            [0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, nil, 4, 4, 5, 5]
+        #expect(
+            built.runIdentifiers == [0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, nil, 4, 4, 5, 5]
         )
         // The 12,000 m DEM elevation is the analysed altitude: it is rejected
         // by range, and the recorded 111 m does not replace it.
-        XCTAssertEqual(native.rejectedAltitudeCount, 1)
-        XCTAssertTrue(built.samples[11].sourceAltitudeWasRejected)
-        XCTAssertNil(built.samples[11].correctedAltitudeMeters)
+        #expect(native.rejectedAltitudeCount == 1)
+        #expect(built.samples[11].sourceAltitudeWasRejected)
+        #expect(built.samples[11].correctedAltitudeMeters == nil)
 
-        XCTAssertEqual(built.samples.count, expected.samples.count)
-        XCTAssertEqual(native.rejectedAltitudeCount, substituted.rejectedAltitudeCount)
-        XCTAssertEqual(built.hasMeaningfulElevation, expected.hasMeaningfulElevation)
-        XCTAssertTrue(Self.near(built.totalAscentMeters, expected.totalAscentMeters))
-        XCTAssertTrue(Self.near(built.totalDescentMeters, expected.totalDescentMeters))
-        XCTAssertEqual(built.runIdentifiers, expected.runIdentifiers)
+        #expect(built.samples.count == expected.samples.count)
+        #expect(native.rejectedAltitudeCount == substituted.rejectedAltitudeCount)
+        #expect(built.hasMeaningfulElevation == expected.hasMeaningfulElevation)
+        #expect(Self.near(built.totalAscentMeters, expected.totalAscentMeters))
+        #expect(Self.near(built.totalDescentMeters, expected.totalDescentMeters))
+        #expect(built.runIdentifiers == expected.runIdentifiers)
         let builtSnapshot = built.segmentDetectionSnapshot()
         let expectedSnapshot = expected.segmentDetectionSnapshot()
-        XCTAssertEqual(builtSnapshot.reliableIntervalCounts, expectedSnapshot.reliableIntervalCounts)
-        XCTAssertEqual(builtSnapshot.reliableRunIdentifiers, expectedSnapshot.reliableRunIdentifiers)
+        #expect(builtSnapshot.reliableIntervalCounts == expectedSnapshot.reliableIntervalCounts)
+        #expect(builtSnapshot.reliableRunIdentifiers == expectedSnapshot.reliableRunIdentifiers)
         for (index, (builtSample, expectedSample)) in zip(built.samples, expected.samples).enumerated() {
             let label = "point \(index)"
-            XCTAssertTrue(Self.near(builtSample.correctedAltitudeMeters, expectedSample.correctedAltitudeMeters), label)
-            XCTAssertEqual(builtSample.sourceAltitudeWasRejected, expectedSample.sourceAltitudeWasRejected, label)
-            XCTAssertTrue(Self.near(builtSample.cumulativeAscentMeters, expectedSample.cumulativeAscentMeters), label)
-            XCTAssertTrue(Self.near(builtSample.cumulativeDescentMeters, expectedSample.cumulativeDescentMeters), label)
+            #expect(Self.near(builtSample.correctedAltitudeMeters, expectedSample.correctedAltitudeMeters), Comment(rawValue: label))
+            #expect(builtSample.sourceAltitudeWasRejected == expectedSample.sourceAltitudeWasRejected, Comment(rawValue: label))
+            #expect(Self.near(builtSample.cumulativeAscentMeters, expectedSample.cumulativeAscentMeters), Comment(rawValue: label))
+            #expect(Self.near(builtSample.cumulativeDescentMeters, expectedSample.cumulativeDescentMeters), Comment(rawValue: label))
         }
     }
 

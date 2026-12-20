@@ -1,57 +1,54 @@
 import Foundation
-import XCTest
+import Testing
 @testable import RunPlayCore
 
 /// "Correct new imports": each FIT session is corrected before it is staged,
 /// the report rows carry the record, and a correction that cannot finish
 /// never fails the import: `apply` returns no record, and the import saves a
 /// session without a record exactly as imported.
-final class DEMImportElevationCorrectionTests: XCTestCase {
-    private var tempDir: URL!
+@Suite final class DEMImportElevationCorrectionTests {
+    private let tempDir: URL
 
-    override func setUp() {
-        super.setUp()
+    init() {
         tempDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("DEMImportElevationCorrectionTests-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
     }
 
-    override func tearDown() {
+    deinit {
         try? FileManager.default.removeItem(at: tempDir)
-        super.tearDown()
     }
 
-    func testSessionsAreCorrectedBeforeTheyAreSaved() async throws {
+    @Test func testSessionsAreCorrectedBeforeTheyAreSaved() async throws {
         let source = FlatDEMTiles(height: 42)
         let (report, store) = try await importTwoSessions(
             correction: DEMImportElevationCorrection(source: source)
         )
 
-        XCTAssertEqual(report.importedCount, 2)
-        XCTAssertEqual(source.requests.count, 2, "one tile request per session")
+        #expect(report.importedCount == 2)
+        #expect(source.requests.count == 2, "one tile request per session")
         for item in report.items {
-            let record = try XCTUnwrap(item.elevationCorrection, item.sessionName)
-            XCTAssertEqual(record.outcome, .applied)
-            let saved = try store.loadWorkout(id: try XCTUnwrap(item.importedWorkoutID))
+            let record = try #require(item.elevationCorrection, Comment(rawValue: item.sessionName))
+            #expect(record.outcome == .applied)
+            let saved = try store.loadWorkout(id: try #require(item.importedWorkoutID))
             // The library stores whole-second dates, so compare the rest.
-            XCTAssertEqual(saved.demElevationCorrection?.coverage, record.coverage)
-            XCTAssertEqual(saved.demElevationCorrection?.tileSet, source.tileSet)
-            XCTAssertTrue(saved.routePoints.allSatisfy { $0.demAltitudeMeters == 42 })
-            XCTAssertEqual(
-                record.coverage.replacedRecordedPointCount,
-                saved.routePoints.count,
+            #expect(saved.demElevationCorrection?.coverage == record.coverage)
+            #expect(saved.demElevationCorrection?.tileSet == source.tileSet)
+            #expect(saved.routePoints.allSatisfy { $0.demAltitudeMeters == 42 })
+            #expect(
+                record.coverage.replacedRecordedPointCount == saved.routePoints.count,
                 "the fixture's altitude comes from an unstated sensor"
             )
         }
     }
 
-    func testImportsWithoutACorrectionAreUnchanged() async throws {
+    @Test func testImportsWithoutACorrectionAreUnchanged() async throws {
         let (report, store) = try await importTwoSessions(correction: nil)
 
-        XCTAssertEqual(report.importedCount, 2)
+        #expect(report.importedCount == 2)
         for item in report.items {
-            XCTAssertNil(item.elevationCorrection)
-            XCTAssertNil(try store.loadWorkout(id: try XCTUnwrap(item.importedWorkoutID)).demElevationCorrection)
+            #expect(item.elevationCorrection == nil)
+            #expect(try store.loadWorkout(id: try #require(item.importedWorkoutID)).demElevationCorrection == nil)
         }
     }
 
