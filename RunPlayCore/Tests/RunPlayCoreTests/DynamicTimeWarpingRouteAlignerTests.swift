@@ -1,3 +1,4 @@
+import GameplayKit
 import Foundation
 import Synchronization
 import Testing
@@ -83,7 +84,7 @@ import Testing
     // These run the production aligner end to end and check the behaviour of
     // the resulting snapshots. `RouteAlignmentDtwTests` checks the path solve
     // itself. Every fixture is deterministic: fixed geometry or seeded
-    // SplitMix64 noise, never wall-clock or system randomness.
+    // sampled noise, never wall-clock or system randomness.
 
     @Test func testSnapshotForGPSNoise() throws {
         let clean = makeLinearWorkout(distanceMeters: 3_000, stepMeters: 20)
@@ -107,7 +108,7 @@ import Testing
             let snapshot = try alignSnapshot(
                 name,
                 primary: clean,
-                comparison: makeSeededNoisyWorkout(
+                comparison: makePinnedNoisyWorkout(
                     from: clean, noiseMeters: fixture.amplitude, seed: fixture.seed
                 )
             )
@@ -612,18 +613,47 @@ import Testing
         return RunWorkout(routePoints: points)
     }
 
-    /// Seeded SplitMix64 jitter in both axes. Deterministic for a given seed;
+    /// Seeded GameplayKit jitter in both axes. Deterministic for a given seed;
     /// no system randomness and no wall-clock input.
     private func makeSeededNoisyWorkout(
         from workout: RunWorkout,
         noiseMeters: Double,
         seed: UInt64
     ) -> RunWorkout {
-        var generator = SplitMix64(seed: seed)
+        let generator = GKMersenneTwisterRandomSource(seed: seed)
+        return configuredNoisyWorkout(from: workout, noiseMeters: noiseMeters) { _ in
+            (Double(generator.nextUniform()) * 2 - 1) * noiseMeters
+        }
+    }
+
+    /// Exact pinned noise for `testSnapshotForGPSNoise`: its expected anchors and
+    /// aligned distance were recorded from the retired generator, so those draws
+    /// live as literal data in `DynamicTimeWarpingPinnedNoise`.
+    private func makePinnedNoisyWorkout(
+        from workout: RunWorkout,
+        noiseMeters: Double,
+        seed: UInt64
+    ) -> RunWorkout {
+        guard let units = DynamicTimeWarpingPinnedNoise.unitsBySeed[seed] else {
+            preconditionFailure("missing pinned DW noise fixture for seed \(seed)")
+        }
+        var index = 0
+        return configuredNoisyWorkout(from: workout, noiseMeters: noiseMeters) { _ in
+            let unit = Double(bitPattern: units[index])
+            index += 1
+            return (unit * 2 - 1) * noiseMeters
+        }
+    }
+
+    private func configuredNoisyWorkout(
+        from workout: RunWorkout,
+        noiseMeters: Double,
+        symmetric: (Double) -> Double
+    ) -> RunWorkout {
         let points = workout.routePoints.map { point in
-            let latitudeNoise = generator.symmetric(noiseMeters) / 111_000
+            let latitudeNoise = symmetric(noiseMeters) / 111_000
             let metersPerDegreeLongitude = 111_000 * cos(point.latitude * .pi / 180)
-            let longitudeNoise = generator.symmetric(noiseMeters) / metersPerDegreeLongitude
+            let longitudeNoise = symmetric(noiseMeters) / metersPerDegreeLongitude
             return RoutePoint(
                 timestamp: point.timestamp,
                 latitude: point.latitude + latitudeNoise,

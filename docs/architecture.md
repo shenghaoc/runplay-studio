@@ -359,7 +359,9 @@ calls.
 
 - **Kernel tests** exercise each kernel directly. They live in
   `RunPlayCore/Tests/RunPlayCoreTests/Kernels` and run in `RunPlayCoreTests`.
-  Seeded inputs come from the test target's `SplitMix64`.
+  Seeded inputs come from `GKMersenneTwisterRandomSource` with fixed seeds.
+  The GPS-noise alignment snapshot instead uses the literal draws in
+  `DynamicTimeWarpingPinnedNoise`.
 - **Behaviour, not digests.** Each kernel test asserts observable behaviour:
   for example, identical routes align on the diagonal, and the fastest
   kilometre is found where it was run. No test pins a digest of exact float

@@ -1,3 +1,4 @@
+import GameplayKit
 import Foundation
 @testable import RunPlayCore
 
@@ -241,10 +242,10 @@ enum RouteGroupingFixtures {
         noiseMeters: Double,
         seed: UInt64
     ) -> [RoutePoint] {
-        var generator = SplitMix64(seed: seed)
+        let generator = GKMersenneTwisterRandomSource(seed: seed)
         return points.map { point in
-            let latitudeNoise = generator.symmetric(noiseMeters) / metersPerDegreeLatitude
-            let longitudeNoise = generator.symmetric(noiseMeters) / metersPerDegreeLongitude
+            let latitudeNoise = (Double(generator.nextUniform()) * 2 - 1) * noiseMeters / metersPerDegreeLatitude
+            let longitudeNoise = (Double(generator.nextUniform()) * 2 - 1) * noiseMeters / metersPerDegreeLongitude
             return RoutePoint(
                 timestamp: point.timestamp,
                 latitude: point.latitude + latitudeNoise,
@@ -330,8 +331,8 @@ enum RouteGroupingFixtures {
     /// Deterministic UUID from the seeded source — the derived-name
     /// property tests must never touch the system RNG (`UUID()`,
     /// `shuffled()`), so ids and permutations come from here.
-    static func uuid(from generator: inout SplitMix64) -> UUID {
-        let bytes = (0..<16).map { _ in UInt8(truncatingIfNeeded: generator.next()) }
+    static func uuid(from generator: inout GKMersenneTwisterRandomSource) -> UUID {
+        let bytes = (0..<16).map { _ in UInt8(truncatingIfNeeded: generator.nextInt(upperBound: 256)) }
         return UUID(uuid: (
             bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
             bytes[8], bytes[9], bytes[10], bytes[11], bytes[12], bytes[13], bytes[14], bytes[15]
@@ -422,11 +423,11 @@ enum RouteGroupingFixtures {
     /// the seeded source, so the population is reproducible from the seed
     /// alone.
     static func derivedNamePopulation(seed: UInt64, count: Int) -> [WorkoutRouteGroup] {
-        var generator = SplitMix64(seed: seed)
+        var generator = GKMersenneTwisterRandomSource(seed: seed)
         var groups: [WorkoutRouteGroup] = []
         groups.reserveCapacity(count)
         func nextDate() -> Date {
-            epoch.addingTimeInterval(Double(generator.next() % 100_000_000))
+            epoch.addingTimeInterval(Double(generator.nextInt(upperBound: 100_000_000)))
         }
         // Every angle is ≥4° from a compass boundary, so the
         // fixture/projection scale mismatch (≈0.3°) cannot flip a
@@ -442,7 +443,7 @@ enum RouteGroupingFixtures {
         }
         let angles = fineCentreAngles + straddlingAngles
         func randomAngle() -> Double {
-            angles[Int(generator.next() % UInt64(angles.count))]
+            angles[generator.nextInt(upperBound: angles.count)]
         }
 
         // Loners: unique distances, bare names, alternating loop/route.
@@ -459,7 +460,7 @@ enum RouteGroupingFixtures {
         // Sparse pairs: shared distance, coarse sectors 90° apart.
         let pairBuckets: [Double] = [1_160, 1_240, 2_800, 3_400, 5_000, 6_200, 7_500, 10_100]
         for bucket in pairBuckets {
-            let first = Int(generator.next() % 16)
+            let first = generator.nextInt(upperBound: 16)
             for angle in [first, (first + 4) % 16] {
                 groups.append(namingGroup(
                     id: uuid(from: &generator),
@@ -524,11 +525,11 @@ enum RouteGroupingFixtures {
             let dominant = randomAngle()
             let members = denseCount / denseBuckets.count + (bucketIndex < denseCount % denseBuckets.count ? 1 : 0)
             for _ in 0..<members {
-                let isDominant = generator.next() % 100 < 60
+                let isDominant = generator.nextInt(upperBound: 100) < 60
                 groups.append(namingGroup(
                     id: uuid(from: &generator),
                     bearingDegrees: isDominant ? dominant : randomAngle(),
-                    totalDistanceMeters: denseBuckets[bucketIndex] + generator.symmetric(40),
+                    totalDistanceMeters: denseBuckets[bucketIndex] + (Double(generator.nextUniform()) * 2 - 1) * 40,
                     date: nextDate()
                 ))
             }

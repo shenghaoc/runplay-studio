@@ -1,3 +1,4 @@
+import GameplayKit
 import Foundation
 import Testing
 @testable import RunPlayCore
@@ -660,7 +661,7 @@ import Testing
     /// 3-hex prefix is already unique keeps it — only the groups that
     /// actually collide pay for a longer discriminator.
     @Test func testDigestTierExtendsOnlyForCollidingMembers() throws {
-        var generator = SplitMix64(seed: 9_913)
+        var generator = GKMersenneTwisterRandomSource(seed: 9_913)
         var byPrefix: [String: UUID] = [:]
         var pair: (UUID, UUID)?
         var outsider: UUID?
@@ -723,7 +724,7 @@ import Testing
     /// keeps against the fixture/projection scale mismatch — so a
     /// regression in any of the eight fails by name.
     @Test func testFineSectorStraddlingCoarseBoundaryNeverSharesAName() throws {
-        var generator = SplitMix64(seed: 158)
+        var generator = GKMersenneTwisterRandomSource(seed: 158)
         let day = RouteGroupingFixtures.epoch
         for boundaryIndex in 0..<8 {
             let boundary = 22.5 + 45 * Double(boundaryIndex)
@@ -925,10 +926,10 @@ import Testing
     /// Seeded Fisher–Yates — the order-independence property must not draw
     /// from the system RNG.
     private func shuffledGroups(_ groups: [WorkoutRouteGroup], seed: UInt64) -> [WorkoutRouteGroup] {
-        var generator = SplitMix64(seed: seed)
+        let generator = GKMersenneTwisterRandomSource(seed: seed)
         var array = groups
         for index in stride(from: array.count - 1, through: 1, by: -1) {
-            array.swapAt(index, Int(generator.next() % UInt64(index + 1)))
+            array.swapAt(index, generator.nextInt(upperBound: index + 1))
         }
         return array
     }
@@ -1004,7 +1005,7 @@ import Testing
         )
         let anchorGroup = try #require(population.first { $0.id == anchor.groupID })
         let anchorDiscriminator = try #require(anchor.digestDiscriminator)
-        var newcomerSearch = SplitMix64(seed: seed &+ 55)
+        var newcomerSearch = GKMersenneTwisterRandomSource(seed: seed &+ 55)
 
         func collidingID() throws -> UUID {
             for _ in 0..<1_000_000 {

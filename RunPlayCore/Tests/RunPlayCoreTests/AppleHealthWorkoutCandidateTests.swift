@@ -1,3 +1,4 @@
+import GameplayKit
 import Foundation
 import Testing
 @testable import RunPlayCore
@@ -273,19 +274,19 @@ import Testing
     /// with zero-length, reversed, touching, nested and shared-start windows,
     /// so the shortcuts are exercised far more often than a real export would.
     @Test func testFlaggingMatchesComparingEveryPair() {
-        var generator = SeededGenerator(seed: 0x5EED)
+        let generator = GKMersenneTwisterRandomSource(seed: 0x5EED)
         for _ in 0..<40 {
-            let candidateCount = generator.next(below: 60)
-            let libraryCount = generator.next(below: 30)
+            let candidateCount = generator.nextInt(upperBound: 60)
+            let libraryCount = generator.nextInt(upperBound: 30)
             var windows: [(Int64, Int64)] = []
             for _ in 0..<(candidateCount + libraryCount) {
                 // Now and then repeat an earlier window exactly.
-                if !windows.isEmpty, generator.next(below: 4) == 0 {
-                    windows.append(windows[generator.next(below: windows.count)])
+                if !windows.isEmpty, generator.nextInt(upperBound: 4) == 0 {
+                    windows.append(windows[generator.nextInt(upperBound: windows.count)])
                     continue
                 }
-                let start = Int64(generator.next(below: 120))
-                windows.append((start, start + Int64(generator.next(below: 50)) - 10))
+                let start = Int64(generator.nextInt(upperBound: 120))
+                windows.append((start, start + Int64(generator.nextInt(upperBound: 50)) - 10))
             }
             let candidates = windows.prefix(candidateCount).enumerated().map { index, pair in
                 AppleHealthWorkoutCandidate(
@@ -420,20 +421,6 @@ import Testing
             }
         }
         return candidates
-    }
-
-    /// A fixed-seed generator, so a failing case reproduces exactly.
-    private struct SeededGenerator {
-        private var state: UInt64
-
-        init(seed: UInt64) {
-            self.state = seed
-        }
-
-        mutating func next(below bound: Int) -> Int {
-            state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
-            return Int((state >> 33) % UInt64(max(bound, 1)))
-        }
     }
 
     // MARK: - Shape
