@@ -575,32 +575,47 @@ cover spoken semantics without AppKit. See
 
 Swift 6 strict concurrency is enforced across the package.
 
-- UI state in `AppState`, `ReplayController`, and the other Studio view models
-  is isolated to `@MainActor` and uses Swift Observation's `@Observable` model.
+- Studio uses Swift 6's app-oriented defaults in
+  `RunPlayStudio/Configuration/Shared.xcconfig`:
+  `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`, approachable concurrency, and
+  explicit member import visibility. `RunPlayCore` stays nonisolated (SwiftPM
+  defaults).
+- Studio view models rely on that default `MainActor` isolation and use Swift
+  Observation's `@Observable` model. Declarations that must be called from
+  nonisolated code are explicitly `nonisolated`, and async work that must leave
+  the main actor is explicitly `@concurrent`.
 - Workout-library persistence and mutations are serialized through
   `WorkoutLibraryStoreActor` (an `actor` in `RunPlayCore`).
 - `WorkoutImportService` is an `actor` in `RunPlayCore`. Parsing never runs on
   `@MainActor`.
 - Values passed across actor boundaries must conform to `Sendable`. Preserve
-  the explicit conformances on these `RunPlayCore` models.
+  the checked conformances on these `RunPlayCore` models.
 
 Rules:
 
 - Do not add `@unchecked Sendable` merely to suppress a concurrency error.
-  Prefer checked conformance. When unchecked conformance is unavoidable for a
-  lock-protected or otherwise externally synchronized type, document and test
-  the invariant.
+  Prefer checked conformance. `@unchecked Sendable` and `nonisolated(unsafe)`
+  are reserved for genuine SDK wrappers whose immutable values or callbacks the
+  SDK does not annotate (`CGImage`, `MKMapSnapshotter.Snapshot`, and
+  AVFoundation's concurrent cancellation handles); each carries a one-line
+  rationale.
+- Shared mutable state uses `Synchronization.Mutex`, in production and in test
+  probes. Do not add `NSLock` or `OSAllocatedUnfairLock`.
+- Cancel work through structured task handles and `Task.isCancelled`; do not
+  add lock-backed cancel flags.
 - Never mutate `@MainActor` state from a background task directly. Use `await
   MainActor.run { }` or `@MainActor` method dispatch.
 - Do not introduce `DispatchQueue` or `OperationQueue`. Use Swift structured
-  concurrency (`async`/`await`, `Task`, `actor`) exclusively.
+  concurrency (`async`/`await`, `Task`, `actor`) exclusively. The only
+  exception is MapKit's callback API, which requires a dispatch queue in the
+  macOS snapshot wrapper.
 - Neither Core nor Studio imports Combine. Studio view models use Swift
   Observation; Core values remain plain `Sendable` models.
 
-Studio view models use Observation:
+Studio view models use Observation under the target's default `MainActor`
+isolation:
 
 ```swift
-@MainActor
 @Observable
 final class AppState {
     var workouts: [WorkoutSummary] = []
