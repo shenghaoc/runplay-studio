@@ -120,11 +120,21 @@ public final class FileWorkoutLibraryStore: WorkoutLibraryPersisting, WorkoutBat
             throw WorkoutLibraryError.workoutFileMissing(id)
         }
 
+        let workout: RunWorkout
         do {
-            return try decoder.decode(RunWorkout.self, from: data)
+            workout = try decoder.decode(RunWorkout.self, from: data)
         } catch {
             throw WorkoutLibraryError.workoutCorrupted(id, coreLocalized("Cannot decode: \(error.localizedDescription)"))
         }
+        // Every caller asks for a manifest key: a record that reports another
+        // ID is unreadable here, so no load, pass, or re-cluster can act on it.
+        guard workout.id == id else {
+            throw WorkoutLibraryError.workoutCorrupted(
+                id,
+                coreLocalized("Workout file's embedded ID does not match its manifest key")
+            )
+        }
+        return workout
     }
 
     public func saveWorkout(_ workout: RunWorkout) throws {

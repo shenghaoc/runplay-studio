@@ -123,6 +123,61 @@ final class WorkoutLibraryParallelLoadTests: XCTestCase {
     }
 
 
+    func testWorkoutStoredUnderAnotherManifestKeyIsUnloadable() async throws {
+        let library = root.appendingPathComponent("mismatched")
+        let store = FileWorkoutLibraryStore(rootURL: library)
+        let valid = makeWorkout(index: 1)
+        try store.saveWorkout(valid)
+        let stored = makeWorkout(index: 2)
+        try store.saveWorkout(stored)
+        let misfiled = UUID()
+        try FileManager.default.moveItem(
+            at: file(stored.id, in: library),
+            to: file(misfiled, in: library)
+        )
+        try store.saveManifest(WorkoutLibraryManifest(
+            workoutIDs: [valid.id, misfiled],
+            selectedWorkoutID: misfiled
+        ))
+        let before = try contents(of: library)
+
+        let actor = WorkoutLibraryStoreActor(store: store)
+        let result = await actor.loadLibrary(decodeWidth: 4)
+
+        guard case .workouts(let workouts, let selectedID, _, let organization, let warning) = result else {
+            return XCTFail("Expected .workouts, got \(result)")
+        }
+        XCTAssertEqual(workouts.map(\.id), [valid.id])
+        XCTAssertEqual(selectedID, valid.id)
+        XCTAssertEqual(organization.unloadableWorkoutIDs, [misfiled])
+        XCTAssertTrue(warning?.contains("manifest key") == true)
+        XCTAssertEqual(try contents(of: library), before)
+    }
+
+    func testManifestKeyMismatchFailsLibraryPassAndLeavesEmbeddedWorkoutsFileUnchanged() async throws {
+        let library = root.appendingPathComponent("mismatched-pass")
+        let store = FileWorkoutLibraryStore(rootURL: library)
+        var valid = makeWorkout(index: 1)
+        valid.personalRecords = WorkoutPersonalRecords(windows: [])
+        try store.saveWorkout(valid)
+        let validURL = file(valid.id, in: library)
+        let validBytes = try Data(contentsOf: validURL)
+        let otherKey = UUID()
+        try validBytes.write(to: file(otherKey, in: library))
+        try store.saveManifest(WorkoutLibraryManifest(
+            workoutIDs: [valid.id, otherKey],
+            selectedWorkoutID: valid.id
+        ))
+
+        let actor = WorkoutLibraryStoreActor(store: store)
+        let result = await actor.backfillPersonalRecords()
+
+        XCTAssertEqual(result.failedCount, 1)
+        XCTAssertEqual(result.skippedCount, 1)
+        XCTAssertEqual(result.computedCount, 0)
+        XCTAssertEqual(try Data(contentsOf: validURL), validBytes)
+    }
+
     /// Loads the library while `change` runs against it. The read of `heldID`
     /// has finished when `change` starts, and returns only after it ends.
     private func loadWhile(

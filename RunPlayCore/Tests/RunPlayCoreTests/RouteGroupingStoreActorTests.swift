@@ -180,6 +180,38 @@ final class RouteGroupingStoreActorTests: XCTestCase {
         XCTAssertEqual(after.routeGroups.first?.pinnedRepresentativeWorkoutID, runs[0].id)
     }
 
+    /// A manifest key whose file carries a different embedded ID is unloadable,
+    /// so Re-cluster Routes must stop rather than feed both records to grouping.
+    func testReclusterTreatsAManifestKeyIdentityMismatchAsUnreadable() async throws {
+        let valid = try XCTUnwrap(loopRuns(sideMeters: 1_250, count: 1, latitude: 37.0).first)
+        try await addAll([valid])
+        let stored = try XCTUnwrap(
+            loopRuns(sideMeters: 1_250, count: 1, latitude: 37.0, firstDayOffset: 1).first
+        )
+        try store.saveWorkout(stored)
+        let misfiled = UUID()
+        let workouts = tempDirectory.appendingPathComponent("workouts")
+        try FileManager.default.moveItem(
+            at: workouts.appendingPathComponent("\(stored.id.uuidString).json"),
+            to: workouts.appendingPathComponent("\(misfiled.uuidString).json")
+        )
+        var manifest = try store.loadManifest()
+        manifest.workoutIDs.append(misfiled)
+        try store.saveManifest(manifest)
+
+        do {
+            _ = try await actor.reclusterRouteGroups()
+            XCTFail("Expected re-cluster to refuse the manifest-key mismatch")
+        } catch let error as WorkoutLibraryStoreError {
+            guard case .reclusterUnreadableWorkouts(let count) = error else {
+                return XCTFail("Expected reclusterUnreadableWorkouts, got \(error)")
+            }
+            XCTAssertEqual(count, 1)
+        } catch {
+            XCTFail("Unexpected error: \(error)")
+        }
+    }
+
     // MARK: - Materialized derived names
 
     func testDerivedNameIsPersistedAtCreationAndSurvivesReclusterAndRename() async throws {

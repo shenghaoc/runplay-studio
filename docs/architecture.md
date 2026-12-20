@@ -521,7 +521,9 @@ live map → optional MapKit basemap snapshot → composite routes/markers → r
 card at **1200×1600** with scale **1.0** → atomic save. Appearance is resolved
 Light/Dark before rendering. Map failures preserve configuration and offer
 Retry / Export Without Map. Map imagery is cached only in memory for identical
-request keys and is never persisted.
+request keys and is never persisted. Snapshots use the flat imagery map
+configuration: the standard map's label glyphs rasterize a level apart between
+snapshots, which would make repeat exports differ.
 
 ## Personal Heatmap
 
@@ -1366,6 +1368,11 @@ continuous runs while interpolation remains confined to each run.
 `WorkoutSummary` of each: its metadata, totals, records, training load, and a
 few facts about its route. The route points are released with the decoded
 `RunWorkout`. Nothing derived from them is written to disk.
+
+A workout's manifest key must equal the embedded `RunWorkout.id`. A file whose
+embedded ID names another workout cannot be opened later by the ID its summary
+reports, so it is not listed: the file and its manifest entry stay, reported
+as unloadable like any other unreadable workout.
 
 `AppState.workouts`, All Runs, the sidebar, Trends, Personal Records and the
 duplicate checks of the importers work on summaries. `WorkoutSummary` has no
