@@ -33,8 +33,8 @@ struct OpeningRunIndicator: View {
 /// to be selected and while one is read to be compared: the Compare workspace
 /// itself does not exist yet during the first read of a comparison.
 struct WorkspaceOpeningRunIndicator: View {
-    @ObservedObject var appState: AppState
-    @ObservedObject var comparison: ComparisonViewModel
+    var appState: AppState
+    var comparison: ComparisonViewModel
 
     var body: some View {
         OpeningRunIndicator(workoutID: Self.openingRunID(selection: appState, comparison: comparison))

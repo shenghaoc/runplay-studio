@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import RunPlayCore
 import SwiftUI
 
@@ -175,15 +176,16 @@ private struct TrendsResult: Sendable {
 /// aggregation pipeline. Rows derive from stored summaries only; no source
 /// files are re-parsed and no route points are walked.
 @MainActor
-final class TrendsViewModel: ObservableObject {
-    @Published private(set) var loadState: TrendsLoadState = .idle
-    @Published private(set) var aggregation: WorkoutTrendsAggregation?
-    @Published private(set) var undatedRunCount = 0
-    @Published private(set) var isComputing = false
+@Observable
+final class TrendsViewModel {
+    private(set) var loadState: TrendsLoadState = .idle
+    private(set) var aggregation: WorkoutTrendsAggregation?
+    private(set) var undatedRunCount = 0
+    private(set) var isComputing = false
 
-    @Published var period: WorkoutTrendsPeriod = .month
-    @Published var range: WorkoutTrendsRange = .last12Months
-    @Published var scope: WorkoutTrendsScope = .entireLibrary
+    var period: WorkoutTrendsPeriod = .month
+    var range: WorkoutTrendsRange = .last12Months
+    var scope: WorkoutTrendsScope = .entireLibrary
 
     private let queryService: any WorkoutLibraryQuerying
     private let calendar: Calendar
@@ -195,13 +197,14 @@ final class TrendsViewModel: ObservableObject {
     }
     private let displayTimeZone: TimeZone
     private let announcementPolicy: AccessibilityAnnouncementPolicy
+    @ObservationIgnored
     private var computeTask: Task<Void, Never>?
     private var lastKey: TrendsRequestKey?
     private var cache: [TrendsRequestKey: TrendsResult] = [:]
     private var lastInputs: TrendsRefreshInputs = .empty
     /// Chart points, period labels, and key membership for the applied
-    /// result. Plain stored state, not `@Published`: reading it from a view
-    /// body must not schedule another render.
+    /// result. Plain stored state, so reading it from a view body does
+    /// not schedule another render.
     private var appliedChartPoints: [TrendsMetric: [TrendsChartPoint]] = [:]
     private var appliedPeriodLabels: [WorkoutTrendsPeriodKey: String] = [:]
     private var appliedBucketKeys: Set<WorkoutTrendsPeriodKey> = []

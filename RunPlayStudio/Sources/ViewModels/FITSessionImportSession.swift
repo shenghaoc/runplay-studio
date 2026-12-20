@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import RunPlayCore
 import SwiftUI
 
@@ -15,13 +16,14 @@ enum FITSessionImportUIPhase: Equatable {
 /// `FITSessionImportService` and are released between the scan and the import,
 /// so an open review sheet never pins a parsed container in memory.
 @MainActor
-final class FITSessionImportSession: ObservableObject {
-    @Published var phase: FITSessionImportUIPhase = .reviewing
-    @Published var scanResult: FITSessionScanResult
-    @Published var selectedIDs: Set<String>
-    @Published var progress: WorkoutBatchImportProgress = WorkoutBatchImportProgress()
-    @Published var report: FITSessionBatchImportReport?
-    @Published var errorMessage: String?
+@Observable
+final class FITSessionImportSession {
+    var phase: FITSessionImportUIPhase = .reviewing
+    var scanResult: FITSessionScanResult
+    var selectedIDs: Set<String>
+    var progress: WorkoutBatchImportProgress = WorkoutBatchImportProgress()
+    var report: FITSessionBatchImportReport?
+    var errorMessage: String?
     /// Whether this import corrected elevation, so the report can tell a
     /// correction that could not finish from one that was never asked for.
     var correctsElevation = false

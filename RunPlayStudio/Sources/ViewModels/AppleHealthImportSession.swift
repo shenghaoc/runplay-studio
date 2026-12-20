@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import RunPlayCore
 import SwiftUI
 
@@ -16,21 +17,22 @@ enum AppleHealthImportUIPhase: Equatable {
 /// the sheet is a view of values another layer produced, so a bug in it can
 /// mislabel a row but cannot misread an archive or half-write a library.
 @MainActor
-final class AppleHealthImportSession: ObservableObject {
+@Observable
+final class AppleHealthImportSession {
 
-    @Published var phase: AppleHealthImportUIPhase = .reviewing
-    @Published var selectedIDs: Set<String>
+    var phase: AppleHealthImportUIPhase = .reviewing
+    var selectedIDs: Set<String>
     /// Rows selected in the review table, as distinct from `selectedIDs`, the
     /// rows checked for import. Selecting a row shows its flag in full and is
     /// what Space acts on; checking it decides whether the row is imported.
-    @Published var tableSelection: Set<String> = []
-    @Published var searchText: String = ""
+    var tableSelection: Set<String> = []
+    var searchText: String = ""
     /// Show only the candidates carrying a flag. Off by default, because the
     /// review exists to show what the export holds, not only what is wrong.
-    @Published var flaggedOnly: Bool = false
-    @Published var progress: AppleHealthImportProgress
-    @Published var report: AppleHealthImportReport?
-    @Published var errorMessage: String?
+    var flaggedOnly: Bool = false
+    var progress: AppleHealthImportProgress
+    var report: AppleHealthImportReport?
+    var errorMessage: String?
 
     let archiveURL: URL
     let archiveName: String

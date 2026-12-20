@@ -7,8 +7,8 @@ import AppKit
 /// Uses the design system's comparison orange for visual identity
 /// and improved spacing throughout.
 struct CompareView: View {
-    @ObservedObject var appState: AppState
-    @ObservedObject var comparison: ComparisonViewModel
+    var appState: AppState
+    var comparison: ComparisonViewModel
 
     var body: some View {
         VStack(spacing: 0) {

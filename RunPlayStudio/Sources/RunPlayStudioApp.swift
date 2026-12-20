@@ -6,7 +6,7 @@ import AppKit
 /// launches it.
 @MainActor
 struct RunPlayStudioApp: App {
-    @StateObject private var appState: AppState
+    @State private var appState: AppState
 
     init() {
         let libraryRoot = ContentView.defaultLibraryRoot
@@ -16,7 +16,7 @@ struct RunPlayStudioApp: App {
             libraryRoot: libraryRoot,
             accessibilityAnnouncer: AccessibilityAnnouncer()
         )
-        _appState = StateObject(wrappedValue: appState)
+        _appState = State(wrappedValue: appState)
     }
 
     var body: some Scene {

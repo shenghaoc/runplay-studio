@@ -575,8 +575,8 @@ cover spoken semantics without AppKit. See
 
 Swift 6 strict concurrency is enforced across the package.
 
-- UI state in `AppState` and `ReplayController` is isolated to `@MainActor` and
-  uses Combine's `ObservableObject` / `@Published` model.
+- UI state in `AppState`, `ReplayController`, and the other Studio view models
+  is isolated to `@MainActor` and uses Swift Observation's `@Observable` model.
 - Workout-library persistence and mutations are serialized through
   `WorkoutLibraryStoreActor` (an `actor` in `RunPlayCore`).
 - `WorkoutImportService` is an `actor` in `RunPlayCore`. Parsing never runs on
@@ -594,22 +594,25 @@ Rules:
   MainActor.run { }` or `@MainActor` method dispatch.
 - Do not introduce `DispatchQueue` or `OperationQueue`. Use Swift structured
   concurrency (`async`/`await`, `Task`, `actor`) exclusively.
-- `RunPlayCore` does not use Combine; Combine observation belongs to Studio's
-  view models.
+- Neither Core nor Studio imports Combine. Studio view models use Swift
+  Observation; Core values remain plain `Sendable` models.
 
-View models use Combine observation:
+Studio view models use Observation:
 
 ```swift
 @MainActor
-class AppState: ObservableObject {
-    @Published var workouts: [WorkoutSummary] = []
-    @Published var selectedWorkout: RunWorkout?
+@Observable
+final class AppState {
+    var workouts: [WorkoutSummary] = []
+    var selectedWorkout: RunWorkout?
     // ...
 }
 ```
 
-Match the live source when changing observation rather than migrating the
-architecture incidentally.
+Views read observable properties directly and use `@Bindable` where they need a
+SwiftUI binding. `RunPlayStudioApp` owns `AppState` with `@State`. Do not add
+`ObservableObject`, `@Published`, `@ObservedObject`, `@StateObject`, or Combine
+back into the UI layer.
 
 `ContentView` owns the three presentation values that survive a relaunch
 through SwiftUI scene and app storage. For their keys and fallbacks, see
@@ -621,7 +624,7 @@ Data crosses the layers in one direction, and every hop is an `await`:
 WorkoutLibraryStoreActor (actor, RunPlayCore)
     ↓ await
 AppState (@MainActor, RunPlayStudio)
-    ↓ @Published property
+    ↓ observed property
 SwiftUI View (implicit MainActor)
 ```
 
@@ -634,7 +637,7 @@ UI state. `RunPlayCore` does not import it.
 
 | Type | Role |
 |------|------|
-| `AppState` | Central `@MainActor ObservableObject` coordinator. Owns `workouts`, `selectedWorkout`, `workspaceMode`, `replayController` and library operation state. Holds one model per concern: `comparisonViewModel`, `libraryOrganization`, `imports`, `elevationCorrection`, `navigation`, `libraryLoader`, `deletion`, `personalHeatmap`, `trends`, `personalRecords`, `routeGroupsViewModel` and `workoutLibrary`. |
+| `AppState` | Central `@MainActor @Observable` coordinator. Owns `workouts`, `selectedWorkout`, `workspaceMode`, `replayController` and library operation state. Holds one model per concern: `comparisonViewModel`, `libraryOrganization`, `imports`, `elevationCorrection`, `navigation`, `libraryLoader`, `deletion`, `personalHeatmap`, `trends`, `personalRecords`, `routeGroupsViewModel` and `workoutLibrary`. |
 | `WorkoutDetailLoader` | Reads the full `RunWorkout` of a listed summary from the library. Keeps the runs opened last and the workouts that the library does not hold. |
 | `LibraryOrganizationModel` | Favourites, tags, smart collections, and workout name and notes, with their editor errors. |
 | `WorkoutImportModel` | Every way a workout enters the library: single files, Strava archives, multi-session FIT files and Apple Health exports, with their review sheets. |
@@ -644,9 +647,9 @@ UI state. `RunPlayCore` does not import it.
 | `WorkoutTagViews.swift` | Tag chips, single/bulk tag editors, Manage Tags, Save/Manage Smart Collections. |
 | `PersonalHeatmapViewModel` | Dedicated heatmap filters, background aggregation, stale-request suppression, and in-memory cache. |
 | `PersonalHeatmapView` | Heatmap workspace UI: filters, statistics, map areas, legend, empty/loading/error states. |
-| `ReplayController` | `@MainActor ObservableObject` wrapper around `PlaybackEngine`. Drives timeline, playback speed, and current route point. |
+| `ReplayController` | `@MainActor @Observable` timer wrapper around `PlaybackEngine`. Drives timeline, playback speed, and current route point. |
 | `ContentView` | Injected root view. Hosts the sidebar and detail split, owns the `.fileImporter` modifier, mirrors scene and app storage values, and delegates import and workspace actions to app-owned state. |
-| `FITSessionImportSession` | `@MainActor ObservableObject` for one multi-session FIT import: security-scoped URL, scan result, selection, phase, progress, report. Holds descriptors only — never decoded FIT messages. |
+| `FITSessionImportSession` | `@MainActor @Observable` model for one multi-session FIT import: security-scoped URL, scan result, selection, phase, progress, report. Holds descriptors only — never decoded FIT messages. |
 | `FITSessionImportView` | Import FIT Sessions review / progress / report sheet. Mirrors `StravaArchiveImportView` so keyboard, modal blocking, and dismissal behave identically. |
 | `WorkoutDetailView` | Detail host. Provides shared replay controls, metrics panel, and tab picker (Overview / Charts / Splits / Segments). |
 | `OverviewView` | Default landing tab. Embeds `MapReferenceView` / `RouteMapCanvas` and passes the current point index from `ReplayController`. |
@@ -656,9 +659,10 @@ UI state. `RunPlayCore` does not import it.
 | `MetricsChartView` | Pace, elevation, HR, speed charts. Drag-to-seek pauses playback and updates `ReplayController`. |
 | `CompareView` | Comparison host. Shows the comparison held in `ComparisonViewModel` (`comparisonWorkout`, `comparisonPair`), which `AppState` holds as `comparisonViewModel`. `WorkoutComparisonService` builds the results. The Route-Aware alignment state is in the same model. |
 
-- `RunPlayStudioApp` holds `AppState` as its one `@StateObject` and passes it to
-  `ContentView(appState:)`. Dependent views use `@ObservedObject` for app state
-  and replay state. Presentation continuity is described in
+- `RunPlayStudioApp` holds `AppState` as its one `@State` and passes it to
+  `ContentView(appState:)`. Dependent views hold the observable models as plain
+  references, using `@Bindable` only where a SwiftUI binding is needed.
+  Presentation continuity is described in
   [Application scene and presentation continuity](#application-scene-and-presentation-continuity).
 - Chart drag-to-seek: `WorkoutDetailView` pauses `ReplayController`, then calls
   `seekToDistance(_:)` with the distance emitted by `MetricsChartView`.
@@ -689,7 +693,7 @@ Where a concern belongs:
 | Concern | Layer |
 |---------|-------|
 | SwiftUI views and modifiers | RunPlayStudio |
-| `@MainActor` state, Combine publishers | RunPlayStudio |
+| `@MainActor` state, Observation models | RunPlayStudio |
 | PNG summary export | Split across layers; see [PNG Summary Export](#png-summary-export) |
 | Distance/pace calculations | RunPlayCore |
 | Route projection, segment detection | RunPlayCore |

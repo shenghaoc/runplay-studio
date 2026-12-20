@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import RunPlayCore
 
 /// Whether the chosen DEM tile folder is open for reading.
@@ -47,22 +48,25 @@ protocol ElevationCorrectionHost: AnyObject {
 /// DEM elevation correction: the tile folder, correcting new imports, the
 /// manual library pass, and one-run corrections.
 @MainActor
-final class ElevationCorrectionModel: ObservableObject {
+@Observable
+final class ElevationCorrectionModel {
     /// DEM tile folder and import setting (Settings → Elevation). Loaded once
     /// at startup; changed only through this model.
-    @Published var demTileSettings = DEMTileSettings()
+    var demTileSettings = DEMTileSettings()
     /// Whether the chosen tile folder is open for reading.
-    @Published var demFolderStatus: DEMFolderStatus = .notChosen
+    var demFolderStatus: DEMFolderStatus = .notChosen
     /// Settings-scene progress for the library-wide elevation pass.
-    @Published var demCorrectionPassState: DEMCorrectionPassState = .idle
+    var demCorrectionPassState: DEMCorrectionPassState = .idle
     /// The result of the last one-run correction, until it is dismissed or a
     /// later correction, the library pass included, changes that run.
-    @Published private(set) var singleRunCorrectionStatus: SingleRunElevationStatus?
+    private(set) var singleRunCorrectionStatus: SingleRunElevationStatus?
     /// The open tile folder; `nil` without a folder or when it cannot open.
     var demFolderAccess: DEMTileFolderAccess?
     /// Handle for the active library elevation pass.
+    @ObservationIgnored
     var demCorrectionTask: Task<Void, Never>?
 
+    @ObservationIgnored
     weak var host: (any ElevationCorrectionHost)?
     private let store: (any WorkoutElevationCorrecting)?
     private let demSettingsStore: (any DEMTileSettingsStoring)?

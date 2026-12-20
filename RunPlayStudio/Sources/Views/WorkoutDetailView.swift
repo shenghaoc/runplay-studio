@@ -7,12 +7,9 @@ import RunPlayCore
 /// visual hierarchy without clutter.
 struct WorkoutDetailView: View {
     let workout: RunWorkout
-    @ObservedObject var appState: AppState
-    @ObservedObject private var replayController: ReplayController
-    /// The focused elevation commands read this model's pass state, and a
-    /// library pass that corrects no run publishes on no other observed
-    /// object, so the Workout menu refreshes only through this observation.
-    @ObservedObject private var elevationCorrection: ElevationCorrectionModel
+    @Bindable var appState: AppState
+    private let replayController: ReplayController
+    private let elevationCorrection: ElevationCorrectionModel
 
     /// Owns metric route map lines; must not rebuild on replay ticks.
     @State private var routeMapViewModel = WorkoutRouteMapViewModel()
@@ -30,9 +27,9 @@ struct WorkoutDetailView: View {
 
     init(workout: RunWorkout, appState: AppState) {
         self.workout = workout
-        self.appState = appState
-        self._replayController = ObservedObject(wrappedValue: appState.replayController)
-        self._elevationCorrection = ObservedObject(wrappedValue: appState.elevationCorrection)
+        _appState = Bindable(wrappedValue: appState)
+        self.replayController = appState.replayController
+        self.elevationCorrection = appState.elevationCorrection
     }
 
     enum ViewTab: String, CaseIterable, Identifiable {
@@ -117,15 +114,7 @@ struct WorkoutDetailView: View {
                 .ignoresSafeArea()
         }
         .focusedSceneValue(\.workoutTabSelection, selectedTabBinding)
-        .focusedSceneValue(\.elevationActions, ElevationActions(
-            canCorrect: { elevationCorrection.canCorrectElevation(of: workout) },
-            correct: { Task { await elevationCorrection.correctElevation(of: workout) } },
-            canChooseRecorded: { elevationCorrection.canChooseRecordedElevation(for: workout) },
-            usesRecordedElevation: { elevationCorrection.usesRecordedElevation(workout) },
-            setUsesRecordedElevation: { usesRecorded in
-                Task { await elevationCorrection.setUsesRecordedElevation(usesRecorded, for: workout) }
-            }
-        ))
+        .focusedSceneValue(\.elevationActions, elevationActions)
         .focusedSceneValue(\.replayActions, ReplayActions(
             isAvailable: { replayController.hasPlayableTimeline },
             togglePlayPause: {
@@ -261,6 +250,22 @@ struct WorkoutDetailView: View {
         .padding(.vertical, AppDesign.Spacing.small)
         .background(AppDesign.warmYellow.opacity(0.08))
         .accessibilityElement(children: .combine)
+    }
+
+    /// The Workout menu's elevation commands. Their availability depends on the
+    /// pass task, which is not observable, and a pass that corrects no run
+    /// changes nothing else, so this reads the pass state to refresh the menu.
+    var elevationActions: ElevationActions {
+        _ = elevationCorrection.demCorrectionPassState
+        return ElevationActions(
+            canCorrect: { elevationCorrection.canCorrectElevation(of: workout) },
+            correct: { Task { await elevationCorrection.correctElevation(of: workout) } },
+            canChooseRecorded: { elevationCorrection.canChooseRecordedElevation(for: workout) },
+            usesRecordedElevation: { elevationCorrection.usesRecordedElevation(workout) },
+            setUsesRecordedElevation: { usesRecorded in
+                Task { await elevationCorrection.setUsesRecordedElevation(usesRecorded, for: workout) }
+            }
+        )
     }
 
     /// The result of Workout ▸ Correct Elevation, in the same strip as the

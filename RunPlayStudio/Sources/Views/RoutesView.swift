@@ -10,8 +10,8 @@ import SwiftUI
 /// remove run, pin representative) are context-menu and toolbar actions with
 /// full keyboard/VoiceOver parity.
 struct RoutesView: View {
-    @ObservedObject var appState: AppState
-    @ObservedObject var viewModel: RouteGroupsViewModel
+    var appState: AppState
+    var viewModel: RouteGroupsViewModel
 
     @State private var renamingGroup: RouteGroupRow?
     @State private var renameDraft = ""

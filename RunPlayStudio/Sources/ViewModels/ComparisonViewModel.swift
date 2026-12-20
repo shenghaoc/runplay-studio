@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import RunPlayCore
 
 /// Thread-safe flag for cooperative DTW cancellation inside `Task.detached`,
@@ -57,24 +58,27 @@ struct RouteAlignmentCacheKey: Hashable, Sendable {
 /// Heavy DTW work runs off the main actor via an immutable Sendable request.
 /// Slider interaction never recomputes DTW.
 @MainActor
-final class ComparisonViewModel: ObservableObject {
-    @Published private(set) var alignmentMode: ComparisonAlignmentMode = .distance
-    @Published private(set) var routeAlignmentLoadState: RouteAlignmentLoadState = .idle
-    @Published private(set) var routeAlignmentSnapshot: RouteAlignmentSnapshot?
-    @Published private(set) var alignedChartPoints: [AlignedComparisonMetricPoint] = []
-    @Published var selectedAlignedProgressMeters: Double = 0
-    @Published private(set) var lastAnnouncement: String?
+@Observable
+final class ComparisonViewModel {
+    private(set) var alignmentMode: ComparisonAlignmentMode = .distance
+    private(set) var routeAlignmentLoadState: RouteAlignmentLoadState = .idle
+    private(set) var routeAlignmentSnapshot: RouteAlignmentSnapshot?
+    private(set) var alignedChartPoints: [AlignedComparisonMetricPoint] = []
+    var selectedAlignedProgressMeters: Double = 0
+    private(set) var lastAnnouncement: String?
 
     /// The workout compared with the host's selected workout.
-    @Published var comparisonWorkout: RunWorkout?
+    var comparisonWorkout: RunWorkout?
     /// The run being loaded to become the compared one.
-    @Published private(set) var openingWorkoutID: UUID?
+    private(set) var openingWorkoutID: UUID?
+    @ObservationIgnored
     private var openingTask: Task<Void, Never>?
-    @Published var comparisonSelectionMessage: String?
-    @Published var selectedComparisonDistanceMeters: Double = 0
+    var comparisonSelectionMessage: String?
+    var selectedComparisonDistanceMeters: Double = 0
 
     /// Supplies the primary workout, cached analysis contexts and session
     /// saves. Weak: the host owns this model.
+    @ObservationIgnored
     weak var host: (any ComparisonWorkspaceHost)?
     let comparisonService = WorkoutComparisonService()
 
@@ -84,6 +88,7 @@ final class ComparisonViewModel: ObservableObject {
     let announcementPolicy: AccessibilityAnnouncementPolicy
 
     private var cache: [RouteAlignmentCacheKey: RouteAlignmentSnapshot] = [:]
+    @ObservationIgnored
     private var alignmentTask: Task<Void, Never>?
     private var alignmentCancellationToken: AlignmentCancellationToken?
     private var requestGeneration = 0

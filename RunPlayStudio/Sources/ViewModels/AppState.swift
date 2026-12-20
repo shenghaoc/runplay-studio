@@ -1,4 +1,4 @@
-import Combine
+import Observation
 import Foundation
 import RunPlayCore
 import SwiftUI
@@ -7,54 +7,55 @@ import UniformTypeIdentifiers
 
 /// Main application state manager.
 @MainActor
-class AppState: ObservableObject {
-    @Published var workouts: [WorkoutSummary] = []
+@Observable
+final class AppState {
+    var workouts: [WorkoutSummary] = []
     /// The open workout, with its route.
-    @Published var selectedWorkout: RunWorkout? {
+    var selectedWorkout: RunWorkout? {
         didSet { unrestoredWorkoutID = nil }
     }
     /// The stored workout that is still opening at launch, or that a read
     /// failure kept from opening, until a workout is selected.
-    @Published private var unrestoredWorkoutID: UUID?
+    private var unrestoredWorkoutID: UUID?
     /// The workout to open at the next launch.
     var workoutIDToRemember: UUID? { unrestoredWorkoutID ?? selectedWorkout?.id }
     /// The workout being loaded to become `selectedWorkout`.
-    @Published private(set) var openingWorkoutID: UUID?
-    @Published var showImporter = false
-    @Published var showArchiveImporter = false
+    private(set) var openingWorkoutID: UUID?
+    var showImporter = false
+    var showArchiveImporter = false
     /// Whether the Apple Health export file picker is on screen.
-    @Published var showAppleHealthImporter = false
-    @Published var errorMessage: String?
-    @Published var showingError = false
-    @Published var detectedSegments: [SegmentHighlight] = []
-    @Published var selectedSegment: SegmentHighlight?
+    var showAppleHealthImporter = false
+    var errorMessage: String?
+    var showingError = false
+    var detectedSegments: [SegmentHighlight] = []
+    var selectedSegment: SegmentHighlight?
 
     /// A distance range highlighted on the workout map and charts, set by
     /// Personal Records navigation. Transient: cleared when another workout is
     /// selected; never persisted in the session.
-    @Published var highlightedWorkoutRange: HighlightedWorkoutRange?
+    var highlightedWorkoutRange: HighlightedWorkoutRange?
 
     /// Increments whenever the in-memory library's record windows change
     /// (load, import, delete, backfill update), so derived UI such as the
     /// workout Overview badges can recompute without walking the library on
     /// replay ticks.
-    @Published private(set) var personalRecordsLibraryRevision = 0
+    private(set) var personalRecordsLibraryRevision = 0
 
     func bumpPersonalRecordsLibraryRevision() {
         personalRecordsLibraryRevision += 1
     }
 
-    @Published var operationState: LibraryOperationState = .idle
+    var operationState: LibraryOperationState = .idle
 
     /// Requests the All Runs view to present the collection manager. This is
     /// shared workspace state so a sidebar action survives the destination
     /// transition instead of relying on a notification that a new view may
     /// not yet be observing.
-    @Published var showSmartCollectionsManager = false
+    var showSmartCollectionsManager = false
 
     /// True when the in-memory library is backed by a persisted manifest.
     /// Bundled demos leave this false so favourite/metadata actions stay disabled.
-    @Published var hasPersistedLibrary = false
+    var hasPersistedLibrary = false
     /// True after the startup manifest read fails and demos are shown, until
     /// a library loads; the remembered workout is then kept, not cleared.
     var libraryLoadFailed = false
@@ -63,16 +64,16 @@ class AppState: ObservableObject {
 
     /// IDs known to exist in the persisted library manifest.
     /// Bundled demos are never added here, even if still shown in-session.
-    @Published var libraryWorkoutIDs: Set<UUID> = []
+    var libraryWorkoutIDs: Set<UUID> = []
 
     /// Single source of truth for which workspace is visible. Changed by
     /// `navigation` and the comparison model, never directly by a view.
-    @Published var workspaceMode: AppWorkspaceMode = .workout
+    var workspaceMode: AppWorkspaceMode = .workout
 
     /// Presentation state for the open workout. `ContentView` mirrors the
     /// detail tab to scene storage; the map display mode is transient.
-    @Published var workoutDetailTabRaw = "Overview"
-    @Published var workoutMapDisplayModeRaw = "2D"
+    var workoutDetailTabRaw = "Overview"
+    var workoutMapDisplayModeRaw = "2D"
 
     /// Owns the compared workout, alignment mode, Route-Aware DTW load
     /// state, cache, and mapping.
@@ -155,10 +156,13 @@ class AppState: ObservableObject {
     let announcementPolicy: AccessibilityAnnouncementPolicy
 
     /// The load behind `openingWorkoutID`.
+    @ObservationIgnored
     private var openingTask: Task<Void, Never>?
     /// The workout whose load failed, until another load or selection starts.
+    @ObservationIgnored
     private var failedOpeningWorkoutID: UUID?
     /// Handle for the current selection persistence task.
+    @ObservationIgnored
     private var selectionTask: Task<Void, Never>?
 
     /// Create AppState with injectable services.
@@ -169,6 +173,7 @@ class AppState: ObservableObject {
     /// - Parameters:
     ///   - storeActor: The persistence actor. Pass `nil` to skip persistence (tests only).
     ///   - importService: The import service. Pass `nil` to skip import (tests only).
+    ///   - elevationStore: Corrects elevation in place of `storeActor` (tests only).
     init(
         storeActor: WorkoutLibraryStoreActor? = nil,
         importService: WorkoutImportServicing? = nil,
@@ -176,6 +181,7 @@ class AppState: ObservableObject {
         fitSessionService: (any FITFileScanning & FITSessionBatchImporting)? = nil,
         appleHealthArchiveService: AppleHealthArchiveService? = nil,
         demSettingsStore: (any DEMTileSettingsStoring)? = nil,
+        elevationStore: (any WorkoutElevationCorrecting)? = nil,
         accessibilityAnnouncer: any AccessibilityAnnouncing
     ) {
         let announcementPolicy = AccessibilityAnnouncementPolicy(
@@ -185,7 +191,7 @@ class AppState: ObservableObject {
         let workoutDetails = WorkoutDetailLoader(store: storeActor)
         self.workoutDetails = workoutDetails
         self.elevationCorrection = ElevationCorrectionModel(
-            store: storeActor,
+            store: elevationStore ?? storeActor,
             settingsStore: demSettingsStore,
             announcementPolicy: announcementPolicy
         )

@@ -7,9 +7,9 @@ import SwiftUI
 /// panels, a hover/keyboard inspector, and navigation into a period-filtered
 /// All Runs view.
 struct TrendsView: View {
-    @ObservedObject var appState: AppState
-    @ObservedObject var viewModel: TrendsViewModel
-    @ObservedObject var organization: LibraryOrganizationModel
+    var appState: AppState
+    @Bindable var viewModel: TrendsViewModel
+    var organization: LibraryOrganizationModel
 
     /// Period inspected through hover or the keyboard picker.
     @State private var inspectedKey: WorkoutTrendsPeriodKey?

@@ -1,4 +1,3 @@
-import Combine
 import Foundation
 import Testing
 @testable import RunPlayCore
@@ -823,12 +822,18 @@ import Testing
         present(appState, scanResult(candidates: candidates))
         let session = try #require(appState.imports.appleHealthSession)
 
-        // Cancel from inside the progress stream once two workouts are staged.
+        // Cancel from an observation of progress once two workouts are staged.
         // That fixes the cancel at a point of the pass, after staging and before
         // the commit, instead of racing it.
-        let cancelOnceTwoAreStaged = session.$progress.sink { progress in
-            if progress.stagedCount >= 2 { appState.imports.cancelAppleHealthImport() }
-        }
+        let cancelOnceTwoAreStaged = ObservationRecorder()
+        cancelOnceTwoAreStaged.start(
+            read: { _ = session.progress },
+            onChange: {
+                if session.progress.stagedCount >= 2 {
+                    appState.imports.cancelAppleHealthImport()
+                }
+            }
+        )
         defer { cancelOnceTwoAreStaged.cancel() }
 
         appState.imports.confirmAppleHealthImport()
