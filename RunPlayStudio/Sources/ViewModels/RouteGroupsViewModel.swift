@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import RunPlayCore
 import SwiftUI
 
@@ -66,54 +67,60 @@ protocol RouteGroupsHost: AnyObject {
 /// re-cluster) and the manual route controls. The library-wide
 /// route-groups revision bumps once per pass.
 @MainActor
-final class RouteGroupsViewModel: ObservableObject {
-    @Published private(set) var rows: [RouteGroupRow] = []
-    @Published var selectedGroupID: UUID? {
+@Observable
+final class RouteGroupsViewModel {
+    private(set) var rows: [RouteGroupRow] = []
+    var selectedGroupID: UUID? {
         didSet {
             if oldValue != selectedGroupID {
                 rebuildDetail()
             }
         }
     }
-    @Published private(set) var memberRows: [RouteGroupMemberRow] = []
-    @Published private(set) var progressionPoints: [RouteGroupProgressionPoint] = []
-    @Published private(set) var representativeWorkoutID: UUID?
+    private(set) var memberRows: [RouteGroupMemberRow] = []
+    private(set) var progressionPoints: [RouteGroupProgressionPoint] = []
+    private(set) var representativeWorkoutID: UUID?
     /// The representative's route for the map overlay, empty until it loads.
-    @Published private(set) var representativeRoute: [RoutePoint] = []
+    private(set) var representativeRoute: [RoutePoint] = []
+    @ObservationIgnored
     private var representativeRouteTask: Task<Void, Never>?
     /// The workout whose route is in `representativeRoute` or on its way.
     private var representativeRouteID: UUID?
-    @Published private(set) var pendingAssignmentCount = 0
+    private(set) var pendingAssignmentCount = 0
     /// Reversal flags per member workout, computed off the main actor with
     /// the coarse direction probe. Closed loops need the sequence probe —
     /// their start and finish coincide, so endpoint proximity cannot
     /// distinguish direction.
-    @Published private(set) var reversalFlags: [UUID: Bool] = [:]
+    private(set) var reversalFlags: [UUID: Bool] = [:]
 
     // Feature-local pass progress. Never a library-wide invalidation token.
-    @Published private(set) var isAssigning = false
-    @Published private(set) var assignmentCurrentName = ""
-    @Published private(set) var isReclustering = false
-    @Published private(set) var reclusterCompletedCount = 0
-    @Published private(set) var reclusterTotalCount = 0
-    @Published private(set) var reclusterCurrentName = ""
-    @Published private(set) var lastReclusterSummary: String?
+    private(set) var isAssigning = false
+    private(set) var assignmentCurrentName = ""
+    private(set) var isReclustering = false
+    private(set) var reclusterCompletedCount = 0
+    private(set) var reclusterTotalCount = 0
+    private(set) var reclusterCurrentName = ""
+    private(set) var lastReclusterSummary: String?
 
     /// Persisted route groups, kept in step with the library manifest.
-    @Published var routeGroups: [WorkoutRouteGroup] = []
+    var routeGroups: [WorkoutRouteGroup] = []
     /// Persisted per-workout route-group assignments.
-    @Published var routeGroupAssignments: [WorkoutRouteGroupAssignment] = []
+    var routeGroupAssignments: [WorkoutRouteGroupAssignment] = []
     /// Bumps once per finished pass or manual route control.
-    @Published private(set) var libraryRevision = 0
+    private(set) var libraryRevision = 0
 
+    @ObservationIgnored
     weak var host: (any RouteGroupsHost)?
     private let store: (any WorkoutRouteGroupStoring)?
     private let workoutDetails: WorkoutDetailLoader
     /// Handle for the active post-import assignment pass.
+    @ObservationIgnored
     private var routeGroupAssignmentTask: Task<Void, Never>?
     /// Handle for the active full re-cluster pass.
+    @ObservationIgnored
     private var routeGroupReclusterTask: Task<Void, Never>?
     /// Handle for the one-off assignment backfill.
+    @ObservationIgnored
     private var routeGroupBackfillTask: Task<Void, Never>?
 
     private var workouts: [WorkoutSummary] = []
@@ -123,6 +130,7 @@ final class RouteGroupsViewModel: ObservableObject {
     private var assignmentByWorkout: [UUID: WorkoutRouteGroupAssignment] = [:]
     /// Cache key guarding the async reversal pass.
     private var reversalCacheKey: String?
+    @ObservationIgnored
     private var reversalTask: Task<Void, Never>?
 
     init(store: (any WorkoutRouteGroupStoring)? = nil, workoutDetails: WorkoutDetailLoader) {

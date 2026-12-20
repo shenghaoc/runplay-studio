@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import RunPlayCore
 
 /// What the import model needs from the application state.
@@ -26,12 +27,14 @@ protocol WorkoutImportHost: AnyObject {
 /// archives, multi-session FIT files and Apple Health exports, with their
 /// review sheets.
 @MainActor
-final class WorkoutImportModel: ObservableObject {
-    @Published var archiveSession: ArchiveImportSession?
-    @Published var fitSessionImportSession: FITSessionImportSession?
-    @Published var appleHealthScan: AppleHealthScan?
-    @Published var appleHealthSession: AppleHealthImportSession?
+@Observable
+final class WorkoutImportModel {
+    var archiveSession: ArchiveImportSession?
+    var fitSessionImportSession: FITSessionImportSession?
+    var appleHealthScan: AppleHealthScan?
+    var appleHealthSession: AppleHealthImportSession?
 
+    @ObservationIgnored
     weak var host: (any WorkoutImportHost)?
 
     /// The persistence actor. Kept concrete: the batch importers take it
@@ -53,10 +56,13 @@ final class WorkoutImportModel: ObservableObject {
     let libraryOrganization: LibraryOrganizationModel
 
     /// Handle for the active archive scan/import task.
+    @ObservationIgnored
     var archiveTask: Task<Void, Never>?
     /// Handle for the active multi-session FIT import task.
+    @ObservationIgnored
     var fitImportTask: Task<Void, Never>?
     /// Handle for the active Apple Health scan/import task.
+    @ObservationIgnored
     var appleHealthTask: Task<Void, Never>?
 
     init(

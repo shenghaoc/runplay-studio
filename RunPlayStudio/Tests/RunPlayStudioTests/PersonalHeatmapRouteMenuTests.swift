@@ -1,5 +1,5 @@
-import Combine
 import Foundation
+import SwiftUI
 import RunPlayCore
 import Testing
 @testable import RunPlayStudio
@@ -32,18 +32,28 @@ import Testing
     }
 
     @Test func testChoosingAnyRouteAppliesItEvenWhenChecked() {
+        // The row's binding must apply its choice on every write: a menu sends
+        // false when its checked Toggle row is chosen again. A spy records the
+        // writes because assigning the same value does not notify Observation.
+        var filter = WorkoutLibraryRouteFilter.group(group.id)
+        var writes: [WorkoutLibraryRouteFilter] = []
+        let row = WorkoutLibraryRouteMenuChoice.anyRoute.menuCheck(
+            filter: { filter },
+            setFilter: { filter = $0; writes.append($0) }
+        )
+        row.wrappedValue = true
+        row.wrappedValue = false
+        #expect(writes == [.anyRoute, .anyRoute], "every write applies Any Route")
+        #expect(filter == .anyRoute)
+        #expect(row.wrappedValue)
+
+        // The heatmap's Any Route row reaches the view model for true and false.
         let vm = makeViewModel()
         vm.routeFilter = .group(group.id)
         let anyRoute = PersonalHeatmapView.anyRouteMenuCheck(for: vm)
-        var writes: [WorkoutLibraryRouteFilter] = []
-        let recorder = vm.$routeFilter.dropFirst().sink { writes.append($0) }
-        defer { recorder.cancel() }
-
         anyRoute.wrappedValue = true
-        // A menu sends `false` when its checked Toggle row is chosen again.
+        #expect(vm.routeFilter == .anyRoute)
         anyRoute.wrappedValue = false
-
-        #expect(writes == [.anyRoute, .anyRoute], "the Button applied Any Route again too")
         #expect(vm.routeFilter == .anyRoute)
         #expect(anyRoute.wrappedValue)
     }

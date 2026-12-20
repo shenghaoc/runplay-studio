@@ -1,4 +1,3 @@
-import Combine
 import CoreGraphics
 import Foundation
 import ImageIO
@@ -142,13 +141,18 @@ import Testing
         #expect(observed === appState.elevationCorrection)
 
         var publishCount = 0
-        let subscription = observed.objectWillChange.sink { _ in publishCount += 1 }
-        defer { subscription.cancel() }
+        let recorder = ObservationRecorder()
+        recorder.start(
+            read: { _ = observed.demCorrectionPassState },
+            onChange: { publishCount += 1 }
+        )
+        defer { recorder.cancel() }
 
         appState.elevationCorrection.correctLibraryElevation()
         #expect(!appState.elevationCorrection.canCorrectElevation(of: workout), "Correct Elevation is off while the pass runs")
         let publishesWhileRunning = publishCount
         try await waitForPass(appState)
+        try? await Task.sleep(nanoseconds: 1_000_000)
 
         guard case .finished(let summary) = appState.elevationCorrection.demCorrectionPassState else {
             Issue.record("the pass reports what it did")
@@ -159,11 +163,11 @@ import Testing
         #expect(publishCount > publishesWhileRunning, "the pass end reaches what the detail view observes")
     }
 
-    /// The elevation model `WorkoutDetailView` observes, found by reflection:
-    /// `@ObservedObject` wiring is otherwise invisible outside the view.
+    /// The elevation model stored by `WorkoutDetailView`, found by reflection:
+    /// Observation wiring is otherwise invisible outside the view.
     private func observedElevationModel(of view: WorkoutDetailView) -> ElevationCorrectionModel? {
         Mirror(reflecting: view).children
-            .compactMap { ($0.value as? ObservedObject<ElevationCorrectionModel>)?.wrappedValue }
+            .compactMap { $0.value as? ElevationCorrectionModel }
             .first
     }
 

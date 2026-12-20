@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import RunPlayCore
 import SwiftUI
 
@@ -11,15 +12,16 @@ enum ArchiveImportUIPhase: Equatable {
 
 /// Main-actor UI state for a single Strava archive import session.
 @MainActor
-final class ArchiveImportSession: ObservableObject {
-    @Published var phase: ArchiveImportUIPhase = .reviewing
-    @Published var scanResult: WorkoutArchiveScanResult
-    @Published var selectedIDs: Set<String>
-    @Published var searchText: String = ""
-    @Published var showRunningOnly: Bool = true
-    @Published var progress: WorkoutBatchImportProgress = WorkoutBatchImportProgress()
-    @Published var report: WorkoutBatchImportReport?
-    @Published var errorMessage: String?
+@Observable
+final class ArchiveImportSession {
+    var phase: ArchiveImportUIPhase = .reviewing
+    var scanResult: WorkoutArchiveScanResult
+    var selectedIDs: Set<String>
+    var searchText: String = ""
+    var showRunningOnly: Bool = true
+    var progress: WorkoutBatchImportProgress = WorkoutBatchImportProgress()
+    var report: WorkoutBatchImportReport?
+    var errorMessage: String?
     /// Whether this import corrected elevation, so the report can tell a
     /// correction that could not finish from one that was never asked for.
     var correctsElevation = false

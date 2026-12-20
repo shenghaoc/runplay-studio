@@ -3,8 +3,8 @@ import SwiftUI
 
 /// Personal Heatmap workspace: filters, statistics, Apple Maps heat cells, legend.
 struct PersonalHeatmapView: View {
-    @ObservedObject var appState: AppState
-    @ObservedObject var viewModel: PersonalHeatmapViewModel
+    var appState: AppState
+    @Bindable var viewModel: PersonalHeatmapViewModel
 
     @State private var displayMode: RouteMapDisplayMode = .twoD
     @State private var presentationRequest = 0

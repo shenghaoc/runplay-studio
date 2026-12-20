@@ -1,19 +1,20 @@
 import Foundation
 import RunPlayCore
-import Combine
+import Observation
 
 
 /// Controls playback of a running workout replay.
 ///
-/// Thin Combine/Timer wrapper around `PlaybackEngine` (RunPlayCore).
+/// Thin Timer wrapper around `PlaybackEngine` (RunPlayCore).
 /// Timer-driven playback updates current position at 30fps.
 @MainActor
-class ReplayController: ObservableObject {
+@Observable
+final class ReplayController {
 
-    // MARK: - Published State (mirrors PlaybackEngine)
+    // MARK: - Observable State (mirrors PlaybackEngine)
 
-    @Published var state = ReplayState()
-    @Published var isPlaying = false
+    var state = ReplayState()
+    var isPlaying = false
 
     // MARK: - Engine
 
@@ -21,6 +22,7 @@ class ReplayController: ObservableObject {
 
     // MARK: - Private State
 
+    @ObservationIgnored
     private var timer: Timer?
     private let updateInterval: TimeInterval = 1.0 / 30.0 // 30fps
 

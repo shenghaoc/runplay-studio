@@ -8,9 +8,9 @@ import RunPlayCore
 /// map/route context only.
 ///
 /// `currentPointIndex` is passed explicitly from the parent so the map marker
-/// tracks the replay position at 30 fps — `AppState` does not forward
-/// `replayController.objectWillChange`, so direct access alone would not
-/// trigger re-renders during playback.
+/// tracks the replay position at 30 fps — `AppState` does not read the replay
+/// controller's position in its own body, so direct `ReplayController` access
+/// from this view alone would not schedule playback updates.
 ///
 /// Metric route coloring is owned by `mapViewModel` and must not rebuild on
 /// every replay tick — only workout identity / analysis context updates should

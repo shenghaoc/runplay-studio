@@ -4,9 +4,9 @@ import RunPlayCore
 
 /// All Runs workspace: searchable, filterable library table.
 struct WorkoutLibraryView: View {
-    @ObservedObject var appState: AppState
-    @ObservedObject var viewModel: WorkoutLibraryViewModel
-    @ObservedObject var organization: LibraryOrganizationModel
+    @Bindable var appState: AppState
+    @Bindable var viewModel: WorkoutLibraryViewModel
+    var organization: LibraryOrganizationModel
 
     @State private var workoutToDelete: WorkoutSummary?
     @State private var metadataEditorWorkout: WorkoutSummary?

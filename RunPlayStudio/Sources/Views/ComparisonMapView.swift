@@ -17,7 +17,7 @@ struct ComparisonMapView: View {
     let primaryWorkout: RunWorkout
     let comparisonWorkout: RunWorkout
     let warnings: [ComparisonWarning]
-    @ObservedObject var comparison: ComparisonViewModel
+    @Bindable var comparison: ComparisonViewModel
 
     @State private var displayMode: RouteMapDisplayMode = .twoD
     @State private var fitRequest = 0

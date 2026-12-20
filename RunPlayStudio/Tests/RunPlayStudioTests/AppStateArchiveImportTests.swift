@@ -1,4 +1,3 @@
-import Combine
 import Foundation
 import RunPlayCore
 import Testing
@@ -132,12 +131,18 @@ import Testing
         let appState = makeAppState(announcer: announcer)
         let session = try presentArchiveReview(on: appState)
 
-        // Cancel from inside the progress stream once an activity is staged.
+        // Cancel from an observation of progress once an activity is staged.
         // That fixes the cancel at a point of the pass, after staging and before
         // the commit, instead of racing it.
-        let cancelOnceStaged = session.$progress.sink { progress in
-            if progress.stagedCount >= 1 { appState.imports.cancelArchiveImport() }
-        }
+        let cancelOnceStaged = ObservationRecorder()
+        cancelOnceStaged.start(
+            read: { _ = session.progress },
+            onChange: {
+                if session.progress.stagedCount >= 1 {
+                    appState.imports.cancelArchiveImport()
+                }
+            }
+        )
         defer { cancelOnceStaged.cancel() }
 
         appState.imports.confirmArchiveImport()

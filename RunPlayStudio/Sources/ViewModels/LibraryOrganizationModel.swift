@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import RunPlayCore
 
 /// What the library-organization model needs from the application state.
@@ -15,22 +16,24 @@ protocol LibraryOrganizationHost: AnyObject {
 /// Owns the library organization: favourites, tags, smart collections and
 /// workout details (name and notes), and their editor errors.
 @MainActor
-final class LibraryOrganizationModel: ObservableObject {
+@Observable
+final class LibraryOrganizationModel {
     /// Local favourite markers for library workouts (not demos).
-    @Published var favoriteWorkoutIDs: Set<UUID> = []
+    var favoriteWorkoutIDs: Set<UUID> = []
 
     /// User-defined tags (library organisation; empty for demos).
-    @Published var tags: [WorkoutTag] = []
+    var tags: [WorkoutTag] = []
 
     /// Smart collections (saved dynamic All Runs queries).
-    @Published var smartCollections: [WorkoutSmartCollection] = []
+    var smartCollections: [WorkoutSmartCollection] = []
 
     /// Transient metadata editor error (stays in the sheet; not a workspace overlay).
-    @Published var metadataEditError: String?
+    var metadataEditError: String?
 
     /// Transient tag/collection editor error (stays in the sheet).
-    @Published var organizationEditError: String?
+    var organizationEditError: String?
 
+    @ObservationIgnored
     weak var host: (any LibraryOrganizationHost)?
     private let store: (any WorkoutLibraryOrganizationStoring)?
     private let workoutLibrary: WorkoutLibraryViewModel

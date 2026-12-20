@@ -7,12 +7,12 @@ import RunPlayCore
 /// visual hierarchy without clutter.
 struct WorkoutDetailView: View {
     let workout: RunWorkout
-    @ObservedObject var appState: AppState
-    @ObservedObject private var replayController: ReplayController
+    @Bindable var appState: AppState
+    private let replayController: ReplayController
     /// The focused elevation commands read this model's pass state, and a
     /// library pass that corrects no run publishes on no other observed
     /// object, so the Workout menu refreshes only through this observation.
-    @ObservedObject private var elevationCorrection: ElevationCorrectionModel
+    private let elevationCorrection: ElevationCorrectionModel
 
     /// Owns metric route map lines; must not rebuild on replay ticks.
     @State private var routeMapViewModel = WorkoutRouteMapViewModel()
@@ -30,9 +30,9 @@ struct WorkoutDetailView: View {
 
     init(workout: RunWorkout, appState: AppState) {
         self.workout = workout
-        self.appState = appState
-        self._replayController = ObservedObject(wrappedValue: appState.replayController)
-        self._elevationCorrection = ObservedObject(wrappedValue: appState.elevationCorrection)
+        _appState = Bindable(wrappedValue: appState)
+        self.replayController = appState.replayController
+        self.elevationCorrection = appState.elevationCorrection
     }
 
     enum ViewTab: String, CaseIterable, Identifiable {

@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import RunPlayCore
 import SwiftUI
 
@@ -129,32 +130,35 @@ private final class HeatmapCancelFlag: @unchecked Sendable {
 /// Owns filter selections, background aggregation, stale-request suppression,
 /// and an in-memory cache. Does not block global app interaction.
 @MainActor
-final class PersonalHeatmapViewModel: ObservableObject {
-    @Published private(set) var loadState: PersonalHeatmapLoadState = .idle
-    @Published private(set) var snapshot: PersonalHeatmapSnapshot?
-    @Published private(set) var mapAreas: [RouteMapArea] = []
-    @Published private(set) var isComputing = false
+@Observable
+final class PersonalHeatmapViewModel {
+    private(set) var loadState: PersonalHeatmapLoadState = .idle
+    private(set) var snapshot: PersonalHeatmapSnapshot?
+    private(set) var mapAreas: [RouteMapArea] = []
+    private(set) var isComputing = false
 
-    @Published var datePreset: PersonalHeatmapDatePreset = .allTime
-    @Published var customStartDate: Date
-    @Published var customEndDate: Date
-    @Published var resolution: PersonalHeatmapResolution = .standard
-    @Published var minimumWorkoutCount: Int = 1
+    var datePreset: PersonalHeatmapDatePreset = .allTime
+    var customStartDate: Date
+    var customEndDate: Date
+    var resolution: PersonalHeatmapResolution = .standard
+    var minimumWorkoutCount: Int = 1
     /// Route-group restriction. Membership filtering happens on the input
     /// workout list before aggregation, so the existing cache key (which
     /// covers the workout set) keys route-filtered builds correctly.
-    @Published var routeFilter: WorkoutLibraryRouteFilter = .anyRoute
+    var routeFilter: WorkoutLibraryRouteFilter = .anyRoute
     /// Route groups offered by the filter menu.
-    @Published private(set) var routeGroups: [WorkoutRouteGroup] = []
+    private(set) var routeGroups: [WorkoutRouteGroup] = []
 
     /// Fit-request counter for the map canvas.
-    @Published var fitRequest: Int = 0
+    var fitRequest: Int = 0
 
     private let workoutDetails: WorkoutDetailLoader
     private let builder: any PersonalHeatmapBuilding
     private let calendar: Calendar
     private let announcementPolicy: AccessibilityAnnouncementPolicy
+    @ObservationIgnored
     private var computeTask: Task<Void, Never>?
+    @ObservationIgnored
     private var cancelFlag: HeatmapCancelFlag?
     private var cache: [PersonalHeatmapRequestKey: PersonalHeatmapSnapshot] = [:]
     private var routeGroupIDByWorkout: [UUID: UUID] = [:]

@@ -8,9 +8,9 @@ import RunPlayCore
 /// one-off library backfill runs inline with progress and Cancel the first
 /// time the workspace opens over a library that predates record computation.
 struct PersonalRecordsView: View {
-    @ObservedObject var appState: AppState
-    @ObservedObject var viewModel: PersonalRecordsViewModel
-    @ObservedObject var organization: LibraryOrganizationModel
+    var appState: AppState
+    var viewModel: PersonalRecordsViewModel
+    var organization: LibraryOrganizationModel
 
     @State private var selectedCategory: PersonalRecordCategory?
     @State private var selectedEffortID: PersonalRecordEffort.ID?
