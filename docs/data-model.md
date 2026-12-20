@@ -155,7 +155,7 @@ never sufficient evidence by itself.
 
 ### Non-persisted engine route projection
 
-Core projects a complete route into this `RunPlayEngine` value without changing
+Core projects a complete route into this kernel value without changing
 `RoutePoint` or its `Codable` shape:
 
 ```swift

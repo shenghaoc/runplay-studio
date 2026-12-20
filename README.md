@@ -95,7 +95,7 @@ time. Sparse or irregular timing falls back safely to `moving = active`,
 - **Route metric coloring** — Color the single-workout map by solid, relative pace, relative heart rate, relative power, or corrected elevation (not HR zones; comparison and heatmap palettes stay separate)
 - **Personal heatmap** — Local density map of places you run most often across the library (distinct workouts per cell, not GPS sample density)
 - **Trends** — Whole-library trends by week (starting on your first weekday), month, or year: distance, active time, run count, active pace, heart rate, and ascent, with smart-collection scoping and click-through to the runs behind each period
-- **Training load** — Per-workout Banister TRIMP from heart rate (one `RunPlayEngine` pass), clearly-labelled conservative estimates for runs without a strap, and a fitness/fatigue/form (CTL/ATL/TSB) chart in Trends. Local-only athlete profile with Tanaka-derived defaults; estimated loads stay out of the model unless you opt in. See [docs/training-load.md](docs/training-load.md)
+- **Training load** — Per-workout Banister TRIMP from heart rate (one kernel pass), clearly-labelled conservative estimates for runs without a strap, and a fitness/fatigue/form (CTL/ATL/TSB) chart in Trends. Local-only athlete profile with Tanaka-derived defaults; estimated loads stay out of the model unless you opt in. See [docs/training-load.md](docs/training-load.md)
 - **DEM elevation correction** — Correct elevation from Terrarium DEM tiles that you download yourself. The app never downloads them. Barometric altitude is kept, and only its gaps are filled. Other recorded altitude is replaced where tiles cover the route. Missing tiles fall back per point. A switch between sources is never counted as climb. Per-run Use Recorded Elevation, a manual library pass, and tile coverage in every import summary. See [docs/dem-tiles.md](docs/dem-tiles.md)
 - **Personal records** — Cross-library records for fastest 400 m / 1 km / 1 mile / 5 km / 10 km / half marathon / marathon windows, longest run, and biggest single-run ascent. Scope them to the whole library or any All Runs filter. Each record has an improvement history; Return, a double click or View Workout opens the workout with the record window highlighted on map and charts
 - **All Runs library** — Search, filter, sort, favourite, tag, and rename runs. Save smart collections as dynamic queries. The sidebar shows bounded Favourites, Recent, and Smart Collections instead of every workout
@@ -206,10 +206,8 @@ pass.
 ### Core Testability
 
 The `RunPlayCore` target is a Swift library with no Apple UI framework
-dependencies. It depends on `RunPlayEngine`, a pure Swift computational engine
-with no target dependencies. The package has no C or C++ target
-([ruling](docs/rulings.md#pure-swift-engine)). The engine provides route input
-values, geodesy primitives, and one kernel per production operation: combined
+dependencies. Its computational kernels (`RunPlayCore/Sources/Kernels`,
+[ruling](docs/rulings.md#kernels-inside-core)) provide route input values, geodesy primitives, and one kernel per production operation: combined
 route-quality geometry, per-workout personal heatmap coverage, the
 constrained-DTW path solve for Route-Aware comparison, the SegmentDetector
 window searches, the multi-pass ElevationProfile build, pace, heart-rate and
@@ -234,8 +232,7 @@ Core `UUID` remains authoritative. Timestamps are copied exactly from
 `Date.timeIntervalSinceReferenceDate` without rounding. The engine borrows its
 inputs for one synchronous call, retains nothing, and returns its output by
 value. Route operations must use one engine call rather than per-point calls.
-Only `RunPlayCore` imports the engine: Platform and Studio never see an
-engine type ([ruling](docs/rulings.md#engine-import-boundary)).
+Kernel types have `package` access, so no public `RunPlayCore` API exposes one.
 
 Route-metric extraction and distance-domain smoothing remain in Core. Core sends
 one optional numeric value and interval weight per finalized interval, then
@@ -431,8 +428,8 @@ See [docs/phase-plan.md](docs/phase-plan.md) for detailed development phases.
 
 The repository holds two things that build together:
 
-- a **Swift package** (`Package.swift`) with `RunPlayEngine`, `RunPlayCore` and
-  `RunPlayPlatform` and their tests;
+- a **Swift package** (`Package.swift`) with `RunPlayCore` (including its
+  computational kernels) and `RunPlayPlatform` and their tests;
 - an **Xcode project** (`RunPlayStudio.xcodeproj`) whose `RunPlayStudio` app
   target and `RunPlayStudioTests` unit tests use that package as a local
   package.
@@ -441,7 +438,7 @@ The repository holds two things that build together:
 |-------------|----------------|
 | `open RunPlayStudio.xcodeproj` / `xcodebuild` | The app, its unit tests, and the package products it links |
 | `scripts/build-app.sh` | The app only, in Release, and the package products it links. It does not build `RunPlayStudioTests`. |
-| `swift build` / `swift test` | The package only: engine, Core and Platform, and their tests |
+| `swift build` / `swift test` | The package only: Core and Platform, and their tests |
 
 The Xcode project is committed and is the source of truth for the app target.
 No project generator is used. Its source, localization and test folders are
@@ -463,28 +460,19 @@ swift test
 xcodebuild test -project RunPlayStudio.xcodeproj -scheme RunPlayStudio -destination 'platform=macOS,arch=arm64' -derivedDataPath .build/xcode
 ```
 
-The engine, its boundary and Core:
+Core:
 
 ```bash
-# Engine import boundaries, the SwiftPM target graph and the Xcode
-# project's package links
-python3 scripts/validate-swift-engine-boundaries.py
-
-# Build the pure Swift engine and run its tests
-swift build --target RunPlayEngine
-swift test --filter RunPlayEngineTests
-
-
-# Build core library (includes the engine adapters)
+# Build the core library (includes the computational kernels and their adapters)
 swift build --target RunPlayCore
 
-# Run core tests only (includes the adapter and golden digest tests)
+# Run core tests only (includes the kernel, adapter and golden digest tests)
 swift test --filter RunPlayCoreTests
 ```
 
 The release benchmark and profile runners (`scripts/run-*-benchmark.sh`,
 `scripts/run-*-profile.sh`) are local tools that never run in CI.
-[docs/engine.md](docs/engine.md) lists each runner and what it measures.
+[Architecture](docs/architecture.md#benchmark-and-profile-runners) lists each runner and what it measures.
 
 ### GitHub Actions CI
 
@@ -492,7 +480,7 @@ Every PR runs lint and the lane selector. Then it runs only the lanes that its
 changed paths can reach (the table is in
 [verification](docs/verification.md#lane-selection)):
 
-- **macOS** — engine boundary validator (imports, the SwiftPM target graph and the Xcode project's package links) + `swift test` for the package (narrowed to the Platform tests when only Platform changed, and skipped when only Studio changed) + `xcodebuild build-for-testing` and `test-without-building` for the app and the Studio tests + `scripts/build-app.sh`
+- **macOS** — `swift test` for the package (narrowed to the Platform tests when only Platform changed, and skipped when only Studio changed) + `xcodebuild build-for-testing` and `test-without-building` for the app and the Studio tests + `scripts/build-app.sh`
 
 Test counts are reported in the GitHub Actions step summary.
 

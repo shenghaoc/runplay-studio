@@ -23,7 +23,7 @@ A pull request runs only the lanes and test targets that its changed paths can
 reach. `scripts/ci-select-lanes.sh` holds the table. The `changes` job in
 [.github/workflows/ci.yml](../.github/workflows/ci.yml) runs it. The `lint` job
 runs the Lizard complexity limit on every PR. The module graph is
-`RunPlayEngine` → `RunPlayCore` → `RunPlayPlatform` → `RunPlayStudio`. Each
+`RunPlayCore` → `RunPlayPlatform` → `RunPlayStudio`. Each
 change reaches its own module and the modules downstream. The package tests
 run through `swift test`. The Studio tests run through `xcodebuild`, and every
 macOS run of the PR lane runs them.
@@ -31,9 +31,9 @@ macOS run of the PR lane runs them.
 | Changed path | Runs |
 |---|---|
 | `*.md` outside `RunPlay*/**` and `Tests/**`, `docs/**` (including `docs/assets/**`), `LICENSE`, `.github/ISSUE_TEMPLATE/**`, the Lizard tool files (`pyproject.toml`, `uv.lock`, `uv.toml`, `.python-version`) | lint only |
-| `RunPlayStudio/**` (a `*.md` there too; the xcconfigs and `Info.plist` live there), `RunPlayStudio.xcodeproj/**` (the project, its shared scheme and its `Package.resolved`), `scripts/build-app.sh` | macOS: Studio tests (xcodebuild) and `scripts/build-app.sh`, no package tests; boundary validator |
-| `RunPlayPlatform/**` | macOS: `swift test --filter RunPlayPlatformTests` and the Studio tests; boundary validator |
-| `RunPlayCore/**`, `RunPlayEngine/**`, `Tests/**`, `Package.swift`, `Package.resolved`, `scripts/**`, `.github/**`, and any path not listed | everything |
+| `RunPlayStudio/**` (a `*.md` there too; the xcconfigs and `Info.plist` live there), `RunPlayStudio.xcodeproj/**` (the project, its shared scheme and its `Package.resolved`), `scripts/build-app.sh` | macOS: Studio tests (xcodebuild) and `scripts/build-app.sh`, no package tests |
+| `RunPlayPlatform/**` | macOS: `swift test --filter RunPlayPlatformTests` and the Studio tests |
+| `RunPlayCore/**`, `Tests/**`, `Package.swift`, `Package.resolved`, `scripts/**`, `.github/**`, and any path not listed | everything |
 
 - Every path is classified, and the widest result wins. A renamed file counts
   under both its old and its new path.
@@ -44,13 +44,7 @@ macOS run of the PR lane runs them.
 - On a stacked PR, the diff is against the parent PR's branch, so the
   selection of a child PR covers only its own changes. Each PR below it is
   verified by its own CI.
-- Every macOS run runs the engine boundary validator
-  (`scripts/validate-swift-engine-boundaries.py`). It is a static source scan,
-  a check of the SwiftPM target graph, and a check that the two targets of the
-  Xcode project link only `RunPlayCore` and `RunPlayPlatform` from the local
-  package. It scans Core, Platform and Studio, and every change to them
-  selects the macOS lane.
-- Every macOS run also checks the String Catalogs
+- Every macOS run checks the String Catalogs
   (`scripts/check-localization.sh`) without a second build. For Core and
   Platform, the one package `swift build` passes `-emit-localized-strings`,
   which only adds `.stringsdata` outputs. For Studio, the
@@ -104,9 +98,6 @@ Keep it in that format: after you save the project in the IDE, check that no
 `project.pbxproj` came back.
 
 ```bash
-python3 scripts/validate-swift-engine-boundaries.py
-swift build --target RunPlayEngine
-swift test --filter RunPlayEngineTests
 swift test --filter RunPlayCoreTests
 swift test --filter RunPlayPlatformTests
 swift test                                                            # every package test
@@ -212,7 +203,7 @@ Every Swift function, in sources and tests, stays at or below Lizard
 cyclomatic complexity (CCN) 15. Run the check from the repository root:
 
 ```bash
-uv run --locked --only-group complexity --managed-python python -X utf8 -m lizard RunPlayEngine RunPlayCore RunPlayPlatform RunPlayStudio Tests -l swift -C 15 -w
+uv run --locked --only-group complexity --managed-python python -X utf8 -m lizard RunPlayCore RunPlayPlatform RunPlayStudio Tests -l swift -C 15 -w
 ```
 
 `-w` prints only the functions above the limit, one warning line each. The
@@ -251,8 +242,8 @@ an exhaustive mapping, or mutually exclusive implementations. The comment
 waives only the function that contains it, and only CCN. The length and
 parameter backstops still apply to it.
 
-In `RunPlayEngine` a split may only move statements: the same operations in
+In the kernels (`RunPlayCore/Sources/Kernels`) a split may only move statements: the same operations in
 the same order, each multiply and add still in its own statement, with
 `@inline(__always)` kept on a measured hot path. Every golden digest stays
-unchanged (see the [engine policy](engine.md#engine-policy)). Instead, an
+unchanged (see [literal translation](architecture.md#literal-translation)). Instead, an
 ordered numerical pass may be forgiven as one ordered operation.
