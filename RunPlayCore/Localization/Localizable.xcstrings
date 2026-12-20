@@ -585,74 +585,6 @@
         }
       }
     },
-    "%lld days with runs have no heart rate and contribute nothing to the model." : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld day with runs has no heart rate and contributes nothing to the model."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld days with runs have no heart rate and contribute nothing to the model."
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "有 %lld 个跑步日没有心率数据，对模型没有任何贡献。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "有 %lld 個跑步日沒有心率資料，對模型沒有任何貢獻。"
-          }
-        }
-      }
-    },
-    "%lld days with runs have no measured heart rate; where no estimate stands in, the model decays as if you had rested." : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld day with runs has no measured heart rate; where no estimate stands in, the model decays as if you had rested."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld days with runs have no measured heart rate; where no estimate stands in, the model decays as if you had rested."
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "有 %lld 个跑步日没有实测心率；在没有估算值替代的日子，模型会像你休息了一样衰减。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "有 %lld 個跑步日沒有實測心率；在沒有估算值替代的日子，模型會像你休息了一樣衰減。"
-          }
-        }
-      }
-    },
     "%lld developer field values dropped: retention limit reached." : {
       "localizations" : {
         "en" : {
@@ -4975,22 +4907,6 @@
         }
       }
     },
-    "Estimated loads are included in the model on your explicit request; they are invented values and make the curve less trustworthy." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已按你的明确要求将估算负荷计入模型；这些是虚构的数值，会降低曲线的可信度。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已依你的明確要求將估算負荷納入模型；這些是虛構的數值，會降低曲線的可信度。"
-          }
-        }
-      }
-    },
     "Exceeds resource limit" : {
       "localizations" : {
         "zh-Hans" : {
@@ -5243,38 +5159,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最快馬拉松"
-          }
-        }
-      }
-    },
-    "fatigue %lld" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "疲劳 %lld"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "疲勞 %lld"
-          }
-        }
-      }
-    },
-    "Fatigue %lld." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "疲劳 %lld。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "疲勞 %lld。"
           }
         }
       }
@@ -5579,38 +5463,6 @@
         }
       }
     },
-    "fitness %lld" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "体能 %lld"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "體能 %lld"
-          }
-        }
-      }
-    },
-    "Fitness %lld." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "体能 %lld。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "體能 %lld。"
-          }
-        }
-      }
-    },
     "Fitness equipment" : {
       "localizations" : {
         "zh-Hans" : {
@@ -5655,38 +5507,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "飛行"
-          }
-        }
-      }
-    },
-    "form %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "状态 %@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "狀態 %@"
-          }
-        }
-      }
-    },
-    "Form %@." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "状态 %@。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "狀態 %@。"
           }
         }
       }
@@ -6165,22 +5985,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "心率著色需要本次運動有足夠的心率資料覆蓋率。"
-          }
-        }
-      }
-    },
-    "Heart-rate coverage %lld percent of days with runs." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "心率数据覆盖了百分之 %lld 的跑步日。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "心率資料覆蓋了百分之 %lld 的跑步日。"
           }
         }
       }
@@ -6853,22 +6657,6 @@
         }
       }
     },
-    "Latest daily load %lld TRIMP." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最近一天的负荷为 %lld TRIMP。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最近一天的負荷為 %lld TRIMP。"
-          }
-        }
-      }
-    },
     "less moving" : {
       "localizations" : {
         "zh-Hans" : {
@@ -7041,38 +6829,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "有限"
-          }
-        }
-      }
-    },
-    "Load %lld TRIMP" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "负荷 %lld TRIMP"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "負荷 %lld TRIMP"
-          }
-        }
-      }
-    },
-    "Load %lld TRIMP, estimated, not in model" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "负荷 %lld TRIMP，为估算值，未计入模型"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "負荷 %lld TRIMP，為估算值，未計入模型"
           }
         }
       }
@@ -8141,22 +7897,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無心率資料。"
-          }
-        }
-      }
-    },
-    "No heart-rate load, modelled as rest" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无心率负荷，按休息计入模型"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無心率負荷，以休息計入模型"
           }
         }
       }
@@ -9519,22 +9259,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要求的網格大小為 %lld 公尺。"
-          }
-        }
-      }
-    },
-    "Rest day" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "休息日"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "休息日"
           }
         }
       }
@@ -11464,22 +11188,6 @@
         }
       }
     },
-    "The model has no load for those days and decays as if you had rested, so that stretch reads as lost fitness and gained freshness." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "模型中这些天没有负荷，曲线会像你在休息一样衰减，因此这段时间会显示为体能下降、状态回升。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "模型中這些天沒有負荷，曲線會像你在休息一樣衰減，因此這段期間會顯示為體能下降、狀態回升。"
-          }
-        }
-      }
-    },
     "The recorded barometric altitude is kept wherever it exists." : {
       "localizations" : {
         "zh-Hans" : {
@@ -12320,22 +12028,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "訓練"
-          }
-        }
-      }
-    },
-    "Training load by day." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "每日训练负荷。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "每日訓練負荷。"
           }
         }
       }
