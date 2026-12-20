@@ -30,9 +30,9 @@ macOS run of the PR lane runs them.
 
 | Changed path | Runs |
 |---|---|
-| `*.md` outside `RunPlay*/**` and `Tests/**`, `docs/**` (including `docs/assets/**`), `LICENSE`, `.github/ISSUE_TEMPLATE/**`, the Lizard tool files (`pyproject.toml`, `uv.lock`, `uv.toml`, `.python-version`) | lint only |
+| `*.md` outside `RunPlay*/**`, `docs/**` (including `docs/assets/**`), `LICENSE`, `.github/ISSUE_TEMPLATE/**`, the Lizard tool files (`pyproject.toml`, `uv.lock`, `uv.toml`, `.python-version`) | lint only |
 | `RunPlayStudio/**` (a `*.md` there too; the xcconfigs and `Info.plist` live there), `RunPlayStudio.xcodeproj/**` (the project, its shared scheme and its `Package.resolved`), `scripts/build-app.sh` | macOS: Studio tests (xcodebuild) and `scripts/build-app.sh`, no package tests |
-| `RunPlayCore/**`, `Tests/**`, `Package.swift`, `Package.resolved`, `scripts/**`, `.github/**`, and any path not listed | everything |
+| `RunPlayCore/**`, `Package.swift`, `Package.resolved`, `scripts/**`, `.github/**`, and any path not listed | everything |
 
 - Every path is classified, and the widest result wins. A renamed file counts
   under both its old and its new path.
@@ -204,7 +204,7 @@ Every Swift function, in sources and tests, stays at or below Lizard
 cyclomatic complexity (CCN) 15. Run the check from the repository root:
 
 ```bash
-uv run --locked --only-group complexity --managed-python python -X utf8 -m lizard RunPlayCore RunPlayStudio Tests -l swift -C 15 -w
+uv run --locked --only-group complexity --managed-python python -X utf8 -m lizard RunPlayCore RunPlayStudio -l swift -C 15 -w
 ```
 
 `-w` prints only the functions above the limit, one warning line each. The

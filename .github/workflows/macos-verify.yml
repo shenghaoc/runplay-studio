@@ -46,13 +46,6 @@ on:
           anyone to build and run it (Release, ad hoc signed).
         type: boolean
         default: false
-      test-filter:
-        description: >-
-          A `swift test --filter` regex that narrows the package test run;
-          empty runs every package test target. It does not apply to the
-          Studio tests.
-        type: string
-        default: ""
 
 permissions:
   contents: read
@@ -104,17 +97,17 @@ jobs:
           fi
           swift build --build-system swiftbuild "${flags[@]+"${flags[@]}"}"
 
+      # A run that executes no test still exits 0, so each test step also
+      # requires a run summary with a nonzero count: Swift Testing's
+      # `Test run with N tests` or XCTest's `Executed N tests`.
       - name: Run package tests
         if: inputs.full-tests
-        env:
-          TEST_FILTER: ${{ inputs.test-filter }}
         run: |
           set -euo pipefail
-          if [[ -n "${TEST_FILTER}" ]]; then
-            swift test --build-system swiftbuild --skip-build --filter "${TEST_FILTER}"
-          else
-            swift test --build-system swiftbuild --skip-build
-          fi
+          log="${RUNNER_TEMP}/package-tests.log"
+          swift test --build-system swiftbuild --skip-build 2>&1 | tee "${log}"
+          grep -qE '(Test run with|Executed) [1-9][0-9]* tests?' "${log}" \
+            || { echo "::error::swift test ran no test"; exit 1; }
 
       # RunPlayStudio is the app target of RunPlayStudio.xcodeproj. The
       # project references the package at the repository root as a local

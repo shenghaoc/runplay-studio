@@ -20,7 +20,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Selects the lanes and macOS test targets this PR can affect, from the
+  # Selects the lanes this PR can affect, from the
   # paths it changes (scripts/ci-select-lanes.sh holds the table). It
   # diffs the PR's merge commit against the base commit, so on a stacked PR
   # the diff is against the parent PR's branch and the selection covers only
@@ -34,7 +34,6 @@ jobs:
     outputs:
       macos: ${{ steps.select.outputs.macos }}
       macos_package_tests: ${{ steps.select.outputs.macos_package_tests }}
-      macos_test_filter: ${{ steps.select.outputs.macos_test_filter }}
     steps:
       - uses: actions/checkout@v7
       - name: Select lanes from the changed paths
@@ -106,7 +105,7 @@ jobs:
       # release. `-w` prints only the functions above CCN 15, and any one
       # of them fails the step.
       - name: Lizard complexity limit
-        run: uv run --locked --only-group complexity --managed-python python -X utf8 -m lizard RunPlayCore RunPlayStudio Tests -l swift -C 15 -w
+        run: uv run --locked --only-group complexity --managed-python python -X utf8 -m lizard RunPlayCore RunPlayStudio -l swift -C 15 -w
 
   # Full stack: the RunPlayCore package and its tests
   # and the RunPlayStudio app from RunPlayStudio.xcodeproj, in one call of
@@ -129,7 +128,6 @@ jobs:
       release-compile: false
       localization: true
       build-app: true
-      test-filter: ${{ needs.changes.outputs.macos_test_filter }}
 
   # The single status check branch protection requires. Every verification
   # lane MUST appear in `needs:` below AND in the checks inside the gate
