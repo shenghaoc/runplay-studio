@@ -296,12 +296,23 @@ final class LibraryOrganizationModel: ObservableObject {
             return nil
         }
         do {
-            let collection = try await store.updateSmartCollection(
-                id: id,
-                name: name,
-                query: query,
-                policy: .default
-            )
+            let collection: WorkoutSmartCollection
+            if let existing = smartCollections.first(where: { $0.id == id }), existing.name != name {
+                // A rename must not write back the cached query: route-group
+                // merges can rewrite the stored query without this cache.
+                collection = try await store.renameSmartCollection(
+                    id: id,
+                    name: name,
+                    policy: .default
+                )
+            } else {
+                collection = try await store.updateSmartCollection(
+                    id: id,
+                    name: name,
+                    query: query,
+                    policy: .default
+                )
+            }
             if let index = smartCollections.firstIndex(where: { $0.id == id }) {
                 smartCollections[index] = collection
             }

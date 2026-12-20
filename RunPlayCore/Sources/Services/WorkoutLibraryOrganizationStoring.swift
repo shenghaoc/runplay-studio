@@ -40,6 +40,11 @@ public protocol WorkoutLibraryOrganizationStoring: Sendable {
         query: WorkoutLibrarySavedQuery,
         policy: WorkoutSmartCollectionPolicy
     ) async throws -> WorkoutSmartCollection
+    func renameSmartCollection(
+        id: UUID,
+        name: String,
+        policy: WorkoutSmartCollectionPolicy
+    ) async throws -> WorkoutSmartCollection
     func deleteSmartCollection(id: UUID) async throws
     func reorderSmartCollections(_ orderedIDs: [UUID]) async throws
 }

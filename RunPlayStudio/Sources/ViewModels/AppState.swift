@@ -741,6 +741,16 @@ extension AppState: RouteGroupsHost {
         personalHeatmap.applyOrganization(organization)
     }
 
+    func adoptSmartCollections(_ collections: [WorkoutSmartCollection]) {
+        libraryOrganization.smartCollections = collections
+    }
+
+    func adoptRouteGroupMerge(sourceID: UUID, into targetID: UUID) {
+        workoutLibrary.redirectMergedRouteGroup(sourceID: sourceID, into: targetID)
+        personalHeatmap.redirectMergedRouteGroup(sourceID: sourceID, into: targetID)
+        requestSessionSave()
+    }
+
     func scheduleOrganizationRefresh() {
         workoutLibrary.applyOrganizationSnapshot(
             currentOrganizationSnapshot(),

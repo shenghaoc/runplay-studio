@@ -83,6 +83,35 @@ final class RouteGroupingManifestTests: XCTestCase {
         XCTAssertEqual(decoded.routeGroupMemberIDs(groupID: group.id), [workoutA])
     }
 
+    /// A collection saved on a source group follows the merge into the
+    /// target, so reopening it filters by the surviving group rather than
+    /// falling back to Any Route.
+    func testMergingRouteGroupsRewritesSavedCollectionRouteFilter() throws {
+        let source = makeGroup(name: "A")
+        let target = makeGroup(name: "B")
+        let collection = WorkoutSmartCollection(
+            name: "A runs",
+            query: WorkoutLibrarySavedQuery(
+                filter: WorkoutLibraryFilter(route: .group(source.id))
+            )
+        )
+        var manifest = WorkoutLibraryManifest(
+            smartCollections: [collection],
+            routeGroups: [source, target]
+        )
+
+        try WorkoutLibraryManifestEdits.mergeRouteGroups(
+            sourceID: source.id,
+            into: target.id,
+            in: &manifest
+        )
+
+        XCTAssertEqual(
+            try XCTUnwrap(manifest.smartCollections.first).query.filter.route,
+            WorkoutLibraryRouteFilter.group(target.id)
+        )
+    }
+
     // MARK: - Repair
 
     func testRepairDropsAssignmentsForMissingWorkoutsAndEmptyGroups() {
