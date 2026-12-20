@@ -31,3 +31,83 @@ Use ASD-STE100 Simplified Technical English as a guide, without enforcing its di
 Write short, direct sentences with consistent technical terms.
 Preserve identifiers, citations and requirement strength.
 Keep machine-read content unchanged.
+
+## Repository layout
+
+The repository holds two things that build together:
+
+- a **Swift package** (`Package.swift`) with the `RunPlayCore` library and its
+  tests (`RunPlayCoreTests`);
+- an **Xcode project** (`RunPlayStudio.xcodeproj`) whose `RunPlayStudio` app
+  target and `RunPlayStudioTests` unit tests use that package as a local
+  package.
+
+The Xcode project is committed and is the source of truth for the app target;
+no project generator is used. Its JSON configuration is
+`RunPlayStudio.xcodeproj/project.xcproj`, read by Xcode 27 or later. Source,
+localization, and test folders are synchronized folders, so adding or removing
+a file there does not change the project file. The app version is
+`MARKETING_VERSION` in `RunPlayStudio/Configuration/Shared.xcconfig`.
+
+## Build and test
+
+Requirements: an Apple silicon Mac, macOS 27.0 or later, Xcode 27.2 or later,
+and the Xcode licence accepted. No Apple ID, team, or certificate is needed.
+
+```bash
+# Build the Release app the way users do
+./scripts/build-app.sh
+
+# Build and run the app from source
+./scripts/build-app.sh --open
+
+# The package (Core and its tests)
+swift build
+swift test
+swift build --target RunPlayCore
+swift test --filter RunPlayCoreTests
+
+# The app and Studio unit tests
+xcodebuild build-for-testing -project RunPlayStudio.xcodeproj -scheme RunPlayStudio \
+  -configuration Debug -destination 'platform=macOS,arch=arm64' \
+  -derivedDataPath .build/xcode -disableAutomaticPackageResolution
+xcodebuild test-without-building -project RunPlayStudio.xcodeproj -scheme RunPlayStudio \
+  -destination 'platform=macOS,arch=arm64' -derivedDataPath .build/xcode \
+  -disableAutomaticPackageResolution
+
+# Check String Catalogs against source
+./scripts/check-localization.sh
+```
+
+Follow [docs/verification.md](docs/verification.md) for the checks a change
+needs, the lane selector, and the reporting rules. The
+[architecture guide](docs/architecture.md) and [rulings](docs/rulings.md) explain
+module boundaries and kernel policy.
+
+## Continuous integration
+
+Every pull request runs lint and the lane selector, then only the lanes that
+its changed paths reach (the table is in
+[verification](docs/verification.md#lane-selection)). The macOS lane runs the
+package tests, `xcodebuild build-for-testing` and `test-without-building` for
+the app and its unit tests, and `scripts/build-app.sh`. Test counts are
+reported in the GitHub Actions step summary.
+
+A nightly workflow (`.github/workflows/nightly.yml`) runs on `main` when it
+moves: the full pull-request lane plus a release-mode compile of every test
+target. The screenshot-only demo UI test target is not part of CI.
+
+## Demo assets
+
+The README media are generated on demand by
+`./scripts/generate-demo-assets.sh`; the manual **Demo Assets** workflow
+(`.github/workflows/demo-assets.yml`) runs the same script and uploads the
+result as the `runplay-demo-assets` artifact. It never commits. The script
+captures a real app window through the screenshot-only XCUITest target
+`RunPlayStudioDemoUITests` (scheme `RunPlayStudioDemoScreenshots`) and renders
+the summary cards and replay GIF through the app's exporters. That UI test
+target is a local tool, not part of `RunPlayStudioTests` or CI. See
+[docs/demo-assets.md](docs/demo-assets.md) for the fixed settings and how to
+refresh `docs/assets/`.
+
+To trigger the workflow, go to **Actions → Demo Assets → Run workflow**.

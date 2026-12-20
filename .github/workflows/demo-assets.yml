@@ -1,10 +1,11 @@
 name: Demo Assets
 
-# Manually triggered. Renders the README demo media from the bundled
-# synthetic sample runs with scripts/generate-demo-assets.sh, on a hosted
-# macOS runner, and uploads everything as one artifact. The script builds the
-# debug app from RunPlayStudio.xcodeproj with xcodebuild and runs its
-# executable with --demo-assets. It never commits:
+# Manually triggered. Generates the README demo media from the bundled
+# synthetic sample runs with scripts/generate-demo-assets.sh on a hosted macOS
+# runner, and uploads everything as one artifact. The script captures the real
+# app window through the screenshot-only XCUITest scheme
+# RunPlayStudioDemoScreenshots and renders the summary cards and replay GIF
+# through the app's headless --demo-assets exporter. It never commits:
 # refreshing docs/assets/ is a reviewed pull request that copies the curated
 # subset out of this artifact (docs/demo-assets.md). Not part of CI.
 
@@ -42,8 +43,8 @@ jobs:
         {
           echo "### README demo assets"
           echo
-          echo "Rendered from the bundled synthetic sample runs with the native exporters and ImageIO."
-          echo "Commit only the curated subset (summary PNGs, route GIFs and posters) — see docs/demo-assets.md."
+          echo "Captured and rendered from the bundled synthetic sample runs: real app window via XCUITest, summary cards and one replay GIF via the native exporters and ImageIO."
+          echo "Commit only the curated subset (app screenshot, summary PNGs, one replay GIF, provenance) — see docs/demo-assets.md."
           echo
           echo "| File | Bytes |"
           echo "| --- | ---: |"

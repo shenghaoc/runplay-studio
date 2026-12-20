@@ -29,13 +29,11 @@ class ReplayController: ObservableObject {
     /// Available playback speeds.
     static let speedOptions: [Double] = PlaybackEngine.speedOptions
 
-    /// Called after a logical replay state change. The application session
-    /// controller throttles this callback so timer ticks never write at 30 fps.
+    /// Called after a logical replay state change.
     var onStateChange: (@MainActor () -> Void)?
 
     /// Called when replay transitions from playing to paused/stopped or reaches
-    /// its end. The application session controller uses this to flush the
-    /// latest position immediately.
+    /// its end.
     var onPause: (@MainActor () -> Void)?
 
     // MARK: - Public Interface

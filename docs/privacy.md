@@ -17,19 +17,18 @@ you kept it.
 The app uses no external database, cloud storage, or sync service. All data
 stays on your filesystem under your control.
 
-## Application session state
+## Presentation continuity
 
-The app stores a small local JSON session snapshot at
-`Application Support/RunPlayStudio/session.json`. The snapshot lets the desktop
-workspace continue after relaunch. It contains logical UI context: destination,
-query/filter values, smart-collection context, heatmap filters, comparison IDs and alignment mode (never DTW paths),
-paused replay scalars, tab/map presentation, and sidebar visibility. It does
-not contain route points, map images, generated heatmap cells, query result
-IDs, table selections, timer/playing state, sheets, alerts, or editor content.
+The app remembers only three pieces of presentation state across launches: the
+selected workout ID and the workout-detail tab in macOS scene storage, and
+sidebar visibility in the app's local preferences. If the remembered workout no
+longer exists in the loaded library, the app opens with no workout selected.
+These values stay on your Mac and are never uploaded or synchronized.
 
-The snapshot is bounded. An actor writes it atomically. The app repairs or
-discards the snapshot when it is malformed or no longer compatible with the
-loaded local library. No session data is uploaded or synchronized.
+Everything else is transient and is not saved: workspace destination, search
+text and filters, smart-collection context, heatmap and trends selections,
+comparison pair and alignment, map mode, replay position, sheet and alert
+state, query results, table selections, caches, and generated heatmap cells.
 The operating system owns native macOS window frame restoration.
 
 ## MapKit / Apple Maps
@@ -44,16 +43,14 @@ include no workout file data, metrics, heart rate, or account information.
 
 ## Video export (MP4)
 
-Route-replay and comparison-replay video export is offline and local-only. The
-exporter renders frames with Core Graphics into an AVFoundation H.264 MP4. It
-writes the file only to the destination you choose. The exporter does not upload workouts, attach GPS
-coordinates as hidden MP4 metadata, or include library UUIDs, device serials, or
-absolute paths. One MapKit snapshot may load basemap tiles under the MapKit
-policy above. The finished video shows the route region, as map-inclusive PNG
-export does, and should be shared deliberately. Every frame and the poster
-credit the map imagery to Apple Maps, as the map-inclusive card's footer does.
-Comparison videos show two route regions and may reveal more
-location history than a single-run export.
+Route Replay (MP4) export is offline and local-only. The exporter renders
+frames with Core Graphics into an AVFoundation H.264 MP4. It writes the file
+only to the destination you choose. The exporter does not upload workouts,
+attach GPS coordinates as hidden MP4 metadata, or include library UUIDs, device
+serials, or absolute paths. One MapKit snapshot may load basemap tiles under
+the MapKit policy above. The finished video shows the route region, as
+map-inclusive PNG export does, and should be shared deliberately. Every frame
+credits the map imagery to Apple Maps, as the map-inclusive card's footer does.
 
 ## Tags and smart collections
 
@@ -95,8 +92,8 @@ and analysis results remain on your local Mac.
 No binaries are published; you build the app from source
 ([ruling](rulings.md#distribution-build-from-source)). The app bundle contains
 only application code and approved synthetic demo resources. User libraries
-(`Application Support/RunPlayStudio/`), `session.json` and imported snapshots
-are **never** build inputs and never go into the bundle. One folder in the
+(`Application Support/RunPlayStudio/`) and imported snapshots are **never**
+build inputs and never go into the bundle. One folder in the
 repository is a build input: the build copies everything in
 `RunPlayStudio/Resources` into the bundle and does not check its contents.
 Personal data stays out of the bundle as long as you save no export or other
@@ -129,9 +126,9 @@ frameworks.
 
 ## Exports
 
-The app generates all exports (JSON, CSV, PNG) locally and saves them through
-the macOS save panel. No export data is uploaded to a RunPlay Studio service or
-cloud backend.
+The app generates all exports (JSON, CSV, PNG, and Route Replay MP4) locally
+and saves them through the macOS save panel. No export data is uploaded to a
+RunPlay Studio service or cloud backend.
 
 ### PNG summary card
 
@@ -158,34 +155,6 @@ Direct HealthKit is not planned under this project's signing policy. Apple
 Health export archives use the local file import path below; see
 [the ruling](rulings.md#apple-health-export-archive-instead-of-direct-healthkit).
 
-
-## Watch-folder import
-
-Watch folders are **opt-in** and stay fully local. The app never scans a
-folder you have not chosen. When you remove a folder, all access stops
-immediately.
-
-`Application Support/RunPlayStudio/watch-folders.json` stores these items for
-each folder:
-
-- the folder's display name
-- an opaque **security-scoped bookmark**: the system's own serialized access
-  grant. It can name the folder path. It is never uploaded or included in
-  exports.
-- an optional default tag name
-- the paused flag
-
-It also stores a per-folder ledger of already-processed files: the **SHA-256 content
-hash**, the **filename**, the outcome (imported / skipped duplicate / failed /
-awaiting review), and the timestamp. The recent-imports list in the app is
-in-memory only and is never persisted.
-
-The app reads watched files with the same bounded, on-device import pipeline as
-the file picker. Nothing is uploaded, and no network access occurs. The
-watched folder's original files are never modified or moved. Deleting a workout
-removes the library copy, not the watched source file. Ledger hashes exist only
-so that the same content is never imported twice. They are not a copy of your
-workout data and cannot reconstruct it.
 
 ## DEM elevation tiles
 

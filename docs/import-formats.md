@@ -535,7 +535,7 @@ dynamics from developer data."
 
 With a DEM tile folder chosen and **Correct new imports** on (Settings →
 Elevation), every import path corrects the workout's elevation. This applies
-to the file picker, watch folder, Strava archive, and multi-session FIT. The
+to the file picker, Strava archive, and multi-session FIT. The
 correction runs after parsing and analysis and before the workout is saved.
 The correction never fails an import. A missing or unreadable tile keeps the
 recorded altitude for the points it would cover. If a correction cannot

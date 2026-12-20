@@ -341,11 +341,11 @@ Split CSV uses `Corrected_Elevation_Gain_m`. Segment CSV pairs
 `Elevation_Metric` with `Corrected_Elevation_Value_m`. PNG summary labels use
 `Corrected Gain` and `Corrected Loss`.
 
-Video export configuration (`WorkoutVideoExportConfiguration`)
-is app-session UI state only and is not stored on `RunWorkout`. Video results are
-file-backed (`WorkoutVideoExportResult`) and never use in-memory `ExportResult`
-bytes. PNG export configuration (`PNGSummaryExportConfiguration`) is
-session/UI state only. It is never stored on `RunWorkout`. Map-inclusive cards
+Video export configuration (`WorkoutVideoExportConfiguration`) is transient UI
+state and is not stored on `RunWorkout`. Video results are file-backed
+(`WorkoutVideoExportResult`) and never use in-memory `ExportResult` bytes. PNG
+export configuration (`PNGSummaryExportConfiguration`) is transient UI state
+and is never stored on `RunWorkout`. Map-inclusive cards
 compact segment/split counts. They may attach a Studio-only map image and legend
 presentation model outside Core.
 
@@ -417,30 +417,16 @@ Missing favourite IDs are removed during library recovery. Favourites apply
 only to persisted library workouts, not bundled demos. The manifest has no
 schema version and no migration path; missing required fields fail decoding.
 
-### Application session snapshot (Studio-owned)
+### Presentation continuity (Studio-owned)
 
-`AppSessionSnapshot` is a separate `Codable`, `Equatable`, `Sendable` model in
-`RunPlayStudio`. It is not part of `RunWorkout` or `WorkoutLibraryManifest`. Its
-destination is one of `workout`, `allRuns`,
-`smartCollection(UUID)`, `personalHeatmap`, or `comparison`.
-
-The snapshot stores only logical continuation state: workout detail tab and map
-presentation raw values; sidebar visibility; manual All Runs search/filter/date
-/source/data/tag/sort state; active smart-collection ID, Modified flag, and
-working query; heatmap date/resolution/minimum-repeat filters; comparison peer,
-distance, alignment mode raw value, and selected aligned progress; and replay
-workout ID, elapsed time, and supported speed. Alignment anchors, DTW matrices,
-diagnostics caches, and chart points are never persisted. The
-manifest-selected workout remains the normal selected-workout authority.
-
-`FileAppSessionStore` writes sorted-key ISO-8601 JSON atomically under
-`Application Support/RunPlayStudio/session.json`, with an injectable actor
-boundary and a 512 KiB limit. `AppSessionValidator` repairs raw enum values,
-dangling tags/collections, invalid numeric values, stale comparison peers, and
-replay times before application. Missing, malformed, or oversized files use
-safe defaults. Route points, map images, generated heatmap cells,
-caches, query result IDs, table selections, timer state, playing state, sheets,
-alerts, and operation progress are intentionally absent.
+`ContentView` persists only the selected workout ID and workout-detail tab in
+SwiftUI `@SceneStorage`, and sidebar visibility in `@AppStorage`. These
+presentation values are not part of
+`RunWorkout` or `WorkoutLibraryManifest`; a selected workout ID that no longer
+exists in the loaded library resolves to no selection. Workspace destination,
+search and filters, smart-collection context, heatmap and Trends selections,
+comparison state, map display mode, replay position, sheets, alerts, caches,
+and query results are transient and are not restored.
 
 ### Library query models
 
@@ -723,8 +709,7 @@ introduced for this feature.
 
 Stored data is current-format only. Loading decodes snapshots as written and
 does not renormalize, reanalyze, or rewrite them. To use a pre-release library,
-choose a new, empty library folder and import the original files there; remove
-and re-add any watch folder so its old ledger does not skip files.
+choose a new, empty library folder and import the original files there.
 
 ## Import provenance
 
