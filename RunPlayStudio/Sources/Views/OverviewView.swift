@@ -1,6 +1,5 @@
 import SwiftUI
 import RunPlayCore
-import RunPlayPlatform
 
 /// Overview tab showing a map with route overlay as the default landing view.
 ///

@@ -1,6 +1,5 @@
 import Foundation
 import RunPlayCore
-import RunPlayPlatform
 import RunPlayFITTestSupport
 
 /// Builds minimal FIT binary data for the app-level FIT import tests.

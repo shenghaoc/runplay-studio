@@ -1,13 +1,12 @@
 import Combine
 import XCTest
 import RunPlayCore
-import RunPlayPlatform
 @testable import RunPlayStudio
 
 /// The Strava archive sheet's import lifecycle, driven through `AppState`
 /// against a small synthetic archive.
 ///
-/// Scanning and importing are `RunPlayPlatform`'s to prove. Proven here is what
+/// Scanning and importing are `RunPlayCore`'s to prove. Proven here is what
 /// the sheet does with the outcome: above all, that a cancelled import ends on a
 /// report that says nothing was saved instead of closing without a word.
 @MainActor

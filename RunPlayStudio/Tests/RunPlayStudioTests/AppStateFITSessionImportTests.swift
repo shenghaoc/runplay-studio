@@ -1,7 +1,6 @@
 import Combine
 import XCTest
 import RunPlayCore
-import RunPlayPlatform
 @testable import RunPlayStudio
 
 /// Routing between direct FIT import and the multi-session review sheet.

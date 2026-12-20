@@ -1,6 +1,5 @@
 import Foundation
 import RunPlayCore
-import RunPlayPlatform
 
 /// What the banner's Review… action found for a queued file.
 enum WatchFolderReviewResult: Equatable, Sendable {

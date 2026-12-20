@@ -1,6 +1,5 @@
 import Foundation
 import RunPlayCore
-import RunPlayPlatform
 import Observation
 
 /// Cache key for native metric route map lines.

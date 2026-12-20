@@ -1,6 +1,5 @@
 import XCTest
 import RunPlayCore
-import RunPlayPlatform
 @testable import RunPlayStudio
 
 /// Import failure wording shared between the manual file-import path and the

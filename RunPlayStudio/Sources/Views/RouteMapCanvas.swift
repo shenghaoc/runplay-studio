@@ -1,6 +1,5 @@
 import MapKit
 import RunPlayCore
-import RunPlayPlatform
 import SwiftUI
 
 private extension RouteMapLineStyle {

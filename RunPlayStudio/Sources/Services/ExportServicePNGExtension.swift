@@ -1,7 +1,6 @@
 import AppKit
 import Foundation
 import RunPlayCore
-import RunPlayPlatform
 
 /// macOS-only PNG export support.
 ///

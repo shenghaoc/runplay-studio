@@ -2,7 +2,6 @@ import AppKit
 import XCTest
 @testable import RunPlayStudio
 import RunPlayCore
-import RunPlayPlatform
 
 @MainActor
 final class PNGSummaryExportViewModelTests: XCTestCase {
