@@ -469,10 +469,6 @@ swift build --target RunPlayCore
 swift test --filter RunPlayCoreTests
 ```
 
-The release benchmark and profile runners (`scripts/run-*-benchmark.sh`,
-`scripts/run-*-profile.sh`) are local tools that never run in CI.
-[Architecture](docs/architecture.md#benchmark-and-profile-runners) lists each runner and what it measures.
-
 ### GitHub Actions CI
 
 Every PR runs lint and the lane selector. Then it runs only the lanes that its

@@ -145,8 +145,7 @@ C++ engine removed in
 
 **Evidence.** [`RouteMetricScaleBucketSwiftFinalizer`](../RunPlayCore/Sources/Services/RouteMetricScaleBucketSwiftFinalizer.swift),
 [`RouteMetricProfileBuilder`, scale and bucket finalization by mode](../RunPlayCore/Sources/Services/RouteMetricProfileBuilder.swift),
-[`RunSummary.rawElevationGainMeters`](../RunPlayCore/Sources/Models/RunSummary.swift),
-[scripts/run-remaining-core-hotspot-profile.sh](../scripts/run-remaining-core-hotspot-profile.sh).
+[`RunSummary.rawElevationGainMeters`](../RunPlayCore/Sources/Models/RunSummary.swift).
 
 ## Literal translation
 
