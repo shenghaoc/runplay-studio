@@ -22,6 +22,42 @@ import XCTest
 ///   in `exemptFiles` with the reason.
 final class PlainStringUserFacingTextTests: XCTestCase {
 
+    /// The former RunPlayPlatform sources outside `Importers`, now in
+    /// RunPlayCore. The rest of Core's sources were never scanned.
+    private static let formerPlatformFiles = [
+        "RunPlayCore/Sources/Localization/PlatformLocalization.swift",
+        "RunPlayCore/Sources/Services/AppleHealthArchiveService.swift",
+        "RunPlayCore/Sources/Services/AppleHealthImportService.swift",
+        "RunPlayCore/Sources/Services/ComparisonVideoExporter.swift",
+        "RunPlayCore/Sources/Services/ComparisonVideoFrameRenderer.swift",
+        "RunPlayCore/Sources/Services/ComparisonVideoMapPreparation.swift",
+        "RunPlayCore/Sources/Services/ComparisonVideoPixelMap.swift",
+        "RunPlayCore/Sources/Services/ContentHasher.swift",
+        "RunPlayCore/Sources/Services/DEMTileFolderAccess.swift",
+        "RunPlayCore/Sources/Services/GZIPDecoder.swift",
+        "RunPlayCore/Sources/Services/HealthArchiveCentralDirectory.swift",
+        "RunPlayCore/Sources/Services/MapSnapshotOverlayComposer.swift",
+        "RunPlayCore/Sources/Services/MapSnapshotRegionPlanner.swift",
+        "RunPlayCore/Sources/Services/OfflineH264VideoAssetEncoder.swift",
+        "RunPlayCore/Sources/Services/RouteMapData.swift",
+        "RunPlayCore/Sources/Services/RouteMetricMapLineBuilder.swift",
+        "RunPlayCore/Sources/Services/RouteMetricPalette.swift",
+        "RunPlayCore/Sources/Services/Signposts.swift",
+        "RunPlayCore/Sources/Services/TerrariumTileDirectory.swift",
+        "RunPlayCore/Sources/Services/VideoFrameBitmap.swift",
+        "RunPlayCore/Sources/Services/VideoHUDText.swift",
+        "RunPlayCore/Sources/Services/VideoMapAttribution.swift",
+        "RunPlayCore/Sources/Services/WatchFolderSupport.swift",
+        "RunPlayCore/Sources/Services/WorkoutArchiveService.swift",
+        "RunPlayCore/Sources/Services/WorkoutMapSnapshotModels.swift",
+        "RunPlayCore/Sources/Services/WorkoutMapSnapshotter.swift",
+        "RunPlayCore/Sources/Services/WorkoutVideoAssetEncoder.swift",
+        "RunPlayCore/Sources/Services/WorkoutVideoExporter.swift",
+        "RunPlayCore/Sources/Services/WorkoutVideoFrameModel.swift",
+        "RunPlayCore/Sources/Services/WorkoutVideoFrameRenderer.swift",
+        "RunPlayCore/Sources/Services/WorkoutVideoMapPreparation.swift",
+    ]
+
     /// Whole files whose strings are never shown in the app's UI.
     private static let exemptFiles: [String: String] = [
         "RunPlayStudio/Sources/DemoAssets/":
@@ -35,14 +71,15 @@ final class PlainStringUserFacingTextTests: XCTestCase {
         // as /private/tmp, and the relative paths that match exemptions must agree.
         let root = Self.repositoryRoot.resolvingSymlinksInPath()
         var violations: [String] = []
-        for directory in ["RunPlayStudio/Sources", "RunPlayPlatform/Sources"] {
-            for path in try Self.swiftFiles(under: root.appendingPathComponent(directory)) {
-                let relative = String(path.path.dropFirst(root.path.count + 1))
-                if Self.exemptFiles.keys.contains(where: { relative.hasPrefix($0) }) { continue }
-                let source = try String(contentsOf: path, encoding: .utf8)
-                for hit in PlainStringScanner.suspects(in: source) {
-                    violations.append("\(relative):\(hit.line): \"\(hit.text)\" (in \(hit.callee.isEmpty ? "a statement" : hit.callee))")
-                }
+        let scanned = try ["RunPlayStudio/Sources", "RunPlayCore/Sources/Importers"]
+            .flatMap { try Self.swiftFiles(under: root.appendingPathComponent($0)) }
+            + Self.formerPlatformFiles.map { root.appendingPathComponent($0).resolvingSymlinksInPath() }
+        for path in scanned {
+            let relative = String(path.path.dropFirst(root.path.count + 1))
+            if Self.exemptFiles.keys.contains(where: { relative.hasPrefix($0) }) { continue }
+            let source = try String(contentsOf: path, encoding: .utf8)
+            for hit in PlainStringScanner.suspects(in: source) {
+                violations.append("\(relative):\(hit.line): \"\(hit.text)\" (in \(hit.callee.isEmpty ? "a statement" : hit.callee))")
             }
         }
         XCTAssertTrue(

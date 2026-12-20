@@ -1,7 +1,6 @@
 import XCTest
 import ZIPFoundation
-import RunPlayCore
-@testable import RunPlayPlatform
+@testable import RunPlayCore
 
 /// Importing selected Apple Health candidates into the library.
 ///

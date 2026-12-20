@@ -1,8 +1,7 @@
 import Combine
 import Testing
 import XCTest
-import RunPlayCore
-@testable import RunPlayPlatform
+@testable import RunPlayCore
 @testable import RunPlayStudio
 
 /// The Apple Health review sheet: its derivations, its selection rules, and the

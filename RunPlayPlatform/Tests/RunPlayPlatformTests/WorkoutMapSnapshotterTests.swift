@@ -2,8 +2,7 @@ import AppKit
 import CoreGraphics
 import MapKit
 import XCTest
-@testable import RunPlayPlatform
-import RunPlayCore
+@testable import RunPlayCore
 
 final class WorkoutMapSnapshotterTests: XCTestCase {
     func testSnapshotOptionsPreservePlannerMapRectAfterCameraConfiguration() {

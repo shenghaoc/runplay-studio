@@ -1,8 +1,7 @@
 import os
 import XCTest
 @testable import RunPlayStudio
-import RunPlayCore
-@testable import RunPlayPlatform
+@testable import RunPlayCore
 
 #if DEBUG
 // The synthetic map preparer injected throughout this suite is compiled

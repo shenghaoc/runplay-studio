@@ -1,7 +1,6 @@
 import MapKit
 import XCTest
-@testable import RunPlayPlatform
-import RunPlayCore
+@testable import RunPlayCore
 
 final class MapSnapshotRegionPlannerTests: XCTestCase {
     private let portraitSize = CGSize(width: 1_120, height: 560)
