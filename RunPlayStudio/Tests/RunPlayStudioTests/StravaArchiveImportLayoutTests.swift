@@ -1,7 +1,7 @@
-import XCTest
 import SwiftUI
 import AppKit
 import RunPlayCore
+import Testing
 @testable import RunPlayStudio
 
 /// The Strava archive review table must fit its sheet, and its widest labels
@@ -14,38 +14,37 @@ import RunPlayCore
 /// Format column also cut "Unsupported", and the Type column cut long
 /// activity types such as "Mountain Bike Ride".
 @MainActor
-final class StravaArchiveImportLayoutTests: XCTestCase {
+@Suite struct StravaArchiveImportLayoutTests {
 
     private typealias Column = StravaArchiveTableColumn
 
     // MARK: - Width arithmetic
 
-    func testNoColumnStartsNarrowerThanItsMinimum() {
+    @Test func testNoColumnStartsNarrowerThanItsMinimum() {
         for column in Column.allCases {
-            XCTAssertLessThanOrEqual(column.minimumWidth ?? column.idealWidth, column.idealWidth, "\(column)")
+            #expect((column.minimumWidth ?? column.idealWidth) <= column.idealWidth, "\(column)")
         }
     }
 
-    func testSheetWidthUsesVisibleFrameAfterSideDock() {
+    @Test func testSheetWidthUsesVisibleFrameAfterSideDock() {
         let display = NSRect(x: 0, y: 0, width: 1_024, height: 768)
         let visibleFrame = display.divided(atDistance: 192, from: .minXEdge).remainder
-        XCTAssertEqual(visibleFrame.width, 832)
-        XCTAssertEqual(Column.maximumSheetWidth(visibleFrameWidth: visibleFrame.width), 816)
+        #expect(visibleFrame.width == 832)
+        #expect(Column.maximumSheetWidth(visibleFrameWidth: visibleFrame.width) == 816)
         for style in [NSScroller.Style.overlay, .legacy] {
-            XCTAssertEqual(
-                Column.minimumSheetWidth(scrollerStyle: style, visibleFrameWidth: visibleFrame.width),
-                816
+            #expect(
+                Column.minimumSheetWidth(scrollerStyle: style, visibleFrameWidth: visibleFrame.width) == 816
             )
         }
     }
 
     // MARK: - Hosted layout
 
-    func testVerticallyScrollingTableFitsWithOverlayScrollbars() throws {
+    @Test func testVerticallyScrollingTableFitsWithOverlayScrollbars() throws {
         try assertVerticallyScrollingTableFits(style: .overlay)
     }
 
-    func testVerticallyScrollingTableFitsWithLegacyScrollbars() throws {
+    @Test func testVerticallyScrollingTableFitsWithLegacyScrollbars() throws {
         try assertVerticallyScrollingTableFits(style: .legacy)
     }
 
@@ -56,7 +55,7 @@ final class StravaArchiveImportLayoutTests: XCTestCase {
         let measuredWidth = NSHostingController(rootView: root)
             .sizeThatFits(in: CGSize(width: 1, height: 600))
             .width
-        XCTAssertEqual(measuredWidth, sheetWidth, accuracy: 0.5, "the sheet's minimum width should follow its columns")
+        #expect(abs(measuredWidth - sheetWidth) <= 0.5, "the sheet's minimum width should follow its columns")
         let host = NSHostingView(rootView: root)
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: sheetWidth, height: 600),
@@ -67,7 +66,7 @@ final class StravaArchiveImportLayoutTests: XCTestCase {
         window.contentView = host
         host.layoutSubtreeIfNeeded()
 
-        let scrollView = try XCTUnwrap(
+        let scrollView = try #require(
             scrollViews(in: host).first { $0.documentView is NSTableView },
             "the candidate table should be hosted in a scroll view"
         )
@@ -75,36 +74,33 @@ final class StravaArchiveImportLayoutTests: XCTestCase {
         scrollView.tile()
         host.layoutSubtreeIfNeeded()
         window.displayIfNeeded()
-        XCTAssertEqual(scrollView.scrollerStyle, style)
+        #expect(scrollView.scrollerStyle == style)
 
-        let table = try XCTUnwrap(scrollView.documentView as? NSTableView)
-        XCTAssertEqual(table.numberOfRows, rowCount)
-        XCTAssertTrue(scrollView.hasVerticalScroller)
-        XCTAssertGreaterThan(table.frame.height, scrollView.contentView.bounds.height, "the fixture must scroll vertically")
+        let table = try #require(scrollView.documentView as? NSTableView)
+        #expect(table.numberOfRows == rowCount)
+        #expect(scrollView.hasVerticalScroller)
+        #expect(table.frame.height > scrollView.contentView.bounds.height, "the fixture must scroll vertically")
 
-        XCTAssertEqual(table.tableColumns.count, Column.allCases.count)
+        #expect(table.tableColumns.count == Column.allCases.count)
         for (column, tableColumn) in zip(Column.allCases, table.tableColumns) {
-            XCTAssertEqual(tableColumn.width, column.idealWidth, accuracy: 0.5, "\(column) width")
-            XCTAssertEqual(
-                tableColumn.minWidth,
-                column.minimumWidth ?? column.idealWidth,
-                accuracy: 0.5,
+            #expect(abs(tableColumn.width - column.idealWidth) <= 0.5, "\(column) width")
+            #expect(
+                abs(tableColumn.minWidth - (column.minimumWidth ?? column.idealWidth)) <= 0.5,
                 "\(column) minimum width"
             )
         }
 
         let frame = scrollView.convert(scrollView.bounds, to: host)
-        XCTAssertLessThanOrEqual(frame.maxX, host.bounds.width, "table ends past the sheet's edge: \(frame)")
-        XCTAssertLessThanOrEqual(
-            table.frame.width,
-            scrollView.contentView.bounds.width,
+        #expect(frame.maxX <= host.bounds.width, "table ends past the sheet's edge: \(frame)")
+        #expect(
+            table.frame.width <= scrollView.contentView.bounds.width,
             "the columns need \(table.frame.width) pt in a \(scrollView.contentView.bounds.width) pt sheet"
         )
     }
 
     /// A label wider than its column wraps onto a second line, and its row
     /// grows to show it, instead of being cut to one line.
-    func testLongTypeAndStatusWrapOntoASecondLine() throws {
+    @Test func testLongTypeAndStatusWrapOntoASecondLine() throws {
         let session = makeSession([
             candidate(index: 0),
             // "Conflicts with existing workout" is the one status wider than
@@ -122,27 +118,27 @@ final class StravaArchiveImportLayoutTests: XCTestCase {
         )
         window.contentView = host
         host.layoutSubtreeIfNeeded()
-        let table = try XCTUnwrap(scrollViews(in: host).lazy.compactMap { $0.documentView as? NSTableView }.first)
-        XCTAssertEqual(table.numberOfRows, 2)
+        let table = try #require(scrollViews(in: host).lazy.compactMap { $0.documentView as? NSTableView }.first)
+        #expect(table.numberOfRows == 2)
 
         for column in [Column.type, .status] {
-            let index = try XCTUnwrap(Column.allCases.firstIndex(of: column))
-            let oneLine = try XCTUnwrap(table.view(atColumn: index, row: 0, makeIfNecessary: true)).fittingSize
-            let wrapped = try XCTUnwrap(table.view(atColumn: index, row: 1, makeIfNecessary: true)).fittingSize
-            XCTAssertGreaterThan(wrapped.height, oneLine.height, "\(column) should wrap rather than truncate")
+            let index = try #require(Column.allCases.firstIndex(of: column))
+            let oneLine = try #require(table.view(atColumn: index, row: 0, makeIfNecessary: true)).fittingSize
+            let wrapped = try #require(table.view(atColumn: index, row: 1, makeIfNecessary: true)).fittingSize
+            #expect(wrapped.height > oneLine.height, "\(column) should wrap rather than truncate")
         }
 
         // A row takes its height from its cells when the table draws.
         window.displayIfNeeded()
-        XCTAssertGreaterThan(table.rect(ofRow: 1).height, table.rect(ofRow: 0).height, "the wrapped row should grow")
+        #expect(table.rect(ofRow: 1).height > table.rect(ofRow: 0).height, "the wrapped row should grow")
     }
 
     // MARK: - Labels
 
     /// The widest date in each supported language's region fits on one line:
     /// a two-digit month and day.
-    func testWidestDatesFitOnOneLine() throws {
-        let timeZone = try XCTUnwrap(TimeZone(identifier: "UTC"))
+    @Test func testWidestDatesFitOnOneLine() throws {
+        let timeZone = try #require(TimeZone(identifier: "UTC"))
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         for identifier in ["en_US", "zh_CN", "zh_TW"] {
@@ -150,19 +146,19 @@ final class StravaArchiveImportLayoutTests: XCTestCase {
             style.locale = Locale(identifier: identifier)
             style.timeZone = timeZone
             for month in 1...12 {
-                let date = try XCTUnwrap(
+                let date = try #require(
                     calendar.date(from: DateComponents(year: 2021, month: month, day: 28, hour: 10, minute: 3))
                 )
                 let text = date.formatted(style)
                 let width = lineWidth(of: Text(text).font(AppDesign.Typography.compactLabel))
-                XCTAssertLessThanOrEqual(width, Column.date.idealWidth, "\(identifier): \(text)")
+                #expect(width <= Column.date.idealWidth, "\(identifier): \(text)")
             }
         }
     }
 
     /// The Format column has a fixed width and its names are single words,
     /// which cannot wrap, so each must fit on one line.
-    func testEveryFormatFitsOneLine() {
+    @Test func testEveryFormatFitsOneLine() {
         for format in WorkoutArchiveActivityFormat.allCases {
             assertFits(format.displayName, lines: 1, width: Column.format.idealWidth)
         }
@@ -170,7 +166,7 @@ final class StravaArchiveImportLayoutTests: XCTestCase {
 
     /// A long Strava activity type wraps onto two lines between words, never
     /// through one. These are the widest types the import policy names.
-    func testWidestActivityTypesWrapBetweenWordsOntoTwoLines() {
+    @Test func testWidestActivityTypesWrapBetweenWordsOntoTwoLines() {
         let types = [
             "Weight Training",
             "Backcountry Ski",
@@ -183,7 +179,7 @@ final class StravaArchiveImportLayoutTests: XCTestCase {
         }
     }
 
-    func testEveryStatusFitsTwoLinesAndUnsupportedActivityTypeFitsOne() {
+    @Test func testEveryStatusFitsTwoLinesAndUnsupportedActivityTypeFitsOne() {
         for status in WorkoutArchiveCandidateStatus.allCases {
             assertFits(status.userFacingSummary, lines: 2, width: Column.status.idealWidth)
         }
@@ -256,19 +252,16 @@ final class StravaArchiveImportLayoutTests: XCTestCase {
         _ text: String,
         lines maximumLines: Int,
         width: CGFloat,
-        file: StaticString = #filePath,
-        line: UInt = #line
+        sourceLocation: SourceLocation = #_sourceLocation
     ) {
         guard let lines = lineCount(text, width: width) else {
-            XCTFail("\"\(text)\" has a word wider than \(width) pt", file: file, line: line)
+            Issue.record("\"\(text)\" has a word wider than \(width) pt", sourceLocation: sourceLocation)
             return
         }
-        XCTAssertLessThanOrEqual(
-            lines,
-            maximumLines,
+        #expect(
+            lines <= maximumLines,
             "\"\(text)\" needs \(lines) lines at \(width) pt",
-            file: file,
-            line: line
+            sourceLocation: sourceLocation
         )
     }
 

@@ -1,10 +1,10 @@
 import SwiftUI
-import XCTest
+import Testing
 @testable import RunPlayStudio
 
 @MainActor
-final class WatchFolderSettingsCommandTests: XCTestCase {
-    func testOpeningWatchFolderSettingsSelectsDestinationBeforeOpeningFromAnotherTab() {
+@Suite struct WatchFolderSettingsCommandTests {
+    @Test func testOpeningWatchFolderSettingsSelectsDestinationBeforeOpeningFromAnotherTab() {
         var tab = StudioSettingsTab.elevation
         var tabWhenOpened: StudioSettingsTab?
         WorkoutViewCommands.openWatchFolderSettings(
@@ -13,31 +13,29 @@ final class WatchFolderSettingsCommandTests: XCTestCase {
             tabWhenOpened = tab
         }
 
-        XCTAssertEqual(tabWhenOpened, .watchFolders)
-        XCTAssertEqual(tab, .watchFolders)
+        #expect(tabWhenOpened == .watchFolders)
+        #expect(tab == .watchFolders)
     }
 
     /// Each removal button names its folder, so two watched folders do not
     /// share one spoken "Remove Folder" name.
-    func testRemoveFolderAccessibilityLabelNamesTheFolderInEveryLanguage() {
+    @Test func testRemoveFolderAccessibilityLabelNamesTheFolderInEveryLanguage() {
         let expected: [(String, String)] = [
             ("en_US", "Remove Long Runs"),
             ("zh-Hans_CN", "移除 Long Runs"),
             ("zh-Hant_TW", "移除 Long Runs"),
         ]
         for (identifier, label) in expected {
-            XCTAssertEqual(
+            #expect(
                 WatchFolderSettingsView.removeFolderAccessibilityLabel(
                     for: "Long Runs",
                     locale: Locale(identifier: identifier)
-                ),
-                label,
-                identifier
+                ) == label,
+                Comment(rawValue: identifier)
             )
         }
-        XCTAssertNotEqual(
-            WatchFolderSettingsView.removeFolderAccessibilityLabel(for: "Long Runs"),
-            WatchFolderSettingsView.removeFolderAccessibilityLabel(for: "Races")
+        #expect(
+            WatchFolderSettingsView.removeFolderAccessibilityLabel(for: "Long Runs") != WatchFolderSettingsView.removeFolderAccessibilityLabel(for: "Races")
         )
     }
 
@@ -45,7 +43,7 @@ final class WatchFolderSettingsCommandTests: XCTestCase {
     /// is paused, whatever the folder's own choice. With master pause off, a
     /// folder paused on its own reads "Paused", and a paused folder never
     /// reads as unavailable.
-    func testFolderStatusNamesMasterPauseSeparatelyFromFolderPause() {
+    @Test func testFolderStatusNamesMasterPauseSeparatelyFromFolderPause() {
         let cases: [(master: Bool, folder: Bool, unavailable: Bool, expected: String)] = [
             // Master pause outranks the folder's own pause.
             (true, true, false, "Paused (all watching paused)"),
@@ -60,14 +58,13 @@ final class WatchFolderSettingsCommandTests: XCTestCase {
         ]
         let english = Locale(identifier: "en_US")
         for item in cases {
-            XCTAssertEqual(
+            #expect(
                 WatchFolderSettingsView.folderStatusText(
                     masterPaused: item.master,
                     folderPaused: item.folder,
                     unavailable: item.unavailable,
                     locale: english
-                ),
-                item.expected,
+                ) == item.expected,
                 "master \(item.master), folder \(item.folder), unavailable \(item.unavailable)"
             )
         }
@@ -76,15 +73,14 @@ final class WatchFolderSettingsCommandTests: XCTestCase {
             ("zh-Hant_TW", "已暫停（所有監視已暫停）"),
         ]
         for (identifier, text) in translated {
-            XCTAssertEqual(
+            #expect(
                 WatchFolderSettingsView.folderStatusText(
                     masterPaused: true,
                     folderPaused: false,
                     unavailable: false,
                     locale: Locale(identifier: identifier)
-                ),
-                text,
-                identifier
+                ) == text,
+                Comment(rawValue: identifier)
             )
         }
     }
@@ -92,23 +88,20 @@ final class WatchFolderSettingsCommandTests: XCTestCase {
     /// Issue #181: the row shows the folder's location, and its explicit
     /// accessibility label replaces what the children would say, so the
     /// spoken label must carry the location too.
-    func testSpokenFolderStatusIncludesTheShownLocation() {
-        XCTAssertEqual(
+    @Test func testSpokenFolderStatusIncludesTheShownLocation() {
+        #expect(
             WatchFolderSettingsView.spokenFolderStatus(
                 displayName: "Activities",
                 status: "Watching",
                 location: "/Volumes/GARMIN/Activities"
-            ),
-            "Activities, Watching, /Volumes/GARMIN/Activities"
+            ) == "Activities, Watching, /Volumes/GARMIN/Activities"
         )
-        XCTAssertEqual(
-            WatchFolderSettingsView.spokenFolderStatus(displayName: "Activities", status: "Watching", location: nil),
-            "Activities, Watching"
+        #expect(
+            WatchFolderSettingsView.spokenFolderStatus(displayName: "Activities", status: "Watching", location: nil) == "Activities, Watching"
         )
         let home = NSHomeDirectory()
-        XCTAssertEqual(
-            WatchFolderSettingsView.displayedLocation(home + "/Garmin/Activities"),
-            "~/Garmin/Activities"
+        #expect(
+            WatchFolderSettingsView.displayedLocation(home + "/Garmin/Activities") == "~/Garmin/Activities"
         )
     }
 }

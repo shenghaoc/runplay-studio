@@ -1,12 +1,13 @@
-import XCTest
+import Foundation
 import RunPlayCore
+import Testing
 @testable import RunPlayStudio
 
 /// What the Strava archive and multi-session FIT report sheets say about a
 /// finished pass, with a cancelled pass as the case that matters: it must read
 /// as cancelled, say nothing was saved, and never call a rolled-back session
 /// imported.
-final class BatchImportReportPresentationTests: XCTestCase {
+@Suite struct BatchImportReportPresentationTests {
 
     private func stagedSession(status: FITSessionCandidateStatus = .ready) -> FITSessionImportItemResult {
         FITSessionImportItemResult(
@@ -20,75 +21,72 @@ final class BatchImportReportPresentationTests: XCTestCase {
 
     // MARK: - Notice
 
-    func testTheCancelledNoticeSaysNothingWasSaved() {
-        XCTAssertTrue(BatchImportReportPresentation.cancelledNotice.contains("Nothing was saved"))
-        XCTAssertTrue(BatchImportReportPresentation.cancelledNotice.contains("unchanged"))
+    @Test func testTheCancelledNoticeSaysNothingWasSaved() {
+        #expect(BatchImportReportPresentation.cancelledNotice.contains("Nothing was saved"))
+        #expect(BatchImportReportPresentation.cancelledNotice.contains("unchanged"))
     }
 
     // MARK: - Strava archive
 
-    func testACancelledArchiveReportIsTitledCancelledAndStatesNothingWasSaved() {
+    @Test func testACancelledArchiveReportIsTitledCancelledAndStatesNothingWasSaved() {
         let report = WorkoutBatchImportReport(wasCancelled: true)
 
-        XCTAssertEqual(BatchImportReportPresentation.archiveTitle(for: report), "Import Cancelled")
-        XCTAssertEqual(
-            BatchImportReportPresentation.archiveNotice(for: report),
-            BatchImportReportPresentation.cancelledNotice
+        #expect(BatchImportReportPresentation.archiveTitle(for: report) == "Import Cancelled")
+        #expect(
+            BatchImportReportPresentation.archiveNotice(for: report) == BatchImportReportPresentation.cancelledNotice
         )
     }
 
-    func testAnArchiveReportKeepsItsOtherTitlesAndCarriesNoCancelNotice() {
+    @Test func testAnArchiveReportKeepsItsOtherTitlesAndCarriesNoCancelNotice() {
         let completed = WorkoutBatchImportReport(importedWorkoutIDs: [UUID()])
-        XCTAssertEqual(BatchImportReportPresentation.archiveTitle(for: completed), "Import Complete")
-        XCTAssertNil(BatchImportReportPresentation.archiveNotice(for: completed))
+        #expect(BatchImportReportPresentation.archiveTitle(for: completed) == "Import Complete")
+        #expect(BatchImportReportPresentation.archiveNotice(for: completed) == nil)
 
         let failed = WorkoutBatchImportReport(commitFailed: true, errorMessage: "disk full")
-        XCTAssertEqual(BatchImportReportPresentation.archiveTitle(for: failed), "Import Incomplete")
-        XCTAssertNil(BatchImportReportPresentation.archiveNotice(for: failed))
+        #expect(BatchImportReportPresentation.archiveTitle(for: failed) == "Import Incomplete")
+        #expect(BatchImportReportPresentation.archiveNotice(for: failed) == nil)
     }
 
     // MARK: - Multi-session FIT
 
-    func testACancelledFITReportIsTitledCancelledAndStatesNothingWasSaved() {
+    @Test func testACancelledFITReportIsTitledCancelledAndStatesNothingWasSaved() {
         let report = FITSessionBatchImportReport(wasCancelled: true)
 
-        XCTAssertEqual(BatchImportReportPresentation.fitTitle(for: report), "Import Cancelled")
-        XCTAssertEqual(
-            BatchImportReportPresentation.fitNotice(for: report),
-            BatchImportReportPresentation.cancelledNotice
+        #expect(BatchImportReportPresentation.fitTitle(for: report) == "Import Cancelled")
+        #expect(
+            BatchImportReportPresentation.fitNotice(for: report) == BatchImportReportPresentation.cancelledNotice
         )
     }
 
-    func testAFITReportKeepsItsOtherTitlesAndCarriesNoCancelNotice() {
+    @Test func testAFITReportKeepsItsOtherTitlesAndCarriesNoCancelNotice() {
         let completed = FITSessionBatchImportReport(importedWorkoutIDs: [UUID()])
-        XCTAssertEqual(BatchImportReportPresentation.fitTitle(for: completed), "Import Complete")
-        XCTAssertNil(BatchImportReportPresentation.fitNotice(for: completed))
+        #expect(BatchImportReportPresentation.fitTitle(for: completed) == "Import Complete")
+        #expect(BatchImportReportPresentation.fitNotice(for: completed) == nil)
 
         let failed = FITSessionBatchImportReport(commitFailed: true, errorMessage: "disk full")
-        XCTAssertEqual(BatchImportReportPresentation.fitTitle(for: failed), "Import Failed")
-        XCTAssertNil(BatchImportReportPresentation.fitNotice(for: failed))
+        #expect(BatchImportReportPresentation.fitTitle(for: failed) == "Import Failed")
+        #expect(BatchImportReportPresentation.fitNotice(for: failed) == nil)
     }
 
-    func testACancelledFITReportNeverCallsARolledBackSessionImported() {
+    @Test func testACancelledFITReportNeverCallsARolledBackSessionImported() {
         let item = stagedSession()
 
         let committed = FITSessionBatchImportReport(items: [item], importedWorkoutIDs: [UUID()])
-        XCTAssertEqual(BatchImportReportPresentation.fitItemLabel(item, in: committed), "Imported")
+        #expect(BatchImportReportPresentation.fitItemLabel(item, in: committed) == "Imported")
 
         let cancelled = FITSessionBatchImportReport(items: [item], wasCancelled: true)
-        XCTAssertEqual(BatchImportReportPresentation.fitItemLabel(item, in: cancelled), "Not saved")
+        #expect(BatchImportReportPresentation.fitItemLabel(item, in: cancelled) == "Not saved")
 
         let failed = FITSessionBatchImportReport(items: [item], commitFailed: true)
-        XCTAssertEqual(BatchImportReportPresentation.fitItemLabel(item, in: failed), "Not saved")
+        #expect(BatchImportReportPresentation.fitItemLabel(item, in: failed) == "Not saved")
     }
 
-    func testAFITRowThatWasNeverStagedKeepsItsOwnReasonInACancelledReport() {
+    @Test func testAFITRowThatWasNeverStagedKeepsItsOwnReasonInACancelledReport() {
         let duplicate = stagedSession(status: .duplicate)
         let cancelled = FITSessionBatchImportReport(items: [duplicate], wasCancelled: true)
 
-        XCTAssertEqual(
-            BatchImportReportPresentation.fitItemLabel(duplicate, in: cancelled),
-            FITSessionCandidateStatus.duplicate.userFacingSummary
+        #expect(
+            BatchImportReportPresentation.fitItemLabel(duplicate, in: cancelled) == FITSessionCandidateStatus.duplicate.userFacingSummary
         )
     }
 
@@ -96,7 +94,7 @@ final class BatchImportReportPresentationTests: XCTestCase {
 
     /// A cancelled pass saved nothing, so neither sheet states the elevation of
     /// the runs it rolled back, while a committed pass still does.
-    func testACancelledPassStatesNoElevationForItsRolledBackRuns() {
+    @Test func testACancelledPassStatesNoElevationForItsRolledBackRuns() {
         let applied = DEMElevationCorrection(outcome: .applied, tileSet: nil, correctedAt: Date())
         let run = WorkoutBatchImportItemResult(
             candidateID: "run-0",
@@ -110,22 +108,22 @@ final class BatchImportReportPresentationTests: XCTestCase {
         let cancelled = WorkoutBatchImportReport(items: [run], wasCancelled: true)
         let committed = WorkoutBatchImportReport(items: [run], importedWorkoutIDs: [UUID()])
 
-        XCTAssertNil(BatchImportReportPresentation.archiveElevationSummary(for: cancelled, correctsElevation: true))
-        XCTAssertNil(BatchImportReportPresentation.archiveItemElevationDetail(
+        #expect(BatchImportReportPresentation.archiveElevationSummary(for: cancelled, correctsElevation: true) == nil)
+        #expect(BatchImportReportPresentation.archiveItemElevationDetail(
             run, in: cancelled, correctsElevation: true
-        ))
-        XCTAssertNotNil(BatchImportReportPresentation.archiveElevationSummary(for: committed, correctsElevation: true))
-        XCTAssertNotNil(BatchImportReportPresentation.archiveItemElevationDetail(
+        ) == nil)
+        #expect(BatchImportReportPresentation.archiveElevationSummary(for: committed, correctsElevation: true) != nil)
+        #expect(BatchImportReportPresentation.archiveItemElevationDetail(
             run, in: committed, correctsElevation: true
-        ))
+        ) != nil)
 
         var session = stagedSession()
         session.elevationCorrection = applied
-        XCTAssertNil(BatchImportReportPresentation.fitElevationSummary(
+        #expect(BatchImportReportPresentation.fitElevationSummary(
             for: FITSessionBatchImportReport(items: [session], wasCancelled: true), correctsElevation: true
-        ))
-        XCTAssertNotNil(BatchImportReportPresentation.fitElevationSummary(
+        ) == nil)
+        #expect(BatchImportReportPresentation.fitElevationSummary(
             for: FITSessionBatchImportReport(items: [session], importedWorkoutIDs: [UUID()]), correctsElevation: true
-        ))
+        ) != nil)
     }
 }
