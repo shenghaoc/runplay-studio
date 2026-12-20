@@ -1,4 +1,3 @@
-import AppKit
 import CoreGraphics
 import CoreVideo
 import Foundation
@@ -209,7 +208,7 @@ enum VideoHUDDrawing {
         }
         context.restoreGState()
 
-        let font = NSFont.systemFont(ofSize: 13, weight: .medium)
+        let font = VideoHUDText.systemFont(ofSize: 13, weight: .medium)
         VideoHUDText.draw(
             caption,
             font: font,

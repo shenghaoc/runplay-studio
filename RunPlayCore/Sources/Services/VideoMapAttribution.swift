@@ -1,4 +1,3 @@
-import AppKit
 import CoreGraphics
 import CoreText
 import Foundation
@@ -107,10 +106,10 @@ enum VideoMapAttribution {
     }
 
     /// Text baseline height inside the badge: centres the capital letters.
-    private static let textBaselineOffset = ((badgeHeight - makeFont().capHeight) / 2).rounded()
+    private static let textBaselineOffset = ((badgeHeight - CTFontGetCapHeight(makeFont())) / 2).rounded()
 
-    private static func makeFont() -> NSFont {
-        NSFont.systemFont(ofSize: fontSize, weight: .medium)
+    private static func makeFont() -> CTFont {
+        VideoHUDText.systemFont(ofSize: fontSize, weight: .medium)
     }
 
     private static func render(appearance: PNGSummaryExportAppearance, locale: Locale?) -> CGImage? {

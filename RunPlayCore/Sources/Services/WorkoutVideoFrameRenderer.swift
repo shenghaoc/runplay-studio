@@ -1,4 +1,3 @@
-import AppKit
 import CoreGraphics
 import CoreText
 import CoreVideo
@@ -108,8 +107,8 @@ public struct WorkoutVideoFrameRenderer: Sendable {
         let panelRect = CGRect(x: margin, y: panelY, width: panelWidth, height: panelHeight)
         VideoHUDDrawing.fillRoundedPanel(panelRect, in: context, color: palette.panelBackground, radius: 12)
 
-        let titleFont = NSFont.systemFont(ofSize: 22, weight: .semibold)
-        let dateFont = NSFont.systemFont(ofSize: 15, weight: .regular)
+        let titleFont = VideoHUDText.systemFont(ofSize: 22, weight: .semibold)
+        let dateFont = VideoHUDText.systemFont(ofSize: 15, weight: .regular)
         let language = VideoHUDText.languageTag(for: frame.locale)
         VideoHUDText.draw(
             frame.workoutTitle,
@@ -171,8 +170,8 @@ public struct WorkoutVideoFrameRenderer: Sendable {
         )
     }
 
-    private static var metricLabelFont: NSFont { .systemFont(ofSize: 13, weight: .medium) }
-    private static var metricValueFont: NSFont { .monospacedDigitSystemFont(ofSize: 14, weight: .semibold) }
+    private static var metricLabelFont: CTFont { VideoHUDText.systemFont(ofSize: 13, weight: .medium) }
+    private static var metricValueFont: CTFont { VideoHUDText.systemFont(ofSize: 14, weight: .semibold, monospacedDigits: true) }
 
     private func drawMetricsPanel(
         frame: WorkoutVideoFrameModel,

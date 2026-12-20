@@ -1,4 +1,3 @@
-import AppKit
 import CoreGraphics
 import CoreText
 import Foundation
@@ -141,7 +140,7 @@ public enum MapSnapshotOverlayComposer: Sendable {
             context.strokeEllipse(in: rect)
 
             // Core Text uses the same bottom-left coordinate system here.
-            let font = NSFont.systemFont(ofSize: 11, weight: .bold)
+            let font = VideoHUDText.systemFont(ofSize: 11, weight: .bold)
             let attrs: [NSAttributedString.Key: Any] = [
                 NSAttributedString.Key(kCTFontAttributeName as String): font,
                 NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGColor.white,

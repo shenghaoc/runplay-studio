@@ -1,4 +1,3 @@
-import AppKit
 import CoreGraphics
 import CoreText
 import CoreVideo
@@ -200,7 +199,7 @@ public struct ComparisonVideoFrameRenderer: Sendable {
         context.setStrokeColor(border)
         context.setLineWidth(3)
         context.strokeEllipse(in: rect)
-        let font = NSFont.systemFont(ofSize: 14, weight: .bold)
+        let font = VideoHUDText.systemFont(ofSize: 14, weight: .bold)
         let attrs: [NSAttributedString.Key: Any] = [
             NSAttributedString.Key(kCTFontAttributeName as String): font,
             NSAttributedString.Key(kCTForegroundColorAttributeName as String): text,
@@ -210,7 +209,7 @@ public struct ComparisonVideoFrameRenderer: Sendable {
         let lineWidth = CTLineGetTypographicBounds(line, nil, nil, nil)
         context.textPosition = CGPoint(
             x: point.x - CGFloat(lineWidth) / 2,
-            y: point.y - font.pointSize / 2 + 1
+            y: point.y - CTFontGetSize(font) / 2 + 1
         )
         CTLineDraw(line, context)
         context.restoreGState()
@@ -229,8 +228,8 @@ public struct ComparisonVideoFrameRenderer: Sendable {
         let panelRect = CGRect(x: margin, y: panelY, width: panelWidth, height: panelHeight)
         VideoHUDDrawing.fillRoundedPanel(panelRect, in: context, color: palette.panelBackground, radius: 12)
 
-        let titleFont = NSFont.systemFont(ofSize: 20, weight: .semibold)
-        let metaFont = NSFont.systemFont(ofSize: 14, weight: .medium)
+        let titleFont = VideoHUDText.systemFont(ofSize: 20, weight: .semibold)
+        let metaFont = VideoHUDText.systemFont(ofSize: 14, weight: .medium)
         let nameWidth = (panelRect.width - 80) / 2
         let language = VideoHUDText.languageTag(for: frame.locale)
         let versus = platformLocalized("vs", locale: frame.locale)
@@ -351,9 +350,9 @@ public struct ComparisonVideoFrameRenderer: Sendable {
         )
     }
 
-    private static var panelTitleFont: NSFont { .systemFont(ofSize: 13, weight: .semibold) }
-    private static var panelLabelFont: NSFont { .systemFont(ofSize: 12, weight: .medium) }
-    private static var panelValueFont: NSFont { .monospacedDigitSystemFont(ofSize: 13, weight: .semibold) }
+    private static var panelTitleFont: CTFont { VideoHUDText.systemFont(ofSize: 13, weight: .semibold) }
+    private static var panelLabelFont: CTFont { VideoHUDText.systemFont(ofSize: 12, weight: .medium) }
+    private static var panelValueFont: CTFont { VideoHUDText.systemFont(ofSize: 13, weight: .semibold, monospacedDigits: true) }
 
     private func drawPanels(
         frame: ComparisonVideoFrameModel,
