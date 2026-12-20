@@ -10,10 +10,11 @@
 #                                   always runs the Studio tests (xcodebuild)
 #   macos_package_tests=true|false  run package tests (swift test) there too
 #   macos_test_filter=<regex>       their `swift test --filter` value; empty
-#                                   means every package test target
+#                                   means every package test target (the
+#                                   selector currently always leaves it empty)
 #
-# Module graph: RunPlayCore -> RunPlayPlatform -> RunPlayStudio. The
-# first two are SwiftPM targets; RunPlayStudio is the
+# Module graph: RunPlayCore -> RunPlayStudio. RunPlayCore is the SwiftPM
+# library target; RunPlayStudio is the
 # app target of RunPlayStudio.xcodeproj, and its tests run through
 # xcodebuild. A change can reach only its own module and the modules
 # downstream of it. Every path is classified and the widest result wins:
@@ -29,7 +30,6 @@
 #                                            macOS, Studio tests
 #   RunPlayStudio/Resources/sample_run.json,
 #   RunPlayStudio/Resources/fixtures/**      everything (Core tests read them)
-#   RunPlayPlatform/**                       macOS, Platform + Studio tests
 #   RunPlayCore/**, any other
 #   RunPlay*/**, Tests/**
 #   (Package.swift, Package.resolved, scripts/**, .github/**,
@@ -44,16 +44,13 @@
 # Bash 3.2 safe: no associative arrays, no mapfile, no case modification.
 set -euo pipefail
 
-FILTER_PLATFORM='^RunPlayPlatformTests\.'
-
-# classify PATH -> 0 nothing, 1 Studio, 2 Platform + Studio, 3 everything.
+# classify PATH -> 0 nothing, 1 Studio, 3 everything.
 # The first matching pattern wins, so the module trees come before *.md.
 classify() {
   case "$1" in
     # RunPlayCoreTests read these committed fixtures by #filePath.
     RunPlayStudio/Resources/sample_run.json | RunPlayStudio/Resources/fixtures/*) echo 3 ;;
     RunPlayStudio/* | RunPlayStudio.xcodeproj/* | scripts/build-app.sh) echo 1 ;;
-    RunPlayPlatform/*) echo 2 ;;
     RunPlayCore/*) echo 3 ;;
     RunPlay*/*) echo 3 ;; # a module this script does not know yet
     Tests/*) echo 3 ;;
@@ -67,7 +64,6 @@ emit() {
   case "$1" in
     0) printf 'macos=false\nmacos_package_tests=false\nmacos_test_filter=\n' ;;
     1) printf 'macos=true\nmacos_package_tests=false\nmacos_test_filter=\n' ;;
-    2) printf 'macos=true\nmacos_package_tests=true\nmacos_test_filter=%s\n' "${FILTER_PLATFORM}" ;;
     *) printf 'macos=true\nmacos_package_tests=true\nmacos_test_filter=\n' ;;
   esac
 }
