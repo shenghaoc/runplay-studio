@@ -1,21 +1,10 @@
+import Testing
 import XCTest
 @testable import RunPlayCore
 
 final class DisplayFormatterTests: XCTestCase {
 
     // MARK: - Duration
-
-    func testFormatDurationNilReturnsFallback() {
-        XCTAssertEqual(DisplayFormatter.formatDuration(nil), "--:--")
-    }
-
-    func testFormatDurationNaNReturnsFallback() {
-        XCTAssertEqual(DisplayFormatter.formatDuration(.nan), "--:--")
-    }
-
-    func testFormatDurationNegativeReturnsFallback() {
-        XCTAssertEqual(DisplayFormatter.formatDuration(-10), "--:--")
-    }
 
     func testFormatDurationZeroReturnsValid() {
         XCTAssertEqual(DisplayFormatter.formatDuration(0), "00:00")
@@ -26,32 +15,7 @@ final class DisplayFormatterTests: XCTestCase {
         XCTAssertEqual(DisplayFormatter.formatDuration(3725), "1:02:05")
     }
 
-    func testFormatElapsedNormal() {
-        XCTAssertEqual(DisplayFormatter.formatElapsed(65), "1:05")
-        XCTAssertEqual(DisplayFormatter.formatElapsed(nil), "--:--")
-    }
-
-    func testFormatElapsedNaNReturnsFallback() {
-        XCTAssertEqual(DisplayFormatter.formatElapsed(.nan), "--:--")
-    }
-
-    func testFormatElapsedNegativeReturnsFallback() {
-        XCTAssertEqual(DisplayFormatter.formatElapsed(-10), "--:--")
-    }
-
     // MARK: - Pace
-
-    func testFormatPaceNilReturnsFallback() {
-        XCTAssertEqual(DisplayFormatter.formatPace(nil), "--:-- /km")
-    }
-
-    func testFormatPaceNaNReturnsFallback() {
-        XCTAssertEqual(DisplayFormatter.formatPace(.nan), "--:-- /km")
-    }
-
-    func testFormatPaceZeroReturnsFallback() {
-        XCTAssertEqual(DisplayFormatter.formatPace(0), "--:-- /km")
-    }
 
     func testFormatPaceNormal() {
         XCTAssertEqual(DisplayFormatter.formatPace(300), "5:00 /km")
@@ -60,45 +24,11 @@ final class DisplayFormatterTests: XCTestCase {
 
     // MARK: - Distance
 
-    func testFormatDistanceKmNilReturnsFallback() {
-        XCTAssertEqual(DisplayFormatter.formatDistanceKm(nil), "--- km")
-    }
-
-    func testFormatDistanceKmNaNReturnsFallback() {
-        XCTAssertEqual(DisplayFormatter.formatDistanceKm(.nan), "--- km")
-    }
-
-    func testFormatDistanceKmNegativeReturnsFallback() {
-        XCTAssertEqual(DisplayFormatter.formatDistanceKm(-100), "--- km")
-    }
-
     func testFormatDistanceKmNormal() {
         XCTAssertEqual(DisplayFormatter.formatDistanceKm(5432), "5.43 km")
     }
 
-    func testFormatDistanceMeters() {
-        XCTAssertEqual(DisplayFormatter.formatDistance(500), "500 m")
-        XCTAssertEqual(DisplayFormatter.formatDistance(1500), "1.5 km")
-        XCTAssertEqual(DisplayFormatter.formatDistance(nil), "---")
-    }
-
-    func testFormatDistanceNaNReturnsFallback() {
-        XCTAssertEqual(DisplayFormatter.formatDistance(.nan), "---")
-    }
-
-    func testFormatDistanceNegativeReturnsFallback() {
-        XCTAssertEqual(DisplayFormatter.formatDistance(-100), "---")
-    }
-
     // MARK: - Elevation
-
-    func testFormatElevationNilReturnsFallback() {
-        XCTAssertEqual(DisplayFormatter.formatElevation(nil), "--- m")
-    }
-
-    func testFormatElevationNaNReturnsFallback() {
-        XCTAssertEqual(DisplayFormatter.formatElevation(.nan), "--- m")
-    }
 
     func testFormatElevationDeltaNormal() {
         XCTAssertEqual(DisplayFormatter.formatElevationDelta(50), "+50 m")
@@ -108,61 +38,125 @@ final class DisplayFormatterTests: XCTestCase {
 
     // MARK: - Heart Rate
 
-    func testFormatHeartRateNilReturnsFallback() {
-        XCTAssertEqual(DisplayFormatter.formatHeartRate(nil), "--- bpm")
-    }
-
-    func testFormatHeartRateNaNReturnsFallback() {
-        XCTAssertEqual(DisplayFormatter.formatHeartRate(.nan), "--- bpm")
-    }
-
     func testFormatHeartRateNormal() {
         XCTAssertEqual(DisplayFormatter.formatHeartRate(145.7), "146 bpm")
     }
+}
 
-    // MARK: - Speed
+@Suite struct DisplayFormatterCaseTests {
+    /// One former test: its name and each input with the text it formats to.
+    struct Row: Sendable, CustomTestStringConvertible {
+        let testDescription: String
+        let checks: [(input: Double?, expected: String)]
 
-    func testFormatSpeedNilReturnsFallback() {
-        XCTAssertEqual(DisplayFormatter.formatSpeed(nil), "--- m/s")
+        init(_ name: String, _ checks: (input: Double?, expected: String)...) {
+            testDescription = name
+            self.checks = checks
+        }
     }
 
-    func testFormatSpeedNaNReturnsFallback() {
-        XCTAssertEqual(DisplayFormatter.formatSpeed(.nan), "--- m/s")
+    @Test(arguments: [
+        Row("testFormatDurationNilReturnsFallback", (nil, "--:--")),
+        Row("testFormatDurationNaNReturnsFallback", (Double.nan, "--:--")),
+        Row("testFormatDurationNegativeReturnsFallback", (-10, "--:--")),
+    ])
+    func formatDuration(_ row: Row) {
+        for check in row.checks {
+            #expect(DisplayFormatter.formatDuration(check.input) == check.expected)
+        }
     }
 
-    func testFormatSpeedNegativeReturnsFallback() {
-        XCTAssertEqual(DisplayFormatter.formatSpeed(-1), "--- m/s")
+    @Test(arguments: [
+        Row("testFormatElapsedNormal", (65, "1:05"), (nil, "--:--")),
+        Row("testFormatElapsedNaNReturnsFallback", (Double.nan, "--:--")),
+        Row("testFormatElapsedNegativeReturnsFallback", (-10, "--:--")),
+    ])
+    func formatElapsed(_ row: Row) {
+        for check in row.checks {
+            #expect(DisplayFormatter.formatElapsed(check.input) == check.expected)
+        }
     }
 
-    func testFormatSpeedKmhNormal() {
-        XCTAssertEqual(DisplayFormatter.formatSpeedKmh(3.0), "10.8 km/h")
+    @Test(arguments: [
+        Row("testFormatPaceNilReturnsFallback", (nil, "--:-- /km")),
+        Row("testFormatPaceNaNReturnsFallback", (Double.nan, "--:-- /km")),
+        Row("testFormatPaceZeroReturnsFallback", (0, "--:-- /km")),
+    ])
+    func formatPace(_ row: Row) {
+        for check in row.checks {
+            #expect(DisplayFormatter.formatPace(check.input) == check.expected)
+        }
     }
 
-    // MARK: - Cadence
-
-    func testFormatCadenceNilReturnsFallback() {
-        XCTAssertEqual(DisplayFormatter.formatCadence(nil), "--- spm")
+    @Test(arguments: [
+        Row("testFormatDistanceKmNilReturnsFallback", (nil, "--- km")),
+        Row("testFormatDistanceKmNaNReturnsFallback", (Double.nan, "--- km")),
+        Row("testFormatDistanceKmNegativeReturnsFallback", (-100, "--- km")),
+    ])
+    func formatDistanceKm(_ row: Row) {
+        for check in row.checks {
+            #expect(DisplayFormatter.formatDistanceKm(check.input) == check.expected)
+        }
     }
 
-    func testFormatCadenceNaNReturnsFallback() {
-        XCTAssertEqual(DisplayFormatter.formatCadence(.nan), "--- spm")
+    @Test(arguments: [
+        Row("testFormatDistanceMeters", (500, "500 m"), (1500, "1.5 km"), (nil, "---")),
+        Row("testFormatDistanceNaNReturnsFallback", (Double.nan, "---")),
+        Row("testFormatDistanceNegativeReturnsFallback", (-100, "---")),
+    ])
+    func formatDistance(_ row: Row) {
+        for check in row.checks {
+            #expect(DisplayFormatter.formatDistance(check.input) == check.expected)
+        }
     }
 
-    // MARK: - Numbers
-
-    func testFormatNumberNaNReturnsEmpty() {
-        XCTAssertEqual(DisplayFormatter.formatNumber(.nan), "")
+    @Test(arguments: [
+        Row("testFormatElevationNilReturnsFallback", (nil, "--- m")),
+        Row("testFormatElevationNaNReturnsFallback", (Double.nan, "--- m")),
+    ])
+    func formatElevation(_ row: Row) {
+        for check in row.checks {
+            #expect(DisplayFormatter.formatElevation(check.input) == check.expected)
+        }
     }
 
-    func testFormatNumberInteger() {
-        XCTAssertEqual(DisplayFormatter.formatNumber(42), "42")
+    @Test(arguments: [
+        Row("testFormatHeartRateNilReturnsFallback", (nil, "--- bpm")),
+        Row("testFormatHeartRateNaNReturnsFallback", (Double.nan, "--- bpm")),
+    ])
+    func formatHeartRate(_ row: Row) {
+        for check in row.checks {
+            #expect(DisplayFormatter.formatHeartRate(check.input) == check.expected)
+        }
     }
 
-    func testFormatNumberDecimal() {
-        XCTAssertEqual(DisplayFormatter.formatNumber(3.14), "3.14")
+    @Test(arguments: [
+        Row("testFormatSpeedNilReturnsFallback", (nil, "--- m/s")),
+        Row("testFormatSpeedNaNReturnsFallback", (Double.nan, "--- m/s")),
+        Row("testFormatSpeedNegativeReturnsFallback", (-1, "--- m/s")),
+    ])
+    func formatSpeed(_ row: Row) {
+        for check in row.checks {
+            #expect(DisplayFormatter.formatSpeed(check.input) == check.expected)
+        }
     }
 
-    func testFormatOptionalNumberNilReturnsEmpty() {
-        XCTAssertEqual(DisplayFormatter.formatOptionalNumber(nil), "")
+    @Test(arguments: [
+        Row("testFormatCadenceNilReturnsFallback", (nil, "--- spm")),
+        Row("testFormatCadenceNaNReturnsFallback", (Double.nan, "--- spm")),
+    ])
+    func formatCadence(_ row: Row) {
+        for check in row.checks {
+            #expect(DisplayFormatter.formatCadence(check.input) == check.expected)
+        }
+    }
+
+    @Test(arguments: [
+        ("testFormatNumberNaNReturnsEmpty", Double.nan, ""),
+        ("testFormatNumberInteger", 42, "42"),
+        ("testFormatNumberDecimal", 3.14, "3.14"),
+    ] as [(String, Double, String)])
+    func formatNumber(_ name: String, _ input: Double, _ expected: String) {
+        #expect(DisplayFormatter.formatNumber(input) == expected)
     }
 }

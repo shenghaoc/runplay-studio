@@ -1,3 +1,4 @@
+import Testing
 import XCTest
 import RunPlayCore
 @testable import RunPlayStudio
@@ -146,28 +147,6 @@ final class RunDetailPresentationTests: XCTestCase {
         )
     }
 
-    // MARK: - Average heart rate in the header and the sidebar
-
-    func testAverageHeartRateShowsWhenTheSummaryHasOne() {
-        var summary = RunSummary()
-        summary.averageHeartRateBPM = 142.5
-
-        XCTAssertEqual(AverageHeartRateDisplay.value(for: summary), 142.5)
-    }
-
-    func testNothingShowsWhenTheSummaryHasNoAverage() {
-        XCTAssertNil(AverageHeartRateDisplay.value(for: RunSummary()))
-
-        for notAnAverage in [0, -1, .nan, .infinity] as [Double] {
-            var summary = RunSummary()
-            summary.averageHeartRateBPM = notAnAverage
-            XCTAssertNil(
-                AverageHeartRateDisplay.value(for: summary),
-                "\(notAnAverage) is not an average heart rate"
-            )
-        }
-    }
-
     // MARK: - Analyzed runs, with and without heart rate
 
     func testRoutedRunWhoseHeartRateIsASeriesShowsAnAverageAndMax() throws {
@@ -188,6 +167,42 @@ final class RunDetailPresentationTests: XCTestCase {
             XCTAssertNil(workout.summary.averageHeartRateBPM)
             XCTAssertNil(workout.summary.maxHeartRateBPM)
             XCTAssertNil(AverageHeartRateDisplay.value(for: workout.summary))
+        }
+    }
+}
+
+@Suite struct RunDetailPresentationCaseTests {
+    enum AverageCase: Sendable, CaseIterable, CustomTestStringConvertible {
+        case summaryHasAverage
+        case summaryHasNoAverage
+
+        var testDescription: String {
+            switch self {
+            case .summaryHasAverage: "testAverageHeartRateShowsWhenTheSummaryHasOne"
+            case .summaryHasNoAverage: "testNothingShowsWhenTheSummaryHasNoAverage"
+            }
+        }
+    }
+
+    // Average heart rate in the header and the sidebar.
+    @Test(arguments: AverageCase.allCases)
+    func averageHeartRateDisplayValue(_ averageCase: AverageCase) {
+        switch averageCase {
+        case .summaryHasAverage:
+            var summary = RunSummary()
+            summary.averageHeartRateBPM = 142.5
+            #expect(AverageHeartRateDisplay.value(for: summary) == 142.5)
+        case .summaryHasNoAverage:
+            #expect(AverageHeartRateDisplay.value(for: RunSummary()) == nil)
+
+            for notAnAverage in [0, -1, .nan, .infinity] as [Double] {
+                var summary = RunSummary()
+                summary.averageHeartRateBPM = notAnAverage
+                #expect(
+                    AverageHeartRateDisplay.value(for: summary) == nil,
+                    "\(notAnAverage) is not an average heart rate"
+                )
+            }
         }
     }
 }

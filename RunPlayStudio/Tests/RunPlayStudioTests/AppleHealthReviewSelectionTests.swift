@@ -1,3 +1,4 @@
+import Testing
 import XCTest
 import RunPlayCore
 @testable import RunPlayPlatform
@@ -13,20 +14,6 @@ final class AppleHealthReviewSelectionTests: XCTestCase {
 
     // MARK: - The rule
 
-    func testOneUncheckedRowBecomesChecked() {
-        XCTAssertEqual(
-            AppleHealthReviewPresentation.toggledImportSelection(["a"], togglingRows: ["b"]),
-            ["a", "b"]
-        )
-    }
-
-    func testOneCheckedRowBecomesUnchecked() {
-        XCTAssertEqual(
-            AppleHealthReviewPresentation.toggledImportSelection(["a", "b"], togglingRows: ["b"]),
-            ["a"]
-        )
-    }
-
     /// Any unchecked row in the selection means check them all, so a second
     /// press unchecks all of them rather than flipping each one back.
     func testAMixedSelectionIsCheckedThenUncheckedAsOne() {
@@ -35,13 +22,6 @@ final class AppleHealthReviewSelectionTests: XCTestCase {
         XCTAssertEqual(
             AppleHealthReviewPresentation.toggledImportSelection(once, togglingRows: ["a", "b"]),
             ["z"]
-        )
-    }
-
-    func testNoSelectedRowsChangeNothing() {
-        XCTAssertEqual(
-            AppleHealthReviewPresentation.toggledImportSelection(["a"], togglingRows: []),
-            ["a"]
         )
     }
 
@@ -149,5 +129,19 @@ final class AppleHealthReviewSelectionTests: XCTestCase {
             scanResult: result,
             securityScoped: false
         )
+    }
+}
+
+@MainActor
+@Suite struct AppleHealthReviewSelectionCaseTests {
+    @Test(arguments: [
+        ("testOneUncheckedRowBecomesChecked", ["a"], ["b"], ["a", "b"]),
+        ("testOneCheckedRowBecomesUnchecked", ["a", "b"], ["b"], ["a"]),
+        ("testNoSelectedRowsChangeNothing", ["a"], [], ["a"]),
+    ] as [(String, Set<String>, Set<String>, Set<String>)])
+    func toggledImportSelectionRule(
+        _ name: String, _ checked: Set<String>, _ toggling: Set<String>, _ expected: Set<String>
+    ) {
+        #expect(AppleHealthReviewPresentation.toggledImportSelection(checked, togglingRows: toggling) == expected)
     }
 }

@@ -259,8 +259,6 @@ public struct ComparisonDistanceMetrics: Sendable {
     public let primaryPaceSecondsPerKm: Double?
     public let comparisonPaceSecondsPerKm: Double?
     public let paceDeltaSecondsPerKm: Double?
-    public let primaryScenePoint: RouteScenePoint?
-    public let comparisonScenePoint: RouteScenePoint?
 
     public var elapsedTimeDeltaSeconds: Double? { timeDeltaSeconds }
 
@@ -271,9 +269,7 @@ public struct ComparisonDistanceMetrics: Sendable {
         timeDeltaSeconds: Double?,
         primaryPaceSecondsPerKm: Double?,
         comparisonPaceSecondsPerKm: Double?,
-        paceDeltaSecondsPerKm: Double?,
-        primaryScenePoint: RouteScenePoint?,
-        comparisonScenePoint: RouteScenePoint?
+        paceDeltaSecondsPerKm: Double?
     ) {
         self.init(
             selectedDistanceMeters: selectedDistanceMeters,
@@ -291,9 +287,7 @@ public struct ComparisonDistanceMetrics: Sendable {
             movingTimeDeltaSeconds: nil,
             primaryStoppedSeconds: nil,
             comparisonStoppedSeconds: nil,
-            stoppedTimeDeltaSeconds: nil,
-            primaryScenePoint: primaryScenePoint,
-            comparisonScenePoint: comparisonScenePoint
+            stoppedTimeDeltaSeconds: nil
         )
     }
 
@@ -313,9 +307,7 @@ public struct ComparisonDistanceMetrics: Sendable {
         movingTimeDeltaSeconds: Double? = nil,
         primaryStoppedSeconds: Double? = nil,
         comparisonStoppedSeconds: Double? = nil,
-        stoppedTimeDeltaSeconds: Double? = nil,
-        primaryScenePoint: RouteScenePoint?,
-        comparisonScenePoint: RouteScenePoint?
+        stoppedTimeDeltaSeconds: Double? = nil
     ) {
         self.selectedDistanceMeters = ComparisonMetricSanitizing.nonNegativeFinite(selectedDistanceMeters)
         self.primaryElapsedSeconds = ComparisonMetricSanitizing.nonNegativeFiniteOptional(primaryElapsedSeconds)
@@ -333,8 +325,6 @@ public struct ComparisonDistanceMetrics: Sendable {
         self.primaryPaceSecondsPerKm = ComparisonMetricSanitizing.positiveFiniteOptional(primaryPaceSecondsPerKm)
         self.comparisonPaceSecondsPerKm = ComparisonMetricSanitizing.positiveFiniteOptional(comparisonPaceSecondsPerKm)
         self.paceDeltaSecondsPerKm = ComparisonMetricSanitizing.finiteOptional(paceDeltaSecondsPerKm)
-        self.primaryScenePoint = primaryScenePoint
-        self.comparisonScenePoint = comparisonScenePoint
     }
 
     public var selectedDistanceFormatted: String {

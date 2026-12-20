@@ -2,6 +2,7 @@ import Foundation
 import XCTest
 @testable import RunPlayCore
 @testable import RunPlayPlatform
+import RunPlayFITTestSupport
 
 /// The FIT file header's data-type field, pinned against the specification
 /// rather than against this repo's own fixtures.
@@ -16,7 +17,8 @@ import XCTest
 /// These assertions therefore use literal bytes taken from the specification
 /// and from a real device file, never `FITParser.fitDataType` or a fixture
 /// builder — a test written in terms of the thing under test would have
-/// passed before the fix too.
+/// passed before the fix too. Because the parser is pinned here, a fixture
+/// that drifts from the spec fails every fixture-based test.
 final class FITHeaderDataTypeTests: XCTestCase {
 
     /// The four bytes as the official SDKs spell them:
@@ -33,7 +35,7 @@ final class FITHeaderDataTypeTests: XCTestCase {
         data.append(contentsOf: [0x00, 0x00, 0x00, 0x00]) // data size 0
         data.append(contentsOf: specDataType)
         // A zero-length body still needs its trailing file CRC.
-        let crc = FITParser.crc16(over: data[0..<12])
+        let crc = FITTestCRC.crc16(over: data[0..<12])
         data.append(UInt8(crc & 0xFF))
         data.append(UInt8((crc >> 8) & 0xFF))
 
@@ -46,7 +48,7 @@ final class FITHeaderDataTypeTests: XCTestCase {
         var data = Data([0x0C, 0x10, 0xFF, 0x01])
         data.append(contentsOf: [0x00, 0x00, 0x00, 0x00])
         data.append(contentsOf: [0x46, 0x49, 0x54, 0x20]) // "FIT "
-        let crc = FITParser.crc16(over: data[0..<12])
+        let crc = FITTestCRC.crc16(over: data[0..<12])
         data.append(UInt8(crc & 0xFF))
         data.append(UInt8((crc >> 8) & 0xFF))
 
@@ -55,32 +57,5 @@ final class FITHeaderDataTypeTests: XCTestCase {
                 return XCTFail("expected .invalidDataType, got \(error)")
             }
         }
-    }
-
-    // MARK: - Fixture writers emit the specified bytes
-
-    /// FIT file-header layout (C SDK `example-sdk/fit.h:193-201`): a 12- or
-    /// 14-byte header of `header_size`, `protocol_version`, `profile_version`,
-    /// `data_size`, then `data_type[4]` — bytes 8..<12 — and an optional
-    /// header `crc`. The data-type bytes are the ASCII string ".FIT".
-    ///
-    /// Each fixture writer that emits a header is pinned here against those
-    /// literal bytes. This is the check the original bug lacked: when all
-    /// three writers spelled the magic wrong together with the parser, every
-    /// fixture-based test still passed. Reading the bytes back out of a built
-    /// container — not consulting `FITParser.fitDataType` — is what makes a
-    /// re-convergence fail loudly instead of silently.
-    func testMultiSessionFixtureBuilderEmitsSpecifiedDataTypeBytes() throws {
-        // The three presets end in the same header writer, so one preset is
-        // the whole partition.
-        let data = FITMultiSessionFixtureBuilder.singleRunningSession()
-        XCTAssertEqual(
-            Array(data[8..<12]),
-            specDataType,
-            "the builder must emit data-type bytes 8..<12 as \".FIT\""
-        )
-        // The writer emits the 14-byte header shape, so the bytes sit
-        // behind a declared length that itself must stay at 12 or 14.
-        XCTAssertTrue(data[0] == 12 || data[0] == 14, "header size")
     }
 }

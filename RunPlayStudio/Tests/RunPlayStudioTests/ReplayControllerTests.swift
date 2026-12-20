@@ -1,3 +1,4 @@
+import Testing
 import XCTest
 import RunPlayCore
 @testable import RunPlayStudio
@@ -62,20 +63,6 @@ final class ReplayControllerTests: XCTestCase {
         XCTAssertGreaterThan(controller.state.currentDistance, 0)
     }
 
-    func testSeekToProgress() {
-        controller.seekToProgress(0.5)
-        let expectedTime = controller.state.totalDuration * 0.5
-        XCTAssertEqual(controller.state.currentTime, expectedTime, accuracy: 1)
-    }
-
-    func testSeekToProgressClamped() {
-        controller.seekToProgress(1.5) // Beyond end
-        XCTAssertEqual(controller.state.currentTime, controller.state.totalDuration, accuracy: 1)
-
-        controller.seekToProgress(-0.5) // Before start
-        XCTAssertEqual(controller.state.currentTime, 0)
-    }
-
     func testSeekToDistance() {
         let halfDist = controller.state.totalDistance / 2
         controller.seekToDistance(halfDist)
@@ -93,11 +80,6 @@ final class ReplayControllerTests: XCTestCase {
         controller.togglePlayPause()
         XCTAssertFalse(controller.isPlaying)
         XCTAssertEqual(controller.state.playbackState, .paused)
-    }
-
-    func testSetSpeed() {
-        controller.setSpeed(2.0)
-        XCTAssertEqual(controller.state.playbackSpeed, 2.0)
     }
 
     func testSeekBySecondsClamps() {
@@ -131,14 +113,6 @@ final class ReplayControllerTests: XCTestCase {
         XCTAssertEqual(controller.state.currentDistance, 0)
         XCTAssertEqual(controller.state.currentPointIndex, 0)
         XCTAssertEqual(controller.state.playbackState, .stopped)
-    }
-
-    func testSpeedClamping() {
-        controller.setSpeed(0.01) // Below minimum
-        XCTAssertEqual(controller.state.playbackSpeed, 0.1)
-
-        controller.setSpeed(100) // Above maximum
-        XCTAssertEqual(controller.state.playbackSpeed, 16.0)
     }
 
     func testStepForward() {
@@ -304,58 +278,124 @@ final class ReplayControllerTests: XCTestCase {
         XCTAssertGreaterThan(controller.state.currentDistance, 0)
         XCTAssertGreaterThan(controller.state.currentPointIndex, 0)
     }
+}
 
-    // MARK: - Non-finite Input Guards
+// MARK: - Helpers
 
-    func testSeekToTimeNaNIsIgnored() {
-        controller.seekToTime(500)
-        let before = controller.state.currentTime
-        controller.seekToTime(.nan)
-        XCTAssertEqual(controller.state.currentTime, before)
+private func createSampleWorkout() -> RunWorkout {
+    let points = (0..<50).map { i -> RoutePoint in
+        let fraction = Double(i) / 49.0
+        return RoutePoint(
+            timestamp: Date().addingTimeInterval(fraction * 1000),
+            latitude: 37.7749 + fraction * 0.01,
+            longitude: -122.4194 + fraction * 0.01,
+            altitudeMeters: 10 + fraction * 20,
+            distanceFromStartMeters: fraction * 5000,
+            elapsedSeconds: fraction * 1000
+        )
+    }
+    return RunWorkout(routePoints: points)
+}
+
+@MainActor
+@Suite struct ReplayControllerCaseTests {
+    /// A fresh controller with the sample workout loaded, one for each row.
+    private func makeController() -> ReplayController {
+        let controller = ReplayController()
+        controller.load(createSampleWorkout())
+        return controller
     }
 
-    func testSeekToDistanceNaNIsIgnored() {
-        controller.seekToDistance(500)
-        let before = controller.state.currentDistance
-        controller.seekToDistance(.nan)
-        XCTAssertEqual(controller.state.currentDistance, before)
+    struct ProgressRow: Sendable, CustomTestStringConvertible {
+        let testDescription: String
+        /// Each progress, the fraction of the total duration it should reach, and the tolerance.
+        let checks: [(progress: Double, durationFraction: Double, accuracy: Double)]
     }
 
-    func testSeekToDistanceInfinityIsIgnored() {
-        controller.seekToDistance(500)
-        let before = controller.state.currentDistance
-        controller.seekToDistance(.infinity)
-        XCTAssertEqual(controller.state.currentDistance, before)
-    }
-
-    func testSeekToProgressNaNIsIgnored() {
-        controller.seekToProgress(0.5)
-        let before = controller.state.currentTime
-        controller.seekToProgress(.nan)
-        XCTAssertEqual(controller.state.currentTime, before)
-    }
-
-    func testSetSpeedNaNIsIgnored() {
-        controller.setSpeed(2.0)
-        let before = controller.state.playbackSpeed
-        controller.setSpeed(.nan)
-        XCTAssertEqual(controller.state.playbackSpeed, before)
-    }
-
-    // MARK: - Helpers
-
-    private func createSampleWorkout() -> RunWorkout {
-        let points = (0..<50).map { i -> RoutePoint in
-            let fraction = Double(i) / 49.0
-            return RoutePoint(
-                timestamp: Date().addingTimeInterval(fraction * 1000),
-                latitude: 37.7749 + fraction * 0.01,
-                longitude: -122.4194 + fraction * 0.01,
-                altitudeMeters: 10 + fraction * 20,
-                distanceFromStartMeters: fraction * 5000,
-                elapsedSeconds: fraction * 1000
-            )
+    @Test(arguments: [
+        ProgressRow(testDescription: "testSeekToProgress", checks: [(0.5, 0.5, 1)]),
+        ProgressRow(testDescription: "testSeekToProgressClamped", checks: [
+            (1.5, 1, 1), // Beyond end
+            (-0.5, 0, 0), // Before start
+        ]),
+    ])
+    func seekToProgressMapsAndClamps(_ row: ProgressRow) {
+        let controller = makeController()
+        for check in row.checks {
+            controller.seekToProgress(check.progress)
+            let expectedTime = controller.state.totalDuration * check.durationFraction
+            #expect(abs(controller.state.currentTime - expectedTime) <= check.accuracy)
         }
-        return RunWorkout(routePoints: points)
+    }
+
+    struct SpeedRow: Sendable, CustomTestStringConvertible {
+        let testDescription: String
+        let checks: [(speed: Double, expected: Double)]
+    }
+
+    @Test(arguments: [
+        SpeedRow(testDescription: "testSetSpeed", checks: [(2.0, 2.0)]),
+        SpeedRow(testDescription: "testSpeedClamping", checks: [
+            (0.01, 0.1), // Below minimum
+            (100, 16.0), // Above maximum
+        ]),
+    ])
+    func setSpeedKeepsInRangeValuesAndClampsOthers(_ row: SpeedRow) {
+        let controller = makeController()
+        for check in row.checks {
+            controller.setSpeed(check.speed)
+            #expect(controller.state.playbackSpeed == check.expected)
+        }
+    }
+
+    /// A non-finite input, applied after a finite one of the same kind.
+    enum NonFiniteInput: Sendable, CaseIterable, CustomTestStringConvertible {
+        case seekToTimeNaN
+        case seekToDistanceNaN
+        case seekToDistanceInfinity
+        case seekToProgressNaN
+        case setSpeedNaN
+
+        var testDescription: String {
+            switch self {
+            case .seekToTimeNaN: "testSeekToTimeNaNIsIgnored"
+            case .seekToDistanceNaN: "testSeekToDistanceNaNIsIgnored"
+            case .seekToDistanceInfinity: "testSeekToDistanceInfinityIsIgnored"
+            case .seekToProgressNaN: "testSeekToProgressNaNIsIgnored"
+            case .setSpeedNaN: "testSetSpeedNaNIsIgnored"
+            }
+        }
+    }
+
+    @Test(arguments: NonFiniteInput.allCases)
+    func nonFiniteSeekAndSpeedInputsAreIgnored(_ input: NonFiniteInput) {
+        let controller = makeController()
+        switch input {
+        case .seekToTimeNaN:
+            controller.seekToTime(500)
+            let before = controller.state.currentTime
+            controller.seekToTime(.nan)
+            #expect(controller.state.currentTime == before)
+        case .seekToDistanceNaN:
+            controller.seekToDistance(500)
+            let before = controller.state.currentDistance
+            controller.seekToDistance(.nan)
+            #expect(controller.state.currentDistance == before)
+        case .seekToDistanceInfinity:
+            controller.seekToDistance(500)
+            let before = controller.state.currentDistance
+            controller.seekToDistance(.infinity)
+            #expect(controller.state.currentDistance == before)
+        case .seekToProgressNaN:
+            controller.seekToProgress(0.5)
+            let before = controller.state.currentTime
+            controller.seekToProgress(.nan)
+            #expect(controller.state.currentTime == before)
+        case .setSpeedNaN:
+            controller.setSpeed(2.0)
+            let before = controller.state.playbackSpeed
+            controller.setSpeed(.nan)
+            #expect(controller.state.playbackSpeed == before)
+        }
     }
 }

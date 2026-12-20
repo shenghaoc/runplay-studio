@@ -30,21 +30,30 @@ cd "$(dirname "$0")/.."
 # executed almost nothing. Assert the arithmetic instead: XCTest's
 # `Executed N tests, with S skipped` counts skipped tests inside N (probed,
 # not inferred: five test methods, three skipped, reports `Executed 5 tests,
-# with 3 tests skipped`), so N - S is the number that genuinely ran.
+# with 3 tests skipped`), so N - S is the number that genuinely ran. Swift
+# Testing's own count is added to it (see gate_log).
 #
-# FLOOR provenance: 889, about 5% below an expected 936. The first Swift
-# 6.4.2 run ran 1460 (Executed 1480, skipped 20, run 50485268627); moving
-# the importers and their tests to RunPlayPlatform and deleting the
-# Linux-only DTD workaround took 524 Core test methods with them. The floor exists to catch tests that vanish WITHOUT printing a skip
+# FLOOR provenance: 861, about 5% below an expected 906 counted by
+# gate_log: 875 XCTest (893 executed, 18 skipped) and 31 Swift Testing
+# (34 tests, 3 skipped). Only Core's Swift Testing run is in this log; the
+# engine's tests run in a separate CI step. The first Swift 6.4.2 run ran
+# 1460 XCTest tests (Executed 1480, skipped 20, run 50485268627); moving the
+# importers and their tests to RunPlayPlatform and deleting the Linux-only
+# DTD workaround took 524 Core test methods with them. Main's nightly at
+# 4fdc54e2 executed 954; the consolidation pass's dead-code removal and test
+# audit took 61 more, 15 of them merged into Swift Testing tests (counted
+# from the macOS run, so a removed macOS-only test only raises the Linux
+# count). The floor exists to
+# catch tests that vanish WITHOUT printing a skip
 # (a class compiled out under `#if os(macOS)` or a `canImport` guard false on
 # corelibs, or dropped from the target), which the allowlist below cannot
 # see. So it is tight on purpose: the headroom is room for a PR that
 # legitimately deletes a few tests, not tolerance for drift. A PR that
 # removes more than that lowers it deliberately and says why; never lower it
 # to make a disappearance you have not explained pass. Raise it in the PR
-# that adds Core tests once the headroom passes ~10% (RAN > ~988 today),
+# that adds Core tests once the headroom passes ~10% (RAN > ~947 today),
 # back to ~5% below the new count.
-FLOOR="${RUNPLAY_LINUX_MIN_EXECUTED:-889}"
+FLOOR="${RUNPLAY_LINUX_MIN_EXECUTED:-861}"
 
 # SKIP REASONS ARE ALLOWLISTED, NOT COUNTED. A ceiling on the skip count
 # (`64`) was the first design and was rejected: it does not catch
@@ -74,6 +83,7 @@ ALLOWED_SKIP_PATTERN='RUNPLAY_[A-Z_]+=1'
 gate_log() {
   local log="$1" full_suite="$2" floor="$3"
   local summary executed skipped ran skip_reasons parsed unknown_skips
+  local testing_executed testing_skipped
 
   # Anchor on the aggregate summary line, not the first block: with a --filter,
   # `swift test` still runs every bundle, and a filtered-out bundle prints
@@ -93,9 +103,16 @@ gate_log() {
   fi
   executed="${summary% *}"
   skipped="${summary#* }"
-  ran="$((executed - skipped))"
+  # Swift Testing prints its own `Test run with N tests` per run (N counts
+  # skips) and one `Test ... skipped` line per skip; add them, as
+  # scripts/report-test-counts.py does, so a test moved to Swift Testing
+  # still counts toward the floor.
+  testing_executed="$(grep -oE 'Test run with [0-9]+ tests?' "${log}" \
+    | grep -oE '[0-9]+' | awk '{ total += $1 } END { print total + 0 }')"
+  testing_skipped="$(grep -cE '^[^ ]+ Test .* skipped' "${log}" || true)"
+  ran="$((executed - skipped + testing_executed - testing_skipped))"
 
-  echo "==> Executed ${executed}, skipped ${skipped}, actually ran ${ran}"
+  echo "==> XCTest executed ${executed}, skipped ${skipped}; Swift Testing executed ${testing_executed}, skipped ${testing_skipped}; actually ran ${ran}"
 
   if [ "${full_suite}" -ne 1 ]; then
     echo "==> filter given: floor not applied (this run is a subset by request)"
@@ -144,18 +161,39 @@ gate_log() {
     echo "    allowlist. Teach the parser the new 'Test skipped' shape in ${log}." >&2
     return 1
   fi
+  # Swift Testing prints one line per skipped test, with the condition
+  # trait's comment as the reason when it has one:
+  #   ➜ Test "<name>" skipped: "<comment>"
+  #   ➜ Test "<name>" skipped.        (a trait with no comment)
+  # Its skips go through the same allowlist, so a condition trait must name
+  # its reason; one without a comment parses to an empty reason and fails.
+  local testing_reasons
+  testing_reasons="$(awk '/^[^ ]+ Test .* skipped/ {
+      line = $0
+      sub(/^[^ ]+ Test /, "", line)
+      i = index(line, " skipped")
+      name = substr(line, 1, i - 1)
+      msg = substr(line, i + length(" skipped"))
+      sub(/^: "/, "", msg)
+      sub(/"$/, "", msg)
+      if (msg == ".") msg = ""
+      print name "\t" msg
+    }' "${log}")"
+  if [ -n "${testing_reasons}" ]; then
+    skip_reasons="$(printf '%s\n%s' "${skip_reasons}" "${testing_reasons}")"
+  fi
   unknown_skips="$(printf '%s\n' "${skip_reasons}" \
-    | awk -F '\t' -v allowed="${ALLOWED_SKIP_PATTERN}" 'NF && $2 !~ allowed { print $1 ": " $2 }' \
+    | awk -F '\t' -v allowed="${ALLOWED_SKIP_PATTERN}" 'NF && $2 !~ allowed { print $1 ": " ($2 == "" ? "(no reason given)" : $2) }' \
     | sort -u)"
   if [ -n "${unknown_skips}" ]; then
-    echo "==> FAIL: ${skipped} tests skipped, and at least one reason is not on the allowlist:" >&2
+    echo "==> FAIL: $((skipped + testing_skipped)) tests skipped, and at least one reason is not on the allowlist:" >&2
     printf '    %s\n' "${unknown_skips}" >&2
     echo "    A RISE in skips is a signal to investigate. If the new skip is correct, add its" >&2
     echo "    reason to ALLOWED_SKIP_PATTERN in the PR that introduces the skipping test," >&2
     echo "    stating why -- do not widen the pattern to silence this." >&2
     return 1
   fi
-  echo "==> PASS: full suite ran ${ran} tests (>= ${floor}); ${skipped} skipped, every reason allowlisted"
+  echo "==> PASS: full suite ran ${ran} tests (>= ${floor}); $((skipped + testing_skipped)) skipped, every reason allowlisted"
 }
 
 WORKFLOW=".github/workflows/ci.yml"

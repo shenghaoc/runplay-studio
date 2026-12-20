@@ -55,11 +55,6 @@ public struct PNGSummaryExportConfiguration: Hashable, Sendable, Codable {
         self.appearance = appearance
         self.routeColorMode = routeColorMode
     }
-
-    /// Layout derived from whether the exported card will show a map image.
-    public func layout(hasMapImage: Bool) -> PNGSummaryCardLayout {
-        (includeMap && hasMapImage) ? .mapInclusive : .metricsOnly
-    }
 }
 
 /// Progress phases for map-aware PNG export generation.

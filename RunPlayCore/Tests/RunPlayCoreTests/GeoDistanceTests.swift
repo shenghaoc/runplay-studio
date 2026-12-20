@@ -1,3 +1,4 @@
+import Testing
 import XCTest
 @testable import RunPlayCore
 
@@ -33,27 +34,6 @@ final class GeoDistanceTests: XCTestCase {
         XCTAssertLessThan(distance, 112_000)
     }
 
-    // MARK: - Invalid Coordinate Tests
-
-    // One test for each guard: first coordinate invalid, second coordinate invalid.
-    // Which values are invalid is `isValidCoordinate`'s rule, tested below.
-
-    func testInvalidLatitudeReturnsZero() {
-        let distance = GeoDistance.distanceMeters(
-            fromLat: 91, lon: 0,
-            toLat: 0, lon: 0
-        )
-        XCTAssertEqual(distance, 0)
-    }
-
-    func testInvalidLongitudeReturnsZero() {
-        let distance = GeoDistance.distanceMeters(
-            fromLat: 0, lon: 0,
-            toLat: 0, lon: 181
-        )
-        XCTAssertEqual(distance, 0)
-    }
-
     // MARK: - Coordinate Validation
 
     func testValidCoordinateAccepted() {
@@ -62,20 +42,52 @@ final class GeoDistanceTests: XCTestCase {
         XCTAssertTrue(GeoDistance.isValidCoordinate(lat: 90, lon: 180))
         XCTAssertTrue(GeoDistance.isValidCoordinate(lat: 0, lon: 0))
     }
+}
 
-    func testInvalidLatitudeRejected() {
+@Suite struct GeoDistanceCaseTests {
+    /// One former test: its name and the coordinate pairs it checks.
+    struct DistanceRow: Sendable, CustomTestStringConvertible {
+        let testDescription: String
+        let fromLat: Double, fromLon: Double, toLat: Double, toLon: Double
+    }
+
+    // One case for each guard: first coordinate invalid, second coordinate invalid.
+    // Which values are invalid is `isValidCoordinate`'s rule, tested below.
+    @Test(arguments: [
+        DistanceRow(testDescription: "testInvalidLatitudeReturnsZero", fromLat: 91, fromLon: 0, toLat: 0, toLon: 0),
+        DistanceRow(testDescription: "testInvalidLongitudeReturnsZero", fromLat: 0, fromLon: 0, toLat: 0, toLon: 181),
+    ])
+    func invalidCoordinateDistanceIsZero(_ row: DistanceRow) {
+        let distance = GeoDistance.distanceMeters(
+            fromLat: row.fromLat, lon: row.fromLon,
+            toLat: row.toLat, lon: row.toLon
+        )
+        #expect(distance == 0)
+    }
+
+    struct CoordinateRow: Sendable, CustomTestStringConvertible {
+        let testDescription: String
+        let coordinates: [(lat: Double, lon: Double)]
+    }
+
+    @Test(arguments: [
         // The first values outside the inclusive range.
-        XCTAssertFalse(GeoDistance.isValidCoordinate(lat: 90.0.nextUp, lon: 0))
-        XCTAssertFalse(GeoDistance.isValidCoordinate(lat: (-90.0).nextDown, lon: 0))
-    }
-
-    func testInvalidLongitudeRejected() {
-        XCTAssertFalse(GeoDistance.isValidCoordinate(lat: 0, lon: 180.0.nextUp))
-        XCTAssertFalse(GeoDistance.isValidCoordinate(lat: 0, lon: (-180.0).nextDown))
-    }
-
-    func testNaNCoordinateRejected() {
-        XCTAssertFalse(GeoDistance.isValidCoordinate(lat: .nan, lon: 0))
-        XCTAssertFalse(GeoDistance.isValidCoordinate(lat: 0, lon: .nan))
+        CoordinateRow(
+            testDescription: "testInvalidLatitudeRejected",
+            coordinates: [(90.0.nextUp, 0), ((-90.0).nextDown, 0)]
+        ),
+        CoordinateRow(
+            testDescription: "testInvalidLongitudeRejected",
+            coordinates: [(0, 180.0.nextUp), (0, (-180.0).nextDown)]
+        ),
+        CoordinateRow(
+            testDescription: "testNaNCoordinateRejected",
+            coordinates: [(.nan, 0), (0, .nan)]
+        ),
+    ])
+    func invalidCoordinatesRejected(_ row: CoordinateRow) {
+        for coordinate in row.coordinates {
+            #expect(!GeoDistance.isValidCoordinate(lat: coordinate.lat, lon: coordinate.lon))
+        }
     }
 }

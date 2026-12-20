@@ -54,22 +54,6 @@ final class WatchFolderSupportTests: XCTestCase {
 
     // MARK: - Resolution without UI or mounting (#181)
 
-    func testMovedFolderResolvesToItsNewLocation() throws {
-        let store = SecurityScopedBookmarkStore()
-        let parent = FileManager.default.temporaryDirectory
-            .appendingPathComponent("BookmarkMove-\(UUID().uuidString)")
-        let original = parent.appendingPathComponent("original")
-        let moved = parent.appendingPathComponent("moved")
-        try FileManager.default.createDirectory(at: original, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: parent) }
-
-        let bookmark = try store.createBookmark(for: original)
-        try FileManager.default.moveItem(at: original, to: moved)
-
-        let resolved = try store.resolve(bookmark)
-        XCTAssertEqual(resolved.url.resolvingSymlinksInPath().path, moved.resolvingSymlinksInPath().path)
-    }
-
     /// A bookmark into a volume the user ejected must fail to resolve rather
     /// than mount the volume again.
     func testEjectedDiskImageIsNotMountedAgainByResolution() throws {

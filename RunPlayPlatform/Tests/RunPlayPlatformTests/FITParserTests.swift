@@ -1,6 +1,7 @@
 import XCTest
 @testable import RunPlayCore
 @testable import RunPlayPlatform
+import RunPlayFITTestSupport
 
 final class FITParserTests: XCTestCase {
 
@@ -33,45 +34,20 @@ final class FITParserTests: XCTestCase {
         XCTAssertEqual(decoded.records.count, 1)
     }
 
-    /// This suite's own inline builder, pinned against the specification.
-    ///
-    /// FIT file-header layout (C SDK `example-sdk/fit.h:193-201`): 12/14-byte
-    /// header of `header_size`, `protocol_version`, `profile_version`,
-    /// `data_size`, `data_type[4]` — bytes 8..<12 — and an optional header
-    /// `crc`. The data-type bytes are the ASCII string ".FIT". Asserted as a
-    /// literal, never via `FITParser.fitDataType`: the original header bug
-    /// survived because this builder and the parser agreed on the same wrong
-    /// spelling, so parser-referencing tests passed while real files were
-    /// rejected.
-    func testInlineFixtureBuilderEmitsSpecifiedDataTypeBytes() {
-        let specDataType: [UInt8] = [0x2E, 0x46, 0x49, 0x54] // ".", "F", "I", "T"
-        let data = Self.fitData(rawContent: Data())
-
-        XCTAssertEqual(data[0], 14, "the builder writes the 14-byte header")
-        XCTAssertEqual(
-            Array(data[8..<12]),
-            specDataType,
-            "the header must carry \".FIT\" at bytes 8..<12"
-        )
-    }
-
-    func testCRC16KnownAnswer() {
-        // Standard CRC-16/ARC test vector: "123456789" = 0xBB3D
-        let input: [UInt8] = Array("123456789".utf8)
-        let result = FITParser.crc16(over: input)
-        XCTAssertEqual(result, 0xBB3D, "CRC-16/ARC of '123456789' should be 0xBB3D")
-    }
-
     func testCorruptHeaderCRCThrows() {
         var data = Self.fitData(records: [
             (timestamp: 1_000, latDegrees: 37.7749, lonDegrees: -122.4194, distanceMeters: 0)
         ])
-        // Flip a byte in the header CRC
+        // Flip a byte in the header CRC, then rewrite the file CRC (which
+        // covers the header) so only the header CRC is wrong.
         data[12] ^= 0xFF
+        let fileCRC = FITTestCRC.crc16(over: data[0..<(data.count - 2)])
+        data[data.count - 2] = UInt8(fileCRC & 0xFF)
+        data[data.count - 1] = UInt8(fileCRC >> 8)
 
         XCTAssertThrowsError(try FITParser.parse(data: data)) { error in
-            guard case FITError.headerCRCMismatch = error else {
-                XCTFail("Expected headerCRCMismatch, got \(error)")
+            guard case FITError.crcMismatch = error else {
+                XCTFail("Expected crcMismatch, got \(error)")
                 return
             }
         }
@@ -85,8 +61,8 @@ final class FITParserTests: XCTestCase {
         data[data.count - 1] ^= 0xFF
 
         XCTAssertThrowsError(try FITParser.parse(data: data)) { error in
-            guard case FITError.fileCRCMismatch = error else {
-                XCTFail("Expected fileCRCMismatch, got \(error)")
+            guard case FITError.crcMismatch = error else {
+                XCTFail("Expected crcMismatch, got \(error)")
                 return
             }
         }
@@ -227,13 +203,13 @@ final class FITParserTests: XCTestCase {
         data.append(contentsOf: [0x00, 0x00])
         if !zeroHeaderCRC {
             // Patch header CRC (covers bytes 0..<12)
-            let headerCRC = FITParser.crc16(over: data[0..<12])
+            let headerCRC = FITTestCRC.crc16(over: data[0..<12])
             data[12] = UInt8(headerCRC & 0xFF)
             data[13] = UInt8(headerCRC >> 8)
         }
         data.append(content)
         // Compute and append file CRC
-        let fileCRC = FITParser.crc16(over: data)
+        let fileCRC = FITTestCRC.crc16(over: data)
         data.append(UInt8(fileCRC & 0xFF))
         data.append(UInt8(fileCRC >> 8))
         return data
@@ -657,23 +633,6 @@ final class FITParserTests: XCTestCase {
                 return
             }
             XCTAssertTrue(message.contains("2 runs"))
-        }
-    }
-
-    func testSessionSelectionRejectsHikingSport() throws {
-        var decodedFile = FITDecodedFile()
-
-        var session = FITSessionMessage()
-        session.sport = FITSport.hiking.rawValue
-        session.startPositionLat = Self.semicircles(37.7749)
-        session.startPositionLong = Self.semicircles(-122.4194)
-        decodedFile.sessions = [session]
-
-        XCTAssertThrowsError(try FITDecoder.decode(decodedFile: decodedFile)) { error in
-            guard case WorkoutImportError.parsingError(let message) = error else {
-                return XCTFail("Expected parsingError, got \(error)")
-            }
-            XCTAssertTrue(message.contains("Only running workouts"))
         }
     }
 

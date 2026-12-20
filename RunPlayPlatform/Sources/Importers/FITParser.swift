@@ -14,8 +14,7 @@ enum FITError: Error, LocalizedError, Sendable {
     case noGPSCoordinates
     case invalidCoordinates
     case corruptedData(String)
-    case headerCRCMismatch
-    case fileCRCMismatch
+    case crcMismatch
     case unsupportedCompressedTimestamp
 
     public var errorDescription: String? {
@@ -32,8 +31,7 @@ enum FITError: Error, LocalizedError, Sendable {
         case .noGPSCoordinates: return platformLocalized("No GPS coordinates found in FIT file")
         case .invalidCoordinates: return platformLocalized("Invalid coordinates in FIT file")
         case .corruptedData(let d): return platformLocalized("Corrupted FIT data: \(d)")
-        case .headerCRCMismatch: return platformLocalized("FIT file appears to be corrupted. Try re-exporting it from your device.")
-        case .fileCRCMismatch: return platformLocalized("FIT file appears to be corrupted. Try re-exporting it from your device.")
+        case .crcMismatch: return platformLocalized("FIT file appears to be corrupted. Try re-exporting it from your device.")
         case .unsupportedCompressedTimestamp: return platformLocalized("Compressed timestamp headers are not supported for this definition")
         }
     }
@@ -142,8 +140,8 @@ public struct FITParser {
     // MARK: - Header and CRC
 
     /// Check the header, the size and both CRCs before the SDK decodes.
-    /// The SDK's own check returns only a Bool and accepts chained files;
-    /// this one names the failure and refuses bytes after the CRC.
+    /// The header and size checks name the failure and refuse bytes after
+    /// the CRC; the SDK's `checkIntegrity()` checks the CRCs.
     static func validateHeaderAndCRC(data: Data) throws {
         guard data.count >= 12 else {
             throw FITError.invalidHeader
@@ -160,15 +158,8 @@ public struct FITParser {
         guard Array(bytes[8..<12]) == fitDataType else {
             throw FITError.invalidDataType
         }
-        // A 14-byte header carries a CRC; 0x0000 means it was not computed.
-        if headerLength == 14 {
-            guard bytes.count >= 14 else {
-                throw FITError.invalidHeader
-            }
-            let expectedCRC = littleEndianUInt16(bytes, at: 12)
-            guard expectedCRC == 0 || expectedCRC == crc16(over: bytes[0..<12]) else {
-                throw FITError.headerCRCMismatch
-            }
+        guard bytes.count >= headerLength else {
+            throw FITError.invalidHeader
         }
         let dataSize = Int(littleEndianUInt32(bytes, at: 4))
         let dataEnd = headerLength + dataSize
@@ -178,8 +169,10 @@ public struct FITParser {
         guard bytes.count == dataEnd + 2 else {
             throw FITError.corruptedData(platformLocalized("FIT file contains trailing bytes after its CRC"))
         }
-        guard littleEndianUInt16(bytes, at: dataEnd) == crc16(over: bytes[0..<dataEnd]) else {
-            throw FITError.fileCRCMismatch
+        // The SDK checks the header CRC (skipped when it is 0x0000, meaning
+        // not computed) and the file CRC.
+        guard (try? Decoder(stream: InputStream(data: data)).checkIntegrity()) == true else {
+            throw FITError.crcMismatch
         }
     }
 
@@ -190,27 +183,6 @@ public struct FITParser {
     private static func littleEndianUInt32(_ bytes: [UInt8], at offset: Int) -> UInt32 {
         UInt32(littleEndianUInt16(bytes, at: offset))
             | UInt32(littleEndianUInt16(bytes, at: offset + 2)) << 16
-    }
-
-    // MARK: - CRC-16 (FIT SDK)
-
-    /// CRC-16 lookup table for FIT SDK polynomial 0x8005 (reflected: 0xA001).
-    private static let crc16Table: [UInt16] = (0..<256).map { index in
-        var crc = UInt16(index)
-        for _ in 0..<8 {
-            crc = crc & 1 != 0 ? (crc >> 1) ^ 0xA001 : crc >> 1
-        }
-        return crc
-    }
-
-    /// Compute CRC-16 over a byte sequence using the FIT SDK algorithm.
-    /// The SDK's own `CrcCalculator.calculateCRC` is internal.
-    public static func crc16<S: Sequence>(over bytes: S) -> UInt16 where S.Element == UInt8 {
-        var crc: UInt16 = 0
-        for byte in bytes {
-            crc = (crc >> 8) ^ crc16Table[Int(crc ^ UInt16(byte)) & 0xFF]
-        }
-        return crc
     }
 }
 

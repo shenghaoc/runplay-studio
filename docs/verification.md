@@ -191,16 +191,23 @@ it refuses uid 0. The job's container starts as root (its `apt-get` step needs
 it). So the step hands the checkout to an unprivileged uid, drops to it with
 `setpriv`, and hands the tree back afterwards.
 
-A **floor** (`RUNPLAY_LINUX_MIN_EXECUTED`, 889) guards the count that ran.
+A **floor** (`RUNPLAY_LINUX_MIN_EXECUTED`, 861) guards the count that ran,
+XCTest and Swift Testing tests together.
+Swift Testing skips go through the same reason allowlist as XCTest skips, so
+a condition trait such as `.disabled(if:)` must give its reason as a comment.
 It is not redundant with the allowlist. The allowlist sees only tests that
 *print* a skip. A test class compiled out on Linux (`#if os(macOS)`, a
 `canImport` guard that is false on corelibs) or dropped from the target
 vanishes without a line. So the count is the only guard against silent
-disappearance, and it is tight enough to bite. Provenance: 889, about 5%
-below an expected 936. The first Swift 6.4.2 run ran 1,460 under the
-non-root container user (`Executed 1480, skipped 20`), and moving the
-importers to `RunPlayPlatform` took 524 Core tests with them. The
-headroom is room for a PR that
+disappearance, and it is tight enough to bite. Provenance: 861, about 5%
+below an expected 906: 875 XCTest (893 executed, 18 skipped) and 31 Swift
+Testing (34 tests, 3 skipped). Swift Testing counts test functions, not
+argument cases, and only Core's run is in the gated log; the engine's tests
+run in a separate step. The first Swift 6.4.2 run ran 1,460 XCTest tests
+under the non-root container user (`Executed 1480, skipped 20`), and moving
+the importers to `RunPlayPlatform` took 524 Core tests with them. Main's
+nightly then executed 954, and the consolidation pass's dead-code removal and
+test audit took 61 more, 15 of them merged into Swift Testing tests. The headroom is room for a PR that
 legitimately deletes a few tests. It is not tolerance for drift. A PR that
 removes more tests lowers the floor deliberately and says why. When the
 headroom passes ~10%, raise the floor back to ~5% below the real count in the

@@ -1,4 +1,5 @@
 import Foundation
+import Testing
 import XCTest
 @testable import RunPlayCore
 @testable import RunPlayPlatform
@@ -254,43 +255,6 @@ final class AppleHealthWorkoutCandidateTests: XCTestCase {
 
     // MARK: - Overlap with the library
 
-    func testDuplicateOfALibraryRunIsFlaggedAndUnchecked() {
-        let candidates = AppleHealthWorkoutCandidateBuilder.candidates(
-            from: scan([entry(1_000, 2_000)]),
-            existingLibraryRuns: [AppleHealthLibraryRunWindow(startSeconds: 1_000, endSeconds: 2_000)]
-        )
-
-        XCTAssertEqual(candidates[0].status, .duplicate)
-        XCTAssertEqual(candidates[0].duplicateOrigin, .existingLibrary)
-        XCTAssertFalse(candidates[0].isSelectedByDefault)
-        XCTAssertEqual(
-            candidates[0].statusDetail,
-            AppleHealthDuplicateOrigin.existingLibrary.userFacingDetail
-        )
-    }
-
-    func testLibraryOverlapThatIsNotExactIsAPossibleDuplicate() {
-        let candidates = AppleHealthWorkoutCandidateBuilder.candidates(
-            from: scan([entry(1_000, 2_000)]),
-            existingLibraryRuns: [AppleHealthLibraryRunWindow(startSeconds: 1_500, endSeconds: 2_500)]
-        )
-
-        XCTAssertEqual(candidates[0].status, .possibleDuplicate)
-        XCTAssertEqual(candidates[0].duplicateOrigin, .existingLibrary)
-        XCTAssertFalse(candidates[0].isSelectedByDefault)
-    }
-
-    func testLibraryRunThatDoesNotOverlapLeavesTheCandidateReady() {
-        let candidates = AppleHealthWorkoutCandidateBuilder.candidates(
-            from: scan([entry(1_000, 2_000)]),
-            existingLibraryRuns: [AppleHealthLibraryRunWindow(startSeconds: 2_000, endSeconds: 3_000)]
-        )
-
-        XCTAssertEqual(candidates[0].status, .ready)
-        XCTAssertNil(candidates[0].duplicateOrigin)
-        XCTAssertTrue(candidates[0].isSelectedByDefault)
-    }
-
     /// A library match outranks an in-export one, because it is the one the user
     /// can act on.
     func testLibraryMatchOutranksAnInExportMatch() {
@@ -487,5 +451,60 @@ final class AppleHealthWorkoutCandidateTests: XCTestCase {
         XCTAssertEqual(first.map(\.id), second.map(\.id))
         XCTAssertNotEqual(first[0].id, first[1].id)
         XCTAssertFalse(first.contains { $0.id.contains(shared) })
+    }
+}
+
+@Suite struct AppleHealthWorkoutCandidateCaseTests {
+    struct OverlapRow: Sendable, CustomTestStringConvertible {
+        let testDescription: String
+        let libraryStart: Int64
+        let libraryEnd: Int64
+        let status: AppleHealthCandidateStatus
+        let duplicateOrigin: AppleHealthDuplicateOrigin?
+        let isSelectedByDefault: Bool
+        /// Whether the former test also checked the status detail text.
+        let checksStatusDetail: Bool
+    }
+
+    @Test(arguments: [
+        OverlapRow(
+            testDescription: "testDuplicateOfALibraryRunIsFlaggedAndUnchecked",
+            libraryStart: 1_000, libraryEnd: 2_000, status: .duplicate,
+            duplicateOrigin: .existingLibrary, isSelectedByDefault: false, checksStatusDetail: true
+        ),
+        OverlapRow(
+            testDescription: "testLibraryOverlapThatIsNotExactIsAPossibleDuplicate",
+            libraryStart: 1_500, libraryEnd: 2_500, status: .possibleDuplicate,
+            duplicateOrigin: .existingLibrary, isSelectedByDefault: false, checksStatusDetail: false
+        ),
+        OverlapRow(
+            testDescription: "testLibraryRunThatDoesNotOverlapLeavesTheCandidateReady",
+            libraryStart: 2_000, libraryEnd: 3_000, status: .ready,
+            duplicateOrigin: nil, isSelectedByDefault: true, checksStatusDetail: false
+        ),
+    ])
+    func libraryWindowOverlapStatus(_ row: OverlapRow) {
+        let entry = AppleHealthExportScan.WorkoutEntry(
+            window: AppleHealthWorkoutWindow(
+                startSeconds: 1_000,
+                endSeconds: 2_000,
+                activityType: "HKWorkoutActivityTypeRunning",
+                utcOffsetSeconds: 0
+            ),
+            statistics: [],
+            routeArchivePath: nil
+        )
+        let candidates = AppleHealthWorkoutCandidateBuilder.candidates(
+            from: AppleHealthExportScan(workouts: [entry]),
+            existingLibraryRuns: [
+                AppleHealthLibraryRunWindow(startSeconds: row.libraryStart, endSeconds: row.libraryEnd)
+            ]
+        )
+        #expect(candidates[0].status == row.status)
+        #expect(candidates[0].duplicateOrigin == row.duplicateOrigin)
+        #expect(candidates[0].isSelectedByDefault == row.isSelectedByDefault)
+        if row.checksStatusDetail {
+            #expect(candidates[0].statusDetail == AppleHealthDuplicateOrigin.existingLibrary.userFacingDetail)
+        }
     }
 }

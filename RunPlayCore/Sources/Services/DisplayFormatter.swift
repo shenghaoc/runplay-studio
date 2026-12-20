@@ -229,14 +229,6 @@ public enum DisplayFormatter {
         return measurement(value, UnitSpeed.metersPerSecond, fractionDigits: 1, fallbackFormat: "%.1f m/s", locale: locale)
     }
 
-    /// Format speed as km/h.
-    public static func formatSpeedKmh(_ mps: Double?, locale: Locale? = nil) -> String {
-        guard let value = mps, value.isFinite, value >= 0 else {
-            return placeholder(UnitSpeed.kilometersPerHour, fallback: "--- km/h", locale: locale)
-        }
-        return measurement(value * 3.6, UnitSpeed.kilometersPerHour, fractionDigits: 1, fallbackFormat: "%.1f km/h", locale: locale)
-    }
-
     // MARK: - Cadence
 
     /// Format cadence in steps per minute ("180 spm", "180 步/分").
@@ -302,12 +294,6 @@ public enum DisplayFormatter {
             return String(format: "%.0f", value)
         }
         return String(format: "%.2f", value)
-    }
-
-    /// Safely format an optional Double for CSV/display.
-    public static func formatOptionalNumber(_ value: Double?) -> String {
-        guard let value, value.isFinite else { return "" }
-        return formatNumber(value)
     }
 
     /// Format a signed duration delta without unsafe conversion of huge finite

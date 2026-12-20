@@ -1,4 +1,5 @@
 import Foundation
+import Testing
 import XCTest
 @testable import RunPlayCore
 @testable import RunPlayPlatform
@@ -268,68 +269,6 @@ final class TCXImporterTests: XCTestCase {
     }
 
     // MARK: - Timestamp Parsing
-
-    func testTCXStandardTimestampParses() throws {
-        let tcx = """
-        <?xml version="1.0" encoding="UTF-8"?>
-        <TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2">
-          <Activities>
-            <Activity Sport="Running">
-              <Id>2026-07-05T07:30:00Z</Id>
-              <Lap StartTime="2026-07-05T07:30:00Z">
-                <Track>
-                  <Trackpoint>
-                    <Time>2026-07-05T07:30:00Z</Time>
-                    <Position><LatitudeDegrees>1.2966</LatitudeDegrees><LongitudeDegrees>103.7764</LongitudeDegrees></Position>
-                  </Trackpoint>
-                  <Trackpoint>
-                    <Time>2026-07-05T07:35:00Z</Time>
-                    <Position><LatitudeDegrees>1.2976</LatitudeDegrees><LongitudeDegrees>103.7774</LongitudeDegrees></Position>
-                  </Trackpoint>
-                </Track>
-              </Lap>
-            </Activity>
-          </Activities>
-        </TrainingCenterDatabase>
-        """
-
-        let url = try createTempTCX(tcx)
-        let workout = try importer.importWorkout(from: url)
-
-        XCTAssertEqual(workout.routePoints.count, 2)
-        XCTAssertEqual(workout.summary.totalElapsedSeconds, 300, accuracy: 1)
-    }
-
-    func testTCXFractionalTimestampParses() throws {
-        let tcx = """
-        <?xml version="1.0" encoding="UTF-8"?>
-        <TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2">
-          <Activities>
-            <Activity Sport="Running">
-              <Id>2026-07-05T07:30:00.000Z</Id>
-              <Lap StartTime="2026-07-05T07:30:00.000Z">
-                <Track>
-                  <Trackpoint>
-                    <Time>2026-07-05T07:30:00.000Z</Time>
-                    <Position><LatitudeDegrees>1.2966</LatitudeDegrees><LongitudeDegrees>103.7764</LongitudeDegrees></Position>
-                  </Trackpoint>
-                  <Trackpoint>
-                    <Time>2026-07-05T07:35:00.500Z</Time>
-                    <Position><LatitudeDegrees>1.2976</LatitudeDegrees><LongitudeDegrees>103.7774</LongitudeDegrees></Position>
-                  </Trackpoint>
-                </Track>
-              </Lap>
-            </Activity>
-          </Activities>
-        </TrainingCenterDatabase>
-        """
-
-        let url = try createTempTCX(tcx)
-        let workout = try importer.importWorkout(from: url)
-
-        XCTAssertEqual(workout.routePoints.count, 2)
-        XCTAssertEqual(workout.summary.totalElapsedSeconds, 300.5, accuracy: 0.01)
-    }
 
     func testTCXInvalidTimestampRejectsFile() throws {
         let tcx = """
@@ -805,5 +744,61 @@ final class TCXImporterTests: XCTestCase {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("test-\(UUID().uuidString).tcx")
         try xml.write(to: url, atomically: true, encoding: .utf8)
         return url
+    }
+}
+
+@Suite struct TCXImporterCaseTests {
+    struct TimestampRow: Sendable, CustomTestStringConvertible {
+        let testDescription: String
+        /// The activity, lap and first trackpoint time.
+        let start: String
+        /// The second trackpoint time.
+        let end: String
+        let expectedElapsed: Double
+        let accuracy: Double
+    }
+
+    @Test(arguments: [
+        TimestampRow(
+            testDescription: "testTCXStandardTimestampParses",
+            start: "2026-07-05T07:30:00Z", end: "2026-07-05T07:35:00Z",
+            expectedElapsed: 300, accuracy: 1
+        ),
+        TimestampRow(
+            testDescription: "testTCXFractionalTimestampParses",
+            start: "2026-07-05T07:30:00.000Z", end: "2026-07-05T07:35:00.500Z",
+            expectedElapsed: 300.5, accuracy: 0.01
+        ),
+    ])
+    func tcxTimestampsParse(_ row: TimestampRow) throws {
+        let tcx = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2">
+          <Activities>
+            <Activity Sport="Running">
+              <Id>\(row.start)</Id>
+              <Lap StartTime="\(row.start)">
+                <Track>
+                  <Trackpoint>
+                    <Time>\(row.start)</Time>
+                    <Position><LatitudeDegrees>1.2966</LatitudeDegrees><LongitudeDegrees>103.7764</LongitudeDegrees></Position>
+                  </Trackpoint>
+                  <Trackpoint>
+                    <Time>\(row.end)</Time>
+                    <Position><LatitudeDegrees>1.2976</LatitudeDegrees><LongitudeDegrees>103.7774</LongitudeDegrees></Position>
+                  </Trackpoint>
+                </Track>
+              </Lap>
+            </Activity>
+          </Activities>
+        </TrainingCenterDatabase>
+        """
+
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("test-\(UUID().uuidString).tcx")
+        try tcx.write(to: url, atomically: true, encoding: .utf8)
+        let workout = try TCXImporter().importWorkout(from: url)
+
+        #expect(workout.routePoints.count == 2)
+        #expect(abs(workout.summary.totalElapsedSeconds - row.expectedElapsed) <= row.accuracy)
     }
 }
