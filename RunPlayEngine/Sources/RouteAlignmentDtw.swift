@@ -376,40 +376,32 @@ package enum RouteAlignmentDtw {
         var j = comparison
         // The C++ guard is pathBound + 7. Each step strictly reduces i + j,
         // so a correct path reaches the origin (or an unset cell) before
-        // pathBound; never initialize beyond that proven upper bound.
+        // pathBound; never append beyond that proven upper bound.
         var invalidStep = false
-        // SAFETY: initialize the next unwritten element only, after checking
-        // initializedCount < capacity. Return the exact valid prefix; the
-        // buffer cannot escape the initializer.
-        var result = unsafe [RouteAlignmentDtwCell](unsafeUninitializedCapacity: pathBound) {
-            buffer, initializedCount in
-            while initializedCount < pathBound {
-                let index = rows[i].index(j)
-                if index < 0 || steps[index] == unset { break }
-                guard let step = RouteAlignmentDtwStep(rawValue: steps[index]) else {
-                    invalidStep = true
-                    break
-                }
-                unsafe buffer.initializeElement(
-                    at: initializedCount,
-                    to: RouteAlignmentDtwCell(primaryIndex: i, comparisonIndex: j, step: step)
-                )
-                initializedCount += 1
-                if i == 0 && j == 0 { break }
-
-                switch step {
-                case .diagonal:
-                    i = max(0, i - 1)
-                    j = max(0, j - 1)
-                case .primaryOnly:
-                    if i == 0 { invalidStep = true } else { i -= 1 }
-                case .comparisonOnly:
-                    if j == 0 { invalidStep = true } else { j -= 1 }
-                }
-                if invalidStep { break }
-                // The origin is always seeded with the diagonal step; the
-                // next iteration emits exactly the cell C++ appends here.
+        var result: [RouteAlignmentDtwCell] = []
+        result.reserveCapacity(pathBound)
+        while result.count < pathBound {
+            let index = rows[i].index(j)
+            if index < 0 || steps[index] == unset { break }
+            guard let step = RouteAlignmentDtwStep(rawValue: steps[index]) else {
+                invalidStep = true
+                break
             }
+            result.append(RouteAlignmentDtwCell(primaryIndex: i, comparisonIndex: j, step: step))
+            if i == 0 && j == 0 { break }
+
+            switch step {
+            case .diagonal:
+                i = max(0, i - 1)
+                j = max(0, j - 1)
+            case .primaryOnly:
+                if i == 0 { invalidStep = true } else { i -= 1 }
+            case .comparisonOnly:
+                if j == 0 { invalidStep = true } else { j -= 1 }
+            }
+            if invalidStep { break }
+            // The origin is always seeded with the diagonal step; the
+            // next iteration emits exactly the cell C++ appends here.
         }
         guard !invalidStep else { throw .internalFailure }
         guard !result.isEmpty else { throw .noPath }

@@ -11,23 +11,19 @@ package enum EngineElevationProfile {
         try validate(policy)
         try validate(samples)
 
-        var output = unsafe [EngineElevationProfileSample](unsafeUninitializedCapacity: count) { buffer, initialized in
-            // SAFETY: each element is initialized once, in bounds, before any stage reads or mutates it.
-            for index in samples.indices {
-                let sample = samples[index]
-                var value = EngineElevationProfileSample()
-                if sample.hasAltitude != 0 {
-                    let altitude = sample.altitudeMeters
-                    if altitude.isFinite && altitude >= policy.plausibleAltitudeMinimumMeters
-                        && altitude <= policy.plausibleAltitudeMaximumMeters {
-                        value.setWorkingAltitude(altitude)
-                    } else {
-                        value.rejectAltitude()
-                    }
+        var output = samples.indices.map { index in
+            let sample = samples[index]
+            var value = EngineElevationProfileSample()
+            if sample.hasAltitude != 0 {
+                let altitude = sample.altitudeMeters
+                if altitude.isFinite && altitude >= policy.plausibleAltitudeMinimumMeters
+                    && altitude <= policy.plausibleAltitudeMaximumMeters {
+                    value.setWorkingAltitude(altitude)
+                } else {
+                    value.rejectAltitude()
                 }
-                unsafe buffer.initializeElement(at: index, to: value)
-                initialized += 1
             }
+            return value
         }
         var runCount = 0
         var reliableRunCount = 0
