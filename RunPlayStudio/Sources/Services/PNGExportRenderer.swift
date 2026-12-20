@@ -48,17 +48,37 @@ struct PNGExportRenderer {
             width: pixelSize.width / scale,
             height: pixelSize.height / scale
         )
-        renderer.isOpaque = true
-        renderer.colorMode = .nonLinear
+        let expectedW = Int(pixelSize.width.rounded())
+        let expectedH = Int(pixelSize.height.rounded())
+        guard let colorSpace = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(
+                  data: nil,
+                  width: expectedW,
+                  height: expectedH,
+                  bitsPerComponent: 8,
+                  bytesPerRow: 0,
+                  space: colorSpace,
+                  bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+              ) else {
+            throw ExportError.renderingFailed("Could not create the export graphics context")
+        }
+        // Draw through a context we own instead of ImageRenderer.cgImage.
+        // The cgImage path produces antialias-level differences between a
+        // process's early and later renders (#354); this path is repeatable.
+        // Fill opaque black first, matching what isOpaque previously supplied.
+        context.setFillColor(CGColor(gray: 0, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: expectedW, height: expectedH))
+        context.scaleBy(x: scale, y: scale)
+        renderer.render(rasterizationScale: scale) { _, draw in
+            draw(context)
+        }
 
-        guard let cgImage = renderer.cgImage else {
-            throw ExportError.renderingFailed("ImageRenderer failed to produce an image")
+        guard let cgImage = context.makeImage() else {
+            throw ExportError.renderingFailed("The graphics context failed to produce an image")
         }
 
         let width = cgImage.width
         let height = cgImage.height
-        let expectedW = Int(pixelSize.width.rounded())
-        let expectedH = Int(pixelSize.height.rounded())
         guard width == expectedW, height == expectedH else {
             throw ExportError.renderingFailed(
                 "Rendered size \(width)×\(height) does not match expected \(expectedW)×\(expectedH)"
@@ -82,7 +102,7 @@ struct PNGExportRenderer {
 
         // Intentionally omit GPS / location metadata keys.
         let properties: [CFString: Any] = [
-            kCGImagePropertyHasAlpha: true
+            kCGImagePropertyHasAlpha: false
         ]
         CGImageDestinationAddImage(destination, cgImage, properties as CFDictionary)
         guard CGImageDestinationFinalize(destination) else {
