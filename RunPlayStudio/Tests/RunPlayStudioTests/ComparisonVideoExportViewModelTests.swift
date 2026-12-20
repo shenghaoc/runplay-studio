@@ -2,7 +2,6 @@ import XCTest
 import os
 @testable import RunPlayStudio
 import RunPlayCore
-import RunPlayPlatform
 
 @MainActor
 final class ComparisonVideoExportViewModelTests: XCTestCase {

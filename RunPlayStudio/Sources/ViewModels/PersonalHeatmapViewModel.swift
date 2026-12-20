@@ -1,6 +1,5 @@
 import Foundation
 import RunPlayCore
-import RunPlayPlatform
 import SwiftUI
 
 /// UI-facing state for the personal heatmap workspace.

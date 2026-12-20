@@ -1,6 +1,5 @@
 import Foundation
 import RunPlayCore
-import RunPlayPlatform
 
 /// The bundled demo workouts shown when no persisted library exists.
 ///

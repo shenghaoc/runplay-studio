@@ -1,6 +1,5 @@
 import SwiftUI
 import RunPlayCore
-import RunPlayPlatform
 
 /// Sheet for reviewing, importing, and reporting an Apple Health export.
 ///

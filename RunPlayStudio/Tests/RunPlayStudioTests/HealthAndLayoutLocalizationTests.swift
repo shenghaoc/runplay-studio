@@ -1,7 +1,6 @@
 import AppKit
 import XCTest
 import RunPlayCore
-import RunPlayPlatform
 @testable import RunPlayStudio
 
 /// The Apple Health sheets, the route-less run text, the File-menu command and

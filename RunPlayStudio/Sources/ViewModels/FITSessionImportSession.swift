@@ -1,6 +1,5 @@
 import Foundation
 import RunPlayCore
-import RunPlayPlatform
 import SwiftUI
 
 /// Phases of the multi-session FIT import sheet.

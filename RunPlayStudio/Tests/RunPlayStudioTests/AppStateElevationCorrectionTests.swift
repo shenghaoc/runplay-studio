@@ -5,7 +5,6 @@ import ImageIO
 import SwiftUI
 import XCTest
 import RunPlayCore
-import RunPlayPlatform
 @testable import RunPlayStudio
 
 /// Settings → Elevation: choosing the tile folder, correcting new imports,

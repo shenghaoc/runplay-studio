@@ -1,6 +1,5 @@
 import Foundation
 import RunPlayCore
-import RunPlayPlatform
 import SwiftUI
 
 /// Phases of the Apple Health review sheet.
@@ -13,7 +12,7 @@ enum AppleHealthImportUIPhase: Equatable {
 /// Main-actor UI state for one Apple Health review.
 ///
 /// Holds the scan result and the selection only. Reading the archive and writing
-/// the library belong to `RunPlayPlatform`, and this type never opens the ZIP:
+/// the library belong to `RunPlayCore`, and this type never opens the ZIP:
 /// the sheet is a view of values another layer produced, so a bug in it can
 /// mislabel a row but cannot misread an archive or half-write a library.
 @MainActor

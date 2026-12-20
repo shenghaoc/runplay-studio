@@ -1,6 +1,5 @@
 import Foundation
 import RunPlayCore
-import RunPlayPlatform
 
 /// What the Strava archive and multi-session FIT report sheets say about a
 /// finished pass.

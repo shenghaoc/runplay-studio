@@ -1,5 +1,4 @@
 import RunPlayCore
-import RunPlayPlatform
 import SwiftUI
 
 /// Personal Heatmap workspace: filters, statistics, Apple Maps heat cells, legend.

@@ -6,9 +6,9 @@ import os
 /// a trace filters to a single area. Signposts have no behaviour of their own:
 /// when no tool records them, each call costs a few instructions.
 ///
-/// Platform keeps its own `Signposts` (category `export`) because it cannot
-/// depend on Studio. RunPlayCore has none: Studio wraps
-/// its calls into Core.
+/// RunPlayCore keeps its own `Signposts` (category `export`) for the video
+/// and map exports, because it cannot depend on Studio. Studio wraps its other
+/// calls into Core.
 enum Signposts {
     /// Matches `PRODUCT_BUNDLE_IDENTIFIER` in
     /// `RunPlayStudio/Configuration/RunPlayStudio.xcconfig`.

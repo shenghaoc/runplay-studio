@@ -7,7 +7,7 @@ import XCTest
 /// The Apple Health review sheet: its derivations, its selection rules, and the
 /// lifecycle it shares with the other batch sheets.
 ///
-/// The scan and the archive read are `RunPlayPlatform`'s to prove. Proven here
+/// The scan and the archive read are `RunPlayCore`'s to prove. Proven here
 /// is everything above them: what a row says, which rows start checked, what the
 /// report claims afterwards, and that a pass which does not commit leaves the
 /// library exactly as it was.

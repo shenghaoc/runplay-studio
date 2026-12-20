@@ -1,6 +1,5 @@
 import Foundation
 import RunPlayCore
-import RunPlayPlatform
 
 /// Everything the Apple Health review sheet shows about one candidate.
 ///

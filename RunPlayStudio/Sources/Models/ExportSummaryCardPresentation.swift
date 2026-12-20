@@ -1,6 +1,5 @@
 import AppKit
 import RunPlayCore
-import RunPlayPlatform
 import SwiftUI
 
 /// Legend values for export (mirrors live map semantics without SwiftUI view state).

@@ -2,7 +2,6 @@ import XCTest
 import SwiftUI
 import AppKit
 import RunPlayCore
-import RunPlayPlatform
 @testable import RunPlayStudio
 
 /// The multi-session FIT review table must fit its sheet, and its widest

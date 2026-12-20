@@ -1,6 +1,5 @@
 import XCTest
 import RunPlayCore
-import RunPlayPlatform
 @testable import RunPlayStudio
 
 @MainActor

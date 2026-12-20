@@ -1,6 +1,5 @@
 import SwiftUI
 import RunPlayCore
-import RunPlayPlatform
 
 /// Main detail view for a selected workout showing Apple Maps, charts, and summary.
 ///

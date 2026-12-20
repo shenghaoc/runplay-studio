@@ -3,7 +3,7 @@ import AVFoundation
 import CoreGraphics
 import Foundation
 import ImageIO
-import RunPlayPlatform
+import RunPlayCore
 import UniformTypeIdentifiers
 
 /// A small, continuously looping version of the actual exported route video.
