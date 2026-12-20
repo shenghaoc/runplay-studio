@@ -1,4 +1,5 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayStudio
 
 /// Which columns the distance-splits table shows.
@@ -10,27 +11,27 @@ import XCTest
 /// That is a result-builder limit, not a `Table` limit; wrapping columns in
 /// `Group` lifts it. These tests pin the outcome so the trade-off cannot
 /// quietly come back.
-final class SplitTableColumnTests: XCTestCase {
+@Suite struct SplitTableColumnTests {
 
     /// Power is additive — it adds a column rather than swapping one out, so
     /// the power table is exactly the no-power table plus Power.
-    func testPowerIsAdditiveNotASubstitution() {
+    @Test func testPowerIsAdditiveNotASubstitution() {
         let withoutPower = SplitTableColumn.visibleColumns(showsPower: false)
         let withPower = SplitTableColumn.visibleColumns(showsPower: true)
 
-        XCTAssertEqual(withPower.count, withoutPower.count + 1)
-        XCTAssertEqual(withPower.filter { $0 != .power }, withoutPower)
+        #expect(withPower.count == withoutPower.count + 1)
+        #expect(withPower.filter { $0 != .power } == withoutPower)
     }
 
     /// Power is the only conditional column; nothing else depends on the
     /// workout's contents, so a no-power workout loses Power and nothing else.
-    func testPowerIsTheOnlyConditionalColumn() {
+    @Test func testPowerIsTheOnlyConditionalColumn() {
         let withoutPower = SplitTableColumn.visibleColumns(showsPower: false)
 
-        XCTAssertFalse(withoutPower.contains(.power))
-        XCTAssertEqual(withoutPower.count, SplitTableColumn.allCases.count - 1)
+        #expect(!withoutPower.contains(.power))
+        #expect(withoutPower.count == SplitTableColumn.allCases.count - 1)
         for column in SplitTableColumn.allCases where column != .power {
-            XCTAssertTrue(withoutPower.contains(column), "missing \(column)")
+            #expect(withoutPower.contains(column), "missing \(column)")
         }
     }
 
@@ -42,33 +43,30 @@ final class SplitTableColumnTests: XCTestCase {
     /// the ten a `TableColumnBuilder` accepts as direct children, which is why
     /// the view wraps them in `Group`. If this drops back to ten, the grouping
     /// was probably removed and Power is displacing something again.
-    func testColumnOrderIsStable() {
+    @Test func testColumnOrderIsStable() {
         let columns = SplitTableColumn.visibleColumns(showsPower: true)
 
-        XCTAssertEqual(columns, [
+        #expect(columns == [
             .split, .distance, .elapsed, .active, .moving,
             .movingPace, .activePace, .elapsedPace, .power,
             .heartRate, .elevation,
         ])
-        XCTAssertGreaterThan(
-            columns.count,
-            10,
+        #expect(
+            columns.count > 10,
             "the table must be able to exceed TableColumnBuilder's ten direct children"
         )
     }
 
     /// The raw values are persisted as customization IDs in UserDefaults, so
     /// renaming a case silently orphans a user's saved column layout.
-    func testCustomizationIDsAreStable() {
-        XCTAssertEqual(SplitTableColumn.elapsedPace.rawValue, "elapsedPace")
-        XCTAssertEqual(SplitTableColumn.power.rawValue, "power")
-        XCTAssertEqual(
-            SplitTableColumn.customizationDefaultsKey,
-            "splitTable.columnCustomization"
+    @Test func testCustomizationIDsAreStable() {
+        #expect(SplitTableColumn.elapsedPace.rawValue == "elapsedPace")
+        #expect(SplitTableColumn.power.rawValue == "power")
+        #expect(
+            SplitTableColumn.customizationDefaultsKey == "splitTable.columnCustomization"
         )
-        XCTAssertEqual(
-            Set(SplitTableColumn.allCases.map(\.rawValue)).count,
-            SplitTableColumn.allCases.count,
+        #expect(
+            Set(SplitTableColumn.allCases.map(\.rawValue)).count == SplitTableColumn.allCases.count,
             "customization IDs must be unique"
         )
     }

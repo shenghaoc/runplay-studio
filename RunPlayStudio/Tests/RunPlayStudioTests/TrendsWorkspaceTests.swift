@@ -1,9 +1,10 @@
-import XCTest
+import Foundation
 import RunPlayCore
+import Testing
 @testable import RunPlayStudio
 
 @MainActor
-final class TrendsWorkspaceTests: XCTestCase {
+@Suite struct TrendsWorkspaceTests {
 
     private let utc = TimeZone(secondsFromGMT: 0)!
 
@@ -72,7 +73,7 @@ final class TrendsWorkspaceTests: XCTestCase {
 
     // MARK: - Workspace transitions
 
-    func testEnteringTrendsSetsWorkspaceModeAndKeepsSelection() {
+    @Test func testEnteringTrendsSetsWorkspaceModeAndKeepsSelection() {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let workout = makeWorkout(name: "A", start: utcDate(2026, 9, 2))
         appState.showLibrary([workout])
@@ -80,12 +81,12 @@ final class TrendsWorkspaceTests: XCTestCase {
 
         appState.navigation.showTrends()
 
-        XCTAssertEqual(appState.workspaceMode, .trends)
-        XCTAssertEqual(appState.selectedWorkout?.id, workout.id)
-        XCTAssertEqual(appState.navigation.sidebarSelection, .trends)
+        #expect(appState.workspaceMode == .trends)
+        #expect(appState.selectedWorkout?.id == workout.id)
+        #expect(appState.navigation.sidebarSelection == .trends)
     }
 
-    func testSelectingWorkoutExitsTrends() {
+    @Test func testSelectingWorkoutExitsTrends() {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let a = makeWorkout(name: "A", start: utcDate(2026, 9, 2))
         let b = makeWorkout(name: "B", start: utcDate(2026, 8, 2))
@@ -95,10 +96,10 @@ final class TrendsWorkspaceTests: XCTestCase {
 
         appState.selectWorkout(b)
 
-        XCTAssertEqual(appState.workspaceMode, .workout)
+        #expect(appState.workspaceMode == .workout)
     }
 
-    func testEnteringComparisonAndAllRunsExitTrends() {
+    @Test func testEnteringComparisonAndAllRunsExitTrends() {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let a = makeWorkout(name: "A", start: utcDate(2026, 9, 2))
         let b = makeWorkout(name: "B", start: utcDate(2026, 8, 2))
@@ -107,14 +108,14 @@ final class TrendsWorkspaceTests: XCTestCase {
         appState.navigation.showTrends()
 
         appState.comparisonViewModel.setComparison(b)
-        XCTAssertEqual(appState.workspaceMode, .comparison)
+        #expect(appState.workspaceMode == .comparison)
 
         appState.navigation.showTrends()
         appState.navigation.showWorkoutLibrary()
-        XCTAssertEqual(appState.workspaceMode, .workoutLibrary)
+        #expect(appState.workspaceMode == .workoutLibrary)
     }
 
-    func testShowTrendsPreselectsActiveSmartCollectionScope() {
+    @Test func testShowTrendsPreselectsActiveSmartCollectionScope() {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let workout = makeWorkout(name: "A", start: utcDate(2026, 9, 2))
         appState.showLibrary([workout])
@@ -124,17 +125,17 @@ final class TrendsWorkspaceTests: XCTestCase {
 
         appState.navigation.showTrends()
 
-        XCTAssertEqual(appState.trends.scope, .smartCollection(collection.id))
+        #expect(appState.trends.scope == .smartCollection(collection.id))
 
         // An explicit user selection is never overwritten on re-entry.
         appState.trends.scope = .entireLibrary
         appState.navigation.showWorkoutLibrary(restoreManualQuery: true)
         appState.navigation.showSmartCollection(id: collection.id)
         appState.navigation.showTrends()
-        XCTAssertEqual(appState.trends.scope, .entireLibrary)
+        #expect(appState.trends.scope == .entireLibrary)
     }
 
-    func testDefaultSessionLeavesTheSmartCollectionPreselectArmed() {
+    @Test func testDefaultSessionLeavesTheSmartCollectionPreselectArmed() {
         // Startup restores a synthesized default session when no file exists.
         // That must not count as the user having opened Trends, or the
         // preselect is dead on every launch.
@@ -145,14 +146,14 @@ final class TrendsWorkspaceTests: XCTestCase {
         appState.libraryOrganization.smartCollections = [collection]
 
         appState.trends.restoreSessionState(AppSessionTrendsState())
-        XCTAssertFalse(appState.trends.hasBeenOpened)
+        #expect(!appState.trends.hasBeenOpened)
 
         appState.navigation.showSmartCollection(id: collection.id)
         appState.navigation.showTrends()
-        XCTAssertEqual(appState.trends.scope, .smartCollection(collection.id))
+        #expect(appState.trends.scope == .smartCollection(collection.id))
     }
 
-    func testPersistedSessionSuppressesTheSmartCollectionPreselect() {
+    @Test func testPersistedSessionSuppressesTheSmartCollectionPreselect() {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let workout = makeWorkout(name: "A", start: utcDate(2026, 9, 2))
         appState.showLibrary([workout])
@@ -163,14 +164,14 @@ final class TrendsWorkspaceTests: XCTestCase {
         appState.trends.restoreSessionState(
             AppSessionTrendsState(periodRaw: "week", rangeRaw: "allTime")
         )
-        XCTAssertTrue(appState.trends.hasBeenOpened)
+        #expect(appState.trends.hasBeenOpened)
 
         appState.navigation.showSmartCollection(id: collection.id)
         appState.navigation.showTrends()
-        XCTAssertEqual(appState.trends.scope, .entireLibrary)
+        #expect(appState.trends.scope == .entireLibrary)
     }
 
-    func testPeriodNavigationFiltersAllRuns() async {
+    @Test func testPeriodNavigationFiltersAllRuns() async {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let inPeriod = makeWorkout(name: "Sep", start: utcDate(2026, 9, 2))
         let outOfPeriod = makeWorkout(name: "Jul", start: utcDate(2026, 7, 2))
@@ -181,13 +182,12 @@ final class TrendsWorkspaceTests: XCTestCase {
         let key = WorkoutTrendsPeriodKey(kind: .month, year: 2026, ordinal: 9)
         appState.navigation.showWorkoutsInTrendsPeriod(key)
 
-        XCTAssertEqual(appState.workspaceMode, .workoutLibrary)
+        #expect(appState.workspaceMode == .workoutLibrary)
         let expectedBounds = WorkoutTrendsAggregator.periodBounds(for: key, timeZone: .current)
-        XCTAssertEqual(
-            appState.workoutLibrary.dateFilter,
-            .custom(start: expectedBounds.start, end: expectedBounds.end.addingTimeInterval(-1))
+        #expect(
+            appState.workoutLibrary.dateFilter == .custom(start: expectedBounds.start, end: expectedBounds.end.addingTimeInterval(-1))
         )
-        XCTAssertEqual(appState.workoutLibrary.customDateStart, expectedBounds.start)
+        #expect(appState.workoutLibrary.customDateStart == expectedBounds.start)
 
         // The filtered result publishes asynchronously; poll bounded in time.
         let deadline = Date().addingTimeInterval(2)
@@ -196,11 +196,11 @@ final class TrendsWorkspaceTests: XCTestCase {
             await Task.yield()
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
-        XCTAssertTrue(appState.workoutLibrary.resultIDs.contains(inPeriod.id))
-        XCTAssertFalse(appState.workoutLibrary.resultIDs.contains(outOfPeriod.id))
+        #expect(appState.workoutLibrary.resultIDs.contains(inPeriod.id))
+        #expect(!appState.workoutLibrary.resultIDs.contains(outOfPeriod.id))
     }
 
-    func testPeriodNavigationOverCollectionMarksModified() {
+    @Test func testPeriodNavigationOverCollectionMarksModified() {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let workout = makeWorkout(name: "A", start: utcDate(2026, 9, 2))
         appState.showLibrary([workout])
@@ -212,12 +212,12 @@ final class TrendsWorkspaceTests: XCTestCase {
             WorkoutTrendsPeriodKey(kind: .year, year: 2026, ordinal: 1)
         )
 
-        XCTAssertEqual(appState.workoutLibrary.queryContext, .smartCollection(id: collection.id, isModified: true))
+        #expect(appState.workoutLibrary.queryContext == .smartCollection(id: collection.id, isModified: true))
     }
 
     // MARK: - View model
 
-    func testViewModelAggregatesAndDisclosesContributors() async throws {
+    @Test func testViewModelAggregatesAndDisclosesContributors() async throws {
         let viewModel = TrendsViewModel(
             calendar: Calendar(identifier: .iso8601),
             timeZone: utc,
@@ -242,15 +242,15 @@ final class TrendsWorkspaceTests: XCTestCase {
         ))
 
         let ready = await waitForTrendsReady(viewModel)
-        XCTAssertTrue(ready)
-        XCTAssertEqual(viewModel.aggregation?.buckets.count, 1)
-        XCTAssertEqual(viewModel.aggregation?.includedRunCount, 2)
-        XCTAssertEqual(viewModel.aggregation?.heartRateContributingRuns, 1)
+        #expect(ready)
+        #expect(viewModel.aggregation?.buckets.count == 1)
+        #expect(viewModel.aggregation?.includedRunCount == 2)
+        #expect(viewModel.aggregation?.heartRateContributingRuns == 1)
         let spoken = viewModel.accessibilitySummary()?.spokenSummary
-        XCTAssertTrue(spoken?.contains("1 of 2 runs") == true)
+        #expect(spoken?.contains("1 of 2 runs") == true)
     }
 
-    func testViewModelSmartCollectionScopeFiltersRows() async throws {
+    @Test func testViewModelSmartCollectionScopeFiltersRows() async throws {
         let viewModel = TrendsViewModel(
             calendar: Calendar(identifier: .iso8601),
             timeZone: utc,
@@ -283,22 +283,22 @@ final class TrendsWorkspaceTests: XCTestCase {
         ))
 
         let ready = await waitForTrendsReady(viewModel)
-        XCTAssertTrue(ready)
-        XCTAssertEqual(viewModel.aggregation?.includedRunCount, 1)
-        XCTAssertEqual(viewModel.aggregation?.totalDistanceMeters ?? 0, 1_000, accuracy: 1e-9)
+        #expect(ready)
+        #expect(viewModel.aggregation?.includedRunCount == 1)
+        #expect(abs((viewModel.aggregation?.totalDistanceMeters ?? 0) - 1_000) <= 1e-9)
     }
 
-    func testViewModelEmptyLibraryShowsEmptyState() async throws {
+    @Test func testViewModelEmptyLibraryShowsEmptyState() async throws {
         let viewModel = TrendsViewModel(timeZone: utc, announcementPolicy: .silent())
         viewModel.refresh(inputs: .empty)
         let settled = await waitForTrendsReady(viewModel)
-        XCTAssertTrue(settled)
-        XCTAssertEqual(viewModel.loadState, .empty(.noWorkouts))
+        #expect(settled)
+        #expect(viewModel.loadState == .empty(.noWorkouts))
     }
 
     // MARK: - Session persistence
 
-    func testSessionRoundTripRestoresTrendsDestinationAndFilters() async throws {
+    @Test func testSessionRoundTripRestoresTrendsDestinationAndFilters() async throws {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let workout = makeWorkout(name: "A", start: utcDate(2026, 9, 2))
         appState.showLibrary([workout])
@@ -311,11 +311,11 @@ final class TrendsWorkspaceTests: XCTestCase {
         appState.trends.scope = .smartCollection(collection.id)
 
         let snapshot = appState.makeSessionSnapshot()
-        XCTAssertEqual(snapshot.destination, .trends)
-        XCTAssertEqual(snapshot.trends.periodRaw, "week")
-        XCTAssertEqual(snapshot.trends.rangeRaw, "last6Months")
-        XCTAssertEqual(snapshot.trends.scopeKindRaw, "smartCollection")
-        XCTAssertEqual(snapshot.trends.scopeSmartCollectionID, collection.id)
+        #expect(snapshot.destination == .trends)
+        #expect(snapshot.trends.periodRaw == "week")
+        #expect(snapshot.trends.rangeRaw == "last6Months")
+        #expect(snapshot.trends.scopeKindRaw == "smartCollection")
+        #expect(snapshot.trends.scopeSmartCollectionID == collection.id)
 
         // Apply to a fresh state mimicking relaunch restore.
         let restored = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
@@ -323,14 +323,14 @@ final class TrendsWorkspaceTests: XCTestCase {
         restored.selectWorkout(workout)
         restored.libraryOrganization.smartCollections = [collection]
         await restored.applySessionSnapshot(snapshot)
-        XCTAssertEqual(restored.workspaceMode, .trends)
-        XCTAssertEqual(restored.trends.period, .week)
-        XCTAssertEqual(restored.trends.range, .last6Months)
-        XCTAssertEqual(restored.trends.scope, .smartCollection(collection.id))
+        #expect(restored.workspaceMode == .trends)
+        #expect(restored.trends.period == .week)
+        #expect(restored.trends.range == .last6Months)
+        #expect(restored.trends.scope == .smartCollection(collection.id))
     }
 
 
-    func testValidatorRepairsInvalidTrendsState() {
+    @Test func testValidatorRepairsInvalidTrendsState() {
         let context = AppSessionValidationContext(smartCollectionIDs: [])
         let snapshot = AppSessionSnapshot(
             destination: .trends,
@@ -342,16 +342,16 @@ final class TrendsWorkspaceTests: XCTestCase {
             )
         )
         let result = AppSessionValidator.validate(snapshot, context: context)
-        XCTAssertTrue(result.usedFallback)
-        XCTAssertEqual(result.snapshot.trends.periodRaw, "month")
-        XCTAssertEqual(result.snapshot.trends.rangeRaw, "last12Months")
-        XCTAssertEqual(result.snapshot.trends.scopeKindRaw, "entireLibrary")
-        XCTAssertNil(result.snapshot.trends.scopeSmartCollectionID)
+        #expect(result.usedFallback)
+        #expect(result.snapshot.trends.periodRaw == "month")
+        #expect(result.snapshot.trends.rangeRaw == "last12Months")
+        #expect(result.snapshot.trends.scopeKindRaw == "entireLibrary")
+        #expect(result.snapshot.trends.scopeSmartCollectionID == nil)
     }
 
     // MARK: - Empty-state caching and cancellation
 
-    func testCachedResultRestoresScopeExcludedEmptyState() async throws {
+    @Test func testCachedResultRestoresScopeExcludedEmptyState() async throws {
         let viewModel = TrendsViewModel(
             calendar: Calendar(identifier: .iso8601),
             timeZone: utc,
@@ -377,18 +377,18 @@ final class TrendsWorkspaceTests: XCTestCase {
 
         viewModel.refresh(inputs: inputs)
         let first = await waitForTrendsReady(viewModel)
-        XCTAssertTrue(first)
-        XCTAssertEqual(viewModel.loadState, .empty(.scopeExcludedAll))
+        #expect(first)
+        #expect(viewModel.loadState == .empty(.scopeExcludedAll))
 
         // Switch period and back: the second pass is served from the cache and
         // must restore the same explanation, not a bare "ready" blank chart.
         viewModel.period = .week
         viewModel.refresh(inputs: inputs)
         let second = await waitForTrendsReady(viewModel)
-        XCTAssertTrue(second)
+        #expect(second)
         viewModel.period = .month
         viewModel.refresh(inputs: inputs)
-        XCTAssertEqual(viewModel.loadState, .empty(.scopeExcludedAll))
+        #expect(viewModel.loadState == .empty(.scopeExcludedAll))
     }
 
     private actor CancellationRecorder {
@@ -425,7 +425,7 @@ final class TrendsWorkspaceTests: XCTestCase {
         }
     }
 
-    func testCancelReachesTheAggregationWork() async throws {
+    @Test func testCancelReachesTheAggregationWork() async throws {
         let service = SlowQueryService()
         let viewModel = TrendsViewModel(
             queryService: service,
@@ -450,7 +450,7 @@ final class TrendsWorkspaceTests: XCTestCase {
                 calendar: Calendar(identifier: .iso8601)
             )
         ))
-        XCTAssertTrue(viewModel.isComputing)
+        #expect(viewModel.isComputing)
 
         // Let the query actually start, so cancellation has to travel into
         // in-flight work rather than being caught at the first checkpoint.
@@ -461,7 +461,7 @@ final class TrendsWorkspaceTests: XCTestCase {
             try? await Task.sleep(nanoseconds: 10_000_000)
             didStart = await service.recorder.didStart
         }
-        XCTAssertTrue(didStart)
+        #expect(didStart)
 
         viewModel.cancel()
 
@@ -474,11 +474,11 @@ final class TrendsWorkspaceTests: XCTestCase {
             try? await Task.sleep(nanoseconds: 10_000_000)
             sawCancellation = await service.recorder.sawCancellation
         }
-        XCTAssertTrue(sawCancellation)
-        XCTAssertFalse(viewModel.isComputing)
+        #expect(sawCancellation)
+        #expect(!viewModel.isComputing)
     }
 
-    func testContainsPeriodTracksTheAppliedWindow() async throws {
+    @Test func testContainsPeriodTracksTheAppliedWindow() async throws {
         let viewModel = TrendsViewModel(
             calendar: Calendar(identifier: .iso8601),
             timeZone: utc,
@@ -495,14 +495,14 @@ final class TrendsWorkspaceTests: XCTestCase {
             currentQuery: nil
         ))
         let ready = await waitForTrendsReady(viewModel)
-        XCTAssertTrue(ready)
+        #expect(ready)
 
-        XCTAssertTrue(viewModel.containsPeriod(
+        #expect(viewModel.containsPeriod(
             WorkoutTrendsPeriodKey(kind: .month, year: 2026, ordinal: 9)
         ))
         // A period the window never covered: the inspector must not hold a
         // selection for it.
-        XCTAssertFalse(viewModel.containsPeriod(
+        #expect(!viewModel.containsPeriod(
             WorkoutTrendsPeriodKey(kind: .month, year: 2019, ordinal: 3)
         ))
     }
@@ -521,7 +521,7 @@ final class TrendsWorkspaceTests: XCTestCase {
         )
     }
 
-    func testGapSplitSeriesBreaksAtValuelessPeriods() {
+    @Test func testGapSplitSeriesBreaksAtValuelessPeriods() {
         // Jan and Mar carry a value, Feb does not: two series, never one line
         // drawn straight across the gap.
         let series = TrendsChartPoint.gapSplitSeries([
@@ -529,14 +529,14 @@ final class TrendsWorkspaceTests: XCTestCase {
             chartPoint(2, nil),
             chartPoint(3, 7)
         ])
-        XCTAssertEqual(series.count, 2)
-        XCTAssertEqual(series.first?.map(\.value), [5])
-        XCTAssertEqual(series.last?.map(\.value), [7])
+        #expect(series.count == 2)
+        #expect(series.first?.map(\.value) == [5])
+        #expect(series.last?.map(\.value) == [7])
     }
 
-    func testGapSplitSeriesHandlesLeadingTrailingAndEmptyInput() {
-        XCTAssertTrue(TrendsChartPoint.gapSplitSeries([]).isEmpty)
-        XCTAssertTrue(TrendsChartPoint.gapSplitSeries([chartPoint(1, nil)]).isEmpty)
+    @Test func testGapSplitSeriesHandlesLeadingTrailingAndEmptyInput() {
+        #expect(TrendsChartPoint.gapSplitSeries([]).isEmpty)
+        #expect(TrendsChartPoint.gapSplitSeries([chartPoint(1, nil)]).isEmpty)
 
         let edges = TrendsChartPoint.gapSplitSeries([
             chartPoint(1, nil),
@@ -544,14 +544,14 @@ final class TrendsWorkspaceTests: XCTestCase {
             chartPoint(3, 7),
             chartPoint(4, nil)
         ])
-        XCTAssertEqual(edges.count, 1)
-        XCTAssertEqual(edges.first?.map(\.value), [6, 7])
+        #expect(edges.count == 1)
+        #expect(edges.first?.map(\.value) == [6, 7])
     }
 
 
-    func testUnknownTrendsDestinationKindFallsBackToWorkout() throws {
+    @Test func testUnknownTrendsDestinationKindFallsBackToWorkout() throws {
         let json = Data(#"{"kind":"spaceStation"}"#.utf8)
         let destination = try JSONDecoder().decode(AppSessionDestination.self, from: json)
-        XCTAssertEqual(destination, .workout)
+        #expect(destination == .workout)
     }
 }

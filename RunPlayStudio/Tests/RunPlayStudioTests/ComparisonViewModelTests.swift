@@ -1,17 +1,18 @@
-import XCTest
+import Foundation
 import RunPlayCore
+import Testing
 @testable import RunPlayStudio
 
 @MainActor
-final class ComparisonViewModelTests: XCTestCase {
+@Suite struct ComparisonViewModelTests {
 
-    func testInitialModeIsDistance() {
+    @Test func testInitialModeIsDistance() {
         let vm = ComparisonViewModel(announcementPolicy: .silent())
-        XCTAssertEqual(vm.alignmentMode, .distance)
-        XCTAssertEqual(vm.routeAlignmentLoadState, .idle)
+        #expect(vm.alignmentMode == .distance)
+        #expect(vm.routeAlignmentLoadState == .idle)
     }
 
-    func testCacheHitAvoidsReload() async {
+    @Test func testCacheHitAvoidsReload() async {
         let primary = makeWorkout(distanceMeters: 2_500)
         let comparison = makeWorkout(distanceMeters: 2_500)
         let pair = ComparisonPair(primary: primary, comparison: comparison)
@@ -37,14 +38,13 @@ final class ComparisonViewModelTests: XCTestCase {
             primaryContext: primaryContext,
             comparisonContext: comparisonContext
         )
-        XCTAssertNotEqual(vm.routeAlignmentLoadState, .loading)
-        XCTAssertEqual(
-            vm.routeAlignmentSnapshot?.totalAlignedDistanceMeters,
-            firstSnapshot?.totalAlignedDistanceMeters
+        #expect(vm.routeAlignmentLoadState != .loading)
+        #expect(
+            vm.routeAlignmentSnapshot?.totalAlignedDistanceMeters == firstSnapshot?.totalAlignedDistanceMeters
         )
     }
 
-    func testPairChangeClearsPreviousAlignment() async {
+    @Test func testPairChangeClearsPreviousAlignment() async {
         let a = makeWorkout(distanceMeters: 2_500)
         let b = makeWorkout(distanceMeters: 2_500)
         let c = makeWorkout(distanceMeters: 2_800)
@@ -61,8 +61,8 @@ final class ComparisonViewModelTests: XCTestCase {
                 return false
             }()
         }
-        XCTAssertEqual(vm.routeAlignmentLoadState, .ready, "precondition: first pair aligned")
-        XCTAssertNotNil(vm.routeAlignmentSnapshot, "precondition: first pair published a snapshot")
+        #expect(vm.routeAlignmentLoadState == .ready, "precondition: first pair aligned")
+        #expect(vm.routeAlignmentSnapshot != nil, "precondition: first pair published a snapshot")
         vm.selectedAlignedProgressMeters = 100
         vm.pairDidChange(
             pair: ComparisonPair(primary: a, comparison: c),
@@ -71,13 +71,13 @@ final class ComparisonViewModelTests: XCTestCase {
         )
         // Immediately after the pair change the previous pair's ready snapshot is gone.
         // The new pair is a cache miss, so its alignment is loading.
-        XCTAssertNil(vm.routeAlignmentSnapshot)
-        XCTAssertEqual(vm.routeAlignmentLoadState, .loading)
-        XCTAssertTrue(vm.alignedChartPoints.isEmpty)
-        XCTAssertEqual(vm.selectedAlignedProgressMeters, 0)
+        #expect(vm.routeAlignmentSnapshot == nil)
+        #expect(vm.routeAlignmentLoadState == .loading)
+        #expect(vm.alignedChartPoints.isEmpty)
+        #expect(vm.selectedAlignedProgressMeters == 0)
     }
 
-    func testSliderMovementDoesNotChangeLoadState() async {
+    @Test func testSliderMovementDoesNotChangeLoadState() async {
         let primary = makeWorkout(distanceMeters: 3_000)
         let comparison = makeWorkout(distanceMeters: 3_000)
         let pair = ComparisonPair(primary: primary, comparison: comparison)
@@ -91,36 +91,36 @@ final class ComparisonViewModelTests: XCTestCase {
         await waitUntil(timeout: 5) {
             vm.routeAlignmentLoadState == .ready
         }
-        XCTAssertEqual(vm.alignmentMode, .routeAware)
-        XCTAssertEqual(vm.routeAlignmentLoadState, .ready, "precondition: alignment ready before slider stress")
+        #expect(vm.alignmentMode == .routeAware)
+        #expect(vm.routeAlignmentLoadState == .ready, "precondition: alignment ready before slider stress")
         let before = vm.routeAlignmentLoadState
         for i in 0..<100 {
             vm.selectedAlignedProgressMeters = Double(i) * 10
             vm.clampAlignedProgress()
         }
-        XCTAssertEqual(vm.routeAlignmentLoadState, before)
+        #expect(vm.routeAlignmentLoadState == before)
     }
 
-    func testAlignedProgressClamping() {
+    @Test func testAlignedProgressClamping() {
         let vm = ComparisonViewModel(announcementPolicy: .silent())
         vm.selectedAlignedProgressMeters = -10
         vm.clampAlignedProgress()
-        XCTAssertEqual(vm.selectedAlignedProgressMeters, 0)
+        #expect(vm.selectedAlignedProgressMeters == 0)
         vm.selectedAlignedProgressMeters = .nan
         vm.clampAlignedProgress()
-        XCTAssertEqual(vm.selectedAlignedProgressMeters, 0)
+        #expect(vm.selectedAlignedProgressMeters == 0)
     }
 
-    func testLoadingSliderReconciliationDoesNotOverwriteRestoredProgress() {
+    @Test func testLoadingSliderReconciliationDoesNotOverwriteRestoredProgress() {
         let vm = ComparisonViewModel(announcementPolicy: .silent())
         vm.selectedAlignedProgressMeters = 1_000
 
         vm.setAlignedProgressFromUser(0)
 
-        XCTAssertEqual(vm.selectedAlignedProgressMeters, 1_000)
+        #expect(vm.selectedAlignedProgressMeters == 1_000)
     }
 
-    func testAppStateDistanceModeParity() {
+    @Test func testAppStateDistanceModeParity() {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let primary = makeWorkout(distanceMeters: 5_000)
         let comparison = makeWorkout(distanceMeters: 4_000)
@@ -128,10 +128,10 @@ final class ComparisonViewModelTests: XCTestCase {
         appState.selectWorkout(primary)
         appState.comparisonViewModel.setComparison(comparison)
         appState.comparisonViewModel.selectedComparisonDistanceMeters = 2_500
-        XCTAssertEqual(appState.comparisonViewModel.alignmentMode, .distance)
-        XCTAssertEqual(appState.comparisonViewModel.clampedComparisonDistanceMeters, 2_500, accuracy: 0.01)
-        XCTAssertEqual(appState.comparisonViewModel.comparisonDistanceMetrics.selectedDistanceMeters, 2_500, accuracy: 0.01)
-        XCTAssertFalse(appState.comparisonViewModel.comparisonMetrics.isEmpty)
+        #expect(appState.comparisonViewModel.alignmentMode == .distance)
+        #expect(abs(appState.comparisonViewModel.clampedComparisonDistanceMeters - 2_500) <= 0.01)
+        #expect(abs(appState.comparisonViewModel.comparisonDistanceMetrics.selectedDistanceMeters - 2_500) <= 0.01)
+        #expect(!appState.comparisonViewModel.comparisonMetrics.isEmpty)
     }
 
     // MARK: - Helpers

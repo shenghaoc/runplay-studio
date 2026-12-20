@@ -1,10 +1,11 @@
+import Foundation
 import MapKit
 import RunPlayCore
-import XCTest
+import Testing
 @testable import RunPlayStudio
 
-final class RouteMapCanvasTests: XCTestCase {
-    func testRouteFiltersInvalidCoordinates() {
+@Suite struct RouteMapCanvasTests {
+    @Test func testRouteFiltersInvalidCoordinates() {
         let points = [
             makePoint(latitude: 1.30, longitude: 103.80, distance: 0),
             makePoint(latitude: .nan, longitude: 103.81, distance: 100),
@@ -14,12 +15,12 @@ final class RouteMapCanvasTests: XCTestCase {
 
         let route = route(id: "route", points: points, style: .primary)
 
-        XCTAssertEqual(route.coordinates.count, 2)
-        XCTAssertEqual(route.coordinates.first?.latitude, 1.30)
-        XCTAssertEqual(route.coordinates.last?.longitude, 103.82)
+        #expect(route.coordinates.count == 2)
+        #expect(route.coordinates.first?.latitude == 1.30)
+        #expect(route.coordinates.last?.longitude == 103.82)
     }
 
-    func testNormalizedMapGeometryExcludesRejectedTeleport() throws {
+    @Test func testNormalizedMapGeometryExcludesRejectedTeleport() throws {
         let start = Date(timeIntervalSince1970: 1_700_000_000)
         let points = [
             RoutePoint(timestamp: start, latitude: 1, longitude: 103, distanceFromStartMeters: 0, elapsedSeconds: 0),
@@ -34,13 +35,13 @@ final class RouteMapCanvasTests: XCTestCase {
             style: .primary
         )
 
-        XCTAssertEqual(normalized.count, 2)
-        XCTAssertEqual(routes.count, 1)
-        XCTAssertEqual(routes[0].coordinates.count, 2)
-        XCTAssertLessThan(routes[0].coordinates.map(\.latitude).max() ?? .infinity, 1.001)
+        #expect(normalized.count == 2)
+        #expect(routes.count == 1)
+        #expect(routes[0].coordinates.count == 2)
+        #expect((routes[0].coordinates.map(\.latitude).max() ?? .infinity) < 1.001)
     }
 
-    func testInferredGapProducesDisconnectedMapLines() throws {
+    @Test func testInferredGapProducesDisconnectedMapLines() throws {
         let start = Date(timeIntervalSince1970: 1_700_000_000)
         let points = [0.0, 20, 520, 540, 560].enumerated().map { index, metres in
             RoutePoint(
@@ -59,12 +60,12 @@ final class RouteMapCanvasTests: XCTestCase {
             style: .primary
         )
 
-        XCTAssertEqual(routes.count, 2)
-        XCTAssertEqual(routes.map { $0.coordinates.count }, [2, 3])
+        #expect(routes.count == 2)
+        #expect(routes.map { $0.coordinates.count } == [2, 3])
     }
 
 
-    func testEndpointMarkersUseFirstAndLastValidCoordinates() {
+    @Test func testEndpointMarkersUseFirstAndLastValidCoordinates() {
         let points = [
             makePoint(latitude: .nan, longitude: 103.79, distance: 0),
             makePoint(latitude: 1.30, longitude: 103.80, distance: 100),
@@ -73,30 +74,30 @@ final class RouteMapCanvasTests: XCTestCase {
 
         let markers = RouteMapContent.endpointMarkers(points: points, idPrefix: "test")
 
-        XCTAssertEqual(markers.map(\.id), ["test-start", "test-finish"])
-        XCTAssertEqual(markers.first?.coordinate.latitude, 1.30)
-        XCTAssertEqual(markers.last?.coordinate.latitude, 1.31)
+        #expect(markers.map(\.id) == ["test-start", "test-finish"])
+        #expect(markers.first?.coordinate.latitude == 1.30)
+        #expect(markers.last?.coordinate.latitude == 1.31)
     }
 
-    func testCurrentMarkerRejectsInvalidIndexAndCoordinate() {
+    @Test func testCurrentMarkerRejectsInvalidIndexAndCoordinate() {
         let points = [
             makePoint(latitude: 1.30, longitude: 103.80, distance: 0),
             makePoint(latitude: .infinity, longitude: 103.81, distance: 100)
         ]
 
-        XCTAssertNotNil(RouteMapContent.currentMarker(points: points, index: 0))
-        XCTAssertNil(RouteMapContent.currentMarker(points: points, index: 1))
-        XCTAssertNil(RouteMapContent.currentMarker(points: points, index: 2))
-        XCTAssertNil(RouteMapContent.currentMarker(points: points, index: -1))
+        #expect(RouteMapContent.currentMarker(points: points, index: 0) != nil)
+        #expect(RouteMapContent.currentMarker(points: points, index: 1) == nil)
+        #expect(RouteMapContent.currentMarker(points: points, index: 2) == nil)
+        #expect(RouteMapContent.currentMarker(points: points, index: -1) == nil)
     }
 
-    func testDistanceMarkerUsesInterpolatedRouteCoordinate() throws {
+    @Test func testDistanceMarkerUsesInterpolatedRouteCoordinate() throws {
         let points = [
             makePoint(latitude: 1.30, longitude: 103.80, distance: 0),
             makePoint(latitude: 1.32, longitude: 103.84, distance: 1_000)
         ]
 
-        let marker = try XCTUnwrap(RouteMapContent.marker(
+        let marker = try #require(RouteMapContent.marker(
             points: points,
             distance: 250,
             id: "selected",
@@ -104,26 +105,26 @@ final class RouteMapCanvasTests: XCTestCase {
             style: .primaryCurrent
         ))
 
-        XCTAssertEqual(marker.coordinate.latitude, 1.305, accuracy: 0.000_001)
-        XCTAssertEqual(marker.coordinate.longitude, 103.81, accuracy: 0.000_001)
+        #expect(abs(marker.coordinate.latitude - 1.305) <= 0.000_001)
+        #expect(abs(marker.coordinate.longitude - 103.81) <= 0.000_001)
     }
 
-    func testMapRectProvidesMinimumVisibleAreaForTinyRoute() throws {
+    @Test func testMapRectProvidesMinimumVisibleAreaForTinyRoute() throws {
         let route = route(
             id: "tiny",
             points: [makePoint(latitude: 1.30, longitude: 103.80, distance: 0)],
             style: .primary
         )
 
-        let rect = try XCTUnwrap(RouteMapContent.mapRect(routes: [route]))
+        let rect = try #require(RouteMapContent.mapRect(routes: [route]))
         let widthMeters = rect.width * MKMetersPerMapPointAtLatitude(1.30)
         let heightMeters = rect.height * MKMetersPerMapPointAtLatitude(1.30)
 
-        XCTAssertEqual(widthMeters, 400, accuracy: 1)
-        XCTAssertEqual(heightMeters, 400, accuracy: 1)
+        #expect(abs(widthMeters - 400) <= 1)
+        #expect(abs(heightMeters - 400) <= 1)
     }
 
-    func testMapRectClampsMinimumSpanAtWorldBoundaries() throws {
+    @Test func testMapRectClampsMinimumSpanAtWorldBoundaries() throws {
         let northwestRoute = route(
             id: "northwest",
             points: [makePoint(latitude: 85.051_128_78, longitude: -180, distance: 0)],
@@ -135,16 +136,16 @@ final class RouteMapCanvasTests: XCTestCase {
             style: .primary
         )
 
-        assertWithinWorld(try XCTUnwrap(RouteMapContent.mapRect(routes: [northwestRoute])))
-        assertWithinWorld(try XCTUnwrap(RouteMapContent.mapRect(routes: [southeastRoute])))
+        assertWithinWorld(try #require(RouteMapContent.mapRect(routes: [northwestRoute])))
+        assertWithinWorld(try #require(RouteMapContent.mapRect(routes: [southeastRoute])))
     }
 
-    func testThreeDModeUsesPitchedCamera() {
-        XCTAssertEqual(RouteMapDisplayMode.twoD.cameraPitch, 0)
-        XCTAssertGreaterThan(RouteMapDisplayMode.threeD.cameraPitch, 45)
+    @Test func testThreeDModeUsesPitchedCamera() {
+        #expect(RouteMapDisplayMode.twoD.cameraPitch == 0)
+        #expect(RouteMapDisplayMode.threeD.cameraPitch > 45)
     }
 
-    func testCameraPlanCentersAndFramesRoute() throws {
+    @Test func testCameraPlanCentersAndFramesRoute() throws {
         let route = route(
             id: "route",
             points: [
@@ -154,11 +155,11 @@ final class RouteMapCanvasTests: XCTestCase {
             style: .primary
         )
 
-        let plan = try XCTUnwrap(RouteMapContent.cameraPlan(routes: [route]))
+        let plan = try #require(RouteMapContent.cameraPlan(routes: [route]))
 
-        XCTAssertEqual(plan.center.latitude, 1.31, accuracy: 0.001)
-        XCTAssertEqual(plan.center.longitude, 103.82, accuracy: 0.001)
-        XCTAssertGreaterThan(plan.distance, 1_000)
+        #expect(abs(plan.center.latitude - 1.31) <= 0.001)
+        #expect(abs(plan.center.longitude - 103.82) <= 0.001)
+        #expect(plan.distance > 1_000)
     }
 
     private func route(
@@ -191,12 +192,11 @@ final class RouteMapCanvasTests: XCTestCase {
 
     private func assertWithinWorld(
         _ rect: MKMapRect,
-        file: StaticString = #filePath,
-        line: UInt = #line
+        sourceLocation: SourceLocation = #_sourceLocation
     ) {
-        XCTAssertGreaterThanOrEqual(rect.minX, 0, file: file, line: line)
-        XCTAssertGreaterThanOrEqual(rect.minY, 0, file: file, line: line)
-        XCTAssertLessThanOrEqual(rect.maxX, MKMapSize.world.width, file: file, line: line)
-        XCTAssertLessThanOrEqual(rect.maxY, MKMapSize.world.height, file: file, line: line)
+        #expect(rect.minX >= 0, sourceLocation: sourceLocation)
+        #expect(rect.minY >= 0, sourceLocation: sourceLocation)
+        #expect(rect.maxX <= MKMapSize.world.width, sourceLocation: sourceLocation)
+        #expect(rect.maxY <= MKMapSize.world.height, sourceLocation: sourceLocation)
     }
 }

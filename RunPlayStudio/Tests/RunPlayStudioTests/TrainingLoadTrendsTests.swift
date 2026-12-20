@@ -1,9 +1,10 @@
-import XCTest
+import Foundation
 import RunPlayCore
+import Testing
 @testable import RunPlayStudio
 
 @MainActor
-final class TrainingLoadTrendsTests: XCTestCase {
+@Suite struct TrainingLoadTrendsTests {
 
     private let utc = TimeZone(secondsFromGMT: 0)!
 
@@ -111,7 +112,7 @@ final class TrainingLoadTrendsTests: XCTestCase {
 
     // MARK: - Series computation through the view model
 
-    func testEstimatedLoadsExcludedByDefaultAndIncludedOnOptIn() async {
+    @Test func testEstimatedLoadsExcludedByDefaultAndIncludedOnOptIn() async {
         let viewModel = makeViewModel()
         let workouts = [
             makeWorkout(name: "M", start: utcDate(2026, 7, 1), trainingLoad: measured(50)),
@@ -126,18 +127,19 @@ final class TrainingLoadTrendsTests: XCTestCase {
             currentQuery: nil
         ))
         guard let excluded = await waitForSeries(viewModel) else {
-            return XCTFail("series never published")
+            Issue.record("series never published")
+            return
         }
-        XCTAssertEqual(excluded.loadDays[0].contribution, .hrDay)
-        XCTAssertEqual(excluded.loadDays[1].contribution, .noHRData)
-        XCTAssertEqual(excluded.loadDays[1].estimatedLoad, 40)
+        #expect(excluded.loadDays[0].contribution == .hrDay)
+        #expect(excluded.loadDays[1].contribution == .noHRData)
+        #expect(excluded.loadDays[1].estimatedLoad == 40)
         // The no-HR day walks the model as a zero-load day — the zero-
         // contribution rule — so the sequence is (50, 0, 50).
-        XCTAssertEqual(excluded.modelDays[2].ctl, ctlAfter([50, 0, 50], tau: 42), accuracy: 1e-9)
-        XCTAssertEqual(excluded.hrCoverageFraction ?? -1, 2.0 / 3.0, accuracy: 1e-12)
-        XCTAssertEqual(excluded.modelDays.count, excluded.loadDays.count)
+        #expect(abs(excluded.modelDays[2].ctl - ctlAfter([50, 0, 50], tau: 42)) <= 1e-9)
+        #expect(abs((excluded.hrCoverageFraction ?? -1) - (2.0 / 3.0)) <= 1e-12)
+        #expect(excluded.modelDays.count == excluded.loadDays.count)
         // Estimated days never join by default.
-        XCTAssertFalse(excluded.includesEstimatedLoads)
+        #expect(!excluded.includesEstimatedLoads)
 
         viewModel.includeEstimatedLoads = true
         viewModel.refresh(inputs: TrendsRefreshInputs(
@@ -148,14 +150,15 @@ final class TrainingLoadTrendsTests: XCTestCase {
             currentQuery: nil
         ))
         guard let included = await waitForSeries(viewModel, matching: { $0.includesEstimatedLoads }) else {
-            return XCTFail("opt-in series never published")
+            Issue.record("opt-in series never published")
+            return
         }
-        XCTAssertTrue(included.includesEstimatedLoads)
+        #expect(included.includesEstimatedLoads)
         // The estimated day now contributes: the sequence is (50, 40, 50).
-        XCTAssertEqual(included.modelDays[2].ctl, ctlAfter([50, 40, 50], tau: 42), accuracy: 1e-9)
+        #expect(abs(included.modelDays[2].ctl - ctlAfter([50, 40, 50], tau: 42)) <= 1e-9)
     }
 
-    func testTimeConstantPreferenceChangesCurve() async {
+    @Test func testTimeConstantPreferenceChangesCurve() async {
         let viewModel = makeViewModel()
         let workouts = (0..<10).map { offset in
             makeWorkout(
@@ -173,10 +176,11 @@ final class TrainingLoadTrendsTests: XCTestCase {
         )
         viewModel.refresh(inputs: inputs)
         guard let slow = await waitForSeries(viewModel) else {
-            return XCTFail("series never published")
+            Issue.record("series never published")
+            return
         }
         let slowATL = slow.modelDays.last?.atl ?? 0
-        XCTAssertEqual(slowATL, ctlAfter(Array(repeating: 40, count: 10), tau: 7), accuracy: 1e-9)
+        #expect(abs(slowATL - ctlAfter(Array(repeating: 40, count: 10), tau: 7)) <= 1e-9)
 
         viewModel.atlTimeConstantDays = 14
         viewModel.refresh(inputs: inputs)
@@ -184,22 +188,22 @@ final class TrainingLoadTrendsTests: XCTestCase {
             viewModel,
             matching: { ($0.modelDays.last?.atl ?? 0) != slowATL }
         ) else {
-            return XCTFail("changed series never published")
+            Issue.record("changed series never published")
+            return
         }
-        XCTAssertEqual(changed.modelDays.count, slow.modelDays.count)
-        XCTAssertEqual(changed.modelDays.last?.atl ?? 0, ctlAfter(Array(repeating: 40, count: 10), tau: 14), accuracy: 1e-9)
+        #expect(changed.modelDays.count == slow.modelDays.count)
+        #expect(abs((changed.modelDays.last?.atl ?? 0) - ctlAfter(Array(repeating: 40, count: 10), tau: 14)) <= 1e-9)
     }
 
     // MARK: - Backfill state and orchestration
 
-    func testBackfillStateTransitions() {
+    @Test func testBackfillStateTransitions() {
         let viewModel = makeViewModel()
-        XCTAssertEqual(viewModel.trainingLoadBackfillState, .idle)
+        #expect(viewModel.trainingLoadBackfillState == .idle)
 
         viewModel.trainingLoadBackfillStarted(totalCount: 4)
-        XCTAssertEqual(
-            viewModel.trainingLoadBackfillState,
-            .running(completedCount: 0, totalCount: 4, currentWorkoutName: "")
+        #expect(
+            viewModel.trainingLoadBackfillState == .running(completedCount: 0, totalCount: 4, currentWorkoutName: "")
         )
 
         viewModel.trainingLoadBackfillProgress(
@@ -207,13 +211,12 @@ final class TrainingLoadTrendsTests: XCTestCase {
             totalCount: 4,
             currentWorkoutName: "Morning Run"
         )
-        XCTAssertEqual(
-            viewModel.trainingLoadBackfillState,
-            .running(completedCount: 2, totalCount: 4, currentWorkoutName: "Morning Run")
+        #expect(
+            viewModel.trainingLoadBackfillState == .running(completedCount: 2, totalCount: 4, currentWorkoutName: "Morning Run")
         )
 
         viewModel.trainingLoadBackfillFinished(failureMessage: nil)
-        XCTAssertEqual(viewModel.trainingLoadBackfillState, .idle)
+        #expect(viewModel.trainingLoadBackfillState == .idle)
 
         viewModel.trainingLoadBackfillProgress(
             completedCount: 1,
@@ -221,10 +224,10 @@ final class TrainingLoadTrendsTests: XCTestCase {
             currentWorkoutName: "X"
         )
         viewModel.trainingLoadBackfillFinished(failureMessage: "could not save 1 run(s)")
-        XCTAssertEqual(viewModel.trainingLoadBackfillState, .failed("could not save 1 run(s)"))
+        #expect(viewModel.trainingLoadBackfillState == .failed("could not save 1 run(s)"))
     }
 
-    func testEnterTrendsBackfillsPendingSnapshots() async throws {
+    @Test func testEnterTrendsBackfillsPendingSnapshots() async throws {
         let tempDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("TrainingLoadTrends-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: tempDir) }
@@ -255,10 +258,10 @@ final class TrainingLoadTrendsTests: XCTestCase {
             await Task.yield()
             try? await Task.sleep(nanoseconds: 20_000_000)
         }
-        XCTAssertNotNil(appState.workouts.first?.trainingLoad)
+        #expect(appState.workouts.first?.trainingLoad != nil)
         // With a single-point-per-route fixture there is no usable HR
         // interval, so the estimate path must have produced the snapshot.
-        XCTAssertEqual(appState.workouts.first?.trainingLoad?.kind, .estimated)
+        #expect(appState.workouts.first?.trainingLoad?.kind == .estimated)
     }
 
     /// Restoring into Trends must resume an interrupted pass.
@@ -268,7 +271,7 @@ final class TrainingLoadTrendsTests: XCTestCase {
     /// navigated away from Trends and back — someone who quit mid-pass and
     /// reopened straight into Trends got a chart modelling only the workouts
     /// that happened to finish, with no banner and nothing restarting it.
-    func testRestoringIntoTrendsResumesPendingBackfill() async throws {
+    @Test func testRestoringIntoTrendsResumesPendingBackfill() async throws {
         let tempDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("TrainingLoadRestore-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: tempDir) }
@@ -292,7 +295,7 @@ final class TrainingLoadTrendsTests: XCTestCase {
 
         // Restore, not navigate.
         await appState.applySessionSnapshot(AppSessionSnapshot(destination: .trends))
-        XCTAssertEqual(appState.workspaceMode, .trends)
+        #expect(appState.workspaceMode == .trends)
 
         let deadline = Date().addingTimeInterval(5)
         while Date() < deadline {
@@ -300,15 +303,15 @@ final class TrainingLoadTrendsTests: XCTestCase {
             await Task.yield()
             try? await Task.sleep(nanoseconds: 20_000_000)
         }
-        XCTAssertNotNil(
-            appState.workouts.first?.trainingLoad,
+        #expect(
+            appState.workouts.first?.trainingLoad != nil,
             "restoring into Trends should resume the interrupted backfill"
         )
     }
 
     // MARK: - Accessibility summary
 
-    func testChartAccessibilitySummarySpeaksDisclosures() {
+    @Test func testChartAccessibilitySummarySpeaksDisclosures() {
         let viewModel = makeViewModel()
         viewModel.trainingLoadBackfillStarted(totalCount: 0)
 
@@ -324,14 +327,14 @@ final class TrainingLoadTrendsTests: XCTestCase {
             latestTSB: 17
         )
         let spoken = summary.spokenSummary
-        XCTAssertTrue(spoken.contains("Fitness 48"))
-        XCTAssertTrue(spoken.contains("Fatigue 31"))
-        XCTAssertTrue(spoken.contains("Form +17"))
-        XCTAssertTrue(spoken.contains("62 TRIMP"))
-        XCTAssertTrue(spoken.contains("5 days with runs have no heart rate"))
-        XCTAssertTrue(spoken.contains("75 percent"))
-        XCTAssertTrue(spoken.contains("decays as if you had rested"))
-        XCTAssertTrue(spoken.contains("lost fitness and gained freshness"))
+        #expect(spoken.contains("Fitness 48"))
+        #expect(spoken.contains("Fatigue 31"))
+        #expect(spoken.contains("Form +17"))
+        #expect(spoken.contains("62 TRIMP"))
+        #expect(spoken.contains("5 days with runs have no heart rate"))
+        #expect(spoken.contains("75 percent"))
+        #expect(spoken.contains("decays as if you had rested"))
+        #expect(spoken.contains("lost fitness and gained freshness"))
 
         let optIn = TrainingLoadChartAccessibilitySummary(
             includesEstimatedLoads: true,
@@ -344,7 +347,7 @@ final class TrainingLoadTrendsTests: XCTestCase {
             latestATL: 5,
             latestTSB: 5
         )
-        XCTAssertTrue(optIn.spokenSummary.contains("invented values"))
+        #expect(optIn.spokenSummary.contains("invented values"))
 
         // Opting estimates in does not silence the disclosure: days with no
         // estimate at all are still decayed as rest.
@@ -359,8 +362,8 @@ final class TrainingLoadTrendsTests: XCTestCase {
             latestATL: 20,
             latestTSB: 5
         )
-        XCTAssertTrue(optedInWithUnknownDays.spokenSummary.contains("invented values"))
-        XCTAssertTrue(optedInWithUnknownDays.spokenSummary.contains("decays as if you had rested"))
+        #expect(optedInWithUnknownDays.spokenSummary.contains("invented values"))
+        #expect(optedInWithUnknownDays.spokenSummary.contains("decays as if you had rested"))
 
         let phrase = TrainingLoadChartAccessibilitySummary.dayPhrase(
             contribution: .noHRData,
@@ -370,8 +373,8 @@ final class TrainingLoadTrendsTests: XCTestCase {
             atl: 20,
             tsb: 10
         )
-        XCTAssertTrue(phrase.contains("estimated, not in model"))
-        XCTAssertTrue(phrase.contains("form +10"))
+        #expect(phrase.contains("estimated, not in model"))
+        #expect(phrase.contains("form +10"))
     }
 
     // MARK: - Uncertainty spans
@@ -397,45 +400,45 @@ final class TrainingLoadTrendsTests: XCTestCase {
         }
     }
 
-    func testUncertaintySpansMergeConsecutiveUnknownDays() {
+    @Test func testUncertaintySpansMergeConsecutiveUnknownDays() {
         let start = utcDate(2026, 3, 1)
         let spans = TrainingLoadUncertainty.spans(in: days(from: start, "hnnnh"))
 
-        XCTAssertEqual(spans.count, 1)
-        XCTAssertEqual(spans.first?.dayCount, 3)
-        XCTAssertEqual(spans.first?.start, start.addingTimeInterval(86_400))
+        #expect(spans.count == 1)
+        #expect(spans.first?.dayCount == 3)
+        #expect(spans.first?.start == start.addingTimeInterval(86_400))
         // Exclusive end is the following day's own day start, so the band
         // covers the third unknown day in full.
-        XCTAssertEqual(spans.first?.endExclusive, start.addingTimeInterval(4 * 86_400))
+        #expect(spans.first?.endExclusive == start.addingTimeInterval(4 * 86_400))
     }
 
-    func testUncertaintySpansSplitOnMeasuredOrRestDays() {
+    @Test func testUncertaintySpansSplitOnMeasuredOrRestDays() {
         let start = utcDate(2026, 3, 1)
 
         let splitByMeasured = TrainingLoadUncertainty.spans(in: days(from: start, "nnhnn"))
-        XCTAssertEqual(splitByMeasured.map(\.dayCount), [2, 2])
+        #expect(splitByMeasured.map(\.dayCount) == [2, 2])
 
         // A rest day is a *measured* zero, so it ends a span just as a
         // measured load day does — that distinction is the whole point.
         let splitByRest = TrainingLoadUncertainty.spans(in: days(from: start, "nrn"))
-        XCTAssertEqual(splitByRest.map(\.dayCount), [1, 1])
+        #expect(splitByRest.map(\.dayCount) == [1, 1])
     }
 
-    func testUncertaintySpanAtSeriesEndClosesOnItsOwnLastDay() {
+    @Test func testUncertaintySpanAtSeriesEndClosesOnItsOwnLastDay() {
         let start = utcDate(2026, 3, 1)
         let spans = TrainingLoadUncertainty.spans(in: days(from: start, "hnn"))
 
-        XCTAssertEqual(spans.count, 1)
-        XCTAssertEqual(spans.first?.endExclusive, start.addingTimeInterval(3 * 86_400))
+        #expect(spans.count == 1)
+        #expect(spans.first?.endExclusive == start.addingTimeInterval(3 * 86_400))
     }
 
-    func testUncertaintySpansAreEmptyWithoutUnknownDays() {
+    @Test func testUncertaintySpansAreEmptyWithoutUnknownDays() {
         let start = utcDate(2026, 3, 1)
-        XCTAssertTrue(TrainingLoadUncertainty.spans(in: days(from: start, "hhrh")).isEmpty)
-        XCTAssertTrue(TrainingLoadUncertainty.spans(in: []).isEmpty)
+        #expect(TrainingLoadUncertainty.spans(in: days(from: start, "hhrh")).isEmpty)
+        #expect(TrainingLoadUncertainty.spans(in: []).isEmpty)
     }
 
-    func testUncertaintySpansIgnoreEstimatedLoads() {
+    @Test func testUncertaintySpansIgnoreEstimatedLoads() {
         let start = utcDate(2026, 3, 1)
         // An estimated value standing in for a missing measurement does not
         // make the day measured, so the span is unchanged whether or not the
@@ -449,24 +452,24 @@ final class TrainingLoadTrendsTests: XCTestCase {
                 runCount: day.runCount
             )
         }
-        XCTAssertEqual(TrainingLoadUncertainty.spans(in: withEstimates).map(\.dayCount), [2])
+        #expect(TrainingLoadUncertainty.spans(in: withEstimates).map(\.dayCount) == [2])
     }
 
-    func testShadingCopyDescribesEachModeCorrectly() {
+    @Test func testShadingCopyDescribesEachModeCorrectly() {
         let excluded = TrainingLoadUncertainty.biasCopy(includesEstimatedLoads: false)
-        XCTAssertTrue(excluded.contains("The model has no load for them"))
-        XCTAssertTrue(excluded.contains("lost fitness and gained freshness"))
+        #expect(excluded.contains("The model has no load for them"))
+        #expect(excluded.contains("lost fitness and gained freshness"))
 
         // Opted in, a shaded day carrying an estimate does contribute, so the
         // blanket "no load for them" sentence would misdescribe the chart.
         let included = TrainingLoadUncertainty.biasCopy(includesEstimatedLoads: true)
-        XCTAssertTrue(included.contains("invented value"))
-        XCTAssertTrue(included.contains("decays as if you had rested"))
-        XCTAssertFalse(included.contains("The model has no load for them"))
+        #expect(included.contains("invented value"))
+        #expect(included.contains("decays as if you had rested"))
+        #expect(!included.contains("The model has no load for them"))
 
         for copy in [excluded, included] {
-            XCTAssertTrue(copy.contains("Shaded spans are days with runs but no usable heart rate"))
-            XCTAssertTrue(copy.contains("only the confidence is shown"))
+            #expect(copy.contains("Shaded spans are days with runs but no usable heart rate"))
+            #expect(copy.contains("only the confidence is shown"))
         }
     }
 }

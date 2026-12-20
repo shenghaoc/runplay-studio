@@ -1,4 +1,5 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayStudio
 @testable import RunPlayCore
 
@@ -12,7 +13,7 @@ import XCTest
 /// nonisolated context. Matching the 28 other main-actor suites here keeps it
 /// correct on both.
 @MainActor
-final class RunningDynamicsPanelTests: XCTestCase {
+@Suite struct RunningDynamicsPanelTests {
 
     private func powerWorkout() -> RunWorkout {
         var workout = RunWorkout(
@@ -38,10 +39,10 @@ final class RunningDynamicsPanelTests: XCTestCase {
         return workout
     }
 
-    func testRowsDeriveUnitLabelledValuesInOrder() {
+    @Test func testRowsDeriveUnitLabelledValuesInOrder() {
         let rows = RunningDynamicsPanel.rows(for: powerWorkout())
 
-        XCTAssertEqual(rows.map(\.label), [
+        #expect(rows.map(\.label) == [
             "Average Power",
             "Max Power",
             "Best 20 min Power",
@@ -49,13 +50,13 @@ final class RunningDynamicsPanelTests: XCTestCase {
             "Average Vertical Oscillation",
             "Average Step Length"
         ])
-        XCTAssertEqual(rows[0].value, "250 W")
-        XCTAssertEqual(rows[3].value, "252 ms")
-        XCTAssertEqual(rows[4].value, "9.2 mm")
-        XCTAssertEqual(rows[5].value, "1.05 m")
+        #expect(rows[0].value == "250 W")
+        #expect(rows[3].value == "252 ms")
+        #expect(rows[4].value == "9.2 mm")
+        #expect(rows[5].value == "1.05 m")
     }
 
-    func testRowsEmptyWithoutPowerOrDynamics() {
+    @Test func testRowsEmptyWithoutPowerOrDynamics() {
         let plain = RunWorkout(
             metadata: WorkoutMetadata(name: "Plain Run"),
             source: .gpx,
@@ -64,12 +65,12 @@ final class RunningDynamicsPanelTests: XCTestCase {
             ]
         )
 
-        XCTAssertTrue(RunningDynamicsPanel.rows(for: plain).isEmpty)
-        XCTAssertEqual(RunningDynamicsPanel.title(for: plain), "Power & Running Dynamics")
-        XCTAssertNil(RunningDynamicsPanel.provenanceText(for: plain))
+        #expect(RunningDynamicsPanel.rows(for: plain).isEmpty)
+        #expect(RunningDynamicsPanel.title(for: plain) == "Power & Running Dynamics")
+        #expect(RunningDynamicsPanel.provenanceText(for: plain) == nil)
     }
 
-    func testProvenanceNamesDeveloperApplication() {
+    @Test func testProvenanceNamesDeveloperApplication() {
         var workout = powerWorkout()
         workout.developerFieldSummary = WorkoutDeveloperFieldSummary(
             sources: [
@@ -89,20 +90,19 @@ final class RunningDynamicsPanelTests: XCTestCase {
         )
 
         let provenance = RunningDynamicsPanel.provenanceText(for: workout)
-        XCTAssertEqual(
-            provenance,
-            "Power from developer data index 0 (application id 112233445566778899aabbccddee0102)."
+        #expect(
+            provenance == "Power from developer data index 0 (application id 112233445566778899aabbccddee0102)."
         )
     }
 
-    func testProvenanceNamesNativeFieldWithoutSummary() {
+    @Test func testProvenanceNamesNativeFieldWithoutSummary() {
         let provenance = RunningDynamicsPanel.provenanceText(for: powerWorkout())
-        XCTAssertEqual(provenance, "Power from the watch's native power field.")
+        #expect(provenance == "Power from the watch's native power field.")
     }
 
     /// The most common hardware writes power and dynamics natively; the
     /// panel states both origins, independently.
-    func testProvenanceStatesNativePowerAndDynamicsOrigins() {
+    @Test func testProvenanceStatesNativePowerAndDynamicsOrigins() {
         var workout = powerWorkout()
         workout.developerFieldSummary = WorkoutDeveloperFieldSummary(
             sources: [],
@@ -113,16 +113,15 @@ final class RunningDynamicsPanelTests: XCTestCase {
             notes: []
         )
 
-        XCTAssertEqual(
-            RunningDynamicsPanel.provenanceText(for: workout),
-            "Power from the watch's native power field. "
+        #expect(
+            RunningDynamicsPanel.provenanceText(for: workout) == "Power from the watch's native power field. "
                 + "Running dynamics from the watch's native record fields."
         )
     }
 
     /// A file with native power but developer-only dynamics states each
     /// origin separately rather than collapsing to one source.
-    func testProvenanceDistinguishesMixedPowerAndDynamicsOrigins() {
+    @Test func testProvenanceDistinguishesMixedPowerAndDynamicsOrigins() {
         var workout = powerWorkout()
         workout.developerFieldSummary = WorkoutDeveloperFieldSummary(
             sources: [
@@ -157,9 +156,8 @@ final class RunningDynamicsPanelTests: XCTestCase {
             notes: []
         )
 
-        XCTAssertEqual(
-            RunningDynamicsPanel.provenanceText(for: workout),
-            "Power from the watch's native power field. "
+        #expect(
+            RunningDynamicsPanel.provenanceText(for: workout) == "Power from the watch's native power field. "
                 + "Running dynamics from developer data."
         )
     }
