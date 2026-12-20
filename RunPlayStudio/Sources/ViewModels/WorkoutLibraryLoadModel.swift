@@ -7,6 +7,9 @@ protocol WorkoutLibraryLoadHost: AnyObject {
     var workouts: [WorkoutSummary] { get set }
     var libraryWorkoutIDs: Set<UUID> { get set }
     var hasPersistedLibrary: Bool { get set }
+    /// Set when a manifest read failed and demos are shown instead; cleared
+    /// as soon as a real library loads.
+    var libraryLoadFailed: Bool { get set }
     var detectedSegments: [SegmentHighlight] { get set }
     var workspaceMode: AppWorkspaceMode { get }
     var errorMessage: String? { get }
@@ -108,6 +111,7 @@ final class WorkoutLibraryLoadModel {
     func applyLibraryLoadResult(_ result: WorkoutLibraryLoadResult) async {
         switch result {
         case .demos(let loadErrorMessage, let organization, let manifestPresent):
+            host?.libraryLoadFailed = loadErrorMessage != nil && !manifestPresent
             analysisContexts.removeAll()
             workouts = []
             libraryOrganization.favoriteWorkoutIDs = []
@@ -143,6 +147,7 @@ final class WorkoutLibraryLoadModel {
         favoriteIDs: Set<UUID>,
         organization: WorkoutLibraryOrganizationSnapshot
     ) async {
+        host?.libraryLoadFailed = false
         analysisContexts.removeAll()
         workoutDetails.forgetAll()
         workouts = loaded
@@ -242,6 +247,7 @@ final class WorkoutLibraryLoadModel {
         analysisContexts.remove(workout.id)
         adoptImportedWorkout(workout)
         hasPersistedLibrary = true
+        host?.libraryLoadFailed = false
         bumpPersonalRecordsLibraryRevision()
         syncLibraryIndex()
         routeGroupsViewModel.startRouteGroupAssignment(for: [workout.id])
@@ -281,6 +287,7 @@ final class WorkoutLibraryLoadModel {
         case .demos(let message, let organization, let manifestPresent):
             // Unexpected after a successful commit; fall back without wiping
             // user organisation.
+            host?.libraryLoadFailed = message != nil && !manifestPresent
             libraryOrganization.tags = organization.tags
             libraryOrganization.smartCollections = organization.smartCollections
             hasPersistedLibrary = manifestPresent

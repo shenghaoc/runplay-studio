@@ -49,6 +49,9 @@ class AppState: ObservableObject {
     /// True when the in-memory library is backed by a persisted manifest.
     /// Bundled demos leave this false so favourite/metadata actions stay disabled.
     @Published var hasPersistedLibrary = false
+    /// True after the startup manifest read fails and demos are shown, until
+    /// a library loads; session repair must wait rather than delete saved IDs.
+    var libraryLoadFailed = false
 
     /// IDs known to exist in the persisted library manifest.
     /// Bundled demos are never added here, even if still shown in-session.
