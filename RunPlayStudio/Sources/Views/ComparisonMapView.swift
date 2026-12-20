@@ -173,14 +173,6 @@ struct ComparisonMapView: View {
                         comparisonWarnings
                     }
                     Spacer()
-                    Button {
-                        fitRequest += 1
-                    } label: {
-                        Label("Fit Routes", systemImage: "viewfinder")
-                    }
-                    .buttonStyle(.bordered)
-                    .help("Zoom and center the map to show both routes")
-                    .accessibilityLabel("Fit Routes")
                 }
 
                 Spacer()
@@ -208,7 +200,6 @@ struct ComparisonMapView: View {
 
     private var comparisonLegend: some View {
         VStack(alignment: .leading, spacing: AppDesign.Spacing.small) {
-            MapModeBadge(displayMode: displayMode)
             // The symbol repeats the map marker's glyph for this route.
             legendRow(
                 color: AppDesign.primaryBlue,
@@ -297,11 +288,9 @@ struct ComparisonMapView: View {
                     comparison.selectedComparisonDistanceMeters = 0
                 } label: {
                     Image(systemName: "backward.end.fill")
-                        .font(.body)
-                        .frame(width: 44, height: 44)
                 }
-                .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
+                .buttonStyle(.borderless)
+                .controlSize(.large)
                 .help("Jump to start (0 km)")
                 .accessibilityLabel("Jump to start")
                 .disabled(commonDistance <= 0)
@@ -320,11 +309,9 @@ struct ComparisonMapView: View {
                     comparison.selectedComparisonDistanceMeters = commonDistance
                 } label: {
                     Image(systemName: "forward.end.fill")
-                        .font(.body)
-                        .frame(width: 44, height: 44)
                 }
-                .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
+                .buttonStyle(.borderless)
+                .controlSize(.large)
                 .help("Jump to end (\(DisplayFormatter.formatDistanceKm(commonDistance)))")
                 .accessibilityLabel("Jump to end")
                 .accessibilityValue(DisplayFormatter.formatDistanceKm(commonDistance))
@@ -369,11 +356,9 @@ struct ComparisonMapView: View {
                     comparison.selectedAlignedProgressMeters = 0
                 } label: {
                     Image(systemName: "backward.end.fill")
-                        .font(.body)
-                        .frame(width: 44, height: 44)
                 }
-                .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
+                .buttonStyle(.borderless)
+                .controlSize(.large)
                 .help("Jump to start of matched route")
                 .accessibilityLabel("Jump to start of matched route")
                 .disabled(total <= 0)
@@ -395,11 +380,9 @@ struct ComparisonMapView: View {
                     comparison.selectedAlignedProgressMeters = total
                 } label: {
                     Image(systemName: "forward.end.fill")
-                        .font(.body)
-                        .frame(width: 44, height: 44)
                 }
-                .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
+                .buttonStyle(.borderless)
+                .controlSize(.large)
                 .help("Jump to end of matched route")
                 .accessibilityLabel("Jump to end of matched route")
                 .disabled(total <= 0)

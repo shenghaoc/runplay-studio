@@ -97,7 +97,7 @@ time. Sparse or irregular timing falls back safely to `moving = active`,
 - **Trends** — Whole-library trends by week (starting on your first weekday), month, or year: distance, active time, run count, active pace, heart rate, and ascent, with smart-collection scoping and click-through to the runs behind each period
 - **Training load** — Per-workout Banister TRIMP from heart rate (one `RunPlayEngine` pass), clearly-labelled conservative estimates for runs without a strap, and a fitness/fatigue/form (CTL/ATL/TSB) chart in Trends. Local-only athlete profile with Tanaka-derived defaults; estimated loads stay out of the model unless you opt in. See [docs/training-load.md](docs/training-load.md)
 - **DEM elevation correction** — Correct elevation from Terrarium DEM tiles that you download yourself. The app never downloads them. Barometric altitude is kept, and only its gaps are filled. Other recorded altitude is replaced where tiles cover the route. Missing tiles fall back per point. A switch between sources is never counted as climb. Per-run Use Recorded Elevation, a manual library pass, and tile coverage in every import summary. See [docs/dem-tiles.md](docs/dem-tiles.md)
-- **Personal records** — Cross-library records for fastest 400 m / 1 km / 1 mile / 5 km / 10 km / half marathon / marathon windows, longest run, and biggest single-run ascent. Scope them to the whole library or any All Runs filter. Each record has an improvement history, and click-through opens the workout with the record window highlighted on map and charts
+- **Personal records** — Cross-library records for fastest 400 m / 1 km / 1 mile / 5 km / 10 km / half marathon / marathon windows, longest run, and biggest single-run ascent. Scope them to the whole library or any All Runs filter. Each record has an improvement history; Return, a double click or View Workout opens the workout with the record window highlighted on map and charts
 - **All Runs library** — Search, filter, sort, favourite, tag, and rename runs. Save smart collections as dynamic queries. The sidebar shows bounded Favourites, Recent, and Smart Collections instead of every workout
 - **Synchronized views** — Map and charts stay in sync with the timeline
 - **Route comparison** — Distance or Route-Aware (constrained DTW) alignment, elapsed/active deltas, active-pace chart, and a shared 2D/3D Apple Maps overlay
@@ -313,10 +313,11 @@ pitched 3D perspective. It does not switch to a separate 3D renderer.
 - The same route overlays and replay state in both modes
 
 **Controls:**
-- **2D/3D** — One in-map toggle bound to the MapKit camera pitch
+- **Pitch, compass and zoom** — MapKit's own map controls; the pitch toggle
+  switches between 2D and 3D
 - **Pan/rotate/zoom** — Standard Apple Maps interactions
-- **Fit Route** — Reframes the route without changing to another view
-- **Zoom stepper** — Native MapKit zoom control
+- **Fit Map** — A toolbar item (and View ▸ Fit Map, ⌘0) that reframes the
+  route, both compared routes or the heatmap
 
 ### Overview (Default)
 - Map with route overlay as the default landing view

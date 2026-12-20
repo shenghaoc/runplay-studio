@@ -152,7 +152,7 @@ The core data atom: label + value + optional icon, colored by semantic metric ty
 ### Cards / Panels
 - **Corner Style:** 8pt radius (medium). Larger hero cards use 12–16pt.
 - **Background:** Native `controlBackgroundColor` panels and `underPageBackgroundColor` cards. They adapt automatically to the system appearance.
-- **Border:** Usually none. Compact interactive segment cards use a 1pt low-contrast boundary, so they stay recognizable as controls.
+- **Border:** Usually none. Selectable items, such as segments, laps and record history, are rows in a native `List` or `Table`, which draws their selection.
 - **Internal Padding:** 8–12pt (inner to component scale).
 
 ### Navigation

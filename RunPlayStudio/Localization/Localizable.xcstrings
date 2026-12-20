@@ -2050,38 +2050,6 @@
         }
       }
     },
-    "2D" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "2D"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "2D"
-          }
-        }
-      }
-    },
-    "3D" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "3D"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "3D"
-          }
-        }
-      }
-    },
     "A custom name for this route; leave empty to use the derived default" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2178,22 +2146,6 @@
         }
       }
     },
-    "Activates seeking replay to this lap start" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "激活以将回放跳转到此圈的起点"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "啟用以將回放跳至此圈的起點"
-          }
-        }
-      }
-    },
     "Active" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2206,22 +2158,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "運動時間"
-          }
-        }
-      }
-    },
-    "active %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "运动时间 %@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "運動時間 %@"
           }
         }
       }
@@ -2286,22 +2222,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "運動配速（每公里秒數）"
-          }
-        }
-      }
-    },
-    "active pace %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "运动配速 %@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "運動配速 %@"
           }
         }
       }
@@ -2714,22 +2634,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "對齊"
-          }
-        }
-      }
-    },
-    "All" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "全部"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "全部"
           }
         }
       }
@@ -3374,22 +3278,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "平均觸地時間"
-          }
-        }
-      }
-    },
-    "average heart rate %lld" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "平均心率 %lld"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "平均心率 %lld"
           }
         }
       }
@@ -6385,22 +6273,6 @@
         }
       }
     },
-    "distance %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "距离 %@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "距離 %@"
-          }
-        }
-      }
-    },
     "Distance %@" : {
       "localizations" : {
         "zh-Hans" : {
@@ -6935,22 +6807,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "總用時"
-          }
-        }
-      }
-    },
-    "elapsed %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "总用时 %@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "總用時 %@"
           }
         }
       }
@@ -8577,22 +8433,6 @@
         }
       }
     },
-    "Fit Heatmap" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "完整显示热力图"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "完整顯示熱力圖"
-          }
-        }
-      }
-    },
     "Fit Map" : {
       "localizations" : {
         "zh-Hans" : {
@@ -8605,38 +8445,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "完整顯示地圖內容"
-          }
-        }
-      }
-    },
-    "Fit Route" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "完整显示路线"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "完整顯示路線"
-          }
-        }
-      }
-    },
-    "Fit Routes" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "完整显示路线"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "完整顯示路線"
           }
         }
       }
@@ -11311,22 +11119,6 @@
         }
       }
     },
-    "Lap, trigger, distance, elapsed, active, moving, active pace, moving pace, heart rate, elevation" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "圈、触发方式、距离、总用时、运动时间、移动时间、运动配速、移动配速、心率、海拔"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "圈、觸發方式、距離、總用時、運動時間、移動時間、運動配速、移動配速、心率、海拔"
-          }
-        }
-      }
-    },
     "Laps" : {
       "localizations" : {
         "zh-Hans" : {
@@ -11857,22 +11649,6 @@
         }
       }
     },
-    "Map zoom" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "地图缩放"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "地圖縮放"
-          }
-        }
-      }
-    },
     "Match All Selected" : {
       "localizations" : {
         "zh-Hans" : {
@@ -12311,22 +12087,6 @@
         }
       }
     },
-    "Mixed" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "部分"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "部分"
-          }
-        }
-      }
-    },
     "Mixed tags are applied to all selected runs when activated." : {
       "localizations" : {
         "zh-Hans" : {
@@ -12467,22 +12227,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "移動（估算）%@"
-          }
-        }
-      }
-    },
-    "moving estimated %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "估算移动时间 %@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "估算移動時間 %@"
           }
         }
       }
@@ -15583,38 +15327,6 @@
         }
       }
     },
-    "Recorded lap %lld" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "记录的第 %lld 圈"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "記錄的第 %lld 圈"
-          }
-        }
-      }
-    },
-    "Recorded lap columns" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "记录圈各列"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "記錄圈各欄"
-          }
-        }
-      }
-    },
     "Recorded Laps" : {
       "localizations" : {
         "zh-Hans" : {
@@ -16119,22 +15831,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "回放速度"
-          }
-        }
-      }
-    },
-    "Replay speed %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "回放速度 %@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "回放速度 %@"
           }
         }
       }
@@ -19822,38 +19518,6 @@
         }
       }
     },
-    "Switch to 2D" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "切换到 2D"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "切換至 2D"
-          }
-        }
-      }
-    },
-    "Switch to 3D" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "切换到 3D"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "切換至 3D"
-          }
-        }
-      }
-    },
     "Switch to Charts tab" : {
       "localizations" : {
         "zh-Hans" : {
@@ -21011,22 +20675,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "觸發方式"
-          }
-        }
-      }
-    },
-    "trigger %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "触发方式 %@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "觸發方式 %@"
           }
         }
       }
@@ -22498,70 +22146,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "縮放層級"
-          }
-        }
-      }
-    },
-    "Zoom and center the map to show all heat cells" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "缩放并居中地图以显示所有热力图网格"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "縮放並置中地圖以顯示所有熱力圖網格"
-          }
-        }
-      }
-    },
-    "Zoom and center the map to show both routes" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "缩放并居中地图以显示两条路线"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "縮放並置中地圖以顯示兩條路線"
-          }
-        }
-      }
-    },
-    "Zoom and center the map to show the full route" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "缩放并居中地图以显示完整路线"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "縮放並置中地圖以顯示完整路線"
-          }
-        }
-      }
-    },
-    "Zooms and centers the map on the full route" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "将地图缩放并居中到完整路线"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "將地圖縮放並置中至完整路線"
           }
         }
       }

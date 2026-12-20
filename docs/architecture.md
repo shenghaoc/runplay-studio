@@ -578,8 +578,8 @@ every shipping configuration.
 - When the date range excludes every workout, the map shows a filter-empty
   state with **All Time** and **Reset Filters**. Reset Filters also resets
   the route filter to Any Route.
-- The map fits the heat cells when a new result arrives. **Fit Heatmap** fits
-  them on demand.
+- The map fits the heat cells when a new result arrives. The **Fit Map**
+  toolbar item fits them on demand.
 
 ### Aggregation ownership
 

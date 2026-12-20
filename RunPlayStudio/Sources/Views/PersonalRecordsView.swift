@@ -13,6 +13,7 @@ struct PersonalRecordsView: View {
     @ObservedObject var organization: LibraryOrganizationModel
 
     @State private var selectedCategory: PersonalRecordCategory?
+    @State private var selectedEffortID: PersonalRecordEffort.ID?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -261,32 +262,41 @@ struct PersonalRecordsView: View {
                         .font(AppDesign.Typography.compactLabel)
                         .foregroundStyle(.secondary)
                 } else {
-                    // Newest first: the standing record leads the list.
-                    ForEach(row.history.reversed()) { effort in
-                        Button {
-                            appState.navigation.openPersonalRecord(effort)
-                        } label: {
-                            HStack(spacing: AppDesign.Spacing.large) {
-                                Text(Self.dateText(effort.date))
-                                    .font(AppDesign.Typography.compactLabel)
-                                    .monospacedDigit()
-                                    .frame(width: 100, alignment: .leading)
-                                Text(effortValueText(effort, category: row.category))
-                                    .font(AppDesign.Typography.metricValue)
-                                    .monospacedDigit()
-                                    .frame(width: 90, alignment: .leading)
-                                Text(effort.workoutName)
-                                    .font(AppDesign.Typography.compactLabel)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                                    .truncationMode(.middle)
-                            }
+                    // Newest first: the standing record leads the list. A
+                    // click selects; Return, a double click or the context
+                    // menu opens the workout.
+                    let history = Array(row.history.reversed())
+                    List(history, selection: $selectedEffortID) { effort in
+                        HStack(spacing: AppDesign.Spacing.large) {
+                            Text(Self.dateText(effort.date))
+                                .font(AppDesign.Typography.compactLabel)
+                                .monospacedDigit()
+                                .frame(width: 100, alignment: .leading)
+                            Text(effortValueText(effort, category: row.category))
+                                .font(AppDesign.Typography.metricValue)
+                                .monospacedDigit()
+                                .frame(width: 90, alignment: .leading)
+                            Text(effort.workoutName)
+                                .font(AppDesign.Typography.compactLabel)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                                .truncationMode(.tail)
                         }
-                        .buttonStyle(.plain)
-                        .padding(.vertical, 2)
+                        .accessibilityElement(children: .ignore)
                         .accessibilityLabel(accessibilityLabel(for: effort, category: row.category))
                         .accessibilityHint("Opens that workout and highlights the record window")
                     }
+                    .contextMenu(forSelectionType: PersonalRecordEffort.ID.self) { ids in
+                        if let effort = history.first(where: { ids.contains($0.id) }) {
+                            Button("View Workout") { appState.navigation.openPersonalRecord(effort) }
+                        }
+                    } primaryAction: { ids in
+                        if let effort = history.first(where: { ids.contains($0.id) }) {
+                            appState.navigation.openPersonalRecord(effort)
+                        }
+                    }
+                    .scrollContentBackground(.hidden)
+                    .frame(height: CGFloat(min(history.count, 5)) * 28 + 8)
                 }
             }
             .padding(AppDesign.Spacing.medium)
