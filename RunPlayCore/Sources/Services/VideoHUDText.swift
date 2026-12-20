@@ -27,8 +27,8 @@ enum VideoHUDText {
         language: String
     ) -> NSAttributedString {
         NSAttributedString(string: string, attributes: [
-            .font: font,
-            .foregroundColor: color,
+            NSAttributedString.Key(kCTFontAttributeName as String): font,
+            NSAttributedString.Key(kCTForegroundColorAttributeName as String): color.cgColor,
             NSAttributedString.Key(kCTLanguageAttributeName as String): language,
         ])
     }

@@ -1,5 +1,6 @@
 import AppKit
 import CoreGraphics
+import CoreText
 import Foundation
 
 /// Composites route lines and endpoint markers onto a basemap image.
@@ -142,8 +143,8 @@ public enum MapSnapshotOverlayComposer: Sendable {
             // Core Text uses the same bottom-left coordinate system here.
             let font = NSFont.systemFont(ofSize: 11, weight: .bold)
             let attrs: [NSAttributedString.Key: Any] = [
-                .font: font,
-                .foregroundColor: NSColor.white
+                NSAttributedString.Key(kCTFontAttributeName as String): font,
+                NSAttributedString.Key(kCTForegroundColorAttributeName as String): NSColor.white.cgColor,
             ]
             let line = CTLineCreateWithAttributedString(
                 NSAttributedString(string: marker.style.glyph, attributes: attrs)

@@ -202,8 +202,8 @@ public struct ComparisonVideoFrameRenderer: Sendable {
         context.strokeEllipse(in: rect)
         let font = NSFont.systemFont(ofSize: 14, weight: .bold)
         let attrs: [NSAttributedString.Key: Any] = [
-            .font: font,
-            .foregroundColor: text,
+            NSAttributedString.Key(kCTFontAttributeName as String): font,
+            NSAttributedString.Key(kCTForegroundColorAttributeName as String): text.cgColor,
         ]
         let attributed = NSAttributedString(string: glyph, attributes: attrs)
         let line = CTLineCreateWithAttributedString(attributed)
