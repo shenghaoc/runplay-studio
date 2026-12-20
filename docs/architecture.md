@@ -380,7 +380,7 @@ calls.
   reason where it is used.
   The kernels have none. The rest are interop with no safe form: the
   C-variadic `String(format:)` behind printf-exact fixed-point text, C and
-  framework interop in the importers and services (zlib, CoreVideo pixel
+  framework interop in the importers and services (CoreVideo pixel
   buffers, CoreGraphics bitmap contexts, `XMLParser.delegate`,
   `NSImage.cgImage`), and the two AVFoundation objects the video exporters'
   task cancellation handlers reach.
@@ -1900,9 +1900,9 @@ Direct HealthKit access is not planned. See the
 - **RunPlayCore** owns archive-independent candidate models, RFC 4180 CSV parsing,
   path validation, sport policy, `WorkoutImportProvenance`, and staged batch
   library APIs. It also owns ZIP access via the exact-pinned ZIPFoundation
-  0.9.20 SwiftPM dependency, GZIP envelope decoding, the `WorkoutImportInput`
-  data importers, SHA-256 content hashing (CryptoKit), and
-  `StravaArchiveService` (actor).
+  0.9.20 SwiftPM dependency, GZIP envelope decoding (Compression framework),
+  the `WorkoutImportInput` data importers, SHA-256 content hashing
+  (CryptoKit), and `StravaArchiveService` (actor).
 - **RunPlayStudio** owns the file picker, review/progress/report sheet, and
   `WorkoutImportModel` orchestration. Archive parsing never runs on `@MainActor`.
 - Persistence uses a private `.staging/<batch-id>/` directory, then a single
