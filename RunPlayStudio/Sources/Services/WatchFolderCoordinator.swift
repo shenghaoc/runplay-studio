@@ -49,8 +49,8 @@ struct WatchFolderExecutionResult: Sendable {
 /// - Hashing and directory listing run detached from the main actor;
 ///   published state mutates only on the main actor.
 /// - Import execution is delegated to `AppState` so the existing pipeline
-///   (training-load restamp, persistence, library refresh, tags) is reused;
-///   the coordinator never duplicates import logic.
+///   (persistence, library refresh, tags) is reused; the coordinator never
+///   duplicates import logic.
 /// - A file is ledgered exactly once per outcome, including failures, so a
 ///   bad file never retries forever. Files awaiting FIT review are queued,
 ///   not ledgered, until the review resolves.

@@ -3,7 +3,7 @@ import RunPlayCore
 import AppKit
 
 enum StudioSettingsTab: Hashable {
-    case athlete, elevation, watchFolders
+    case elevation, watchFolders
 }
 
 /// The SwiftUI app. `RunPlayStudioEntryPoint` is the process entry point and
@@ -14,7 +14,7 @@ struct RunPlayStudioApp: App {
     private var terminationCoordinator
     @StateObject private var appState: AppState
     @StateObject private var sessionController: AppSessionController
-    @State private var settingsTab: StudioSettingsTab = .athlete
+    @State private var settingsTab: StudioSettingsTab = .elevation
 
     init() {
         let libraryRoot = ContentView.defaultLibraryRoot
@@ -58,11 +58,6 @@ struct RunPlayStudioApp: App {
         }
         Settings {
             TabView(selection: $settingsTab) {
-                AthleteProfileSettingsView(appState: appState, trainingLoad: appState.trainingLoad)
-                    .tabItem {
-                        Label("Athlete", systemImage: "figure.run")
-                    }
-                    .tag(StudioSettingsTab.athlete)
                 ElevationSettingsView(appState: appState, elevation: appState.elevationCorrection)
                     .tabItem {
                         Label("Elevation", systemImage: "mountain.2")

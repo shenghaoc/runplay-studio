@@ -35,7 +35,6 @@ final class WorkspaceNavigationModel {
     private let personalHeatmap: PersonalHeatmapViewModel
     private let trends: TrendsViewModel
     private let personalRecords: PersonalRecordsViewModel
-    private let trainingLoad: TrainingLoadModel
     private let routeGroupsViewModel: RouteGroupsViewModel
     private let workoutLibrary: WorkoutLibraryViewModel
     private let libraryOrganization: LibraryOrganizationModel
@@ -46,7 +45,6 @@ final class WorkspaceNavigationModel {
         personalHeatmap: PersonalHeatmapViewModel,
         trends: TrendsViewModel,
         personalRecords: PersonalRecordsViewModel,
-        trainingLoad: TrainingLoadModel,
         routeGroupsViewModel: RouteGroupsViewModel,
         workoutLibrary: WorkoutLibraryViewModel,
         libraryOrganization: LibraryOrganizationModel,
@@ -56,7 +54,6 @@ final class WorkspaceNavigationModel {
         self.personalHeatmap = personalHeatmap
         self.trends = trends
         self.personalRecords = personalRecords
-        self.trainingLoad = trainingLoad
         self.routeGroupsViewModel = routeGroupsViewModel
         self.workoutLibrary = workoutLibrary
         self.libraryOrganization = libraryOrganization
@@ -190,14 +187,6 @@ final class WorkspaceNavigationModel {
         case .trends:
             workspaceMode = .trends
             refreshTrends()
-            // Restoring into Trends is an open, not a navigation, so it never
-            // passes through `showTrends()`. Without this, a pass interrupted
-            // by a quit never resumes for someone who relaunches straight
-            // back into Trends: the chart silently models only the workouts
-            // that happened to finish. Session restore runs after the
-            // library-first startup sequence, so the `hasPersistedLibrary`
-            // guard inside is already satisfiable here.
-            trainingLoad.startTrainingLoadBackfillIfNeeded()
         case .personalRecords:
             workspaceMode = .personalRecords
             personalRecords.refreshPersonalRecords()
@@ -358,7 +347,6 @@ final class WorkspaceNavigationModel {
         comparisonViewModel.resetPair()
         workspaceMode = .trends
         refreshTrends()
-        trainingLoad.startTrainingLoadBackfillIfNeeded()
         requestSessionSave()
     }
 
