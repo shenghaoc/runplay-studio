@@ -46,13 +46,6 @@ on:
           anyone to build and run it (Release, ad hoc signed).
         type: boolean
         default: false
-      test-filter:
-        description: >-
-          A `swift test --filter` regex that narrows the package test run;
-          empty runs every package test target. It does not apply to the
-          Studio tests.
-        type: string
-        default: ""
 
 permissions:
   contents: read
@@ -104,25 +97,20 @@ jobs:
           fi
           swift build --build-system swiftbuild "${flags[@]+"${flags[@]}"}"
 
-      # The counts, not the exit code: `swift test --filter` exits 0 when the
-      # filter matches nothing. report-test-counts.py prints Executed,
-      # skipped and ran for XCTest and Swift Testing, and fails when no test
-      # ran.
+      # A run that executes no test, or skips every test, still exits 0, and
+      # both run summaries count skipped tests. So each test step also requires
+      # one test that ran and passed: XCTest's `Test Case '…' passed` or
+      # Swift Testing's `✔ Test … passed` (its `✔ Test run with` summary
+      # does not count). The second grep reads every line, so the first is
+      # never cut off under pipefail.
       - name: Run package tests
         if: inputs.full-tests
-        env:
-          TEST_FILTER: ${{ inputs.test-filter }}
         run: |
           set -euo pipefail
           log="${RUNNER_TEMP}/package-tests.log"
-          status=0
-          if [[ -n "${TEST_FILTER}" ]]; then
-            swift test --build-system swiftbuild --skip-build --filter "${TEST_FILTER}" 2>&1 | tee "${log}" || status=$?
-          else
-            swift test --build-system swiftbuild --skip-build 2>&1 | tee "${log}" || status=$?
-          fi
-          python3 scripts/report-test-counts.py --label "Package tests (swift test)" --swift-test-log "${log}"
-          exit "${status}"
+          swift test --build-system swiftbuild --skip-build 2>&1 | tee "${log}"
+          grep -E "^Test Case '.*' passed|✔ Test .* passed" "${log}" | grep -v '✔ Test run with' >/dev/null \
+            || { echo "::error::swift test ran no test"; exit 1; }
 
       # RunPlayStudio is the app target of RunPlayStudio.xcodeproj. The
       # project references the package at the repository root as a local
@@ -153,17 +141,15 @@ jobs:
           TEST_RUNNER_RUNPLAY_SNAPSHOT_FAILURES_DIR: ${{ runner.temp }}/snapshot-failures
         run: |
           set -euo pipefail
-          result="${RUNNER_TEMP}/studio-tests.xcresult"
-          status=0
+          log="${RUNNER_TEMP}/studio-tests.log"
           xcodebuild test-without-building \
             -project RunPlayStudio.xcodeproj \
             -scheme RunPlayStudio \
             -destination 'platform=macOS,arch=arm64' \
             -derivedDataPath .build/xcode \
-            -disableAutomaticPackageResolution \
-            -resultBundlePath "${result}" || status=$?
-          python3 scripts/report-test-counts.py --label "Studio tests (xcodebuild)" --xcresult "${result}"
-          exit "${status}"
+            -disableAutomaticPackageResolution 2>&1 | tee "${log}"
+          grep -E "^Test Case '.*' passed|✔ Test .* passed" "${log}" | grep -v '✔ Test run with' >/dev/null \
+            || { echo "::error::xcodebuild ran no test"; exit 1; }
 
       # A failing image snapshot (SnapshotAssertion) writes its actual render
       # and a diff image there; without them a difference that appears only

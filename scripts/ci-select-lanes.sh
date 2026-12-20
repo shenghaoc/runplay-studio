@@ -5,13 +5,10 @@
 #   git diff --name-only --no-renames BASE HEAD \
 #     | ./scripts/ci-select-lanes.sh --event pull_request >> "$GITHUB_OUTPUT"
 #
-# Prints three key=value lines:
+# Prints two key=value lines:
 #   macos=true|false                run the macOS verification lane; it
 #                                   always runs the Studio tests (xcodebuild)
-#   macos_package_tests=true|false  run package tests (swift test) there too
-#   macos_test_filter=<regex>       their `swift test --filter` value; empty
-#                                   means every package test target (the
-#                                   selector currently always leaves it empty)
+#   macos_package_tests=true|false  run the package tests (swift test) there too
 #
 # Module graph: RunPlayCore -> RunPlayStudio. RunPlayCore is the SwiftPM
 # library target; RunPlayStudio is the
@@ -19,7 +16,7 @@
 # xcodebuild. A change can reach only its own module and the modules
 # downstream of it. Every path is classified and the widest result wins:
 #
-#   *.md outside RunPlay*/** and Tests/**, docs/**, LICENSE,
+#   *.md outside RunPlay*/**, docs/**, LICENSE,
 #   .github/ISSUE_TEMPLATE/** (no job reads them), pyproject.toml,
 #   uv.lock, uv.toml, .python-version (the Lizard tool files: only the
 #   lint job reads them)
@@ -31,7 +28,7 @@
 #   RunPlayStudio/Resources/sample_run.json,
 #   RunPlayStudio/Resources/fixtures/**      everything (Core tests read them)
 #   RunPlayCore/**, any other
-#   RunPlay*/**, Tests/**
+#   RunPlay*/**
 #   (Package.swift, Package.resolved, scripts/**, .github/**,
 #   and every path not listed above)
 #                                            everything
@@ -53,7 +50,6 @@ classify() {
     RunPlayStudio/* | RunPlayStudio.xcodeproj/* | scripts/build-app.sh) echo 1 ;;
     RunPlayCore/*) echo 3 ;;
     RunPlay*/*) echo 3 ;; # a module this script does not know yet
-    Tests/*) echo 3 ;;
     *.md | docs/* | LICENSE | .github/ISSUE_TEMPLATE/*) echo 0 ;;
     pyproject.toml | uv.lock | uv.toml | .python-version) echo 0 ;;
     *) echo 3 ;;
@@ -62,9 +58,9 @@ classify() {
 
 emit() {
   case "$1" in
-    0) printf 'macos=false\nmacos_package_tests=false\nmacos_test_filter=\n' ;;
-    1) printf 'macos=true\nmacos_package_tests=false\nmacos_test_filter=\n' ;;
-    *) printf 'macos=true\nmacos_package_tests=true\nmacos_test_filter=\n' ;;
+    0) printf 'macos=false\nmacos_package_tests=false\n' ;;
+    1) printf 'macos=true\nmacos_package_tests=false\n' ;;
+    *) printf 'macos=true\nmacos_package_tests=true\n' ;;
   esac
 }
 
