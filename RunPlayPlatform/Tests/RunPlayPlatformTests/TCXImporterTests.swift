@@ -720,6 +720,44 @@ final class TCXImporterTests: XCTestCase {
         }
     }
 
+    /// An inline ATTLIST DTD with a default keyword crashed XMLParser on
+    /// Linux (#228). Linux is unsupported; this macOS test pins that the
+    /// importer still reads the file, matching the same file without the DTD.
+    func testTCXWithInlineAttlistDTDImports() throws {
+        let body = """
+        <TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2" version="2">
+          <Activities>
+            <Activity Sport="Running">
+              <Id>2026-07-05T07:30:00.000Z</Id>
+              <Lap StartTime="2026-07-05T07:30:00.000Z">
+                <Track>
+                  <Trackpoint>
+                    <Time>2026-07-05T07:30:00.000Z</Time>
+                    <Position><LatitudeDegrees>1.2966</LatitudeDegrees><LongitudeDegrees>103.7764</LongitudeDegrees></Position>
+                    <AltitudeMeters>12.0</AltitudeMeters>
+                  </Trackpoint>
+                  <Trackpoint>
+                    <Time>2026-07-05T07:30:10.000Z</Time>
+                    <Position><LatitudeDegrees>1.2976</LatitudeDegrees><LongitudeDegrees>103.7774</LongitudeDegrees></Position>
+                    <AltitudeMeters>15.0</AltitudeMeters>
+                  </Trackpoint>
+                </Track>
+              </Lap>
+            </Activity>
+          </Activities>
+        </TrainingCenterDatabase>
+        """
+        let declaration = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+        let dtd = "<!DOCTYPE TrainingCenterDatabase [ <!ATTLIST TrainingCenterDatabase version CDATA #REQUIRED> ]>\n"
+        let plain = try importer.importWorkout(from: createTempTCX(declaration + body))
+        let withDTD = try importer.importWorkout(from: createTempTCX(declaration + dtd + body))
+
+        XCTAssertEqual(withDTD.routePoints.count, plain.routePoints.count)
+        XCTAssertEqual(withDTD.routePoints.map(\.latitude), plain.routePoints.map(\.latitude))
+        XCTAssertEqual(withDTD.routePoints.map(\.longitude), plain.routePoints.map(\.longitude))
+        XCTAssertEqual(withDTD.routePoints.map(\.timestamp), plain.routePoints.map(\.timestamp))
+    }
+
     private func fixtureURL(_ name: String) throws -> URL {
         let fixturesURL = URL(filePath: #filePath)
             .deletingLastPathComponent()  // RunPlayPlatformTests
