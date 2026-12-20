@@ -644,10 +644,9 @@ class AppState: ObservableObject {
 Match the live source when changing observation rather than migrating the
 architecture incidentally.
 
-`FileAppSessionStore` is an actor that performs the session JSON I/O off the
-main actor. For what the snapshot holds and when `AppSessionController` applies
-and writes it, see
-[Application scene and session restoration](#application-scene-and-session-restoration).
+`ContentView` owns the three presentation values that survive a relaunch
+through SwiftUI scene and app storage. For their keys and fallbacks, see
+[Application scene and presentation continuity](#application-scene-and-presentation-continuity).
 
 Data crosses the layers in one direction, and every hop is an `await`:
 
@@ -679,7 +678,7 @@ UI state. `RunPlayCore` does not import it.
 | `PersonalHeatmapViewModel` | Dedicated heatmap filters, background aggregation, stale-request suppression, and in-memory cache. |
 | `PersonalHeatmapView` | Heatmap workspace UI: filters, statistics, map areas, legend, empty/loading/error states. |
 | `ReplayController` | `@MainActor ObservableObject` wrapper around `PlaybackEngine`. Drives timeline, playback speed, and current route point. |
-| `ContentView` | Injected root view. Hosts the sidebar and detail split, owns the `.fileImporter` modifier, and delegates import/session lifecycle to app-owned state. |
+| `ContentView` | Injected root view. Hosts the sidebar and detail split, owns the `.fileImporter` modifier, and delegates import and workspace actions to app-owned state. |
 | `FITSessionImportSession` | `@MainActor ObservableObject` for one multi-session FIT import: security-scoped URL, scan result, selection, phase, progress, report. Holds descriptors only — never decoded FIT messages. |
 | `FITSessionImportView` | Import FIT Sessions review / progress / report sheet. Mirrors `StravaArchiveImportView` so keyboard, modal blocking, and dismissal behave identically. |
 | `WorkoutDetailView` | Detail host. Provides shared replay controls, metrics panel, and tab picker (Overview / Charts / Splits / Segments). |
@@ -690,11 +689,10 @@ UI state. `RunPlayCore` does not import it.
 | `MetricsChartView` | Pace, elevation, HR, speed charts. Drag-to-seek pauses playback and updates `ReplayController`. |
 | `CompareView` | Comparison host. Shows the comparison held in `ComparisonViewModel` (`comparisonWorkout`, `comparisonPair`), which `AppState` holds as `comparisonViewModel`. `WorkoutComparisonService` builds the results. The Route-Aware alignment state is in the same model. |
 
-- `RunPlayStudioApp` holds `AppState` and `AppSessionController` as
-  `@StateObject`. `ContentView` and dependent views use `@ObservedObject` for
-  app state and replay state. Scene ownership and the session snapshot are
-  described in
-  [Application scene and session restoration](#application-scene-and-session-restoration).
+- `RunPlayStudioApp` holds `AppState` as `@StateObject`. `ContentView` and
+  dependent views use `@ObservedObject` for app state and replay state.
+  Presentation continuity is described in
+  [Application scene and presentation continuity](#application-scene-and-presentation-continuity).
 - Chart drag-to-seek: `WorkoutDetailView` pauses `ReplayController`, then calls
   `seekToDistance(_:)` with the distance emitted by `MetricsChartView`.
 - `RouteMapCanvas` is the only map type (see [RouteMapCanvas](#routemapcanvas));
@@ -729,7 +727,7 @@ Where a concern belongs:
 | Distance/pace calculations | RunPlayCore |
 | Route projection, segment detection | RunPlayCore |
 | Workout library file I/O, manifest, persistence | RunPlayCore |
-| Logical application-session file I/O and restoration | RunPlayStudio |
+| Presentation continuity for selected workout, detail tab, sidebar | RunPlayStudio |
 
 ## PNG Summary Export
 
@@ -849,7 +847,7 @@ the heatmap, it never walks route points at view time either.
 | Layer | Responsibility |
 | --- | --- |
 | **RunPlayCore** | `WorkoutTrends*` models (period, range, scope, summary row, period key, bucket, aggregation), `WorkoutTrendsSummaryRow.make` (summary-only row derivation), `WorkoutTrendsAggregator` (bucketing, range anchoring, gap semantics), `WorkoutTrendsScopeResolver` (scope → workout ID set through `WorkoutLibraryQueryService`), persisted raw ascent/descent totals in `RunSummary` at analysis time, `TrendsAccessibilitySummary` / `TrendsChartAccessibilitySummary` spoken summaries |
-| **RunPlayStudio** | `TrendsViewModel` (filters, cancellable off-main aggregation, in-memory revision-keyed cache), `TrendsView` (Swift Charts panels, inspector, navigation), workspace/session/command wiring |
+| **RunPlayStudio** | `TrendsViewModel` (filters, cancellable off-main aggregation, in-memory revision-keyed cache), `TrendsView` (Swift Charts panels, inspector, navigation), workspace and command wiring |
 
 #### Derivation model
 
@@ -927,9 +925,8 @@ Mixed-zone libraries accept one display edge: a run recorded abroad near a
 period boundary can contribute to a nominal period whose system-zone filter
 excludes it.
 
-Trends state (period, range, scope kind + collection) participates in session
-restoration. The validator repairs raw values, dangling collections, and
-unknown destinations.
+Trends filters are transient: they stay in memory while the app runs and reset
+on relaunch.
 
 ### Personal Records
 
@@ -945,7 +942,7 @@ the run attempted no window.
 | **RunPlayCore** kernels (`RunPlayCore/Sources/Kernels`) | The five extra fixed-window fastest searches (1 mile, 5 km, 10 km, half marathon, marathon) inside the existing single segment-detection engine call; canonical window lengths live in engine constants so Core record identity cannot drift |
 | **RunPlayCore** | `PersonalRecordCategory`/`PersonalRecordWindow`/`WorkoutPersonalRecords` models, window finalization (HR averages, point ranges), `PersonalRecordsAggregator` (standing bests, strict-improvement progression capped at 10, longest run, corrected-else-raw biggest ascent), the resumable store-actor backfill, `PersonalRecordsAccessibilitySummary` |
 | **RunPlayCore** map services | `RouteMapLineStyle.highlight` and gap-split `highlightedRangeLines` for the map emphasis overlay |
-| **RunPlayStudio** | `PersonalRecordsViewModel` (scope, off-main aggregation, revision cache, inline backfill state), `PersonalRecordsView`, record click-through, Overview standing-record chips, session restoration |
+| **RunPlayStudio** | `PersonalRecordsViewModel` (scope, off-main aggregation, revision cache, inline backfill state), `PersonalRecordsView`, record click-through, Overview standing-record chips |
 
 Semantics:
 
@@ -1008,8 +1005,7 @@ Semantics:
   depend on sort stability, and the row keeps one identity across view
   updates.
 
-Records state (scope kind + collection) participates in session restoration.
-The validator repairs dangling scope collections and unknown destinations.
+Records scope is transient and resets on relaunch.
 
 ### Route grouping (Routes workspace)
 
@@ -1176,9 +1172,8 @@ through the ordinary query service and is saved-query compatible. Each
 route entry in both menus carries a secondary line with its run count and
 month span ("5 runs · Mar – Aug 2026"). `RouteGroupMenuDetail` derives it on
 the fly from library entries (the same `routeGroupID` membership that the
-filter evaluates), and it is never persisted. Routes
-state participates in session restoration as of session **v5**
-(destination only — the selected route is a transient table selection).
+filter evaluates), and it is never persisted. The Routes destination and
+selected route are transient table state; neither is restored on relaunch.
 
 The route detail shows best, median, and latest active pace over the members
 with a valid pace. The "Active Pace over Date" chart draws only when at least
@@ -1217,35 +1212,43 @@ per-feature decision. Progress a consumer must see per item (import counts,
 backfill progress) belongs to that feature's own published state, never to
 library-wide invalidation tokens.
 
-### Application scene and session restoration
+### Application scene and presentation continuity
 
-`RunPlayStudioApp` owns one stable-ID SwiftUI `Window`, one `AppState`, and one
-`AppSessionController`. `ContentView` is an injected root view. It does not
-construct a second production coordinator. `RunPlayStudioEntryPoint` is the
-process entry point and launches `RunPlayStudioApp`. In debug builds only, it
-first routes a `--demo-assets` launch to the headless README media generator
+`RunPlayStudioApp` owns one stable-ID SwiftUI `Window` and one `AppState`.
+`ContentView` is an injected root view and does not construct a second
+production coordinator. `RunPlayStudioEntryPoint` is the process entry point
+and launches `RunPlayStudioApp`. In debug builds only, it first routes a
+`--demo-assets` launch to the headless README media generator
 ([demo-assets.md](demo-assets.md)). That mode never constructs `AppState` or
-opens a window. Closing and reopening the main
-window in the same process reuses the app-owned state. The scene is left on
-native macOS restoration for frame, minimise, zoom, and full-screen behavior.
+opens a window. Closing and reopening the main window in the same process reuses
+the app-owned state. Native macOS window restoration owns frame, minimise, zoom,
+and full-screen behavior.
 
-The logical desktop context is separate from `WorkoutLibraryManifest`. The
-Studio-owned `AppSessionSnapshot` is stored as bounded, sorted-key JSON at
-`Application Support/RunPlayStudio/session.json` through the actor-backed
-`FileAppSessionStore`. It contains only restorable values: destination, workout
-tab/map presentation, manual All Runs query, active smart collection and its
-optional modified working query, heatmap filters, comparison peer/distance/alignment mode/aligned progress,
-paused replay scalars, and sidebar visibility. It never contains route points,
-map images, caches, query result IDs, selections, sheets, alerts, operations,
-or a playing flag.
+`ContentView` keeps three workspace values across launches:
 
-Startup is library-first. The manifest and organisation load first. Then the
-session is decoded, validated against lightweight loaded IDs/policies, applied
-once, and only then made active for writes. Invalid or missing references fall
-back to a usable workout/manual-library state without an alert. Structural
-changes debounce. Replay callbacks are throttled, and pause/inactive/close/
-termination paths flush. A failed library mutation does not publish a session
-reference until the committed in-memory state is available.
+- the selected workout ID and the workout-detail tab use `@SceneStorage`;
+- sidebar visibility uses `@AppStorage`.
+
+The route color mode and the split-table column choices are saved preferences,
+also in `@AppStorage`, owned by the views that show them.
+
+Startup is library-first. `ContentView` captures the scene-restored values
+before `await appState.start()` and applies them after the library load. An
+absent selected-workout ID keeps the library's normal startup selection. An ID
+that the library no longer holds falls back to no selected workout and clears
+the stored ID. When the manifest or the workout file cannot be read, nothing is
+selected either, but the stored ID stays for the next launch until another
+workout is selected (`AppState.workoutIDToRemember`). A selection made during
+the restore wins over it. Subsequent selection and tab changes are mirrored back
+to scene storage. Replay pauses when the scene becomes inactive or disappears.
+
+The library manifest remains authoritative for library membership, order,
+favourites, tags, route-group assignments, smart collections, and selection
+metadata. The rest of the workspace context is transient and resets on
+relaunch: destination, All Runs query and smart-collection context, Personal
+Heatmap filters, Trends filters and scope, comparison pair and alignment,
+replay position and speed, map display mode, selections, sheets, alerts,
+caches, query results, and in-progress operations. Replay always starts paused.
 
 ### Route metric coloring
 

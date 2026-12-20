@@ -1,0 +1,189 @@
+import Foundation
+import RunPlayCore
+import Testing
+@testable import RunPlayStudio
+
+/// The scene-storage selected-workout handoff: a valid ID restores that
+/// workout, a stale or malformed ID falls back to no selection, an unreadable
+/// one is remembered for the next launch, and an absent ID leaves the library's
+/// normal startup choice alone.
+@MainActor
+@Suite final class SceneStorageContinuityTests {
+    private let root: URL
+
+    init() {
+        root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("SceneStorageContinuityTests-\(UUID().uuidString)", isDirectory: true)
+    }
+
+    deinit {
+        try? FileManager.default.removeItem(at: root)
+    }
+
+    private func makeWorkout(_ name: String) -> RunWorkout {
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        return RunWorkout(
+            metadata: WorkoutMetadata(name: name, startDate: start),
+            source: .gpx,
+            routePoints: (0..<5).map { index in
+                RoutePoint(
+                    timestamp: start.addingTimeInterval(Double(index) * 10),
+                    latitude: 37 + Double(index) * 0.0002,
+                    longitude: -122,
+                    distanceFromStartMeters: Double(index) * 22,
+                    elapsedSeconds: Double(index) * 10
+                )
+            },
+            summary: RunSummary(totalDistanceMeters: 88, totalElapsedSeconds: 40)
+        )
+    }
+
+    private func startedAppState(_ workouts: [RunWorkout]) async throws -> AppState {
+        let appState = try savedAppState(workouts)
+        await appState.start()
+        return appState
+    }
+
+    private func corruptWorkoutFile(_ id: UUID) throws {
+        let files = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil)
+        let file = try #require(files?.compactMap { $0 as? URL }.first { $0.lastPathComponent.contains(id.uuidString) })
+        try Data("not json".utf8).write(to: file)
+    }
+
+    private func savedAppState(_ workouts: [RunWorkout]) throws -> AppState {
+        let store = FileWorkoutLibraryStore(rootURL: root)
+        for workout in workouts {
+            try store.saveWorkout(workout)
+        }
+        try store.saveManifest(WorkoutLibraryManifest(
+            workoutIDs: workouts.map(\.id),
+            selectedWorkoutID: workouts.first?.id
+        ))
+        return AppState(
+            storeActor: WorkoutLibraryStoreActor(store: store),
+            accessibilityAnnouncer: RecordingAccessibilityAnnouncer()
+        )
+    }
+
+    @Test func testValidStoredIDSelectsThatWorkout() async throws {
+        let first = makeWorkout("First")
+        let second = makeWorkout("Second")
+        let appState = try await startedAppState([first, second])
+
+        await appState.restoreSelectedWorkoutFromStorage(second.id.uuidString)
+
+        #expect(appState.selectedWorkout?.id == second.id)
+        #expect(appState.workoutIDToRemember == second.id)
+    }
+
+    @Test func testStaleStoredIDFallsBackToNil() async throws {
+        let first = makeWorkout("First")
+        let appState = try await startedAppState([first])
+
+        await appState.restoreSelectedWorkoutFromStorage(UUID().uuidString)
+
+        #expect(appState.selectedWorkout == nil)
+        #expect(appState.workoutIDToRemember == nil)
+    }
+
+    @Test func testMalformedStoredIDFallsBackToNil() async throws {
+        let first = makeWorkout("First")
+        let appState = try await startedAppState([first])
+
+        await appState.restoreSelectedWorkoutFromStorage("not-a-uuid")
+
+        #expect(appState.selectedWorkout == nil)
+        #expect(appState.workoutIDToRemember == nil)
+    }
+
+    @Test func testAbsentStoredIDKeepsStartupSelection() async throws {
+        let first = makeWorkout("First")
+        let appState = try await startedAppState([first])
+
+        await appState.restoreSelectedWorkoutFromStorage("")
+
+        #expect(appState.selectedWorkout?.id == first.id)
+    }
+
+    /// The file goes bad after the library was listed.
+    @Test func testFailedOpenKeepsTheStoredIDUntilAnotherSelection() async throws {
+        let first = makeWorkout("First")
+        let second = makeWorkout("Second")
+        let appState = try await startedAppState([first, second])
+        try corruptWorkoutFile(second.id)
+
+        await appState.restoreSelectedWorkoutFromStorage(second.id.uuidString)
+
+        #expect(appState.selectedWorkout == nil)
+        #expect(appState.workoutIDToRemember == second.id)
+
+        appState.selectWorkout(first, persistSelection: false)
+        #expect(appState.workoutIDToRemember == first.id)
+    }
+
+    @Test func testWorkoutTheLibraryCannotReadKeepsTheStoredID() async throws {
+        let first = makeWorkout("First")
+        let second = makeWorkout("Second")
+        let appState = try savedAppState([first, second])
+        try corruptWorkoutFile(second.id)
+        await appState.start()
+
+        await appState.restoreSelectedWorkoutFromStorage(second.id.uuidString)
+
+        #expect(appState.selectedWorkout == nil)
+        #expect(appState.workoutIDToRemember == second.id)
+    }
+
+    @Test func testUnreadableManifestKeepsTheStoredID() async throws {
+        let first = makeWorkout("First")
+        let appState = try savedAppState([first])
+        try Data("not json".utf8).write(to: root.appendingPathComponent("manifest.json"))
+        await appState.start()
+        #expect(appState.libraryLoadFailed)
+
+        await appState.restoreSelectedWorkoutFromStorage(first.id.uuidString)
+
+        #expect(appState.workoutIDToRemember == first.id)
+    }
+
+    @Test func testSelectionMadeDuringTheRestoreWins() async throws {
+        let workouts = [makeWorkout("First"), makeWorkout("Second"), makeWorkout("Third")]
+        let appState = try await startedAppState(workouts)
+
+        let restore = Task { await appState.restoreSelectedWorkoutFromStorage(workouts[1].id.uuidString) }
+        for _ in 0..<1_000 where appState.openingWorkoutID == nil {
+            await Task.yield()
+        }
+        #expect(appState.openingWorkoutID == workouts[1].id)
+        await appState.openWorkoutAndWait(id: workouts[2].id, persistSelection: false)
+        await restore.value
+
+        #expect(appState.selectedWorkout?.id == workouts[2].id)
+        #expect(appState.workoutIDToRemember == workouts[2].id)
+    }
+
+    /// The newer selection cannot be read, so it never replaces the stored ID.
+    @Test func testStoredIDStaysUntilTheNewerSelectionSucceeds() async throws {
+        let workouts = [makeWorkout("First"), makeWorkout("Second"), makeWorkout("Third")]
+        let appState = try await startedAppState(workouts)
+        try corruptWorkoutFile(workouts[2].id)
+
+        let restore = Task { await appState.restoreSelectedWorkoutFromStorage(workouts[1].id.uuidString) }
+        for _ in 0..<1_000 where appState.openingWorkoutID == nil {
+            await Task.yield()
+        }
+        appState.openWorkout(id: workouts[2].id, persistSelection: false)
+        #expect(appState.openingWorkoutID == workouts[2].id)
+        #expect(appState.workoutIDToRemember == workouts[1].id, "the newer selection is still loading")
+        await restore.value
+        for _ in 0..<1_000 where appState.openingWorkoutID != nil {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+
+        #expect(appState.openingWorkoutID == nil)
+        #expect(appState.workoutIDToRemember == workouts[1].id)
+
+        appState.selectWorkout(workouts[0], persistSelection: false)
+        #expect(appState.workoutIDToRemember == workouts[0].id)
+    }
+}

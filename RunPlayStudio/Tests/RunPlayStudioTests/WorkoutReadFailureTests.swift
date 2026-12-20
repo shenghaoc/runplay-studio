@@ -258,64 +258,6 @@ import Testing
         #expect(source.attempts[onDisk.id] == 1)
     }
 
-    // MARK: - Session restore
-
-    /// The saved session compares A with B. B is in the library but its file
-    /// cannot be read at launch. The single-run workspace shown instead must
-    /// not replace the saved session, so a later launch can restore the
-    /// comparison. The user's next change is saved as usual.
-    @Test func testRestoreThatCannotReadTheComparedRunKeepsTheSavedSession() async throws {
-        let workouts = [makeWorkout("A"), makeWorkout("B")]
-        let appState = try savedLibrary(workouts)
-        let saved = AppSessionSnapshot(
-            destination: .comparison,
-            comparison: AppSessionComparisonState(peerWorkoutID: workouts[1].id)
-        )
-        let fileStore = store
-        let peerID = workouts[1].id
-        // The session loads after the library: the file goes missing between.
-        let sessionStore = SessionStoreSpy(snapshot: saved) { try? fileStore.deleteWorkout(id: peerID) }
-        let controller = AppSessionController(appState: appState, store: sessionStore, structuralSaveDelay: 1_000_000)
-        appState.sessionController = controller
-
-        await controller.startIfNeeded()
-        #expect(appState.workspaceMode == .workout)
-        #expect(controller.keepsSavedSession)
-
-        await controller.flush()
-        try await Task.sleep(nanoseconds: 50_000_000)
-        var saveCount = await sessionStore.saveCount
-        #expect(saveCount == 0)
-        var stored = await sessionStore.storedSnapshot
-        #expect(stored?.destination == .comparison)
-
-        appState.navigation.showTrends()
-        #expect(!controller.keepsSavedSession)
-        await controller.flush()
-        saveCount = await sessionStore.saveCount
-        #expect(saveCount == 1)
-        stored = await sessionStore.storedSnapshot
-        #expect(stored?.destination == .trends)
-    }
-
-    /// A compared run that is no longer in the library is a real repair: the
-    /// repaired session is saved.
-    @Test func testRestoreWithoutTheComparedRunInTheLibraryRepairsTheSession() async throws {
-        let workouts = [makeWorkout("A")]
-        let appState = try savedLibrary(workouts)
-        let sessionStore = SessionStoreSpy(snapshot: AppSessionSnapshot(
-            destination: .comparison,
-            comparison: AppSessionComparisonState(peerWorkoutID: UUID())
-        ))
-        let controller = AppSessionController(appState: appState, store: sessionStore, structuralSaveDelay: 1_000_000)
-        appState.sessionController = controller
-
-        await controller.startIfNeeded()
-        #expect(!controller.keepsSavedSession)
-        await controller.flush()
-        let stored = await sessionStore.storedSnapshot
-        #expect(stored?.destination == .workout)
-    }
 }
 
 /// Workouts by ID, some of which can be made unreadable.
@@ -347,26 +289,5 @@ private final class SwitchableWorkoutSource: WorkoutLoading {
             loaded.append(try await loadWorkout(id: id))
         }
         return loaded
-    }
-}
-
-private actor SessionStoreSpy: AppSessionStoring {
-    private(set) var storedSnapshot: AppSessionSnapshot?
-    private(set) var saveCount = 0
-    private let onLoad: @Sendable () -> Void
-
-    init(snapshot: AppSessionSnapshot?, onLoad: @escaping @Sendable () -> Void = {}) {
-        storedSnapshot = snapshot
-        self.onLoad = onLoad
-    }
-
-    func load() async -> AppSessionSnapshot? {
-        onLoad()
-        return storedSnapshot
-    }
-
-    func save(_ snapshot: AppSessionSnapshot) async throws {
-        storedSnapshot = snapshot
-        saveCount += 1
     }
 }

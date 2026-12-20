@@ -165,19 +165,18 @@ The core data atom: label + value + optional icon, colored by semantic metric ty
 ### Window and session behavior
 
 - **Main window:** A stable-ID SwiftUI `Window` gives one coordinated
-  workspace. `RunPlayStudioApp` owns the `AppState` and session controller.
-  `ContentView` receives them and never creates production root state.
+  workspace. `RunPlayStudioApp` owns the `AppState`.
+  `ContentView` receives it and never creates production root state.
 - **Native frame restoration:** macOS owns close, minimise, zoom, full-screen,
   placement, and frame restoration. Only a new window uses the display-aware
   default near 1200×800. The minimum content size is 720×500.
-- **Logical session:** A separate versioned JSON snapshot restores destination,
-  All Runs/manual-query and smart-collection context, heatmap filters,
-  comparison, paused replay, detail presentation, and sidebar visibility.
-  The library manifest state stays authoritative for the selected workout and
-  for library organisation.
-- **Transient state:** The app does not restore sheets, alerts, editors, active
-  operations, map/cache data, query results, table selections, or active
-  playback.
+- **Presentation continuity:** SwiftUI scene and app storage restore only the
+  selected workout, the workout-detail tab, and sidebar visibility.
+  The library manifest state stays authoritative for library organisation.
+- **Transient state:** The app does not restore the workspace destination,
+  queries, filters, comparison, replay position, sheets, alerts, editors, active
+  operations, map/cache data, query results, or table selections. Replay pauses
+  when the window becomes inactive or closes.
 
 ### Format Pills
 Small badges that show the supported import/export formats. Semantic `.caption2` medium typography with panel background fill and 6pt radius. The empty state and format hints use them.

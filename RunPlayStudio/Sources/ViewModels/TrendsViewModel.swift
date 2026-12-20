@@ -269,38 +269,6 @@ final class TrendsViewModel: ObservableObject {
         hasBeenOpened = true
     }
 
-    /// The durable selections persisted in the application session.
-    func sessionState() -> AppSessionTrendsState {
-        var collectionID: UUID?
-        if case .smartCollection(let id) = scope {
-            collectionID = id
-        }
-        return AppSessionTrendsState(
-            periodRaw: period.rawValue,
-            rangeRaw: range.rawValue,
-            scopeKindRaw: scope.sessionKindRawValue,
-            scopeSmartCollectionID: collectionID
-        )
-    }
-
-    /// Apply durable selections without rebuilding. The visible Trends
-    /// workspace owns the subsequent refresh.
-    func restoreSessionState(_ session: AppSessionTrendsState) {
-        cancel()
-        // Startup restores a session even when no file exists, synthesizing
-        // defaults. Treating that as "already opened" disarmed the
-        // smart-collection preselect before the user could ever reach Trends,
-        // so it never fired in the running app. Only a session that actually
-        // carries a Trends selection is a user choice worth protecting.
-        hasBeenOpened = session != AppSessionTrendsState()
-        period = WorkoutTrendsPeriod(rawValue: session.periodRaw) ?? .month
-        range = WorkoutTrendsRange(rawValue: session.rangeRaw) ?? .last12Months
-        scope = WorkoutTrendsScope.make(
-            sessionKindRawValue: session.scopeKindRaw,
-            collectionID: session.scopeSmartCollectionID
-        )
-    }
-
     /// Cancel in-flight work when leaving the Trends workspace.
     func cancel() {
         computeTask?.cancel()

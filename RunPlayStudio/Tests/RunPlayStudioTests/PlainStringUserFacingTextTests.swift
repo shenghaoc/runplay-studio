@@ -57,8 +57,6 @@ import Testing
     private static let exemptFiles: [String: String] = [
         "RunPlayStudio/Sources/DemoAssets/":
             "headless README-asset command line: its output goes to a terminal, not a window",
-        "RunPlayStudio/Sources/Services/AppSessionValidator.swift":
-            "validation issues are developer diagnostics; no view reads them",
     ]
 
     @Test func testStudioAndPlatformHoldNoPlainStringUserFacingText() throws {

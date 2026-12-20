@@ -49,7 +49,7 @@ import Testing
         let b = makeWorkout(distanceMeters: 2_500)
         let c = makeWorkout(distanceMeters: 2_800)
         let vm = ComparisonViewModel(announcementPolicy: .silent())
-        vm.restoreAlignmentMode(.routeAware)
+        vm.setComparisonAlignmentMode(.routeAware)
         vm.pairDidChange(
             pair: ComparisonPair(primary: a, comparison: b),
             primaryContext: WorkoutAnalysisContext(workout: a),

@@ -427,30 +427,18 @@ Missing favourite IDs are removed during library recovery. Favourites apply
 only to persisted library workouts, not bundled demos. The manifest has no
 schema version and no migration path; missing required fields fail decoding.
 
-### Application session snapshot (Studio-owned)
+### Presentation continuity (Studio-owned)
 
-`AppSessionSnapshot` is a separate `Codable`, `Equatable`, `Sendable` model in
-`RunPlayStudio`. It is not part of `RunWorkout` or `WorkoutLibraryManifest`. Its
-destination is one of `workout`, `allRuns`,
-`smartCollection(UUID)`, `personalHeatmap`, or `comparison`.
-
-The snapshot stores only logical continuation state: workout detail tab and map
-presentation raw values; sidebar visibility; manual All Runs search/filter/date
-/source/data/tag/sort state; active smart-collection ID, Modified flag, and
-working query; heatmap date/resolution/minimum-repeat filters; comparison peer,
-distance, alignment mode raw value, and selected aligned progress; and replay
-workout ID, elapsed time, and supported speed. Alignment anchors, DTW matrices,
-diagnostics caches, and chart points are never persisted. The
-manifest-selected workout remains the normal selected-workout authority.
-
-`FileAppSessionStore` writes sorted-key ISO-8601 JSON atomically under
-`Application Support/RunPlayStudio/session.json`, with an injectable actor
-boundary and a 512 KiB limit. `AppSessionValidator` repairs raw enum values,
-dangling tags/collections, invalid numeric values, stale comparison peers, and
-replay times before application. Missing, malformed, or oversized files use
-safe defaults. Route points, map images, generated heatmap cells,
-caches, query result IDs, table selections, timer state, playing state, sheets,
-alerts, and operation progress are intentionally absent.
+`ContentView` persists the selected workout ID and workout-detail tab in
+SwiftUI `@SceneStorage`, and sidebar visibility in `@AppStorage`. None of them
+is stored on `RunWorkout`. The scene-stored ID is separate from the manifest's
+`selectedWorkoutID`, which stays the library's own startup selection: at launch
+the scene value, when present, is applied after it. A scene-stored ID that no
+longer exists in the loaded library resolves to no selection; one that cannot be
+read now is kept for the next launch. Workspace destination,
+search and filters, smart-collection context, heatmap and Trends selections,
+comparison state, map display mode, replay position, sheets, alerts, caches,
+and query results are transient and are not restored.
 
 ### Library query models
 

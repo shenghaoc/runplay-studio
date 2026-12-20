@@ -17,19 +17,18 @@ you kept it.
 The app uses no external database, cloud storage, or sync service. All data
 stays on your filesystem under your control.
 
-## Application session state
+## Presentation continuity
 
-The app stores a small local JSON session snapshot at
-`Application Support/RunPlayStudio/session.json`. The snapshot lets the desktop
-workspace continue after relaunch. It contains logical UI context: destination,
-query/filter values, smart-collection context, heatmap filters, comparison IDs and alignment mode (never DTW paths),
-paused replay scalars, tab/map presentation, and sidebar visibility. It does
-not contain route points, map images, generated heatmap cells, query result
-IDs, table selections, timer/playing state, sheets, alerts, or editor content.
+The app remembers the selected workout ID and the workout-detail tab in macOS
+scene storage. It remembers sidebar visibility, the map's route color mode, and
+the split-table column choices in its local preferences. If the remembered
+workout no longer exists in the loaded library, the app opens with no workout
+selected. These values stay on your Mac and are never uploaded or synchronized.
 
-The snapshot is bounded. An actor writes it atomically. The app repairs or
-discards the snapshot when it is malformed or no longer compatible with the
-loaded local library. No session data is uploaded or synchronized.
+The rest of the workspace context is transient and is not saved: destination, search
+text and filters, smart-collection context, heatmap and trends selections,
+comparison pair and alignment, map mode, replay position, sheet and alert
+state, query results, table selections, caches, and generated heatmap cells.
 The operating system owns native macOS window frame restoration.
 
 ## MapKit / Apple Maps
@@ -93,7 +92,7 @@ and analysis results remain on your local Mac.
 No binaries are published; you build the app from source
 ([ruling](rulings.md#distribution-build-from-source)). The app bundle contains
 only application code and approved synthetic demo resources. User libraries
-(`Application Support/RunPlayStudio/`), `session.json` and imported snapshots
+(`Application Support/RunPlayStudio/`) and imported snapshots
 are **never** build inputs and never go into the bundle. One folder in the
 repository is a build input: the build copies everything in
 `RunPlayStudio/Resources` into the bundle and does not check its contents.

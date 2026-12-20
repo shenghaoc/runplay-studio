@@ -9,7 +9,6 @@ protocol LibraryOrganizationHost: AnyObject {
     func workout(id: UUID) -> WorkoutSummary?
     /// Put an edited workout everywhere the application holds a copy.
     func applyEditedWorkout(_ workout: RunWorkout)
-    func requestSessionSave(replay: Bool)
     func presentError(_ message: String)
 }
 
@@ -82,7 +81,6 @@ final class LibraryOrganizationModel: ObservableObject {
                 favoriteWorkoutIDs.remove(workoutID)
             }
             workoutLibrary.applyFavoriteChange(workoutID: workoutID, isFavorite: isFavorite)
-            host.requestSessionSave(replay: false)
             return true
         } catch {
             host.presentError(studioLocalized("Could not update favourite: \(error.localizedDescription)"))
@@ -113,7 +111,6 @@ final class LibraryOrganizationModel: ObservableObject {
             let tag = try await store.createTag(name: name, color: color, policy: .default)
             tags.append(tag)
             workoutLibrary.applyTagDefinitions(tags)
-            host?.requestSessionSave(replay: false)
             announcementPolicy.handle(.tagUpdateCompleted)
             return tag
         } catch {
@@ -135,7 +132,6 @@ final class LibraryOrganizationModel: ObservableObject {
                 tags[index] = tag
             }
             workoutLibrary.applyTagDefinitions(tags)
-            host?.requestSessionSave(replay: false)
             announcementPolicy.handle(.tagUpdateCompleted)
             return tag
         } catch {
@@ -178,7 +174,6 @@ final class LibraryOrganizationModel: ObservableObject {
             if repairedActiveFilter != workoutLibrary.tagFilter {
                 workoutLibrary.tagFilter = repairedActiveFilter
             }
-            host?.requestSessionSave(replay: false)
             announcementPolicy.handle(.tagUpdateCompleted)
             return true
         } catch {
@@ -196,7 +191,6 @@ final class LibraryOrganizationModel: ObservableObject {
             let byID = Dictionary(uniqueKeysWithValues: tags.map { ($0.id, $0) })
             tags = orderedIDs.compactMap { byID[$0] }
             workoutLibrary.applyTagDefinitions(tags)
-            host?.requestSessionSave(replay: false)
             announcementPolicy.handle(.tagUpdateCompleted)
             return true
         } catch {
@@ -215,7 +209,6 @@ final class LibraryOrganizationModel: ObservableObject {
         do {
             try await store.setTags(tagIDs, forWorkoutID: workoutID, policy: .default)
             workoutLibrary.applyWorkoutTagChange(workoutID: workoutID, tagIDs: tagIDs)
-            host.requestSessionSave(replay: false)
             announcementPolicy.handle(.tagUpdateCompleted)
             return true
         } catch {
@@ -255,7 +248,6 @@ final class LibraryOrganizationModel: ObservableObject {
                 changes[id] = next
             }
             workoutLibrary.applyBulkWorkoutTagChange(changes: changes)
-            host?.requestSessionSave(replay: false)
             announcementPolicy.handle(.tagUpdateCompleted)
             return true
         } catch {
@@ -275,7 +267,6 @@ final class LibraryOrganizationModel: ObservableObject {
             let collection = try await store.createSmartCollection(name: name, query: query, policy: .default)
             smartCollections.append(collection)
             workoutLibrary.didCreateSmartCollection(collection)
-            host?.requestSessionSave(replay: false)
             announcementPolicy.handle(.smartCollectionUpdated)
             return collection
         } catch {
@@ -320,7 +311,6 @@ final class LibraryOrganizationModel: ObservableObject {
             // query saves must not discard an unsaved working All Runs query.
             // Explicit Update Collection uses markActiveCollectionUpdated after success.
             workoutLibrary.applySmartCollectionChange(smartCollections)
-            host?.requestSessionSave(replay: false)
             announcementPolicy.handle(.smartCollectionUpdated)
             return collection
         } catch {
@@ -340,7 +330,6 @@ final class LibraryOrganizationModel: ObservableObject {
             try await store.deleteSmartCollection(id: id)
             smartCollections.removeAll { $0.id == id }
             workoutLibrary.didDeleteSmartCollection(id: id)
-            host?.requestSessionSave(replay: false)
             announcementPolicy.handle(.smartCollectionUpdated)
             return true
         } catch {
@@ -358,7 +347,6 @@ final class LibraryOrganizationModel: ObservableObject {
             let byID = Dictionary(uniqueKeysWithValues: smartCollections.map { ($0.id, $0) })
             smartCollections = orderedIDs.compactMap { byID[$0] }
             workoutLibrary.applySmartCollectionChange(smartCollections)
-            host?.requestSessionSave(replay: false)
             announcementPolicy.handle(.smartCollectionUpdated)
             return true
         } catch {
@@ -382,7 +370,6 @@ final class LibraryOrganizationModel: ObservableObject {
         guard let updated else { return false }
         // Only explicit Update Collection clears Modified after a successful save.
         workoutLibrary.markActiveCollectionUpdated(updated)
-        host?.requestSessionSave(replay: false)
         return true
     }
 
@@ -423,7 +410,6 @@ final class LibraryOrganizationModel: ObservableObject {
             )
             host.applyEditedWorkout(updated)
             workoutLibrary.applyWorkoutUpdate(WorkoutSummary(updated))
-            host.requestSessionSave(replay: false)
             return true
         } catch {
             metadataEditError = error.localizedDescription

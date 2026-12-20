@@ -118,28 +118,6 @@ final class PersonalRecordsViewModel: ObservableObject {
         personalRecordsBackfillTask?.cancel()
     }
 
-    /// The durable scope selection persisted in the application session.
-    func sessionState() -> AppSessionPersonalRecordsState {
-        var collectionID: UUID?
-        if case .smartCollection(let id) = scope {
-            collectionID = id
-        }
-        return AppSessionPersonalRecordsState(
-            scopeKindRaw: scope.sessionKindRawValue,
-            scopeSmartCollectionID: collectionID
-        )
-    }
-
-    /// Apply durable scope selection without rebuilding. The visible Records
-    /// workspace owns the subsequent refresh.
-    func restoreSessionState(_ session: AppSessionPersonalRecordsState) {
-        cancel()
-        scope = WorkoutTrendsScope.make(
-            sessionKindRawValue: session.scopeKindRaw,
-            collectionID: session.scopeSmartCollectionID
-        )
-    }
-
     /// Cancel in-flight work when leaving the Records workspace. Leaving the
     /// workspace does not cancel a resumable library backfill.
     func cancel() {
@@ -408,7 +386,6 @@ protocol PersonalRecordsHost: AnyObject {
     /// `isSaved` is false when the workout is newer than its file.
     func replaceInMemoryWorkout(_ workout: RunWorkout, isSaved: Bool)
     func bumpPersonalRecordsLibraryRevision()
-    func requestSessionSave(replay: Bool)
 }
 
 // MARK: - Workspace opening, refresh and library backfill
@@ -506,7 +483,6 @@ extension PersonalRecordsViewModel {
         backfillFinished(failureMessage: failureMessage)
         host?.bumpPersonalRecordsLibraryRevision()
         refreshPersonalRecords()
-        host?.requestSessionSave(replay: false)
     }
 
     /// The inline banner text for a finished pass, or `nil` when every

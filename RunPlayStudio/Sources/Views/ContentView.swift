@@ -38,12 +38,16 @@ extension UTType {
 /// Main content view with sidebar, 3D route view, and detail panels.
 struct ContentView: View {
     @ObservedObject var appState: AppState
-    @ObservedObject var sessionController: AppSessionController
     /// The sidebar lists smart collections and favourites.
     @ObservedObject private var organization: LibraryOrganizationModel
     /// The import sheets and their progress.
     @ObservedObject private var imports: WorkoutImportModel
+    /// The selected workout and workout-detail tab are per-window scene state.
+    @SceneStorage("runplay.selectedWorkoutID") private var storedSelectedWorkoutID = ""
+    @SceneStorage("runplay.workoutDetailTab") private var storedWorkoutDetailTabRaw = "Overview"
     @Environment(\.scenePhase) private var scenePhase
+    /// Sidebar visibility is an application preference.
+    @AppStorage("runplay.sidebarVisibility") private var storedSidebarVisibilityRaw = "automatic"
     @State private var sidebarSelection: SidebarSelection?
     @State private var showKeyboardShortcuts = false
     @State private var descendantPresentationActive = false
@@ -51,9 +55,8 @@ struct ContentView: View {
     /// The visible map's actions, for the Fit Map toolbar item.
     @FocusedValue(\.mapActions) private var mapActions
 
-    init(appState: AppState, sessionController: AppSessionController) {
+    init(appState: AppState) {
         self.appState = appState
-        self.sessionController = sessionController
         self.organization = appState.libraryOrganization
         self.imports = appState.imports
         self._sidebarSelection = State(initialValue: appState.navigation.sidebarSelection)
@@ -98,7 +101,7 @@ struct ContentView: View {
     private var sidebarVisibilityBinding: Binding<NavigationSplitViewVisibility> {
         Binding(
             get: {
-                switch appState.sidebarVisibilityRaw {
+                switch storedSidebarVisibilityRaw {
                 case "all":
                     return .all
                 case "detailOnly":
@@ -108,16 +111,13 @@ struct ContentView: View {
                 }
             },
             set: { visibility in
-                let raw: String
                 if visibility == .all || visibility == .doubleColumn {
-                    raw = "all"
+                    storedSidebarVisibilityRaw = "all"
                 } else if visibility == .detailOnly {
-                    raw = "detailOnly"
+                    storedSidebarVisibilityRaw = "detailOnly"
                 } else {
-                    raw = "automatic"
+                    storedSidebarVisibilityRaw = "automatic"
                 }
-                appState.sidebarVisibilityRaw = raw
-                appState.requestSessionSave()
             }
         )
     }
@@ -208,12 +208,9 @@ struct ContentView: View {
         )
     }
 
-    /// The window is disabled while the workspace restores and during
-    /// operations whose progress has no sheet of its own.
+    /// The window is disabled during operations whose progress has no sheet of
+    /// its own.
     private var isWindowDisabled: Bool {
-        if sessionController.isRestoring {
-            return true
-        }
         switch appState.operationState {
         case .idle, .importingArchive, .importingFITSessions:
             // Batch progress UI lives in its sheet; keep the window usable.
@@ -239,7 +236,6 @@ struct ContentView: View {
                     get: { sidebarSelection },
                     set: {
                         sidebarSelection = $0
-                        guard !sessionController.isRestoring else { return }
                         appState.navigation.applySidebarSelection($0)
                     }
                 ),
@@ -333,17 +329,32 @@ struct ContentView: View {
         } message: {
             Text(appState.errorMessage ?? studioLocalized("Something went wrong. Please try again."))
         }
-        .task(name: "startSession") {
-            await sessionController.startIfNeeded()
+        .task(name: "startApp") {
+            // Capture the scene-restored values before startup can change the
+            // live selection or tab.
+            let restoredWorkoutID = storedSelectedWorkoutID
+            let restoredTab = storedWorkoutDetailTabRaw
+            await appState.start()
+            await appState.restoreSelectedWorkoutFromStorage(restoredWorkoutID)
+            // Startup may have stored its fallback selection meanwhile.
+            storedSelectedWorkoutID = appState.workoutIDToRemember?.uuidString ?? ""
+            appState.workoutDetailTabRaw = WorkoutDetailView.ViewTab(rawValue: restoredTab)?.rawValue
+                ?? WorkoutDetailView.ViewTab.overview.rawValue
+        }
+        .onChange(of: appState.workoutIDToRemember) { _, id in
+            let value = id?.uuidString ?? ""
+            if storedSelectedWorkoutID != value {
+                storedSelectedWorkoutID = value
+            }
+        }
+        .onChange(of: appState.workoutDetailTabRaw) { _, raw in
+            if storedWorkoutDetailTabRaw != raw {
+                storedWorkoutDetailTabRaw = raw
+            }
         }
         .disabled(isWindowDisabled)
         .overlay {
-            if sessionController.isRestoring {
-                ProgressView("Restoring workspace…")
-                    .padding()
-            } else {
-                operationStateOverlay
-            }
+            operationStateOverlay
         }
         .focusedSceneValue(\.appWorkspaceActions, AppWorkspaceActions(
             showPersonalHeatmap: { appState.navigation.showPersonalHeatmap() },
@@ -373,15 +384,12 @@ struct ContentView: View {
             sidebarSelection = selection
         }
         .onChange(of: scenePhase) { _, phase in
-            guard phase != .active else { return }
-            Task {
-                await sessionController.pauseReplayAndFlush()
+            if phase != .active {
+                appState.replayController.pause()
             }
         }
         .onDisappear {
-            Task {
-                await sessionController.pauseReplayAndFlush()
-            }
+            appState.replayController.pause()
         }
         .frame(
             minWidth: AppDesign.WindowLayout.minimumContentWidth,

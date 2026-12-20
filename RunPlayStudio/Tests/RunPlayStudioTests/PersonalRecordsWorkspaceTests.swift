@@ -195,50 +195,6 @@ import Testing
         #expect(abs((row?.best?.value ?? 0) - 300) <= 1e-9)
     }
 
-    // MARK: - Session
-
-    @Test func testSessionRoundTripsRecordsDestinationAndScope() async {
-        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
-        let collection = WorkoutSmartCollection(name: "Races", query: WorkoutLibrarySavedQuery())
-        appState.libraryOrganization.smartCollections = [collection]
-        appState.personalRecords.scope = .smartCollection(collection.id)
-        appState.navigation.showPersonalRecords()
-
-        let snapshot = appState.makeSessionSnapshot()
-        #expect(snapshot.destination == .personalRecords)
-        #expect(snapshot.personalRecords.scopeKindRaw == "smartCollection")
-        #expect(snapshot.personalRecords.scopeSmartCollectionID == collection.id)
-
-        // Restoring into a fresh state with the collection present keeps the
-        // scope; the workspace reopens Records.
-        let restored = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
-        restored.libraryOrganization.smartCollections = [collection]
-        restored.showLibrary([makeWorkout(name: "A", daysAgo: 1, pace5k: 300)])
-        await restored.applySessionSnapshot(snapshot)
-        #expect(restored.workspaceMode == .personalRecords)
-        #expect(restored.personalRecords.scope == .smartCollection(collection.id))
-    }
-
-    @Test func testSessionValidatorDropsMissingRecordsScopeCollection() {
-        let snapshot = AppSessionSnapshot(
-            destination: .personalRecords,
-            personalRecords: AppSessionPersonalRecordsState(
-                scopeKindRaw: "smartCollection",
-                scopeSmartCollectionID: UUID()
-            )
-        )
-        let result = AppSessionValidator.validate(
-            snapshot,
-            context: AppSessionValidationContext()
-        )
-        #expect(result.snapshot.destination == .personalRecords)
-        #expect(
-            result.snapshot.personalRecords.scopeKindRaw == "entireLibrary",
-            "a dangling records scope collection degrades to the entire library"
-        )
-        #expect(result.usedFallback)
-    }
-
     // MARK: - Commands
 
     @Test func testWorkspaceCommandOpensRecords() {
