@@ -650,6 +650,6 @@ public struct FITDeveloperFieldReport: Sendable, Equatable {
 /// Hex rendering for developer GUID payloads: stable, lowercase, no dashes.
 extension Data {
     var fitDeveloperHex: String {
-        map { String(format: "%02x", $0) }.joined()
+        map { $0.zeroPadded(toWidth: 2, radix: 16) }.joined()
     }
 }
