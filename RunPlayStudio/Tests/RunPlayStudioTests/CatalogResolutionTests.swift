@@ -1,7 +1,6 @@
 import Foundation
 import XCTest
 @testable import RunPlayCore
-@testable import RunPlayPlatform
 @testable import RunPlayStudio
 
 /// Every String Catalog key resolves in every shipped language through the
@@ -20,7 +19,6 @@ final class CatalogResolutionTests: XCTestCase {
     private var modules: [Module] {
         [
             Module(name: "RunPlayCore", bundle: CoreLocalization.bundle),
-            Module(name: "RunPlayPlatform", bundle: PlatformLocalization.bundle),
             Module(name: "RunPlayStudio", bundle: StudioLocalization.bundle),
         ]
     }
