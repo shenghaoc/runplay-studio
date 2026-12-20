@@ -164,8 +164,8 @@ These defaults apply to `RunPlayEngine`. Every kernel boundary also follows the
 [boundary contract](#boundary-contract) above.
 
 Allowed and encouraged in `RunPlayEngine`: value semantics, `package` access,
-borrowed `Span` inputs, `[T]` outputs built with
-`Array(unsafeUninitializedCapacity:)` or `InlineArray`, `MutableSpan` over a
+borrowed `Span` inputs, `[T]` outputs built with `map` or
+`reserveCapacity` and `append`, `InlineArray`, `MutableSpan` over a
 caller-visible output as the working buffer, typed `throws` with one error
 enum per kernel, `@inline(__always)` on measured hot helpers, and standard
 library algorithms.
@@ -173,9 +173,7 @@ library algorithms.
 Requires explicit justification: an `unsafe` expression, classes or reference
 semantics, `@unchecked Sendable`, mutable global state, generics on a hot path,
 a `fatalError`/`precondition` that input data can reach. Strict memory safety
-makes each unsafe expression visible. Keep these expressions to buffer
-initialization and measured unchecked span access, each with a `SAFETY:`
-comment that says why it is sound.
+makes each unsafe expression visible; the engine has none.
 
 Forbidden: third-party dependencies, I/O, retained closures, callbacks into Core,
 per-element engine calls from Core, engine types in a public `RunPlayCore`
@@ -301,10 +299,8 @@ Release builds contain no counter, no lock, and no mutable diagnostic state.
   - Any target enables C++ interoperability.
 
   CI runs the validator on every macOS run.
-- **Unsafe code.** The engine holds every `unsafe` expression in the package
-  (buffer initialization, and the unchecked span access in the
-  elevation-profile stages). Strict memory safety makes each one visible in
-  source.
+- **Unsafe code.** The engine has no `unsafe` expression. Strict memory
+  safety would make any new one visible in source.
 
 ## Benchmark and profile runners
 

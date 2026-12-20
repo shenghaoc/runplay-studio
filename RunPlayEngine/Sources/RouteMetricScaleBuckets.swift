@@ -253,28 +253,26 @@ package enum RouteMetricScaleBuckets {
     ) -> RouteMetricScaleBucketResult {
         let count = samples.count
         var noData = noDataCount
-        let output = unsafe [RouteMetricScaleBucketOutputSample](unsafeUninitializedCapacity: count) { buffer, initialized in
-            // SAFETY: each element is initialized exactly once, in order, before `initialized` grows.
-            for index in 0..<count {
-                let sample = samples[index]
-                var out = RouteMetricScaleBucketOutputSample()
-                out.sourceIndex = UInt64(index)
-                out.metricValue = sample.metricValue
-                out.weightMeters = sample.weightMeters
-                out.hasMetricValue = sample.hasMetricValue
-                if let scale {
-                    if sample.hasMetricValue == 0 {
-                        noData += 1
-                    } else {
-                        let normalized = normalizedValue(sample.metricValue, scale.lower, scale.upper)
-                        out.normalizedValue = normalized
-                        out.bucketIndex = bucketIndex(normalized, policy.bucketCount)
-                        out.hasNormalizedValue = 1
-                    }
+        var output: [RouteMetricScaleBucketOutputSample] = []
+        output.reserveCapacity(count)
+        for index in 0..<count {
+            let sample = samples[index]
+            var out = RouteMetricScaleBucketOutputSample()
+            out.sourceIndex = UInt64(index)
+            out.metricValue = sample.metricValue
+            out.weightMeters = sample.weightMeters
+            out.hasMetricValue = sample.hasMetricValue
+            if let scale {
+                if sample.hasMetricValue == 0 {
+                    noData += 1
+                } else {
+                    let normalized = normalizedValue(sample.metricValue, scale.lower, scale.upper)
+                    out.normalizedValue = normalized
+                    out.bucketIndex = bucketIndex(normalized, policy.bucketCount)
+                    out.hasNormalizedValue = 1
                 }
-                unsafe buffer.initializeElement(at: index, to: out)
-                initialized += 1
             }
+            output.append(out)
         }
         var result = RouteMetricScaleBucketResult()
         result.sampleCount = UInt64(count)

@@ -626,44 +626,39 @@ package enum DemElevationSampling {
         let tileSize = Int(policy.tileSize)
         let heightsPerTile = tileSize * tileSize
         let grid = DemTileGrid(zoom: policy.zoom, tileSize: policy.tileSize)
-        var counts = (sampled: UInt64(0), invalid: UInt64(0), outside: UInt64(0), missing: UInt64(0), implausible: UInt64(0))
-
-        let output = unsafe [DemElevationOutputSample](unsafeUninitializedCapacity: sampleCount) { buffer, initialized in
-            // SAFETY: each element is initialized once, in order, before `initialized` grows.
-            var cachedPosition = 0
-            var hasCached = false
-            var sampled: UInt64 = 0, invalid: UInt64 = 0, outside: UInt64 = 0, missing: UInt64 = 0, implausible: UInt64 = 0
-            for index in 0..<sampleCount {
-                var out = DemElevationOutputSample()
-                let footprint = demPixelFootprint(samples[index].latitudeDegrees, samples[index].longitudeDegrees, grid)
-                if footprint.classification == .invalidCoordinate {
-                    out.status = .invalidCoordinate
-                } else if footprint.classification == .outsideProjection {
-                    out.status = .outsideProjection
-                } else {
-                    sampleCorners(
-                        footprint, grid, policy, tiles: tiles, tileHeights: tileHeights,
-                        tileSize: tileSize, heightsPerTile: heightsPerTile,
-                        cachedPosition: &cachedPosition, hasCached: &hasCached, into: &out
-                    )
-                }
-                switch out.status {
-                case .sampled: sampled += 1
-                case .invalidCoordinate: invalid += 1
-                case .outsideProjection: outside += 1
-                case .missingTile: missing += 1
-                case .implausibleHeight: implausible += 1
-                }
-                unsafe buffer.initializeElement(at: index, to: out)
-                initialized += 1
+        var output: [DemElevationOutputSample] = []
+        output.reserveCapacity(sampleCount)
+        var cachedPosition = 0
+        var hasCached = false
+        var sampled: UInt64 = 0, invalid: UInt64 = 0, outside: UInt64 = 0, missing: UInt64 = 0, implausible: UInt64 = 0
+        for index in 0..<sampleCount {
+            var out = DemElevationOutputSample()
+            let footprint = demPixelFootprint(samples[index].latitudeDegrees, samples[index].longitudeDegrees, grid)
+            if footprint.classification == .invalidCoordinate {
+                out.status = .invalidCoordinate
+            } else if footprint.classification == .outsideProjection {
+                out.status = .outsideProjection
+            } else {
+                sampleCorners(
+                    footprint, grid, policy, tiles: tiles, tileHeights: tileHeights,
+                    tileSize: tileSize, heightsPerTile: heightsPerTile,
+                    cachedPosition: &cachedPosition, hasCached: &hasCached, into: &out
+                )
             }
-            counts = (sampled, invalid, outside, missing, implausible)
+            switch out.status {
+            case .sampled: sampled += 1
+            case .invalidCoordinate: invalid += 1
+            case .outsideProjection: outside += 1
+            case .missingTile: missing += 1
+            case .implausibleHeight: implausible += 1
+            }
+            output.append(out)
         }
-        result.sampledCount = counts.sampled
-        result.invalidCoordinateCount = counts.invalid
-        result.outsideProjectionCount = counts.outside
-        result.missingTileCount = counts.missing
-        result.implausibleHeightCount = counts.implausible
+        result.sampledCount = sampled
+        result.invalidCoordinateCount = invalid
+        result.outsideProjectionCount = outside
+        result.missingTileCount = missing
+        result.implausibleHeightCount = implausible
         result.samples = output
         return result
     }

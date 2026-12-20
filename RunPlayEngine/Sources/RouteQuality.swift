@@ -128,16 +128,8 @@ package enum EngineRouteQuality {
         _ measure: EngineDistanceMeters
     ) -> EngineRouteQualityResult {
 
-        // SAFETY: the initializer writes exactly one element per allocated slot.
-        var output = unsafe Array<EngineRouteQualityOutput>(unsafeUninitializedCapacity: samples.count) {
-            buffer, count in
-            for index in 0..<samples.count {
-                // SAFETY: every index is within the allocated capacity and initialized once.
-                unsafe buffer.initializeElement(
-                    at: index, to: EngineRouteQualityOutput(sourceIndex: samples[index].sourceIndex)
-                )
-            }
-            count = samples.count
+        var output = samples.indices.map { index in
+            EngineRouteQualityOutput(sourceIndex: samples[index].sourceIndex)
         }
         var discarded = 0
         var retained = 0
