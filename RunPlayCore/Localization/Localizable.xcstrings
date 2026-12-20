@@ -5713,6 +5713,22 @@
         }
       }
     },
+    "Re-clustering needs every workout; %lld could not be read." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新分组需要读取每一项运动；%lld 项无法读取。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新分組需要讀取每一項運動；%lld 項無法讀取。"
+          }
+        }
+      }
+    },
     "Ready" : {
       "localizations" : {
         "zh-Hans" : {

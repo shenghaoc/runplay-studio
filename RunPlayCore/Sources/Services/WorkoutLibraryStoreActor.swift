@@ -22,6 +22,8 @@ public enum WorkoutLibraryStoreError: Error, LocalizedError, Equatable {
     case routeGroupNotFound(UUID)
     /// Route group validation or mutation failed.
     case invalidRouteGroup(String)
+    /// A full re-cluster could not read some library workouts.
+    case reclusterUnreadableWorkouts(Int)
 
     public var errorDescription: String? {
         switch self {
@@ -45,6 +47,8 @@ public enum WorkoutLibraryStoreError: Error, LocalizedError, Equatable {
             return coreLocalized("Route group \(id.uuidString) is not in the library")
         case .invalidRouteGroup(let detail):
             return detail
+        case .reclusterUnreadableWorkouts(let count):
+            return coreLocalized("Re-clustering needs every workout; \(count) could not be read.")
         }
     }
 }
@@ -1169,14 +1173,17 @@ public actor WorkoutLibraryStoreActor {
         var manifest = try loadOrCreateManifest()
 
         var workouts: [RunWorkout] = []
-        var failed = 0
+        var unreadable = 0
         for workoutID in manifest.workoutIDs {
             if Task.isCancelled { throw CancellationError() }
-            if let workout = try? store.loadWorkout(id: workoutID) {
-                workouts.append(workout)
-            } else {
-                failed += 1
+            do {
+                workouts.append(try store.loadWorkout(id: workoutID))
+            } catch {
+                unreadable += 1
             }
+        }
+        guard unreadable == 0 else {
+            throw WorkoutLibraryStoreError.reclusterUnreadableWorkouts(unreadable)
         }
 
         let service = RouteGroupingService()
@@ -1199,7 +1206,7 @@ public actor WorkoutLibraryStoreActor {
             groups: manifest.routeGroups,
             assignments: manifest.routeGroupAssignments,
             workoutCount: workouts.count,
-            failedCount: failed
+            failedCount: 0
         )
     }
 

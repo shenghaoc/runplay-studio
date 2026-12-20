@@ -108,6 +108,43 @@ final class RouteGroupsWorkspaceTests: XCTestCase {
         XCTAssertEqual(viewModel.rows.count, 0)
     }
 
+    /// Re-cluster surfaces the unreadable-workout error with its count and
+    /// never shows the completion summary for that failed pass.
+    func testReclusterFailureShowsErrorWithCountInsteadOfCompletionSummary() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("RouteGroupsReclusterErrorTests-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = FileWorkoutLibraryStore(rootURL: root)
+        let runs = (0..<2).map { RouteGroupsWorkspaceFixtures.loopRepeat(sideMeters: 1_250, index: $0) }
+        for run in runs {
+            try store.saveWorkout(run)
+        }
+        try store.saveManifest(WorkoutLibraryManifest(
+            workoutIDs: runs.map(\.id),
+            selectedWorkoutID: runs[0].id
+        ))
+        let appState = AppState(
+            storeActor: WorkoutLibraryStoreActor(store: store),
+            accessibilityAnnouncer: RecordingAccessibilityAnnouncer()
+        )
+        await appState.start()
+        let unreadable = root
+            .appendingPathComponent("workouts")
+            .appendingPathComponent("\(runs[0].id.uuidString).json")
+        try Data("not a workout".utf8).write(to: unreadable, options: .atomic)
+
+        let routes = appState.routeGroupsViewModel
+        routes.reclusterRouteGroups()
+        for _ in 0..<500 where appState.errorMessage == nil || routes.isRouteGroupPassRunning {
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+
+        let message = try XCTUnwrap(appState.errorMessage)
+        XCTAssertTrue(message.contains("1"), "error must include the failed workout count: \(message)")
+        XCTAssertTrue(message.localizedCaseInsensitiveContains("could not be read"), message)
+        XCTAssertNil(routes.lastReclusterSummary, "a failed pass must not report completion")
+    }
+
     // MARK: - Derived-name adoption (#134 part 1)
 
     /// Two unrelated groups whose geometry rounds to the same base name must

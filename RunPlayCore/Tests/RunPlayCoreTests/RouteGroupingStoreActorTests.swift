@@ -144,6 +144,42 @@ final class RouteGroupingStoreActorTests: XCTestCase {
         XCTAssertEqual(result.workoutCount, 3)
     }
 
+    /// A single unreadable workout aborts the full re-cluster before it
+    /// replaces the manifest, so group names and pins remain intact.
+    func testReclusterFailsWithoutPersistingWhenAWorkoutCannotBeRead() async throws {
+        let runs = loopRuns(sideMeters: 1_250, count: 2, latitude: 37.0)
+        try await addAll(runs)
+        _ = try await actor.assignRouteGroups(for: runs.map(\.id))
+        let group = try XCTUnwrap(try store.loadManifest().routeGroups.first)
+        try await actor.renameRouteGroup(id: group.id, name: "Morning Loop")
+        try await actor.pinRouteGroupRepresentative(groupID: group.id, workoutID: runs[0].id)
+        let before = try store.loadManifest()
+
+        let unreadable = tempDirectory
+            .appendingPathComponent("workouts")
+            .appendingPathComponent("\(runs[0].id.uuidString).json")
+        try Data("not a workout".utf8).write(to: unreadable, options: .atomic)
+
+        do {
+            _ = try await actor.reclusterRouteGroups()
+            XCTFail("Expected re-cluster to throw for an unreadable workout")
+        } catch let error as WorkoutLibraryStoreError {
+            guard case .reclusterUnreadableWorkouts(let count) = error else {
+                return XCTFail("Expected reclusterUnreadableWorkouts, got \(error)")
+            }
+            XCTAssertEqual(count, 1)
+            XCTAssertTrue(error.localizedDescription.contains("1"))
+        } catch {
+            XCTFail("Unexpected error: \(error)")
+        }
+
+        let after = try store.loadManifest()
+        XCTAssertEqual(after.routeGroups, before.routeGroups)
+        XCTAssertEqual(after.routeGroupAssignments, before.routeGroupAssignments)
+        XCTAssertEqual(after.routeGroups.first?.name, "Morning Loop")
+        XCTAssertEqual(after.routeGroups.first?.pinnedRepresentativeWorkoutID, runs[0].id)
+    }
+
     // MARK: - Materialized derived names
 
     func testDerivedNameIsPersistedAtCreationAndSurvivesReclusterAndRename() async throws {
