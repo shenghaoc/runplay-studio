@@ -74,7 +74,7 @@ final class RouteMapDataTests: XCTestCase {
             workoutCount: 1
         )
         let combined = RouteMapContent.mapRect(routes: [route], areas: [area])
-        let routesOnly = RouteMapContent.mapRect(for: [route])
+        let routesOnly = RouteMapContent.mapRect(routes: [route])
         XCTAssertNotNil(combined)
         XCTAssertNotNil(routesOnly)
         // Routes alone: the minimum span still gives a rect with a width.
@@ -86,7 +86,7 @@ final class RouteMapDataTests: XCTestCase {
 
     func testEmptyMapRectIsNil() {
         XCTAssertNil(RouteMapContent.mapRect(routes: [], areas: []))
-        XCTAssertNil(RouteMapContent.mapRect(for: []))
+        XCTAssertNil(RouteMapContent.mapRect(routes: []))
     }
 
     func testCameraPlanWithAreas() {

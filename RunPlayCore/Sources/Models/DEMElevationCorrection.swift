@@ -122,51 +122,7 @@ public struct DEMElevationCoverage: Hashable, Sendable {
     }
 }
 
-extension DEMElevationCoverage: Codable {
-    private enum CodingKeys: String, CodingKey {
-        case pointCount, sampledPointCount, missingTilePointCount
-        case implausibleHeightPointCount, invalidCoordinatePointCount, outsideProjectionPointCount
-        case replacedRecordedPointCount, filledMissingPointCount, keptBarometricPointCount
-        case plannedTileCount, loadedTileCount, unreadableTileCount
-    }
-
-    /// Every count defaults to zero when absent, so a later build can add a
-    /// count without making this build's snapshots undecodable.
-    public init(from decoder: any Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        func count(_ key: CodingKeys) throws -> Int {
-            try container.decodeIfPresent(Int.self, forKey: key) ?? 0
-        }
-        pointCount = try count(.pointCount)
-        sampledPointCount = try count(.sampledPointCount)
-        missingTilePointCount = try count(.missingTilePointCount)
-        implausibleHeightPointCount = try count(.implausibleHeightPointCount)
-        invalidCoordinatePointCount = try count(.invalidCoordinatePointCount)
-        outsideProjectionPointCount = try count(.outsideProjectionPointCount)
-        replacedRecordedPointCount = try count(.replacedRecordedPointCount)
-        filledMissingPointCount = try count(.filledMissingPointCount)
-        keptBarometricPointCount = try count(.keptBarometricPointCount)
-        plannedTileCount = try count(.plannedTileCount)
-        loadedTileCount = try count(.loadedTileCount)
-        unreadableTileCount = try count(.unreadableTileCount)
-    }
-
-    public func encode(to encoder: any Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(pointCount, forKey: .pointCount)
-        try container.encode(sampledPointCount, forKey: .sampledPointCount)
-        try container.encode(missingTilePointCount, forKey: .missingTilePointCount)
-        try container.encode(implausibleHeightPointCount, forKey: .implausibleHeightPointCount)
-        try container.encode(invalidCoordinatePointCount, forKey: .invalidCoordinatePointCount)
-        try container.encode(outsideProjectionPointCount, forKey: .outsideProjectionPointCount)
-        try container.encode(replacedRecordedPointCount, forKey: .replacedRecordedPointCount)
-        try container.encode(filledMissingPointCount, forKey: .filledMissingPointCount)
-        try container.encode(keptBarometricPointCount, forKey: .keptBarometricPointCount)
-        try container.encode(plannedTileCount, forKey: .plannedTileCount)
-        try container.encode(loadedTileCount, forKey: .loadedTileCount)
-        try container.encode(unreadableTileCount, forKey: .unreadableTileCount)
-    }
-}
+extension DEMElevationCoverage: Codable {}
 
 // MARK: - Correction record
 
@@ -293,10 +249,9 @@ extension DEMElevationCorrection: Codable {
         }
         tileSet = try container.decodeIfPresent(DEMTileSetIdentity.self, forKey: .tileSet)
         correctedAt = try container.decode(Date.self, forKey: .correctedAt)
-        coverage = try container.decodeIfPresent(DEMElevationCoverage.self, forKey: .coverage)
-            ?? DEMElevationCoverage()
-        missingTiles = try container.decodeIfPresent([DEMTileKey].self, forKey: .missingTiles) ?? []
-        unreadableTiles = try container.decodeIfPresent([DEMTileKey].self, forKey: .unreadableTiles) ?? []
+        coverage = try container.decode(DEMElevationCoverage.self, forKey: .coverage)
+        missingTiles = try container.decode([DEMTileKey].self, forKey: .missingTiles)
+        unreadableTiles = try container.decode([DEMTileKey].self, forKey: .unreadableTiles)
     }
 
     public func encode(to encoder: any Encoder) throws {

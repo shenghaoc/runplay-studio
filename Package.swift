@@ -67,9 +67,6 @@ let targets: [Target] = [
         name: "RunPlayCoreTests",
         dependencies: ["RunPlayCore", "RunPlayEngineTestSupport"],
         path: "RunPlayCore/Tests/RunPlayCoreTests",
-        resources: [
-            .process("Fixtures")
-        ],
         swiftSettings: strictWarnings
     ),
     // macOS non-UI platform layer: AppKit value types, MapKit, ImageIO,

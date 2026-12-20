@@ -475,7 +475,7 @@ struct CompareView: View {
 
     private var clearButton: some View {
         Group {
-            if appState.isComparing {
+            if appState.workspaceMode == .comparison {
                 Button("Clear") {
                     comparison.clearComparison()
                 }

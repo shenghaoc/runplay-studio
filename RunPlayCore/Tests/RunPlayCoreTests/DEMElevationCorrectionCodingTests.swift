@@ -3,9 +3,9 @@ import XCTest
 @testable import RunPlayCore
 
 /// `RunWorkout.recordedAltitudeSensor` and `RunWorkout.demElevationCorrection`
-/// persist with the snapshot. Snapshots that never had them keep their exact
-/// keys, older snapshots decode, and a value this build cannot read degrades
-/// instead of failing the whole workout (#207).
+/// persist with the snapshot. Defaults stay omitted from the keys, and a
+/// value this build cannot read degrades instead of failing the whole workout
+/// (#207).
 final class DEMElevationCorrectionCodingTests: XCTestCase {
     private let tileSet = DEMTileSetIdentity(
         folderID: UUID(uuidString: "0F3C2A71-8E43-4C8B-9D6E-2B7A1C5D9E04")!,
@@ -92,21 +92,6 @@ final class DEMElevationCorrectionCodingTests: XCTestCase {
         }
     }
 
-    func testCoverageCountsAddedByALaterBuildAreIgnoredAndMissingOnesDefaultToZero() throws {
-        var corrected = makeWorkout()
-        corrected.demElevationCorrection = makeCorrection(outcome: .applied)
-        var object = try jsonObject(Self.libraryStoreEncoder().encode(corrected))
-        var record = object["demElevationCorrection"] as! [String: Any]
-        var coverage = record["coverage"] as! [String: Any]
-        coverage["somethingNewCount"] = 7
-        coverage.removeValue(forKey: "unreadableTileCount")
-        record["coverage"] = coverage
-        object["demElevationCorrection"] = record
-
-        let decoded = try XCTUnwrap(decodeSnapshot(object).demElevationCorrection)
-        XCTAssertEqual(decoded.coverage.sampledPointCount, 90)
-        XCTAssertEqual(decoded.coverage.unreadableTileCount, 0)
-    }
 
     // MARK: - Coverage and staleness
 

@@ -59,11 +59,6 @@ final class WorkoutTagTests: XCTestCase {
         XCTAssertEqual(assignment.tagIDs, [b, a])
     }
 
-    func testColorUnknownTokenFallsBackToGray() throws {
-        let json = Data(#""not-a-real-color""#.utf8)
-        let color = try JSONDecoder().decode(WorkoutTagColor.self, from: json)
-        XCTAssertEqual(color, .gray)
-    }
 
     func testSmartCollectionNamePolicy() throws {
         let policy = WorkoutSmartCollectionPolicy.default

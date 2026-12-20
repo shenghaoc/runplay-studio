@@ -17,7 +17,7 @@ final class WorkoutComparisonServiceTests: XCTestCase {
         let summary = service.compare(primary: workout, comparison: workout)
 
         XCTAssertEqual(summary.distanceDeltaMeters, 0, accuracy: 0.1)
-        XCTAssertEqual(summary.durationDeltaSeconds, 0, accuracy: 0.1)
+        XCTAssertEqual(summary.elapsedTimeDeltaSeconds, 0, accuracy: 0.1)
         XCTAssertEqual(summary.paceDeltaSecondsPerKm, 0, accuracy: 0.1)
     }
 
@@ -125,7 +125,7 @@ final class WorkoutComparisonServiceTests: XCTestCase {
         let summary = service.compare(primary: faster, comparison: slower)
 
         XCTAssertEqual(summary.distanceDeltaFormatted, "0.00 km even")
-        XCTAssertEqual(summary.durationDeltaFormatted, "-5:00 shorter")
+        XCTAssertEqual(summary.elapsedTimeDeltaFormatted, "-5:00 shorter")
         XCTAssertEqual(summary.paceDeltaFormatted, "-1:00 /km faster")
     }
 
@@ -431,7 +431,7 @@ final class WorkoutComparisonServiceTests: XCTestCase {
         // Comparison still has data, so its metrics are non-nil
         XCTAssertNotNil(metrics.comparisonElapsedSeconds)
         // Time/pace delta are nil because primary is missing
-        XCTAssertNil(metrics.timeDeltaSeconds)
+        XCTAssertNil(metrics.elapsedTimeDeltaSeconds)
         XCTAssertNil(metrics.paceDeltaSecondsPerKm)
     }
 
@@ -457,13 +457,13 @@ final class WorkoutComparisonServiceTests: XCTestCase {
         let metrics2500 = service.metricsAtDistance(2500, primary: primary, comparison: comparison)
         XCTAssertNotNil(metrics2500.primaryElapsedSeconds)
         XCTAssertNotNil(metrics2500.comparisonElapsedSeconds)
-        XCTAssertNotNil(metrics2500.timeDeltaSeconds)
+        XCTAssertNotNil(metrics2500.elapsedTimeDeltaSeconds)
 
         // At 5 km, primary still has data, comparison gets clamped to 3000m
         let metrics5000 = service.metricsAtDistance(5000, primary: primary, comparison: comparison)
         XCTAssertNotNil(metrics5000.primaryElapsedSeconds)
         XCTAssertNotNil(metrics5000.comparisonElapsedSeconds) // Clamped to 3000m
-        XCTAssertNotNil(metrics5000.timeDeltaSeconds)
+        XCTAssertNotNil(metrics5000.elapsedTimeDeltaSeconds)
 
         // At 0, both should be at start
         let metrics0 = service.metricsAtDistance(0, primary: primary, comparison: comparison)
@@ -488,7 +488,7 @@ final class WorkoutComparisonServiceTests: XCTestCase {
             selectedDistanceMeters: 2500,
             primaryElapsedSeconds: 750,
             comparisonElapsedSeconds: 825,
-            timeDeltaSeconds: -75,
+            elapsedTimeDeltaSeconds: -75,
             primaryPaceSecondsPerKm: 300,
             comparisonPaceSecondsPerKm: 330,
             paceDeltaSecondsPerKm: -60
@@ -508,7 +508,7 @@ final class WorkoutComparisonServiceTests: XCTestCase {
             selectedDistanceMeters: 0,
             primaryElapsedSeconds: nil,
             comparisonElapsedSeconds: nil,
-            timeDeltaSeconds: nil,
+            elapsedTimeDeltaSeconds: nil,
             primaryPaceSecondsPerKm: nil,
             comparisonPaceSecondsPerKm: nil,
             paceDeltaSecondsPerKm: nil
@@ -777,7 +777,7 @@ private func createSampleWorkout(
         }
         #expect(abs((metrics.primaryElapsedSeconds ?? row.missingValue) - row.primaryElapsed) <= row.accuracy)
         #expect(abs((metrics.comparisonElapsedSeconds ?? row.missingValue) - row.comparisonElapsed) <= row.accuracy)
-        #expect(abs((metrics.timeDeltaSeconds ?? row.missingValue) - row.timeDelta) <= row.accuracy)
+        #expect(abs((metrics.elapsedTimeDeltaSeconds ?? row.missingValue) - row.timeDelta) <= row.accuracy)
     }
 
     enum RouteLengths: Sendable, CustomTestStringConvertible {

@@ -83,7 +83,7 @@ final class WorkoutReadFailureTests: XCTestCase {
         try await Task.sleep(nanoseconds: 200_000_000)
         XCTAssertEqual(appState.selectedWorkout?.id, workouts[2].id)
         XCTAssertNil(comparison.comparisonWorkout)
-        XCTAssertFalse(appState.isComparing)
+        XCTAssertFalse(appState.workspaceMode == .comparison)
     }
 
     /// The first read of a comparison happens before the Compare workspace
@@ -96,7 +96,7 @@ final class WorkoutReadFailureTests: XCTestCase {
         XCTAssertNil(WorkspaceOpeningRunIndicator.openingRunID(selection: appState, comparison: comparison))
 
         comparison.openComparison(id: workouts[1].id)
-        XCTAssertFalse(appState.isComparing)
+        XCTAssertFalse(appState.workspaceMode == .comparison)
         XCTAssertEqual(
             WorkspaceOpeningRunIndicator.openingRunID(selection: appState, comparison: comparison),
             workouts[1].id
@@ -105,7 +105,7 @@ final class WorkoutReadFailureTests: XCTestCase {
 
         try await wait { comparison.openingWorkoutID == nil }
         XCTAssertNil(WorkspaceOpeningRunIndicator.openingRunID(selection: appState, comparison: comparison))
-        XCTAssertTrue(appState.isComparing)
+        XCTAssertTrue(appState.workspaceMode == .comparison)
     }
 
     /// Selecting the run that is already selected is not a new selection.
@@ -133,7 +133,7 @@ final class WorkoutReadFailureTests: XCTestCase {
 
         try await Task.sleep(nanoseconds: 200_000_000)
         XCTAssertNil(comparison.comparisonWorkout)
-        XCTAssertFalse(appState.isComparing)
+        XCTAssertFalse(appState.workspaceMode == .comparison)
         XCTAssertEqual(appState.workouts, [WorkoutSummary(workouts[0])])
     }
 

@@ -94,7 +94,7 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
         }
 
         if isCancelled() {
-            return .unavailable(reason: .cancelled, policyVersion: policy.algorithmVersion)
+            return .unavailable(reason: .cancelled)
         }
 
         let direction = HotspotProfileClock.profiled(&profile, \.directionDetectionNanoseconds) {
@@ -106,7 +106,7 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
             )
         }
         if isCancelled() {
-            return .unavailable(reason: .cancelled, policyVersion: policy.algorithmVersion)
+            return .unavailable(reason: .cancelled)
         }
         if direction == .opposite {
             return .unavailable(
@@ -118,10 +118,8 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
                     comparisonSampleCount: samplePair.comparison.count,
                     effectiveSampleIntervalMeters: samplePair.effectiveSampleIntervalMeters,
                     detectedDirection: .opposite,
-                    algorithmVersion: policy.algorithmVersion,
                     warnings: [coreLocalized("Opposite direction detected; cumulative-time alignment is unavailable.")]
-                ),
-                policyVersion: policy.algorithmVersion
+                )
             )
         }
 
@@ -134,7 +132,7 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
                 profile: &profile
             )
         } catch is RouteAlignmentCancellation {
-            return .unavailable(reason: .cancelled, policyVersion: policy.algorithmVersion)
+            return .unavailable(reason: .cancelled)
         } catch {
             return .unavailable(
                 reason: .algorithmFailure,
@@ -145,10 +143,8 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
                     comparisonSampleCount: samplePair.comparison.count,
                     effectiveSampleIntervalMeters: samplePair.effectiveSampleIntervalMeters,
                     detectedDirection: direction,
-                    algorithmVersion: policy.algorithmVersion,
                     warnings: [coreLocalized("Alignment algorithm failed.")]
-                ),
-                policyVersion: policy.algorithmVersion
+                )
             )
         }
     }
@@ -192,30 +188,26 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
     ) -> RouteAlignmentSnapshot {
         switch error {
         case .cancelled:
-            return .unavailable(reason: .cancelled, policyVersion: policy.algorithmVersion)
+            return .unavailable(reason: .cancelled)
         case .insufficientRouteData:
             return .unavailable(
                 reason: .insufficientRouteData,
-                diagnostics: baseDiagnostics(policy: policy),
-                policyVersion: policy.algorithmVersion
+                diagnostics: baseDiagnostics(policy: policy)
             )
         case .unsupportedGeographicExtent:
             return .unavailable(
                 reason: .unsupportedGeographicExtent,
-                diagnostics: baseDiagnostics(policy: policy),
-                policyVersion: policy.algorithmVersion
+                diagnostics: baseDiagnostics(policy: policy)
             )
         case .resourceLimit:
             return .unavailable(
                 reason: .resourceLimit,
-                diagnostics: baseDiagnostics(policy: policy),
-                policyVersion: policy.algorithmVersion
+                diagnostics: baseDiagnostics(policy: policy)
             )
         case .none:
             return .unavailable(
                 reason: .algorithmFailure,
-                diagnostics: baseDiagnostics(policy: policy),
-                policyVersion: policy.algorithmVersion
+                diagnostics: baseDiagnostics(policy: policy)
             )
         }
     }
@@ -328,13 +320,12 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
                     samples: samples,
                     direction: direction,
                     policy: policy
-                ),
-                policyVersion: policy.algorithmVersion
+                )
             )
         }
 
         if isCancelled() {
-            return .unavailable(reason: .cancelled, policyVersion: policy.algorithmVersion)
+            return .unavailable(reason: .cancelled)
         }
 
         // Band packing, the dynamic-programming sweep, endpoint selection, and
@@ -358,7 +349,7 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
         }
 
         if isCancelled() {
-            return .unavailable(reason: .cancelled, policyVersion: policy.algorithmVersion)
+            return .unavailable(reason: .cancelled)
         }
 
         let path: [RunPlayRouteAlignmentDtwPathCell]
@@ -366,14 +357,12 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
         case .resourceLimit:
             return .unavailable(
                 reason: .resourceLimit,
-                diagnostics: diagnostics(samples: samples, direction: direction, policy: policy),
-                policyVersion: policy.algorithmVersion
+                diagnostics: diagnostics(samples: samples, direction: direction, policy: policy)
             )
         case .noPath:
             return .unavailable(
                 reason: .routesTooFarApart,
-                diagnostics: diagnostics(samples: samples, direction: direction, policy: policy),
-                policyVersion: policy.algorithmVersion
+                diagnostics: diagnostics(samples: samples, direction: direction, policy: policy)
             )
         case .success(let matched, _, _, _):
             path = matched
@@ -431,16 +420,14 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
         if case .unavailable(let reason) = availability {
             return .unavailable(
                 reason: reason,
-                diagnostics: diagnostics,
-                policyVersion: policy.algorithmVersion
+                diagnostics: diagnostics
             )
         }
 
         return RouteAlignmentSnapshot(
             blocks: built.blocks,
             diagnostics: diagnostics,
-            availability: availability,
-            policyVersion: policy.algorithmVersion
+            availability: availability
         )
     }
 
@@ -747,7 +734,7 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
     // MARK: - Diagnostics helpers
 
     private func baseDiagnostics(policy: RouteAlignmentPolicy) -> RouteAlignmentDiagnostics {
-        RouteAlignmentDiagnostics(algorithmVersion: policy.algorithmVersion)
+        RouteAlignmentDiagnostics()
     }
 
     private func diagnostics(
@@ -761,8 +748,7 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
             primarySampleCount: samples.primary.count,
             comparisonSampleCount: samples.comparison.count,
             effectiveSampleIntervalMeters: samples.effectiveSampleIntervalMeters,
-            detectedDirection: direction,
-            algorithmVersion: policy.algorithmVersion
+            detectedDirection: direction
         )
     }
 
@@ -855,7 +841,6 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
             comparisonUnmatchedPrefixMeters: max(0, comparisonUnmatchedPrefix),
             comparisonUnmatchedSuffixMeters: max(0, comparisonUnmatchedSuffix),
             detectedDirection: direction,
-            algorithmVersion: policy.algorithmVersion,
             warnings: []
         )
     }
@@ -889,7 +874,6 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
             comparisonUnmatchedPrefixMeters: diagnostics.comparisonUnmatchedPrefixMeters,
             comparisonUnmatchedSuffixMeters: diagnostics.comparisonUnmatchedSuffixMeters,
             detectedDirection: diagnostics.detectedDirection,
-            algorithmVersion: diagnostics.algorithmVersion,
             warnings: warnings
         )
     }

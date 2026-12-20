@@ -463,6 +463,44 @@ final class RouteQualityProcessorTests: XCTestCase {
         )
     }
 
+    /// When full processing fails, the uncancellable fallback keeps the
+    /// retained points' distances consistent with its coordinate-derived
+    /// source: recompute from the same Core Location distance and keep the
+    /// cumulative value across segment boundaries.
+    func testUncancellableFallbackRecomputesCoordinateDistances() {
+        var points = [
+            point(northMeters: 0, time: 0, suppliedDistance: 900),
+            point(northMeters: 30, time: 10, suppliedDistance: 400),
+            point(northMeters: 75, time: 20, suppliedDistance: 4, segment: 1),
+            point(northMeters: 110, time: 30, suppliedDistance: 12, segment: 1)
+        ]
+        // A non-finite timestamp makes the full processing path throw, so
+        // processUncancellable has to use its fallback.
+        points[1].timestamp = Date(timeIntervalSince1970: .nan)
+        XCTAssertThrowsError(try processor.process(points, sortByTimestamp: false))
+
+        let result = processor.processUncancellable(points, sortByTimestamp: false)
+        let firstStep = GeoDistance.distanceMeters(
+            fromLat: points[0].latitude, lon: points[0].longitude,
+            toLat: points[1].latitude, lon: points[1].longitude
+        )
+        let secondStep = GeoDistance.distanceMeters(
+            fromLat: points[2].latitude, lon: points[2].longitude,
+            toLat: points[3].latitude, lon: points[3].longitude
+        )
+
+        XCTAssertEqual(result.distanceSource, .coordinateDerived)
+        XCTAssertEqual(result.routePoints.map(\.id), points.map(\.id))
+        XCTAssertEqual(result.routePoints[0].distanceFromStartMeters, 0, accuracy: 1e-6)
+        XCTAssertEqual(result.routePoints[1].distanceFromStartMeters, firstStep, accuracy: 1e-6)
+        XCTAssertEqual(result.routePoints[2].distanceFromStartMeters, firstStep, accuracy: 1e-6)
+        XCTAssertEqual(
+            result.routePoints[3].distanceFromStartMeters,
+            firstStep + secondStep,
+            accuracy: 1e-6
+        )
+    }
+
     private func point(
         northMeters: Double,
         time: Double,

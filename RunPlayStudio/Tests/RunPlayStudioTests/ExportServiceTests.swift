@@ -13,7 +13,7 @@ final class ExportServiceTests: XCTestCase {
 
     // MARK: - Bundled demo export
 
-    func testBundledDemoExportSmokeUsesSyntheticData() throws {
+    func testBundledDemoExportSmokeUsesSyntheticData() async throws {
         let workout = try loadFixture("sample_run.json")
         let segments = SegmentDetector.detectSegments(from: workout)
 
@@ -45,7 +45,15 @@ final class ExportServiceTests: XCTestCase {
         XCTAssertDemoExportContainsNoPrivateMarkers(segmentText)
         XCTAssertDemoExportContainsNoPrivateMarkers(combinedText)
 
-        let png = try PNGExportService.exportSummaryPNG(workout: workout, segments: segments)
+        let png = try await PNGExportService.exportSummaryPNG(
+            workout: workout,
+            segments: segments,
+            configuration: PNGSummaryExportConfiguration(
+                includeMap: false,
+                appearance: .light,
+                routeColorMode: .solid
+            )
+        )
         XCTAssertGreaterThan(png.data.count, 8)
         XCTAssertEqual(Array(png.data.prefix(8)), pngSignature)
     }
@@ -57,7 +65,7 @@ final class ExportServiceTests: XCTestCase {
     /// process differs from later ones by one level in some pixels. With
     /// this export and the one above, two renders precede
     /// `ExportSummaryCardLocalizationTests`, whose byte comparison then holds.
-    func testPausedWorkoutSummaryExportsAsPNG() throws {
+    func testPausedWorkoutSummaryExportsAsPNG() async throws {
         let start = Date(timeIntervalSince1970: 1_700_000_000)
         let points = [
             RoutePoint(timestamp: start, latitude: 1, longitude: 1, distanceFromStartMeters: 0, elapsedSeconds: 0, routeSegmentIndex: 0),
@@ -68,7 +76,15 @@ final class ExportServiceTests: XCTestCase {
         var workout = RunWorkout(routePoints: points)
         WorkoutAnalyzer().analyze(&workout)
 
-        let png = try PNGExportService.exportSummaryPNG(workout: workout, segments: [])
+        let png = try await PNGExportService.exportSummaryPNG(
+            workout: workout,
+            segments: [],
+            configuration: PNGSummaryExportConfiguration(
+                includeMap: false,
+                appearance: .light,
+                routeColorMode: .solid
+            )
+        )
         XCTAssertGreaterThan(png.data.count, pngSignature.count)
         XCTAssertEqual(Array(png.data.prefix(pngSignature.count)), pngSignature)
     }

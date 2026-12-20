@@ -155,7 +155,7 @@ final class ElevationSourceSummaryTests: XCTestCase {
 
         let data = try JSONEncoder().encode(WorkoutExportSummary(workout: workout, segments: []))
         let object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
-        XCTAssertEqual(object["exportVersion"] as? String, "4.2")
+        XCTAssertNil(object["exportVersion"])
         let source = try XCTUnwrap(object["elevationSource"] as? [String: Any])
         XCTAssertEqual(source["source"] as? String, "dem")
         XCTAssertEqual(source["recordedAltitudeSensor"] as? String, "unknown")

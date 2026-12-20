@@ -165,7 +165,6 @@ public struct RouteAlignmentDiagnostics: Hashable, Sendable {
     public let comparisonUnmatchedPrefixMeters: Double
     public let comparisonUnmatchedSuffixMeters: Double
     public let detectedDirection: RouteAlignmentDirection
-    public let algorithmVersion: Int
     public let warnings: [String]
 
     public init(
@@ -191,7 +190,6 @@ public struct RouteAlignmentDiagnostics: Hashable, Sendable {
         comparisonUnmatchedPrefixMeters: Double = 0,
         comparisonUnmatchedSuffixMeters: Double = 0,
         detectedDirection: RouteAlignmentDirection = .unknown,
-        algorithmVersion: Int = RouteAlignmentPolicy.default.algorithmVersion,
         warnings: [String] = []
     ) {
         self.primaryRouteDistanceMeters = Self.nonNegativeFinite(primaryRouteDistanceMeters)
@@ -216,7 +214,6 @@ public struct RouteAlignmentDiagnostics: Hashable, Sendable {
         self.comparisonUnmatchedPrefixMeters = Self.nonNegativeFinite(comparisonUnmatchedPrefixMeters)
         self.comparisonUnmatchedSuffixMeters = Self.nonNegativeFinite(comparisonUnmatchedSuffixMeters)
         self.detectedDirection = detectedDirection
-        self.algorithmVersion = max(0, algorithmVersion)
         self.warnings = warnings
     }
 
@@ -248,31 +245,26 @@ public struct RouteAlignmentSnapshot: Hashable, Sendable {
     public let diagnostics: RouteAlignmentDiagnostics
     public let availability: RouteAlignmentAvailability
     public let totalAlignedDistanceMeters: Double
-    public let policyVersion: Int
 
     public init(
         blocks: [RouteAlignmentBlock],
         diagnostics: RouteAlignmentDiagnostics,
-        availability: RouteAlignmentAvailability,
-        policyVersion: Int = RouteAlignmentPolicy.default.algorithmVersion
+        availability: RouteAlignmentAvailability
     ) {
         self.blocks = blocks
         self.diagnostics = diagnostics
         self.availability = availability
         self.totalAlignedDistanceMeters = blocks.last.map(\.alignedEndMeters) ?? 0
-        self.policyVersion = policyVersion
     }
 
     public static func unavailable(
         reason: RouteAlignmentUnavailableReason,
-        diagnostics: RouteAlignmentDiagnostics = RouteAlignmentDiagnostics(),
-        policyVersion: Int = RouteAlignmentPolicy.default.algorithmVersion
+        diagnostics: RouteAlignmentDiagnostics = RouteAlignmentDiagnostics()
     ) -> RouteAlignmentSnapshot {
         RouteAlignmentSnapshot(
             blocks: [],
             diagnostics: diagnostics,
-            availability: .unavailable(reason),
-            policyVersion: policyVersion
+            availability: .unavailable(reason)
         )
     }
 }

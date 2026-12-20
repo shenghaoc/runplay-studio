@@ -137,8 +137,26 @@ public struct RouteQualityProcessor: Sendable {
         ) {
             return result
         }
-        let fallback = sourcePoints.filter {
-            GeoDistance.isValidCoordinate(lat: $0.latitude, lon: $0.longitude)
+        var fallback: [RoutePoint] = []
+        fallback.reserveCapacity(sourcePoints.count)
+        var cumulativeDistance = 0.0
+        var previousPoint: RoutePoint?
+        for source in sourcePoints where GeoDistance.isValidCoordinate(
+            lat: source.latitude, lon: source.longitude
+        ) {
+            var point = source
+            if let previousPoint, previousPoint.routeSegmentIndex == point.routeSegmentIndex {
+                let step = GeoDistance.distanceMeters(
+                    fromLat: previousPoint.latitude,
+                    lon: previousPoint.longitude,
+                    toLat: point.latitude,
+                    lon: point.longitude
+                )
+                cumulativeDistance += step.isFinite ? max(0, step) : 0
+            }
+            point.distanceFromStartMeters = cumulativeDistance
+            fallback.append(point)
+            previousPoint = point
         }
         return RouteQualityResult(
             routePoints: fallback,
@@ -147,8 +165,8 @@ public struct RouteQualityProcessor: Sendable {
                 invalidCoordinatePointCount: sourceInvalidCoordinatePointCount
                     + sourcePoints.count - fallback.count
             ),
-            distanceSource: .legacyUnknown,
-            distanceProvenance: .legacyUnknown,
+            distanceSource: .coordinateDerived,
+            distanceProvenance: RouteDistanceProvenance(),
             analysisWarnings: []
         )
     }

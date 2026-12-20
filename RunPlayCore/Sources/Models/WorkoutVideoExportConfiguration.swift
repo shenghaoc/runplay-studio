@@ -44,7 +44,6 @@ public struct WorkoutVideoExportPolicy: Hashable, Sendable {
     public let averageBitRate: Int
     public let maximumFrameCount: Int
     public let progressUpdateStride: Int
-    public let policyVersion: Int
 
     public init(
         width: Int = 1_920,
@@ -52,8 +51,7 @@ public struct WorkoutVideoExportPolicy: Hashable, Sendable {
         framesPerSecond: Int = 30,
         averageBitRate: Int = 8_000_000,
         maximumFrameCount: Int = 1_800,
-        progressUpdateStride: Int = 10,
-        policyVersion: Int = 1
+        progressUpdateStride: Int = 10
     ) {
         self.width = width
         self.height = height
@@ -61,7 +59,6 @@ public struct WorkoutVideoExportPolicy: Hashable, Sendable {
         self.averageBitRate = averageBitRate
         self.maximumFrameCount = maximumFrameCount
         self.progressUpdateStride = progressUpdateStride
-        self.policyVersion = policyVersion
     }
 
     /// Production 1080p30 H.264 policy.
@@ -74,8 +71,7 @@ public struct WorkoutVideoExportPolicy: Hashable, Sendable {
         framesPerSecond: 30,
         averageBitRate: 2_000_000,
         maximumFrameCount: 1_800,
-        progressUpdateStride: 10,
-        policyVersion: 1
+        progressUpdateStride: 10
     )
 
     /// Tiny injectable policy for unit tests (CI-friendly encode).
@@ -85,8 +81,7 @@ public struct WorkoutVideoExportPolicy: Hashable, Sendable {
         framesPerSecond: 10,
         averageBitRate: 500_000,
         maximumFrameCount: 600,
-        progressUpdateStride: 2,
-        policyVersion: 1
+        progressUpdateStride: 2
     )
 
     /// Validates dimensions, frame rate, bitrate, and even-dimension H.264 rules.

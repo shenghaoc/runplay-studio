@@ -47,9 +47,6 @@ public struct MovementDetectionPolicy: Hashable, Sendable {
     /// Cancellation is checked every this many route points.
     public var cancellationCheckStride: Int
 
-    /// Policy version for diagnostics.
-    public static let currentVersion = 1
-
     public init(
         stopSpeedMetersPerSecond: Double = 0.6,
         resumeSpeedMetersPerSecond: Double = 1.0,

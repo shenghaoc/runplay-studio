@@ -321,11 +321,11 @@ final class AppStatePersistenceTests: XCTestCase {
         let appState = makeAppState(store: store)
         await appState.start()
         appState.comparisonViewModel.setComparison(comparison)
-        XCTAssertTrue(appState.isComparing)
+        XCTAssertTrue(appState.workspaceMode == .comparison)
 
         await appState.deleteWorkout(id: comparison.id)
 
-        XCTAssertFalse(appState.isComparing)
+        XCTAssertFalse(appState.workspaceMode == .comparison)
         XCTAssertNil(appState.comparisonViewModel.comparisonWorkout)
     }
 

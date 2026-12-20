@@ -339,33 +339,6 @@ final class SummaryProvenanceTests: XCTestCase {
     }
 
 
-    /// A snapshot written before provenance existed has no key at all; it must
-    /// decode to the historical default rather than fail.
-    func testSnapshotWithoutProvenanceKeyDecodesAsGPSDerived() throws {
-        let legacyJSON = """
-        {
-          "totalDistanceMeters": 5000,
-          "totalElapsedSeconds": 1500,
-          "averagePaceSecondsPerKilometer": 300,
-          "averageSpeedMetersPerSecond": 3.3333333333333335,
-          "elevationGainMeters": 0,
-          "elevationLossMeters": 0
-        }
-        """
-
-        let decoded = try JSONDecoder().decode(RunSummary.self, from: Data(legacyJSON.utf8))
-
-        XCTAssertEqual(decoded.distanceProvenance, .gpsDerived)
-        XCTAssertEqual(decoded.totalDistanceMeters, 5_000, accuracy: 1e-9)
-        // Re-encoding must not add the key, so the file stays unchanged.
-        let reencoded = String(
-            decoding: try storeEncoder().encode(decoded),
-            as: UTF8.self
-        )
-        XCTAssertFalse(reencoded.contains("distanceProvenance"))
-    }
-
-
     // MARK: - Byte-identical goldens
 
     /// Summaries captured from the analyzer **before** provenance existed, in

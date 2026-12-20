@@ -84,7 +84,7 @@ public struct RunWorkout: Identifiable, Codable, Hashable, Sendable {
             qualityDiagnostics: .empty,
             recordedLapDiagnostics: .empty,
             routeDistanceSource: .coordinateDerived,
-            routeDistanceProvenance: .legacyUnknown
+            routeDistanceProvenance: RouteDistanceProvenance()
         )
     }
     public init(
@@ -103,7 +103,7 @@ public struct RunWorkout: Identifiable, Codable, Hashable, Sendable {
         qualityDiagnostics: RouteQualityDiagnostics = .empty,
         recordedLapDiagnostics: RecordedLapDiagnostics = .empty,
         routeDistanceSource: RouteDistanceSource = .coordinateDerived,
-        routeDistanceProvenance: RouteDistanceProvenance = .legacyUnknown,
+        routeDistanceProvenance: RouteDistanceProvenance = RouteDistanceProvenance(),
         importProvenance: WorkoutImportProvenance? = nil,
         developerFieldSummary: WorkoutDeveloperFieldSummary? = nil,
         recordedAltitudeSensor: RecordedAltitudeSensor = .unknown,

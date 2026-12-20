@@ -86,79 +86,16 @@ final class RoutePointInterpolatorTests: XCTestCase {
 
     // MARK: - averageHeartRate
 
-    func testAverageHeartRateReturnsAverage() {
-        var points = createPoints(count: 5, totalDistance: 1000)
-        points[0] = makePoint(distance: 0, elapsed: 0, hr: 120)
-        points[1] = makePoint(distance: 250, elapsed: 250, hr: 140)
-        points[2] = makePoint(distance: 500, elapsed: 500, hr: 160)
-        points[3] = makePoint(distance: 750, elapsed: 750, hr: 140)
-        points[4] = makePoint(distance: 1000, elapsed: 1000, hr: 120)
 
-        let avg = RoutePointInterpolator.averageHeartRate(in: points, from: 0, to: 1000)
 
-        XCTAssertNotNil(avg)
-        XCTAssertEqual(avg!, 136, accuracy: 0.1) // (120+140+160+140+120)/5 = 136
-    }
-
-    func testAverageHeartRateFiltersOutOfRange() {
-        var points = createPoints(count: 3, totalDistance: 1000)
-        points[0] = makePoint(distance: 0, elapsed: 0, hr: 10) // Below 30
-        points[1] = makePoint(distance: 500, elapsed: 500, hr: 150)
-        points[2] = makePoint(distance: 1000, elapsed: 1000, hr: 300) // Above 230
-
-        let avg = RoutePointInterpolator.averageHeartRate(in: points, from: 0, to: 1000)
-
-        XCTAssertNotNil(avg)
-        XCTAssertEqual(avg!, 150, accuracy: 0.1)
-    }
-
-    func testAverageHeartRateWithNoValidHRReturnsNil() {
-        let points = createPoints(count: 3, totalDistance: 1000)
-        let avg = RoutePointInterpolator.averageHeartRate(in: points, from: 0, to: 1000)
-        XCTAssertNil(avg)
-    }
 
     // MARK: - elevationGain
 
-    func testElevationGainComputesPositiveGain() {
-        var points = createPoints(count: 3, totalDistance: 1000)
-        points[0] = makePoint(distance: 0, elapsed: 0, altitude: 100)
-        points[1] = makePoint(distance: 500, elapsed: 500, altitude: 150)
-        points[2] = makePoint(distance: 1000, elapsed: 1000, altitude: 120)
 
-        let gain = RoutePointInterpolator.elevationGain(in: points, from: 0, to: 1000)
 
-        XCTAssertNotNil(gain)
-        XCTAssertEqual(gain!, 50, accuracy: 0.1) // 100→150 = +50, 150→120 = -30 (not counted)
-    }
-
-    func testElevationGainWithNoAltitudeReturnsNil() {
-        let points = createPoints(count: 3, totalDistance: 1000)
-        let gain = RoutePointInterpolator.elevationGain(in: points, from: 0, to: 1000)
-        XCTAssertNil(gain)
-    }
-
-    func testElevationGainWithInvertedRangeReturnsNil() {
-        var points = createPoints(count: 3, totalDistance: 1000)
-        points[0] = makePoint(distance: 0, elapsed: 0, altitude: 100)
-        points[1] = makePoint(distance: 500, elapsed: 500, altitude: 150)
-        points[2] = makePoint(distance: 1000, elapsed: 1000, altitude: 120)
-
-        let gain = RoutePointInterpolator.elevationGain(in: points, from: 1000, to: 0)
-        XCTAssertNil(gain)
-    }
 
     // MARK: - averageHeartRate inverted range
 
-    func testAverageHeartRateWithInvertedRangeReturnsNil() {
-        var points = createPoints(count: 3, totalDistance: 1000)
-        points[0] = makePoint(distance: 0, elapsed: 0, hr: 120)
-        points[1] = makePoint(distance: 500, elapsed: 500, hr: 140)
-        points[2] = makePoint(distance: 1000, elapsed: 1000, hr: 130)
-
-        let avg = RoutePointInterpolator.averageHeartRate(in: points, from: 1000, to: 0)
-        XCTAssertNil(avg)
-    }
 
     // MARK: - Helpers
 

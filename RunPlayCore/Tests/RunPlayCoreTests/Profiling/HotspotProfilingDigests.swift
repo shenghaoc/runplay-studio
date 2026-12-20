@@ -67,7 +67,6 @@ enum HotspotProfilingDigests {
     static func alignmentDigest(_ snapshot: RouteAlignmentSnapshot) -> String {
         var parts: [String] = []
         parts.append("av=\(String(describing: snapshot.availability))")
-        parts.append("pv=\(snapshot.policyVersion)")
         parts.append("blocks=\(snapshot.blocks.count)")
         for (bi, block) in snapshot.blocks.enumerated() {
             parts.append("b\(bi)=\(block.id):\(block.anchors.count)")

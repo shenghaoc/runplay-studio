@@ -282,7 +282,6 @@ that entry. Nested batch review inside archive import is out of scope.
 - JSON route points carry `powerWatts`, `groundContactTimeMilliseconds`, `verticalOscillationMillimeters`, `verticalRatioPercent`, `stanceTimeBalancePercent`, and `stepLengthMeters` under the same keys that `RoutePoint` encodes. Thus an exported or persisted workout re-imports with power and dynamics intact. Import drops a value from its point when the value is outside the shared `MetricValidation` range for its metric (for example negative power, or power above 5,000 W). Other fields on the point and other points are unaffected, and no import warning is raised. JSON has no NaN or infinity literal, so a non-representable number rejects the file, as it does for heart rate. Heart rate and cadence are unchanged: they are retained as supplied, and each consumer filters them by range.
 - TCX seamless manual/auto laps remain in one route segment. Multiple tracks use `TCXRouteContinuityResolver` (time/distance thresholds). Thus genuine pauses stay gaps, and continuous tracks do not invent a pause.
 - TCX `TriggerMethod` values map to documented triggers (`Manual`, `Distance`, `Time`, `Location`). Unknown text is retained as unknown, not guessed. FIT `lap_trigger` maps official profile codes; unknown codes keep the raw value.
-- Old persisted FIT/TCX library snapshots that discarded source laps stay empty until the original file is reimported. GPX never invents laps.
 - FIT parsing checks cancellation every 1,000 decoded messages. It limits a file to 100 MB, 256 definition messages, 64 developer fields per definition, 256 retained field_description messages, 2,000,000 retained developer field values, and 1,000,000 decoded messages. The 100 MB ceiling and the 1,000,000 route-point limit are the shared values in `WorkoutImportResourceLimits`. The per-session route-point limit is enforced explicitly, not inferred from the decoded-message ceiling.
 - FIT signed coordinate decoding uses bit-pattern semantics for western and
   southern hemisphere coordinates.
@@ -527,9 +526,10 @@ dynamics from developer data."
   drops, and fields that declare accumulation. Fields that declare
   accumulation are decoded as instantaneous samples. Accumulation math is out
   of scope and stated as such.
-- Old snapshots that pre-date developer-data decode stay valid and carry no
-  developer fields. Reimporting the original file adds them. No snapshot
-  version changes.
+- `developerFieldSummary` is absent only when the report has no retained data,
+  no diagnostics, and no native power or running-dynamics provenance.
+  Native-origin flags alone can make it non-empty; reimporting the original
+  file adds retained data when present.
 
 ## Elevation correction on import
 
@@ -552,7 +552,6 @@ Swift SDKs agree on every value; the citations are in
 absent source is not evidence. GPX, TCX, JSON, and FIT files without that
 record read as "sensor unknown". Their recorded altitude is replaced wherever
 a tile covers the route, and the workout's elevation note says so plainly.
-Existing snapshots read as unknown. Reimporting a FIT file records its sensor.
 
 ## Recorded UTC offset
 

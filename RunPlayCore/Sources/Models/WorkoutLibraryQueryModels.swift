@@ -180,14 +180,13 @@ extension WorkoutLibraryTagFilter: Codable {
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        let rawType = try container.decodeIfPresent(String.self, forKey: .type) ?? FilterType.anyTags.rawValue
+        let rawType = try container.decode(String.self, forKey: .type)
         switch FilterType(rawValue: rawType) {
         case .untaggedOnly:
             self = .untaggedOnly
         case .selected:
             let ids = try Self.decodeCappedTagIDs(from: container)
-            let matchRaw = try container.decodeIfPresent(String.self, forKey: .match)
-                ?? WorkoutLibraryTagMatchMode.any.rawValue
+            let matchRaw = try container.decode(String.self, forKey: .match)
             let match = WorkoutLibraryTagMatchMode(rawValue: matchRaw) ?? .any
             if ids.isEmpty {
                 self = .anyTags
@@ -202,10 +201,6 @@ extension WorkoutLibraryTagFilter: Codable {
     private static func decodeCappedTagIDs(
         from container: KeyedDecodingContainer<CodingKeys>
     ) throws -> [UUID] {
-        guard container.contains(.tagIDs), try !container.decodeNil(forKey: .tagIDs) else {
-            return []
-        }
-
         var ids: [UUID] = []
         ids.reserveCapacity(WorkoutTagPolicy.default.maxTags)
         var unkeyed = try container.nestedUnkeyedContainer(forKey: .tagIDs)
@@ -279,16 +274,12 @@ extension WorkoutLibraryRouteFilter: Codable {
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        let rawType = try container.decodeIfPresent(String.self, forKey: .type) ?? FilterType.anyRoute.rawValue
+        let rawType = try container.decode(String.self, forKey: .type)
         switch FilterType(rawValue: rawType) {
         case .ungroupedOnly:
             self = .ungroupedOnly
         case .group:
-            if let groupID = try container.decodeIfPresent(UUID.self, forKey: .groupID) {
-                self = .group(groupID)
-            } else {
-                self = .anyRoute
-            }
+            self = .group(try container.decode(UUID.self, forKey: .groupID))
         case .anyRoute, .none:
             self = .anyRoute
         }
@@ -363,30 +354,6 @@ public struct WorkoutLibraryFilter: Hashable, Sendable, Codable {
         case data
         case tags
         case route
-    }
-
-    /// Decodes with per-field defaults so saved queries and smart
-    /// collections from schema versions before the route filter still load.
-    public init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        favorite = try container.decodeIfPresent(
-            WorkoutLibraryFavoriteFilter.self, forKey: .favorite
-        ) ?? .all
-        date = try container.decodeIfPresent(
-            WorkoutLibraryDateFilter.self, forKey: .date
-        ) ?? .allTime
-        source = try container.decodeIfPresent(
-            WorkoutLibrarySourceFilter.self, forKey: .source
-        ) ?? .all
-        data = try container.decodeIfPresent(
-            WorkoutLibraryDataFilters.self, forKey: .data
-        ) ?? .none
-        tags = try container.decodeIfPresent(
-            WorkoutLibraryTagFilter.self, forKey: .tags
-        ) ?? .anyTags
-        route = try container.decodeIfPresent(
-            WorkoutLibraryRouteFilter.self, forKey: .route
-        ) ?? .anyRoute
     }
 
     public func encode(to encoder: Encoder) throws {

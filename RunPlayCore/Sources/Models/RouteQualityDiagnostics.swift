@@ -31,7 +31,6 @@ public enum RouteDistanceSource: String, Codable, Hashable, Sendable {
     case coordinateDerived
     case deviceSupplied
     case mixed
-    case legacyUnknown
 }
 
 /// Per-segment distance provenance aligned by compact route-segment index.
@@ -42,10 +41,8 @@ public struct RouteDistanceProvenance: Codable, Hashable, Sendable {
         self.segmentSources = segmentSources
     }
 
-    public static let legacyUnknown = RouteDistanceProvenance()
-
     public func source(forSegment index: Int) -> RouteDistanceSource {
-        guard segmentSources.indices.contains(index) else { return .legacyUnknown }
+        guard segmentSources.indices.contains(index) else { return .coordinateDerived }
         return segmentSources[index]
     }
 }

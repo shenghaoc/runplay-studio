@@ -219,7 +219,7 @@ final class ExportServiceTests: XCTestCase {
         XCTAssertNotNil(json)
 
         XCTAssertEqual(json?["appName"] as? String, "RunPlay Studio")
-        XCTAssertEqual(json?["exportVersion"] as? String, "4.2")
+        XCTAssertNil(json?["exportVersion"])
         XCTAssertNotNil(json?["privacyNote"])
         let note = json?["privacyNote"] as? String
         XCTAssertTrue(note?.contains("local") == true || note?.contains("Local") == true)
@@ -231,8 +231,6 @@ final class ExportServiceTests: XCTestCase {
         )
         XCTAssertNotNil(json?["qualityDiagnostics"])
         XCTAssertNotNil(json?["totalDistanceMeters"])
-        XCTAssertNotNil(json?["totalDurationSeconds"])
-        XCTAssertNotNil(json?["averagePaceSecondsPerKilometer"])
     }
 
     func testExportsUseCorrectedElevationAnalysisValues() throws {
@@ -325,10 +323,6 @@ final class ExportServiceTests: XCTestCase {
         XCTAssertEqual(
             segs?.first { $0["type"] as? String == "biggestDescent" }?["correctedElevationValueMeters"] as? Double,
             30
-        )
-        XCTAssertEqual(
-            segs?.first { $0["type"] as? String == "biggestDescent" }?["elevationDeltaMeters"] as? Double,
-            -30
         )
     }
 

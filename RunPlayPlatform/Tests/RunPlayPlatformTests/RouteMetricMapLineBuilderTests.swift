@@ -139,7 +139,7 @@ final class RouteMetricMapLineBuilderTests: XCTestCase {
         XCTAssertEqual(placeholder.coordinates, [trailingCoordinate])
         XCTAssertEqual(placeholder.style, .metric(mode: .pace, bucket: .noData))
         XCTAssertEqual(result.diagnostics.retainedSegmentCount, 2)
-        let mapRect = try XCTUnwrap(RouteMapContent.mapRect(for: result.lines))
+        let mapRect = try XCTUnwrap(RouteMapContent.mapRect(routes: result.lines))
         XCTAssertTrue(mapRect.contains(MKMapPoint(trailingCoordinate.mapKitCoordinate)))
     }
 
@@ -398,8 +398,7 @@ final class RouteMetricMapLineBuilderTests: XCTestCase {
                 noDataIntervalCount: noDataCount,
                 validCoverageFraction: intervals.isEmpty
                     ? 0 : Double(intervals.count - noDataCount) / Double(intervals.count),
-                bucketCount: 7,
-                policyVersion: 1
+                bucketCount: 7
             )
         )
     }

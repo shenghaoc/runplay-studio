@@ -266,7 +266,6 @@ final class MovementProfileTests: XCTestCase {
         let profile = try MovementProfile(routePoints: points, timeline: timeline)
 
         XCTAssertEqual(profile.diagnostics.analysedPointPairCount, points.count - 1)
-        XCTAssertEqual(profile.diagnostics.policyVersion, MovementDetectionPolicy.currentVersion)
         XCTAssertGreaterThan(profile.diagnostics.reliableIntervalCount, 0)
     }
 

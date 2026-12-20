@@ -99,7 +99,6 @@ final class RouteMetricScaleBucketParityTests: XCTestCase {
         XCTAssertEqual(profile.totalRouteDistanceMeters, totalDistance)
         XCTAssertEqual(profile.diagnostics.intervalCount, profile.intervals.count)
         XCTAssertEqual(profile.diagnostics.bucketCount, policy.bucketCount)
-        XCTAssertEqual(profile.diagnostics.policyVersion, policy.policyVersion)
 
         XCTAssertEqual(profile.validCoverageFraction, totalDistance > 0
             ? min(1, max(0, profile.validCoverageDistanceMeters / totalDistance))

@@ -2,10 +2,11 @@ import Foundation
 
 /// Distance-based interpolation helpers for route analysis.
 ///
-/// All methods use binary search for efficiency and linear interpolation
-/// between the two nearest route points. Values are clamped to the route's
-/// distance bounds — requesting a distance beyond the route returns the
-/// first or last point.
+/// Methods use binary search for efficiency and linear interpolation between
+/// the two nearest route points. Values are clamped to the route's distance
+/// bounds — requesting a distance beyond the route returns the first or last
+/// point. Pause-aware clocks and split boundaries use `WorkoutTimeline`;
+/// corrected elevation uses `ElevationProfile`.
 public enum RoutePointInterpolator {
 
     /// Interpolate a `RoutePoint` at a given cumulative distance.
@@ -94,49 +95,6 @@ public enum RoutePointInterpolator {
             }
         }
         return points[low].distanceFromStartMeters <= distance ? low : nil
-    }
-
-    /// Compute average heart rate for points within a distance range.
-    ///
-    /// Filters to valid heart rates within `MetricValidation.validHeartRateRange` (30-230 bpm).
-    /// Returns `nil` if no valid heart rate data exists in the range.
-    public static func averageHeartRate(
-        in points: [RoutePoint],
-        from startDistance: Double,
-        to endDistance: Double
-    ) -> Double? {
-        guard startDistance <= endDistance,
-              let startIndex = firstIndex(atOrAfter: startDistance, in: points),
-              let endIndex = lastIndex(atOrBefore: endDistance, in: points),
-              startIndex <= endIndex
-        else { return nil }
-
-        var sum: Double = 0
-        var count: Int = 0
-
-        for index in startIndex...endIndex {
-            let point = points[index]
-            if let hr = point.heartRateBPM, hr.isFinite, MetricValidation.validHeartRateRange.contains(hr) {
-                sum += hr
-                count += 1
-            }
-        }
-
-        guard count > 0 else { return nil }
-        return sum / Double(count)
-    }
-
-    /// Compute threshold-confirmed elevation gain from the shared corrected
-    /// profile. Kept as a compatibility API for existing callers.
-    public static func elevationGain(
-        in points: [RoutePoint],
-        from startDistance: Double,
-        to endDistance: Double
-    ) -> Double? {
-        ElevationProfile(routePoints: points).ascent(
-            from: startDistance,
-            to: endDistance
-        )
     }
 
     private static func interpolate(from before: RoutePoint, to after: RoutePoint, fraction: Double, distance: Double) -> RoutePoint {

@@ -36,6 +36,57 @@ final class AppSessionControllerTests: XCTestCase {
         XCTAssertEqual(countBefore, 0)
     }
 
+    func testFailedLibraryManifestLeavesSessionFileUntouchedUntilALibraryLoads() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AppSessionFailedLibrary-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try Data("{not a manifest".utf8).write(
+            to: root.appendingPathComponent("manifest.json"),
+            options: .atomic
+        )
+        let libraryStore = FileWorkoutLibraryStore(rootURL: root)
+        let appState = AppState(
+            storeActor: WorkoutLibraryStoreActor(store: libraryStore),
+            accessibilityAnnouncer: RecordingAccessibilityAnnouncer()
+        )
+        let sessionRoot = root.appendingPathComponent("session")
+        let sessionStore = FileAppSessionStore(rootURL: sessionRoot)
+        let collectionID = UUID()
+        let saved = AppSessionSnapshot(
+            destination: .smartCollection(collectionID),
+            library: AppSessionLibraryState(
+                manualQuery: WorkoutLibrarySavedQuery(),
+                activeSmartCollectionID: collectionID
+            )
+        )
+        try await sessionStore.save(saved)
+        let sessionURL = sessionRoot.appendingPathComponent("session.json")
+        let before = try Data(contentsOf: sessionURL)
+
+        let controller = AppSessionController(
+            appState: appState,
+            store: sessionStore,
+            structuralSaveDelay: 1_000_000
+        )
+        appState.sessionController = controller
+        await controller.startIfNeeded()
+
+        XCTAssertFalse(appState.hasPersistedLibrary)
+        XCTAssertNotNil(appState.errorMessage)
+        XCTAssertTrue(controller.keepsSavedSession)
+        XCTAssertEqual(controller.phase, .active)
+
+        appState.workoutDetailTabRaw = "Charts"
+        appState.navigation.showTrends()
+        await controller.flush()
+        try? await Task.sleep(nanoseconds: 50_000_000)
+
+        XCTAssertEqual(try Data(contentsOf: sessionURL), before)
+        let loaded = await sessionStore.load()
+        XCTAssertEqual(loaded, saved)
+    }
+
     func testStartupActivatesAndFlushesALogicalSnapshot() async {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let store = RecordingAppSessionStore()

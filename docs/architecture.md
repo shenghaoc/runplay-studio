@@ -1263,7 +1263,7 @@ series fall back to coordinate distances after spike removal, and neither path
 adds a jump across a gap.
 
 `RouteDistanceSource` records the normalized workout as coordinate-derived,
-device-supplied, mixed, or legacy-unknown. `RouteDistanceProvenance` records the
+device-supplied, or mixed. `RouteDistanceProvenance` records the
 decision for each compact segment. Both are required snapshot fields. GPX
 remains coordinate-derived, and other complete monotonic series follow the
 importer's distance policy.
@@ -1328,9 +1328,8 @@ persisted, while detailed interval state is derived at runtime.
 JSON summary export carries route-distance provenance, quality diagnostics,
 warnings, and an `elevationAnalysis` description. Segment JSON pairs
 `elevationMetric` with `correctedElevationValueMeters`. Corrected ascent and
-descent are positive magnitudes matching the UI subtitle, while the
-legacy `elevationDeltaMeters` field remains a signed compatibility value. Split
-CSV uses `Corrected_Elevation_Gain_m`. Segment CSV pairs `Elevation_Metric` with
+descent are positive magnitudes matching the UI subtitle. Split CSV uses
+`Corrected_Elevation_Gain_m`. Segment CSV pairs `Elevation_Metric` with
 `Corrected_Elevation_Value_m`. PNG summary labels use `Corrected Gain` and
 `Corrected Loss`. Raw route-point altitude remains source data in snapshots.
 
@@ -1509,13 +1508,11 @@ public enum RoutePointInterpolator {
     static func point(at distance: Double, in points: [RoutePoint]) -> RoutePoint?
     static func firstIndex(atOrAfter: Double, in: [RoutePoint]) -> Int?
     static func lastIndex(atOrBefore: Double, in: [RoutePoint]) -> Int?
-    static func averageHeartRate(in: [RoutePoint], from: Double, to: Double) -> Double?
-    static func elevationGain(in: [RoutePoint], from: Double, to: Double) -> Double?
 }
 ```
 
-The `elevationGain` compatibility entry point delegates to `ElevationProfile`.
-It does not maintain an independent raw-altitude delta algorithm.
+Corrected elevation comes from `ElevationProfile`; pause-aware heart-rate
+queries come from `WorkoutTimeline`.
 
 ### WorkoutComparisonService
 

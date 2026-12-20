@@ -50,7 +50,6 @@ public struct WorkoutMapSnapshotCacheKey: Hashable, Sendable {
     public let firstPointID: UUID?
     public let lastPointID: UUID?
     public let routeColorMode: WorkoutRouteColorMode
-    public let routeMetricPolicyVersion: Int
     public let profileVersion: Int
     public let paletteVersion: Int
     public let appearance: WorkoutMapSnapshotAppearance
@@ -64,7 +63,6 @@ public struct WorkoutMapSnapshotCacheKey: Hashable, Sendable {
         firstPointID: UUID?,
         lastPointID: UUID?,
         routeColorMode: WorkoutRouteColorMode,
-        routeMetricPolicyVersion: Int,
         profileVersion: Int,
         paletteVersion: Int,
         appearance: WorkoutMapSnapshotAppearance,
@@ -77,7 +75,6 @@ public struct WorkoutMapSnapshotCacheKey: Hashable, Sendable {
         self.firstPointID = firstPointID
         self.lastPointID = lastPointID
         self.routeColorMode = routeColorMode
-        self.routeMetricPolicyVersion = routeMetricPolicyVersion
         self.profileVersion = profileVersion
         self.paletteVersion = paletteVersion
         self.appearance = appearance
@@ -91,7 +88,6 @@ public struct WorkoutMapSnapshotCacheKey: Hashable, Sendable {
         routeColorMode: WorkoutRouteColorMode,
         appearance: WorkoutMapSnapshotAppearance,
         size: CGSize,
-        policyVersion: Int = RouteMetricColorPolicy.runningDefault.policyVersion,
         profileVersion: Int = 1,
         paletteVersion: Int = RouteMetricPalette.version
     ) {
@@ -101,7 +97,6 @@ public struct WorkoutMapSnapshotCacheKey: Hashable, Sendable {
             firstPointID: workout.routePoints.first?.id,
             lastPointID: workout.routePoints.last?.id,
             routeColorMode: routeColorMode,
-            routeMetricPolicyVersion: policyVersion,
             profileVersion: profileVersion,
             paletteVersion: paletteVersion,
             appearance: appearance,

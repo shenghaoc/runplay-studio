@@ -65,6 +65,15 @@ final class AppSessionController: ObservableObject {
         await appState.start()
 
         let persisted = await store.load()
+        if appState.libraryLoadFailed {
+            // The manifest could not be read, so the missing collection IDs
+            // are not deletions. Keep the saved session untouched until a
+            // library actually loads.
+            keepsSavedSession = persisted != nil
+            await Task.yield()
+            phase = .active
+            return
+        }
         let rawSnapshot = persisted ?? AppSessionSnapshot.safeDefault(
             selectedWorkoutID: appState.selectedWorkout?.id
         )
@@ -95,7 +104,7 @@ final class AppSessionController: ObservableObject {
     /// callbacks can arrive at 30 fps, so an existing checkpoint must not be
     /// cancelled by each subsequent tick.
     func requestSave(replay: Bool = false) {
-        guard phase == .active, appState != nil else { return }
+        guard phase == .active, let appState, !appState.libraryLoadFailed else { return }
         if replay {
             guard !keepsSavedSession, replayCheckpointTask == nil else { return }
             replayCheckpointTask = Task(name: "saveReplayCheckpoint") { [weak self] in
@@ -138,7 +147,9 @@ final class AppSessionController: ObservableObject {
     }
 
     private func persistCurrentSnapshot() async {
-        guard phase == .active, !keepsSavedSession, let appState else { return }
+        guard phase == .active, !keepsSavedSession, let appState, !appState.libraryLoadFailed else {
+            return
+        }
 
         do {
             try await store.save(appState.makeSessionSnapshot())

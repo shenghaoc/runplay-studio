@@ -92,7 +92,7 @@ final class DynamicTimeWarpingRouteAlignerTests: XCTestCase {
         assertPinnedSnapshot(
             "alternating-noise", noisy,
             quality: .excellent, anchorsPerBlock: [136], totalAlignedDistanceMeters: 2_700,
-            digest: 0x2cd2_2847_374b_90c4
+            digest: 0xbde9_5620_4073_174b
         )
 
         // The seeded fixtures add noise through `cos`, so the inputs, and with
@@ -127,7 +127,7 @@ final class DynamicTimeWarpingRouteAlignerTests: XCTestCase {
     private static var seededNoiseDigests: (UInt64?, UInt64?, UInt64?) {
         #if os(macOS) && arch(arm64)
         // Xcode 27.2 locally and Xcode 26.6 in hosted CI give the same values.
-        (0x384b_5a92_edb0_4517, 0x88f8_bfb0_c85f_d0db, 0x8c60_cf1f_777b_1b84)
+        (0xeb54_0cf3_8ad8_2e82, 0xedc7_6aaa_f353_bc66, 0x34ba_0220_1982_7159)
         #else
         (nil, nil, nil)
         #endif
@@ -162,7 +162,6 @@ final class DynamicTimeWarpingRouteAlignerTests: XCTestCase {
         line: UInt = #line
     ) {
         XCTAssertEqual(snapshot.availability, .available(quality), "\(name): availability", file: file, line: line)
-        XCTAssertEqual(snapshot.policyVersion, 1, "\(name): policyVersion", file: file, line: line)
         XCTAssertEqual(
             snapshot.blocks.map(\.anchors.count), anchorsPerBlock,
             "\(name): anchors per block", file: file, line: line

@@ -13,7 +13,7 @@ final class RouteMapCanvasTests: XCTestCase {
             makePoint(latitude: 1.32, longitude: 103.82, distance: 300)
         ]
 
-        let route = RouteMapContent.route(id: "route", points: points, style: .primary)
+        let route = route(id: "route", points: points, style: .primary)
 
         XCTAssertEqual(route.coordinates.count, 2)
         XCTAssertEqual(route.coordinates.first?.latitude, 1.30)
@@ -64,20 +64,6 @@ final class RouteMapCanvasTests: XCTestCase {
         XCTAssertEqual(routes.map { $0.coordinates.count }, [2, 3])
     }
 
-    func testSingleLineCompatibilityRouteRefusesToBridgeSegments() {
-        var first = makePoint(latitude: 1.30, longitude: 103.80, distance: 0)
-        var resumed = makePoint(latitude: 1.40, longitude: 103.90, distance: 0)
-        first.routeSegmentIndex = 0
-        resumed.routeSegmentIndex = 1
-
-        let route = RouteMapContent.route(
-            id: "unsafe-gap",
-            points: [first, resumed],
-            style: .primary
-        )
-
-        XCTAssertTrue(route.coordinates.isEmpty)
-    }
 
     func testEndpointMarkersUseFirstAndLastValidCoordinates() {
         let points = [
@@ -124,13 +110,13 @@ final class RouteMapCanvasTests: XCTestCase {
     }
 
     func testMapRectProvidesMinimumVisibleAreaForTinyRoute() throws {
-        let route = RouteMapContent.route(
+        let route = route(
             id: "tiny",
             points: [makePoint(latitude: 1.30, longitude: 103.80, distance: 0)],
             style: .primary
         )
 
-        let rect = try XCTUnwrap(RouteMapContent.mapRect(for: [route]))
+        let rect = try XCTUnwrap(RouteMapContent.mapRect(routes: [route]))
         let widthMeters = rect.width * MKMetersPerMapPointAtLatitude(1.30)
         let heightMeters = rect.height * MKMetersPerMapPointAtLatitude(1.30)
 
@@ -139,19 +125,19 @@ final class RouteMapCanvasTests: XCTestCase {
     }
 
     func testMapRectClampsMinimumSpanAtWorldBoundaries() throws {
-        let northwestRoute = RouteMapContent.route(
+        let northwestRoute = route(
             id: "northwest",
             points: [makePoint(latitude: 85.051_128_78, longitude: -180, distance: 0)],
             style: .primary
         )
-        let southeastRoute = RouteMapContent.route(
+        let southeastRoute = route(
             id: "southeast",
             points: [makePoint(latitude: -85.051_128_78, longitude: 180, distance: 0)],
             style: .primary
         )
 
-        assertWithinWorld(try XCTUnwrap(RouteMapContent.mapRect(for: [northwestRoute])))
-        assertWithinWorld(try XCTUnwrap(RouteMapContent.mapRect(for: [southeastRoute])))
+        assertWithinWorld(try XCTUnwrap(RouteMapContent.mapRect(routes: [northwestRoute])))
+        assertWithinWorld(try XCTUnwrap(RouteMapContent.mapRect(routes: [southeastRoute])))
     }
 
     func testThreeDModeUsesPitchedCamera() {
@@ -160,7 +146,7 @@ final class RouteMapCanvasTests: XCTestCase {
     }
 
     func testCameraPlanCentersAndFramesRoute() throws {
-        let route = RouteMapContent.route(
+        let route = route(
             id: "route",
             points: [
                 makePoint(latitude: 1.30, longitude: 103.80, distance: 0),
@@ -169,11 +155,19 @@ final class RouteMapCanvasTests: XCTestCase {
             style: .primary
         )
 
-        let plan = try XCTUnwrap(RouteMapContent.cameraPlan(for: [route]))
+        let plan = try XCTUnwrap(RouteMapContent.cameraPlan(routes: [route]))
 
         XCTAssertEqual(plan.center.latitude, 1.31, accuracy: 0.001)
         XCTAssertEqual(plan.center.longitude, 103.82, accuracy: 0.001)
         XCTAssertGreaterThan(plan.distance, 1_000)
+    }
+
+    private func route(
+        id: String,
+        points: [RoutePoint],
+        style: RouteMapLineStyle
+    ) -> RouteMapLine {
+        RouteMapContent.segmentedRoutes(idPrefix: id, points: points, style: style)[0]
     }
 
     private func makePoint(

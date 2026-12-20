@@ -65,7 +65,7 @@ public enum MapSnapshotRegionPlanner: Sendable {
 
         let lines = linesIncludingMarkers(routes, markers: markers)
 
-        guard var rect = RouteMapContent.mapRect(for: lines), !rect.isNull, rect.size.width > 0 || rect.size.height > 0 else {
+        guard var rect = RouteMapContent.mapRect(routes: lines), !rect.isNull, rect.size.width > 0 || rect.size.height > 0 else {
             return nil
         }
 

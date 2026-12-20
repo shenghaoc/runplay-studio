@@ -18,14 +18,11 @@ public enum WorkoutImportProvider: String, Codable, Hashable, Sendable, CaseIter
     /// duplicate detection can compare session identities rather than the
     /// container hash that every sibling necessarily shares.
     case fitMultiSessionFile
-    /// Provenance is unknown or missing (legacy snapshots).
+    /// Provenance is unknown or missing.
     case unknown
 }
 
-/// Optional, backward-compatible import provenance stored on a workout snapshot.
-///
-/// Old snapshots decode with `nil` provenance. No analysis, normalization, or
-/// manifest schema version bump is required.
+/// Optional import provenance stored on a workout snapshot.
 ///
 /// Privacy: never store absolute archive paths, account emails, or profile IDs.
 public struct WorkoutImportProvenance: Codable, Hashable, Sendable {
@@ -42,10 +39,6 @@ public struct WorkoutImportProvenance: Codable, Hashable, Sendable {
     public var originalFilename: String?
     /// Lowercase hex SHA-256 of the complete original container that produced
     /// this workout, when the workout is one of several extracted from it.
-    ///
-    /// Backward compatible: snapshots written before this field decode as `nil`
-    /// and need no manifest, analysis, normalization, or source-structure
-    /// version bump.
     public var sourceContainerSHA256: String?
 
     public init(

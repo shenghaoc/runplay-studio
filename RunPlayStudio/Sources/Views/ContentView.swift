@@ -451,7 +451,7 @@ struct ContentView: View {
                     .focusedSceneValue(\.exportActions, exportCommandRelay.actions(for: workout))
                     .toolbar {
                         ToolbarItemGroup(placement: .primaryAction) {
-                            if appState.isComparing {
+                            if appState.workspaceMode == .comparison {
                                 Button(action: { appState.comparisonViewModel.clearComparison() }) {
                                     Label("End Comparison", systemImage: "rectangle.split.2x1")
                                         .labelStyle(.titleAndIcon)
