@@ -1,6 +1,5 @@
-import Foundation
-import AppKit
 import CoreGraphics
+import Foundation
 
 /// Appearance for a map snapshot request (resolved Light/Dark only).
 public enum WorkoutMapSnapshotAppearance: String, Hashable, Sendable {
@@ -146,10 +145,6 @@ public struct WorkoutMapSnapshotResult: @unchecked Sendable {
         self.pixelWidth = cgImage.width
         self.pixelHeight = cgImage.height
         self.containsNoDataLines = containsNoDataLines
-    }
-
-    public var nsImage: NSImage {
-        NSImage(cgImage: cgImage, size: NSSize(width: pixelWidth, height: pixelHeight))
     }
 }
 

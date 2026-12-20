@@ -1,4 +1,5 @@
-import AppKit
+import CoreGraphics
+import ImageIO
 import CoreGraphics
 import CoreText
 import Foundation
@@ -165,8 +166,20 @@ import Testing
                 height: 360,
                 mapSize: CGSize(width: 640, height: 360)
             )
-            let bitmap = NSBitmapImageRep(cgImage: image)
-            return try #require(bitmap.representation(using: .png, properties: [:]))
+            let data = NSMutableData()
+            guard let destination = CGImageDestinationCreateWithData(
+                data as CFMutableData,
+                "public.png" as CFString,
+                1,
+                nil
+            ) else {
+                throw NSError(domain: "test", code: 2)
+            }
+            CGImageDestinationAddImage(destination, image, nil)
+            guard CGImageDestinationFinalize(destination) else {
+                throw NSError(domain: "test", code: 3)
+            }
+            return data as Data
         }
         let hans = try render(simplified)
         let hant = try render(traditional)

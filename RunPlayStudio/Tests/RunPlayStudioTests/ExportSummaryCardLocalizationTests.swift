@@ -1,4 +1,3 @@
-import AppKit
 import CoreGraphics
 import ImageIO
 import RunPlayCore
@@ -195,17 +194,38 @@ import Testing
 
     /// A flat two-tone stand-in for the Apple Maps snapshot: the card layout
     /// is under test, not MapKit.
-    private static func syntheticMapImage() -> NSImage {
-        let size = NSSize(width: PNGExportService.mapImageSize.width, height: PNGExportService.mapImageSize.height)
-        let image = NSImage(size: size)
-        image.lockFocus()
-        NSColor(srgbRed: 0.86, green: 0.91, blue: 0.86, alpha: 1).setFill()
-        NSRect(origin: .zero, size: size).fill()
-        NSColor(srgbRed: 0.16, green: 0.45, blue: 0.86, alpha: 1).setStroke()
-        let path = NSBezierPath(ovalIn: NSRect(x: 360, y: 120, width: 400, height: 320))
-        path.lineWidth = 6
-        path.stroke()
-        image.unlockFocus()
+    private static func syntheticMapImage() -> CGImage {
+        let width = Int(PNGExportService.mapImageSize.width)
+        let height = Int(PNGExportService.mapImageSize.height)
+        guard let colorSpace = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(
+                  data: nil,
+                  width: width,
+                  height: height,
+                  bitsPerComponent: 8,
+                  bytesPerRow: 0,
+                  space: colorSpace,
+                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+              ),
+              let fill = CGColor(
+                  colorSpace: colorSpace,
+                  components: [0.86, 0.91, 0.86, 1]
+              ),
+              let stroke = CGColor(
+                  colorSpace: colorSpace,
+                  components: [0.16, 0.45, 0.86, 1]
+              )
+        else {
+            fatalError("Could not create the synthetic map image")
+        }
+        context.setFillColor(fill)
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        context.setStrokeColor(stroke)
+        context.setLineWidth(6)
+        context.strokeEllipse(in: CGRect(x: 360, y: 120, width: 400, height: 320))
+        guard let image = context.makeImage() else {
+            fatalError("Could not finalize the synthetic map image")
+        }
         return image
     }
 

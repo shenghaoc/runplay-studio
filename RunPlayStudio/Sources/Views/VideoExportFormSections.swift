@@ -57,7 +57,7 @@ struct VideoExportMapFailureSection<Model: VideoExportStatusModel>: View {
 struct VideoExportErrorSection<Model: VideoExportStatusModel>: View {
     let message: String
     let model: Model
-    /// Asks for a destination and exports again.
+    /// Exports again.
     let tryAgain: () -> Void
 
     var body: some View {

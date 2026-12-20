@@ -1,4 +1,4 @@
-import AppKit
+import Foundation
 import RunPlayCore
 import SwiftUI
 import UniformTypeIdentifiers
@@ -8,6 +8,8 @@ struct PNGSummaryExportSheet: View {
     @Bindable var viewModel: PNGSummaryExportViewModel
     var onDismiss: () -> Void
     var onSaved: (String) -> Void
+    @State private var exportDocument: ExportFileDocument?
+    @State private var showingExporter = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -31,6 +33,24 @@ struct PNGSummaryExportSheet: View {
         }
         .onDisappear {
             viewModel.cancel()
+        }
+        .fileExporter(
+            isPresented: $showingExporter,
+            document: exportDocument,
+            contentType: .png,
+            defaultFilename: viewModel.defaultFilename()
+        ) { result in
+            switch result {
+            case .success(let url):
+                viewModel.recordExternalSave(url)
+                onSaved(url.lastPathComponent)
+                onDismiss()
+            case .failure(let error):
+                guard !isUserFilePanelCancellation(error) else { return }
+                viewModel.reportSaveFailure(
+                    studioLocalized("Failed to save: \(error.localizedDescription)")
+                )
+            }
         }
     }
 
@@ -149,10 +169,10 @@ struct PNGSummaryExportSheet: View {
 
             ZStack {
                 RoundedRectangle(cornerRadius: 8)
-                    .fill(Color(nsColor: .controlBackgroundColor))
+                    .fill(AppDesign.panelBackground)
 
                 if let image = viewModel.previewImage {
-                    Image(nsImage: image)
+                    Image(decorative: image, scale: 1)
                         .resizable()
                         .interpolation(.high)
                         .aspectRatio(contentMode: .fit)
@@ -192,7 +212,7 @@ struct PNGSummaryExportSheet: View {
             .keyboardShortcut(.cancelAction)
             Spacer()
             Button("Export PNG") {
-                presentSavePanel()
+                presentExporter()
             }
             .keyboardShortcut(.defaultAction)
             .disabled(!viewModel.canExportCurrentPreview)
@@ -202,24 +222,8 @@ struct PNGSummaryExportSheet: View {
         .padding(20)
     }
 
-    private func presentSavePanel() {
-        let panel = NSSavePanel()
-        panel.nameFieldStringValue = viewModel.defaultFilename()
-        panel.canCreateDirectories = true
-        panel.isExtensionHidden = false
-        panel.allowedContentTypes = [.png]
-
-        panel.begin { response in
-            guard response == .OK, let url = panel.url else { return }
-            Task { @MainActor in
-                do {
-                    try await viewModel.save(to: url)
-                    onSaved(url.lastPathComponent)
-                    onDismiss()
-                } catch {
-                    viewModel.reportSaveFailure(studioLocalized("Failed to save: \(error.localizedDescription)"))
-                }
-            }
-        }
+    private func presentExporter() {
+        exportDocument = ExportFileDocument(data: viewModel.previewData ?? Data())
+        showingExporter = true
     }
 }

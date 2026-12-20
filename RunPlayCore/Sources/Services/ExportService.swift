@@ -1,4 +1,5 @@
 import Foundation
+import UniformTypeIdentifiers
 
 /// Export formats supported by RunPlay Studio (core, platform-neutral).
 public enum ExportFormat: String, CaseIterable, Sendable {
@@ -17,12 +18,11 @@ public enum ExportFormat: String, CaseIterable, Sendable {
         }
     }
 
-    public var utType: String {
+    public var contentType: UTType {
         switch self {
-        case .json: return "public.json"
-        case .splitsCSV, .recordedLapsCSV, .segmentsCSV, .combinedCSV:
-            return "public.comma-separated-values-text"
-        case .png: return "public.png"
+        case .json: return .json
+        case .splitsCSV, .recordedLapsCSV, .segmentsCSV, .combinedCSV: return .commaSeparatedText
+        case .png: return .png
         }
     }
 }

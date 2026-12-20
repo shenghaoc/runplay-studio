@@ -22,7 +22,7 @@ public struct MapKitWorkoutMapSnapshotter: WorkoutMapSnapshotting, Sendable {
             options: options
         ) { snapshot, isCancelled in
             let basemap = try WorkoutMapSnapshotImageNormalizer.normalizedCGImage(
-                from: snapshot.image,
+                from: snapshot,
                 targetSize: request.size
             )
             let converter = ImmediateCoordinateConverter(snapshot: snapshot)
@@ -180,10 +180,36 @@ final class MapKitSnapshotterSession<Output: Sendable>: Sendable {
     }
 }
 
-/// Converts AppKit's potentially Retina-backed snapshot image into the exact
-/// one-pixel-per-point canvas used by snapshot coordinate conversion.
+/// MapKit on macOS exposes only `NSImage`; take its CGImage immediately while
+/// the live snapshot is still valid on the snapshot queue.
+private extension MKMapSnapshotter.Snapshot {
+    func takeCGImage() -> CGImage? {
+        var proposedRect = CGRect(origin: .zero, size: image.size)
+        return unsafe image.cgImage(
+            forProposedRect: &proposedRect,
+            context: nil,
+            hints: nil
+        )
+    }
+}
+
+/// Converts MapKit's snapshot into the exact one-pixel-per-point canvas used
+/// by snapshot coordinate conversion. The snapshot's CGImage is taken
+/// immediately on the snapshot queue rather than carrying an NSImage around.
 enum WorkoutMapSnapshotImageNormalizer {
-    static func normalizedCGImage(from image: NSImage, targetSize: CGSize) throws -> CGImage {
+    static func normalizedCGImage(
+        from snapshot: MKMapSnapshotter.Snapshot,
+        targetSize: CGSize
+    ) throws -> CGImage {
+        guard let source = snapshot.takeCGImage() else {
+            throw WorkoutMapSnapshotError.compositionFailed(
+                coreLocalized("Could not obtain basemap CGImage")
+            )
+        }
+        return try normalizedCGImage(from: source, targetSize: targetSize)
+    }
+
+    static func normalizedCGImage(from source: CGImage, targetSize: CGSize) throws -> CGImage {
         guard targetSize.width.isFinite, targetSize.height.isFinite,
               targetSize.width > 0, targetSize.height > 0,
               targetSize.width <= CGFloat(Int.max), targetSize.height <= CGFloat(Int.max) else {
@@ -197,18 +223,6 @@ enum WorkoutMapSnapshotImageNormalizer {
         guard width > 0, height > 0 else {
             throw WorkoutMapSnapshotError.compositionFailed(
                 coreLocalized("Basemap target size is invalid")
-            )
-        }
-
-        var proposedRect = CGRect(origin: .zero, size: image.size)
-        // AppKit's only NSImage-to-CGImage call takes the proposed rect as an in-out pointer.
-        guard let source = unsafe image.cgImage(
-            forProposedRect: &proposedRect,
-            context: nil,
-            hints: nil
-        ) else {
-            throw WorkoutMapSnapshotError.compositionFailed(
-                coreLocalized("Could not obtain basemap CGImage")
             )
         }
 
@@ -244,6 +258,7 @@ enum WorkoutMapSnapshotImageNormalizer {
 }
 
 /// Converts coordinates using a live snapshot; used only on the snapshot queue.
+/// `@unchecked Sendable` only bridges `MKMapSnapshotter.Snapshot`'s missing SDK annotation.
 struct ImmediateCoordinateConverter: MapCoordinateConverting, @unchecked Sendable {
     let snapshot: MKMapSnapshotter.Snapshot
 

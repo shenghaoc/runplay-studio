@@ -44,13 +44,15 @@ include no workout file data, metrics, heart rate, or account information.
 ## Video export (MP4)
 
 Route Replay (MP4) export is offline and local-only. The exporter renders
-frames with Core Graphics into an AVFoundation H.264 MP4. It writes the file
-only to the destination you choose. The exporter does not upload workouts,
-attach GPS coordinates as hidden MP4 metadata, or include library UUIDs, device
-serials, or absolute paths. One MapKit snapshot may load basemap tiles under
-the MapKit policy above. The finished video shows the route region, as
-map-inclusive PNG export does, and should be shared deliberately. Every frame
-credits the map imagery to Apple Maps, as the map-inclusive card's footer does.
+frames with Core Graphics into an AVFoundation H.264 MP4 in the app's temporary
+folder. When the video is finished, the app saves it to the destination you
+choose. It then removes the temporary file, also when you cancel or the export
+fails. The exporter does not upload workouts, attach GPS coordinates as hidden
+MP4 metadata, or include library UUIDs, device serials, or absolute paths. One
+MapKit snapshot may load basemap tiles under the MapKit policy above. The
+finished video shows the route region, as map-inclusive PNG export does, and
+should be shared deliberately. Every frame credits the map imagery to Apple
+Maps, as the map-inclusive card's footer does.
 
 ## Tags and smart collections
 

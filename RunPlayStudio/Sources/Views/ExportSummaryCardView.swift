@@ -1,4 +1,4 @@
-import AppKit
+import CoreGraphics
 import RunPlayCore
 import SwiftUI
 
@@ -129,7 +129,7 @@ struct ExportSummaryCardView: View {
     private var mapSection: some View {
         Group {
             if let mapImage = presentation.mapImage {
-                Image(nsImage: mapImage)
+                Image(decorative: mapImage, scale: 1)
                     .resizable()
                     .interpolation(.high)
                     .aspectRatio(contentMode: .fit)

@@ -1,5 +1,6 @@
-import AppKit
+import CoreGraphics
 import Foundation
+import ImageIO
 import Observation
 import RunPlayCore
 import UniformTypeIdentifiers
@@ -19,7 +20,7 @@ final class PNGSummaryExportViewModel: Identifiable {
 
     private(set) var phase: PNGSummaryExportPhase = .idle
     private(set) var previewData: Data?
-    private(set) var previewImage: NSImage?
+    private(set) var previewImage: CGImage?
     private(set) var errorMessage: String?
     private(set) var mapFailureMessage: String?
     private(set) var availability: RouteMetricModeAvailability = .init(
@@ -110,6 +111,12 @@ final class PNGSummaryExportViewModel: Identifiable {
         announcementPolicy.handle(.exportFailed(message: message))
     }
 
+    /// Record a save performed by SwiftUI's file exporter.
+    func recordExternalSave(_ url: URL) {
+        lastSavedFilename = url.lastPathComponent
+        phase = .ready
+    }
+
     /// Save using the last ready preview when configuration is unchanged.
     func save(to url: URL) async throws {
         let data: Data
@@ -120,7 +127,7 @@ final class PNGSummaryExportViewModel: Identifiable {
             let result = try await generateExportResult()
             data = result.data
             previewData = result.data
-            previewImage = NSImage(data: result.data)
+            previewImage = Self.previewImage(from: result.data)
             readyConfiguration = configuration
         }
 
@@ -130,6 +137,11 @@ final class PNGSummaryExportViewModel: Identifiable {
         }.value
         lastSavedFilename = url.lastPathComponent
         phase = .ready
+    }
+
+    private static func previewImage(from data: Data) -> CGImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        return CGImageSourceCreateImageAtIndex(source, 0, nil)
     }
 
     func defaultFilename() -> String {
@@ -163,7 +175,7 @@ final class PNGSummaryExportViewModel: Identifiable {
                 let result = try await self.generateExportResult(for: config, serial: serial)
                 guard serial == self.requestSerial else { return }
                 self.previewData = result.data
-                self.previewImage = NSImage(data: result.data)
+                self.previewImage = Self.previewImage(from: result.data)
                 self.readyConfiguration = config
                 self.phase = .ready
                 self.isGenerating = false

@@ -1,4 +1,3 @@
-import AppKit
 import CoreGraphics
 import Foundation
 import Testing
@@ -8,7 +7,7 @@ import Testing
     private let size = CGSize(width: 200, height: 100)
 
     @Test func testSolidRouteProducesExactDimensions() throws {
-        let basemap = try makeBlankImage(size: size, color: .lightGray)
+        let basemap = try makeBlankImage(size: size, color: CGColor(gray: 0.75, alpha: 1))
         let routes = [line(id: "r", style: .primary, coords: [
             (0, 0), (0.5, 0.5), (1, 1)
         ])]
@@ -29,7 +28,7 @@ import Testing
     }
 
     @Test func testMetricAndNoDataRoutes() throws {
-        let basemap = try makeBlankImage(size: size, color: .white)
+        let basemap = try makeBlankImage(size: size, color: CGColor(gray: 1, alpha: 1))
         let routes = [
             line(id: "m", style: .metric(mode: .pace, bucket: .level(0)), coords: [(0, 0), (0.4, 0.4)]),
             line(id: "n", style: .metric(mode: .pace, bucket: .noData), coords: [(0.6, 0.6), (1, 1)])
@@ -46,7 +45,7 @@ import Testing
     }
 
     @Test func testStartAndFinishMarkersDrawnCurrentSkipped() throws {
-        let basemap = try makeBlankImage(size: size, color: .white)
+        let basemap = try makeBlankImage(size: size, color: CGColor(gray: 1, alpha: 1))
         let start = RouteMapCoordinate(latitude: 0.1, longitude: 0.1)!
         let finish = RouteMapCoordinate(latitude: 0.9, longitude: 0.9)!
         let current = RouteMapCoordinate(latitude: 0.5, longitude: 0.5)!
@@ -64,13 +63,13 @@ import Testing
             converter: converter
         )
         // Image should differ from blank basemap (markers/route painted).
-        let blank = try makeBlankImage(size: size, color: .white)
+        let blank = try makeBlankImage(size: size, color: CGColor(gray: 1, alpha: 1))
         #expect(pixelChecksum(result.cgImage) != pixelChecksum(blank))
         #expect(result.pixelWidth == Int(size.width))
     }
 
     @Test func testCancellationThrows() throws {
-        let basemap = try makeBlankImage(size: size, color: .white)
+        let basemap = try makeBlankImage(size: size, color: CGColor(gray: 1, alpha: 1))
         let routes = [line(id: "r", style: .primary, coords: [(0, 0), (1, 1)])]
         let converter = LinearMapCoordinateConverter(routes: routes, size: size)
         let error = #expect(throws: (any Error).self) {
@@ -89,7 +88,7 @@ import Testing
 
     @Test func testUsesBottomLeftSnapshotCoordinatesWithoutVerticalFlip() throws {
         let squareSize = CGSize(width: 100, height: 100)
-        let basemap = try makeBlankImage(size: squareSize, color: .white)
+        let basemap = try makeBlankImage(size: squareSize, color: CGColor(gray: 1, alpha: 1))
         let route = line(
             id: "lower-route",
             style: .primary,
@@ -157,7 +156,7 @@ import Testing
         )
     }
 
-    private func makeBlankImage(size: CGSize, color: NSColor) throws -> CGImage {
+    private func makeBlankImage(size: CGSize, color: CGColor) throws -> CGImage {
         let width = Int(size.width)
         let height = Int(size.height)
         let colorSpace = CGColorSpaceCreateDeviceRGB()
@@ -172,7 +171,7 @@ import Testing
         ) else {
             throw NSError(domain: "test", code: 1)
         }
-        context.setFillColor(color.cgColor)
+        context.setFillColor(color)
         context.fill(CGRect(x: 0, y: 0, width: width, height: height))
         guard let image = context.makeImage() else {
             throw NSError(domain: "test", code: 2)

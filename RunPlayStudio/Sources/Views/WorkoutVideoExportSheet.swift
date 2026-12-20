@@ -1,4 +1,4 @@
-import AppKit
+import Foundation
 import RunPlayCore
 import SwiftUI
 import UniformTypeIdentifiers
@@ -8,6 +8,7 @@ struct WorkoutVideoExportSheet: View {
     @Bindable var viewModel: WorkoutVideoExportViewModel
     var onDismiss: () -> Void
     var onExported: (String) -> Void
+    @State private var showingExporter = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -37,6 +38,18 @@ struct WorkoutVideoExportSheet: View {
                 onDismiss()
             }
         }
+        .onChange(of: viewModel.encodedVideoURL) { _, url in
+            showingExporter = url != nil
+        }
+        // Only this overload reports a cancelled panel.
+        .fileExporter(
+            isPresented: $showingExporter,
+            document: viewModel.encodedVideoURL.map(ExportFileDocument.init(fileURL:)),
+            contentTypes: [.mpeg4Movie],
+            defaultFilename: viewModel.defaultFilename(),
+            onCompletion: { viewModel.finishSaving($0) },
+            onCancellation: { viewModel.cancelSaving() }
+        )
     }
 
     private var header: some View {
@@ -116,7 +129,7 @@ struct WorkoutVideoExportSheet: View {
 
             if let error = viewModel.errorMessage {
                 VideoExportErrorSection(message: error, model: viewModel) {
-                    presentSavePanel()
+                    exportVideo()
                 }
             }
 
@@ -137,10 +150,10 @@ struct WorkoutVideoExportSheet: View {
 
             ZStack {
                 RoundedRectangle(cornerRadius: 8)
-                    .fill(Color(nsColor: .controlBackgroundColor))
+                    .fill(AppDesign.panelBackground)
 
                 if let image = viewModel.posterImage {
-                    Image(nsImage: image)
+                    Image(decorative: image, scale: 1)
                         .resizable()
                         .interpolation(.high)
                         .aspectRatio(contentMode: .fit)
@@ -193,12 +206,12 @@ struct WorkoutVideoExportSheet: View {
             }
             Spacer()
             Button("Export Video…") {
-                presentSavePanel()
+                exportVideo()
             }
             .keyboardShortcut(.defaultAction)
             .disabled(!viewModel.canExport)
             .accessibilityLabel("Export video")
-            .accessibilityHint("Chooses a destination and encodes the offline route replay MP4")
+            .accessibilityHint("Encodes the offline route replay MP4, then asks where to save it")
         }
         .padding(20)
     }
@@ -223,20 +236,7 @@ struct WorkoutVideoExportSheet: View {
         return studioLocalized("Export status \(viewModel.phase.displayName)")
     }
 
-    private func presentSavePanel() {
-        let panel = NSSavePanel()
-        panel.nameFieldStringValue = viewModel.defaultFilename()
-        panel.canCreateDirectories = true
-        panel.isExtensionHidden = false
-        panel.allowedContentTypes = [.mpeg4Movie]
-        panel.title = studioLocalized("Export Route Replay")
-        panel.message = studioLocalized("Save the offline H.264 MP4. Map imagery may have contacted Apple; the file stays on this Mac.")
-
-        panel.begin { response in
-            guard response == .OK, let url = panel.url else { return }
-            Task { @MainActor in
-                await viewModel.export(to: url)
-            }
-        }
+    private func exportVideo() {
+        Task { await viewModel.export() }
     }
 }

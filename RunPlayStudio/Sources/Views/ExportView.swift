@@ -1,6 +1,6 @@
+import Foundation
 import SwiftUI
 import RunPlayCore
-import AppKit
 import UniformTypeIdentifiers
 
 /// Export menu/button for exporting workout data.
@@ -23,6 +23,10 @@ struct ExportView: View {
     @State private var pngViewModel: PNGSummaryExportViewModel?
     @State private var videoViewModel: WorkoutVideoExportViewModel?
     @State private var videoEligibility: VideoEligibilitySnapshot?
+    @State private var exportDocument: ExportFileDocument?
+    @State private var exportContentType: UTType = .json
+    @State private var exportDefaultFilename: String?
+    @State private var showingExporter = false
 
     private let exportService = ExportService()
 
@@ -119,6 +123,20 @@ struct ExportView: View {
                     showSuccess(savedFilename: filename, announce: false)
                 }
             )
+        }
+        .fileExporter(
+            isPresented: $showingExporter,
+            document: exportDocument,
+            contentType: exportContentType,
+            defaultFilename: exportDefaultFilename
+        ) { result in
+            switch result {
+            case .success(let url):
+                showSuccess(savedFilename: url.lastPathComponent)
+            case .failure(let error):
+                guard !isUserFilePanelCancellation(error) else { return }
+                showError(studioLocalized("Failed to save: \(error.localizedDescription)"))
+            }
         }
         .blocksBackgroundCommands(
             showingError || showingSuccess || pngViewModel != nil || videoViewModel != nil
@@ -258,24 +276,10 @@ struct ExportView: View {
     }
 
     private func saveFile(_ result: ExportResult) {
-        let panel = NSSavePanel()
-        panel.nameFieldStringValue = result.filename
-        panel.canCreateDirectories = true
-        panel.isExtensionHidden = false
-        if let type = UTType(result.format.utType) {
-            panel.allowedContentTypes = [type]
-        }
-
-        panel.begin { response in
-            if response == .OK, let url = panel.url {
-                do {
-                    try result.data.write(to: url)
-                    showSuccess(savedFilename: url.lastPathComponent)
-                } catch {
-                    showError(studioLocalized("Failed to save: \(error.localizedDescription)"))
-                }
-            }
-        }
+        exportDocument = ExportFileDocument(data: result.data)
+        exportContentType = result.format.contentType
+        exportDefaultFilename = result.filename
+        showingExporter = true
     }
 
     private func showError(_ message: String) {

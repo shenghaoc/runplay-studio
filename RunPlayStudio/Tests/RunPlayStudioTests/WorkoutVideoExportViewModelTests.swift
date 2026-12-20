@@ -157,7 +157,7 @@ import Synchronization
         #expect(preparer.prepareCount > first)
     }
 
-    @Test func testExportWithTheRealExporterCompletesAndWritesTheFile() async throws {
+    @Test func testExportWithTheRealExporterWritesATemporaryFileUntilItIsSaved() async throws {
         let workout = sampleWorkout()
         let preparer = SyntheticWorkoutVideoMapPreparer()
         let vm = WorkoutVideoExportViewModel(
@@ -187,14 +187,19 @@ import Synchronization
         vm.onAppear()
         try await waitUntil(timeout: 5) { vm.posterImage != nil }
 
-        let destination = FileManager.default.temporaryDirectory
-            .appendingPathComponent("vm-export-\(UUID().uuidString).mp4")
-        defer { try? FileManager.default.removeItem(at: destination) }
-        await vm.export(to: destination)
+        await vm.export()
 
+        let encoded = try #require(vm.encodedVideoURL)
+        #expect(vm.phase == .awaitingDestination)
+        #expect(!vm.isExporting)
+        #expect(vm.lastExportedFilename == nil)
+        #expect(try Data(contentsOf: encoded).isEmpty == false)
+
+        vm.finishSaving(.success(URL(fileURLWithPath: "/Movies/Chosen.mp4")))
         #expect(vm.phase == .completed)
-        #expect(vm.lastExportedFilename == destination.lastPathComponent)
-        #expect(FileManager.default.fileExists(atPath: destination.path))
+        #expect(vm.lastExportedFilename == "Chosen.mp4")
+        #expect(vm.encodedVideoURL == nil)
+        #expect(!FileManager.default.fileExists(atPath: encoded.deletingLastPathComponent().path))
     }
 
     @Test func testExportFailureCanRetryAndCompletionProgressCannotRaceFilename() async throws {
@@ -224,16 +229,20 @@ import Synchronization
         vm.onAppear()
         try await waitUntil(timeout: 5) { vm.canExport }
 
-        let destination = FileManager.default.temporaryDirectory
-            .appendingPathComponent("vm-retry-\(UUID().uuidString).mp4")
-        await vm.export(to: destination)
+        await vm.export()
         #expect(vm.phase == .failed)
+        #expect(vm.encodedVideoURL == nil, "a failed encode never asks where to save")
         #expect(vm.canExport)
         #expect(!(vm.errorMessage?.contains("/private/tmp") ?? true))
 
-        await vm.export(to: destination)
+        await vm.export()
+        #expect(vm.phase == .awaitingDestination)
+        #expect(vm.lastExportedFilename == nil)
+        #expect(!vm.canExport, "the encoded video is waiting to be saved")
+
+        vm.finishSaving(.success(URL(fileURLWithPath: "/Movies/Retry.mp4")))
         #expect(vm.phase == .completed)
-        #expect(vm.lastExportedFilename == destination.lastPathComponent)
+        #expect(vm.lastExportedFilename == "Retry.mp4")
         #expect(
             recorder.messages.filter { $0.hasPrefix("Video exported ") }.count == 1
         )
@@ -241,7 +250,10 @@ import Synchronization
 
     @Test func testCancellationStaysBusyUntilExporterCleanupAcknowledges() async throws {
         let gate = ExportCleanupGate()
-        let client = TestVideoExportClient { _, progress in
+        let folder = Mutex<URL?>(nil)
+        let client = TestVideoExportClient { url, progress in
+            folder.withLock { $0 = url.deletingLastPathComponent() }
+            try Data("partial".utf8).write(to: url)
             await progress(WorkoutVideoExportProgress(
                 phase: .encoding,
                 completedFrames: 1,
@@ -260,9 +272,7 @@ import Synchronization
         vm.onAppear()
         try await waitUntil(timeout: 5) { vm.canExport }
 
-        let destination = FileManager.default.temporaryDirectory
-            .appendingPathComponent("vm-cancel-\(UUID().uuidString).mp4")
-        let export = Task { await vm.export(to: destination) }
+        let export = Task { await vm.export() }
         await gate.waitUntilStarted()
         vm.cancelExport()
 
@@ -276,7 +286,59 @@ import Synchronization
         #expect(!vm.isExporting)
         #expect(!vm.isCancelling)
         #expect(vm.phase == .cancelled)
+        #expect(vm.encodedVideoURL == nil, "a cancelled encode never asks where to save")
         #expect(vm.canExport)
+        let encodeFolder = try #require(folder.withLock { $0 })
+        #expect(!FileManager.default.fileExists(atPath: encodeFolder.path))
+    }
+
+    @Test func testFailedEncodeRemovesItsTemporaryFile() async throws {
+        let folder = Mutex<URL?>(nil)
+        let vm = makeViewModel(workout: sampleWorkout(), exporter: TestVideoExportClient { url, _ in
+            folder.withLock { $0 = url.deletingLastPathComponent() }
+            try Data("partial".utf8).write(to: url)
+            throw WorkoutVideoExportError.finalizationFailed("disk full")
+        })
+        vm.onAppear()
+        try await waitUntil(timeout: 5) { vm.canExport }
+
+        await vm.export()
+
+        #expect(vm.phase == .failed)
+        #expect(vm.encodedVideoURL == nil)
+        let encodeFolder = try #require(folder.withLock { $0 })
+        #expect(!FileManager.default.fileExists(atPath: encodeFolder.path))
+    }
+
+    /// How the save panel, or the sheet, ends after a finished encode.
+    enum UnsavedOutcome: CaseIterable {
+        case saveFailed, panelCancelled, sheetClosed
+    }
+
+    @Test(arguments: UnsavedOutcome.allCases)
+    func testUnsavedVideoIsRemoved(outcome: UnsavedOutcome) async throws {
+        let vm = makeViewModel(workout: sampleWorkout(), exporter: TestVideoExportClient { url, _ in
+            try Data("video".utf8).write(to: url)
+            return Self.fakeResult(url: url)
+        })
+        vm.onAppear()
+        try await waitUntil(timeout: 5) { vm.canExport }
+        await vm.export()
+        let encoded = try #require(vm.encodedVideoURL)
+        #expect(FileManager.default.fileExists(atPath: encoded.path))
+
+        switch outcome {
+        case .saveFailed: vm.finishSaving(.failure(CocoaError(.fileWriteOutOfSpace)))
+        case .panelCancelled: vm.cancelSaving()
+        case .sheetClosed: vm.dismissCleanup()
+        }
+
+        #expect(vm.encodedVideoURL == nil)
+        #expect(!FileManager.default.fileExists(atPath: encoded.deletingLastPathComponent().path))
+        #expect(vm.lastExportedFilename == nil)
+        #expect(vm.phase == .awaitingDestination)
+        #expect((vm.errorMessage != nil) == (outcome == .saveFailed))
+        #expect(vm.canExport, "the export can be tried again")
     }
 
     @Test func testUnavailableInitialRouteColorNormalizesToSolidTruthfully() async throws {

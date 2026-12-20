@@ -1,10 +1,9 @@
-import AppKit
 import Foundation
 import RunPlayCore
 
 /// macOS-only PNG export support.
 ///
-/// PNG rendering requires AppKit/SwiftUI frameworks not available in RunPlayCore.
+/// PNG rendering requires SwiftUI/ImageIO frameworks not available in RunPlayCore.
 struct PNGExportService {
     /// Default map image size inside the 1200×1600 card (horizontal padding 40).
     static let mapImageSize = CGSize(width: 1_120, height: 560)
@@ -128,7 +127,7 @@ struct PNGExportService {
 
         let presentation = ExportSummaryCardPresentation(
             model: model,
-            mapImage: snapshot.nsImage,
+            mapImage: snapshot.cgImage,
             routeLegend: legend,
             appearance: configuration.appearance,
             layout: layout
