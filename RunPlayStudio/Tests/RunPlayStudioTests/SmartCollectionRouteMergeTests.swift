@@ -194,40 +194,6 @@ import Testing
         #expect(appState.personalHeatmap.routeFilter == .group(seeded.groupB.id))
     }
 
-    @Test func testRestoringSessionAfterMergeRedirectsSavedFiltersToTarget() async throws {
-        let seeded = try await seed()
-        let appState = await startedAppState(seeded)
-        await appState.routeGroupsViewModel.mergeRouteGroups(
-            sourceID: seeded.groupA.id,
-            into: seeded.groupB.id
-        )
-        let staleQuery = WorkoutLibrarySavedQuery(
-            filter: WorkoutLibraryFilter(route: .group(seeded.groupA.id))
-        )
-
-        appState.workoutLibrary.restoreSessionState(
-            manualQuery: staleQuery,
-            activeSmartCollectionID: nil,
-            activeSmartCollectionModified: false,
-            modifiedWorkingQuery: nil
-        )
-        #expect(appState.workoutLibrary.routeFilter == .group(seeded.groupB.id))
-
-        let collection = try #require(appState.workoutLibrary.smartCollections.first)
-        appState.workoutLibrary.restoreSessionState(
-            manualQuery: staleQuery,
-            activeSmartCollectionID: collection.id,
-            activeSmartCollectionModified: true,
-            modifiedWorkingQuery: staleQuery
-        )
-        #expect(appState.workoutLibrary.routeFilter == .group(seeded.groupB.id))
-
-        appState.personalHeatmap.restoreSessionState(
-            AppSessionHeatmapState(routeGroupID: seeded.groupA.id)
-        )
-        #expect(appState.personalHeatmap.routeFilter == .group(seeded.groupB.id))
-    }
-
     @Test func testReturningToStashedManualQueryAfterMergeRedirectsToTarget() async throws {
         let seeded = try await seed()
         let appState = await startedAppState(seeded)

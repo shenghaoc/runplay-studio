@@ -581,58 +581,6 @@ final class WorkoutLibraryViewModel: ObservableObject {
         )
     }
 
-    /// The All Runs query and active smart collection persisted in the
-    /// application session, with each query bounded.
-    func sessionState() -> AppSessionLibraryState {
-        var state = AppSessionLibraryState(
-            manualQuery: AppSessionPolicy.boundedQuery(sessionManualQuery())
-        )
-        if case .smartCollection(let id, let modified) = queryContext {
-            state.activeSmartCollectionID = id
-            state.activeSmartCollectionModified = modified
-            state.modifiedWorkingQuery = modified
-                ? AppSessionPolicy.boundedQuery(currentSavedQuery())
-                : nil
-        }
-        return state
-    }
-
-    /// Apply session-only All Runs and smart-collection state after the
-    /// manifest has been loaded. Missing collections are intentionally treated
-    /// as manual All Runs by the caller/validator.
-    func restoreSessionState(
-        manualQuery: WorkoutLibrarySavedQuery,
-        activeSmartCollectionID: UUID?,
-        activeSmartCollectionModified: Bool,
-        modifiedWorkingQuery: WorkoutLibrarySavedQuery?
-    ) {
-        let manualSnapshot = makeManualSnapshot(from: manualQuery)
-        guard let activeSmartCollectionID,
-              smartCollections.contains(where: { $0.id == activeSmartCollectionID }) else {
-            manualQuerySnapshot = nil
-            queryContext = .manual
-            applySnapshot(manualSnapshot)
-            return
-        }
-
-        manualQuerySnapshot = manualSnapshot
-        if activeSmartCollectionModified, let modifiedWorkingQuery {
-            applySavedQuery(
-                modifiedWorkingQuery,
-                markUnmodifiedCollectionID: activeSmartCollectionID,
-                isModified: true
-            )
-        } else if let collection = smartCollections.first(where: { $0.id == activeSmartCollectionID }) {
-            applySavedQuery(collection.query, markUnmodifiedCollectionID: collection.id)
-        } else {
-            // Defensive fallback for a collection removed between validation
-            // and application.
-            manualQuerySnapshot = nil
-            queryContext = .manual
-            applySnapshot(manualSnapshot)
-        }
-    }
-
     /// After a successful Update Collection persistence, mark unmodified and sync.
     func markActiveCollectionUpdated(_ collection: WorkoutSmartCollection) {
         if let index = smartCollections.firstIndex(where: { $0.id == collection.id }) {

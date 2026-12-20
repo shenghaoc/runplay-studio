@@ -63,7 +63,6 @@ struct WorkoutDetailView: View {
             get: { ViewTab(rawValue: appState.workoutDetailTabRaw) ?? .overview },
             set: {
                 appState.workoutDetailTabRaw = $0.rawValue
-                appState.requestSessionSave()
             }
         )
     }
@@ -75,7 +74,6 @@ struct WorkoutDetailView: View {
             },
             set: {
                 appState.workoutMapDisplayModeRaw = $0.rawValue
-                appState.requestSessionSave()
             }
         )
     }
@@ -167,12 +165,6 @@ struct WorkoutDetailView: View {
                abs(replayController.state.currentTime - replayController.state.totalDuration) < 0.05 {
                 announcementPolicy.handle(.replayReachedEnd)
             }
-        }
-        .onChange(of: appState.workoutDetailTabRaw) { _, _ in
-            appState.requestSessionSave()
-        }
-        .onChange(of: appState.workoutMapDisplayModeRaw) { _, _ in
-            appState.requestSessionSave()
         }
         .onAppear {
             refreshRouteMapModel()

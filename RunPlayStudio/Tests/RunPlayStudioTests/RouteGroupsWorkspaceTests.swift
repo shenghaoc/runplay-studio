@@ -3,8 +3,7 @@ import Testing
 @testable import RunPlayCore
 @testable import RunPlayStudio
 
-/// Routes workspace navigation, session restoration (v5), and the Routes
-/// view-model derivation.
+/// Routes workspace navigation and the Routes view-model derivation.
 @MainActor
 @Suite struct RouteGroupsWorkspaceTests {
 
@@ -24,29 +23,6 @@ import Testing
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         appState.navigation.handleWorkspaceCommand(.showRouteGroups)
         #expect(appState.workspaceMode == .routeGroups)
-    }
-
-    // MARK: - Session
-
-    @Test func testSessionDestinationRouteGroupsRoundTrips() throws {
-        let snapshot = AppSessionSnapshot(destination: .routeGroups)
-
-        let data = try JSONEncoder().encode(snapshot)
-        let decoded = try JSONDecoder().decode(AppSessionSnapshot.self, from: data)
-        #expect(decoded.destination == .routeGroups)
-    }
-
-    @Test func testApplySessionSnapshotRestoresRoutesWorkspace() async {
-        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
-        await appState.applySessionSnapshot(AppSessionSnapshot(destination: .routeGroups))
-        #expect(appState.workspaceMode == .routeGroups)
-    }
-
-    @Test func testMakeSessionSnapshotCapturesRoutesDestination() {
-        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
-        appState.navigation.showRouteGroups()
-        let snapshot = appState.makeSessionSnapshot()
-        #expect(snapshot.destination == .routeGroups)
     }
 
     // MARK: - View-model derivation

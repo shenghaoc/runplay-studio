@@ -14141,22 +14141,6 @@
         }
       }
     },
-    "Restoring workspace…" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在恢复工作区…"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在還原工作區…"
-          }
-        }
-      }
-    },
     "Restrict the heatmap to one route" : {
       "localizations" : {
         "zh-Hans" : {

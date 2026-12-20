@@ -135,40 +135,18 @@ import Testing
         #expect(appState.trends.scope == .entireLibrary)
     }
 
-    @Test func testDefaultSessionLeavesTheSmartCollectionPreselectArmed() {
-        // Startup restores a synthesized default session when no file exists.
-        // That must not count as the user having opened Trends, or the
-        // preselect is dead on every launch.
+    @Test func testInitialTrendsLeavesTheSmartCollectionPreselectArmed() {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let workout = makeWorkout(name: "A", start: utcDate(2026, 9, 2))
         appState.showLibrary([workout])
         let collection = WorkoutSmartCollection(name: "Trail", query: WorkoutLibrarySavedQuery())
         appState.libraryOrganization.smartCollections = [collection]
 
-        appState.trends.restoreSessionState(AppSessionTrendsState())
         #expect(!appState.trends.hasBeenOpened)
 
         appState.navigation.showSmartCollection(id: collection.id)
         appState.navigation.showTrends()
         #expect(appState.trends.scope == .smartCollection(collection.id))
-    }
-
-    @Test func testPersistedSessionSuppressesTheSmartCollectionPreselect() {
-        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
-        let workout = makeWorkout(name: "A", start: utcDate(2026, 9, 2))
-        appState.showLibrary([workout])
-        let collection = WorkoutSmartCollection(name: "Trail", query: WorkoutLibrarySavedQuery())
-        appState.libraryOrganization.smartCollections = [collection]
-
-        // A session carrying a real selection is an explicit user choice.
-        appState.trends.restoreSessionState(
-            AppSessionTrendsState(periodRaw: "week", rangeRaw: "allTime")
-        )
-        #expect(appState.trends.hasBeenOpened)
-
-        appState.navigation.showSmartCollection(id: collection.id)
-        appState.navigation.showTrends()
-        #expect(appState.trends.scope == .entireLibrary)
     }
 
     @Test func testPeriodNavigationFiltersAllRuns() async {
@@ -297,57 +275,6 @@ import Testing
     }
 
     // MARK: - Session persistence
-
-    @Test func testSessionRoundTripRestoresTrendsDestinationAndFilters() async throws {
-        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
-        let workout = makeWorkout(name: "A", start: utcDate(2026, 9, 2))
-        appState.showLibrary([workout])
-        appState.selectWorkout(workout)
-        let collection = WorkoutSmartCollection(name: "Trail", query: WorkoutLibrarySavedQuery())
-        appState.libraryOrganization.smartCollections = [collection]
-        appState.navigation.showTrends()
-        appState.trends.period = .week
-        appState.trends.range = .last6Months
-        appState.trends.scope = .smartCollection(collection.id)
-
-        let snapshot = appState.makeSessionSnapshot()
-        #expect(snapshot.destination == .trends)
-        #expect(snapshot.trends.periodRaw == "week")
-        #expect(snapshot.trends.rangeRaw == "last6Months")
-        #expect(snapshot.trends.scopeKindRaw == "smartCollection")
-        #expect(snapshot.trends.scopeSmartCollectionID == collection.id)
-
-        // Apply to a fresh state mimicking relaunch restore.
-        let restored = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
-        restored.showLibrary([workout])
-        restored.selectWorkout(workout)
-        restored.libraryOrganization.smartCollections = [collection]
-        await restored.applySessionSnapshot(snapshot)
-        #expect(restored.workspaceMode == .trends)
-        #expect(restored.trends.period == .week)
-        #expect(restored.trends.range == .last6Months)
-        #expect(restored.trends.scope == .smartCollection(collection.id))
-    }
-
-
-    @Test func testValidatorRepairsInvalidTrendsState() {
-        let context = AppSessionValidationContext(smartCollectionIDs: [])
-        let snapshot = AppSessionSnapshot(
-            destination: .trends,
-            trends: AppSessionTrendsState(
-                periodRaw: "decade",
-                rangeRaw: "forever",
-                scopeKindRaw: "smartCollection",
-                scopeSmartCollectionID: UUID()
-            )
-        )
-        let result = AppSessionValidator.validate(snapshot, context: context)
-        #expect(result.usedFallback)
-        #expect(result.snapshot.trends.periodRaw == "month")
-        #expect(result.snapshot.trends.rangeRaw == "last12Months")
-        #expect(result.snapshot.trends.scopeKindRaw == "entireLibrary")
-        #expect(result.snapshot.trends.scopeSmartCollectionID == nil)
-    }
 
     // MARK: - Empty-state caching and cancellation
 
@@ -549,9 +476,4 @@ import Testing
     }
 
 
-    @Test func testUnknownTrendsDestinationKindFallsBackToWorkout() throws {
-        let json = Data(#"{"kind":"spaceStation"}"#.utf8)
-        let destination = try JSONDecoder().decode(AppSessionDestination.self, from: json)
-        #expect(destination == .workout)
-    }
 }

@@ -19,7 +19,6 @@ protocol WorkoutImportHost: AnyObject {
     func openWorkout(id: UUID, persistSelection: Bool, then: (() -> Void)?)
     func showWorkoutLibrary(restoreManualQuery: Bool)
     func showPersonalHeatmap()
-    func requestSessionSave(replay: Bool)
     func presentError(_ message: String)
 }
 
@@ -162,7 +161,6 @@ final class WorkoutImportModel: ObservableObject {
             host?.adoptCommittedImport(workout)
             // Selecting a workout exits heatmap / All Runs by design (current product policy).
             host?.selectWorkout(workout, persistSelection: false)
-            host?.requestSessionSave(replay: false)
             announceImportCompleted(workout, filename: filename)
         } catch is CancellationError {
             // Cancelled — do not add to UI.

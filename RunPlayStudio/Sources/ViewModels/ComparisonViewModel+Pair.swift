@@ -17,7 +17,6 @@ protocol ComparisonWorkspaceHost: AnyObject {
     /// The workout with its route; a failure is reported.
     func loadWorkout(id: UUID) async -> RunWorkout?
     func analysisContext(for workout: RunWorkout) -> WorkoutAnalysisContext
-    func requestSessionSave(replay: Bool)
 }
 
 /// The compared pair and the values derived from it.
@@ -40,7 +39,6 @@ extension ComparisonViewModel {
             primaryContext: pair.map { context(for: $0.primary) },
             comparisonContext: pair.map { context(for: $0.comparison) }
         )
-        host?.requestSessionSave(replay: false)
     }
 
     /// Start the alignment work for a newly chosen pair.
@@ -50,52 +48,6 @@ extension ComparisonViewModel {
             pair: pair,
             primaryContext: context(for: pair.primary),
             comparisonContext: context(for: pair.comparison)
-        )
-    }
-
-    /// Restores the persisted peer, distance, alignment mode and aligned
-    /// progress. Route-Aware alignment is recomputed from the current
-    /// workout data.
-    func restorePair(with peer: RunWorkout, from comparison: AppSessionComparisonState?) {
-        comparisonWorkout = peer
-        comparisonSelectionMessage = nil
-        selectedComparisonDistanceMeters = comparison?.distanceMeters ?? 0
-        let restoredMode = ComparisonAlignmentMode(
-            rawValue: comparison?.alignmentModeRaw ?? ComparisonAlignmentMode.distance.rawValue
-        ) ?? .distance
-        restoreAlignmentMode(restoredMode)
-        let restoredAlignedProgress = comparison?.alignedProgressMeters ?? 0
-        clampComparisonDistance()
-        // Recompute Route-Aware from current workout data; do not trust
-        // persisted alignment anchors.
-        if restoredMode == .routeAware, let pair = comparisonPair {
-            ensureRouteAlignment(
-                pair: pair,
-                primaryContext: context(for: pair.primary),
-                comparisonContext: context(for: pair.comparison)
-            )
-        }
-        // `ensureRouteAlignment` may publish a cached result
-        // synchronously. Restore the scalar selection afterwards, then
-        // clamp now for a cache hit or when the async result publishes.
-        selectedAlignedProgressMeters = restoredAlignedProgress
-        if routeAlignmentLoadState == .ready {
-            clampAlignedProgress()
-        }
-    }
-
-    /// The comparison state to persist, for a peer that is not the primary.
-    func sessionState() -> AppSessionComparisonState? {
-        guard let peer = comparisonWorkout,
-              let primary = host?.selectedWorkout,
-              primary.id != peer.id else {
-            return nil
-        }
-        return AppSessionComparisonState(
-            peerWorkoutID: peer.id,
-            distanceMeters: clampedComparisonDistanceMeters,
-            alignmentModeRaw: alignmentMode.rawValue,
-            alignedProgressMeters: persistableAlignedProgressMeters
         )
     }
 
@@ -200,7 +152,6 @@ extension ComparisonViewModel {
         if selectedComparisonDistanceMeters < 0 {
             selectedComparisonDistanceMeters = 0
         }
-        host?.requestSessionSave(replay: false)
     }
 
     /// Comparison warnings filtered for the active alignment mode.

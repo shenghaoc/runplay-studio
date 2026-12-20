@@ -60,22 +60,10 @@ class AppState: ObservableObject {
     /// `navigation` and the comparison model, never directly by a view.
     @Published var workspaceMode: AppWorkspaceMode = .workout
 
-    /// Durable presentation values owned by the application rather than a
-    /// recreated detail view.
-    @Published var workoutDetailTabRaw = "Overview" {
-        didSet { requestSessionSave() }
-    }
-    @Published var workoutMapDisplayModeRaw = "2D" {
-        didSet { requestSessionSave() }
-    }
-    @Published var sidebarVisibilityRaw = "automatic" {
-        didSet { requestSessionSave() }
-    }
-
-    /// Set by RunPlayStudioApp after both application-owned objects exist.
-    /// AppSessionController's back-reference to AppState is weak, so this
-    /// forward link does not create a retain cycle.
-    var sessionController: AppSessionController?
+    /// Presentation state for the open workout. `ContentView` mirrors the
+    /// detail tab to scene storage; the map display mode is transient.
+    @Published var workoutDetailTabRaw = "Overview"
+    @Published var workoutMapDisplayModeRaw = "2D"
 
     /// Owns the compared workout, alignment mode, Route-Aware DTW load
     /// state, cache, and mapping.
@@ -287,112 +275,6 @@ class AppState: ObservableObject {
         selectionTask?.cancel()
     }
 
-    // MARK: - Application session
-
-    func requestSessionSave(replay: Bool = false) {
-        sessionController?.requestSave(replay: replay)
-    }
-
-    /// Build a logical snapshot from current application/workspace state.
-    /// Library membership and selected-workout authority remain in the
-    /// manifest; replay stores only a validated ID and scalar position.
-    func makeSessionSnapshot() -> AppSessionSnapshot {
-        let replay: AppSessionReplayState? = selectedWorkout.map {
-            AppSessionReplayState(
-                workoutID: $0.id,
-                elapsedSeconds: replayController.state.currentTime,
-                playbackSpeed: replayController.state.playbackSpeed
-            )
-        }
-        return AppSessionSnapshot(
-            destination: navigation.sessionDestination(),
-            sidebarVisibilityRaw: sidebarVisibilityRaw,
-            workout: AppSessionWorkoutState(
-                tabRaw: workoutDetailTabRaw,
-                mapDisplayModeRaw: workoutMapDisplayModeRaw
-            ),
-            library: workoutLibrary.sessionState(),
-            heatmap: personalHeatmap.sessionState(),
-            trends: trends.sessionState(),
-            personalRecords: personalRecords.sessionState(),
-            // Persist a comparison only in comparison mode.
-            comparison: workspaceMode == .comparison ? comparisonViewModel.sessionState() : nil,
-            replay: replay
-        )
-    }
-
-    /// Lightweight facts used to validate persisted references before apply.
-    func sessionValidationContext() -> AppSessionValidationContext {
-        AppSessionValidationContext(
-            workoutIDs: Set(workouts.map(\.id)),
-            selectedWorkoutID: selectedWorkout?.id,
-            smartCollectionIDs: Set(libraryOrganization.smartCollections.map(\.id)),
-            tagIDs: Set(libraryOrganization.tags.map(\.id)),
-            routeGroupIDs: Set(routeGroupsViewModel.routeGroups.map(\.id)),
-            replayDuration: replayController.state.totalDuration.isFinite
-                ? replayController.state.totalDuration
-                : selectedWorkout?.summary.totalElapsedSeconds,
-            workoutDistanceMetersByID: Dictionary(
-                uniqueKeysWithValues: workouts.map {
-                    ($0.id, max(0, $0.summary.totalDistanceMeters))
-                }
-            )
-        )
-    }
-
-    /// Apply validated session context after the manifest-selected workout is
-    /// already published. This never changes selectedWorkout from disk.
-    ///
-    /// - Returns: False when a run of the session is in the library but could
-    ///   not be read, so the session was not restored completely.
-    @discardableResult
-    func applySessionSnapshot(_ snapshot: AppSessionSnapshot) async -> Bool {
-        workoutDetailTabRaw = snapshot.workout.tabRaw
-        workoutMapDisplayModeRaw = snapshot.workout.mapDisplayModeRaw
-        sidebarVisibilityRaw = snapshot.sidebarVisibilityRaw
-        personalHeatmap.restoreSessionState(snapshot.heatmap)
-        trends.restoreSessionState(snapshot.trends)
-        personalRecords.restoreSessionState(snapshot.personalRecords)
-
-        syncLibraryIndex()
-
-        var collectionID: UUID?
-        if case .smartCollection(let id) = snapshot.destination {
-            collectionID = id
-        }
-        if snapshot.destination != .comparison {
-            comparisonViewModel.clearComparison()
-        }
-        // Only a smart-collection destination restores an active collection.
-        workoutLibrary.restoreSessionState(
-            manualQuery: snapshot.library.manualQuery,
-            activeSmartCollectionID: collectionID,
-            activeSmartCollectionModified: collectionID != nil
-                && snapshot.library.activeSmartCollectionModified,
-            modifiedWorkingQuery: collectionID != nil ? snapshot.library.modifiedWorkingQuery : nil
-        )
-        let restored = await navigation.restoreWorkspace(snapshot.destination, comparison: snapshot.comparison)
-        restoreReplay(snapshot.replay)
-        return restored
-    }
-
-    /// Restores the persisted replay of the selected workout, or loads the
-    /// selected workout paused at the start.
-    private func restoreReplay(_ replay: AppSessionReplayState?) {
-        if let selectedWorkout,
-           let replay,
-           replay.workoutID == selectedWorkout.id {
-            replayController.restore(
-                workout: selectedWorkout,
-                elapsedSeconds: replay.elapsedSeconds,
-                playbackSpeed: replay.playbackSpeed
-            )
-        } else if let selectedWorkout {
-            replayController.load(selectedWorkout)
-            replayController.pause()
-        }
-    }
-
     // MARK: - Startup
 
     /// Load the persisted library asynchronously.
@@ -421,6 +303,26 @@ class AppState: ObservableObject {
     }
 
     // MARK: - Selection
+
+    /// Restore the selected workout recorded by SwiftUI scene storage.
+    ///
+    /// An absent value keeps the library's normal startup selection. A
+    /// non-empty ID that is not in the loaded library, or whose file can no
+    /// longer be opened, falls back to no selection.
+    @discardableResult
+    func restoreSelectedWorkoutFromStorage(_ rawID: String) async -> Bool {
+        guard !rawID.isEmpty else { return true }
+        guard let id = UUID(uuidString: rawID), workout(id: id) != nil else {
+            selectWorkout(nil, persistSelection: false)
+            return false
+        }
+        await openWorkoutAndWait(id: id, persistSelection: false)
+        guard selectedWorkout?.id == id else {
+            selectWorkout(nil, persistSelection: false)
+            return false
+        }
+        return true
+    }
 
     /// Open a library workout: load it, then select it.
     ///
@@ -534,7 +436,6 @@ class AppState: ObservableObject {
             selectionTask = Task { [weak self] in
                 do {
                     try await storeActor.setSelectedWorkoutID(id)
-                    self?.requestSessionSave()
                 } catch is CancellationError {
                     // A newer selection superseded this one.
                 } catch {
@@ -542,8 +443,6 @@ class AppState: ObservableObject {
                     self?.showingError = true
                 }
             }
-        } else if persistSelection {
-            requestSessionSave()
         }
     }
 
@@ -606,7 +505,6 @@ class AppState: ObservableObject {
         Task { @MainActor in
             await self.routeGroupsViewModel.refreshRouteGroupOrganization()
         }
-        requestSessionSave()
     }
 
     /// Abandons the workout when it is being read to become the selection or
@@ -721,7 +619,6 @@ extension AppState: RouteGroupsHost {
     func adoptRouteGroupMerge(sourceID: UUID, into targetID: UUID) {
         workoutLibrary.redirectMergedRouteGroup(sourceID: sourceID, into: targetID)
         personalHeatmap.redirectMergedRouteGroup(sourceID: sourceID, into: targetID)
-        requestSessionSave()
     }
 
     func scheduleOrganizationRefresh() {
@@ -844,7 +741,6 @@ extension AppState: ElevationCorrectionHost {
         if workspaceMode == .personalRecords {
             personalRecords.refreshPersonalRecords()
         }
-        requestSessionSave()
     }
 }
 

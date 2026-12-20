@@ -6,10 +6,7 @@ import AppKit
 /// launches it.
 @MainActor
 struct RunPlayStudioApp: App {
-    @NSApplicationDelegateAdaptor(AppTerminationCoordinator.self)
-    private var terminationCoordinator
     @StateObject private var appState: AppState
-    @StateObject private var sessionController: AppSessionController
 
     init() {
         let libraryRoot = ContentView.defaultLibraryRoot
@@ -19,22 +16,12 @@ struct RunPlayStudioApp: App {
             libraryRoot: libraryRoot,
             accessibilityAnnouncer: AccessibilityAnnouncer()
         )
-        let sessionController = AppSessionController(
-            appState: appState,
-            store: FileAppSessionStore(rootURL: libraryRoot)
-        )
-        appState.sessionController = sessionController
         _appState = StateObject(wrappedValue: appState)
-        _sessionController = StateObject(wrappedValue: sessionController)
-        terminationCoordinator.sessionController = sessionController
     }
 
     var body: some Scene {
         Window("RunPlay Studio", id: "main") {
-            ContentView(
-                appState: appState,
-                sessionController: sessionController
-            )
+            ContentView(appState: appState)
         }
         .windowStyle(.titleBar)
         .defaultSize(width: 1200, height: 800)

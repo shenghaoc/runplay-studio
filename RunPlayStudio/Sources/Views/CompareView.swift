@@ -73,15 +73,6 @@ struct CompareView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(AppDesign.workspaceBackground)
-        .onChange(of: comparison.selectedComparisonDistanceMeters) { _, _ in
-            appState.requestSessionSave()
-        }
-        .onChange(of: comparison.selectedAlignedProgressMeters) { _, _ in
-            appState.requestSessionSave()
-        }
-        .onChange(of: comparison.alignmentMode) { _, _ in
-            appState.requestSessionSave()
-        }
     }
 
     // MARK: - Alignment controls

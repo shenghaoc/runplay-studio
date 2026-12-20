@@ -37,7 +37,6 @@ extension ComparisonViewModel {
         host.showComparisonWorkspace(true)
         clampComparisonDistance()
         notifyPairChanged()
-        host.requestSessionSave(replay: false)
         if !wasComparing {
             announcementPolicy.handle(.comparisonEntered)
         }
@@ -50,7 +49,6 @@ extension ComparisonViewModel {
         if wasComparing {
             host?.showComparisonWorkspace(false)
         }
-        host?.requestSessionSave(replay: false)
         if wasComparing {
             announcementPolicy.handle(.comparisonExited)
         }
@@ -65,7 +63,6 @@ extension ComparisonViewModel {
         comparisonWorkout = nil
         comparisonSelectionMessage = nil
         host.showComparisonWorkspace(true)
-        host.requestSessionSave(replay: false)
         if !wasComparing {
             announcementPolicy.handle(.comparisonEntered)
         }

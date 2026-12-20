@@ -20,7 +20,6 @@ protocol WorkoutLibraryLoadHost: AnyObject {
     func bumpPersonalRecordsLibraryRevision()
     @discardableResult
     func syncLibraryIndex() -> WorkoutLibraryOrganizationSnapshot
-    func requestSessionSave(replay: Bool)
     func presentError(_ message: String)
 }
 
@@ -102,10 +101,6 @@ final class WorkoutLibraryLoadModel {
 
     private func syncLibraryIndex() {
         host?.syncLibraryIndex()
-    }
-
-    private func requestSessionSave() {
-        host?.requestSessionSave(replay: false)
     }
 
     func applyLibraryLoadResult(_ result: WorkoutLibraryLoadResult) async {
@@ -279,7 +274,6 @@ final class WorkoutLibraryLoadModel {
             // The pass skips workouts that already carry records, so only
             // the newly committed runs are matched.
             routeGroupsViewModel.startRouteGroupAssignment(for: Array(libraryWorkoutIDs))
-            requestSessionSave()
             if !organization.unloadableWorkoutIDs.isEmpty,
                let message = workoutStorageWarning(warning, organization: organization) {
                 onLoadFailure(message)
