@@ -3,8 +3,8 @@
 // own: each configuration names one of these files as its base.
 //
 // These match the SwiftPM build of the package (Package.swift), so the app
-// and its tests compile under the same rules as RunPlayCore and
-// RunPlayPlatform. Change them together.
+// and its tests compile under the same rules as RunPlayCore. Change them
+// together.
 
 SDKROOT = macosx
 SUPPORTED_PLATFORMS = macosx
