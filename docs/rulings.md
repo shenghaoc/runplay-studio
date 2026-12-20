@@ -214,11 +214,11 @@ The other is the readable archive with data descriptors pinned by
 ([Apple Health import](apple-health-import.md#limits-and-refusals)).
 The root `Package.resolved` and the Xcode project's `Package.resolved` must pin
 the same revision. A ZIPFoundation bump updates both in the same PR. ZIP access is confined to
-`RunPlayPlatform`. `RunPlayCore` never imports ZIPFoundation.
+`RunPlayCore`; `RunPlayStudio` never imports ZIPFoundation.
 
 **Scope.** `Package.swift`, `Package.resolved`,
 `RunPlayStudio.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`,
-`THIRD_PARTY_NOTICES.md`, `RunPlayPlatform`.
+`THIRD_PARTY_NOTICES.md`, `RunPlayCore`.
 
 **Reason.** PR #145: the vendored sources under `ThirdParty/ZIPFoundation`
 were copied from upstream's development branch, but `THIRD_PARTY_NOTICES.md`
@@ -229,7 +229,7 @@ CI runs `xcodebuild` with
 build instead of re-resolving."
 
 **Evidence.** [`Package.swift`, `dependencies`](../Package.swift),
-[`Package.swift`, `RunPlayPlatform` target](../Package.swift),
+[`Package.swift`, `RunPlayCore` target](../Package.swift),
 [`Package.resolved`, ZIPFoundation `revision`](../Package.resolved),
 [the Xcode project's `Package.resolved`, ZIPFoundation `revision`](../RunPlayStudio.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved),
 [THIRD_PARTY_NOTICES.md: ZIPFoundation](../THIRD_PARTY_NOTICES.md#zipfoundation),
@@ -243,7 +243,7 @@ build instead of re-resolving."
 (`.package(url: "https://github.com/garmin/fit-swift-sdk", exact: "21.223.0")`)
 and decodes every FIT file. The resolver acquires it, and it is used
 unmodified: the repository keeps no copy of its source and no patch to it. Its
-product is a dependency of `RunPlayPlatform` only. It is licensed under
+product is a dependency of `RunPlayCore` only. It is licensed under
 Garmin's FIT Protocol License Agreement, not an open-source license, and the
 owner accepted that license for this project (2026-12-19). These terms apply:
 
@@ -265,7 +265,7 @@ read compressed-timestamp record headers, so such files are refused
 
 **Scope.** `Package.swift`, `Package.resolved`,
 `RunPlayStudio.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`,
-`THIRD_PARTY_NOTICES.md`, `RunPlayPlatform/Sources/Importers/FIT*`.
+`THIRD_PARTY_NOTICES.md`, `RunPlayCore/Sources/Importers/FIT*`.
 
 **Reason.** The owner approved the dependency for the consolidation pass
 (2026-12-19): the hand-rolled FIT decoder was about 1,400 lines of binary
@@ -273,7 +273,7 @@ parsing that the official SDK already provides. The license review found the
 termination and feedback clauses above, and the owner accepted them.
 
 **Evidence.** [`Package.swift`, `dependencies`](../Package.swift),
-[`FITParser.swift`](../RunPlayPlatform/Sources/Importers/FITParser.swift),
+[`FITParser.swift`](../RunPlayCore/Sources/Importers/FITParser.swift),
 [THIRD_PARTY_NOTICES.md: Garmin FIT Swift SDK](../THIRD_PARTY_NOTICES.md#garmin-fit-swift-sdk).
 
 ## Distribution: build from source

@@ -1,8 +1,7 @@
 import CoreGraphics
 import os
 import XCTest
-@testable import RunPlayPlatform
-import RunPlayCore
+@testable import RunPlayCore
 
 final class ComparisonVideoExporterTests: XCTestCase {
     func testDistanceExportProducesValidMP4() async throws {

@@ -1,7 +1,6 @@
 import XCTest
 import zlib
-@testable import RunPlayPlatform
-import RunPlayCore
+@testable import RunPlayCore
 
 final class GZIPDecoderTests: XCTestCase {
 
