@@ -66,7 +66,9 @@ target of [`Package.swift`](../Package.swift);
 - **RunPlayStudio** owns SwiftUI, Charts, app lifecycle, GUI state, and UI
   export. It is not a SwiftPM target: it is the app target of the committed
   Xcode project `RunPlayStudio.xcodeproj`, with its unit tests
-  (`RunPlayStudioTests`, hosted by the app) as that project's test target.
+  (`RunPlayStudioTests`, hosted by the app) as the project's unit-test target.
+  A separate screenshot-only XCUITest target (`RunPlayStudioDemoUITests`) is a
+  local demo-assets tool, not part of the unit-test scheme or CI.
   The project uses the package at the repository root as a local package and
   links its `RunPlayCore` product (the test target also links the test-only
   `RunPlayFITTestSupport` product). Its build settings live in
@@ -99,8 +101,8 @@ RunPlayStudio/                 # macOS app target of RunPlayStudio.xcodeproj (Sw
 │   ├── DemoAssets/            # Debug-only --demo-assets renderer for the README media
 │   ├── Localization/          # studioLocalized helper (Bundle.main tables)
 │   ├── Models/                # Studio presentation models
-│   ├── Services/              # UI-adjacent services (library, PNG/video/comparison-video export, announcements)
-│   ├── ViewModels/            # View state management (AppState, ReplayController, PNG/video/comparison-video export)
+│   ├── Services/              # UI-adjacent services (library, PNG/video export, announcements)
+│   ├── ViewModels/            # View state management (AppState, ReplayController, PNG/video export)
 │   └── Views/                 # SwiftUI views
 ├── Resources/                 # Folder reference: sample data and fixtures, copied to Contents/Resources/Resources
 ├── Localization/              # Synchronized folder: Studio's String Catalog, compiled into the main bundle
@@ -109,10 +111,15 @@ RunPlayStudio/                 # macOS app target of RunPlayStudio.xcodeproj (Sw
 └── Tests/
     └── RunPlayStudioTests/    # Synchronized folder: unit tests, hosted by the app
 
+RunPlayStudioDemoUITests/      # Screenshot-only XCUITest tool (not in CI)
+└── Sources/                   # Synchronized folder: the real app-window capture test
+
 RunPlayStudio.xcodeproj/       # Committed Xcode project (no generator), JSON format (Xcode 27+)
-├── project.xcproj             # RunPlayStudio app + RunPlayStudioTests; local package at `.`
+├── project.xcproj             # App, unit tests, and screenshot-only UI test target; local package at `.`
 ├── project.xcworkspace/xcshareddata/swiftpm/Package.resolved   # Xcode's ZIPFoundation pin
-└── xcshareddata/xcschemes/RunPlayStudio.xcscheme               # Shared scheme; Test runs RunPlayStudioTests only
+└── xcshareddata/xcschemes/
+    ├── RunPlayStudio.xcscheme              # Shared scheme; Test runs RunPlayStudioTests only
+    └── RunPlayStudioDemoScreenshots.xcscheme  # Demo script only; runs the screenshot target
 ```
 
 ### Computational kernels
@@ -638,7 +645,7 @@ UI state. `RunPlayCore` does not import it.
 | `PersonalHeatmapViewModel` | Dedicated heatmap filters, background aggregation, stale-request suppression, and in-memory cache. |
 | `PersonalHeatmapView` | Heatmap workspace UI: filters, statistics, map areas, legend, empty/loading/error states. |
 | `ReplayController` | `@MainActor ObservableObject` wrapper around `PlaybackEngine`. Drives timeline, playback speed, and current route point. |
-| `ContentView` | Injected root view. Hosts the sidebar and detail split, owns the `.fileImporter` modifier, and delegates import and workspace actions to app-owned state. |
+| `ContentView` | Injected root view. Hosts the sidebar and detail split, owns the `.fileImporter` modifier, mirrors scene and app storage values, and delegates import and workspace actions to app-owned state. |
 | `FITSessionImportSession` | `@MainActor ObservableObject` for one multi-session FIT import: security-scoped URL, scan result, selection, phase, progress, report. Holds descriptors only — never decoded FIT messages. |
 | `FITSessionImportView` | Import FIT Sessions review / progress / report sheet. Mirrors `StravaArchiveImportView` so keyboard, modal blocking, and dismissal behave identically. |
 | `WorkoutDetailView` | Detail host. Provides shared replay controls, metrics panel, and tab picker (Overview / Charts / Splits / Segments). |
@@ -649,9 +656,9 @@ UI state. `RunPlayCore` does not import it.
 | `MetricsChartView` | Pace, elevation, HR, speed charts. Drag-to-seek pauses playback and updates `ReplayController`. |
 | `CompareView` | Comparison host. Shows the comparison held in `ComparisonViewModel` (`comparisonWorkout`, `comparisonPair`), which `AppState` holds as `comparisonViewModel`. `WorkoutComparisonService` builds the results. The Route-Aware alignment state is in the same model. |
 
-- `RunPlayStudioApp` holds `AppState` as `@StateObject`. `ContentView` and
-  dependent views use `@ObservedObject` for app state and replay state.
-  Presentation continuity is described in
+- `RunPlayStudioApp` holds `AppState` as its one `@StateObject` and passes it to
+  `ContentView(appState:)`. Dependent views use `@ObservedObject` for app state
+  and replay state. Presentation continuity is described in
   [Application scene and presentation continuity](#application-scene-and-presentation-continuity).
 - Chart drag-to-seek: `WorkoutDetailView` pauses `ReplayController`, then calls
   `seekToDistance(_:)` with the distance emitted by `MetricsChartView`.
@@ -1858,8 +1865,8 @@ and no network access. Nothing in the dependency direction is reversed.
   8-bit RGB(A) PNGs with ImageIO straight from the stored pixel bytes (never
   drawn, so no colour management). It rejects buffered and malformed tiles as
   unreadable and keeps a 64 MiB least-recently-used cache of decoded tiles.
-  `DEMTileFolderAccess` scans a chosen folder, bookmarks it with the watch
-  folders' stale-tolerant `SecurityScopedBookmarkStore`, and reopens it. The
+  `DEMTileFolderAccess` scans a chosen folder, bookmarks it with the
+  stale-tolerant `SecurityScopedBookmarkStore`, and reopens it. The
   Strava archive importer takes the same import correction.
 - **RunPlayStudio** owns the Settings → Elevation pane, the import hooks and
   their coverage reporting, the Workout menu's Correct Elevation and Use

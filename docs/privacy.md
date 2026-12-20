@@ -43,14 +43,14 @@ include no workout file data, metrics, heart rate, or account information.
 
 ## Video export (MP4)
 
-Route-replay video export is offline and local-only. The
-exporter renders frames with Core Graphics into an AVFoundation H.264 MP4. It
-writes the file only to the destination you choose. The exporter does not upload workouts, attach GPS
-coordinates as hidden MP4 metadata, or include library UUIDs, device serials, or
-absolute paths. One MapKit snapshot may load basemap tiles under the MapKit
-policy above. The finished video shows the route region, as map-inclusive PNG
-export does, and should be shared deliberately. Every frame and the poster
-credit the map imagery to Apple Maps, as the map-inclusive card's footer does.
+Route Replay (MP4) export is offline and local-only. The exporter renders
+frames with Core Graphics into an AVFoundation H.264 MP4. It writes the file
+only to the destination you choose. The exporter does not upload workouts,
+attach GPS coordinates as hidden MP4 metadata, or include library UUIDs, device
+serials, or absolute paths. One MapKit snapshot may load basemap tiles under
+the MapKit policy above. The finished video shows the route region, as
+map-inclusive PNG export does, and should be shared deliberately. Every frame
+credits the map imagery to Apple Maps, as the map-inclusive card's footer does.
 
 ## Tags and smart collections
 
@@ -92,8 +92,8 @@ and analysis results remain on your local Mac.
 No binaries are published; you build the app from source
 ([ruling](rulings.md#distribution-build-from-source)). The app bundle contains
 only application code and approved synthetic demo resources. User libraries
-(`Application Support/RunPlayStudio/`) and imported snapshots
-are **never** build inputs and never go into the bundle. One folder in the
+(`Application Support/RunPlayStudio/`) and imported snapshots are **never**
+build inputs and never go into the bundle. One folder in the
 repository is a build input: the build copies everything in
 `RunPlayStudio/Resources` into the bundle and does not check its contents.
 Personal data stays out of the bundle as long as you save no export or other
@@ -126,9 +126,9 @@ frameworks.
 
 ## Exports
 
-The app generates all exports (JSON, CSV, PNG) locally and saves them through
-the macOS save panel. No export data is uploaded to a RunPlay Studio service or
-cloud backend.
+The app generates all exports (JSON, CSV, PNG, and Route Replay MP4) locally
+and saves them through the macOS save panel. No export data is uploaded to a
+RunPlay Studio service or cloud backend.
 
 ### PNG summary card
 

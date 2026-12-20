@@ -22,6 +22,9 @@ struct RunPlayStudioApp: App {
     var body: some Scene {
         Window("RunPlay Studio", id: "main") {
             ContentView(appState: appState)
+                #if DEBUG
+                .onAppear { DemoDarkAppearance.applyIfRequested() }
+                #endif
         }
         .windowStyle(.titleBar)
         .defaultSize(width: 1200, height: 800)
