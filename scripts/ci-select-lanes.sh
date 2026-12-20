@@ -12,8 +12,8 @@
 #   macos_test_filter=<regex>       their `swift test --filter` value; empty
 #                                   means every package test target
 #
-# Module graph: RunPlayEngine -> RunPlayCore -> RunPlayPlatform ->
-# RunPlayStudio. The first three are SwiftPM targets; RunPlayStudio is the
+# Module graph: RunPlayCore -> RunPlayPlatform -> RunPlayStudio. The
+# first two are SwiftPM targets; RunPlayStudio is the
 # app target of RunPlayStudio.xcodeproj, and its tests run through
 # xcodebuild. A change can reach only its own module and the modules
 # downstream of it. Every path is classified and the widest result wins:
@@ -30,7 +30,7 @@
 #   RunPlayStudio/Resources/sample_run.json,
 #   RunPlayStudio/Resources/fixtures/**      everything (Core tests read them)
 #   RunPlayPlatform/**                       macOS, Platform + Studio tests
-#   RunPlayCore/**, RunPlayEngine/**, any other
+#   RunPlayCore/**, any other
 #   RunPlay*/**, Tests/**
 #   (Package.swift, Package.resolved, scripts/**, .github/**,
 #   and every path not listed above)
@@ -54,7 +54,7 @@ classify() {
     RunPlayStudio/Resources/sample_run.json | RunPlayStudio/Resources/fixtures/*) echo 3 ;;
     RunPlayStudio/* | RunPlayStudio.xcodeproj/* | scripts/build-app.sh) echo 1 ;;
     RunPlayPlatform/*) echo 2 ;;
-    RunPlayCore/* | RunPlayEngine/*) echo 3 ;;
+    RunPlayCore/*) echo 3 ;;
     RunPlay*/*) echo 3 ;; # a module this script does not know yet
     Tests/*) echo 3 ;;
     *.md | docs/* | LICENSE | .github/ISSUE_TEMPLATE/*) echo 0 ;;
