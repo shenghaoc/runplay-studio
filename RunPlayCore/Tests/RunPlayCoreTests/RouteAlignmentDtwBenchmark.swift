@@ -699,11 +699,9 @@ final class RouteAlignmentDtwBenchmark: XCTestCase {
         return sorted[mid]
     }
 
-    /// Peak resident size. RunPlayCore is cross-platform, so the probe uses the
-    /// Mach task API on Darwin, `VmHWM` on Linux, and degrades to `nil` anywhere
-    /// else rather than reporting a number it cannot support.
+    /// Peak resident size from the Mach task API, or `nil` when the call
+    /// fails.
     private static func peakResidentMemoryBytes() -> UInt64? {
-        #if canImport(Darwin)
         var info = mach_task_basic_info()
         var count = mach_msg_type_number_t(MemoryLayout<mach_task_basic_info>.size) / 4
         let result = withUnsafeMutablePointer(to: &info) {
@@ -713,27 +711,5 @@ final class RouteAlignmentDtwBenchmark: XCTestCase {
         }
         guard result == KERN_SUCCESS else { return nil }
         return info.resident_size_max
-        #elseif os(Linux)
-        // procfs reports a zero stat size, so read the handle to the end rather
-        // than asking Foundation to size the file first.
-        guard let handle = FileHandle(forReadingAtPath: "/proc/self/status") else {
-            return nil
-        }
-        defer { try? handle.close() }
-        guard
-            let data = try? handle.readToEnd(),
-            let status = String(data: data, encoding: .utf8)
-        else {
-            return nil
-        }
-        for line in status.split(separator: "\n") where line.hasPrefix("VmHWM:") {
-            let fields = line.split(separator: " ", omittingEmptySubsequences: true)
-            guard fields.count >= 2, let kilobytes = UInt64(fields[1]) else { return nil }
-            return kilobytes * 1024
-        }
-        return nil
-        #else
-        return nil
-        #endif
     }
 }

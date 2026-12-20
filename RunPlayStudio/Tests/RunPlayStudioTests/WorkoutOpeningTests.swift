@@ -67,6 +67,41 @@ final class WorkoutOpeningTests: XCTestCase {
         XCTAssertNil(appState.openingWorkoutID)
     }
 
+    /// A grouping-version bump must regroup on its own: a membership
+    /// record of an older algorithm version counts as pending, so opening
+    /// Routes starts the backfill, which reassigns it at the current
+    /// version. (An ungrouped older record may be a user's removal, so it
+    /// is kept; route grouping's store tests cover that.)
+    func testOldVersionRouteRecordsStartTheBackfill() async throws {
+        let workouts = [makeWorkout("A"), makeWorkout("B")]
+        for workout in workouts {
+            try store.saveWorkout(workout)
+        }
+        var manifest = WorkoutLibraryManifest(workoutIDs: workouts.map(\.id), selectedWorkoutID: workouts[0].id)
+        let group = WorkoutRouteGroup(representativeSummary: WorkoutRouteGroupSummary(
+            workoutID: workouts[0].id,
+            startDate: workouts[0].metadata.startDate,
+            facts: RouteGroupingRouteFacts(workout: workouts[0])
+        ))
+        manifest.routeGroups = [group]
+        manifest.routeGroupAssignments = workouts.map {
+            WorkoutRouteGroupAssignment(workoutID: $0.id, groupID: group.id, algorithmVersion: 1)
+        }
+        try store.saveManifest(manifest)
+        let appState = AppState(
+            storeActor: WorkoutLibraryStoreActor(store: store),
+            accessibilityAnnouncer: RecordingAccessibilityAnnouncer()
+        )
+        await appState.start()
+        let routes = appState.routeGroupsViewModel
+
+        appState.navigation.showRouteGroups()
+        XCTAssertEqual(routes.pendingAssignmentCount, 2, "older-version records are pending")
+        try await wait { !routes.isRouteGroupPassRunning && routes.pendingAssignmentCount == 0 }
+        let assignments = try store.loadManifest().routeGroupAssignments
+        XCTAssertEqual(assignments.map(\.algorithmVersion), [2, 2])
+    }
+
     func testPreviousSelectionStaysUntilTheNextIsLoaded() async throws {
         let workouts = [makeWorkout("A"), makeWorkout("B")]
         let appState = try await startedAppState(workouts)

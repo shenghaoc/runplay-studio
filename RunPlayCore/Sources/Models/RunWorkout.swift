@@ -9,7 +9,9 @@ public struct RunWorkout: Identifiable, Codable, Hashable, Sendable {
     public static let currentAnalysisVersion = 6
     /// Snapshots without this version predate route-quality normalization.
     public static let legacyNormalizationVersion = 0
-    public static let currentNormalizationVersion = 1
+    /// Version 2 measures coordinate distances on the WGS-84 ellipsoid with
+    /// Core Location instead of a sphere, so every stored route re-normalizes.
+    public static let currentNormalizationVersion = 2
     /// Snapshots without this version predate recorded-lap source preservation.
     /// Version 0: source FIT/TCX lap messages may have been discarded.
     /// Version 1: importers preserve source-recorded laps (possibly empty).
@@ -236,8 +238,8 @@ public struct RunWorkout: Identifiable, Codable, Hashable, Sendable {
     /// the rendered string in locales such as `de_DE`, `ja_JP`, and `zh_Hans_CN`, and it
     /// measures slower than the cached formatter it would replace (0.92 against 0.63 µs
     /// per call over 20,000 formats, release build, Swift 6.3, arm64 macOS; a formatter
-    /// built per call costs about 68 µs). `DateFormatter` is `Sendable` under Swift 6.3
-    /// on Darwin and Linux, so the cached instance needs no `nonisolated(unsafe)`.
+    /// built per call costs about 68 µs). `DateFormatter` is `Sendable` under Swift 6.3,
+    /// so the cached instance needs no `nonisolated(unsafe)`.
     private static let displayFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale.autoupdatingCurrent

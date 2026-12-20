@@ -47,7 +47,6 @@ final class SegmentHighlightLocalizationTests: XCTestCase {
         XCTAssertEqual(highlight(.biggestClimb, subtitle: "12 m ↑").displaySubtitle(), "12 m ↑")
     }
 
-    #if canImport(Darwin)
     func testEnglishDisplayMatchesStoredText() {
         let english = Locale(identifier: "en_US")
         let fastest = highlight(.fastest1km, pace: 240)
@@ -73,5 +72,4 @@ final class SegmentHighlightLocalizationTests: XCTestCase {
         XCTAssertTrue(climb.displaySubtitle(locale: simplified).hasSuffix("米 ↑"))
         XCTAssertTrue(climb.displaySubtitle(locale: traditional).hasSuffix("公尺 ↑"))
     }
-    #endif
 }

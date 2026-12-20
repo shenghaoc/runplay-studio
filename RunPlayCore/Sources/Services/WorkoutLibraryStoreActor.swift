@@ -1132,8 +1132,11 @@ public actor WorkoutLibraryStoreActor {
 
     /// The listed workouts that the pass must assign: in the library and
     /// without a current-version record. Skips workouts that already carry
-    /// one; the pass only ever touches the nil-marker backlog and fresh
-    /// imports. Counts the workouts not in the library or not loadable.
+    /// one, and kept removals; the pass only ever touches the nil-marker
+    /// backlog and fresh imports. A snapshot that still needs an upgrade is
+    /// skipped too, so no record is written from old data and the workout
+    /// stays pending. Counts the workouts not in the library or not
+    /// loadable.
     private func workoutsNeedingRouteGroups(
         _ workoutIDs: [UUID], manifest: WorkoutLibraryManifest, policy: RouteGroupingPolicy
     ) throws -> (workouts: [RunWorkout], failed: Int) {
@@ -1146,20 +1149,25 @@ public actor WorkoutLibraryStoreActor {
                 continue
             }
             if let existing = manifest.routeGroupAssignment(forWorkoutID: workoutID),
-               existing.algorithmVersion == policy.algorithmVersion {
+               !existing.needsReassignment(atVersion: policy.algorithmVersion) {
                 continue
             }
             guard let workout = try? store.loadWorkout(id: workoutID) else {
                 failed += 1
                 continue
             }
+            guard !WorkoutLibraryLoadRepair.needsUpgrade(workout) else { continue }
             newWorkouts.append(workout)
         }
         return (newWorkouts, failed)
     }
 
     /// Backfills route-group assignment for every library workout whose
-    /// record is missing or produced by an older algorithm version.
+    /// record is missing or produced by an older algorithm version. A kept
+    /// removal stays ungrouped. Before matching, each group's cached
+    /// representative facts are recomputed from the representative's
+    /// current snapshot, so facts from an older version never reject a
+    /// match.
     ///
     /// This is the one-off migration for existing libraries (schema v4 adds
     /// no records on decode); new imports instead go through
@@ -1170,18 +1178,43 @@ public actor WorkoutLibraryStoreActor {
         progress: (@Sendable (RouteGroupingPassProgress) -> Void)? = nil
     ) async throws -> RouteGroupAssignmentPassResult {
         try Task.checkCancellation()
-        let manifest = try loadOrCreateManifest()
+        var manifest = try loadOrCreateManifest()
         let pendingIDs = manifest.workoutIDs.filter { workoutID in
-            if let existing = manifest.routeGroupAssignment(forWorkoutID: workoutID) {
-                return existing.algorithmVersion != policy.algorithmVersion
-            }
-            return true
+            manifest.routeGroupAssignment(forWorkoutID: workoutID)?
+                .needsReassignment(atVersion: policy.algorithmVersion) ?? true
+        }
+        if !pendingIDs.isEmpty, refreshRepresentativeSummaries(in: &manifest) {
+            try saveMigratedManifest(manifest)
         }
         return try await assignRouteGroups(
             for: pendingIDs,
             policy: policy,
             progress: progress
         )
+    }
+
+    /// Recomputes each group's cached representative summary from the
+    /// representative's snapshot, keeping the representative and its pin.
+    /// A snapshot that still needs an upgrade keeps the cached summary.
+    /// Returns whether any summary changed.
+    private func refreshRepresentativeSummaries(in manifest: inout WorkoutLibraryManifest) -> Bool {
+        var changed = false
+        for index in manifest.routeGroups.indices {
+            guard let cached = manifest.routeGroups[index].representativeSummary,
+                  let workout = try? store.loadWorkout(id: cached.workoutID),
+                  !WorkoutLibraryLoadRepair.needsUpgrade(workout)
+            else { continue }
+            let refreshed = WorkoutRouteGroupSummary(
+                workoutID: cached.workoutID,
+                startDate: WorkoutLibraryEntry.canonicalStartDate(for: workout),
+                facts: RouteGroupingRouteFacts(workout: workout)
+            )
+            if refreshed != cached {
+                manifest.routeGroups[index].representativeSummary = refreshed
+                changed = true
+            }
+        }
+        return changed
     }
 
     /// Recomputes every route group from scratch in one transactional pass.

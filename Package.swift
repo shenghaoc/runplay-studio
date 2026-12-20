@@ -2,12 +2,6 @@
 import PackageDescription
 
 // Remote dependencies, exact-pinned; bumps are manual, reviewable edits.
-// The entries are deliberately NOT platform-gated, even though only macOS
-// targets consume these products: a manifest whose dependencies
-// array differs per host resolves differently on macOS and in the Linux
-// container, and Package.resolved would churn between the two. Linux
-// resolves (and therefore fetches) the package but compiles none of it;
-// only the target-level product dependency below sits inside #if os(macOS).
 let remoteDependencies: [Package.Dependency] = [
     // A version bump MUST re-check the ZIP64 local-header-offset defect pinned by
     // AppleHealthArchiveServiceTests.testZip64OffsetSentinelArchiveIsRefusedBecauseZIPFoundationListsNoEntries:
@@ -25,31 +19,22 @@ let remoteDependencies: [Package.Dependency] = [
 // (`<Module>/Localization/Localizable.xcstrings`), compiled into that module's
 // resource bundle. Each catalog is named as a file, never through a directory
 // rule: a directory resource is copied verbatim, and an uncompiled catalog
-// resolves nothing. Catalogs compile with Xcode's xcstringstool, which the
-// Linux toolchain does not ship, so Core declares its catalog on macOS only:
-// on Linux the catalog sits outside the target path, Core's strings resolve to
-// their English source text, and no resource bundle is built.
-#if os(macOS)
-let coreResources: [Resource] = [.process("../Localization/Localizable.xcstrings")]
-#else
-let coreResources: [Resource] = []
-#endif
+// resolves nothing. Catalogs compile with Xcode's xcstringstool.
 
 /// Warnings are errors in the Swift targets we own. This lives in the manifest, not in a command-line
 /// `-Xswiftc -warnings-as-errors`: that flag reaches every target, dependencies
 /// included, and SwiftPM compiles dependencies with `-suppress-warnings`, which
 /// swift-build on Swift 6.3 rejects as a conflicting option. A manifest setting
-/// applies to our targets only, and gates every `swift build` and `swift test`
-/// on macOS and Linux alike.
+/// applies to our targets only, and gates every `swift build` and `swift test`.
 let strictWarnings: [SwiftSetting] = [
     .treatAllWarnings(as: .error),
 ]
 
-var targets: [Target] = [
+let targets: [Target] = [
     // Pure Swift computational engine. Core calls each kernel through its
     // adapter in RunPlayCore/Sources/Engine, one engine call per production
-    // operation. Swift standard library and the platform C math module only:
-    // no Foundation, I/O, or third-party dependencies.
+    // operation. Swift standard library and Apple system frameworks only: no
+    // I/O or third-party dependencies.
     .target(
         name: "RunPlayEngine",
         path: "RunPlayEngine/Sources",
@@ -67,18 +52,17 @@ var targets: [Target] = [
         path: "RunPlayEngine/Tests",
         swiftSettings: strictWarnings
     ),
-    // Cross-platform core: Foundation only.
-    // This target and its tests are the complete Swift-facing package graph on Linux.
+    // Core: Foundation and the Apple frameworks that need no UI.
     // RunPlayEngine is imported with `internal import`; engine types never
     // appear in public RunPlayCore APIs.
     .target(
         name: "RunPlayCore",
         dependencies: ["RunPlayEngine"],
         path: "RunPlayCore/Sources",
-        resources: coreResources,
+        resources: [.process("../Localization/Localizable.xcstrings")],
         swiftSettings: strictWarnings
     ),
-    // Core-only tests (platform-neutral — builds on Linux).
+    // Core-only tests.
     .testTarget(
         name: "RunPlayCoreTests",
         dependencies: ["RunPlayCore", "RunPlayEngineTestSupport"],
@@ -88,15 +72,6 @@ var targets: [Target] = [
         ],
         swiftSettings: strictWarnings
     ),
-]
-
-var products: [Product] = [
-    .library(name: "RunPlayCore", targets: ["RunPlayCore"]),
-]
-
-// macOS-only layers are absent from the Linux package graph.
-#if os(macOS)
-targets.append(contentsOf: [
     // macOS non-UI platform layer: AppKit value types, MapKit, ImageIO,
     // and Combine are allowed; SwiftUI, Charts, and presentation code are not.
     // ZIP access is confined here — never imported by RunPlayCore.
@@ -132,10 +107,13 @@ targets.append(contentsOf: [
         ],
         swiftSettings: strictWarnings
     ),
-])
-products.append(.library(name: "RunPlayPlatform", targets: ["RunPlayPlatform"]))
-products.append(.library(name: "RunPlayFITTestSupport", targets: ["RunPlayFITTestSupport"]))
-#endif
+]
+
+let products: [Product] = [
+    .library(name: "RunPlayCore", targets: ["RunPlayCore"]),
+    .library(name: "RunPlayPlatform", targets: ["RunPlayPlatform"]),
+    .library(name: "RunPlayFITTestSupport", targets: ["RunPlayFITTestSupport"]),
+]
 
 let package = Package(
     name: "RunPlayStudio",

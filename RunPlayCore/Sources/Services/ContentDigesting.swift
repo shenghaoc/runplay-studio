@@ -1,10 +1,10 @@
 import Foundation
 
-/// Supplies SHA-256 content fingerprints to cross-platform core code.
+/// Supplies SHA-256 content fingerprints to core code.
 ///
-/// `RunPlayCore` must build on Linux with Foundation only, so it cannot import
-/// CryptoKit, and the repository forbids hand-rolled hash implementations.
-/// Platform layers inject a conformance instead (see `CryptoKitContentDigest`).
+/// The Platform layer injects CryptoKit (see `CryptoKitContentDigest`); Core
+/// tests inject a deterministic stand-in. The repository forbids hand-rolled
+/// hash implementations.
 ///
 /// Implementations must return lowercase hexadecimal and must be deterministic
 /// for identical input: persisted provenance identity depends on it.

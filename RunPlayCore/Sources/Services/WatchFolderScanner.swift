@@ -3,7 +3,7 @@ import Foundation
 /// Pure watch-folder scan and settle logic.
 ///
 /// Everything here is deterministic and clock/filesystem-injectable so
-/// RunPlayCore tests cover it on Linux with a temporary directory. The
+/// RunPlayCore tests cover it with a temporary directory. The
 /// coordinator owns tasks and lifetimes; this type only decides what is a
 /// candidate, what already happened, and whether a file is still being
 /// written.
@@ -70,8 +70,8 @@ public struct WatchFolderScanner: @unchecked Sendable {
     /// Distinguishes "watched folder is gone right now" — volume ejected,
     /// directory deleted or moved, permission revoked — from "watched folder is
     /// empty", which `eligibleFiles` alone cannot tell apart because it reports
-    /// an unreadable directory as zero files. Kept in Core so the Linux test
-    /// suite covers the transition without macOS filesystem APIs.
+    /// an unreadable directory as zero files. Kept in Core so its tests cover
+    /// the transition without the Platform layer.
     public func isDirectoryListable(_ directoryURL: URL) -> Bool {
         var isDirectory: ObjCBool = false
         guard fileManager.fileExists(atPath: directoryURL.path, isDirectory: &isDirectory),

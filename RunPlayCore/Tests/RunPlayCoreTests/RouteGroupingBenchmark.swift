@@ -279,7 +279,6 @@ final class RouteGroupingBenchmark: XCTestCase {
     }
 
     private static func peakResidentMemoryBytes() -> UInt64? {
-        #if canImport(Darwin)
         var info = task_vm_info_data_t()
         var count = mach_msg_type_number_t(
             MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<integer_t>.size
@@ -291,22 +290,5 @@ final class RouteGroupingBenchmark: XCTestCase {
         }
         guard result == KERN_SUCCESS else { return nil }
         return info.phys_footprint
-        #else
-        // Linux equivalent: peak resident set size (VmHWM) from procfs.
-        guard
-            let status = try? String(
-                contentsOfFile: "/proc/self/status",
-                encoding: String.Encoding.utf8
-            ),
-            let line = status
-                .components(separatedBy: .newlines)
-                .first(where: { $0.hasPrefix("VmHWM:") })
-        else { return nil }
-        let parts = line.dropFirst("VmHWM:".count)
-            .split(separator: " ")
-            .filter { !$0.isEmpty }
-        guard let kib = parts.first.flatMap({ UInt64($0) }) else { return nil }
-        return kib * 1_024
-        #endif
     }
 }

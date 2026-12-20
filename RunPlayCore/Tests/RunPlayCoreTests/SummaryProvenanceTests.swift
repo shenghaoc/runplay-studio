@@ -14,10 +14,9 @@ final class SummaryProvenanceTests: XCTestCase {
     private static let origin = Date(timeIntervalSinceReferenceDate: 700_000_000)
 
     /// Routed run with a complete device-supplied distance series and no
-    /// altitude. Every summary value it produces is pure IEEE arithmetic — no
-    /// `sin`/`cos`/`atan2`/`sqrt` — so its encoding is byte-stable across
-    /// macOS and Linux, unlike a coordinate-derived route whose haversine
-    /// distances differ in the last bits between libm implementations.
+    /// altitude. Every summary value comes from the supplied distances, so
+    /// its encoding is byte-stable, unlike a coordinate-derived route whose
+    /// distances come from Core Location.
     private func suppliedDistanceRoute() -> [RoutePoint] {
         var points: [RoutePoint] = []
         for index in 0..<40 {
@@ -38,8 +37,8 @@ final class SummaryProvenanceTests: XCTestCase {
 
     /// Routed run with genuinely moving coordinates and no supplied distance
     /// series, so distance must come from the geometry. Used only for
-    /// sign/count assertions — its haversine distances are not bit-stable
-    /// across libm implementations, so it is never byte-pinned.
+    /// sign/count assertions — its distances come from Core Location, so it
+    /// is never byte-pinned.
     private func coordinateDerivedRoute() -> [RoutePoint] {
         var points: [RoutePoint] = []
         for index in 0..<40 {
@@ -59,7 +58,7 @@ final class SummaryProvenanceTests: XCTestCase {
     }
 
     /// Routed run with a pause gap, so per-segment rebasing and paused time
-    /// are exercised without any libm-dependent value.
+    /// are exercised without any coordinate-derived distance.
     private func suppliedDistanceRouteWithPause() -> [RoutePoint] {
         var points: [RoutePoint] = []
         for index in 0..<20 {
@@ -395,10 +394,9 @@ final class SummaryProvenanceTests: XCTestCase {
 
     /// Summaries captured from the analyzer **before** provenance existed, in
     /// the store's own canonical encoding. These fixtures are pure IEEE
-    /// arithmetic (device-supplied distances, no altitude), so they are stable
-    /// on macOS and Linux alike; coordinate-derived routes are deliberately
-    /// excluded because haversine distances are not bit-identical across libm
-    /// implementations. Any change here means an existing snapshot would be
+    /// arithmetic (device-supplied distances, no altitude), so they are byte-stable;
+    /// coordinate-derived routes are deliberately excluded because their
+    /// distances come from Core Location. Any change here means an existing snapshot would be
     /// rewritten on reanalysis.
     func testRoutedSummariesAreByteIdenticalToPreProvenanceGoldens() throws {
         let goldenSupplied = """
