@@ -1,13 +1,13 @@
 import AppKit
 import ImageIO
-import XCTest
 @testable import RunPlayStudio
 import RunPlayCore
 import SwiftUI
+import Testing
 
 @MainActor
-final class PNGExportRendererTests: XCTestCase {
-    func testDarkAndLightBothExactSizeAndDiffer() throws {
+@Suite struct PNGExportRendererTests {
+    @Test func testDarkAndLightBothExactSizeAndDiffer() throws {
         let model = ExportSummaryCardModel(workout: sampleWorkout(), segments: [])
         let light = try PNGExportRenderer.renderPNG(
             from: ExportSummaryCardView(
@@ -27,30 +27,30 @@ final class PNGExportRendererTests: XCTestCase {
             ),
             appearance: .dark
         )
-        let lightSize = try XCTUnwrap(PNGExportRenderer.pngPixelSize(of: light))
-        let darkSize = try XCTUnwrap(PNGExportRenderer.pngPixelSize(of: dark))
-        XCTAssertEqual(lightSize.width, 1_200)
-        XCTAssertEqual(lightSize.height, 1_600)
-        XCTAssertEqual(darkSize.width, 1_200)
-        XCTAssertEqual(darkSize.height, 1_600)
-        XCTAssertNotEqual(light, dark)
-        XCTAssertEqual(Array(light.prefix(8)), [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+        let lightSize = try #require(PNGExportRenderer.pngPixelSize(of: light))
+        let darkSize = try #require(PNGExportRenderer.pngPixelSize(of: dark))
+        #expect(lightSize.width == 1_200)
+        #expect(lightSize.height == 1_600)
+        #expect(darkSize.width == 1_200)
+        #expect(darkSize.height == 1_600)
+        #expect(light != dark)
+        #expect(Array(light.prefix(8)) == [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
     }
 
-    func testRepeatedRendersAreIdentical() throws {
+    @Test func testRepeatedRendersAreIdentical() throws {
         let model = ExportSummaryCardModel(workout: sampleWorkout(), segments: [])
         let view = ExportSummaryCardView(model: model)
         let renders = try (0..<4).map { _ in
             try PNGExportRenderer.renderPNG(from: view, appearance: .light)
         }
         for render in renders.dropFirst() {
-            XCTAssertEqual(render, renders[0])
+            #expect(render == renders[0])
         }
     }
 
     /// A pixel-sized canvas with a non-unit scale must draw the wrapped
     /// point-sized view scaled to fill it, not leave an unscaled quadrant black.
-    func testNonUnitScaleFillsThePixelSizedCanvas() throws {
+    @Test func testNonUnitScaleFillsThePixelSizedCanvas() throws {
         let size = 100
         let data = try PNGExportRenderer.renderPNG(
             from: Rectangle().fill(Color(.sRGB, red: 1, green: 0, blue: 0)),
@@ -61,15 +61,15 @@ final class PNGExportRendererTests: XCTestCase {
         let pixels = try rgbaPixels(data)
         for (x, y) in [(2, 2), (size - 3, 2), (2, size - 3), (size - 3, size - 3)] {
             let offset = (y * size + x) * 4
-            XCTAssertGreaterThan(pixels[offset], 200, "red at (\(x), \(y))")
-            XCTAssertLessThan(pixels[offset + 1], 50, "green at (\(x), \(y))")
-            XCTAssertLessThan(pixels[offset + 2], 50, "blue at (\(x), \(y))")
+            #expect(pixels[offset] > 200, "red at (\(x), \(y))")
+            #expect(pixels[offset + 1] < 50, "green at (\(x), \(y))")
+            #expect(pixels[offset + 2] < 50, "blue at (\(x), \(y))")
         }
     }
 
     private func rgbaPixels(_ data: Data) throws -> [UInt8] {
-        let source = try XCTUnwrap(CGImageSourceCreateWithData(data as CFData, nil))
-        let image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        let source = try #require(CGImageSourceCreateWithData(data as CFData, nil))
+        let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
         var pixels = [UInt8](repeating: 0, count: image.width * image.height * 4)
         pixels.withUnsafeMutableBytes { buffer in
             let context = CGContext(
@@ -89,22 +89,23 @@ final class PNGExportRendererTests: XCTestCase {
         return pixels
     }
 
-    func testInvalidScaleThrowsDescriptiveError() {
+    @Test func testInvalidScaleThrowsDescriptiveError() {
         let view = Rectangle().fill(Color.red).frame(width: 100, height: 100)
-        XCTAssertThrowsError(
+        let error = #expect(throws: (any Error).self) {
             try PNGExportRenderer.renderPNG(
                 from: view,
                 pixelSize: CGSize(width: 1_200, height: 1_600),
                 scale: 0,
                 appearance: .light
             )
-        ) { error in
+        }
+        if let error {
             let message = (error as? ExportError)?.errorDescription ?? "\(error)"
-            XCTAssertTrue(message.contains("Invalid") || message.contains("Rendering"), message)
+            #expect(message.contains("Invalid") || message.contains("Rendering"), Comment(rawValue: message))
         }
     }
 
-    func testEncodePNGHasNoGPSMetadataKeys() throws {
+    @Test func testEncodePNGHasNoGPSMetadataKeys() throws {
         let model = ExportSummaryCardModel(workout: sampleWorkout(), segments: [])
         let data = try PNGExportRenderer.renderPNG(
             from: ExportSummaryCardView(model: model),
@@ -112,16 +113,17 @@ final class PNGExportRendererTests: XCTestCase {
         )
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
               let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] else {
-            return XCTFail("Could not read PNG properties")
+            Issue.record("Could not read PNG properties")
+            return
         }
-        XCTAssertNil(props[kCGImagePropertyGPSDictionary])
+        #expect(props[kCGImagePropertyGPSDictionary] == nil)
         let keys = props.keys.map { String(describing: $0) }.joined(separator: ",")
-        XCTAssertFalse(keys.lowercased().contains("gps"))
-        let image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
-        XCTAssertEqual(image.alphaInfo, .noneSkipLast)
+        #expect(!keys.lowercased().contains("gps"))
+        let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        #expect(image.alphaInfo == .noneSkipLast)
     }
 
-    func testMetricsOnlyExportIsExactly1200x1600() async throws {
+    @Test func testMetricsOnlyExportIsExactly1200x1600() async throws {
         let result = try await PNGExportService.exportSummaryPNG(
             workout: sampleWorkout(),
             segments: [],
@@ -131,11 +133,11 @@ final class PNGExportRendererTests: XCTestCase {
                 routeColorMode: .solid
             )
         )
-        let size = try XCTUnwrap(PNGExportRenderer.pngPixelSize(of: result.data))
-        XCTAssertEqual(size.width, 1_200)
-        XCTAssertEqual(size.height, 1_600)
-        XCTAssertEqual(result.format, .png)
-        XCTAssertTrue(result.filename.hasSuffix(".png"))
+        let size = try #require(PNGExportRenderer.pngPixelSize(of: result.data))
+        #expect(size.width == 1_200)
+        #expect(size.height == 1_600)
+        #expect(result.format == .png)
+        #expect(result.filename.hasSuffix(".png"))
     }
 
     private func sampleWorkout() -> RunWorkout {

@@ -1,11 +1,11 @@
 import AppKit
-import XCTest
 @testable import RunPlayStudio
 import RunPlayCore
+import Testing
 
 @MainActor
-final class PNGSummaryExportViewModelTests: XCTestCase {
-    func testInitialConfigurationRespectsNoRoute() async {
+@Suite struct PNGSummaryExportViewModelTests {
+    @Test func testInitialConfigurationRespectsNoRoute() async {
         let workout = noGPSWorkout()
         let vm = PNGSummaryExportViewModel(
             workout: workout,
@@ -18,11 +18,11 @@ final class PNGSummaryExportViewModelTests: XCTestCase {
             mapSnapshotter: FailingMapSnapshotter(),
             announcementPolicy: .silent()
         )
-        XCTAssertFalse(vm.hasUsableRoute)
-        XCTAssertFalse(vm.configuration.includeMap)
+        #expect(!vm.hasUsableRoute)
+        #expect(!vm.configuration.includeMap)
     }
 
-    func testMetricsOnlyPreviewSucceeds() async throws {
+    @Test func testMetricsOnlyPreviewSucceeds() async throws {
         let workout = sampleRouteWorkout()
         let vm = PNGSummaryExportViewModel(
             workout: workout,
@@ -37,15 +37,16 @@ final class PNGSummaryExportViewModelTests: XCTestCase {
         )
         vm.onAppear()
         await waitForReady(vm)
-        XCTAssertEqual(vm.phase, .ready)
-        XCTAssertNotNil(vm.previewData)
-        XCTAssertTrue(vm.canExportCurrentPreview)
-        let size = try XCTUnwrap(PNGExportRenderer.pngPixelSize(of: try XCTUnwrap(vm.previewData)))
-        XCTAssertEqual(size.width, 1_200)
-        XCTAssertEqual(size.height, 1_600)
+        #expect(vm.phase == .ready)
+        #expect(vm.previewData != nil)
+        #expect(vm.canExportCurrentPreview)
+        let previewData = try #require(vm.previewData)
+        let size = try #require(PNGExportRenderer.pngPixelSize(of: previewData))
+        #expect(size.width == 1_200)
+        #expect(size.height == 1_600)
     }
 
-    func testMapFailureExposesRetryAndExportWithoutMap() async {
+    @Test func testMapFailureExposesRetryAndExportWithoutMap() async {
         let workout = sampleRouteWorkout()
         let vm = PNGSummaryExportViewModel(
             workout: workout,
@@ -60,16 +61,16 @@ final class PNGSummaryExportViewModelTests: XCTestCase {
         )
         vm.onAppear()
         await waitForPhase(vm) { $0.phase == .failed || $0.mapFailureMessage != nil }
-        XCTAssertNotNil(vm.mapFailureMessage)
+        #expect(vm.mapFailureMessage != nil)
 
         vm.exportWithoutMap()
         await waitForReady(vm)
-        XCTAssertFalse(vm.configuration.includeMap)
-        XCTAssertEqual(vm.phase, .ready)
-        XCTAssertNotNil(vm.previewData)
+        #expect(!vm.configuration.includeMap)
+        #expect(vm.phase == .ready)
+        #expect(vm.previewData != nil)
     }
 
-    func testFailedRefreshCannotExportStaleReadyPreview() async {
+    @Test func testFailedRefreshCannotExportStaleReadyPreview() async {
         let vm = PNGSummaryExportViewModel(
             workout: sampleRouteWorkout(),
             segments: [],
@@ -84,16 +85,16 @@ final class PNGSummaryExportViewModelTests: XCTestCase {
 
         vm.onAppear()
         await waitForReady(vm)
-        XCTAssertTrue(vm.canExportCurrentPreview)
+        #expect(vm.canExportCurrentPreview)
 
         vm.configuration.includeMap = true
         await waitForPhase(vm) { $0.phase == .failed }
 
-        XCTAssertNotNil(vm.previewData, "The prior preview remains visible while the error is explained")
-        XCTAssertFalse(vm.canExportCurrentPreview)
+        #expect(vm.previewData != nil, "The prior preview remains visible while the error is explained")
+        #expect(!vm.canExportCurrentPreview)
     }
 
-    func testSaveFailureKeepsCurrentPreviewAvailableForRetry() async {
+    @Test func testSaveFailureKeepsCurrentPreviewAvailableForRetry() async {
         let vm = PNGSummaryExportViewModel(
             workout: sampleRouteWorkout(),
             segments: [],
@@ -110,12 +111,12 @@ final class PNGSummaryExportViewModelTests: XCTestCase {
         await waitForReady(vm)
         vm.reportSaveFailure("Disk is full")
 
-        XCTAssertEqual(vm.phase, .ready)
-        XCTAssertEqual(vm.errorMessage, "Disk is full")
-        XCTAssertTrue(vm.canExportCurrentPreview)
+        #expect(vm.phase == .ready)
+        #expect(vm.errorMessage == "Disk is full")
+        #expect(vm.canExportCurrentPreview)
     }
 
-    func testMetricPreviewReusesAvailabilityProbe() async {
+    @Test func testMetricPreviewReusesAvailabilityProbe() async {
         let recorder = ProfileProbeRecorder()
         let vm = PNGSummaryExportViewModel(
             workout: sampleRouteWorkout(),
@@ -131,15 +132,15 @@ final class PNGSummaryExportViewModelTests: XCTestCase {
         )
 
         await vm.updateAvailabilityProbe()
-        XCTAssertEqual(recorder.probeCount, 1)
+        #expect(recorder.probeCount == 1)
         vm.onAppear()
         await waitForReady(vm)
 
-        XCTAssertEqual(recorder.probeCount, 1)
-        XCTAssertTrue(vm.canExportCurrentPreview)
+        #expect(recorder.probeCount == 1)
+        #expect(vm.canExportCurrentPreview)
     }
 
-    func testRetryAfterMapFailure() async {
+    @Test func testRetryAfterMapFailure() async {
         let counter = SnapshotCallCounter()
         let workout = sampleRouteWorkout()
         let vm = PNGSummaryExportViewModel(
@@ -155,14 +156,14 @@ final class PNGSummaryExportViewModelTests: XCTestCase {
         )
         vm.onAppear()
         await waitForPhase(vm) { $0.mapFailureMessage != nil }
-        XCTAssertEqual(counter.calls, 1)
+        #expect(counter.calls == 1)
         vm.retry()
         await waitForReady(vm)
-        XCTAssertEqual(vm.phase, .ready)
-        XCTAssertGreaterThanOrEqual(counter.calls, 2)
+        #expect(vm.phase == .ready)
+        #expect(counter.calls >= 2)
     }
 
-    func testRapidConfigurationChangesOnlyLatestPublishes() async {
+    @Test func testRapidConfigurationChangesOnlyLatestPublishes() async {
         let workout = sampleRouteWorkout()
         let vm = PNGSummaryExportViewModel(
             workout: workout,
@@ -182,15 +183,15 @@ final class PNGSummaryExportViewModelTests: XCTestCase {
         vm.configuration.appearance = .light
         vm.configuration.appearance = .dark
         await waitForReady(vm)
-        XCTAssertEqual(vm.phase, .ready)
+        #expect(vm.phase == .ready)
         // The published preview is the one for the latest options: it is
         // marked ready for them, and it is not the light render.
-        XCTAssertTrue(vm.canExportCurrentPreview)
-        XCTAssertNotNil(vm.previewData)
-        XCTAssertNotEqual(vm.previewData, lightPreview)
+        #expect(vm.canExportCurrentPreview)
+        #expect(vm.previewData != nil)
+        #expect(vm.previewData != lightPreview)
     }
 
-    func testCancellationDoesNotSurfaceAsError() async {
+    @Test func testCancellationDoesNotSurfaceAsError() async {
         let workout = sampleRouteWorkout()
         let vm = PNGSummaryExportViewModel(
             workout: workout,
@@ -208,11 +209,11 @@ final class PNGSummaryExportViewModelTests: XCTestCase {
         try? await Task.sleep(nanoseconds: 20_000_000)
         vm.cancel()
         try? await Task.sleep(nanoseconds: 50_000_000)
-        XCTAssertNil(vm.errorMessage)
-        XCTAssertNotEqual(vm.phase, .failed)
+        #expect(vm.errorMessage == nil)
+        #expect(vm.phase != .failed)
     }
 
-    func testCancelPropagatesIntoDetachedRoutePreparation() async {
+    @Test func testCancelPropagatesIntoDetachedRoutePreparation() async {
         let recorder = CancellationProbeRecorder()
         let workout = sampleRouteWorkout()
         let vm = PNGSummaryExportViewModel(
@@ -230,16 +231,16 @@ final class PNGSummaryExportViewModelTests: XCTestCase {
 
         vm.onAppear()
         let started = await waitForCondition { recorder.started }
-        XCTAssertTrue(started)
+        #expect(started)
 
         vm.cancel()
         let observedCancellation = await waitForCondition { recorder.observedCancellation }
-        XCTAssertTrue(observedCancellation)
-        XCTAssertNil(vm.errorMessage)
-        XCTAssertNotEqual(vm.phase, .failed)
+        #expect(observedCancellation)
+        #expect(vm.errorMessage == nil)
+        #expect(vm.phase != .failed)
     }
 
-    func testAvailabilityProbeCancellationPropagatesIntoDetachedTask() async {
+    @Test func testAvailabilityProbeCancellationPropagatesIntoDetachedTask() async {
         let recorder = CancellationProbeRecorder()
         let workout = sampleRouteWorkout()
         let vm = PNGSummaryExportViewModel(
@@ -257,15 +258,15 @@ final class PNGSummaryExportViewModelTests: XCTestCase {
 
         let probeTask = Task { await vm.updateAvailabilityProbe() }
         let started = await waitForCondition { recorder.started }
-        XCTAssertTrue(started)
+        #expect(started)
 
         probeTask.cancel()
         await probeTask.value
         let observedCancellation = await waitForCondition { recorder.observedCancellation }
-        XCTAssertTrue(observedCancellation)
+        #expect(observedCancellation)
     }
 
-    func testSaveReusesReadyPreview() async throws {
+    @Test func testSaveReusesReadyPreview() async throws {
         let workout = sampleRouteWorkout()
         let vm = PNGSummaryExportViewModel(
             workout: workout,
@@ -285,14 +286,14 @@ final class PNGSummaryExportViewModelTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: url) }
         try await vm.save(to: url)
         let data = try Data(contentsOf: url)
-        XCTAssertEqual(Array(data.prefix(8)), [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
-        let size = try XCTUnwrap(PNGExportRenderer.pngPixelSize(of: data))
-        XCTAssertEqual(size.width, 1_200)
-        XCTAssertEqual(size.height, 1_600)
-        XCTAssertEqual(vm.phase, .ready)
+        #expect(Array(data.prefix(8)) == [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+        let size = try #require(PNGExportRenderer.pngPixelSize(of: data))
+        #expect(size.width == 1_200)
+        #expect(size.height == 1_600)
+        #expect(vm.phase == .ready)
     }
 
-    func testPreviewAccessibilityLabelIncludesKeyOptions() async {
+    @Test func testPreviewAccessibilityLabelIncludesKeyOptions() async {
         let workout = sampleRouteWorkout()
         let vm = PNGSummaryExportViewModel(
             workout: workout,
@@ -306,8 +307,8 @@ final class PNGSummaryExportViewModelTests: XCTestCase {
             announcementPolicy: .silent()
         )
         let label = vm.previewAccessibilityLabel()
-        XCTAssertTrue(label.contains("Dark") || label.lowercased().contains("dark"))
-        XCTAssertTrue(label.lowercased().contains("map") || label.lowercased().contains("pace"))
+        #expect(label.contains("Dark") || label.lowercased().contains("dark"))
+        #expect(label.lowercased().contains("map") || label.lowercased().contains("pace"))
     }
 
     // MARK: - Helpers
@@ -326,7 +327,7 @@ final class PNGSummaryExportViewModelTests: XCTestCase {
             if predicate(vm) { return }
             try? await Task.sleep(nanoseconds: 20_000_000)
         }
-        XCTFail("Timed out waiting for view model phase (last=\(vm.phase), error=\(vm.errorMessage ?? "nil"), map=\(vm.mapFailureMessage ?? "nil"))")
+        Issue.record("Timed out waiting for view model phase (last=\(vm.phase), error=\(vm.errorMessage ?? "nil"), map=\(vm.mapFailureMessage ?? "nil"))")
     }
 
     private func waitForCondition(
