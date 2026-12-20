@@ -26,16 +26,15 @@ public enum HeartRateSampleSource: String, Codable, Hashable, Sendable {
 /// One heart-rate reading in a workout's elapsed-time domain.
 ///
 /// This is the normalized shape both heart-rate representations reduce to, so
-/// consumers such as training load and the summary aggregation read one type
+/// the summary aggregation reads one type
 /// regardless of where the reading originated. It deliberately carries no
 /// coordinates: a sample is a point in time, not a point on a map.
 public struct HeartRateSample: Codable, Hashable, Sendable {
     /// Seconds elapsed since the workout started.
     ///
-    /// Stored verbatim. Normalizing it here would change the interval weights
-    /// of route-derived heart rate, which must stay byte-identical to reading
-    /// `RoutePoint.elapsedSeconds` directly; `accumulateIntervals` already
-    /// rejects non-finite and non-positive deltas. The standalone-series path
+    /// Stored verbatim. Normalizing it here would change how route-derived
+    /// heart rate is weighted, which must stay byte-identical to reading
+    /// `RoutePoint.elapsedSeconds` directly. The standalone-series path
     /// normalizes in `RunWorkout.sanitizedHeartRateSeries` instead, where it is
     /// the producer's own data rather than a re-reading of someone else's.
     public var elapsedSeconds: Double

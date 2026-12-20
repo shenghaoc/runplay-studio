@@ -16,10 +16,6 @@ public struct RunWorkout: Identifiable, Codable, Hashable, Sendable {
     /// as segments. `nil` is the backfill marker; an empty value means the run
     /// attempted no window.
     public var personalRecords: WorkoutPersonalRecords?
-    /// Heart-rate training load. `nil` is the backfill marker; a present
-    /// value whose `profile` differs from the current athlete profile is the
-    /// stale marker that drives recompute.
-    public var trainingLoad: TrainingLoadSnapshot?
     public var analysisWarnings: [WorkoutAnalysisWarning]
     /// Persisted detector metadata; detailed interval state is derived at runtime.
     public var movementDiagnostics: MovementDiagnostics
@@ -97,7 +93,6 @@ public struct RunWorkout: Identifiable, Codable, Hashable, Sendable {
         summary: RunSummary = RunSummary(),
         segments: [SegmentHighlight] = [],
         personalRecords: WorkoutPersonalRecords? = nil,
-        trainingLoad: TrainingLoadSnapshot? = nil,
         analysisWarnings: [WorkoutAnalysisWarning] = [],
         movementDiagnostics: MovementDiagnostics = .init(),
         qualityDiagnostics: RouteQualityDiagnostics = .empty,
@@ -119,7 +114,6 @@ public struct RunWorkout: Identifiable, Codable, Hashable, Sendable {
         self.summary = summary
         self.segments = segments
         self.personalRecords = personalRecords
-        self.trainingLoad = trainingLoad
         self.analysisWarnings = analysisWarnings
         self.movementDiagnostics = movementDiagnostics
         self.qualityDiagnostics = qualityDiagnostics
@@ -141,8 +135,8 @@ public struct RunWorkout: Identifiable, Codable, Hashable, Sendable {
     /// Heart rate lives in `routePoints` or in the standalone series, never
     /// both. When the route points already carry any valid reading the
     /// standalone series is dropped, because a route-bearing source owns its
-    /// heart rate and a second copy would silently double-count it in training
-    /// load and the summary aggregation.
+    /// heart rate and a second copy would silently double-count it in the
+    /// summary aggregation.
     ///
     /// An empty or all-invalid series normalizes to `nil` rather than to an
     /// empty array, so snapshots that never had standalone heart rate re-encode
@@ -236,9 +230,9 @@ public struct RunWorkout: Identifiable, Codable, Hashable, Sendable {
     /// This is the single route-presence predicate every consumer must use.
     /// Route-bearing analysis (heatmap coverage, route grouping, distance-
     /// window personal records, comparison alignment, replay, the map, PNG and
-    /// MP4 export) requires it; route-less analysis (summary, training load,
-    /// trends, longest run by summary distance) does not. Do not re-derive this
-    /// from `routePoints.isEmpty` at a call site — go through here so the
+    /// MP4 export) requires it; route-less analysis (summary, trends, longest
+    /// run by summary distance) does not. Do not re-derive this from
+    /// `routePoints.isEmpty` at a call site — go through here so the
     /// decision stays in one place and each consumer's answer to "no route" is
     /// deliberate rather than emergent.
     ///
@@ -445,7 +439,7 @@ public struct RunWorkout: Identifiable, Codable, Hashable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case id, metadata, source, routePoints, splits, recordedLaps, summary, segments
-        case personalRecords, trainingLoad
+        case personalRecords
         case analysisWarnings, movementDiagnostics
         case qualityDiagnostics, recordedLapDiagnostics
         case routeDistanceSource, routeDistanceProvenance, importProvenance
@@ -472,10 +466,6 @@ public struct RunWorkout: Identifiable, Codable, Hashable, Sendable {
         personalRecords = try container.decodeIfPresent(
             WorkoutPersonalRecords.self,
             forKey: .personalRecords
-        )
-        trainingLoad = try container.decodeIfPresent(
-            TrainingLoadSnapshot.self,
-            forKey: .trainingLoad
         )
         analysisWarnings = try container.decode([WorkoutAnalysisWarning].self, forKey: .analysisWarnings)
         movementDiagnostics = try container.decode(
@@ -549,7 +539,6 @@ public struct RunWorkout: Identifiable, Codable, Hashable, Sendable {
         try container.encode(summary, forKey: .summary)
         try container.encode(segments, forKey: .segments)
         try container.encodeIfPresent(personalRecords, forKey: .personalRecords)
-        try container.encodeIfPresent(trainingLoad, forKey: .trainingLoad)
         try container.encode(analysisWarnings, forKey: .analysisWarnings)
         try container.encode(movementDiagnostics, forKey: .movementDiagnostics)
         try container.encode(qualityDiagnostics, forKey: .qualityDiagnostics)

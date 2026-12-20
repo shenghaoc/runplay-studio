@@ -210,14 +210,12 @@ import Testing
         #expect(withDrop.analysisWarnings.contains(.altitudeOutliersIgnored))
     }
 
-    @Test func testCorrectionKeepsTrainingLoadAndEverythingButDEMOnTheRoutePoints() throws {
-        var workout = try importedWorkout(recorded: { _ in 100 }, heartRate: 150)
+    @Test func testCorrectionChangesOnlyDEMAltitudeOnTheRoutePoints() throws {
+        var workout = try importedWorkout(recorded: { _ in 100 })
         let before = workout
-        #expect(before.trainingLoad != nil)
 
         try DEMElevationCorrector().correct(&workout, using: SyntheticDEMTiles(height: 250), at: date)
 
-        #expect(workout.trainingLoad == before.trainingLoad)
         var stripped = workout.routePoints
         for index in stripped.indices { stripped[index].demAltitudeMeters = nil }
         #expect(stripped == before.routePoints)

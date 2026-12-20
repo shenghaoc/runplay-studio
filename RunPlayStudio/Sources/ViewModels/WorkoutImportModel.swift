@@ -50,7 +50,6 @@ final class WorkoutImportModel: ObservableObject {
     /// Apple Health importer built over the same reader.
     let appleHealthImporter: AppleHealthImportService?
     let announcementPolicy: AccessibilityAnnouncementPolicy
-    let trainingLoad: TrainingLoadModel
     let elevationCorrection: ElevationCorrectionModel
     let libraryOrganization: LibraryOrganizationModel
 
@@ -73,7 +72,6 @@ final class WorkoutImportModel: ObservableObject {
         fitSessionService: (any FITFileScanning & FITSessionBatchImporting)?,
         appleHealthArchiveService: AppleHealthArchiveService?,
         announcementPolicy: AccessibilityAnnouncementPolicy,
-        trainingLoad: TrainingLoadModel,
         elevationCorrection: ElevationCorrectionModel,
         libraryOrganization: LibraryOrganizationModel
     ) {
@@ -85,7 +83,6 @@ final class WorkoutImportModel: ObservableObject {
         // The importer needs the concrete reader; it holds no state beyond it.
         self.appleHealthImporter = appleHealthArchiveService.map(AppleHealthImportService.init(archiveService:))
         self.announcementPolicy = announcementPolicy
-        self.trainingLoad = trainingLoad
         self.elevationCorrection = elevationCorrection
         self.libraryOrganization = libraryOrganization
     }
@@ -151,13 +148,6 @@ final class WorkoutImportModel: ObservableObject {
                 with: elevationCorrection.demImportCorrection
             )
             try Task.checkCancellation()
-            // Importers analyze with the default profile; re-stamp the load
-            // with the current one so fresh imports are never stale. One
-            // native call, skipped entirely when the profile is default.
-            workout.trainingLoad = try trainingLoad.recomputeTrainingLoad(
-                for: workout,
-                profile: trainingLoad.athleteProfile
-            )
             do {
                 try await storeActor.addWorkout(workout, select: true)
             } catch is CancellationError {
@@ -242,8 +232,8 @@ extension WorkoutImportModel {
     /// Import one settled watch-folder file through the existing pipeline.
     ///
     /// Behaviour by outcome:
-    /// - Parse/persist success: training-load restamp, `addWorkout`, library
-    ///   refresh, per-folder default tag, exactly the manual path minus the
+    /// - Parse/persist success: `addWorkout`, library refresh, per-folder
+    ///   default tag, exactly the manual path minus the
     ///   modal state and selection change.
     /// - Multi-session FIT: returns `.awaitingReview` without importing; the
     ///   coordinator queues the file and the banner offers the existing
@@ -280,10 +270,6 @@ extension WorkoutImportModel {
                 with: elevationCorrection.demImportCorrection
             )
             try Task.checkCancellation()
-            workout.trainingLoad = try trainingLoad.recomputeTrainingLoad(
-                for: workout,
-                profile: trainingLoad.athleteProfile
-            )
             do {
                 try await storeActor.addWorkout(workout, select: false)
             } catch is CancellationError {

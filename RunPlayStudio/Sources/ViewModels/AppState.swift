@@ -115,8 +115,6 @@ class AppState: ObservableObject {
     let personalHeatmap: PersonalHeatmapViewModel
     let trends: TrendsViewModel
     let personalRecords: PersonalRecordsViewModel
-    /// Owns the athlete profile and the training-load passes.
-    let trainingLoad: TrainingLoadModel
     let routeGroupsViewModel: RouteGroupsViewModel
     let workoutLibrary: WorkoutLibraryViewModel
     /// Owns favourites, tags, smart collections and workout details.
@@ -178,7 +176,6 @@ class AppState: ObservableObject {
         archiveService: (any WorkoutArchiveScanning & WorkoutArchiveImporting)? = nil,
         fitSessionService: (any FITFileScanning & FITSessionBatchImporting)? = nil,
         appleHealthArchiveService: AppleHealthArchiveService? = nil,
-        profileStore: (any AthleteProfileStoring)? = nil,
         demSettingsStore: (any DEMTileSettingsStoring)? = nil,
         accessibilityAnnouncer: any AccessibilityAnnouncing
     ) {
@@ -202,11 +199,6 @@ class AppState: ObservableObject {
             announcementPolicy: announcementPolicy
         )
         self.trends = trends
-        self.trainingLoad = TrainingLoadModel(
-            store: storeActor,
-            profileStore: profileStore,
-            trends: trends
-        )
         self.personalRecords = PersonalRecordsViewModel(
             backfillStore: storeActor,
             announcementPolicy: announcementPolicy
@@ -228,7 +220,6 @@ class AppState: ObservableObject {
             fitSessionService: fitSessionService,
             appleHealthArchiveService: appleHealthArchiveService,
             announcementPolicy: announcementPolicy,
-            trainingLoad: trainingLoad,
             elevationCorrection: elevationCorrection,
             libraryOrganization: libraryOrganization
         )
@@ -242,7 +233,6 @@ class AppState: ObservableObject {
             personalHeatmap: personalHeatmap,
             trends: trends,
             personalRecords: personalRecords,
-            trainingLoad: trainingLoad,
             routeGroupsViewModel: routeGroupsViewModel,
             workoutLibrary: workoutLibrary,
             libraryOrganization: libraryOrganization,
@@ -269,7 +259,6 @@ class AppState: ObservableObject {
         comparisonViewModel.host = self
         routeGroupsViewModel.host = self
         personalRecords.host = self
-        trainingLoad.host = self
         libraryOrganization.host = self
         elevationCorrection.host = self
         imports.host = self
@@ -288,7 +277,6 @@ class AppState: ObservableObject {
             archiveService: archiveService,
             fitSessionService: fitSessionService,
             appleHealthArchiveService: AppleHealthArchiveService(),
-            profileStore: FileAthleteProfileStore(rootURL: libraryRoot),
             demSettingsStore: FileDEMTileSettingsStore(rootURL: libraryRoot),
             accessibilityAnnouncer: accessibilityAnnouncer
         )
@@ -794,16 +782,6 @@ extension AppState: PersonalRecordsHost {
         if let index = workoutIndex(id: workout.id) {
             workouts[index] = WorkoutSummary(workout)
         }
-    }
-}
-
-extension AppState: TrainingLoadHost {
-    var isTrendsWorkspaceActive: Bool {
-        workspaceMode == .trends
-    }
-
-    func refreshTrends() {
-        navigation.refreshTrends()
     }
 }
 

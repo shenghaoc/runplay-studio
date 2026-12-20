@@ -15,8 +15,8 @@ public protocol DEMTileSettingsStoring: Sendable {
 /// default settings (no folder), so damaged settings never block the library
 /// or an import.
 ///
-/// `@unchecked Sendable` for the same reason as `FileAthleteProfileStore`:
-/// `FileManager` is documented thread-safe but not `Sendable`.
+/// `@unchecked Sendable` because `FileManager` is documented thread-safe but
+/// not `Sendable`.
 public struct FileDEMTileSettingsStore: DEMTileSettingsStoring, @unchecked Sendable {
     public enum LoadOutcome: Equatable, Sendable {
         case loaded(DEMTileSettings)

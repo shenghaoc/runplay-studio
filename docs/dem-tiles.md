@@ -121,8 +121,8 @@ choose it again."
   elevation chart breaks its line there and dashes the fallback source.
 - Corrected elevation feeds everything that elevation feeds: ascent and
   descent, split gain, biggest climb and descent, the elevation chart, the 3D
-  map height, elevation colouring, and the replay readout. Training load does
-  not use altitude and is unchanged. The raw source totals kept for comparison
+  map height, elevation colouring, and the replay readout. The raw source
+  totals kept for comparison
   stay computed over the recorded altitude.
 
 The chart note under the Elevation metric names the source: DEM tiles,
