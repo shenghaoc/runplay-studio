@@ -1,4 +1,5 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
 /// Reproducible release benchmark for the complete SegmentDetector.
@@ -8,19 +9,20 @@ import XCTest
 /// `BenchmarkBaselineLine`: an absolute Swift timing with no ratio gate. The
 /// only assertions are that repeated runs give identical durable highlights
 /// and identical kernel candidates.
-final class SegmentDetectorBenchmark: XCTestCase {
+@Suite struct SegmentDetectorBenchmark {
     private static let benchmarkName = "SegmentDetectorBenchmark"
     private static let standardPointCount = 100_000
     private static let productLimitPointCount = 1_000_000
     private static let warmupIterations = 3
     private static let measuredIterations = 10
 
-    func testSegmentDetectorBenchmark() throws {
-        try XCTSkipUnless(
-            ProcessInfo.processInfo.environment["RUNPLAY_BENCHMARK"] == "1",
+    @Test(
+        .enabled(
+            if: ProcessInfo.processInfo.environment["RUNPLAY_BENCHMARK"] == "1",
             "Set RUNPLAY_BENCHMARK=1 to run the release benchmark."
         )
-
+    )
+    func testSegmentDetectorBenchmark() throws {
         print("""
 
         RunPlay SegmentDetector benchmark
@@ -74,7 +76,7 @@ final class SegmentDetectorBenchmark: XCTestCase {
             }
             let highlights = digest(productionResult)
             if let referenceHighlights {
-                XCTAssertEqual(highlights, referenceHighlights)
+                #expect(highlights == referenceHighlights)
             }
             referenceHighlights = highlights
 
@@ -86,11 +88,11 @@ final class SegmentDetectorBenchmark: XCTestCase {
                     isCancelled: { false }
                 )
             }
-            let searchResult = try XCTUnwrap(swift)
+            let searchResult = try #require(swift)
             candidateCount = searchResult.count
             let candidates = candidateDigest(searchResult)
             if let referenceCandidates {
-                XCTAssertEqual(candidates, referenceCandidates)
+                #expect(candidates == referenceCandidates)
             }
             referenceCandidates = candidates
 

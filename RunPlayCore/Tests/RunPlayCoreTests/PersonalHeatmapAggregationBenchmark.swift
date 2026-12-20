@@ -1,5 +1,5 @@
 import Foundation
-import XCTest
+import Testing
 @testable import RunPlayCore
 
 /// Release-only comparison of the former Swift aggregation shape with the
@@ -9,21 +9,20 @@ import XCTest
 /// consumption/counting time reported from the production Interop body. Native
 /// execution and output allocation are intentionally excluded from this
 /// isolated aggregation measurement.
-final class PersonalHeatmapAggregationBenchmark: XCTestCase {
+@Suite struct PersonalHeatmapAggregationBenchmark {
     private static let warmupIterations = 5
     private static let measuredIterations = 20
     private static let cellSizeMeters = 10.0
     private static let maximumIntervalMeters = 50_000.0
     private static let origin = Date(timeIntervalSince1970: 1_700_000_000)
 
-    func testPersonalHeatmapAggregationBenchmark() throws {
-        try XCTSkipUnless(
-            ProcessInfo.processInfo.environment[
-                "RUNPLAY_HEATMAP_AGGREGATION_BENCHMARK"
-            ] == "1",
+    @Test(
+        .enabled(
+            if: ProcessInfo.processInfo.environment["RUNPLAY_HEATMAP_AGGREGATION_BENCHMARK"] == "1",
             "Set RUNPLAY_HEATMAP_AGGREGATION_BENCHMARK=1 to run the release benchmark."
         )
-
+    )
+    func testPersonalHeatmapAggregationBenchmark() throws {
         var rows: [String] = []
         for fixture in Self.fixtures() {
             let result = try Self.run(fixture)
@@ -162,12 +161,11 @@ final class PersonalHeatmapAggregationBenchmark: XCTestCase {
                 optimizedNanoseconds += nanoseconds(from: countingStart, to: ContinuousClock.now)
             }
 
-            XCTAssertEqual(baselineCounts.count, expectedCounts.count)
-            XCTAssertEqual(
-                baselineCounts.values.reduce(0, +),
-                expectedCounts.values.reduce(0, +)
+            #expect(baselineCounts.count == expectedCounts.count)
+            #expect(
+                baselineCounts.values.reduce(0, +) == expectedCounts.values.reduce(0, +)
             )
-            XCTAssertEqual(optimizedCounts, expectedCounts)
+            #expect(optimizedCounts == expectedCounts)
 
             guard iteration >= warmupIterations else { continue }
             baselineSamples.append(Double(baselineNanoseconds) / 1_000_000)

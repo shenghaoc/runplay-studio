@@ -1,5 +1,5 @@
 import Foundation
-import XCTest
+import Testing
 @testable import RunPlayCore
 
 /// Same-machine production A/B benchmark for route-metric profile work.
@@ -11,7 +11,7 @@ import XCTest
 ///
 /// Enable with `RUNPLAY_PRODUCTION_AB=1`. Product-limit fixtures additionally
 /// require `RUNPLAY_PRODUCTION_AB_PRODUCT_LIMIT=1`.
-final class RouteMetricProductionABBenchmark: XCTestCase {
+@Suite struct RouteMetricProductionABBenchmark {
     private var enabled: Bool {
         ProcessInfo.processInfo.environment["RUNPLAY_PRODUCTION_AB"] == "1"
     }
@@ -20,9 +20,13 @@ final class RouteMetricProductionABBenchmark: XCTestCase {
         ProcessInfo.processInfo.environment["RUNPLAY_PRODUCTION_AB_PRODUCT_LIMIT"] == "1"
     }
 
+    @Test(
+        .enabled(
+            if: ProcessInfo.processInfo.environment["RUNPLAY_PRODUCTION_AB"] == "1",
+            "Set RUNPLAY_PRODUCTION_AB=1"
+        )
+    )
     func testProductionAB() throws {
-        try XCTSkipUnless(enabled, "Set RUNPLAY_PRODUCTION_AB=1")
-
         let memoryBefore = processMemorySnapshot()
         let builder = RouteMetricProfileBuilder()
         let label = ProcessInfo.processInfo.environment["RUNPLAY_PRODUCTION_AB_LABEL"]

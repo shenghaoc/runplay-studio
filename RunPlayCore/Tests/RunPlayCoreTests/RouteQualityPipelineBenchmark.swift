@@ -1,4 +1,5 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
 /// Reproducible release benchmark for the combined route-quality geometry kernel.
@@ -6,19 +7,20 @@ import XCTest
 /// Skipped unless `RUNPLAY_BENCHMARK=1`. Run through
 /// `scripts/run-route-quality-benchmark.sh` in release mode. Each case prints
 /// one `BenchmarkBaselineLine`: an absolute Swift timing with no ratio gate.
-final class RouteQualityPipelineBenchmark: XCTestCase {
+@Suite struct RouteQualityPipelineBenchmark {
     private static let benchmarkName = "RouteQualityPipelineBenchmark"
     private static let pointCount = 100_000
     private static let productLimitCount = 1_000_000
     private static let warmupIterations = 5
     private static let measuredIterations = 20
 
-    func testRouteQualityPipelineBenchmark() throws {
-        try XCTSkipUnless(
-            ProcessInfo.processInfo.environment["RUNPLAY_BENCHMARK"] == "1",
+    @Test(
+        .enabled(
+            if: ProcessInfo.processInfo.environment["RUNPLAY_BENCHMARK"] == "1",
             "Set RUNPLAY_BENCHMARK=1 to run the release benchmark."
         )
-
+    )
+    func testRouteQualityPipelineBenchmark() throws {
         let points = Self.makeFixture(Self.pointCount)
         let policy = RouteQualityPolicy.runningDefault
         let distancePolicy: RouteDistancePolicy = .useSuppliedDistancesPerSegment
@@ -52,8 +54,8 @@ final class RouteQualityPipelineBenchmark: XCTestCase {
             processSamples.append(processElapsed)
         }
 
-        XCTAssertGreaterThan(geometryDistance, 0)
-        XCTAssertGreaterThan(processDistance, 0)
+        #expect(geometryDistance > 0)
+        #expect(processDistance > 0)
 
         let geometryLine = BenchmarkBaselineLine.make(
             Self.benchmarkName,

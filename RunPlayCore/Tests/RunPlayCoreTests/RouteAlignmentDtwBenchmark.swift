@@ -1,4 +1,5 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
 /// Reproducible release benchmark for the constrained-DTW path solver.
@@ -19,7 +20,7 @@ import XCTest
 /// Every fixture is deterministic. Randomness comes from a fixed-seed linear
 /// congruential generator, never from `arc4random`, `SystemRandomNumberGenerator`,
 /// or wall-clock state, so two runs on one machine compare like for like.
-final class RouteAlignmentDtwBenchmark: XCTestCase {
+@Suite struct RouteAlignmentDtwBenchmark {
     private static let benchmarkName = "RouteAlignmentDtwBenchmark"
     private static let warmupIterations = 5
     private static let measuredIterations = 20
@@ -42,12 +43,13 @@ final class RouteAlignmentDtwBenchmark: XCTestCase {
 
     // MARK: - Benchmark
 
-    func testRouteAlignmentDtwBenchmark() throws {
-        try XCTSkipUnless(
-            ProcessInfo.processInfo.environment["RUNPLAY_BENCHMARK"] == "1",
+    @Test(
+        .enabled(
+            if: ProcessInfo.processInfo.environment["RUNPLAY_BENCHMARK"] == "1",
             "Set RUNPLAY_BENCHMARK=1 to run the release benchmark."
         )
-
+    )
+    func testRouteAlignmentDtwBenchmark() throws {
         let fixtures = Self.makeStandardFixtures()
 
         let workouts = Self.makeAlignerWorkouts()
@@ -78,9 +80,9 @@ final class RouteAlignmentDtwBenchmark: XCTestCase {
                     )
                 }
 
-                let observation = try XCTUnwrap(swiftResult)
+                let observation = try #require(swiftResult)
                 if let previous = swiftObservations[index] {
-                    XCTAssertEqual(observation, previous, "\(fixture.name): repeated solves differ")
+                    #expect(observation == previous, "\(fixture.name): repeated solves differ")
                 }
                 swiftObservations[index] = observation
 
@@ -108,11 +110,11 @@ final class RouteAlignmentDtwBenchmark: XCTestCase {
         var bandCells = [Int](repeating: 0, count: fixtures.count)
         for (index, fixture) in fixtures.enumerated() {
             guard let swift = swiftObservations[index] else {
-                return XCTFail("Missing observation for fixture \(fixture.name)")
+                Issue.record("Missing observation for fixture \(fixture.name)"); return
             }
             bandCells[index] = swift.bandCellCount
         }
-        XCTAssertGreaterThan(alignerSampleCount, 0)
+        #expect(alignerSampleCount > 0)
 
         let swiftMedians = swiftSamples.map(Self.median)
         let alignerMedian = Self.median(alignerSamples)
@@ -196,9 +198,9 @@ final class RouteAlignmentDtwBenchmark: XCTestCase {
                 sampleCount = snapshot.diagnostics.primarySampleCount
             })
         }
-        XCTAssertEqual(sampleCount, pair.primary.count)
-        XCTAssertGreaterThan(sampleCount, 0)
-        XCTAssertLessThanOrEqual(sampleCount, RouteAlignmentPolicy.default.maximumSamplesPerRoute)
+        #expect(sampleCount == pair.primary.count)
+        #expect(sampleCount > 0)
+        #expect(sampleCount <= RouteAlignmentPolicy.default.maximumSamplesPerRoute)
         print(BenchmarkBaselineLine.make(
             benchmarkName,
             "product-limit-solve",
@@ -238,9 +240,9 @@ final class RouteAlignmentDtwBenchmark: XCTestCase {
                     policy: fixture.policy, isCancelled: { false }
                 )
             })
-            let swift = try XCTUnwrap(swiftResult)
+            let swift = try #require(swiftResult)
             if let observation {
-                XCTAssertEqual(swift, observation)
+                #expect(swift == observation)
             }
             observation = swift
         }
@@ -250,9 +252,9 @@ final class RouteAlignmentDtwBenchmark: XCTestCase {
 
         // Guards the fixture itself: a shape change that quietly stopped filling
         // the band would make the probe report a much cheaper solve.
-        XCTAssertEqual(observation?.outcome, "success")
-        XCTAssertGreaterThan(bandCells, 3_500_000)
-        XCTAssertLessThanOrEqual(bandCells, fixture.policy.maximumBandCells)
+        #expect(observation?.outcome == "success")
+        #expect(bandCells > 3_500_000)
+        #expect(bandCells <= fixture.policy.maximumBandCells)
 
         print(BenchmarkBaselineLine.make(
             benchmarkName,
