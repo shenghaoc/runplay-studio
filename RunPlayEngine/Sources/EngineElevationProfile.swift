@@ -132,23 +132,18 @@ extension EngineElevationProfile {
         _ output: inout MutableSpan<EngineElevationProfileSample>
     ) {
         let count = samples.count
-        // Both spans hold `count` elements: `build` creates the working buffer
-        // from `samples.count`. The check runs once per stage, not per access.
-        precondition(output.count == count)
-        // SAFETY: every unchecked index is `cursor < count`, a run bound in
-        // `start..<end` with `end <= count`, or `end - 1` with `end - start >= 3`.
         guard count >= 3 else { return }
         var cursor = 0
         while cursor < count {
-            guard unsafe output[unchecked: cursor].hasCorrectedAltitude else {
+            guard output[cursor].hasCorrectedAltitude else {
                 cursor += 1
                 continue
             }
-            let group = unsafe samples[unchecked: cursor].continuityGroup
+            let group = samples[cursor].continuityGroup
             let start = cursor
             cursor += 1
-            while unsafe cursor < count && samples[unchecked: cursor].continuityGroup == group
-                && output[unchecked: cursor].hasCorrectedAltitude {
+            while cursor < count && samples[cursor].continuityGroup == group
+                && output[cursor].hasCorrectedAltitude {
                 cursor += 1
             }
             let end = cursor
@@ -159,8 +154,8 @@ extension EngineElevationProfile {
                                                 samples: samples, policy: policy, output: output)
             let rejectTrailing = isEndpointSpike(end - 1, near: end - 2, far: end - 3,
                                                  samples: samples, policy: policy, output: output)
-            if rejectLeading { unsafe output[unchecked: start].rejectAltitude() }
-            if rejectTrailing { unsafe output[unchecked: end - 1].rejectAltitude() }
+            if rejectLeading { output[start].rejectAltitude() }
+            if rejectTrailing { output[end - 1].rejectAltitude() }
         }
     }
 
@@ -169,16 +164,14 @@ extension EngineElevationProfile {
         samples: Span<EngineElevationProfileInput>, policy: EngineElevationProfilePolicy,
         output: borrowing MutableSpan<EngineElevationProfileSample>
     ) -> Bool {
-        // SAFETY: the caller passes three indices of one run inside `0..<count`
-        // of `rejectEndpoints`, whose spans have the same count.
-        guard unsafe output[unchecked: index].hasCorrectedAltitude, unsafe output[unchecked: nearIndex].hasCorrectedAltitude,
-              unsafe output[unchecked: farIndex].hasCorrectedAltitude else { return false }
-        let endpoint = unsafe output[unchecked: index].correctedAltitudeMeters
-        let near = unsafe output[unchecked: nearIndex].correctedAltitudeMeters
-        let far = unsafe output[unchecked: farIndex].correctedAltitudeMeters
+        guard output[index].hasCorrectedAltitude, output[nearIndex].hasCorrectedAltitude,
+              output[farIndex].hasCorrectedAltitude else { return false }
+        let endpoint = output[index].correctedAltitudeMeters
+        let near = output[nearIndex].correctedAltitudeMeters
+        let far = output[farIndex].correctedAltitudeMeters
         if abs(near - far) > policy.spikeMaximumNeighborDifferenceMeters { return false }
 
-        let travelledSpan = unsafe abs(samples[unchecked: farIndex].distanceMeters - samples[unchecked: index].distanceMeters)
+        let travelledSpan = abs(samples[farIndex].distanceMeters - samples[index].distanceMeters)
         let midpoint = (near + far) / 2
         if !travelledSpan.isFinite || travelledSpan > policy.spikeMaximumHorizontalSpanMeters
             || abs(endpoint - midpoint) < policy.spikeMinimumDeviationMeters
@@ -194,29 +187,24 @@ extension EngineElevationProfile {
         _ output: inout MutableSpan<EngineElevationProfileSample>
     ) {
         let count = samples.count
-        // Both spans hold `count` elements: `build` creates the working buffer
-        // from `samples.count`. The check runs once per stage, not per access.
-        precondition(output.count == count)
-        // SAFETY: `index` is in `1..<(count - 1)`, so `index - 1` and `index + 1`
-        // are in `0..<count`.
         guard count >= 3 else { return }
         for index in 1..<(count - 1) {
-            guard unsafe samples[unchecked: index - 1].continuityGroup == samples[unchecked: index].continuityGroup,
-                  unsafe samples[unchecked: index].continuityGroup == samples[unchecked: index + 1].continuityGroup,
-                  unsafe output[unchecked: index - 1].hasCorrectedAltitude, unsafe output[unchecked: index].hasCorrectedAltitude,
-                  unsafe output[unchecked: index + 1].hasCorrectedAltitude else { continue }
-            let previous = unsafe output[unchecked: index - 1].correctedAltitudeMeters
-            let current = unsafe output[unchecked: index].correctedAltitudeMeters
-            let next = unsafe output[unchecked: index + 1].correctedAltitudeMeters
+            guard samples[index - 1].continuityGroup == samples[index].continuityGroup,
+                  samples[index].continuityGroup == samples[index + 1].continuityGroup,
+                  output[index - 1].hasCorrectedAltitude, output[index].hasCorrectedAltitude,
+                  output[index + 1].hasCorrectedAltitude else { continue }
+            let previous = output[index - 1].correctedAltitudeMeters
+            let current = output[index].correctedAltitudeMeters
+            let next = output[index + 1].correctedAltitudeMeters
             if abs(previous - next) > policy.spikeMaximumNeighborDifferenceMeters { continue }
-            let horizontalSpan = unsafe samples[unchecked: index + 1].distanceMeters - samples[unchecked: index - 1].distanceMeters
+            let horizontalSpan = samples[index + 1].distanceMeters - samples[index - 1].distanceMeters
             if !horizontalSpan.isFinite || horizontalSpan > policy.spikeMaximumHorizontalSpanMeters { continue }
 
             let midpoint = (previous + next) / 2
             if abs(current - midpoint) < policy.spikeMinimumDeviationMeters
                 || abs(current - previous) < policy.spikeMinimumDeviationMeters
                 || abs(current - next) < policy.spikeMinimumDeviationMeters { continue }
-            unsafe output[unchecked: index].rejectAltitude()
+            output[index].rejectAltitude()
         }
     }
 
@@ -225,32 +213,27 @@ extension EngineElevationProfile {
         _ output: inout MutableSpan<EngineElevationProfileSample>
     ) {
         let count = samples.count
-        // Both spans hold `count` elements: `build` creates the working buffer
-        // from `samples.count`. The check runs once per stage, not per access.
-        precondition(output.count == count)
-        // SAFETY: `start >= 1` and `start + 1 < count`; `end` is read only after
-        // `end + 1 < count` or `end < count` holds; `start - 1 >= 0`.
         let maxExcursion = policy.shortExcursionMaximumSampleCount
         guard count >= 4, maxExcursion >= 2 else { return }
         var start = 1
         while start + 1 < count {
-            guard unsafe output[unchecked: start].hasCorrectedAltitude else {
+            guard output[start].hasCorrectedAltitude else {
                 start += 1
                 continue
             }
 
-            let first = unsafe output[unchecked: start].correctedAltitudeMeters
+            let first = output[start].correctedAltitudeMeters
             let end = excursionEnd(from: start, first: first, samples: samples, policy: policy, output: output)
 
             guard end - start >= 2, end < count,
-                  unsafe samples[unchecked: start - 1].continuityGroup == samples[unchecked: start].continuityGroup,
-                  unsafe samples[unchecked: end].continuityGroup == samples[unchecked: start].continuityGroup,
-                  unsafe output[unchecked: start - 1].hasCorrectedAltitude, unsafe output[unchecked: end].hasCorrectedAltitude else {
+                  samples[start - 1].continuityGroup == samples[start].continuityGroup,
+                  samples[end].continuityGroup == samples[start].continuityGroup,
+                  output[start - 1].hasCorrectedAltitude, output[end].hasCorrectedAltitude else {
                 start += 1
                 continue
             }
-            let before = unsafe output[unchecked: start - 1].correctedAltitudeMeters
-            let after = unsafe output[unchecked: end].correctedAltitudeMeters
+            let before = output[start - 1].correctedAltitudeMeters
+            let after = output[end].correctedAltitudeMeters
             if abs(before - after) > policy.spikeMaximumNeighborDifferenceMeters {
                 start += 1
                 continue
@@ -262,7 +245,7 @@ extension EngineElevationProfile {
                 continue
             }
             for index in start..<end {
-                unsafe output[unchecked: index].rejectAltitude()
+                output[index].rejectAltitude()
             }
             start = end
         }
@@ -278,13 +261,11 @@ extension EngineElevationProfile {
     ) -> Int {
         let count = samples.count
         let maxExcursion = policy.shortExcursionMaximumSampleCount
-        // SAFETY: `rejectExcursions` passes `start + 1 < count`, and its spans
-        // have the same count; `end` is read only while `end + 1 < count`.
         var end = start + 1
-        while unsafe end + 1 < count && UInt64(end - start) < maxExcursion
-            && samples[unchecked: end].continuityGroup == samples[unchecked: start].continuityGroup
-            && output[unchecked: end].hasCorrectedAltitude
-            && abs(output[unchecked: end].correctedAltitudeMeters - first) <= policy.spikeMaximumNeighborDifferenceMeters {
+        while end + 1 < count && UInt64(end - start) < maxExcursion
+            && samples[end].continuityGroup == samples[start].continuityGroup
+            && output[end].hasCorrectedAltitude
+            && abs(output[end].correctedAltitudeMeters - first) <= policy.spikeMaximumNeighborDifferenceMeters {
             end += 1
         }
         return end
@@ -297,18 +278,16 @@ extension EngineElevationProfile {
         _ start: Int, _ end: Int, midpoint: Double, samples: Span<EngineElevationProfileInput>,
         policy: EngineElevationProfilePolicy, output: borrowing MutableSpan<EngineElevationProfileSample>
     ) -> Bool {
-        // SAFETY: `rejectExcursions` passes `start >= 1` and `end < count`, and
-        // its spans have the same count.
         var extreme = true
         for index in start..<end {
-            if unsafe !output[unchecked: index].hasCorrectedAltitude
-                || abs(output[unchecked: index].correctedAltitudeMeters - midpoint) < policy.shortExcursionMinimumDeviationMeters {
+            if !output[index].hasCorrectedAltitude
+                || abs(output[index].correctedAltitudeMeters - midpoint) < policy.shortExcursionMinimumDeviationMeters {
                 extreme = false
                 break
             }
         }
 
-        let horizontalSpan = unsafe samples[unchecked: end].distanceMeters - samples[unchecked: start - 1].distanceMeters
+        let horizontalSpan = samples[end].distanceMeters - samples[start - 1].distanceMeters
         if !extreme || !horizontalSpan.isFinite || horizontalSpan > policy.spikeMaximumHorizontalSpanMeters {
             return false
         }
@@ -321,37 +300,32 @@ extension EngineElevationProfile {
         _ samples: Span<EngineElevationProfileInput>, _ output: inout MutableSpan<EngineElevationProfileSample>
     ) {
         let count = samples.count
-        // Both spans hold `count` elements: `build` creates the working buffer
-        // from `samples.count`. The check runs once per stage, not per access.
-        precondition(output.count == count)
-        // SAFETY: the first loop is `0..<count`; the others are `1..<(count - 1)`,
-        // so `index - 1` and `index + 1` are in `0..<count`.
         guard count >= 3 else { return }
         for index in 0..<count {
-            unsafe output[unchecked: index].cumulativeSignedChangeMeters = 0
-            unsafe output[unchecked: index].reliableIntervalCount = 0
+            output[index].cumulativeSignedChangeMeters = 0
+            output[index].reliableIntervalCount = 0
         }
 
         // Stage interpolation in spare output fields so fills don't chain.
         for index in 1..<(count - 1) {
-            guard unsafe output[unchecked: index].sourceAltitudeWasRejected,
-                  unsafe samples[unchecked: index - 1].continuityGroup == samples[unchecked: index].continuityGroup,
-                  unsafe samples[unchecked: index].continuityGroup == samples[unchecked: index + 1].continuityGroup,
-                  unsafe output[unchecked: index - 1].hasCorrectedAltitude,
-                  unsafe output[unchecked: index + 1].hasCorrectedAltitude else { continue }
-            let previous = unsafe output[unchecked: index - 1].correctedAltitudeMeters
-            let next = unsafe output[unchecked: index + 1].correctedAltitudeMeters
-            let span = unsafe samples[unchecked: index + 1].distanceMeters - samples[unchecked: index - 1].distanceMeters
-            let fraction = unsafe span > 0 ? (samples[unchecked: index].distanceMeters - samples[unchecked: index - 1].distanceMeters) / span : 0.5
-            unsafe output[unchecked: index].cumulativeSignedChangeMeters = interpolate(previous, next, clampUnit(fraction))
-            unsafe output[unchecked: index].reliableIntervalCount = 1
+            guard output[index].sourceAltitudeWasRejected,
+                  samples[index - 1].continuityGroup == samples[index].continuityGroup,
+                  samples[index].continuityGroup == samples[index + 1].continuityGroup,
+                  output[index - 1].hasCorrectedAltitude,
+                  output[index + 1].hasCorrectedAltitude else { continue }
+            let previous = output[index - 1].correctedAltitudeMeters
+            let next = output[index + 1].correctedAltitudeMeters
+            let span = samples[index + 1].distanceMeters - samples[index - 1].distanceMeters
+            let fraction = span > 0 ? (samples[index].distanceMeters - samples[index - 1].distanceMeters) / span : 0.5
+            output[index].cumulativeSignedChangeMeters = interpolate(previous, next, clampUnit(fraction))
+            output[index].reliableIntervalCount = 1
         }
 
-        for index in 1..<(count - 1) where unsafe output[unchecked: index].reliableIntervalCount != 0 {
-            let fill = unsafe output[unchecked: index].cumulativeSignedChangeMeters
-            unsafe output[unchecked: index].setWorkingAltitude(fill)
-            unsafe output[unchecked: index].cumulativeSignedChangeMeters = 0
-            unsafe output[unchecked: index].reliableIntervalCount = 0
+        for index in 1..<(count - 1) where output[index].reliableIntervalCount != 0 {
+            let fill = output[index].cumulativeSignedChangeMeters
+            output[index].setWorkingAltitude(fill)
+            output[index].cumulativeSignedChangeMeters = 0
+            output[index].reliableIntervalCount = 0
         }
     }
 
@@ -360,28 +334,23 @@ extension EngineElevationProfile {
         _ output: inout MutableSpan<EngineElevationProfileSample>
     ) -> (Int, Int) {
         let count = samples.count
-        // Both spans hold `count` elements: `build` creates the working buffer
-        // from `samples.count`. The check runs once per stage, not per access.
-        precondition(output.count == count)
-        // SAFETY: every unchecked index is `cursor < count` or in a run
-        // `start..<end` with `end <= count`.
         var cursor = 0
         var nextRunID: Int32 = 0
         var runCount = 0
         var reliableRunCount = 0
         while cursor < count {
-            guard unsafe output[unchecked: cursor].hasCorrectedAltitude else {
-                unsafe output[unchecked: cursor].runIdentifier = -1
-                unsafe output[unchecked: cursor].reliableRunIdentifier = -1
+            guard output[cursor].hasCorrectedAltitude else {
+                output[cursor].runIdentifier = -1
+                output[cursor].reliableRunIdentifier = -1
                 cursor += 1
                 continue
             }
 
-            let segment = unsafe samples[unchecked: cursor].continuityGroup
+            let segment = samples[cursor].continuityGroup
             let start = cursor
             cursor += 1
-            while unsafe cursor < count && samples[unchecked: cursor].continuityGroup == segment
-                && output[unchecked: cursor].hasCorrectedAltitude {
+            while cursor < count && samples[cursor].continuityGroup == segment
+                && output[cursor].hasCorrectedAltitude {
                 cursor += 1
             }
             let end = cursor
@@ -391,8 +360,8 @@ extension EngineElevationProfile {
             let reliable = UInt64(end - start) >= policy.minimumReliableSampleCount
             if reliable { reliableRunCount += 1 }
             for index in start..<end {
-                unsafe output[unchecked: index].runIdentifier = runID
-                unsafe output[unchecked: index].reliableRunIdentifier = reliable ? runID : -1
+                output[index].runIdentifier = runID
+                output[index].reliableRunIdentifier = reliable ? runID : -1
             }
             if !reliable || policy.smoothingRadiusMeters == 0 { continue }
             smoothRun(start: start, end: end, samples: samples, radius: policy.smoothingRadiusMeters, output: &output)
@@ -404,12 +373,10 @@ extension EngineElevationProfile {
         start: Int, end: Int, samples: Span<EngineElevationProfileInput>, radius: Double,
         output: inout MutableSpan<EngineElevationProfileSample>
     ) {
-        // SAFETY: `smoothRuns` passes a run with `0 <= start < end <= count`;
-        // `left` and `right` stay in `start...end` and are read only while `< end`.
         // The output descent field is temporary storage of the unsmoothed values.
         for index in start..<end {
-            let unsmoothed = unsafe output[unchecked: index].correctedAltitudeMeters
-            unsafe output[unchecked: index].cumulativeDescentMeters = unsmoothed
+            let unsmoothed = output[index].correctedAltitudeMeters
+            output[index].cumulativeDescentMeters = unsmoothed
         }
 
         var left = start
@@ -417,31 +384,31 @@ extension EngineElevationProfile {
         var sum = 0.0
         var windowCount = 0
         for index in start..<end {
-            let center = unsafe samples[unchecked: index].distanceMeters
+            let center = samples[index].distanceMeters
             let upper = center + radius
-            while unsafe right < end && samples[unchecked: right].distanceMeters <= upper {
-                sum += unsafe output[unchecked: right].cumulativeDescentMeters
+            while right < end && samples[right].distanceMeters <= upper {
+                sum += output[right].cumulativeDescentMeters
                 windowCount += 1
                 right += 1
             }
             let lower = center - radius
             while left < right {
-                guard unsafe samples[unchecked: left].distanceMeters < lower else { break }
-                sum -= unsafe output[unchecked: left].cumulativeDescentMeters
+                guard samples[left].distanceMeters < lower else { break }
+                sum -= output[left].cumulativeDescentMeters
                 windowCount -= 1
                 left += 1
             }
-            let smoothed = unsafe windowCount > 0 ? sum / Double(windowCount) : output[unchecked: index].cumulativeDescentMeters
-            unsafe output[unchecked: index].setWorkingAltitude(smoothed)
+            let smoothed = windowCount > 0 ? sum / Double(windowCount) : output[index].cumulativeDescentMeters
+            output[index].setWorkingAltitude(smoothed)
         }
 
         // Do not move endpoints of a recorded span.
-        let first = unsafe output[unchecked: start].cumulativeDescentMeters
-        let last = unsafe output[unchecked: end - 1].cumulativeDescentMeters
-        unsafe output[unchecked: start].setWorkingAltitude(first)
-        unsafe output[unchecked: end - 1].setWorkingAltitude(last)
+        let first = output[start].cumulativeDescentMeters
+        let last = output[end - 1].cumulativeDescentMeters
+        output[start].setWorkingAltitude(first)
+        output[end - 1].setWorkingAltitude(last)
         for index in start..<end {
-            unsafe output[unchecked: index].cumulativeDescentMeters = 0
+            output[index].cumulativeDescentMeters = 0
         }
     }
 
@@ -449,33 +416,31 @@ extension EngineElevationProfile {
         _ policy: EngineElevationProfilePolicy, _ output: inout MutableSpan<EngineElevationProfileSample>
     ) {
         let count = output.count
-        // SAFETY: every unchecked index is `cursor < count`, in a run
-        // `start..<end` with `end <= count`, or `end - 1` with `end > start`.
         var ascent = 0.0
         var descent = 0.0
         var signed = 0.0
         var intervals = 0.0
         var cursor = 0
         while cursor < count {
-            let runID = unsafe output[unchecked: cursor].runIdentifier
+            let runID = output[cursor].runIdentifier
             let start = cursor
             cursor += 1
             if runID < 0 {
-                unsafe output[unchecked: start].setCumulative(ascent: ascent, descent: descent, signed: signed, intervals: intervals)
+                output[start].setCumulative(ascent: ascent, descent: descent, signed: signed, intervals: intervals)
                 continue
             }
-            while unsafe cursor < count && output[unchecked: cursor].runIdentifier == runID {
+            while cursor < count && output[cursor].runIdentifier == runID {
                 cursor += 1
             }
             let end = cursor
-            if unsafe output[unchecked: start].reliableRunIdentifier < 0 || !output[unchecked: start].hasCorrectedAltitude {
+            if output[start].reliableRunIdentifier < 0 || !output[start].hasCorrectedAltitude {
                 for index in start..<end {
-                    unsafe output[unchecked: index].setCumulative(ascent: ascent, descent: descent, signed: signed, intervals: intervals)
+                    output[index].setCumulative(ascent: ascent, descent: descent, signed: signed, intervals: intervals)
                 }
                 continue
             }
 
-            let first = unsafe output[unchecked: start].correctedAltitudeMeters
+            let first = output[start].correctedAltitudeMeters
             var trend = 0 // Unknown (0), rising (1), falling (-1).
             var pivot = first
             var extreme = first
@@ -484,8 +449,8 @@ extension EngineElevationProfile {
             var previous = first
 
             for index in start..<end {
-                guard unsafe output[unchecked: index].hasCorrectedAltitude else { continue }
-                let altitude = unsafe output[unchecked: index].correctedAltitudeMeters
+                guard output[index].hasCorrectedAltitude else { continue }
+                let altitude = output[index].correctedAltitudeMeters
                 if index > start {
                     signed += altitude - previous
                     intervals += 1
@@ -498,13 +463,13 @@ extension EngineElevationProfile {
                 )
                 let provisionalAscent = trend == 1 ? positivePart(extreme - pivot) : 0
                 let provisionalDescent = trend == -1 ? positivePart(pivot - extreme) : 0
-                unsafe output[unchecked: index].setCumulative(ascent: committedAscent + provisionalAscent,
+                output[index].setCumulative(ascent: committedAscent + provisionalAscent,
                                             descent: committedDescent + provisionalDescent,
                                             signed: signed, intervals: intervals)
             }
 
-            ascent = unsafe output[unchecked: end - 1].cumulativeAscentMeters
-            descent = unsafe output[unchecked: end - 1].cumulativeDescentMeters
+            ascent = output[end - 1].cumulativeAscentMeters
+            descent = output[end - 1].cumulativeDescentMeters
         }
     }
 
