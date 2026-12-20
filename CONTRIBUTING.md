@@ -55,7 +55,7 @@ Requirements: an Apple silicon Mac, macOS 27.0 or later, Xcode 27.2 or later,
 and the Xcode licence accepted. No Apple ID, team, or certificate is needed.
 
 ```bash
-# Build the Release app the way users do
+# Build the Release app from source
 ./scripts/build-app.sh
 
 # Build and run the app from source
@@ -78,6 +78,11 @@ xcodebuild test-without-building -project RunPlayStudio.xcodeproj -scheme RunPla
 # Check String Catalogs against source
 ./scripts/check-localization.sh
 ```
+
+To build from source instead of downloading the release zip, use the commands
+above. A `v*` tag runs `.github/workflows/release.yml`, which builds the same
+Release app ad hoc and attaches `RunPlayStudio.zip` to GitHub Releases; it does
+not produce a `.dmg` or notarize the app.
 
 Follow [docs/verification.md](docs/verification.md) for the checks a change
 needs, the lane selector, and the reporting rules. The

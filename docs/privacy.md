@@ -89,9 +89,10 @@ and analysis results remain on your local Mac.
 
 ## Builds and code signing
 
-No binaries are published; you build the app from source
-([ruling](rulings.md#distribution-build-from-source)). The app bundle contains
-only application code and approved synthetic demo resources. User libraries
+GitHub Releases publishes a portable zip of the app; you can also build it
+from source ([ruling](rulings.md#distribution-portable-zip-on-github-releases)).
+The app bundle contains only application code and approved synthetic demo
+resources. User libraries
 (`Application Support/RunPlayStudio/`) and imported snapshots are **never**
 build inputs and never go into the bundle. One folder in the
 repository is a build input: the build copies everything in
@@ -99,9 +100,9 @@ repository is a build input: the build copies everything in
 Personal data stays out of the bundle as long as you save no export or other
 personal file inside that folder.
 
-The Xcode project signs the app ad hoc on your Mac. Signing processes the
-signature metadata locally. Nothing is uploaded to Apple: the app is not
-notarised.
+The Xcode project signs the app ad hoc for both the release zip and local
+builds. Signing processes the signature metadata locally. Nothing is uploaded
+to Apple: the app is not notarized.
 
 ## No Analytics
 

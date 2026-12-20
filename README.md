@@ -9,23 +9,21 @@ service.
   <img src="docs/assets/demo-app-window.png" width="760" alt="RunPlay Studio showing the bundled synthetic Morning Park Run on its Charts tab, with the run library sidebar, summary metrics, elevation chart, and replay controls">
 </p>
 
-## Get the app
+## Install
 
-RunPlay Studio is a portable app for Apple silicon Macs running macOS 27 or
-later. No binaries are published here, so build it once from source; the
-project signs ad hoc, and no Apple ID, team, or certificate is needed.
+Download the latest `RunPlayStudio.zip` from
+[GitHub Releases](https://github.com/shenghaoc/runplay-studio/releases/latest),
+unzip it, and move `RunPlayStudio.app` anywhere you like — Applications is the
+usual place.
 
-```bash
-git clone https://github.com/shenghaoc/runplay-studio.git
-cd runplay-studio
-./scripts/build-app.sh --open
-```
+The app is ad-hoc signed and not notarized, so macOS Gatekeeper blocks it on
+first launch. Open the app once, then go to **System Settings → Privacy &
+Security** and click **Open Anyway**. That one-time permission lets it open
+normally afterwards.
 
-The script checks Xcode 27.2 or later, builds `build/RunPlayStudio.app`, and
-opens it. Keep the app in Applications, or zip it to move it to another Mac:
-download or copy that portable zip there, unzip it, and open
-`RunPlayStudio.app`. You can also open `RunPlayStudio.xcodeproj`, choose the
-**RunPlayStudio** scheme and **My Mac**, and press ⌘R.
+RunPlay Studio requires an Apple silicon Mac running macOS 27 or later. To
+build and run it from source instead, follow
+[CONTRIBUTING.md](CONTRIBUTING.md#build-and-test).
 
 The app opens with two bundled synthetic runs. Import your own completed runs
 with the sidebar import button: GPX, TCX, FIT, JSON, a Strava export ZIP, or an
@@ -77,8 +75,7 @@ folder. See [docs/privacy.md](docs/privacy.md).
 
 ## Known limits
 
-- Apple silicon and macOS 27 or later only; there is no Intel or Linux build and
-  no published binary.
+- Apple silicon and macOS 27 or later only; there is no Intel or Linux build.
 - Route-Aware comparison matches GPS shape, not roads; opposite-direction runs
   and large cyclic start rotations can be unavailable.
 - Moving and stopped times are conservative GPS estimates. Active time is
