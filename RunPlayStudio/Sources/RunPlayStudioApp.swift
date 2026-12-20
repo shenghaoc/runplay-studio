@@ -1,6 +1,5 @@
 import SwiftUI
 import RunPlayCore
-import AppKit
 
 /// The SwiftUI app. `RunPlayStudioEntryPoint` is the process entry point and
 /// launches it.

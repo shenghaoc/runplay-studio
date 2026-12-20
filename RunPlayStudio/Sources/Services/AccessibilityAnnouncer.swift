@@ -1,5 +1,8 @@
-import AppKit
 import Foundation
+#if os(macOS)
+// macOS-only: AppKit posts announcements through the running NSApplication.
+import AppKit
+#endif
 
 /// Narrow announcement sink for deliberate accessibility status updates.
 ///
@@ -34,6 +37,7 @@ final class AccessibilityAnnouncer: AccessibilityAnnouncing {
         }
         lastAnnouncement = trimmed
         lastAnnouncementDate = Date()
+        #if os(macOS)
         NSAccessibility.post(
             element: NSApp as Any,
             notification: .announcementRequested,
@@ -42,6 +46,7 @@ final class AccessibilityAnnouncer: AccessibilityAnnouncing {
                 .priority: NSAccessibilityPriorityLevel.medium.rawValue
             ]
         )
+        #endif
     }
 
     /// Test helper: clear suppression state.

@@ -30,7 +30,7 @@ import Testing
         let visibleFrame = display.divided(atDistance: 176, from: .minXEdge).remainder
         #expect(visibleFrame.width == 848)
         #expect(Column.maximumSheetWidth(visibleFrameWidth: visibleFrame.width) == 832)
-        for style in [NSScroller.Style.overlay, .legacy] {
+        for style in [SheetScrollerStyle.overlay, .legacy] {
             #expect(
                 Column.minimumSheetWidth(scrollerStyle: style, visibleFrameWidth: visibleFrame.width) == 832
             )
@@ -47,7 +47,7 @@ import Testing
         try assertVerticallyScrollingTableFits(style: .legacy)
     }
 
-    private func assertVerticallyScrollingTableFits(style: NSScroller.Style) throws {
+    private func assertVerticallyScrollingTableFits(style: SheetScrollerStyle) throws {
         let sheetWidth = Column.minimumSheetWidth(scrollerStyle: style, visibleFrameWidth: nil)
         let rowCount = 48
         let root = sheet(makeSession((0..<rowCount).map { candidate(index: $0) }), scrollerStyle: style)
@@ -69,11 +69,12 @@ import Testing
             scrollViews(in: host).first { $0.documentView is NSTableView },
             "the session table should be hosted in a scroll view"
         )
-        scrollView.scrollerStyle = style
+        let nativeStyle: NSScroller.Style = style == .legacy ? .legacy : .overlay
+        scrollView.scrollerStyle = nativeStyle
         scrollView.tile()
         host.layoutSubtreeIfNeeded()
         window.displayIfNeeded()
-        #expect(scrollView.scrollerStyle == style)
+        #expect(scrollView.scrollerStyle == nativeStyle)
 
         let table = try #require(scrollView.documentView as? NSTableView)
         #expect(table.numberOfRows == rowCount)
@@ -103,7 +104,7 @@ import Testing
             candidate(index: 0),
             candidate(index: 1, sport: "Stand-up paddleboarding", status: .invalidBoundaries),
         ])
-        let style = NSScroller.preferredScrollerStyle
+        let style = SheetScrollerStyle.preferred
         let host = NSHostingView(rootView: sheet(session, scrollerStyle: style))
         let window = NSWindow(
             contentRect: NSRect(
@@ -186,7 +187,7 @@ import Testing
 
     private func sheet(
         _ session: FITSessionImportSession,
-        scrollerStyle: NSScroller.Style
+        scrollerStyle: SheetScrollerStyle
     ) -> FITSessionImportView {
         FITSessionImportView(
             session: session,

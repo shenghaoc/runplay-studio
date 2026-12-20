@@ -1,6 +1,6 @@
+import Foundation
 import SwiftUI
 import RunPlayCore
-import AppKit
 
 /// Main comparison view showing two workouts side by side.
 ///

@@ -1,11 +1,11 @@
+import Foundation
 import SwiftUI
 import RunPlayCore
-import AppKit
 import UniformTypeIdentifiers
 
 /// Manages security-scoped resource access for the lifetime of an async import.
 ///
-/// On macOS, files selected via `NSOpenPanel`/`.fileImporter` may require
+/// On macOS, files selected via `.fileImporter` may require
 /// `startAccessingSecurityScopedResource()` to remain accessible. This wrapper
 /// keeps access alive until deallocation, which occurs after the async import
 /// task completes and the URL is no longer needed.

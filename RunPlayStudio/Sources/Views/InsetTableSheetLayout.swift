@@ -1,11 +1,47 @@
-import AppKit
 import SwiftUI
+#if os(macOS)
+import AppKit
+#endif
 
 /// The columns of an inset-style review table in a sheet, whose minimum
 /// width follows from the columns' ideal widths.
 protocol InsetTableColumnLayout: CaseIterable {
     /// Width the column starts at.
     var idealWidth: CGFloat { get }
+}
+
+enum SheetScrollerStyle: Equatable {
+    case overlay
+    case legacy
+
+    /// Space a legacy scrollbar takes outside the table's clip view.
+    var verticalReserve: CGFloat {
+        guard self == .legacy else { return 0 }
+        #if os(macOS)
+        // macOS-only: AppKit defines the legacy scrollbar width.
+        return NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy)
+        #else
+        return 15
+        #endif
+    }
+
+    static var preferred: SheetScrollerStyle {
+        #if os(macOS)
+        // macOS-only: the host's preferred scroller style is an AppKit setting.
+        NSScroller.preferredScrollerStyle == .legacy ? .legacy : .overlay
+        #else
+        .overlay
+        #endif
+    }
+
+    static var didChangeNotification: Notification.Name {
+        #if os(macOS)
+        // macOS-only: AppKit posts the preferred scroller style change.
+        NSScroller.preferredScrollerStyleDidChangeNotification
+        #else
+        Notification.Name("SheetScrollerStyleDidChange")
+        #endif
+    }
 }
 
 extension InsetTableColumnLayout {
@@ -24,13 +60,10 @@ extension InsetTableColumnLayout {
     /// Legacy vertical scrollbars use space outside the table's clip view;
     /// reserve it before the table needs it so gaining rows cannot clip a column.
     static func minimumSheetWidth(
-        scrollerStyle: NSScroller.Style,
+        scrollerStyle: SheetScrollerStyle,
         visibleFrameWidth: CGFloat?
     ) -> CGFloat {
-        let verticalReserve = scrollerStyle == .legacy
-            ? NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy)
-            : 0
-        let fullWidth = idealTableWidth + verticalReserve
+        let fullWidth = idealTableWidth + scrollerStyle.verticalReserve
         return min(fullWidth, maximumSheetWidth(visibleFrameWidth: visibleFrameWidth) ?? fullWidth)
     }
 
@@ -38,6 +71,9 @@ extension InsetTableColumnLayout {
         visibleFrameWidth.map { max(1, $0 - 16) }
     }
 }
+
+#if os(macOS)
+// macOS-only: NSWindow, NSApplication and NSScreen report the presenting sheet's screen.
 
 /// Follow the actual presenting window, not whichever display is primary.
 struct SheetScreenProbe: NSViewRepresentable {
@@ -94,3 +130,21 @@ struct SheetScreenProbe: NSViewRepresentable {
         }
     }
 }
+
+enum SheetScreenMetrics {
+    static var initialVisibleFrameWidth: CGFloat? {
+        let keyWindow = NSApp.keyWindow
+        let initialScreen = (keyWindow?.sheetParent ?? keyWindow)?.screen ?? NSScreen.main
+        return initialScreen?.visibleFrame.width
+    }
+}
+#else
+struct SheetScreenProbe: View {
+    var reportWidth: (CGFloat) -> Void
+    var body: some View { EmptyView() }
+}
+
+enum SheetScreenMetrics {
+    static var initialVisibleFrameWidth: CGFloat? { nil }
+}
+#endif
