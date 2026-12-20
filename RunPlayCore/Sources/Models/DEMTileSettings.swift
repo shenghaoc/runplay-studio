@@ -78,27 +78,4 @@ public struct DEMTileFolder: Hashable, Sendable {
 
 extension DEMTileFolder: Codable {}
 
-extension DEMTileSettings: Codable {
-    /// Written into every file so a later layout can migrate this one.
-    static let currentVersion = 1
-
-    private enum CodingKeys: String, CodingKey {
-        case version, folder, correctsNewImports
-    }
-
-    /// Tolerant: a missing flag reads as on, and a folder this build cannot
-    /// read is dropped rather than failing the settings, so the user chooses
-    /// the folder again instead of losing every setting.
-    public init(from decoder: any Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        folder = (try? container.decodeIfPresent(DEMTileFolder.self, forKey: .folder)) ?? nil
-        correctsNewImports = (try? container.decodeIfPresent(Bool.self, forKey: .correctsNewImports)) ?? true
-    }
-
-    public func encode(to encoder: any Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(Self.currentVersion, forKey: .version)
-        try container.encodeIfPresent(folder, forKey: .folder)
-        try container.encode(correctsNewImports, forKey: .correctsNewImports)
-    }
-}
+extension DEMTileSettings: Codable {}

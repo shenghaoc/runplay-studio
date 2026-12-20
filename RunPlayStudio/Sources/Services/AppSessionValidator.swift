@@ -51,14 +51,6 @@ enum AppSessionValidator {
         var issues: [String] = []
         var usedFallback = false
 
-        guard snapshot.version == AppSessionSnapshot.currentVersion else {
-            return AppSessionValidationResult(
-                snapshot: .safeDefault(selectedWorkoutID: context.selectedWorkoutID),
-                usedFallback: true,
-                issues: ["Unsupported session version."]
-            )
-        }
-
         let workout = AppSessionWorkoutState(
             tabRaw: repairedRaw(
                 snapshot.workout.tabRaw,

@@ -98,70 +98,8 @@ final class RouteGroupingStoreActorTests: XCTestCase {
         XCTAssertEqual(again.joinedCount + again.createdCount, 0)
     }
 
-    /// Rewrites every route-group record at `version`, as a library from
-    /// an older build stores it: no `removedByUser` mark.
-    private func rewriteRecords(atVersion version: Int) throws {
-        var manifest = try store.loadManifest()
-        manifest.routeGroupAssignments = manifest.routeGroupAssignments.map {
-            WorkoutRouteGroupAssignment(workoutID: $0.workoutID, groupID: $0.groupID, algorithmVersion: version)
-        }
-        try store.saveManifest(manifest)
-    }
 
-    /// A version bump must not undo a user's removal: an unmarked version-1
-    /// `nil` record may be one, and a marked one is kept at any version.
-    func testBackfillAfterAVersionBumpKeepsAManualRemoval() async throws {
-        let runs = loopRuns(sideMeters: 1_250, count: 3, latitude: 37.0)
-        try await addAll(runs)
-        _ = try await actor.assignRouteGroups(for: runs.map(\.id))
-        try await actor.removeWorkoutFromRouteGroup(workoutID: runs[2].id)
-        XCTAssertEqual(try store.loadManifest().routeGroupAssignment(forWorkoutID: runs[2].id)?.removedByUser, true)
 
-        // A version-1 library: the removal carries no mark.
-        try rewriteRecords(atVersion: 1)
-        _ = try await actor.backfillRouteGroupAssignments()
-        var manifest = try store.loadManifest()
-        XCTAssertNil(manifest.routeGroupAssignment(forWorkoutID: runs[2].id)?.groupID, "the removal stays")
-        XCTAssertNotNil(manifest.routeGroupAssignment(forWorkoutID: runs[0].id)?.groupID)
-        XCTAssertEqual(manifest.routeGroupAssignment(forWorkoutID: runs[0].id)?.algorithmVersion, 2)
-
-        // A marked removal survives a later bump too.
-        try await actor.removeWorkoutFromRouteGroup(workoutID: runs[1].id)
-        _ = try await actor.backfillRouteGroupAssignments(policy: RouteGroupingPolicy(algorithmVersion: 3))
-        manifest = try store.loadManifest()
-        XCTAssertNil(manifest.routeGroupAssignment(forWorkoutID: runs[1].id)?.groupID)
-        XCTAssertEqual(manifest.routeGroupAssignment(forWorkoutID: runs[1].id)?.removedByUser, true)
-    }
-
-    /// A workout whose upgraded snapshot could not be saved is not assigned
-    /// from its old file; it stays pending until the upgrade lands.
-    func testBackfillSkipsAWorkoutWhoseUpgradeWasNotSaved() async throws {
-        try XCTSkipIf(geteuid() == 0, "root bypasses the read-only directory that makes the save fail")
-        let runs = loopRuns(sideMeters: 1_250, count: 3, latitude: 37.0)
-        try await addAll(runs)
-        var legacy = runs[2]
-        legacy.normalizationVersion = RunWorkout.legacyNormalizationVersion
-        try store.saveWorkout(legacy)
-
-        let workoutsDirectory = tempDirectory.appendingPathComponent("workouts", isDirectory: true)
-        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: workoutsDirectory.path)
-        let restore = { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: workoutsDirectory.path) }
-        defer { restore() }
-        _ = await actor.loadLibrary()
-        XCTAssertTrue(WorkoutLibraryLoadRepair.needsUpgrade(try store.loadWorkout(id: legacy.id)), "the save failed")
-
-        _ = try await actor.backfillRouteGroupAssignments()
-        var manifest = try store.loadManifest()
-        XCTAssertNil(manifest.routeGroupAssignment(forWorkoutID: legacy.id), "no record from the old file")
-        XCTAssertNotNil(manifest.routeGroupAssignment(forWorkoutID: runs[0].id)?.groupID)
-
-        restore()
-        _ = await actor.loadLibrary()
-        _ = try await actor.backfillRouteGroupAssignments()
-        manifest = try store.loadManifest()
-        XCTAssertEqual(manifest.routeGroupAssignment(forWorkoutID: legacy.id)?.algorithmVersion, 2)
-        XCTAssertNotNil(manifest.routeGroupAssignment(forWorkoutID: legacy.id)?.groupID)
-    }
 
     /// Facts cached by an older version must not reject a match: the
     /// backfill recomputes them first and keeps the pinned representative.
@@ -175,12 +113,11 @@ final class RouteGroupingStoreActorTests: XCTestCase {
         try await actor.pinRouteGroupRepresentative(groupID: group.id, workoutID: representativeID)
         let pending = try XCTUnwrap(runs.first { $0.id != representativeID })
 
-        // An older version's facts fall below the minimum route distance.
+        // Stale cached facts fall below the minimum route distance.
         manifest = try store.loadManifest()
         manifest.routeGroups[0].representativeSummary?.facts.totalDistanceMeters = 400
         manifest.routeGroupAssignments.removeAll { $0.workoutID == pending.id }
         try store.saveManifest(manifest)
-        try rewriteRecords(atVersion: 1)
 
         let result = try await actor.backfillRouteGroupAssignments()
         XCTAssertEqual(result.groups.count, 1, "the run joins its route, not a new group")
@@ -205,6 +142,42 @@ final class RouteGroupingStoreActorTests: XCTestCase {
         XCTAssertEqual(result.groups.count, 1)
         XCTAssertEqual(result.groups[0].name, "Named Loop", "user names survive re-cluster")
         XCTAssertEqual(result.workoutCount, 3)
+    }
+
+    /// A single unreadable workout aborts the full re-cluster before it
+    /// replaces the manifest, so group names and pins remain intact.
+    func testReclusterFailsWithoutPersistingWhenAWorkoutCannotBeRead() async throws {
+        let runs = loopRuns(sideMeters: 1_250, count: 2, latitude: 37.0)
+        try await addAll(runs)
+        _ = try await actor.assignRouteGroups(for: runs.map(\.id))
+        let group = try XCTUnwrap(try store.loadManifest().routeGroups.first)
+        try await actor.renameRouteGroup(id: group.id, name: "Morning Loop")
+        try await actor.pinRouteGroupRepresentative(groupID: group.id, workoutID: runs[0].id)
+        let before = try store.loadManifest()
+
+        let unreadable = tempDirectory
+            .appendingPathComponent("workouts")
+            .appendingPathComponent("\(runs[0].id.uuidString).json")
+        try Data("not a workout".utf8).write(to: unreadable, options: .atomic)
+
+        do {
+            _ = try await actor.reclusterRouteGroups()
+            XCTFail("Expected re-cluster to throw for an unreadable workout")
+        } catch let error as WorkoutLibraryStoreError {
+            guard case .reclusterUnreadableWorkouts(let count) = error else {
+                return XCTFail("Expected reclusterUnreadableWorkouts, got \(error)")
+            }
+            XCTAssertEqual(count, 1)
+            XCTAssertTrue(error.localizedDescription.contains("1"))
+        } catch {
+            XCTFail("Unexpected error: \(error)")
+        }
+
+        let after = try store.loadManifest()
+        XCTAssertEqual(after.routeGroups, before.routeGroups)
+        XCTAssertEqual(after.routeGroupAssignments, before.routeGroupAssignments)
+        XCTAssertEqual(after.routeGroups.first?.name, "Morning Loop")
+        XCTAssertEqual(after.routeGroups.first?.pinnedRepresentativeWorkoutID, runs[0].id)
     }
 
     // MARK: - Materialized derived names
@@ -259,13 +232,13 @@ final class RouteGroupingStoreActorTests: XCTestCase {
         XCTAssertEqual(after.derivedName, stored, "the stored name does not follow the re-pick")
     }
 
-    func testLoadLibraryMaterializesDerivedNamesForALegacyManifest() async throws {
+    func testLoadLibraryMaterializesMissingDerivedNames() async throws {
         let familyA = loopRuns(sideMeters: 1_250, count: 2, latitude: 37.0)
         let familyB = loopRuns(sideMeters: 900, count: 2, latitude: 38.5)
         try await addAll(familyA + familyB)
         _ = try await actor.backfillRouteGroupAssignments()
 
-        // Rewrite the manifest as a pre-field v4 library would have it.
+        // Rewrite the manifest without the materialized name.
         var legacy = try store.loadManifest()
         let shown = WorkoutRouteGroup.derivedDisplayNames(
             for: legacy.routeGroups.map { group in
@@ -283,7 +256,6 @@ final class RouteGroupingStoreActorTests: XCTestCase {
         _ = await actor.loadLibrary()
 
         let migrated = try store.loadManifest()
-        XCTAssertEqual(migrated.version, 4)
         XCTAssertEqual(migrated.routeGroups.count, 2)
         for group in migrated.routeGroups {
             XCTAssertEqual(group.derivedName, shown[group.id], "migration keeps the name already shown")
@@ -708,45 +680,6 @@ final class RouteGroupingStoreActorTests: XCTestCase {
         XCTAssertEqual(manifest.routeGroups[0].representativeSummary?.workoutID, familyA[1].id)
     }
 
-    /// A deliberate removal committed inside the assignment window is not
-    /// auto re-added: the user's evaluated-nil marker ("removed by the
-    /// user — never auto re-added", docs/architecture.md) survives the
-    /// pass's computed record for the same workout. Reachable when the
-    /// pass re-evaluates a stale-version record the user removed mid-pass.
-    func testRemoveWorkoutFromRouteGroupInsideAssignmentWindowIsNotReAdded() async throws {
-        let family = loopRuns(sideMeters: 1_250, count: 3, latitude: 37.0)
-        try await addAll(family)
-        _ = try await actor.assignRouteGroups(for: family.map(\.id))
-        let groupID = try XCTUnwrap(try store.loadManifest().routeGroups.first?.id)
-
-        // Age one member's record so a later pass re-evaluates it.
-        let removedID = family[1].id
-        var aged = try store.loadManifest()
-        let recordIndex = try XCTUnwrap(
-            aged.routeGroupAssignments.firstIndex { $0.workoutID == removedID }
-        )
-        aged.routeGroupAssignments[recordIndex] = WorkoutRouteGroupAssignment(
-            workoutID: removedID,
-            groupID: aged.routeGroupAssignments[recordIndex].groupID,
-            algorithmVersion: aged.routeGroupAssignments[recordIndex].algorithmVersion - 1
-        )
-        try store.saveManifest(aged)
-
-        let (result, _) = try await runAssignmentPass(for: removedID) {
-            try await actor.removeWorkoutFromRouteGroup(workoutID: removedID)
-        }
-
-        let manifest = try store.loadManifest()
-        XCTAssertNil(
-            manifest.routeGroupID(forWorkoutID: removedID),
-            "deliberate removal auto re-added by the pass"
-        )
-        XCTAssertEqual(manifest.routeGroupMemberIDs(groupID: groupID).count, 2)
-        XCTAssertNil(
-            result.assignments.first { $0.workoutID == removedID }?.groupID,
-            "the pass result reports the persisted nil marker"
-        )
-    }
 
     /// Two assignment passes can overlap: one fires un-awaited after every
     /// import commit, and both hop off the actor at the matching pass.
@@ -829,7 +762,6 @@ final class RouteGroupingStoreActorTests: XCTestCase {
             "newcomer matched into the merged-away source was left in the backlog"
         )
         XCTAssertEqual(record.groupID, targetID, "newcomer did not follow the merge")
-        XCTAssertEqual(record.algorithmVersion, RouteGroupingPolicy.default.algorithmVersion)
         let target = try XCTUnwrap(manifest.routeGroup(id: targetID))
         XCTAssertEqual(target.name, "Target Route")
         XCTAssertEqual(target.pinnedRepresentativeWorkoutID, familyT[1].id)

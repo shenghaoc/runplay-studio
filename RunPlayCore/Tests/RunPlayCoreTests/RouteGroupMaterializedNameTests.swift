@@ -187,7 +187,7 @@ final class RouteGroupMaterializedNameTests: XCTestCase {
         XCTAssertEqual(roundTripped, named)
     }
 
-    func testManifestRepairMaterializesAndKeepsSchemaVersion() {
+    func testManifestRepairMaterializesDerivedName() {
         let workoutID = uuid(9)
         var group = loop(id: uuid(1), bearingDegrees: 0)
         group.representativeSummary?.workoutID = workoutID
@@ -195,15 +195,14 @@ final class RouteGroupMaterializedNameTests: XCTestCase {
             workoutIDs: [workoutID],
             routeGroups: [group],
             routeGroupAssignments: [
-                WorkoutRouteGroupAssignment(workoutID: workoutID, groupID: group.id, algorithmVersion: 1)
+                WorkoutRouteGroupAssignment(workoutID: workoutID, groupID: group.id)
             ]
         )
-        manifest.migrateToCurrentVersionIfNeeded()
+        manifest.normalizeForPersistence()
         XCTAssertEqual(
             manifest.routeGroups.first?.derivedName,
             WorkoutRouteGroup.defaultDisplayName(distanceMeters: 1_200, closesLoop: true)
         )
-        XCTAssertEqual(manifest.version, 4, "an additive optional needs no schema bump")
     }
 
     // MARK: - Re-cluster carry-over
@@ -247,9 +246,9 @@ final class RouteGroupMaterializedNameTests: XCTestCase {
             derivedName: "Large derived"
         )
         let previousAssignments = [
-            WorkoutRouteGroupAssignment(workoutID: runs[0].id, groupID: small.id, algorithmVersion: 1),
-            WorkoutRouteGroupAssignment(workoutID: runs[1].id, groupID: large.id, algorithmVersion: 1),
-            WorkoutRouteGroupAssignment(workoutID: runs[2].id, groupID: large.id, algorithmVersion: 1)
+            WorkoutRouteGroupAssignment(workoutID: runs[0].id, groupID: small.id),
+            WorkoutRouteGroupAssignment(workoutID: runs[1].id, groupID: large.id),
+            WorkoutRouteGroupAssignment(workoutID: runs[2].id, groupID: large.id)
         ]
 
         let result = try service.recluster(
@@ -286,8 +285,8 @@ final class RouteGroupMaterializedNameTests: XCTestCase {
             workouts: runs,
             previousGroups: [later, earlier],
             previousAssignments: [
-                WorkoutRouteGroupAssignment(workoutID: runs[0].id, groupID: earlier.id, algorithmVersion: 1),
-                WorkoutRouteGroupAssignment(workoutID: runs[1].id, groupID: later.id, algorithmVersion: 1)
+                WorkoutRouteGroupAssignment(workoutID: runs[0].id, groupID: earlier.id),
+                WorkoutRouteGroupAssignment(workoutID: runs[1].id, groupID: later.id)
             ],
             policy: .default
         )

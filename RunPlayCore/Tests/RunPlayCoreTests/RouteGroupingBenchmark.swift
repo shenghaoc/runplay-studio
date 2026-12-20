@@ -124,7 +124,7 @@ final class RouteGroupingBenchmark: XCTestCase {
             let facts = RouteGroupingRouteFacts(workout: workout)
             guard facts.canParticipate(policy: .default) else {
                 assignments.append(WorkoutRouteGroupAssignment(
-                    workoutID: workout.id, groupID: nil, algorithmVersion: 1
+                    workoutID: workout.id, groupID: nil
                 ))
                 continue
             }
@@ -158,7 +158,7 @@ final class RouteGroupingBenchmark: XCTestCase {
 
             if let best {
                 assignments.append(WorkoutRouteGroupAssignment(
-                    workoutID: workout.id, groupID: groupIDs[best.index], algorithmVersion: 1
+                    workoutID: workout.id, groupID: groupIDs[best.index]
                 ))
                 members[groupIDs[best.index]]?.append(workout.id)
                 let joiner = WorkoutRouteGroupSummary(workoutID: workout.id, startDate: date, facts: facts)
@@ -171,7 +171,7 @@ final class RouteGroupingBenchmark: XCTestCase {
                 summaries.append(WorkoutRouteGroupSummary(workoutID: workout.id, startDate: date, facts: facts))
                 members[groupID] = [workout.id]
                 assignments.append(WorkoutRouteGroupAssignment(
-                    workoutID: workout.id, groupID: groupID, algorithmVersion: 1
+                    workoutID: workout.id, groupID: groupID
                 ))
             }
         }

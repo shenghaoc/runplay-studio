@@ -55,13 +55,6 @@ final class DEMElevationCorrectionCodingTests: XCTestCase {
 
     // MARK: - Older and newer snapshots
 
-    func testLegacyFixtureDecodesWithUnknownSensorAndNoCorrection() throws {
-        let url = try XCTUnwrap(Bundle.module.url(forResource: "legacy-paused-workout-v0", withExtension: "json"))
-        let workout = try Self.libraryStoreDecoder().decode(RunWorkout.self, from: Data(contentsOf: url))
-
-        XCTAssertEqual(workout.recordedAltitudeSensor, .unknown)
-        XCTAssertNil(workout.demElevationCorrection)
-    }
 
     func testUnknownSensorValueDecodesAsUnknown() throws {
         let object = try snapshotObject { object in

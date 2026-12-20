@@ -142,14 +142,12 @@ final class TrainingLoadModel: ObservableObject {
         trainingLoadBackfillTask != nil
     }
 
-    /// Workouts whose stored load is missing, was computed under a different
-    /// profile, or predates a derivation rule change that affects the
-    /// profile — exactly what an explicit recompute would fix.
+    /// Workouts whose stored load is missing or was computed under a
+    /// different profile — exactly what an explicit recompute would fix.
     var staleTrainingLoadCount: Int {
         let profile = athleteProfile
-        let referenceYear = Calendar.current.component(.year, from: Date())
         return host?.workouts.count {
-            $0.trainingLoad?.isCurrent(for: profile, referenceYear: referenceYear) != true
+            $0.trainingLoad?.isCurrent(for: profile) != true
         } ?? 0
     }
 

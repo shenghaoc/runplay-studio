@@ -153,45 +153,6 @@ public struct RouteQualityProcessor: Sendable {
         )
     }
 
-    /// Legacy snapshots did not persist distance provenance. GPX distance was
-    /// always coordinate-derived. Other formats preserve a valid supplied
-    /// series only when it materially differs from raw coordinate geometry;
-    /// otherwise recomputation repairs old coordinate-spike inflation.
-    static func legacyDistancePolicy(
-        for points: [RoutePoint],
-        source: WorkoutSource,
-        policy: RouteQualityPolicy = .runningDefault
-    ) -> RouteDistancePolicy {
-        if source == .gpx {
-            return .computeFromCoordinates
-        }
-        guard suppliedDistanceSeriesIsValid(points) else {
-            return .computeFromCoordinates
-        }
-
-        var geometryDistance = 0.0
-        for index in 1..<points.count {
-            let previous = points[index - 1]
-            let current = points[index]
-            guard previous.routeSegmentIndex == current.routeSegmentIndex else { continue }
-            geometryDistance += GeoDistance.distanceMeters(
-                fromLat: previous.latitude,
-                lon: previous.longitude,
-                toLat: current.latitude,
-                lon: current.longitude
-            )
-        }
-        let suppliedDistance = max(0, (points.last?.distanceFromStartMeters ?? 0)
-            - (points.first?.distanceFromStartMeters ?? 0))
-        let tolerance = max(
-            policy.legacyDistanceInferenceAbsoluteToleranceMeters,
-            geometryDistance * policy.legacyDistanceInferenceRelativeTolerance
-        )
-        return abs(suppliedDistance - geometryDistance) > tolerance
-            ? .useSuppliedDistancesPerSegment
-            : .computeFromCoordinates
-    }
-
     // MARK: - Stage 1: basic validation
 
     private func basicFieldValidation(

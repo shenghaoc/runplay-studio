@@ -82,7 +82,6 @@ public struct TCXImporter: WorkoutImporting, @unchecked Sendable {
             routePoints: routePoints,
             recordedLaps: provisionalLaps
         )
-        workout.sourceStructureVersion = RunWorkout.currentSourceStructureVersion
 
         let analyzer = WorkoutAnalyzer()
         try analyzer.normalizeAndAnalyze(

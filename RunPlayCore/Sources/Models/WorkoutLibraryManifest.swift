@@ -1,21 +1,12 @@
 import Foundation
 
-/// Versioned manifest for the workout library.
+/// Manifest for the workout library.
 ///
-/// Schema version 1 tracked ordered workout IDs and selection.
-/// Schema version 2 adds a local favourite set without rewriting workout
-/// snapshots or changing analysis / normalization versions.
-/// Schema version 3 adds user-defined tags, tag assignments, and smart
-/// collections (saved dynamic queries). Workout snapshots remain unchanged.
-/// Schema version 4 adds automatic route groups, their assignment records,
-/// and each group's cached representative summary. Membership lives in the
-/// assignment records; a workout with no record has not been assigned yet.
+/// It tracks ordered workout IDs, selection, favourites, user-defined tags
+/// and smart collections, plus automatic route groups and their assignment
+/// records. Membership lives in the assignment records; a workout with no
+/// record has not been assigned yet.
 public struct WorkoutLibraryManifest: Codable, Equatable, Sendable {
-    /// Current schema version. Bump when the on-disk format changes.
-    public static let currentVersion = 4
-
-    /// Oldest schema version this binary can decode and migrate.
-    public static let minimumSupportedVersion = 1
 
     /// Resource limits for decoding and mutation (unbounded allocation guard).
     public enum ResourceLimits {
@@ -27,9 +18,6 @@ public struct WorkoutLibraryManifest: Codable, Equatable, Sendable {
         public static let maxRouteGroups = 50_000
         public static let maxRouteGroupAssignments = 50_000
     }
-
-    /// Schema version of this manifest.
-    public var version: Int
 
     /// Ordered workout IDs (defines library / sidebar display order).
     public var workoutIDs: [UUID]
@@ -59,7 +47,6 @@ public struct WorkoutLibraryManifest: Codable, Equatable, Sendable {
     public var routeGroupAssignments: [WorkoutRouteGroupAssignment]
 
     public init(
-        version: Int = WorkoutLibraryManifest.currentVersion,
         workoutIDs: [UUID] = [],
         selectedWorkoutID: UUID? = nil,
         favoriteWorkoutIDs: Set<UUID> = [],
@@ -69,7 +56,6 @@ public struct WorkoutLibraryManifest: Codable, Equatable, Sendable {
         routeGroups: [WorkoutRouteGroup] = [],
         routeGroupAssignments: [WorkoutRouteGroupAssignment] = []
     ) {
-        self.version = version
         self.workoutIDs = workoutIDs
         self.selectedWorkoutID = selectedWorkoutID
         self.favoriteWorkoutIDs = favoriteWorkoutIDs
@@ -80,33 +66,15 @@ public struct WorkoutLibraryManifest: Codable, Equatable, Sendable {
         self.routeGroupAssignments = routeGroupAssignments
     }
 
-    /// Whether a on-disk schema version is accepted for load + migration.
-    public static func isSupportedSchemaVersion(_ version: Int) -> Bool {
-        (minimumSupportedVersion...currentVersion).contains(version)
-    }
-
     /// Drop favourite IDs that are not present in the library order.
     public mutating func sanitizeFavorites() {
         favoriteWorkoutIDs = favoriteWorkoutIDs.intersection(Set(workoutIDs))
     }
 
-    /// Promote a supported legacy schema to the current version without
-    /// discarding references that actor-level recovery must persistently repair.
-    /// Unsupported versions are left unchanged so load validation can reject them.
-    mutating func upgradeSchemaVersionIfNeeded() {
-        if Self.isSupportedSchemaVersion(version), version < Self.currentVersion {
-            version = Self.currentVersion
-        }
-    }
-
-    /// Promote a supported manifest to the current schema and normalize its
-    /// organisation fields before persistence.
-    public mutating func migrateToCurrentVersionIfNeeded() {
-        upgradeSchemaVersionIfNeeded()
-        if version == Self.currentVersion {
-            sanitizeFavorites()
-            _ = repairOrganization()
-        }
+    /// Normalize organisation references and favourites before persistence.
+    public mutating func normalizeForPersistence() {
+        sanitizeFavorites()
+        _ = repairOrganization()
     }
 
     // MARK: - Organisation helpers
@@ -354,8 +322,7 @@ public struct WorkoutLibraryManifest: Codable, Equatable, Sendable {
         // Every persisted group carries a materialized derived name. Groups
         // created since the last save are the only pending ones, so this is
         // where a group's automatic name is decided — once, against every
-        // name already stored. A manifest that predates the field gets the
-        // whole set at once on its first repair (the load-time migration).
+        // name already stored. Repair materializes every missing name at once.
         WorkoutRouteGroup.materializeDerivedNames(in: &routeGroups)
         return keptGroupIDs
     }
@@ -472,7 +439,6 @@ public struct WorkoutLibraryManifest: Codable, Equatable, Sendable {
     // MARK: - Codable
 
     private enum CodingKeys: String, CodingKey {
-        case version
         case workoutIDs
         case selectedWorkoutID
         case favoriteWorkoutIDs
@@ -485,20 +451,14 @@ public struct WorkoutLibraryManifest: Codable, Equatable, Sendable {
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        version = try container.decode(Int.self, forKey: .version)
         workoutIDs = try container.decode([UUID].self, forKey: .workoutIDs)
         selectedWorkoutID = try container.decodeIfPresent(UUID.self, forKey: .selectedWorkoutID)
 
-        // Version-1 manifests omit favourites. Decode an empty set when absent.
-        if let favorites = try container.decodeIfPresent([UUID].self, forKey: .favoriteWorkoutIDs) {
-            favoriteWorkoutIDs = Set(favorites)
-        } else {
-            favoriteWorkoutIDs = []
-        }
+        favoriteWorkoutIDs = Set(try container.decode([UUID].self, forKey: .favoriteWorkoutIDs))
 
-        // Version 1–2 omit organisation fields. Decode only up to the resource
-        // caps so a malformed local manifest cannot allocate an unbounded
-        // organisation array before repair truncates it.
+        // Decode only up to the resource caps so a malformed local manifest
+        // cannot allocate an unbounded organisation array before repair
+        // truncates it.
         tags = try Self.decodeCappedArray(
             WorkoutTag.self,
             from: container,
@@ -518,9 +478,9 @@ public struct WorkoutLibraryManifest: Codable, Equatable, Sendable {
             maxCount: ResourceLimits.maxSmartCollections
         )
 
-        // Version 1–3 manifests omit route groups. Decode only up to the
-        // resource caps so a malformed local manifest cannot allocate an
-        // unbounded route-group array before repair truncates it.
+        // Decode only up to the resource caps so a malformed local manifest
+        // cannot allocate an unbounded route-group array before repair
+        // truncates it.
         routeGroups = try Self.decodeCappedArray(
             WorkoutRouteGroup.self,
             from: container,
@@ -537,7 +497,6 @@ public struct WorkoutLibraryManifest: Codable, Equatable, Sendable {
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(version, forKey: .version)
         try container.encode(workoutIDs, forKey: .workoutIDs)
         try container.encodeIfPresent(selectedWorkoutID, forKey: .selectedWorkoutID)
         // Stable ordering keeps manifests diff-friendly and deterministic.
@@ -569,10 +528,6 @@ public struct WorkoutLibraryManifest: Codable, Equatable, Sendable {
         forKey key: CodingKeys,
         maxCount: Int
     ) throws -> [Element] {
-        guard container.contains(key), try !container.decodeNil(forKey: key) else {
-            return []
-        }
-
         var values: [Element] = []
         values.reserveCapacity(min(maxCount, 64))
         var unkeyed = try container.nestedUnkeyedContainer(forKey: key)

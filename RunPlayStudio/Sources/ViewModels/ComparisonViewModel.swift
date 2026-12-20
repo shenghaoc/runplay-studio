@@ -24,10 +24,6 @@ private final class AlignmentCancellationToken: @unchecked Sendable {
 struct RouteAlignmentCacheKey: Hashable, Sendable {
     let primaryID: UUID
     let comparisonID: UUID
-    let primaryNormalizationVersion: Int
-    let comparisonNormalizationVersion: Int
-    let primaryAnalysisVersion: Int
-    let comparisonAnalysisVersion: Int
     let primaryPointCount: Int
     let comparisonPointCount: Int
     let primaryFirstPointID: UUID?
@@ -47,10 +43,6 @@ struct RouteAlignmentCacheKey: Hashable, Sendable {
     ) {
         self.primaryID = primary.id
         self.comparisonID = comparison.id
-        self.primaryNormalizationVersion = primary.normalizationVersion
-        self.comparisonNormalizationVersion = comparison.normalizationVersion
-        self.primaryAnalysisVersion = primary.analysisVersion
-        self.comparisonAnalysisVersion = comparison.analysisVersion
         self.primaryPointCount = primary.routePoints.count
         self.comparisonPointCount = comparison.routePoints.count
         self.primaryFirstPointID = primary.routePoints.first?.id

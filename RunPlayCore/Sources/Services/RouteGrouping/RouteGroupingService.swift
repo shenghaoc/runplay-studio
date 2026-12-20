@@ -177,8 +177,7 @@ struct RouteGroupingService: Sendable {
             if let best {
                 assignments.append(WorkoutRouteGroupAssignment(
                     workoutID: workout.id,
-                    groupID: working[best.index].group.id,
-                    algorithmVersion: policy.algorithmVersion
+                    groupID: working[best.index].group.id
                 ))
                 joined += 1
                 // The effective representative only changes on an unpinned
@@ -211,8 +210,7 @@ struct RouteGroupingService: Sendable {
                 ))
                 assignments.append(WorkoutRouteGroupAssignment(
                     workoutID: workout.id,
-                    groupID: group.id,
-                    algorithmVersion: policy.algorithmVersion
+                    groupID: group.id
                 ))
                 created += 1
             }
@@ -299,8 +297,7 @@ struct RouteGroupingService: Sendable {
             if let best {
                 assignments.append(WorkoutRouteGroupAssignment(
                     workoutID: workout.id,
-                    groupID: working[best.index].group.id,
-                    algorithmVersion: policy.algorithmVersion
+                    groupID: working[best.index].group.id
                 ))
                 let joinerSummary = WorkoutRouteGroupSummary(
                     workoutID: workout.id,
@@ -324,8 +321,7 @@ struct RouteGroupingService: Sendable {
                 ))
                 assignments.append(WorkoutRouteGroupAssignment(
                     workoutID: workout.id,
-                    groupID: working[working.count - 1].group.id,
-                    algorithmVersion: policy.algorithmVersion
+                    groupID: working[working.count - 1].group.id
                 ))
             }
         }
@@ -382,8 +378,7 @@ struct RouteGroupingService: Sendable {
         guard facts.canParticipate(policy: policy) else {
             assignments.append(WorkoutRouteGroupAssignment(
                 workoutID: workout.id,
-                groupID: nil,
-                algorithmVersion: policy.algorithmVersion
+                groupID: nil
             ))
             return nil
         }

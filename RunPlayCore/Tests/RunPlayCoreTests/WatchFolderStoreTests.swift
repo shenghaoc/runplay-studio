@@ -62,7 +62,6 @@ final class WatchFolderStoreTests: XCTestCase {
         guard case .loaded(let loaded) = store.load() else {
             return XCTFail("Expected loaded outcome")
         }
-        XCTAssertEqual(loaded.version, 1)
         XCTAssertEqual(loaded.folders, snapshot.folders)
         XCTAssertEqual(loaded.states, snapshot.states)
     }
@@ -74,74 +73,7 @@ final class WatchFolderStoreTests: XCTestCase {
         XCTAssertEqual(WatchFolderConfiguration.normalizedTagName("Easy runs"), "Easy runs")
     }
 
-    func testVersionOneWithoutMasterPausePreservesFolderChoices() throws {
-        let directory = try makeTemporaryDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let folderID = UUID()
-        let legacy = """
-        {
-          "version": 1,
-          "folders": [{
-            "id": "\(folderID)",
-            "displayName": "Archive",
-            "bookmarkData": "AA==",
-            "defaultTagName": "watch",
-            "isPaused": true
-          }],
-          "states": []
-        }
-        """
-        try Data(legacy.utf8).write(to: directory.appendingPathComponent("watch-folders.json"))
-        let store = FileWatchFolderStore(rootURL: directory)
 
-        guard case .loaded(var loaded) = store.load() else {
-            return XCTFail("Expected the original format to load")
-        }
-        XCTAssertFalse(loaded.masterPaused)
-        XCTAssertEqual(loaded.folders.first?.id, folderID)
-        XCTAssertEqual(loaded.folders.first?.isPaused, true)
-        XCTAssertEqual(loaded.folders.first?.defaultTagName, "watch")
-        XCTAssertNil(loaded.folders.first?.lastKnownPath, "a folder saved before locations were recorded has none")
-
-        loaded.masterPaused = true
-        loaded.folders[0].lastKnownPath = "/Volumes/Watch/Activities"
-        try store.save(loaded)
-        XCTAssertEqual(store.load(), .loaded(loaded))
-    }
-
-    func testStateWithoutObservedOutcomesLoadsAndRoundTripsThem() throws {
-        let directory = try makeTemporaryDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let folderID = UUID()
-        let legacy = """
-        {
-          "version": 1,
-          "folders": [],
-          "states": [{ "folderID": "\(folderID)", "ledger": [], "pendingReview": {} }]
-        }
-        """
-        try Data(legacy.utf8).write(to: directory.appendingPathComponent("watch-folders.json"))
-        let store = FileWatchFolderStore(rootURL: directory)
-
-        guard case .loaded(var loaded) = store.load() else {
-            return XCTFail("A state written before observed outcomes must still load")
-        }
-        XCTAssertEqual(loaded.states.first?.observedOutcomes, [])
-        XCTAssertEqual(loaded.states.first?.baseline, [])
-        XCTAssertEqual(loaded.states.first?.baselinePending, false, "an existing folder is never re-baselined")
-
-        let outcome = WatchFolderObservedOutcome(
-            kind: .oversized,
-            key: "300|1700000000000|file:///tmp/huge.gpx",
-            fileName: "huge.gpx",
-            observedAt: Date(timeIntervalSince1970: 1_700_000_000)
-        )
-        loaded.states[0].observedOutcomes = [outcome]
-        loaded.states[0].baseline = ["12|1700000000000|existing.gpx"]
-        loaded.states[0].baselinePending = true
-        try store.save(loaded)
-        XCTAssertEqual(store.load(), .loaded(loaded))
-    }
 
     func testCorruptFileFallsBackToEmpty() throws {
         let directory = try makeTemporaryDirectory()
@@ -153,23 +85,5 @@ final class WatchFolderStoreTests: XCTestCase {
         XCTAssertEqual(store.loadOrEmpty(), FileWatchFolderStore.WatchFolderStoreSnapshot())
     }
 
-    func testFutureVersionLoadsAsCorrupt() throws {
-        let directory = try makeTemporaryDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let store = FileWatchFolderStore(rootURL: directory)
 
-        // A snapshot from a newer build decodes but must not be trusted.
-        let future = """
-        {"version": 99, "folders": [], "states": []}
-        """
-        try Data(future.utf8).write(to: directory.appendingPathComponent("watch-folders.json"))
-        XCTAssertEqual(store.load(), .corrupt)
-    }
-
-    func testSnapshotDefaults() {
-        let snapshot = FileWatchFolderStore.WatchFolderStoreSnapshot()
-        XCTAssertEqual(snapshot.version, FileWatchFolderStore.currentVersion)
-        XCTAssertTrue(snapshot.folders.isEmpty)
-        XCTAssertTrue(snapshot.states.isEmpty)
-    }
 }

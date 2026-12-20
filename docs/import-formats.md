@@ -7,7 +7,7 @@ The app does not upload files, create accounts, call analytics, or use AI APIs.
 
 | Format | Status | Notes |
 | --- | --- | --- |
-| JSON | Full support | Native fixture format with route points, metadata, biometrics (heart rate, cadence, running power, and running dynamics), optional recorded laps, versioned route normalization, and versioned derived analysis. Legacy snapshots are normalized before they are reanalysed. |
+| JSON | Full support | Native fixture format with route points, metadata, biometrics (heart rate, cadence, running power, and running dynamics), optional recorded laps, route normalization, and derived analysis. |
 | GPX | Track support | Parses `trk/trkseg/trkpt` GPS trackpoints, time, elevation, heart rate, and cadence extensions. Each track segment remains disconnected; waypoints and routes are ignored. Standard GPX does **not** define device laps — `recordedLaps` stays empty and `<trkseg>` is never treated as a lap. At least one timestamp is required for elapsed/active pace analysis; partial missing timestamps are interpolated. |
 | TCX | Track support | Parses one GPS-bearing activity's laps (including summary fields and `TriggerMethod`), tracks, trackpoints, distance, elevation, heart rate, and cadence. A `<Lap>` boundary alone does **not** create a route gap; multi-`<Track>` continuity is resolved deterministically. Files with multiple GPS activities are rejected as ambiguous. Partial missing timestamps are interpolated. |
 | FIT | Common running activities | Decodes CRC-validated file-ID, record, event, lap, session, activity, device-info, field_description (206), and developer_data_id (207) messages in source order. Lap messages from the selected session become `RecordedLap` values with FIT `lap_trigger` mapping. Garmin's FIT SDK reads the file. Enhanced altitude/speed, timer-derived route gaps, native record power and running dynamics, and developer fields (running power and dynamics) are supported; see "FIT developer data" below. Lap messages never create route segments. A container with two or more session messages opens the multi-session review flow described below. Importing real device activity files landed in #143 — earlier releases rejected every genuine file at the header. |
@@ -46,7 +46,7 @@ Behaviour when a limit is exceeded:
 - In batch or archive import, only that candidate fails. The rest of the
   transaction is unaffected.
 - Existing persisted workouts above the limit are never deleted or rewritten.
-  They stay visible with the usual route-quality upgrade warning.
+  They stay visible with their stored diagnostics and warnings.
 
 The engine has a separate internal ceiling of 1,250,000 samples
 (`EngineRouteLimits.maxRouteInputSamples`). This ceiling is a safety margin
@@ -257,8 +257,8 @@ that entry. Nested batch review inside archive import is out of scope.
   finite, non-negative, and monotonic. Otherwise they use retained coordinate
   geometry. FIT makes that supplied-versus-derived decision per segment.
   Preserved device distance is rebased at compact segment boundaries and never
-  decreases. The source and per-segment provenance are stored for
-  deterministic migration.
+  decreases. The source and per-segment provenance are stored for deterministic
+  re-derivation and diagnostics.
 - Source speed is optional evidence, never the sole coordinate-outlier test.
   Speed that is non-finite, negative, implausible, or grossly inconsistent with
   geometry is ignored. Valid normalized distance and time can then derive
@@ -293,12 +293,11 @@ that entry. Nested batch review inside archive import is out of scope.
   lost. Retained warnings describe only meaningful recovery events. Ordinary
   elevation smoothing is silent, and successful recovery is not a blocking
   import error.
-- Snapshots version route normalization separately from derived analysis. A
-  legacy snapshot is decoded, normalized when required, analysed from one
-  shared `WorkoutAnalysisContext`, and atomically rewritten. Identity,
-  metadata, source, retained point IDs, library order, and selection remain
-  stable. A failed upgrade write keeps the workout usable and the original
-  snapshot retryable. Current snapshots are not repeatedly rewritten.
+- Imports normalize a route, analyse it from one shared
+  `WorkoutAnalysisContext`, and atomically persist the result. Stored snapshots
+  are current-format only; loading does not renormalize, reanalyze, or rewrite
+  them. Identity, metadata, source, retained point IDs, library order, and
+  selection remain stable.
 - Route-quality stages use bounded sorting, linear timestamp-run resolution,
   default-policy bounded neighbourhood checks, linear scans, and rolling
   distance windows. Distance-stepped derived consumers use a fixed evaluation

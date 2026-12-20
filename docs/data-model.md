@@ -43,9 +43,6 @@ struct RunWorkout: Identifiable, Codable, Hashable, Sendable {
     var recordedLaps: [RecordedLap]        // source-recorded lap boundaries
     var summary: RunSummary
     var segments: [SegmentHighlight]
-    var analysisVersion: Int
-    var normalizationVersion: Int
-    var sourceStructureVersion: Int        // 0 = legacy, 1 = laps preserved
     var analysisWarnings: [WorkoutAnalysisWarning]
     var movementDiagnostics: MovementDiagnostics
     var qualityDiagnostics: RouteQualityDiagnostics
@@ -71,12 +68,9 @@ Both fields decode lossily. A later build can write a value that this build
 cannot read. That value degrades to `.unknown` or no record; the workout does
 not fail (#207). See [dem-tiles.md](dem-tiles.md).
 
-`normalizationVersion` versions changes that may alter retained route points,
-segment boundaries, distance, and speed. `analysisVersion` separately versions
-derived summary, splits, recorded-lap metrics, and highlights.
-`sourceStructureVersion` tracks whether source-recorded laps were preserved at
-import (`0` legacy / discarded, `1` current). A snapshot that omits any of these
-fields decodes the missing field as legacy version `0`.
+Stored workout snapshots are current-format only. Required fields must be
+present; there are no schema or analysis version numbers and no load-time
+renormalization or reanalysis.
 
 ### Calculated splits vs recorded laps
 
@@ -97,18 +91,9 @@ Canonical lap clocks, distance, pace, HR, cadence, and elevation are
 silently replace canonical metrics. Optional raw TCX intensity and trigger text
 are retained there as provenance. They are not promoted to canonical metrics.
 
-Legacy FIT/TCX snapshots imported before source-structure version 1 cannot
-recover discarded lap messages. They remain usable with empty `recordedLaps`.
-To recover device laps, reimport the original file. The app never fabricates
-laps from calculated splits or route-segment boundaries.
-
-Library migration upgrades normalization first and analysis second. It
-preserves workout identity, metadata, source, retained route-point IDs, library
-order, and selection. A normalization upgrade may deliberately remove a
-confirmed outlier or introduce a compact segment boundary. The upgraded
-snapshot is atomically rewritten. A failed rewrite leaves the prior disk file
-intact. The decoded or upgraded workout stays visible in memory for a later
-retry.
+FIT and TCX importers preserve source-recorded laps when the file carries lap
+messages; a file without them has empty `recordedLaps`. The app never
+fabricates laps from calculated splits or route-segment boundaries.
 
 ### RoutePoint
 
@@ -263,7 +248,6 @@ Diagnostics are persisted non-fatal facts about normalization. They are not a
 copy of the source file. Distance provenance is aligned by compact
 `routeSegmentIndex`. It records whether each normalized segment preserved a
 valid device-distance series or derived distance from retained coordinates.
-Older snapshots decode empty diagnostics and legacy-unknown provenance.
 
 The route-quality `WorkoutAnalysisWarning` cases retain user-facing messages
 only for meaningful recovery events: isolated coordinate outliers removed, an
@@ -395,7 +379,7 @@ compatibility, the persisted numeric summary fields retain safe finite defaults.
 warning distinguish unavailable analysis from a genuine flat result.
 
 JSON summary export names its correction in `elevationAnalysis`. It carries
-normalization/provenance/diagnostic metadata. `SegmentExport` pairs
+route-distance provenance and diagnostic metadata. `SegmentExport` pairs
 `elevationMetric` with `correctedElevationValueMeters`. Ascent and descent use
 positive magnitudes that match the highlight subtitle.
 `elevationDeltaMeters` remains the signed compatibility field.
@@ -452,37 +436,39 @@ struct WorkoutMetadata: Codable {
 Name and notes are user-editable through All Runs / Edit Details. Validation is
 centralised in `WorkoutMetadataEditingPolicy` (name ≤ 200 scalars, notes ≤ 5 000
 scalars, trim, empty → nil, reject NUL). Edits do not change activity type,
-dates, device, provenance, route points, or analysis versions.
+dates, device, provenance, or route points.
 
-### WorkoutLibraryManifest (schema v3)
+### WorkoutLibraryManifest
 
 ```swift
 struct WorkoutLibraryManifest: Codable {
-    var version: Int                 // current = 3
     var workoutIDs: [UUID]           // library order
     var selectedWorkoutID: UUID?
     var favoriteWorkoutIDs: Set<UUID>
+    var tags: [WorkoutTag]
+    var tagAssignments: [WorkoutTagAssignment]
+    var smartCollections: [WorkoutSmartCollection]
+    var routeGroups: [WorkoutRouteGroup]
+    var routeGroupAssignments: [WorkoutRouteGroupAssignment]
 }
 ```
 
-Schema version **3** adds ordered tag definitions, tag assignments (one record
-per tagged workout; empty omitted), and ordered smart collections (saved queries
-with search/filter/sort; no stored membership). Tag names are unique under case/
-diacritic/width-insensitive folding (limits: 200 tags, 50 name scalars, 20 tags
-per workout). Collection names use the same folding policy in a separate
+The manifest stores ordered tag definitions, tag assignments (one record per
+tagged workout; empty omitted), and ordered smart collections (saved queries
+with search/filter/sort; no stored membership). Tag names are unique under
+case/diacritic/width-insensitive folding (limits: 200 tags, 50 name scalars, 20
+tags per workout). Collection names use the same folding policy in a separate
 namespace (limits: 100 collections, 80 name scalars). Repair drops dangling
 assignment and saved-filter tag references without deleting collections.
-
-Version-1 manifests decode with an empty favourite set. Missing favourite IDs
-are removed during library recovery. Favourites apply only to persisted library
-workouts, not bundled demos.
+Missing favourite IDs are removed during library recovery. Favourites apply
+only to persisted library workouts, not bundled demos. The manifest has no
+schema version and no migration path; missing required fields fail decoding.
 
 ### Application session snapshot (Studio-owned)
 
-`AppSessionSnapshot` is a separate versioned `Codable`, `Equatable`, `Sendable`
-model in `RunPlayStudio` (current version 2). It is not part of `RunWorkout` or
-`WorkoutLibraryManifest`, and no manifest, analysis, or normalization version is
-bumped for it. Its destination is one of `workout`, `allRuns`,
+`AppSessionSnapshot` is a separate `Codable`, `Equatable`, `Sendable` model in
+`RunPlayStudio`. It is not part of `RunWorkout` or `WorkoutLibraryManifest`. Its
+destination is one of `workout`, `allRuns`,
 `smartCollection(UUID)`, `personalHeatmap`, or `comparison`.
 
 The snapshot stores only logical continuation state: workout detail tab and map
@@ -491,16 +477,15 @@ presentation raw values; sidebar visibility; manual All Runs search/filter/date
 working query; heatmap date/resolution/minimum-repeat filters; comparison peer,
 distance, alignment mode raw value, and selected aligned progress; and replay
 workout ID, elapsed time, and supported speed. Alignment anchors, DTW matrices,
-diagnostics caches, and chart points are never persisted. Version-1 sessions
-migrate to Distance alignment with zero aligned progress. The
+diagnostics caches, and chart points are never persisted. The
 manifest-selected workout remains the normal selected-workout authority.
 
 `FileAppSessionStore` writes sorted-key ISO-8601 JSON atomically under
 `Application Support/RunPlayStudio/session.json`, with an injectable actor
 boundary and a 512 KiB limit. `AppSessionValidator` repairs raw enum values,
 dangling tags/collections, invalid numeric values, stale comparison peers, and
-replay times before application. Missing, malformed, oversized, or future
-versions use safe defaults. Route points, map images, generated heatmap cells,
+replay times before application. Missing, malformed, or oversized files use
+safe defaults. Route points, map images, generated heatmap cells,
 caches, query result IDs, table selections, timer state, playing state, sheets,
 alerts, and operation progress are intentionally absent.
 
@@ -762,7 +747,7 @@ Scales are **relative to the selected workout** (distance-weighted quantiles).
 Pace uses active time. Elevation uses a meaningful corrected profile. Missing HR is
 nil/no-data, never median-filled. Platform maps buckets to `RouteMapLineStyle.metric`
 and coalesces them into a bounded line set. UI preference may use `@AppStorage`.
-This state needs no analysis, normalization, or manifest version bump.
+This state is derived and never persisted.
 
 ## Personal heatmap (derived, not persisted)
 
@@ -777,31 +762,21 @@ Heatmap aggregation is library-level. It is **not** part of the persisted
 Primary intensity is **distinct workouts per cell**. Route intervals are
 rasterized only within the same effective route segment. Source segment
 boundaries and discarded invalid coordinates both break continuity. Studio
-holds an in-memory cache keyed by workout IDs, normalization version, point
-counts, date filter, resolution, and minimum-repeat count. No heatmap database
-or manifest schema bump is introduced for this feature.
+holds an in-memory cache keyed by workout IDs, point counts and endpoint point
+IDs, date filter, resolution, and minimum-repeat count. No heatmap database is
+introduced for this feature.
 
-## Migration compatibility and limitation
+## No migration or upgrade path
 
-The migration order is decode, normalize when `normalizationVersion` is stale,
-build `WorkoutAnalysisContext`, recompute derived analysis, and atomically save
-once. A current normalization with stale analysis uses analysis-only reanalysis
-and keeps route points unchanged. Already-current snapshots are not rewritten
-on each launch. No workout-library manifest schema bump is required.
-
-Legacy routes without distance provenance use source-aware conservative
-inference during their one-time normalization upgrade. Retained route-point IDs
-remain stable; points deliberately identified as strong isolated outliers are
-removed.
-
-Legacy snapshots that already contain `routeSegmentIndex` can recover correct
-pause semantics through reanalysis. Older snapshots that predate that field
-decode every point into segment `0`. A pause boundary absent from the stored
-route cannot be reconstructed. The original activity must be reimported.
+Stored data is current-format only for versions and upgrades. Loading decodes
+snapshots as written and does not renormalize, reanalyze, or rewrite them.
+To use a pre-release library, choose a new, empty library folder and import the
+original files there; remove and re-add any watch folder so its old ledger does
+not skip files.
 
 ## Import provenance
 
-Optional `WorkoutImportProvenance` on `RunWorkout` (backward-compatible decode):
+Optional `WorkoutImportProvenance` on `RunWorkout` (absent decodes as `nil`):
 
 - `provider`: `singleFile` | `stravaBulkExport` | `fitMultiSessionFile` | `unknown`
 - `providerActivityID`: Strava activity ID, or a FIT session identity, when known
@@ -809,10 +784,6 @@ Optional `WorkoutImportProvenance` on `RunWorkout` (backward-compatible decode):
 - `originalFilename`: archive-relative activity filename (not an absolute path)
 - `sourceContainerSHA256`: lowercase hex digest of the whole original container
   when the workout is one of several extracted from it
-
-No analysis-version, normalization-version, source-structure-version, or
-manifest-schema bump is required. Snapshots written before
-`sourceContainerSHA256` existed decode it as `nil`.
 
 ### Multi-session FIT identity
 

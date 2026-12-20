@@ -47,15 +47,14 @@ enum WorkoutLibraryPassSteps {
     }
 
     /// Computes the heart-rate training load for a workout whose stored load
-    /// is missing, was computed with another profile, or predates a
-    /// derivation rule change that affects that profile. A current load is
+    /// is missing or was computed with another profile. A current load is
     /// skipped. Throws `CancellationError` when the calling task is cancelled.
     static func trainingLoad(
         _ workout: inout RunWorkout,
         profile: AthleteProfile,
         referenceYear: Int
     ) throws -> Outcome {
-        if workout.trainingLoad?.isCurrent(for: profile, referenceYear: referenceYear) == true {
+        if workout.trainingLoad?.isCurrent(for: profile) == true {
             return .skipped
         }
         workout.trainingLoad = try TrainingLoadCalculator.compute(

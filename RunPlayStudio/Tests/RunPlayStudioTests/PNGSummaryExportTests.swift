@@ -103,7 +103,6 @@ final class PNGSummaryExportTests: XCTestCase {
 
         let routeLess = RunWorkout(
             summary: RunSummary(totalDistanceMeters: 10_000, totalElapsedSeconds: 3_000),
-            analysisVersion: RunWorkout.currentAnalysisVersion,
             heartRateSeries: [HeartRateSample(elapsedSeconds: 0, heartRateBPM: 150)]
         )
         XCTAssertFalse(PNGExportService.hasUsableRoute(routeLess))

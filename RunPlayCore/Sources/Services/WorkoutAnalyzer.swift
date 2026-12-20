@@ -3,11 +3,10 @@ import Foundation
 /// Analyzes a normalized workout and populates derived metrics.
 public struct WorkoutAnalyzer: Sendable {
 
-    /// Athlete inputs for the training-load pass. Importers and load-time
-    /// migration construct the analyzer without a profile, so their snapshots
-    /// carry a default-profile load; the staleness rule (stored profile
-    /// differs from the current one) routes those through recompute exactly
-    /// like never-computed snapshots.
+    /// Athlete inputs for the training-load pass. Importers construct the
+    /// analyzer without a profile, so their snapshots carry a default-profile
+    /// load; the staleness rule (stored profile differs from the current one)
+    /// routes those through recompute exactly like never-computed snapshots.
     private let athleteProfile: AthleteProfile
 
     /// Reference year for age-derived maximum heart rate. Injectable so the
@@ -223,7 +222,6 @@ public struct WorkoutAnalyzer: Sendable {
         try throwIfCancelled(isCancelled)
 
         measurePhase(into: &profile, keyPath: \.warningsNanoseconds) {
-            workout.analysisVersion = RunWorkout.currentAnalysisVersion
             workout.movementDiagnostics = movementProfile.diagnostics
             refreshAnalysisWarnings(&workout, movementProfile: movementProfile, lapWarnings: lapWarnings)
         }
@@ -240,7 +238,6 @@ public struct WorkoutAnalyzer: Sendable {
                 && $0 != .movementLowReliability
                 && $0 != .recordedLapsMalformedSkipped
                 && $0 != .recordedLapSourceTotalsMismatch
-                && $0 != .recordedLapsRequireReimport
         }
         if movementProfile.totalStoppedSeconds > 0 {
             if !warnings.contains(.movementEstimatedStoppedTime) {
@@ -257,13 +254,6 @@ public struct WorkoutAnalyzer: Sendable {
         }
         for warning in lapWarnings where !warnings.contains(warning) {
             warnings.append(warning)
-        }
-        if workout.mayRequireReimportForRecordedLaps,
-           !warnings.contains(.recordedLapsRequireReimport) {
-            warnings.append(.recordedLapsRequireReimport)
-            var diagnostics = workout.recordedLapDiagnostics
-            diagnostics.requiresReimportForSourceLaps = true
-            workout.recordedLapDiagnostics = diagnostics
         }
         workout.analysisWarnings = warnings
     }
@@ -308,19 +298,12 @@ public struct WorkoutAnalyzer: Sendable {
             isCancelled: isCancelled
         )
         workout.recordedLaps = result.laps
-        // Preserve reimport flag if already set on a legacy snapshot that somehow
-        // retained empty-but-flagged diagnostics without inventing laps.
-        var diagnostics = result.diagnostics
-        if workout.recordedLapDiagnostics.requiresReimportForSourceLaps,
-           result.laps.isEmpty {
-            diagnostics.requiresReimportForSourceLaps = true
-        }
-        workout.recordedLapDiagnostics = diagnostics
+        workout.recordedLapDiagnostics = result.diagnostics
         return result.warnings
     }
 
-    /// Apply route normalization before analysis. Importers and normalization
-    /// migrations use this path so cancellation propagates before persistence.
+    /// Apply route normalization before analysis. Importers use this path so
+    /// cancellation propagates before persistence.
     public func normalizeAndAnalyze(
         _ workout: inout RunWorkout,
         distancePolicy: RouteDistancePolicy,
@@ -401,7 +384,6 @@ public struct WorkoutAnalyzer: Sendable {
         try throwIfCancelled(isCancelled)
         var analyzed = workout
         analyzed.routePoints = quality.routePoints
-        analyzed.normalizationVersion = RunWorkout.currentNormalizationVersion
         analyzed.qualityDiagnostics = quality.diagnostics
         analyzed.routeDistanceSource = quality.distanceSource
         analyzed.routeDistanceProvenance = quality.distanceProvenance
@@ -437,14 +419,6 @@ public struct WorkoutAnalyzer: Sendable {
         )
         try throwIfCancelled(isCancelled)
         workout = analyzed
-    }
-
-    /// Recompute stale persisted analysis while preserving the exact stored
-    /// route-point payload, including IDs and optional source metrics.
-    public func reanalyzePreservingRoutePoints(_ workout: inout RunWorkout) {
-        let storedRoutePoints = workout.routePoints
-        analyze(&workout)
-        workout.routePoints = storedRoutePoints
     }
 
     /// Recompute every elevation-dependent result after the analysed altitude

@@ -51,9 +51,8 @@ enum RouteGroupPassMerge {
         // follows the merge journal to the surviving merge target, where
         // the user put its siblings. Otherwise — the group emptied out, or
         // the journal chain ends at a group that is gone too — its record
-        // references the missing group, which
-        // `migrateToCurrentVersionIfNeeded()` drops to record absence — the
-        // backlog marker — so the next pass re-matches it.
+        // references the missing group, so the next pass sees no record and
+        // re-matches it.
         var appendedGroupIDs = Set<UUID>()
         for group in passGroups
         where !currentGroupIDs.contains(group.id) && preAwaitGroupsByID[group.id] == nil {
@@ -62,23 +61,23 @@ enum RouteGroupPassMerge {
         }
     }
 
-    /// Writes each pass assignment the re-read manifest has not re-decided
-    /// at the current version, redirecting one whose group was merged away
-    /// inside the window to the merge target. Returns the redirects.
+    /// Writes each pass assignment the re-read manifest has not already
+    /// recorded, redirecting one whose group was merged away inside the
+    /// window to the merge target. Returns the redirects.
     static func applyPassAssignments(
         _ assignments: [WorkoutRouteGroupAssignment],
         survivingIDs: Set<UUID>,
         currentGroupIDs: Set<UUID>,
         preAwaitGroupIDs: Set<UUID>,
-        policy: RouteGroupingPolicy,
         mergeJournal: [UUID: UUID],
         into current: inout WorkoutLibraryManifest
     ) -> [UUID: UUID] {
         var redirectedTargetsBySourceID: [UUID: UUID] = [:]
         for var assignment in assignments {
             guard survivingIDs.contains(assignment.workoutID) else { continue }
-            if let freshRecord = current.routeGroupAssignment(forWorkoutID: assignment.workoutID),
-               freshRecord.algorithmVersion == policy.algorithmVersion {
+            // A record written by another pass, a merge, or a deliberate
+            // removal inside the window wins over this pass's computation.
+            if current.routeGroupAssignment(forWorkoutID: assignment.workoutID) != nil {
                 continue
             }
             if let groupID = assignment.groupID,
@@ -90,7 +89,7 @@ enum RouteGroupPassMerge {
                 assignment = WorkoutRouteGroupAssignment(
                     workoutID: assignment.workoutID,
                     groupID: targetID,
-                    algorithmVersion: assignment.algorithmVersion
+                    removedByUser: assignment.removedByUser
                 )
                 redirectedTargetsBySourceID[groupID] = targetID
             }

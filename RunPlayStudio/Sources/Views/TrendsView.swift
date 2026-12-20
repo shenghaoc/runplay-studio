@@ -87,7 +87,6 @@ struct TrendsView: View {
         var hasher = Hasher()
         for workout in appState.workouts {
             hasher.combine(workout.id)
-            hasher.combine(workout.analysisVersion)
             hasher.combine(workout.metadata.startDate)
             hasher.combine(workout.metadata.recordedUTCOffsetSeconds)
             hasher.combine(workout.trainingLoad)

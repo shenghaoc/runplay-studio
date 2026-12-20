@@ -329,20 +329,6 @@ final class TrendsWorkspaceTests: XCTestCase {
         XCTAssertEqual(restored.trends.scope, .smartCollection(collection.id))
     }
 
-    func testVersion2SessionDecodesWithDefaultTrendsState() throws {
-        let json = """
-        {
-          "version": 2,
-          "destination": { "kind": "trends" }
-        }
-        """
-        let snapshot = try JSONDecoder().decode(AppSessionSnapshot.self, from: Data(json.utf8))
-        XCTAssertEqual(snapshot.version, AppSessionSnapshot.currentVersion)
-        XCTAssertEqual(snapshot.destination, .trends)
-        XCTAssertEqual(snapshot.trends.periodRaw, "month")
-        XCTAssertEqual(snapshot.trends.rangeRaw, "last12Months")
-        XCTAssertEqual(snapshot.trends.scopeKindRaw, "entireLibrary")
-    }
 
     func testValidatorRepairsInvalidTrendsState() {
         let context = AppSessionValidationContext(smartCollectionIDs: [])
@@ -562,14 +548,10 @@ final class TrendsWorkspaceTests: XCTestCase {
         XCTAssertEqual(edges.first?.map(\.value), [6, 7])
     }
 
+
     func testUnknownTrendsDestinationKindFallsBackToWorkout() throws {
-        let json = """
-        {
-          "version": 3,
-          "destination": { "kind": "spaceStation" }
-        }
-        """
-        let snapshot = try JSONDecoder().decode(AppSessionSnapshot.self, from: Data(json.utf8))
-        XCTAssertEqual(snapshot.destination, .workout)
+        let json = Data(#"{"kind":"spaceStation"}"#.utf8)
+        let destination = try JSONDecoder().decode(AppSessionDestination.self, from: json)
+        XCTAssertEqual(destination, .workout)
     }
 }

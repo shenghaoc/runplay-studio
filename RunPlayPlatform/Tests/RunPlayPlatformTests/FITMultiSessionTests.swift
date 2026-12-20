@@ -726,9 +726,6 @@ final class FITMultiSessionTests: XCTestCase {
             XCTAssertEqual(workout.source, .fit)
             XCTAssertEqual(workout.metadata.activityType, "running")
             XCTAssertEqual(workout.routePoints.count, 10)
-            XCTAssertEqual(workout.sourceStructureVersion, RunWorkout.currentSourceStructureVersion)
-            XCTAssertEqual(workout.normalizationVersion, RunWorkout.currentNormalizationVersion)
-            XCTAssertEqual(workout.analysisVersion, RunWorkout.currentAnalysisVersion)
 
             let provenance = try XCTUnwrap(workout.importProvenance)
             XCTAssertEqual(provenance.provider, .fitMultiSessionFile)

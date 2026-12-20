@@ -77,15 +77,6 @@ final class RoutePointDEMAltitudeCodingTests: XCTestCase {
         XCTAssertEqual(point.altitudeMeters, 12.5)
     }
 
-    func testLegacyWorkoutFixtureDecodesWithoutDEMElevation() throws {
-        let url = try XCTUnwrap(
-            Bundle.module.url(forResource: "legacy-paused-workout-v0", withExtension: "json")
-        )
-        let workout = try Self.libraryStoreDecoder().decode(RunWorkout.self, from: Data(contentsOf: url))
-
-        XCTAssertEqual(workout.routePoints.count, 4)
-        XCTAssertTrue(workout.routePoints.allSatisfy { $0.demAltitudeMeters == nil })
-    }
 
     // MARK: - Route geometry never reads the new field; elevation analysis does
 

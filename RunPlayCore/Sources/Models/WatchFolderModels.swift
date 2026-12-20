@@ -54,21 +54,6 @@ public struct WatchFolderConfiguration: Codable, Equatable, Identifiable, Sendab
         return withoutControls.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private enum CodingKeys: String, CodingKey {
-        case id, displayName, bookmarkData, defaultTagName, isPaused, lastKnownPath
-    }
-
-    public init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.id = try container.decode(UUID.self, forKey: .id)
-        self.displayName = try container.decode(String.self, forKey: .displayName)
-        self.bookmarkData = try container.decode(Data.self, forKey: .bookmarkData)
-        // Tolerant decode: fields added after v1 default instead of failing
-        // the whole store load.
-        self.defaultTagName = try container.decodeIfPresent(String.self, forKey: .defaultTagName) ?? ""
-        self.isPaused = try container.decodeIfPresent(Bool.self, forKey: .isPaused) ?? false
-        self.lastKnownPath = try container.decodeIfPresent(String.self, forKey: .lastKnownPath)
-    }
 }
 
 /// What happened the last time the watcher processed one file.
@@ -78,8 +63,7 @@ public enum WatchFolderImportOutcome: String, Codable, Equatable, Sendable {
     /// Content hash already in the ledger — deliberately skipped.
     case skippedDuplicate
     /// Parsing or persistence failed; the failure is ledgered so the file is
-    /// not retried on every scan. It is retried once by a build with another
-    /// decoder version (`WatchFolderLedgerEntry.decoderVersion`).
+    /// not retried on every scan.
     case failed
     /// A multi-session FIT container waiting for the user's review. Not
     /// ledgered until the review resolves.
@@ -105,24 +89,16 @@ public struct WatchFolderLedgerEntry: Codable, Equatable, Sendable {
     /// When the outcome was recorded.
     public let processedAt: Date
 
-    /// The importers' decoder version when the outcome was recorded. A
-    /// `.failed` outcome is final only for that version: a build that reads
-    /// more files tries the content again. Nil in entries written before the
-    /// field existed, so those failures are tried once more too.
-    public let decoderVersion: String?
-
     public init(
         contentSHA256: String,
         fileName: String,
         outcome: WatchFolderImportOutcome,
-        processedAt: Date,
-        decoderVersion: String? = nil
+        processedAt: Date
     ) {
         self.contentSHA256 = contentSHA256
         self.fileName = fileName
         self.outcome = outcome
         self.processedAt = processedAt
-        self.decoderVersion = decoderVersion
     }
 }
 
@@ -156,8 +132,7 @@ public struct WatchFolderImportRecord: Codable, Equatable, Identifiable, Sendabl
     public let failureDetail: String
 
     /// Informational detail for a successful row, such as how the import's
-    /// elevation was corrected; `nil` when there is none. Absent in rows
-    /// written before it existed.
+    /// elevation was corrected; `nil` when there is none.
     public let detail: String?
 
     public init(
@@ -277,27 +252,6 @@ public struct WatchFolderState: Codable, Equatable, Sendable {
         self.observedOutcomes = observedOutcomes
     }
 
-    private enum CodingKeys: String, CodingKey {
-        case folderID, ledger, pendingReview, observedOutcomes, baselinePending, baseline
-    }
-
-    /// `observedOutcomes` is additive: stores written before it exists decode
-    /// with none.
-    public init(from decoder: any Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        folderID = try container.decode(UUID.self, forKey: .folderID)
-        ledger = try container.decode([WatchFolderLedgerEntry].self, forKey: .ledger)
-        pendingReview = try container.decode(
-            [String: WatchFolderPendingReviewEntry].self,
-            forKey: .pendingReview
-        )
-        observedOutcomes = try container.decodeIfPresent(
-            [WatchFolderObservedOutcome].self,
-            forKey: .observedOutcomes
-        ) ?? []
-        baselinePending = try container.decodeIfPresent(Bool.self, forKey: .baselinePending) ?? false
-        baseline = try container.decodeIfPresent([String].self, forKey: .baseline) ?? []
-    }
 }
 
 /// One reported outcome that is not a ledger entry.

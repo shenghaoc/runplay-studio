@@ -25,12 +25,10 @@ final class RouteGroupsWorkspaceTests: XCTestCase {
         XCTAssertEqual(appState.workspaceMode, .routeGroups)
     }
 
-    // MARK: - Session (v5)
+    // MARK: - Session
 
     func testSessionDestinationRouteGroupsRoundTrips() throws {
         let snapshot = AppSessionSnapshot(destination: .routeGroups)
-        XCTAssertEqual(snapshot.version, AppSessionSnapshot.currentVersion)
-        XCTAssertEqual(AppSessionSnapshot.currentVersion, 5)
 
         let data = try JSONEncoder().encode(snapshot)
         let decoded = try JSONDecoder().decode(AppSessionSnapshot.self, from: data)
@@ -63,7 +61,7 @@ final class RouteGroupsWorkspaceTests: XCTestCase {
             )
         )
         let assignments = runs.map {
-            WorkoutRouteGroupAssignment(workoutID: $0.id, groupID: group.id, algorithmVersion: RouteGroupingPolicy.default.algorithmVersion)
+            WorkoutRouteGroupAssignment(workoutID: $0.id, groupID: group.id, )
         }
         return WorkoutLibraryOrganizationSnapshot(
             routeGroups: [group],
@@ -108,6 +106,43 @@ final class RouteGroupsWorkspaceTests: XCTestCase {
         viewModel.refresh(workouts: runs.summaries, organization: .empty)
         XCTAssertEqual(viewModel.pendingAssignmentCount, 3)
         XCTAssertEqual(viewModel.rows.count, 0)
+    }
+
+    /// Re-cluster surfaces the unreadable-workout error with its count and
+    /// never shows the completion summary for that failed pass.
+    func testReclusterFailureShowsErrorWithCountInsteadOfCompletionSummary() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("RouteGroupsReclusterErrorTests-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = FileWorkoutLibraryStore(rootURL: root)
+        let runs = (0..<2).map { RouteGroupsWorkspaceFixtures.loopRepeat(sideMeters: 1_250, index: $0) }
+        for run in runs {
+            try store.saveWorkout(run)
+        }
+        try store.saveManifest(WorkoutLibraryManifest(
+            workoutIDs: runs.map(\.id),
+            selectedWorkoutID: runs[0].id
+        ))
+        let appState = AppState(
+            storeActor: WorkoutLibraryStoreActor(store: store),
+            accessibilityAnnouncer: RecordingAccessibilityAnnouncer()
+        )
+        await appState.start()
+        let unreadable = root
+            .appendingPathComponent("workouts")
+            .appendingPathComponent("\(runs[0].id.uuidString).json")
+        try Data("not a workout".utf8).write(to: unreadable, options: .atomic)
+
+        let routes = appState.routeGroupsViewModel
+        routes.reclusterRouteGroups()
+        for _ in 0..<500 where appState.errorMessage == nil || routes.isRouteGroupPassRunning {
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+
+        let message = try XCTUnwrap(appState.errorMessage)
+        XCTAssertTrue(message.contains("1"), "error must include the failed workout count: \(message)")
+        XCTAssertTrue(message.localizedCaseInsensitiveContains("could not be read"), message)
+        XCTAssertNil(routes.lastReclusterSummary, "a failed pass must not report completion")
     }
 
     // MARK: - Derived-name adoption (#134 part 1)
@@ -253,7 +288,7 @@ final class RouteGroupsWorkspaceTests: XCTestCase {
         appState.routeGroupsViewModel.applyRouteGroupPassResult(
             groups: [group],
             assignments: [
-                WorkoutRouteGroupAssignment(workoutID: workoutID, groupID: group.id, algorithmVersion: 1)
+                WorkoutRouteGroupAssignment(workoutID: workoutID, groupID: group.id)
             ]
         )
 

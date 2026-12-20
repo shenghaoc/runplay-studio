@@ -9,7 +9,6 @@ import RunPlayCore
 @MainActor
 final class WorkoutAnalysisContextCache {
     private struct Entry {
-        let normalizationVersion: Int
         let pointCount: Int
         let firstPointID: UUID?
         let lastPointID: UUID?
@@ -28,7 +27,6 @@ final class WorkoutAnalysisContextCache {
         }
         let context = WorkoutAnalysisContext(workout: workout)
         let entry = Entry(
-            normalizationVersion: workout.normalizationVersion,
             pointCount: workout.routePoints.count,
             firstPointID: workout.routePoints.first?.id,
             lastPointID: workout.routePoints.last?.id,
@@ -46,7 +44,6 @@ final class WorkoutAnalysisContextCache {
     /// while avoiding a synchronous cache miss on the main actor.
     func cachedContext(for workout: RunWorkout) -> WorkoutAnalysisContext? {
         if let cached = entries.value(for: workout.id),
-           cached.normalizationVersion == workout.normalizationVersion,
            cached.pointCount == workout.routePoints.count,
            cached.firstPointID == workout.routePoints.first?.id,
            cached.lastPointID == workout.routePoints.last?.id,

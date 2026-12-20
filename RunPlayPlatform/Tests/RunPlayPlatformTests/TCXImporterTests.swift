@@ -523,7 +523,6 @@ final class TCXImporterTests: XCTestCase {
         XCTAssertEqual(workout.summary.totalActiveSeconds, 40, accuracy: 0.5)
         XCTAssertEqual(workout.summary.totalPausedSeconds, 0, accuracy: 0.5)
         XCTAssertEqual(workout.routePoints.last?.distanceFromStartMeters ?? -1, 400, accuracy: 0.5)
-        XCTAssertEqual(workout.sourceStructureVersion, RunWorkout.currentSourceStructureVersion)
     }
 
     func testTCXMultiTrackPauseCreatesRouteGap() throws {

@@ -131,17 +131,12 @@ public struct WatchFolderScanner: @unchecked Sendable {
     /// `contentHashes` maps file URL to its content SHA-256 (computed by the
     /// caller, which owns the bounded read). Files whose hash is ledgered are
     /// duplicates; files whose hash is in pending review stay queued. A
-    /// failure ledgered under another `decoderVersion` is a candidate again,
-    /// so a build that reads more files retries it.
     public func classify(
         files: [DiscoveredFile],
         state: WatchFolderState,
-        contentHashes: [URL: String],
-        decoderVersion: String
+        contentHashes: [URL: String]
     ) -> ScanResult {
-        let ledgerHashes = Set(state.ledger.lazy
-            .filter { $0.outcome != .failed || $0.decoderVersion == decoderVersion }
-            .map(\.contentSHA256))
+        let ledgerHashes = Set(state.ledger.lazy.map(\.contentSHA256))
         var candidates: [DiscoveredFile] = []
         var duplicates: [DiscoveredFile] = []
         var pendingReview: [DiscoveredFile] = []

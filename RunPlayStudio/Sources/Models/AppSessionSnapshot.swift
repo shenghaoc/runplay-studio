@@ -32,17 +32,13 @@ extension AppSessionDestination: Codable {
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        switch Kind(rawValue: try container.decodeIfPresent(String.self, forKey: .kind) ?? "") {
+        switch Kind(rawValue: try container.decode(String.self, forKey: .kind)) {
         case .workout:
             self = .workout
         case .allRuns:
             self = .allRuns
         case .smartCollection:
-            guard let id = try container.decodeIfPresent(UUID.self, forKey: .id) else {
-                self = .workout
-                return
-            }
-            self = .smartCollection(id)
+            self = .smartCollection(try container.decode(UUID.self, forKey: .id))
         case .personalHeatmap:
             self = .personalHeatmap
         case .trends:
@@ -125,8 +121,8 @@ struct AppSessionHeatmapState: Codable, Equatable, Sendable {
     var customEndDate: Date?
     var resolutionRaw: String
     var minimumWorkoutCount: Int
-    /// Session v5: selected route-group filter, validated against the loaded
-    /// organization before apply.
+    /// Selected route-group filter, validated against the loaded organization
+    /// before apply.
     var routeGroupID: UUID?
 
     init(
@@ -145,24 +141,6 @@ struct AppSessionHeatmapState: Codable, Equatable, Sendable {
         self.routeGroupID = routeGroupID
     }
 
-    init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        datePresetRaw = try container.decodeIfPresent(String.self, forKey: .datePresetRaw) ?? "allTime"
-        customStartDate = try container.decodeIfPresent(Date.self, forKey: .customStartDate)
-        customEndDate = try container.decodeIfPresent(Date.self, forKey: .customEndDate)
-        resolutionRaw = try container.decodeIfPresent(String.self, forKey: .resolutionRaw) ?? "standard"
-        minimumWorkoutCount = try container.decodeIfPresent(Int.self, forKey: .minimumWorkoutCount) ?? 1
-        routeGroupID = try container.decodeIfPresent(UUID.self, forKey: .routeGroupID)
-    }
-
-    private enum CodingKeys: String, CodingKey {
-        case datePresetRaw
-        case customStartDate
-        case customEndDate
-        case resolutionRaw
-        case minimumWorkoutCount
-        case routeGroupID
-    }
 }
 
 /// Durable Trends filter state. Aggregations and chart selections are
@@ -223,22 +201,6 @@ struct AppSessionComparisonState: Codable, Equatable, Sendable {
         self.alignedProgressMeters = alignedProgressMeters
     }
 
-    init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        peerWorkoutID = try container.decode(UUID.self, forKey: .peerWorkoutID)
-        distanceMeters = try container.decodeIfPresent(Double.self, forKey: .distanceMeters) ?? 0
-        // Version-1 sessions omit alignment fields; default to Distance.
-        alignmentModeRaw = try container.decodeIfPresent(String.self, forKey: .alignmentModeRaw)
-            ?? ComparisonAlignmentMode.distance.rawValue
-        alignedProgressMeters = try container.decodeIfPresent(Double.self, forKey: .alignedProgressMeters) ?? 0
-    }
-
-    private enum CodingKeys: String, CodingKey {
-        case peerWorkoutID
-        case distanceMeters
-        case alignmentModeRaw
-        case alignedProgressMeters
-    }
 }
 
 /// Durable replay context. It is deliberately smaller than ReplayState.
@@ -254,26 +216,13 @@ struct AppSessionReplayState: Codable, Equatable, Sendable {
     }
 }
 
-/// Versioned logical application session, separate from WorkoutLibraryManifest.
+/// Logical application session, separate from WorkoutLibraryManifest.
 ///
 /// This type contains no SwiftUI, AppKit, MapKit, route-point, map-cache, or
 /// generated-heatmap state. Raw presentation strings are validated at the
 /// Studio boundary so future enum values cannot make the whole session
 /// undecodable.
 struct AppSessionSnapshot: Codable, Equatable, Sendable {
-    /// Version 2 adds optional comparison alignment mode and aligned progress.
-    /// Version 1 sessions migrate to Distance alignment with zero aligned progress.
-    /// Version 3 adds the Trends workspace destination and filter state;
-    /// older sessions decode with default Trends selections.
-    /// Version 4 adds the Personal Records workspace destination and scope
-    /// state; older sessions decode with the entire-library default.
-    /// Version 5 adds the Routes workspace destination; older sessions decode
-    /// with the workout destination. The selected route inside Routes is a
-    /// table selection and stays transient, like every other table selection.
-    static let currentVersion = 5
-    static let minimumSupportedVersion = 1
-
-    var version: Int
     var destination: AppSessionDestination
     var sidebarVisibilityRaw: String
     var workout: AppSessionWorkoutState
@@ -285,7 +234,6 @@ struct AppSessionSnapshot: Codable, Equatable, Sendable {
     var replay: AppSessionReplayState?
 
     init(
-        version: Int = AppSessionSnapshot.currentVersion,
         destination: AppSessionDestination = .workout,
         sidebarVisibilityRaw: String = "automatic",
         workout: AppSessionWorkoutState = AppSessionWorkoutState(),
@@ -296,7 +244,6 @@ struct AppSessionSnapshot: Codable, Equatable, Sendable {
         comparison: AppSessionComparisonState? = nil,
         replay: AppSessionReplayState? = nil
     ) {
-        self.version = version
         self.destination = destination
         self.sidebarVisibilityRaw = sidebarVisibilityRaw
         self.workout = workout
@@ -308,52 +255,6 @@ struct AppSessionSnapshot: Codable, Equatable, Sendable {
         self.replay = replay
     }
 
-    init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        let decodedVersion = try container.decodeIfPresent(Int.self, forKey: .version) ?? 0
-        guard decodedVersion >= Self.minimumSupportedVersion,
-              decodedVersion <= Self.currentVersion else {
-            throw AppSessionSnapshotError.unsupportedVersion(decodedVersion)
-        }
-        version = Self.currentVersion
-        destination = try container.decodeIfPresent(AppSessionDestination.self, forKey: .destination) ?? .workout
-        sidebarVisibilityRaw = try container.decodeIfPresent(String.self, forKey: .sidebarVisibilityRaw) ?? "automatic"
-        workout = try container.decodeIfPresent(AppSessionWorkoutState.self, forKey: .workout) ?? AppSessionWorkoutState()
-        library = try container.decodeIfPresent(AppSessionLibraryState.self, forKey: .library) ?? AppSessionLibraryState()
-        heatmap = try container.decodeIfPresent(AppSessionHeatmapState.self, forKey: .heatmap) ?? AppSessionHeatmapState()
-        // Version 3 adds Trends; older sessions decode with defaults.
-        trends = try container.decodeIfPresent(AppSessionTrendsState.self, forKey: .trends) ?? AppSessionTrendsState()
-        // Version 4 adds Personal Records; older sessions decode with defaults.
-        personalRecords = try container.decodeIfPresent(
-            AppSessionPersonalRecordsState.self,
-            forKey: .personalRecords
-        ) ?? AppSessionPersonalRecordsState()
-        var decodedComparison = try container.decodeIfPresent(AppSessionComparisonState.self, forKey: .comparison)
-        // v1 → v2: missing alignment fields already default to Distance / 0.
-        if decodedVersion < 2, var migrated = decodedComparison {
-            if ComparisonAlignmentMode(rawValue: migrated.alignmentModeRaw) == nil {
-                migrated.alignmentModeRaw = ComparisonAlignmentMode.distance.rawValue
-            }
-            migrated.alignedProgressMeters = max(0, migrated.alignedProgressMeters)
-            decodedComparison = migrated
-        }
-        comparison = decodedComparison
-        replay = try container.decodeIfPresent(AppSessionReplayState.self, forKey: .replay)
-    }
-
-    private enum CodingKeys: String, CodingKey {
-        case version
-        case destination
-        case sidebarVisibilityRaw
-        case workout
-        case library
-        case heatmap
-        case trends
-        case personalRecords
-        case comparison
-        case replay
-    }
-
     static func safeDefault(selectedWorkoutID: UUID?) -> AppSessionSnapshot {
         AppSessionSnapshot(
             destination: .workout,
@@ -362,10 +263,6 @@ struct AppSessionSnapshot: Codable, Equatable, Sendable {
             }
         )
     }
-}
-
-enum AppSessionSnapshotError: Error, Equatable, Sendable {
-    case unsupportedVersion(Int)
 }
 
 /// Bounds for the session file and values derived from user-controlled state.

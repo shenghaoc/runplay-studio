@@ -554,7 +554,6 @@ final class AppleHealthImportServiceTests: XCTestCase {
         // summary, so an equivalent workout analysed directly matches it.
         var expected = RunWorkout(
             summary: RunSummary(totalDistanceMeters: 3_200, totalElapsedSeconds: 1_800),
-            analysisVersion: RunWorkout.currentAnalysisVersion,
             heartRateSeries: [HeartRateSample(elapsedSeconds: 60, heartRateBPM: 150, segmentIndex: 0)]
         )
         WorkoutAnalyzer().analyze(&expected)
@@ -563,7 +562,6 @@ final class AppleHealthImportServiceTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(routeLess.summary.averageHeartRateBPM), 150, accuracy: 0.001)
 
         // The analysis version is the current one, not a new one.
-        XCTAssertEqual(routeLess.analysisVersion, RunWorkout.currentAnalysisVersion)
         // No GPS, so no note about GPS reliability.
         XCTAssertFalse(routeLess.analysisWarnings.contains(.movementLowReliability))
     }
@@ -763,7 +761,6 @@ final class AppleHealthImportServiceTests: XCTestCase {
                 startDate: Date(timeIntervalSince1970: TimeInterval(startSeconds)),
                 endDate: Date(timeIntervalSince1970: TimeInterval(endSeconds))
             ),
-            analysisVersion: RunWorkout.currentAnalysisVersion
         )
     }
 

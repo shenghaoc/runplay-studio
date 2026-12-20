@@ -159,7 +159,6 @@ struct ExportView: View {
     private var videoEligibilityKey: VideoEligibilityKey {
         VideoEligibilityKey(
             workoutID: workout.id,
-            normalizationVersion: workout.normalizationVersion,
             routePointCount: workout.routePoints.count,
             firstPointID: workout.routePoints.first?.id,
             lastPointID: workout.routePoints.last?.id
@@ -298,7 +297,6 @@ struct ExportView: View {
 
 private struct VideoEligibilityKey: Hashable {
     let workoutID: UUID
-    let normalizationVersion: Int
     let routePointCount: Int
     let firstPointID: UUID?
     let lastPointID: UUID?

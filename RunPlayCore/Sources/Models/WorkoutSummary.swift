@@ -15,16 +15,14 @@ public struct WorkoutSummary: Identifiable, Hashable, Sendable {
     public let summary: RunSummary
     public let personalRecords: WorkoutPersonalRecords?
     public let trainingLoad: TrainingLoadSnapshot?
-    public let analysisVersion: Int
-    public let normalizationVersion: Int
     public let importProvenance: WorkoutImportProvenance?
     public let demElevationCorrection: DEMElevationCorrection?
     public let hasRecordedLaps: Bool
 
     /// Number of points in the workout's route; 0 for a workout without one.
     public let pointCount: Int
-    /// The route's first and last point IDs. With `pointCount` and
-    /// `normalizationVersion` they tell whether a route changed.
+    /// The route's first and last point IDs. With `pointCount` they tell
+    /// whether a route changed.
     public let firstPointID: UUID?
     public let lastPointID: UUID?
     /// Timestamp of the first route point: the start date of a workout that
@@ -38,8 +36,6 @@ public struct WorkoutSummary: Identifiable, Hashable, Sendable {
         summary = workout.summary
         personalRecords = workout.personalRecords
         trainingLoad = workout.trainingLoad
-        analysisVersion = workout.analysisVersion
-        normalizationVersion = workout.normalizationVersion
         importProvenance = workout.importProvenance
         demElevationCorrection = workout.demElevationCorrection
         hasRecordedLaps = !workout.recordedLaps.isEmpty

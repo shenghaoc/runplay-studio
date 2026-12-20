@@ -12,7 +12,6 @@ public enum WorkoutAnalysisWarning: String, Codable, Hashable, Sendable {
     case movementLowReliability = "Movement detection has low reliability due to sparse or irregular GPS data."
     case recordedLapsMalformedSkipped = "Some source-recorded laps were incomplete or malformed and were skipped."
     case recordedLapSourceTotalsMismatch = "Source-reported lap totals differ materially from route-derived values; route-derived metrics were used."
-    case recordedLapsRequireReimport = "This saved workout was imported before recorded laps were preserved. Reimport the original FIT or TCX file to recover device laps."
 
     /// The warning in the app's language. `rawValue` is the persisted English
     /// identity and never changes; display text reads this instead.
@@ -38,8 +37,6 @@ public enum WorkoutAnalysisWarning: String, Codable, Hashable, Sendable {
             return coreLocalized("Some source-recorded laps were incomplete or malformed and were skipped.")
         case .recordedLapSourceTotalsMismatch:
             return coreLocalized("Source-reported lap totals differ materially from route-derived values; route-derived metrics were used.")
-        case .recordedLapsRequireReimport:
-            return coreLocalized("This saved workout was imported before recorded laps were preserved. Reimport the original FIT or TCX file to recover device laps.")
         }
     }
 
@@ -52,7 +49,7 @@ public enum WorkoutAnalysisWarning: String, Codable, Hashable, Sendable {
             return true
         case .movementEstimatedStoppedTime, .movementLowReliability:
             return false
-        case .recordedLapsMalformedSkipped, .recordedLapSourceTotalsMismatch, .recordedLapsRequireReimport:
+        case .recordedLapsMalformedSkipped, .recordedLapSourceTotalsMismatch:
             return false
         }
     }

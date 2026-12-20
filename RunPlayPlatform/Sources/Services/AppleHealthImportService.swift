@@ -552,7 +552,6 @@ public actor AppleHealthImportService {
             source: .healthKit,
             routePoints: [],
             summary: reported,
-            analysisVersion: RunWorkout.currentAnalysisVersion,
             importProvenance: Self.provenance(for: candidate, contentSHA256: nil),
             heartRateSeries: Self.heartRateSeries(for: candidate, routePoints: [])
         )

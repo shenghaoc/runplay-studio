@@ -71,7 +71,6 @@ final class RunDetailPresentationTests: XCTestCase {
             metadata: WorkoutMetadata(name: "Treadmill", startDate: Fixtures.start),
             source: .healthKit,
             summary: RunSummary(totalDistanceMeters: 0, totalElapsedSeconds: 1_800),
-            analysisVersion: RunWorkout.currentAnalysisVersion
         )
         WorkoutAnalyzer().analyze(&workout)
         XCTAssertEqual(workout.summary.distanceProvenance, .sourceReported)

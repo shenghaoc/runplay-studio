@@ -133,7 +133,6 @@ graph, because "a source scan misses a manifest edge without an import"
 [`RouteMetricProfileBuilder`, scale and bucket finalization by mode](../RunPlayCore/Sources/Services/RouteMetricProfileBuilder.swift),
 [`RunPlayRouteMetricScaleBucketAdapter`](../RunPlayCore/Sources/Engine/RunPlayRouteMetricScaleBucketAdapter.swift),
 [`RunSummary.rawElevationGainMeters`](../RunPlayCore/Sources/Models/RunSummary.swift),
-[`RunWorkout.currentAnalysisVersion`](../RunPlayCore/Sources/Models/RunWorkout.swift),
 `RouteMetricScaleBucketParityTests.testNativeCallCountsByMode` and
 `EngineCallCardinalityTests` (call counts per mode),
 [scripts/run-personal-heatmap-profile.sh](../scripts/run-personal-heatmap-profile.sh),
@@ -197,8 +196,8 @@ included, may use Apple frameworks
 ([engine import boundary](#engine-import-boundary)). Route distance is the
 first case: `GeoDistance` measures it with `CLLocation.distance(from:)` on the
 WGS-84 ellipsoid, and `EngineRouteQuality.process` takes it as an
-`EngineDistanceMeters` argument. A change that moves stored results bumps the
-version that re-derives them on load.
+`EngineDistanceMeters` argument. Pre-release libraries are re-imported rather
+than migrated; there is no stored format version that re-derives them on load.
 
 **Scope.** Every target; `Package.swift`; `.github/workflows`.
 
@@ -207,13 +206,12 @@ that is not available on linux. Remove the code from linux." The owner then
 approved the ellipsoid switch and chose to drop Linux completely ("Drop Linux
 now"), which retired the engine's Swift-and-C-math import allowlist. Core Location's
 ellipsoidal distance differs from the 6,371 km sphere by about −5.6 to
-+3.6 m/km on 10 km test tracks. The bump of `currentNormalizationVersion` to 2
-re-normalizes every stored route on first launch, and route-grouping
-`algorithmVersion` 2 reassigns every group.
++3.6 m/km on 10 km test tracks. The switch was made before any app release, so
+stored routes and route groups from pre-release builds are re-imported and
+recomputed instead of version-migrated.
 
 **Evidence.** [`GeoDistance.swift`](../RunPlayCore/Sources/Engine/GeoDistance.swift),
 [`RouteQuality.swift`, `EngineDistanceMeters`](../RunPlayEngine/Sources/RouteQuality.swift),
-[`RunWorkout.swift`, `currentNormalizationVersion`](../RunPlayCore/Sources/Models/RunWorkout.swift),
 [`ci.yml`, `gate` job](../.github/workflows/ci.yml).
 
 ## Third-party dependencies

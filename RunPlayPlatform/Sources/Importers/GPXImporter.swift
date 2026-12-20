@@ -108,7 +108,6 @@ public struct GPXImporter: WorkoutImporting, @unchecked Sendable {
             routePoints: routePoints,
             recordedLaps: []
         )
-        workout.sourceStructureVersion = RunWorkout.currentSourceStructureVersion
 
         let analyzer = WorkoutAnalyzer()
         try analyzer.normalizeAndAnalyze(

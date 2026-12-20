@@ -158,12 +158,7 @@ final class RouteGroupsViewModel: ObservableObject {
             indexed[assignment.workoutID] = assignment
         }
         assignmentByWorkout = indexed
-        // A record from an older algorithm version is reassigned by the
-        // backfill, as a missing one is; a kept removal is not.
-        let currentVersion = RouteGroupingPolicy.default.algorithmVersion
-        pendingAssignmentCount = workouts.filter {
-            indexed[$0.id]?.needsReassignment(atVersion: currentVersion) ?? true
-        }.count
+        pendingAssignmentCount = workouts.filter { indexed[$0.id] == nil }.count
 
         rebuildRows()
         rebuildDetail()
@@ -531,9 +526,8 @@ extension RouteGroupsViewModel {
         }
     }
 
-    /// Start the one-off backfill for workouts whose assignment record is
-    /// missing (schema v4 libraries) or produced by an older algorithm
-    /// version. Auto-starts the first time Routes opens with pending work.
+    /// Start the one-off backfill for workouts with no assignment record.
+    /// Auto-starts the first time Routes opens with pending work.
     func startRouteGroupBackfillIfNeeded() {
         guard routeGroupBackfillTask == nil,
               routeGroupAssignmentTask == nil,
