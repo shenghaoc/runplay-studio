@@ -1,30 +1,30 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
 /// Sport and sub-sport raw values are the FIT profile `sport` and `sub_sport`
 /// enums, as Garmin's C++, C, and Swift SDKs define them (`FIT_SPORT_*`,
 /// `Sport`; `FIT_SUB_SPORT_*`, `SubSport`). The comment on each value is its
 /// profile name.
-final class FITSportPolicyTests: XCTestCase {
+@Suite struct FITSportPolicyTests {
 
     /// Only `running` and `wheelchair_push_run` import as runs; every other
     /// sport of Garmin's profile is unsupported. A value outside the profile,
     /// `invalid` (0xFF) included, is an unrecognised sport treated as running.
-    func testOnlyRunningSportsImportAndUnknownValuesAreTreatedAsRunning() {
+    @Test func testOnlyRunningSportsImportAndUnknownValuesAreTreatedAsRunning() {
         for rawValue in UInt8.min...UInt8.max {
             if let sport = FITSport(rawValue: rawValue), sport != .invalid {
-                XCTAssertEqual(
-                    FITSportPolicy.classify(sport: rawValue),
-                    (rawValue == 1 || rawValue == 66) ? .running : .unsupported,
+                #expect(
+                    FITSportPolicy.classify(sport: rawValue) == ((rawValue == 1 || rawValue == 66) ? .running : .unsupported),
                     "sport \(rawValue)"
                 )
             } else {
-                XCTAssertEqual(
-                    FITSportPolicy.classify(sport: rawValue), .unknownTreatedAsRunning,
+                #expect(
+                    FITSportPolicy.classify(sport: rawValue) == .unknownTreatedAsRunning,
                     "sport \(rawValue)"
                 )
-                XCTAssertEqual(
-                    FITSportPolicy.displayName(sport: rawValue), "Unrecognised",
+                #expect(
+                    FITSportPolicy.displayName(sport: rawValue) == "Unrecognised",
                     "sport \(rawValue)"
                 )
             }
@@ -33,7 +33,7 @@ final class FITSportPolicyTests: XCTestCase {
 
     /// Sports whose names were added with the full profile enum (56, 58, 59,
     /// 63, 65–75, 78–88) pin their names and classifications.
-    func testSportsAddedFromTheProfileHaveNamesAndClassifications() {
+    @Test func testSportsAddedFromTheProfileHaveNamesAndClassifications() {
         let expected: [(rawValue: UInt8, name: String, classification: FITSessionSportClassification)] = [
             (56, "Sport shooting", .unsupported),        // shooting
             (58, "Winter sports", .unsupported),         // winter_sport
@@ -62,22 +62,23 @@ final class FITSportPolicyTests: XCTestCase {
             (87, "Geocaching", .unsupported),            // geocaching
             (88, "Canoeing", .unsupported),              // canoeing
         ]
-        XCTAssertEqual(expected.count, 26)
+        #expect(expected.count == 26)
         for (rawValue, name, classification) in expected {
-            XCTAssertEqual(
-                FITSportPolicy.classify(sport: rawValue), classification, "sport \(rawValue)"
+            #expect(
+                FITSportPolicy.classify(sport: rawValue) == classification,
+                "sport \(rawValue)"
             )
-            XCTAssertEqual(FITSportPolicy.displayName(sport: rawValue), name, "sport \(rawValue)")
+            #expect(FITSportPolicy.displayName(sport: rawValue) == name, "sport \(rawValue)")
         }
     }
 
     /// A push run imports as a run, so its workout's activity type is
     /// `running`, the same value an unrecognised sport gets.
-    func testWheelchairPushRunIsStoredAsARun() {
-        XCTAssertEqual(FITSportPolicy.activityType(sport: 66), "running")  // wheelchair_push_run
+    @Test func testWheelchairPushRunIsStoredAsARun() {
+        #expect(FITSportPolicy.activityType(sport: 66) == "running")  // wheelchair_push_run
     }
 
-    func testRunningSubSportsUseTheirProfileNames() {
+    @Test func testRunningSubSportsUseTheirProfileNames() {
         let expected: [(rawValue: UInt8, name: String)] = [
             (1, "Treadmill"),        // treadmill
             (2, "Street"),           // street
@@ -91,9 +92,8 @@ final class FITSportPolicyTests: XCTestCase {
             (87, "Indoor"),          // indoor_wheelchair_run
         ]
         for (rawValue, name) in expected {
-            XCTAssertEqual(
-                FITSportPolicy.subSportDescription(subSport: rawValue),
-                name,
+            #expect(
+                FITSportPolicy.subSportDescription(subSport: rawValue) == name,
                 "sub_sport \(rawValue)"
             )
         }
@@ -104,10 +104,10 @@ final class FITSportPolicyTests: XCTestCase {
     /// branch as a value outside the profile. 86 has no sport comment, but
     /// its name pairs it with `wheelchair_push_walk` (65), which is
     /// unsupported, as walking is; it is also the neighbour of 87 ("Indoor").
-    func testMissingGenericInvalidAndOtherSubSportsStayHidden() {
-        XCTAssertNil(FITSportPolicy.subSportDescription(subSport: nil))   // absent
-        XCTAssertNil(FITSportPolicy.subSportDescription(subSport: 0))     // generic
-        XCTAssertNil(FITSportPolicy.subSportDescription(subSport: 0xFF))  // invalid
-        XCTAssertNil(FITSportPolicy.subSportDescription(subSport: 86))    // indoor_wheelchair_walk: no named case
+    @Test func testMissingGenericInvalidAndOtherSubSportsStayHidden() {
+        #expect(FITSportPolicy.subSportDescription(subSport: nil) == nil)   // absent
+        #expect(FITSportPolicy.subSportDescription(subSport: 0) == nil)     // generic
+        #expect(FITSportPolicy.subSportDescription(subSport: 0xFF) == nil)  // invalid
+        #expect(FITSportPolicy.subSportDescription(subSport: 86) == nil)    // indoor_wheelchair_walk: no named case
     }
 }

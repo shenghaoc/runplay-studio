@@ -1,32 +1,29 @@
 import Foundation
 import Testing
-import XCTest
 @testable import RunPlayCore
 
 /// Covers ``AppleHealthDateParser``: the `yyyy-MM-dd HH:mm:ss ±hhmm` format
 /// Apple Health writes. Several tests cross-check against `DateFormatter` with
 /// `en_US_POSIX`, an implementation independent of the parser's format style.
-final class AppleHealthDateParserTests: XCTestCase {
+@Suite struct AppleHealthDateParserTests {
 
     // MARK: - The offset is what trends needs, not just the instant
 
-    func testSameInstantDifferentOffsetsBucketToDifferentLocalDays() {
+    @Test func testSameInstantDifferentOffsetsBucketToDifferentLocalDays() {
         // One instant seen from two zones: 2026-08-31 17:00:00 UTC. In +0800 it
         // is already 1 September; in -0500 it is still 31 August. Trends must
         // place each on its own local date, which requires keeping the offset —
         // the instant alone cannot recover it.
         let east = AppleHealthDateParser.parse("2026-09-01 01:00:00 +0800")
         let west = AppleHealthDateParser.parse("2026-08-31 12:00:00 -0500")
-        XCTAssertNotNil(east)
-        XCTAssertNotNil(west)
+        #expect(east != nil)
+        #expect(west != nil)
 
         // Same instant.
-        XCTAssertEqual(
-            east!.date.timeIntervalSince1970,
-            west!.date.timeIntervalSince1970,
-            accuracy: 0
+        #expect(
+            abs(east!.date.timeIntervalSince1970 - west!.date.timeIntervalSince1970) <= 0
         )
-        XCTAssertEqual(east!.date.timeIntervalSince1970, 1_788_195_600, accuracy: 0)
+        #expect(abs(east!.date.timeIntervalSince1970 - 1_788_195_600) <= 0)
 
         // And the bucketing zone trends builds from each differs.
         let fallback = TimeZone(secondsFromGMT: 0)!
@@ -38,9 +35,9 @@ final class AppleHealthDateParserTests: XCTestCase {
             recordedUTCOffsetSeconds: west!.utcOffsetSeconds,
             fallback: fallback
         )
-        XCTAssertEqual(eastZone.secondsFromGMT(), 28_800)
-        XCTAssertEqual(westZone.secondsFromGMT(), -18_000)
-        XCTAssertNotEqual(eastZone.secondsFromGMT(), westZone.secondsFromGMT())
+        #expect(eastZone.secondsFromGMT() == 28_800)
+        #expect(westZone.secondsFromGMT() == -18_000)
+        #expect(eastZone.secondsFromGMT() != westZone.secondsFromGMT())
     }
 }
 

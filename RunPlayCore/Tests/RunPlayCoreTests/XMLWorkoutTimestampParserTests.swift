@@ -1,21 +1,20 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
 /// The common form's own parser must give the format style's date.
-final class XMLWorkoutTimestampParserTests: XCTestCase {
-    private func assertMatchesFormatStyle(_ strings: [String], file: StaticString = #filePath, line: UInt = #line) {
+@Suite struct XMLWorkoutTimestampParserTests {
+    private func assertMatchesFormatStyle(_ strings: [String], sourceLocation: SourceLocation = #_sourceLocation) {
         for string in strings {
-            XCTAssertEqual(
-                XMLWorkoutTimestampParser.date(from: string),
-                XMLWorkoutTimestampParser.formatStyleDate(from: string),
-                string,
-                file: file,
-                line: line
+            #expect(
+                XMLWorkoutTimestampParser.date(from: string) == XMLWorkoutTimestampParser.formatStyleDate(from: string),
+                Comment(rawValue: string),
+                sourceLocation: sourceLocation
             )
         }
     }
 
-    func testEdgesOfTheCommonFormMatchTheFormatStyle() {
+    @Test func testEdgesOfTheCommonFormMatchTheFormatStyle() {
         assertMatchesFormatStyle([
             "1970-01-01T00:00:00Z", "1969-12-31T23:59:59Z", "2024-02-29T12:00:00Z", "2000-02-29T00:00:00Z",
             "2026-12-31T23:59:59Z", "9999-12-31T23:59:59Z", "1600-01-01T00:00:00Z", "1582-10-04T00:00:00Z",
@@ -23,7 +22,7 @@ final class XMLWorkoutTimestampParserTests: XCTestCase {
         ])
     }
 
-    func testOtherFormsMatchTheFormatStyle() {
+    @Test func testOtherFormsMatchTheFormatStyle() {
         assertMatchesFormatStyle([
             "2026-12-17T05:30:00.5Z", "2026-12-17T05:30:00.123Z", "2026-12-17T05:30:00.123456Z", "2026-12-17T05:30:00,5Z",
             "2026-12-17T05:30:00+08:00", "2026-12-17T05:30:00-0530", "2026-12-17T05:30:00+00:00", "2026-12-17T05:30:00+08",
@@ -35,7 +34,7 @@ final class XMLWorkoutTimestampParserTests: XCTestCase {
 
     /// The format style may reject an impossible value or roll it over.
     /// Either way the result must be the same.
-    func testImpossibleValuesMatchTheFormatStyle() {
+    @Test func testImpossibleValuesMatchTheFormatStyle() {
         assertMatchesFormatStyle([
             "2026-00-10T00:00:00Z", "2026-13-01T00:00:00Z", "2026-12-00T00:00:00Z", "2026-12-32T00:00:00Z",
             "2026-02-29T00:00:00Z", "2026-02-30T00:00:00Z", "2024-02-30T00:00:00Z", "1900-02-29T00:00:00Z", "2026-04-31T00:00:00Z",
@@ -48,22 +47,22 @@ final class XMLWorkoutTimestampParserTests: XCTestCase {
     /// Random times from 1600 to 9999 in the common form. Each must be read
     /// without the format style, and give its date. The seed is fixed, so a
     /// failure can be repeated.
-    func testRandomTimesInTheCommonFormMatchTheFormatStyle() {
+    @Test func testRandomTimesInTheCommonFormMatchTheFormatStyle() {
         var generator = SplitMix64(seed: 3_401)
         let recent = (0..<2_500).map { _ in Int.random(in: 0..<4_102_444_800, using: &generator) }
         let fullRange = (0..<2_500).map { _ in Int.random(in: -11_676_096_000..<253_402_300_800, using: &generator) }
         for seconds in recent + fullRange {
             let date = Date(timeIntervalSince1970: TimeInterval(seconds))
             let string = date.formatted(.iso8601)
-            XCTAssertEqual(LibraryDateParser.parseEncoderForm(string), date, string)
-            XCTAssertEqual(XMLWorkoutTimestampParser.formatStyleDate(from: string), date, string)
+            #expect(LibraryDateParser.parseEncoderForm(string) == date, Comment(rawValue: string))
+            #expect(XMLWorkoutTimestampParser.formatStyleDate(from: string) == date, Comment(rawValue: string))
         }
     }
 }
 
 /// Timestamps as GPS watches, apps and services write them must read as the
 /// instant they name, to the microsecond.
-final class XMLWorkoutTimestampRealWorldFormTests: XCTestCase {
+@Suite struct XMLWorkoutTimestampRealWorldFormTests {
     private static let zones = ["Z", "+00:00", "+08:00", "-05:00", "+05:30", "-03:30", "+0800", ""]
 
     /// `2026-12-17T05:30:00` plus `digits` fractional digits and `zone`, at
@@ -101,18 +100,18 @@ final class XMLWorkoutTimestampRealWorldFormTests: XCTestCase {
 
     private func assertInstant(
         _ date: Date?, _ expected: TimeInterval?, _ text: String,
-        file: StaticString = #filePath, line: UInt = #line
+        sourceLocation: SourceLocation = #_sourceLocation
     ) {
         guard let expected else {
-            return XCTAssertNil(date, text, file: file, line: line)
+            return #expect(date == nil, Comment(rawValue: text), sourceLocation: sourceLocation)
         }
-        guard let date else { return XCTFail("\(text) did not read", file: file, line: line) }
-        XCTAssertEqual(date.timeIntervalSince1970, expected, accuracy: 1e-6, text, file: file, line: line)
+        guard let date else { Issue.record("\(text) did not read", sourceLocation: sourceLocation); return }
+        #expect(abs(date.timeIntervalSince1970 - expected) <= 1e-6, Comment(rawValue: text), sourceLocation: sourceLocation)
     }
 
     /// No fraction and one to nine fractional digits; `Z`, numeric offsets
     /// and no time zone, which reads as nil.
-    func testWatchAndServiceFormsRead() {
+    @Test func testWatchAndServiceFormsRead() {
         var generator = SplitMix64(seed: 370)
         for _ in 0..<200 {
             let seconds = Int.random(in: 946_684_800..<4_102_444_800, using: &generator)
@@ -131,7 +130,7 @@ final class XMLWorkoutTimestampRealWorldFormTests: XCTestCase {
     }
 
     /// Points timed in every form, through the GPX and TCX importers.
-    func testImportedPointTimesAreTheWrittenInstants() throws {
+    @Test func testImportedPointTimesAreTheWrittenInstants() throws {
         let start = 1_766_000_000
         // Each point is 2 s after the one before, written as wall time in
         // its own zone.
@@ -146,7 +145,7 @@ final class XMLWorkoutTimestampRealWorldFormTests: XCTestCase {
         }
         let times = forms.map(\.text)
         let expected = forms.map(\.instant)
-        XCTAssertEqual(expected, expected.sorted(), "the fixture's times must rise")
+        #expect(expected == expected.sorted(), "the fixture's times must rise")
 
         var gpx = "<?xml version=\"1.0\"?><gpx version=\"1.1\" creator=\"test\"><trk><trkseg>"
         var tcx = "<?xml version=\"1.0\"?><TrainingCenterDatabase><Activities><Activity Sport=\"Running\">"
@@ -167,7 +166,7 @@ final class XMLWorkoutTimestampRealWorldFormTests: XCTestCase {
             data: Data(tcx.utf8), fileExtension: "tcx", suggestedName: "forms"
         ))
         for (workout, label) in [(fromGPX, "GPX"), (fromTCX, "TCX")] {
-            XCTAssertEqual(workout.routePoints.count, expected.count, label)
+            #expect(workout.routePoints.count == expected.count, Comment(rawValue: label))
             for (point, form) in zip(workout.routePoints, forms) {
                 assertInstant(point.timestamp, form.instant, "\(label) \(form.text)")
             }

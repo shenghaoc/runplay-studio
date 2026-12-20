@@ -1,20 +1,20 @@
 import Foundation
-import XCTest
+import Testing
 @testable import RunPlayCore
 
 /// `JSONWorkoutImporter` parsing: route points, the distance policy, supplied
 /// route segments and recorded laps. The two bundled runs are the committed
 /// files `RunPlayStudio/Resources/sample_run.json` and
 /// `RunPlayStudio/Resources/fixtures/comparison_park_run.json`, read by path.
-final class JSONWorkoutImporterTests: XCTestCase {
+@Suite struct JSONWorkoutImporterTests {
 
     /// The README's Route Replay and summary card show the bundled run's pace
     /// from different sources: the replay from each point's speed, the card
     /// from the timeline. Past the first minute's pick-up they must agree.
-    func testSampleFixtureReplayPaceMatchesItsSummaryPace() throws {
+    @Test func testSampleFixtureReplayPaceMatchesItsSummaryPace() throws {
         let workout = try JSONWorkoutImporter().importWorkout(from: resourceURL("sample_run.json"))
         validateWorkout(workout)
-        XCTAssertEqual(workout.qualityDiagnostics.invalidSourceSpeedSampleCount, 0)
+        #expect(workout.qualityDiagnostics.invalidSourceSpeedSampleCount == 0)
 
         let summaryPace = workout.summary.averagePaceSecondsPerKilometer
         let sampler = WorkoutVideoReplaySampler(workout: workout)
@@ -39,26 +39,26 @@ final class JSONWorkoutImporterTests: XCTestCase {
                 worst = (frameIndex, pace)
             }
         }
-        XCTAssertGreaterThan(checkedFrameCount, plan.frameCount * 9 / 10)
-        XCTAssertEqual(framesWithoutPace, [])
-        XCTAssertEqual(worst.pace, summaryPace, accuracy: 10, "worst frame: \(worst.frameIndex)")
+        #expect(checkedFrameCount > plan.frameCount * 9 / 10)
+        #expect(framesWithoutPace == [])
+        #expect(abs(worst.pace - summaryPace) <= 10, "worst frame: \(worst.frameIndex)")
     }
 
-    func testComparisonFixtureLoads() throws {
+    @Test func testComparisonFixtureLoads() throws {
         let resourcesURL = resourceURL("fixtures/comparison_park_run.json")
 
         guard FileManager.default.fileExists(atPath: resourcesURL.path) else {
-            XCTFail("comparison_park_run.json not found at \(resourcesURL.path)")
+            Issue.record("comparison_park_run.json not found at \(resourcesURL.path)")
             return
         }
 
         let workout = try JSONWorkoutImporter().importWorkout(from: resourcesURL)
         validateWorkout(workout)
-        XCTAssertEqual(workout.displayName, "Morning Park Progression Run")
-        XCTAssertGreaterThanOrEqual(workout.splits.count, 7)
+        #expect(workout.displayName == "Morning Park Progression Run")
+        #expect(workout.splits.count >= 7)
     }
 
-    func testJSONImporterParsesRoutePoints() throws {
+    @Test func testJSONImporterParsesRoutePoints() throws {
         let json = """
         {
             "metadata": { "name": "Test Run", "activityType": "running" },
@@ -74,14 +74,14 @@ final class JSONWorkoutImporterTests: XCTestCase {
         let importer = JSONWorkoutImporter()
         let workout = try importer.importWorkout(from: data)
 
-        XCTAssertEqual(workout.routePoints.count, 2)
-        XCTAssertEqual(workout.routePoints[0].latitude, 37.7749, accuracy: 0.0001)
-        XCTAssertEqual(workout.routePoints[1].latitude, 37.7759, accuracy: 0.0001)
-        XCTAssertEqual(workout.routePoints[0].distanceFromStartMeters, 0)
-        XCTAssertEqual(workout.routePoints[1].distanceFromStartMeters, 1000)
+        #expect(workout.routePoints.count == 2)
+        #expect(abs(workout.routePoints[0].latitude - 37.7749) <= 0.0001)
+        #expect(abs(workout.routePoints[1].latitude - 37.7759) <= 0.0001)
+        #expect(workout.routePoints[0].distanceFromStartMeters == 0)
+        #expect(workout.routePoints[1].distanceFromStartMeters == 1000)
     }
 
-    func testDistanceCalculationReturnsNonzero() throws {
+    @Test func testDistanceCalculationReturnsNonzero() throws {
         let json = """
         {
             "routePoints": [
@@ -94,16 +94,16 @@ final class JSONWorkoutImporterTests: XCTestCase {
         let data = Data(json.utf8)
         let workout = try JSONWorkoutImporter().importWorkout(from: data)
 
-        XCTAssertGreaterThan(workout.summary.totalDistanceMeters, 0)
+        #expect(workout.summary.totalDistanceMeters > 0)
 
         // Pace should be positive and finite
         let pace = workout.summary.averagePaceSecondsPerKilometer
-        XCTAssertGreaterThan(pace, 0, "Pace should be positive")
-        XCTAssertTrue(pace.isFinite, "Pace should be finite")
-        XCTAssertFalse(pace.isNaN, "Pace should not be NaN")
+        #expect(pace > 0, "Pace should be positive")
+        #expect(pace.isFinite, "Pace should be finite")
+        #expect(!pace.isNaN, "Pace should not be NaN")
     }
 
-    func testMixedSuppliedDistancesAreRecomputedInsteadOfMixed() throws {
+    @Test func testMixedSuppliedDistancesAreRecomputedInsteadOfMixed() throws {
         let json = """
         {
             "routePoints": [
@@ -116,17 +116,16 @@ final class JSONWorkoutImporterTests: XCTestCase {
 
         let workout = try JSONWorkoutImporter().importWorkout(from: Data(json.utf8))
 
-        let firstDistance = try XCTUnwrap(workout.routePoints.first?.distanceFromStartMeters)
-        XCTAssertEqual(firstDistance, 0, accuracy: 0.001)
+        let firstDistance = try #require(workout.routePoints.first?.distanceFromStartMeters)
+        #expect(abs(firstDistance - 0) <= 0.001)
         for index in 1..<workout.routePoints.count {
-            XCTAssertGreaterThanOrEqual(
-                workout.routePoints[index].distanceFromStartMeters,
-                workout.routePoints[index - 1].distanceFromStartMeters
+            #expect(
+                workout.routePoints[index].distanceFromStartMeters >= workout.routePoints[index - 1].distanceFromStartMeters
             )
         }
     }
 
-    func testInvalidSegmentMakesCompleteJSONDistanceSeriesFallBackAsAWhole() throws {
+    @Test func testInvalidSegmentMakesCompleteJSONDistanceSeriesFallBackAsAWhole() throws {
         let json = """
         {
             "routePoints": [
@@ -140,14 +139,13 @@ final class JSONWorkoutImporterTests: XCTestCase {
 
         let workout = try JSONWorkoutImporter().importWorkout(from: Data(json.utf8))
 
-        XCTAssertEqual(workout.routeDistanceSource, .coordinateDerived)
-        XCTAssertEqual(
-            workout.routeDistanceProvenance.segmentSources,
-            [.coordinateDerived, .coordinateDerived]
+        #expect(workout.routeDistanceSource == .coordinateDerived)
+        #expect(
+            workout.routeDistanceProvenance.segmentSources == [.coordinateDerived, .coordinateDerived]
         )
     }
 
-    func testInvalidCoordinateIsCountedInPersistedQualityDiagnostics() throws {
+    @Test func testInvalidCoordinateIsCountedInPersistedQualityDiagnostics() throws {
         let json = """
         {
             "routePoints": [
@@ -160,11 +158,11 @@ final class JSONWorkoutImporterTests: XCTestCase {
 
         let workout = try JSONWorkoutImporter().importWorkout(from: Data(json.utf8))
 
-        XCTAssertEqual(workout.routePoints.count, 2)
-        XCTAssertEqual(workout.qualityDiagnostics.invalidCoordinatePointCount, 1)
+        #expect(workout.routePoints.count == 2)
+        #expect(workout.qualityDiagnostics.invalidCoordinatePointCount == 1)
     }
 
-    func testRouteSegmentsPreservePauseAwareClocksAndGlobalDistance() throws {
+    @Test func testRouteSegmentsPreservePauseAwareClocksAndGlobalDistance() throws {
         let json = """
         {
             "metadata": { "name": "Paused JSON Run", "activityType": "running" },
@@ -179,29 +177,29 @@ final class JSONWorkoutImporterTests: XCTestCase {
 
         let workout = try JSONWorkoutImporter().importWorkout(from: Data(json.utf8))
 
-        XCTAssertEqual(workout.routePoints.map(\.routeSegmentIndex), [0, 0, 1, 1])
-        XCTAssertEqual(workout.routePoints.map(\.distanceFromStartMeters), [0, 600, 600, 1_000])
-        XCTAssertEqual(workout.summary.totalElapsedSeconds, 3_300, accuracy: 0.001)
-        XCTAssertEqual(workout.summary.totalActiveSeconds, 300, accuracy: 0.001)
-        XCTAssertEqual(workout.summary.totalPausedSeconds, 3_000, accuracy: 0.001)
-        XCTAssertEqual(workout.splits.count, 1)
+        #expect(workout.routePoints.map(\.routeSegmentIndex) == [0, 0, 1, 1])
+        #expect(workout.routePoints.map(\.distanceFromStartMeters) == [0, 600, 600, 1_000])
+        #expect(abs(workout.summary.totalElapsedSeconds - 3_300) <= 0.001)
+        #expect(abs(workout.summary.totalActiveSeconds - 300) <= 0.001)
+        #expect(abs(workout.summary.totalPausedSeconds - 3_000) <= 0.001)
+        #expect(workout.splits.count == 1)
     }
 
-    func testNativeJSONRecordedLapRoundTripsAndReanalyzes() throws {
+    @Test func testNativeJSONRecordedLapRoundTripsAndReanalyzes() throws {
         let workout = try JSONWorkoutImporter().importWorkout(from: nativeWorkoutJSON())
 
-        XCTAssertEqual(workout.recordedLaps.count, 1)
-        XCTAssertEqual(workout.recordedLaps[0].trigger, .manual)
-        XCTAssertEqual(workout.recordedLaps[0].distanceMeters, 1_000, accuracy: 0.001)
-        XCTAssertEqual(workout.recordedLaps[0].reportedMetrics?.rawIntensityValue, "Active")
+        #expect(workout.recordedLaps.count == 1)
+        #expect(workout.recordedLaps[0].trigger == .manual)
+        #expect(abs(workout.recordedLaps[0].distanceMeters - 1_000) <= 0.001)
+        #expect(workout.recordedLaps[0].reportedMetrics?.rawIntensityValue == "Active")
     }
 
-    func testMalformedOptionalJSONLapDoesNotRejectValidRoute() throws {
+    @Test func testMalformedOptionalJSONLapDoesNotRejectValidRoute() throws {
         let validData = try nativeWorkoutJSON()
-        var object = try XCTUnwrap(
+        var object = try #require(
             JSONSerialization.jsonObject(with: validData) as? [String: Any]
         )
-        var laps = try XCTUnwrap(object["recordedLaps"] as? [[String: Any]])
+        var laps = try #require(object["recordedLaps"] as? [[String: Any]])
         laps.append(["lapIndex": "not-an-integer"])
         object["recordedLaps"] = laps
 
@@ -209,16 +207,16 @@ final class JSONWorkoutImporterTests: XCTestCase {
             from: JSONSerialization.data(withJSONObject: object)
         )
 
-        XCTAssertEqual(workout.routePoints.count, 2)
-        XCTAssertEqual(workout.recordedLaps.count, 1)
-        XCTAssertEqual(workout.recordedLapDiagnostics.sourceLapCount, 2)
-        XCTAssertEqual(workout.recordedLapDiagnostics.importedLapCount, 1)
-        XCTAssertEqual(workout.recordedLapDiagnostics.malformedLapCount, 1)
-        XCTAssertTrue(workout.analysisWarnings.contains(.recordedLapsMalformedSkipped))
+        #expect(workout.routePoints.count == 2)
+        #expect(workout.recordedLaps.count == 1)
+        #expect(workout.recordedLapDiagnostics.sourceLapCount == 2)
+        #expect(workout.recordedLapDiagnostics.importedLapCount == 1)
+        #expect(workout.recordedLapDiagnostics.malformedLapCount == 1)
+        #expect(workout.analysisWarnings.contains(.recordedLapsMalformedSkipped))
     }
 
-    func testMalformedRecordedLapContainerDoesNotRejectValidRoute() throws {
-        var object = try XCTUnwrap(
+    @Test func testMalformedRecordedLapContainerDoesNotRejectValidRoute() throws {
+        var object = try #require(
             JSONSerialization.jsonObject(with: nativeWorkoutJSON()) as? [String: Any]
         )
         object["recordedLaps"] = ["unexpected": true]
@@ -227,12 +225,12 @@ final class JSONWorkoutImporterTests: XCTestCase {
             from: JSONSerialization.data(withJSONObject: object)
         )
 
-        XCTAssertEqual(workout.routePoints.count, 2)
-        XCTAssertTrue(workout.recordedLaps.isEmpty)
-        XCTAssertEqual(workout.recordedLapDiagnostics.sourceLapCount, 1)
-        XCTAssertEqual(workout.recordedLapDiagnostics.importedLapCount, 0)
-        XCTAssertEqual(workout.recordedLapDiagnostics.malformedLapCount, 1)
-        XCTAssertTrue(workout.analysisWarnings.contains(.recordedLapsMalformedSkipped))
+        #expect(workout.routePoints.count == 2)
+        #expect(workout.recordedLaps.isEmpty)
+        #expect(workout.recordedLapDiagnostics.sourceLapCount == 1)
+        #expect(workout.recordedLapDiagnostics.importedLapCount == 0)
+        #expect(workout.recordedLapDiagnostics.malformedLapCount == 1)
+        #expect(workout.analysisWarnings.contains(.recordedLapsMalformedSkipped))
     }
 
     // MARK: - Helpers
@@ -297,21 +295,21 @@ final class JSONWorkoutImporterTests: XCTestCase {
     }
 
     private func validateWorkout(_ workout: RunWorkout) {
-        XCTAssertFalse(workout.routePoints.isEmpty, "Workout should have route points")
-        XCTAssertGreaterThan(workout.summary.totalDistanceMeters, 0, "Distance should be > 0")
-        XCTAssertGreaterThan(workout.summary.totalElapsedSeconds, 0, "Elapsed time should be > 0")
+        #expect(!workout.routePoints.isEmpty, "Workout should have route points")
+        #expect(workout.summary.totalDistanceMeters > 0, "Distance should be > 0")
+        #expect(workout.summary.totalElapsedSeconds > 0, "Elapsed time should be > 0")
 
         // Verify no NaN or infinity
-        XCTAssertFalse(workout.summary.totalDistanceMeters.isNaN)
-        XCTAssertFalse(workout.summary.totalDistanceMeters.isInfinite)
-        XCTAssertFalse(workout.summary.averagePaceSecondsPerKilometer.isNaN)
-        XCTAssertFalse(workout.summary.averagePaceSecondsPerKilometer.isInfinite)
+        #expect(!workout.summary.totalDistanceMeters.isNaN)
+        #expect(!workout.summary.totalDistanceMeters.isInfinite)
+        #expect(!workout.summary.averagePaceSecondsPerKilometer.isNaN)
+        #expect(!workout.summary.averagePaceSecondsPerKilometer.isInfinite)
 
         // Verify splits exist
-        XCTAssertFalse(workout.splits.isEmpty, "Workout should have splits")
+        #expect(!workout.splits.isEmpty, "Workout should have splits")
     }
 
-    func testJSONImportDoesNotImportDerivedDEMAltitude() throws {
+    @Test func testJSONImportDoesNotImportDerivedDEMAltitude() throws {
         let json = #"""
         {"source": "json", "routePoints": [
           {"timestamp": "2026-01-01T10:00:00Z", "latitude": 37.7749, "longitude": -122.4194, "altitudeMeters": 12, "demAltitudeMeters": 30},
@@ -320,8 +318,8 @@ final class JSONWorkoutImporterTests: XCTestCase {
         """#
         let workout = try JSONWorkoutImporter().importWorkout(from: Data(json.utf8))
 
-        XCTAssertEqual(workout.routePoints.map(\.altitudeMeters), [12, 13])
-        XCTAssertTrue(
+        #expect(workout.routePoints.map(\.altitudeMeters) == [12, 13])
+        #expect(
             workout.routePoints.allSatisfy { $0.demAltitudeMeters == nil },
             "DEM elevation depends on the user's local tiles and is recomputed, never imported"
         )

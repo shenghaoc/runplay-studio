@@ -1,4 +1,5 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
 /// Route-size and payload-size limits shared by every import path.
@@ -7,88 +8,89 @@ import XCTest
 /// rejection path without building a million-point fixture. The production
 /// default is asserted separately, and the central `RouteQualityProcessor`
 /// preflight is exercised at the real limit.
-final class WorkoutImportResourceLimitsTests: XCTestCase {
+@Suite struct WorkoutImportResourceLimitsTests {
 
     // MARK: - Policy
 
-    func testProductLimitsAreTheDocumentedValues() {
-        XCTAssertEqual(WorkoutImportResourceLimits.maxRoutePointCount, 1_000_000)
-        XCTAssertEqual(WorkoutImportResourceLimits.maxSourceFileBytes, 100 * 1024 * 1024)
+    @Test func testProductLimitsAreTheDocumentedValues() {
+        #expect(WorkoutImportResourceLimits.maxRoutePointCount == 1_000_000)
+        #expect(WorkoutImportResourceLimits.maxSourceFileBytes == 100 * 1024 * 1024)
     }
 
     /// The engine ceiling must stay at least 25% above the product limit so a
     /// route the app accepts can never be rejected at the engine boundary.
-    func testEngineCeilingKeepsDocumentedMarginOverProductLimit() {
+    @Test func testEngineCeilingKeepsDocumentedMarginOverProductLimit() {
         let engineCeiling = EngineRouteLimits.maxRouteInputSamples
         let productLimit = WorkoutImportResourceLimits.maxRoutePointCount
 
-        XCTAssertGreaterThanOrEqual(
-            Double(engineCeiling),
-            Double(productLimit) * 1.25,
+        #expect(
+            Double(engineCeiling) >= Double(productLimit) * 1.25,
             "maxRouteInputSamples must stay at least 1.25x maxRoutePointCount"
         )
-        XCTAssertEqual(engineCeiling, 1_250_000)
+        #expect(engineCeiling == 1_250_000)
     }
 
     /// Every format shares one payload ceiling rather than restating it.
-    func testFITLimitsDeriveFromTheSharedPolicy() {
-        XCTAssertEqual(FITParser.maxFileSize, WorkoutImportResourceLimits.maxSourceFileBytes)
-        XCTAssertEqual(
-            FITMultiSessionImportPolicy.default.maxContainerBytes,
-            WorkoutImportResourceLimits.maxSourceFileBytes
+    @Test func testFITLimitsDeriveFromTheSharedPolicy() {
+        #expect(FITParser.maxFileSize == WorkoutImportResourceLimits.maxSourceFileBytes)
+        #expect(
+            FITMultiSessionImportPolicy.default.maxContainerBytes == WorkoutImportResourceLimits.maxSourceFileBytes
         )
-        XCTAssertEqual(
-            FITMultiSessionImportPolicy.default.maxRecords,
-            WorkoutImportResourceLimits.maxRoutePointCount
+        #expect(
+            FITMultiSessionImportPolicy.default.maxRecords == WorkoutImportResourceLimits.maxRoutePointCount
         )
     }
 
-    func testValidatorsAcceptTheLimitAndRejectOneMore() throws {
+    @Test func testValidatorsAcceptTheLimitAndRejectOneMore() throws {
         let limit = WorkoutImportResourceLimits.maxRoutePointCount
-        XCTAssertNoThrow(try WorkoutImportResourceLimits.validateRoutePointCount(limit))
-        XCTAssertThrowsError(
+        #expect(throws: Never.self) {
+            try WorkoutImportResourceLimits.validateRoutePointCount(limit)
+        }
+        let error = #expect(throws: (any Error).self) {
             try WorkoutImportResourceLimits.validateRoutePointCount(limit + 1)
-        ) { error in
-            XCTAssertEqual(
-                error as? WorkoutResourceLimitError,
-                .routePointLimitExceeded(count: limit + 1, limit: limit)
+        }
+        if let error {
+            #expect(
+                (error as? WorkoutResourceLimitError) == .routePointLimitExceeded(count: limit + 1, limit: limit)
             )
         }
 
         let bytes = WorkoutImportResourceLimits.maxSourceFileBytes
-        XCTAssertNoThrow(try WorkoutImportResourceLimits.validateSourceByteCount(bytes))
-        XCTAssertThrowsError(
+        #expect(throws: Never.self) {
+            try WorkoutImportResourceLimits.validateSourceByteCount(bytes)
+        }
+        #expect(throws: (any Error).self) {
             try WorkoutImportResourceLimits.validateSourceByteCount(bytes + 1)
-        )
+        }
     }
 
     /// The message is user-visible, so it must name the limit rather than show
     /// an opaque enum case.
-    func testResourceLimitErrorMessageStatesTheLimit() throws {
+    @Test func testResourceLimitErrorMessageStatesTheLimit() throws {
         let error = WorkoutResourceLimitError.routePointLimitExceeded(
             count: 1_000_001,
             limit: 1_000_000
         )
-        let message = try XCTUnwrap(error.errorDescription)
-        XCTAssertTrue(
+        let message = try #require(error.errorDescription)
+        #expect(
             message.contains("1,000,000") || message.contains("1000000"),
             "expected the point limit in: \(message)"
         )
-        XCTAssertFalse(message.contains("routePointLimitExceeded"))
+        #expect(!message.contains("routePointLimitExceeded"))
 
-        let sizeMessage = try XCTUnwrap(
+        let sizeMessage = try #require(
             WorkoutResourceLimitError
                 .sourceFileTooLarge(limitBytes: 100 * 1024 * 1024)
                 .errorDescription
         )
-        XCTAssertTrue(sizeMessage.contains("100 MB"), sizeMessage)
+        #expect(sizeMessage.contains("100 MB"), Comment(rawValue: sizeMessage))
     }
 
     // MARK: - Central route-processing preflight
 
     /// Programmatic callers bypass the importers, so the processor rejects an
     /// oversized route before building the native input buffer.
-    func testRouteProcessorPreflightRejectsOversizedRouteAtTheRealLimit() {
+    @Test func testRouteProcessorPreflightRejectsOversizedRouteAtTheRealLimit() {
         let overLimit = WorkoutImportResourceLimits.maxRoutePointCount + 1
         var points: [RoutePoint] = []
         points.reserveCapacity(overLimit)
@@ -105,16 +107,16 @@ final class WorkoutImportResourceLimitsTests: XCTestCase {
             )
         }
 
-        XCTAssertThrowsError(
+        let error = #expect(throws: (any Error).self) {
             try RouteQualityProcessor().process(
                 points,
                 distancePolicy: .computeFromCoordinates,
                 isCancelled: { false }
             )
-        ) { error in
-            XCTAssertEqual(
-                error as? WorkoutResourceLimitError,
-                .routePointLimitExceeded(
+        }
+        if let error {
+            #expect(
+                (error as? WorkoutResourceLimitError) == .routePointLimitExceeded(
                     count: overLimit,
                     limit: WorkoutImportResourceLimits.maxRoutePointCount
                 )
@@ -124,62 +126,62 @@ final class WorkoutImportResourceLimitsTests: XCTestCase {
 
     // MARK: - GPX
 
-    func testGPXRejectsRouteBeyondLimitAndStopsParsing() {
+    @Test func testGPXRejectsRouteBeyondLimitAndStopsParsing() {
         let data = Self.gpxData(trackpointCount: 12)
-        XCTAssertThrowsError(
+        let error = #expect(throws: (any Error).self) {
             try GPXImporter().importWorkout(
                 data: data,
                 suggestedName: "over",
                 maxRoutePointCount: 10
             )
-        ) { error in
-            XCTAssertEqual(
-                error as? WorkoutResourceLimitError,
-                .routePointLimitExceeded(count: 11, limit: 10),
+        }
+        if let error {
+            #expect(
+                (error as? WorkoutResourceLimitError) == .routePointLimitExceeded(count: 11, limit: 10),
                 "GPX must fail on point limit + 1, not after building the route"
             )
         }
     }
 
-    func testGPXAcceptsRouteExactlyAtLimit() throws {
+    @Test func testGPXAcceptsRouteExactlyAtLimit() throws {
         let workout = try GPXImporter().importWorkout(
             data: Self.gpxData(trackpointCount: 10),
             suggestedName: "at-limit",
             maxRoutePointCount: 10
         )
-        XCTAssertEqual(workout.routePoints.count, 10)
+        #expect(workout.routePoints.count == 10)
     }
 
     // MARK: - TCX
 
-    func testTCXRejectsSelectedActivityBeyondLimit() {
-        XCTAssertThrowsError(
+    @Test func testTCXRejectsSelectedActivityBeyondLimit() {
+        let error = #expect(throws: (any Error).self) {
             try TCXImporter().importWorkout(
                 data: Self.tcxData(trackpointCount: 12),
                 suggestedName: "over",
                 maxRoutePointCount: 10
             )
-        ) { error in
-            XCTAssertEqual(
-                error as? WorkoutResourceLimitError,
-                .routePointLimitExceeded(count: 11, limit: 10)
+        }
+        if let error {
+            #expect(
+                (error as? WorkoutResourceLimitError) == .routePointLimitExceeded(count: 11, limit: 10)
             )
         }
     }
 
-    func testTCXAcceptsActivityExactlyAtLimit() throws {
+    @Test func testTCXAcceptsActivityExactlyAtLimit() throws {
         let workout = try TCXImporter().importWorkout(
             data: Self.tcxData(trackpointCount: 10),
             suggestedName: "at-limit",
             maxRoutePointCount: 10
         )
-        XCTAssertEqual(workout.routePoints.count, 10)
+        #expect(workout.routePoints.count == 10)
     }
 
     // MARK: - JSON
 
-    func testJSONRejectsDecodedRouteBeyondLimit() {
-        XCTAssertThrowsError(
+    @Test func testJSONRejectsDecodedRouteBeyondLimit() {
+        let error = #expect(throws: (any Error).self) {
             try JSONWorkoutImporter().importWorkout(
                 from: WorkoutImportInput(
                     data: Self.jsonData(pointCount: 12),
@@ -188,15 +190,15 @@ final class WorkoutImportResourceLimitsTests: XCTestCase {
                 ),
                 maxRoutePointCount: 10
             )
-        ) { error in
-            XCTAssertEqual(
-                error as? WorkoutResourceLimitError,
-                .routePointLimitExceeded(count: 12, limit: 10)
+        }
+        if let error {
+            #expect(
+                (error as? WorkoutResourceLimitError) == .routePointLimitExceeded(count: 12, limit: 10)
             )
         }
     }
 
-    func testJSONAcceptsRouteExactlyAtLimit() throws {
+    @Test func testJSONAcceptsRouteExactlyAtLimit() throws {
         let workout = try JSONWorkoutImporter().importWorkout(
             from: WorkoutImportInput(
                 data: Self.jsonData(pointCount: 10),
@@ -205,38 +207,38 @@ final class WorkoutImportResourceLimitsTests: XCTestCase {
             ),
             maxRoutePointCount: 10
         )
-        XCTAssertEqual(workout.routePoints.count, 10)
+        #expect(workout.routePoints.count == 10)
     }
 
     // MARK: - Bounded source reader
 
     /// The reader consumes at most `limit + 1` bytes rather than trusting file
     /// metadata before an unbounded read.
-    func testBoundedReaderRejectsPayloadOverLimit() throws {
+    @Test func testBoundedReaderRejectsPayloadOverLimit() throws {
         let url = try Self.temporaryFile(byteCount: 1_025)
         defer { try? FileManager.default.removeItem(at: url) }
 
-        XCTAssertThrowsError(
+        let error = #expect(throws: (any Error).self) {
             try GPXImporter().readBoundedSourceData(at: url, limit: 1_024)
-        ) { error in
-            XCTAssertEqual(
-                error as? WorkoutResourceLimitError,
-                .sourceFileTooLarge(
+        }
+        if let error {
+            #expect(
+                (error as? WorkoutResourceLimitError) == .sourceFileTooLarge(
                     limitBytes: WorkoutImportResourceLimits.maxSourceFileBytes
                 )
             )
         }
     }
 
-    func testBoundedReaderAcceptsPayloadExactlyAtLimit() throws {
+    @Test func testBoundedReaderAcceptsPayloadExactlyAtLimit() throws {
         let url = try Self.temporaryFile(byteCount: 1_024)
         defer { try? FileManager.default.removeItem(at: url) }
 
         let data = try GPXImporter().readBoundedSourceData(at: url, limit: 1_024)
-        XCTAssertEqual(data.count, 1_024)
+        #expect(data.count == 1_024)
     }
 
-    func testInMemoryImportRejectsOversizedPayload() {
+    @Test func testInMemoryImportRejectsOversizedPayload() {
         let oversized = Data(
             repeating: 0x20,
             count: WorkoutImportResourceLimits.maxSourceFileBytes + 1
@@ -247,7 +249,7 @@ final class WorkoutImportResourceLimitsTests: XCTestCase {
             AnyImporter(JSONWorkoutImporter()),
             AnyImporter(FITImporter()),
         ] {
-            XCTAssertThrowsError(
+            let error = #expect(throws: (any Error).self) {
                 try importer.importWorkout(
                     from: WorkoutImportInput(
                         data: oversized,
@@ -255,10 +257,10 @@ final class WorkoutImportResourceLimitsTests: XCTestCase {
                         suggestedName: "oversized"
                     )
                 )
-            ) { error in
-                XCTAssertEqual(
-                    error as? WorkoutResourceLimitError,
-                    .sourceFileTooLarge(
+            }
+            if let error {
+                #expect(
+                    (error as? WorkoutResourceLimitError) == .sourceFileTooLarge(
                         limitBytes: WorkoutImportResourceLimits.maxSourceFileBytes
                     ),
                     "\(importer.fileExtension) must reject an oversized payload"

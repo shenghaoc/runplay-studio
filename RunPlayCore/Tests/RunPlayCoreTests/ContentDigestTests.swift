@@ -1,18 +1,18 @@
+import Foundation
 import Testing
-import XCTest
 @testable import RunPlayCore
 
 /// The real SHA-256 provider that core FIT session identity depends on.
 ///
 /// Core tests inject a deterministic stand-in; this
 /// suite pins the production conformance.
-final class ContentDigestTests: XCTestCase {
+@Suite struct ContentDigestTests {
 
     private let digest = CryptoKitContentDigest()
 
     // MARK: - FIT session identity through the production digest
 
-    func testSiblingSessionsGetDistinctIdentitiesWithRealSHA256() {
+    @Test func testSiblingSessionsGetDistinctIdentitiesWithRealSHA256() {
         var first = FITSessionMessage()
         first.startTime = 1_000
         first.timestamp = 2_000
@@ -36,12 +36,12 @@ final class ContentDigestTests: XCTestCase {
             digest: digest
         )
 
-        XCTAssertNotEqual(firstID, secondID)
-        XCTAssertTrue(firstID.hasPrefix("fit-session-v1:"))
-        XCTAssertEqual(firstID.count, "fit-session-v1:".count + 64)
+        #expect(firstID != secondID)
+        #expect(firstID.hasPrefix("fit-session-v1:"))
+        #expect(firstID.count == "fit-session-v1:".count + 64)
     }
 
-    func testIdenticalSessionsDifferOnlyBySourceOrdinal() {
+    @Test func testIdenticalSessionsDifferOnlyBySourceOrdinal() {
         var session = FITSessionMessage()
         session.startTime = 1_000
         session.timestamp = 2_000
@@ -59,10 +59,10 @@ final class ContentDigestTests: XCTestCase {
             session: session,
             digest: digest
         )
-        XCTAssertNotEqual(atIndexZero, atIndexOne)
+        #expect(atIndexZero != atIndexOne)
     }
 
-    func testIdentityContainsNoPathOrRawTimestamp() {
+    @Test func testIdentityContainsNoPathOrRawTimestamp() {
         var session = FITSessionMessage()
         session.startTime = 1_234_567
         session.timestamp = 1_234_667
@@ -73,9 +73,9 @@ final class ContentDigestTests: XCTestCase {
             session: session,
             digest: digest
         )
-        XCTAssertFalse(id.contains("/"))
-        XCTAssertFalse(id.contains("1234567"))
-        XCTAssertFalse(id.contains("@"))
+        #expect(!id.contains("/"))
+        #expect(!id.contains("1234567"))
+        #expect(!id.contains("@"))
     }
 }
 

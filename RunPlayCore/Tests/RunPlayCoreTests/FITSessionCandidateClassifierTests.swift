@@ -1,9 +1,10 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
-final class FITSessionCandidateClassifierTests: XCTestCase {
+@Suite struct FITSessionCandidateClassifierTests {
 
-    func testUnsupportedSportWinsOverOtherProblems() {
+    @Test func testUnsupportedSportWinsOverOtherProblems() {
         let result = FITSessionCandidateClassifier.classify(
             sport: .unsupported,
             sportDisplayName: "Cycling",
@@ -14,11 +15,11 @@ final class FITSessionCandidateClassifierTests: XCTestCase {
             overLimit: true,
             gpsRecordCount: 0
         )
-        XCTAssertEqual(result.status, .unsupportedSport)
-        XCTAssertTrue(result.detail?.contains("Cycling") == true)
+        #expect(result.status == .unsupportedSport)
+        #expect(result.detail?.contains("Cycling") == true)
     }
 
-    func testWithinFileDuplicateBeforeLibraryDuplicate() {
+    @Test func testWithinFileDuplicateBeforeLibraryDuplicate() {
         let result = FITSessionCandidateClassifier.classify(
             sport: .running,
             sportDisplayName: "Running",
@@ -29,11 +30,11 @@ final class FITSessionCandidateClassifierTests: XCTestCase {
             overLimit: false,
             gpsRecordCount: 10
         )
-        XCTAssertEqual(result.status, .duplicate)
-        XCTAssertTrue(result.detail?.contains("this file") == true)
+        #expect(result.status == .duplicate)
+        #expect(result.detail?.contains("this file") == true)
     }
 
-    func testLibraryDuplicate() {
+    @Test func testLibraryDuplicate() {
         let result = FITSessionCandidateClassifier.classify(
             sport: .running,
             sportDisplayName: "Running",
@@ -44,11 +45,11 @@ final class FITSessionCandidateClassifierTests: XCTestCase {
             overLimit: false,
             gpsRecordCount: 10
         )
-        XCTAssertEqual(result.status, .duplicate)
-        XCTAssertTrue(result.detail?.contains("library") == true)
+        #expect(result.status == .duplicate)
+        #expect(result.detail?.contains("library") == true)
     }
 
-    func testBoundaryProblemBeforeAmbiguous() {
+    @Test func testBoundaryProblemBeforeAmbiguous() {
         let result = FITSessionCandidateClassifier.classify(
             sport: .running,
             sportDisplayName: "Running",
@@ -59,10 +60,10 @@ final class FITSessionCandidateClassifierTests: XCTestCase {
             overLimit: false,
             gpsRecordCount: 10
         )
-        XCTAssertEqual(result.status, .invalidBoundaries)
+        #expect(result.status == .invalidBoundaries)
     }
 
-    func testAmbiguousBeforeResourceLimit() {
+    @Test func testAmbiguousBeforeResourceLimit() {
         let result = FITSessionCandidateClassifier.classify(
             sport: .running,
             sportDisplayName: "Running",
@@ -73,10 +74,10 @@ final class FITSessionCandidateClassifierTests: XCTestCase {
             overLimit: true,
             gpsRecordCount: 0
         )
-        XCTAssertEqual(result.status, .ambiguousAttribution)
+        #expect(result.status == .ambiguousAttribution)
     }
 
-    func testResourceLimitBeforeNoGPS() {
+    @Test func testResourceLimitBeforeNoGPS() {
         let result = FITSessionCandidateClassifier.classify(
             sport: .running,
             sportDisplayName: "Running",
@@ -87,10 +88,10 @@ final class FITSessionCandidateClassifierTests: XCTestCase {
             overLimit: true,
             gpsRecordCount: 0
         )
-        XCTAssertEqual(result.status, .exceedsResourceLimit)
+        #expect(result.status == .exceedsResourceLimit)
     }
 
-    func testNoGPSWhenOtherwiseReady() {
+    @Test func testNoGPSWhenOtherwiseReady() {
         let result = FITSessionCandidateClassifier.classify(
             sport: .running,
             sportDisplayName: "Running",
@@ -101,10 +102,10 @@ final class FITSessionCandidateClassifierTests: XCTestCase {
             overLimit: false,
             gpsRecordCount: 0
         )
-        XCTAssertEqual(result.status, .noGPSRoute)
+        #expect(result.status == .noGPSRoute)
     }
 
-    func testUnknownSportIsReadyWithWarning() {
+    @Test func testUnknownSportIsReadyWithWarning() {
         let result = FITSessionCandidateClassifier.classify(
             sport: .unknownTreatedAsRunning,
             sportDisplayName: "Unknown",
@@ -115,11 +116,11 @@ final class FITSessionCandidateClassifierTests: XCTestCase {
             overLimit: false,
             gpsRecordCount: 5
         )
-        XCTAssertEqual(result.status, .ready)
-        XCTAssertTrue(result.detail?.contains("recognised sport") == true)
+        #expect(result.status == .ready)
+        #expect(result.detail?.contains("recognised sport") == true)
     }
 
-    func testRunningIsReadyWithoutDetail() {
+    @Test func testRunningIsReadyWithoutDetail() {
         let result = FITSessionCandidateClassifier.classify(
             sport: .running,
             sportDisplayName: "Running",
@@ -130,11 +131,11 @@ final class FITSessionCandidateClassifierTests: XCTestCase {
             overLimit: false,
             gpsRecordCount: 5
         )
-        XCTAssertEqual(result.status, .ready)
-        XCTAssertNil(result.detail)
+        #expect(result.status == .ready)
+        #expect(result.detail == nil)
     }
 
-    func testReportLabelDoesNotTreatReadyAsImportedWhenCommitFailed() {
+    @Test func testReportLabelDoesNotTreatReadyAsImportedWhenCommitFailed() {
         let item = FITSessionImportItemResult(
             candidateID: "id",
             sourceIndex: 0,
@@ -142,16 +143,15 @@ final class FITSessionCandidateClassifierTests: XCTestCase {
             status: .ready,
             importedWorkoutID: UUID()
         )
-        XCTAssertEqual(item.reportLabel(commitFailed: true), "Not saved")
-        XCTAssertEqual(item.reportLabel(commitFailed: false), "Imported")
-        XCTAssertEqual(
+        #expect(item.reportLabel(commitFailed: true) == "Not saved")
+        #expect(item.reportLabel(commitFailed: false) == "Imported")
+        #expect(
             FITSessionImportItemResult(
                 candidateID: "id",
                 sourceIndex: 0,
                 sessionName: "Run",
                 status: .duplicate
-            ).reportLabel(commitFailed: false),
-            "Already imported"
+            ).reportLabel(commitFailed: false) == "Already imported"
         )
     }
 }

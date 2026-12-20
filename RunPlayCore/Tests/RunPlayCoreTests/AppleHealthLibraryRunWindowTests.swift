@@ -1,9 +1,10 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
 /// The Core pieces the Apple Health import layer stands on: the library-window
 /// derivation it compares against, and the import-provenance value it writes.
-final class AppleHealthLibraryRunWindowTests: XCTestCase {
+@Suite struct AppleHealthLibraryRunWindowTests {
 
     private func workout(
         start: Date?,
@@ -26,57 +27,61 @@ final class AppleHealthLibraryRunWindowTests: XCTestCase {
 
     // MARK: - Window from a stored run
 
-    func testWindowRoundTripsWholeSecondsStartAndEnd() throws {
+    @Test func testWindowRoundTripsWholeSecondsStartAndEnd() throws {
         let run = workout(start: instant(1_756_650_000), end: instant(1_756_653_600))
-        let window = try XCTUnwrap(AppleHealthLibraryRunWindow(workout: WorkoutSummary(run)))
-        XCTAssertEqual(window.startSeconds, 1_756_650_000)
-        XCTAssertEqual(window.endSeconds, 1_756_653_600)
+        let window = try #require(AppleHealthLibraryRunWindow(workout: WorkoutSummary(run)))
+        #expect(window.startSeconds == 1_756_650_000)
+        #expect(window.endSeconds == 1_756_653_600)
     }
 
-    func testWindowFallsBackToElapsedSecondsWhenEndIsMissing() throws {
+    @Test func testWindowFallsBackToElapsedSecondsWhenEndIsMissing() throws {
         let run = workout(start: instant(1_756_650_000), end: nil, elapsedSeconds: 1_800)
-        let window = try XCTUnwrap(AppleHealthLibraryRunWindow(workout: WorkoutSummary(run)))
-        XCTAssertEqual(window.startSeconds, 1_756_650_000)
-        XCTAssertEqual(window.endSeconds, 1_756_651_800)
+        let window = try #require(AppleHealthLibraryRunWindow(workout: WorkoutSummary(run)))
+        #expect(window.startSeconds == 1_756_650_000)
+        #expect(window.endSeconds == 1_756_651_800)
     }
 
-    func testWindowIsNilWithoutAStart() {
-        XCTAssertNil(AppleHealthLibraryRunWindow(workout: WorkoutSummary(workout(start: nil, end: instant(1_756_653_600)))))
+    @Test func testWindowIsNilWithoutAStart() {
+        #expect(AppleHealthLibraryRunWindow(workout: WorkoutSummary(workout(start: nil, end: instant(1_756_653_600)))) == nil)
     }
 
     /// A run imported without a recorded start is dated by its first route
     /// point, as the library dates it everywhere else, so it still takes part in
     /// the duplicate scan.
-    func testWindowStartsAtTheFirstRoutePointWithoutARecordedStart() throws {
+    @Test func testWindowStartsAtTheFirstRoutePointWithoutARecordedStart() throws {
         let routed = workout(
             start: nil,
             end: instant(1_756_653_600),
             routeTimestamps: [instant(1_756_650_000), instant(1_756_651_000)]
         )
-        let window = try XCTUnwrap(AppleHealthLibraryRunWindow(workout: WorkoutSummary(routed)))
-        XCTAssertEqual(window.startSeconds, 1_756_650_000)
-        XCTAssertEqual(window.endSeconds, 1_756_653_600)
+        let window = try #require(AppleHealthLibraryRunWindow(workout: WorkoutSummary(routed)))
+        #expect(window.startSeconds == 1_756_650_000)
+        #expect(window.endSeconds == 1_756_653_600)
     }
 
     /// A run whose end precedes its start cannot describe a window, and a
     /// window that ran backwards would flag unrelated runs as overlapping.
-    func testWindowIsNilWhenTheEndPrecedesTheStart() {
+    @Test func testWindowIsNilWhenTheEndPrecedesTheStart() {
         let run = workout(start: instant(1_756_653_600), end: instant(1_756_650_000))
-        XCTAssertNil(AppleHealthLibraryRunWindow(workout: WorkoutSummary(run)))
+        #expect(AppleHealthLibraryRunWindow(workout: WorkoutSummary(run)) == nil)
     }
 
-    func testWindowIsNilWhenElapsedTimeIsUnusable() {
-        XCTAssertNil(AppleHealthLibraryRunWindow(
+    @Test func testWindowIsNilWhenElapsedTimeIsUnusable() {
+        #expect(
+            AppleHealthLibraryRunWindow(
             workout: WorkoutSummary(workout(start: instant(1_756_650_000), end: nil, elapsedSeconds: .nan))
-        ))
-        XCTAssertNil(AppleHealthLibraryRunWindow(
+        ) == nil
+        )
+        #expect(
+            AppleHealthLibraryRunWindow(
             workout: WorkoutSummary(workout(start: instant(1_756_650_000), end: nil, elapsedSeconds: -1))
-        ))
+        ) == nil
+        )
     }
 
     // MARK: - Batch derivation
 
-    func testWindowsKeepInputOrderAndDropRunsThatCannotStateOne() {
+    @Test func testWindowsKeepInputOrderAndDropRunsThatCannotStateOne() {
         let runs = [
             workout(start: instant(1_700_000_000), end: instant(1_700_000_600)),
             workout(start: nil, end: instant(1_700_000_600)),
@@ -85,13 +90,13 @@ final class AppleHealthLibraryRunWindowTests: XCTestCase {
 
         let windows = AppleHealthLibraryRunWindow.windows(for: runs.summaries)
 
-        XCTAssertEqual(windows.count, 2)
-        XCTAssertEqual(windows.map(\.startSeconds), [1_700_000_000, 1_700_001_000])
+        #expect(windows.count == 2)
+        #expect(windows.map(\.startSeconds) == [1_700_000_000, 1_700_001_000])
     }
 
     // MARK: - Import provenance
 
-    func testAppleHealthImportProviderRoundTripsThroughCodable() throws {
+    @Test func testAppleHealthImportProviderRoundTripsThroughCodable() throws {
         let provenance = WorkoutImportProvenance(
             provider: .appleHealthExport,
             providerActivityID: "1756650000-1756653600-HKWorkoutActivityTypeRunning-0",
@@ -102,24 +107,24 @@ final class AppleHealthLibraryRunWindowTests: XCTestCase {
         let data = try JSONEncoder().encode(provenance)
         let decoded = try JSONDecoder().decode(WorkoutImportProvenance.self, from: data)
 
-        XCTAssertEqual(decoded, provenance)
+        #expect(decoded == provenance)
         // The persisted raw value is stable: snapshots written today must decode
         // as themselves after any future case is added to the enum.
-        XCTAssertEqual(WorkoutImportProvider.appleHealthExport.rawValue, "appleHealthExport")
+        #expect(WorkoutImportProvider.appleHealthExport.rawValue == "appleHealthExport")
     }
 
     /// An existing snapshot's raw value must keep decoding, because adding this
     /// case must not invalidate libraries written before it existed.
-    func testPreExistingProviderRawValuesStillDecode() throws {
+    @Test func testPreExistingProviderRawValuesStillDecode() throws {
         for raw in ["singleFile", "stravaBulkExport", "fitMultiSessionFile", "unknown"] {
             let json = Data(#"{"provider":"\#(raw)"}"#.utf8)
             let decoded = try JSONDecoder().decode(WorkoutImportProvenance.self, from: json)
-            XCTAssertEqual(decoded.provider.rawValue, raw)
-            XCTAssertNotEqual(decoded.provider, .appleHealthExport)
+            #expect(decoded.provider.rawValue == raw)
+            #expect(decoded.provider != .appleHealthExport)
         }
     }
 
-    func testAppleHealthImportIsSearchableByItsProvider() {
+    @Test func testAppleHealthImportIsSearchableByItsProvider() {
         let provenance = WorkoutImportProvenance(
             provider: .appleHealthExport,
             providerActivityID: "1756650000-1756653600-HKWorkoutActivityTypeRunning-0",
@@ -131,14 +136,14 @@ final class AppleHealthLibraryRunWindowTests: XCTestCase {
             importProvenance: provenance
         )
         let entry = WorkoutLibraryEntry.make(from: WorkoutSummary(run), manifestIndex: 0, isFavorite: false)
-        XCTAssertEqual(entry.importProvider, .appleHealthExport)
+        #expect(entry.importProvider == .appleHealthExport)
 
         let document = WorkoutLibrarySearchDocument.make(from: entry)
 
-        XCTAssertTrue(
+        #expect(
             document.normalizedText.contains("apple health"),
             "a user searching for the source should find it, got: \(document.normalizedText)"
         )
-        XCTAssertTrue(document.normalizedText.contains("applehealthexport"))
+        #expect(document.normalizedText.contains("applehealthexport"))
     }
 }

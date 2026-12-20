@@ -1,8 +1,9 @@
-import XCTest
+import Foundation
+import Testing
 import zlib
 @testable import RunPlayCore
 
-final class GZIPDecoderTests: XCTestCase {
+@Suite struct GZIPDecoderTests {
 
     private func gzip(_ payload: Data) -> Data {
         // Build a minimal GZIP member using zlib compress with gzip wrapper.
@@ -36,118 +37,151 @@ final class GZIPDecoderTests: XCTestCase {
         }
     }
 
-    func testValidRoundTrip() throws {
+    @Test func testValidRoundTrip() throws {
         let original = Data("hello fit-like payload for gzip tests".utf8)
         let compressed = gzip(original)
         let decoded = try GZIPDecoder().decode(compressed)
-        XCTAssertEqual(decoded, original)
+        #expect(decoded == original)
     }
 
-    func testInvalidMagic() {
+    @Test func testInvalidMagic() {
         // 18 bytes pass the minimum-length guard, so the magic check decides.
         let data = Data(repeating: 0x00, count: 18)
-        XCTAssertThrowsError(try GZIPDecoder().decode(data)) { error in
-            XCTAssertEqual(error as? GZIPDecoderError, .invalidMagic)
+        let error = #expect(throws: (any Error).self) {
+            try GZIPDecoder().decode(data)
+        }
+        if let error {
+            #expect((error as? GZIPDecoderError) == .invalidMagic)
         }
     }
 
-    func testTruncatedHeader() {
+    @Test func testTruncatedHeader() {
         let data = Data([0x1f, 0x8b, 0x08])
-        XCTAssertThrowsError(try GZIPDecoder().decode(data)) { error in
-            XCTAssertEqual(error as? GZIPDecoderError, .truncatedHeader)
+        let error = #expect(throws: (any Error).self) {
+            try GZIPDecoder().decode(data)
+        }
+        if let error {
+            #expect((error as? GZIPDecoderError) == .truncatedHeader)
         }
     }
 
-    func testUnsupportedCompressionMethod() {
+    @Test func testUnsupportedCompressionMethod() {
         // ID1 ID2 CM=0 FLG MTIME XFL OS + fake trailer
         var data = Data([0x1f, 0x8b, 0x00, 0x00])
         data.append(contentsOf: [0,0,0,0, 0, 0])
         data.append(contentsOf: [0,0,0,0, 0,0,0,0])
-        XCTAssertThrowsError(try GZIPDecoder().decode(data)) { error in
-            XCTAssertEqual(error as? GZIPDecoderError, .unsupportedCompressionMethod)
+        let error = #expect(throws: (any Error).self) {
+            try GZIPDecoder().decode(data)
+        }
+        if let error {
+            #expect((error as? GZIPDecoderError) == .unsupportedCompressionMethod)
         }
     }
 
-    func testOutputLimit() {
+    @Test func testOutputLimit() {
         let original = Data(repeating: 0x41, count: 2000)
         let compressed = gzip(original)
         let decoder = GZIPDecoder(maxOutputBytes: 100)
-        XCTAssertThrowsError(try decoder.decode(compressed)) { error in
-            XCTAssertEqual(error as? GZIPDecoderError, .outputLimitExceeded)
+        let error = #expect(throws: (any Error).self) {
+            try decoder.decode(compressed)
+        }
+        if let error {
+            #expect((error as? GZIPDecoderError) == .outputLimitExceeded)
         }
     }
 
-    func testCRCMismatch() throws {
+    @Test func testCRCMismatch() throws {
         var compressed = gzip(Data("abc".utf8))
         // Flip a trailer CRC byte
         compressed[compressed.count - 5] ^= 0xFF
-        XCTAssertThrowsError(try GZIPDecoder().decode(compressed)) { error in
-            XCTAssertEqual(error as? GZIPDecoderError, .crcMismatch)
+        let error = #expect(throws: (any Error).self) {
+            try GZIPDecoder().decode(compressed)
+        }
+        if let error {
+            #expect((error as? GZIPDecoderError) == .crcMismatch)
         }
     }
 
-    func testTruncatedDeflateStreamIsRejected() {
+    @Test func testTruncatedDeflateStreamIsRejected() {
         let compressed = gzip(Data((0..<20_000).map { UInt8(truncatingIfNeeded: $0 &* 31) }))
         // Drop the middle of the deflate payload but keep a full trailer.
         var truncated = compressed.prefix(compressed.count / 2)
         truncated.append(compressed.suffix(8))
-        XCTAssertThrowsError(try GZIPDecoder().decode(truncated)) { error in
-            XCTAssertEqual(error as? GZIPDecoderError, .corruptDeflateData)
+        let error = #expect(throws: (any Error).self) {
+            try GZIPDecoder().decode(truncated)
+        }
+        if let error {
+            #expect((error as? GZIPDecoderError) == .corruptDeflateData)
         }
     }
 
     /// `printf a | gzip; printf b | gzip`: RFC 1952 joins the members.
-    func testConcatenatedMembersAreJoined() throws {
+    @Test func testConcatenatedMembersAreJoined() throws {
         let twoMembers = gzip(Data("a".utf8)) + gzip(Data("b".utf8))
-        XCTAssertEqual(try GZIPDecoder().decode(twoMembers), Data("ab".utf8))
+        #expect(try GZIPDecoder().decode(twoMembers) == Data("ab".utf8))
         let identical = gzip(Data("a".utf8)) + gzip(Data("a".utf8))
-        XCTAssertEqual(try GZIPDecoder().decode(identical), Data("aa".utf8))
+        #expect(try GZIPDecoder().decode(identical) == Data("aa".utf8))
     }
 
     /// A first member that spans many input pieces and output chunks still
     /// ends exactly where its trailer starts.
-    func testLargeFirstMemberEndsAtItsTrailer() throws {
+    @Test func testLargeFirstMemberEndsAtItsTrailer() throws {
         let first = Data((0..<300_000).map { UInt8(truncatingIfNeeded: ($0 &* 2_654_435_761) >> 13) })
         let second = Data("tail".utf8)
-        XCTAssertEqual(try GZIPDecoder().decode(gzip(first) + gzip(second)), first + second)
+        #expect(try GZIPDecoder().decode(gzip(first) + gzip(second)) == first + second)
     }
 
-    func testTruncatedSecondMemberIsRejected() {
+    @Test func testTruncatedSecondMemberIsRejected() {
         let second = gzip(Data("b".utf8))
         let data = gzip(Data("a".utf8)) + second.prefix(second.count - 4)
-        XCTAssertThrowsError(try GZIPDecoder().decode(data)) { error in
-            XCTAssertEqual(error as? GZIPDecoderError, .truncatedData)
+        let error = #expect(throws: (any Error).self) {
+            try GZIPDecoder().decode(data)
+        }
+        if let error {
+            #expect((error as? GZIPDecoderError) == .truncatedData)
         }
     }
 
-    func testSecondMemberIsCheckedAgainstItsOwnTrailer() {
+    @Test func testSecondMemberIsCheckedAgainstItsOwnTrailer() {
         var data = gzip(Data("a".utf8)) + gzip(Data("b".utf8))
         data[data.count - 5] ^= 0xFF
-        XCTAssertThrowsError(try GZIPDecoder().decode(data)) { error in
-            XCTAssertEqual(error as? GZIPDecoderError, .crcMismatch)
+        let error = #expect(throws: (any Error).self) {
+            try GZIPDecoder().decode(data)
+        }
+        if let error {
+            #expect((error as? GZIPDecoderError) == .crcMismatch)
         }
     }
 
-    func testTrailingGarbageAfterAMemberIsRejected() {
+    @Test func testTrailingGarbageAfterAMemberIsRejected() {
         let data = gzip(Data("a".utf8)) + Data([0x00, 0x01, 0x02])
-        XCTAssertThrowsError(try GZIPDecoder().decode(data)) { error in
-            XCTAssertEqual(error as? GZIPDecoderError, .invalidMagic)
+        let error = #expect(throws: (any Error).self) {
+            try GZIPDecoder().decode(data)
+        }
+        if let error {
+            #expect((error as? GZIPDecoderError) == .invalidMagic)
         }
     }
 
-    func testOutputLimitCoversEveryMember() {
+    @Test func testOutputLimitCoversEveryMember() {
         let data = gzip(Data(repeating: 0x41, count: 60)) + gzip(Data(repeating: 0x42, count: 60))
-        XCTAssertThrowsError(try GZIPDecoder(maxOutputBytes: 100).decode(data)) { error in
-            XCTAssertEqual(error as? GZIPDecoderError, .outputLimitExceeded)
+        let error = #expect(throws: (any Error).self) {
+            try GZIPDecoder(maxOutputBytes: 100).decode(data)
+        }
+        if let error {
+            #expect((error as? GZIPDecoderError) == .outputLimitExceeded)
         }
     }
 
-    func testCancellation() {
+    @Test func testCancellation() {
         let original = Data(repeating: 0x42, count: 50_000)
         let compressed = gzip(original)
         let decoder = GZIPDecoder(cancellationCheckStride: 1)
-        XCTAssertThrowsError(try decoder.decode(compressed, isCancelled: { true })) { error in
-            XCTAssertEqual(error as? GZIPDecoderError, .cancelled)
+        let error = #expect(throws: (any Error).self) {
+            try decoder.decode(compressed, isCancelled: { true })
+        }
+        if let error {
+            #expect((error as? GZIPDecoderError) == .cancelled)
         }
     }
 }

@@ -1,8 +1,9 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
 /// Boundary resolution, record/event/lap attribution, and cancellation.
-final class FITSessionAttributionTests: XCTestCase {
+@Suite struct FITSessionAttributionTests {
 
     // MARK: - Helpers
 
@@ -44,85 +45,85 @@ final class FITSessionAttributionTests: XCTestCase {
 
     // MARK: - Boundary resolution
 
-    func testStartPrefersStartTime() {
+    @Test func testStartPrefersStartTime() {
         let prepared = FITSessionAttribution.prepare(sessions: [
             session(start: 100, end: 200)
         ])
-        XCTAssertEqual(prepared.range(at: 0)?.start, 100)
-        XCTAssertEqual(prepared.range(at: 0)?.end, 200)
-        XCTAssertNil(prepared.problem(at: 0))
+        #expect(prepared.range(at: 0)?.start == 100)
+        #expect(prepared.range(at: 0)?.end == 200)
+        #expect(prepared.problem(at: 0) == nil)
     }
 
-    func testStartDerivedFromEndMinusElapsedWhenStartTimeInvalid() {
+    @Test func testStartDerivedFromEndMinusElapsedWhenStartTimeInvalid() {
         let prepared = FITSessionAttribution.prepare(sessions: [
             session(start: nil, end: 500, elapsedSeconds: 120)
         ])
-        XCTAssertEqual(prepared.range(at: 0)?.start, 380)
-        XCTAssertEqual(prepared.range(at: 0)?.end, 500)
+        #expect(prepared.range(at: 0)?.start == 380)
+        #expect(prepared.range(at: 0)?.end == 500)
     }
 
-    func testMissingStartIsNotImportable() {
+    @Test func testMissingStartIsNotImportable() {
         let prepared = FITSessionAttribution.prepare(sessions: [
             session(start: nil, end: 500, elapsedSeconds: nil)
         ])
-        XCTAssertNil(prepared.range(at: 0))
-        XCTAssertEqual(prepared.problem(at: 0), .missingStart)
+        #expect(prepared.range(at: 0) == nil)
+        #expect(prepared.problem(at: 0) == .missingStart)
     }
 
-    func testMissingEndFallsBackToNextOrderedSessionStart() {
+    @Test func testMissingEndFallsBackToNextOrderedSessionStart() {
         let prepared = FITSessionAttribution.prepare(sessions: [
             session(start: 100, end: nil),
             session(start: 400, end: 500)
         ])
         let first = prepared.range(at: 0)
-        XCTAssertEqual(first?.end, 400)
-        XCTAssertEqual(first?.upperExclusive, 400, "Derived end must be exclusive")
-        XCTAssertTrue(first?.endWasDerived == true)
+        #expect(first?.end == 400)
+        #expect(first?.upperExclusive == 400, "Derived end must be exclusive")
+        #expect(first?.endWasDerived == true)
     }
 
-    func testMissingEndWithNoNextSessionIsNotImportable() {
+    @Test func testMissingEndWithNoNextSessionIsNotImportable() {
         let prepared = FITSessionAttribution.prepare(sessions: [
             session(start: 400, end: 500),
             session(start: 600, end: nil)
         ])
-        XCTAssertNil(prepared.range(at: 1))
-        XCTAssertEqual(prepared.problem(at: 1), .missingEnd)
+        #expect(prepared.range(at: 1) == nil)
+        #expect(prepared.problem(at: 1) == .missingEnd)
     }
 
-    func testMissingEndWithUnorderedNextSessionIsNotImportable() {
+    @Test func testMissingEndWithUnorderedNextSessionIsNotImportable() {
         let prepared = FITSessionAttribution.prepare(sessions: [
             session(start: 600, end: nil),
             session(start: 100, end: 200)
         ])
-        XCTAssertNil(prepared.range(at: 0))
-        XCTAssertEqual(prepared.problem(at: 0), .missingEnd)
+        #expect(prepared.range(at: 0) == nil)
+        #expect(prepared.problem(at: 0) == .missingEnd)
     }
 
-    func testEndBeforeStartIsInvalidOrder() {
+    @Test func testEndBeforeStartIsInvalidOrder() {
         let prepared = FITSessionAttribution.prepare(sessions: [
             session(start: 900, end: 100)
         ])
-        XCTAssertEqual(prepared.problem(at: 0), .invalidOrder)
+        #expect(prepared.problem(at: 0) == .invalidOrder)
     }
 
     // MARK: - Shared boundary
 
-    func testSharedBoundaryRecordBelongsToLaterSession() {
+    @Test func testSharedBoundaryRecordBelongsToLaterSession() {
         let sessions = [
             session(start: 100, end: 200),
             session(start: 200, end: 300)
         ]
         let prepared = FITSessionAttribution.prepare(sessions: sessions)
-        XCTAssertTrue(prepared.ambiguousIndexes.isEmpty, "Touching ranges are not overlapping")
+        #expect(prepared.ambiguousIndexes.isEmpty, "Touching ranges are not overlapping")
 
         let owners = FITSessionAttribution.attributeOwners(
             timestamps: [150, 200, 250],
             orderedRanges: prepared.orderedRanges
         )
-        XCTAssertEqual(owners, [0, 1, 1])
+        #expect(owners == [0, 1, 1])
     }
 
-    func testZeroLengthSessionDoesNotDemoteItself() {
+    @Test func testZeroLengthSessionDoesNotDemoteItself() {
         let prepared = FITSessionAttribution.prepare(sessions: [
             session(start: 100, end: 100)
         ])
@@ -130,42 +131,44 @@ final class FITSessionAttributionTests: XCTestCase {
             timestamps: [100],
             orderedRanges: prepared.orderedRanges
         )
-        XCTAssertEqual(owners, [0])
+        #expect(owners == [0])
     }
 
     // MARK: - Overlap
 
-    func testMaterialOverlapMarksBothSessionsAmbiguous() {
+    @Test func testMaterialOverlapMarksBothSessionsAmbiguous() {
         let prepared = FITSessionAttribution.prepare(sessions: [
             session(start: 100, end: 300),
             session(start: 200, end: 400)
         ])
-        XCTAssertEqual(prepared.ambiguousIndexes, [0, 1])
-        XCTAssertTrue(prepared.orderedRanges.isEmpty)
+        #expect(prepared.ambiguousIndexes == [0, 1])
+        #expect(prepared.orderedRanges.isEmpty)
 
         let owners = FITSessionAttribution.attributeOwners(
             timestamps: [250],
             orderedRanges: prepared.orderedRanges
         )
-        XCTAssertEqual(owners, [FITSessionAttribution.unattributed],
-                       "Overlapping records must not be guessed into a session")
+        #expect(
+            owners == [FITSessionAttribution.unattributed],
+            "Overlapping records must not be guessed into a session"
+        )
     }
 
-    func testNonOverlappingThirdSessionStaysImportable() {
+    @Test func testNonOverlappingThirdSessionStaysImportable() {
         let prepared = FITSessionAttribution.prepare(sessions: [
             session(start: 100, end: 300),
             session(start: 200, end: 400),
             session(start: 500, end: 600)
         ])
-        XCTAssertEqual(prepared.ambiguousIndexes, [0, 1])
-        XCTAssertEqual(prepared.orderedRanges.map(\.sourceIndex), [2])
+        #expect(prepared.ambiguousIndexes == [0, 1])
+        #expect(prepared.orderedRanges.map(\.sourceIndex) == [2])
     }
 
     // MARK: - Record attribution
 
     /// Timestamps 200 and 300 are the two range ends that no other session
     /// shares: an inclusive end keeps its boundary record.
-    func testRecordsSplitBetweenSequentialSessions() {
+    @Test func testRecordsSplitBetweenSequentialSessions() {
         let prepared = FITSessionAttribution.prepare(sessions: [
             session(start: 100, end: 200),
             session(start: 300, end: 400)
@@ -175,14 +178,14 @@ final class FITSessionAttributionTests: XCTestCase {
             timestamps: FITSessionAttribution.recordTimestamps(records),
             orderedRanges: prepared.orderedRanges
         )
-        XCTAssertEqual(owners, [0, 0, 0, -1, 1, 1])
+        #expect(owners == [0, 0, 0, -1, 1, 1])
 
         let buckets = FITSessionAttribution.buckets(owners: owners, sessionCount: 2)
-        XCTAssertEqual(buckets[0], [0, 1, 2])
-        XCTAssertEqual(buckets[1], [4, 5])
+        #expect(buckets[0] == [0, 1, 2])
+        #expect(buckets[1] == [4, 5])
     }
 
-    func testUntimestampedRecordsAreExcluded() {
+    @Test func testUntimestampedRecordsAreExcluded() {
         let prepared = FITSessionAttribution.prepare(sessions: [
             session(start: 100, end: 200),
             session(start: 300, end: 400)
@@ -192,10 +195,10 @@ final class FITSessionAttributionTests: XCTestCase {
             timestamps: FITSessionAttribution.recordTimestamps(records),
             orderedRanges: prepared.orderedRanges
         )
-        XCTAssertEqual(owners, [0, FITSessionAttribution.unattributed, 1])
+        #expect(owners == [0, FITSessionAttribution.unattributed, 1])
     }
 
-    func testNonChronologicalSourceOrderStillAttributesCorrectlyAndPreservesOrder() {
+    @Test func testNonChronologicalSourceOrderStillAttributesCorrectlyAndPreservesOrder() {
         let prepared = FITSessionAttribution.prepare(sessions: [
             session(start: 100, end: 200),
             session(start: 300, end: 400)
@@ -206,16 +209,16 @@ final class FITSessionAttributionTests: XCTestCase {
             timestamps: timestamps,
             orderedRanges: prepared.orderedRanges
         )
-        XCTAssertEqual(owners, [1, 0, 1, 0, 1])
+        #expect(owners == [1, 0, 1, 0, 1])
 
         let buckets = FITSessionAttribution.buckets(owners: owners, sessionCount: 2)
-        XCTAssertEqual(buckets[0], [1, 3], "Buckets must stay in source order")
-        XCTAssertEqual(buckets[1], [0, 2, 4])
+        #expect(buckets[0] == [1, 3], "Buckets must stay in source order")
+        #expect(buckets[1] == [0, 2, 4])
     }
 
     // MARK: - Event attribution
 
-    func testEventsScopedToOwningSession() {
+    @Test func testEventsScopedToOwningSession() {
         let prepared = FITSessionAttribution.prepare(sessions: [
             session(start: 100, end: 200),
             session(start: 300, end: 400)
@@ -241,12 +244,12 @@ final class FITSessionAttributionTests: XCTestCase {
             ),
             orderedRanges: prepared.orderedRanges
         )
-        XCTAssertEqual(owners, [0, FITSessionAttribution.unattributed, 1])
+        #expect(owners == [0, FITSessionAttribution.unattributed, 1])
     }
 
     // MARK: - Lap attribution
 
-    func testLapsAssociatedByFirstLapIndexAndCount() {
+    @Test func testLapsAssociatedByFirstLapIndexAndCount() {
         let sessions = [
             session(start: 100, end: 200, firstLapIndex: 0, numberOfLaps: 2),
             session(start: 300, end: 400, firstLapIndex: 2, numberOfLaps: 1)
@@ -262,11 +265,11 @@ final class FITSessionAttributionTests: XCTestCase {
             sessions: sessions,
             prepared: prepared
         )
-        XCTAssertEqual(result[0], [0, 1])
-        XCTAssertEqual(result[1], [2])
+        #expect(result[0] == [0, 1])
+        #expect(result[1] == [2])
     }
 
-    func testLapMessageIndexUsesLowerTwelveBits() {
+    @Test func testLapMessageIndexUsesLowerTwelveBits() {
         // Bit 15 is the FIT `selected` flag; it must not shift the ordinal.
         let sessions = [session(start: 100, end: 200, firstLapIndex: 0, numberOfLaps: 1)]
         let laps = [lap(messageIndex: 0x8000, start: 100, end: 200)]
@@ -276,10 +279,10 @@ final class FITSessionAttributionTests: XCTestCase {
             sessions: sessions,
             prepared: prepared
         )
-        XCTAssertEqual(result[0], [0])
+        #expect(result[0] == [0])
     }
 
-    func testLapTimestampFallbackWhenIndexMetadataAbsent() {
+    @Test func testLapTimestampFallbackWhenIndexMetadataAbsent() {
         let sessions = [
             session(start: 100, end: 200),
             session(start: 300, end: 400)
@@ -294,11 +297,11 @@ final class FITSessionAttributionTests: XCTestCase {
             sessions: sessions,
             prepared: prepared
         )
-        XCTAssertEqual(result[0], [0])
-        XCTAssertEqual(result[1], [1])
+        #expect(result[0] == [0])
+        #expect(result[1] == [1])
     }
 
-    func testUnattributableLapIsExcluded() {
+    @Test func testUnattributableLapIsExcluded() {
         let sessions = [
             session(start: 100, end: 200),
             session(start: 300, end: 400)
@@ -310,10 +313,10 @@ final class FITSessionAttributionTests: XCTestCase {
             sessions: sessions,
             prepared: prepared
         )
-        XCTAssertTrue(result.allSatisfy(\.isEmpty))
+        #expect(result.allSatisfy { $0.isEmpty })
     }
 
-    func testConflictingIndexClaimsFallBackToTimestamps() {
+    @Test func testConflictingIndexClaimsFallBackToTimestamps() {
         // Both sessions claim lap ordinal 0. Neither may own it by index.
         let sessions = [
             session(start: 100, end: 200, firstLapIndex: 0, numberOfLaps: 1),
@@ -326,11 +329,11 @@ final class FITSessionAttributionTests: XCTestCase {
             sessions: sessions,
             prepared: prepared
         )
-        XCTAssertTrue(result[0].isEmpty)
-        XCTAssertEqual(result[1], [0], "Timestamp fallback resolves the conflicted lap")
+        #expect(result[0].isEmpty)
+        #expect(result[1] == [0], "Timestamp fallback resolves the conflicted lap")
     }
 
-    func testNoLapAppearsInTwoSessions() {
+    @Test func testNoLapAppearsInTwoSessions() {
         let sessions = [
             session(start: 100, end: 200, firstLapIndex: 0, numberOfLaps: 1),
             session(start: 300, end: 400)
@@ -344,11 +347,11 @@ final class FITSessionAttributionTests: XCTestCase {
             prepared: prepared
         )
         let owners = result.enumerated().flatMap { index, laps in laps.map { _ in index } }
-        XCTAssertEqual(owners.count, 1, "A lap may belong to at most one session")
-        XCTAssertEqual(result[0], [0], "Index metadata wins over timestamp range")
+        #expect(owners.count == 1, "A lap may belong to at most one session")
+        #expect(result[0] == [0], "Index metadata wins over timestamp range")
     }
 
-    func testSessionDeclaringZeroLapsAbsorbsNoStrayLaps() {
+    @Test func testSessionDeclaringZeroLapsAbsorbsNoStrayLaps() {
         let sessions = [
             session(start: 100, end: 200, firstLapIndex: 0, numberOfLaps: 0),
             session(start: 300, end: 400)
@@ -360,13 +363,13 @@ final class FITSessionAttributionTests: XCTestCase {
             sessions: sessions,
             prepared: prepared
         )
-        XCTAssertTrue(result[0].isEmpty)
-        XCTAssertTrue(result[1].isEmpty)
+        #expect(result[0].isEmpty)
+        #expect(result[1].isEmpty)
     }
 
     // MARK: - Cancellation
 
-    func testMessageIndexBuildChecksCancellationDuringAttribution() {
+    @Test func testMessageIndexBuildChecksCancellationDuringAttribution() {
         let sessions = [
             session(start: 0, end: 5_000),
             session(start: 10_000, end: 15_000)
@@ -379,16 +382,17 @@ final class FITSessionAttributionTests: XCTestCase {
         // probe to prove the attribution walk itself remains interruptible.
         let probe = AttributionCancellationProbe(cancelOnCheck: 14)
 
-        XCTAssertThrowsError(
+        let error = #expect(throws: (any Error).self) {
             try FITSessionMessageIndex.build(
                 decodedFile: decodedFile,
                 cancellationCheckStride: 1_000,
                 isCancelled: { probe.check() }
             )
-        ) { error in
-            XCTAssertTrue(error is CancellationError)
         }
-        XCTAssertGreaterThanOrEqual(probe.checkCount, 14)
+        if let error {
+            #expect(error is CancellationError)
+        }
+        #expect(probe.checkCount >= 14)
     }
 }
 

@@ -1,5 +1,5 @@
 import Foundation
-import XCTest
+import Testing
 @testable import RunPlayCore
 
 /// Session end-boundary resolution when a device does not follow the profile's
@@ -16,7 +16,7 @@ import XCTest
 /// `resolveStart` already derived a missing start from the end and the elapsed
 /// time (`FITSessionAttributionTests` pins that direction); this is the mirror
 /// of that, and these tests pin it.
-final class FITSessionEndDerivationTests: XCTestCase {
+@Suite struct FITSessionEndDerivationTests {
 
     /// `total_elapsed_time` is profile-scaled by 1000 (milliseconds).
     private func session(
@@ -33,92 +33,89 @@ final class FITSessionEndDerivationTests: XCTestCase {
 
     /// The exact shape of the real file: end == start, duration only in
     /// `total_elapsed_time` (4,113.943 s).
-    func testDegenerateEndIsDerivedFromElapsedTime() {
+    @Test func testDegenerateEndIsDerivedFromElapsedTime() {
         let start: UInt32 = 1_124_014_451
         let s = session(start: start, timestamp: start, elapsedMilliseconds: 4_113_943)
 
-        XCTAssertEqual(
-            FITSessionAttribution.resolveDeclaredEnd(of: s),
-            start + 4_113,
+        #expect(
+            FITSessionAttribution.resolveDeclaredEnd(of: s) == start + 4_113,
             "end == start must fall back to start + total_elapsed_time"
         )
     }
 
     /// A well-formed file must be untouched: a genuine end later than the
     /// start always wins over the derivation.
-    func testDeclaredEndIsPreferredWhenItIsAfterTheStart() {
+    @Test func testDeclaredEndIsPreferredWhenItIsAfterTheStart() {
         let start: UInt32 = 1_000_000
         let s = session(start: start, timestamp: start + 600, elapsedMilliseconds: 60_000)
 
-        XCTAssertEqual(
-            FITSessionAttribution.resolveDeclaredEnd(of: s),
-            start + 600,
+        #expect(
+            FITSessionAttribution.resolveDeclaredEnd(of: s) == start + 600,
             "a valid declared end must not be overridden by elapsed time"
         )
     }
 
     /// An end *before* the start is also degenerate and must be derived.
-    func testEndBeforeStartIsDerived() {
+    @Test func testEndBeforeStartIsDerived() {
         let start: UInt32 = 1_000_000
         let s = session(start: start, timestamp: start - 50, elapsedMilliseconds: 120_000)
 
-        XCTAssertEqual(FITSessionAttribution.resolveDeclaredEnd(of: s), start + 120)
+        #expect(FITSessionAttribution.resolveDeclaredEnd(of: s) == start + 120)
     }
 
     /// With nothing to derive from, behaviour is unchanged — the importer
     /// stays fail-safe rather than inventing a window.
-    func testNoElapsedTimeLeavesDeclaredEndAlone() {
+    @Test func testNoElapsedTimeLeavesDeclaredEndAlone() {
         let start: UInt32 = 1_000_000
-        XCTAssertEqual(
-            FITSessionAttribution.resolveDeclaredEnd(of: session(start: start, timestamp: start)),
-            start
+        #expect(
+            FITSessionAttribution.resolveDeclaredEnd(of: session(start: start, timestamp: start)) == start
         )
-        XCTAssertNil(
+        #expect(
             FITSessionAttribution.resolveDeclaredEnd(
                 of: session(start: start, timestamp: nil)
-            )
+            ) == nil
         )
     }
 
     /// Overflow must not wrap into a bogus early end.
-    func testElapsedOverflowFallsBackToDeclaredEnd() {
+    @Test func testElapsedOverflowFallsBackToDeclaredEnd() {
         let start = UInt32.max - 5
         let s = session(start: start, timestamp: start, elapsedMilliseconds: 4_000_000)
 
-        XCTAssertEqual(FITSessionAttribution.resolveDeclaredEnd(of: s), start)
+        #expect(FITSessionAttribution.resolveDeclaredEnd(of: s) == start)
     }
 
     // MARK: - Multi-session containers
 
     /// Each session of a multi-session container derives its own end; the
     /// windows must not collapse into each other or into overlap.
-    func testMultiSessionDegenerateEndsDerivePerSession() {
+    @Test func testMultiSessionDegenerateEndsDerivePerSession() {
         let first = session(start: 100, timestamp: 100, elapsedMilliseconds: 200_000) // == start
         let second = session(start: 400, timestamp: 350, elapsedMilliseconds: 100_000) // < start
         let prepared = FITSessionAttribution.prepare(sessions: [first, second])
 
-        XCTAssertEqual(prepared.range(at: 0)?.start, 100)
-        XCTAssertEqual(prepared.range(at: 0)?.end, 300)
-        XCTAssertEqual(prepared.range(at: 1)?.start, 400)
-        XCTAssertEqual(prepared.range(at: 1)?.end, 500)
-        XCTAssertFalse(prepared.ambiguousIndexes.contains(0))
-        XCTAssertFalse(prepared.ambiguousIndexes.contains(1))
+        #expect(prepared.range(at: 0)?.start == 100)
+        #expect(prepared.range(at: 0)?.end == 300)
+        #expect(prepared.range(at: 1)?.start == 400)
+        #expect(prepared.range(at: 1)?.end == 500)
+        #expect(!prepared.ambiguousIndexes.contains(0))
+        #expect(!prepared.ambiguousIndexes.contains(1))
 
         let timestamps: [UInt32?] = [150, 320, 450]
         let owners = FITSessionAttribution.attributeOwners(
             timestamps: timestamps,
             orderedRanges: prepared.orderedRanges
         )
-        XCTAssertEqual(owners[0], 0)
-        XCTAssertEqual(owners[1], FITSessionAttribution.unattributed, "the gap between windows owns nothing")
-        XCTAssertEqual(owners[2], 1)
+        #expect(owners[0] == 0)
+        #expect(owners[1] == FITSessionAttribution.unattributed, "the gap between windows owns nothing")
+        #expect(owners[2] == 1)
     }
 
     /// GPS-bearing-session detection must use the derived end: a session
     /// whose first GPS fix arrives strictly after a degenerate
     /// `timestamp == start_time` is still a GPS session, not a legacy
     /// whole-file fallback.
-    func testDegenerateEndDoesNotHideSessionGPSRecords() throws {
+    @Test func testDegenerateEndDoesNotHideSessionGPSRecords() throws {
         let data = FITMultiSessionFixtureBuilder.build(
             records: (0..<10).map {
                 FITMultiSessionFixtureBuilder.RecordSpec(
@@ -138,13 +135,13 @@ final class FITSessionEndDerivationTests: XCTestCase {
         )
         let decoded = try FITParser.parse(data: data)
 
-        XCTAssertEqual(try FITDecoder.selectedSessionIndex(from: decoded), 0)
+        #expect(try FITDecoder.selectedSessionIndex(from: decoded) == 0)
     }
 
     /// Laps of such a file anchor at their `start_time`, which lands inside
     /// the derived session windows even though every lap `timestamp` is
     /// degenerate.
-    func testLapsAnchorAtStartTimeInsideDerivedMultiSessionRanges() {
+    @Test func testLapsAnchorAtStartTimeInsideDerivedMultiSessionRanges() {
         let sessions = [
             session(start: 100, timestamp: 100, elapsedMilliseconds: 200_000),
             session(start: 400, timestamp: 400, elapsedMilliseconds: 100_000)
@@ -163,8 +160,8 @@ final class FITSessionEndDerivationTests: XCTestCase {
             sessions: sessions,
             prepared: prepared
         )
-        XCTAssertEqual(attributed[0], [0])
-        XCTAssertEqual(attributed[1], [1])
+        #expect(attributed[0] == [0])
+        #expect(attributed[1] == [1])
     }
 
     // MARK: - End to end
@@ -174,7 +171,7 @@ final class FITSessionEndDerivationTests: XCTestCase {
     /// `total_elapsed_time`, lap end timestamps at or before their own
     /// `start_time` — must import with every record and every lap retained.
     /// Values are synthetic; only the shape mirrors the device file.
-    func testRealFileShapeContainerImportsEveryRecordAndLap() throws {
+    @Test func testRealFileShapeContainerImportsEveryRecordAndLap() throws {
         let data = FITMultiSessionFixtureBuilder.build(
             records: (0..<30).map {
                 FITMultiSessionFixtureBuilder.RecordSpec(
@@ -209,15 +206,15 @@ final class FITSessionEndDerivationTests: XCTestCase {
 
         let workout = try FITImporter().importWorkout(data: data, suggestedName: "degenerate.fit")
 
-        XCTAssertEqual(workout.routePoints.count, 30, "the whole run, not a single point")
-        XCTAssertEqual(workout.recordedLaps.count, 2, "no lap may be lost to the degenerate window")
-        XCTAssertEqual(workout.recordedLapDiagnostics.sourceLapCount, 2)
-        XCTAssertEqual(workout.recordedLapDiagnostics.malformedLapCount, 0)
-        XCTAssertFalse(workout.analysisWarnings.contains(.recordedLapsMalformedSkipped))
+        #expect(workout.routePoints.count == 30, "the whole run, not a single point")
+        #expect(workout.recordedLaps.count == 2, "no lap may be lost to the degenerate window")
+        #expect(workout.recordedLapDiagnostics.sourceLapCount == 2)
+        #expect(workout.recordedLapDiagnostics.malformedLapCount == 0)
+        #expect(!workout.analysisWarnings.contains(.recordedLapsMalformedSkipped))
         // Derived windows carry the file's own durations, not the literal
         // (zero or negative) timestamp spread.
-        XCTAssertEqual(workout.summary.totalElapsedSeconds, 290, accuracy: 0.001)
-        XCTAssertEqual(workout.recordedLaps[0].elapsedSeconds, 140, accuracy: 0.001)
-        XCTAssertEqual(workout.recordedLaps[1].elapsedSeconds, 150, accuracy: 0.001)
+        #expect(abs(workout.summary.totalElapsedSeconds - 290) <= 0.001)
+        #expect(abs(workout.recordedLaps[0].elapsedSeconds - 140) <= 0.001)
+        #expect(abs(workout.recordedLaps[1].elapsedSeconds - 150) <= 0.001)
     }
 }
