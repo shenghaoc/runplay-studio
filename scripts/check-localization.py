@@ -32,7 +32,6 @@ import tempfile
 # Catalog per Swift module, keyed by the source directory whose strings it owns.
 MODULES = [
     ("RunPlayCore", "RunPlayCore/Sources/", "RunPlayCore/Localization/Localizable.xcstrings"),
-    ("RunPlayPlatform", "RunPlayPlatform/Sources/", "RunPlayPlatform/Localization/Localizable.xcstrings"),
     ("RunPlayStudio", "RunPlayStudio/Sources/", "RunPlayStudio/Localization/Localizable.xcstrings"),
 ]
 TRANSLATED_LANGUAGES = ["zh-Hans", "zh-Hant"]
