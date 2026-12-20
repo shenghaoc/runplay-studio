@@ -205,8 +205,10 @@ pass.
 
 ### Core Testability
 
-The `RunPlayCore` target is a Swift library with no Apple UI framework
-dependencies. Its computational kernels (`RunPlayCore/Sources/Kernels`,
+The `RunPlayCore` target is a Swift library with no SwiftUI and no views: it
+uses only the Apple frameworks that need no UI (MapKit, AppKit drawing values,
+AVFoundation, ImageIO), so its import, analysis, export and rendering logic is
+tested without the app. Its computational kernels (`RunPlayCore/Sources/Kernels`,
 [ruling](docs/rulings.md#kernels-inside-core)) provide route input values, geodesy primitives, and one kernel per production operation: combined
 route-quality geometry, per-workout personal heatmap coverage, the
 constrained-DTW path solve for Route-Aware comparison, the SegmentDetector
@@ -237,7 +239,7 @@ Kernel types have `package` access, so no public `RunPlayCore` API exposes one.
 Route-metric extraction and distance-domain smoothing remain in Core. Core sends
 one optional numeric value and interval weight per finalized interval, then
 materializes localized labels and public `RouteMetricProfile` values from the
-numeric result. Platform map-line coalescing, profile availability/caching,
+numeric result. Map-line coalescing, profile availability/caching,
 cancellation, UI, diagnostics, and persistence are outside the engine.
 
 The engine's numerical code is a literal translation of the C++23 kernels it
@@ -428,8 +430,9 @@ See [docs/phase-plan.md](docs/phase-plan.md) for detailed development phases.
 
 The repository holds two things that build together:
 
-- a **Swift package** (`Package.swift`) with `RunPlayCore` (including its
-  computational kernels) and `RunPlayPlatform` and their tests;
+- a **Swift package** (`Package.swift`) with the `RunPlayCore` library
+  (including its importers, macOS services and computational kernels) and its
+  tests (`RunPlayCoreTests`);
 - an **Xcode project** (`RunPlayStudio.xcodeproj`) whose `RunPlayStudio` app
   target and `RunPlayStudioTests` unit tests use that package as a local
   package.
@@ -438,7 +441,7 @@ The repository holds two things that build together:
 |-------------|----------------|
 | `open RunPlayStudio.xcodeproj` / `xcodebuild` | The app, its unit tests, and the package products it links |
 | `scripts/build-app.sh` | The app only, in Release, and the package products it links. It does not build `RunPlayStudioTests`. |
-| `swift build` / `swift test` | The package only: Core and Platform, and their tests |
+| `swift build` / `swift test` | The package only: Core and its tests |
 
 The Xcode project is committed and is the source of truth for the app target.
 No project generator is used. Its source, localization and test folders are
@@ -480,7 +483,7 @@ Every PR runs lint and the lane selector. Then it runs only the lanes that its
 changed paths can reach (the table is in
 [verification](docs/verification.md#lane-selection)):
 
-- **macOS** — `swift test` for the package (narrowed to the Platform tests when only Platform changed, and skipped when only Studio changed) + `xcodebuild build-for-testing` and `test-without-building` for the app and the Studio tests + `scripts/build-app.sh`
+- **macOS** — `swift test` for the package (skipped when only Studio changed) + `xcodebuild build-for-testing` and `test-without-building` for the app and the Studio tests + `scripts/build-app.sh`
 
 Test counts are reported in the GitHub Actions step summary.
 

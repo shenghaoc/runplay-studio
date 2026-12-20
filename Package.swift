@@ -52,28 +52,8 @@ let targets: [Target] = [
     ),
     .testTarget(
         name: "RunPlayCoreTests",
-        dependencies: ["RunPlayCore", "RunPlayEngineTestSupport"],
+        dependencies: ["RunPlayCore", "RunPlayEngineTestSupport", "RunPlayFITTestSupport"],
         path: "RunPlayCore/Tests/RunPlayCoreTests",
-        swiftSettings: strictWarnings
-    ),
-    // Temporary shim: re-exports RunPlayCore so Studio and RunPlayPlatformTests
-    // build unchanged. Deleted, with its product, by PR 3d of this stack.
-    .target(
-        name: "RunPlayPlatform",
-        dependencies: ["RunPlayCore"],
-        path: "RunPlayPlatform/Sources",
-        swiftSettings: [.strictMemorySafety()] + strictWarnings
-    ),
-    // Test-only FIT fixture support shared by the Platform and Studio suites.
-    .target(
-        name: "RunPlayFITTestSupport",
-        path: "RunPlayPlatform/TestSupport",
-        swiftSettings: strictWarnings
-    ),
-    .testTarget(
-        name: "RunPlayPlatformTests",
-        dependencies: ["RunPlayCore", "RunPlayPlatform", "RunPlayFITTestSupport"],
-        path: "RunPlayPlatform/Tests/RunPlayPlatformTests",
         // `Fixtures` holds one generated archive plus the script that wrote it.
         // Copied rather than processed so the bytes are exactly what the
         // generator produced.
@@ -82,11 +62,16 @@ let targets: [Target] = [
         ],
         swiftSettings: strictWarnings
     ),
+    // Test-only FIT fixture support shared by the Core and Studio suites.
+    .target(
+        name: "RunPlayFITTestSupport",
+        path: "RunPlayCore/TestSupport/FIT",
+        swiftSettings: strictWarnings
+    ),
 ]
 
 let products: [Product] = [
     .library(name: "RunPlayCore", targets: ["RunPlayCore"]),
-    .library(name: "RunPlayPlatform", targets: ["RunPlayPlatform"]),
     .library(name: "RunPlayFITTestSupport", targets: ["RunPlayFITTestSupport"]),
 ]
 

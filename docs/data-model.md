@@ -22,7 +22,7 @@ The durable invariants are `elapsed = active + paused` and
 use the conservative fallback `moving = active`, `stopped = 0`. Diagnostics are
 persisted. Per-interval state is rebuilt at runtime.
 
-`WorkoutTimeline` is the platform-neutral authority for these clocks. It also
+`WorkoutTimeline` is the UI-independent authority for these clocks. It also
 derives active time at each point, clock values at cumulative distance, and the
 route state at an elapsed replay time. It does not mutate or persist another
 clock on every route point.
@@ -742,7 +742,7 @@ persisted workout snapshot. Core types include:
 
 Scales are **relative to the selected workout** (distance-weighted quantiles).
 Pace uses active time. Elevation uses a meaningful corrected profile. Missing HR is
-nil/no-data, never median-filled. Platform maps buckets to `RouteMapLineStyle.metric`
+nil/no-data, never median-filled. Core maps buckets to `RouteMapLineStyle.metric`
 and coalesces them into a bounded line set. UI preference may use `@AppStorage`.
 This state is derived and never persisted.
 

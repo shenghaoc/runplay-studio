@@ -25,31 +25,36 @@ Import File → Importer → RouteQualityProcessor → Normalized Route + Diagno
 6. **Analyze**: `WorkoutAnalyzer` passes the context to summary, global-distance splits, source-recorded laps (`RecordedLapAnalyzer`), and notable-segment detection. Thus every elevation consumer shares one correction
 7. **Persist**: `FileWorkoutLibraryStore` atomically stores the normalized route, provenance, diagnostics, warnings, and analysis snapshot
 8. **Control**: `ReplayController` drives an elapsed-clock `PlaybackEngine` whose selected elevation comes from the corrected profile
-9. **Render and export**: Charts, route projection/colouring, comparison, and exports consume corrected analysis. Raw imported altitude remains source data. Video export uses an independent `WorkoutVideoReplaySampler` (private `PlaybackEngine`), so live replay state is never mutated. Platform owns MapKit map preparation, Core Graphics frames, and AVFoundation encoding. Studio owns the sheet and save panel.
+9. **Render and export**: Charts, route projection/colouring, comparison, and exports consume corrected analysis. Raw imported altitude remains source data. Video export uses an independent `WorkoutVideoReplaySampler` (private `PlaybackEngine`), so live replay state is never mutated. Core owns MapKit map preparation, Core Graphics frames, and AVFoundation encoding. Studio owns the sheet and save panel.
 
 ## Module Structure
 
 Dependency direction:
 
 ```text
-RunPlayStudio → RunPlayPlatform → RunPlayCore
+RunPlayStudio → RunPlayCore
 ```
 
-Reverse dependencies are forbidden. `RunPlayCore` and `RunPlayPlatform` are
-SwiftPM targets of [`Package.swift`](../Package.swift);
+There are two modules, and the reverse dependency is forbidden
+([ruling](rulings.md#two-modules)). `RunPlayCore` is the SwiftPM library
+target of [`Package.swift`](../Package.swift);
 `RunPlayStudio` is the app target of
 [`RunPlayStudio.xcodeproj`](../RunPlayStudio.xcodeproj).
 
-- **RunPlayCore** is the stable Swift-facing core facade. It contains domain
-  models, `Codable` models, Swift errors/diagnostics, actors and concurrency
-  adaptation, filesystem persistence, the
+- **RunPlayCore** is the logic library. It contains domain models, `Codable`
+  models, Swift errors/diagnostics, actors and concurrency adaptation,
+  filesystem persistence, file import (`RunPlayCore/Sources/Importers`),
+  export, video and map rendering, the macOS services that need no UI, the
   [computational kernels](#computational-kernels)
   (`RunPlayCore/Sources/Kernels`), and the adapters that translate between
   Core models and kernel values (`RunPlayCore/Sources/Engine`). Kernel types
-  have `package` access and must not appear in public `RunPlayCore` APIs. Core uses the Apple frameworks that
-  need no UI, such as Core Location for route distance
-  ([ruling](rulings.md#apple-frameworks-first)). File importers live in
-  `RunPlayPlatform`. Core must not import UI, map, graphics, or Combine. Core owns route-size
+  have `package` access and must not appear in public `RunPlayCore` APIs.
+  Core uses the Apple frameworks that need no UI: Core Location for route
+  distance ([ruling](rulings.md#apple-frameworks-first)), MapKit snapshots,
+  AppKit drawing values, Core Graphics and Core Text frames, AVFoundation
+  encoding, ImageIO DEM tile decoding and CryptoKit, plus the exact-pinned
+  ZIPFoundation and FIT SDK dependencies. It contains no SwiftUI and no views,
+  windows, panels or menus; UI stays in Studio. Core owns route-size
   validation, basic field sanitization, sorting, initial source-segment
   compaction, source-speed validation, diagnostics translation,
   public models, and persistence. For Route-Aware comparison, Core
@@ -58,16 +63,13 @@ SwiftPM targets of [`Package.swift`](../Package.swift);
   and calculates diagnostics and quality. It maintains the in-memory cache and
   task lifecycle and publishes the public alignment models. Use `GeoDistance`
   for Core geodesy stages: it measures distance with Core Location.
-- **RunPlayPlatform** contains macOS non-SwiftUI adapters for AppKit, MapKit,
-  ImageIO (DEM tile decoding), and non-UI Combine. It must not depend
-  on `RunPlayStudio`.
 - **RunPlayStudio** owns SwiftUI, Charts, app lifecycle, GUI state, and UI
   export. It is not a SwiftPM target: it is the app target of the committed
   Xcode project `RunPlayStudio.xcodeproj`, with its unit tests
   (`RunPlayStudioTests`, hosted by the app) as that project's test target.
   The project uses the package at the repository root as a local package and
-  links only its `RunPlayCore` and `RunPlayPlatform` products. Its build
-  settings live in
+  links its `RunPlayCore` product (the test target also links the test-only
+  `RunPlayFITTestSupport` product). Its build settings live in
   `RunPlayStudio/Configuration/*.xcconfig`, not in `project.xcproj`. Its
   source, catalog and test folders are synchronized folders, so adding or
   removing a file does not change `project.xcproj`. `RunPlayStudio/Resources`
@@ -77,23 +79,21 @@ SwiftPM targets of [`Package.swift`](../Package.swift);
   Studio uses must be `public`, never `package`.
 
 ```
-RunPlayCore/                   # Platform-neutral Swift facade (no UI frameworks)
+RunPlayCore/                   # The logic library (no SwiftUI, no views)
+├── Localization/              # RunPlayCore's String Catalog
 ├── Sources/
 │   ├── Models/                # Data structures (RunWorkout, RoutePoint, etc.)
 │   ├── Accessibility/         # Pure spoken summaries and chart accessibility models
 │   ├── Engine/                # Adapters between Core models and the kernels
-│   ├── Kernels/               # Computational kernels and their value types (`package` access)
-│   └── Services/              # Analysis, splits, segments, comparison, projection, export
-├── TestSupport/
-│   └── Engine/                # RunPlayEngineTestSupport: test-only parity primitives
-└── Tests/
-    └── RunPlayCoreTests/      # Platform-neutral tests (kernel tests in Kernels/, adapter and golden digest tests)
-
-RunPlayPlatform/               # macOS non-UI layer (MapKit, AppKit values, ImageIO DEM tiles)
-├── Sources/
 │   ├── Importers/             # File format parsers (JSON, GPX, TCX, FIT, Apple Health)
-│   └── Services/              # Route/map data, rendering, archive import
-└── Tests/                     # Platform integration tests
+│   ├── Kernels/               # Computational kernels and their value types (`package` access)
+│   ├── Localization/          # coreLocalized and platformLocalized helpers
+│   └── Services/              # Analysis, comparison, export, map/video rendering, archive import, DEM tiles
+├── TestSupport/
+│   ├── Engine/                # RunPlayEngineTestSupport: test-only parity primitives
+│   └── FIT/                   # RunPlayFITTestSupport: FIT fixture support (Core and Studio tests)
+└── Tests/
+    └── RunPlayCoreTests/      # The one package test target (kernel tests in Kernels/, Fixtures/ copied as a resource)
 
 RunPlayStudio/                 # macOS app target of RunPlayStudio.xcodeproj (SwiftUI, Swift Charts)
 ├── Sources/                   # Synchronized folder: the app target's sources
@@ -207,7 +207,7 @@ validation, local-metre projection), and one kernel per production operation:
   ([ruling](rulings.md#kernels-that-stay-in-swift-core)). Core
   owns raw pace, heart-rate, and corrected-elevation extraction,
   distance-domain smoothing, scale direction, localized labels, public
-  route-metric models, availability and caching, Platform line coalescing,
+  route-metric models, availability and caching, map line coalescing,
   cancellation, diagnostics, UI state, and persistence.
 - heart-rate training load (`TrainingLoadKernel`): interval-weighted
   Banister TRIMP accumulation and five-zone time bucketing, in one engine
@@ -226,7 +226,7 @@ validation, local-metre projection), and one kernel per production operation:
   Core-decoded tile heights at every coordinate. It returns a per-point
   status (sampled, invalid coordinate, outside projection, missing tile,
   implausible height). Both calls share one footprint rule, so sampling
-  never reads a tile that planning did not list. Core and Platform own tile
+  never reads a tile that planning did not list. Core owns tile
   discovery, file reading and image decoding, the tile budget, elevation
   precedence, public models, cancellation, and persistence. No engine
   source performs file I/O.
@@ -315,7 +315,7 @@ signature, and test-only code in `RunPlayCore/Sources`.
 
 #### Workout size limits
 
-Supported workout size is bounded in Core, never at the engine boundary.
+Supported workout size is bounded in Core, never at the kernel boundary.
 `WorkoutImportResourceLimits` defines the product limits once: 1,000,000 route
 points per resulting workout and a 100 MB source payload. Every importer and
 the `RouteQualityProcessor` preflight read them from there. The engine's
@@ -352,7 +352,7 @@ reasons are in the
 - DEM elevation correction: 1 planning call and 1 sampling call per correction
   pass; 1 planning call and no sampling call when the route needs more tiles
   than the budget; 0 calls for an empty route. Tile decoding between the two
-  calls is Core and Platform work.
+  calls is Core work outside the kernels.
 
 `EngineCallCardinalityTests` and
 `RouteMetricScaleBucketParityTests.testNativeCallCountsByMode` assert these
@@ -393,13 +393,16 @@ Release builds contain no counter, no lock, and no mutable diagnostic state.
   output reference. The
   adapter tests assert behaviour directly (empty and degenerate input,
   contract errors, cancellation, determinism, fixed expected values).
-- **Unsafe code.** Core (kernels included) and Platform build with strict
-  memory safety, so each `unsafe` expression is visible in source. The kernels
-  have none. Core has one, the C-variadic `String(format:)` behind printf-exact
-  fixed-point text. Platform's are C and framework interop (zlib, CoreVideo
-  pixel buffers, CoreGraphics bitmap contexts, `XMLParser.delegate`,
-  `NSImage.cgImage`) and the two AVFoundation objects its task cancellation
-  handlers reach.
+- **Unsafe code.** `RunPlayCore` (kernels included) builds with strict
+  memory safety, so each `unsafe` expression is visible in source, and the
+  [safe-code ruling](rulings.md#safe-code-by-default) asks each to record its
+  reason where it is used.
+  The kernels have none. The rest are interop with no safe form: the
+  C-variadic `String(format:)` behind printf-exact fixed-point text, C and
+  framework interop in the importers and services (zlib, CoreVideo pixel
+  buffers, CoreGraphics bitmap contexts, `XMLParser.delegate`,
+  `NSImage.cgImage`), and the two AVFoundation objects the video exporters'
+  task cancellation handlers reach.
 
 #### Benchmark and profile runners
 
@@ -432,7 +435,7 @@ benchmarks keep their own single-line formats
 | `scripts/run-personal-heatmap-profile.sh` | `RUNPLAY_HEATMAP_PROFILE=1` | additive phase profile of one production-equivalent heatmap build across every adaptive pass |
 | `scripts/run-remaining-core-hotspot-profile.sh` | `RUNPLAY_CORE_HOTSPOT_PROFILE=1` | phase profile of the Core work around the kernels; `RUNPLAY_PROFILE_FAMILY` selects the family and `RUNPLAY_PROFILE_PRODUCT_LIMIT=1` enables the 1,000,000-point probes |
 | `scripts/run-route-alignment-dtw-benchmark.sh` | `RUNPLAY_BENCHMARK=1` | the complete adapter per fixture and in total over six fixtures, and the complete aligner; `RUNPLAY_BENCHMARK_MAX_BAND=1` adds the maximum-band probe and `RUNPLAY_BENCHMARK_PRODUCT_LIMIT=1` the 1,000,000-point probe |
-| `scripts/run-route-metric-scale-bucket-benchmark.sh` | `RUNPLAY_BENCHMARK=1` | the scale-bucket finalizer across seven input shapes, plus the Platform map-line section on macOS; `RUNPLAY_BENCHMARK_PRODUCT_LIMIT=1` adds the 1,000,000-point cases |
+| `scripts/run-route-metric-scale-bucket-benchmark.sh` | `RUNPLAY_BENCHMARK=1` | the scale-bucket finalizer across seven input shapes, plus the map-line section; `RUNPLAY_BENCHMARK_PRODUCT_LIMIT=1` adds the 1,000,000-point cases |
 | `scripts/run-route-quality-benchmark.sh` | `RUNPLAY_BENCHMARK=1` | route quality on a 100,000-point mixed fixture (complete adapter, complete `RouteQualityProcessor.process`), then DEM planning and sampling on a 100,000-point route over synthetic zoom-12 tiles; `RUNPLAY_BENCHMARK_PRODUCT_LIMIT=1` adds a 1,000,000-point probe for each |
 | `scripts/run-segment-detector-benchmark.sh` | `RUNPLAY_BENCHMARK=1` | the complete `SegmentDetector` path and the complete adapter on a 100,000-point fixture, asserting only that repeated runs give identical results; `RUNPLAY_BENCHMARK_PRODUCT_LIMIT=1` adds the 1,000,000-point probe |
 
@@ -515,7 +518,7 @@ package enum EngineRouteQuality {
 }
 ```
 
-Route size is bounded in Core, not at the engine boundary.
+Route size is bounded in Core, not at the kernel boundary.
 `WorkoutImportResourceLimits.maxRoutePointCount` (1,000,000) is the product
 limit, enforced by every importer and by a preflight in
 `RouteQualityProcessor.process` before the engine input array is built.
@@ -548,7 +551,7 @@ forwards each to the engine's scalar geodesy; those are the only per-point
 engine calls in production.
 
 Timelines, splits and projection services remain in `RunPlayCore`; the
-file parsers are in `RunPlayPlatform/Sources/Importers`. Elevation-profile construction runs in the engine (see
+file parsers are in `RunPlayCore/Sources/Importers`. Elevation-profile construction runs in the engine (see
 [ElevationProfile and WorkoutAnalysisContext](#elevationprofile-and-workoutanalysiscontext)).
 Per-workout personal heatmap
 route coverage runs in the engine. Cross-workout heatmap aggregation stays
@@ -653,7 +656,7 @@ Swift 6 strict concurrency is enforced across the package.
   uses Combine's `ObservableObject` / `@Published` model.
 - Workout-library persistence and mutations are serialized through
   `WorkoutLibraryStoreActor` (an `actor` in `RunPlayCore`).
-- `WorkoutImportService` is an `actor` in `RunPlayPlatform`. Parsing never runs on
+- `WorkoutImportService` is an `actor` in `RunPlayCore`. Parsing never runs on
   `@MainActor`.
 - Values passed across actor boundaries must conform to `Sendable`. Preserve
   the explicit conformances on these `RunPlayCore` models.
@@ -668,8 +671,8 @@ Rules:
   MainActor.run { }` or `@MainActor` method dispatch.
 - Do not introduce `DispatchQueue` or `OperationQueue`. Use Swift structured
   concurrency (`async`/`await`, `Task`, `actor`) exclusively.
-- `RunPlayCore` must not import Combine. `RunPlayPlatform` may use Combine for
-  non-UI observable controllers only.
+- `RunPlayCore` does not use Combine; Combine observation belongs to Studio's
+  view models.
 
 View models use Combine observation:
 
@@ -705,7 +708,7 @@ Never skip a layer or call across this chain without `await`.
 ### UI layer (RunPlayStudio)
 
 `RunPlayStudio` owns all SwiftUI, Swift Charts, app lifecycle, and `@MainActor`
-UI state. Neither `RunPlayPlatform` nor `RunPlayCore` imports it.
+UI state. `RunPlayCore` does not import it.
 
 | Type | Role |
 |------|------|
@@ -779,8 +782,7 @@ PNG summary export is a **data-driven card**, not a screenshot of the live windo
 
 | Layer | Responsibility |
 | --- | --- |
-| **RunPlayCore** | `PNGSummaryExportConfiguration`, layout limits, `ExportSummaryCardModel` |
-| **RunPlayPlatform** | `WorkoutMapSnapshotting` / `MKMapSnapshotter`, region planner, overlay composer, metric palette |
+| **RunPlayCore** | `PNGSummaryExportConfiguration`, layout limits, `ExportSummaryCardModel`, `WorkoutMapSnapshotting` / `MKMapSnapshotter`, region planner, overlay composer, metric palette |
 | **RunPlayStudio** | Configuration sheet, `PNGSummaryExportViewModel`, presentation model, export palettes, fixed-scale `ImageRenderer` |
 
 Pipeline: prepare route lines with the same metric profile/line builders as the
@@ -799,7 +801,7 @@ stored on each `RunWorkout` and adds no persisted format version.
 | --- | --- |
 | **RunPlayCore** kernels (`RunPlayCore/Sources/Kernels`) | Per-workout coverage kernel: Web Mercator projection, grid-cell quantization, effective-segment gap breaking, Amanatides–Woo supercover traversal, per-workout de-duplication, deterministic cell ordering |
 | **RunPlayCore** | `PersonalHeatmap*` models, the heatmap coverage adapter (`RunPlayPersonalHeatmapCoverageAdapter.swift`), `PersonalHeatmapRoutes` date filtering and compact route collection, `PersonalHeatmapBuilder` adaptive resolution, cross-workout aggregation, and snapshot finalization. The adapter increments the Core counts dictionary directly from the cell array the engine returns, without a production per-workout `[PersonalHeatmapCellID]`. `PersonalHeatmapProjection` maps each cell back to its geographic bounds for display. Core used to keep a Swift copy of the projection and traversal as a reference while the engine was C++; the engine is Swift now, so that copy had no job and is gone |
-| **RunPlayPlatform** | `RouteMapArea` polygons and map-rect fitting for areas |
+| **RunPlayCore** map services | `RouteMapArea` polygons and map-rect fitting for areas |
 | **RunPlayStudio** | `PersonalHeatmapViewModel`, workspace mode, sidebar/menu entry, SwiftUI map fills |
 
 ### Intensity semantics
@@ -876,7 +878,7 @@ No further kernel is selected. MovementProfile remains in Core
 - `RouteAlignmentSampleBuilder` and Core post-DTW block/diagnostics work
   (the DTW path solve runs in the engine);
 - route-metric extraction, smoothing, label formatting, public profile
-  materialization, and Platform map-line presentation;
+  materialization, and map-line presentation;
 - public elevation models, distance queries, and SegmentDetector snapshot
   materialization;
 - cancellation, identity, Codable models, and persistence.
@@ -893,7 +895,6 @@ the heatmap, it never walks route points at view time either.
 | Layer | Responsibility |
 | --- | --- |
 | **RunPlayCore** | `WorkoutTrends*` models (period, range, scope, summary row, period key, bucket, aggregation), `WorkoutTrendsSummaryRow.make` (summary-only row derivation), `WorkoutTrendsAggregator` (bucketing, range anchoring, gap semantics), `WorkoutTrendsScopeResolver` (scope → workout ID set through `WorkoutLibraryQueryService`), persisted raw ascent/descent totals in `RunSummary` at analysis time, `TrendsAccessibilitySummary` / `TrendsChartAccessibilitySummary` spoken summaries |
-| **RunPlayPlatform** | None |
 | **RunPlayStudio** | `TrendsViewModel` (filters, cancellable off-main aggregation, in-memory revision-keyed cache), `TrendsView` (Swift Charts panels, inspector, navigation), workspace/session/command wiring |
 
 #### Derivation model
@@ -990,7 +991,7 @@ the run attempted no window.
 | --- | --- |
 | **RunPlayCore** kernels (`RunPlayCore/Sources/Kernels`) | The five extra fixed-window fastest searches (1 mile, 5 km, 10 km, half marathon, marathon) inside the existing single segment-detection engine call; canonical window lengths live in engine constants so Core record identity cannot drift |
 | **RunPlayCore** | `PersonalRecordCategory`/`PersonalRecordWindow`/`WorkoutPersonalRecords` models, window finalization (HR averages, point ranges), `PersonalRecordsAggregator` (standing bests, strict-improvement progression capped at 10, longest run, corrected-else-raw biggest ascent), the resumable store-actor backfill, `PersonalRecordsAccessibilitySummary` |
-| **RunPlayPlatform** | `RouteMapLineStyle.highlight` and gap-split `highlightedRangeLines` for the map emphasis overlay |
+| **RunPlayCore** map services | `RouteMapLineStyle.highlight` and gap-split `highlightedRangeLines` for the map emphasis overlay |
 | **RunPlayStudio** | `PersonalRecordsViewModel` (scope, off-main aggregation, revision cache, inline backfill state), `PersonalRecordsView`, record click-through, Overview standing-record chips, session restoration |
 
 Semantics:
@@ -1066,7 +1067,6 @@ rollup over the library is derived and never persisted.
 | --- | --- |
 | **RunPlayCore** kernels (`RunPlayCore/Sources/Kernels`) | One summary-only engine call per measured pass: interval-weighted Banister TRIMP, five-zone seconds, and coverage aggregates |
 | **RunPlayCore** | `AthleteProfile` (optional birth year, resting/max HR, custom zone bounds, coefficient set) with `FileAthleteProfileStore` at `<library-root>/athlete-profile.json`; `EffectiveTrainingLoadProfile` derivation (measured max wins, else Tanaka `208 − 0.7 × age`, else population default — always disclosed); `TrainingLoadCalculator` interval construction and measured-vs-estimated policy; `TrainingLoadSnapshot` on `RunWorkout.trainingLoad`; the resumable store-actor backfill; `TrainingLoadRollup` daily aggregation and the CTL/ATL/TSB recursion; `TrainingLoadChartAccessibilitySummary` spoken disclosures |
-| **RunPlayPlatform** | None |
 | **RunPlayStudio** | `TrendsViewModel` training-load compute stage (scope-resolution reuse, range-anchored day slicing, revision-keyed cache with a per-snapshot training-load digest), `TrendsView` training-load panel with daily bars + fitness/fatigue/form lines, model preference controls, inline backfill banner, and `TrainingLoadModel` orchestration (profile ownership, import re-stamp, one-pass backfill trigger on first Trends open) |
 
 Semantics:
@@ -1123,7 +1123,7 @@ each group's cached representative summary.
 
 Two-stage matching, both owned by RunPlayCore:
 
-1. **Stage 1 — candidate filter (pure Swift arithmetic).** Per-workout
+1. **Stage 1 — candidate filter (scalar arithmetic in Core).** Per-workout
    `RouteGroupingRouteFacts` (bounding box, endpoints, distance, valid point
    count, discarded-point count) are computed from stored route points. A
    pair is a candidate when the bounding boxes overlap with margin and one
@@ -1355,7 +1355,7 @@ reference until the committed in-memory state is available.
 Single-workout Apple Maps routes can be colored by Solid, Pace, Heart Rate,
 Power, or Corrected Elevation. `RouteMetricProfileBuilder` (Core) is the only
 source of interval metrics, distance-weighted relative scales, and
-palette-independent buckets. `RouteMetricMapLineBuilder` (Platform) coalesces
+palette-independent buckets. `RouteMetricMapLineBuilder` (Core) coalesces
 buckets into a bounded set of `RouteMapLine`s. Studio’s
 `WorkoutRouteMapViewModel` caches results off the main actor and does not
 rebuild on replay ticks. Its initial availability probe returns reusable metric
@@ -1381,7 +1381,7 @@ be `+infinity`). Only finite positive weights contribute to weighted quantiles.
 When a scale is known to be impossible after the read-only validation pass,
 the engine returns the output in source order and performs no sort. Core then
 creates localized labels and
-public intervals in source order. Solid mode makes no engine call. Platform
+public intervals in source order. Solid mode makes no engine call. Map-line
 hysteresis, adaptive chunking, and line coalescing are unchanged.
 
 Comparison maps keep primary blue / comparison orange identity. The personal
@@ -1463,7 +1463,7 @@ warning without replacing the route result.
 
 ### RouteQualityProcessor
 
-`RouteQualityProcessor` is the platform-neutral, local-only normalization
+`RouteQualityProcessor` is the UI-independent, local-only normalization
 boundary. Importers choose a distance policy and then hand raw points to the
 same ordered stages:
 
@@ -1602,7 +1602,7 @@ descent are positive magnitudes matching the UI subtitle. Split CSV uses
 
 ### WorkoutTimeline
 
-`WorkoutTimeline` is the platform-neutral clock and distance authority consumed by
+`WorkoutTimeline` is the UI-independent clock and distance authority consumed by
 `WorkoutAnalyzer`, `SplitCalculator`, `SegmentDetector`, `PlaybackEngine`,
 `WorkoutComparisonService`, and export models. Its elevation APIs delegate to
 the `ElevationProfile` supplied by the shared analysis context rather than
@@ -1887,8 +1887,8 @@ interpolates selected-distance markers without introducing another renderer.
 ### Apple Frameworks Used (macOS targets only)
 
 - **SwiftUI**: App UI and views
-- **ImageIO**: Terrarium DEM tile decoding (Platform), and PNG summary export (Studio)
-- **MapKit**: Platform route/map data and one SwiftUI map with top-down and pitched presentations
+- **ImageIO**: Terrarium DEM tile decoding (Core), and PNG summary export (Studio)
+- **MapKit**: Core route/map data and snapshots, and one SwiftUI map (Studio) with top-down and pitched presentations
 - **AVFoundation**: File-backed H.264 route-replay encoding and validation
 - **Swift Charts**: Pace, elevation, heart rate charts
 - **UniformTypeIdentifiers**: File import
@@ -1898,6 +1898,10 @@ interpolates selected-distance markers without introducing another renderer.
 
 - **Foundation**: Models, analysis and persistence
 - **Core Location**: Route distances (`GeoDistance`)
+- **MapKit**, **AppKit** drawing values, **Core Graphics**, **Core Text**,
+  **Core Video**, **AVFoundation**, **ImageIO**, **CryptoKit**: map snapshots,
+  PNG and video frame rendering and encoding, DEM tile decoding, content
+  hashing. No SwiftUI.
 
 `Package.swift` declares only `.macOS(.v27)`, and every package target is
 unconditional.
@@ -1905,9 +1909,12 @@ unconditional.
 ### Third-Party Dependencies
 
 - **ZIPFoundation** (MIT), exact-pinned in `Package.swift`: ZIP archive access,
-  confined to `RunPlayPlatform`. See
+  confined to `RunPlayCore`. See
   [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) and the
   [ruling](rulings.md#zipfoundation-exact-pin).
+- **Garmin FIT Swift SDK** (FIT Protocol License), exact-pinned in
+  `Package.swift`: FIT decoding in `RunPlayCore`. See the
+  [ruling](rulings.md#garmin-fit-sdk).
 
 Direct HealthKit access is not planned. See the
 [ruling](rulings.md#apple-health-export-archive-instead-of-direct-healthkit).
@@ -1917,8 +1924,7 @@ Direct HealthKit access is not planned. See the
 
 - **RunPlayCore** owns archive-independent candidate models, RFC 4180 CSV parsing,
   path validation, sport policy, `WorkoutImportProvenance`, and staged batch
-  library APIs.
-- **RunPlayPlatform** owns ZIP access via the exact-pinned ZIPFoundation
+  library APIs. It also owns ZIP access via the exact-pinned ZIPFoundation
   0.9.20 SwiftPM dependency, GZIP envelope decoding, the `WorkoutImportInput`
   data importers, SHA-256 content hashing (CryptoKit), and
   `StravaArchiveService` (actor).
@@ -1948,10 +1954,9 @@ Direct HealthKit access is not planned. See the
   import can never drift apart. `FITDecoder.decodeRawResult(index:sessionIndex:)`
   is the explicit decode-by-index entry point. No global decoder selection state
   exists.
-- **RunPlayPlatform** gains no FIT semantics. It supplies only
-  `CryptoKitContentDigest`, a `ContentDigesting` conformance, so Core tests
-  can inject a deterministic stand-in. The repository forbids hand-rolled
-  hashes.
+- Hashing goes through `ContentDigesting`: production uses
+  `CryptoKitContentDigest`, and tests can inject a deterministic stand-in.
+  The repository forbids hand-rolled hashes.
 - **RunPlayStudio** owns `FITSessionImportSession` (main actor) and
   `FITSessionImportView`. `WorkoutImportModel.importWorkout(from:)` sends only `.fit` URLs
   through the scanner. Zero or one session message keeps the direct path. Two or
@@ -1970,11 +1975,11 @@ Watch-folder import is **opt-in**: no folder is scanned until the user adds
 one in Settings → Watch Folders (or the File → Watch Folders… menu item). It
 reuses the existing single-file import pipeline end-to-end and adds no engine
 kernel, and nothing in the
-`RunPlayStudio → RunPlayPlatform → RunPlayCore` dependency direction is
+`RunPlayStudio → RunPlayCore` dependency direction is
 reversed.
 
-- **RunPlayCore** owns the pieces that need no Platform API, so the ledger
-  and settle logic test with a temporary directory:
+- **RunPlayCore** owns the ledger and settle logic, which test with a
+  temporary directory:
   * `WatchFolderConfiguration` (a folder's `UUID` identity, display name,
     **opaque** security-scoped bookmark bytes, optional default tag name, and
     paused flag), `WatchFolderState` (per-folder ledger plus the pending-FIT-review
@@ -1999,7 +2004,7 @@ reversed.
     oversized file, so the failure is definitive rather than retried. That
     error names the limit actually enforced rather than a second copy of the
     product number.
-- **RunPlayPlatform** owns the macOS-only filesystem access:
+- **RunPlayCore** also owns the macOS-only filesystem access:
   * `SecurityScopedBookmarkStore` creates and **stale-tolerantly** resolves
     security-scoped bookmarks and hands back a `ScopedAccess` handle that holds
     the folder's security scope for the whole watch lifetime (released on
@@ -2117,7 +2122,7 @@ and no network access. Nothing in the dependency direction is reversed.
   and opt-out. `DEMImportElevationCorrection` corrects new imports without
   ever failing them. `ElevationSourceSummary` words the source for the chart,
   its note, the import summaries, and VoiceOver.
-- **RunPlayPlatform** reads the folder. `TerrariumTileDirectory` decodes
+- **RunPlayCore** also reads the folder. `TerrariumTileDirectory` decodes
   8-bit RGB(A) PNGs with ImageIO straight from the stored pixel bytes (never
   drawn, so no colour management). It rejects buffered and malformed tiles as
   unreadable and keeps a 64 MiB least-recently-used cache of decoded tiles.
