@@ -30,24 +30,24 @@ package enum LibraryDateParser {
     /// before 1600 are left to Foundation, whose calendar changes in 1582.
     package static func parseEncoderForm(_ string: String) -> Date? {
         var string = string
-        return string.withUTF8 { text in
-            guard text.count == 20, hasEncoderSeparators(text),
-                  let year = number(in: text, 0..<4), year >= 1_600,
-                  let month = number(in: text, 5..<7), (1...12).contains(month),
-                  let day = number(in: text, 8..<10), (1...dayCount(year: year, month: month)).contains(day),
-                  let time = secondsIntoDay(text)
-            else { return nil }
-            let seconds = daysSince1970(year: year, month: month, day: day) * 86_400 + time
-            return Date(timeIntervalSince1970: TimeInterval(seconds))
-        }
+        string.makeContiguousUTF8()
+        let text = string.utf8.span
+        guard text.count == 20, hasEncoderSeparators(text),
+              let year = number(in: text, 0..<4), year >= 1_600,
+              let month = number(in: text, 5..<7), (1...12).contains(month),
+              let day = number(in: text, 8..<10), (1...dayCount(year: year, month: month)).contains(day),
+              let time = secondsIntoDay(text)
+        else { return nil }
+        let seconds = daysSince1970(year: year, month: month, day: day) * 86_400 + time
+        return Date(timeIntervalSince1970: TimeInterval(seconds))
     }
 
-    private static func hasEncoderSeparators(_ text: UnsafeBufferPointer<UInt8>) -> Bool {
+    private static func hasEncoderSeparators(_ text: Span<UInt8>) -> Bool {
         text[4] == UInt8(ascii: "-") && text[7] == UInt8(ascii: "-") && text[10] == UInt8(ascii: "T")
             && text[13] == UInt8(ascii: ":") && text[16] == UInt8(ascii: ":") && text[19] == UInt8(ascii: "Z")
     }
 
-    private static func number(in text: UnsafeBufferPointer<UInt8>, _ range: Range<Int>) -> Int? {
+    private static func number(in text: Span<UInt8>, _ range: Range<Int>) -> Int? {
         var value = 0
         for index in range {
             guard (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(text[index]) else { return nil }
@@ -56,7 +56,7 @@ package enum LibraryDateParser {
         return value
     }
 
-    private static func secondsIntoDay(_ text: UnsafeBufferPointer<UInt8>) -> Int? {
+    private static func secondsIntoDay(_ text: Span<UInt8>) -> Int? {
         guard let hour = number(in: text, 11..<13), hour < 24,
               let minute = number(in: text, 14..<16), minute < 60,
               let second = number(in: text, 17..<19), second < 60

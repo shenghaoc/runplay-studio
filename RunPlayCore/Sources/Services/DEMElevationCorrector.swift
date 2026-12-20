@@ -110,8 +110,12 @@ public struct DEMElevationCorrector: Sendable {
         _ workout: inout RunWorkout,
         using source: any DEMTileSource,
         at date: Date = Date(),
+        // Task.isCancelled respects cancellation shields, unlike the
+        // withUnsafeCurrentTask check this replaced: inside a shield a cancelled
+        // task reads as not cancelled and the pipeline completes. No caller in
+        // this repository installs a shield.
         isCancelled: @escaping @Sendable () -> Bool = {
-            withUnsafeCurrentTask { $0?.isCancelled ?? false }
+            Task.isCancelled
         }
     ) throws -> DEMElevationCorrection {
         let tileSet = source.tileSet
@@ -233,8 +237,12 @@ public struct DEMElevationCorrector: Sendable {
     public func useRecordedElevation(
         _ workout: inout RunWorkout,
         at date: Date = Date(),
+        // Task.isCancelled respects cancellation shields, unlike the
+        // withUnsafeCurrentTask check this replaced: inside a shield a cancelled
+        // task reads as not cancelled and the pipeline completes. No caller in
+        // this repository installs a shield.
         isCancelled: @escaping @Sendable () -> Bool = {
-            withUnsafeCurrentTask { $0?.isCancelled ?? false }
+            Task.isCancelled
         }
     ) throws {
         try apply(

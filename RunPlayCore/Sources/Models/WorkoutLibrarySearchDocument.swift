@@ -86,7 +86,7 @@ public struct WorkoutLibrarySearchDocument: Hashable, Sendable {
             tokens.append(String(year))
         }
         if let month = comps.month {
-            tokens.append(String(format: "%02d", month))
+            tokens.append(month.zeroPadded(toWidth: 2))
             tokens.append(String(month))
             // English month names as stable search aids (not the only tokens).
             let englishMonths = [
@@ -98,7 +98,7 @@ public struct WorkoutLibrarySearchDocument: Hashable, Sendable {
             }
         }
         if let day = comps.day {
-            tokens.append(String(format: "%02d", day))
+            tokens.append(day.zeroPadded(toWidth: 2))
         }
         return tokens
     }

@@ -309,8 +309,12 @@ public struct WorkoutAnalyzer: Sendable {
         distancePolicy: RouteDistancePolicy,
         policy: RouteQualityPolicy = .runningDefault,
         sourceInvalidCoordinatePointCount: Int = 0,
+        // Task.isCancelled respects cancellation shields, unlike the
+        // withUnsafeCurrentTask check this replaced: inside a shield a cancelled
+        // task reads as not cancelled and the pipeline completes. No caller in
+        // this repository installs a shield.
         isCancelled: @escaping @Sendable () -> Bool = {
-            withUnsafeCurrentTask { $0?.isCancelled ?? false }
+            Task.isCancelled
         }
     ) throws {
         var profile: WorkoutAnalysisPhaseProfile? = nil
