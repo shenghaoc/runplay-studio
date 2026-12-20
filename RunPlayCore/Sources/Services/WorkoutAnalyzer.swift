@@ -899,21 +899,33 @@ public struct WorkoutAnalyzer: Sendable {
             countPrefix[index + 1] = countPrefix[index] + validCount
         }
 
+        let normalSampleGap = Self.normalSampleGap(in: points)
+        // A gap more than this inside the window means its samples are not a
+        // continuous effort. The 30 s floor keeps isolated dropouts on a
+        // 1-second recording from rejecting an otherwise complete window.
+        let oversizedGapPrefix = Self.oversizedGapPrefix(
+            in: points,
+            maximumInternalGap: max(3 * normalSampleGap, 30)
+        )
         var bestMean: Double?
         var windowStart = 0
 
         for endIndex in points.indices {
+            let endTime = points[endIndex].timestamp.timeIntervalSinceReferenceDate
             if points[endIndex].routeSegmentIndex != points[windowStart].routeSegmentIndex {
                 windowStart = endIndex
             }
-            let endTime = points[endIndex].timestamp.timeIntervalSinceReferenceDate
             while windowStart < endIndex,
                    endTime - points[windowStart].timestamp.timeIntervalSinceReferenceDate > windowSeconds {
                 windowStart += 1
             }
-            let span = endTime
+            // The trailing window's own samples must cover nearly all of it.
+            // A long stop inside one segment otherwise leaves a shorter
+            // stretch counting as a full 20-minute effort.
+            let windowSpan = endTime
                 - points[windowStart].timestamp.timeIntervalSinceReferenceDate
-            guard span >= windowSeconds else { continue }
+            guard windowSpan >= windowSeconds - normalSampleGap else { continue }
+            guard oversizedGapPrefix[endIndex] == oversizedGapPrefix[windowStart] else { continue }
 
             let sum = powerPrefix[endIndex + 1] - powerPrefix[windowStart]
             let count = countPrefix[endIndex + 1] - countPrefix[windowStart]
@@ -925,6 +937,47 @@ public struct WorkoutAnalyzer: Sendable {
         }
 
         return bestMean
+    }
+
+    /// Prefix counts of gaps that exceed the allowed internal gap, so a candidate
+    /// window can tell in O(1) whether it contains one.
+    private static func oversizedGapPrefix(
+        in points: [RoutePoint],
+        maximumInternalGap: Double
+    ) -> [Int] {
+        var prefix = [Int](repeating: 0, count: points.count)
+        for index in 1..<points.count {
+            let gap = points[index].timestamp.timeIntervalSinceReferenceDate
+                - points[index - 1].timestamp.timeIntervalSinceReferenceDate
+            prefix[index] = prefix[index - 1] + (gap > maximumInternalGap ? 1 : 0)
+        }
+        return prefix
+    }
+
+    /// The normal gap between consecutive samples: the median positive gap
+    /// between samples in one route segment. Capped at 60 s so sparse or
+    /// gappy recordings cannot make a mostly empty window look full.
+    private static func normalSampleGap(in points: [RoutePoint]) -> Double {
+        guard points.count > 1 else { return 0 }
+        var gaps: [Double] = []
+        gaps.reserveCapacity(points.count - 1)
+        for index in 1..<points.count where
+            points[index].routeSegmentIndex == points[index - 1].routeSegmentIndex {
+            let gap = points[index].timestamp.timeIntervalSinceReferenceDate
+                - points[index - 1].timestamp.timeIntervalSinceReferenceDate
+            if gap.isFinite, gap > 0 {
+                gaps.append(gap)
+            }
+        }
+        guard !gaps.isEmpty else { return 0 }
+        gaps.sort()
+        let median: Double
+        if gaps.count.isMultiple(of: 2) {
+            median = (gaps[gaps.count / 2 - 1] + gaps[gaps.count / 2]) / 2
+        } else {
+            median = gaps[gaps.count / 2]
+        }
+        return min(median, 60)
     }
 
     /// Raw adjacent-delta elevation totals over source-altitude pairs.
