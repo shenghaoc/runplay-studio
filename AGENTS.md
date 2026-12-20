@@ -8,7 +8,8 @@ Read and follow the rules relevant to the task.
 
 - [Constitution](docs/constitution.md) and [rulings](docs/rulings.md)
 - [PRODUCT.md](PRODUCT.md) and [DESIGN.md](DESIGN.md)
-- [Architecture](docs/architecture.md) and [engine](docs/engine.md)
+- [Architecture](docs/architecture.md), including its
+  [computational kernels](docs/architecture.md#computational-kernels)
 - [Data model](docs/data-model.md)
 - [Import formats](docs/import-formats.md), [training load](docs/training-load.md) and [DEM tiles](docs/dem-tiles.md)
 - [Verification](docs/verification.md) and [manual testing](docs/manual-testing.md)

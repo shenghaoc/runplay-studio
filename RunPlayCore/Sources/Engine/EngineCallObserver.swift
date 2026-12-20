@@ -18,7 +18,7 @@ enum EngineCallBoundary: Sendable {
 
 /// Test-only observation of engine invocations.
 ///
-/// Every observed call enters a `RunPlayEngine` kernel. The call counts do not
+/// Every observed call enters a kernel in `RunPlayCore/Sources/Kernels`. The call counts do not
 /// become part of production behaviour.
 ///
 /// Two properties matter here:

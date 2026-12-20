@@ -1,6 +1,5 @@
 import Foundation
 
-internal import RunPlayEngine
 
 struct RunPlayRouteMetricNumericScale: Equatable, Sendable {
     let lowerBound: Double

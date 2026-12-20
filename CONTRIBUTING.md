@@ -5,8 +5,10 @@ RunPlay Studio follows the rules in its [constitution](docs/constitution.md).
 ## Workflow
 
 1. Find the module that owns the behavior in the
-   [architecture](docs/architecture.md). The [engine policy](docs/engine.md#engine-policy)
-   applies to `RunPlayEngine` and its Core adapters.
+   [architecture](docs/architecture.md). The
+   [kernel policy](docs/architecture.md#kernel-policy) applies to the
+   computational kernels in `RunPlayCore/Sources/Kernels` and their Core
+   adapters.
 2. Make the change on its own branch, started from current `origin/main`.
    **Never commit directly to `main` and never rewrite or force-push it.**
 3. Run the checks that [verification](docs/verification.md) selects for the

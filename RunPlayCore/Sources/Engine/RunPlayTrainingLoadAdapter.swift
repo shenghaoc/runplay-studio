@@ -1,4 +1,3 @@
-internal import RunPlayEngine
 
 /// Pure Swift result of one training-load pass.
 struct RunPlayTrainingLoadResult: Equatable, Sendable {
@@ -53,7 +52,7 @@ enum RunPlayTrainingLoadBridge {
             heartRatesBPM: heartRatesBPM, weightsSeconds: weightsSeconds, stride: stride, isCancelled: isCancelled
         )
 
-        let policy = RunPlayEngine.TrainingLoadPolicy(
+        let policy = EngineTrainingLoadPolicy(
             restingHeartRateBPM: restingHeartRateBPM,
             maximumHeartRateBPM: maximumHeartRateBPM,
             coefficientMultiplier: coefficientMultiplier,
@@ -140,7 +139,7 @@ enum RunPlayTrainingLoadBridge {
     /// One kernel call, with cancellation checked before it and before its
     /// status is translated.
     private static func runKernel(
-        _ input: ContiguousArray<TrainingLoadSample>, policy: RunPlayEngine.TrainingLoadPolicy,
+        _ input: ContiguousArray<TrainingLoadSample>, policy: EngineTrainingLoadPolicy,
         isCancelled: @Sendable () -> Bool
     ) throws -> TrainingLoadSummary {
         try checkCancellation(isCancelled)

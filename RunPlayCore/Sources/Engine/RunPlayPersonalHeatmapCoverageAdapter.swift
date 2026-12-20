@@ -1,6 +1,5 @@
 import Foundation
 
-internal import RunPlayEngine
 
 /// Pure-Swift summary of one per-workout coverage operation.
 struct RunPlayPersonalHeatmapCoverageMetadata: Equatable, Sendable {

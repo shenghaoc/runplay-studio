@@ -108,9 +108,9 @@ jobs:
       # release. `-w` prints only the functions above CCN 15, and any one
       # of them fails the step.
       - name: Lizard complexity limit
-        run: uv run --locked --only-group complexity --managed-python python -X utf8 -m lizard RunPlayEngine RunPlayCore RunPlayPlatform RunPlayStudio Tests -l swift -C 15 -w
+        run: uv run --locked --only-group complexity --managed-python python -X utf8 -m lizard RunPlayCore RunPlayPlatform RunPlayStudio Tests -l swift -C 15 -w
 
-  # Full stack: the package's macOS-only target (RunPlayPlatform), the engine
+  # Full stack: the package's macOS-only target (RunPlayPlatform), Core
   # and the RunPlayStudio app from RunPlayStudio.xcodeproj, in one call of
   # the reusable macOS verification workflow (the same
   # one the nightly calls). macOS runners are the

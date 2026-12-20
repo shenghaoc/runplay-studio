@@ -7,7 +7,7 @@ import os
 /// when no tool records them, each call costs a few instructions.
 ///
 /// Platform keeps its own `Signposts` (category `export`) because it cannot
-/// depend on Studio. RunPlayCore and RunPlayEngine have none: Studio wraps
+/// depend on Studio. RunPlayCore has none: Studio wraps
 /// its calls into Core.
 enum Signposts {
     /// Matches `PRODUCT_BUNDLE_IDENTIFIER` in

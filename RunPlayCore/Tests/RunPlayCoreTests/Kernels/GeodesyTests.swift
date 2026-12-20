@@ -1,5 +1,5 @@
 import Testing
-@testable import RunPlayEngine
+@testable import RunPlayCore
 
 private let quietNaN = Double.nan
 private let positiveInfinity = Double.infinity

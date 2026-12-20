@@ -1,9 +1,9 @@
 import Darwin
-import RunPlayEngine
+import RunPlayCore
 import Testing
 
 @Suite struct TrainingLoadTests {
-    private static let referencePolicy = TrainingLoadPolicy(
+    private static let referencePolicy = EngineTrainingLoadPolicy(
         restingHeartRateBPM: 50, maximumHeartRateBPM: 150,
         coefficientMultiplier: 0.64, coefficientExponent: 1.92,
         zoneLowerBoundsBPM: [0, 100, 120, 140, 160]
@@ -19,7 +19,7 @@ import Testing
 
     private func compute(
         _ samples: [TrainingLoadSample],
-        policy: TrainingLoadPolicy = referencePolicy
+        policy: EngineTrainingLoadPolicy = referencePolicy
     ) throws(TrainingLoadError) -> TrainingLoadSummary {
         try TrainingLoadKernel.compute(samples.span, policy: policy)
     }
@@ -129,7 +129,7 @@ import Testing
     }
 
     @Test func test_invalid_policies() {
-        let mutations: [(inout TrainingLoadPolicy) -> Void] = [
+        let mutations: [(inout EngineTrainingLoadPolicy) -> Void] = [
             { $0.restingHeartRateBPM = 160 },
             { $0.restingHeartRateBPM = 0 },
             { $0.maximumHeartRateBPM = .nan },
