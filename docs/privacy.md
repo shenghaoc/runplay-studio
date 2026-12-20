@@ -157,34 +157,6 @@ Health export archives use the local file import path below; see
 [the ruling](rulings.md#apple-health-export-archive-instead-of-direct-healthkit).
 
 
-## Watch-folder import
-
-Watch folders are **opt-in** and stay fully local. The app never scans a
-folder you have not chosen. When you remove a folder, all access stops
-immediately.
-
-`Application Support/RunPlayStudio/watch-folders.json` stores these items for
-each folder:
-
-- the folder's display name
-- an opaque **security-scoped bookmark**: the system's own serialized access
-  grant. It can name the folder path. It is never uploaded or included in
-  exports.
-- an optional default tag name
-- the paused flag
-
-It also stores a per-folder ledger of already-processed files: the **SHA-256 content
-hash**, the **filename**, the outcome (imported / skipped duplicate / failed /
-awaiting review), and the timestamp. The recent-imports list in the app is
-in-memory only and is never persisted.
-
-The app reads watched files with the same bounded, on-device import pipeline as
-the file picker. Nothing is uploaded, and no network access occurs. The
-watched folder's original files are never modified or moved. Deleting a workout
-removes the library copy, not the watched source file. Ledger hashes exist only
-so that the same content is never imported twice. They are not a copy of your
-workout data and cannot reconstruct it.
-
 ## DEM elevation tiles
 
 DEM correction is **opt-in**: nothing happens until you choose a tile folder in

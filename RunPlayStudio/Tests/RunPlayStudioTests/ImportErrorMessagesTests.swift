@@ -3,13 +3,11 @@ import RunPlayCore
 import Testing
 @testable import RunPlayStudio
 
-/// Import failure wording shared between the manual file-import path and the
-/// watch-folder path.
+/// Import failure wording for the manual file-import path.
 ///
-/// Parse-level failures are worded in exactly one place so the two entry points
-/// cannot drift. `.unsupportedFormat` and `.fileNotFound` are deliberately
-/// caller-owned: "the selected file" and "import a file instead" are both wrong
-/// for a file that arrived by itself in a watched folder.
+/// Parse-level failures are worded in exactly one place so every file-based
+/// entry point cannot drift. `.unsupportedFormat` and `.fileNotFound` are
+/// deliberately caller-owned: they name what the picker or import action saw.
 @MainActor
 @Suite struct ImportErrorMessagesTests {
 
@@ -73,7 +71,7 @@ import Testing
         ) == nil)
     }
 
-    @Test func testMalformedJSONMetadataIsAnImportFailureInBothPaths() async throws {
+    @Test func testMalformedJSONMetadataIsAnImportFailure() async throws {
         let root = try makeTemporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
         let file = root.appendingPathComponent("malformed.json")
@@ -89,10 +87,10 @@ import Testing
         }
 
         let app = makeAppState(at: root.appendingPathComponent("library"))
-        await expectFailures(in: app, importing: file, prefix: "'malformed.json' couldn't be parsed.")
+        await expectFailure(in: app, importing: file, prefix: "'malformed.json' couldn't be parsed.")
     }
 
-    @Test func testActualWorkoutSaveFailureIsReportedAsPersistenceInBothPaths() async throws {
+    @Test func testActualWorkoutSaveFailureIsReportedAsPersistence() async throws {
         let root = try makeTemporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
         let file = root.appendingPathComponent("valid.json")
@@ -106,7 +104,7 @@ import Testing
         // A regular file prevents the store from creating the workouts directory.
         try Data().write(to: library.appendingPathComponent("workouts"))
         let app = makeAppState(at: library)
-        await expectFailures(in: app, importing: file, prefix: "Imported but could not save to your library.")
+        await expectFailure(in: app, importing: file, prefix: "Imported but could not save to your library.")
     }
 
     @Test func testUnexpectedImporterFailureDoesNotClaimThatASaveFailed() async throws {
@@ -114,7 +112,7 @@ import Testing
         defer { try? FileManager.default.removeItem(at: root) }
         let file = root.appendingPathComponent("unreadable.json")
         let app = makeAppState(at: root.appendingPathComponent("library"), importer: ReadFailingImporter())
-        await expectFailures(in: app, importing: file, prefix: "'unreadable.json' couldn't be parsed.")
+        await expectFailure(in: app, importing: file, prefix: "'unreadable.json' couldn't be parsed.")
     }
 
     private func makeTemporaryDirectory() throws -> URL {
@@ -135,15 +133,7 @@ import Testing
         )
     }
 
-    private func expectFailures(in app: AppState, importing file: URL, prefix: String) async {
-        let result = await app.imports.performWatchFolderImport(
-            from: file,
-            configuration: WatchFolderConfiguration(displayName: "Inbox", bookmarkData: Data())
-        )
-        #expect(result.outcome == .failed)
-        #expect(result.failureDetail.hasPrefix(prefix), Comment(rawValue: result.failureDetail))
-        #expect(!app.showingError, "watch-folder failures are non-modal")
-
+    private func expectFailure(in app: AppState, importing file: URL, prefix: String) async {
         await app.imports.importWorkout(from: file)
         #expect(app.showingError)
         #expect(app.errorMessage?.hasPrefix(prefix) == true, Comment(rawValue: app.errorMessage ?? "no manual failure"))

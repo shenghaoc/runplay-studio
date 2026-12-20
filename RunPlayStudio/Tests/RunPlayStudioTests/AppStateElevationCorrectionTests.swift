@@ -80,22 +80,6 @@ import Testing
         )
     }
 
-    @Test func testWatchFolderImportsCarryTheElevationSummaryOnTheirRow() async throws {
-        let (appState, _, _) = try makeLibraryAppState()
-        #expect(appState.elevationCorrection.chooseDEMTileFolder(at: try writeTileBlock(height: 612)) == nil)
-
-        let result = await appState.imports.performWatchFolderImport(
-            from: try writeGPX(),
-            configuration: WatchFolderConfiguration(displayName: "Inbox", bookmarkData: Data())
-        )
-
-        #expect(result.outcome == .imported)
-        #expect(
-            result.detail == "Elevation corrected from DEM tiles covering 100% of the route, replacing recorded altitude from an unstated sensor."
-        )
-        #expect(appState.workouts.first?.demElevationCorrection?.outcome == .applied)
-    }
-
     // MARK: - Library pass
 
     @Test func testLibraryPassCorrectsEarlierImportsAndRefreshesTheSelectedRun() async throws {

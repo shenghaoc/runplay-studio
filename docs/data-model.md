@@ -733,8 +733,7 @@ introduced for this feature.
 
 Stored data is current-format only. Loading decodes snapshots as written and
 does not renormalize, reanalyze, or rewrite them. To use a pre-release library,
-choose a new, empty library folder and import the original files there; remove
-and re-add any watch folder so its old ledger does not skip files.
+choose a new, empty library folder and import the original files there.
 
 ## Import provenance
 

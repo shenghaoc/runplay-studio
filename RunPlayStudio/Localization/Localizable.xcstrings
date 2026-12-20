@@ -74,22 +74,6 @@
         }
       }
     },
-    "'%@' disappeared before it could be imported." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@”在导入前已消失。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「%@」在匯入前已消失。"
-          }
-        }
-      }
-    },
     "'%@' has an invalid format. %@" : {
       "localizations" : {
         "en" : {
@@ -152,50 +136,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "「%1$@」使用的 .%2$@ 格式不受支援。請改為匯入 GPX、TCX、FIT 或 JSON 檔案。"
-          }
-        }
-      }
-    },
-    "'%@' uses the .%@ format, which isn't supported. Watch folders import GPX, TCX, FIT, and JSON files." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "'%1$@' uses the .%2$@ format, which isn't supported. Watch folders import GPX, TCX, FIT, and JSON files."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%1$@”使用的 .%2$@ 格式不受支持。监视文件夹可导入 GPX、TCX、FIT 和 JSON 文件。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「%1$@」使用的 .%2$@ 格式不受支援。監視檔案夾可匯入 GPX、TCX、FIT 和 JSON 檔案。"
-          }
-        }
-      }
-    },
-    "“%@” from “%@” has several sessions." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%1$@” from “%2$@” has several sessions."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "来自“%2$@”的“%1$@”包含多个运动段。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "來自「%2$@」的「%1$@」包含多個運動段。"
           }
         }
       }
@@ -478,22 +418,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "爬升 %1$@（來自 %3$lld 次跑步中的 %2$lld 次）"
-          }
-        }
-      }
-    },
-    "%@ has several sessions and is waiting for review." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 包含多个运动段，正在等待检查。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 包含多個運動段，正在等待檢查。"
           }
         }
       }
@@ -1982,22 +1906,6 @@
         }
       }
     },
-    "Activate Review to choose which sessions to import, or dismiss to keep it queued" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "激活“检查”以选择要导入的运动段，或关闭以将其保留在队列中"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "啟用「檢查」以選擇要匯入的運動段，或關閉以將其保留在佇列中"
-          }
-        }
-      }
-    },
     "Activate to change assignment for all selected runs" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2326,22 +2234,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "活動"
-          }
-        }
-      }
-    },
-    "Add Folder…" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "添加文件夹…"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "加入檔案夾…"
           }
         }
       }
@@ -2888,22 +2780,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Apple 健康運動候選項目"
-          }
-        }
-      }
-    },
-    "AppState unavailable." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AppState 不可用。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AppState 無法使用。"
           }
         }
       }
@@ -3642,22 +3518,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "選取存放 Terrarium PNG 海拔圖磚的檔案夾（z/x/y.png）"
-          }
-        }
-      }
-    },
-    "Choose a folder to watch for new workout files" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "选取要监视新运动文件的文件夹"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "選取要監視新運動檔案的檔案夾"
           }
         }
       }
@@ -4607,22 +4467,6 @@
         }
       }
     },
-    "Controls" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "控制"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "控制"
-          }
-        }
-      }
-    },
     "Correct Elevation" : {
       "localizations" : {
         "zh-Hans" : {
@@ -5405,38 +5249,6 @@
         }
       }
     },
-    "Default tag" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "默认标签"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "預設標籤"
-          }
-        }
-      }
-    },
-    "Default tag for %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 的默认标签"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 的預設標籤"
-          }
-        }
-      }
-    },
     "Delete" : {
       "localizations" : {
         "zh-Hans" : {
@@ -5769,22 +5581,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "關閉海拔校正結果"
-          }
-        }
-      }
-    },
-    "Dismiss multi-session review banner" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "关闭多运动段检查横幅"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "關閉多運動段檢查橫幅"
           }
         }
       }
@@ -7501,22 +7297,6 @@
         }
       }
     },
-    "Files still being written are detected by a size-stability check and imported once they settle. Each folder keeps a local content-hash ledger so nothing is imported twice." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "仍在写入的文件会通过大小稳定性检查识别出来，待其稳定后再导入。每个文件夹都会保留一份本地内容哈希记录，确保不会重复导入。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "仍在寫入的檔案會透過大小穩定性檢查辨識出來，待其穩定後再匯入。每個檔案夾都會保留一份本機內容雜湊記錄，確保不會重複匯入。"
-          }
-        }
-      }
-    },
     "Filter the library" : {
       "localizations" : {
         "zh-Hans" : {
@@ -7829,22 +7609,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "檔案夾"
-          }
-        }
-      }
-    },
-    "Folders persist as security-scoped bookmarks and keep working across launches." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "文件夹会以安全范围书签的形式保留，重新启动后仍然有效。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "檔案夾會以安全範圍書籤的形式保留，重新啟動後仍然有效。"
           }
         }
       }
@@ -9021,22 +8785,6 @@
         }
       }
     },
-    "Import Existing Files Now" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "立即导入现有文件"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "立即匯入現有檔案"
-          }
-        }
-      }
-    },
     "Import Failed" : {
       "localizations" : {
         "zh-Hans" : {
@@ -9445,22 +9193,6 @@
         }
       }
     },
-    "Imported but could not save to your library. %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已导入，但无法保存到你的资料库。%@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已匯入，但無法儲存到你的資料庫。%@"
-          }
-        }
-      }
-    },
     "Imported but could not save to your library. Check available storage and app permissions. Details: %@" : {
       "localizations" : {
         "zh-Hans" : {
@@ -9569,22 +9301,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "匯入"
-          }
-        }
-      }
-    },
-    "Imports from watched folders will appear here." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "从监视文件夹导入的项目将显示在这里。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "從監視檔案夾匯入的項目會顯示在這裡。"
           }
         }
       }
@@ -10487,22 +10203,6 @@
         }
       }
     },
-    "Manage folders that import new workout files automatically" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "管理自动导入新运动文件的文件夹"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "管理自動匯入新運動檔案的檔案夾"
-          }
-        }
-      }
-    },
     "Manage Smart Collections…" : {
       "localizations" : {
         "zh-Hans" : {
@@ -11171,38 +10871,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "移動時間根據路線上的移動情況估算。無法確定的運動時間計為移動時間。"
-          }
-        }
-      }
-    },
-    "Multi-session FIT file %@ is waiting for review" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "多运动段 FIT 文件 %@ 正在等待检查"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "多運動段 FIT 檔案 %@ 正在等待檢查"
-          }
-        }
-      }
-    },
-    "Multi-session FIT ready for review" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "多运动段 FIT 文件待检查"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "多運動段 FIT 檔案待檢查"
           }
         }
       }
@@ -12087,38 +11755,6 @@
         }
       }
     },
-    "No watch-folder imports yet" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "监视文件夹尚未导入任何文件"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "監視檔案夾尚未匯入任何檔案"
-          }
-        }
-      }
-    },
-    "No watched folders yet. Add one to import new GPX, TCX, FIT, and JSON files automatically." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "尚无监视文件夹。添加一个即可自动导入新的 GPX、TCX、FIT 和 JSON 文件。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "尚無監視檔案夾。加入一個即可自動匯入新的 GPX、TCX、FIT 和 JSON 檔案。"
-          }
-        }
-      }
-    },
     "No Workouts" : {
       "localizations" : {
         "zh-Hans" : {
@@ -12621,22 +12257,6 @@
         }
       }
     },
-    "Open watch folder settings" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打开监视文件夹设置"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打開監視檔案夾設定"
-          }
-        }
-      }
-    },
     "Opening archive…" : {
       "localizations" : {
         "zh-Hans" : {
@@ -12957,22 +12577,6 @@
         }
       }
     },
-    "Pause" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "暂停"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "暫停"
-          }
-        }
-      }
-    },
     "Pause (Space)" : {
       "localizations" : {
         "zh-Hans" : {
@@ -13005,54 +12609,6 @@
         }
       }
     },
-    "Pause Watching" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "暂停监视"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "暫停監視"
-          }
-        }
-      }
-    },
-    "Pause watching %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "暂停监视 %@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "暫停監視 %@"
-          }
-        }
-      }
-    },
-    "Pause watching all folders" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "暂停监视所有文件夹"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "暫停監視所有檔案夾"
-          }
-        }
-      }
-    },
     "Paused" : {
       "localizations" : {
         "zh-Hans" : {
@@ -13065,22 +12621,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已暫停"
-          }
-        }
-      }
-    },
-    "Paused (all watching paused)" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已暂停（所有监视已暂停）"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已暫停（所有監視已暫停）"
           }
         }
       }
@@ -13869,54 +13409,6 @@
         }
       }
     },
-    "Recent imports" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最近导入"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最近匯入"
-          }
-        }
-      }
-    },
-    "Recent Imports" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最近导入"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最近匯入"
-          }
-        }
-      }
-    },
-    "Recent imports, %lld with errors" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最近导入，%lld 个出错"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最近匯入，%lld 個出錯"
-          }
-        }
-      }
-    },
     "Recompute every route group from scratch with progress and cancellation" : {
       "localizations" : {
         "zh-Hans" : {
@@ -14153,38 +13645,6 @@
         }
       }
     },
-    "Remove %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "移除 %@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "移除 %@"
-          }
-        }
-      }
-    },
-    "Remove Folder" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "移除文件夹"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "移除資料夾"
-          }
-        }
-      }
-    },
     "Remove from Route" : {
       "localizations" : {
         "zh-Hans" : {
@@ -14197,22 +13657,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "從路線中移除"
-          }
-        }
-      }
-    },
-    "Removing a folder does not remove imported workouts." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "移除文件夹不会删除已导入的训练记录。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "移除資料夾不會刪除已匯入的訓練紀錄。"
           }
         }
       }
@@ -14729,38 +14173,6 @@
         }
       }
     },
-    "Resume" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "继续"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "繼續"
-          }
-        }
-      }
-    },
-    "Resume watching %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "继续监视 %@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "繼續監視 %@"
-          }
-        }
-      }
-    },
     "Retry" : {
       "localizations" : {
         "zh-Hans" : {
@@ -14841,38 +14253,6 @@
         }
       }
     },
-    "Reveal" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "显示"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "顯示"
-          }
-        }
-      }
-    },
-    "Reveal %@ in Finder" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在访达中显示 %@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在 Finder 中顯示 %@"
-          }
-        }
-      }
-    },
     "Reversed" : {
       "localizations" : {
         "zh-Hans" : {
@@ -14905,22 +14285,6 @@
         }
       }
     },
-    "Review %@ sessions" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "检查 %@ 中的运动段"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "檢查 %@ 中的運動段"
-          }
-        }
-      }
-    },
     "Review and import workouts from a local Apple Health export.zip" : {
       "localizations" : {
         "zh-Hans" : {
@@ -14949,22 +14313,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "檢視並匯入 Apple 健康 export.zip 中的運動"
-          }
-        }
-      }
-    },
-    "Review…" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "检查…"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "檢查…"
           }
         }
       }
@@ -17133,22 +16481,6 @@
         }
       }
     },
-    "Show this file in Finder" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在访达中显示此文件"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在 Finder 中顯示此檔案"
-          }
-        }
-      }
-    },
     "Show where you run most often across your local library (⌘⇧H)" : {
       "localizations" : {
         "zh-Hans" : {
@@ -17257,38 +16589,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "顯示運動資料庫中的個人紀錄，範圍可為整個資料庫或篩選出的子集"
-          }
-        }
-      }
-    },
-    "Shows watch-folder import results with per-file status" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "显示监视文件夹的导入结果及每个文件的状态"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "顯示監視檔案夾的匯入結果及每個檔案的狀態"
-          }
-        }
-      }
-    },
-    "Skipped, already imported" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已跳过，此前已导入"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已略過，先前已匯入"
           }
         }
       }
@@ -18074,22 +17374,6 @@
         }
       }
     },
-    "Tag applied to workouts imported from this folder. Leave empty for none." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "为从此文件夹导入的运动添加的标签。留空则不添加标签。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "為從此檔案夾匯入的運動加上的標籤。留空則不加標籤。"
-          }
-        }
-      }
-    },
     "Tag name" : {
       "localizations" : {
         "zh-Hans" : {
@@ -18429,22 +17713,6 @@
         }
       }
     },
-    "This file exceeds a RunPlay Studio import limit." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此文件超出了 RunPlay Studio 的一项导入限制。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此檔案超出 RunPlay Studio 的一項匯入限制。"
-          }
-        }
-      }
-    },
     "This route no longer exists. Re-cluster or pick another route." : {
       "localizations" : {
         "zh-Hans" : {
@@ -18505,38 +17773,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這次跑步沒有可繪製的路線，因此沒有地圖或回放。其心率請見「圖表」標籤頁。"
-          }
-        }
-      }
-    },
-    "This watched folder could not be opened. It may have been moved, renamed, or unmounted. RunPlay Studio will retry automatically; if it stays unavailable, remove it in Watch Folder settings and add it again." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法打开此监视文件夹。它可能已被移动、重命名或卸载。RunPlay Studio 会自动重试；如果它一直不可用，请在“监视文件夹”设置中将其移除并重新添加。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法打開此監視檔案夾。它可能已被移動、重新命名或卸載。RunPlay Studio 會自動重試；如果它持續不可用，請在「監視檔案夾」設定中將其移除並重新加入。"
-          }
-        }
-      }
-    },
-    "This watched folder is not available. It may have been ejected, moved, renamed, or deleted. RunPlay Studio will resume watching automatically if it returns." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此监视文件夹不可用。它可能已被推出、移动、重命名或删除。如果它重新出现，RunPlay Studio 会自动继续监视。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此監視檔案夾不可用。它可能已被退出、移動、重新命名或刪除。如果它重新出現，RunPlay Studio 會自動繼續監視。"
           }
         }
       }
@@ -18955,22 +18191,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "不可用"
-          }
-        }
-      }
-    },
-    "Unavailable — watching resumes if it returns" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不可用 — 重新出现后会继续监视"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不可用 — 重新出現後會繼續監視"
           }
         }
       }
@@ -19625,250 +18845,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "對比"
-          }
-        }
-      }
-    },
-    "Waiting for review" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "等待检查"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "等待檢查"
-          }
-        }
-      }
-    },
-    "Watch" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "监视"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "監視"
-          }
-        }
-      }
-    },
-    "Watch folder import failed for %lld files. See Recent Imports." : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Watch folder import failed for %lld file. See Recent Imports."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Watch folder import failed for %lld files. See Recent Imports."
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "监视文件夹中有 %lld 个文件导入失败。请查看“最近导入”。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "監視檔案夾中有 %lld 個檔案匯入失敗。請參閱「最近匯入」。"
-          }
-        }
-      }
-    },
-    "Watch folder imported %lld runs." : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Watch folder imported %lld run."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Watch folder imported %lld runs."
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "监视文件夹已导入 %lld 次跑步。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "監視檔案夾已匯入 %lld 次跑步。"
-          }
-        }
-      }
-    },
-    "Watch Folders" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "监视文件夹"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "監視檔案夾"
-          }
-        }
-      }
-    },
-    "Watch Folders…" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "监视文件夹…"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "監視檔案夾…"
-          }
-        }
-      }
-    },
-    "Watch-folder import is unavailable in this session." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "监视文件夹导入在本次会话中不可用。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "監視檔案夾匯入在此工作階段中不可用。"
-          }
-        }
-      }
-    },
-    "Watch-folder import results" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "监视文件夹导入结果"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "監視檔案夾匯入結果"
-          }
-        }
-      }
-    },
-    "Watched folder %@ is unavailable. Watching resumes if it returns." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "受监视的文件夹 %@ 不可用。如果它重新出现，将继续监视。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "受監視的檔案夾 %@ 不可用。如果它重新出現，將繼續監視。"
-          }
-        }
-      }
-    },
-    "Watched Folders" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "受监视的文件夹"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "受監視的檔案夾"
-          }
-        }
-      }
-    },
-    "Watched folders stay on this Mac. RunPlay Studio stores the folder bookmarks, a SHA-256 content hash and filename per processed file, and the outcome — nothing else, and nothing leaves the machine." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "受监视的文件夹保留在这台 Mac 上。RunPlay Studio 存储文件夹书签、每个已处理文件的 SHA-256 内容哈希值和文件名，以及处理结果 — 仅此而已，且没有任何内容会离开这台电脑。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "受監視的檔案夾會保留在這台 Mac 上。RunPlay Studio 會儲存檔案夾書籤、每個已處理檔案的 SHA-256 內容雜湊值與檔名，以及處理結果 — 僅此而已，且沒有任何內容會離開這台電腦。"
-          }
-        }
-      }
-    },
-    "Watching" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在监视"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在監視"
-          }
-        }
-      }
-    },
-    "Watching paused" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "监视已暂停"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "監視已暫停"
           }
         }
       }

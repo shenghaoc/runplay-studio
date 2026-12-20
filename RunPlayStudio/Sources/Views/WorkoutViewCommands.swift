@@ -46,8 +46,6 @@ extension FocusedValues {
 /// NotificationCenter fallback remains for workspace navigation when macOS
 /// clears scene focus (for example after reopening the singleton window).
 struct WorkoutViewCommands: Commands {
-    @Binding var settingsTab: StudioSettingsTab
-    @Environment(\.openSettings) private var openSettings
     @FocusedBinding(\.workoutTabSelection) private var selectedTab
     @FocusedValue(\.appWorkspaceActions) private var workspaceActions
     @FocusedValue(\.replayActions) private var replayActions
@@ -78,12 +76,6 @@ struct WorkoutViewCommands: Commands {
 
     private var routeColorAvailable: Bool {
         mapAvailable && (mapActions?.supportsRouteColor() ?? false)
-    }
-
-    /// Select the destination before SwiftUI opens or raises the settings scene.
-    static func openWatchFolderSettings(selection: Binding<StudioSettingsTab>, open: () -> Void) {
-        selection.wrappedValue = .watchFolders
-        open()
     }
 
     /// Runs a workspace command through the focused scene's actions, or
@@ -122,15 +114,6 @@ struct WorkoutViewCommands: Commands {
                 workspaceActions?.importAppleHealthExport()
             }
             .help(CommandRegistry.definition(for: .importAppleHealthExport).purpose)
-            .disabled(isSheetBlocking)
-
-            // Settings is the standard ⌘, scene; the menu item routes there
-            // without a second shortcut (reserved, see the reserved system
-            // shortcuts note in CommandRegistry).
-            Button(CommandRegistry.definition(for: .watchFoldersSettings).menuTitle) {
-                Self.openWatchFolderSettings(selection: $settingsTab) { openSettings() }
-            }
-            .help(CommandRegistry.definition(for: .watchFoldersSettings).purpose)
             .disabled(isSheetBlocking)
 
             Divider()

@@ -245,7 +245,6 @@ struct ContentView: View {
                 ),
                 onImport: { appState.showImporter = true },
                 onArchiveImport: { appState.showArchiveImporter = true },
-                watchFolderCoordinator: appState.imports.watchFolderCoordinator,
                 onDelete: { workout in
                     Task { await appState.deleteWorkout(id: workout.id) }
                 },
@@ -344,16 +343,6 @@ struct ContentView: View {
                     .padding()
             } else {
                 operationStateOverlay
-            }
-        }
-        .safeAreaInset(edge: .top, spacing: 0) {
-            // Non-modal watch-folder review banner: never blocks the window;
-            // sits above content only while a FIT review is queued.
-            if let coordinator = appState.imports.watchFolderCoordinator {
-                WatchFolderReviewBanner(coordinator: coordinator) {
-                    coordinator.presentPendingReview()
-                }
-                .animation(.default, value: coordinator.pendingReviewBanner)
             }
         }
         .focusedSceneValue(\.appWorkspaceActions, AppWorkspaceActions(

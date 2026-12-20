@@ -272,8 +272,7 @@ struct WorkoutDetailView: View {
     }
 
     /// The result of Workout ▸ Correct Elevation, in the same strip as the
-    /// other detail banners, so it shows on every tab; dismissible like the
-    /// watch-folder review banner.
+    /// other detail banners, so it shows on every tab and can be dismissed.
     private func elevationCorrectionResultBanner(_ message: String) -> some View {
         HStack(spacing: AppDesign.Spacing.small) {
             Image(systemName: "mountain.2")

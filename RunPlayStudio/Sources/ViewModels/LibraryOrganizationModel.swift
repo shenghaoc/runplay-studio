@@ -431,32 +431,4 @@ final class LibraryOrganizationModel: ObservableObject {
         }
     }
 
-    /// Apply (creating once) a watch folder's default tag to a fresh import.
-    /// A tag failure never fails the import itself; the workout is already
-    /// durable.
-    func applyWatchFolderTag(name: String, workoutID: UUID) async {
-        guard let store, host?.hasPersistedLibrary == true else { return }
-        do {
-            let tag: WorkoutTag
-            if let existing = tags.first(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) {
-                tag = existing
-            } else {
-                tag = try await store.createTag(name: name, color: .default, policy: .default)
-                tags.append(tag)
-            }
-            try await store.setTags(
-                Set([tag.id]),
-                forWorkoutID: workoutID,
-                policy: .default
-            )
-            workoutLibrary.applyWorkoutTagChange(
-                workoutID: workoutID,
-                tagIDs: Set([tag.id])
-            )
-            host?.requestSessionSave(replay: false)
-        } catch {
-            // Tag failure never fails the import itself; the workout is
-            // already durable. The panel row stays "imported".
-        }
-    }
 }

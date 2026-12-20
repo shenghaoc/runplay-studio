@@ -671,7 +671,7 @@ UI state. `RunPlayCore` does not import it.
 | `AppState` | Central `@MainActor ObservableObject` coordinator. Owns `workouts`, `selectedWorkout`, `workspaceMode`, `replayController` and library operation state. Holds one model per concern: `comparisonViewModel`, `libraryOrganization`, `imports`, `elevationCorrection`, `navigation`, `libraryLoader`, `deletion`, `personalHeatmap`, `trends`, `personalRecords`, `routeGroupsViewModel` and `workoutLibrary`. |
 | `WorkoutDetailLoader` | Reads the full `RunWorkout` of a listed summary from the library. Keeps the runs opened last and the workouts that the library does not hold. |
 | `LibraryOrganizationModel` | Favourites, tags, smart collections, and workout name and notes, with their editor errors. |
-| `WorkoutImportModel` | Every way a workout enters the library: single files, watch folders, Strava archives, multi-session FIT files and Apple Health exports, with their review sheets. |
+| `WorkoutImportModel` | Every way a workout enters the library: single files, Strava archives, multi-session FIT files and Apple Health exports, with their review sheets. |
 | `AppWorkspaceMode` | Mutually exclusive top-level destinations; the cases are listed in [Workspace navigation](#workspace-navigation). |
 | `WorkoutLibraryViewModel` | All Runs search/filter/sort/tag state, smart-collection query context, multi-select, search documents, cancellable off-main queries, stale-result suppression. |
 | `WorkoutLibraryView` | All Runs table UI (Tags column), filters, tag/collection sheets, Modified/Revert/Update chrome, empty states, metadata editor. |
@@ -1607,8 +1607,7 @@ decoding. Normalization still preserves workout identity, metadata, source,
 retained route-point IDs, library order, and selection: deliberately rejected
 points are removed and segment indexes are compacted when an importer analyzes
 a new workout. To use a pre-release library, choose a new, empty library folder
-and import the original files there; remove and re-add any watch folder so its
-old ledger does not skip files.
+and import the original files there.
 
 ### Performance and cancellation
 
@@ -1866,124 +1865,6 @@ Direct HealthKit access is not planned. See the
   Multi-session FIT is an additional service rather than a weakening of the
   general import contract.
 
-
-## Optional watch-folder import
-
-Watch-folder import is **opt-in**: no folder is scanned until the user adds
-one in Settings → Watch Folders (or the File → Watch Folders… menu item). It
-reuses the existing single-file import pipeline end-to-end and adds no engine
-kernel, and nothing in the
-`RunPlayStudio → RunPlayCore` dependency direction is
-reversed.
-
-- **RunPlayCore** owns the ledger and settle logic, which test with a
-  temporary directory:
-  * `WatchFolderConfiguration` (a folder's `UUID` identity, display name,
-    **opaque** security-scoped bookmark bytes, optional default tag name, and
-    paused flag), `WatchFolderState` (per-folder ledger plus the pending-FIT-review
-    queue keyed by content hash), `WatchFolderLedgerEntry`,
-    `WatchFolderImportRecord`, `WatchFolderPendingReviewEntry`, and the
-    `WatchFolderScanPolicy` tunables.
-  * `FileWatchFolderStore` persists the folder configuration and state to
-    `watch-folders.json` beside the library manifest, with
-    atomic writes. A missing or undecodable file loads empty rather than
-    throwing or wedging the library. Bookmark bytes are stored but never
-    interpreted in Core. The envelope also stores master pause independently
-    of each folder's paused flag.
-  * `WatchFolderScanner` is the pure, clock-injectable decision layer. It
-    lists non-recursive eligible files (skipping hidden files, directories, and
-    unsupported extensions). It classifies them against a folder state and a
-    caller-supplied content-hash map (candidates / duplicates / pending review /
-    unreadable). It tracks the **two-probe size+mtime settle** through
-    `SettleTracker` and performs the bounded content read + SHA-256 hash via
-    `ContentDigesting`. `isDirectoryListable(_:)` distinguishes "watched folder
-    is gone right now" from "watched folder is empty", which zero files alone
-    cannot tell apart. It re-throws the product resource-limit error for an
-    oversized file, so the failure is definitive rather than retried. That
-    error names the limit actually enforced rather than a second copy of the
-    product number.
-- **RunPlayCore** also owns the macOS-only filesystem access:
-  * `SecurityScopedBookmarkStore` creates and **stale-tolerantly** resolves
-    security-scoped bookmarks and hands back a `ScopedAccess` handle that holds
-    the folder's security scope for the whole watch lifetime (released on
-    deinit). These APIs are functional no-ops in the current unsigned build but
-    become load-bearing unchanged when App Sandbox entitlements land. Enabling
-    the sandbox is a deliberate follow-up, not part of this feature.
-  * `DirectoryWatching` / `DispatchSourceDirectoryWatcher` deliver coalesced
-    directory `.write` events as an **advisory early wake**. The coordinator's
-    periodic poll stays authoritative, so missed events only add poll latency
-    and never lose a file.
-- **RunPlayStudio** owns orchestration and every user-facing surface:
-  * `WatchFolderCoordinator` (`@MainActor`, `ObservableObject`) is the state
-    machine. It resolves bookmarks, holds scoped access, registers watchers,
-    runs the authoritative poll plus early-wake scans, drives settle, computes
-    content hashes off the main actor in a detached task, applies dedupe,
-    records outcomes, and persists state. Scan/settle tracker state is passed
-    across the detached-task boundary explicitly so it survives between passes.
-    It publishes `recentImports`, `folders`, `isPaused`,
-    `pendingReviewBanner`, and `unavailableFolderIDs`.
-  * **Unavailability is a first-class state, never silence.** An ejected volume
-    or deleted folder is reported once per available ⇄ unavailable edge (never
-    per poll) as a readable failure row. The Settings pane marks the folder
-    **Unavailable**. Watching resumes automatically when the directory
-    returns. The poll loop retries folders that never activated, so a volume
-    mounted after launch recovers without a restart. A paused folder is never
-    reported unavailable, because pausing stops access on purpose.
-  * **Pending-review state is durable and never stranded.** The queued FIT file
-    persists per folder, so its banner is restored on relaunch. Resolving or
-    removing one folder's review re-surfaces another folder's queued review
-    instead of dropping it. Entries whose file vanished are pruned rather than
-    surfaced, so the banner always offers a review that can actually be opened.
-  * **Recovery is folder state, not a file result.** A folder becoming
-    available again clears its badge but adds no Recent Imports row, because a
-    row there would falsely imply a workout was imported.
-  * `WorkoutImportModel.performWatchFolderImport` bridges into the existing pipeline. It
-    adds the workout through the store, refreshes the
-    library, applies the per-folder default tag through the existing tag APIs,
-    and returns a structured outcome with display detail. It deliberately never
-    sets `operationState`, `errorMessage`, or `showingError`, so a background
-    import cannot raise a modal alert over whatever the user is doing. The
-    three parse-level failure messages live in one shared helper
-    (`WorkoutImportModel.parseLevelImportErrorMessage`) consumed by both entry points, so
-    they cannot drift. Only `.unsupportedFormat` and `.fileNotFound` are worded
-    per caller, because "the selected file" and "import a file instead" are
-    both wrong for a file that arrived by itself.
-  * Files already in a folder when it is added are baselined, not imported.
-    **Import Existing Files Now** imports them. A file that arrives after the
-    folder was added imports in an ordinary pass. One case differs. A folder
-    that cannot be listed when it is added has no baseline yet
-    (`baselinePending`). Its first successful scan baselines every file
-    present then. A file that arrived before that scan is therefore not
-    imported by an ordinary pass. **Import Existing Files Now** imports it.
-  * A multi-session `.fit` file is **queued** for the existing FIT review sheet
-    behind a non-modal banner and is not ledgered until the user resolves it.
-    The review resolves it when its import saves a session, or finds every
-    selected session already in the library. A cancelled review, a failed
-    commit, or an import that saved nothing keeps it queued. Resolution
-    matches the queued entry by path as well as by content hash, so a file
-    rewritten while queued leaves the queue too, and ledgers the content the
-    sheet reviewed. Single-session files take the direct path.
-  * Results surface in a toolbar **Recent Imports** popover (per-file
-    success/skip/error with reveal-in-Finder) and a Settings pane. There is no
-    alert spam and no window blocking.
-    The popover keeps the 50 newest rows (`maxRecentRecords`).
-  * **Speech is aggregated once per scan pass**, never per file and never per
-    idle poll. Because the results are non-modal, a VoiceOver user has no other
-    signal that a background import finished. Thus the coordinator emits at most
-    a few concise `AccessibilityAnnouncementEvent`s through `AppState`'s
-    retained policy. Failure outranks success (an error must never be masked by
-    a sibling import). Unavailability is spoken once per transition. A
-    queued FIT review is announced once rather than re-announced on every poll
-    while it waits.
-- **Dedupe identity is content, not filename.** Every processed outcome
-  (imported, skipped-duplicate, and failed) is ledgered. Thus a failed file is
-  never retried on every scan, and a renamed or copied file with identical bytes
-  is recognized as a duplicate. Steady-state duplicates are silent. A skip row
-  appears only when the same content shows up under a new filename.
-- **A file too large to read has no hash, so it cannot be ledgered.** It is
-  instead suppressed by an in-memory size/mtime/path fingerprint, which is
-  sufficient. The purpose is to stop re-reading >100 MB from disk on every poll
-  and to stop repeating the row, not to survive relaunch.
 
 ## DEM elevation correction
 

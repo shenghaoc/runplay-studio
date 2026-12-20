@@ -22,8 +22,6 @@ import Testing
 
     @Test func testSupportedExtensionsAreTheFourImportersExtensions() {
         #expect(WorkoutImporterFactory.supportedExtensions == ["json", "gpx", "tcx", "fit"])
-        // Core's watch-folder default is a separate, fixed list; keep it in step.
-        #expect(WatchFolderScanPolicy.workoutFileExtensions == WorkoutImporterFactory.supportedExtensions)
     }
 
     // MARK: - SSRF Prevention (isFileURL guard)
