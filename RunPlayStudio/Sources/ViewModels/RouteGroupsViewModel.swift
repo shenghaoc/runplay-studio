@@ -48,6 +48,12 @@ protocol RouteGroupsHost: AnyObject {
     /// Rebuild the library index; returns the organization it applied.
     func syncLibraryIndex() -> WorkoutLibraryOrganizationSnapshot
     func applyHeatmapOrganization(_ organization: WorkoutLibraryOrganizationSnapshot)
+    /// Adopt collections rewritten by a route-group mutation before the
+    /// organization snapshot is handed to the library and heatmap views.
+    func adoptSmartCollections(_ collections: [WorkoutSmartCollection])
+    /// Record a completed merge so live filters and restored queries follow
+    /// the source group to its surviving target.
+    func adoptRouteGroupMerge(sourceID: UUID, into targetID: UUID)
     /// Hand the current organization to the library and heatmap views.
     func scheduleOrganizationRefresh()
     func presentError(_ message: String)
@@ -659,6 +665,7 @@ extension RouteGroupsViewModel {
         guard let organization = await store.organizationSnapshot() else { return }
         routeGroups = organization.routeGroups
         routeGroupAssignments = organization.routeGroupAssignments
+        host?.adoptSmartCollections(organization.smartCollections)
         host?.scheduleOrganizationRefresh()
         bumpLibraryRevision()
         refreshRouteGroups()
@@ -678,8 +685,13 @@ extension RouteGroupsViewModel {
 
     func mergeRouteGroups(sourceID: UUID, into targetID: UUID) async {
         guard let store else { return }
+        let selectTarget = selectedGroupID == sourceID
         do {
             try await store.mergeRouteGroups(sourceID: sourceID, into: targetID)
+            host?.adoptRouteGroupMerge(sourceID: sourceID, into: targetID)
+            if selectTarget {
+                selectedGroupID = targetID
+            }
             await refreshRouteGroupOrganization()
         } catch {
             host?.reportOrganizationEditError(error.localizedDescription)

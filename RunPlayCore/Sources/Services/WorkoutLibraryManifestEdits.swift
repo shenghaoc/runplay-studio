@@ -307,6 +307,13 @@ enum WorkoutLibraryManifestEdits {
                 )
             }
         }
+        // Saved collections on the merged-away group follow its members into
+        // the surviving group instead of falling back to Any Route on open.
+        for index in manifest.smartCollections.indices {
+            if manifest.smartCollections[index].query.filter.route == .group(sourceID) {
+                manifest.smartCollections[index].query.filter.route = .group(targetID)
+            }
+        }
         let sourceSummary = manifest.routeGroups[sourceIndex].representativeSummary
         if manifest.routeGroups[targetIndex].pinnedRepresentativeWorkoutID == nil,
            let sourceSummary,

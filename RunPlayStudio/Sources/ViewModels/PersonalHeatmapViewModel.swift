@@ -161,6 +161,8 @@ final class PersonalHeatmapViewModel: ObservableObject {
     private var cancelFlag: HeatmapCancelFlag?
     private var cache: [PersonalHeatmapRequestKey: PersonalHeatmapSnapshot] = [:]
     private var routeGroupIDByWorkout: [UUID: UUID] = [:]
+    /// Merged-away groups seen in this session, following chained merges.
+    private var mergedRouteGroupTargets: [UUID: UUID] = [:]
     private var lastKey: PersonalHeatmapRequestKey?
     /// Tracks whether the published snapshot has already been fitted for this key.
     private var fittedKey: PersonalHeatmapRequestKey?
@@ -192,8 +194,25 @@ final class PersonalHeatmapViewModel: ObservableObject {
         self.customEndDate = now
     }
 
+    /// Record a completed merge so the live filter and a restored session
+    /// resolve the source group to its surviving target.
+    func redirectMergedRouteGroup(sourceID: UUID, into targetID: UUID) {
+        var targets = mergedRouteGroupTargets
+        for (source, currentTarget) in targets where currentTarget == sourceID {
+            targets[source] = targetID
+        }
+        targets[sourceID] = targetID
+        mergedRouteGroupTargets = targets
+        routeFilter = WorkoutLibraryViewModel.redirectingMergedGroup(
+            from: routeFilter,
+            known: routeGroups,
+            mergedTargets: targets
+        )
+    }
+
     /// Cache route-group membership for the route filter. Called with every
-    /// organization update; a stale group selection resets to Any Route.
+    /// organization update; a stale group selection resets to Any Route, or
+    /// follows its merge target.
     func applyOrganization(_ organization: WorkoutLibraryOrganizationSnapshot) {
         routeGroups = organization.routeGroups
         var map: [UUID: UUID] = [:]
@@ -206,7 +225,11 @@ final class PersonalHeatmapViewModel: ObservableObject {
         routeGroupIDByWorkout = map
         if case .group(let groupID) = routeFilter,
            !routeGroups.contains(where: { $0.id == groupID }) {
-            routeFilter = .anyRoute
+            routeFilter = WorkoutLibraryViewModel.redirectingMergedGroup(
+                from: routeFilter,
+                known: routeGroups,
+                mergedTargets: mergedRouteGroupTargets
+            )
         }
     }
 
@@ -241,9 +264,12 @@ final class PersonalHeatmapViewModel: ObservableObject {
         minimumWorkoutCount = Self.minimumRepeatOptions.contains(session.minimumWorkoutCount)
             ? session.minimumWorkoutCount
             : 1
-        if let groupID = session.routeGroupID,
-           routeGroups.contains(where: { $0.id == groupID }) {
-            routeFilter = .group(groupID)
+        if let groupID = session.routeGroupID {
+            routeFilter = WorkoutLibraryViewModel.redirectingMergedGroup(
+                from: .group(groupID),
+                known: routeGroups,
+                mergedTargets: mergedRouteGroupTargets
+            )
         } else {
             routeFilter = .anyRoute
         }

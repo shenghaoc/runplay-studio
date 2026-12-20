@@ -1560,6 +1560,25 @@ public actor WorkoutLibraryStoreActor {
         return collection
     }
 
+    public func renameSmartCollection(
+        id: UUID,
+        name: String,
+        policy: WorkoutSmartCollectionPolicy = .default
+    ) throws -> WorkoutSmartCollection {
+        try Task.checkCancellation()
+        var manifest = try loadOrCreateManifest()
+        guard let existing = manifest.smartCollections.first(where: { $0.id == id }) else {
+            throw WorkoutLibraryStoreError.smartCollectionNotFound(id)
+        }
+        let (collection, changed) = try WorkoutLibraryManifestEdits.updateSmartCollection(
+            id: id, name: name, query: existing.query, policy: policy, in: &manifest
+        )
+        if changed {
+            try saveMigratedManifest(manifest)
+        }
+        return collection
+    }
+
     public func deleteSmartCollection(id: UUID) throws {
         try Task.checkCancellation()
         var manifest = try loadOrCreateManifest()

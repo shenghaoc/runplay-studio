@@ -88,6 +88,8 @@ final class WorkoutLibraryViewModel: ObservableObject {
     private var entryByID: [UUID: WorkoutLibraryEntry] = [:]
     private var tagAssignmentsByWorkout: [UUID: Set<UUID>] = [:]
     private var routeGroupIDByWorkout: [UUID: UUID] = [:]
+    /// Merged-away groups seen in this session, following chained merges.
+    private var mergedRouteGroupTargets: [UUID: UUID] = [:]
     private var queryTask: Task<Void, Never>?
     private var queryGeneration: UInt64 = 0
     private var lastPublishedKey: QueryCacheKey?
@@ -99,6 +101,8 @@ final class WorkoutLibraryViewModel: ObservableObject {
     private let announcementPolicy: AccessibilityAnnouncementPolicy
     /// Injected clock for relative filters (tests).
     var nowProvider: () -> Date = { Date() }
+    /// Test seam: called on the main actor after a query result is published.
+    var onQueryPublished: (() -> Void)?
 
     init(
         queryService: any WorkoutLibraryQuerying = WorkoutLibraryQueryService(),
@@ -273,6 +277,27 @@ final class WorkoutLibraryViewModel: ObservableObject {
         }
     }
 
+    /// Record a completed merge so live filters and queries restored from a
+    /// snapshot still naming the source resolve to the surviving target.
+    func redirectMergedRouteGroup(sourceID: UUID, into targetID: UUID) {
+        var targets = mergedRouteGroupTargets
+        for (source, currentTarget) in targets where currentTarget == sourceID {
+            targets[source] = targetID
+        }
+        targets[sourceID] = targetID
+        mergedRouteGroupTargets = targets
+        let redirected = Self.redirectingMergedGroup(
+            from: routeFilter,
+            known: routeGroups,
+            mergedTargets: targets
+        )
+        if redirected != routeFilter {
+            isBatchingQueryChanges = true
+            routeFilter = redirected
+            isBatchingQueryChanges = false
+        }
+    }
+
     /// Re-apply current route-group membership onto existing entries after an
     /// organization-only update (pass result, manual mutation).
     private func rebuildRouteMembershipOnEntries() {
@@ -289,10 +314,20 @@ final class WorkoutLibraryViewModel: ObservableObject {
         }
         if rebuilt {
             // A route filter restricting to a removed group must not keep
-            // matching nothing silently.
+            // matching nothing silently. A merged-away group follows its
+            // surviving target.
             if case .group(let groupID) = routeFilter,
                !routeGroups.contains(where: { $0.id == groupID }) {
-                routeFilter = .anyRoute
+                let redirected = Self.redirectingMergedGroup(
+                    from: routeFilter,
+                    known: routeGroups,
+                    mergedTargets: mergedRouteGroupTargets
+                )
+                if redirected != routeFilter {
+                    isBatchingQueryChanges = true
+                    routeFilter = redirected
+                    isBatchingQueryChanges = false
+                }
             }
         }
     }
@@ -676,7 +711,11 @@ final class WorkoutLibraryViewModel: ObservableObject {
             customDateEnd = snapshot.customDateEnd
             dataFilters = snapshot.dataFilters
             tagFilter = Self.droppingDeletedTags(from: snapshot.tagFilter, known: tags)
-            routeFilter = Self.droppingRemovedGroup(from: snapshot.routeFilter, known: routeGroups)
+            routeFilter = Self.redirectingMergedGroup(
+                from: snapshot.routeFilter,
+                known: routeGroups,
+                mergedTargets: mergedRouteGroupTargets
+            )
         }
     }
 
@@ -693,7 +732,27 @@ final class WorkoutLibraryViewModel: ObservableObject {
     }
 
     /// A snapshot or saved collection made before a route group was merged
-    /// or removed still names it. Reset it as the live route filter is reset.
+    /// or removed still names it. Resolve a merged-away group to its target;
+    /// only an otherwise removed group falls back to Any Route.
+    static func redirectingMergedGroup(
+        from filter: WorkoutLibraryRouteFilter,
+        known groups: [WorkoutRouteGroup],
+        mergedTargets: [UUID: UUID]
+    ) -> WorkoutLibraryRouteFilter {
+        guard case .group(let groupID) = filter else { return filter }
+        var resolved = groupID
+        var visited = Set<UUID>()
+        while let target = mergedTargets[resolved], visited.insert(resolved).inserted {
+            resolved = target
+        }
+        if resolved != groupID {
+            return groups.contains(where: { $0.id == resolved }) ? .group(resolved) : .anyRoute
+        }
+        return groups.contains(where: { $0.id == groupID }) ? filter : .anyRoute
+    }
+
+    /// A snapshot or saved collection made before a route group was removed
+    /// still names it. Reset it as the live route filter is reset.
     static func droppingRemovedGroup(
         from filter: WorkoutLibraryRouteFilter,
         known groups: [WorkoutRouteGroup]
@@ -751,8 +810,12 @@ final class WorkoutLibraryViewModel: ObservableObject {
         dataFilters = query.filter.data
         tagFilter = query.filter.tags
         // A collection saved on a group since merged or removed keeps its ID;
-        // only tag deletion repairs saved collections.
-        routeFilter = Self.droppingRemovedGroup(from: query.filter.route, known: routeGroups)
+        // a merged-away group resolves to its target.
+        routeFilter = Self.redirectingMergedGroup(
+            from: query.filter.route,
+            known: routeGroups,
+            mergedTargets: mergedRouteGroupTargets
+        )
         if case .custom = query.filter.date {
             let remembered = rememberedCustomDates(for: query.filter.date)
             customDateStart = remembered.start
@@ -864,6 +927,7 @@ final class WorkoutLibraryViewModel: ObservableObject {
             lastPublishedKey = key
             tableSelection = []
             announcementPolicy.handle(.queryResultPublished(count: 0))
+            onQueryPublished?()
             return
         }
 
@@ -929,6 +993,7 @@ final class WorkoutLibraryViewModel: ObservableObject {
         announcementPolicy.handle(
             .queryResultPublished(count: result.filteredCount)
         )
+        onQueryPublished?()
     }
 
     /// Cache key covering IDs, metadata/tag revisions, favourites, and full query.
