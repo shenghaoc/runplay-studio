@@ -1,25 +1,25 @@
 import Darwin
 
-package struct TrainingLoadSample {
-    package let heartRateBPM: Double
-    package let weightSeconds: Double
-    package let hasHeartRate: UInt8
+struct TrainingLoadSample {
+    let heartRateBPM: Double
+    let weightSeconds: Double
+    let hasHeartRate: UInt8
 
-    package init(heartRateBPM: Double, weightSeconds: Double, hasHeartRate: UInt8) {
+    init(heartRateBPM: Double, weightSeconds: Double, hasHeartRate: UInt8) {
         self.heartRateBPM = heartRateBPM
         self.weightSeconds = weightSeconds
         self.hasHeartRate = hasHeartRate
     }
 }
 
-package struct EngineTrainingLoadPolicy {
-    package var restingHeartRateBPM: Double
-    package var maximumHeartRateBPM: Double
-    package var coefficientMultiplier: Double
-    package var coefficientExponent: Double
-    package var zoneLowerBoundsBPM: InlineArray<5, Double>
+struct EngineTrainingLoadPolicy {
+    var restingHeartRateBPM: Double
+    var maximumHeartRateBPM: Double
+    var coefficientMultiplier: Double
+    var coefficientExponent: Double
+    var zoneLowerBoundsBPM: InlineArray<5, Double>
 
-    package init(
+    init(
         restingHeartRateBPM: Double,
         maximumHeartRateBPM: Double,
         coefficientMultiplier: Double,
@@ -70,29 +70,29 @@ package struct EngineTrainingLoadPolicy {
     }
 }
 
-package struct TrainingLoadSummary {
-    package fileprivate(set) var totalTRIMP = 0.0
-    package fileprivate(set) var meanHeartRateBPM = 0.0
-    package fileprivate(set) var zoneSeconds: InlineArray<5, Double> = [0, 0, 0, 0, 0]
-    package fileprivate(set) var validHeartRateSeconds = 0.0
-    package fileprivate(set) var coveredSeconds = 0.0
-    package fileprivate(set) var validIntervalCount: UInt64 = 0
-    package fileprivate(set) var totalIntervalCount: UInt64 = 0
-    package fileprivate(set) var hasMeanHeartRate: UInt8 = 0
+struct TrainingLoadSummary {
+    fileprivate(set) var totalTRIMP = 0.0
+    fileprivate(set) var meanHeartRateBPM = 0.0
+    fileprivate(set) var zoneSeconds: InlineArray<5, Double> = [0, 0, 0, 0, 0]
+    fileprivate(set) var validHeartRateSeconds = 0.0
+    fileprivate(set) var coveredSeconds = 0.0
+    fileprivate(set) var validIntervalCount: UInt64 = 0
+    fileprivate(set) var totalIntervalCount: UInt64 = 0
+    fileprivate(set) var hasMeanHeartRate: UInt8 = 0
 }
 
-package enum TrainingLoadError: Error, Equatable {
+enum TrainingLoadError: Error, Equatable {
     case invalidPolicy
     case invalidInputContract
     // Kept from the former C++ status set; the kernel does not throw it.
     case internalFailure
 }
 
-package enum TrainingLoadKernel {
-    package static let zoneCount = 5
+enum TrainingLoadKernel {
+    static let zoneCount = 5
 
     /// Translate the C++ accumulation in order. A thrown result carries no partial summary.
-    package static func compute(
+    static func compute(
         _ samples: borrowing Span<TrainingLoadSample>,
         policy: EngineTrainingLoadPolicy
     ) throws(TrainingLoadError) -> TrainingLoadSummary {

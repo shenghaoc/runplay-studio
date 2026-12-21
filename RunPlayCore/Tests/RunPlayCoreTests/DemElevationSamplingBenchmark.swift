@@ -8,7 +8,7 @@ import XCTest
 /// `scripts/run-route-quality-benchmark.sh` in release mode, which prints this
 /// report after the route-quality one. Tiles are synthetic and decoded once up
 /// front, so "tile hand-off" measures only the in-memory hand-off; PNG decoding
-/// cost belongs to the Platform tile source, not to this boundary. Each case
+/// cost belongs to the tile source, not to this measurement. Each case
 /// prints one `BenchmarkBaselineLine`: an absolute Swift timing with no ratio
 /// gate.
 final class DemElevationSamplingBenchmark: XCTestCase {
@@ -17,12 +17,30 @@ final class DemElevationSamplingBenchmark: XCTestCase {
     private static let productLimitCount = 1_000_000
     private static let warmupIterations = 3
     private static let measuredIterations = 15
-    private static let grid = RunPlayDemSamplingGrid(
-        zoom: 12,
-        tileSize: 256,
-        maximumTileCount: 512,
-        plausibleElevationMeters: -500...9_000
+    private static let tileSet = DEMTileSetIdentity(folderID: UUID(), zoom: 12, tileSize: 256)
+    /// A budget of 512 tiles of 256 x 256 heights.
+    private static let corrector = DEMElevationCorrector(
+        policy: .init(maximumDecodedTileBytes: 512 * 256 * 256 * MemoryLayout<Float>.size)
     )
+
+    /// Synthetic tiles decoded up front, handed out from memory.
+    private struct InMemoryTiles: DEMTileSource {
+        let tileSet: DEMTileSetIdentity
+        let tiles: [DEMTileKey: DEMDecodedTile]
+
+        func loadTiles(_ keys: [DEMTileKey], isCancelled: @Sendable () -> Bool) -> DEMTileLoadResult {
+            DEMTileLoadResult(tiles: keys.compactMap { tiles[$0] })
+        }
+    }
+
+    /// Plans the route's tiles, loads them from memory, and samples them.
+    private static func sample(
+        _ points: [RoutePoint], source: InMemoryTiles
+    ) throws -> DEMElevationCorrector.RouteSampling? {
+        try corrector.sampleRoute(
+            points, source: source, samplingPolicy: corrector.samplingPolicy(for: tileSet), isCancelled: { false }
+        )
+    }
 
     func testDemElevationSamplingBenchmark() throws {
         try XCTSkipUnless(
@@ -32,9 +50,7 @@ final class DemElevationSamplingBenchmark: XCTestCase {
 
         let points = Self.makeRoute(Self.pointCount)
         let tiles = try Self.syntheticTiles(for: points)
-        let loadTiles: ([RunPlayDemTileKey]) -> [RunPlayDemDecodedTile] = { planned in
-            planned.compactMap { tiles[$0] }
-        }
+        let source = InMemoryTiles(tileSet: Self.tileSet, tiles: tiles)
 
         var completeSamples: [Double] = []
         var sampledCount = 0
@@ -42,15 +58,8 @@ final class DemElevationSamplingBenchmark: XCTestCase {
         let total = Self.warmupIterations + Self.measuredIterations
         for iteration in 0..<total {
             let completeElapsed = try Self.timeThrowing {
-                let outcome = try RunPlayDemElevationBridge.sampleElevations(
-                    routePoints: points,
-                    grid: Self.grid,
-                    cancellationCheckStride: RouteQualityPolicy.runningDefault.cancellationCheckStride,
-                    loadTiles: loadTiles,
-                    isCancelled: { false }
-                )
-                if case .sampled(let result) = outcome {
-                    sampledCount = result.sampledCount
+                if let sampling = try Self.sample(points, source: source) {
+                    sampledCount = Int(sampling.result.sampledCount)
                 }
             }
 
@@ -60,11 +69,11 @@ final class DemElevationSamplingBenchmark: XCTestCase {
 
         XCTAssertEqual(sampledCount, Self.pointCount, "every point of the synthetic route is covered")
 
-        // The complete adapter: plan, tile hand-off, and sample.
-        let adapterLine = BenchmarkBaselineLine.make(
+        // The complete sampling: plan, tile hand-off, and sample.
+        let samplingLine = BenchmarkBaselineLine.make(
             Self.benchmarkName,
-            "adapter",
-            counts: ["points": Self.pointCount, "tiles": tiles.count, "zoom": Self.grid.zoom, "tile_size": Self.grid.tileSize],
+            "sampling",
+            counts: ["points": Self.pointCount, "tiles": tiles.count, "zoom": Self.tileSet.zoom, "tile_size": Self.tileSet.tileSize],
             iterations: Self.measuredIterations,
             medianMilliseconds: Self.median(completeSamples)
         )
@@ -72,7 +81,7 @@ final class DemElevationSamplingBenchmark: XCTestCase {
 
         RunPlay DEM elevation sampling benchmark
         \(Self.warmupIterations) warm-ups + \(Self.measuredIterations) measured iterations, medians in ms
-        \(adapterLine)
+        \(samplingLine)
         """)
 
         if ProcessInfo.processInfo.environment["RUNPLAY_BENCHMARK_PRODUCT_LIMIT"] == "1" {
@@ -84,23 +93,19 @@ final class DemElevationSamplingBenchmark: XCTestCase {
         let points = makeRoute(productLimitCount)
         let tiles = try syntheticTiles(for: points)
         var swiftSamples: [Double] = []
-        let loadTiles: ([RunPlayDemTileKey]) -> [RunPlayDemDecodedTile] = { planned in planned.compactMap { tiles[$0] } }
+        let source = InMemoryTiles(tileSet: tileSet, tiles: tiles)
         let warmups = 1
         let iterations = 3
         for iteration in 0..<(warmups + iterations) {
             let swiftElapsed = try timeThrowing {
-                _ = try RunPlayDemElevationBridge.sampleElevations(
-                    routePoints: points, grid: grid,
-                    cancellationCheckStride: RouteQualityPolicy.runningDefault.cancellationCheckStride,
-                    loadTiles: loadTiles, isCancelled: { false }
-                )
+                _ = try sample(points, source: source)
             }
             if iteration >= warmups { swiftSamples.append(swiftElapsed) }
         }
         let memory = processMemorySnapshot()
         print(BenchmarkBaselineLine.make(
             benchmarkName,
-            "product-limit-adapter",
+            "product-limit-sampling",
             counts: ["points": productLimitCount, "tiles": tiles.count],
             iterations: iterations,
             medianMilliseconds: median(swiftSamples)
@@ -143,32 +148,24 @@ final class DemElevationSamplingBenchmark: XCTestCase {
 
     /// Plans the route once and builds a smooth synthetic terrain for exactly
     /// the planned tiles.
-    private static func syntheticTiles(for points: [RoutePoint]) throws -> [RunPlayDemTileKey: RunPlayDemDecodedTile] {
-        var planned: [RunPlayDemTileKey] = []
-        _ = try RunPlayDemElevationBridge.sampleElevations(
-            routePoints: points,
-            grid: grid,
-            cancellationCheckStride: 65_536,
-            loadTiles: { keys in
-                planned = keys
-                return []
-            },
-            isCancelled: { false }
-        )
-        let size = grid.tileSize
-        var tiles: [RunPlayDemTileKey: RunPlayDemDecodedTile] = [:]
+    private static func syntheticTiles(for points: [RoutePoint]) throws -> [DEMTileKey: DEMDecodedTile] {
+        let samples = points.map { DemRouteSample(latitudeDegrees: $0.latitude, longitudeDegrees: $0.longitude) }
+        let planned = try DemTilePlanning.plan(samples: samples.span, policy: corrector.samplingPolicy(for: tileSet))
+            .tiles.map { DEMTileKey(x: Int($0.x), y: Int($0.y)) }
+        let size = tileSet.tileSize
+        var tiles: [DEMTileKey: DEMDecodedTile] = [:]
         for key in planned {
             var heights: [Float] = []
             heights.reserveCapacity(size * size)
             for row in 0..<size {
                 for column in 0..<size {
-                    let x = Double(Int(key.x) * size + column)
-                    let y = Double(Int(key.y) * size + row)
+                    let x = Double(key.x * size + column)
+                    let y = Double(key.y * size + row)
                     let height = 1_500 + 400 * sin(x / 900) + 300 * cos(y / 700)
                     heights.append(Float(height))
                 }
             }
-            tiles[key] = RunPlayDemDecodedTile(key: key, heightsMeters: heights)
+            tiles[key] = DEMDecodedTile(key: key, heightsMeters: heights)
         }
         return tiles
     }

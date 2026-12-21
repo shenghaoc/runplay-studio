@@ -7,18 +7,10 @@ import XCTest
 ///
 /// The two extra timings this benchmark prints are **independent diagnostics**,
 /// not additive components of the measured production build. Input conversion is
-/// timed on a batch prepared separately from the one `PersonalHeatmapBuilder`
-/// builds internally, and the engine coverage total is timed once at the final
-/// effective cell size rather than across every adaptive pass. That diagnostic
-/// deliberately uses the historical array-returning bridge and is not the
-/// production aggregation path. Adding the diagnostics to each other, or
+/// timed on routes appended separately from the ones the build reads, and the
+/// kernel coverage total is timed once at the final effective cell size rather
+/// than across every adaptive pass. Adding the diagnostics to each other, or
 /// subtracting them from the production total, produces a meaningless number.
-///
-/// For an additive phase decomposition taken from one production-equivalent
-/// orchestration — including every adaptive pass, and native execution split
-/// from output allocation and direct native-buffer counting — use
-/// `PersonalHeatmapPipelineProfile` via
-/// `scripts/run-personal-heatmap-profile.sh`.
 final class PersonalHeatmapCoverageBenchmark: XCTestCase {
     private static let benchmarkName = "PersonalHeatmapCoverageBenchmark"
     private static let workoutCount = 250
@@ -66,12 +58,9 @@ final class PersonalHeatmapCoverageBenchmark: XCTestCase {
 
             // Independent diagnostic 1: cost of one input conversion, on a
             // batch prepared separately from the builder's own.
-            var prepared: RunPlayPersonalHeatmapPreparedBatch?
+            var prepared: PersonalHeatmapRoutes?
             let conversionElapsed = try Self.timeThrowing {
-                prepared = try RunPlayPersonalHeatmapCoverageBridge.prepare(
-                    workoutRoutes: workouts.map { $0.routePoints },
-                    isCancelled: { false }
-                )
+                prepared = try PersonalHeatmapRoutes.appending(workouts)
             }
 
             // Independent diagnostic 2: one coverage sweep at the final
@@ -80,13 +69,11 @@ final class PersonalHeatmapCoverageBenchmark: XCTestCase {
             // the native share of the production total.
             let nativeTotalElapsed = try Self.timeThrowing {
                 guard let prepared else { return }
-                for i in 0..<prepared.workoutCount {
+                for i in prepared.workoutRanges.indices {
                     _ = try prepared.coverage(
-                        workoutIndex: i,
+                        ofRouteAt: i,
                         cellSizeMeters: effectiveCellSize,
-                        maximumIntervalMeters: config.maximumIntervalMeters,
-                        maximumCellsPerInterval: PersonalHeatmapBuilder.maximumCellsPerInterval,
-                        isCancelled: { false }
+                        maximumIntervalMeters: config.maximumIntervalMeters
                     )
                 }
             }
@@ -142,7 +129,6 @@ final class PersonalHeatmapCoverageBenchmark: XCTestCase {
         \(conversionLine)
         \(sweepLine)
         \(memoryLine)
-        additive phase attribution lives in scripts/run-personal-heatmap-profile.sh
         """)
 
         if ProcessInfo.processInfo.environment["RUNPLAY_BENCHMARK_PRODUCT_LIMIT"] == "1" {
@@ -157,22 +143,13 @@ final class PersonalHeatmapCoverageBenchmark: XCTestCase {
 
     private static func runProductLimitProbe() throws {
         let singleWorkout = makeWorkoutsFixture(count: 1, pointsPerWorkout: productLimitPointCount)
-        let prepared = try RunPlayPersonalHeatmapCoverageBridge.prepare(
-            workoutRoutes: singleWorkout.map { $0.routePoints },
-            isCancelled: { false }
-        )
+        let prepared = try PersonalHeatmapRoutes.appending(singleWorkout)
 
         let iterations = 5
         var nativeSamples: [Double] = []
         for _ in 0..<iterations {
             let elapsed = try timeThrowing {
-                _ = try prepared.coverage(
-                    workoutIndex: 0,
-                    cellSizeMeters: 50.0,
-                    maximumIntervalMeters: 500.0,
-                    maximumCellsPerInterval: PersonalHeatmapBuilder.maximumCellsPerInterval,
-                    isCancelled: { false }
-                )
+                _ = try prepared.coverage(ofRouteAt: 0, cellSizeMeters: 50.0, maximumIntervalMeters: 500.0)
             }
             nativeSamples.append(elapsed)
         }
@@ -274,5 +251,30 @@ final class PersonalHeatmapCoverageBenchmark: XCTestCase {
         }
         guard result == KERN_SUCCESS else { return nil }
         return info.resident_size
+    }
+}
+
+extension PersonalHeatmapRoutes {
+    /// The routes of `workouts`, each appended in order as a heatmap build
+    /// appends them. Every workout must have a route.
+    static func appending(_ workouts: [RunWorkout]) throws -> PersonalHeatmapRoutes {
+        var routes = PersonalHeatmapRoutes(workouts: workouts, dateFilter: .allTime)
+        for workout in workouts {
+            try routes.append(workout)
+        }
+        return routes
+    }
+
+    /// One coverage kernel call for the appended route at `index`, with the
+    /// builder's cap on cells per interval.
+    func coverage(
+        ofRouteAt index: Int, cellSizeMeters: Double, maximumIntervalMeters: Double
+    ) throws -> PersonalHeatmapCoverageResult {
+        try PersonalHeatmapCoverage.compute(
+            samples: samples[workoutRanges[index]].span,
+            cellSizeMeters: cellSizeMeters,
+            maximumIntervalMeters: maximumIntervalMeters,
+            maximumCellsPerInterval: UInt(PersonalHeatmapBuilder.maximumCellsPerInterval)
+        )
     }
 }

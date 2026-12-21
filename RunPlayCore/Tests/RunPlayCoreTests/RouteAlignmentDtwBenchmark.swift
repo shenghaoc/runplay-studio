@@ -9,7 +9,7 @@ import XCTest
 ///
 /// Two timings are reported, as one `BenchmarkBaselineLine` per case:
 ///
-///   1. the complete Swift adapter, including conversion and validation, per
+///   1. the complete `RouteAlignmentDtw` solve, including sample conversion, per
 ///      fixture and summed over all fixtures
 ///   2. the complete production `ConstrainedDynamicTimeWarpingAligner`
 ///
@@ -65,9 +65,9 @@ final class RouteAlignmentDtwBenchmark: XCTestCase {
         let total = Self.warmupIterations + Self.measuredIterations
         for iteration in 0..<total {
             for (index, fixture) in fixtures.enumerated() {
-                var swiftResult: RunPlayRouteAlignmentDtwResult?
+                var swiftResult: SolveObservation?
                 let swiftElapsed = try Self.timeThrowing {
-                    swiftResult = try RunPlayRouteAlignmentDtwAdapter.solve(
+                    swiftResult = try Self.solve(
                         primary: fixture.primary,
                         comparison: fixture.comparison,
                         primaryRouteDistanceMeters: fixture.primaryRouteDistanceMeters,
@@ -78,7 +78,7 @@ final class RouteAlignmentDtwBenchmark: XCTestCase {
                     )
                 }
 
-                let observation = Self.observe(try XCTUnwrap(swiftResult))
+                let observation = try XCTUnwrap(swiftResult)
                 if let previous = swiftObservations[index] {
                     XCTAssertEqual(observation, previous, "\(fixture.name): repeated solves differ")
                 }
@@ -122,7 +122,7 @@ final class RouteAlignmentDtwBenchmark: XCTestCase {
         for (index, fixture) in fixtures.enumerated() {
             lines.append(BenchmarkBaselineLine.make(
                 Self.benchmarkName,
-                "adapter-\(fixture.name)",
+                "solve-\(fixture.name)",
                 counts: [
                     "primary_samples": fixture.primary.count,
                     "comparison_samples": fixture.comparison.count,
@@ -134,7 +134,7 @@ final class RouteAlignmentDtwBenchmark: XCTestCase {
         }
         lines.append(BenchmarkBaselineLine.make(
             Self.benchmarkName,
-            "adapter-all-fixtures",
+            "solve-all-fixtures",
             counts: ["fixtures": fixtures.count, "band_cells": bandCells.reduce(0, +)],
             iterations: Self.measuredIterations,
             medianMilliseconds: swiftMedians.reduce(0, +)
@@ -175,7 +175,7 @@ final class RouteAlignmentDtwBenchmark: XCTestCase {
         var swift: [Double] = []
         for _ in 0..<iterations {
             swift.append(try timeThrowing {
-                _ = try RunPlayRouteAlignmentDtwAdapter.solve(
+                _ = try Self.solve(
                     primary: pair.primary, comparison: pair.comparison,
                     primaryRouteDistanceMeters: pair.primaryRouteDistanceMeters,
                     comparisonRouteDistanceMeters: pair.comparisonRouteDistanceMeters,
@@ -201,7 +201,7 @@ final class RouteAlignmentDtwBenchmark: XCTestCase {
         XCTAssertLessThanOrEqual(sampleCount, RouteAlignmentPolicy.default.maximumSamplesPerRoute)
         print(BenchmarkBaselineLine.make(
             benchmarkName,
-            "product-limit-adapter",
+            "product-limit-solve",
             counts: ["raw_points": pointCount, "compact_samples": pair.primary.count],
             iterations: iterations,
             medianMilliseconds: median(swift)
@@ -228,9 +228,9 @@ final class RouteAlignmentDtwBenchmark: XCTestCase {
         var swiftTimes: [Double] = []
         var observation: SolveObservation?
         for _ in 0..<maximumBandIterations {
-            var swiftResult: RunPlayRouteAlignmentDtwResult?
+            var swiftResult: SolveObservation?
             swiftTimes.append(try timeThrowing {
-                swiftResult = try RunPlayRouteAlignmentDtwAdapter.solve(
+                swiftResult = try Self.solve(
                     primary: fixture.primary, comparison: fixture.comparison,
                     primaryRouteDistanceMeters: fixture.primaryRouteDistanceMeters,
                     comparisonRouteDistanceMeters: fixture.comparisonRouteDistanceMeters,
@@ -238,7 +238,7 @@ final class RouteAlignmentDtwBenchmark: XCTestCase {
                     policy: fixture.policy, isCancelled: { false }
                 )
             })
-            let swift = observe(try XCTUnwrap(swiftResult))
+            let swift = try XCTUnwrap(swiftResult)
             if let observation {
                 XCTAssertEqual(swift, observation)
             }
@@ -256,7 +256,7 @@ final class RouteAlignmentDtwBenchmark: XCTestCase {
 
         print(BenchmarkBaselineLine.make(
             benchmarkName,
-            "maximum-band-adapter",
+            "maximum-band-solve",
             counts: [
                 "primary_samples": fixture.primary.count,
                 "comparison_samples": fixture.comparison.count,
@@ -651,32 +651,37 @@ final class RouteAlignmentDtwBenchmark: XCTestCase {
         let bestEndCost: Double
     }
 
-    private static func observe(_ result: RunPlayRouteAlignmentDtwResult) -> SolveObservation {
-        switch result {
-        case .success(let path, let bandRadius, let bandCellCount, let bestEndCost):
+    /// One kernel solve, observed. A resource limit and no path are outcomes.
+    private static func solve(
+        primary: [RouteAlignmentSample],
+        comparison: [RouteAlignmentSample],
+        primaryRouteDistanceMeters: Double,
+        comparisonRouteDistanceMeters: Double,
+        effectiveSampleIntervalMeters: Double,
+        policy: RouteAlignmentPolicy,
+        isCancelled: @Sendable () -> Bool
+    ) throws -> SolveObservation {
+        do {
+            let path = try RouteAlignmentDtw.solve(
+                primary: primary,
+                comparison: comparison,
+                primaryRouteDistanceMeters: primaryRouteDistanceMeters,
+                comparisonRouteDistanceMeters: comparisonRouteDistanceMeters,
+                effectiveSampleIntervalMeters: effectiveSampleIntervalMeters,
+                policy: policy,
+                isCancelled: isCancelled
+            )
             return SolveObservation(
                 outcome: "success",
-                pathCount: path.count,
-                bandRadius: bandRadius,
-                bandCellCount: bandCellCount,
-                bestEndCost: bestEndCost
+                pathCount: path.cells.count,
+                bandRadius: path.bandRadius,
+                bandCellCount: path.bandCellCount,
+                bestEndCost: path.bestEndCost
             )
-        case .resourceLimit:
-            return SolveObservation(
-                outcome: "resourceLimit",
-                pathCount: 0,
-                bandRadius: 0,
-                bandCellCount: 0,
-                bestEndCost: 0
-            )
-        case .noPath:
-            return SolveObservation(
-                outcome: "noPath",
-                pathCount: 0,
-                bandRadius: 0,
-                bandCellCount: 0,
-                bestEndCost: 0
-            )
+        } catch RouteAlignmentDtwError.resourceLimit {
+            return SolveObservation(outcome: "resourceLimit", pathCount: 0, bandRadius: 0, bandCellCount: 0, bestEndCost: 0)
+        } catch RouteAlignmentDtwError.noPath {
+            return SolveObservation(outcome: "noPath", pathCount: 0, bandRadius: 0, bandCellCount: 0, bestEndCost: 0)
         }
     }
 

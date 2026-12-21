@@ -4,9 +4,9 @@ import Foundation
 ///
 /// Swift builds the compact alignment samples, detects route direction, and
 /// turns the matched index path into blocks, diagnostics, and quality. The
-/// band-packed dynamic-programming solve itself runs in the Swift engine
-/// through `RunPlayRouteAlignmentDtwAdapter`: one kernel call per alignment
-/// attempt, never one per row, cell, or sample.
+/// band-packed dynamic-programming solve itself runs in the `RouteAlignmentDtw`
+/// kernel: one kernel call per alignment attempt, never one per row, cell, or
+/// sample.
 ///
 /// Complexity: O(samples × bandWidth) time and memory for active DP rows /
 /// backpointers. Does not allocate an unrestricted full n×m matrix.
@@ -329,12 +329,12 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
         }
 
         // Band packing, the dynamic-programming sweep, endpoint selection, and
-        // path reconstruction happen in one bounded engine call. There is no
-        // engine call per row, cell, or sample.
-        let solved: RunPlayRouteAlignmentDtwResult
+        // path reconstruction happen in one bounded kernel call. There is no
+        // kernel call per row, cell, or sample.
+        let path: [RouteAlignmentDtwCell]
         do {
-            solved = try HotspotProfileClock.profiled(&profile, \.nativeDTWNanoseconds) {
-                try RunPlayRouteAlignmentDtwAdapter.solve(
+            path = try HotspotProfileClock.profiled(&profile, \.nativeDTWNanoseconds) {
+                try RouteAlignmentDtw.solve(
                     primary: primary,
                     comparison: comparison,
                     primaryRouteDistanceMeters: samples.primaryRouteDistanceMeters,
@@ -342,30 +342,24 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
                     effectiveSampleIntervalMeters: samples.effectiveSampleIntervalMeters,
                     policy: policy,
                     isCancelled: isCancelled
-                )
+                ).cells
             }
         } catch is CancellationError {
             throw RouteAlignmentCancellation()
-        }
-
-        if isCancelled() {
-            return .unavailable(reason: .cancelled)
-        }
-
-        let path: [RunPlayRouteAlignmentDtwPathCell]
-        switch solved {
-        case .resourceLimit:
+        } catch RouteAlignmentDtwError.resourceLimit {
             return .unavailable(
                 reason: .resourceLimit,
                 diagnostics: diagnostics(samples: samples, direction: direction, policy: policy)
             )
-        case .noPath:
+        } catch RouteAlignmentDtwError.noPath {
             return .unavailable(
                 reason: .routesTooFarApart,
                 diagnostics: diagnostics(samples: samples, direction: direction, policy: policy)
             )
-        case .success(let matched, _, _, _):
-            path = matched
+        }
+
+        if isCancelled() {
+            return .unavailable(reason: .cancelled)
         }
 
         // Drop free prefix/suffix warp-only edges that do not contribute geometry.
@@ -440,7 +434,7 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
     }
 
     private func buildBlocks(
-        path: [RunPlayRouteAlignmentDtwPathCell],
+        path: [RouteAlignmentDtwCell],
         primary: [RouteAlignmentSample],
         comparison: [RouteAlignmentSample],
         policy: RouteAlignmentPolicy
@@ -531,7 +525,7 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
     /// Aligned progress advances by the larger matched travel when both move,
     /// or by the moving side alone on warp steps.
     private func alignedAdvance(
-        _ step: RunPlayRouteAlignmentDtwStepKind, primaryDelta: Double, comparisonDelta: Double
+        _ step: RouteAlignmentDtwStep, primaryDelta: Double, comparisonDelta: Double
     ) -> Double {
         switch step {
         case .diagonal:
@@ -756,7 +750,7 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
         samples: RouteAlignmentSamplePair,
         direction: RouteAlignmentDirection,
         policy: RouteAlignmentPolicy,
-        path: [RunPlayRouteAlignmentDtwPathCell],
+        path: [RouteAlignmentDtwCell],
         blocks: [RouteAlignmentBlock],
         primaryMatchedDistance: Double,
         comparisonMatchedDistance: Double,
@@ -876,5 +870,74 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
             detectedDirection: diagnostics.detectedDirection,
             warnings: warnings
         )
+    }
+}
+
+// MARK: - Kernel entry point
+
+extension RouteAlignmentDtw {
+    /// Solves one alignment attempt from Core's samples and policy, in one
+    /// kernel call; none is made per row, cell or sample. Cancellation is
+    /// checked while the samples are converted and before and after the solve,
+    /// never inside it, and takes precedence over every kernel outcome.
+    ///
+    /// - Throws: `CancellationError`, or the kernel's `RouteAlignmentDtwError`.
+    static func solve(
+        primary: [RouteAlignmentSample],
+        comparison: [RouteAlignmentSample],
+        primaryRouteDistanceMeters: Double,
+        comparisonRouteDistanceMeters: Double,
+        effectiveSampleIntervalMeters: Double,
+        policy: RouteAlignmentPolicy,
+        isCancelled: @Sendable () -> Bool
+    ) throws -> RouteAlignmentDtwPath {
+        let stride = max(1, policy.cancellationStride)
+        let primarySamples = try costSamples(primary, stride: stride, isCancelled: isCancelled)
+        let comparisonSamples = try costSamples(comparison, stride: stride, isCancelled: isCancelled)
+        if isCancelled() { throw CancellationError() }
+
+        var kernelPolicy = RouteAlignmentDtwPolicy()
+        kernelPolicy.bandWidthFraction = policy.bandWidthFraction
+        kernelPolicy.maximumUnmatchedPrefixSuffixMeters = policy.maximumUnmatchedPrefixSuffixMeters
+        kernelPolicy.maximumUnmatchedPrefixSuffixFraction = policy.maximumUnmatchedPrefixSuffixFraction
+        kernelPolicy.nonDiagonalStepPenalty = policy.nonDiagonalStepPenalty
+        kernelPolicy.maximumConsecutiveWarpSteps = UInt64(max(0, policy.maximumConsecutiveWarpSteps))
+        kernelPolicy.spatialDistanceCostScaleMeters = policy.spatialDistanceCostScaleMeters
+        kernelPolicy.maximumSpatialCost = policy.maximumSpatialCost
+        kernelPolicy.headingPenaltyWeight = policy.headingPenaltyWeight
+        kernelPolicy.progressPenaltyWeight = policy.progressPenaltyWeight
+        kernelPolicy.maximumBandCells = UInt64(max(0, policy.maximumBandCells))
+
+        let solved: RouteAlignmentDtwPath
+        do {
+            solved = try solve(
+                primary: primarySamples.span,
+                comparison: comparisonSamples.span,
+                primaryRouteDistanceMeters: primaryRouteDistanceMeters,
+                comparisonRouteDistanceMeters: comparisonRouteDistanceMeters,
+                effectiveSampleIntervalMeters: effectiveSampleIntervalMeters,
+                policy: kernelPolicy
+            )
+        } catch {
+            if isCancelled() { throw CancellationError() }
+            throw error
+        }
+        if isCancelled() { throw CancellationError() }
+        return solved
+    }
+
+    private static func costSamples(
+        _ samples: [RouteAlignmentSample], stride: Int, isCancelled: @Sendable () -> Bool
+    ) throws -> [RouteAlignmentDtwSample] {
+        var result: [RouteAlignmentDtwSample] = []
+        result.reserveCapacity(samples.count)
+        for (index, sample) in samples.enumerated() {
+            if index.isMultiple(of: stride), isCancelled() { throw CancellationError() }
+            result.append(RouteAlignmentDtwSample(
+                xMeters: sample.xMeters, zMeters: sample.zMeters, normalizedProgress: sample.normalizedProgress,
+                headingRadians: sample.headingRadians ?? 0, hasHeading: sample.headingRadians == nil ? 0 : 1
+            ))
+        }
+        return result
     }
 }

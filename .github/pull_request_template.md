@@ -30,7 +30,7 @@ State the effects on:
   analysis versions, and the session JSON;
 - the RunPlayCore public API;
 - import behaviour, per format;
-- engine outputs and golden digests;
+- kernel outputs;
 - performance, measured with the benchmark runners in
   docs/architecture.md#benchmark-and-profile-runners when the change can affect it;
 - localization strings;

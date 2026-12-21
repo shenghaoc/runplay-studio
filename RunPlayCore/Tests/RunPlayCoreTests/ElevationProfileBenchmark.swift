@@ -41,7 +41,7 @@ struct ElevationProfileBenchmark {
         func measure() throws -> Double {
             let clock = ContinuousClock()
             let elapsed = try clock.measure {
-                _ = try RunPlayElevationProfileBridge.build(
+                _ = try ElevationProfile.build(
                     routePoints: points, policy: policy, isCancelled: { false }
                 )
             }

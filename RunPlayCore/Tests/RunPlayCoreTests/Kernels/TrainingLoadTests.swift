@@ -1,5 +1,5 @@
 import Darwin
-import RunPlayCore
+@testable import RunPlayCore
 import Testing
 
 @Suite struct TrainingLoadTests {

@@ -1,6 +1,5 @@
 import Testing
-import RunPlayCore
-import RunPlayEngineTestSupport
+@testable import RunPlayCore
 
 @Suite
 struct SegmentDetectionTests {
@@ -274,5 +273,32 @@ struct SegmentDetectionTests {
     @Test func test_flat_route_no_elevation() throws {
         let points = (0...4).map { Self.point(Double($0) * 250, Double($0) * 60, Double($0) * 60) }
         #expect(try Self.solve(points).elevationEvaluationCount == 0)
+    }
+
+    /// A 4 km run at 300 s/km whose third kilometre is run at 240 s/km: the
+    /// fastest kilometre is that third kilometre, and the fastest 400 m lies
+    /// inside it.
+    @Test func test_fastest_kilometre_is_found_where_it_was_run() throws {
+        var seconds = 0.0
+        let points = (0...40).map { index -> Sample in
+            let distance = Double(index) * 100
+            if index > 0 {
+                seconds += distance > 2_000 && distance <= 3_000 ? 24 : 30
+            }
+            return Self.point(distance, seconds, seconds)
+        }
+        let candidates = Self.values(try Self.solve(points))
+
+        let kilometre = try #require(candidates.first { $0.kind == .fastest1km })
+        #expect(kilometre.start == 2_000)
+        #expect(kilometre.end == 3_000)
+        #expect(abs(kilometre.value - 240) < 1e-9)
+
+        let fourHundred = try #require(candidates.first { $0.kind == .fastest400m })
+        #expect(fourHundred.start >= 2_000 && fourHundred.end <= 3_000)
+        #expect(abs(fourHundred.value - 240) < 1e-9)
+
+        let slowest = try #require(candidates.first { $0.kind == .slowest1km })
+        #expect(abs(slowest.value - 300) < 1e-9)
     }
 }

@@ -219,9 +219,8 @@ finalization intentionally stays in Swift Core
 ([ruling](docs/rulings.md#kernels-that-stay-in-swift-core)).
 
 ```text
-Core stage-1 ordered [RoutePoint]
-    → Core-owned contiguous engine sample array (+ optional selection bytes)
-    → one EngineRouteQuality.process call (inputs borrowed as Span)
+Core stage-1 ordered [RoutePoint] (+ optional selection bytes)
+    → one EngineRouteQuality.process call (points borrowed as Span)
     → Core retained points / provenance / diagnostics
     → Core source-speed validation
     → one engine sample array
@@ -229,12 +228,13 @@ Core stage-1 ordered [RoutePoint]
     → Core ElevationProfile + public distance queries
 ```
 
-The engine receives each point's original array offset as its source index. The
-Core `UUID` remains authoritative. Timestamps are copied exactly from
-`Date.timeIntervalSinceReferenceDate` without rounding. The engine borrows its
+Route quality reads the route points in place; each output entry has its
+input point's index, and the Core `UUID` remains authoritative. Timestamps are
+read exactly as `Date.timeIntervalSinceReferenceDate` without rounding. The
+engine borrows its
 inputs for one synchronous call, retains nothing, and returns its output by
 value. Route operations must use one engine call rather than per-point calls.
-Kernel types have `package` access, so no public `RunPlayCore` API exposes one.
+Kernel types have `internal` access, so no public `RunPlayCore` API exposes one.
 
 Route-metric extraction and distance-domain smoothing remain in Core. Core sends
 one optional numeric value and interval weight per finalized interval, then
@@ -246,10 +246,9 @@ The engine's numerical code is a literal translation of the C++23 kernels it
 replaced: projection coefficients, operation order, and existing limitations
 are unchanged. Route distances are the exception: Core measures them with Core
 Location on the WGS-84 ellipsoid and passes them to the engine
-([ruling](docs/rulings.md#apple-frameworks-first)). Golden digest tests pin the
-outputs of the kernels that do not call the platform math library bit for bit
-on the macOS arm64 CI platform
-([ruling](docs/rulings.md#literal-translation-and-golden-digests)).
+([ruling](docs/rulings.md#apple-frameworks-first)). Each kernel's tests
+assert its observable behaviour
+([ruling](docs/rulings.md#literal-translation)).
 
 **Core performs route-size validation, basic field sanitization, sorting,
 initial source-segment compaction, source-speed validation, public elevation
@@ -466,10 +465,10 @@ xcodebuild test -project RunPlayStudio.xcodeproj -scheme RunPlayStudio -destinat
 Core:
 
 ```bash
-# Build the core library (includes the computational kernels and their adapters)
+# Build the core library (includes the computational kernels)
 swift build --target RunPlayCore
 
-# Run core tests only (includes the kernel, adapter and golden digest tests)
+# Run core tests only (includes the kernel tests)
 swift test --filter RunPlayCoreTests
 ```
 

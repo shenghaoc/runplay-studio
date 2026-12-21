@@ -246,41 +246,4 @@ final class TrainingLoadCalculatorTests: XCTestCase {
         )
         XCTAssertFalse(snapshot.isCurrent(for: profile))
     }
-
-
-
-    #if DEBUG
-    /// Estimated passes make zero native calls; measured passes exactly one.
-    ///
-    /// Counts come from `EngineCallObserver.observing`, which scopes a tally
-    /// to the closure, so a concurrently running test cannot contribute to
-    /// these numbers. The observer exists only in DEBUG builds, so this one
-    /// test is gated while the rest of the suite still compiles and runs in
-    /// the release test build.
-    func testMeasuredPassMakesOneNativeCallEstimatedMakesNone() throws {
-        let measured = (0...40).map { sample(elapsed: Double($0) * 30, rate: 100) }
-        let (_, measuredCounts) = try EngineCallObserver.observing {
-            try TrainingLoadCalculator.compute(
-                heartRateSamples: measured,
-                activeSeconds: 1_200,
-                averageSpeedMetersPerSecond: 3,
-                profile: profile,
-                referenceYear: 2026
-            )
-        }
-        XCTAssertEqual(measuredCounts.trainingLoad, 1)
-
-        let estimated = [sample(elapsed: 0, rate: nil), sample(elapsed: 1_800, rate: nil)]
-        let (_, estimatedCounts) = try EngineCallObserver.observing {
-            try TrainingLoadCalculator.compute(
-                heartRateSamples: estimated,
-                activeSeconds: 1_800,
-                averageSpeedMetersPerSecond: 3,
-                profile: profile,
-                referenceYear: 2026
-            )
-        }
-        XCTAssertEqual(estimatedCounts.trainingLoad, 0)
-    }
-    #endif
 }

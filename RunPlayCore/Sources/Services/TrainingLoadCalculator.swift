@@ -47,19 +47,16 @@ enum TrainingLoadPolicy {
 public struct TrainingLoadCalculator: Sendable {
     public init() {}
 
-    /// Same-segment heart-rate intervals ready for the engine call.
+    /// Same-segment heart-rate intervals ready for the training-load kernel.
     ///
     /// Built from adjacent sample pairs only, so a segment boundary or a
     /// non-positive time delta contributes no weight at all.
     struct IntervalAccumulation {
-        var rates: [Double?]
-        var weights: [Double]
+        var samples: [TrainingLoadSample]
         /// Whether at least one interval carries a usable reading.
         var hasAnyRate: Bool
 
-        static let empty = IntervalAccumulation(
-            rates: [], weights: [], hasAnyRate: false
-        )
+        static let empty = IntervalAccumulation(samples: [], hasAnyRate: false)
     }
 
     static func accumulateIntervals(
@@ -68,10 +65,8 @@ public struct TrainingLoadCalculator: Sendable {
     ) throws -> IntervalAccumulation {
         guard samples.count >= 2 else { return .empty }
 
-        var rates: [Double?] = []
-        var weights: [Double] = []
-        rates.reserveCapacity(samples.count - 1)
-        weights.reserveCapacity(samples.count - 1)
+        var intervals: [TrainingLoadSample] = []
+        intervals.reserveCapacity(samples.count - 1)
 
         var previousSegment: Int? = nil
         var previousElapsed: Double = 0
@@ -93,8 +88,10 @@ public struct TrainingLoadCalculator: Sendable {
                         intervalRate = nil
                     }
                     if intervalRate != nil { hasAnyRate = true }
-                    weights.append(delta)
-                    rates.append(intervalRate)
+                    intervals.append(TrainingLoadSample(
+                        heartRateBPM: intervalRate ?? 0, weightSeconds: delta,
+                        hasHeartRate: intervalRate == nil ? 0 : 1
+                    ))
                 }
             }
             previousSegment = sample.segmentIndex
@@ -102,11 +99,7 @@ public struct TrainingLoadCalculator: Sendable {
             previousRate = rate
         }
 
-        return IntervalAccumulation(
-            rates: rates,
-            weights: weights,
-            hasAnyRate: hasAnyRate
-        )
+        return IntervalAccumulation(samples: intervals, hasAnyRate: hasAnyRate)
     }
 
     /// The production entry point. Reads heart rate through the workout's
@@ -143,22 +136,9 @@ public struct TrainingLoadCalculator: Sendable {
             from: samples,
             isCancelled: isCancelled
         )
-        let rates = intervals.rates
-        let weights = intervals.weights
 
         if intervals.hasAnyRate {
-            let result = try RunPlayTrainingLoadBridge.compute(
-                heartRatesBPM: rates,
-                weightsSeconds: weights,
-                restingHeartRateBPM: effective.restingHeartRateBPM,
-                maximumHeartRateBPM: effective.maximumHeartRateBPM,
-                coefficientMultiplier: effective.coefficientMultiplier,
-                coefficientExponent: effective.coefficientExponent,
-                zoneLowerBoundsBPM: effective.zoneLowerBoundsBPM,
-                cancellationCheckStride: 2_048,
-                isCancelled: isCancelled
-            )
-
+            let result = try measure(intervals.samples, effective: effective, isCancelled: isCancelled)
             let coverageFraction = result.coveredSeconds > 0
                 ? result.validHeartRateSeconds / result.coveredSeconds
                 : 0
@@ -169,8 +149,8 @@ public struct TrainingLoadCalculator: Sendable {
                 return TrainingLoadSnapshot(
                     kind: .measured,
                     banisterTRIMP: result.totalTRIMP,
-                    zoneSeconds: result.zoneSeconds,
-                    meanHeartRateBPM: result.meanHeartRateBPM,
+                    zoneSeconds: (0..<TrainingLoadKernel.zoneCount).map { result.zoneSeconds[$0] },
+                    meanHeartRateBPM: result.hasMeanHeartRate == 1 ? result.meanHeartRateBPM : nil,
                     validHeartRateSeconds: result.validHeartRateSeconds,
                     coveredActiveSeconds: result.coveredSeconds,
                     profile: profile
@@ -195,6 +175,30 @@ public struct TrainingLoadCalculator: Sendable {
             profile: profile,
             validHeartRateSeconds: 0
         )
+    }
+
+    /// One training-load kernel call over the whole workout, with
+    /// cancellation checked before and after it.
+    private static func measure(
+        _ samples: [TrainingLoadSample],
+        effective: EffectiveTrainingLoadProfile,
+        isCancelled: @Sendable () -> Bool
+    ) throws -> TrainingLoadSummary {
+        let bounds = effective.zoneLowerBoundsBPM
+        guard bounds.count == TrainingLoadKernel.zoneCount else {
+            throw TrainingLoadError.invalidPolicy
+        }
+        let policy = EngineTrainingLoadPolicy(
+            restingHeartRateBPM: effective.restingHeartRateBPM,
+            maximumHeartRateBPM: effective.maximumHeartRateBPM,
+            coefficientMultiplier: effective.coefficientMultiplier,
+            coefficientExponent: effective.coefficientExponent,
+            zoneLowerBoundsBPM: [bounds[0], bounds[1], bounds[2], bounds[3], bounds[4]]
+        )
+        if isCancelled() { throw CancellationError() }
+        let summary = try TrainingLoadKernel.compute(samples.span, policy: policy)
+        if isCancelled() { throw CancellationError() }
+        return summary
     }
 
     /// The pace/duration estimator. Core only, no engine call, conservative

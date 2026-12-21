@@ -19,7 +19,7 @@ final class WorkoutImportResourceLimitsTests: XCTestCase {
     /// The engine ceiling must stay at least 25% above the product limit so a
     /// route the app accepts can never be rejected at the engine boundary.
     func testEngineCeilingKeepsDocumentedMarginOverProductLimit() {
-        let engineCeiling = RunPlayEngineLimits.maxRouteInputSamples
+        let engineCeiling = EngineRouteLimits.maxRouteInputSamples
         let productLimit = WorkoutImportResourceLimits.maxRoutePointCount
 
         XCTAssertGreaterThanOrEqual(

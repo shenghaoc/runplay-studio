@@ -4,7 +4,7 @@
 /// `insufficient_output_capacity` and `insufficient_workspace_capacity` have no
 /// Swift counterpart: a `Span` cannot pair a positive count with null storage,
 /// and the kernel owns its output and its eligible-sample workspace.
-package enum RouteMetricScaleBucketError: Error, Equatable {
+enum RouteMetricScaleBucketError: Error, Equatable {
     case invalidPolicy
     case invalidInputContract
     case resourceLimit
@@ -12,26 +12,26 @@ package enum RouteMetricScaleBucketError: Error, Equatable {
 }
 
 /// One interval's metric, present or absent, and its distance weight.
-package struct RouteMetricScaleBucketSample: Sendable {
-    package var metricValue: Double
-    package var weightMeters: Double
-    package var hasMetricValue: UInt8
+struct RouteMetricScaleBucketSample: Sendable {
+    var metricValue: Double
+    var weightMeters: Double
+    var hasMetricValue: UInt8
 
-    package init(metricValue: Double = 0, weightMeters: Double = 0, hasMetricValue: UInt8 = 0) {
+    init(metricValue: Double = 0, weightMeters: Double = 0, hasMetricValue: UInt8 = 0) {
         self.metricValue = metricValue
         self.weightMeters = weightMeters
         self.hasMetricValue = hasMetricValue
     }
 }
 
-package struct RouteMetricScaleBucketPolicy: Sendable {
-    package var lowerQuantile: Double
-    package var upperQuantile: Double
-    package var minimumScaleSpan: Double
-    package var minimumValidIntervalCount: UInt64
-    package var bucketCount: Int64
+struct RouteMetricScaleBucketPolicy: Sendable {
+    var lowerQuantile: Double
+    var upperQuantile: Double
+    var minimumScaleSpan: Double
+    var minimumValidIntervalCount: UInt64
+    var bucketCount: Int64
 
-    package init(
+    init(
         lowerQuantile: Double = 0, upperQuantile: Double = 0, minimumScaleSpan: Double = 0,
         minimumValidIntervalCount: UInt64 = 0, bucketCount: Int64 = 0
     ) {
@@ -43,35 +43,35 @@ package struct RouteMetricScaleBucketPolicy: Sendable {
     }
 }
 
-package struct RouteMetricScaleBucketOutputSample: Sendable {
-    package var sourceIndex: UInt64 = 0
-    package var metricValue: Double = 0
-    package var weightMeters: Double = 0
-    package var normalizedValue: Double = 0
+struct RouteMetricScaleBucketOutputSample: Sendable {
+    var sourceIndex: UInt64 = 0
+    var metricValue: Double = 0
+    var weightMeters: Double = 0
+    var normalizedValue: Double = 0
     /// `-1` means no data; otherwise `0...(bucketCount - 1)`.
-    package var bucketIndex: Int64 = -1
-    package var hasMetricValue: UInt8 = 0
-    package var hasNormalizedValue: UInt8 = 0
+    var bucketIndex: Int64 = -1
+    var hasMetricValue: UInt8 = 0
+    var hasNormalizedValue: UInt8 = 0
 
-    package init() {}
+    init() {}
 }
 
-package struct RouteMetricScaleBucketResult: Sendable {
-    package var sampleCount: UInt64 = 0
-    package var validIntervalCount: UInt64 = 0
-    package var noDataIntervalCount: UInt64 = 0
-    package var validCoverageDistanceMeters: Double = 0
-    package var lowerBound: Double = 0
-    package var median: Double = 0
-    package var upperBound: Double = 0
-    package var hasScale: Bool = false
+struct RouteMetricScaleBucketResult: Sendable {
+    var sampleCount: UInt64 = 0
+    var validIntervalCount: UInt64 = 0
+    var noDataIntervalCount: UInt64 = 0
+    var validCoverageDistanceMeters: Double = 0
+    var lowerBound: Double = 0
+    var median: Double = 0
+    var upperBound: Double = 0
+    var hasScale: Bool = false
     /// One entry per input sample, in source order. Empty only for empty input.
-    package var samples: [RouteMetricScaleBucketOutputSample] = []
+    var samples: [RouteMetricScaleBucketOutputSample] = []
 
-    package init() {}
+    init() {}
 }
 
-package enum RouteMetricScaleBuckets {
+enum RouteMetricScaleBuckets {
     /// Run of eligible samples with the same `(metric, weight)` sort key.
     ///
     /// The metric key orders finite doubles by value and maps `+0` and `-0` to
@@ -195,7 +195,7 @@ package enum RouteMetricScaleBuckets {
     }
 
     /// Assign a deterministic numeric scale and bucket to one metric profile.
-    package static func assign(
+    static func assign(
         samples: Span<RouteMetricScaleBucketSample>, policy: RouteMetricScaleBucketPolicy
     ) throws(RouteMetricScaleBucketError) -> RouteMetricScaleBucketResult {
         let sampleCount = samples.count

@@ -34,7 +34,7 @@ final class DEMElevationCorrectorTests: XCTestCase {
     /// GPS noise on a flat route is phantom climb; flat terrain tiles remove it
     /// from the summary, the splits, and the climb highlights.
     func testFlatTilesRemovePhantomClimbFromEveryElevationResult() throws {
-        var random = DemSplitMix64(seed: 965)
+        var random = SplitMix64(seed: 965)
         var noise = 0.0
         let noisy = (0..<SyntheticDEMTiles.routePointCount).map { _ -> Double in
             noise = max(-12, min(12, noise + random.nextDouble(in: -2...2)))
@@ -62,7 +62,7 @@ final class DEMElevationCorrectorTests: XCTestCase {
     /// Trends, records, and the library must not fall back to the raw
     /// recorded sum, which is the GPS noise the correction removed.
     func testFlatDEMRunsKeepZeroAscentEverywhereAscentIsTotalled() throws {
-        var random = DemSplitMix64(seed: 17)
+        var random = SplitMix64(seed: 17)
         var noise = 0.0
         let noisy = (0..<SyntheticDEMTiles.routePointCount).map { _ -> Double in
             noise = max(-12, min(12, noise + random.nextDouble(in: -2...2)))

@@ -1,19 +1,19 @@
 /// Failures representable with a valid Span and owned output storage.
-package enum ElevationProfileError: Error, Equatable {
+enum ElevationProfileError: Error, Equatable {
     case resourceLimit
     case invalidPolicy
     case invalidInputContract
 }
 
 /// A route point already compacted into the continuity groups used by elevation.
-package struct EngineElevationProfileInput: Sendable {
-    package let distanceMeters: Double
-    package let altitudeMeters: Double
-    package let continuityGroup: Int32
+struct EngineElevationProfileInput: Sendable {
+    let distanceMeters: Double
+    let altitudeMeters: Double
+    let continuityGroup: Int32
     // Keep the byte tag contract of the former C++ kernel for typed validation, including malformed inputs.
-    package let hasAltitude: UInt8
+    let hasAltitude: UInt8
 
-    package init(distanceMeters: Double, altitudeMeters: Double, continuityGroup: Int32, hasAltitude: UInt8) {
+    init(distanceMeters: Double, altitudeMeters: Double, continuityGroup: Int32, hasAltitude: UInt8) {
         self.distanceMeters = distanceMeters
         self.altitudeMeters = altitudeMeters
         self.continuityGroup = continuityGroup
@@ -21,19 +21,19 @@ package struct EngineElevationProfileInput: Sendable {
     }
 }
 
-package struct EngineElevationProfilePolicy: Sendable {
-    package let plausibleAltitudeMinimumMeters: Double
-    package let plausibleAltitudeMaximumMeters: Double
-    package let spikeMinimumDeviationMeters: Double
-    package let shortExcursionMinimumDeviationMeters: Double
-    package let shortExcursionMaximumSampleCount: UInt64
-    package let spikeMaximumNeighborDifferenceMeters: Double
-    package let spikeMaximumHorizontalSpanMeters: Double
-    package let smoothingRadiusMeters: Double
-    package let minimumReliableSampleCount: UInt64
-    package let gainLossDeadbandMeters: Double
+struct EngineElevationProfilePolicy: Sendable {
+    let plausibleAltitudeMinimumMeters: Double
+    let plausibleAltitudeMaximumMeters: Double
+    let spikeMinimumDeviationMeters: Double
+    let shortExcursionMinimumDeviationMeters: Double
+    let shortExcursionMaximumSampleCount: UInt64
+    let spikeMaximumNeighborDifferenceMeters: Double
+    let spikeMaximumHorizontalSpanMeters: Double
+    let smoothingRadiusMeters: Double
+    let minimumReliableSampleCount: UInt64
+    let gainLossDeadbandMeters: Double
 
-    package init(
+    init(
         plausibleAltitudeMinimumMeters: Double,
         plausibleAltitudeMaximumMeters: Double,
         spikeMinimumDeviationMeters: Double,
@@ -58,24 +58,24 @@ package struct EngineElevationProfilePolicy: Sendable {
     }
 }
 
-package struct EngineElevationProfileSample: Sendable {
-    package internal(set) var correctedAltitudeMeters = 0.0
-    package internal(set) var cumulativeAscentMeters = 0.0
-    package internal(set) var cumulativeDescentMeters = 0.0
-    package internal(set) var cumulativeSignedChangeMeters = 0.0
-    package internal(set) var reliableIntervalCount = 0.0
-    package internal(set) var runIdentifier: Int32 = -1
-    package internal(set) var reliableRunIdentifier: Int32 = -1
-    package internal(set) var hasCorrectedAltitude = false
-    package internal(set) var sourceAltitudeWasRejected = false
+struct EngineElevationProfileSample: Sendable {
+    var correctedAltitudeMeters = 0.0
+    var cumulativeAscentMeters = 0.0
+    var cumulativeDescentMeters = 0.0
+    var cumulativeSignedChangeMeters = 0.0
+    var reliableIntervalCount = 0.0
+    var runIdentifier: Int32 = -1
+    var reliableRunIdentifier: Int32 = -1
+    var hasCorrectedAltitude = false
+    var sourceAltitudeWasRejected = false
 }
 
-package struct EngineElevationProfileResult: Sendable {
-    package let samples: [EngineElevationProfileSample]
-    package let rejectedAltitudeCount: Int
-    package let runCount: Int
-    package let reliableRunCount: Int
-    package let hasMeaningfulElevation: Bool
-    package let totalAscentMeters: Double
-    package let totalDescentMeters: Double
+struct EngineElevationProfileResult: Sendable {
+    let samples: [EngineElevationProfileSample]
+    let rejectedAltitudeCount: Int
+    let runCount: Int
+    let reliableRunCount: Int
+    let hasMeaningfulElevation: Bool
+    let totalAscentMeters: Double
+    let totalDescentMeters: Double
 }
