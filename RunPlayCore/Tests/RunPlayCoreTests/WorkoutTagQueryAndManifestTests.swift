@@ -1,11 +1,12 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
-final class WorkoutTagQueryAndManifestTests: XCTestCase {
+@Suite struct WorkoutTagQueryAndManifestTests {
 
     // MARK: - Manifest round trip
 
-    func testTagAndCollectionManifestRoundTrip() throws {
+    @Test func testTagAndCollectionManifestRoundTrip() throws {
         let workoutID = UUID()
         let tag = WorkoutTag(name: "Race", color: .red)
         let collection = WorkoutSmartCollection(
@@ -28,13 +29,13 @@ final class WorkoutTagQueryAndManifestTests: XCTestCase {
         )
         let data = try JSONEncoder().encode(original)
         let decoded = try JSONDecoder().decode(WorkoutLibraryManifest.self, from: data)
-        XCTAssertEqual(decoded.tags, [tag])
-        XCTAssertEqual(decoded.tagAssignments.first?.tagIDs, [tag.id])
-        XCTAssertEqual(decoded.smartCollections.first?.name, "Races")
-        XCTAssertEqual(decoded.favoriteWorkoutIDs, [workoutID])
+        #expect(decoded.tags == [tag])
+        #expect(decoded.tagAssignments.first?.tagIDs == [tag.id])
+        #expect(decoded.smartCollections.first?.name == "Races")
+        #expect(decoded.favoriteWorkoutIDs == [workoutID])
     }
 
-    func testManifestDecodeCapsOrganizationArrays() throws {
+    @Test func testManifestDecodeCapsOrganizationArrays() throws {
         let workoutID = UUID()
         let tags = (0...WorkoutLibraryManifest.ResourceLimits.maxTags).map { index in
             WorkoutTag(name: "Tag " + String(index))
@@ -54,19 +55,17 @@ final class WorkoutTagQueryAndManifestTests: XCTestCase {
         let data = try JSONEncoder().encode(original)
         let decoded = try JSONDecoder().decode(WorkoutLibraryManifest.self, from: data)
 
-        XCTAssertEqual(decoded.tags.count, WorkoutLibraryManifest.ResourceLimits.maxTags)
-        XCTAssertEqual(
-            decoded.tagAssignments.first?.tagIDs.count,
-            WorkoutLibraryManifest.ResourceLimits.maxTagIDsPerAssignment
+        #expect(decoded.tags.count == WorkoutLibraryManifest.ResourceLimits.maxTags)
+        #expect(
+            decoded.tagAssignments.first?.tagIDs.count == WorkoutLibraryManifest.ResourceLimits.maxTagIDsPerAssignment
         )
-        XCTAssertEqual(
-            decoded.smartCollections.count,
-            WorkoutLibraryManifest.ResourceLimits.maxSmartCollections
+        #expect(
+            decoded.smartCollections.count == WorkoutLibraryManifest.ResourceLimits.maxSmartCollections
         )
     }
 
 
-    func testRepairRemovesMissingWorkoutAssignments() {
+    @Test func testRepairRemovesMissingWorkoutAssignments() {
         let workoutID = UUID()
         let tag = WorkoutTag(name: "Easy", color: .green)
         var manifest = WorkoutLibraryManifest(
@@ -78,11 +77,11 @@ final class WorkoutTagQueryAndManifestTests: XCTestCase {
             ]
         )
         _ = manifest.repairOrganization()
-        XCTAssertEqual(manifest.tagAssignments.count, 1)
-        XCTAssertEqual(manifest.tagAssignments.first?.workoutID, workoutID)
+        #expect(manifest.tagAssignments.count == 1)
+        #expect(manifest.tagAssignments.first?.workoutID == workoutID)
     }
 
-    func testRepairRemovesMissingTagReferencesAndEmptiesCollectionTagFilter() {
+    @Test func testRepairRemovesMissingTagReferencesAndEmptiesCollectionTagFilter() {
         let missingTag = UUID()
         let collection = WorkoutSmartCollection(
             name: "Tagged",
@@ -98,15 +97,15 @@ final class WorkoutTagQueryAndManifestTests: XCTestCase {
             smartCollections: [collection]
         )
         let report = manifest.repairOrganization()
-        XCTAssertFalse(report.isEmpty)
+        #expect(!report.isEmpty)
         if case .anyTags = manifest.smartCollections[0].query.filter.tags {
             // ok
         } else {
-            XCTFail("Expected anyTags after repair")
+            Issue.record("Expected anyTags after repair")
         }
     }
 
-    func testDeleteTagStripsAssignmentsAndCollectionFilters() {
+    @Test func testDeleteTagStripsAssignmentsAndCollectionFilters() {
         let workoutID = UUID()
         let tag = WorkoutTag(name: "Intervals", color: .orange)
         let other = WorkoutTag(name: "Easy", color: .green)
@@ -125,12 +124,12 @@ final class WorkoutTagQueryAndManifestTests: XCTestCase {
             smartCollections: [collection]
         )
         manifest.deleteTag(id: tag.id)
-        XCTAssertEqual(manifest.tags.map(\.id), [other.id])
-        XCTAssertEqual(manifest.tagAssignments.first?.tagIDSet, [other.id])
+        #expect(manifest.tags.map(\.id) == [other.id])
+        #expect(manifest.tagAssignments.first?.tagIDSet == [other.id])
         if case .selected(let ids, _) = manifest.smartCollections[0].query.filter.tags {
-            XCTAssertEqual(ids, [other.id])
+            #expect(ids == [other.id])
         } else {
-            XCTFail("Expected remaining selected tag")
+            Issue.record("Expected remaining selected tag")
         }
     }
 
@@ -171,7 +170,7 @@ final class WorkoutTagQueryAndManifestTests: XCTestCase {
         )
     }
 
-    func testTagNameSearch() async throws {
+    @Test func testTagNameSearch() async throws {
         let race = UUID()
         let entry = makeEntry(tagIDs: [race], tagNames: ["Race"], name: "Morning")
         let docs = [entry.id: WorkoutLibrarySearchDocument.make(from: entry)]
@@ -181,10 +180,10 @@ final class WorkoutTagQueryAndManifestTests: XCTestCase {
             documents: docs,
             query: WorkoutLibraryQuery(searchText: "race")
         )
-        XCTAssertEqual(result.matchingIDs, [entry.id])
+        #expect(result.matchingIDs == [entry.id])
     }
 
-    func testSelectedAnyAndAllAndUntagged() async throws {
+    @Test func testSelectedAnyAndAllAndUntagged() async throws {
         let t1 = UUID()
         let t2 = UUID()
         let a = makeEntry(id: UUID(), tagIDs: [t1], tagNames: ["Race"])
@@ -203,7 +202,7 @@ final class WorkoutTagQueryAndManifestTests: XCTestCase {
                 filter: WorkoutLibraryFilter(tags: .selected(tagIDs: [t1], match: .any))
             )
         )
-        XCTAssertEqual(Set(any.matchingIDs), [a.id, b.id])
+        #expect(Set(any.matchingIDs) == [a.id, b.id])
 
         let all = try await service.execute(
             entries: entries,
@@ -212,7 +211,7 @@ final class WorkoutTagQueryAndManifestTests: XCTestCase {
                 filter: WorkoutLibraryFilter(tags: .selected(tagIDs: [t1, t2], match: .all))
             )
         )
-        XCTAssertEqual(all.matchingIDs, [b.id])
+        #expect(all.matchingIDs == [b.id])
 
         let untagged = try await service.execute(
             entries: entries,
@@ -221,7 +220,7 @@ final class WorkoutTagQueryAndManifestTests: XCTestCase {
                 filter: WorkoutLibraryFilter(tags: .untaggedOnly)
             )
         )
-        XCTAssertEqual(untagged.matchingIDs, [c.id])
+        #expect(untagged.matchingIDs == [c.id])
 
         let emptySelected = try await service.execute(
             entries: entries,
@@ -230,10 +229,10 @@ final class WorkoutTagQueryAndManifestTests: XCTestCase {
                 filter: WorkoutLibraryFilter(tags: .selected(tagIDs: [], match: .any))
             )
         )
-        XCTAssertEqual(emptySelected.filteredCount, 3)
+        #expect(emptySelected.filteredCount == 3)
     }
 
-    func testTagFilterCombinesWithFavouriteAndSource() async throws {
+    @Test func testTagFilterCombinesWithFavouriteAndSource() async throws {
         let tag = UUID()
         let a = makeEntry(favorite: true, tagIDs: [tag], tagNames: ["Race"], source: .fit)
         let b = makeEntry(favorite: false, tagIDs: [tag], tagNames: ["Race"], source: .gpx)
@@ -253,6 +252,6 @@ final class WorkoutTagQueryAndManifestTests: XCTestCase {
                 )
             )
         )
-        XCTAssertEqual(result.matchingIDs, [a.id])
+        #expect(result.matchingIDs == [a.id])
     }
 }

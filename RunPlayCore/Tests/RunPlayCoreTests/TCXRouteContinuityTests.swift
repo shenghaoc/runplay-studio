@@ -1,21 +1,21 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
-final class TCXRouteContinuityTests: XCTestCase {
+@Suite struct TCXRouteContinuityTests {
 
-    func testFirstPointIsContinuous() {
+    @Test func testFirstPointIsContinuous() {
         let next = TCXRouteContinuityResolver.ContinuityPoint(
             latitude: 1.3,
             longitude: 103.8,
             timestamp: Date()
         )
-        XCTAssertEqual(
-            TCXRouteContinuityResolver.decide(previous: nil, next: next),
-            .continuous
+        #expect(
+            TCXRouteContinuityResolver.decide(previous: nil, next: next) == .continuous
         )
     }
 
-    func testSparseSmallStepBoundaryRemainsContinuous() {
+    @Test func testSparseSmallStepBoundaryRemainsContinuous() {
         let t0 = Date(timeIntervalSince1970: 1_700_000_000)
         let previous = TCXRouteContinuityResolver.ContinuityPoint(
             latitude: 1.3000,
@@ -27,13 +27,12 @@ final class TCXRouteContinuityTests: XCTestCase {
             longitude: 103.8001,
             timestamp: t0.addingTimeInterval(20)
         )
-        XCTAssertEqual(
-            TCXRouteContinuityResolver.decide(previous: previous, next: next),
-            .continuous
+        #expect(
+            TCXRouteContinuityResolver.decide(previous: previous, next: next) == .continuous
         )
     }
 
-    func testFastMiddleDistanceBoundaryRemainsContinuous() {
+    @Test func testFastMiddleDistanceBoundaryRemainsContinuous() {
         let t0 = Date(timeIntervalSince1970: 1_700_000_000)
         let previous = TCXRouteContinuityResolver.ContinuityPoint(
             latitude: 1.3000,
@@ -45,13 +44,12 @@ final class TCXRouteContinuityTests: XCTestCase {
             longitude: 103.8000,
             timestamp: t0.addingTimeInterval(5)
         )
-        XCTAssertEqual(
-            TCXRouteContinuityResolver.decide(previous: previous, next: next),
-            .continuous
+        #expect(
+            TCXRouteContinuityResolver.decide(previous: previous, next: next) == .continuous
         )
     }
 
-    func testSlowMiddleDistanceBoundaryIsDiscontinuous() {
+    @Test func testSlowMiddleDistanceBoundaryIsDiscontinuous() {
         let t0 = Date(timeIntervalSince1970: 1_700_000_000)
         let previous = TCXRouteContinuityResolver.ContinuityPoint(
             latitude: 1.3000,
@@ -63,13 +61,12 @@ final class TCXRouteContinuityTests: XCTestCase {
             longitude: 103.8000,
             timestamp: t0.addingTimeInterval(20)
         )
-        XCTAssertEqual(
-            TCXRouteContinuityResolver.decide(previous: previous, next: next),
-            .discontinuous
+        #expect(
+            TCXRouteContinuityResolver.decide(previous: previous, next: next) == .discontinuous
         )
     }
 
-    func testForcedTimeGapIsDiscontinuous() {
+    @Test func testForcedTimeGapIsDiscontinuous() {
         let t0 = Date(timeIntervalSince1970: 1_700_000_000)
         let previous = TCXRouteContinuityResolver.ContinuityPoint(
             latitude: 1.3000,
@@ -81,13 +78,12 @@ final class TCXRouteContinuityTests: XCTestCase {
             longitude: 103.8001,
             timestamp: t0.addingTimeInterval(120)
         )
-        XCTAssertEqual(
-            TCXRouteContinuityResolver.decide(previous: previous, next: next),
-            .discontinuous
+        #expect(
+            TCXRouteContinuityResolver.decide(previous: previous, next: next) == .discontinuous
         )
     }
 
-    func testForcedRelocationIsDiscontinuous() {
+    @Test func testForcedRelocationIsDiscontinuous() {
         let t0 = Date(timeIntervalSince1970: 1_700_000_000)
         let previous = TCXRouteContinuityResolver.ContinuityPoint(
             latitude: 1.3000,
@@ -99,9 +95,8 @@ final class TCXRouteContinuityTests: XCTestCase {
             longitude: 104.0000,
             timestamp: t0.addingTimeInterval(5)
         )
-        XCTAssertEqual(
-            TCXRouteContinuityResolver.decide(previous: previous, next: next),
-            .discontinuous
+        #expect(
+            TCXRouteContinuityResolver.decide(previous: previous, next: next) == .discontinuous
         )
     }
 }

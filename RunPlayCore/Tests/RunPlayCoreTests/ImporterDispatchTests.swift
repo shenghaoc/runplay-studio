@@ -1,32 +1,34 @@
+import Foundation
 import Testing
-import XCTest
 @testable import RunPlayCore
 
-final class ImporterDispatchTests: XCTestCase {
+@Suite struct ImporterDispatchTests {
 
     // MARK: - Extension Dispatch
 
-    func testUnsupportedExtensionThrows() {
+    @Test func testUnsupportedExtensionThrows() {
         let url = URL(filePath: "/tmp/test.xyz")
-        XCTAssertThrowsError(try WorkoutImporterFactory.importer(for: url)) { error in
-            guard case WorkoutImportError.unsupportedFormat = error else {
-                XCTFail("Expected unsupportedFormat error, got \(error)")
-                return
+        let error = #expect(throws: (any Error).self) {
+            try WorkoutImporterFactory.importer(for: url)
+        }
+        if let error {
+            if case WorkoutImportError.unsupportedFormat = error {} else {
+                Issue.record("Expected unsupportedFormat error, got \(error)")
             }
         }
     }
 
     // MARK: - Supported Extensions
 
-    func testSupportedExtensionsAreTheFourImportersExtensions() {
-        XCTAssertEqual(WorkoutImporterFactory.supportedExtensions, ["json", "gpx", "tcx", "fit"])
+    @Test func testSupportedExtensionsAreTheFourImportersExtensions() {
+        #expect(WorkoutImporterFactory.supportedExtensions == ["json", "gpx", "tcx", "fit"])
         // Core's watch-folder default is a separate, fixed list; keep it in step.
-        XCTAssertEqual(WatchFolderScanPolicy.workoutFileExtensions, WorkoutImporterFactory.supportedExtensions)
+        #expect(WatchFolderScanPolicy.workoutFileExtensions == WorkoutImporterFactory.supportedExtensions)
     }
 
     // MARK: - SSRF Prevention (isFileURL guard)
 
-    func testImportersRejectNonFileURLs() {
+    @Test func testImportersRejectNonFileURLs() {
         let importers: [WorkoutImporting] = [
             JSONWorkoutImporter(),
             GPXImporter(),
@@ -35,17 +37,18 @@ final class ImporterDispatchTests: XCTestCase {
         ]
         let httpURL = URL(string: "https://example.com/workout.json")!
         for importer in importers {
-            XCTAssertThrowsError(try importer.importWorkout(from: httpURL),
-                                 "\(type(of: importer)) should reject non-file URL") { error in
-                guard case WorkoutImportError.invalidFormat = error else {
-                    XCTFail("Expected invalidFormat error, got \(error)")
-                    return
+            let error = #expect(throws: (any Error).self, "\(type(of: importer)) should reject non-file URL") {
+                try importer.importWorkout(from: httpURL)
+            }
+            if let error {
+                if case WorkoutImportError.invalidFormat = error {} else {
+                    Issue.record("Expected invalidFormat error, got \(error)")
                 }
             }
         }
     }
 
-    func testImportersRejectMissingFiles() {
+    @Test func testImportersRejectMissingFiles() {
         let importers: [WorkoutImporting] = [
             JSONWorkoutImporter(),
             GPXImporter(),
@@ -54,11 +57,12 @@ final class ImporterDispatchTests: XCTestCase {
         ]
         let missingURL = URL(filePath: "/nonexistent/path/workout.json")
         for importer in importers {
-            XCTAssertThrowsError(try importer.importWorkout(from: missingURL),
-                                 "\(type(of: importer)) should reject missing file") { error in
-                guard case WorkoutImportError.fileNotFound = error else {
-                    XCTFail("Expected fileNotFound error, got \(error)")
-                    return
+            let error = #expect(throws: (any Error).self, "\(type(of: importer)) should reject missing file") {
+                try importer.importWorkout(from: missingURL)
+            }
+            if let error {
+                if case WorkoutImportError.fileNotFound = error {} else {
+                    Issue.record("Expected fileNotFound error, got \(error)")
                 }
             }
         }

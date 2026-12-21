@@ -1,22 +1,21 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
 /// Session discovery, routing, statuses, identity, and the batch transaction.
-final class FITMultiSessionTests: XCTestCase {
+@Suite final class FITMultiSessionTests {
 
-    private var tempDir: URL!
+    private let tempDir: URL
     private let digest = CryptoKitContentDigest()
 
-    override func setUp() {
-        super.setUp()
+    init() {
         tempDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("FITMultiSessionTests-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
     }
 
-    override func tearDown() {
+    deinit {
         try? FileManager.default.removeItem(at: tempDir)
-        super.tearDown()
     }
 
     // MARK: - Helpers
@@ -49,31 +48,31 @@ final class FITMultiSessionTests: XCTestCase {
 
     // MARK: - Routing
 
-    func testLegacyFileWithNoSessionsRoutesDirect() async throws {
+    @Test func testLegacyFileWithNoSessionsRoutesDirect() async throws {
         let result = try await scan(FITMultiSessionFixtureBuilder.legacyNoSessions())
-        XCTAssertEqual(result.routing, .direct)
-        XCTAssertEqual(result.totalSessionMessageCount, 0)
-        XCTAssertTrue(result.candidates.isEmpty, "A legacy file must not open a review sheet")
+        #expect(result.routing == .direct)
+        #expect(result.totalSessionMessageCount == 0)
+        #expect(result.candidates.isEmpty, "A legacy file must not open a review sheet")
     }
 
-    func testSingleSessionFileRoutesDirect() async throws {
+    @Test func testSingleSessionFileRoutesDirect() async throws {
         let result = try await scan(FITMultiSessionFixtureBuilder.singleRunningSession())
-        XCTAssertEqual(result.routing, .direct)
-        XCTAssertEqual(result.totalSessionMessageCount, 1)
-        XCTAssertTrue(result.candidates.isEmpty)
+        #expect(result.routing == .direct)
+        #expect(result.totalSessionMessageCount == 1)
+        #expect(result.candidates.isEmpty)
     }
 
-    func testTwoSessionFileRoutesToReview() async throws {
+    @Test func testTwoSessionFileRoutesToReview() async throws {
         let result = try await scan(FITMultiSessionFixtureBuilder.twoSequentialRuns())
-        XCTAssertEqual(result.routing, .review)
-        XCTAssertEqual(result.candidates.count, 2)
-        XCTAssertEqual(result.readyCount, 2)
-        XCTAssertEqual(result.defaultSelectedCount, 2)
+        #expect(result.routing == .review)
+        #expect(result.candidates.count == 2)
+        #expect(result.readyCount == 2)
+        #expect(result.defaultSelectedCount == 2)
     }
 
     // MARK: - Discovery
 
-    func testCandidatesFollowFITSourceOrderNotDate() async throws {
+    @Test func testCandidatesFollowFITSourceOrderNotDate() async throws {
         // Second session in source order starts earlier in time.
         let data = FITMultiSessionFixtureBuilder.build(
             records: (0..<10).map {
@@ -87,8 +86,8 @@ final class FITMultiSessionTests: XCTestCase {
             ]
         )
         let result = try await scan(data)
-        XCTAssertEqual(result.candidates.map(\.sourceIndex), [0, 1])
-        XCTAssertTrue(
+        #expect(result.candidates.map(\.sourceIndex) == [0, 1])
+        #expect(
             (result.candidates[0].startDate ?? .distantPast)
                 > (result.candidates[1].startDate ?? .distantPast),
             "Display order must be source order, not chronological order"
@@ -98,26 +97,26 @@ final class FITMultiSessionTests: XCTestCase {
     /// Cycling stands for every profile sport that is not a run: its GPS
     /// session is unsupported, not an unrecognised sport selected as a run.
     /// `FITSportPolicyTests` pins the class of every sport value.
-    func testRunningPlusCyclingMarksCyclingUnsupported() async throws {
+    @Test func testRunningPlusCyclingMarksCyclingUnsupported() async throws {
         let result = try await scan(FITMultiSessionFixtureBuilder.runningPlus(sport: .cycling))
-        XCTAssertEqual(result.candidates.count, 2)
-        XCTAssertEqual(result.candidates[0].status, .ready)
-        XCTAssertTrue(result.candidates[0].isSelectedByDefault)
-        XCTAssertEqual(result.candidates[1].status, .unsupportedSport)
-        XCTAssertFalse(result.candidates[1].isSelectedByDefault)
-        XCTAssertEqual(result.candidates[1].sportDescription, "Cycling")
-        XCTAssertEqual(result.candidates[1].statusDetail, "Cycling sessions are not supported.")
+        #expect(result.candidates.count == 2)
+        #expect(result.candidates[0].status == .ready)
+        #expect(result.candidates[0].isSelectedByDefault)
+        #expect(result.candidates[1].status == .unsupportedSport)
+        #expect(!result.candidates[1].isSelectedByDefault)
+        #expect(result.candidates[1].sportDescription == "Cycling")
+        #expect(result.candidates[1].statusDetail == "Cycling sessions are not supported.")
     }
 
-    func testWalkingFollowsExistingUnsupportedFITPolicy() async throws {
+    @Test func testWalkingFollowsExistingUnsupportedFITPolicy() async throws {
         let result = try await scan(FITMultiSessionFixtureBuilder.runningPlus(sport: .walking))
-        XCTAssertEqual(
-            result.candidates[1].status, .unsupportedSport,
+        #expect(
+            result.candidates[1].status == .unsupportedSport,
             "FIT policy on main only imports FITSport.running"
         )
     }
 
-    func testSeveralUnsupportedSessionsAreAllVisible() async throws {
+    @Test func testSeveralUnsupportedSessionsAreAllVisible() async throws {
         let data = FITMultiSessionFixtureBuilder.build(
             records: (0..<10).map {
                 .init(offsetSeconds: UInt32($0 * 10), coordinateStep: Int32($0) * 2_000)
@@ -129,13 +128,13 @@ final class FITMultiSessionTests: XCTestCase {
             ]
         )
         let result = try await scan(data)
-        XCTAssertEqual(result.candidates.count, 3, "Every session stays visible for transparency")
-        XCTAssertEqual(result.unsupportedCount, 3)
-        XCTAssertEqual(result.defaultSelectedCount, 0)
-        XCTAssertEqual(result.candidates.map(\.sportDescription), ["Cycling", "Swimming", "Rowing"])
+        #expect(result.candidates.count == 3, "Every session stays visible for transparency")
+        #expect(result.unsupportedCount == 3)
+        #expect(result.defaultSelectedCount == 0)
+        #expect(result.candidates.map(\.sportDescription) == ["Cycling", "Swimming", "Rowing"])
     }
 
-    func testUnknownSportIsTreatedAsRunningWithAWarning() async throws {
+    @Test func testUnknownSportIsTreatedAsRunningWithAWarning() async throws {
         let data = FITMultiSessionFixtureBuilder.build(
             records: (0..<10).map {
                 .init(offsetSeconds: UInt32($0 * 10), coordinateStep: Int32($0) * 2_000)
@@ -148,12 +147,12 @@ final class FITMultiSessionTests: XCTestCase {
             ]
         )
         let result = try await scan(data)
-        XCTAssertEqual(result.candidates[1].sport, .unknownTreatedAsRunning)
-        XCTAssertEqual(result.candidates[1].status, .ready)
-        XCTAssertNotNil(result.candidates[1].statusDetail)
+        #expect(result.candidates[1].sport == .unknownTreatedAsRunning)
+        #expect(result.candidates[1].status == .ready)
+        #expect(result.candidates[1].statusDetail != nil)
     }
 
-    func testSessionWithoutGPSIsNotImportable() async throws {
+    @Test func testSessionWithoutGPSIsNotImportable() async throws {
         let data = FITMultiSessionFixtureBuilder.build(
             records: (0..<10).map {
                 .init(offsetSeconds: UInt32($0 * 10), coordinateStep: Int32($0) * 2_000)
@@ -166,12 +165,12 @@ final class FITMultiSessionTests: XCTestCase {
             ]
         )
         let result = try await scan(data)
-        XCTAssertEqual(result.candidates[0].status, .ready)
-        XCTAssertEqual(result.candidates[1].status, .noGPSRoute)
-        XCTAssertEqual(result.candidates[1].gpsRecordCount, 0)
+        #expect(result.candidates[0].status == .ready)
+        #expect(result.candidates[1].status == .noGPSRoute)
+        #expect(result.candidates[1].gpsRecordCount == 0)
     }
 
-    func testMalformedStartBoundaryIsReported() async throws {
+    @Test func testMalformedStartBoundaryIsReported() async throws {
         let data = FITMultiSessionFixtureBuilder.build(
             records: (0..<10).map {
                 .init(offsetSeconds: UInt32($0 * 10), coordinateStep: Int32($0) * 2_000)
@@ -189,11 +188,11 @@ final class FITMultiSessionTests: XCTestCase {
             ]
         )
         let result = try await scan(data)
-        XCTAssertEqual(result.candidates[1].status, .invalidBoundaries)
-        XCTAssertFalse(result.candidates[1].isSelectedByDefault)
+        #expect(result.candidates[1].status == .invalidBoundaries)
+        #expect(!result.candidates[1].isSelectedByDefault)
     }
 
-    func testOverlappingSessionsAreAmbiguousAndNotSelected() async throws {
+    @Test func testOverlappingSessionsAreAmbiguousAndNotSelected() async throws {
         let data = FITMultiSessionFixtureBuilder.build(
             records: (0..<20).map {
                 .init(offsetSeconds: UInt32($0 * 10), coordinateStep: Int32($0) * 2_000)
@@ -204,13 +203,13 @@ final class FITMultiSessionTests: XCTestCase {
             ]
         )
         let result = try await scan(data)
-        XCTAssertEqual(result.candidates[0].status, .ambiguousAttribution)
-        XCTAssertEqual(result.candidates[1].status, .ambiguousAttribution)
-        XCTAssertEqual(result.defaultSelectedCount, 0)
-        XCTAssertFalse(result.warnings.isEmpty)
+        #expect(result.candidates[0].status == .ambiguousAttribution)
+        #expect(result.candidates[1].status == .ambiguousAttribution)
+        #expect(result.defaultSelectedCount == 0)
+        #expect(!result.warnings.isEmpty)
     }
 
-    func testSharedBoundaryRecordIsNotCountedTwice() async throws {
+    @Test func testSharedBoundaryRecordIsNotCountedTwice() async throws {
         // Session A ends exactly where session B starts.
         let data = FITMultiSessionFixtureBuilder.build(
             records: (0..<20).map {
@@ -222,15 +221,15 @@ final class FITMultiSessionTests: XCTestCase {
             ]
         )
         let result = try await scan(data)
-        XCTAssertEqual(result.candidates[0].status, .ready)
-        XCTAssertEqual(result.candidates[1].status, .ready)
+        #expect(result.candidates[0].status == .ready)
+        #expect(result.candidates[1].status == .ready)
         let total = result.candidates.reduce(0) { $0 + $1.gpsRecordCount }
-        XCTAssertEqual(total, 20, "The boundary record must belong to exactly one session")
-        XCTAssertEqual(result.candidates[0].gpsRecordCount, 10)
-        XCTAssertEqual(result.candidates[1].gpsRecordCount, 10)
+        #expect(total == 20, "The boundary record must belong to exactly one session")
+        #expect(result.candidates[0].gpsRecordCount == 10)
+        #expect(result.candidates[1].gpsRecordCount == 10)
     }
 
-    func testTooManySessionsIsRejected() async throws {
+    @Test func testTooManySessionsIsRejected() async throws {
         let policy = FITMultiSessionImportPolicy(maxScannedSessions: 3)
         let data = FITMultiSessionFixtureBuilder.build(
             records: (0..<8).map {
@@ -245,38 +244,38 @@ final class FITMultiSessionTests: XCTestCase {
         )
         do {
             _ = try await scan(data, policy: policy)
-            XCTFail("Expected tooManySessions")
+            Issue.record("Expected tooManySessions")
         } catch let error as FITSessionImportError {
-            XCTAssertEqual(error, .tooManySessions(3))
+            #expect(error == .tooManySessions(3))
         }
     }
 
-    func testNonLocalURLIsRejected() async throws {
+    @Test func testNonLocalURLIsRejected() async throws {
         let service = makeService()
         do {
             _ = try await service.scanFITFile(
                 at: URL(string: "https://example.com/run.fit")!,
                 existingWorkouts: []
             ) { _ in }
-            XCTFail("Expected notLocalFile")
+            Issue.record("Expected notLocalFile")
         } catch let error as FITSessionImportError {
-            XCTAssertEqual(error, .notLocalFile)
+            #expect(error == .notLocalFile)
         }
     }
 
-    func testDirectoryURLIsRejected() async throws {
+    @Test func testDirectoryURLIsRejected() async throws {
         let service = makeService()
         do {
             _ = try await service.scanFITFile(at: tempDir, existingWorkouts: []) { _ in }
-            XCTFail("Expected cannotReadFile")
+            Issue.record("Expected cannotReadFile")
         } catch let error as FITSessionImportError {
             guard case .cannotReadFile = error else {
-                return XCTFail("Expected cannotReadFile, got \(error)")
+                Issue.record("Expected cannotReadFile, got \(error)"); return
             }
         }
     }
 
-    func testScanCancellationDoesNotSurfaceAsAParseError() async throws {
+    @Test func testScanCancellationDoesNotSurfaceAsAParseError() async throws {
         let url = try write(FITMultiSessionFixtureBuilder.twoSequentialRuns())
         let service = makeService()
         let task = Task {
@@ -285,66 +284,63 @@ final class FITMultiSessionTests: XCTestCase {
         task.cancel()
         do {
             _ = try await task.value
-            XCTFail("Scan must not complete successfully after cancellation")
+            Issue.record("Scan must not complete successfully after cancellation")
         } catch is CancellationError {
             // Expected.
         } catch {
-            XCTFail("Cancellation surfaced as \(error)")
+            Issue.record("Cancellation surfaced as \(error)")
         }
     }
 
-    func testExceedsResourceLimitMarksSessionsNotImportable() async throws {
+    @Test func testExceedsResourceLimitMarksSessionsNotImportable() async throws {
         let result = try await scan(
             FITMultiSessionFixtureBuilder.twoSequentialRuns(),
             policy: FITMultiSessionImportPolicy(maxRecords: 5)
         )
-        XCTAssertEqual(result.candidates.count, 2)
-        XCTAssertTrue(
+        #expect(result.candidates.count == 2)
+        #expect(
             result.candidates.allSatisfy { $0.status == .exceedsResourceLimit },
             "Over-limit containers must mark every session, not leave them Ready"
         )
-        XCTAssertEqual(result.defaultSelectedCount, 0)
-        XCTAssertEqual(result.readyCount, 0)
+        #expect(result.defaultSelectedCount == 0)
+        #expect(result.readyCount == 0)
     }
 
-    func testContainerTooLargeIsRejected() async throws {
+    @Test func testContainerTooLargeIsRejected() async throws {
         let url = try write(FITMultiSessionFixtureBuilder.twoSequentialRuns())
         let service = makeService(policy: FITMultiSessionImportPolicy(maxContainerBytes: 16))
         do {
             _ = try await service.scanFITFile(at: url, existingWorkouts: []) { _ in }
-            XCTFail("Expected containerTooLarge")
+            Issue.record("Expected containerTooLarge")
         } catch let error as FITSessionImportError {
-            XCTAssertEqual(error, .containerTooLarge)
+            #expect(error == .containerTooLarge)
         }
     }
 
     // MARK: - Identity and provenance
 
-    func testSiblingSessionIdentitiesDiffer() async throws {
+    @Test func testSiblingSessionIdentitiesDiffer() async throws {
         let result = try await scan(FITMultiSessionFixtureBuilder.twoSequentialRuns())
-        XCTAssertNotEqual(
-            result.candidates[0].providerActivityID,
-            result.candidates[1].providerActivityID
+        #expect(
+            result.candidates[0].providerActivityID != result.candidates[1].providerActivityID
         )
-        XCTAssertTrue(result.candidates[0].providerActivityID.hasPrefix("fit-session-v1:"))
+        #expect(result.candidates[0].providerActivityID.hasPrefix("fit-session-v1:"))
     }
 
-    func testRenamingTheFileDoesNotChangeIdentity() async throws {
+    @Test func testRenamingTheFileDoesNotChangeIdentity() async throws {
         let data = FITMultiSessionFixtureBuilder.twoSequentialRuns()
         let original = try await scan(data, named: "morning-run.fit")
         let renamed = try await scan(data, named: "completely-different-name.fit")
-        XCTAssertEqual(
-            original.candidates.map(\.providerActivityID),
-            renamed.candidates.map(\.providerActivityID)
+        #expect(
+            original.candidates.map(\.providerActivityID) == renamed.candidates.map(\.providerActivityID)
         )
-        XCTAssertNotEqual(
-            original.candidates[0].displayName,
-            renamed.candidates[0].displayName,
+        #expect(
+            original.candidates[0].displayName != renamed.candidates[0].displayName,
             "The display name follows the filename even though identity does not"
         )
     }
 
-    func testIdenticalSessionMetadataInDifferentContainersDoesNotCollide() {
+    @Test func testIdenticalSessionMetadataInDifferentContainersDoesNotCollide() {
         var session = FITSessionMessage()
         session.startTime = 1_000
         session.timestamp = 2_000
@@ -362,23 +358,23 @@ final class FITMultiSessionTests: XCTestCase {
             session: session,
             digest: digest
         )
-        XCTAssertNotEqual(first, second)
+        #expect(first != second)
     }
 
-    func testDisplayNameContainsNoFingerprintOrPath() async throws {
+    @Test func testDisplayNameContainsNoFingerprintOrPath() async throws {
         let result = try await scan(
             FITMultiSessionFixtureBuilder.twoSequentialRuns(),
             named: "run.fit"
         )
         for candidate in result.candidates {
-            XCTAssertFalse(candidate.displayName.contains("fit-session-v1"))
-            XCTAssertFalse(candidate.displayName.contains(tempDir.path))
-            XCTAssertFalse(candidate.displayName.contains("/"))
-            XCTAssertTrue(candidate.displayName.hasPrefix("run — "))
+            #expect(!candidate.displayName.contains("fit-session-v1"))
+            #expect(!candidate.displayName.contains(tempDir.path))
+            #expect(!candidate.displayName.contains("/"))
+            #expect(candidate.displayName.hasPrefix("run — "))
         }
     }
 
-    func testDisplayNameFallsBackToOrdinalWithoutADate() async throws {
+    @Test func testDisplayNameFallsBackToOrdinalWithoutADate() async throws {
         // Both sessions derive their start from elapsed totals only, so the
         // second has no resolvable start at all.
         let data = FITMultiSessionFixtureBuilder.build(
@@ -395,10 +391,10 @@ final class FITMultiSessionTests: XCTestCase {
             ]
         )
         let result = try await scan(data, named: "run.fit")
-        XCTAssertEqual(result.candidates[1].displayName, "run — Run 2")
+        #expect(result.candidates[1].displayName == "run — Run 2")
     }
 
-    func testExistingSessionIsMarkedDuplicate() async throws {
+    @Test func testExistingSessionIsMarkedDuplicate() async throws {
         let data = FITMultiSessionFixtureBuilder.twoSequentialRuns()
         let initial = try await scan(data)
         var alreadyImported = makeStubWorkout()
@@ -409,14 +405,14 @@ final class FITMultiSessionTests: XCTestCase {
         )
 
         let rescan = try await scan(data, existing: [alreadyImported])
-        XCTAssertEqual(rescan.candidates[0].status, .duplicate)
-        XCTAssertEqual(
-            rescan.candidates[1].status, .ready,
+        #expect(rescan.candidates[0].status == .duplicate)
+        #expect(
+            rescan.candidates[1].status == .ready,
             "A shared container hash must not make siblings duplicates"
         )
     }
 
-    func testMatchingContainerHashAloneDoesNotMarkDuplicates() async throws {
+    @Test func testMatchingContainerHashAloneDoesNotMarkDuplicates() async throws {
         let data = FITMultiSessionFixtureBuilder.twoSequentialRuns()
         let initial = try await scan(data)
         var other = makeStubWorkout()
@@ -426,10 +422,10 @@ final class FITMultiSessionTests: XCTestCase {
             sourceContainerSHA256: initial.containerSHA256
         )
         let rescan = try await scan(data, existing: [other])
-        XCTAssertEqual(rescan.readyCount, 2)
+        #expect(rescan.readyCount == 2)
     }
 
-    func testDuplicateRequiresFitMultiSessionProvider() async throws {
+    @Test func testDuplicateRequiresFitMultiSessionProvider() async throws {
         let data = FITMultiSessionFixtureBuilder.twoSequentialRuns()
         let initial = try await scan(data)
         var singleFileWithMatchingID = makeStubWorkout()
@@ -442,14 +438,14 @@ final class FITMultiSessionTests: XCTestCase {
         )
 
         let rescan = try await scan(data, existing: [singleFileWithMatchingID])
-        XCTAssertEqual(
-            rescan.candidates[0].status, .ready,
+        #expect(
+            rescan.candidates[0].status == .ready,
             "Duplicate detection requires provider .fitMultiSessionFile"
         )
-        XCTAssertEqual(rescan.candidates[1].status, .ready)
+        #expect(rescan.candidates[1].status == .ready)
     }
 
-    func testOldProvenanceDecodesWithoutTheNewField() throws {
+    @Test func testOldProvenanceDecodesWithoutTheNewField() throws {
         let legacyJSON = """
         {"provider":"singleFile","originalFilename":"run.fit"}
         """
@@ -457,38 +453,38 @@ final class FITMultiSessionTests: XCTestCase {
             WorkoutImportProvenance.self,
             from: Data(legacyJSON.utf8)
         )
-        XCTAssertEqual(decoded.provider, .singleFile)
-        XCTAssertNil(decoded.sourceContainerSHA256)
+        #expect(decoded.provider == .singleFile)
+        #expect(decoded.sourceContainerSHA256 == nil)
     }
 
     // MARK: - Batch transaction
 
-    func testTwoValidSessionsCommitTogether() async throws {
+    @Test func testTwoValidSessionsCommitTogether() async throws {
         let (report, store) = try await runImport(
             data: FITMultiSessionFixtureBuilder.twoSequentialRuns()
         )
-        XCTAssertEqual(report.importedCount, 2)
-        XCTAssertFalse(report.commitFailed)
-        XCTAssertFalse(report.wasCancelled)
+        #expect(report.importedCount == 2)
+        #expect(!report.commitFailed)
+        #expect(!report.wasCancelled)
 
         let manifest = try store.loadManifest()
-        XCTAssertEqual(manifest.workoutIDs.count, 2)
-        XCTAssertEqual(
-            manifest.workoutIDs, report.importedWorkoutIDs,
+        #expect(manifest.workoutIDs.count == 2)
+        #expect(
+            manifest.workoutIDs == report.importedWorkoutIDs,
             "Manifest order follows FIT source order"
         )
-        XCTAssertEqual(manifest.selectedWorkoutID, report.selectedWorkoutID)
+        #expect(manifest.selectedWorkoutID == report.selectedWorkoutID)
 
         // The selected workout is the one with the newest start date.
         let workouts = try report.importedWorkoutIDs.map { try store.loadWorkout(id: $0) }
         let newest = workouts.max {
             ($0.metadata.startDate ?? .distantPast) < ($1.metadata.startDate ?? .distantPast)
         }
-        XCTAssertNotNil(report.selectedWorkoutID)
-        XCTAssertEqual(report.selectedWorkoutID, newest?.id)
+        #expect(report.selectedWorkoutID != nil)
+        #expect(report.selectedWorkoutID == newest?.id)
     }
 
-    func testValidSiblingCommitsWhenAnotherSelectedSessionFails() async throws {
+    @Test func testValidSiblingCommitsWhenAnotherSelectedSessionFails() async throws {
         // Session 2 has no GPS, so it fails while session 1 still commits.
         let data = FITMultiSessionFixtureBuilder.build(
             records: (0..<10).map {
@@ -502,12 +498,12 @@ final class FITMultiSessionTests: XCTestCase {
             ]
         )
         let (report, store) = try await runImport(data: data, selectAll: true)
-        XCTAssertEqual(report.importedCount, 1)
-        XCTAssertEqual(report.count(for: .noGPSRoute), 1)
-        XCTAssertEqual(try store.loadManifest().workoutIDs.count, 1)
+        #expect(report.importedCount == 1)
+        #expect(report.count(for: .noGPSRoute) == 1)
+        #expect(try store.loadManifest().workoutIDs.count == 1)
     }
 
-    func testZeroStagedWorkoutsRollBackAndWriteNoManifest() async throws {
+    @Test func testZeroStagedWorkoutsRollBackAndWriteNoManifest() async throws {
         let data = FITMultiSessionFixtureBuilder.build(
             records: (0..<10).map { .init(offsetSeconds: UInt32($0 * 10), hasValidCoordinates: false) },
             sessions: [
@@ -516,12 +512,14 @@ final class FITMultiSessionTests: XCTestCase {
             ]
         )
         let (report, store) = try await runImport(data: data, selectAll: true)
-        XCTAssertEqual(report.importedCount, 0)
-        XCTAssertFalse(report.commitFailed)
-        XCTAssertThrowsError(try store.loadManifest())
+        #expect(report.importedCount == 0)
+        #expect(!report.commitFailed)
+        #expect(throws: (any Error).self) {
+            try store.loadManifest()
+        }
     }
 
-    func testDuplicateIsSkippedWhileValidSiblingCommits() async throws {
+    @Test func testDuplicateIsSkippedWhileValidSiblingCommits() async throws {
         let data = FITMultiSessionFixtureBuilder.twoSequentialRuns()
         let url = try write(data)
         let service = makeService()
@@ -545,11 +543,11 @@ final class FITMultiSessionTests: XCTestCase {
             storeActor: storeActor
         ) { _ in }
 
-        XCTAssertEqual(report.importedCount, 1)
-        XCTAssertEqual(report.count(for: .duplicate), 1)
+        #expect(report.importedCount == 1)
+        #expect(report.count(for: .duplicate) == 1)
     }
 
-    func testCommitFailureLeavesNothingImported() async throws {
+    @Test func testCommitFailureLeavesNothingImported() async throws {
         let data = FITMultiSessionFixtureBuilder.twoSequentialRuns()
         let url = try write(data)
         let service = makeService()
@@ -569,19 +567,21 @@ final class FITMultiSessionTests: XCTestCase {
             storeActor: storeActor
         ) { _ in }
 
-        XCTAssertTrue(report.commitFailed)
-        XCTAssertEqual(report.importedCount, 0)
-        XCTAssertEqual(
-            report.count(for: .ready), 0,
+        #expect(report.commitFailed)
+        #expect(report.importedCount == 0)
+        #expect(
+            report.count(for: .ready) == 0,
             "A staged session whose commit failed must not be reported as imported"
         )
-        XCTAssertThrowsError(try backing.loadManifest())
+        #expect(throws: (any Error).self) {
+            try backing.loadManifest()
+        }
         for id in report.items.compactMap(\.importedWorkoutID) {
-            XCTAssertFalse(backing.workoutExists(id: id), "No workout file may survive a failed commit")
+            #expect(!backing.workoutExists(id: id), "No workout file may survive a failed commit")
         }
     }
 
-    func testCancellationBeforeStagingImportsNothing() async throws {
+    @Test func testCancellationBeforeStagingImportsNothing() async throws {
         let data = FITMultiSessionFixtureBuilder.twoSequentialRuns()
         let url = try write(data)
         let service = makeService()
@@ -604,14 +604,16 @@ final class FITMultiSessionTests: XCTestCase {
         task.cancel()
         let report = try await task.value
 
-        XCTAssertTrue(report.wasCancelled, "Cancellation must be a structured result, not an error")
-        XCTAssertEqual(report.importedCount, 0)
-        XCTAssertThrowsError(try store.loadManifest())
+        #expect(report.wasCancelled, "Cancellation must be a structured result, not an error")
+        #expect(report.importedCount == 0)
+        #expect(throws: (any Error).self) {
+            try store.loadManifest()
+        }
         let hasActiveBatch = await storeActor.hasActiveBatch
-        XCTAssertFalse(hasActiveBatch)
+        #expect(!hasActiveBatch)
     }
 
-    func testCancellationAfterStagingRollsBackAndCommitsNothing() async throws {
+    @Test func testCancellationAfterStagingRollsBackAndCommitsNothing() async throws {
         let data = FITMultiSessionFixtureBuilder.twoSequentialRuns()
         let url = try write(data)
         let service = makeService()
@@ -640,17 +642,19 @@ final class FITMultiSessionTests: XCTestCase {
         box.task = task
         let report = try await task.value
 
-        XCTAssertTrue(report.wasCancelled)
-        XCTAssertEqual(report.importedCount, 0, "No workout may be imported after cancellation")
-        XCTAssertThrowsError(try store.loadManifest())
+        #expect(report.wasCancelled)
+        #expect(report.importedCount == 0, "No workout may be imported after cancellation")
+        #expect(throws: (any Error).self) {
+            try store.loadManifest()
+        }
         for id in report.items.compactMap(\.importedWorkoutID) {
-            XCTAssertFalse(store.workoutExists(id: id), "Cancellation must leave no staged file")
+            #expect(!store.workoutExists(id: id), "Cancellation must leave no staged file")
         }
         let hasActiveBatch = await storeActor.hasActiveBatch
-        XCTAssertFalse(hasActiveBatch)
+        #expect(!hasActiveBatch)
     }
 
-    func testCancellationAtCommitIsStructuredCancelNotCommitFailure() async throws {
+    @Test func testCancellationAtCommitIsStructuredCancelNotCommitFailure() async throws {
         let data = FITMultiSessionFixtureBuilder.twoSequentialRuns()
         let url = try write(data)
         let service = makeService()
@@ -679,15 +683,17 @@ final class FITMultiSessionTests: XCTestCase {
         box.task = task
         let report = try await task.value
 
-        XCTAssertTrue(report.wasCancelled, "Cancel at commit must be wasCancelled, not commitFailed")
-        XCTAssertFalse(report.commitFailed)
-        XCTAssertEqual(report.importedCount, 0)
-        XCTAssertThrowsError(try store.loadManifest())
+        #expect(report.wasCancelled, "Cancel at commit must be wasCancelled, not commitFailed")
+        #expect(!report.commitFailed)
+        #expect(report.importedCount == 0)
+        #expect(throws: (any Error).self) {
+            try store.loadManifest()
+        }
         let hasActiveBatch = await storeActor.hasActiveBatch
-        XCTAssertFalse(hasActiveBatch)
+        #expect(!hasActiveBatch)
     }
 
-    func testTooManySelectedSessionsIsRejected() async throws {
+    @Test func testTooManySelectedSessionsIsRejected() async throws {
         let data = FITMultiSessionFixtureBuilder.twoSequentialRuns()
         let url = try write(data)
         let service = makeService(policy: FITMultiSessionImportPolicy(maxSelectedSessions: 1))
@@ -706,44 +712,44 @@ final class FITMultiSessionTests: XCTestCase {
                 existingWorkouts: [],
                 storeActor: storeActor
             ) { _ in }
-            XCTFail("Expected tooManySelectedSessions")
+            Issue.record("Expected tooManySelectedSessions")
         } catch let error as FITSessionImportError {
-            XCTAssertEqual(error, .tooManySelectedSessions(1))
+            #expect(error == .tooManySelectedSessions(1))
         }
     }
 
     // MARK: - Imported workout construction
 
-    func testImportedSessionsCarryDistinctRoutesAndCorrectProvenance() async throws {
+    @Test func testImportedSessionsCarryDistinctRoutesAndCorrectProvenance() async throws {
         let (report, store) = try await runImport(
             data: FITMultiSessionFixtureBuilder.twoSequentialRuns()
         )
-        XCTAssertEqual(report.importedCount, 2)
+        #expect(report.importedCount == 2)
         let workouts = try report.importedWorkoutIDs.map { try store.loadWorkout(id: $0) }
 
         for workout in workouts {
-            XCTAssertEqual(workout.source, .fit)
-            XCTAssertEqual(workout.metadata.activityType, "running")
-            XCTAssertEqual(workout.routePoints.count, 10)
+            #expect(workout.source == .fit)
+            #expect(workout.metadata.activityType == "running")
+            #expect(workout.routePoints.count == 10)
 
-            let provenance = try XCTUnwrap(workout.importProvenance)
-            XCTAssertEqual(provenance.provider, .fitMultiSessionFile)
-            XCTAssertNotNil(provenance.sourceContainerSHA256)
-            XCTAssertNil(
-                provenance.contentSHA256,
+            let provenance = try #require(workout.importProvenance)
+            #expect(provenance.provider == .fitMultiSessionFile)
+            #expect(provenance.sourceContainerSHA256 != nil)
+            #expect(
+                provenance.contentSHA256 == nil,
                 "Siblings must not share a per-activity content hash"
             )
-            XCTAssertEqual(provenance.originalFilename, "workout.fit")
-            XCTAssertFalse(provenance.originalFilename?.contains("/") ?? false)
+            #expect(provenance.originalFilename == "workout.fit")
+            #expect(!(provenance.originalFilename?.contains("/") ?? false))
         }
 
         // No route point crosses the session boundary.
         let firstLatitudes = Set(workouts[0].routePoints.map(\.latitude))
         let secondLatitudes = Set(workouts[1].routePoints.map(\.latitude))
-        XCTAssertTrue(firstLatitudes.isDisjoint(with: secondLatitudes))
+        #expect(firstLatitudes.isDisjoint(with: secondLatitudes))
     }
 
-    func testTimerEventsDoNotSplitTheSiblingSession() async throws {
+    @Test func testTimerEventsDoNotSplitTheSiblingSession() async throws {
         // A pause/resume pair inside session 1 only.
         let data = FITMultiSessionFixtureBuilder.build(
             records: (0..<10).map {
@@ -763,16 +769,16 @@ final class FITMultiSessionTests: XCTestCase {
             ]
         )
         let (report, store) = try await runImport(data: data)
-        XCTAssertEqual(report.importedCount, 2)
+        #expect(report.importedCount == 2)
         let workouts = try report.importedWorkoutIDs.map { try store.loadWorkout(id: $0) }
 
         let firstSegments = Set(workouts[0].routePoints.map(\.routeSegmentIndex))
         let secondSegments = Set(workouts[1].routePoints.map(\.routeSegmentIndex))
-        XCTAssertGreaterThan(firstSegments.count, 1, "Session 1 is split by its own timer events")
-        XCTAssertEqual(secondSegments.count, 1, "Session 2 has no timer events of its own")
+        #expect(firstSegments.count > 1, "Session 1 is split by its own timer events")
+        #expect(secondSegments.count == 1, "Session 2 has no timer events of its own")
     }
 
-    func testLapsAreScopedToTheirOwnSession() async throws {
+    @Test func testLapsAreScopedToTheirOwnSession() async throws {
         let data = FITMultiSessionFixtureBuilder.build(
             records: (0..<10).map {
                 .init(offsetSeconds: UInt32($0 * 10), coordinateStep: Int32($0) * 2_000)
@@ -800,13 +806,13 @@ final class FITMultiSessionTests: XCTestCase {
             ]
         )
         let scanResult = try await scan(data)
-        XCTAssertEqual(scanResult.candidates[0].recordedLapCount, 2)
-        XCTAssertEqual(scanResult.candidates[1].recordedLapCount, 1)
+        #expect(scanResult.candidates[0].recordedLapCount == 2)
+        #expect(scanResult.candidates[1].recordedLapCount == 1)
 
         let (report, store) = try await runImport(data: data)
         let workouts = try report.importedWorkoutIDs.map { try store.loadWorkout(id: $0) }
-        XCTAssertEqual(workouts[0].recordedLaps.count, 2)
-        XCTAssertEqual(workouts[1].recordedLaps.count, 1)
+        #expect(workouts[0].recordedLaps.count == 2)
+        #expect(workouts[1].recordedLaps.count == 1)
     }
 
     // MARK: - Test support

@@ -1,7 +1,8 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
-final class TrainingLoadCalculatorTests: XCTestCase {
+@Suite struct TrainingLoadCalculatorTests {
 
     private let profile = AthleteProfile(
         restingHeartRateBPM: 50,
@@ -29,7 +30,7 @@ final class TrainingLoadCalculatorTests: XCTestCase {
     /// 20 minutes of steady rate 100 (reserve exactly 0.5): TRIMP is
     /// 20 × 0.5 × 0.64 × e^0.96, matching the native fixture through the
     /// calculator's interval construction (mean of endpoint rates).
-    func testMeasuredSteadyRun() throws {
+    @Test func testMeasuredSteadyRun() throws {
         var samples: [HeartRateSample] = []
         for index in 0...40 {
             samples.append(sample(elapsed: Double(index) * 30, rate: 100))
@@ -41,22 +42,22 @@ final class TrainingLoadCalculatorTests: XCTestCase {
             profile: profile,
             referenceYear: 2026
         )
-        XCTAssertEqual(snapshot.kind, .measured)
-        XCTAssertEqual(snapshot.banisterTRIMP, 20 * 0.5 * 0.64 * exp(0.96), accuracy: 1e-12)
-        XCTAssertEqual(snapshot.validHeartRateSeconds, 1_200)
-        XCTAssertEqual(snapshot.coveredActiveSeconds, 1_200)
-        XCTAssertEqual(snapshot.meanHeartRateBPM, 100)
-        XCTAssertEqual(snapshot.zoneSeconds, [0, 1_200, 0, 0, 0])
-        XCTAssertNil(snapshot.estimateBasis)
-        XCTAssertNil(snapshot.assumedHeartRateReserve)
-        XCTAssertTrue(snapshot.isCurrent(for: profile))
-        XCTAssertFalse(snapshot.isCurrent(for: AthleteProfile()))
+        #expect(snapshot.kind == .measured)
+        #expect(abs(snapshot.banisterTRIMP - (20 * 0.5 * 0.64 * exp(0.96))) <= 1e-12)
+        #expect(snapshot.validHeartRateSeconds == 1_200)
+        #expect(snapshot.coveredActiveSeconds == 1_200)
+        #expect(snapshot.meanHeartRateBPM == 100)
+        #expect(snapshot.zoneSeconds == [0, 1_200, 0, 0, 0])
+        #expect(snapshot.estimateBasis == nil)
+        #expect(snapshot.assumedHeartRateReserve == nil)
+        #expect(snapshot.isCurrent(for: profile))
+        #expect(!snapshot.isCurrent(for: AthleteProfile()))
     }
 
     /// A recording gap is a segment boundary: the interval between the last
     /// point of one segment and the first of the next carries no weight, so
     /// paused time adds nothing to covered or valid seconds.
-    func testPauseSpanningSegmentsAddsNoWeight() throws {
+    @Test func testPauseSpanningSegmentsAddsNoWeight() throws {
         let samples = [
             sample(elapsed: 0, rate: 100),
             sample(elapsed: 600, rate: 100, segment: 0),
@@ -70,18 +71,18 @@ final class TrainingLoadCalculatorTests: XCTestCase {
             profile: profile,
             referenceYear: 2026
         )
-        XCTAssertEqual(snapshot.kind, .measured)
-        XCTAssertEqual(snapshot.coveredActiveSeconds, 1_200)
-        XCTAssertEqual(snapshot.validHeartRateSeconds, 1_200)
+        #expect(snapshot.kind == .measured)
+        #expect(snapshot.coveredActiveSeconds == 1_200)
+        #expect(snapshot.validHeartRateSeconds == 1_200)
         // 20 active minutes at reserve 0.5, none of the 40 paused minutes.
-        XCTAssertEqual(snapshot.banisterTRIMP, 20 * 0.5 * 0.64 * exp(0.96), accuracy: 1e-12)
+        #expect(abs(snapshot.banisterTRIMP - (20 * 0.5 * 0.64 * exp(0.96))) <= 1e-12)
     }
 
     /// A heart-rate gap inside one segment: intervals touching missing rates
     /// contribute covered time but no load, exactly like the native no-rate
     /// fixtures. With default zones from maximum 150 the bounds are
     /// 0/90/105/120/135, so rate 100 sits in zone 2 and rate 140 in zone 5.
-    func testHRGapWithinSegmentCountsAsCoveredOnly() throws {
+    @Test func testHRGapWithinSegmentCountsAsCoveredOnly() throws {
         let samples = [
             sample(elapsed: 0, rate: 100),
             sample(elapsed: 600, rate: 100),
@@ -96,21 +97,21 @@ final class TrainingLoadCalculatorTests: XCTestCase {
             profile: profile,
             referenceYear: 2026
         )
-        XCTAssertEqual(snapshot.kind, .measured)
+        #expect(snapshot.kind == .measured)
         // Valid intervals: 0–600 (mean 100) and 1800–2400 (mean 140); the
         // two gap intervals carry no rate. 1200 valid of 2400 covered is
         // exactly the 50% floor, which counts as measured.
-        XCTAssertEqual(snapshot.coveredActiveSeconds, 2_400)
-        XCTAssertEqual(snapshot.validHeartRateSeconds, 1_200)
+        #expect(snapshot.coveredActiveSeconds == 2_400)
+        #expect(snapshot.validHeartRateSeconds == 1_200)
         let easy = 10 * 0.5 * 0.64 * exp(0.96)
         let hard = 10 * 0.9 * 0.64 * exp(1.92 * 0.9)
-        XCTAssertEqual(snapshot.banisterTRIMP, easy + hard, accuracy: 1e-12)
-        XCTAssertEqual(snapshot.zoneSeconds, [0, 600, 0, 0, 600])
+        #expect(abs(snapshot.banisterTRIMP - (easy + hard)) <= 1e-12)
+        #expect(snapshot.zoneSeconds == [0, 600, 0, 0, 600])
     }
 
     /// Below the absolute coverage floor (300 s) the load is estimated even
     /// at full relative coverage.
-    func testShortRunFallsBackToEstimate() throws {
+    @Test func testShortRunFallsBackToEstimate() throws {
         let samples = [
             sample(elapsed: 0, rate: 100),
             sample(elapsed: 240, rate: 100),
@@ -122,20 +123,20 @@ final class TrainingLoadCalculatorTests: XCTestCase {
             profile: profile,
             referenceYear: 2026
         )
-        XCTAssertEqual(snapshot.kind, .estimated)
-        XCTAssertEqual(snapshot.estimateBasis, .paceDuration)
-        XCTAssertEqual(snapshot.validHeartRateSeconds, 240)
+        #expect(snapshot.kind == .estimated)
+        #expect(snapshot.estimateBasis == .paceDuration)
+        #expect(snapshot.validHeartRateSeconds == 240)
         // 3 m/s = 10.8 km/h → 0.60 band.
-        XCTAssertEqual(snapshot.assumedHeartRateReserve, 0.60)
+        #expect(snapshot.assumedHeartRateReserve == 0.60)
         let minutes = 240.0 / 60
-        XCTAssertEqual(snapshot.banisterTRIMP, minutes * 0.60 * 0.64 * exp(1.92 * 0.60), accuracy: 1e-12)
+        #expect(abs(snapshot.banisterTRIMP - (minutes * 0.60 * 0.64 * exp(1.92 * 0.60))) <= 1e-12)
     }
 
     /// Below the relative coverage floor (50% of covered time) the load is
     /// estimated even with enough absolute valid seconds. Rates on the first
     /// 10 minutes only: valid intervals need both endpoints, so the trailing
     /// strap-less half drags coverage to a third.
-    func testSparseHRFallsBackToEstimate() throws {
+    @Test func testSparseHRFallsBackToEstimate() throws {
         var samples: [HeartRateSample] = []
         for index in 0...60 {
             let rate: Double? = index <= 20 ? 100 : nil
@@ -148,19 +149,18 @@ final class TrainingLoadCalculatorTests: XCTestCase {
             profile: profile,
             referenceYear: 2026
         )
-        XCTAssertEqual(snapshot.kind, .estimated)
-        XCTAssertEqual(snapshot.validHeartRateSeconds, 600)
-        XCTAssertEqual(snapshot.coveredActiveSeconds, 1_800)
-        XCTAssertGreaterThan(snapshot.validHeartRateSeconds, 300)
-        XCTAssertLessThan(
-            snapshot.validHeartRateSeconds / snapshot.coveredActiveSeconds,
-            TrainingLoadPolicy.minimumMeasuredCoverageFraction
+        #expect(snapshot.kind == .estimated)
+        #expect(snapshot.validHeartRateSeconds == 600)
+        #expect(snapshot.coveredActiveSeconds == 1_800)
+        #expect(snapshot.validHeartRateSeconds > 300)
+        #expect(
+            snapshot.validHeartRateSeconds / snapshot.coveredActiveSeconds < TrainingLoadPolicy.minimumMeasuredCoverageFraction
         )
     }
 
     // MARK: - Estimated loads
 
-    func testPaceDurationEstimateBands() throws {
+    @Test func testPaceDurationEstimateBands() throws {
         // No heart rate at all; vary average speed across the bands.
         let speedsAndReserves: [(Double, Double)] = [
             (1.0, 0.30),   // 3.6 km/h
@@ -182,25 +182,23 @@ final class TrainingLoadCalculatorTests: XCTestCase {
                 profile: profile,
                 referenceYear: 2026
             )
-            XCTAssertEqual(snapshot.kind, .estimated, "speed \(speed)")
-            XCTAssertEqual(snapshot.estimateBasis, .paceDuration, "speed \(speed)")
+            #expect(snapshot.kind == .estimated, "speed \(speed)")
+            #expect(snapshot.estimateBasis == .paceDuration, "speed \(speed)")
             guard let assumed = snapshot.assumedHeartRateReserve else {
-                XCTFail("estimated snapshot must disclose its assumed reserve (speed \(speed))")
+                Issue.record("estimated snapshot must disclose its assumed reserve (speed \(speed))")
                 continue
             }
-            XCTAssertEqual(assumed, reserve, accuracy: 1e-12, "speed \(speed)")
-            XCTAssertNil(snapshot.zoneSeconds, "speed \(speed)")
-            XCTAssertNil(snapshot.meanHeartRateBPM, "speed \(speed)")
-            XCTAssertEqual(
-                snapshot.banisterTRIMP,
-                30 * reserve * 0.64 * exp(1.92 * reserve),
-                accuracy: 1e-12,
+            #expect(abs(assumed - reserve) <= 1e-12, "speed \(speed)")
+            #expect(snapshot.zoneSeconds == nil, "speed \(speed)")
+            #expect(snapshot.meanHeartRateBPM == nil, "speed \(speed)")
+            #expect(
+                abs(snapshot.banisterTRIMP - (30 * reserve * 0.64 * exp(1.92 * reserve))) <= 1e-12,
                 "speed \(speed)"
             )
         }
     }
 
-    func testDurationOnlyEstimateWithoutUsablePace() throws {
+    @Test func testDurationOnlyEstimateWithoutUsablePace() throws {
         let samples = [
             sample(elapsed: 0, rate: nil),
             sample(elapsed: 1_800, rate: nil),
@@ -212,17 +210,15 @@ final class TrainingLoadCalculatorTests: XCTestCase {
             profile: profile,
             referenceYear: 2026
         )
-        XCTAssertEqual(snapshot.kind, .estimated)
-        XCTAssertEqual(snapshot.estimateBasis, .durationOnly)
-        XCTAssertEqual(snapshot.assumedHeartRateReserve, TrainingLoadPolicy.durationOnlyAssumedReserve)
-        XCTAssertEqual(
-            snapshot.banisterTRIMP,
-            30 * 0.5 * 0.64 * exp(1.92 * 0.5),
-            accuracy: 1e-12
+        #expect(snapshot.kind == .estimated)
+        #expect(snapshot.estimateBasis == .durationOnly)
+        #expect(snapshot.assumedHeartRateReserve == TrainingLoadPolicy.durationOnlyAssumedReserve)
+        #expect(
+            abs(snapshot.banisterTRIMP - (30 * 0.5 * 0.64 * exp(1.92 * 0.5))) <= 1e-12
         )
     }
 
-    func testFemaleCoefficientsFlowThroughEstimate() throws {
+    @Test func testFemaleCoefficientsFlowThroughEstimate() throws {
         let samples = [
             sample(elapsed: 0, rate: nil),
             sample(elapsed: 1_800, rate: nil),
@@ -239,11 +235,9 @@ final class TrainingLoadCalculatorTests: XCTestCase {
             profile: female,
             referenceYear: 2026
         )
-        XCTAssertEqual(
-            snapshot.banisterTRIMP,
-            30 * 0.5 * 0.86 * exp(1.67 * 0.5),
-            accuracy: 1e-12
+        #expect(
+            abs(snapshot.banisterTRIMP - (30 * 0.5 * 0.86 * exp(1.67 * 0.5))) <= 1e-12
         )
-        XCTAssertFalse(snapshot.isCurrent(for: profile))
+        #expect(!snapshot.isCurrent(for: profile))
     }
 }

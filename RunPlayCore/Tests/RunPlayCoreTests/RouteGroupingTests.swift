@@ -1,4 +1,5 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
 /// Two-stage route-grouping matching tests over synthetic routes.
@@ -10,13 +11,8 @@ import XCTest
 /// single existing solve — is the guard; the manual merge action is the
 /// recovery path for genuine containment pairs. The measured grid behind
 /// the product (budget, threshold) pair is in `RouteGroupingMeasurementTests`.
-final class RouteGroupingTests: XCTestCase {
-    private var matcher: RouteGroupingMatcher!
-
-    override func setUp() {
-        super.setUp()
-        matcher = RouteGroupingMatcher()
-    }
+@Suite struct RouteGroupingTests {
+    private let matcher = RouteGroupingMatcher()
 
     private func match(
         _ workout: RunWorkout,
@@ -35,23 +31,23 @@ final class RouteGroupingTests: XCTestCase {
 
     // MARK: - Same route, different noise
 
-    func testIdenticalLoopWithGPSNoiseGroups() throws {
+    @Test func testIdenticalLoopWithGPSNoiseGroups() throws {
         let base = RouteGroupingFixtures.loopRepeat(sideMeters: 1_250, index: 0, noiseMeters: 0)
         let noisy = RouteGroupingFixtures.loopRepeat(sideMeters: 1_250, index: 1, noiseMeters: 12)
 
         let outcome = try match(noisy, against: base)
 
-        XCTAssertTrue(outcome.matches, "reason: \(String(describing: outcome.noMatchReason)), mutual \(outcome.mutualCoverage), median \(outcome.medianSeparationMeters), p90 \(outcome.p90SeparationMeters)")
-        XCTAssertFalse(outcome.isReversed)
-        XCTAssertGreaterThanOrEqual(outcome.mutualCoverage, RouteGroupingPolicy.default.minimumMutualCoverageFraction)
-        XCTAssertLessThanOrEqual(outcome.medianSeparationMeters, 35)
-        XCTAssertLessThanOrEqual(outcome.p90SeparationMeters, 100)
+        #expect(outcome.matches, "reason: \(String(describing: outcome.noMatchReason)), mutual \(outcome.mutualCoverage), median \(outcome.medianSeparationMeters), p90 \(outcome.p90SeparationMeters)")
+        #expect(!outcome.isReversed)
+        #expect(outcome.mutualCoverage >= RouteGroupingPolicy.default.minimumMutualCoverageFraction)
+        #expect(outcome.medianSeparationMeters <= 35)
+        #expect(outcome.p90SeparationMeters <= 100)
     }
 
     /// The short-route interaction: at the product budget a ~2 km identical
     /// pair must still clear the threshold — a budget/threshold mismatch
     /// here would reject identical short routes outright.
-    func testIdenticalShortLoopWithGPSNoiseGroups() throws {
+    @Test func testIdenticalShortLoopWithGPSNoiseGroups() throws {
         let clean = RouteGroupingFixtures.workout(
             points: RouteGroupingFixtures.squareLoop(sideMeters: 500),
             date: RouteGroupingFixtures.epoch
@@ -70,13 +66,13 @@ final class RouteGroupingTests: XCTestCase {
 
         let outcome = try match(noisy, against: clean)
 
-        XCTAssertTrue(outcome.matches, "reason: \(String(describing: outcome.noMatchReason)), mutual \(outcome.mutualCoverage) — the budget/coverage interaction must keep short identical routes above the threshold")
-        XCTAssertGreaterThanOrEqual(outcome.mutualCoverage, RouteGroupingPolicy.default.minimumMutualCoverageFraction)
+        #expect(outcome.matches, "reason: \(String(describing: outcome.noMatchReason)), mutual \(outcome.mutualCoverage) — the budget/coverage interaction must keep short identical routes above the threshold")
+        #expect(outcome.mutualCoverage >= RouteGroupingPolicy.default.minimumMutualCoverageFraction)
     }
 
     // MARK: - Reversed direction
 
-    func testSameLoopReversedGroupsWithReversedFlag() throws {
+    @Test func testSameLoopReversedGroupsWithReversedFlag() throws {
         let forward = RouteGroupingFixtures.loopRepeat(sideMeters: 1_250, index: 0, noiseMeters: 0)
         let reversedPoints = RouteGroupingFixtures.reversed(
             forward.routePoints,
@@ -86,11 +82,11 @@ final class RouteGroupingTests: XCTestCase {
 
         let outcome = try match(reversed, against: forward)
 
-        XCTAssertTrue(outcome.matches, "reason: \(String(describing: outcome.noMatchReason)), mutual \(outcome.mutualCoverage), median \(outcome.medianSeparationMeters)")
-        XCTAssertTrue(outcome.isReversed, "the reversed traversal must be marked")
+        #expect(outcome.matches, "reason: \(String(describing: outcome.noMatchReason)), mutual \(outcome.mutualCoverage), median \(outcome.medianSeparationMeters)")
+        #expect(outcome.isReversed, "the reversed traversal must be marked")
     }
 
-    func testOppositeDirectionExcludedWhenPolicyDisablesIt() throws {
+    @Test func testOppositeDirectionExcludedWhenPolicyDisablesIt() throws {
         let forward = RouteGroupingFixtures.loopRepeat(sideMeters: 1_250, index: 0, noiseMeters: 0)
         let reversedPoints = RouteGroupingFixtures.reversed(
             forward.routePoints,
@@ -101,11 +97,11 @@ final class RouteGroupingTests: XCTestCase {
 
         let outcome = try match(reversed, against: forward, policy: policy)
 
-        XCTAssertFalse(outcome.matches)
-        XCTAssertEqual(outcome.noMatchReason, .oppositeDirectionExcluded)
+        #expect(!outcome.matches)
+        #expect(outcome.noMatchReason == .oppositeDirectionExcluded)
     }
 
-    func testMemberReversalMarkerUsesCoarseDirectionProbe() {
+    @Test func testMemberReversalMarkerUsesCoarseDirectionProbe() {
         let forward = RouteGroupingFixtures.loopRepeat(sideMeters: 1_250, index: 0, noiseMeters: 0)
         let reversedPoints = RouteGroupingFixtures.reversed(
             forward.routePoints,
@@ -115,13 +111,13 @@ final class RouteGroupingTests: XCTestCase {
 
         // A closed loop's start and finish coincide, so endpoint proximity
         // cannot detect direction — the coarse ordered-sequence probe must.
-        XCTAssertTrue(RouteGroupingMatcher.memberRunsOppositeDirection(member: reversed, representative: forward))
-        XCTAssertFalse(RouteGroupingMatcher.memberRunsOppositeDirection(member: forward, representative: forward))
+        #expect(RouteGroupingMatcher.memberRunsOppositeDirection(member: reversed, representative: forward))
+        #expect(!RouteGroupingMatcher.memberRunsOppositeDirection(member: forward, representative: forward))
     }
 
     // MARK: - Containment (superset rule deliberately reversed)
 
-    func testLoopPlusSpurDoesNotGroupWithLoop() throws {
+    @Test func testLoopPlusSpurDoesNotGroupWithLoop() throws {
         // 5 km loop + 800 m spur = 5.8 km, ratio 1.16 — inside [0.8, 1.25],
         // so stage 1 admits the pair and mutual coverage must reject it:
         // the superset side covers at most 5.0/5.8 ≈ 0.86 of itself. The
@@ -141,11 +137,11 @@ final class RouteGroupingTests: XCTestCase {
 
         let outcome = try match(superset, against: loop)
 
-        XCTAssertFalse(outcome.matches, "mutual \(outcome.mutualCoverage) — containment must not group; manual merge is the recovery path")
-        XCTAssertLessThan(outcome.mutualCoverage, RouteGroupingPolicy.default.minimumMutualCoverageFraction)
+        #expect(!outcome.matches, "mutual \(outcome.mutualCoverage) — containment must not group; manual merge is the recovery path")
+        #expect(outcome.mutualCoverage < RouteGroupingPolicy.default.minimumMutualCoverageFraction)
     }
 
-    func testLoopMatchedAgainstItsOwnSupersetDoesNotGroup() throws {
+    @Test func testLoopMatchedAgainstItsOwnSupersetDoesNotGroup() throws {
         // Direction of matching follows the incremental pass: the new run
         // is matched against the existing group's representative, which may
         // be the longer superset. Containment is symmetric — the shorter
@@ -163,11 +159,11 @@ final class RouteGroupingTests: XCTestCase {
 
         let outcome = try match(loop, against: superset)
 
-        XCTAssertFalse(outcome.matches, "mutual \(outcome.mutualCoverage) — containment must not group from either side")
-        XCTAssertLessThan(outcome.mutualCoverage, RouteGroupingPolicy.default.minimumMutualCoverageFraction)
+        #expect(!outcome.matches, "mutual \(outcome.mutualCoverage) — containment must not group from either side")
+        #expect(outcome.mutualCoverage < RouteGroupingPolicy.default.minimumMutualCoverageFraction)
     }
 
-    func testFiveKilometrePrefixOfSixKilometreRouteDoesNotGroup() throws {
+    @Test func testFiveKilometrePrefixOfSixKilometreRouteDoesNotGroup() throws {
         // Ratio 0.833 sits inside the stage-1 bounds, so this pair reaches
         // the solve and mutual coverage must be the guard: the 5 km side is
         // fully covered but the 6 km side covers at most 5/6.
@@ -182,13 +178,13 @@ final class RouteGroupingTests: XCTestCase {
 
         let outcome = try match(prefix, against: long)
 
-        XCTAssertFalse(outcome.matches, "mutual \(outcome.mutualCoverage) — a prefix is not the same route")
-        XCTAssertLessThan(outcome.mutualCoverage, RouteGroupingPolicy.default.minimumMutualCoverageFraction)
+        #expect(!outcome.matches, "mutual \(outcome.mutualCoverage) — a prefix is not the same route")
+        #expect(outcome.mutualCoverage < RouteGroupingPolicy.default.minimumMutualCoverageFraction)
     }
 
     // MARK: - Boundary around the mutual-coverage threshold
 
-    func testSharedPrefixSlightlyAboveThresholdGroups() throws {
+    @Test func testSharedPrefixSlightlyAboveThresholdGroups() throws {
         // Shared 4.9 km of a 5 km route → mutual coverage ≈ 0.97 (engine
         // fraction cap keeps ~2% unmatched), above the 0.90 threshold with
         // margin. Same length, same start: stage 1 admits easily.
@@ -205,10 +201,10 @@ final class RouteGroupingTests: XCTestCase {
 
         let outcome = try match(west, against: east)
 
-        XCTAssertTrue(outcome.matches, "mutual \(outcome.mutualCoverage) — a ~0.97-coverage near-repeat must group above the 0.90 threshold")
+        #expect(outcome.matches, "mutual \(outcome.mutualCoverage) — a ~0.97-coverage near-repeat must group above the 0.90 threshold")
     }
 
-    func testSharedPrefixWellBelowThresholdDoesNotGroup() throws {
+    @Test func testSharedPrefixWellBelowThresholdDoesNotGroup() throws {
         // Shared 3.75 km of a 5 km route → mutual coverage ≈ 0.72 (with the
         // fraction cap), below the 0.90 threshold: the diverging 1.25 km
         // tails are real different routes even though both start
@@ -227,12 +223,12 @@ final class RouteGroupingTests: XCTestCase {
 
         let outcome = try match(west, against: east)
 
-        XCTAssertFalse(outcome.matches, "mutual \(outcome.mutualCoverage) — a ~0.72-coverage pair must not group below the 0.90 threshold")
+        #expect(!outcome.matches, "mutual \(outcome.mutualCoverage) — a ~0.72-coverage pair must not group below the 0.90 threshold")
     }
 
     // MARK: - Partial overlap
 
-    func testLoopsSharingOneEdgeDoNotGroup() throws {
+    @Test func testLoopsSharingOneEdgeDoNotGroup() throws {
         // Two rectangle loops sharing the full bottom edge (~36% of each
         // perimeter): same start corner, same distance, overlapping bbox —
         // stage 1 admits the pair and the coverage threshold must reject it.
@@ -252,15 +248,15 @@ final class RouteGroupingTests: XCTestCase {
         // The rejection may come from coverage or separation — the DTW can
         // warp the unshared sides together, but the separation statistics
         // expose it. Either axis must fail.
-        XCTAssertFalse(outcome.matches, "mutual \(outcome.mutualCoverage), median \(outcome.medianSeparationMeters), p90 \(outcome.p90SeparationMeters)")
-        XCTAssertFalse(
-            outcome.mutualCoverage >= RouteGroupingPolicy.default.minimumMutualCoverageFraction
+        #expect(!outcome.matches, "mutual \(outcome.mutualCoverage), median \(outcome.medianSeparationMeters), p90 \(outcome.p90SeparationMeters)")
+        #expect(
+            !(outcome.mutualCoverage >= RouteGroupingPolicy.default.minimumMutualCoverageFraction
                 && outcome.medianSeparationMeters <= 35
-                && outcome.p90SeparationMeters <= 100
+                && outcome.p90SeparationMeters <= 100)
         )
     }
 
-    func testRoutesFarApartDoNotGroup() throws {
+    @Test func testRoutesFarApartDoNotGroup() throws {
         let dateA = RouteGroupingFixtures.epoch
         let dateB = dateA.addingTimeInterval(86_400)
         let near = RouteGroupingFixtures.workout(
@@ -283,25 +279,25 @@ final class RouteGroupingTests: XCTestCase {
 
         let outcome = try match(far, against: near)
 
-        XCTAssertFalse(outcome.matches)
-        XCTAssertEqual(outcome.noMatchReason, .filteredOut)
+        #expect(!outcome.matches)
+        #expect(outcome.noMatchReason == .filteredOut)
     }
 
     // MARK: - Participation minimums
 
-    func testBelowMinimumDistanceYieldsNoParticipation() {
+    @Test func testBelowMinimumDistanceYieldsNoParticipation() {
         let date = RouteGroupingFixtures.epoch
         let tiny = RouteGroupingFixtures.workout(
             points: RouteGroupingFixtures.squareLoop(sideMeters: 80),
             date: date
         )
         let facts = RouteGroupingRouteFacts(workout: tiny)
-        XCTAssertFalse(facts.canParticipate(policy: .default))
+        #expect(!facts.canParticipate(policy: .default))
     }
 
     // MARK: - Facts
 
-    func testFactsCaptureBoundsEndpointsAndDistance() {
+    @Test func testFactsCaptureBoundsEndpointsAndDistance() {
         let date = RouteGroupingFixtures.epoch
         let workout = RouteGroupingFixtures.workout(
             points: RouteGroupingFixtures.squareLoop(sideMeters: 1_000),
@@ -309,19 +305,19 @@ final class RouteGroupingTests: XCTestCase {
         )
         let facts = RouteGroupingRouteFacts(workout: workout)
 
-        XCTAssertEqual(facts.totalDistanceMeters, 4_000, accuracy: 1)
-        XCTAssertEqual(facts.routePointCount, 201)
-        XCTAssertEqual(facts.startLatitude, RouteGroupingFixtures.baseLatitude, accuracy: 1e-9)
-        XCTAssertEqual(facts.startLongitude, RouteGroupingFixtures.baseLongitude, accuracy: 1e-9)
-        XCTAssertEqual(facts.finishLatitude, RouteGroupingFixtures.baseLatitude, accuracy: 1e-9)
-        XCTAssertEqual(facts.finishLongitude, RouteGroupingFixtures.baseLongitude, accuracy: 1e-9)
-        XCTAssertGreaterThan(facts.maxLatitude, facts.minLatitude)
-        XCTAssertGreaterThan(facts.maxLongitude, facts.minLongitude)
+        #expect(abs(facts.totalDistanceMeters - 4_000) <= 1)
+        #expect(facts.routePointCount == 201)
+        #expect(abs(facts.startLatitude - RouteGroupingFixtures.baseLatitude) <= 1e-9)
+        #expect(abs(facts.startLongitude - RouteGroupingFixtures.baseLongitude) <= 1e-9)
+        #expect(abs(facts.finishLatitude - RouteGroupingFixtures.baseLatitude) <= 1e-9)
+        #expect(abs(facts.finishLongitude - RouteGroupingFixtures.baseLongitude) <= 1e-9)
+        #expect(facts.maxLatitude > facts.minLatitude)
+        #expect(facts.maxLongitude > facts.minLongitude)
     }
 
     // MARK: - Reversal sample mirroring
 
-    func testReversedSamplesMirrorDistancesProgressAndHeadings() {
+    @Test func testReversedSamplesMirrorDistancesProgressAndHeadings() {
         let samples = [
             RouteAlignmentSample(
                 xMeters: 0, zMeters: 0,
@@ -353,49 +349,49 @@ final class RouteGroupingTests: XCTestCase {
 
         // The reversed traversal starts at the old finish, so distances and
         // progress restart from zero and ascend.
-        XCTAssertEqual(reversed.count, 3)
-        XCTAssertEqual(reversed[0].distanceFromStartMeters, 0, accuracy: 1e-9)
-        XCTAssertEqual(reversed[2].distanceFromStartMeters, 200, accuracy: 1e-9)
-        XCTAssertLessThan(reversed[0].distanceFromStartMeters, reversed[1].distanceFromStartMeters)
-        XCTAssertLessThan(reversed[1].distanceFromStartMeters, reversed[2].distanceFromStartMeters)
-        XCTAssertEqual(reversed[0].normalizedProgress, 0, accuracy: 1e-9)
-        XCTAssertEqual(reversed[2].normalizedProgress, 1, accuracy: 1e-9)
-        XCTAssertEqual(reversed[0].elapsedSeconds ?? -1, 0, accuracy: 1e-9)
-        XCTAssertEqual(reversed[2].elapsedSeconds ?? -1, 60, accuracy: 1e-9)
+        #expect(reversed.count == 3)
+        #expect(abs(reversed[0].distanceFromStartMeters - 0) <= 1e-9)
+        #expect(abs(reversed[2].distanceFromStartMeters - 200) <= 1e-9)
+        #expect(reversed[0].distanceFromStartMeters < reversed[1].distanceFromStartMeters)
+        #expect(reversed[1].distanceFromStartMeters < reversed[2].distanceFromStartMeters)
+        #expect(abs(reversed[0].normalizedProgress - 0) <= 1e-9)
+        #expect(abs(reversed[2].normalizedProgress - 1) <= 1e-9)
+        #expect(abs((reversed[0].elapsedSeconds ?? -1) - 0) <= 1e-9)
+        #expect(abs((reversed[2].elapsedSeconds ?? -1) - 60) <= 1e-9)
         // Headings flip by pi (wrapped) so the reversed traversal's headings
         // stay geometrically truthful.
-        XCTAssertEqual(reversed[1].headingRadians!, -.pi / 2, accuracy: 1e-9)
-        XCTAssertEqual(reversed[2].headingRadians!, .pi, accuracy: 1e-9)
+        #expect(abs(reversed[1].headingRadians! - (-.pi / 2)) <= 1e-9)
+        #expect(abs(reversed[2].headingRadians! - .pi) <= 1e-9)
     }
 
     // MARK: - Policy
 
-    func testDefaultPolicyThresholdsAndDirectionFlag() {
+    @Test func testDefaultPolicyThresholdsAndDirectionFlag() {
         let policy = RouteGroupingPolicy.default
-        XCTAssertEqual(policy.minimumMutualCoverageFraction, 0.9)
-        XCTAssertEqual(policy.maximumMedianSeparationMeters, 35)
-        XCTAssertEqual(policy.maximumP90SeparationMeters, 100)
-        XCTAssertTrue(policy.matchesOppositeDirection)
-        XCTAssertEqual(policy.unmatchedBudgetMeters, 100)
+        #expect(policy.minimumMutualCoverageFraction == 0.9)
+        #expect(policy.maximumMedianSeparationMeters == 35)
+        #expect(policy.maximumP90SeparationMeters == 100)
+        #expect(policy.matchesOppositeDirection)
+        #expect(policy.unmatchedBudgetMeters == 100)
         // The grouping DTW variant tightens the unmatched budget to the
         // measured grouping parameter (comparison keeps 500 m) and lifts
         // only the warp-run cap; the band-cell ceiling stays.
-        XCTAssertEqual(policy.alignment.maximumUnmatchedPrefixSuffixMeters, 100)
-        XCTAssertNotEqual(policy.alignment.maximumUnmatchedPrefixSuffixMeters, RouteAlignmentPolicy.default.maximumUnmatchedPrefixSuffixMeters)
-        XCTAssertGreaterThan(policy.alignment.maximumConsecutiveWarpSteps, RouteAlignmentPolicy.default.maximumConsecutiveWarpSteps)
-        XCTAssertEqual(policy.alignment.maximumBandCells, RouteAlignmentPolicy.default.maximumBandCells)
+        #expect(policy.alignment.maximumUnmatchedPrefixSuffixMeters == 100)
+        #expect(policy.alignment.maximumUnmatchedPrefixSuffixMeters != RouteAlignmentPolicy.default.maximumUnmatchedPrefixSuffixMeters)
+        #expect(policy.alignment.maximumConsecutiveWarpSteps > RouteAlignmentPolicy.default.maximumConsecutiveWarpSteps)
+        #expect(policy.alignment.maximumBandCells == RouteAlignmentPolicy.default.maximumBandCells)
     }
 
     // MARK: - Derived default name
 
-    func testDefaultDisplayNameDescribesGeometry() {
+    @Test func testDefaultDisplayNameDescribesGeometry() {
         let loop = WorkoutRouteGroup.defaultDisplayName(distanceMeters: 5_234, closesLoop: true)
-        XCTAssertTrue(loop.hasSuffix("Loop"))
-        XCTAssertTrue(loop.hasPrefix("5.2 km"))
+        #expect(loop.hasSuffix("Loop"))
+        #expect(loop.hasPrefix("5.2 km"))
 
         let route = WorkoutRouteGroup.defaultDisplayName(distanceMeters: 10_050, closesLoop: false)
-        XCTAssertTrue(route.hasSuffix("Route"))
-        XCTAssertTrue(route.hasPrefix("10.1 km") || route.hasPrefix("10,1 km"))
+        #expect(route.hasSuffix("Route"))
+        #expect(route.hasPrefix("10.1 km") || route.hasPrefix("10,1 km"))
     }
 
     // MARK: - Collision-aware derived names
@@ -412,10 +408,9 @@ final class RouteGroupingTests: XCTestCase {
     private func derivedName(
         of group: WorkoutRouteGroup,
         in names: [UUID: String],
-        file: StaticString = #filePath,
-        line: UInt = #line
+        sourceLocation: SourceLocation = #_sourceLocation
     ) throws -> String {
-        try XCTUnwrap(names[group.id], file: file, line: line)
+        try #require(names[group.id], sourceLocation: sourceLocation)
     }
 
     /// `%.1f km` rounding widens collisions: 1.16 km and 1.24 km both render
@@ -423,7 +418,7 @@ final class RouteGroupingTests: XCTestCase {
     /// be distinguishable — the token is the start-to-extent-centre bearing,
     /// never the start-to-finish bearing, which for a loop is atan2(0, 0)
     /// noise.
-    func testSameRoundedDistanceLoopsWithSharedEndpointsGetDistinctTokens() throws {
+    @Test func testSameRoundedDistanceLoopsWithSharedEndpointsGetDistinctTokens() throws {
         let north = RouteGroupingFixtures.group(
             representative: RouteGroupingFixtures.rectangleLoop(widthMeters: 200, heightMeters: 1_200, date: RouteGroupingFixtures.epoch),
             date: RouteGroupingFixtures.epoch
@@ -436,21 +431,21 @@ final class RouteGroupingTests: XCTestCase {
         // into something a start-to-finish bearing would accidentally
         // distinguish.
         for group in [north, east] {
-            let facts = try XCTUnwrap(group.representativeSummary).facts
-            XCTAssertEqual(facts.startLatitude, facts.finishLatitude, accuracy: 1e-12)
-            XCTAssertEqual(facts.startLongitude, facts.finishLongitude, accuracy: 1e-12)
+            let facts = try #require(group.representativeSummary).facts
+            #expect(abs(facts.startLatitude - facts.finishLatitude) <= 1e-12)
+            #expect(abs(facts.startLongitude - facts.finishLongitude) <= 1e-12)
         }
 
         let names = derivedNames([north, east])
 
         let northName = try derivedName(of: north, in: names)
         let eastName = try derivedName(of: east, in: names)
-        XCTAssertTrue(northName.hasSuffix("Loop (N)"), "got \(northName)")
-        XCTAssertTrue(eastName.hasSuffix("Loop (E)"), "got \(eastName)")
-        XCTAssertNotEqual(northName, eastName)
+        #expect(northName.hasSuffix("Loop (N)"), "got \(northName)")
+        #expect(eastName.hasSuffix("Loop (E)"), "got \(eastName)")
+        #expect(northName != eastName)
     }
 
-    func testPointToPointCollisionsUseDirectionTokens() throws {
+    @Test func testPointToPointCollisionsUseDirectionTokens() throws {
         let north = RouteGroupingFixtures.group(
             representative: RouteGroupingFixtures.straightLine(distanceMeters: 6_000),
             date: RouteGroupingFixtures.epoch
@@ -464,14 +459,14 @@ final class RouteGroupingTests: XCTestCase {
 
         let northName = try derivedName(of: north, in: names)
         let eastName = try derivedName(of: east, in: names)
-        XCTAssertTrue(northName.hasSuffix("Route (N)"), "got \(northName)")
-        XCTAssertTrue(eastName.hasSuffix("Route (E)"), "got \(eastName)")
-        XCTAssertNotEqual(northName, eastName)
+        #expect(northName.hasSuffix("Route (N)"), "got \(northName)")
+        #expect(eastName.hasSuffix("Route (E)"), "got \(eastName)")
+        #expect(northName != eastName)
     }
 
     /// A group whose base name nobody else holds is emitted unchanged —
     /// byte-identical to `defaultDisplayName`, composed not replaced.
-    func testUncollidedNamesAreUnchanged() throws {
+    @Test func testUncollidedNamesAreUnchanged() throws {
         let loop = RouteGroupingFixtures.group(
             representative: RouteGroupingFixtures.squareLoop(sideMeters: 1_250),
             date: RouteGroupingFixtures.epoch
@@ -483,20 +478,18 @@ final class RouteGroupingTests: XCTestCase {
 
         let names = derivedNames([loop, route])
 
-        XCTAssertEqual(
-            try derivedName(of: loop, in: names),
-            WorkoutRouteGroup.defaultDisplayName(distanceMeters: 5_000, closesLoop: true)
+        #expect(
+            try derivedName(of: loop, in: names) == WorkoutRouteGroup.defaultDisplayName(distanceMeters: 5_000, closesLoop: true)
         )
-        XCTAssertEqual(
-            try derivedName(of: route, in: names),
-            WorkoutRouteGroup.defaultDisplayName(distanceMeters: 10_000, closesLoop: false)
+        #expect(
+            try derivedName(of: route, in: names) == WorkoutRouteGroup.defaultDisplayName(distanceMeters: 10_000, closesLoop: false)
         )
         for name in names.values {
-            XCTAssertFalse(name.contains("("), "uncollided names must carry no suffix: \(name)")
+            #expect(!name.contains("("), "uncollided names must carry no suffix: \(name)")
         }
     }
 
-    func testUserNamesAreVerbatimAndNeverParticipate() throws {
+    @Test func testUserNamesAreVerbatimAndNeverParticipate() throws {
         let renamed = RouteGroupingFixtures.group(
             representative: RouteGroupingFixtures.squareLoop(sideMeters: 1_250),
             date: RouteGroupingFixtures.epoch,
@@ -516,20 +509,18 @@ final class RouteGroupingTests: XCTestCase {
 
         let names = derivedNames([renamed, shadowing, derived])
 
-        XCTAssertEqual(try derivedName(of: renamed, in: names), "Morning Run")
-        XCTAssertEqual(
-            try derivedName(of: shadowing, in: names),
-            WorkoutRouteGroup.defaultDisplayName(distanceMeters: 5_000, closesLoop: true)
+        #expect(try derivedName(of: renamed, in: names) == "Morning Run")
+        #expect(
+            try derivedName(of: shadowing, in: names) == WorkoutRouteGroup.defaultDisplayName(distanceMeters: 5_000, closesLoop: true)
         )
-        XCTAssertEqual(
-            try derivedName(of: derived, in: names),
-            WorkoutRouteGroup.defaultDisplayName(distanceMeters: 5_000, closesLoop: true)
+        #expect(
+            try derivedName(of: derived, in: names) == WorkoutRouteGroup.defaultDisplayName(distanceMeters: 5_000, closesLoop: true)
         )
     }
 
     /// Two identically user-named groups stay identical — the user's choice,
     /// not a collision the rule repairs.
-    func testIdenticallyUserNamedGroupsStayIdentical() throws {
+    @Test func testIdenticallyUserNamedGroupsStayIdentical() throws {
         let first = RouteGroupingFixtures.group(
             representative: RouteGroupingFixtures.squareLoop(sideMeters: 1_250),
             date: RouteGroupingFixtures.epoch,
@@ -543,38 +534,38 @@ final class RouteGroupingTests: XCTestCase {
 
         let names = derivedNames([first, second])
 
-        XCTAssertEqual(try derivedName(of: first, in: names), "Home")
-        XCTAssertEqual(try derivedName(of: second, in: names), "Home")
+        #expect(try derivedName(of: first, in: names) == "Home")
+        #expect(try derivedName(of: second, in: names) == "Home")
     }
 
     /// The final tier: same base name AND same compass sector still never
     /// collides — every member gains a stable digest of its own group id
     /// ("NE·7f3"), the persisted identity. No rank or sort order
     /// participates, so nothing here depends on the dates.
-    func testTokenCollisionFallsBackToStableIdentityDigest() throws {
+    @Test func testTokenCollisionFallsBackToStableIdentityDigest() throws {
         let day = RouteGroupingFixtures.epoch
         let first = RouteGroupingFixtures.group(
             representative: RouteGroupingFixtures.squareLoop(sideMeters: 290, date: day),
             date: day,
-            id: try XCTUnwrap(UUID(uuidString: "11111111-1111-1111-1111-111111111111"))
+            id: try #require(UUID(uuidString: "11111111-1111-1111-1111-111111111111"))
         )
         let second = RouteGroupingFixtures.group(
             representative: RouteGroupingFixtures.squareLoop(sideMeters: 300, date: day.addingTimeInterval(86_400)),
             date: day.addingTimeInterval(86_400),
-            id: try XCTUnwrap(UUID(uuidString: "22222222-2222-2222-2222-222222222222"))
+            id: try #require(UUID(uuidString: "22222222-2222-2222-2222-222222222222"))
         )
         let third = RouteGroupingFixtures.group(
             representative: RouteGroupingFixtures.squareLoop(sideMeters: 310, date: day.addingTimeInterval(172_800)),
             date: day.addingTimeInterval(172_800),
-            id: try XCTUnwrap(UUID(uuidString: "33333333-3333-3333-3333-333333333333"))
+            id: try #require(UUID(uuidString: "33333333-3333-3333-3333-333333333333"))
         )
 
         let names = derivedNames([first, second, third])
 
-        XCTAssertEqual(Set(names.values).count, 3, "names: \(names)")
+        #expect(Set(names.values).count == 3, "names: \(names)")
         for name in names.values {
-            XCTAssertNotNil(
-                name.range(of: #"Loop \(NE·[0-9a-f]{3,}\)$"#, options: .regularExpression),
+            #expect(
+                name.range(of: #"Loop \(NE·[0-9a-f]{3,}\)$"#, options: .regularExpression) != nil,
                 "expected an identity-digest suffix, got \(name)"
             )
         }
@@ -585,39 +576,39 @@ final class RouteGroupingTests: XCTestCase {
     /// colliding group with an *earlier* start date must not rename any
     /// group already named — every discriminator is intrinsic, none is a
     /// position in a sorted list.
-    func testAddingCollidingGroupDoesNotRenameExistingGroups() throws {
+    @Test func testAddingCollidingGroupDoesNotRenameExistingGroups() throws {
         let day = RouteGroupingFixtures.epoch
         let existing = RouteGroupingFixtures.group(
             representative: RouteGroupingFixtures.squareLoop(sideMeters: 290, date: day),
             date: day,
-            id: try XCTUnwrap(UUID(uuidString: "44444444-4444-4444-4444-444444444444"))
+            id: try #require(UUID(uuidString: "44444444-4444-4444-4444-444444444444"))
         )
         let neighbour = RouteGroupingFixtures.group(
             representative: RouteGroupingFixtures.squareLoop(sideMeters: 310, date: day.addingTimeInterval(86_400)),
             date: day.addingTimeInterval(86_400),
-            id: try XCTUnwrap(UUID(uuidString: "55555555-5555-5555-5555-555555555555"))
+            id: try #require(UUID(uuidString: "55555555-5555-5555-5555-555555555555"))
         )
 
         let before = derivedNames([existing, neighbour])
-        XCTAssertNotEqual(before[existing.id], before[neighbour.id])
+        #expect(before[existing.id] != before[neighbour.id])
 
         // Same base name, same compass sector, start date earlier than
         // both — under a rank-based scheme this shifts every ordinal.
         let historical = RouteGroupingFixtures.group(
             representative: RouteGroupingFixtures.squareLoop(sideMeters: 280, date: day.addingTimeInterval(-2_592_000)),
             date: day.addingTimeInterval(-2_592_000),
-            id: try XCTUnwrap(UUID(uuidString: "66666666-6666-6666-6666-666666666666"))
+            id: try #require(UUID(uuidString: "66666666-6666-6666-6666-666666666666"))
         )
         let after = derivedNames([existing, neighbour, historical])
 
-        XCTAssertEqual(after[existing.id], before[existing.id], "an earlier-dated colliding group must not rename an existing one")
-        XCTAssertEqual(after[neighbour.id], before[neighbour.id], "an earlier-dated colliding group must not rename an existing one")
-        XCTAssertEqual(Set(after.values).count, 3, "names: \(after)")
+        #expect(after[existing.id] == before[existing.id], "an earlier-dated colliding group must not rename an existing one")
+        #expect(after[neighbour.id] == before[neighbour.id], "an earlier-dated colliding group must not rename an existing one")
+        #expect(Set(after.values).count == 3, "names: \(after)")
     }
 
     /// The one rename a set-level rule cannot avoid: the first collision
     /// refines a bare name to a tokened one. Unrelated groups stay put.
-    func testAddingFirstCollisionRefinesBareNameToToken() throws {
+    @Test func testAddingFirstCollisionRefinesBareNameToToken() throws {
         let day = RouteGroupingFixtures.epoch
         let loop = RouteGroupingFixtures.group(
             representative: RouteGroupingFixtures.squareLoop(sideMeters: 1_250, date: day),
@@ -636,15 +627,15 @@ final class RouteGroupingTests: XCTestCase {
         )
         let grown = derivedNames([loop, unrelated, colliding])
 
-        XCTAssertNotEqual(grown[loop.id], alone[loop.id], "the first collision must refine the bare name")
-        XCTAssertTrue(grown[loop.id]?.hasSuffix("Loop (NE)") == true, "got \(String(describing: grown[loop.id]))")
-        XCTAssertTrue(grown[colliding.id]?.hasSuffix("Loop (E)") == true, "got \(String(describing: grown[colliding.id]))")
-        XCTAssertEqual(grown[unrelated.id], alone[unrelated.id], "a non-colliding group must not move")
+        #expect(grown[loop.id] != alone[loop.id], "the first collision must refine the bare name")
+        #expect(grown[loop.id]?.hasSuffix("Loop (NE)") == true, "got \(String(describing: grown[loop.id]))")
+        #expect(grown[colliding.id]?.hasSuffix("Loop (E)") == true, "got \(String(describing: grown[colliding.id]))")
+        #expect(grown[unrelated.id] == alone[unrelated.id], "a non-colliding group must not move")
     }
 
     /// Two routes sharing a coarse NE sector split at the sixteen-point
     /// tier — still pure geometry, still learnable.
-    func testSameCoarseSectorRefinesToFineSectors() throws {
+    @Test func testSameCoarseSectorRefinesToFineSectors() throws {
         let northNortheast = RouteGroupingFixtures.group(
             representative: RouteGroupingFixtures.rectangleLoop(widthMeters: 184, heightMeters: 396, date: RouteGroupingFixtures.epoch),
             date: RouteGroupingFixtures.epoch
@@ -658,9 +649,9 @@ final class RouteGroupingTests: XCTestCase {
 
         let fineName = try derivedName(of: northNortheast, in: names)
         let otherFineName = try derivedName(of: eastNortheast, in: names)
-        XCTAssertTrue(fineName.hasSuffix("Loop (NNE)"), "got \(fineName)")
-        XCTAssertTrue(otherFineName.hasSuffix("Loop (ENE)"), "got \(otherFineName)")
-        XCTAssertNotEqual(fineName, otherFineName)
+        #expect(fineName.hasSuffix("Loop (NNE)"), "got \(fineName)")
+        #expect(otherFineName.hasSuffix("Loop (ENE)"), "got \(otherFineName)")
+        #expect(fineName != otherFineName)
     }
 
     /// Per-member digest lengths: two ids found (seeded search over the
@@ -668,7 +659,7 @@ final class RouteGroupingTests: XCTestCase {
     /// the 6-hex form, while a third member of the same cluster whose
     /// 3-hex prefix is already unique keeps it — only the groups that
     /// actually collide pay for a longer discriminator.
-    func testDigestTierExtendsOnlyForCollidingMembers() throws {
+    @Test func testDigestTierExtendsOnlyForCollidingMembers() throws {
         var generator = SplitMix64(seed: 9_913)
         var byPrefix: [String: UUID] = [:]
         var pair: (UUID, UUID)?
@@ -686,8 +677,8 @@ final class RouteGroupingTests: XCTestCase {
             byPrefix[short] = id
             if pair != nil, outsider != nil { break }
         }
-        let (firstID, secondID) = try XCTUnwrap(pair, "seeded search must find a 3-hex digest collision")
-        let thirdID = try XCTUnwrap(outsider, "seeded search must find a unique 3-hex digest")
+        let (firstID, secondID) = try #require(pair, "seeded search must find a 3-hex digest collision")
+        let thirdID = try #require(outsider, "seeded search must find a unique 3-hex digest")
 
         let day = RouteGroupingFixtures.epoch
         let first = RouteGroupingFixtures.group(
@@ -711,11 +702,11 @@ final class RouteGroupingTests: XCTestCase {
         let firstName = try derivedName(of: first, in: names)
         let secondName = try derivedName(of: second, in: names)
         let thirdName = try derivedName(of: third, in: names)
-        XCTAssertNotEqual(firstName, secondName)
-        XCTAssertNotNil(firstName.range(of: #"Loop \(NE·[0-9a-f]{6}\)$"#, options: .regularExpression), "got \(firstName)")
-        XCTAssertNotNil(secondName.range(of: #"Loop \(NE·[0-9a-f]{6}\)$"#, options: .regularExpression), "got \(secondName)")
-        XCTAssertNotNil(
-            thirdName.range(of: #"Loop \(NE·[0-9a-f]{3}\)$"#, options: .regularExpression),
+        #expect(firstName != secondName)
+        #expect(firstName.range(of: #"Loop \(NE·[0-9a-f]{6}\)$"#, options: .regularExpression) != nil, "got \(firstName)")
+        #expect(secondName.range(of: #"Loop \(NE·[0-9a-f]{6}\)$"#, options: .regularExpression) != nil, "got \(secondName)")
+        #expect(
+            thirdName.range(of: #"Loop \(NE·[0-9a-f]{3}\)$"#, options: .regularExpression) != nil,
             "a member whose 3-hex prefix is unique must keep it, got \(thirdName)"
         )
     }
@@ -731,7 +722,7 @@ final class RouteGroupingTests: XCTestCase {
     /// either side of the boundary — inside the ≥4° margin the population
     /// keeps against the fixture/projection scale mismatch — so a
     /// regression in any of the eight fails by name.
-    func testFineSectorStraddlingCoarseBoundaryNeverSharesAName() throws {
+    @Test func testFineSectorStraddlingCoarseBoundaryNeverSharesAName() throws {
         var generator = SplitMix64(seed: 158)
         let day = RouteGroupingFixtures.epoch
         for boundaryIndex in 0..<8 {
@@ -752,26 +743,26 @@ final class RouteGroupingTests: XCTestCase {
 
             let names = derivedNames(set)
 
-            XCTAssertEqual(
-                Set(names.values).count, set.count,
+            #expect(
+                Set(names.values).count == set.count,
                 "boundary \(boundary)°: names must be pairwise distinct, got \(names.values.sorted())"
             )
             let below = try derivedName(of: belowBoundary, in: names)
             let above = try derivedName(of: aboveBoundary, in: names)
-            XCTAssertNotEqual(below, above, "boundary \(boundary)°: both straddlers rendered \(below)")
+            #expect(below != above, "boundary \(boundary)°: both straddlers rendered \(below)")
             // The straddlers share their fine token, so the digest is the
             // only discriminator left to them; the coarse siblings settle
             // at their own fine token, which is also their coarse one.
             for name in [below, above] {
-                XCTAssertNotNil(
-                    name.range(of: #"Loop \([A-Z]{3}·[0-9a-f]{3,}\)$"#, options: .regularExpression),
+                #expect(
+                    name.range(of: #"Loop \([A-Z]{3}·[0-9a-f]{3,}\)$"#, options: .regularExpression) != nil,
                     "boundary \(boundary)°: expected a fine token plus digest, got \(name)"
                 )
             }
             for sibling in [belowCoarseSibling, aboveCoarseSibling] {
                 let name = try derivedName(of: sibling, in: names)
-                XCTAssertNotNil(
-                    name.range(of: #"Loop \([A-Z]{1,2}\)$"#, options: .regularExpression),
+                #expect(
+                    name.range(of: #"Loop \([A-Z]{1,2}\)$"#, options: .regularExpression) != nil,
                     "boundary \(boundary)°: expected a bare compass token, got \(name)"
                 )
             }
@@ -782,16 +773,16 @@ final class RouteGroupingTests: XCTestCase {
     /// differ ("(N)" / "(NE)") — so the names must stay at the coarse tier
     /// until a coarse sibling of each arrives; the fix must not pre-empt
     /// the digest for a pair that never actually meets.
-    func testStraddlingPairWithoutCoarseSiblingsKeepsCoarseTokens() throws {
+    @Test func testStraddlingPairWithoutCoarseSiblingsKeepsCoarseTokens() throws {
         let day = RouteGroupingFixtures.epoch
         let north = RouteGroupingFixtures.namingGroup(
-            id: try XCTUnwrap(UUID(uuidString: "77777777-7777-7777-7777-777777777777")),
+            id: try #require(UUID(uuidString: "77777777-7777-7777-7777-777777777777")),
             bearingDegrees: 18,
             totalDistanceMeters: 5_000,
             date: day
         )
         let northEast = RouteGroupingFixtures.namingGroup(
-            id: try XCTUnwrap(UUID(uuidString: "88888888-8888-8888-8888-888888888888")),
+            id: try #require(UUID(uuidString: "88888888-8888-8888-8888-888888888888")),
             bearingDegrees: 27,
             totalDistanceMeters: 5_000,
             date: day
@@ -799,8 +790,8 @@ final class RouteGroupingTests: XCTestCase {
 
         let names = derivedNames([north, northEast])
 
-        XCTAssertTrue(try derivedName(of: north, in: names).hasSuffix("Loop (N)"), "got \(names)")
-        XCTAssertTrue(try derivedName(of: northEast, in: names).hasSuffix("Loop (NE)"), "got \(names)")
+        #expect(try derivedName(of: north, in: names).hasSuffix("Loop (N)"), "got \(names)")
+        #expect(try derivedName(of: northEast, in: names).hasSuffix("Loop (NE)"), "got \(names)")
     }
 
     /// The resolver compares rendered names, so a coarse label that equals
@@ -813,21 +804,21 @@ final class RouteGroupingTests: XCTestCase {
     /// geometry. Here `settled` would rest at coarse "(NE)" while
     /// `escalated`, pushed to the fine tier by `sibling`, would also
     /// render "(NE)"; both must climb to the digest instead.
-    func testCoarseLabelEqualToAnotherMembersFineLabelStillEscalates() throws {
+    @Test func testCoarseLabelEqualToAnotherMembersFineLabelStillEscalates() throws {
         let settled = RouteGroupDerivedNameCandidate(
-            groupID: try XCTUnwrap(UUID(uuidString: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")),
+            groupID: try #require(UUID(uuidString: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")),
             baseName: "1.2 km Loop",
             coarseToken: "NE",
             fineToken: "NE"
         )
         let escalated = RouteGroupDerivedNameCandidate(
-            groupID: try XCTUnwrap(UUID(uuidString: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")),
+            groupID: try #require(UUID(uuidString: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")),
             baseName: "1.2 km Loop",
             coarseToken: "Q",
             fineToken: "NE"
         )
         let sibling = RouteGroupDerivedNameCandidate(
-            groupID: try XCTUnwrap(UUID(uuidString: "cccccccc-cccc-cccc-cccc-cccccccccccc")),
+            groupID: try #require(UUID(uuidString: "cccccccc-cccc-cccc-cccc-cccccccccccc")),
             baseName: "1.2 km Loop",
             coarseToken: "Q",
             fineToken: "Z"
@@ -836,14 +827,14 @@ final class RouteGroupingTests: XCTestCase {
         var details: [UUID: RouteGroupDerivedName] = [:]
         WorkoutRouteGroup.resolveCollisions(among: [settled, escalated, sibling], into: &details)
 
-        XCTAssertEqual(details.count, 3)
-        XCTAssertEqual(Set(details.values.map(\.name)).count, 3, "names: \(details.values.map(\.name).sorted())")
+        #expect(details.count == 3)
+        #expect(Set(details.values.map(\.name)).count == 3, "names: \(details.values.map(\.name).sorted())")
         for candidate in [settled, escalated] {
-            let entry = try XCTUnwrap(details[candidate.groupID])
-            XCTAssertEqual(entry.tier, .digest, "\(entry.name)")
-            XCTAssertTrue(entry.name.hasPrefix("1.2 km Loop (NE·"), "got \(entry.name)")
+            let entry = try #require(details[candidate.groupID])
+            #expect(entry.tier == .digest, "\(entry.name)")
+            #expect(entry.name.hasPrefix("1.2 km Loop (NE·"), "got \(entry.name)")
         }
-        XCTAssertEqual(try XCTUnwrap(details[sibling.groupID]).name, "1.2 km Loop (Z)")
+        #expect(try #require(details[sibling.groupID]).name == "1.2 km Loop (Z)")
     }
 
     /// The escalation is a fixpoint, not three fixed passes. A member that
@@ -857,21 +848,21 @@ final class RouteGroupingTests: XCTestCase {
     /// because the real tables cannot produce this (a same-labelled fine
     /// sector nests inside its coarse sector) — the contract belongs to the
     /// resolver, not to the compass.
-    func testAClimbCreatingANewCollisionEscalatesTheSettledMemberToo() throws {
+    @Test func testAClimbCreatingANewCollisionEscalatesTheSettledMemberToo() throws {
         let climber = RouteGroupDerivedNameCandidate(
-            groupID: try XCTUnwrap(UUID(uuidString: "dddddddd-dddd-dddd-dddd-dddddddddddd")),
+            groupID: try #require(UUID(uuidString: "dddddddd-dddd-dddd-dddd-dddddddddddd")),
             baseName: "1.2 km Loop",
             coarseToken: "P",
             fineToken: "Q"
         )
         let partner = RouteGroupDerivedNameCandidate(
-            groupID: try XCTUnwrap(UUID(uuidString: "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee")),
+            groupID: try #require(UUID(uuidString: "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee")),
             baseName: "1.2 km Loop",
             coarseToken: "P",
             fineToken: "R"
         )
         let settled = RouteGroupDerivedNameCandidate(
-            groupID: try XCTUnwrap(UUID(uuidString: "ffffffff-ffff-ffff-ffff-ffffffffffff")),
+            groupID: try #require(UUID(uuidString: "ffffffff-ffff-ffff-ffff-ffffffffffff")),
             baseName: "1.2 km Loop",
             coarseToken: "Q",
             fineToken: "Z"
@@ -880,19 +871,17 @@ final class RouteGroupingTests: XCTestCase {
         var details: [UUID: RouteGroupDerivedName] = [:]
         WorkoutRouteGroup.resolveCollisions(among: [climber, partner, settled], into: &details)
 
-        XCTAssertEqual(details.count, 3)
-        XCTAssertEqual(
-            Set(details.values.map(\.name)).count,
-            3,
+        #expect(details.count == 3)
+        #expect(
+            Set(details.values.map(\.name)).count == 3,
             "names: \(details.values.map(\.name).sorted())"
         )
-        let climberEntry = try XCTUnwrap(details[climber.groupID])
-        XCTAssertEqual(climberEntry.tier, .digest, "got \(climberEntry.name)")
-        XCTAssertTrue(climberEntry.name.hasPrefix("1.2 km Loop (Q·"), "got \(climberEntry.name)")
-        XCTAssertEqual(try XCTUnwrap(details[partner.groupID]).name, "1.2 km Loop (R)")
-        XCTAssertEqual(
-            try XCTUnwrap(details[settled.groupID]).name,
-            "1.2 km Loop (Z)",
+        let climberEntry = try #require(details[climber.groupID])
+        #expect(climberEntry.tier == .digest, "got \(climberEntry.name)")
+        #expect(climberEntry.name.hasPrefix("1.2 km Loop (Q·"), "got \(climberEntry.name)")
+        #expect(try #require(details[partner.groupID]).name == "1.2 km Loop (R)")
+        #expect(
+            try #require(details[settled.groupID]).name == "1.2 km Loop (Z)",
             "the settled member must climb once the arrival takes its coarse name"
         )
     }
@@ -905,8 +894,8 @@ final class RouteGroupingTests: XCTestCase {
     /// duplicate instead of spinning. Note the failure mode this pins is a
     /// hang, not an assertion: if the guard were dropped, this test would
     /// run until the suite times out.
-    func testDuplicateGroupIDsStopAtTheTerminalTier() throws {
-        let shared = try XCTUnwrap(UUID(uuidString: "abababab-abab-abab-abab-abababababab"))
+    @Test func testDuplicateGroupIDsStopAtTheTerminalTier() throws {
+        let shared = try #require(UUID(uuidString: "abababab-abab-abab-abab-abababababab"))
         let first = RouteGroupDerivedNameCandidate(
             groupID: shared,
             baseName: "1.2 km Loop",
@@ -924,11 +913,11 @@ final class RouteGroupingTests: XCTestCase {
         WorkoutRouteGroup.resolveCollisions(among: [first, second], into: &details)
 
         // One id, one entry: the duplicate collapses onto itself.
-        XCTAssertEqual(details.count, 1)
-        let entry = try XCTUnwrap(details[shared])
-        XCTAssertEqual(entry.tier, .fullID)
-        XCTAssertEqual(entry.digestDiscriminator, shared.uuidString)
-        XCTAssertEqual(entry.name, "1.2 km Loop (NE·\(shared.uuidString))")
+        #expect(details.count == 1)
+        let entry = try #require(details[shared])
+        #expect(entry.tier == .fullID)
+        #expect(entry.digestDiscriminator == shared.uuidString)
+        #expect(entry.name == "1.2 km Loop (NE·\(shared.uuidString))")
     }
 
     // MARK: - Derived-name invariants over a generated population
@@ -951,7 +940,7 @@ final class RouteGroupingTests: XCTestCase {
     /// alone. One seed is one sample of the partition; the test itself
     /// asserts that this population reaches every tier and a 3-hex digest
     /// cluster.
-    func testDerivedNameInvariantsOverGeneratedPopulation() throws {
+    @Test func testDerivedNameInvariantsOverGeneratedPopulation() throws {
         let seed: UInt64 = 7
         let population = RouteGroupingFixtures.derivedNamePopulation(seed: seed, count: 300)
         let details = WorkoutRouteGroup.derivedNameDetails(
@@ -960,14 +949,13 @@ final class RouteGroupingTests: XCTestCase {
         )
 
         // Every input group is keyed exactly once.
-        XCTAssertEqual(details.count, population.count, "seed \(seed)")
+        #expect(details.count == population.count, "seed \(seed)")
 
         // Uniqueness over derived names; user-assigned names may
         // repeat — that is the user's choice.
         let derived = details.values.filter { !$0.isUserAssigned }
-        XCTAssertEqual(
-            Set(derived.map(\.name)).count,
-            derived.count,
+        #expect(
+            Set(derived.map(\.name)).count == derived.count,
             "seed \(seed): derived names must be pairwise distinct"
         )
 
@@ -977,9 +965,9 @@ final class RouteGroupingTests: XCTestCase {
         // test than from a menu.
         let tiers = Set(derived.map(\.tier))
         for tier in [RouteGroupDerivedNameTier.bare, .coarseToken, .fineToken, .digest] {
-            XCTAssertTrue(tiers.contains(tier), "seed \(seed): expected \(tier) coverage")
+            #expect(tiers.contains(tier), "seed \(seed): expected \(tier) coverage")
         }
-        XCTAssertFalse(tiers.contains(.fullID), "seed \(seed): the full-UUID corner must stay unreached")
+        #expect(!tiers.contains(.fullID), "seed \(seed): the full-UUID corner must stay unreached")
 
         // No discriminator in one cluster is a proper prefix of
         // another — stronger than "mixed lengths compare safely as
@@ -992,12 +980,11 @@ final class RouteGroupingTests: XCTestCase {
         assertDigestDiscriminatorsArePrefixFree(derived, seed: seed)
 
         // Order independence: a seeded shuffle changes nothing.
-        XCTAssertEqual(
+        #expect(
             WorkoutRouteGroup.derivedNameDetails(
                 for: shuffledGroups(population, seed: seed &+ 1),
                 loopClosureDistanceMeters: WorkoutRouteGroup.defaultLoopClosureDistanceMeters
-            ),
-            details,
+            ) == details,
             "seed \(seed): input order must not change a single entry"
         )
 
@@ -1007,15 +994,16 @@ final class RouteGroupingTests: XCTestCase {
         // leave every pre-existing name unchanged or refined — and a
         // digest-tier group the newcomer does not collide with must
         // be untouched, byte for byte.
-        let anchor = try XCTUnwrap(
-            derived
-                .filter { $0.tier == .digest && $0.digestDiscriminator?.count == 3 }
-                .sorted { $0.groupID.uuidString < $1.groupID.uuidString }
-                .first,
+        let firstDigestCluster = derived
+            .filter { $0.tier == .digest && $0.digestDiscriminator?.count == 3 }
+            .sorted { $0.groupID.uuidString < $1.groupID.uuidString }
+            .first
+        let anchor = try #require(
+            firstDigestCluster,
             "seed \(seed): expected a 3-hex digest cluster to aim a colliding newcomer at"
         )
-        let anchorGroup = try XCTUnwrap(population.first { $0.id == anchor.groupID })
-        let anchorDiscriminator = try XCTUnwrap(anchor.digestDiscriminator)
+        let anchorGroup = try #require(population.first { $0.id == anchor.groupID })
+        let anchorDiscriminator = try #require(anchor.digestDiscriminator)
         var newcomerSearch = SplitMix64(seed: seed &+ 55)
 
         func collidingID() throws -> UUID {
@@ -1025,7 +1013,7 @@ final class RouteGroupingTests: XCTestCase {
                     return id
                 }
             }
-            return try XCTUnwrap(nil as UUID?, "seed \(seed): digest-prefix search exhausted")
+            return try #require(nil as UUID?, "seed \(seed): digest-prefix search exhausted")
         }
 
         func newcomerInAnchorCluster(id: UUID, deltaSeconds: TimeInterval) -> WorkoutRouteGroup {
@@ -1084,8 +1072,8 @@ final class RouteGroupingTests: XCTestCase {
         for (cluster, discriminators) in digestClusters {
             for discriminator in discriminators {
                 for other in discriminators where other != discriminator {
-                    XCTAssertFalse(
-                        other.hasPrefix(discriminator),
+                    #expect(
+                        !other.hasPrefix(discriminator),
                         "seed \(seed): '\(discriminator)' is a prefix of '\(other)' in \(cluster)"
                     )
                 }
@@ -1109,28 +1097,27 @@ final class RouteGroupingTests: XCTestCase {
         )
         let newcomerDigest = WorkoutRouteGroup.stableDigestHex(for: newcomer.group.id)
         for old in details.values {
-            let new = try XCTUnwrap(after[old.groupID], "seed \(seed)")
+            let new = try #require(after[old.groupID], "seed \(seed)")
             if old.isUserAssigned {
-                XCTAssertEqual(new, old, "seed \(seed): user names never move")
+                #expect(new == old, "seed \(seed): user names never move")
                 continue
             }
             if !newcomer.colliding {
-                XCTAssertEqual(new, old, "seed \(seed): a non-colliding arrival must change nothing")
+                #expect(new == old, "seed \(seed): a non-colliding arrival must change nothing")
                 continue
             }
-            XCTAssertGreaterThanOrEqual(new.tier, old.tier, "seed \(seed): a group's tier never decreases")
-            XCTAssertEqual(new.baseName, old.baseName, "seed \(seed): a group's base name never changes")
+            #expect(new.tier >= old.tier, "seed \(seed): a group's tier never decreases")
+            #expect(new.baseName == old.baseName, "seed \(seed): a group's base name never changes")
             guard old.tier == .digest, new.tier == .digest,
                   let oldDiscriminator = old.digestDiscriminator else { continue }
             if newcomerDigest.hasPrefix(oldDiscriminator) {
-                XCTAssertTrue(
+                #expect(
                     new.digestDiscriminator?.hasPrefix(oldDiscriminator) == true,
                     "seed \(seed): a colliding digest may only lengthen by prefix, \(String(describing: old.digestDiscriminator)) → \(String(describing: new.digestDiscriminator))"
                 )
             } else {
-                XCTAssertEqual(
-                    new,
-                    old,
+                #expect(
+                    new == old,
                     "seed \(seed): an arrival cannot change a name it does not collide with"
                 )
             }
@@ -1140,7 +1127,7 @@ final class RouteGroupingTests: XCTestCase {
     /// Ordinary GPS jitter on the representative must not flip the compass
     /// sector: the token is a property of the route's extent, and sectors
     /// are 45° wide.
-    func testTokenStableAcrossRepresentativeGPSNoise() throws {
+    @Test func testTokenStableAcrossRepresentativeGPSNoise() throws {
         let day = RouteGroupingFixtures.epoch
         let clean = RouteGroupingFixtures.squareLoop(sideMeters: 1_250, date: day)
         let noisy = RouteGroupingFixtures.seededNoise(on: clean, noiseMeters: 12, seed: 4_242)
@@ -1158,11 +1145,11 @@ final class RouteGroupingTests: XCTestCase {
         let withClean = try derivedName(of: cleanGroup, in: derivedNames([cleanGroup, partnerGroup]))
         let withNoisy = try derivedName(of: noisyGroup, in: derivedNames([noisyGroup, partnerGroup]))
 
-        XCTAssertTrue(withClean.hasSuffix("Loop (NE)"), "got \(withClean)")
-        XCTAssertEqual(withNoisy, withClean)
+        #expect(withClean.hasSuffix("Loop (NE)"), "got \(withClean)")
+        #expect(withNoisy == withClean)
     }
 
-    func testMissingRepresentativeSummaryFallsBackWithoutCrashing() throws {
+    @Test func testMissingRepresentativeSummaryFallsBackWithoutCrashing() throws {
         let plain = WorkoutRouteGroup()
         let healthy = RouteGroupingFixtures.group(
             representative: RouteGroupingFixtures.squareLoop(sideMeters: 1_250),
@@ -1171,10 +1158,9 @@ final class RouteGroupingTests: XCTestCase {
 
         let names = derivedNames([plain, healthy])
 
-        XCTAssertEqual(try derivedName(of: plain, in: names), "Route")
-        XCTAssertEqual(
-            try derivedName(of: healthy, in: names),
-            WorkoutRouteGroup.defaultDisplayName(distanceMeters: 5_000, closesLoop: true)
+        #expect(try derivedName(of: plain, in: names) == "Route")
+        #expect(
+            try derivedName(of: healthy, in: names) == WorkoutRouteGroup.defaultDisplayName(distanceMeters: 5_000, closesLoop: true)
         )
 
         // Two summary-less groups still never collide: the identity-digest
@@ -1184,10 +1170,10 @@ final class RouteGroupingTests: XCTestCase {
         let other = WorkoutRouteGroup()
         let pair = derivedNames([plain, other])
         let pairNames = Set(pair.values)
-        XCTAssertEqual(pairNames.count, 2, "names: \(pair)")
+        #expect(pairNames.count == 2, "names: \(pair)")
         for name in pairNames {
-            XCTAssertNotNil(
-                name.range(of: #"^Route \([0-9a-f]{3,}\)$"#, options: .regularExpression),
+            #expect(
+                name.range(of: #"^Route \([0-9a-f]{3,}\)$"#, options: .regularExpression) != nil,
                 "expected a digest-suffixed fallback, got \(name)"
             )
         }
