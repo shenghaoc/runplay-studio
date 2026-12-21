@@ -1,53 +1,53 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
 /// `ExportService`, `CSVRow`, `ExportFilenameBuilder` and the text of
 /// `ExportSummaryCardModel`. The PNG renderer and the bundled demo fixture are
 /// tested in RunPlayStudioTests.
-final class ExportServiceTests: XCTestCase {
+@Suite struct ExportServiceTests {
 
     let exportService = ExportService()
 
     // MARK: - Splits CSV
 
-    func testSplitsCSVHasHeader() {
+    @Test func testSplitsCSVHasHeader() {
         let workout = createSampleWorkout()
         let csv = exportService.generateSplitsCSV(workout: workout)
         let lines = csv.split(separator: "\n").map(String.init)
 
-        XCTAssertFalse(lines.isEmpty)
-        XCTAssertEqual(
-            lines[0],
-            "Split,Start_km,End_km,Distance_km,Elapsed_Duration_s,Active_Duration_s,Moving_Duration_Estimated_s,Stopped_Duration_Estimated_s,Moving_Pace_Estimated_min_km,Active_Pace_min_km,Elapsed_Pace_min_km,Corrected_Elevation_Gain_m,Avg_HR_bpm,Avg_Power_W"
+        #expect(!lines.isEmpty)
+        #expect(
+            lines[0] == "Split,Start_km,End_km,Distance_km,Elapsed_Duration_s,Active_Duration_s,Moving_Duration_Estimated_s,Stopped_Duration_Estimated_s,Moving_Pace_Estimated_min_km,Active_Pace_min_km,Elapsed_Pace_min_km,Corrected_Elevation_Gain_m,Avg_HR_bpm,Avg_Power_W"
         )
         // Header + data rows
-        XCTAssertEqual(lines.count, workout.splits.count + 1)
+        #expect(lines.count == workout.splits.count + 1)
     }
 
     // MARK: - Recorded Laps Export
 
-    func testRecordedLapsCSVHasDedicatedSchemaAndSafeTrigger() throws {
+    @Test func testRecordedLapsCSVHasDedicatedSchemaAndSafeTrigger() throws {
         let workout = createRecordedLapWorkout()
         let csv = exportService.generateRecordedLapsCSV(workout: workout)
         let rows = csv.split(separator: "\n").map(String.init)
-        let fields = try XCTUnwrap(rows.last).split(
+        let fields = try #require(rows.last).split(
             separator: ",",
             omittingEmptySubsequences: false
         )
 
-        XCTAssertEqual(rows.count, 2)
-        XCTAssertTrue(rows[0].hasPrefix("Lap,Trigger,Start_Elapsed_s"))
-        XCTAssertEqual(fields.count, 23)
-        XCTAssertTrue(rows[1].contains("unknown_tcx_=SUM(A1:A2)"))
-        XCTAssertFalse(rows[1].hasPrefix("="))
+        #expect(rows.count == 2)
+        #expect(rows[0].hasPrefix("Lap,Trigger,Start_Elapsed_s"))
+        #expect(fields.count == 23)
+        #expect(rows[1].contains("unknown_tcx_=SUM(A1:A2)"))
+        #expect(!rows[1].hasPrefix("="))
 
         let result = try exportService.exportRecordedLapsCSV(workout: workout)
-        XCTAssertEqual(result.format, .recordedLapsCSV)
-        XCTAssertTrue(result.filename.contains("recorded-laps"))
-        XCTAssertTrue(result.filename.hasSuffix(".csv"))
+        #expect(result.format == .recordedLapsCSV)
+        #expect(result.filename.contains("recorded-laps"))
+        #expect(result.filename.hasSuffix(".csv"))
     }
 
-    func testCombinedCSVIncludesRecordedLapsOnlyWhenPresent() {
+    @Test func testCombinedCSVIncludesRecordedLapsOnlyWhenPresent() {
         let withLaps = exportService.generateCombinedCSV(
             workout: createRecordedLapWorkout(),
             segments: []
@@ -57,183 +57,181 @@ final class ExportServiceTests: XCTestCase {
             segments: []
         )
 
-        XCTAssertTrue(withLaps.contains("# Distance Splits"))
-        XCTAssertTrue(withLaps.contains("# Recorded Laps"))
-        XCTAssertTrue(withLaps.contains("# Segment Highlights"))
-        XCTAssertFalse(withoutLaps.contains("# Recorded Laps"))
+        #expect(withLaps.contains("# Distance Splits"))
+        #expect(withLaps.contains("# Recorded Laps"))
+        #expect(withLaps.contains("# Segment Highlights"))
+        #expect(!withoutLaps.contains("# Recorded Laps"))
     }
 
-    func testJSONAndPNGModelsIncludeRecordedLapProvenance() throws {
+    @Test func testJSONAndPNGModelsIncludeRecordedLapProvenance() throws {
         let workout = createRecordedLapWorkout()
         let result = try exportService.exportWorkoutSummaryJSON(workout: workout, segments: [])
-        let json = try XCTUnwrap(
+        let json = try #require(
             JSONSerialization.jsonObject(with: result.data) as? [String: Any]
         )
-        let laps = try XCTUnwrap(json["recordedLaps"] as? [[String: Any]])
-        let lap = try XCTUnwrap(laps.first)
-        let reported = try XCTUnwrap(lap["reportedMetrics"] as? [String: Any])
-        let diagnostics = try XCTUnwrap(json["recordedLapDiagnostics"] as? [String: Any])
+        let laps = try #require(json["recordedLaps"] as? [[String: Any]])
+        let lap = try #require(laps.first)
+        let reported = try #require(lap["reportedMetrics"] as? [String: Any])
+        let diagnostics = try #require(json["recordedLapDiagnostics"] as? [String: Any])
 
-        XCTAssertEqual(lap["trigger"] as? String, "unknown_tcx_=SUM(A1:A2)")
-        XCTAssertEqual(reported["rawIntensityValue"] as? String, "Active")
-        XCTAssertEqual(diagnostics["sourceLapCount"] as? Int, 1)
-        XCTAssertEqual(
-            ExportSummaryCardModel(workout: workout, segments: []).recordedLapCountText,
-            "Recorded laps: 1"
+        #expect((lap["trigger"] as? String) == "unknown_tcx_=SUM(A1:A2)")
+        #expect((reported["rawIntensityValue"] as? String) == "Active")
+        #expect((diagnostics["sourceLapCount"] as? Int) == 1)
+        #expect(
+            ExportSummaryCardModel(workout: workout, segments: []).recordedLapCountText == "Recorded laps: 1"
         )
     }
 
-    func testJSONRecordedLapExportSanitizesMutatedNonFiniteSourceMetrics() throws {
+    @Test func testJSONRecordedLapExportSanitizesMutatedNonFiniteSourceMetrics() throws {
         var workout = createRecordedLapWorkout()
         workout.recordedLaps[0].activeSeconds = .infinity
         workout.recordedLaps[0].reportedMetrics?.distanceMeters = .nan
 
         let result = try exportService.exportWorkoutSummaryJSON(workout: workout, segments: [])
-        let json = try XCTUnwrap(
+        let json = try #require(
             JSONSerialization.jsonObject(with: result.data) as? [String: Any]
         )
-        let laps = try XCTUnwrap(json["recordedLaps"] as? [[String: Any]])
-        let lap = try XCTUnwrap(laps.first)
-        let reported = try XCTUnwrap(lap["reportedMetrics"] as? [String: Any])
+        let laps = try #require(json["recordedLaps"] as? [[String: Any]])
+        let lap = try #require(laps.first)
+        let reported = try #require(lap["reportedMetrics"] as? [String: Any])
 
-        XCTAssertEqual(lap["activeDurationSeconds"] as? Double, 0)
-        XCTAssertNil(reported["distanceMeters"])
+        #expect((lap["activeDurationSeconds"] as? Double) == 0)
+        #expect(reported["distanceMeters"] == nil)
     }
 
     // MARK: - Segments CSV
 
-    func testSegmentsCSVHasHeader() {
+    @Test func testSegmentsCSVHasHeader() {
         let segments = createSampleSegments()
         let csv = exportService.generateSegmentsCSV(segments: segments)
         let lines = csv.split(separator: "\n").map(String.init)
 
-        XCTAssertFalse(lines.isEmpty)
-        XCTAssertTrue(lines[0].contains("Type"))
-        XCTAssertTrue(lines[0].contains("Title"))
-        XCTAssertTrue(lines[0].contains("Pace"))
-        XCTAssertTrue(lines[0].contains("Elevation_Metric"))
-        XCTAssertTrue(lines[0].contains("Corrected_Elevation_Value_m"))
+        #expect(!lines.isEmpty)
+        #expect(lines[0].contains("Type"))
+        #expect(lines[0].contains("Title"))
+        #expect(lines[0].contains("Pace"))
+        #expect(lines[0].contains("Elevation_Metric"))
+        #expect(lines[0].contains("Corrected_Elevation_Value_m"))
         // Header + data rows
-        XCTAssertEqual(lines.count, segments.count + 1)
+        #expect(lines.count == segments.count + 1)
     }
 
-    func testSegmentsCSVIncludesAllTypes() {
+    @Test func testSegmentsCSVIncludesAllTypes() {
         let segments = createSampleSegments()
         let csv = exportService.generateSegmentsCSV(segments: segments)
 
-        XCTAssertTrue(csv.contains("fastest400m"))
-        XCTAssertTrue(csv.contains("fastest1km"))
-        XCTAssertTrue(csv.contains("slowest1km"))
-        XCTAssertTrue(csv.contains("biggestClimb"))
-        XCTAssertTrue(csv.contains("biggestDescent"))
-        XCTAssertTrue(csv.contains("corrected_ascent"))
-        XCTAssertTrue(csv.contains("corrected_descent"))
+        #expect(csv.contains("fastest400m"))
+        #expect(csv.contains("fastest1km"))
+        #expect(csv.contains("slowest1km"))
+        #expect(csv.contains("biggestClimb"))
+        #expect(csv.contains("biggestDescent"))
+        #expect(csv.contains("corrected_ascent"))
+        #expect(csv.contains("corrected_descent"))
     }
 
-    func testSegmentsCSVExportsDescentAsPositiveCorrectedMagnitude() throws {
+    @Test func testSegmentsCSVExportsDescentAsPositiveCorrectedMagnitude() throws {
         let csv = exportService.generateSegmentsCSV(segments: createSampleSegments())
-        let descentRow = try XCTUnwrap(
+        let descentRow = try #require(
             csv.split(separator: "\n").map(String.init).first { $0.hasPrefix("biggestDescent,") }
         )
         let fields = descentRow.split(separator: ",", omittingEmptySubsequences: false).map(String.init)
 
-        XCTAssertEqual(fields[10], "corrected_descent")
-        XCTAssertEqual(fields[11], "30")
+        #expect(fields[10] == "corrected_descent")
+        #expect(fields[11] == "30")
     }
 
     // MARK: - CSV Escaping
 
-    func testCSVEscapingForQuotes() {
+    @Test func testCSVEscapingForQuotes() {
         let result = CSVRow.escape("say \"hello\"")
-        XCTAssertEqual(result, "\"say \"\"hello\"\"\"")
+        #expect(result == "\"say \"\"hello\"\"\"")
     }
 
-    func testCSVEscapingForNewlines() {
+    @Test func testCSVEscapingForNewlines() {
         let result = CSVRow.escape("line1\nline2")
-        XCTAssertEqual(result, "\"line1\nline2\"")
+        #expect(result == "\"line1\nline2\"")
     }
 
-    func testCSVRowJoined() {
+    @Test func testCSVRowJoined() {
         let row = CSVRow.joined(["a", "b,c", "d"])
-        XCTAssertEqual(row, "a,\"b,c\",d")
+        #expect(row == "a,\"b,c\",d")
     }
 
-    func testCSVMitigatesFormulaInjection() {
+    @Test func testCSVMitigatesFormulaInjection() {
         // Valid numbers: no injection prefix (comma decimal gets standard CSV quoting only)
-        XCTAssertEqual(CSVRow.escape("-30"), "-30")
-        XCTAssertEqual(CSVRow.escape("-30.5"), "-30.5")
-        XCTAssertEqual(CSVRow.escape("+42.0"), "+42.0")
-        XCTAssertEqual(CSVRow.escape("-30,5"), "\"-30,5\"")
+        #expect(CSVRow.escape("-30") == "-30")
+        #expect(CSVRow.escape("-30.5") == "-30.5")
+        #expect(CSVRow.escape("+42.0") == "+42.0")
+        #expect(CSVRow.escape("-30,5") == "\"-30,5\"")
 
         // Potential formulas should be prefixed with single quote to force text interpretation
-        XCTAssertEqual(CSVRow.escape("=cmd|' /C calc'!A0"), "'=cmd|' /C calc'!A0")
-        XCTAssertEqual(CSVRow.escape("+cmd|' /C calc'!A0"), "'+cmd|' /C calc'!A0")
-        XCTAssertEqual(CSVRow.escape("-cmd|' /C calc'!A0"), "'-cmd|' /C calc'!A0")
-        XCTAssertEqual(CSVRow.escape("@SUM(A1:A2)"), "'@SUM(A1:A2)")
+        #expect(CSVRow.escape("=cmd|' /C calc'!A0") == "'=cmd|' /C calc'!A0")
+        #expect(CSVRow.escape("+cmd|' /C calc'!A0") == "'+cmd|' /C calc'!A0")
+        #expect(CSVRow.escape("-cmd|' /C calc'!A0") == "'-cmd|' /C calc'!A0")
+        #expect(CSVRow.escape("@SUM(A1:A2)") == "'@SUM(A1:A2)")
 
         // Leading whitespace is ignored for detection, but preserved in the exported value.
-        XCTAssertEqual(CSVRow.escape(" =1+1"), "' =1+1")
-        XCTAssertEqual(CSVRow.escape("  =Hill climb  "), "'  =Hill climb  ")
-        XCTAssertEqual(CSVRow.escape("\n=note"), "\"'\n=note\"")
+        #expect(CSVRow.escape(" =1+1") == "' =1+1")
+        #expect(CSVRow.escape("  =Hill climb  ") == "'  =Hill climb  ")
+        #expect(CSVRow.escape("\n=note") == "\"'\n=note\"")
 
         // Bare dangerous prefixes
-        XCTAssertEqual(CSVRow.escape("="), "'=")
-        XCTAssertEqual(CSVRow.escape("+"), "'+")
-        XCTAssertEqual(CSVRow.escape("-"), "'-")
-        XCTAssertEqual(CSVRow.escape("@"), "'@")
+        #expect(CSVRow.escape("=") == "'=")
+        #expect(CSVRow.escape("+") == "'+")
+        #expect(CSVRow.escape("-") == "'-")
+        #expect(CSVRow.escape("@") == "'@")
 
         // @-prefixed numeric-like strings are treated as formulas (not numbers)
-        XCTAssertEqual(CSVRow.escape("@42"), "'@42")
+        #expect(CSVRow.escape("@42") == "'@42")
 
         // Empty string passes through unchanged
-        XCTAssertEqual(CSVRow.escape(""), "")
+        #expect(CSVRow.escape("") == "")
 
         // Formula with embedded quotes
-        XCTAssertEqual(CSVRow.escape("=SUM(\"A1\",\"B1\")"), "\"'=SUM(\"\"A1\"\",\"\"B1\"\")\"")
+        #expect(CSVRow.escape("=SUM(\"A1\",\"B1\")") == "\"'=SUM(\"\"A1\"\",\"\"B1\"\")\"")
 
         // Tab-initiated formula (OWASP A1.4)
-        XCTAssertEqual(CSVRow.escape("\t=SUM(A1:A2)"), "'\t=SUM(A1:A2)")
+        #expect(CSVRow.escape("\t=SUM(A1:A2)") == "'\t=SUM(A1:A2)")
 
         // Vertical tab-initiated formula (OWASP A1.4)
-        XCTAssertEqual(CSVRow.escape("\u{0B}=CMD('/c calc')"), "'\u{0B}=CMD('/c calc')")
+        #expect(CSVRow.escape("\u{0B}=CMD('/c calc')") == "'\u{0B}=CMD('/c calc')")
 
         // Carriage return initiated formula (slow path via whitespace trimming)
-        XCTAssertEqual(CSVRow.escape("\r=CMD('/c calc')"), "\"'\r=CMD('/c calc')\"")
+        #expect(CSVRow.escape("\r=CMD('/c calc')") == "\"'\r=CMD('/c calc')\"")
 
         // Non-formula strings starting with whitespace must not be incorrectly escaped
-        XCTAssertEqual(CSVRow.escape("\tHello"), "\tHello")
-        XCTAssertEqual(CSVRow.escape("\rHello"), "\"\rHello\"")
+        #expect(CSVRow.escape("\tHello") == "\tHello")
+        #expect(CSVRow.escape("\rHello") == "\"\rHello\"")
 
         // Special case: Formula with comma that would also trigger normal CSV quoting
-        XCTAssertEqual(CSVRow.escape("=cmd, /c calc"), "\"'=cmd, /c calc\"")
+        #expect(CSVRow.escape("=cmd, /c calc") == "\"'=cmd, /c calc\"")
     }
 
     // MARK: - JSON Export
 
-    func testJSONSummaryContainsKeyFields() throws {
+    @Test func testJSONSummaryContainsKeyFields() throws {
         let workout = createSampleWorkout()
         let segments = createSampleSegments()
         let result = try exportService.exportWorkoutSummaryJSON(workout: workout, segments: segments)
 
         let json = try JSONSerialization.jsonObject(with: result.data) as? [String: Any]
-        XCTAssertNotNil(json)
+        #expect(json != nil)
 
-        XCTAssertEqual(json?["appName"] as? String, "RunPlay Studio")
-        XCTAssertNil(json?["exportVersion"])
-        XCTAssertNotNil(json?["privacyNote"])
+        #expect((json?["appName"] as? String) == "RunPlay Studio")
+        #expect(json?["exportVersion"] == nil)
+        #expect(json?["privacyNote"] != nil)
         let note = json?["privacyNote"] as? String
-        XCTAssertTrue(note?.contains("local") == true || note?.contains("Local") == true)
-        XCTAssertNotNil(json?["workoutTitle"])
-        XCTAssertEqual(json?["elevationAnalysisAvailable"] as? Bool, true)
-        XCTAssertEqual(
-            json?["elevationAnalysis"] as? String,
-            "Distance-smoothed altitude with threshold-confirmed ascent and descent"
+        #expect(note?.contains("local") == true || note?.contains("Local") == true)
+        #expect(json?["workoutTitle"] != nil)
+        #expect((json?["elevationAnalysisAvailable"] as? Bool) == true)
+        #expect(
+            (json?["elevationAnalysis"] as? String) == "Distance-smoothed altitude with threshold-confirmed ascent and descent"
         )
-        XCTAssertNotNil(json?["qualityDiagnostics"])
-        XCTAssertNotNil(json?["totalDistanceMeters"])
+        #expect(json?["qualityDiagnostics"] != nil)
+        #expect(json?["totalDistanceMeters"] != nil)
     }
 
-    func testExportsUseCorrectedElevationAnalysisValues() throws {
+    @Test func testExportsUseCorrectedElevationAnalysisValues() throws {
         var points = createSamplePoints()
         let jitter = [-1.0, 0, 1, 0]
         for index in points.indices {
@@ -246,21 +244,21 @@ final class ExportServiceTests: XCTestCase {
             workout: workout,
             segments: workout.segments
         )
-        let json = try XCTUnwrap(
+        let json = try #require(
             JSONSerialization.jsonObject(with: result.data) as? [String: Any]
         )
         let csv = exportService.generateSplitsCSV(workout: workout)
         let card = ExportSummaryCardModel(workout: workout, segments: workout.segments)
 
-        XCTAssertEqual(json["elevationGainMeters"] as? Double, 0)
-        XCTAssertEqual(json["elevationLossMeters"] as? Double, 0)
-        XCTAssertEqual(json["elevationAnalysisAvailable"] as? Bool, true)
-        XCTAssertFalse(csv.lowercased().contains("nan"))
-        XCTAssertTrue(card.elevationGainText.contains("0"))
-        XCTAssertTrue(card.elevationLossText.contains("0"))
+        #expect((json["elevationGainMeters"] as? Double) == 0)
+        #expect((json["elevationLossMeters"] as? Double) == 0)
+        #expect((json["elevationAnalysisAvailable"] as? Bool) == true)
+        #expect(!csv.lowercased().contains("nan"))
+        #expect(card.elevationGainText.contains("0"))
+        #expect(card.elevationLossText.contains("0"))
     }
 
-    func testUnavailableElevationIsExplicitInJSONAndPNGModel() throws {
+    @Test func testUnavailableElevationIsExplicitInJSONAndPNGModel() throws {
         var points = createSamplePoints()
         for index in points.indices {
             points[index].altitudeMeters = nil
@@ -269,87 +267,86 @@ final class ExportServiceTests: XCTestCase {
         WorkoutAnalyzer().analyze(&workout)
 
         let result = try exportService.exportWorkoutSummaryJSON(workout: workout, segments: [])
-        let json = try XCTUnwrap(
+        let json = try #require(
             JSONSerialization.jsonObject(with: result.data) as? [String: Any]
         )
         let card = ExportSummaryCardModel(workout: workout, segments: [])
 
-        XCTAssertEqual(json["elevationAnalysisAvailable"] as? Bool, false)
-        XCTAssertEqual(card.elevationGainText, "N/A")
-        XCTAssertEqual(card.elevationLossText, "N/A")
+        #expect((json["elevationAnalysisAvailable"] as? Bool) == false)
+        #expect(card.elevationGainText == "N/A")
+        #expect(card.elevationLossText == "N/A")
     }
 
-    func testPausedWorkoutExportsExplicitSummaryAndSplitClocks() throws {
+    @Test func testPausedWorkoutExportsExplicitSummaryAndSplitClocks() throws {
         let workout = createPausedWorkout()
         let result = try exportService.exportWorkoutSummaryJSON(workout: workout, segments: [])
-        let json = try XCTUnwrap(
+        let json = try #require(
             JSONSerialization.jsonObject(with: result.data) as? [String: Any]
         )
 
-        XCTAssertEqual(json["totalElapsedSeconds"] as? Double, 3_300)
-        XCTAssertEqual(json["totalActiveSeconds"] as? Double, 300)
-        XCTAssertEqual(json["totalPausedSeconds"] as? Double, 3_000)
-        XCTAssertEqual(json["activePaceSecondsPerKilometer"] as? Double, 300)
-        XCTAssertEqual(json["elapsedPaceSecondsPerKilometer"] as? Double, 3_300)
+        #expect((json["totalElapsedSeconds"] as? Double) == 3_300)
+        #expect((json["totalActiveSeconds"] as? Double) == 300)
+        #expect((json["totalPausedSeconds"] as? Double) == 3_000)
+        #expect((json["activePaceSecondsPerKilometer"] as? Double) == 300)
+        #expect((json["elapsedPaceSecondsPerKilometer"] as? Double) == 3_300)
 
-        let splits = try XCTUnwrap(json["splits"] as? [[String: Any]])
-        let first = try XCTUnwrap(splits.first)
-        XCTAssertEqual(first["elapsedDurationSeconds"] as? Double, 3_300)
-        XCTAssertEqual(first["activeDurationSeconds"] as? Double, 300)
+        let splits = try #require(json["splits"] as? [[String: Any]])
+        let first = try #require(splits.first)
+        #expect((first["elapsedDurationSeconds"] as? Double) == 3_300)
+        #expect((first["activeDurationSeconds"] as? Double) == 300)
 
         let csv = exportService.generateSplitsCSV(workout: workout)
         let rows = csv.split(separator: "\n").map(String.init)
-        XCTAssertEqual(rows.count, 2)
-        XCTAssertTrue(rows[1].contains("3300,300,300,0,5,5,55"))
+        #expect(rows.count == 2)
+        #expect(rows[1].contains("3300,300,300,0,5,5,55"))
 
         let card = ExportSummaryCardModel(workout: workout, segments: [])
-        XCTAssertEqual(card.elapsedTimeText, "55:00")
-        XCTAssertEqual(card.activeTimeText, "05:00")
-        XCTAssertEqual(card.pausedTimeText, "50:00")
-        XCTAssertNotEqual(card.activePaceText, card.elapsedPaceText)
+        #expect(card.elapsedTimeText == "55:00")
+        #expect(card.activeTimeText == "05:00")
+        #expect(card.pausedTimeText == "50:00")
+        #expect(card.activePaceText != card.elapsedPaceText)
     }
 
-    func testJSONSummaryContainsSegments() throws {
+    @Test func testJSONSummaryContainsSegments() throws {
         let workout = createSampleWorkout()
         let segments = createSampleSegments()
         let result = try exportService.exportWorkoutSummaryJSON(workout: workout, segments: segments)
 
         let json = try JSONSerialization.jsonObject(with: result.data) as? [String: Any]
         let segs = json?["segments"] as? [[String: Any]]
-        XCTAssertNotNil(segs)
-        XCTAssertEqual(segs!.count, segments.count)
-        XCTAssertEqual(segs?.first { $0["type"] as? String == "biggestClimb" }?["elevationMetric"] as? String, "corrected_ascent")
-        XCTAssertEqual(segs?.first { $0["type"] as? String == "biggestDescent" }?["elevationMetric"] as? String, "corrected_descent")
-        XCTAssertEqual(
-            segs?.first { $0["type"] as? String == "biggestDescent" }?["correctedElevationValueMeters"] as? Double,
-            30
+        #expect(segs != nil)
+        #expect(segs!.count == segments.count)
+        #expect((segs?.first { $0["type"] as? String == "biggestClimb" }?["elevationMetric"] as? String) == "corrected_ascent")
+        #expect((segs?.first { $0["type"] as? String == "biggestDescent" }?["elevationMetric"] as? String) == "corrected_descent")
+        #expect(
+            (segs?.first { $0["type"] as? String == "biggestDescent" }?["correctedElevationValueMeters"] as? Double) == 30
         )
     }
 
     // MARK: - Filename Builder
 
-    func testFilenameBuilderForCSV() {
+    @Test func testFilenameBuilderForCSV() {
         let filename = ExportFilenameBuilder.filename(for: nil, format: .splitsCSV)
-        XCTAssertTrue(filename.hasSuffix(".csv"))
-        XCTAssertTrue(filename.contains("runplay"))
+        #expect(filename.hasSuffix(".csv"))
+        #expect(filename.contains("runplay"))
     }
 
     // MARK: - Edge Cases
 
-    func testEmptySplitsDoesNotCrash() {
+    @Test func testEmptySplitsDoesNotCrash() {
         let workout = RunWorkout(routePoints: createSamplePoints())
         let csv = exportService.generateSplitsCSV(workout: workout)
-        XCTAssertTrue(csv.contains("Split")) // Header only
+        #expect(csv.contains("Split")) // Header only
     }
 
-    func testEmptySegmentsDoesNotCrash() {
+    @Test func testEmptySegmentsDoesNotCrash() {
         let csv = exportService.generateSegmentsCSV(segments: [])
-        XCTAssertTrue(csv.contains("Type")) // Header only
+        #expect(csv.contains("Type")) // Header only
     }
 
     // MARK: - Non-finite Export Safety
 
-    func testExportSplitsCSVWithNonFiniteValuesDoesNotContainNaN() {
+    @Test func testExportSplitsCSVWithNonFiniteValuesDoesNotContainNaN() {
         var split = RunSplit(
             splitIndex: 1,
             elapsedSeconds: 300,
@@ -368,21 +365,21 @@ final class ExportServiceTests: XCTestCase {
         let rows = csv.split(separator: "\n").map(String.init)
         let fields = rows[1].split(separator: ",", omittingEmptySubsequences: false)
 
-        XCTAssertEqual(fields.count, 14)
+        #expect(fields.count == 14)
         // NaN/inf fields are at indices 4,5,9,10,11,12.
         // Fields 6...8 retain their initial moving values; 13 is empty power.
         let nanFields: Set<Int> = [4, 5, 9, 10, 11, 12]
         for idx in nanFields where idx < fields.count {
-            XCTAssertTrue(fields[idx].isEmpty, "Field \(idx) should be empty but was '\(fields[idx])'")
+            #expect(fields[idx].isEmpty, "Field \(idx) should be empty but was '\(fields[idx])'")
         }
-        XCTAssertEqual(fields[6], "300")
-        XCTAssertEqual(fields[7], "0")
-        XCTAssertEqual(fields[8], "5")
-        XCTAssertFalse(csv.lowercased().contains("nan"))
-        XCTAssertFalse(csv.lowercased().contains("inf"))
+        #expect(fields[6] == "300")
+        #expect(fields[7] == "0")
+        #expect(fields[8] == "5")
+        #expect(!csv.lowercased().contains("nan"))
+        #expect(!csv.lowercased().contains("inf"))
     }
 
-    func testJSONSummarySanitizesNonFiniteMetrics() throws {
+    @Test func testJSONSummarySanitizesNonFiniteMetrics() throws {
         var workout = createSampleWorkout()
         workout.summary.totalElapsedSeconds = .nan
         workout.summary.totalActiveSeconds = .infinity
@@ -391,18 +388,18 @@ final class ExportServiceTests: XCTestCase {
         workout.summary.elapsedPaceSecondsPerKilometer = .infinity
 
         let result = try exportService.exportWorkoutSummaryJSON(workout: workout, segments: [])
-        let json = try XCTUnwrap(
+        let json = try #require(
             JSONSerialization.jsonObject(with: result.data) as? [String: Any]
         )
 
-        XCTAssertEqual(json["totalElapsedSeconds"] as? Double, 0)
-        XCTAssertEqual(json["totalActiveSeconds"] as? Double, 0)
-        XCTAssertEqual(json["totalPausedSeconds"] as? Double, 0)
-        XCTAssertEqual(json["activePaceSecondsPerKilometer"] as? Double, 0)
-        XCTAssertEqual(json["elapsedPaceSecondsPerKilometer"] as? Double, 0)
+        #expect((json["totalElapsedSeconds"] as? Double) == 0)
+        #expect((json["totalActiveSeconds"] as? Double) == 0)
+        #expect((json["totalPausedSeconds"] as? Double) == 0)
+        #expect((json["activePaceSecondsPerKilometer"] as? Double) == 0)
+        #expect((json["elapsedPaceSecondsPerKilometer"] as? Double) == 0)
     }
 
-    func testExportSegmentsCSVWithNonFinitePaceDoesNotCrash() {
+    @Test func testExportSegmentsCSVWithNonFinitePaceDoesNotCrash() {
         let segment = SegmentHighlight(
             type: .fastest1km,
             title: "Test",
@@ -418,30 +415,30 @@ final class ExportServiceTests: XCTestCase {
         )
 
         let csv = exportService.generateSegmentsCSV(segments: [segment])
-        XCTAssertFalse(csv.contains("nan"), "CSV should not contain 'nan'")
+        #expect(!csv.contains("nan"), "CSV should not contain 'nan'")
     }
 
     // MARK: - Summary card model
 
-    func testSummaryCardModelBuildsFromWorkout() {
+    @Test func testSummaryCardModelBuildsFromWorkout() {
         let workout = createSampleWorkout()
         let segments = createSampleSegments()
         let model = ExportSummaryCardModel(workout: workout, segments: segments)
 
-        XCTAssertEqual(model.appBranding, "RunPlay Studio")
-        XCTAssertFalse(model.workoutTitle.isEmpty)
-        XCTAssertFalse(model.dateText.isEmpty)
-        XCTAssertTrue(model.distanceText.contains("km"))
-        XCTAssertTrue(model.durationText.contains(":"))
-        XCTAssertTrue(model.paceText.contains("/km"))
-        XCTAssertTrue(model.elevationGainText.contains("m"))
-        XCTAssertFalse(model.segments.isEmpty)
-        XCTAssertFalse(model.splits.isEmpty)
-        XCTAssertTrue(model.privacyNote.contains("RunPlay Studio"))
-        XCTAssertTrue(model.privacyNote.contains("local") || model.privacyNote.contains("Local"))
+        #expect(model.appBranding == "RunPlay Studio")
+        #expect(!model.workoutTitle.isEmpty)
+        #expect(!model.dateText.isEmpty)
+        #expect(model.distanceText.contains("km"))
+        #expect(model.durationText.contains(":"))
+        #expect(model.paceText.contains("/km"))
+        #expect(model.elevationGainText.contains("m"))
+        #expect(!model.segments.isEmpty)
+        #expect(!model.splits.isEmpty)
+        #expect(model.privacyNote.contains("RunPlay Studio"))
+        #expect(model.privacyNote.contains("local") || model.privacyNote.contains("Local"))
     }
 
-    func testSummaryCardModelHandlesMissingHeartRate() {
+    @Test func testSummaryCardModelHandlesMissingHeartRate() {
         let points = (0..<10).map { i in
             RoutePoint(
                 timestamp: Date(),
@@ -455,20 +452,20 @@ final class ExportServiceTests: XCTestCase {
         let workout = RunWorkout(routePoints: points)
         let model = ExportSummaryCardModel(workout: workout, segments: [])
 
-        XCTAssertNil(model.heartRateText)
-        XCTAssertNil(model.maxHeartRateText)
-        XCTAssertFalse(model.distanceText.isEmpty)
+        #expect(model.heartRateText == nil)
+        #expect(model.maxHeartRateText == nil)
+        #expect(!model.distanceText.isEmpty)
     }
 
-    func testSummaryCardModelHandlesEmptySegments() {
+    @Test func testSummaryCardModelHandlesEmptySegments() {
         let workout = createSampleWorkout()
         let model = ExportSummaryCardModel(workout: workout, segments: [])
 
-        XCTAssertTrue(model.segments.isEmpty)
-        XCTAssertFalse(model.splits.isEmpty)
+        #expect(model.segments.isEmpty)
+        #expect(!model.splits.isEmpty)
     }
 
-    func testSummaryCardMapInclusiveLayoutUsesCompactLimits() {
+    @Test func testSummaryCardMapInclusiveLayoutUsesCompactLimits() {
         let splits = (1...12).map { (index: Int) -> RunSplit in
             RunSplit(
                 splitIndex: index,
@@ -509,17 +506,17 @@ final class ExportServiceTests: XCTestCase {
             includesMapImagery: true
         )
 
-        XCTAssertEqual(metrics.segments.count, 5)
-        XCTAssertEqual(metrics.splits.count, 10)
-        XCTAssertEqual(mapCard.segments.count, 3)
-        XCTAssertEqual(mapCard.splits.count, 5)
-        XCTAssertNotNil(mapCard.segmentsTruncationText)
-        XCTAssertNotNil(mapCard.splitsTruncationText)
-        XCTAssertTrue(mapCard.privacyNote.contains("Apple Maps"))
-        XCTAssertFalse(metrics.privacyNote.contains("Apple Maps"))
+        #expect(metrics.segments.count == 5)
+        #expect(metrics.splits.count == 10)
+        #expect(mapCard.segments.count == 3)
+        #expect(mapCard.splits.count == 5)
+        #expect(mapCard.segmentsTruncationText != nil)
+        #expect(mapCard.splitsTruncationText != nil)
+        #expect(mapCard.privacyNote.contains("Apple Maps"))
+        #expect(!metrics.privacyNote.contains("Apple Maps"))
     }
 
-    func testFilenameBuilderHandlesDemoExportNames() {
+    @Test func testFilenameBuilderHandlesDemoExportNames() {
         let workout = RunWorkout(
             metadata: WorkoutMetadata(name: "Morning Park Demo / Export: Test", activityType: "running"),
             source: .json,
@@ -528,12 +525,12 @@ final class ExportServiceTests: XCTestCase {
 
         let filename = ExportFilenameBuilder.filename(for: workout, format: .json)
 
-        XCTAssertTrue(filename.hasPrefix("morning-park-demo-export-test"))
-        XCTAssertTrue(filename.hasSuffix(".json"))
-        XCTAssertFalse(filename.contains("/"))
-        XCTAssertFalse(filename.contains(":"))
-        XCTAssertFalse(filename.contains(" "))
-        XCTAssertTrue(filename.count <= 80) // Reasonable length
+        #expect(filename.hasPrefix("morning-park-demo-export-test"))
+        #expect(filename.hasSuffix(".json"))
+        #expect(!filename.contains("/"))
+        #expect(!filename.contains(":"))
+        #expect(!filename.contains(" "))
+        #expect(filename.count <= 80) // Reasonable length
     }
 
     // MARK: - Helpers

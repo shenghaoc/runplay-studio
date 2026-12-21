@@ -1,10 +1,11 @@
 import CoreGraphics
 import CoreVideo
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
-final class WorkoutVideoFrameRendererTests: XCTestCase {
-    func testProgressExtremesAndMissingMetrics() throws {
+@Suite struct WorkoutVideoFrameRendererTests {
+    @Test func testProgressExtremesAndMissingMetrics() throws {
         let map = try blankMap(width: 160, height: 90, color: (0.1, 0.1, 0.1))
         let renderer = WorkoutVideoFrameRenderer()
         // Boundaries: an empty and a full progress bar.
@@ -22,12 +23,12 @@ final class WorkoutVideoFrameRendererTests: XCTestCase {
                 height: 90,
                 mapSize: CGSize(width: 160, height: 90)
             )
-            XCTAssertEqual(image.width, 160)
-            XCTAssertEqual(image.height, 90)
+            #expect(image.width == 160)
+            #expect(image.height == 90)
         }
     }
 
-    func testMarkerOmittedWhenNilDoesNotCrash() throws {
+    @Test func testMarkerOmittedWhenNilDoesNotCrash() throws {
         let map = try blankMap(width: 160, height: 90, color: (0.3, 0.3, 0.3))
         let model = makeModel(progress: 0.2, marker: nil, heartRate: nil, elevation: nil)
         let longTitle = String(repeating: "Long Workout Title ", count: 8)
@@ -61,13 +62,13 @@ final class WorkoutVideoFrameRendererTests: XCTestCase {
             height: 90,
             mapSize: CGSize(width: 160, height: 90)
         )
-        XCTAssertEqual(image.width, 160)
+        #expect(image.width == 160)
     }
 
     /// Frames at the video and poster sizes carry the Apple Maps credit in both
     /// appearances, unchanged as the HUD updates, with the tallest metrics
     /// panel (a state row), the progress bar, and its caption kept clear.
-    func testMapAttributionIsDrawnOnEveryFrameClearOfTheHUD() throws {
+    @Test func testMapAttributionIsDrawnOnEveryFrameClearOfTheHUD() throws {
         // The frame size and the appearance pick the badge and its place, so
         // every pair of the two is a row. Progress does not reach the badge:
         // the empty bar, the middle and the full bar each appear once or more.
@@ -90,7 +91,7 @@ final class WorkoutVideoFrameRendererTests: XCTestCase {
                 elevation: 42,
                 appearance: row.appearance
             )
-            XCTAssertNotNil(model.stateLabel)
+            #expect(model.stateLabel != nil)
             let image = try renderer.renderImage(
                 frame: model,
                 staticMap: map,
@@ -109,7 +110,7 @@ final class WorkoutVideoFrameRendererTests: XCTestCase {
     /// MapKit's label anti-aliasing varies by one shade between renders, so
     /// repeated frames are compared with RenderComparison's small tolerance
     /// rather than byte equality.
-    func testRenderingIsDeterministic() throws {
+    @Test func testRenderingIsDeterministic() throws {
         let policy = WorkoutVideoExportPolicy.poster
         let map = try blankMap(width: policy.width, height: policy.height, color: (0.2, 0.4, 0.3))
         let renderer = WorkoutVideoFrameRenderer()

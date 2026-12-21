@@ -1,12 +1,13 @@
 import AppKit
 import CoreGraphics
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
-final class MapSnapshotOverlayComposerTests: XCTestCase {
+@Suite struct MapSnapshotOverlayComposerTests {
     private let size = CGSize(width: 200, height: 100)
 
-    func testSolidRouteProducesExactDimensions() throws {
+    @Test func testSolidRouteProducesExactDimensions() throws {
         let basemap = try makeBlankImage(size: size, color: .lightGray)
         let routes = [line(id: "r", style: .primary, coords: [
             (0, 0), (0.5, 0.5), (1, 1)
@@ -22,12 +23,12 @@ final class MapSnapshotOverlayComposerTests: XCTestCase {
             markers: [],
             converter: converter
         )
-        XCTAssertEqual(result.pixelWidth, Int(size.width))
-        XCTAssertEqual(result.pixelHeight, Int(size.height))
-        XCTAssertFalse(result.containsNoDataLines)
+        #expect(result.pixelWidth == Int(size.width))
+        #expect(result.pixelHeight == Int(size.height))
+        #expect(!result.containsNoDataLines)
     }
 
-    func testMetricAndNoDataRoutes() throws {
+    @Test func testMetricAndNoDataRoutes() throws {
         let basemap = try makeBlankImage(size: size, color: .white)
         let routes = [
             line(id: "m", style: .metric(mode: .pace, bucket: .level(0)), coords: [(0, 0), (0.4, 0.4)]),
@@ -40,11 +41,11 @@ final class MapSnapshotOverlayComposerTests: XCTestCase {
             markers: [],
             converter: converter
         )
-        XCTAssertTrue(result.containsNoDataLines)
-        XCTAssertEqual(result.pixelWidth, Int(size.width))
+        #expect(result.containsNoDataLines)
+        #expect(result.pixelWidth == Int(size.width))
     }
 
-    func testStartAndFinishMarkersDrawnCurrentSkipped() throws {
+    @Test func testStartAndFinishMarkersDrawnCurrentSkipped() throws {
         let basemap = try makeBlankImage(size: size, color: .white)
         let start = RouteMapCoordinate(latitude: 0.1, longitude: 0.1)!
         let finish = RouteMapCoordinate(latitude: 0.9, longitude: 0.9)!
@@ -64,15 +65,15 @@ final class MapSnapshotOverlayComposerTests: XCTestCase {
         )
         // Image should differ from blank basemap (markers/route painted).
         let blank = try makeBlankImage(size: size, color: .white)
-        XCTAssertNotEqual(pixelChecksum(result.cgImage), pixelChecksum(blank))
-        XCTAssertEqual(result.pixelWidth, Int(size.width))
+        #expect(pixelChecksum(result.cgImage) != pixelChecksum(blank))
+        #expect(result.pixelWidth == Int(size.width))
     }
 
-    func testCancellationThrows() throws {
+    @Test func testCancellationThrows() throws {
         let basemap = try makeBlankImage(size: size, color: .white)
         let routes = [line(id: "r", style: .primary, coords: [(0, 0), (1, 1)])]
         let converter = LinearMapCoordinateConverter(routes: routes, size: size)
-        XCTAssertThrowsError(
+        let error = #expect(throws: (any Error).self) {
             try MapSnapshotOverlayComposer.compose(
                 basemap: basemap,
                 routes: routes,
@@ -80,12 +81,13 @@ final class MapSnapshotOverlayComposerTests: XCTestCase {
                 converter: converter,
                 isCancelled: { true }
             )
-        ) { error in
-            XCTAssertEqual(error as? WorkoutMapSnapshotError, .cancelled)
+        }
+        if let error {
+            #expect((error as? WorkoutMapSnapshotError) == .cancelled)
         }
     }
 
-    func testUsesBottomLeftSnapshotCoordinatesWithoutVerticalFlip() throws {
+    @Test func testUsesBottomLeftSnapshotCoordinatesWithoutVerticalFlip() throws {
         let squareSize = CGSize(width: 100, height: 100)
         let basemap = try makeBlankImage(size: squareSize, color: .white)
         let route = line(
@@ -102,43 +104,43 @@ final class MapSnapshotOverlayComposerTests: XCTestCase {
         )
 
         let lowerPixel = try pixelRGBA(result.cgImage, at: CGPoint(x: 50, y: 20))
-        XCTAssertLessThan(lowerPixel.red, 100)
-        XCTAssertGreaterThan(lowerPixel.blue, 200)
+        #expect(lowerPixel.red < 100)
+        #expect(lowerPixel.blue > 200)
 
         let reflectedPixel = try pixelRGBA(result.cgImage, at: CGPoint(x: 50, y: 80))
-        XCTAssertGreaterThan(reflectedPixel.red, 240)
-        XCTAssertGreaterThan(reflectedPixel.green, 240)
-        XCTAssertGreaterThan(reflectedPixel.blue, 240)
+        #expect(reflectedPixel.red > 240)
+        #expect(reflectedPixel.green > 240)
+        #expect(reflectedPixel.blue > 240)
     }
 
-    func testLinearConverterEmptyRoutesUseDefaultBounds() {
+    @Test func testLinearConverterEmptyRoutesUseDefaultBounds() {
         let converter = LinearMapCoordinateConverter(routes: [], size: size)
-        XCTAssertEqual(converter.minLatitude, 0)
-        XCTAssertEqual(converter.maxLatitude, 1)
-        XCTAssertEqual(converter.minLongitude, 0)
-        XCTAssertEqual(converter.maxLongitude, 1)
-        XCTAssertEqual(converter.size, size)
+        #expect(converter.minLatitude == 0)
+        #expect(converter.maxLatitude == 1)
+        #expect(converter.minLongitude == 0)
+        #expect(converter.maxLongitude == 1)
+        #expect(converter.size == size)
     }
 
-    func testLinearConverterBoundsSpanAllRoutesWithoutIntermediateArrays() {
+    @Test func testLinearConverterBoundsSpanAllRoutesWithoutIntermediateArrays() {
         let routes = [
             line(id: "a", style: .primary, coords: [(10, -20), (12, -18)]),
             line(id: "b", style: .primary, coords: [(8, -15), (11, -22)])
         ]
         let converter = LinearMapCoordinateConverter(routes: routes, size: size)
-        XCTAssertEqual(converter.minLatitude, 8)
-        XCTAssertEqual(converter.maxLatitude, 12)
-        XCTAssertEqual(converter.minLongitude, -22)
-        XCTAssertEqual(converter.maxLongitude, -15)
+        #expect(converter.minLatitude == 8)
+        #expect(converter.maxLatitude == 12)
+        #expect(converter.minLongitude == -22)
+        #expect(converter.maxLongitude == -15)
     }
 
-    func testLinearConverterSingleCoordinateStillSetsMinMax() {
+    @Test func testLinearConverterSingleCoordinateStillSetsMinMax() {
         let routes = [line(id: "solo", style: .primary, coords: [(37.5, -122.4)])]
         let converter = LinearMapCoordinateConverter(routes: routes, size: size)
-        XCTAssertEqual(converter.minLatitude, 37.5)
-        XCTAssertEqual(converter.maxLatitude, 37.5)
-        XCTAssertEqual(converter.minLongitude, -122.4)
-        XCTAssertEqual(converter.maxLongitude, -122.4)
+        #expect(converter.minLatitude == 37.5)
+        #expect(converter.maxLatitude == 37.5)
+        #expect(converter.minLongitude == -122.4)
+        #expect(converter.maxLongitude == -122.4)
     }
 
     // MARK: - Helpers

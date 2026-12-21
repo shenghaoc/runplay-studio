@@ -1,28 +1,26 @@
 import Foundation
-import XCTest
+import Testing
 @testable import RunPlayCore
 
 /// The library-wide DEM pass and the per-workout re-correct and opt-out on
 /// `WorkoutLibraryStoreActor`, over the synthetic 2×2 tile set.
-final class DEMElevationLibraryPassTests: XCTestCase {
-    private var tempDir: URL!
-    private var store: FileWorkoutLibraryStore!
-    private var actor: WorkoutLibraryStoreActor!
+@Suite final class DEMElevationLibraryPassTests {
+    private let tempDir: URL
+    private let store: FileWorkoutLibraryStore
+    private let actor: WorkoutLibraryStoreActor
 
-    override func setUp() {
-        super.setUp()
+    init() {
         tempDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("DEMElevationLibraryPassTests-\(UUID().uuidString)")
         store = FileWorkoutLibraryStore(rootURL: tempDir)
         actor = WorkoutLibraryStoreActor(store: store)
     }
 
-    override func tearDown() {
+    deinit {
         try? FileManager.default.removeItem(at: tempDir)
-        super.tearDown()
     }
 
-    func testPassCorrectsEligibleWorkoutsAndSkipsOptedOutAndCurrentOnes() async throws {
+    @Test func testPassCorrectsEligibleWorkoutsAndSkipsOptedOutAndCurrentOnes() async throws {
         let source = SyntheticDEMTiles(height: 250)
         var optedOut = try SyntheticDEMTiles.importedWorkout(recorded: { _ in 100 })
         optedOut.demElevationCorrection = DEMElevationCorrection(outcome: .optedOut, tileSet: nil, correctedAt: Date())
@@ -34,37 +32,37 @@ final class DEMElevationLibraryPassTests: XCTestCase {
         let recorder = PassRecorder()
         let result = await actor.correctElevation(using: source, progress: { recorder.append($0) })
 
-        XCTAssertEqual(result, .init(correctedCount: 1, skippedCount: 2, failedCount: 0, saveFailureCount: 0))
-        XCTAssertEqual(recorder.correctedIDs, [fresh.id])
-        XCTAssertEqual(recorder.completedCounts, [1, 2, 3])
+        #expect(result == .init(correctedCount: 1, skippedCount: 2, failedCount: 0, saveFailureCount: 0))
+        #expect(recorder.correctedIDs == [fresh.id])
+        #expect(recorder.completedCounts == [1, 2, 3])
         let saved = try store.loadWorkout(id: fresh.id)
-        XCTAssertEqual(saved.demElevationCorrection?.outcome, .applied)
-        XCTAssertTrue(saved.routePoints.allSatisfy { $0.demAltitudeMeters == 250 })
-        XCTAssertEqual(try store.loadWorkout(id: optedOut.id).demElevationCorrection?.outcome, .optedOut)
+        #expect(saved.demElevationCorrection?.outcome == .applied)
+        #expect(saved.routePoints.allSatisfy { $0.demAltitudeMeters == 250 })
+        #expect(try store.loadWorkout(id: optedOut.id).demElevationCorrection?.outcome == .optedOut)
 
         let again = await actor.correctElevation(using: source)
-        XCTAssertEqual(again.correctedCount, 0, "a fully covered library is current")
-        XCTAssertEqual(again.skippedCount, 3)
+        #expect(again.correctedCount == 0, "a fully covered library is current")
+        #expect(again.skippedCount == 3)
     }
 
-    func testAnotherFolderMakesCorrectedWorkoutsStale() async throws {
+    @Test func testAnotherFolderMakesCorrectedWorkoutsStale() async throws {
         let workout = try SyntheticDEMTiles.importedWorkout(recorded: { _ in 100 })
         try seed([workout])
         let first = SyntheticDEMTiles(height: 250)
         _ = await actor.correctElevation(using: first)
         let unchanged = await actor.correctElevation(using: first)
-        XCTAssertEqual(unchanged.correctedCount, 0)
+        #expect(unchanged.correctedCount == 0)
 
         let chosenAgain = SyntheticDEMTiles(height: 260, folderID: UUID())
         let result = await actor.correctElevation(using: chosenAgain)
 
-        XCTAssertEqual(result.correctedCount, 1, "a newly chosen folder re-corrects the library")
+        #expect(result.correctedCount == 1, "a newly chosen folder re-corrects the library")
         let saved = try store.loadWorkout(id: workout.id)
-        XCTAssertEqual(saved.demElevationCorrection?.tileSet, chosenAgain.tileSet)
-        XCTAssertTrue(saved.routePoints.allSatisfy { $0.demAltitudeMeters == 260 })
+        #expect(saved.demElevationCorrection?.tileSet == chosenAgain.tileSet)
+        #expect(saved.routePoints.allSatisfy { $0.demAltitudeMeters == 260 })
     }
 
-    func testWorkoutsWithUncoveredPointsAreRetriedWithTheSameFolder() async throws {
+    @Test func testWorkoutsWithUncoveredPointsAreRetriedWithTheSameFolder() async throws {
         let missing = SyntheticDEMTiles.block[3]
         let partial = SyntheticDEMTiles(height: 250, tiles: SyntheticDEMTiles.block.filter { $0 != missing })
         let workout = try SyntheticDEMTiles.importedWorkout(recorded: { _ in 100 })
@@ -73,21 +71,21 @@ final class DEMElevationLibraryPassTests: XCTestCase {
         _ = await actor.correctElevation(using: partial)
         let firstSave = try store.loadWorkout(id: workout.id)
         let retried = await actor.correctElevation(using: partial)
-        XCTAssertEqual(partial.requests.count, 2, "the missing tile may have been added since")
-        XCTAssertEqual(retried.correctedCount, 0, "nothing changed, so nothing is saved or reported")
-        XCTAssertEqual(retried.skippedCount, 1)
-        XCTAssertEqual(try store.loadWorkout(id: workout.id).demElevationCorrection, firstSave.demElevationCorrection)
+        #expect(partial.requests.count == 2, "the missing tile may have been added since")
+        #expect(retried.correctedCount == 0, "nothing changed, so nothing is saved or reported")
+        #expect(retried.skippedCount == 1)
+        #expect(try store.loadWorkout(id: workout.id).demElevationCorrection == firstSave.demElevationCorrection)
 
         let tileAdded = SyntheticDEMTiles(height: 250)
         let completed = await actor.correctElevation(using: tileAdded)
-        XCTAssertEqual(completed.correctedCount, 1)
-        XCTAssertEqual(try store.loadWorkout(id: workout.id).demElevationCorrection?.coverage.missingTilePointCount, 0)
+        #expect(completed.correctedCount == 1)
+        #expect(try store.loadWorkout(id: workout.id).demElevationCorrection?.coverage.missingTilePointCount == 0)
         let settled = await actor.correctElevation(using: tileAdded)
-        XCTAssertEqual(settled.correctedCount, 0)
-        XCTAssertEqual(tileAdded.requests.count, 1, "a fully covered workout is not re-checked")
+        #expect(settled.correctedCount == 0)
+        #expect(tileAdded.requests.count == 1, "a fully covered workout is not re-checked")
     }
 
-    func testUnloadableWorkoutsAreCountedAndThePassContinues() async throws {
+    @Test func testUnloadableWorkoutsAreCountedAndThePassContinues() async throws {
         let workout = try SyntheticDEMTiles.importedWorkout(recorded: { _ in 100 })
         try seed([workout])
         var manifest = try store.loadManifest()
@@ -96,16 +94,16 @@ final class DEMElevationLibraryPassTests: XCTestCase {
 
         let result = await actor.correctElevation(using: SyntheticDEMTiles(height: 250))
 
-        XCTAssertEqual(result.failedCount, 1)
-        XCTAssertEqual(result.correctedCount, 1)
+        #expect(result.failedCount == 1)
+        #expect(result.correctedCount == 1)
     }
 
-    func testCancelledPassKeepsCompletedWorkoutsAndResumes() async throws {
+    @Test func testCancelledPassKeepsCompletedWorkoutsAndResumes() async throws {
         let workouts = try (0..<3).map { _ in try SyntheticDEMTiles.importedWorkout(recorded: { _ in 100 }) }
         try seed(workouts)
         let source = SyntheticDEMTiles(height: 250)
         let recorder = PassRecorder()
-        let actor = self.actor!
+        let actor = self.actor
 
         let task = Task {
             await actor.correctElevation(using: source, progress: { update in
@@ -115,48 +113,48 @@ final class DEMElevationLibraryPassTests: XCTestCase {
         }
         let partial = await task.value
 
-        XCTAssertEqual(partial.correctedCount, 1)
-        XCTAssertEqual(partial.failedCount, 0, "cancellation is not a failure")
+        #expect(partial.correctedCount == 1)
+        #expect(partial.failedCount == 0, "cancellation is not a failure")
         let resumed = await actor.correctElevation(using: source)
-        XCTAssertEqual(resumed.correctedCount, 2)
-        XCTAssertEqual(resumed.skippedCount, 1)
+        #expect(resumed.correctedCount == 2)
+        #expect(resumed.skippedCount == 1)
     }
 
-    func testOptingOutAndBackIn() async throws {
+    @Test func testOptingOutAndBackIn() async throws {
         let source = SyntheticDEMTiles(height: 250)
         let workout = try SyntheticDEMTiles.importedWorkout(recorded: { _ in 100 })
         try seed([workout])
         _ = try await actor.correctElevation(ofWorkout: workout.id, using: source)
 
         let optedOut = try await actor.setUsesRecordedElevation(true, ofWorkout: workout.id, source: source)
-        XCTAssertEqual(optedOut.demElevationCorrection?.outcome, .optedOut)
-        XCTAssertTrue(try store.loadWorkout(id: workout.id).routePoints.allSatisfy { $0.demAltitudeMeters == nil })
+        #expect(optedOut.demElevationCorrection?.outcome == .optedOut)
+        #expect(try store.loadWorkout(id: workout.id).routePoints.allSatisfy { $0.demAltitudeMeters == nil })
         let pass = await actor.correctElevation(using: source)
-        XCTAssertEqual(pass.skippedCount, 1, "library passes leave an opted-out workout alone")
+        #expect(pass.skippedCount == 1, "library passes leave an opted-out workout alone")
 
         let withoutFolder = try await actor.setUsesRecordedElevation(false, ofWorkout: workout.id, source: nil)
-        XCTAssertNil(withoutFolder.demElevationCorrection, "eligible again for a later pass")
+        #expect(withoutFolder.demElevationCorrection == nil, "eligible again for a later pass")
         _ = try await actor.setUsesRecordedElevation(true, ofWorkout: workout.id, source: nil)
 
         let backIn = try await actor.setUsesRecordedElevation(false, ofWorkout: workout.id, source: source)
-        XCTAssertEqual(backIn.demElevationCorrection?.outcome, .applied)
-        XCTAssertEqual(try store.loadWorkout(id: workout.id).demElevationCorrection?.outcome, .applied)
+        #expect(backIn.demElevationCorrection?.outcome == .applied)
+        #expect(try store.loadWorkout(id: workout.id).demElevationCorrection?.outcome == .applied)
     }
 
-    func testPerWorkoutEditsRequireALibraryWorkout() async throws {
+    @Test func testPerWorkoutEditsRequireALibraryWorkout() async throws {
         try seed([])
         let stranger = UUID()
         do {
             _ = try await actor.correctElevation(ofWorkout: stranger, using: SyntheticDEMTiles(height: 250))
-            XCTFail("expected workoutNotInLibrary")
+            Issue.record("expected workoutNotInLibrary")
         } catch {
-            XCTAssertEqual(error as? WorkoutLibraryStoreError, .workoutNotInLibrary(stranger))
+            #expect((error as? WorkoutLibraryStoreError) == .workoutNotInLibrary(stranger))
         }
         do {
             _ = try await actor.setUsesRecordedElevation(true, ofWorkout: stranger, source: nil)
-            XCTFail("expected workoutNotInLibrary")
+            Issue.record("expected workoutNotInLibrary")
         } catch {
-            XCTAssertEqual(error as? WorkoutLibraryStoreError, .workoutNotInLibrary(stranger))
+            #expect((error as? WorkoutLibraryStoreError) == .workoutNotInLibrary(stranger))
         }
     }
 

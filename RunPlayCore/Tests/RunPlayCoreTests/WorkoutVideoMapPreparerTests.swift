@@ -1,13 +1,14 @@
 import CoreGraphics
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
 #if DEBUG
 // The synthetic preparer these tests inject is compiled only in DEBUG
 // builds (see WorkoutVideoMapPreparation.swift); guard the whole suite so
 // release-mode test builds — used by every benchmark script — still compile.
-final class WorkoutVideoMapPreparerTests: XCTestCase {
-    func testSyntheticPreparerMapsOnePixelPerValidPoint() async throws {
+@Suite struct WorkoutVideoMapPreparerTests {
+    @Test func testSyntheticPreparerMapsOnePixelPerValidPoint() async throws {
         let workout = sampleWorkout()
         let preparer = SyntheticWorkoutVideoMapPreparer()
         let request = WorkoutVideoMapPreparationRequest(
@@ -22,19 +23,19 @@ final class WorkoutVideoMapPreparerTests: XCTestCase {
             routePoints: workout.routePoints
         )
         let prepared = try await preparer.prepare(request: request)
-        XCTAssertEqual(prepared.routePointPixels.count, workout.routePoints.count)
-        XCTAssertEqual(prepared.pixelWidth, 320)
-        XCTAssertEqual(prepared.pixelHeight, 180)
+        #expect(prepared.routePointPixels.count == workout.routePoints.count)
+        #expect(prepared.pixelWidth == 320)
+        #expect(prepared.pixelHeight == 180)
         let valid = prepared.routePointPixels.compactMap { $0 }
-        XCTAssertEqual(valid.count, workout.routePoints.count)
+        #expect(valid.count == workout.routePoints.count)
         for (index, pixel) in valid.enumerated() {
-            XCTAssertEqual(pixel.routePointIndex, index)
-            XCTAssertEqual(pixel.routePointID, workout.routePoints[index].id)
-            XCTAssertEqual(pixel.routeSegmentIndex, workout.routePoints[index].routeSegmentIndex)
+            #expect(pixel.routePointIndex == index)
+            #expect(pixel.routePointID == workout.routePoints[index].id)
+            #expect(pixel.routeSegmentIndex == workout.routePoints[index].routeSegmentIndex)
         }
     }
 
-    func testMarkerPixelDoesNotCrossSegments() {
+    @Test func testMarkerPixelDoesNotCrossSegments() {
         let p0 = WorkoutVideoRoutePixel(
             routePointID: UUID(),
             routePointIndex: 0,
@@ -62,7 +63,7 @@ final class WorkoutVideoMapPreparerTests: XCTestCase {
             routeSegmentIndex: 0,
             pixels: pixels
         )
-        XCTAssertEqual(found, CGPoint(x: 20, y: 10))
+        #expect(found == CGPoint(x: 20, y: 10))
 
         // Looking for segment 1 at index 2 (nil, wrong segment neighbors) → p3 forward.
         let foundSeg1 = WorkoutVideoMapPreparation.markerPixel(
@@ -70,7 +71,7 @@ final class WorkoutVideoMapPreparerTests: XCTestCase {
             routeSegmentIndex: 1,
             pixels: pixels
         )
-        XCTAssertEqual(foundSeg1, CGPoint(x: 90, y: 10))
+        #expect(foundSeg1 == CGPoint(x: 90, y: 10))
 
         // Empty segment yields nil.
         let none = WorkoutVideoMapPreparation.markerPixel(
@@ -78,10 +79,10 @@ final class WorkoutVideoMapPreparerTests: XCTestCase {
             routeSegmentIndex: 9,
             pixels: pixels
         )
-        XCTAssertNil(none)
+        #expect(none == nil)
     }
 
-    func testFirstAndLastNonNilPixelWithLeadingTrailingNils() {
+    @Test func testFirstAndLastNonNilPixelWithLeadingTrailingNils() {
         let pA = WorkoutVideoRoutePixel(
             routePointID: UUID(),
             routePointIndex: 1,
@@ -95,17 +96,17 @@ final class WorkoutVideoMapPreparerTests: XCTestCase {
             point: CGPoint(x: 33, y: 34)
         )
         let sparse: [WorkoutVideoRoutePixel?] = [nil, pA, nil, pB, nil]
-        XCTAssertEqual(WorkoutVideoMapPreparation.firstNonNilPixel(in: sparse), pA)
-        XCTAssertEqual(WorkoutVideoMapPreparation.lastNonNilPixel(in: sparse), pB)
+        #expect(WorkoutVideoMapPreparation.firstNonNilPixel(in: sparse) == pA)
+        #expect(WorkoutVideoMapPreparation.lastNonNilPixel(in: sparse) == pB)
 
         let allNil: [WorkoutVideoRoutePixel?] = [nil, nil, nil]
-        XCTAssertNil(WorkoutVideoMapPreparation.firstNonNilPixel(in: allNil))
-        XCTAssertNil(WorkoutVideoMapPreparation.lastNonNilPixel(in: allNil))
-        XCTAssertNil(WorkoutVideoMapPreparation.firstNonNilPixel(in: []))
-        XCTAssertNil(WorkoutVideoMapPreparation.lastNonNilPixel(in: []))
+        #expect(WorkoutVideoMapPreparation.firstNonNilPixel(in: allNil) == nil)
+        #expect(WorkoutVideoMapPreparation.lastNonNilPixel(in: allNil) == nil)
+        #expect(WorkoutVideoMapPreparation.firstNonNilPixel(in: []) == nil)
+        #expect(WorkoutVideoMapPreparation.lastNonNilPixel(in: []) == nil)
     }
 
-    func testSyntheticPreparerLeavesNilForInvalidCoordinatesAndPreservesIndices() async throws {
+    @Test func testSyntheticPreparerLeavesNilForInvalidCoordinatesAndPreservesIndices() async throws {
         let start = Date(timeIntervalSince1970: 1_700_000_000)
         let points = [
             RoutePoint(
@@ -142,27 +143,27 @@ final class WorkoutVideoMapPreparerTests: XCTestCase {
         )
         let prepared = try await preparer.prepare(request: request)
 
-        XCTAssertEqual(prepared.routePointPixels.count, 3)
-        XCTAssertNil(prepared.routePointPixels[1])
+        #expect(prepared.routePointPixels.count == 3)
+        #expect(prepared.routePointPixels[1] == nil)
 
-        let first = try XCTUnwrap(prepared.routePointPixels[0])
-        let last = try XCTUnwrap(prepared.routePointPixels[2])
-        XCTAssertEqual(first.routePointIndex, 0)
-        XCTAssertEqual(last.routePointIndex, 2)
-        XCTAssertEqual(first.routePointID, points[0].id)
-        XCTAssertEqual(last.routePointID, points[2].id)
+        let first = try #require(prepared.routePointPixels[0])
+        let last = try #require(prepared.routePointPixels[2])
+        #expect(first.routePointIndex == 0)
+        #expect(last.routePointIndex == 2)
+        #expect(first.routePointID == points[0].id)
+        #expect(last.routePointID == points[2].id)
 
         // Two valid points: order 0 at left pad, order 1 at right pad.
-        XCTAssertEqual(first.point.x, 40, accuracy: 0.001)
-        XCTAssertEqual(last.point.x, Double(width - 40), accuracy: 0.001)
-        XCTAssertEqual(first.point.y, Double(height) * 0.5, accuracy: 0.001)
-        XCTAssertEqual(last.point.y, Double(height) * 0.5, accuracy: 0.001)
+        #expect(abs(first.point.x - 40) <= 0.001)
+        #expect(abs(last.point.x - Double(width - 40)) <= 0.001)
+        #expect(abs(first.point.y - (Double(height) * 0.5)) <= 0.001)
+        #expect(abs(last.point.y - (Double(height) * 0.5)) <= 0.001)
 
-        XCTAssertEqual(WorkoutVideoMapPreparation.firstNonNilPixel(in: prepared.routePointPixels), first)
-        XCTAssertEqual(WorkoutVideoMapPreparation.lastNonNilPixel(in: prepared.routePointPixels), last)
+        #expect(WorkoutVideoMapPreparation.firstNonNilPixel(in: prepared.routePointPixels) == first)
+        #expect(WorkoutVideoMapPreparation.lastNonNilPixel(in: prepared.routePointPixels) == last)
     }
 
-    func testSyntheticPreparerSingleValidPointCentersOnCanvas() async throws {
+    @Test func testSyntheticPreparerSingleValidPointCentersOnCanvas() async throws {
         let start = Date(timeIntervalSince1970: 1_700_000_000)
         let points = [
             RoutePoint(
@@ -199,24 +200,22 @@ final class WorkoutVideoMapPreparerTests: XCTestCase {
         )
         let prepared = try await preparer.prepare(request: request)
 
-        XCTAssertNil(prepared.routePointPixels[0])
-        XCTAssertNil(prepared.routePointPixels[2])
-        let only = try XCTUnwrap(prepared.routePointPixels[1])
-        XCTAssertEqual(only.routePointIndex, 1)
+        #expect(prepared.routePointPixels[0] == nil)
+        #expect(prepared.routePointPixels[2] == nil)
+        let only = try #require(prepared.routePointPixels[1])
+        #expect(only.routePointIndex == 1)
         // Single valid point uses t = 0.5 → centered between side pads.
         let expectedX = 40 + 0.5 * Double(width - 80)
-        XCTAssertEqual(only.point.x, expectedX, accuracy: 0.001)
-        XCTAssertEqual(
-            WorkoutVideoMapPreparation.firstNonNilPixel(in: prepared.routePointPixels),
-            only
+        #expect(abs(only.point.x - expectedX) <= 0.001)
+        #expect(
+            WorkoutVideoMapPreparation.firstNonNilPixel(in: prepared.routePointPixels) == only
         )
-        XCTAssertEqual(
-            WorkoutVideoMapPreparation.lastNonNilPixel(in: prepared.routePointPixels),
-            only
+        #expect(
+            WorkoutVideoMapPreparation.lastNonNilPixel(in: prepared.routePointPixels) == only
         )
     }
 
-    func testCancellationDuringSyntheticPrepare() async {
+    @Test func testCancellationDuringSyntheticPrepare() async {
         let preparer = SyntheticWorkoutVideoMapPreparer()
         let workout = sampleWorkout()
         let request = WorkoutVideoMapPreparationRequest(
@@ -239,7 +238,7 @@ final class WorkoutVideoMapPreparerTests: XCTestCase {
                 return false
             }
         }.value
-        XCTAssertTrue(cancelled)
+        #expect(cancelled)
     }
 
     private func sampleWorkout() -> RunWorkout {

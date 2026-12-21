@@ -1,14 +1,15 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
-final class RecordedLapTests: XCTestCase {
+@Suite struct RecordedLapTests {
 
-    func testEmptyCollectionOnNewWorkout() {
+    @Test func testEmptyCollectionOnNewWorkout() {
         let workout = RunWorkout()
-        XCTAssertTrue(workout.recordedLaps.isEmpty)
+        #expect(workout.recordedLaps.isEmpty)
     }
 
-    func testOneLapRoundTrip() throws {
+    @Test func testOneLapRoundTrip() throws {
         let lap = RecordedLap(
             lapIndex: 1,
             source: .fit,
@@ -44,22 +45,22 @@ final class RecordedLapTests: XCTestCase {
         let data = try JSONEncoder().encode(workout)
         let decoded = try JSONDecoder().decode(RunWorkout.self, from: data)
 
-        XCTAssertEqual(decoded.recordedLaps.count, 1)
+        #expect(decoded.recordedLaps.count == 1)
         let d = decoded.recordedLaps[0]
-        XCTAssertEqual(d.lapIndex, 1)
-        XCTAssertEqual(d.trigger, .manual)
-        XCTAssertEqual(d.distanceMeters, 1_000, accuracy: 0.001)
-        XCTAssertEqual(d.elapsedSeconds, 300, accuracy: 0.001)
-        XCTAssertEqual(d.activeSeconds, 280, accuracy: 0.001)
-        XCTAssertEqual(d.movingSeconds, 260, accuracy: 0.001)
-        XCTAssertEqual(d.stoppedSeconds, 20, accuracy: 0.001)
-        XCTAssertEqual(d.pausedSeconds, 20, accuracy: 0.001)
-        XCTAssertEqual(d.reportedMetrics?.distanceMeters ?? -1, 1_005, accuracy: 0.001)
-        XCTAssertEqual(d.reportedMetrics?.rawIntensityValue, "Active")
-        XCTAssertEqual(d.reportedMetrics?.rawTriggerValue, "0")
+        #expect(d.lapIndex == 1)
+        #expect(d.trigger == .manual)
+        #expect(abs(d.distanceMeters - 1_000) <= 0.001)
+        #expect(abs(d.elapsedSeconds - 300) <= 0.001)
+        #expect(abs(d.activeSeconds - 280) <= 0.001)
+        #expect(abs(d.movingSeconds - 260) <= 0.001)
+        #expect(abs(d.stoppedSeconds - 20) <= 0.001)
+        #expect(abs(d.pausedSeconds - 20) <= 0.001)
+        #expect(abs((d.reportedMetrics?.distanceMeters ?? -1) - 1_005) <= 0.001)
+        #expect(d.reportedMetrics?.rawIntensityValue == "Active")
+        #expect(d.reportedMetrics?.rawTriggerValue == "0")
     }
 
-    func testUnknownTriggerRoundTrip() throws {
+    @Test func testUnknownTriggerRoundTrip() throws {
         let fitUnknown = RecordedLapTrigger.unknownFIT(42)
         let tcxUnknown = RecordedLapTrigger.unknownTCX("HeartRate")
 
@@ -67,21 +68,20 @@ final class RecordedLapTests: XCTestCase {
         let decoder = JSONDecoder()
 
         let fitData = try encoder.encode(fitUnknown)
-        XCTAssertEqual(try decoder.decode(RecordedLapTrigger.self, from: fitData), fitUnknown)
+        #expect(try decoder.decode(RecordedLapTrigger.self, from: fitData) == fitUnknown)
 
         let tcxData = try encoder.encode(tcxUnknown)
-        XCTAssertEqual(try decoder.decode(RecordedLapTrigger.self, from: tcxData), tcxUnknown)
+        #expect(try decoder.decode(RecordedLapTrigger.self, from: tcxData) == tcxUnknown)
     }
 
-    func testUnknownFITTriggerDisplayNamePromotesByteCodeForFormatting() {
-        XCTAssertEqual(
-            RecordedLapTrigger.unknownFIT(.max).displayName,
-            "Unknown (FIT 255)"
+    @Test func testUnknownFITTriggerDisplayNamePromotesByteCodeForFormatting() {
+        #expect(
+            RecordedLapTrigger.unknownFIT(.max).displayName == "Unknown (FIT 255)"
         )
     }
 
 
-    func testInvariantEnforcement() {
+    @Test func testInvariantEnforcement() {
         let lap = RecordedLap(
             lapIndex: 1,
             startDistanceMeters: 100,
@@ -90,23 +90,23 @@ final class RecordedLapTests: XCTestCase {
             activeSeconds: 150, // exceeds elapsed
             movingSeconds: 200 // exceeds active
         )
-        XCTAssertEqual(lap.activeSeconds, 100, accuracy: 0.001)
-        XCTAssertEqual(lap.movingSeconds, 100, accuracy: 0.001)
-        XCTAssertEqual(lap.stoppedSeconds, 0, accuracy: 0.001)
-        XCTAssertEqual(lap.pausedSeconds, 0, accuracy: 0.001)
-        XCTAssertEqual(lap.endDistanceMeters, 100, accuracy: 0.001)
-        XCTAssertEqual(lap.distanceMeters, 0, accuracy: 0.001)
+        #expect(abs(lap.activeSeconds - 100) <= 0.001)
+        #expect(abs(lap.movingSeconds - 100) <= 0.001)
+        #expect(abs(lap.stoppedSeconds - 0) <= 0.001)
+        #expect(abs(lap.pausedSeconds - 0) <= 0.001)
+        #expect(abs(lap.endDistanceMeters - 100) <= 0.001)
+        #expect(abs(lap.distanceMeters - 0) <= 0.001)
     }
 
-    func testExplicitZeroClocksRemainValid() {
+    @Test func testExplicitZeroClocksRemainValid() {
         let fullyPaused = RecordedLap(
             lapIndex: 1,
             elapsedSeconds: 30,
             activeSeconds: 0,
             movingSeconds: 0
         )
-        XCTAssertEqual(fullyPaused.activeSeconds, 0, accuracy: 0.001)
-        XCTAssertEqual(fullyPaused.pausedSeconds, 30, accuracy: 0.001)
+        #expect(abs(fullyPaused.activeSeconds - 0) <= 0.001)
+        #expect(abs(fullyPaused.pausedSeconds - 30) <= 0.001)
 
         let fullyStopped = RecordedLap(
             lapIndex: 2,
@@ -114,11 +114,11 @@ final class RecordedLapTests: XCTestCase {
             activeSeconds: 30,
             movingSeconds: 0
         )
-        XCTAssertEqual(fullyStopped.movingSeconds, 0, accuracy: 0.001)
-        XCTAssertEqual(fullyStopped.stoppedSeconds, 30, accuracy: 0.001)
+        #expect(abs(fullyStopped.movingSeconds - 0) <= 0.001)
+        #expect(abs(fullyStopped.stoppedSeconds - 30) <= 0.001)
     }
 
-    func testNonFiniteValuesSanitised() {
+    @Test func testNonFiniteValuesSanitised() {
         let lap = RecordedLap(
             lapIndex: 1,
             startElapsedSeconds: .nan,
@@ -127,13 +127,13 @@ final class RecordedLapTests: XCTestCase {
             elapsedSeconds: -.infinity,
             averageHeartRateBPM: .nan
         )
-        XCTAssertEqual(lap.startElapsedSeconds, 0)
-        XCTAssertEqual(lap.distanceMeters, 0)
-        XCTAssertEqual(lap.elapsedSeconds, 0)
-        XCTAssertNil(lap.averageHeartRateBPM)
+        #expect(lap.startElapsedSeconds == 0)
+        #expect(lap.distanceMeters == 0)
+        #expect(lap.elapsedSeconds == 0)
+        #expect(lap.averageHeartRateBPM == nil)
     }
 
-    func testInvalidOptionalMetricsAreUnavailableInsteadOfNegativeOrImplausible() {
+    @Test func testInvalidOptionalMetricsAreUnavailableInsteadOfNegativeOrImplausible() {
         let reported = RecordedLapReportedMetrics(
             elapsedSeconds: -1,
             timerSeconds: -2,
@@ -149,7 +149,7 @@ final class RecordedLapTests: XCTestCase {
             rawIntensityValue: "  ",
             rawTriggerValue: "  "
         )
-        XCTAssertTrue(reported.isEmpty)
+        #expect(reported.isEmpty)
 
         let lap = RecordedLap(
             lapIndex: 1,
@@ -160,15 +160,15 @@ final class RecordedLapTests: XCTestCase {
             elevationLossMeters: -3,
             reportedMetrics: reported
         )
-        XCTAssertNil(lap.averageHeartRateBPM)
-        XCTAssertNil(lap.maximumHeartRateBPM)
-        XCTAssertNil(lap.averageCadence)
-        XCTAssertNil(lap.elevationGainMeters)
-        XCTAssertNil(lap.elevationLossMeters)
-        XCTAssertNil(lap.reportedMetrics)
+        #expect(lap.averageHeartRateBPM == nil)
+        #expect(lap.maximumHeartRateBPM == nil)
+        #expect(lap.averageCadence == nil)
+        #expect(lap.elevationGainMeters == nil)
+        #expect(lap.elevationLossMeters == nil)
+        #expect(lap.reportedMetrics == nil)
     }
 
-    func testDecodedWorkoutReappliesRecordedLapInvariants() throws {
+    @Test func testDecodedWorkoutReappliesRecordedLapInvariants() throws {
         var workout = RunWorkout(
             recordedLaps: [RecordedLap(
                 lapIndex: 1,
@@ -196,18 +196,18 @@ final class RecordedLapTests: XCTestCase {
 
         let encoded = try JSONEncoder().encode(workout)
         let decoded = try JSONDecoder().decode(RunWorkout.self, from: encoded)
-        let sanitized = try XCTUnwrap(decoded.recordedLaps.first)
+        let sanitized = try #require(decoded.recordedLaps.first)
 
-        XCTAssertEqual(sanitized.activeSeconds, 10, accuracy: 0.001)
-        XCTAssertEqual(sanitized.movingSeconds, 10, accuracy: 0.001)
-        XCTAssertEqual(sanitized.lapIndex, 1)
-        XCTAssertNil(sanitized.averageHeartRateBPM)
-        XCTAssertNil(sanitized.averageCadence)
-        XCTAssertNil(sanitized.elevationGainMeters)
-        XCTAssertNil(sanitized.reportedMetrics)
+        #expect(abs(sanitized.activeSeconds - 10) <= 0.001)
+        #expect(abs(sanitized.movingSeconds - 10) <= 0.001)
+        #expect(sanitized.lapIndex == 1)
+        #expect(sanitized.averageHeartRateBPM == nil)
+        #expect(sanitized.averageCadence == nil)
+        #expect(sanitized.elevationGainMeters == nil)
+        #expect(sanitized.reportedMetrics == nil)
     }
 
-    func testReanalysisClearsStaleDiagnosticsWhenLapsAreAbsent() {
+    @Test func testReanalysisClearsStaleDiagnosticsWhenLapsAreAbsent() {
         var workout = RunWorkout()
         workout.recordedLapDiagnostics = RecordedLapDiagnostics(
             sourceLapCount: 2,
@@ -217,10 +217,10 @@ final class RecordedLapTests: XCTestCase {
 
         WorkoutAnalyzer().analyze(&workout)
 
-        XCTAssertEqual(workout.recordedLapDiagnostics, .empty)
+        #expect(workout.recordedLapDiagnostics == .empty)
     }
 
-    func testStableIDsThroughReanalysis() throws {
+    @Test func testStableIDsThroughReanalysis() throws {
         let start = Date(timeIntervalSince1970: 1_700_000_000)
         var points: [RoutePoint] = []
         for i in 0..<11 {
@@ -247,33 +247,33 @@ final class RecordedLapTests: XCTestCase {
         var workout = RunWorkout(source: .tcx, routePoints: points, recordedLaps: [provisional])
         WorkoutAnalyzer().analyze(&workout)
 
-        XCTAssertEqual(workout.recordedLaps.count, 1)
-        XCTAssertEqual(workout.recordedLaps[0].id, id)
-        XCTAssertGreaterThan(workout.recordedLaps[0].distanceMeters, 0)
+        #expect(workout.recordedLaps.count == 1)
+        #expect(workout.recordedLaps[0].id == id)
+        #expect(workout.recordedLaps[0].distanceMeters > 0)
 
         let preservedID = workout.recordedLaps[0].id
         WorkoutAnalyzer().analyze(&workout)
-        XCTAssertEqual(workout.recordedLaps[0].id, preservedID)
+        #expect(workout.recordedLaps[0].id == preservedID)
     }
 
-    func testFITTriggerMapping() {
-        XCTAssertEqual(RecordedLapTrigger.fromFITLapTrigger(0), .manual)
-        XCTAssertEqual(RecordedLapTrigger.fromFITLapTrigger(1), .time)
-        XCTAssertEqual(RecordedLapTrigger.fromFITLapTrigger(2), .distance)
-        XCTAssertEqual(RecordedLapTrigger.fromFITLapTrigger(3), .position)
-        XCTAssertEqual(RecordedLapTrigger.fromFITLapTrigger(7), .sessionEnd)
-        XCTAssertEqual(RecordedLapTrigger.fromFITLapTrigger(8), .fitnessEquipment)
-        XCTAssertEqual(RecordedLapTrigger.fromFITLapTrigger(99), .unknownFIT(99))
-        XCTAssertEqual(RecordedLapTrigger.fromFITLapTrigger(nil), .unavailable)
-        XCTAssertEqual(RecordedLapTrigger.fromFITLapTrigger(0xFF), .unavailable)
+    @Test func testFITTriggerMapping() {
+        #expect(RecordedLapTrigger.fromFITLapTrigger(0) == .manual)
+        #expect(RecordedLapTrigger.fromFITLapTrigger(1) == .time)
+        #expect(RecordedLapTrigger.fromFITLapTrigger(2) == .distance)
+        #expect(RecordedLapTrigger.fromFITLapTrigger(3) == .position)
+        #expect(RecordedLapTrigger.fromFITLapTrigger(7) == .sessionEnd)
+        #expect(RecordedLapTrigger.fromFITLapTrigger(8) == .fitnessEquipment)
+        #expect(RecordedLapTrigger.fromFITLapTrigger(99) == .unknownFIT(99))
+        #expect(RecordedLapTrigger.fromFITLapTrigger(nil) == .unavailable)
+        #expect(RecordedLapTrigger.fromFITLapTrigger(0xFF) == .unavailable)
     }
 
-    func testTCXTriggerMapping() {
-        XCTAssertEqual(RecordedLapTrigger.fromTCXTriggerMethod("Manual"), .manual)
-        XCTAssertEqual(RecordedLapTrigger.fromTCXTriggerMethod("Distance"), .distance)
-        XCTAssertEqual(RecordedLapTrigger.fromTCXTriggerMethod("Time"), .time)
-        XCTAssertEqual(RecordedLapTrigger.fromTCXTriggerMethod("Location"), .position)
-        XCTAssertEqual(RecordedLapTrigger.fromTCXTriggerMethod("HeartRate"), .unknownTCX("HeartRate"))
-        XCTAssertEqual(RecordedLapTrigger.fromTCXTriggerMethod(nil), .unavailable)
+    @Test func testTCXTriggerMapping() {
+        #expect(RecordedLapTrigger.fromTCXTriggerMethod("Manual") == .manual)
+        #expect(RecordedLapTrigger.fromTCXTriggerMethod("Distance") == .distance)
+        #expect(RecordedLapTrigger.fromTCXTriggerMethod("Time") == .time)
+        #expect(RecordedLapTrigger.fromTCXTriggerMethod("Location") == .position)
+        #expect(RecordedLapTrigger.fromTCXTriggerMethod("HeartRate") == .unknownTCX("HeartRate"))
+        #expect(RecordedLapTrigger.fromTCXTriggerMethod(nil) == .unavailable)
     }
 }

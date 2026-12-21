@@ -1,7 +1,8 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
-final class RecordedLapAnalyzerTests: XCTestCase {
+@Suite struct RecordedLapAnalyzerTests {
 
     private func makeRoute(
         pointCount: Int = 21,
@@ -40,7 +41,7 @@ final class RecordedLapAnalyzerTests: XCTestCase {
         return points
     }
 
-    func testNoPauseLap() throws {
+    @Test func testNoPauseLap() throws {
         let points = makeRoute()
         let start = points[0].timestamp
         let provisional = RecordedLap.provisional(
@@ -58,17 +59,17 @@ final class RecordedLapAnalyzerTests: XCTestCase {
             context: context,
             source: .fit
         )
-        XCTAssertEqual(result.laps.count, 1)
+        #expect(result.laps.count == 1)
         let lap = result.laps[0]
-        XCTAssertEqual(lap.elapsedSeconds, 300, accuracy: 0.5)
-        XCTAssertEqual(lap.activeSeconds, 300, accuracy: 0.5)
-        XCTAssertEqual(lap.pausedSeconds, 0, accuracy: 0.5)
-        XCTAssertGreaterThan(lap.distanceMeters, 0)
-        XCTAssertEqual(lap.elapsedSeconds, lap.activeSeconds + lap.pausedSeconds, accuracy: 0.001)
-        XCTAssertEqual(lap.activeSeconds, lap.movingSeconds + lap.stoppedSeconds, accuracy: 0.001)
+        #expect(abs(lap.elapsedSeconds - 300) <= 0.5)
+        #expect(abs(lap.activeSeconds - 300) <= 0.5)
+        #expect(abs(lap.pausedSeconds - 0) <= 0.5)
+        #expect(lap.distanceMeters > 0)
+        #expect(abs(lap.elapsedSeconds - (lap.activeSeconds + lap.pausedSeconds)) <= 0.001)
+        #expect(abs(lap.activeSeconds - (lap.movingSeconds + lap.stoppedSeconds)) <= 0.001)
     }
 
-    func testLapContainingRecordingPause() throws {
+    @Test func testLapContainingRecordingPause() throws {
         let points = makeRoute(pauseAfterIndex: 5, pauseSeconds: 90)
         let start = points[0].timestamp
         let end = points.last!.timestamp
@@ -87,13 +88,13 @@ final class RecordedLapAnalyzerTests: XCTestCase {
             context: context,
             source: .fit
         )
-        XCTAssertEqual(result.laps.count, 1)
+        #expect(result.laps.count == 1)
         let lap = result.laps[0]
-        XCTAssertGreaterThan(lap.pausedSeconds, 0)
-        XCTAssertEqual(lap.elapsedSeconds, lap.activeSeconds + lap.pausedSeconds, accuracy: 0.001)
+        #expect(lap.pausedSeconds > 0)
+        #expect(abs(lap.elapsedSeconds - (lap.activeSeconds + lap.pausedSeconds)) <= 0.001)
     }
 
-    func testMaterialSourceDistanceMismatch() throws {
+    @Test func testMaterialSourceDistanceMismatch() throws {
         let points = makeRoute()
         let start = points[0].timestamp
         let provisional = RecordedLap.provisional(
@@ -111,12 +112,12 @@ final class RecordedLapAnalyzerTests: XCTestCase {
             context: context,
             source: .fit
         )
-        XCTAssertEqual(result.diagnostics.distanceMismatchCount, 1)
+        #expect(result.diagnostics.distanceMismatchCount == 1)
         // Canonical distance is route-derived, not the absurd source value.
-        XCTAssertLessThan(result.laps[0].distanceMeters, 2_000)
+        #expect(result.laps[0].distanceMeters < 2_000)
     }
 
-    func testMalformedBoundariesSkipped() throws {
+    @Test func testMalformedBoundariesSkipped() throws {
         let points = makeRoute()
         let provisional = RecordedLap.provisional(
             lapIndex: 1,
@@ -133,12 +134,12 @@ final class RecordedLapAnalyzerTests: XCTestCase {
             context: context,
             source: .fit
         )
-        XCTAssertTrue(result.laps.isEmpty)
-        XCTAssertEqual(result.diagnostics.malformedLapCount, 1)
-        XCTAssertTrue(result.warnings.contains(.recordedLapsMalformedSkipped))
+        #expect(result.laps.isEmpty)
+        #expect(result.diagnostics.malformedLapCount == 1)
+        #expect(result.warnings.contains(.recordedLapsMalformedSkipped))
     }
 
-    func testSubCentisecondBoundaryRoundingDoesNotCountAsClamp() throws {
+    @Test func testSubCentisecondBoundaryRoundingDoesNotCountAsClamp() throws {
         let points = makeRoute()
         let start = points[0].timestamp
         let provisional = RecordedLap.provisional(
@@ -158,11 +159,11 @@ final class RecordedLapAnalyzerTests: XCTestCase {
             source: .fit
         )
 
-        XCTAssertEqual(result.laps.count, 1)
-        XCTAssertEqual(result.diagnostics.clampedBoundaryCount, 0)
+        #expect(result.laps.count == 1)
+        #expect(result.diagnostics.clampedBoundaryCount == 0)
     }
 
-    func testFirstLapStartingBeforeFirstGPSFixIsClamped() throws {
+    @Test func testFirstLapStartingBeforeFirstGPSFixIsClamped() throws {
         let points = makeRoute()
         let provisional = RecordedLap.provisional(
             lapIndex: 1,
@@ -181,12 +182,12 @@ final class RecordedLapAnalyzerTests: XCTestCase {
             source: .fit
         )
 
-        XCTAssertEqual(result.laps.count, 1)
-        XCTAssertEqual(result.laps[0].startElapsedSeconds, 0, accuracy: 0.001)
-        XCTAssertEqual(result.diagnostics.clampedBoundaryCount, 1)
+        #expect(result.laps.count == 1)
+        #expect(abs(result.laps[0].startElapsedSeconds - 0) <= 0.001)
+        #expect(result.diagnostics.clampedBoundaryCount == 1)
     }
 
-    func testCancellation() {
+    @Test func testCancellation() {
         let points = makeRoute(pointCount: 50)
         let start = points[0].timestamp
         let provisionals = (0..<20).map { i in
@@ -200,7 +201,7 @@ final class RecordedLapAnalyzerTests: XCTestCase {
             )
         }
         let context = WorkoutAnalysisContext(workout: RunWorkout(routePoints: points))
-        XCTAssertThrowsError(
+        let error = #expect(throws: (any Error).self) {
             try RecordedLapAnalyzer.analyze(
                 provisionalLaps: provisionals,
                 routePoints: points,
@@ -209,12 +210,13 @@ final class RecordedLapAnalyzerTests: XCTestCase {
                 cancellationCheckStride: 1,
                 isCancelled: { true }
             )
-        ) { error in
-            XCTAssertTrue(error is CancellationError)
+        }
+        if let error {
+            #expect(error is CancellationError)
         }
     }
 
-    func testLargeRouteManyLapsPerformance() throws {
+    @Test func testLargeRouteManyLapsPerformance() throws {
         // 2_001 points × 50 m ≈ 100 km; 100 synthetic laps.
         let points = makeRoute(pointCount: 2_001, stepMeters: 50, stepSeconds: 20)
         let start = points[0].timestamp
@@ -231,22 +233,27 @@ final class RecordedLapAnalyzerTests: XCTestCase {
         }
         let context = WorkoutAnalysisContext(workout: RunWorkout(routePoints: points))
 
-        measure {
-            do {
-                let result = try RecordedLapAnalyzer.analyze(
-                    provisionalLaps: provisionals,
-                    routePoints: points,
-                    context: context,
-                    source: .fit
-                )
-                XCTAssertEqual(result.laps.count, 100)
-            } catch {
-                XCTFail("Unexpected error: \(error)")
+        // Ten timed iterations, reported per iteration.
+        let iterations = 10
+        let elapsed = ContinuousClock().measure {
+            for _ in 0..<iterations {
+                do {
+                    let result = try RecordedLapAnalyzer.analyze(
+                        provisionalLaps: provisionals,
+                        routePoints: points,
+                        context: context,
+                        source: .fit
+                    )
+                    #expect(result.laps.count == 100)
+                } catch {
+                    Issue.record("Unexpected error: \(error)")
+                }
             }
         }
+        print("RecordedLapAnalyzer 2,001 points, 100 laps: \(elapsed / iterations) per iteration")
     }
 
-    func testHundredThousandPointRouteWithThousandsOfOverlappingLaps() throws {
+    @Test func testHundredThousandPointRouteWithThousandsOfOverlappingLaps() throws {
         let points = makeRoute(pointCount: 100_001, stepMeters: 1, stepSeconds: 1)
         let start = points[0].timestamp
         let end = points[100_000].timestamp
@@ -269,9 +276,9 @@ final class RecordedLapAnalyzerTests: XCTestCase {
             source: .fit
         )
 
-        XCTAssertEqual(result.laps.count, 1_000)
-        XCTAssertEqual(result.laps.first?.averageHeartRateBPM ?? 0, 144.5, accuracy: 0.01)
-        XCTAssertEqual(result.laps.last?.maximumHeartRateBPM, 149)
-        XCTAssertEqual(result.laps.last?.averageCadence ?? 0, 82, accuracy: 0.01)
+        #expect(result.laps.count == 1_000)
+        #expect(abs((result.laps.first?.averageHeartRateBPM ?? 0) - 144.5) <= 0.01)
+        #expect(result.laps.last?.maximumHeartRateBPM == 149)
+        #expect(abs((result.laps.last?.averageCadence ?? 0) - 82) <= 0.01)
     }
 }

@@ -98,18 +98,18 @@ jobs:
           swift build --build-system swiftbuild "${flags[@]+"${flags[@]}"}"
 
       # A run that executes no test, or skips every test, still exits 0, and
-      # both run summaries count skipped tests. So each test step also requires
-      # one test that ran and passed: XCTest's `Test Case '…' passed` or
-      # Swift Testing's `✔ Test … passed` (its `✔ Test run with` summary
-      # does not count). The second grep reads every line, so the first is
-      # never cut off under pipefail.
+      # Swift Testing's run summary counts skipped tests. So each test step
+      # also requires one test that ran and passed, `✔ Test … passed`
+      # (the `✔ Test run with` summary does not count); xcodebuild prints the
+      # same line. The second grep reads every line, so the first is never
+      # cut off under pipefail.
       - name: Run package tests
         if: inputs.full-tests
         run: |
           set -euo pipefail
           log="${RUNNER_TEMP}/package-tests.log"
           swift test --build-system swiftbuild --skip-build 2>&1 | tee "${log}"
-          grep -E "^Test Case '.*' passed|✔ Test .* passed" "${log}" | grep -v '✔ Test run with' >/dev/null \
+          grep -E '✔ Test .* passed' "${log}" | grep -v '✔ Test run with' >/dev/null \
             || { echo "::error::swift test ran no test"; exit 1; }
 
       # RunPlayStudio is the app target of RunPlayStudio.xcodeproj. The
@@ -148,7 +148,7 @@ jobs:
             -destination 'platform=macOS,arch=arm64' \
             -derivedDataPath .build/xcode \
             -disableAutomaticPackageResolution 2>&1 | tee "${log}"
-          grep -E "^Test Case '.*' passed|✔ Test .* passed" "${log}" | grep -v '✔ Test run with' >/dev/null \
+          grep -E '✔ Test .* passed' "${log}" | grep -v '✔ Test run with' >/dev/null \
             || { echo "::error::xcodebuild ran no test"; exit 1; }
 
       # A failing image snapshot (SnapshotAssertion) writes its actual render

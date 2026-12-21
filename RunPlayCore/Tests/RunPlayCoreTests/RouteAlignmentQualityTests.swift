@@ -1,10 +1,11 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
-final class RouteAlignmentQualityTests: XCTestCase {
+@Suite struct RouteAlignmentQualityTests {
     private let aligner = ConstrainedDynamicTimeWarpingAligner()
 
-    func testInsufficientCoverageRejected() throws {
+    @Test func testInsufficientCoverageRejected() throws {
         // One invalid input: the coverage minimum. A coverage fraction is at
         // most 1, so a minimum above 1 fails this rule for a pair that every
         // other rule accepts (an identical 4 km pair is available under the
@@ -20,10 +21,10 @@ final class RouteAlignmentQualityTests: XCTestCase {
             comparisonContext: WorkoutAnalysisContext(workout: workout),
             policy: coveragePolicy
         )
-        XCTAssertEqual(snapshot.availability, .unavailable(.insufficientCoverage))
+        #expect(snapshot.availability == .unavailable(.insufficientCoverage))
     }
 
-    func testDistanceWeightedStatisticsIndependentOfSamplingDensity() {
+    @Test func testDistanceWeightedStatisticsIndependentOfSamplingDensity() {
         // One high-weight interval must outweigh many tiny low-weight samples.
         let dense: [DistanceWeightedStatistics.WeightedSample] = (0..<10).map { _ in
             .init(value: 5, weight: 1)
@@ -33,12 +34,12 @@ final class RouteAlignmentQualityTests: XCTestCase {
         ]
         let median = DistanceWeightedStatistics.weightedMedian(dense + sparse)
         // Total weight 10 at 5 and 200 at 100 → median is 100.
-        XCTAssertEqual(median ?? -1, 100, accuracy: 0.01)
+        #expect(abs((median ?? -1) - 100) <= 0.01)
     }
 
-    func testUnavailableReasonsHaveUserFacingCopy() {
+    @Test func testUnavailableReasonsHaveUserFacingCopy() {
         for reason in RouteAlignmentUnavailableReason.allCases {
-            XCTAssertFalse(reason.userFacingExplanation.isEmpty)
+            #expect(!reason.userFacingExplanation.isEmpty)
         }
     }
 

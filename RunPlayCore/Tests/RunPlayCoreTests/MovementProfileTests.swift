@@ -1,34 +1,32 @@
 import Foundation
-import XCTest
+import Testing
 @testable import RunPlayCore
 
-final class MovementProfileTests: XCTestCase {
+@Suite struct MovementProfileTests {
     private let start = Date(timeIntervalSince1970: 1_700_000_000)
 
     // MARK: - Moving-only workout
 
-    func testAllMovingWorkoutProducesNoStoppedTime() throws {
+    @Test func testAllMovingWorkoutProducesNoStoppedTime() throws {
         let points = (0..<10).map { i in
             point(time: Double(i) * 10, distance: Double(i) * 30, lat: 1 + Double(i) * 0.001, lon: 1)
         }
         let timeline = WorkoutTimeline(routePoints: points)
         let profile = try MovementProfile(routePoints: points, timeline: timeline)
 
-        XCTAssertEqual(profile.totalMovingSeconds, timeline.totalActiveSeconds, accuracy: 0.001)
-        XCTAssertEqual(profile.totalStoppedSeconds, 0, accuracy: 0.001)
-        XCTAssertEqual(profile.states.filter { $0 == .moving }.count, points.count - 1)
-        XCTAssertEqual(profile.states.filter { $0 == .stopped }.count, 0)
+        #expect(abs(profile.totalMovingSeconds - timeline.totalActiveSeconds) <= 0.001)
+        #expect(abs(profile.totalStoppedSeconds - 0) <= 0.001)
+        #expect(profile.states.filter { $0 == .moving }.count == points.count - 1)
+        #expect(profile.states.filter { $0 == .stopped }.count == 0)
         // The last cumulative value is the total.
-        XCTAssertEqual(
-            profile.movingSecondsByPoint.last ?? 0,
-            profile.totalMovingSeconds,
-            accuracy: 0.001
+        #expect(
+            abs((profile.movingSecondsByPoint.last ?? 0) - profile.totalMovingSeconds) <= 0.001
         )
     }
 
     // MARK: - Clear stop
 
-    func testSparseTimingUsesConservativeFallback() throws {
+    @Test func testSparseTimingUsesConservativeFallback() throws {
         var points: [RoutePoint] = []
         for i in 0..<5 {
             points.append(point(time: Double(i) * 0.25, distance: Double(i) * 3, lat: 1 + Double(i) * 0.001, lon: 1))
@@ -41,12 +39,12 @@ final class MovementProfileTests: XCTestCase {
         let timeline = WorkoutTimeline(routePoints: points)
         let profile = try MovementProfile(routePoints: points, timeline: timeline)
 
-        XCTAssertTrue(profile.diagnostics.usedConservativeFallback)
-        XCTAssertEqual(profile.totalMovingSeconds, timeline.totalActiveSeconds, accuracy: 0.001)
-        XCTAssertEqual(profile.totalStoppedSeconds, 0, accuracy: 0.001)
+        #expect(profile.diagnostics.usedConservativeFallback)
+        #expect(abs(profile.totalMovingSeconds - timeline.totalActiveSeconds) <= 0.001)
+        #expect(abs(profile.totalStoppedSeconds - 0) <= 0.001)
     }
 
-    func testOneSecondStationaryDwellUsesReliableTiming() throws {
+    @Test func testOneSecondStationaryDwellUsesReliableTiming() throws {
         var points: [RoutePoint] = []
         for i in 0..<5 {
             points.append(point(time: Double(i), distance: Double(i) * 3, lat: 1 + Double(i) * 0.001, lon: 1))
@@ -59,13 +57,13 @@ final class MovementProfileTests: XCTestCase {
         let timeline = WorkoutTimeline(routePoints: points)
         let profile = try MovementProfile(routePoints: points, timeline: timeline)
 
-        XCTAssertFalse(profile.diagnostics.usedConservativeFallback)
-        XCTAssertGreaterThanOrEqual(profile.totalStoppedSeconds, 4)
+        #expect(!profile.diagnostics.usedConservativeFallback)
+        #expect(profile.totalStoppedSeconds >= 4)
     }
 
     // MARK: - Stop and resume
 
-    func testStopFollowedByResume() throws {
+    @Test func testStopFollowedByResume() throws {
         var policy = MovementDetectionPolicy.runningDefault
         policy.minimumReliableIntervalDurationSeconds = 0.5
         var points: [RoutePoint] = []
@@ -99,18 +97,16 @@ final class MovementProfileTests: XCTestCase {
         let timeline = WorkoutTimeline(routePoints: points)
         let profile = try MovementProfile(routePoints: points, timeline: timeline, policy: policy)
 
-        XCTAssertGreaterThan(profile.totalStoppedSeconds, 0)
-        XCTAssertGreaterThan(profile.totalMovingSeconds, 0)
-        XCTAssertEqual(
-            profile.totalMovingSeconds + profile.totalStoppedSeconds,
-            timeline.totalActiveSeconds,
-            accuracy: 0.001
+        #expect(profile.totalStoppedSeconds > 0)
+        #expect(profile.totalMovingSeconds > 0)
+        #expect(
+            abs((profile.totalMovingSeconds + profile.totalStoppedSeconds) - timeline.totalActiveSeconds) <= 0.001
         )
     }
 
     // MARK: - Short blips (hysteresis)
 
-    func testShortBlipDoesNotTriggerFalseStop() throws {
+    @Test func testShortBlipDoesNotTriggerFalseStop() throws {
         let policy = MovementDetectionPolicy.runningDefault
         // Single stationary point between moving points (< minimumStopDurationSeconds)
         var points: [RoutePoint] = []
@@ -135,13 +131,13 @@ final class MovementProfileTests: XCTestCase {
         let profile = try MovementProfile(routePoints: points, timeline: timeline, policy: policy)
 
         // Should not trigger a stop (below minimumStopDurationSeconds)
-        XCTAssertEqual(profile.totalStoppedSeconds, 0, accuracy: 0.001)
-        XCTAssertEqual(profile.totalMovingSeconds, timeline.totalActiveSeconds, accuracy: 0.001)
+        #expect(abs(profile.totalStoppedSeconds - 0) <= 0.001)
+        #expect(abs(profile.totalMovingSeconds - timeline.totalActiveSeconds) <= 0.001)
     }
 
     // MARK: - Pause handling
 
-    func testSegmentBoundariesArePausedNotStopped() throws {
+    @Test func testSegmentBoundariesArePausedNotStopped() throws {
         var points: [RoutePoint] = []
         // Segment 0: moving
         for i in 0..<5 {
@@ -166,40 +162,40 @@ final class MovementProfileTests: XCTestCase {
 
         // Segment boundary should be .paused, not .stopped
         let pausedCount = profile.states.filter { $0 == .paused }.count
-        XCTAssertGreaterThanOrEqual(pausedCount, 1)
+        #expect(pausedCount >= 1)
         // Active time should be much less than elapsed (gap excluded)
-        XCTAssertLessThan(timeline.totalActiveSeconds, timeline.totalElapsedSeconds)
+        #expect(timeline.totalActiveSeconds < timeline.totalElapsedSeconds)
         // Stopped time should be zero (no intra-segment stops)
-        XCTAssertEqual(profile.totalStoppedSeconds, 0, accuracy: 0.001)
+        #expect(abs(profile.totalStoppedSeconds - 0) <= 0.001)
         // Moving = active = all intra-segment time
-        XCTAssertEqual(profile.totalMovingSeconds, timeline.totalActiveSeconds, accuracy: 0.001)
+        #expect(abs(profile.totalMovingSeconds - timeline.totalActiveSeconds) <= 0.001)
     }
 
     // MARK: - Empty / single point
 
-    func testEmptyRouteReturnsEmptyProfile() throws {
+    @Test func testEmptyRouteReturnsEmptyProfile() throws {
         let timeline = WorkoutTimeline(routePoints: [])
         let profile = try MovementProfile(routePoints: [], timeline: timeline)
 
-        XCTAssertEqual(profile.totalMovingSeconds, 0)
-        XCTAssertEqual(profile.totalStoppedSeconds, 0)
-        XCTAssertTrue(profile.states.isEmpty)
-        XCTAssertTrue(profile.diagnostics.usedConservativeFallback)
+        #expect(profile.totalMovingSeconds == 0)
+        #expect(profile.totalStoppedSeconds == 0)
+        #expect(profile.states.isEmpty)
+        #expect(profile.diagnostics.usedConservativeFallback)
     }
 
-    func testSinglePointReturnsEmptyProfile() throws {
+    @Test func testSinglePointReturnsEmptyProfile() throws {
         let points = [point(time: 0, distance: 0, lat: 1, lon: 1)]
         let timeline = WorkoutTimeline(routePoints: points)
         let profile = try MovementProfile(routePoints: points, timeline: timeline)
 
-        XCTAssertEqual(profile.totalMovingSeconds, 0)
-        XCTAssertEqual(profile.totalStoppedSeconds, 0)
-        XCTAssertTrue(profile.states.isEmpty)
+        #expect(profile.totalMovingSeconds == 0)
+        #expect(profile.totalStoppedSeconds == 0)
+        #expect(profile.states.isEmpty)
     }
 
     // MARK: - Distance range queries
 
-    func testMovingSecondsInDistanceRange() throws {
+    @Test func testMovingSecondsInDistanceRange() throws {
         var points: [RoutePoint] = []
         for i in 0..<10 {
             points.append(point(time: Double(i), distance: Double(i) * 10, lat: 1 + Double(i) * 0.001, lon: 1))
@@ -208,26 +204,24 @@ final class MovementProfileTests: XCTestCase {
         let profile = try MovementProfile(routePoints: points, timeline: timeline)
 
         let midMoving = profile.movingSeconds(from: 0, to: 50, timeline: timeline)
-        XCTAssertNotNil(midMoving)
-        XCTAssertGreaterThan(midMoving!, 0)
-        XCTAssertLessThan(midMoving!, profile.totalMovingSeconds)
+        #expect(midMoving != nil)
+        #expect(midMoving! > 0)
+        #expect(midMoving! < profile.totalMovingSeconds)
     }
 
-    func testDistanceRangeInterpolatesMovementAtSplitBoundary() throws {
+    @Test func testDistanceRangeInterpolatesMovementAtSplitBoundary() throws {
         let points = (0..<3).map { index in
             point(time: Double(index) * 10, distance: Double(index) * 600, lat: 1 + Double(index) * 0.01, lon: 1)
         }
         let timeline = WorkoutTimeline(routePoints: points)
         let profile = try MovementProfile(routePoints: points, timeline: timeline)
 
-        XCTAssertEqual(
-            try XCTUnwrap(profile.movingSeconds(from: 0, to: 1_000, timeline: timeline)),
-            1_000.0 / 600.0 * 10,
-            accuracy: 0.001
+        #expect(
+            try abs(#require(profile.movingSeconds(from: 0, to: 1_000, timeline: timeline)) - (1_000.0 / 600.0 * 10)) <= 0.001
         )
     }
 
-    func testInterpolatedSampleOutsideAdjacentActiveBoundsUsesPointValue() throws {
+    @Test func testInterpolatedSampleOutsideAdjacentActiveBoundsUsesPointValue() throws {
         let points = (0..<3).map { index in
             point(
                 time: Double(index) * 10,
@@ -247,16 +241,14 @@ final class MovementProfileTests: XCTestCase {
             isInRecordingGap: false
         )
 
-        XCTAssertEqual(
-            try XCTUnwrap(profile.movingSeconds(atElapsed: sample, timeline: timeline)),
-            profile.movingSecondsByPoint[1],
-            accuracy: 0.001
+        #expect(
+            try abs(#require(profile.movingSeconds(atElapsed: sample, timeline: timeline)) - profile.movingSecondsByPoint[1]) <= 0.001
         )
     }
 
     // MARK: - Diagnostics
 
-    func testDiagnosticsArePopulated() throws {
+    @Test func testDiagnosticsArePopulated() throws {
         var points: [RoutePoint] = []
         // Use 5s intervals so they fall in the reliable window (0.5-30s)
         for i in 0..<20 {
@@ -265,8 +257,8 @@ final class MovementProfileTests: XCTestCase {
         let timeline = WorkoutTimeline(routePoints: points)
         let profile = try MovementProfile(routePoints: points, timeline: timeline)
 
-        XCTAssertEqual(profile.diagnostics.analysedPointPairCount, points.count - 1)
-        XCTAssertGreaterThan(profile.diagnostics.reliableIntervalCount, 0)
+        #expect(profile.diagnostics.analysedPointPairCount == points.count - 1)
+        #expect(profile.diagnostics.reliableIntervalCount > 0)
     }
 
     // MARK: - Helpers

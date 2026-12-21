@@ -1,7 +1,8 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
-final class PersonalHeatmapBuilderTests: XCTestCase {
+@Suite struct PersonalHeatmapBuilderTests {
 
     private let builder = PersonalHeatmapBuilder()
     private let origin = Date(timeIntervalSince1970: 1_700_000_000)
@@ -50,7 +51,7 @@ final class PersonalHeatmapBuilderTests: XCTestCase {
 
     // MARK: - Distinct workout counting
 
-    func testTwoWorkoutsProduceCountTwoOnOverlap() throws {
+    @Test func testTwoWorkoutsProduceCountTwoOnOverlap() throws {
         let line = eastWestLine(startLon: 103.80, endLon: 103.805, steps: 8)
         let w1 = workout(name: "A", points: line, startDate: origin, distanceMeters: 500)
         let w2 = workout(name: "B", points: line, startDate: origin.addingTimeInterval(86_400), distanceMeters: 500)
@@ -58,12 +59,12 @@ final class PersonalHeatmapBuilderTests: XCTestCase {
             workouts: [w1, w2],
             configuration: PersonalHeatmapConfiguration(cellSizeMeters: 50)
         )
-        XCTAssertEqual(snapshot.statistics.includedWorkoutCount, 2)
-        XCTAssertEqual(snapshot.statistics.maximumOverlap, 2)
-        XCTAssertTrue(snapshot.cells.contains { $0.workoutCount == 2 })
+        #expect(snapshot.statistics.includedWorkoutCount == 2)
+        #expect(snapshot.statistics.maximumOverlap == 2)
+        #expect(snapshot.cells.contains { $0.workoutCount == 2 })
     }
 
-    func testDifferentSamplingFrequenciesProduceSameCells() throws {
+    @Test func testDifferentSamplingFrequenciesProduceSameCells() throws {
         // Dense 1 Hz-like sampling of the same corridor.
         let dense = eastWestLine(startLon: 103.80, endLon: 103.81, steps: 40)
         // Sparse sampling of the same corridor.
@@ -84,10 +85,10 @@ final class PersonalHeatmapBuilderTests: XCTestCase {
         let sparseIDs = Set(sparseOnly.cells.map(\.id))
         // Sparse must not invent cells outside the dense corridor set significantly;
         // both should cover essentially the same cells for a straight line.
-        XCTAssertEqual(denseIDs, sparseIDs)
+        #expect(denseIDs == sparseIDs)
     }
 
-    func testStationaryDuplicatePointsDoNotInflateIntensity() throws {
+    @Test func testStationaryDuplicatePointsDoNotInflateIntensity() throws {
         let p = point(lat: 1.3, lon: 103.8)
         let duplicates = Array(repeating: p, count: 100)
         // Give each a unique elapsed so they are distinct points at same location.
@@ -99,13 +100,13 @@ final class PersonalHeatmapBuilderTests: XCTestCase {
             workouts: [w],
             configuration: PersonalHeatmapConfiguration(cellSizeMeters: 50)
         )
-        XCTAssertEqual(snapshot.cells.count, 1)
-        XCTAssertEqual(snapshot.cells.first?.workoutCount, 1)
+        #expect(snapshot.cells.count == 1)
+        #expect(snapshot.cells.first?.workoutCount == 1)
     }
 
     // MARK: - Segment gaps
 
-    func testRouteSegmentsAreNotBridged() throws {
+    @Test func testRouteSegmentsAreNotBridged() throws {
         // Two segments far apart — no corridor between them.
         let seg0 = [
             point(lat: 1.30, lon: 103.80, distance: 0, elapsed: 0, segment: 0),
@@ -124,25 +125,25 @@ final class PersonalHeatmapBuilderTests: XCTestCase {
         // Cells should only exist near the two short segments, not along the gap.
         let midLat = 1.35
         let midLon = 103.85
-        XCTAssertFalse(snapshot.cells.contains { covers($0, latitude: midLat, longitude: midLon) })
-        XCTAssertGreaterThanOrEqual(snapshot.cells.count, 2)
+        #expect(!(snapshot.cells.contains { covers($0, latitude: midLat, longitude: midLon) }))
+        #expect(snapshot.cells.count >= 2)
     }
 
     // MARK: - One-point and invalid
 
-    func testOnePointWorkoutContributesOneCell() throws {
+    @Test func testOnePointWorkoutContributesOneCell() throws {
         let w = workout(points: [point(lat: 1.3, lon: 103.8)], startDate: origin)
         let snapshot = try builder.build(
             workouts: [w],
             configuration: PersonalHeatmapConfiguration(cellSizeMeters: 50)
         )
-        XCTAssertEqual(snapshot.cells.count, 1)
+        #expect(snapshot.cells.count == 1)
         // The engine assigns the cell and Core computes its bounds; they agree.
-        XCTAssertTrue(covers(try XCTUnwrap(snapshot.cells.first), latitude: 1.3, longitude: 103.8))
-        XCTAssertEqual(snapshot.statistics.includedWorkoutCount, 1)
+        #expect(covers(try #require(snapshot.cells.first), latitude: 1.3, longitude: 103.8))
+        #expect(snapshot.statistics.includedWorkoutCount == 1)
     }
 
-    func testInvalidIntermediateCoordinateDoesNotBridgeRoute() throws {
+    @Test func testInvalidIntermediateCoordinateDoesNotBridgeRoute() throws {
         let points = [
             point(lat: 1.3, lon: 103.80, distance: 0, elapsed: 0),
             point(lat: .nan, lon: 103.805, distance: 500, elapsed: 150),
@@ -154,22 +155,22 @@ final class PersonalHeatmapBuilderTests: XCTestCase {
             configuration: PersonalHeatmapConfiguration(cellSizeMeters: 50)
         )
 
-        XCTAssertFalse(snapshot.cells.contains { covers($0, latitude: 1.3, longitude: 103.805) })
-        XCTAssertEqual(snapshot.cells.count, 2)
+        #expect(!(snapshot.cells.contains { covers($0, latitude: 1.3, longitude: 103.805) }))
+        #expect(snapshot.cells.count == 2)
     }
 
-    func testEmptyLibrary() throws {
+    @Test func testEmptyLibrary() throws {
         let snapshot = try builder.build(
             workouts: [],
             configuration: PersonalHeatmapConfiguration()
         )
-        XCTAssertTrue(snapshot.cells.isEmpty)
-        XCTAssertEqual(snapshot.statistics.includedWorkoutCount, 0)
+        #expect(snapshot.cells.isEmpty)
+        #expect(snapshot.statistics.includedWorkoutCount == 0)
     }
 
     // MARK: - Date filters
 
-    func testDateFilterExcludesOutsideRange() throws {
+    @Test func testDateFilterExcludesOutsideRange() throws {
         let line = eastWestLine(startLon: 103.80, endLon: 103.81, steps: 4)
         let inside = workout(name: "In", points: line, startDate: origin)
         let outside = workout(
@@ -185,10 +186,10 @@ final class PersonalHeatmapBuilderTests: XCTestCase {
             workouts: [inside, outside],
             configuration: PersonalHeatmapConfiguration(dateFilter: filter, cellSizeMeters: 50)
         )
-        XCTAssertEqual(snapshot.statistics.includedWorkoutCount, 1)
+        #expect(snapshot.statistics.includedWorkoutCount == 1)
     }
 
-    func testAllTimeIncludesUndatedWorkouts() throws {
+    @Test func testAllTimeIncludesUndatedWorkouts() throws {
         let line = eastWestLine(startLon: 103.80, endLon: 103.81, steps: 4)
         // No metadata start date; points still have timestamps but we set metadata nil
         // and use points — trustworthyDate falls back to first point timestamp.
@@ -202,10 +203,10 @@ final class PersonalHeatmapBuilderTests: XCTestCase {
             workouts: [undatedMeta],
             configuration: PersonalHeatmapConfiguration(dateFilter: .allTime, cellSizeMeters: 50)
         )
-        XCTAssertEqual(snapshot.statistics.includedWorkoutCount, 1)
+        #expect(snapshot.statistics.includedWorkoutCount == 1)
     }
 
-    func testDateFilteredModeExcludesWhenNoTrustworthyDate() throws {
+    @Test func testDateFilteredModeExcludesWhenNoTrustworthyDate() throws {
         // A workout with no start date and no route point has no trustworthy
         // date: the point timestamps are the only fallback.
         let empty = workout(name: "Empty", points: [], startDate: nil)
@@ -216,32 +217,32 @@ final class PersonalHeatmapBuilderTests: XCTestCase {
         )
         // The date policy runs before the route check, so a workout that
         // fails both counts as undated only.
-        XCTAssertEqual(snapshot.statistics.includedWorkoutCount, 0)
-        XCTAssertEqual(snapshot.statistics.excludedUndatedWorkoutCount, 1)
-        XCTAssertEqual(snapshot.statistics.excludedNoRouteWorkoutCount, 0)
+        #expect(snapshot.statistics.includedWorkoutCount == 0)
+        #expect(snapshot.statistics.excludedUndatedWorkoutCount == 1)
+        #expect(snapshot.statistics.excludedNoRouteWorkoutCount == 0)
     }
 
-    func testLastDaysAndCurrentYearHelpers() {
+    @Test func testLastDaysAndCurrentYearHelpers() {
         let cal = Calendar(identifier: .gregorian)
         let last30 = PersonalHeatmapDateFilter.lastDays(30, now: origin, calendar: cal)
         if case .range(let start, let end) = last30 {
-            XCTAssertEqual(end, origin)
-            XCTAssertLessThan(start, end)
+            #expect(end == origin)
+            #expect(start < end)
         } else {
-            XCTFail("expected range")
+            Issue.record("expected range")
         }
         let year = PersonalHeatmapDateFilter.currentCalendarYear(now: origin, calendar: cal)
         if case .range(let start, let end) = year {
-            XCTAssertLessThanOrEqual(start, end)
-            XCTAssertEqual(cal.component(.year, from: start), cal.component(.year, from: origin))
+            #expect(start <= end)
+            #expect(cal.component(.year, from: start) == cal.component(.year, from: origin))
         } else {
-            XCTFail("expected range")
+            Issue.record("expected range")
         }
     }
 
     // MARK: - Minimum repeat and intensity
 
-    func testMinimumRepeatFilter() throws {
+    @Test func testMinimumRepeatFilter() throws {
         let line = eastWestLine(startLon: 103.80, endLon: 103.805, steps: 6)
         let shared = line
         let unique = eastWestLine(startLon: 103.82, endLon: 103.825, steps: 4)
@@ -256,13 +257,13 @@ final class PersonalHeatmapBuilderTests: XCTestCase {
             workouts: [w1, w2],
             configuration: PersonalHeatmapConfiguration(cellSizeMeters: 50, minimumWorkoutCount: 2)
         )
-        XCTAssertGreaterThan(all.cells.count, repeated.cells.count)
-        XCTAssertTrue(repeated.cells.allSatisfy { $0.workoutCount >= 2 })
+        #expect(all.cells.count > repeated.cells.count)
+        #expect(repeated.cells.allSatisfy { $0.workoutCount >= 2 })
         // Max overlap statistic uses aggregated (pre-filter) maximum.
-        XCTAssertEqual(all.statistics.maximumOverlap, repeated.statistics.maximumOverlap)
+        #expect(all.statistics.maximumOverlap == repeated.statistics.maximumOverlap)
     }
 
-    func testLogIntensityNormalization() throws {
+    @Test func testLogIntensityNormalization() throws {
         let line = eastWestLine(startLon: 103.80, endLon: 103.805, steps: 4)
         let workouts = (0..<5).map { i in
             workout(name: "W\(i)", points: line, startDate: origin.addingTimeInterval(Double(i) * 1000))
@@ -271,14 +272,14 @@ final class PersonalHeatmapBuilderTests: XCTestCase {
             workouts: workouts,
             configuration: PersonalHeatmapConfiguration(cellSizeMeters: 50)
         )
-        XCTAssertFalse(snapshot.cells.isEmpty)
+        #expect(!snapshot.cells.isEmpty)
         for cell in snapshot.cells {
-            XCTAssertGreaterThanOrEqual(cell.normalizedIntensity, 0)
-            XCTAssertLessThanOrEqual(cell.normalizedIntensity, 1)
+            #expect(cell.normalizedIntensity >= 0)
+            #expect(cell.normalizedIntensity <= 1)
         }
         // Max count maps to 1.
         if let maxCell = snapshot.cells.max(by: { $0.workoutCount < $1.workoutCount }) {
-            XCTAssertEqual(maxCell.normalizedIntensity, 1, accuracy: 1e-9)
+            #expect(abs(maxCell.normalizedIntensity - 1) <= 1e-9)
         }
         // Count 1 remains visible ( > 0 ).
         // Build a single-workout case.
@@ -286,10 +287,10 @@ final class PersonalHeatmapBuilderTests: XCTestCase {
             workouts: [workouts[0]],
             configuration: PersonalHeatmapConfiguration(cellSizeMeters: 50)
         )
-        XCTAssertTrue(single.cells.allSatisfy { $0.normalizedIntensity == 1 })
+        #expect(single.cells.allSatisfy { $0.normalizedIntensity == 1 })
     }
 
-    func testDeterministicOrdering() throws {
+    @Test func testDeterministicOrdering() throws {
         let line = eastWestLine(startLon: 103.80, endLon: 103.81, steps: 10)
         let workouts = [
             workout(name: "A", points: line, startDate: origin),
@@ -297,15 +298,15 @@ final class PersonalHeatmapBuilderTests: XCTestCase {
         ]
         let a = try builder.build(workouts: workouts, configuration: PersonalHeatmapConfiguration(cellSizeMeters: 50))
         let b = try builder.build(workouts: workouts, configuration: PersonalHeatmapConfiguration(cellSizeMeters: 50))
-        XCTAssertEqual(a.cells.map(\.id), b.cells.map(\.id))
-        XCTAssertEqual(a.cells.map(\.workoutCount), b.cells.map(\.workoutCount))
+        #expect(a.cells.map(\.id) == b.cells.map(\.id))
+        #expect(a.cells.map(\.workoutCount) == b.cells.map(\.workoutCount))
         // Sorted by cell ID.
-        XCTAssertEqual(a.cells.map(\.id), a.cells.map(\.id).sorted())
+        #expect(a.cells.map(\.id) == a.cells.map(\.id).sorted())
     }
 
     // MARK: - Distance and diagnostics
 
-    func testTotalDistanceUsesSummaryNotCellCount() throws {
+    @Test func testTotalDistanceUsesSummaryNotCellCount() throws {
         let line = eastWestLine(startLon: 103.80, endLon: 103.81, steps: 4)
         let w1 = workout(name: "A", points: line, startDate: origin, distanceMeters: 1_234)
         let w2 = workout(name: "B", points: line, startDate: origin, distanceMeters: 2_000)
@@ -313,10 +314,10 @@ final class PersonalHeatmapBuilderTests: XCTestCase {
             workouts: [w1, w2],
             configuration: PersonalHeatmapConfiguration(cellSizeMeters: 50)
         )
-        XCTAssertEqual(snapshot.statistics.totalDistanceMeters, 3_234, accuracy: 0.001)
+        #expect(abs(snapshot.statistics.totalDistanceMeters - 3_234) <= 0.001)
     }
 
-    func testDiagnosticsPopulated() throws {
+    @Test func testDiagnosticsPopulated() throws {
         let line = eastWestLine(startLon: 103.80, endLon: 103.81, steps: 4)
         let w = workout(points: line, startDate: origin)
         let empty = workout(points: [], startDate: origin)
@@ -324,36 +325,37 @@ final class PersonalHeatmapBuilderTests: XCTestCase {
             workouts: [w, empty],
             configuration: PersonalHeatmapConfiguration(cellSizeMeters: 50)
         )
-        XCTAssertEqual(snapshot.diagnostics.totalCandidateWorkouts, 2)
-        XCTAssertEqual(snapshot.diagnostics.includedWorkouts, 1)
-        XCTAssertEqual(snapshot.diagnostics.excludedNoRouteWorkouts, 1)
-        XCTAssertEqual(snapshot.statistics.includedWorkoutCount, 1)
-        XCTAssertEqual(snapshot.statistics.excludedNoRouteWorkoutCount, 1)
-        XCTAssertEqual(snapshot.diagnostics.renderedCellCount, snapshot.cells.count)
-        XCTAssertGreaterThanOrEqual(snapshot.diagnostics.aggregatedCellCount, snapshot.cells.count)
+        #expect(snapshot.diagnostics.totalCandidateWorkouts == 2)
+        #expect(snapshot.diagnostics.includedWorkouts == 1)
+        #expect(snapshot.diagnostics.excludedNoRouteWorkouts == 1)
+        #expect(snapshot.statistics.includedWorkoutCount == 1)
+        #expect(snapshot.statistics.excludedNoRouteWorkoutCount == 1)
+        #expect(snapshot.diagnostics.renderedCellCount == snapshot.cells.count)
+        #expect(snapshot.diagnostics.aggregatedCellCount >= snapshot.cells.count)
     }
 
     // MARK: - Cancellation
 
-    func testCancellationThrowsCancellationError() {
+    @Test func testCancellationThrowsCancellationError() {
         let line = eastWestLine(startLon: 103.80, endLon: 103.85, steps: 50)
         let workouts = (0..<20).map { i in
             workout(name: "W\(i)", points: line, startDate: origin.addingTimeInterval(Double(i)))
         }
-        XCTAssertThrowsError(
+        let error = #expect(throws: (any Error).self) {
             try builder.build(
                 workouts: workouts,
                 configuration: PersonalHeatmapConfiguration(cellSizeMeters: 25),
                 isCancelled: { true }
             )
-        ) { error in
-            XCTAssertTrue(error is CancellationError)
+        }
+        if let error {
+            #expect(error is CancellationError)
         }
     }
 
     // MARK: - Malformed intervals
 
-    func testHugeJumpSkippedAsInvalidInterval() throws {
+    @Test func testHugeJumpSkippedAsInvalidInterval() throws {
         let points = [
             point(lat: 1.0, lon: 100.0, distance: 0, elapsed: 0),
             // ~thousands of km jump
@@ -369,16 +371,19 @@ final class PersonalHeatmapBuilderTests: XCTestCase {
         )
         // No corridor of cells between continents; endpoint cells remain visible
         // without inventing travel across the invalid interval.
-        XCTAssertGreaterThanOrEqual(snapshot.diagnostics.invalidRouteIntervalsSkipped, 1)
-        XCTAssertEqual(snapshot.cells.count, 2)
+        #expect(snapshot.diagnostics.invalidRouteIntervalsSkipped >= 1)
+        #expect(snapshot.cells.count == 2)
     }
 
-    func testMutableConfigurationRejectsInvalidMaximumInterval() {
+    @Test func testMutableConfigurationRejectsInvalidMaximumInterval() {
         var configuration = PersonalHeatmapConfiguration()
         configuration.maximumIntervalMeters = .nan
 
-        XCTAssertThrowsError(try builder.build(workouts: [], configuration: configuration)) { error in
-            XCTAssertEqual(error as? PersonalHeatmapError, .invalidConfiguration)
+        let error = #expect(throws: (any Error).self) {
+            try builder.build(workouts: [], configuration: configuration)
+        }
+        if let error {
+            #expect((error as? PersonalHeatmapError) == .invalidConfiguration)
         }
     }
 

@@ -1,4 +1,3 @@
-import XCTest
 import Foundation
 @testable import RunPlayCore
 
@@ -164,6 +163,7 @@ struct ProcessMemorySnapshot: Sendable {
 }
 
 import Darwin
+import Testing
 
 func processMemorySnapshot() -> ProcessMemorySnapshot {
     var info = mach_task_basic_info()
@@ -206,7 +206,7 @@ enum ProfileFamily: String, CaseIterable {
 /// Deterministic counters proving each family executes at most once per process.
 enum ProfileFamilyInvocationCounter {
     private static let lock = NSLock()
-    // Protected by `lock`; XCTest may invoke methods concurrently.
+    // Protected by `lock`; tests may run concurrently.
     nonisolated(unsafe) private static var counts: [ProfileFamily: Int] = [:]
 
     static func record(_ family: ProfileFamily) {

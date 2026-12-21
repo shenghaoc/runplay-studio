@@ -1,5 +1,5 @@
 import Foundation
-import XCTest
+import Testing
 @testable import RunPlayCore
 
 /// Release benchmark for route-metric scale/bucket finalization.
@@ -8,15 +8,20 @@ import XCTest
 /// adds the 1,000,000-point cases. Run through
 /// `scripts/run-route-metric-scale-bucket-benchmark.sh`. Each case prints one
 /// `BenchmarkBaselineLine`: an absolute Swift timing with no ratio gate.
-final class RouteMetricScaleBucketBenchmark: XCTestCase {
+@Suite struct RouteMetricScaleBucketBenchmark {
     private static let benchmarkName = "RouteMetricScaleBucketBenchmark"
 
     private var enabled: Bool {
         ProcessInfo.processInfo.environment["RUNPLAY_BENCHMARK"] == "1"
     }
 
+    @Test(
+        .enabled(
+            if: ProcessInfo.processInfo.environment["RUNPLAY_BENCHMARK"] == "1",
+            "Set RUNPLAY_BENCHMARK=1"
+        )
+    )
     func testReleaseBenchmark() throws {
-        try XCTSkipUnless(enabled, "Set RUNPLAY_BENCHMARK=1")
         let includeProductLimit =
             ProcessInfo.processInfo.environment["RUNPLAY_BENCHMARK_PRODUCT_LIMIT"] == "1"
         let memoryBefore = processMemorySnapshot()

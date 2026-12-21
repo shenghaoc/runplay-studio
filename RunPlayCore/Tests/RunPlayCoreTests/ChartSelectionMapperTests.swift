@@ -1,134 +1,135 @@
-import XCTest
+import Foundation
+import Testing
 @testable import RunPlayCore
 
-final class ChartSelectionMapperTests: XCTestCase {
+@Suite struct ChartSelectionMapperTests {
 
     // MARK: - Distance Mapping
 
-    func testDistanceForChartPositionAtStart() throws {
+    @Test func testDistanceForChartPositionAtStart() throws {
         let distance = ChartSelectionMapper.distanceForChartPosition(
             positionKm: 0,
             totalDistanceMeters: 5000
         )
-        XCTAssertEqual(try XCTUnwrap(distance), 0, accuracy: 0.1)
+        #expect(try abs(#require(distance) - 0) <= 0.1)
     }
 
-    func testDistanceForChartPositionAtEnd() throws {
+    @Test func testDistanceForChartPositionAtEnd() throws {
         let distance = ChartSelectionMapper.distanceForChartPosition(
             positionKm: 5,
             totalDistanceMeters: 5000
         )
-        XCTAssertEqual(try XCTUnwrap(distance), 5000, accuracy: 0.1)
+        #expect(try abs(#require(distance) - 5000) <= 0.1)
     }
 
-    func testDistanceForChartPositionClampsBeforeStart() throws {
+    @Test func testDistanceForChartPositionClampsBeforeStart() throws {
         let distance = ChartSelectionMapper.distanceForChartPosition(
             positionKm: -1,
             totalDistanceMeters: 5000
         )
-        XCTAssertEqual(try XCTUnwrap(distance), 0, accuracy: 0.1)
+        #expect(try abs(#require(distance) - 0) <= 0.1)
     }
 
-    func testDistanceForChartPositionClampsAfterEnd() throws {
+    @Test func testDistanceForChartPositionClampsAfterEnd() throws {
         let distance = ChartSelectionMapper.distanceForChartPosition(
             positionKm: 10,
             totalDistanceMeters: 5000
         )
-        XCTAssertEqual(try XCTUnwrap(distance), 5000, accuracy: 0.1)
+        #expect(try abs(#require(distance) - 5000) <= 0.1)
     }
 
-    func testDistanceForChartPositionHandlesNaN() {
+    @Test func testDistanceForChartPositionHandlesNaN() {
         let distance = ChartSelectionMapper.distanceForChartPosition(
             positionKm: Double.nan,
             totalDistanceMeters: 5000
         )
-        XCTAssertNil(distance)
+        #expect(distance == nil)
     }
 
     // MARK: - Route Point by Distance
 
-    func testNearestRoutePointByDistanceNormalCase() {
+    @Test func testNearestRoutePointByDistanceNormalCase() {
         let points = createSamplePoints(count: 50, totalDistance: 5000)
         let index = ChartSelectionMapper.nearestRoutePointIndex(forDistance: 2500, in: points)
 
-        XCTAssertNotNil(index)
+        #expect(index != nil)
         if let idx = index {
-            XCTAssertEqual(points[idx].distanceFromStartMeters, 2500, accuracy: 110)
+            #expect(abs(points[idx].distanceFromStartMeters - 2500) <= 110)
         }
     }
 
-    func testNearestRoutePointByDistanceAtStart() {
+    @Test func testNearestRoutePointByDistanceAtStart() {
         let points = createSamplePoints(count: 50, totalDistance: 5000)
         let index = ChartSelectionMapper.nearestRoutePointIndex(forDistance: 0, in: points)
 
-        XCTAssertNotNil(index)
-        XCTAssertEqual(index, 0)
+        #expect(index != nil)
+        #expect(index == 0)
     }
 
-    func testNearestRoutePointByDistanceAtEnd() {
+    @Test func testNearestRoutePointByDistanceAtEnd() {
         let points = createSamplePoints(count: 50, totalDistance: 5000)
         let index = ChartSelectionMapper.nearestRoutePointIndex(forDistance: 5000, in: points)
 
-        XCTAssertNotNil(index)
+        #expect(index != nil)
         if let idx = index {
-            XCTAssertEqual(points[idx].distanceFromStartMeters, 5000, accuracy: 110)
+            #expect(abs(points[idx].distanceFromStartMeters - 5000) <= 110)
         }
     }
 
-    func testNearestRoutePointByDistanceEmptyArray() {
+    @Test func testNearestRoutePointByDistanceEmptyArray() {
         let index = ChartSelectionMapper.nearestRoutePointIndex(forDistance: 1000, in: [])
-        XCTAssertNil(index)
+        #expect(index == nil)
     }
 
-    func testNearestRoutePointByDistanceHandlesNaN() {
+    @Test func testNearestRoutePointByDistanceHandlesNaN() {
         let points = createSamplePoints(count: 50, totalDistance: 5000)
         let index = ChartSelectionMapper.nearestRoutePointIndex(forDistance: Double.nan, in: points)
 
-        XCTAssertNil(index, "NaN distance should return nil")
+        #expect(index == nil, "NaN distance should return nil")
     }
 
     // MARK: - Route Point by Elapsed Time
 
-    func testNearestRoutePointByTimeNormalCase() {
+    @Test func testNearestRoutePointByTimeNormalCase() {
         let points = createSamplePoints(count: 50, totalDistance: 5000)
         let index = ChartSelectionMapper.nearestRoutePointIndex(forElapsedTime: 500, in: points)
 
-        XCTAssertNotNil(index)
+        #expect(index != nil)
         if let idx = index {
-            XCTAssertEqual(points[idx].elapsedSeconds, 500, accuracy: 25)
+            #expect(abs(points[idx].elapsedSeconds - 500) <= 25)
         }
     }
 
-    func testNearestRoutePointByTimeAtStart() {
+    @Test func testNearestRoutePointByTimeAtStart() {
         let points = createSamplePoints(count: 50, totalDistance: 5000)
         let index = ChartSelectionMapper.nearestRoutePointIndex(forElapsedTime: 0, in: points)
 
-        XCTAssertNotNil(index)
-        XCTAssertEqual(index, 0)
+        #expect(index != nil)
+        #expect(index == 0)
     }
 
-    func testNearestRoutePointByTimeEmptyArray() {
+    @Test func testNearestRoutePointByTimeEmptyArray() {
         let index = ChartSelectionMapper.nearestRoutePointIndex(forElapsedTime: 100, in: [])
-        XCTAssertNil(index)
+        #expect(index == nil)
     }
 
     // MARK: - Chart Position to Route Point
 
-    func testRoutePointIndexForChartPosition() {
+    @Test func testRoutePointIndexForChartPosition() {
         let points = createSamplePoints(count: 50, totalDistance: 5000)
         let index = ChartSelectionMapper.routePointIndex(forChartPositionKm: 2.5, in: points)
 
-        XCTAssertNotNil(index)
+        #expect(index != nil)
         if let idx = index {
-            XCTAssertEqual(points[idx].distanceFromStartMeters, 2500, accuracy: 110)
+            #expect(abs(points[idx].distanceFromStartMeters - 2500) <= 110)
         }
     }
 
-    func testRoutePointIndexForInvalidChartPositionReturnsNil() {
+    @Test func testRoutePointIndexForInvalidChartPositionReturnsNil() {
         let points = createSamplePoints(count: 50, totalDistance: 5000)
         let index = ChartSelectionMapper.routePointIndex(forChartPositionKm: Double.nan, in: points)
 
-        XCTAssertNil(index)
+        #expect(index == nil)
     }
 
     // MARK: - Helpers

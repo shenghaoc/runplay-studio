@@ -1,26 +1,29 @@
-import XCTest
 import Foundation
+import Testing
 @testable import RunPlayCore
 
 /// Release-mode remaining-core hotspot profiler.
 ///
 /// Skipped unless `RUNPLAY_CORE_HOTSPOT_PROFILE=1`. Each family is an independent
-/// XCTest method so filtering works without double execution. There is no
-/// `testAllFamilies` aggregator.
-final class RemainingCoreHotspotProfile: XCTestCase {
+/// test so filtering works without double execution. There is no
+/// `testAllFamilies` aggregator. The suite is serialized so families never
+/// time each other.
+@Suite(
+    .serialized,
+    .enabled(if: profileEnabled, "Set RUNPLAY_CORE_HOTSPOT_PROFILE=1")
+)
+struct RemainingCoreHotspotProfile {
 
     private static let maxUnaccountedFraction = 0.05
     private static let maxOverheadRatio = 1.15
 
     // MARK: - Family A
 
-    func testFamilyA_AnalysisProfile() throws {
-        try XCTSkipUnless(profileEnabled, "Set RUNPLAY_CORE_HOTSPOT_PROFILE=1")
+    @Test func testFamilyA_AnalysisProfile() throws {
         guard ProfileFamily.selected.contains(.analysis) else { return }
         ProfileFamilyInvocationCounter.record(.analysis)
-        XCTAssertEqual(
-            ProfileFamilyInvocationCounter.count(for: .analysis),
-            1,
+        #expect(
+            ProfileFamilyInvocationCounter.count(for: .analysis) == 1,
             "analysis family must execute exactly once"
         )
 
@@ -72,7 +75,7 @@ final class RemainingCoreHotspotProfile: XCTestCase {
             return w
         }
         let digestB = HotspotProfilingDigests.workoutDigest(modeB.last)
-        XCTAssertEqual(digestA, digestB, "\(label): Mode A/B analyze digest mismatch")
+        #expect(digestA == digestB, "\(label): Mode A/B analyze digest mismatch")
 
         // normalizeAndAnalyze Mode A/B on a fresh copy of the same route.
         let modeANorm = try measureStatisticsWithResult(size: size) {
@@ -95,7 +98,7 @@ final class RemainingCoreHotspotProfile: XCTestCase {
             return w
         }
         let digestBN = HotspotProfilingDigests.workoutDigest(modeBNorm.last)
-        XCTAssertEqual(digestAN, digestBN, "\(label): Mode A/B normalizeAndAnalyze digest mismatch")
+        #expect(digestAN == digestBN, "\(label): Mode A/B normalizeAndAnalyze digest mismatch")
 
         let overhead = modeB.stats.medianMilliseconds / max(modeA.stats.medianMilliseconds, 1e-9)
         let accounting = ProfileAccounting.make(
@@ -107,14 +110,12 @@ final class RemainingCoreHotspotProfile: XCTestCase {
             measuredMs: HotspotTestClock.ms(lastNormProfile.accountedNanoseconds)
         )
 
-        XCTAssertLessThanOrEqual(
-            abs(accounting.unaccountedFraction),
-            Self.maxUnaccountedFraction,
+        #expect(
+            abs(accounting.unaccountedFraction) <= Self.maxUnaccountedFraction,
             "\(label) analyze accounting residue \(accounting.unaccountedFraction)"
         )
-        XCTAssertLessThanOrEqual(
-            abs(normAccounting.unaccountedFraction),
-            Self.maxUnaccountedFraction,
+        #expect(
+            abs(normAccounting.unaccountedFraction) <= Self.maxUnaccountedFraction,
             "\(label) normalizeAndAnalyze accounting residue \(normAccounting.unaccountedFraction)"
         )
 
@@ -195,11 +196,10 @@ final class RemainingCoreHotspotProfile: XCTestCase {
 
     // MARK: - Family B
 
-    func testFamilyB_AlignmentProfile() throws {
-        try XCTSkipUnless(profileEnabled, "Set RUNPLAY_CORE_HOTSPOT_PROFILE=1")
+    @Test func testFamilyB_AlignmentProfile() throws {
         guard ProfileFamily.selected.contains(.alignment) else { return }
         ProfileFamilyInvocationCounter.record(.alignment)
-        XCTAssertEqual(ProfileFamilyInvocationCounter.count(for: .alignment), 1)
+        #expect(ProfileFamilyInvocationCounter.count(for: .alignment) == 1)
 
         print("\n<!-- BEGIN RUNPLAY CORE HOTSPOT PROFILE FAMILY B -->")
         print("\n# Family B — Route-aware alignment outside DTW\n")
@@ -250,7 +250,7 @@ final class RemainingCoreHotspotProfile: XCTestCase {
             return result.snapshot
         }
         let digestB = HotspotProfilingDigests.alignmentDigest(modeB.last)
-        XCTAssertEqual(digestA, digestB, "\(label): alignment snapshot mismatch")
+        #expect(digestA == digestB, "\(label): alignment snapshot mismatch")
 
         // Aligned metrics at mid progress.
         let metricsElapsed = HotspotTestClock.milliseconds {
@@ -268,9 +268,8 @@ final class RemainingCoreHotspotProfile: XCTestCase {
             wallMs: HotspotTestClock.ms(lastProfile.wallNanoseconds),
             measuredMs: HotspotTestClock.ms(lastProfile.accountedNanoseconds)
         )
-        XCTAssertLessThanOrEqual(
-            abs(accounting.unaccountedFraction),
-            Self.maxUnaccountedFraction,
+        #expect(
+            abs(accounting.unaccountedFraction) <= Self.maxUnaccountedFraction,
             "\(label) alignment accounting residue"
         )
         let overhead = modeB.stats.medianMilliseconds / max(modeA.stats.medianMilliseconds, 1e-9)
@@ -312,11 +311,10 @@ final class RemainingCoreHotspotProfile: XCTestCase {
 
     // MARK: - Family C
 
-    func testFamilyC_MetricsProfile() throws {
-        try XCTSkipUnless(profileEnabled, "Set RUNPLAY_CORE_HOTSPOT_PROFILE=1")
+    @Test func testFamilyC_MetricsProfile() throws {
         guard ProfileFamily.selected.contains(.metrics) else { return }
         ProfileFamilyInvocationCounter.record(.metrics)
-        XCTAssertEqual(ProfileFamilyInvocationCounter.count(for: .metrics), 1)
+        #expect(ProfileFamilyInvocationCounter.count(for: .metrics) == 1)
 
         print("\n<!-- BEGIN RUNPLAY CORE HOTSPOT PROFILE FAMILY C -->")
         print("\n# Family C — Route metric profile\n")
@@ -373,7 +371,7 @@ final class RemainingCoreHotspotProfile: XCTestCase {
             return result.profile
         }
         let digestB = HotspotProfilingDigests.metricProfileDigest(modeB.last)
-        XCTAssertEqual(digestA, digestB, "\(label): metric profile mismatch")
+        #expect(digestA == digestB, "\(label): metric profile mismatch")
 
         let accounting = ProfileAccounting.make(
             wallMs: HotspotTestClock.ms(lastPhase.wallNanoseconds),
@@ -381,9 +379,8 @@ final class RemainingCoreHotspotProfile: XCTestCase {
         )
         // Solid mode has no subphases; only enforce for modes that fill phases.
         if mode != .solid {
-            XCTAssertLessThanOrEqual(
-                abs(accounting.unaccountedFraction),
-                Self.maxUnaccountedFraction,
+            #expect(
+                abs(accounting.unaccountedFraction) <= Self.maxUnaccountedFraction,
                 "\(label) metrics accounting residue \(accounting.unaccountedFraction)"
             )
         }
@@ -423,11 +420,10 @@ final class RemainingCoreHotspotProfile: XCTestCase {
 
     // MARK: - Family E
 
-    func testFamilyE_ComparisonProfile() async throws {
-        try XCTSkipUnless(profileEnabled, "Set RUNPLAY_CORE_HOTSPOT_PROFILE=1")
+    @Test func testFamilyE_ComparisonProfile() async throws {
         guard ProfileFamily.selected.contains(.comparison) else { return }
         ProfileFamilyInvocationCounter.record(.comparison)
-        XCTAssertEqual(ProfileFamilyInvocationCounter.count(for: .comparison), 1)
+        #expect(ProfileFamilyInvocationCounter.count(for: .comparison) == 1)
 
         print("\n<!-- BEGIN RUNPLAY CORE HOTSPOT PROFILE FAMILY E -->")
         print("\n# Family E — Comparison and library query\n")
@@ -442,9 +438,8 @@ final class RemainingCoreHotspotProfile: XCTestCase {
             service.compare(primary: w1, comparison: w2)
         }
         let again = service.compare(primary: w1, comparison: w2)
-        XCTAssertEqual(
-            HotspotProfilingDigests.comparisonDigest(compareStats.last),
-            HotspotProfilingDigests.comparisonDigest(again)
+        #expect(
+            HotspotProfilingDigests.comparisonDigest(compareStats.last) == HotspotProfilingDigests.comparisonDigest(again)
         )
 
         print("\n## WorkoutComparisonService (2×10k)\n")
@@ -503,17 +498,15 @@ final class RemainingCoreHotspotProfile: XCTestCase {
 
     // MARK: - Duplicate-execution guard
 
-    func testFamilyInvocationCounterNeverDoublesUnderAll() throws {
-        try XCTSkipUnless(profileEnabled, "Set RUNPLAY_CORE_HOTSPOT_PROFILE=1")
+    @Test func testFamilyInvocationCounterNeverDoublesUnderAll() throws {
         // After the suite runs individual family tests, each selected family
         // should have been recorded at most once. This method does not invoke
         // other tests; it only asserts the global counter invariant for families
         // that already ran in this process.
         for family in ProfileFamily.allCases where ProfileFamily.selected.contains(family) {
             let count = ProfileFamilyInvocationCounter.count(for: family)
-            XCTAssertLessThanOrEqual(
-                count,
-                1,
+            #expect(
+                count <= 1,
                 "family \(family.rawValue) executed \(count) times (must be ≤ 1)"
             )
         }

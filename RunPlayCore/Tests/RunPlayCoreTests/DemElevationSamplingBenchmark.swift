@@ -1,5 +1,5 @@
 import Foundation
-import XCTest
+import Testing
 @testable import RunPlayCore
 
 /// Reproducible release benchmark for DEM tile planning and bilinear sampling.
@@ -11,7 +11,7 @@ import XCTest
 /// cost belongs to the tile source, not to this measurement. Each case
 /// prints one `BenchmarkBaselineLine`: an absolute Swift timing with no ratio
 /// gate.
-final class DemElevationSamplingBenchmark: XCTestCase {
+@Suite struct DemElevationSamplingBenchmark {
     private static let benchmarkName = "DemElevationSamplingBenchmark"
     private static let pointCount = 100_000
     private static let productLimitCount = 1_000_000
@@ -42,12 +42,13 @@ final class DemElevationSamplingBenchmark: XCTestCase {
         )
     }
 
-    func testDemElevationSamplingBenchmark() throws {
-        try XCTSkipUnless(
-            ProcessInfo.processInfo.environment["RUNPLAY_BENCHMARK"] == "1",
+    @Test(
+        .enabled(
+            if: ProcessInfo.processInfo.environment["RUNPLAY_BENCHMARK"] == "1",
             "Set RUNPLAY_BENCHMARK=1 to run the release benchmark."
         )
-
+    )
+    func testDemElevationSamplingBenchmark() throws {
         let points = Self.makeRoute(Self.pointCount)
         let tiles = try Self.syntheticTiles(for: points)
         let source = InMemoryTiles(tileSet: Self.tileSet, tiles: tiles)
@@ -67,7 +68,7 @@ final class DemElevationSamplingBenchmark: XCTestCase {
             completeSamples.append(completeElapsed)
         }
 
-        XCTAssertEqual(sampledCount, Self.pointCount, "every point of the synthetic route is covered")
+        #expect(sampledCount == Self.pointCount, "every point of the synthetic route is covered")
 
         // The complete sampling: plan, tile hand-off, and sample.
         let samplingLine = BenchmarkBaselineLine.make(

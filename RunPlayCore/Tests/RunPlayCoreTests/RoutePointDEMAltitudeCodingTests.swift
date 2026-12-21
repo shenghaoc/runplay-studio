@@ -1,15 +1,15 @@
 import Foundation
-import XCTest
+import Testing
 @testable import RunPlayCore
 
 /// `RoutePoint.demAltitudeMeters` is derived data added beside the recorded
 /// altitude. Uncorrected points omit the key, and route geometry must not
 /// change because the field is present; only elevation analysis reads it.
-final class RoutePointDEMAltitudeCodingTests: XCTestCase {
+@Suite struct RoutePointDEMAltitudeCodingTests {
     // MARK: - Encoding
 
 
-    func testCorrectedPointAddsOnlyTheDEMKey() throws {
+    @Test func testCorrectedPointAddsOnlyTheDEMKey() throws {
         let uncorrected = makePoint(demAltitudeMeters: nil)
         let corrected = makePoint(demAltitudeMeters: 48.625)
         let encoder = Self.libraryStoreEncoder()
@@ -17,29 +17,28 @@ final class RoutePointDEMAltitudeCodingTests: XCTestCase {
         let uncorrectedObject = try jsonObject(encoder.encode(uncorrected))
         let correctedObject = try jsonObject(encoder.encode(corrected))
 
-        XCTAssertEqual(
-            Set(correctedObject.keys).subtracting(uncorrectedObject.keys),
-            ["demAltitudeMeters"]
+        #expect(
+            Set(correctedObject.keys).subtracting(uncorrectedObject.keys) == ["demAltitudeMeters"]
         )
-        XCTAssertEqual(correctedObject["demAltitudeMeters"] as? Double, 48.625)
-        XCTAssertEqual(correctedObject["altitudeMeters"] as? Double, 41.5)
+        #expect((correctedObject["demAltitudeMeters"] as? Double) == 48.625)
+        #expect((correctedObject["altitudeMeters"] as? Double) == 41.5)
     }
 
-    func testDEMAltitudeRoundTripsBesideRecordedAltitude() throws {
+    @Test func testDEMAltitudeRoundTripsBesideRecordedAltitude() throws {
         let point = makePoint(demAltitudeMeters: -12.375)
         let decoded = try Self.libraryStoreDecoder().decode(
             RoutePoint.self,
             from: Self.libraryStoreEncoder().encode(point)
         )
 
-        XCTAssertEqual(decoded, point)
-        XCTAssertEqual(decoded.demAltitudeMeters, -12.375)
-        XCTAssertEqual(decoded.altitudeMeters, 41.5, "DEM elevation never replaces recorded altitude")
+        #expect(decoded == point)
+        #expect(decoded.demAltitudeMeters == -12.375)
+        #expect(decoded.altitudeMeters == 41.5, "DEM elevation never replaces recorded altitude")
     }
 
     // MARK: - Optional DEM key
 
-    func testPointJSONWithoutDEMKeyDecodesAsNil() throws {
+    @Test func testPointJSONWithoutDEMKeyDecodesAsNil() throws {
         let legacyJSON = """
         {
           "id": "3A0D9E55-7B0B-4E53-9A51-6F3B3C2D1E0F",
@@ -54,14 +53,14 @@ final class RoutePointDEMAltitudeCodingTests: XCTestCase {
         """
         let point = try JSONDecoder().decode(RoutePoint.self, from: Data(legacyJSON.utf8))
 
-        XCTAssertNil(point.demAltitudeMeters)
-        XCTAssertEqual(point.altitudeMeters, 12.5)
+        #expect(point.demAltitudeMeters == nil)
+        #expect(point.altitudeMeters == 12.5)
     }
 
 
     // MARK: - Route geometry never reads the new field; elevation analysis does
 
-    func testRouteQualityGeometryIgnoresAndPreservesDEMAltitude() throws {
+    @Test func testRouteQualityGeometryIgnoresAndPreservesDEMAltitude() throws {
         var baseline: [RoutePoint] = []
         for index in 0..<12 {
             let step: Double = Double(index)
@@ -91,34 +90,38 @@ final class RoutePointDEMAltitudeCodingTests: XCTestCase {
         let expected = try processor.process(baseline)
         let actual = try processor.process(withDEM)
 
-        XCTAssertEqual(expected.diagnostics.discardedCoordinatePointCount, 1, "the fixture rejects its teleport")
-        XCTAssertEqual(actual.diagnostics.invalidCoordinatePointCount, expected.diagnostics.invalidCoordinatePointCount)
-        XCTAssertEqual(actual.diagnostics.discardedCoordinatePointCount, expected.diagnostics.discardedCoordinatePointCount)
-        XCTAssertEqual(actual.diagnostics.inferredRouteGapCount, expected.diagnostics.inferredRouteGapCount)
-        XCTAssertEqual(actual.diagnostics.invalidSourceSpeedSampleCount, expected.diagnostics.invalidSourceSpeedSampleCount)
-        XCTAssertEqual(actual.distanceSource, expected.distanceSource)
-        XCTAssertEqual(actual.distanceProvenance, expected.distanceProvenance)
-        XCTAssertEqual(actual.analysisWarnings, expected.analysisWarnings)
-        XCTAssertEqual(actual.routePoints.map(\.id), expected.routePoints.map(\.id))
-        XCTAssertEqual(
-            actual.routePoints.map(\.distanceFromStartMeters.bitPattern),
-            expected.routePoints.map(\.distanceFromStartMeters.bitPattern)
+        #expect(expected.diagnostics.discardedCoordinatePointCount == 1, "the fixture rejects its teleport")
+        #expect(actual.diagnostics.invalidCoordinatePointCount == expected.diagnostics.invalidCoordinatePointCount)
+        #expect(actual.diagnostics.discardedCoordinatePointCount == expected.diagnostics.discardedCoordinatePointCount)
+        #expect(actual.diagnostics.inferredRouteGapCount == expected.diagnostics.inferredRouteGapCount)
+        #expect(actual.diagnostics.invalidSourceSpeedSampleCount == expected.diagnostics.invalidSourceSpeedSampleCount)
+        #expect(actual.distanceSource == expected.distanceSource)
+        #expect(actual.distanceProvenance == expected.distanceProvenance)
+        #expect(actual.analysisWarnings == expected.analysisWarnings)
+        #expect(actual.routePoints.map(\.id) == expected.routePoints.map(\.id))
+        // Bit-identical when run alone, but concurrent CLLocation distances
+        // differ (ApproximateEquality.swift). Largest relative difference
+        // measured over 1,280 concurrent runs: 0.000122 (0.0039 m); tolerance
+        // 0.0002.
+        expectApproximatelyEqual(
+            actual.routePoints.map(\.distanceFromStartMeters),
+            expected.routePoints.map(\.distanceFromStartMeters),
+            relativeTolerance: 0.0002
         )
-        XCTAssertEqual(actual.routePoints.map(\.routeSegmentIndex), expected.routePoints.map(\.routeSegmentIndex))
+        #expect(actual.routePoints.map(\.routeSegmentIndex) == expected.routePoints.map(\.routeSegmentIndex))
         // The elevation half of route quality is the one reader, by design.
-        XCTAssertEqual(
-            actual.elevationProfile.samples.map(\.sourceAltitudeIsDEM),
-            actual.routePoints.map { $0.demAltitudeMeters != nil }
+        #expect(
+            actual.elevationProfile.samples.map(\.sourceAltitudeIsDEM) == actual.routePoints.map { $0.demAltitudeMeters != nil }
         )
-        XCTAssertEqual(actual.elevationProfile.samples, ElevationProfile(routePoints: actual.routePoints).samples)
+        #expect(actual.elevationProfile.samples == ElevationProfile(routePoints: actual.routePoints).samples)
 
         let demByID = Dictionary(uniqueKeysWithValues: withDEM.map { ($0.id, $0.demAltitudeMeters) })
         for point in actual.routePoints {
-            XCTAssertEqual(point.demAltitudeMeters, demByID[point.id] ?? nil, "retained points keep their DEM value")
+            #expect(point.demAltitudeMeters == (demByID[point.id] ?? nil), "retained points keep their DEM value")
         }
     }
 
-    func testInterpolatedPointCarriesInterpolatedDEMAltitude() throws {
+    @Test func testInterpolatedPointCarriesInterpolatedDEMAltitude() throws {
         let points = [
             RoutePoint(
                 timestamp: Date(timeIntervalSinceReferenceDate: 0),
@@ -140,9 +143,9 @@ final class RoutePointDEMAltitudeCodingTests: XCTestCase {
             ),
         ]
 
-        let midpoint = try XCTUnwrap(RoutePointInterpolator.point(at: 25, in: points))
-        XCTAssertEqual(try XCTUnwrap(midpoint.demAltitudeMeters), 105, accuracy: 1e-9)
-        XCTAssertEqual(try XCTUnwrap(midpoint.altitudeMeters), 12.5, accuracy: 1e-9)
+        let midpoint = try #require(RoutePointInterpolator.point(at: 25, in: points))
+        #expect(try abs(#require(midpoint.demAltitudeMeters) - 105) <= 1e-9)
+        #expect(try abs(#require(midpoint.altitudeMeters) - 12.5) <= 1e-9)
     }
 
     // MARK: - Helpers
@@ -169,7 +172,7 @@ final class RoutePointDEMAltitudeCodingTests: XCTestCase {
     }
 
     private func jsonObject(_ data: Data) throws -> [String: Any] {
-        try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
     }
 
     /// The exact encoder configuration `FileWorkoutLibraryStore` writes with.
