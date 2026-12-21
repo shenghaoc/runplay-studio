@@ -401,7 +401,7 @@ decoding (`TerrariumTileDirectory`).
 cyclomatic complexity (CCN) 15, checked with:
 
 ```bash
-uv run --locked --only-group complexity --managed-python python -X utf8 -m lizard RunPlayCore RunPlayStudio Tests -l swift -C 15 -w
+uv run --locked --only-group complexity --managed-python python -X utf8 -m lizard RunPlayCore RunPlayStudio -l swift -C 15 -w
 ```
 
 The limit is plain CCN: no `-m` and no nesting limit. Lizard's default limits

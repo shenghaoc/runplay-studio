@@ -30,9 +30,9 @@ macOS run of the PR lane runs them.
 
 | Changed path | Runs |
 |---|---|
-| `*.md` outside `RunPlay*/**` and `Tests/**`, `docs/**` (including `docs/assets/**`), `LICENSE`, `.github/ISSUE_TEMPLATE/**`, the Lizard tool files (`pyproject.toml`, `uv.lock`, `uv.toml`, `.python-version`) | lint only |
+| `*.md` outside `RunPlay*/**`, `docs/**` (including `docs/assets/**`), `LICENSE`, `.github/ISSUE_TEMPLATE/**`, the Lizard tool files (`pyproject.toml`, `uv.lock`, `uv.toml`, `.python-version`) | lint only |
 | `RunPlayStudio/**` (a `*.md` there too; the xcconfigs and `Info.plist` live there), `RunPlayStudio.xcodeproj/**` (the project, its shared scheme and its `Package.resolved`), `scripts/build-app.sh` | macOS: Studio tests (xcodebuild) and `scripts/build-app.sh`, no package tests |
-| `RunPlayCore/**`, `Tests/**`, `Package.swift`, `Package.resolved`, `scripts/**`, `.github/**`, and any path not listed | everything |
+| `RunPlayCore/**`, `Package.swift`, `Package.resolved`, `scripts/**`, `.github/**`, and any path not listed | everything |
 
 - Every path is classified, and the widest result wins. A renamed file counts
   under both its old and its new path.
@@ -106,7 +106,7 @@ xcodebuild build-for-testing -project RunPlayStudio.xcodeproj -scheme RunPlayStu
 xcodebuild test-without-building -project RunPlayStudio.xcodeproj -scheme RunPlayStudio \
   -destination 'platform=macOS,arch=arm64' -derivedDataPath .build/xcode \
   -disableAutomaticPackageResolution -resultBundlePath .build/xcode-results/studio.xcresult
-python3 scripts/report-test-counts.py --label Studio --xcresult .build/xcode-results/studio.xcresult
+xcrun xcresulttool get test-results summary --path .build/xcode-results/studio.xcresult
 ./scripts/check-localization.sh   # catalogs match source; zh-Hans/zh-Hant complete
 git diff --check
 ```
@@ -120,12 +120,16 @@ flag to every SwiftPM call. A `swift test --skip-build` must use the build
 system that built. `xcodebuild` builds the app and compiles the catalogs
 itself.
 
-Studio's tests run in an `xcodebuild` result bundle. Read its counts with
+CI gates on the exit codes of `swift test` and `xcodebuild`, plus one check
+that some test ran: a run that executes no test, or skips every test, still
+exits 0. Each test step in `macos-verify.yml` keeps its console output and
+fails unless it holds one test that ran and passed, either XCTest's
+`Test Case '…' passed` or Swift Testing's `✔ Test … passed` (`xcodebuild`
+prints both too). The run summaries do not serve: both count skipped tests.
+CI does not check how many tests ran. Studio's tests run in an `xcodebuild`
+result bundle. Read its counts with
 `xcrun xcresulttool get test-results summary` (`totalTestCount`,
-`skippedTests`); `scripts/report-test-counts.py --xcresult` does this. The
-same script reads a `swift test` log (`--swift-test-log`). It sums XCTest's
-per-bundle summaries and Swift Testing's run summaries. CI reports both
-runners through it and fails a run in which no test ran.
+`skippedTests`).
 
 A filtered or soaked run must assert the expected `Executed N tests` count
 for the named suite, never only the exit code. `swift test --filter` exits 0
@@ -201,7 +205,7 @@ Every Swift function, in sources and tests, stays at or below Lizard
 cyclomatic complexity (CCN) 15. Run the check from the repository root:
 
 ```bash
-uv run --locked --only-group complexity --managed-python python -X utf8 -m lizard RunPlayCore RunPlayStudio Tests -l swift -C 15 -w
+uv run --locked --only-group complexity --managed-python python -X utf8 -m lizard RunPlayCore RunPlayStudio -l swift -C 15 -w
 ```
 
 `-w` prints only the functions above the limit, one warning line each. The
