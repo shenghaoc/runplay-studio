@@ -3217,22 +3217,6 @@
         }
       }
     },
-    "Concatenated GZIP members are not supported" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不支持串联的 GZIP 成员"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不支援串接的 GZIP 成員"
-          }
-        }
-      }
-    },
     "Conflicts with existing workout" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3773,22 +3757,6 @@
         }
       }
     },
-    "CSV has a malformed quoted field" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CSV 含有格式错误的引号字段"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CSV 含有格式錯誤的引號欄位"
-          }
-        }
-      }
-    },
     "CSV has too many rows" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3801,6 +3769,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "CSV 列數過多"
+          }
+        }
+      }
+    },
+    "CSV is malformed" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CSV 格式无效"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CSV 格式無效"
           }
         }
       }
@@ -5971,6 +5955,22 @@
         }
       }
     },
+    "GZIP data is corrupt or truncated" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GZIP 数据已损坏或被截断"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GZIP 資料已損毀或被截斷"
+          }
+        }
+      }
+    },
     "GZIP decoding was cancelled" : {
       "localizations" : {
         "zh-Hans" : {
@@ -5999,22 +5999,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "GZIP 標頭已截斷"
-          }
-        }
-      }
-    },
-    "GZIP inflate failed: %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "GZIP 解压失败：%@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "GZIP 解壓縮失敗：%@"
           }
         }
       }

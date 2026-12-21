@@ -1,4 +1,3 @@
-import AppKit
 import CoreGraphics
 import CoreText
 import CoreVideo
@@ -115,7 +114,7 @@ public struct ComparisonVideoFrameRenderer: Sendable {
         try VideoFrameBitmap.draw(into: pixelBuffer) { context, bounds in
             let palette = Palette(appearance: frame.appearance)
 
-            context.setFillColor(palette.background.cgColor)
+            context.setFillColor(palette.background)
             context.fill(bounds)
 
             VideoHUDDrawing.drawMap(staticMap, in: context, bounds: bounds)
@@ -182,9 +181,9 @@ public struct ComparisonVideoFrameRenderer: Sendable {
     private func drawMarker(
         at point: CGPoint,
         glyph: String,
-        fill: NSColor,
-        border: NSColor,
-        text: NSColor,
+        fill: CGColor,
+        border: CGColor,
+        text: CGColor,
         in context: CGContext
     ) {
         let radius: CGFloat = 14
@@ -195,22 +194,22 @@ public struct ComparisonVideoFrameRenderer: Sendable {
             height: radius * 2
         )
         context.saveGState()
-        context.setFillColor(fill.cgColor)
+        context.setFillColor(fill)
         context.fillEllipse(in: rect)
-        context.setStrokeColor(border.cgColor)
+        context.setStrokeColor(border)
         context.setLineWidth(3)
         context.strokeEllipse(in: rect)
-        let font = NSFont.systemFont(ofSize: 14, weight: .bold)
+        let font = VideoHUDText.systemFont(ofSize: 14, weight: .bold)
         let attrs: [NSAttributedString.Key: Any] = [
-            .font: font,
-            .foregroundColor: text,
+            NSAttributedString.Key(kCTFontAttributeName as String): font,
+            NSAttributedString.Key(kCTForegroundColorAttributeName as String): text,
         ]
         let attributed = NSAttributedString(string: glyph, attributes: attrs)
         let line = CTLineCreateWithAttributedString(attributed)
         let lineWidth = CTLineGetTypographicBounds(line, nil, nil, nil)
         context.textPosition = CGPoint(
             x: point.x - CGFloat(lineWidth) / 2,
-            y: point.y - font.pointSize / 2 + 1
+            y: point.y - CTFontGetSize(font) / 2 + 1
         )
         CTLineDraw(line, context)
         context.restoreGState()
@@ -229,8 +228,8 @@ public struct ComparisonVideoFrameRenderer: Sendable {
         let panelRect = CGRect(x: margin, y: panelY, width: panelWidth, height: panelHeight)
         VideoHUDDrawing.fillRoundedPanel(panelRect, in: context, color: palette.panelBackground, radius: 12)
 
-        let titleFont = NSFont.systemFont(ofSize: 20, weight: .semibold)
-        let metaFont = NSFont.systemFont(ofSize: 14, weight: .medium)
+        let titleFont = VideoHUDText.systemFont(ofSize: 20, weight: .semibold)
+        let metaFont = VideoHUDText.systemFont(ofSize: 14, weight: .medium)
         let nameWidth = (panelRect.width - 80) / 2
         let language = VideoHUDText.languageTag(for: frame.locale)
         let versus = platformLocalized("vs", locale: frame.locale)
@@ -351,9 +350,9 @@ public struct ComparisonVideoFrameRenderer: Sendable {
         )
     }
 
-    private static var panelTitleFont: NSFont { .systemFont(ofSize: 13, weight: .semibold) }
-    private static var panelLabelFont: NSFont { .systemFont(ofSize: 12, weight: .medium) }
-    private static var panelValueFont: NSFont { .monospacedDigitSystemFont(ofSize: 13, weight: .semibold) }
+    private static var panelTitleFont: CTFont { VideoHUDText.systemFont(ofSize: 13, weight: .semibold) }
+    private static var panelLabelFont: CTFont { VideoHUDText.systemFont(ofSize: 12, weight: .medium) }
+    private static var panelValueFont: CTFont { VideoHUDText.systemFont(ofSize: 13, weight: .semibold, monospacedDigits: true) }
 
     private func drawPanels(
         frame: ComparisonVideoFrameModel,
@@ -436,7 +435,7 @@ public struct ComparisonVideoFrameRenderer: Sendable {
         rect: CGRect,
         columns: VideoHUDText.RowColumns,
         language: String,
-        accent: NSColor,
+        accent: CGColor,
         in context: CGContext,
         palette: Palette
     ) {
@@ -537,22 +536,22 @@ public struct ComparisonVideoFrameRenderer: Sendable {
     @dynamicMemberLookup
     private struct Palette {
         let hud: VideoHUDPalette
-        let primaryMarkerFill: NSColor
-        let comparisonMarkerFill: NSColor
-        let markerBorder: NSColor
-        let markerGlyph: NSColor
+        let primaryMarkerFill: CGColor
+        let comparisonMarkerFill: CGColor
+        let markerBorder: CGColor
+        let markerGlyph: CGColor
 
         init(appearance: PNGSummaryExportAppearance) {
             hud = VideoHUDPalette(appearance: appearance)
-            primaryMarkerFill = NSColor(calibratedRed: 0.04, green: 0.52, blue: 1.0, alpha: 1)
-            comparisonMarkerFill = NSColor(calibratedRed: 1.0, green: 0.62, blue: 0.04, alpha: 1)
+            primaryMarkerFill = CGColor(red: 0.04, green: 0.52, blue: 1.0, alpha: 1)
+            comparisonMarkerFill = CGColor(red: 1.0, green: 0.62, blue: 0.04, alpha: 1)
             switch appearance {
             case .light:
-                markerBorder = NSColor.black
-                markerGlyph = NSColor.white
+                markerBorder = CGColor.black
+                markerGlyph = CGColor.white
             case .dark:
-                markerBorder = NSColor.white
-                markerGlyph = NSColor.black
+                markerBorder = CGColor.white
+                markerGlyph = CGColor.black
             }
         }
 

@@ -1,40 +1,29 @@
 import Foundation
-import Synchronization
 
 /// The ISO 8601 timestamp rule that GPX and TCX import share.
 ///
 /// Text with a decimal point is read with fractional seconds first, then
-/// without them; other text is read without them. `ISO8601DateFormatter` is
-/// not `Sendable`, so one mutex guards both formatters.
+/// without them; other text is read without them.
 ///
-/// Most files write every point's time as `2026-12-17T05:30:00Z`, and
-/// `ISO8601DateFormatter` takes about 0.15 ms to read one, most of an import.
-/// That form is read by `LibraryDateParser`, which gives the formatter's date
-/// for it; every other string goes to the formatters.
+/// Most files write every point's time as `2026-12-17T05:30:00Z`. That form is
+/// read by `LibraryDateParser`, which gives the format style's date for it
+/// without a calendar: `Date.ISO8601FormatStyle` parses contend on shared
+/// calendar state when several imports run at once. Every other string goes
+/// to the format style.
 enum XMLWorkoutTimestampParser {
-    private static let formatters = Mutex((
-        fractional: makeFormatter([.withInternetDateTime, .withFractionalSeconds]),
-        standard: makeFormatter([.withInternetDateTime])
-    ))
-
-    private static func makeFormatter(_ options: ISO8601DateFormatter.Options) -> ISO8601DateFormatter {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = options
-        return formatter
-    }
+    private static let fractional = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
+    private static let standard = Date.ISO8601FormatStyle()
 
     static func date(from string: String) -> Date? {
-        LibraryDateParser.parseEncoderForm(string) ?? formatterDate(from: string)
+        LibraryDateParser.parseEncoderForm(string) ?? formatStyleDate(from: string)
     }
 
-    /// The date that the formatters give, for any string.
-    static func formatterDate(from string: String) -> Date? {
-        formatters.withLock { formatters in
-            if string.contains(".") {
-                return formatters.fractional.date(from: string) ?? formatters.standard.date(from: string)
-            }
-            return formatters.standard.date(from: string)
+    /// The date that the format styles give, for any string.
+    static func formatStyleDate(from string: String) -> Date? {
+        if string.contains("."), let date = try? fractional.parse(string) {
+            return date
         }
+        return try? standard.parse(string)
     }
 }
 

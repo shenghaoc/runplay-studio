@@ -1,4 +1,3 @@
-import AppKit
 import CoreGraphics
 import CoreText
 import CoreVideo
@@ -28,7 +27,7 @@ public struct WorkoutVideoFrameRenderer: Sendable {
             let palette = Palette(appearance: frame.appearance)
 
             // Opaque fill first so incomplete draws never leave transparent frames.
-            context.setFillColor(palette.background.cgColor)
+            context.setFillColor(palette.background)
             context.fill(bounds)
 
             // Static map — cover the full frame (aspect-fill top-down canvas).
@@ -86,9 +85,9 @@ public struct WorkoutVideoFrameRenderer: Sendable {
             height: radius * 2
         )
         context.saveGState()
-        context.setFillColor(palette.markerFill.cgColor)
+        context.setFillColor(palette.markerFill)
         context.fillEllipse(in: rect)
-        context.setStrokeColor(palette.markerBorder.cgColor)
+        context.setStrokeColor(palette.markerBorder)
         context.setLineWidth(3)
         context.strokeEllipse(in: rect)
         context.restoreGState()
@@ -108,8 +107,8 @@ public struct WorkoutVideoFrameRenderer: Sendable {
         let panelRect = CGRect(x: margin, y: panelY, width: panelWidth, height: panelHeight)
         VideoHUDDrawing.fillRoundedPanel(panelRect, in: context, color: palette.panelBackground, radius: 12)
 
-        let titleFont = NSFont.systemFont(ofSize: 22, weight: .semibold)
-        let dateFont = NSFont.systemFont(ofSize: 15, weight: .regular)
+        let titleFont = VideoHUDText.systemFont(ofSize: 22, weight: .semibold)
+        let dateFont = VideoHUDText.systemFont(ofSize: 15, weight: .regular)
         let language = VideoHUDText.languageTag(for: frame.locale)
         VideoHUDText.draw(
             frame.workoutTitle,
@@ -171,8 +170,8 @@ public struct WorkoutVideoFrameRenderer: Sendable {
         )
     }
 
-    private static var metricLabelFont: NSFont { .systemFont(ofSize: 13, weight: .medium) }
-    private static var metricValueFont: NSFont { .monospacedDigitSystemFont(ofSize: 14, weight: .semibold) }
+    private static var metricLabelFont: CTFont { VideoHUDText.systemFont(ofSize: 13, weight: .medium) }
+    private static var metricValueFont: CTFont { VideoHUDText.systemFont(ofSize: 14, weight: .semibold, monospacedDigits: true) }
 
     private func drawMetricsPanel(
         frame: WorkoutVideoFrameModel,
@@ -224,17 +223,17 @@ public struct WorkoutVideoFrameRenderer: Sendable {
     @dynamicMemberLookup
     private struct Palette {
         let hud: VideoHUDPalette
-        let markerFill: NSColor
-        let markerBorder: NSColor
+        let markerFill: CGColor
+        let markerBorder: CGColor
 
         init(appearance: PNGSummaryExportAppearance) {
             hud = VideoHUDPalette(appearance: appearance)
-            markerFill = NSColor(calibratedRed: 1.0, green: 0.84, blue: 0.04, alpha: 1)
+            markerFill = CGColor(red: 1.0, green: 0.84, blue: 0.04, alpha: 1)
             switch appearance {
             case .light:
-                markerBorder = NSColor.black
+                markerBorder = CGColor.black
             case .dark:
-                markerBorder = NSColor.white
+                markerBorder = CGColor.white
             }
         }
 
