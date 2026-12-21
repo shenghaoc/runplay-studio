@@ -1,18 +1,19 @@
-import XCTest
+import Foundation
 import RunPlayCore
+import Testing
 @testable import RunPlayStudio
 
 /// The bundled demo workout through every export, the PNG card included. The
 /// tests of `ExportService`, `CSVRow`, `ExportFilenameBuilder` and the card
 /// model's text are in RunPlayCoreTests, with the types they test.
 @MainActor
-final class ExportServiceTests: XCTestCase {
+@Suite struct ExportServiceTests {
 
     let exportService = ExportService()
 
     // MARK: - Bundled demo export
 
-    func testBundledDemoExportSmokeUsesSyntheticData() async throws {
+    @Test func testBundledDemoExportSmokeUsesSyntheticData() async throws {
         let workout = try loadFixture("sample_run.json")
         let segments = SegmentDetector.detectSegments(from: workout)
 
@@ -21,28 +22,28 @@ final class ExportServiceTests: XCTestCase {
         let segmentCSV = try exportService.exportSegmentsCSV(segments: segments)
         let combined = try exportService.exportCombinedCSV(workout: workout, segments: segments)
 
-        XCTAssertFalse(json.data.isEmpty)
-        XCTAssertFalse(splits.data.isEmpty)
-        XCTAssertFalse(segmentCSV.data.isEmpty)
-        XCTAssertFalse(combined.data.isEmpty)
-        XCTAssertEqual(json.format, .json)
-        XCTAssertEqual(splits.format, .splitsCSV)
-        XCTAssertEqual(segmentCSV.format, .segmentsCSV)
-        XCTAssertEqual(combined.format, .combinedCSV)
+        #expect(!json.data.isEmpty)
+        #expect(!splits.data.isEmpty)
+        #expect(!segmentCSV.data.isEmpty)
+        #expect(!combined.data.isEmpty)
+        #expect(json.format == .json)
+        #expect(splits.format == .splitsCSV)
+        #expect(segmentCSV.format == .segmentsCSV)
+        #expect(combined.format == .combinedCSV)
 
-        let jsonText = try XCTUnwrap(String(data: json.data, encoding: .utf8))
-        let splitsText = try XCTUnwrap(String(data: splits.data, encoding: .utf8))
-        let segmentText = try XCTUnwrap(String(data: segmentCSV.data, encoding: .utf8))
-        let combinedText = try XCTUnwrap(String(data: combined.data, encoding: .utf8))
+        let jsonText = try #require(String(data: json.data, encoding: .utf8))
+        let splitsText = try #require(String(data: splits.data, encoding: .utf8))
+        let segmentText = try #require(String(data: segmentCSV.data, encoding: .utf8))
+        let combinedText = try #require(String(data: combined.data, encoding: .utf8))
 
-        XCTAssertTrue(jsonText.contains("RunPlay Studio"))
-        XCTAssertTrue(splitsText.contains("Split"))
-        XCTAssertTrue(segmentText.contains("Type"))
-        XCTAssertTrue(combinedText.contains("# Distance Splits"))
-        XCTAssertDemoExportContainsNoPrivateMarkers(jsonText)
-        XCTAssertDemoExportContainsNoPrivateMarkers(splitsText)
-        XCTAssertDemoExportContainsNoPrivateMarkers(segmentText)
-        XCTAssertDemoExportContainsNoPrivateMarkers(combinedText)
+        #expect(jsonText.contains("RunPlay Studio"))
+        #expect(splitsText.contains("Split"))
+        #expect(segmentText.contains("Type"))
+        #expect(combinedText.contains("# Distance Splits"))
+        expectNoPrivateMarkers(jsonText)
+        expectNoPrivateMarkers(splitsText)
+        expectNoPrivateMarkers(segmentText)
+        expectNoPrivateMarkers(combinedText)
 
         let png = try await PNGExportService.exportSummaryPNG(
             workout: workout,
@@ -53,13 +54,13 @@ final class ExportServiceTests: XCTestCase {
                 routeColorMode: .solid
             )
         )
-        XCTAssertGreaterThan(png.data.count, 8)
-        XCTAssertEqual(Array(png.data.prefix(8)), pngSignature)
+        #expect(png.data.count > 8)
+        #expect(Array(png.data.prefix(8)) == pngSignature)
     }
 
     /// The Studio half of the paused-workout export test; its JSON, split and
     /// card-text half is in RunPlayCoreTests' ExportServiceTests.
-    func testPausedWorkoutSummaryExportsAsPNG() async throws {
+    @Test func testPausedWorkoutSummaryExportsAsPNG() async throws {
         let start = Date(timeIntervalSince1970: 1_700_000_000)
         let points = [
             RoutePoint(timestamp: start, latitude: 1, longitude: 1, distanceFromStartMeters: 0, elapsedSeconds: 0, routeSegmentIndex: 0),
@@ -79,8 +80,8 @@ final class ExportServiceTests: XCTestCase {
                 routeColorMode: .solid
             )
         )
-        XCTAssertGreaterThan(png.data.count, pngSignature.count)
-        XCTAssertEqual(Array(png.data.prefix(pngSignature.count)), pngSignature)
+        #expect(png.data.count > pngSignature.count)
+        #expect(Array(png.data.prefix(pngSignature.count)) == pngSignature)
     }
 
     // MARK: - Helpers
@@ -99,13 +100,12 @@ final class ExportServiceTests: XCTestCase {
         return try JSONWorkoutImporter().importWorkout(from: url)
     }
 
-    private func XCTAssertDemoExportContainsNoPrivateMarkers(
+    private func expectNoPrivateMarkers(
         _ text: String,
-        file: StaticString = #filePath,
-        line: UInt = #line
+        sourceLocation: SourceLocation = #_sourceLocation
     ) {
         for marker in ["activity_", "local-workouts", "private-workouts", "23487672964"] {
-            XCTAssertFalse(text.contains(marker), "Demo export contains private marker: \(marker)", file: file, line: line)
+            #expect(!text.contains(marker), "Demo export contains private marker: \(marker)", sourceLocation: sourceLocation)
         }
     }
 }

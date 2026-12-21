@@ -1,13 +1,14 @@
-import XCTest
+import Foundation
 import RunPlayCore
+import Testing
 @testable import RunPlayStudio
 
 @MainActor
-final class FocusedActionTests: XCTestCase {
+@Suite struct FocusedActionTests {
 
-    func testReplayActionsAreUnavailableByDefault() {
+    @Test func testReplayActionsAreUnavailableByDefault() {
         let actions = ReplayActions()
-        XCTAssertFalse(actions.isAvailable())
+        #expect(!actions.isAvailable())
         // The default actions are callable and do nothing.
         actions.togglePlayPause()
         actions.seekBackward()
@@ -21,52 +22,52 @@ final class FocusedActionTests: XCTestCase {
 
     /// The controller calls the replay commands make, in one sequence. The
     /// commands themselves are wired in `WorkoutDetailView`.
-    func testReplayCommandSequenceLeavesTheControllerStoppedAtTheStart() {
+    @Test func testReplayCommandSequenceLeavesTheControllerStoppedAtTheStart() {
         let controller = ReplayController()
         controller.load(makeWorkout())
 
         controller.togglePlayPause()
-        XCTAssertTrue(controller.isPlaying)
+        #expect(controller.isPlaying)
         controller.seekBySeconds(5)
-        XCTAssertEqual(controller.state.currentTime, 5, accuracy: 0.01)
+        #expect(abs(controller.state.currentTime - 5) <= 0.01)
         controller.seekBySeconds(-5)
         controller.stepForward()
-        XCTAssertEqual(controller.state.currentPointIndex, 1)
+        #expect(controller.state.currentPointIndex == 1)
         controller.stepBackward()
-        XCTAssertEqual(controller.state.currentPointIndex, 0)
-        XCTAssertEqual(controller.faster(), 2.0)
-        XCTAssertEqual(controller.slower(), 1.0)
+        #expect(controller.state.currentPointIndex == 0)
+        #expect(controller.faster() == 2.0)
+        #expect(controller.slower() == 1.0)
         controller.restart()
-        XCTAssertFalse(controller.isPlaying)
-        XCTAssertEqual(controller.state.currentTime, 0, accuracy: 0.01)
+        #expect(!controller.isPlaying)
+        #expect(abs(controller.state.currentTime - 0) <= 0.01)
     }
 
-    func testLibraryActionsOfferNothingByDefault() {
+    @Test func testLibraryActionsOfferNothingByDefault() {
         let actions = LibraryActions()
-        XCTAssertFalse(actions.isAvailable())
-        XCTAssertFalse(actions.canOpenSelection())
-        XCTAssertFalse(actions.canEditTags())
+        #expect(!actions.isAvailable())
+        #expect(!actions.canOpenSelection())
+        #expect(!actions.canEditTags())
     }
 
-    func testMapActionsAreUnavailableByDefault() {
+    @Test func testMapActionsAreUnavailableByDefault() {
         let actions = MapActions()
-        XCTAssertFalse(actions.isAvailable())
-        XCTAssertTrue(actions.canTogglePresentation())
-        XCTAssertEqual(actions.routeColorMode(), .solid)
+        #expect(!actions.isAvailable())
+        #expect(actions.canTogglePresentation())
+        #expect(actions.routeColorMode() == .solid)
     }
 
-    func testMapActionsDoNotOfferRouteColorByDefault() {
+    @Test func testMapActionsDoNotOfferRouteColorByDefault() {
         let actions = MapActions(isAvailable: { true })
-        XCTAssertFalse(actions.supportsRouteColor())
+        #expect(!actions.supportsRouteColor())
         for mode in WorkoutRouteColorMode.allCases {
-            XCTAssertFalse(actions.canSelectRouteColor(mode))
+            #expect(!actions.canSelectRouteColor(mode))
         }
     }
 
-    func testRouteColorSelectabilityFollowsAvailability() {
-        XCTAssertTrue(WorkoutRouteColorMode.solid.isSelectable(in: nil))
+    @Test func testRouteColorSelectabilityFollowsAvailability() {
+        #expect(WorkoutRouteColorMode.solid.isSelectable(in: nil))
         for mode in WorkoutRouteColorMode.allCases where mode != .solid {
-            XCTAssertFalse(mode.isSelectable(in: nil), "\(mode) before the probe runs")
+            #expect(!mode.isSelectable(in: nil), "\(mode) before the probe runs")
         }
 
         let partial = RouteMetricModeAvailability(
@@ -75,11 +76,11 @@ final class FocusedActionTests: XCTestCase {
             power: false,
             correctedElevation: true
         )
-        XCTAssertTrue(WorkoutRouteColorMode.solid.isSelectable(in: partial))
-        XCTAssertTrue(WorkoutRouteColorMode.pace.isSelectable(in: partial))
-        XCTAssertFalse(WorkoutRouteColorMode.heartRate.isSelectable(in: partial))
-        XCTAssertFalse(WorkoutRouteColorMode.power.isSelectable(in: partial))
-        XCTAssertTrue(WorkoutRouteColorMode.correctedElevation.isSelectable(in: partial))
+        #expect(WorkoutRouteColorMode.solid.isSelectable(in: partial))
+        #expect(WorkoutRouteColorMode.pace.isSelectable(in: partial))
+        #expect(!WorkoutRouteColorMode.heartRate.isSelectable(in: partial))
+        #expect(!WorkoutRouteColorMode.power.isSelectable(in: partial))
+        #expect(WorkoutRouteColorMode.correctedElevation.isSelectable(in: partial))
 
         let none = RouteMetricModeAvailability(
             solid: false,
@@ -87,19 +88,19 @@ final class FocusedActionTests: XCTestCase {
             heartRate: false,
             correctedElevation: false
         )
-        XCTAssertTrue(WorkoutRouteColorMode.solid.isSelectable(in: none))
+        #expect(WorkoutRouteColorMode.solid.isSelectable(in: none))
     }
 
-    func testRouteColorMenuChecksOnlyTheSelectedMode() {
+    @Test func testRouteColorMenuChecksOnlyTheSelectedMode() {
         for selected in WorkoutRouteColorMode.allCases {
             let checked = WorkoutRouteColorMode.allCases.filter { mode in
                 mode.menuCheck(selectedMode: { selected }, select: { _ in }).wrappedValue
             }
-            XCTAssertEqual(checked, [selected])
+            #expect(checked == [selected])
         }
     }
 
-    func testChoosingAnUncheckedRouteColorRowSelectsItsMode() {
+    @Test func testChoosingAnUncheckedRouteColorRowSelectsItsMode() {
         var selected = WorkoutRouteColorMode.solid
         let elevation = WorkoutRouteColorMode.correctedElevation.menuCheck(
             selectedMode: { selected },
@@ -109,16 +110,16 @@ final class FocusedActionTests: XCTestCase {
             selectedMode: { selected },
             select: { selected = $0 }
         )
-        XCTAssertFalse(elevation.wrappedValue)
+        #expect(!elevation.wrappedValue)
 
         elevation.wrappedValue = true
 
-        XCTAssertEqual(selected, .correctedElevation)
-        XCTAssertTrue(elevation.wrappedValue)
-        XCTAssertFalse(solid.wrappedValue, "the check mark moves off the old mode")
+        #expect(selected == .correctedElevation)
+        #expect(elevation.wrappedValue)
+        #expect(!solid.wrappedValue, "the check mark moves off the old mode")
     }
 
-    func testChoosingTheCheckedRouteColorRowKeepsTheSelection() {
+    @Test func testChoosingTheCheckedRouteColorRowKeepsTheSelection() {
         // A menu sends `false` when its checked Toggle row is chosen again.
         var selected = WorkoutRouteColorMode.pace
         var selections: [WorkoutRouteColorMode] = []
@@ -132,40 +133,40 @@ final class FocusedActionTests: XCTestCase {
 
         pace.wrappedValue = false
 
-        XCTAssertEqual(selections, [])
-        XCTAssertEqual(selected, .pace)
-        XCTAssertTrue(pace.wrappedValue)
+        #expect(selections == [])
+        #expect(selected == .pace)
+        #expect(pace.wrappedValue)
     }
 
-    func testExportCommandRelayDeliversEachRequestOnce() {
+    @Test func testExportCommandRelayDeliversEachRequestOnce() {
         let relay = ExportCommandRelay()
         let actions = relay.actions(for: makeWorkout())
 
-        XCTAssertNil(relay.takePendingCommand())
+        #expect(relay.takePendingCommand() == nil)
         actions.exportSummaryCardPNG()
-        XCTAssertEqual(relay.pendingCommand, .summaryCardPNG)
-        XCTAssertEqual(relay.takePendingCommand(), .summaryCardPNG)
-        XCTAssertNil(relay.pendingCommand)
+        #expect(relay.pendingCommand == .summaryCardPNG)
+        #expect(relay.takePendingCommand() == .summaryCardPNG)
+        #expect(relay.pendingCommand == nil)
 
         // Repeating the same export must post a fresh request.
         actions.exportSummaryCardPNG()
-        XCTAssertEqual(relay.takePendingCommand(), .summaryCardPNG)
+        #expect(relay.takePendingCommand() == .summaryCardPNG)
 
         actions.exportAllCSV()
-        XCTAssertEqual(relay.takePendingCommand(), .allCSV)
+        #expect(relay.takePendingCommand() == .allCSV)
     }
 
-    func testExportCommandRelayGatesOptionalExports() {
+    @Test func testExportCommandRelayGatesOptionalExports() {
         let relay = ExportCommandRelay()
         let actions = relay.actions(for: makeWorkout())
 
-        XCTAssertFalse(actions.canExportRouteReplay())
+        #expect(!actions.canExportRouteReplay())
         relay.canExportRouteReplay = true
-        XCTAssertTrue(actions.canExportRouteReplay())
-        XCTAssertFalse(actions.canExportRecordedLaps(), "fixture has no recorded laps")
+        #expect(actions.canExportRouteReplay())
+        #expect(!actions.canExportRecordedLaps(), "fixture has no recorded laps")
     }
 
-    func testCommandBlockingPreferenceReducesAcrossPresentationHosts() {
+    @Test func testCommandBlockingPreferenceReducesAcrossPresentationHosts() {
         var isBlocked = false
         CommandBlockingPresentationPreferenceKey.reduce(
             value: &isBlocked,
@@ -179,7 +180,7 @@ final class FocusedActionTests: XCTestCase {
             value: &isBlocked,
             nextValue: { false }
         )
-        XCTAssertTrue(isBlocked)
+        #expect(isBlocked)
     }
 
     private func makeWorkout() -> RunWorkout {

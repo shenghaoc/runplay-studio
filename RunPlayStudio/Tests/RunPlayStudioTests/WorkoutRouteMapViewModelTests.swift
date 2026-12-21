@@ -1,11 +1,12 @@
-import XCTest
+import Foundation
 import RunPlayCore
+import Testing
 @testable import RunPlayStudio
 
 @MainActor
-final class WorkoutRouteMapViewModelTests: XCTestCase {
+@Suite struct WorkoutRouteMapViewModelTests {
 
-    func testInitialSolidMode() async throws {
+    @Test func testInitialSolidMode() async throws {
         let workout = makeWorkout(pointCount: 30, withHR: true, withAltitude: true)
         let context = WorkoutAnalysisContext(workout: workout)
         let vm = WorkoutRouteMapViewModel()
@@ -13,12 +14,12 @@ final class WorkoutRouteMapViewModelTests: XCTestCase {
         vm.update(workout: workout, analysisContext: context)
 
         let presentation = try await waitForPresentation(vm)
-        XCTAssertEqual(presentation.effectiveMode, .solid)
-        XCTAssertFalse(presentation.lines.isEmpty)
-        XCTAssertTrue(presentation.lines.allSatisfy { $0.style == .primary })
+        #expect(presentation.effectiveMode == .solid)
+        #expect(!presentation.lines.isEmpty)
+        #expect(presentation.lines.allSatisfy { $0.style == .primary })
     }
 
-    func testSelectingPace() async throws {
+    @Test func testSelectingPace() async throws {
         let workout = makeWorkout(pointCount: 40, withHR: true, withAltitude: true)
         let context = WorkoutAnalysisContext(workout: workout)
         let vm = WorkoutRouteMapViewModel()
@@ -26,15 +27,15 @@ final class WorkoutRouteMapViewModelTests: XCTestCase {
         vm.update(workout: workout, analysisContext: context)
 
         let presentation = try await waitForPresentation(vm, mode: .pace)
-        XCTAssertEqual(presentation.effectiveMode, .pace)
-        XCTAssertNotNil(presentation.profile)
-        XCTAssertTrue(presentation.lines.contains {
+        #expect(presentation.effectiveMode == .pace)
+        #expect(presentation.profile != nil)
+        #expect(presentation.lines.contains {
             if case .metric(let mode, _) = $0.style { return mode == .pace }
             return false
         })
     }
 
-    func testSelectingHeartRate() async throws {
+    @Test func testSelectingHeartRate() async throws {
         let workout = makeWorkout(pointCount: 40, withHR: true, withAltitude: true)
         let context = WorkoutAnalysisContext(workout: workout)
         let vm = WorkoutRouteMapViewModel()
@@ -42,10 +43,10 @@ final class WorkoutRouteMapViewModelTests: XCTestCase {
         vm.update(workout: workout, analysisContext: context)
 
         let presentation = try await waitForPresentation(vm, mode: .heartRate)
-        XCTAssertEqual(presentation.effectiveMode, .heartRate)
+        #expect(presentation.effectiveMode == .heartRate)
     }
 
-    func testSelectingElevation() async throws {
+    @Test func testSelectingElevation() async throws {
         let workout = makeWorkout(pointCount: 40, withHR: true, withAltitude: true)
         let context = WorkoutAnalysisContext(workout: workout)
         let vm = WorkoutRouteMapViewModel()
@@ -53,10 +54,10 @@ final class WorkoutRouteMapViewModelTests: XCTestCase {
         vm.update(workout: workout, analysisContext: context)
 
         let presentation = try await waitForPresentation(vm, mode: .correctedElevation)
-        XCTAssertEqual(presentation.effectiveMode, .correctedElevation)
+        #expect(presentation.effectiveMode == .correctedElevation)
     }
 
-    func testUnavailableHRFallsBackToSolid() async throws {
+    @Test func testUnavailableHRFallsBackToSolid() async throws {
         let workout = makeWorkout(pointCount: 30, withHR: false, withAltitude: true)
         let context = WorkoutAnalysisContext(workout: workout)
         let vm = WorkoutRouteMapViewModel()
@@ -64,12 +65,12 @@ final class WorkoutRouteMapViewModelTests: XCTestCase {
         vm.update(workout: workout, analysisContext: context)
 
         let presentation = try await waitForPresentation(vm)
-        XCTAssertEqual(presentation.effectiveMode, .solid)
-        XCTAssertNotNil(presentation.fallbackReason)
-        XCTAssertFalse(vm.availability.heartRate)
+        #expect(presentation.effectiveMode == .solid)
+        #expect(presentation.fallbackReason != nil)
+        #expect(!vm.availability.heartRate)
     }
 
-    func testCacheHitDoesNotRebuildMeaningfully() async throws {
+    @Test func testCacheHitDoesNotRebuildMeaningfully() async throws {
         let workout = makeWorkout(pointCount: 25, withHR: true, withAltitude: true)
         let context = WorkoutAnalysisContext(workout: workout)
         let vm = WorkoutRouteMapViewModel()
@@ -79,11 +80,11 @@ final class WorkoutRouteMapViewModelTests: XCTestCase {
 
         vm.update(workout: workout, analysisContext: context)
         // Cache hit is synchronous for matching key.
-        XCTAssertEqual(vm.presentation?.key, first.key)
-        XCTAssertFalse(vm.isBuilding)
+        #expect(vm.presentation?.key == first.key)
+        #expect(!vm.isBuilding)
     }
 
-    func testAvailabilityProbeReusesInitialSelectedProfileWithoutRetainingAllProfiles() async throws {
+    @Test func testAvailabilityProbeReusesInitialSelectedProfileWithoutRetainingAllProfiles() async throws {
         let workout = makeWorkout(pointCount: 40, withHR: true, withAltitude: true)
         let recorder = ProfileBuilderRecorder()
         let vm = WorkoutRouteMapViewModel(
@@ -93,20 +94,19 @@ final class WorkoutRouteMapViewModelTests: XCTestCase {
         vm.update(workout: workout, analysisContext: WorkoutAnalysisContext(workout: workout))
 
         _ = try await waitForPresentation(vm, mode: .pace)
-        XCTAssertEqual(recorder.probeCount, 1)
-        XCTAssertTrue(recorder.buildModes.isEmpty, "Selected pace profile should come from the probe")
+        #expect(recorder.probeCount == 1)
+        #expect(recorder.buildModes.isEmpty, "Selected pace profile should come from the probe")
 
         vm.preferredMode = .heartRate
         _ = try await waitForPresentation(vm, mode: .heartRate)
-        XCTAssertEqual(recorder.probeCount, 1, "Mode switches should reuse cached availability")
-        XCTAssertEqual(
-            recorder.buildModes,
-            [.heartRate],
+        #expect(recorder.probeCount == 1, "Mode switches should reuse cached availability")
+        #expect(
+            recorder.buildModes == [.heartRate],
             "Later selections should build one profile instead of retaining all probe profiles"
         )
     }
 
-    func testChangingWorkoutSchedulesNewBuild() async throws {
+    @Test func testChangingWorkoutSchedulesNewBuild() async throws {
         let a = makeWorkout(pointCount: 20, withHR: true, withAltitude: true)
         let b = makeWorkout(pointCount: 35, withHR: true, withAltitude: true)
         let vm = WorkoutRouteMapViewModel()
@@ -115,12 +115,12 @@ final class WorkoutRouteMapViewModelTests: XCTestCase {
         _ = try await waitForPresentation(vm, mode: .pace)
 
         vm.update(workout: b, analysisContext: WorkoutAnalysisContext(workout: b))
-        XCTAssertNil(vm.presentation, "A new workout must not retain the previous route while building")
+        #expect(vm.presentation == nil, "A new workout must not retain the previous route while building")
         let second = try await waitForPresentation(vm, mode: .pace)
-        XCTAssertEqual(second.key.workoutID, b.id)
+        #expect(second.key.workoutID == b.id)
     }
 
-    func testCancelledBuildCannotPublishQueuedResult() async throws {
+    @Test func testCancelledBuildCannotPublishQueuedResult() async throws {
         let workout = makeWorkout(pointCount: 40, withHR: true, withAltitude: true)
         let vm = WorkoutRouteMapViewModel(
             profileBuilder: CancellationIgnoringProfileBuilder(delay: 0.08),
@@ -135,8 +135,8 @@ final class WorkoutRouteMapViewModelTests: XCTestCase {
         vm.cancel()
         try await Task.sleep(nanoseconds: 400_000_000)
 
-        XCTAssertNil(vm.presentation)
-        XCTAssertFalse(vm.isBuilding)
+        #expect(vm.presentation == nil)
+        #expect(!vm.isBuilding)
     }
 
     // MARK: - Helpers
@@ -278,7 +278,7 @@ final class WorkoutRouteMapViewModelTests: XCTestCase {
             }
             try await Task.sleep(nanoseconds: 20_000_000)
         }
-        XCTFail("Timed out waiting for map presentation")
+        Issue.record("Timed out waiting for map presentation")
         throw CancellationError()
     }
 

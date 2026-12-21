@@ -1,5 +1,6 @@
-import XCTest
+import Foundation
 import RunPlayCore
+import Testing
 @testable import RunPlayStudio
 
 /// Import failure wording shared between the manual file-import path and the
@@ -10,85 +11,80 @@ import RunPlayCore
 /// caller-owned: "the selected file" and "import a file instead" are both wrong
 /// for a file that arrived by itself in a watched folder.
 @MainActor
-final class ImportErrorMessagesTests: XCTestCase {
+@Suite struct ImportErrorMessagesTests {
 
     private let fileNotFoundURL = URL(fileURLWithPath: "/tmp/run.gpx")
 
     /// Locks the user-visible strings the manual import path has always shown.
     /// Unifying the shared cases must not change what a picker-based import
     /// tells the user.
-    func testManualImportWordingIsUnchanged() {
+    @Test func testManualImportWordingIsUnchanged() {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
 
-        XCTAssertEqual(
-            appState.imports.importErrorMessage(for: .unsupportedFormat("zip"), filename: "run.zip"),
-            "'run.zip' uses the .zip format, which isn't supported. Import a GPX, TCX, FIT, or JSON file instead."
+        #expect(
+            appState.imports.importErrorMessage(for: .unsupportedFormat("zip"), filename: "run.zip") == "'run.zip' uses the .zip format, which isn't supported. Import a GPX, TCX, FIT, or JSON file instead."
         )
-        XCTAssertEqual(
-            appState.imports.importErrorMessage(for: .fileNotFound(fileNotFoundURL), filename: "run.gpx"),
-            "Couldn't find the selected file. Try importing again."
+        #expect(
+            appState.imports.importErrorMessage(for: .fileNotFound(fileNotFoundURL), filename: "run.gpx") == "Couldn't find the selected file. Try importing again."
         )
-        XCTAssertEqual(
-            appState.imports.importErrorMessage(for: .parsingError("bad XML"), filename: "run.gpx"),
-            "'run.gpx' couldn't be parsed. bad XML"
+        #expect(
+            appState.imports.importErrorMessage(for: .parsingError("bad XML"), filename: "run.gpx") == "'run.gpx' couldn't be parsed. bad XML"
         )
-        XCTAssertEqual(
-            appState.imports.importErrorMessage(for: .missingData("no trackpoints"), filename: "run.gpx"),
-            "'run.gpx' is missing required data. no trackpoints"
+        #expect(
+            appState.imports.importErrorMessage(for: .missingData("no trackpoints"), filename: "run.gpx") == "'run.gpx' is missing required data. no trackpoints"
         )
-        XCTAssertEqual(
-            appState.imports.importErrorMessage(for: .invalidFormat("truncated"), filename: "run.fit"),
-            "'run.fit' has an invalid format. truncated"
+        #expect(
+            appState.imports.importErrorMessage(for: .invalidFormat("truncated"), filename: "run.fit") == "'run.fit' has an invalid format. truncated"
         )
     }
 
-    func testSharedParseLevelWordingIsTheSingleSource() {
-        XCTAssertEqual(
+    @Test func testSharedParseLevelWordingIsTheSingleSource() {
+        #expect(
             WorkoutImportModel.parseLevelImportErrorMessage(
                 for: .parsingError("bad XML"),
                 filename: "run.gpx"
-            ),
-            "'run.gpx' couldn't be parsed. bad XML"
+            ) == "'run.gpx' couldn't be parsed. bad XML"
         )
-        XCTAssertEqual(
+        #expect(
             WorkoutImportModel.parseLevelImportErrorMessage(
                 for: .missingData("no trackpoints"),
                 filename: "run.gpx"
-            ),
-            "'run.gpx' is missing required data. no trackpoints"
+            ) == "'run.gpx' is missing required data. no trackpoints"
         )
-        XCTAssertEqual(
+        #expect(
             WorkoutImportModel.parseLevelImportErrorMessage(
                 for: .invalidFormat("truncated"),
                 filename: "run.fit"
-            ),
-            "'run.fit' has an invalid format. truncated"
+            ) == "'run.fit' has an invalid format. truncated"
         )
     }
 
     /// The two context-dependent cases must stay with each caller. If this ever
     /// returns non-nil, the shared helper has taken over wording that only
     /// makes sense for one entry point.
-    func testContextDependentCasesAreCallerOwned() {
-        XCTAssertNil(WorkoutImportModel.parseLevelImportErrorMessage(
+    @Test func testContextDependentCasesAreCallerOwned() {
+        #expect(WorkoutImportModel.parseLevelImportErrorMessage(
             for: .unsupportedFormat("zip"),
             filename: "run.zip"
-        ))
-        XCTAssertNil(WorkoutImportModel.parseLevelImportErrorMessage(
+        ) == nil)
+        #expect(WorkoutImportModel.parseLevelImportErrorMessage(
             for: .fileNotFound(fileNotFoundURL),
             filename: "run.gpx"
-        ))
+        ) == nil)
     }
 
-    func testMalformedJSONMetadataIsAnImportFailureInBothPaths() async throws {
+    @Test func testMalformedJSONMetadataIsAnImportFailureInBothPaths() async throws {
         let root = try makeTemporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
         let file = root.appendingPathComponent("malformed.json")
         try Data(#"{"metadata":{"name":42},"routePoints":[]}"#.utf8).write(to: file)
 
-        XCTAssertThrowsError(try JSONWorkoutImporter().importWorkout(from: file)) { error in
-            guard case WorkoutImportError.parsingError = error else {
-                return XCTFail("Expected the JSON importer to translate its decoding error, got \(error)")
+        let error = #expect(throws: (any Error).self) {
+            try JSONWorkoutImporter().importWorkout(from: file)
+        }
+        if let error {
+            if case WorkoutImportError.parsingError = error {} else {
+                Issue.record("Expected the JSON importer to translate its decoding error, got \(error)")
             }
         }
 
@@ -96,7 +92,7 @@ final class ImportErrorMessagesTests: XCTestCase {
         await expectFailures(in: app, importing: file, prefix: "'malformed.json' couldn't be parsed.")
     }
 
-    func testActualWorkoutSaveFailureIsReportedAsPersistenceInBothPaths() async throws {
+    @Test func testActualWorkoutSaveFailureIsReportedAsPersistenceInBothPaths() async throws {
         let root = try makeTemporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
         let file = root.appendingPathComponent("valid.json")
@@ -113,7 +109,7 @@ final class ImportErrorMessagesTests: XCTestCase {
         await expectFailures(in: app, importing: file, prefix: "Imported but could not save to your library.")
     }
 
-    func testUnexpectedImporterFailureDoesNotClaimThatASaveFailed() async throws {
+    @Test func testUnexpectedImporterFailureDoesNotClaimThatASaveFailed() async throws {
         let root = try makeTemporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
         let file = root.appendingPathComponent("unreadable.json")
@@ -144,15 +140,15 @@ final class ImportErrorMessagesTests: XCTestCase {
             from: file,
             configuration: WatchFolderConfiguration(displayName: "Inbox", bookmarkData: Data())
         )
-        XCTAssertEqual(result.outcome, .failed)
-        XCTAssertTrue(result.failureDetail.hasPrefix(prefix), result.failureDetail)
-        XCTAssertFalse(app.showingError, "watch-folder failures are non-modal")
+        #expect(result.outcome == .failed)
+        #expect(result.failureDetail.hasPrefix(prefix), Comment(rawValue: result.failureDetail))
+        #expect(!app.showingError, "watch-folder failures are non-modal")
 
         await app.imports.importWorkout(from: file)
-        XCTAssertTrue(app.showingError)
-        XCTAssertTrue(app.errorMessage?.hasPrefix(prefix) == true, app.errorMessage ?? "no manual failure")
-        XCTAssertEqual(app.operationState, .idle)
-        XCTAssertTrue(app.workouts.isEmpty)
+        #expect(app.showingError)
+        #expect(app.errorMessage?.hasPrefix(prefix) == true, Comment(rawValue: app.errorMessage ?? "no manual failure"))
+        #expect(app.operationState == .idle)
+        #expect(app.workouts.isEmpty)
     }
 }
 

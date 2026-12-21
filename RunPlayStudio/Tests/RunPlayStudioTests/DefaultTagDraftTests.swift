@@ -1,53 +1,54 @@
-import XCTest
+import Foundation
 import RunPlayCore
+import Testing
 @testable import RunPlayStudio
 
 /// Staged editing of a watch folder's default tag (#183).
-final class DefaultTagDraftTests: XCTestCase {
+@Suite struct DefaultTagDraftTests {
 
-    func testTypingDoesNotChangeTheCommittedTag() {
+    @Test func testTypingDoesNotChangeTheCommittedTag() {
         var draft = DefaultTagDraft(committed: "watch")
         draft.text = "wat"
-        XCTAssertEqual(draft.committed, "watch")
-        XCTAssertEqual(draft.pendingCommit, "wat", "the edit waits for a commit; nothing is stored yet")
+        #expect(draft.committed == "watch")
+        #expect(draft.pendingCommit == "wat", "the edit waits for a commit; nothing is stored yet")
     }
 
-    func testCommitNormalisesAndReturnsTheValueToPersist() {
+    @Test func testCommitNormalisesAndReturnsTheValueToPersist() {
         var draft = DefaultTagDraft(committed: "watch")
         draft.text = "\t  Garmin \n"
-        XCTAssertEqual(draft.commit(), "Garmin")
-        XCTAssertEqual(draft.committed, "Garmin")
-        XCTAssertEqual(draft.text, "Garmin", "the field shows what was stored")
+        #expect(draft.commit() == "Garmin")
+        #expect(draft.committed == "Garmin")
+        #expect(draft.text == "Garmin", "the field shows what was stored")
     }
 
-    func testCommitWithoutAChangeWritesNothing() {
+    @Test func testCommitWithoutAChangeWritesNothing() {
         var draft = DefaultTagDraft(committed: "watch")
         draft.text = "  watch "
-        XCTAssertNil(draft.commit(), "an edit that normalises to the stored tag is not persisted again")
+        #expect(draft.commit() == nil, "an edit that normalises to the stored tag is not persisted again")
     }
 
-    func testDiscardRestoresTheCommittedTag() {
+    @Test func testDiscardRestoresTheCommittedTag() {
         var draft = DefaultTagDraft(committed: "watch")
         draft.text = "oops"
         draft.discard()
-        XCTAssertEqual(draft.text, "watch")
-        XCTAssertNil(draft.commit())
-        XCTAssertEqual(draft.committed, "watch")
+        #expect(draft.text == "watch")
+        #expect(draft.commit() == nil)
+        #expect(draft.committed == "watch")
     }
 
-    func testAnExternalChangeUpdatesAnUntouchedDraft() {
+    @Test func testAnExternalChangeUpdatesAnUntouchedDraft() {
         var draft = DefaultTagDraft(committed: "watch")
         draft.committedExternally("other")
-        XCTAssertEqual(draft.text, "other")
+        #expect(draft.text == "other")
     }
 
-    func testEscapeLeavesAnUnnormalisedStoredTagAlone() {
+    @Test func testEscapeLeavesAnUnnormalisedStoredTagAlone() {
         // An older build stored input unchanged, so a tag can carry whitespace.
         var draft = DefaultTagDraft(committed: "  Garmin  ")
         draft.text = "oops"
         draft.discard()
-        XCTAssertNil(draft.commit(), "the focus loss that Escape causes must not rewrite the stored tag")
-        XCTAssertEqual(draft.committed, "  Garmin  ")
-        XCTAssertEqual(draft.text, "  Garmin  ")
+        #expect(draft.commit() == nil, "the focus loss that Escape causes must not rewrite the stored tag")
+        #expect(draft.committed == "  Garmin  ")
+        #expect(draft.text == "  Garmin  ")
     }
 }

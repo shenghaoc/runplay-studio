@@ -1,5 +1,6 @@
+import Foundation
+import Testing
 import os
-import XCTest
 @testable import RunPlayStudio
 @testable import RunPlayCore
 
@@ -8,8 +9,8 @@ import XCTest
 // only in DEBUG builds; guard the file so release-mode test builds — used
 // by every benchmark script — still compile.
 @MainActor
-final class WorkoutVideoExportViewModelTests: XCTestCase {
-    func testInitialConfigurationAndFilename() {
+@Suite struct WorkoutVideoExportViewModelTests {
+    @Test func testInitialConfigurationAndFilename() {
         let workout = sampleWorkout()
         let vm = WorkoutVideoExportViewModel(
             workout: workout,
@@ -21,12 +22,12 @@ final class WorkoutVideoExportViewModelTests: XCTestCase {
             exporter: WorkoutVideoExporter(mapPreparer: SyntheticWorkoutVideoMapPreparer()),
             announcementPolicy: .silent()
         )
-        XCTAssertEqual(vm.configuration.duration, .thirtySeconds)
-        XCTAssertEqual(vm.configuration.appearance, .dark)
-        XCTAssertTrue(vm.defaultFilename().hasSuffix("-replay.mp4"))
+        #expect(vm.configuration.duration == .thirtySeconds)
+        #expect(vm.configuration.appearance == .dark)
+        #expect(vm.defaultFilename().hasSuffix("-replay.mp4"))
     }
 
-    func testDurationChangeDoesNotDropCachedMapAfterPrepare() async throws {
+    @Test func testDurationChangeDoesNotDropCachedMapAfterPrepare() async throws {
         let exporter = WorkoutVideoExporter(mapPreparer: CountingVideoMapPreparer())
         let counting = exporter // preparer is inside
         _ = counting
@@ -61,20 +62,20 @@ final class WorkoutVideoExportViewModelTests: XCTestCase {
 
         vm.onAppear()
         try await waitUntil(timeout: 5) { vm.posterImage != nil || vm.mapFailureMessage != nil }
-        XCTAssertNotNil(vm.posterImage, "Poster should be ready before duration change")
+        #expect(vm.posterImage != nil, "Poster should be ready before duration change")
         let preparesAfterFirst = preparer.prepareCount
-        XCTAssertGreaterThanOrEqual(preparesAfterFirst, 1)
+        #expect(preparesAfterFirst >= 1)
 
         // Assign whole configuration so Observable didSet fires reliably.
         var updated = vm.configuration
         updated.duration = .fifteenSeconds
         vm.configuration = updated
         try await waitUntil(timeout: 5) { !vm.isPreparingPoster }
-        XCTAssertEqual(preparer.prepareCount, preparesAfterFirst)
-        XCTAssertNotNil(vm.posterImage)
+        #expect(preparer.prepareCount == preparesAfterFirst)
+        #expect(vm.posterImage != nil)
     }
 
-    func testDurationChangeReusesMapPreparationAlreadyInFlight() async throws {
+    @Test func testDurationChangeReusesMapPreparationAlreadyInFlight() async throws {
         let preparer = GatedCountingVideoMapPreparer()
         let workout = sampleWorkout()
         let vm = WorkoutVideoExportViewModel(
@@ -105,21 +106,21 @@ final class WorkoutVideoExportViewModelTests: XCTestCase {
 
         vm.onAppear()
         await preparer.waitUntilStarted()
-        XCTAssertEqual(preparer.prepareCount, 1)
+        #expect(preparer.prepareCount == 1)
 
         var updated = vm.configuration
         updated.duration = .fifteenSeconds
         vm.configuration = updated
         try await Task.sleep(for: .milliseconds(50))
-        XCTAssertEqual(preparer.prepareCount, 1)
+        #expect(preparer.prepareCount == 1)
 
         await preparer.release()
         try await waitUntil(timeout: 5) { vm.canExport }
-        XCTAssertEqual(preparer.prepareCount, 1)
-        XCTAssertEqual(vm.configuration.duration, .fifteenSeconds)
+        #expect(preparer.prepareCount == 1)
+        #expect(vm.configuration.duration == .fifteenSeconds)
     }
 
-    func testAppearanceChangeRequestsNewMap() async throws {
+    @Test func testAppearanceChangeRequestsNewMap() async throws {
         let preparer = CountingVideoMapPreparer()
         let vm = WorkoutVideoExportViewModel(
             workout: sampleWorkout(),
@@ -154,10 +155,10 @@ final class WorkoutVideoExportViewModelTests: XCTestCase {
         try await waitUntil(timeout: 5) {
             preparer.prepareCount > first || vm.mapFailureMessage != nil
         }
-        XCTAssertGreaterThan(preparer.prepareCount, first)
+        #expect(preparer.prepareCount > first)
     }
 
-    func testExportWithTheRealExporterCompletesAndWritesTheFile() async throws {
+    @Test func testExportWithTheRealExporterCompletesAndWritesTheFile() async throws {
         let workout = sampleWorkout()
         let preparer = SyntheticWorkoutVideoMapPreparer()
         let vm = WorkoutVideoExportViewModel(
@@ -192,12 +193,12 @@ final class WorkoutVideoExportViewModelTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: destination) }
         await vm.export(to: destination)
 
-        XCTAssertEqual(vm.phase, .completed)
-        XCTAssertEqual(vm.lastExportedFilename, destination.lastPathComponent)
-        XCTAssertTrue(FileManager.default.fileExists(atPath: destination.path))
+        #expect(vm.phase == .completed)
+        #expect(vm.lastExportedFilename == destination.lastPathComponent)
+        #expect(FileManager.default.fileExists(atPath: destination.path))
     }
 
-    func testExportFailureCanRetryAndCompletionProgressCannotRaceFilename() async throws {
+    @Test func testExportFailureCanRetryAndCompletionProgressCannotRaceFilename() async throws {
         let attempts = AttemptCounter()
         let recorder = RecordingAccessibilityAnnouncer()
         let client = TestVideoExportClient { url, progress in
@@ -227,20 +228,19 @@ final class WorkoutVideoExportViewModelTests: XCTestCase {
         let destination = FileManager.default.temporaryDirectory
             .appendingPathComponent("vm-retry-\(UUID().uuidString).mp4")
         await vm.export(to: destination)
-        XCTAssertEqual(vm.phase, .failed)
-        XCTAssertTrue(vm.canExport)
-        XCTAssertFalse(vm.errorMessage?.contains("/private/tmp") ?? true)
+        #expect(vm.phase == .failed)
+        #expect(vm.canExport)
+        #expect(!(vm.errorMessage?.contains("/private/tmp") ?? true))
 
         await vm.export(to: destination)
-        XCTAssertEqual(vm.phase, .completed)
-        XCTAssertEqual(vm.lastExportedFilename, destination.lastPathComponent)
-        XCTAssertEqual(
-            recorder.messages.filter { $0.hasPrefix("Video exported ") }.count,
-            1
+        #expect(vm.phase == .completed)
+        #expect(vm.lastExportedFilename == destination.lastPathComponent)
+        #expect(
+            recorder.messages.filter { $0.hasPrefix("Video exported ") }.count == 1
         )
     }
 
-    func testCancellationStaysBusyUntilExporterCleanupAcknowledges() async throws {
+    @Test func testCancellationStaysBusyUntilExporterCleanupAcknowledges() async throws {
         let gate = ExportCleanupGate()
         let client = TestVideoExportClient { _, progress in
             await progress(WorkoutVideoExportProgress(
@@ -267,20 +267,20 @@ final class WorkoutVideoExportViewModelTests: XCTestCase {
         await gate.waitUntilStarted()
         vm.cancelExport()
 
-        XCTAssertTrue(vm.isExporting)
-        XCTAssertTrue(vm.isCancelling)
-        XCTAssertFalse(vm.canExport)
-        XCTAssertEqual(vm.phase, .cancelling)
+        #expect(vm.isExporting)
+        #expect(vm.isCancelling)
+        #expect(!vm.canExport)
+        #expect(vm.phase == .cancelling)
 
         await gate.releaseCleanup()
         await export.value
-        XCTAssertFalse(vm.isExporting)
-        XCTAssertFalse(vm.isCancelling)
-        XCTAssertEqual(vm.phase, .cancelled)
-        XCTAssertTrue(vm.canExport)
+        #expect(!vm.isExporting)
+        #expect(!vm.isCancelling)
+        #expect(vm.phase == .cancelled)
+        #expect(vm.canExport)
     }
 
-    func testUnavailableInitialRouteColorNormalizesToSolidTruthfully() async throws {
+    @Test func testUnavailableInitialRouteColorNormalizesToSolidTruthfully() async throws {
         let sparse = sampleWorkout(includeHeartRate: false)
         let vm = WorkoutVideoExportViewModel(
             workout: sparse,
@@ -297,12 +297,12 @@ final class WorkoutVideoExportViewModelTests: XCTestCase {
         await vm.updateAvailabilityProbe()
         try await waitUntil(timeout: 5) { !vm.isPreparingPoster }
 
-        XCTAssertEqual(vm.configuration.routeColorMode, .solid)
-        XCTAssertTrue(vm.posterAccessibilityLabel.contains("Solid route color"))
-        XCTAssertFalse(vm.isModeAvailable(.heartRate))
+        #expect(vm.configuration.routeColorMode == .solid)
+        #expect(vm.posterAccessibilityLabel.contains("Solid route color"))
+        #expect(!vm.isModeAvailable(.heartRate))
     }
 
-    func testPosterFailureCanRetry() async throws {
+    @Test func testPosterFailureCanRetry() async throws {
         let client = TestVideoExportClient(posterFailuresBeforeSuccess: 1) { url, _ in
             Self.fakeResult(url: url)
         }
@@ -311,17 +311,17 @@ final class WorkoutVideoExportViewModelTests: XCTestCase {
         vm.onAppear()
         try await waitUntil(timeout: 5) { vm.canRetryPreview }
 
-        XCTAssertEqual(vm.phase, .failed)
-        XCTAssertNil(vm.posterImage)
-        XCTAssertFalse(vm.canExport)
+        #expect(vm.phase == .failed)
+        #expect(vm.posterImage == nil)
+        #expect(!vm.canExport)
 
         vm.retryPreview()
         try await waitUntil(timeout: 5) { vm.canExport }
 
-        XCTAssertEqual(vm.phase, .awaitingDestination)
-        XCTAssertNotNil(vm.posterImage)
-        XCTAssertNil(vm.errorMessage)
-        XCTAssertFalse(vm.isPreviewFailure)
+        #expect(vm.phase == .awaitingDestination)
+        #expect(vm.posterImage != nil)
+        #expect(vm.errorMessage == nil)
+        #expect(!vm.isPreviewFailure)
     }
 
     // MARK: - Helpers
@@ -358,7 +358,7 @@ final class WorkoutVideoExportViewModelTests: XCTestCase {
             if predicate() { return }
             try await Task.sleep(nanoseconds: 20_000_000)
         }
-        XCTFail("Timed out waiting for condition")
+        Issue.record("Timed out waiting for condition")
     }
 
     private func makeViewModel(

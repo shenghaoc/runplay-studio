@@ -1,23 +1,22 @@
-import XCTest
+import Foundation
 import RunPlayCore
+import Testing
 @testable import RunPlayStudio
 
 @MainActor
-final class AppSessionPersistenceTests: XCTestCase {
-    nonisolated(unsafe) private var tempDir: URL!
+@Suite final class AppSessionPersistenceTests {
+    private let tempDir: URL
 
-    override func setUp() {
-        super.setUp()
+    init() {
         tempDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("AppSessionPersistenceTests-\(UUID().uuidString)")
     }
 
-    override func tearDown() {
+    deinit {
         try? FileManager.default.removeItem(at: tempDir)
-        super.tearDown()
     }
 
-    func testSnapshotJSONRoundTripsWithDurableOnlyState() throws {
+    @Test func testSnapshotJSONRoundTripsWithDurableOnlyState() throws {
         let workoutID = UUID()
         let peerID = UUID()
         let tagID = UUID()
@@ -66,12 +65,12 @@ final class AppSessionPersistenceTests: XCTestCase {
         decoder.dateDecodingStrategy = .iso8601
         let decoded = try decoder.decode(AppSessionSnapshot.self, from: data)
 
-        XCTAssertEqual(decoded, snapshot)
-        XCTAssertFalse(String(decoding: data, as: UTF8.self).contains("routePoints"))
-        XCTAssertFalse(String(decoding: data, as: UTF8.self).contains("resultIDs"))
+        #expect(decoded == snapshot)
+        #expect(!String(decoding: data, as: UTF8.self).contains("routePoints"))
+        #expect(!String(decoding: data, as: UTF8.self).contains("resultIDs"))
     }
 
-    func testValidatorRepairsDanglingReferencesAndClampsScalars() {
+    @Test func testValidatorRepairsDanglingReferencesAndClampsScalars() {
         let selectedID = UUID()
         let peerID = UUID()
         let collectionID = UUID()
@@ -116,27 +115,26 @@ final class AppSessionPersistenceTests: XCTestCase {
 
         let result = AppSessionValidator.validate(snapshot, context: context)
 
-        XCTAssertTrue(result.usedFallback)
-        XCTAssertEqual(result.snapshot.destination, .allRuns)
-        XCTAssertEqual(result.snapshot.workout.tabRaw, "Overview")
-        XCTAssertEqual(result.snapshot.workout.mapDisplayModeRaw, "2D")
-        XCTAssertEqual(result.snapshot.library.manualQuery.searchText.unicodeScalars.count, 500)
-        XCTAssertEqual(
-            result.snapshot.library.manualQuery.filter.tags,
-            .selected(tagIDs: [knownTagID], match: .any)
+        #expect(result.usedFallback)
+        #expect(result.snapshot.destination == .allRuns)
+        #expect(result.snapshot.workout.tabRaw == "Overview")
+        #expect(result.snapshot.workout.mapDisplayModeRaw == "2D")
+        #expect(result.snapshot.library.manualQuery.searchText.unicodeScalars.count == 500)
+        #expect(
+            result.snapshot.library.manualQuery.filter.tags == .selected(tagIDs: [knownTagID], match: .any)
         )
-        XCTAssertEqual(result.snapshot.library.manualQuery.sort, .dateNewest)
-        XCTAssertNil(result.snapshot.library.activeSmartCollectionID)
-        XCTAssertEqual(result.snapshot.heatmap.datePresetRaw, "allTime")
-        XCTAssertEqual(result.snapshot.heatmap.resolutionRaw, "standard")
-        XCTAssertEqual(result.snapshot.heatmap.minimumWorkoutCount, 1)
-        XCTAssertNil(result.snapshot.comparison)
-        XCTAssertEqual(result.snapshot.replay?.elapsedSeconds, 120)
-        XCTAssertEqual(result.snapshot.replay?.playbackSpeed, 1)
-        XCTAssertTrue(result.issues.count >= 4)
+        #expect(result.snapshot.library.manualQuery.sort == .dateNewest)
+        #expect(result.snapshot.library.activeSmartCollectionID == nil)
+        #expect(result.snapshot.heatmap.datePresetRaw == "allTime")
+        #expect(result.snapshot.heatmap.resolutionRaw == "standard")
+        #expect(result.snapshot.heatmap.minimumWorkoutCount == 1)
+        #expect(result.snapshot.comparison == nil)
+        #expect(result.snapshot.replay?.elapsedSeconds == 120)
+        #expect(result.snapshot.replay?.playbackSpeed == 1)
+        #expect(result.issues.count >= 4)
     }
 
-    func testValidatorKeepsValidComparisonAndClampsDistance() {
+    @Test func testValidatorKeepsValidComparisonAndClampsDistance() {
         let selectedID = UUID()
         let peerID = UUID()
         let snapshot = AppSessionSnapshot(
@@ -155,16 +153,16 @@ final class AppSessionPersistenceTests: XCTestCase {
             )
         )
 
-        XCTAssertEqual(result.snapshot.destination, .comparison)
-        XCTAssertEqual(result.snapshot.comparison?.peerWorkoutID, peerID)
-        XCTAssertEqual(result.snapshot.comparison?.distanceMeters, 300)
-        XCTAssertEqual(result.snapshot.comparison?.alignmentModeRaw, ComparisonAlignmentMode.distance.rawValue)
-        XCTAssertEqual(result.snapshot.replay?.playbackSpeed, 0.5)
-        XCTAssertFalse(result.snapshot.replay?.elapsedSeconds == 0)
+        #expect(result.snapshot.destination == .comparison)
+        #expect(result.snapshot.comparison?.peerWorkoutID == peerID)
+        #expect(result.snapshot.comparison?.distanceMeters == 300)
+        #expect(result.snapshot.comparison?.alignmentModeRaw == ComparisonAlignmentMode.distance.rawValue)
+        #expect(result.snapshot.replay?.playbackSpeed == 0.5)
+        #expect(result.snapshot.replay?.elapsedSeconds != 0)
     }
 
 
-    func testInvalidAlignmentModeFallsBackToDistance() {
+    @Test func testInvalidAlignmentModeFallsBackToDistance() {
         let selectedID = UUID()
         let peerID = UUID()
         let snapshot = AppSessionSnapshot(
@@ -184,11 +182,11 @@ final class AppSessionPersistenceTests: XCTestCase {
                 comparisonDistanceLimit: 200
             )
         )
-        XCTAssertEqual(result.snapshot.comparison?.alignmentModeRaw, ComparisonAlignmentMode.distance.rawValue)
-        XCTAssertTrue(result.usedFallback)
+        #expect(result.snapshot.comparison?.alignmentModeRaw == ComparisonAlignmentMode.distance.rawValue)
+        #expect(result.usedFallback)
     }
 
-    func testValidatorRepairsInvalidHeatmapDateRangeAndMinimum() {
+    @Test func testValidatorRepairsInvalidHeatmapDateRangeAndMinimum() {
         let referenceDate = Date(timeIntervalSince1970: 1_700_000_000)
         let result = AppSessionValidator.validate(
             AppSessionSnapshot(
@@ -202,14 +200,14 @@ final class AppSessionPersistenceTests: XCTestCase {
             context: AppSessionValidationContext(referenceDate: referenceDate)
         )
 
-        XCTAssertTrue(result.usedFallback)
-        XCTAssertEqual(result.snapshot.heatmap.datePresetRaw, "allTime")
-        XCTAssertNil(result.snapshot.heatmap.customStartDate)
-        XCTAssertNil(result.snapshot.heatmap.customEndDate)
-        XCTAssertEqual(result.snapshot.heatmap.minimumWorkoutCount, 1)
+        #expect(result.usedFallback)
+        #expect(result.snapshot.heatmap.datePresetRaw == "allTime")
+        #expect(result.snapshot.heatmap.customStartDate == nil)
+        #expect(result.snapshot.heatmap.customEndDate == nil)
+        #expect(result.snapshot.heatmap.minimumWorkoutCount == 1)
     }
 
-    func testValidatorKeepsValidHeatmapRouteFilterAndDropsDangling() {
+    @Test func testValidatorKeepsValidHeatmapRouteFilterAndDropsDangling() {
         let knownRouteGroupID = UUID()
         let keptResult = AppSessionValidator.validate(
             AppSessionSnapshot(
@@ -217,8 +215,8 @@ final class AppSessionPersistenceTests: XCTestCase {
             ),
             context: AppSessionValidationContext(routeGroupIDs: [knownRouteGroupID])
         )
-        XCTAssertFalse(keptResult.usedFallback)
-        XCTAssertEqual(keptResult.snapshot.heatmap.routeGroupID, knownRouteGroupID)
+        #expect(!keptResult.usedFallback)
+        #expect(keptResult.snapshot.heatmap.routeGroupID == knownRouteGroupID)
 
         let danglingResult = AppSessionValidator.validate(
             AppSessionSnapshot(
@@ -226,12 +224,12 @@ final class AppSessionPersistenceTests: XCTestCase {
             ),
             context: AppSessionValidationContext(routeGroupIDs: [knownRouteGroupID])
         )
-        XCTAssertTrue(danglingResult.usedFallback)
-        XCTAssertNil(danglingResult.snapshot.heatmap.routeGroupID)
+        #expect(danglingResult.usedFallback)
+        #expect(danglingResult.snapshot.heatmap.routeGroupID == nil)
     }
 
 
-    func testFileStoreSavesAndLoadsAtomically() async throws {
+    @Test func testFileStoreSavesAndLoadsAtomically() async throws {
         let store = FileAppSessionStore(rootURL: tempDir)
         let snapshot = AppSessionSnapshot(
             destination: .personalHeatmap,
@@ -246,14 +244,14 @@ final class AppSessionPersistenceTests: XCTestCase {
 
         try await store.save(snapshot)
 
-        XCTAssertTrue(FileManager.default.fileExists(
+        #expect(FileManager.default.fileExists(
             atPath: tempDir.appendingPathComponent("session.json").path
         ))
         let loaded = await store.load()
-        XCTAssertEqual(loaded, snapshot)
+        #expect(loaded == snapshot)
     }
 
-    func testFileStoreReplacesAnExistingSnapshot() async throws {
+    @Test func testFileStoreReplacesAnExistingSnapshot() async throws {
         let store = FileAppSessionStore(rootURL: tempDir)
         let first = AppSessionSnapshot(destination: .allRuns)
         let second = AppSessionSnapshot(destination: .personalHeatmap)
@@ -262,28 +260,28 @@ final class AppSessionPersistenceTests: XCTestCase {
         try await store.save(second)
 
         let loaded = await store.load()
-        XCTAssertEqual(loaded, second)
+        #expect(loaded == second)
         let temporaryFiles = try FileManager.default.contentsOfDirectory(
             at: tempDir,
             includingPropertiesForKeys: nil
         ).filter { $0.pathExtension == "tmp" }
-        XCTAssertTrue(temporaryFiles.isEmpty)
+        #expect(temporaryFiles.isEmpty)
     }
 
-    func testFileStoreRejectsOversizedSnapshot() async {
+    @Test func testFileStoreRejectsOversizedSnapshot() async {
         let store = FileAppSessionStore(rootURL: tempDir, maxFileBytes: 32)
 
         do {
             try await store.save(AppSessionSnapshot())
-            XCTFail("Expected the bounded store to reject the snapshot.")
+            Issue.record("Expected the bounded store to reject the snapshot.")
         } catch FileAppSessionStoreError.tooLarge(let limit) {
-            XCTAssertEqual(limit, 32)
+            #expect(limit == 32)
         } catch {
-            XCTFail("Unexpected store error: \(error)")
+            Issue.record("Unexpected store error: \(error)")
         }
     }
 
-    func testFileStoreTreatsMalformedDataAsMissing() async throws {
+    @Test func testFileStoreTreatsMalformedDataAsMissing() async throws {
         try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
         try Data("{not-json".utf8).write(
             to: tempDir.appendingPathComponent("session.json"),
@@ -293,37 +291,37 @@ final class AppSessionPersistenceTests: XCTestCase {
         let store = FileAppSessionStore(rootURL: tempDir)
 
         let loaded = await store.load()
-        XCTAssertNil(loaded)
+        #expect(loaded == nil)
     }
 }
 
 @MainActor
-final class LibraryRootOverrideTests: XCTestCase {
+@Suite struct LibraryRootOverrideTests {
 
-    func testOverrideRedirectsTheLibraryRoot() {
+    @Test func testOverrideRedirectsTheLibraryRoot() {
         let root = ContentView.libraryRoot(
             environment: ["RUNPLAY_LIBRARY_ROOT": "/tmp/runplay-check"]
         )
-        XCTAssertEqual(root.path, "/tmp/runplay-check")
+        #expect(root.path == "/tmp/runplay-check")
     }
 
-    func testOverrideWinsOverTheReleaseAndDebugFolders() throws {
+    @Test func testOverrideWinsOverTheReleaseAndDebugFolders() throws {
         let fallback = ContentView.libraryRoot(environment: [:])
         let release = fallback.deletingLastPathComponent()
             .appendingPathComponent("RunPlayStudio", isDirectory: true)
         // Naming either default folder is how a Debug build is pointed at it.
         for folder in [release, fallback] {
             let root = ContentView.libraryRoot(environment: ["RUNPLAY_LIBRARY_ROOT": folder.path])
-            XCTAssertEqual(root.path, folder.path)
+            #expect(root.path == folder.path)
         }
     }
 
-    func testAbsentOrBlankOverrideFallsBackToTheDebugFolder() {
+    @Test func testAbsentOrBlankOverrideFallsBackToTheDebugFolder() {
         let fallback = ContentView.libraryRoot(environment: [:])
         // Tests build as Debug, which has its own folder.
-        XCTAssertTrue(fallback.path.hasSuffix("/Application Support/RunPlayStudio-Debug"))
+        #expect(fallback.path.hasSuffix("/Application Support/RunPlayStudio-Debug"))
         // A blank value is an unset variable, not a request to use "".
         let blank = ContentView.libraryRoot(environment: ["RUNPLAY_LIBRARY_ROOT": "   "])
-        XCTAssertEqual(blank.path, fallback.path)
+        #expect(blank.path == fallback.path)
     }
 }

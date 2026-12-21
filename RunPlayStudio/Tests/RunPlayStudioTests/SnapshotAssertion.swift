@@ -1,7 +1,7 @@
 import AppKit
 import CoreGraphics
 import Foundation
-import XCTest
+import Testing
 
 /// Minimal image snapshot comparison for rendered exports (no third-party
 /// dependency).
@@ -47,8 +47,7 @@ enum SnapshotAssertion {
         _ image: CGImage,
         group: String,
         named name: String,
-        file: StaticString = #filePath,
-        line: UInt = #line
+        sourceLocation: SourceLocation = #_sourceLocation
     ) throws {
         let reduced = try downscaled(image, by: referenceScale)
         let directory = referencesDirectory(group: group)
@@ -64,21 +63,21 @@ enum SnapshotAssertion {
               let source = CGImageSourceCreateWithData(referenceData as CFData, nil),
               let reference = CGImageSourceCreateImageAtIndex(source, 0, nil)
         else {
-            let actualURL = try writeFailureArtifact(reduced, name: "\(name)-actual")
-            XCTFail(
-                "Missing snapshot reference \(referenceURL.path). Actual render: \(actualURL.path). "
-                    + "Record with RUNPLAY_RECORD_SNAPSHOTS=1 and review it before committing.",
-                file: file,
-                line: line
+            let actualURL = try writeFailureArtifact(reduced, name: "\(name)-actual", sourceLocation: sourceLocation)
+            Issue.record(
+                """
+                Missing snapshot reference \(referenceURL.path). Actual render: \(actualURL.path). \
+                Record with RUNPLAY_RECORD_SNAPSHOTS=1 and review it before committing.
+                """,
+                sourceLocation: sourceLocation
             )
             return
         }
 
         guard reference.width == reduced.width, reference.height == reduced.height else {
-            XCTFail(
+            Issue.record(
                 "Snapshot \(name) is \(reduced.width)×\(reduced.height); reference is \(reference.width)×\(reference.height)",
-                file: file,
-                line: line
+                sourceLocation: sourceLocation
             )
             return
         }
@@ -102,22 +101,22 @@ enum SnapshotAssertion {
         let pixelCount = reduced.width * reduced.height
         let fraction = Double(differing) / Double(max(pixelCount, 1))
         if fraction > maximumDifferingPixelFraction {
-            let actualURL = try writeFailureArtifact(reduced, name: "\(name)-actual")
+            let actualURL = try writeFailureArtifact(reduced, name: "\(name)-actual", sourceLocation: sourceLocation)
             let diffURL = try writeFailureArtifact(
                 try makeImage(fromRGBA: diffPixels, width: reduced.width, height: reduced.height),
-                name: "\(name)-diff"
+                name: "\(name)-diff",
+                sourceLocation: sourceLocation
             )
-            XCTFail(
-                String(
+            Issue.record(
+                Comment(rawValue: String(
                     format: "Snapshot %@ differs in %.2f%% of pixels (allowed %.2f%%). Actual: %@ Diff: %@",
                     name,
                     fraction * 100,
                     maximumDifferingPixelFraction * 100,
                     actualURL.path,
                     diffURL.path
-                ),
-                file: file,
-                line: line
+                )),
+                sourceLocation: sourceLocation
             )
         }
     }
@@ -184,14 +183,21 @@ enum SnapshotAssertion {
 
     /// Failure renders go to `RUNPLAY_SNAPSHOT_FAILURES_DIR` when it is set
     /// (CI uploads that directory), otherwise to the temporary directory.
-    private static func writeFailureArtifact(_ image: CGImage, name: String) throws -> URL {
+    /// Each render is also attached to the failing test's result.
+    private static func writeFailureArtifact(
+        _ image: CGImage,
+        name: String,
+        sourceLocation: SourceLocation
+    ) throws -> URL {
         let directory = ProcessInfo.processInfo.environment["RUNPLAY_SNAPSHOT_FAILURES_DIR"]
             .map { URL(filePath: $0, directoryHint: .isDirectory) }
             ?? FileManager.default.temporaryDirectory
                 .appendingPathComponent("RunPlaySnapshotFailures", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let url = directory.appendingPathComponent("\(name).png")
-        try pngData(image).write(to: url, options: .atomic)
+        let data = try pngData(image)
+        try data.write(to: url, options: .atomic)
+        Attachment.record(data, named: "\(name).png", sourceLocation: sourceLocation)
         return url
     }
 

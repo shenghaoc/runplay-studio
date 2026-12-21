@@ -1,6 +1,6 @@
 import AppKit
 import SwiftUI
-import XCTest
+import Testing
 @testable import RunPlayCore
 @testable import RunPlayStudio
 
@@ -11,28 +11,28 @@ import XCTest
 /// offscreen window and Escape is sent as a key equivalent, the path AppKit
 /// gives a keypress, so these tests exercise what a keyboard user does.
 @MainActor
-final class AppleHealthImportViewKeyboardTests: XCTestCase {
+@Suite struct AppleHealthImportViewKeyboardTests {
 
     /// Also proves the harness delivers Escape at all, which the committing
     /// test below depends on to mean anything.
-    func testEscapeCancelsAnInFlightScanFromTheScanSheet() throws {
+    @Test func testEscapeCancelsAnInFlightScanFromTheScanSheet() throws {
         var cancels = 0
         let host = NSHostingView(rootView: AppleHealthScanView(filename: "export.zip") { cancels += 1 })
         try sendEscape(to: host)
-        XCTAssertEqual(cancels, 1)
+        #expect(cancels == 1)
     }
 
-    func testEscapeCancelsTheReview() throws {
-        XCTAssertEqual(try cancelsAfterEscape(phase: .reviewing), 1)
+    @Test func testEscapeCancelsTheReview() throws {
+        #expect(try cancelsAfterEscape(phase: .reviewing) == 1)
     }
 
-    func testEscapeCancelsARunningImport() throws {
-        XCTAssertEqual(try cancelsAfterEscape(phase: .importing), 1)
+    @Test func testEscapeCancelsARunningImport() throws {
+        #expect(try cancelsAfterEscape(phase: .importing) == 1)
     }
 
     /// A commit cannot be cancelled, so its disabled Cancel ignores Escape.
-    func testEscapeDoesNotCancelWhileCommitting() throws {
-        XCTAssertEqual(try cancelsAfterEscape(phase: .importing, progress: .committing), 0)
+    @Test func testEscapeDoesNotCancelWhileCommitting() throws {
+        #expect(try cancelsAfterEscape(phase: .importing, progress: .committing) == 0)
     }
 
     // MARK: - Keys in the table
@@ -40,25 +40,25 @@ final class AppleHealthImportViewKeyboardTests: XCTestCase {
     /// Space in the table toggles the selected row's checkbox and imports
     /// nothing. Tab reaches the table but not the checkboxes inside it, so this
     /// is the keyboard's way to them.
-    func testSpaceInTheTableTogglesTheSelectedRow() throws {
-        let outcome = try pressInTable(["space"])
-        XCTAssertEqual(outcome.session.selectedIDs, [])
-        XCTAssertEqual(outcome.imports, 0)
-        XCTAssertEqual(outcome.cancels, 0)
+    @Test func testSpaceInTheTableTogglesTheSelectedRow() async throws {
+        let outcome = try await pressInTable(["space"])
+        #expect(outcome.session.selectedIDs == [])
+        #expect(outcome.imports == 0)
+        #expect(outcome.cancels == 0)
     }
 
     /// Return in the table is still the sheet's Import.
-    func testReturnInTheTableStillImports() throws {
-        let outcome = try pressInTable(["return"])
-        XCTAssertEqual(outcome.imports, 1)
-        XCTAssertEqual(outcome.session.selectedIDs, ["run-0"])
+    @Test func testReturnInTheTableStillImports() async throws {
+        let outcome = try await pressInTable(["return"])
+        #expect(outcome.imports == 1)
+        #expect(outcome.session.selectedIDs == ["run-0"])
     }
 
     /// Escape after Space is still the sheet's Cancel.
-    func testEscapeAfterSpaceInTheTableStillCancels() throws {
-        let outcome = try pressInTable(["space", "escape"])
-        XCTAssertEqual(outcome.cancels, 1)
-        XCTAssertEqual(outcome.imports, 0)
+    @Test func testEscapeAfterSpaceInTheTableStillCancels() async throws {
+        let outcome = try await pressInTable(["space", "escape"])
+        #expect(outcome.cancels == 1)
+        #expect(outcome.imports == 0)
     }
 
     // MARK: - Harness
@@ -66,9 +66,13 @@ final class AppleHealthImportViewKeyboardTests: XCTestCase {
     /// Host the review with its one row selected and the table focused, then
     /// deliver each key as AppKit does: as a key equivalent first, then to the
     /// first responder.
+    ///
+    /// The waits suspend rather than spin the run loop: the test body runs as a
+    /// main-actor job, and a nested run loop inside it does not drain the main
+    /// queue, so SwiftUI's selection updates would never land.
     private func pressInTable(
         _ keys: [String]
-    ) throws -> (session: AppleHealthImportSession, imports: Int, cancels: Int) {
+    ) async throws -> (session: AppleHealthImportSession, imports: Int, cancels: Int) {
         var imports = 0
         var cancels = 0
         let session = makeSession()
@@ -89,14 +93,14 @@ final class AppleHealthImportViewKeyboardTests: XCTestCase {
         window.contentView = host
         defer { window.contentView = nil }
         host.layoutSubtreeIfNeeded()
-        for _ in 0..<5 { RunLoop.current.run(until: Date().addingTimeInterval(0.1)) }
+        for _ in 0..<5 { try await Task.sleep(for: .milliseconds(100)) }
 
-        let table = try XCTUnwrap(firstTable(in: host), "the review has no table view")
-        XCTAssertTrue(window.makeFirstResponder(table))
+        let table = try #require(firstTable(in: host), "the review has no table view")
+        #expect(window.makeFirstResponder(table))
         let codes: [String: (UInt16, String)] = ["space": (49, " "), "return": (36, "\r"), "escape": (53, "\u{1b}")]
         for key in keys {
-            let (code, characters) = try XCTUnwrap(codes[key])
-            let event = try XCTUnwrap(NSEvent.keyEvent(
+            let (code, characters) = try #require(codes[key])
+            let event = try #require(NSEvent.keyEvent(
                 with: .keyDown,
                 location: .zero,
                 modifierFlags: [],
@@ -109,7 +113,7 @@ final class AppleHealthImportViewKeyboardTests: XCTestCase {
                 keyCode: code
             ))
             if !window.performKeyEquivalent(with: event) { window.sendEvent(event) }
-            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+            try await Task.sleep(for: .milliseconds(200))
         }
         return (session, imports, cancels)
     }
@@ -152,7 +156,7 @@ final class AppleHealthImportViewKeyboardTests: XCTestCase {
         defer { window.contentView = nil }
         host.layoutSubtreeIfNeeded()
 
-        let escape = try XCTUnwrap(NSEvent.keyEvent(
+        let escape = try #require(NSEvent.keyEvent(
             with: .keyDown,
             location: .zero,
             modifierFlags: [],

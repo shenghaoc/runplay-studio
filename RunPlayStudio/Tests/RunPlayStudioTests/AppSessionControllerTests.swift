@@ -1,5 +1,6 @@
-import XCTest
+import Foundation
 import RunPlayCore
+import Testing
 @testable import RunPlayStudio
 
 private actor RecordingAppSessionStore: AppSessionStoring {
@@ -21,8 +22,8 @@ private actor RecordingAppSessionStore: AppSessionStoring {
 }
 
 @MainActor
-final class AppSessionControllerTests: XCTestCase {
-    func testWritesAreSuppressedBeforeRestorationIsActive() async {
+@Suite struct AppSessionControllerTests {
+    @Test func testWritesAreSuppressedBeforeRestorationIsActive() async {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let store = RecordingAppSessionStore()
         let controller = AppSessionController(appState: appState, store: store)
@@ -31,12 +32,12 @@ final class AppSessionControllerTests: XCTestCase {
         controller.requestSave()
         try? await Task.sleep(nanoseconds: 350_000_000)
 
-        XCTAssertEqual(controller.phase, .notStarted)
+        #expect(controller.phase == .notStarted)
         let countBefore = await store.saveCount
-        XCTAssertEqual(countBefore, 0)
+        #expect(countBefore == 0)
     }
 
-    func testFailedLibraryManifestLeavesSessionFileUntouchedUntilALibraryLoads() async throws {
+    @Test func testFailedLibraryManifestLeavesSessionFileUntouchedUntilALibraryLoads() async throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("AppSessionFailedLibrary-\(UUID())")
         defer { try? FileManager.default.removeItem(at: root) }
@@ -72,30 +73,30 @@ final class AppSessionControllerTests: XCTestCase {
         appState.sessionController = controller
         await controller.startIfNeeded()
 
-        XCTAssertFalse(appState.hasPersistedLibrary)
-        XCTAssertNotNil(appState.errorMessage)
-        XCTAssertTrue(controller.keepsSavedSession)
-        XCTAssertEqual(controller.phase, .active)
+        #expect(!appState.hasPersistedLibrary)
+        #expect(appState.errorMessage != nil)
+        #expect(controller.keepsSavedSession)
+        #expect(controller.phase == .active)
 
         appState.workoutDetailTabRaw = "Charts"
         appState.navigation.showTrends()
         await controller.flush()
         try? await Task.sleep(nanoseconds: 50_000_000)
 
-        XCTAssertEqual(try Data(contentsOf: sessionURL), before)
+        #expect(try Data(contentsOf: sessionURL) == before)
         let loaded = await sessionStore.load()
-        XCTAssertEqual(loaded, saved)
+        #expect(loaded == saved)
     }
 
-    func testStartupActivatesAndFlushesALogicalSnapshot() async {
+    @Test func testStartupActivatesAndFlushesALogicalSnapshot() async {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let store = RecordingAppSessionStore()
         let controller = AppSessionController(appState: appState, store: store)
         appState.sessionController = controller
 
         await controller.startIfNeeded()
-        XCTAssertEqual(controller.phase, .active)
-        XCTAssertNotNil(appState.selectedWorkout)
+        #expect(controller.phase == .active)
+        #expect(appState.selectedWorkout != nil)
 
         appState.workoutDetailTabRaw = "Charts"
         appState.workoutMapDisplayModeRaw = "3D"
@@ -104,15 +105,15 @@ final class AppSessionControllerTests: XCTestCase {
         await controller.flush()
 
         let saved = await store.storedSnapshot
-        XCTAssertEqual(saved?.workout.tabRaw, "Charts")
-        XCTAssertEqual(saved?.workout.mapDisplayModeRaw, "3D")
-        XCTAssertEqual(saved?.destination, .allRuns)
-        XCTAssertEqual(saved?.library.manualQuery.searchText, "park")
+        #expect(saved?.workout.tabRaw == "Charts")
+        #expect(saved?.workout.mapDisplayModeRaw == "3D")
+        #expect(saved?.destination == .allRuns)
+        #expect(saved?.library.manualQuery.searchText == "park")
         let saveCount = await store.saveCount
-        XCTAssertEqual(saveCount, 1)
+        #expect(saveCount == 1)
     }
 
-    func testStartupAppliesPersistedDestinationAfterLibraryLoad() async {
+    @Test func testStartupAppliesPersistedDestinationAfterLibraryLoad() async {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let store = RecordingAppSessionStore(
             snapshot: AppSessionSnapshot(
@@ -125,13 +126,13 @@ final class AppSessionControllerTests: XCTestCase {
 
         await controller.startIfNeeded()
 
-        XCTAssertEqual(controller.phase, .active)
-        XCTAssertEqual(appState.workspaceMode, .workoutLibrary)
-        XCTAssertEqual(appState.workoutDetailTabRaw, "Charts")
-        XCTAssertEqual(appState.workoutMapDisplayModeRaw, "3D")
+        #expect(controller.phase == .active)
+        #expect(appState.workspaceMode == .workoutLibrary)
+        #expect(appState.workoutDetailTabRaw == "Charts")
+        #expect(appState.workoutMapDisplayModeRaw == "3D")
     }
 
-    func testDebouncedSavePersistsAChangeAfterStartup() async {
+    @Test func testDebouncedSavePersistsAChangeAfterStartup() async {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let store = RecordingAppSessionStore()
         let controller = AppSessionController(appState: appState, store: store)
@@ -152,11 +153,11 @@ final class AppSessionControllerTests: XCTestCase {
         }
 
         let saved = await store.storedSnapshot
-        XCTAssertEqual(saved?.workout.tabRaw, "Charts")
-        XCTAssertEqual(saveCount, 1)
+        #expect(saved?.workout.tabRaw == "Charts")
+        #expect(saveCount == 1)
     }
 
-    func testReplayTicksAreCoalescedAndPauseFlushesImmediately() async {
+    @Test func testReplayTicksAreCoalescedAndPauseFlushesImmediately() async {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let store = RecordingAppSessionStore()
         let controller = AppSessionController(appState: appState, store: store)
@@ -174,12 +175,12 @@ final class AppSessionControllerTests: XCTestCase {
         try? await Task.sleep(nanoseconds: 100_000_000)
 
         let finalSaveCount = await store.saveCount
-        XCTAssertGreaterThan(finalSaveCount, initialSaveCount)
-        XCTAssertLessThanOrEqual(finalSaveCount - initialSaveCount, 2)
-        XCTAssertFalse(appState.replayController.isPlaying)
+        #expect(finalSaveCount > initialSaveCount)
+        #expect(finalSaveCount - initialSaveCount <= 2)
+        #expect(!appState.replayController.isPlaying)
     }
 
-    func testContinuousReplayWritesPeriodicCheckpointsBeforePause() async {
+    @Test func testContinuousReplayWritesPeriodicCheckpointsBeforePause() async {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let store = RecordingAppSessionStore()
         let controller = AppSessionController(
@@ -200,18 +201,18 @@ final class AppSessionControllerTests: XCTestCase {
         }
 
         let checkpointCount = await store.saveCount - initialSaveCount
-        XCTAssertGreaterThanOrEqual(checkpointCount, 3)
+        #expect(checkpointCount >= 3)
         // A loaded CI runner can stretch the loop across several checkpoint
         // intervals. The invariant is periodic progress without one write per
         // replay tick, not a wall-clock-specific count.
-        XCTAssertLessThan(checkpointCount, 24)
+        #expect(checkpointCount < 24)
 
         appState.replayController.pause()
         try? await Task.sleep(nanoseconds: 50_000_000)
-        XCTAssertFalse(appState.replayController.isPlaying)
+        #expect(!appState.replayController.isPlaying)
     }
 
-    func testSnapshotBoundsSearchWithoutDroppingFiltersOrSort() {
+    @Test func testSnapshotBoundsSearchWithoutDroppingFiltersOrSort() {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         appState.workoutLibrary.searchText = String(repeating: "x", count: 501)
         appState.workoutLibrary.favoriteFilter = .favoritesOnly
@@ -219,12 +220,12 @@ final class AppSessionControllerTests: XCTestCase {
 
         let query = appState.makeSessionSnapshot().library.manualQuery
 
-        XCTAssertEqual(query.searchText.unicodeScalars.count, 500)
-        XCTAssertEqual(query.filter.favorite, .favoritesOnly)
-        XCTAssertEqual(query.sort, .distanceLongest)
+        #expect(query.searchText.unicodeScalars.count == 500)
+        #expect(query.filter.favorite == .favoritesOnly)
+        #expect(query.sort == .distanceLongest)
     }
 
-    func testApplySessionSnapshotRestoresFiltersAndAlwaysPausesReplay() async {
+    @Test func testApplySessionSnapshotRestoresFiltersAndAlwaysPausesReplay() async {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let workout = makeWorkout()
         appState.showLibrary([workout])
@@ -248,19 +249,19 @@ final class AppSessionControllerTests: XCTestCase {
 
         await appState.applySessionSnapshot(snapshot)
 
-        XCTAssertEqual(appState.workspaceMode, .personalHeatmap)
-        XCTAssertEqual(appState.sidebarVisibilityRaw, "detailOnly")
-        XCTAssertEqual(appState.workoutDetailTabRaw, "Splits")
-        XCTAssertEqual(appState.workoutMapDisplayModeRaw, "3D")
-        XCTAssertEqual(appState.personalHeatmap.datePreset, .last90Days)
-        XCTAssertEqual(appState.personalHeatmap.resolution, .fine)
-        XCTAssertEqual(appState.personalHeatmap.minimumWorkoutCount, 3)
-        XCTAssertEqual(appState.replayController.state.currentTime, 40, accuracy: 1)
-        XCTAssertFalse(appState.replayController.isPlaying)
-        XCTAssertEqual(appState.replayController.state.playbackState, .paused)
+        #expect(appState.workspaceMode == .personalHeatmap)
+        #expect(appState.sidebarVisibilityRaw == "detailOnly")
+        #expect(appState.workoutDetailTabRaw == "Splits")
+        #expect(appState.workoutMapDisplayModeRaw == "3D")
+        #expect(appState.personalHeatmap.datePreset == .last90Days)
+        #expect(appState.personalHeatmap.resolution == .fine)
+        #expect(appState.personalHeatmap.minimumWorkoutCount == 3)
+        #expect(abs(appState.replayController.state.currentTime - 40) <= 1)
+        #expect(!appState.replayController.isPlaying)
+        #expect(appState.replayController.state.playbackState == .paused)
     }
 
-    func testApplySessionSnapshotPreservesRouteAwareProgressUntilAlignmentIsReady() async {
+    @Test func testApplySessionSnapshotPreservesRouteAwareProgressUntilAlignmentIsReady() async {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let primary = makeAlignmentWorkout(name: "Primary", elapsedScale: 1)
         let comparison = makeAlignmentWorkout(name: "Comparison", elapsedScale: 1.2)
@@ -279,12 +280,11 @@ final class AppSessionControllerTests: XCTestCase {
         // already-selected peer while the alignment is still loading.
         appState.comparisonViewModel.setComparison(comparison)
 
-        XCTAssertEqual(appState.workspaceMode, .comparison)
-        XCTAssertEqual(appState.comparisonViewModel.alignmentMode, .routeAware)
-        XCTAssertEqual(appState.comparisonViewModel.selectedAlignedProgressMeters, 1_000)
-        XCTAssertEqual(
-            appState.makeSessionSnapshot().comparison?.alignedProgressMeters,
-            1_000
+        #expect(appState.workspaceMode == .comparison)
+        #expect(appState.comparisonViewModel.alignmentMode == .routeAware)
+        #expect(appState.comparisonViewModel.selectedAlignedProgressMeters == 1_000)
+        #expect(
+            appState.makeSessionSnapshot().comparison?.alignedProgressMeters == 1_000
         )
 
         for _ in 0..<100 {
@@ -294,13 +294,13 @@ final class AppSessionControllerTests: XCTestCase {
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
 
-        XCTAssertEqual(appState.comparisonViewModel.routeAlignmentLoadState, .ready)
-        XCTAssertEqual(appState.comparisonViewModel.clampedAlignedProgressMeters, 1_000)
+        #expect(appState.comparisonViewModel.routeAlignmentLoadState == .ready)
+        #expect(appState.comparisonViewModel.clampedAlignedProgressMeters == 1_000)
 
         appState.comparisonViewModel.setComparison(comparison)
 
-        XCTAssertEqual(appState.comparisonViewModel.routeAlignmentLoadState, .ready)
-        XCTAssertEqual(appState.comparisonViewModel.clampedAlignedProgressMeters, 1_000)
+        #expect(appState.comparisonViewModel.routeAlignmentLoadState == .ready)
+        #expect(appState.comparisonViewModel.clampedAlignedProgressMeters == 1_000)
     }
 
     private func makeWorkout() -> RunWorkout {

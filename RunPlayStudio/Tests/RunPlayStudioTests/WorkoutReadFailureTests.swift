@@ -1,21 +1,21 @@
 import Foundation
 import RunPlayCore
-import XCTest
+import Testing
 @testable import RunPlayStudio
 
 /// A run is read from its file when a view needs it. These tests cover a read
 /// that fails, or that ends after the user moved on.
 @MainActor
-final class WorkoutReadFailureTests: XCTestCase {
-    private var root: URL!
-    private var store: FileWorkoutLibraryStore!
+@Suite final class WorkoutReadFailureTests {
+    private let root: URL
+    private let store: FileWorkoutLibraryStore
 
-    override func setUp() async throws {
+    init() async throws {
         root = FileManager.default.temporaryDirectory.appendingPathComponent("WorkoutReadFailureTests-\(UUID())")
         store = FileWorkoutLibraryStore(rootURL: root)
     }
 
-    override func tearDown() async throws {
+    deinit {
         try? FileManager.default.removeItem(at: root)
     }
 
@@ -63,102 +63,101 @@ final class WorkoutReadFailureTests: XCTestCase {
         for _ in 0..<500 where !condition() {
             try await Task.sleep(nanoseconds: 10_000_000)
         }
-        XCTAssertTrue(condition())
+        #expect(condition())
     }
 
     // MARK: - A comparison read that ends late
 
     /// Compare was asked for with A selected. C is selected before B is read:
     /// C must not be paired with B.
-    func testSelectingAnotherRunAbandonsTheRunBeingReadForComparison() async throws {
+    @Test func testSelectingAnotherRunAbandonsTheRunBeingReadForComparison() async throws {
         let workouts = [makeWorkout("A"), makeWorkout("B"), makeWorkout("C")]
         let appState = try await startedAppState(workouts)
         let comparison = appState.comparisonViewModel
 
         comparison.openComparison(id: workouts[1].id)
-        XCTAssertEqual(comparison.openingWorkoutID, workouts[1].id)
+        #expect(comparison.openingWorkoutID == workouts[1].id)
         appState.selectWorkout(workouts[2])
-        XCTAssertNil(comparison.openingWorkoutID)
+        #expect(comparison.openingWorkoutID == nil)
 
         try await Task.sleep(nanoseconds: 200_000_000)
-        XCTAssertEqual(appState.selectedWorkout?.id, workouts[2].id)
-        XCTAssertNil(comparison.comparisonWorkout)
-        XCTAssertFalse(appState.workspaceMode == .comparison)
+        #expect(appState.selectedWorkout?.id == workouts[2].id)
+        #expect(comparison.comparisonWorkout == nil)
+        #expect(appState.workspaceMode != .comparison)
     }
 
     /// The first read of a comparison happens before the Compare workspace
     /// exists: the indicator over the whole workspace names it. The sidebar
     /// selection, which follows `AppState.openingWorkoutID`, stays.
-    func testWorkspaceIndicatorNamesTheRunReadForComparison() async throws {
+    @Test func testWorkspaceIndicatorNamesTheRunReadForComparison() async throws {
         let workouts = [makeWorkout("A"), makeWorkout("B")]
         let appState = try await startedAppState(workouts)
         let comparison = appState.comparisonViewModel
-        XCTAssertNil(WorkspaceOpeningRunIndicator.openingRunID(selection: appState, comparison: comparison))
+        #expect(WorkspaceOpeningRunIndicator.openingRunID(selection: appState, comparison: comparison) == nil)
 
         comparison.openComparison(id: workouts[1].id)
-        XCTAssertFalse(appState.workspaceMode == .comparison)
-        XCTAssertEqual(
-            WorkspaceOpeningRunIndicator.openingRunID(selection: appState, comparison: comparison),
-            workouts[1].id
+        #expect(appState.workspaceMode != .comparison)
+        #expect(
+            WorkspaceOpeningRunIndicator.openingRunID(selection: appState, comparison: comparison) == workouts[1].id
         )
-        XCTAssertNil(appState.openingWorkoutID)
+        #expect(appState.openingWorkoutID == nil)
 
         try await wait { comparison.openingWorkoutID == nil }
-        XCTAssertNil(WorkspaceOpeningRunIndicator.openingRunID(selection: appState, comparison: comparison))
-        XCTAssertTrue(appState.workspaceMode == .comparison)
+        #expect(WorkspaceOpeningRunIndicator.openingRunID(selection: appState, comparison: comparison) == nil)
+        #expect(appState.workspaceMode == .comparison)
     }
 
     /// Selecting the run that is already selected is not a new selection.
-    func testSelectingTheSameRunKeepsTheComparisonRead() async throws {
+    @Test func testSelectingTheSameRunKeepsTheComparisonRead() async throws {
         let workouts = [makeWorkout("A"), makeWorkout("B")]
         let appState = try await startedAppState(workouts)
         let comparison = appState.comparisonViewModel
 
         comparison.openComparison(id: workouts[1].id)
         appState.selectWorkout(appState.selectedWorkout)
-        XCTAssertEqual(comparison.openingWorkoutID, workouts[1].id)
+        #expect(comparison.openingWorkoutID == workouts[1].id)
 
         try await wait { comparison.openingWorkoutID == nil }
-        XCTAssertEqual(comparison.comparisonWorkout?.id, workouts[1].id)
+        #expect(comparison.comparisonWorkout?.id == workouts[1].id)
     }
 
-    func testDeletingTheRunBeingReadForComparisonAbandonsIt() async throws {
+    @Test func testDeletingTheRunBeingReadForComparisonAbandonsIt() async throws {
         let workouts = [makeWorkout("A"), makeWorkout("B")]
         let appState = try await startedAppState(workouts)
         let comparison = appState.comparisonViewModel
 
         comparison.openComparison(id: workouts[1].id)
         await appState.deleteWorkout(id: workouts[1].id)
-        XCTAssertNil(comparison.openingWorkoutID)
+        #expect(comparison.openingWorkoutID == nil)
 
         try await Task.sleep(nanoseconds: 200_000_000)
-        XCTAssertNil(comparison.comparisonWorkout)
-        XCTAssertFalse(appState.workspaceMode == .comparison)
-        XCTAssertEqual(appState.workouts, [WorkoutSummary(workouts[0])])
+        #expect(comparison.comparisonWorkout == nil)
+        #expect(appState.workspaceMode != .comparison)
+        #expect(appState.workouts == [WorkoutSummary(workouts[0])])
     }
 
     // MARK: - Deletion
 
     /// The run that would be selected next cannot be read: the manifest must
     /// not name it as the selection.
-    func testDeletionDoesNotSelectASuccessorThatCannotBeRead() async throws {
+    @Test func testDeletionDoesNotSelectASuccessorThatCannotBeRead() async throws {
         let workouts = [makeWorkout("A"), makeWorkout("B")]
         let appState = try await startedAppState(workouts)
         try store.deleteWorkout(id: workouts[1].id)
 
         await appState.deleteWorkout(id: workouts[0].id)
 
-        XCTAssertEqual(appState.workouts, [WorkoutSummary(workouts[1])])
-        XCTAssertNil(appState.selectedWorkout)
-        XCTAssertTrue(appState.showingError)
-        XCTAssertNil(try store.loadManifest().selectedWorkoutID)
+        #expect(appState.workouts == [WorkoutSummary(workouts[1])])
+        #expect(appState.selectedWorkout == nil)
+        #expect(appState.showingError)
+        #expect(try store.loadManifest().selectedWorkoutID == nil)
     }
 
     // MARK: - Heatmap
 
     /// A run outside the date range is not part of the heatmap, so its file
     /// is not read and cannot fail the build.
-    func testHeatmapDoesNotReadRunsOutsideTheDateRange() async throws {
+    @Test func testHeatmapDoesNotReadRunsOutsideTheDateRange() async throws {
         let now = Date()
         let old = makeWorkout("Old", start: now.addingTimeInterval(-400 * 86_400))
         let recent = makeWorkout("Recent", start: now.addingTimeInterval(-86_400))
@@ -170,15 +169,16 @@ final class WorkoutReadFailureTests: XCTestCase {
         heatmap.refresh(workouts: appState.workouts)
         try await wait { heatmap.loadState != .loading }
 
-        XCTAssertEqual(heatmap.loadState, .ready)
-        XCTAssertEqual(heatmap.snapshot?.statistics.includedWorkoutCount, 1)
+        #expect(heatmap.loadState == .ready)
+        #expect(heatmap.snapshot?.statistics.includedWorkoutCount == 1)
 
         // All Time needs the unreadable run, and says so.
         heatmap.datePreset = .allTime
         heatmap.refresh(workouts: appState.workouts)
         try await wait { heatmap.loadState != .loading }
         guard case .failed = heatmap.loadState else {
-            return XCTFail("expected a failed build, got \(heatmap.loadState)")
+            Issue.record("expected a failed build, got \(heatmap.loadState)")
+            return
         }
     }
 
@@ -205,7 +205,7 @@ final class WorkoutReadFailureTests: XCTestCase {
 
     /// A member that could not be read has no direction yet: the next refresh
     /// of the same group must read it again. A complete pass is kept.
-    func testDirectionPassWithAnUnreadMemberRunsAgain() async throws {
+    @Test func testDirectionPassWithAnUnreadMemberRunsAgain() async throws {
         let runs = (0..<3).map { RouteGroupsWorkspaceFixtures.loopRepeat(sideMeters: 1_250, index: $0) }
         let source = SwitchableWorkoutSource(runs)
         let viewModel = RouteGroupsViewModel(workoutDetails: WorkoutDetailLoader(store: source))
@@ -220,20 +220,20 @@ final class WorkoutReadFailureTests: XCTestCase {
         source.unreadable = []
         viewModel.refresh(workouts: runs.summaries, organization: organization)
         try await wait { viewModel.reversalFlags.count == 3 }
-        XCTAssertEqual(source.attempts[runs[2].id], 2)
+        #expect(source.attempts[runs[2].id] == 2)
 
         // Nothing is missing now, so the same group is not read again.
         let attempts = source.attempts
         viewModel.refresh(workouts: runs.summaries, organization: organization)
         try await Task.sleep(nanoseconds: 200_000_000)
-        XCTAssertEqual(source.attempts, attempts)
+        #expect(source.attempts == attempts)
     }
 
     // MARK: - A change that could not be saved
 
     /// A backfill computed new values and the save failed. Opening the run
     /// must give those values, not the older file, until a save succeeds.
-    func testChangeThatCouldNotBeSavedStaysInMemoryUntilASaveSucceeds() async throws {
+    @Test func testChangeThatCouldNotBeSavedStaysInMemoryUntilASaveSucceeds() async throws {
         let onDisk = makeWorkout("Run")
         var computed = onDisk
         computed.metadata.name = "Computed"
@@ -241,21 +241,21 @@ final class WorkoutReadFailureTests: XCTestCase {
         let loader = WorkoutDetailLoader(store: source)
 
         loader.workoutDidChange(computed, isSaved: false)
-        XCTAssertTrue(loader.hasUnwrittenChanges(id: onDisk.id))
+        #expect(loader.hasUnwrittenChanges(id: onDisk.id))
         let opened = try await loader.workout(id: onDisk.id)
-        XCTAssertEqual(opened.metadata.name, "Computed")
+        #expect(opened.metadata.name == "Computed")
         let listed = try await loader.workouts(ids: [onDisk.id])
-        XCTAssertEqual(listed.map(\.metadata.name), ["Computed"])
-        XCTAssertNil(source.attempts[onDisk.id])
+        #expect(listed.map(\.metadata.name) == ["Computed"])
+        #expect(source.attempts[onDisk.id] == nil)
 
         // The next pass saves it: the file is the newest version again.
         source.replace(computed)
         loader.workoutDidChange(computed, isSaved: true)
-        XCTAssertFalse(loader.hasUnwrittenChanges(id: onDisk.id))
-        XCTAssertNil(loader.workoutInMemory(id: onDisk.id))
+        #expect(!loader.hasUnwrittenChanges(id: onDisk.id))
+        #expect(loader.workoutInMemory(id: onDisk.id) == nil)
         let reopened = try await loader.workout(id: onDisk.id)
-        XCTAssertEqual(reopened.metadata.name, "Computed")
-        XCTAssertEqual(source.attempts[onDisk.id], 1)
+        #expect(reopened.metadata.name == "Computed")
+        #expect(source.attempts[onDisk.id] == 1)
     }
 
     // MARK: - Session restore
@@ -264,14 +264,14 @@ final class WorkoutReadFailureTests: XCTestCase {
     /// cannot be read at launch. The single-run workspace shown instead must
     /// not replace the saved session, so a later launch can restore the
     /// comparison. The user's next change is saved as usual.
-    func testRestoreThatCannotReadTheComparedRunKeepsTheSavedSession() async throws {
+    @Test func testRestoreThatCannotReadTheComparedRunKeepsTheSavedSession() async throws {
         let workouts = [makeWorkout("A"), makeWorkout("B")]
         let appState = try savedLibrary(workouts)
         let saved = AppSessionSnapshot(
             destination: .comparison,
             comparison: AppSessionComparisonState(peerWorkoutID: workouts[1].id)
         )
-        let fileStore = store!
+        let fileStore = store
         let peerID = workouts[1].id
         // The session loads after the library: the file goes missing between.
         let sessionStore = SessionStoreSpy(snapshot: saved) { try? fileStore.deleteWorkout(id: peerID) }
@@ -279,28 +279,28 @@ final class WorkoutReadFailureTests: XCTestCase {
         appState.sessionController = controller
 
         await controller.startIfNeeded()
-        XCTAssertEqual(appState.workspaceMode, .workout)
-        XCTAssertTrue(controller.keepsSavedSession)
+        #expect(appState.workspaceMode == .workout)
+        #expect(controller.keepsSavedSession)
 
         await controller.flush()
         try await Task.sleep(nanoseconds: 50_000_000)
         var saveCount = await sessionStore.saveCount
-        XCTAssertEqual(saveCount, 0)
+        #expect(saveCount == 0)
         var stored = await sessionStore.storedSnapshot
-        XCTAssertEqual(stored?.destination, .comparison)
+        #expect(stored?.destination == .comparison)
 
         appState.navigation.showTrends()
-        XCTAssertFalse(controller.keepsSavedSession)
+        #expect(!controller.keepsSavedSession)
         await controller.flush()
         saveCount = await sessionStore.saveCount
-        XCTAssertEqual(saveCount, 1)
+        #expect(saveCount == 1)
         stored = await sessionStore.storedSnapshot
-        XCTAssertEqual(stored?.destination, .trends)
+        #expect(stored?.destination == .trends)
     }
 
     /// A compared run that is no longer in the library is a real repair: the
     /// repaired session is saved.
-    func testRestoreWithoutTheComparedRunInTheLibraryRepairsTheSession() async throws {
+    @Test func testRestoreWithoutTheComparedRunInTheLibraryRepairsTheSession() async throws {
         let workouts = [makeWorkout("A")]
         let appState = try savedLibrary(workouts)
         let sessionStore = SessionStoreSpy(snapshot: AppSessionSnapshot(
@@ -311,10 +311,10 @@ final class WorkoutReadFailureTests: XCTestCase {
         appState.sessionController = controller
 
         await controller.startIfNeeded()
-        XCTAssertFalse(controller.keepsSavedSession)
+        #expect(!controller.keepsSavedSession)
         await controller.flush()
         let stored = await sessionStore.storedSnapshot
-        XCTAssertEqual(stored?.destination, .workout)
+        #expect(stored?.destination == .workout)
     }
 }
 

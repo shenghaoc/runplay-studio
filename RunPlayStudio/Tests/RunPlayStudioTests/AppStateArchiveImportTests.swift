@@ -1,6 +1,7 @@
 import Combine
-import XCTest
+import Foundation
 import RunPlayCore
+import Testing
 @testable import RunPlayStudio
 
 /// The Strava archive sheet's import lifecycle, driven through `AppState`
@@ -10,20 +11,18 @@ import RunPlayCore
 /// the sheet does with the outcome: above all, that a cancelled import ends on a
 /// report that says nothing was saved instead of closing without a word.
 @MainActor
-final class AppStateArchiveImportTests: XCTestCase {
+@Suite final class AppStateArchiveImportTests {
 
-    nonisolated(unsafe) private var tempDir: URL!
+    private let tempDir: URL
 
-    override func setUp() {
-        super.setUp()
+    init() {
         tempDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("AppStateArchiveImportTests-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
     }
 
-    override func tearDown() {
+    deinit {
         try? FileManager.default.removeItem(at: tempDir)
-        super.tearDown()
     }
 
     // MARK: - Fixtures
@@ -95,7 +94,7 @@ final class AppStateArchiveImportTests: XCTestCase {
             if session.phase == .report { return }
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
-        XCTFail("Strava archive import did not reach a terminal phase")
+        Issue.record("Strava archive import did not reach a terminal phase")
     }
 
     /// Assert the library holds nothing, in memory and on disk. A library that
@@ -103,23 +102,32 @@ final class AppStateArchiveImportTests: XCTestCase {
     /// that rolled back leaves behind.
     private func assertLibraryUntouched(
         _ appState: AppState,
-        file: StaticString = #filePath,
-        line: UInt = #line
+        sourceLocation: SourceLocation = #_sourceLocation
     ) async {
-        XCTAssertTrue(appState.workouts.isEmpty, "a cancelled import must add nothing", file: file, line: line)
+        #expect(appState.workouts.isEmpty, "a cancelled import must add nothing", sourceLocation: sourceLocation)
         let store = FileWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("library"))
-        XCTAssertThrowsError(try store.loadManifest(), "a cancelled import must write no manifest", file: file, line: line) { error in
-            guard case WorkoutLibraryError.manifestMissing = error else {
-                return XCTFail("unexpected error: \(error)", file: file, line: line)
-            }
+        let error = #expect(
+            throws: (any Error).self,
+            "a cancelled import must write no manifest",
+            sourceLocation: sourceLocation
+        ) {
+            try store.loadManifest()
+        }
+        if let error, !isManifestMissing(error) {
+            Issue.record("unexpected error: \(error)", sourceLocation: sourceLocation)
         }
         let hasActiveBatch = await appState.storeActor?.hasActiveBatch
-        XCTAssertEqual(hasActiveBatch, false, "a cancelled import must release the batch", file: file, line: line)
+        #expect(hasActiveBatch == false, "a cancelled import must release the batch", sourceLocation: sourceLocation)
+    }
+
+    private func isManifestMissing(_ error: any Error) -> Bool {
+        if case WorkoutLibraryError.manifestMissing = error { return true }
+        return false
     }
 
     // MARK: - Lifecycle
 
-    func testCancellingAfterStagingKeepsTheSheetOnACancelledReport() async throws {
+    @Test func testCancellingAfterStagingKeepsTheSheetOnACancelledReport() async throws {
         let announcer = RecordingAccessibilityAnnouncer()
         let appState = makeAppState(announcer: announcer)
         let session = try presentArchiveReview(on: appState)
@@ -136,32 +144,31 @@ final class AppStateArchiveImportTests: XCTestCase {
         await waitForTerminalPhase(appState)
 
         // The sheet stays open on a report until the user dismisses it.
-        let open = try XCTUnwrap(appState.imports.archiveSession, "a cancelled import must not close the sheet")
-        XCTAssertEqual(open.phase, .report)
-        let report = try XCTUnwrap(open.report)
-        XCTAssertTrue(report.wasCancelled)
-        XCTAssertEqual(report.importedCount, 0)
-        XCTAssertTrue(
+        let open = try #require(appState.imports.archiveSession, "a cancelled import must not close the sheet")
+        #expect(open.phase == .report)
+        let report = try #require(open.report)
+        #expect(report.wasCancelled)
+        #expect(report.importedCount == 0)
+        #expect(
             report.items.contains { $0.status == .ready },
             "an activity had been staged when the cancel landed"
         )
-        XCTAssertEqual(BatchImportReportPresentation.archiveTitle(for: report), "Import Cancelled")
-        XCTAssertEqual(
-            BatchImportReportPresentation.archiveNotice(for: report),
-            BatchImportReportPresentation.cancelledNotice
+        #expect(BatchImportReportPresentation.archiveTitle(for: report) == "Import Cancelled")
+        #expect(
+            BatchImportReportPresentation.archiveNotice(for: report) == BatchImportReportPresentation.cancelledNotice
         )
 
         await assertLibraryUntouched(appState)
-        XCTAssertEqual(appState.operationState, .idle)
-        XCTAssertTrue(appState.isModalPresentationActive, "the report is the open sheet")
-        XCTAssertEqual(announcer.messages, ["Import cancelled."], "announced once, when the report appears")
+        #expect(appState.operationState == .idle)
+        #expect(appState.isModalPresentationActive, "the report is the open sheet")
+        #expect(announcer.messages == ["Import cancelled."], "announced once, when the report appears")
 
         appState.imports.dismissArchiveSession()
-        XCTAssertNil(appState.imports.archiveSession)
-        XCTAssertFalse(appState.isModalPresentationActive)
+        #expect(appState.imports.archiveSession == nil)
+        #expect(!appState.isModalPresentationActive)
     }
 
-    func testCancellingBeforeAnythingIsStagedEndsOnTheSameCancelledReport() async throws {
+    @Test func testCancellingBeforeAnythingIsStagedEndsOnTheSameCancelledReport() async throws {
         let announcer = RecordingAccessibilityAnnouncer()
         let appState = makeAppState(announcer: announcer)
         _ = try presentArchiveReview(on: appState)
@@ -172,39 +179,38 @@ final class AppStateArchiveImportTests: XCTestCase {
         appState.imports.cancelArchiveImport()
         await waitForTerminalPhase(appState)
 
-        let open = try XCTUnwrap(appState.imports.archiveSession, "a cancelled import must not close the sheet")
-        XCTAssertEqual(open.phase, .report)
-        let report = try XCTUnwrap(open.report)
-        XCTAssertTrue(report.wasCancelled)
-        XCTAssertTrue(report.items.isEmpty, "nothing had been staged")
-        XCTAssertEqual(BatchImportReportPresentation.archiveTitle(for: report), "Import Cancelled")
-        XCTAssertEqual(
-            BatchImportReportPresentation.archiveNotice(for: report),
-            BatchImportReportPresentation.cancelledNotice
+        let open = try #require(appState.imports.archiveSession, "a cancelled import must not close the sheet")
+        #expect(open.phase == .report)
+        let report = try #require(open.report)
+        #expect(report.wasCancelled)
+        #expect(report.items.isEmpty, "nothing had been staged")
+        #expect(BatchImportReportPresentation.archiveTitle(for: report) == "Import Cancelled")
+        #expect(
+            BatchImportReportPresentation.archiveNotice(for: report) == BatchImportReportPresentation.cancelledNotice
         )
 
         await assertLibraryUntouched(appState)
-        XCTAssertEqual(appState.operationState, .idle)
-        XCTAssertTrue(appState.isModalPresentationActive, "the report is the open sheet")
-        XCTAssertEqual(announcer.messages, ["Import cancelled."], "announced once, when the report appears")
+        #expect(appState.operationState == .idle)
+        #expect(appState.isModalPresentationActive, "the report is the open sheet")
+        #expect(announcer.messages == ["Import cancelled."], "announced once, when the report appears")
     }
 
-    func testANormalCompletionStillEndsOnImportComplete() async throws {
+    @Test func testANormalCompletionStillEndsOnImportComplete() async throws {
         let appState = makeAppState(announcer: RecordingAccessibilityAnnouncer())
         _ = try presentArchiveReview(on: appState)
 
         appState.imports.confirmArchiveImport()
         await waitForTerminalPhase(appState)
 
-        let open = try XCTUnwrap(appState.imports.archiveSession)
-        XCTAssertEqual(open.phase, .report)
-        let report = try XCTUnwrap(open.report)
-        XCTAssertFalse(report.wasCancelled)
-        XCTAssertFalse(report.commitFailed)
-        XCTAssertEqual(report.importedCount, 3)
-        XCTAssertEqual(BatchImportReportPresentation.archiveTitle(for: report), "Import Complete")
-        XCTAssertNil(BatchImportReportPresentation.archiveNotice(for: report))
-        XCTAssertEqual(appState.workouts.count, 3)
+        let open = try #require(appState.imports.archiveSession)
+        #expect(open.phase == .report)
+        let report = try #require(open.report)
+        #expect(!report.wasCancelled)
+        #expect(!report.commitFailed)
+        #expect(report.importedCount == 3)
+        #expect(BatchImportReportPresentation.archiveTitle(for: report) == "Import Complete")
+        #expect(BatchImportReportPresentation.archiveNotice(for: report) == nil)
+        #expect(appState.workouts.count == 3)
     }
 }
 

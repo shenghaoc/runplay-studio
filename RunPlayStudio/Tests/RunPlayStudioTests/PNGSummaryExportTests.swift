@@ -1,10 +1,11 @@
-import XCTest
 @testable import RunPlayStudio
+import AppKit
 import RunPlayCore
+import Testing
 
 @MainActor
-final class PNGSummaryExportTests: XCTestCase {
-    func testAsyncMapExportWithBlankSnapshotter() async throws {
+@Suite struct PNGSummaryExportTests {
+    @Test func testAsyncMapExportWithBlankSnapshotter() async throws {
         let result = try await PNGExportService.exportSummaryPNG(
             workout: sampleWorkout(),
             segments: [],
@@ -15,13 +16,13 @@ final class PNGSummaryExportTests: XCTestCase {
             ),
             mapSnapshotter: BlankSnapshotter()
         )
-        let size = try XCTUnwrap(PNGExportRenderer.pngPixelSize(of: result.data))
-        XCTAssertEqual(size.width, 1_200)
-        XCTAssertEqual(size.height, 1_600)
-        XCTAssertTrue(result.filename.hasSuffix(".png"))
+        let size = try #require(PNGExportRenderer.pngPixelSize(of: result.data))
+        #expect(size.width == 1_200)
+        #expect(size.height == 1_600)
+        #expect(result.filename.hasSuffix(".png"))
     }
 
-    func testSolidMapExportSkipsMetricAvailabilityProbe() async throws {
+    @Test func testSolidMapExportSkipsMetricAvailabilityProbe() async throws {
         let recorder = ExportProfileBuilderRecorder()
 
         _ = try await PNGExportService.exportSummaryPNG(
@@ -36,11 +37,11 @@ final class PNGSummaryExportTests: XCTestCase {
             profileBuilder: RecordingExportProfileBuilder(recorder: recorder)
         )
 
-        XCTAssertEqual(recorder.probeCount, 0)
-        XCTAssertEqual(recorder.buildModes, [.solid])
+        #expect(recorder.probeCount == 0)
+        #expect(recorder.buildModes == [.solid])
     }
 
-    func testMapFailurePropagatesAndMetricsPathRemains() async throws {
+    @Test func testMapFailurePropagatesAndMetricsPathRemains() async throws {
         do {
             _ = try await PNGExportService.exportSummaryPNG(
                 workout: sampleWorkout(),
@@ -52,9 +53,9 @@ final class PNGSummaryExportTests: XCTestCase {
                 ),
                 mapSnapshotter: AlwaysFailSnapshotter()
             )
-            XCTFail("Expected map failure")
+            Issue.record("Expected map failure")
         } catch {
-            XCTAssertTrue(error is WorkoutMapSnapshotError || "\(error)".contains("Map") || "\(error)".contains("unavailable"))
+            #expect(error is WorkoutMapSnapshotError || "\(error)".contains("Map") || "\(error)".contains("unavailable"))
         }
 
         let metrics = try await PNGExportService.exportSummaryPNG(
@@ -67,13 +68,13 @@ final class PNGSummaryExportTests: XCTestCase {
             ),
             mapSnapshotter: AlwaysFailSnapshotter()
         )
-        XCTAssertFalse(metrics.data.isEmpty)
-        let size = try XCTUnwrap(PNGExportRenderer.pngPixelSize(of: metrics.data))
-        XCTAssertEqual(size.width, 1_200)
-        XCTAssertEqual(size.height, 1_600)
+        #expect(!metrics.data.isEmpty)
+        let size = try #require(PNGExportRenderer.pngPixelSize(of: metrics.data))
+        #expect(size.width == 1_200)
+        #expect(size.height == 1_600)
     }
 
-    func testNoGPSFallsBackToMetricsOnlyEvenWhenIncludeMapTrue() async throws {
+    @Test func testNoGPSFallsBackToMetricsOnlyEvenWhenIncludeMapTrue() async throws {
         let result = try await PNGExportService.exportSummaryPNG(
             workout: RunWorkout(
                 metadata: WorkoutMetadata(name: "No GPS", activityType: "run"),
@@ -88,30 +89,30 @@ final class PNGSummaryExportTests: XCTestCase {
             ),
             mapSnapshotter: AlwaysFailSnapshotter()
         )
-        let size = try XCTUnwrap(PNGExportRenderer.pngPixelSize(of: result.data))
-        XCTAssertEqual(size.width, 1_200)
-        XCTAssertEqual(size.height, 1_600)
+        let size = try #require(PNGExportRenderer.pngPixelSize(of: result.data))
+        #expect(size.width == 1_200)
+        #expect(size.height == 1_600)
     }
 
     /// PNG export's explicit route-less decision: a run with summary totals and
     /// a standalone heart-rate series but no coordinates degrades to the
     /// metrics-only card rather than drawing an empty map.
-    func testHasUsableRouteDetection() {
-        XCTAssertTrue(PNGExportService.hasUsableRoute(sampleWorkout()))
-        XCTAssertFalse(PNGExportService.hasUsableRoute(RunWorkout(routePoints: [])))
+    @Test func testHasUsableRouteDetection() {
+        #expect(PNGExportService.hasUsableRoute(sampleWorkout()))
+        #expect(!PNGExportService.hasUsableRoute(RunWorkout(routePoints: [])))
 
         let routeLess = RunWorkout(
             summary: RunSummary(totalDistanceMeters: 10_000, totalElapsedSeconds: 3_000),
             heartRateSeries: [HeartRateSample(elapsedSeconds: 0, heartRateBPM: 150)]
         )
-        XCTAssertFalse(PNGExportService.hasUsableRoute(routeLess))
-        XCTAssertTrue(routeLess.hasHeartRateData)
+        #expect(!PNGExportService.hasUsableRoute(routeLess))
+        #expect(routeLess.hasHeartRateData)
     }
 
     // MARK: - Helpers
 
     /// Checks the profile and line builders only; it does not run the export.
-    func testCanonicalRouteBuildersProduceLinesAndKeepSegmentsSeparate() throws {
+    @Test func testCanonicalRouteBuildersProduceLinesAndKeepSegmentsSeparate() throws {
         let workout = sampleWorkout()
         let context = WorkoutAnalysisContext(workout: workout)
         let profile = try RouteMetricProfileBuilder().build(
@@ -124,7 +125,7 @@ final class PNGSummaryExportTests: XCTestCase {
             profile: profile,
             idPrefix: "export-route"
         )
-        XCTAssertFalse(lines.lines.isEmpty)
+        #expect(!lines.lines.isEmpty)
         // Gap preservation: a multi-segment route stays as separate lines.
         let multi = multiSegmentWorkout()
         let multiContext = WorkoutAnalysisContext(workout: multi)
@@ -138,7 +139,7 @@ final class PNGSummaryExportTests: XCTestCase {
             profile: solidProfile,
             idPrefix: "export-route"
         )
-        XCTAssertGreaterThanOrEqual(multiLines.lines.count, 2)
+        #expect(multiLines.lines.count >= 2)
     }
 
     private func sampleWorkout() -> RunWorkout {

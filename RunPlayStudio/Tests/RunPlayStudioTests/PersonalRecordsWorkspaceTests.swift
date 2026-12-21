@@ -1,11 +1,12 @@
-import XCTest
+import Foundation
 import RunPlayCore
+import Testing
 @testable import RunPlayStudio
 
 /// Records workspace wiring: transitions, scoping, navigation, and session
 /// restoration. All fixtures are synthetic.
 @MainActor
-final class PersonalRecordsWorkspaceTests: XCTestCase {
+@Suite struct PersonalRecordsWorkspaceTests {
 
     private func makeWorkout(
         name: String,
@@ -76,7 +77,7 @@ final class PersonalRecordsWorkspaceTests: XCTestCase {
 
     // MARK: - Workspace transitions
 
-    func testEnteringRecordsSetsWorkspaceModeAndKeepsSelection() {
+    @Test func testEnteringRecordsSetsWorkspaceModeAndKeepsSelection() {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let workout = makeWorkout(name: "A", daysAgo: 3)
         appState.showLibrary([workout])
@@ -84,12 +85,12 @@ final class PersonalRecordsWorkspaceTests: XCTestCase {
 
         appState.navigation.showPersonalRecords()
 
-        XCTAssertEqual(appState.workspaceMode, .personalRecords)
-        XCTAssertEqual(appState.selectedWorkout?.id, workout.id)
-        XCTAssertEqual(appState.navigation.sidebarSelection, .personalRecords)
+        #expect(appState.workspaceMode == .personalRecords)
+        #expect(appState.selectedWorkout?.id == workout.id)
+        #expect(appState.navigation.sidebarSelection == .personalRecords)
     }
 
-    func testShowRecordsPreselectsActiveSmartCollectionScope() {
+    @Test func testShowRecordsPreselectsActiveSmartCollectionScope() {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let workout = makeWorkout(name: "A", daysAgo: 3)
         appState.showLibrary([workout])
@@ -99,21 +100,20 @@ final class PersonalRecordsWorkspaceTests: XCTestCase {
 
         appState.navigation.showPersonalRecords()
 
-        XCTAssertEqual(
-            appState.personalRecords.scope,
-            .smartCollection(collection.id),
+        #expect(
+            appState.personalRecords.scope == .smartCollection(collection.id),
             "first Records open preselects the active All Runs collection"
         )
 
         // An explicit user selection is never overwritten on re-entry.
         appState.personalRecords.scope = .entireLibrary
         appState.navigation.showPersonalRecords()
-        XCTAssertEqual(appState.personalRecords.scope, .entireLibrary)
+        #expect(appState.personalRecords.scope == .entireLibrary)
     }
 
     // MARK: - Record navigation
 
-    func testOpenPersonalRecordSelectsWorkoutSeeksAndHighlights() async {
+    @Test func testOpenPersonalRecordSelectsWorkoutSeeksAndHighlights() async {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let workout = makeWorkout(
             name: "Holder", daysAgo: 1, distanceMeters: 10_000, pace5k: 280, windowStartMeters: 2_000
@@ -125,29 +125,29 @@ final class PersonalRecordsWorkspaceTests: XCTestCase {
         let effort = PersonalRecordsAggregator
             .aggregate(workouts: [workout].summaries)
             .currentHolders[.fastest5km]
-        XCTAssertNotNil(effort)
+        #expect(effort != nil)
         guard let effort else { return }
 
         appState.navigation.openPersonalRecord(effort)
 
-        XCTAssertEqual(appState.workspaceMode, .workout)
-        XCTAssertEqual(appState.selectedWorkout?.id, workout.id)
-        XCTAssertEqual(appState.highlightedWorkoutRange?.workoutID, workout.id)
-        XCTAssertEqual(appState.highlightedWorkoutRange?.startDistanceMeters, 2_000)
-        XCTAssertEqual(appState.highlightedWorkoutRange?.endDistanceMeters, 7_000)
-        XCTAssertEqual(appState.workoutDetailTabRaw, "Overview")
+        #expect(appState.workspaceMode == .workout)
+        #expect(appState.selectedWorkout?.id == workout.id)
+        #expect(appState.highlightedWorkoutRange?.workoutID == workout.id)
+        #expect(appState.highlightedWorkoutRange?.startDistanceMeters == 2_000)
+        #expect(appState.highlightedWorkoutRange?.endDistanceMeters == 7_000)
+        #expect(appState.workoutDetailTabRaw == "Overview")
         // Sought to the window start, 2 km into the run; a freshly loaded
         // replay sits at distance 0.
-        XCTAssertEqual(appState.replayController.state.currentDistance, 2_000, accuracy: 1e-6)
+        #expect(abs(appState.replayController.state.currentDistance - 2_000) <= 1e-6)
 
         // Selecting a different workout clears the highlight.
         let other = makeWorkout(name: "Other", daysAgo: 10)
         appState.showLibrary([workout, other])
         appState.selectWorkout(other)
-        XCTAssertNil(appState.highlightedWorkoutRange)
+        #expect(appState.highlightedWorkoutRange == nil)
     }
 
-    func testOpenWholeRunRecordSelectsWorkoutWithoutRange() async {
+    @Test func testOpenWholeRunRecordSelectsWorkoutWithoutRange() async {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let workout = makeWorkout(name: "Longest", daysAgo: 1, distanceMeters: 12_000)
         appState.showLibrary([workout])
@@ -157,20 +157,23 @@ final class PersonalRecordsWorkspaceTests: XCTestCase {
         guard let effort = PersonalRecordsAggregator
             .aggregate(workouts: [workout].summaries)
             .currentHolders[.longestRun] else {
-            return XCTFail("longest-run holder missing")
+            Issue.record("longest-run holder missing")
+            return
         }
 
         appState.navigation.openPersonalRecord(effort)
 
-        XCTAssertEqual(appState.workspaceMode, .workout)
-        XCTAssertEqual(appState.selectedWorkout?.id, workout.id)
-        XCTAssertNil(appState.highlightedWorkoutRange,
-                     "whole-run records open without a window highlight")
+        #expect(appState.workspaceMode == .workout)
+        #expect(appState.selectedWorkout?.id == workout.id)
+        #expect(
+            appState.highlightedWorkoutRange == nil,
+            "whole-run records open without a window highlight"
+        )
     }
 
     // MARK: - Scoped aggregation through the view model
 
-    func testScopeRespectsCurrentAllRunsQuery() async {
+    @Test func testScopeRespectsCurrentAllRunsQuery() async {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let inFilter = makeWorkout(name: "Race", id: UUID(), daysAgo: 2, pace5k: 300)
         let outOfFilter = makeWorkout(name: "Training", id: UUID(), daysAgo: 1, pace5k: 250)
@@ -182,17 +185,19 @@ final class PersonalRecordsWorkspaceTests: XCTestCase {
         appState.personalRecords.scope = .currentLibraryFilter
         appState.personalRecords.refreshPersonalRecords()
         let ready = await waitForReady(appState.personalRecords)
-        XCTAssertTrue(ready)
+        #expect(ready)
 
         let row = appState.personalRecords.snapshot?.row(for: .fastest5km)
-        XCTAssertEqual(row?.best?.workoutName, "Race",
-                       "the scoped table only ranks workouts matching the All Runs query")
-        XCTAssertEqual(row?.best?.value ?? 0, 300, accuracy: 1e-9)
+        #expect(
+            row?.best?.workoutName == "Race",
+            "the scoped table only ranks workouts matching the All Runs query"
+        )
+        #expect(abs((row?.best?.value ?? 0) - 300) <= 1e-9)
     }
 
     // MARK: - Session
 
-    func testSessionRoundTripsRecordsDestinationAndScope() async {
+    @Test func testSessionRoundTripsRecordsDestinationAndScope() async {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let collection = WorkoutSmartCollection(name: "Races", query: WorkoutLibrarySavedQuery())
         appState.libraryOrganization.smartCollections = [collection]
@@ -200,9 +205,9 @@ final class PersonalRecordsWorkspaceTests: XCTestCase {
         appState.navigation.showPersonalRecords()
 
         let snapshot = appState.makeSessionSnapshot()
-        XCTAssertEqual(snapshot.destination, .personalRecords)
-        XCTAssertEqual(snapshot.personalRecords.scopeKindRaw, "smartCollection")
-        XCTAssertEqual(snapshot.personalRecords.scopeSmartCollectionID, collection.id)
+        #expect(snapshot.destination == .personalRecords)
+        #expect(snapshot.personalRecords.scopeKindRaw == "smartCollection")
+        #expect(snapshot.personalRecords.scopeSmartCollectionID == collection.id)
 
         // Restoring into a fresh state with the collection present keeps the
         // scope; the workspace reopens Records.
@@ -210,11 +215,11 @@ final class PersonalRecordsWorkspaceTests: XCTestCase {
         restored.libraryOrganization.smartCollections = [collection]
         restored.showLibrary([makeWorkout(name: "A", daysAgo: 1, pace5k: 300)])
         await restored.applySessionSnapshot(snapshot)
-        XCTAssertEqual(restored.workspaceMode, .personalRecords)
-        XCTAssertEqual(restored.personalRecords.scope, .smartCollection(collection.id))
+        #expect(restored.workspaceMode == .personalRecords)
+        #expect(restored.personalRecords.scope == .smartCollection(collection.id))
     }
 
-    func testSessionValidatorDropsMissingRecordsScopeCollection() {
+    @Test func testSessionValidatorDropsMissingRecordsScopeCollection() {
         let snapshot = AppSessionSnapshot(
             destination: .personalRecords,
             personalRecords: AppSessionPersonalRecordsState(
@@ -226,34 +231,33 @@ final class PersonalRecordsWorkspaceTests: XCTestCase {
             snapshot,
             context: AppSessionValidationContext()
         )
-        XCTAssertEqual(result.snapshot.destination, .personalRecords)
-        XCTAssertEqual(
-            result.snapshot.personalRecords.scopeKindRaw,
-            "entireLibrary",
+        #expect(result.snapshot.destination == .personalRecords)
+        #expect(
+            result.snapshot.personalRecords.scopeKindRaw == "entireLibrary",
             "a dangling records scope collection degrades to the entire library"
         )
-        XCTAssertTrue(result.usedFallback)
+        #expect(result.usedFallback)
     }
 
     // MARK: - Commands
 
-    func testWorkspaceCommandOpensRecords() {
+    @Test func testWorkspaceCommandOpensRecords() {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         appState.showLibrary([makeWorkout(name: "A", daysAgo: 1)])
         appState.navigation.handleWorkspaceCommand(.showPersonalRecords)
-        XCTAssertEqual(appState.workspaceMode, .personalRecords)
+        #expect(appState.workspaceMode == .personalRecords)
     }
 
-    func testCommandRegistryCarriesRecordsDefinition() {
+    @Test func testCommandRegistryCarriesRecordsDefinition() {
         let definition = CommandRegistry.definition(for: .showPersonalRecords)
-        XCTAssertEqual(definition.menuTitle, "Records")
-        XCTAssertEqual(definition.keyEquivalent, "P")
+        #expect(definition.menuTitle == "Records")
+        #expect(definition.keyEquivalent == "P")
     }
 }
 
 // MARK: - Segments panel record rows
 
-final class LongRecordSegmentRowTests: XCTestCase {
+@Suite struct LongRecordSegmentRowTests {
 
     private func window(
         _ category: PersonalRecordCategory,
@@ -273,7 +277,7 @@ final class LongRecordSegmentRowTests: XCTestCase {
         )
     }
 
-    func testRowsReuseTheStoredWindowIdentityAcrossEvaluations() {
+    @Test func testRowsReuseTheStoredWindowIdentityAcrossEvaluations() {
         // The rows are rebuilt on every body evaluation; minting a UUID there
         // re-creates every ForEach row on each replay tick and drops the
         // panel selection.
@@ -284,15 +288,14 @@ final class LongRecordSegmentRowTests: XCTestCase {
         let first = LongRecordSegmentRow.rows(for: records)
         let second = LongRecordSegmentRow.rows(for: records)
 
-        XCTAssertEqual(first.map(\.id), second.map(\.id))
-        XCTAssertEqual(
-            Set(first.map(\.id)),
-            Set(records.windows.map(\.id)),
+        #expect(first.map(\.id) == second.map(\.id))
+        #expect(
+            Set(first.map(\.id)) == Set(records.windows.map(\.id)),
             "each row carries its stored window's id"
         )
     }
 
-    func testRowsAreShortestFirstWithDistinctPriorities() {
+    @Test func testRowsAreShortestFirstWithDistinctPriorities() {
         // Deliberately unsorted, so a shared priority would leave the panel
         // order to a sort that is not guaranteed stable.
         let records = WorkoutPersonalRecords(windows: [
@@ -304,9 +307,8 @@ final class LongRecordSegmentRowTests: XCTestCase {
         ])
         let rows = LongRecordSegmentRow.rows(for: records)
 
-        XCTAssertEqual(
-            rows.map(\.title),
-            [
+        #expect(
+            rows.map(\.title) == [
                 PersonalRecordCategory.fastest1mile,
                 .fastest5km,
                 .fastest10km,
@@ -314,28 +316,27 @@ final class LongRecordSegmentRowTests: XCTestCase {
                 .fastestMarathon
             ].map(\.displayName)
         )
-        XCTAssertEqual(
-            rows.map(\.displayPriority),
-            Array(LongRecordSegmentRow.firstDisplayPriority
+        #expect(
+            rows.map(\.displayPriority) == Array(LongRecordSegmentRow.firstDisplayPriority
                 ..< (LongRecordSegmentRow.firstDisplayPriority + rows.count)),
             "distinct, ascending priorities keep the panel order deterministic"
         )
     }
 
-    func testShortWindowsAndMissingRecordsContributeNoRows() {
+    @Test func testShortWindowsAndMissingRecordsContributeNoRows() {
         // 400 m and 1 km already appear as their own detected segment kinds.
         let records = WorkoutPersonalRecords(windows: [
             window(.fastest400m),
             window(.fastest1km)
         ])
-        XCTAssertTrue(LongRecordSegmentRow.rows(for: records).isEmpty)
-        XCTAssertTrue(LongRecordSegmentRow.rows(for: nil).isEmpty)
+        #expect(LongRecordSegmentRow.rows(for: records).isEmpty)
+        #expect(LongRecordSegmentRow.rows(for: nil).isEmpty)
     }
 }
 
 // MARK: - Backfill result reporting
 
-final class PersonalRecordsBackfillMessageTests: XCTestCase {
+@Suite struct PersonalRecordsBackfillMessageTests {
 
     private func result(
         computed: Int = 0,
@@ -352,38 +353,35 @@ final class PersonalRecordsBackfillMessageTests: XCTestCase {
     }
 
     @MainActor
-    func testCancelledPassReportsNoFailureBanner() {
+    @Test func testCancelledPassReportsNoFailureBanner() {
         // A user-cancelled pass computes fewer runs than the library holds
         // but nothing failed, so the banner must stay silent.
-        XCTAssertNil(PersonalRecordsViewModel.personalRecordsBackfillFailureMessage(
+        #expect(PersonalRecordsViewModel.personalRecordsBackfillFailureMessage(
             result(computed: 4, skipped: 1)
-        ))
+        ) == nil)
     }
 
     @MainActor
-    func testFailureBannerAgreesWithCountAndRetryPath() {
+    @Test func testFailureBannerAgreesWithCountAndRetryPath() {
         let analysisOnly = PersonalRecordsViewModel.personalRecordsBackfillFailureMessage(
             result(computed: 2, failed: 1)
         )
-        XCTAssertEqual(
-            analysisOnly,
-            "1 run could not be analyzed; it will be retried the next time you open Records."
+        #expect(
+            analysisOnly == "1 run could not be analyzed; it will be retried the next time you open Records."
         )
 
         let saveOnly = PersonalRecordsViewModel.personalRecordsBackfillFailureMessage(
             result(computed: 2, saveFailures: 2)
         )
-        XCTAssertEqual(
-            saveOnly,
-            "2 runs were analyzed but could not be saved; they will be recomputed on the next launch."
+        #expect(
+            saveOnly == "2 runs were analyzed but could not be saved; they will be recomputed on the next launch."
         )
 
         let both = PersonalRecordsViewModel.personalRecordsBackfillFailureMessage(
             result(failed: 2, saveFailures: 1)
         )
-        XCTAssertEqual(
-            both,
-            "2 runs could not be analyzed; they will be retried the next time you open Records. "
+        #expect(
+            both == "2 runs could not be analyzed; they will be retried the next time you open Records. "
                 + "1 run was analyzed but could not be saved; it will be recomputed on the next launch."
         )
     }
@@ -391,7 +389,7 @@ final class PersonalRecordsBackfillMessageTests: XCTestCase {
 
 // MARK: - Overview standing chips
 
-final class StandingRecordBadgeTests: XCTestCase {
+@Suite struct StandingRecordBadgeTests {
 
     private func makeHolderWorkout(
         name: String,
@@ -433,7 +431,7 @@ final class StandingRecordBadgeTests: XCTestCase {
     }
 
     @MainActor
-    func testChipsShowOnlyCurrentStandingHolders() {
+    @Test func testChipsShowOnlyCurrentStandingHolders() {
         // Older run set every record first; a newer, strictly faster run
         // beats the pace records, but the equal-distance longest run stays
         // with the earlier holder (strict improvement only).
@@ -445,7 +443,7 @@ final class StandingRecordBadgeTests: XCTestCase {
             forWorkoutID: faster.id,
             workouts: workouts.summaries
         )
-        XCTAssertTrue(fasterBadges.contains {
+        #expect(fasterBadges.contains {
             $0.category == .fastest5km && $0.valueText == "4:30"
         }, "the strictly faster run holds the 5 km chip (270 s/km = 4:30)")
 
@@ -453,15 +451,19 @@ final class StandingRecordBadgeTests: XCTestCase {
             forWorkoutID: first.id,
             workouts: workouts.summaries
         )
-        XCTAssertFalse(firstBadges.contains { $0.category == .fastest5km },
-                       "a beaten record shows no chip by design")
-        XCTAssertTrue(firstBadges.contains { $0.category == .longestRun },
-                      "an exactly equal distance keeps the earlier holder's chip")
+        #expect(
+            !(firstBadges.contains { $0.category == .fastest5km }),
+            "a beaten record shows no chip by design"
+        )
+        #expect(
+            firstBadges.contains { $0.category == .longestRun },
+            "an exactly equal distance keeps the earlier holder's chip"
+        )
 
         // A workout holding nothing gets no chips at all.
         let elsewhere = makeHolderWorkout(name: "Elsewhere", daysAgo: 1, pace5k: 320, distance: 3_000)
         let allWorkouts = workouts + [elsewhere]
-        XCTAssertTrue(PersonalRecordsViewModel.standingBadges(
+        #expect(PersonalRecordsViewModel.standingBadges(
             forWorkoutID: elsewhere.id,
             workouts: allWorkouts.summaries
         ).isEmpty)
