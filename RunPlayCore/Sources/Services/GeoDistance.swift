@@ -1,4 +1,5 @@
 import CoreLocation
+import Synchronization
 
 /// Geographic distance, validation, and local projection for RunPlayCore.
 ///
@@ -13,6 +14,11 @@ enum GeoDistance {
     /// meters. Route distances do not use it.
     static let earthRadiusMeters = 6_371_000.0
 
+    /// `CLLocation.distance(from:)` can return a wrong distance when calls at
+    /// different latitudes run at the same time. Serialize only the call;
+    /// coordinate validation stays outside the lock.
+    private static let distanceCallLock = Mutex(())
+
     /// The distance between two coordinates in meters, from
     /// `CLLocation.distance(from:)` on the WGS-84 ellipsoid.
     ///
@@ -25,8 +31,10 @@ enum GeoDistance {
         guard isValidCoordinate(lat: lat1, lon: lon1), isValidCoordinate(lat: lat2, lon: lon2) else {
             return 0
         }
-        return CLLocation(latitude: lat2, longitude: lon2)
-            .distance(from: CLLocation(latitude: lat1, longitude: lon1))
+        return distanceCallLock.withLock { _ in
+            CLLocation(latitude: lat2, longitude: lon2)
+                .distance(from: CLLocation(latitude: lat1, longitude: lon1))
+        }
     }
 
     /// Whether a coordinate is finite, with latitude in -90...90 and longitude

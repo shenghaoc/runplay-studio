@@ -197,8 +197,14 @@ included, may use Apple frameworks. Route distance is the
 first case: `GeoDistance` measures it with `CLLocation.distance(from:)` on the
 WGS-84 ellipsoid, and `RouteQuality.process` calls `GeoDistance.distanceMeters`
 directly. Kernel tests may inject a spherical haversine through the optional
-`RouteDistanceMeasure` seam. Pre-release libraries are re-imported rather
-than migrated; there is no stored format version that re-derives them on load.
+`RouteDistanceMeasure` seam. `CLLocation.distance(from:)` returns wrong values
+when called concurrently at different latitudes, and the archive importer
+parses several activities at once. `GeoDistance.distanceMeters` therefore
+serializes that call with one static `Mutex` from `Synchronization`;
+coordinate validation stays outside the lock. No other production code calls
+`CLLocation.distance(from:)` directly. Pre-release libraries are re-imported
+rather than migrated; there is no stored format version that re-derives them
+on load.
 
 **Scope.** Every target; `Package.swift`; `.github/workflows`.
 
@@ -209,9 +215,13 @@ now"), which retired the engine's Swift-and-C-math import allowlist. Core Locati
 ellipsoidal distance differs from the 6,371 km sphere by about −5.6 to
 +3.6 m/km on 10 km test tracks. The switch was made before any app release, so
 stored routes and route groups from pre-release builds are re-imported and
-recomputed instead of version-migrated.
+recomputed instead of version-migrated. The lock exists because concurrent
+`CLLocation.distance(from:)` calls at different latitudes can return a wrong
+distance: a 2,000,000-call stress through `GeoDistance.distanceMeters` measured
+a largest relative error of 1.194 before the lock and 2.49e-6 after it.
 
 **Evidence.** [`GeoDistance.swift`](../RunPlayCore/Sources/Services/GeoDistance.swift),
+[`GeoDistanceTests.testConcurrentDistancesMatchSingleThreadedValues`](../RunPlayCore/Tests/RunPlayCoreTests/GeoDistanceTests.swift),
 [`RouteQuality.swift`, `RouteDistanceMeasure`](../RunPlayCore/Sources/Kernels/RouteQuality.swift),
 [`ci.yml`, `gate` job](../.github/workflows/ci.yml).
 
