@@ -4,6 +4,38 @@
     "" : {
       "shouldTranslate" : false
     },
+    "%lld bpm and above" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 次/分及以上"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 次/分及以上"
+          }
+        }
+      }
+    },
+    "%lld–%lld bpm" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld–%2$lld 次/分"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld–%2$lld 次/分"
+          }
+        }
+      }
+    },
     "—" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3074,6 +3106,22 @@
         }
       }
     },
+    "Below Zone 1" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "低于区间 1"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "低於區間 1"
+          }
+        }
+      }
+    },
     "Best %@" : {
       "localizations" : {
         "zh-Hans" : {
@@ -5959,6 +6007,22 @@
         }
       }
     },
+    "Each zone starts at a percentage of your maximum and ends where the next one starts. The settings stay on this Mac." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每个区间从最大心率的某个百分比开始，到下一个区间的起点为止。这些设置只保存在这台 Mac 上。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每個區間從最大心率的某個百分比開始，到下一個區間的起點為止。這些設定只儲存在這台 Mac 上。"
+          }
+        }
+      }
+    },
     "Edit" : {
       "localizations" : {
         "zh-Hans" : {
@@ -6493,6 +6557,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已結束比較。"
+          }
+        }
+      }
+    },
+    "Enter a value from %lld to %lld bpm." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请输入 %1$lld 到 %2$lld 次/分之间的数值。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請輸入 %1$lld 到 %2$lld 次/分之間的數值。"
+          }
+        }
+      }
+    },
+    "Enter your own maximum, for example from a test or a race. RunPlay Studio does not estimate it from your age or your runs." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请输入你自己的最大心率，例如来自测试或比赛的数值。RunPlay Studio 不会根据你的年龄或跑步记录来估算。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請輸入你自己的最大心率，例如來自測試或比賽的數值。RunPlay Studio 不會依你的年齡或跑步記錄來估算。"
           }
         }
       }
@@ -7709,6 +7805,38 @@
         }
       }
     },
+    "from %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从 %@ 起"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從 %@ 起"
+          }
+        }
+      }
+    },
+    "from %@ (%@)" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从 %1$@ 起（%2$@）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從 %1$@ 起（%2$@）"
+          }
+        }
+      }
+    },
     "from %lld of %lld runs" : {
       "localizations" : {
         "en" : {
@@ -7775,6 +7903,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "GPS 點數"
+          }
+        }
+      }
+    },
+    "Grade-Adj. (est.)" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "坡度调整配速（估算）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "坡度調整配速（估算）"
+          }
+        }
+      }
+    },
+    "Grade-adjusted pace (estimate)" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "坡度调整配速（估算）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "坡度調整配速（估算）"
           }
         }
       }
@@ -8063,6 +8223,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "心率隨時間變化圖表。"
+          }
+        }
+      }
+    },
+    "Heart Rate Zones" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "心率区间"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "心率區間"
           }
         }
       }
@@ -10541,6 +10717,38 @@
         }
       }
     },
+    "Maximum" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最大心率"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最大心率"
+          }
+        }
+      }
+    },
+    "Maximum heart rate (bpm)" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最大心率（次/分）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最大心率（次/分）"
+          }
+        }
+      }
+    },
     "Mean HR" : {
       "localizations" : {
         "zh-Hans" : {
@@ -11405,6 +11613,22 @@
         }
       }
     },
+    "No reading" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无读数"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無讀數"
+          }
+        }
+      }
+    },
     "No recorded laps available" : {
       "localizations" : {
         "zh-Hans" : {
@@ -11997,6 +12221,22 @@
         }
       }
     },
+    "Not set" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未设置"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未設定"
+          }
+        }
+      }
+    },
     "Notes" : {
       "localizations" : {
         "zh-Hans" : {
@@ -12127,6 +12367,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打開所有跑步"
+          }
+        }
+      }
+    },
+    "Open Heart Rate Settings…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开心率设置…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打開心率設定…"
           }
         }
       }
@@ -16243,6 +16499,38 @@
         }
       }
     },
+    "Set your maximum heart rate to see the time in each zone." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设置最大心率后，即可查看各区间的时间。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定最大心率後，即可查看各區間的時間。"
+          }
+        }
+      }
+    },
+    "Share of active time. Pauses are not included." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "占运动时间的比例，不含暂停。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "占運動時間的比例，不含暫停。"
+          }
+        }
+      }
+    },
     "Sheet" : {
       "localizations" : {
         "zh-Hans" : {
@@ -17586,6 +17874,22 @@
         }
       }
     },
+    "The flat-ground pace that would take about the same effort, from the corrected elevation." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按校正海拔估算：付出大致相同的体力时，在平地上能跑出的配速。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "依校正海拔估算：付出大致相同的體力時，在平地上能跑出的配速。"
+          }
+        }
+      }
+    },
     "The folder is remembered as a bookmark beside your workout library on this Mac. Tiles never leave it, and nothing is uploaded." : {
       "localizations" : {
         "zh-Hans" : {
@@ -18277,6 +18581,22 @@
         }
       }
     },
+    "under %lld bpm" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "低于 %lld 次/分"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "低於 %lld 次/分"
+          }
+        }
+      }
+    },
     "Unfavourite" : {
       "localizations" : {
         "zh-Hans" : {
@@ -18499,6 +18819,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在更新趨勢"
+          }
+        }
+      }
+    },
+    "Use Default Limits" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用默认界限"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用預設界限"
           }
         }
       }
@@ -19238,6 +19574,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你為比較選擇的跑步"
+          }
+        }
+      }
+    },
+    "Zone %lld" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "区间 %lld"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "區間 %lld"
+          }
+        }
+      }
+    },
+    "Zones" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "区间"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "區間"
           }
         }
       }

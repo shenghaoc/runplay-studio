@@ -42,7 +42,7 @@ struct RunPlayStudioApp: App {
             WorkoutViewCommands()
         }
         Settings {
-            ElevationSettingsView(appState: appState, elevation: appState.elevationCorrection)
+            SettingsView(appState: appState)
         }
     }
 }

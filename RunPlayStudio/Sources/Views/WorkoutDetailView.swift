@@ -24,6 +24,8 @@ struct WorkoutDetailView: View {
     /// How this workout's heart rate is charted. Derived from the workout, so it
     /// is recomputed only when the workout changes — never on replay ticks.
     @State private var heartRateChartPlan: HeartRateChartPlan = .none
+    /// Derived from the route and its elevation, not on replay ticks.
+    @State private var gradeAdjustedPaces = GradeAdjustedPaces()
 
     init(workout: RunWorkout, appState: AppState) {
         self.workout = workout
@@ -156,6 +158,7 @@ struct WorkoutDetailView: View {
             refreshRouteMapModel()
             refreshStandingRecordBadges()
             refreshHeartRateChartPlan()
+            refreshGradeAdjustedPaces()
         }
         .onChange(of: appState.personalRecordsLibraryRevision) { _, _ in
             refreshStandingRecordBadges()
@@ -164,10 +167,16 @@ struct WorkoutDetailView: View {
             refreshRouteMapModel()
             refreshStandingRecordBadges()
             refreshHeartRateChartPlan()
+            refreshGradeAdjustedPaces()
         }
         .onChange(of: workout.routePoints.count) { _, _ in
             refreshRouteMapModel()
             refreshHeartRateChartPlan()
+            refreshGradeAdjustedPaces()
+        }
+        // An elevation correction changes the gradients and nothing else here.
+        .onChange(of: workout.demElevationCorrection) { _, _ in
+            refreshGradeAdjustedPaces()
         }
         .onDisappear {
             routeMapViewModel.cancel()
@@ -178,6 +187,12 @@ struct WorkoutDetailView: View {
         routeMapViewModel.update(
             workout: workout,
             analysisContext: appState.analysisContext(for: workout)
+        )
+    }
+
+    private func refreshGradeAdjustedPaces() {
+        gradeAdjustedPaces = GradeAdjustedPaces(
+            workout: workout, context: appState.analysisContext(for: workout)
         )
     }
 
@@ -330,6 +345,11 @@ struct WorkoutDetailView: View {
                     )
                     .padding(.vertical, AppDesign.Spacing.large)
 
+                    if workout.hasHeartRateData {
+                        HeartRateZonesPanel(workout: workout, timeline: context.timeline)
+                            .padding(.bottom, AppDesign.Spacing.large)
+                    }
+
                     if workout.hasPowerData || workout.developerFieldSummary != nil {
                         RunningDynamicsPanel(workout: workout)
                             .padding(.bottom, AppDesign.Spacing.large)
@@ -343,6 +363,7 @@ struct WorkoutDetailView: View {
                 splits: workout.splits,
                 recordedLaps: workout.recordedLaps,
                 hasRoute: workout.hasRoute,
+                gradeAdjustedPaces: gradeAdjustedPaces,
                 currentSplitIndex: replayController.selectedMetrics.splitIndex,
                 currentRecordedLapIndex: replayController.selectedMetrics.recordedLapIndex,
                 onSeekToRecordedLap: { lap in

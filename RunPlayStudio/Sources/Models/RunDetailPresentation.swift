@@ -117,3 +117,20 @@ enum AverageHeartRateDisplay {
         return bpm
     }
 }
+
+/// A run's grade-adjusted paces, whole and by split, in seconds per kilometre.
+/// A split without a reliable elevation has none.
+struct GradeAdjustedPaces: Equatable {
+    var wholeRun: Double?
+    var bySplit: [RunSplit.ID: Double] = [:]
+
+    init() {}
+
+    init(workout: RunWorkout, context: WorkoutAnalysisContext) {
+        let adjusted = GradeAdjustedPace(context: context)
+        wholeRun = adjusted.paceSecondsPerKilometer(for: workout, timeline: context.timeline)
+        for split in workout.splits {
+            bySplit[split.id] = adjusted.paceSecondsPerKilometer(for: split)
+        }
+    }
+}
