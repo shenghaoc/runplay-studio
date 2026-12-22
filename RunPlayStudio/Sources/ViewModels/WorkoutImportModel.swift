@@ -7,7 +7,9 @@ protocol WorkoutImportHost: AnyObject {
     var workouts: [WorkoutSummary] { get }
     var libraryWorkoutIDs: Set<UUID> { get }
     var operationState: LibraryOperationState { get set }
-    var errorMessage: String? { get }
+    /// False until the library has loaded, and while an operation runs or a
+    /// sheet, alert or file panel is open.
+    var canImportOpenedFile: Bool { get }
     func workout(id: UUID) -> WorkoutSummary?
     /// Adopt a workout the store has just saved: the library, the records
     /// revision, the library index and route-group assignment.
@@ -63,6 +65,21 @@ final class WorkoutImportModel {
     @ObservationIgnored
     var appleHealthTask: Task<Void, Never>?
 
+    /// Files opened from Finder, the Dock or a drop that are not imported yet.
+    @ObservationIgnored
+    var openedFiles: [URL] = []
+    /// Imports `openedFiles` one at a time until none is left.
+    @ObservationIgnored
+    var openedFilesTask: Task<Void, Never>?
+    /// True while an opened file is being imported or its review is open.
+    var isImportingOpenedFile = false
+    /// True while an opened archive is being routed to its review.
+    @ObservationIgnored
+    var isRoutingOpenedArchive = false
+    /// Why the opened archive did not reach a review.
+    @ObservationIgnored
+    var openedArchiveFailure: String?
+
     init(
         storeActor: WorkoutLibraryStoreActor?,
         importService: WorkoutImportServicing?,
@@ -89,6 +106,7 @@ final class WorkoutImportModel {
         archiveTask?.cancel()
         fitImportTask?.cancel()
         appleHealthTask?.cancel()
+        openedFilesTask?.cancel()
     }
 
     /// True while an import review sheet or Apple Health scan is open.
@@ -98,10 +116,21 @@ final class WorkoutImportModel {
             || appleHealthSession != nil
     }
 
+    /// The runs the library actually holds.
+    ///
+    /// While the app shows bundled demos in place of an empty library, those
+    /// demos are in `workouts` but not in the library, so they must neither flag
+    /// a run as already imported nor make an import skip it.
+    var storedWorkouts: [WorkoutSummary] {
+        guard let host else { return [] }
+        let libraryWorkoutIDs = host.libraryWorkoutIDs
+        return host.workouts.filter { libraryWorkoutIDs.contains($0.id) }
+    }
+
     // MARK: - Single file
 
     /// Announces the import, with the elevation correction summary when one ran.
-    private func announceImportCompleted(_ workout: RunWorkout, filename: String) {
+    func announceImportCompleted(_ workout: RunWorkout, filename: String) {
         if let elevation = workout.demElevationCorrection?.importSummary(
             recordedAltitudeSensor: workout.recordedAltitudeSensor
         ) {
@@ -114,22 +143,56 @@ final class WorkoutImportModel {
     /// Import a workout from a file URL.
     ///
     /// Parsing and persistence run off the main actor. The UI shows
-    /// `.importing(filename:)` while in progress.
+    /// `.importing(filename:)` while in progress. Waits for opened files that
+    /// are being imported, and returns without importing when any other import
+    /// is open; `openFiles(_:)` waits instead.
     func importWorkout(from url: URL) async {
-        guard let importService, let storeActor else { return }
-        guard host?.operationState == .idle,
-              archiveSession == nil,
-              fitSessionImportSession == nil,
-              appleHealthSession == nil
+        await waitForOpenedFiles()
+        guard importService != nil, storeActor != nil,
+              host?.operationState == .idle,
+              !isPresentingImportSession
         else {
             return
         }
+        switch await importFile(from: url, skipsDuplicates: false) {
+        case .imported(let workout):
+            host?.selectWorkout(workout, persistSelection: false)
+            announceImportCompleted(workout, filename: url.lastPathComponent)
+        case .cancelled:
+            announcementPolicy.handle(.importCancelled)
+        case .failed(let message):
+            host?.presentError(message)
+            announcementPolicy.handle(.importFailed(message: message))
+        case .reviewing, .duplicate:
+            break
+        }
+    }
 
+    /// How the import of one workout file ended. The caller reports it.
+    enum FileImportOutcome {
+        /// Saved and in the library, but not selected.
+        case imported(RunWorkout)
+        /// The library holds a workout made from the same file content.
+        case duplicate
+        /// The FIT review sheet opened.
+        case reviewing
+        case cancelled
+        case failed(String)
+    }
+
+    /// Parse and save one workout file, or open the FIT review for it.
+    func importFile(from url: URL, skipsDuplicates: Bool) async -> FileImportOutcome {
+        guard let importService, let storeActor else { return .cancelled }
         // Only FIT containers are scanned for multiple sessions. GPX, TCX, and
         // JSON always take the direct path.
-        if url.pathExtension.lowercased() == "fit",
-           await presentFITSessionReviewIfNeeded(from: url) {
-            return
+        if url.pathExtension.lowercased() == "fit" {
+            switch await presentFITSessionReview(from: url) {
+            case .presented: return .reviewing
+            case .cancelled: return .cancelled
+            case .rejected(let message): return .failed(message)
+            // The importer reports an unreadable container in its own words.
+            case .notNeeded, .unreadable: break
+            }
         }
 
         let filename = url.lastPathComponent
@@ -139,6 +202,7 @@ final class WorkoutImportModel {
         do {
             var workout = try await importService.importWorkout(from: url)
             try Task.checkCancellation()
+            if skipsDuplicates, isInLibrary(workout) { return .duplicate }
             // Correct elevation before the load re-stamp so the saved snapshot
             // is final; a correction that cannot finish keeps the import.
             workout = try await ElevationCorrectionModel.correctImportedElevation(
@@ -151,30 +215,46 @@ final class WorkoutImportModel {
             } catch is CancellationError {
                 throw CancellationError()
             } catch {
-                let message = studioLocalized(
+                return .failed(studioLocalized(
                     "Imported but could not save to your library. Check available storage and app permissions. Details: \(error.localizedDescription)"
-                )
-                host?.presentError(message)
-                announcementPolicy.handle(.importFailed(message: message))
-                return
+                ))
             }
             try Task.checkCancellation()
             // Route-group assignment runs asynchronously after the commit:
             // the import is durable, the run appears on its route when the
             // pass finishes, and an interrupted pass leaves the nil marker.
             host?.adoptCommittedImport(workout)
-            // Selecting a workout exits heatmap / All Runs by design (current product policy).
-            host?.selectWorkout(workout, persistSelection: false)
-            announceImportCompleted(workout, filename: filename)
+            return .imported(workout)
         } catch is CancellationError {
-            // Cancelled — do not add to UI.
-            announcementPolicy.handle(.importCancelled)
+            return .cancelled
         } catch {
             let importError = error as? WorkoutImportError ?? .parsingError(error.localizedDescription)
-            let message = importErrorMessage(for: importError, filename: filename)
+            return .failed(importErrorMessage(for: importError, filename: filename))
+        }
+    }
+
+    /// Whether the library holds a workout made from the same file content.
+    private func isInLibrary(_ workout: RunWorkout) -> Bool {
+        guard let hash = workout.importProvenance?.contentSHA256 else { return false }
+        return storedWorkouts.contains { $0.importProvenance?.contentSHA256 == hash }
+    }
+
+    /// Reports a failed import: in the summary while opened files are being
+    /// imported, otherwise in an alert and an announcement.
+    func reportImportFailure(_ message: String) {
+        if isRoutingOpenedArchive {
+            openedArchiveFailure = message
+        } else {
             host?.presentError(message)
             announcementPolicy.handle(.importFailed(message: message))
         }
+    }
+
+    /// Announces that the user cancelled a scan or closed a review. The summary
+    /// of opened files says so for an opened file.
+    func announceImportCancelled() {
+        guard !isImportingOpenedFile else { return }
+        announcementPolicy.handle(.importCancelled)
     }
 
     func importErrorMessage(for error: WorkoutImportError, filename: String) -> String {

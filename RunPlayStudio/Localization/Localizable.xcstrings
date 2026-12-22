@@ -2544,6 +2544,22 @@
         }
       }
     },
+    "Already in your library: %@." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已在你的资料库中：%@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已在你的資料庫中：%@。"
+          }
+        }
+      }
+    },
     "Altitude from a watch that records a barometric altimeter is kept, and DEM elevation fills its gaps. Other recorded altitude is replaced wherever a tile covers the route. Choose Workout ▸ Use Recorded Elevation to undo it for one run." : {
       "localizations" : {
         "zh-Hans" : {
@@ -3794,6 +3810,22 @@
         }
       }
     },
+    "Closed without importing: %@." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已关闭，未导入：%@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已關閉，未匯入：%@。"
+          }
+        }
+      }
+    },
     "Codec" : {
       "localizations" : {
         "zh-Hans" : {
@@ -4765,6 +4797,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法刪除運動；未進行任何變更：%@"
+          }
+        }
+      }
+    },
+    "Could not import %@." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法导入 %@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法匯入 %@。"
           }
         }
       }
@@ -9143,6 +9191,40 @@
         }
       }
     },
+    "Imported %lld files." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Imported %lld file."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Imported %lld files."
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已导入 %lld 个文件。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已匯入 %lld 個檔案。"
+          }
+        }
+      }
+    },
     "Imported %lld runs" : {
       "localizations" : {
         "en" : {
@@ -11815,6 +11897,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未收藏"
+          }
+        }
+      }
+    },
+    "Not a GPX, TCX, FIT, JSON or ZIP file: %@." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不是 GPX、TCX、FIT、JSON 或 ZIP 文件：%@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不是 GPX、TCX、FIT、JSON 或 ZIP 檔案：%@。"
           }
         }
       }
@@ -17777,6 +17875,22 @@
         }
       }
     },
+    "This ZIP holds neither an Apple Health export nor a Strava bulk export." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此 ZIP 文件既不是 Apple 健康导出文件，也不是 Strava 批量导出文件。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此 ZIP 檔案既不是 Apple 健康匯出檔案，也不是 Strava 批次匯出檔案。"
+          }
+        }
+      }
+    },
     "Tile size" : {
       "localizations" : {
         "zh-Hans" : {
@@ -18207,22 +18321,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "不支援"
-          }
-        }
-      }
-    },
-    "Unsupported archive." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不支持的存档。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不支援的封存檔。"
           }
         }
       }

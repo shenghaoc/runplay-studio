@@ -7,11 +7,11 @@ import UniformTypeIdentifiers
 /// the existing library. Keyboard-navigable; every status is text, never
 /// colour alone.
 struct ElevationSettingsView: View {
-    /// Observed for the library the uncorrected-run count reads.
-    var appState: AppState
+    /// Observed for the library the uncorrected-run count reads, and told
+    /// while the folder panel is open.
+    @Bindable var appState: AppState
     var elevation: ElevationCorrectionModel
     @State private var folderMessage: String?
-    @State private var showingFolderImporter = false
 
     var body: some View {
         Form {
@@ -23,7 +23,7 @@ struct ElevationSettingsView: View {
         .formStyle(.grouped)
         .frame(minWidth: 480, minHeight: 520)
         .fileImporter(
-            isPresented: $showingFolderImporter,
+            isPresented: $appState.showDEMFolderImporter,
             allowedContentTypes: [.folder]
         ) { result in
             switch result {
@@ -62,7 +62,7 @@ struct ElevationSettingsView: View {
             }
             HStack {
                 Button(elevation.demTileSettings.folder == nil ? "Choose Folder…" : "Choose Another Folder…") {
-                    showingFolderImporter = true
+                    appState.showDEMFolderImporter = true
                 }
                 .disabled(passIsRunning)
                 if elevation.demTileSettings.folder != nil {

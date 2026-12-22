@@ -24,11 +24,9 @@ extension WorkoutImportModel {
         if !result.isRecognizedStravaExport {
             if accessing { url.stopAccessingSecurityScopedResource() }
             host?.operationState = .idle
-            let message = result.rejectionMessage
-                ?? studioLocalized("This ZIP does not appear to be a supported Strava bulk export.")
-            host?.presentError(message)
-            announcementPolicy.handle(
-                .importFailed(message: host?.errorMessage ?? studioLocalized("Unsupported archive."))
+            reportImportFailure(
+                result.rejectionMessage
+                    ?? studioLocalized("This ZIP does not appear to be a supported Strava bulk export.")
             )
             return
         }
@@ -50,7 +48,7 @@ extension WorkoutImportModel {
               appleHealthSession == nil
         else { return }
         guard let archiveService, storeActor != nil else {
-            host?.presentError(studioLocalized("Archive import is unavailable in this session."))
+            reportImportFailure(studioLocalized("Archive import is unavailable in this session."))
             return
         }
 
@@ -74,10 +72,7 @@ extension WorkoutImportModel {
             } catch {
                 if accessing { url.stopAccessingSecurityScopedResource() }
                 self.host?.operationState = .idle
-                self.host?.presentError(error.localizedDescription)
-                self.announcementPolicy.handle(
-                    .importFailed(message: error.localizedDescription)
-                )
+                self.reportImportFailure(error.localizedDescription)
             }
         }
     }
@@ -202,27 +197,13 @@ extension WorkoutImportModel {
 
     // MARK: - Multi-session FIT import
 
-    /// Scan a FIT file and, when it holds several sessions, open the review
-    /// sheet instead of importing directly.
-    ///
-    /// - Returns: `true` when the caller must stop, either because the review
-    ///   sheet is now presented or because the scan was cancelled or rejected
-    ///   the file outright. `false` means "continue with the direct import",
-    ///   which also produces the canonical parse-error message for a container
-    ///   the FIT parser cannot read at all.
-    func presentFITSessionReviewIfNeeded(from url: URL) async -> Bool {
-        switch await presentFITSessionReview(from: url) {
-        case .presented, .rejected: return true
-        case .notNeeded, .unreadable: return false
-        }
-    }
-
     /// Why the FIT review sheet did or did not open for a file.
     enum FITSessionReviewPresentation {
-        /// The sheet opened, or the scan was cancelled.
+        /// The sheet opened.
         case presented
+        case cancelled
         /// The scan refused the file (it cannot be read, is too large, or
-        /// has too many sessions). The message is already shown.
+        /// has too many sessions).
         case rejected(String)
         /// The file has at most one session and takes the direct path.
         case notNeeded
@@ -230,6 +211,8 @@ extension WorkoutImportModel {
         case unreadable(WorkoutImportError?)
     }
 
+    /// Scan a FIT file and, when it holds several sessions, open the review
+    /// sheet. The caller reports any other result.
     func presentFITSessionReview(from url: URL) async -> FITSessionReviewPresentation {
         guard let fitSessionService else { return .notNeeded }
 
@@ -262,12 +245,9 @@ extension WorkoutImportModel {
             return .presented
         } catch is CancellationError {
             host?.operationState = .idle
-            announcementPolicy.handle(.importCancelled)
-            return .presented
+            return .cancelled
         } catch let error as FITSessionImportError {
             host?.operationState = .idle
-            host?.presentError(error.localizedDescription)
-            announcementPolicy.handle(.importFailed(message: error.localizedDescription))
             return .rejected(error.localizedDescription)
         } catch {
             // Parsing problems fall through so the single-file importer reports
@@ -434,7 +414,7 @@ extension WorkoutImportModel {
         case .reviewing, nil:
             dismissSession()
             host?.operationState = .idle
-            announcementPolicy.handle(.importCancelled)
+            announceImportCancelled()
         }
     }
 

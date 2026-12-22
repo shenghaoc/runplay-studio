@@ -53,9 +53,33 @@ The engine has a separate internal ceiling of 1,250,000 samples
 25% above the product limit. It is not a second product limit. The engine
 boundary can never reject a route that the app accepts.
 
+## Opening files from Finder
+
+Besides the import commands, the app takes GPX, TCX, FIT, JSON and ZIP files
+from **Open With** in Finder, from a drop on the window, and from a drop on the
+Dock icon. The app is an alternate viewer for these types, so it never becomes
+their default app by itself.
+
+- All opened files share one queue. They are imported one at a time, in order.
+  A file waits while the library loads, another operation runs, or a sheet,
+  alert or file panel is open.
+- A ZIP goes to the review that its contents call for: Apple Health for an
+  export document in `apple_health_export/`, Strava for an `activities.csv`.
+  Its file name does not matter. Any other ZIP is reported as an error.
+- A file whose content is already in the library is skipped and reported.
+  Every single-file import records the SHA-256 of the file for this check. A
+  run that was saved without that hash, or that the app could not load, is not
+  recognized, and its file is imported again. The **Import File…** command does
+  not skip a file whose content is in the library.
+- Several files that wait together end in one summary: how many were imported,
+  and the names of files that were already in the library, closed without
+  importing, not supported, or failed. A single file that was not imported ends
+  in the same summary, unless its review has shown a report. VoiceOver speaks
+  the summary once.
+
 ## Multi-session FIT import
 
-**Import File…** is the only entry point. A user never has to know in advance
+A FIT file takes this path from every entry point. A user never has to know in advance
 whether a `.fit` file holds one run or many.
 
 ### Direct versus review routing

@@ -49,6 +49,7 @@ struct RoutesView: View {
                 }
             }
         }
+        .blocksBackgroundCommands(renamingGroup != nil)
     }
 
     // MARK: - Header

@@ -17,17 +17,6 @@ struct AppleHealthScan {
 /// candidates, and a pass that does not commit is rolled back.
 extension WorkoutImportModel {
 
-    /// The runs the library actually holds.
-    ///
-    /// While the app shows bundled demos in place of an empty library, those
-    /// demos are in `workouts` but not in the library, so they must neither flag
-    /// a Health run as already imported nor make its import skip it.
-    private var storedWorkouts: [WorkoutSummary] {
-        guard let host else { return [] }
-        let libraryWorkoutIDs = host.libraryWorkoutIDs
-        return host.workouts.filter { libraryWorkoutIDs.contains($0.id) }
-    }
-
     /// Begin scanning a user-selected Apple Health `export.zip`.
     ///
     /// The whole document is read before anything is offered, so a corrupt or
@@ -44,7 +33,7 @@ extension WorkoutImportModel {
               fitSessionImportSession == nil
         else { return }
         guard let scanService = appleHealthScanner, storeActor != nil else {
-            host?.presentError(studioLocalized("Apple Health import is unavailable in this session."))
+            reportImportFailure(studioLocalized("Apple Health import is unavailable in this session."))
             return
         }
 
@@ -95,8 +84,7 @@ extension WorkoutImportModel {
         guard !Task.isCancelled,
               appleHealthScan?.id == scanID
         else { return }
-        host?.presentError(error.localizedDescription)
-        announcementPolicy.handle(.importFailed(message: error.localizedDescription))
+        reportImportFailure(error.localizedDescription)
     }
 
     /// Present a finished scan as a review.
@@ -229,7 +217,7 @@ extension WorkoutImportModel {
             appleHealthTask?.cancel()
             appleHealthTask = nil
             host?.operationState = .idle
-            announcementPolicy.handle(.importCancelled)
+            announceImportCancelled()
             return
         }
         cancelBatchSheet(

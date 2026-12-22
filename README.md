@@ -62,6 +62,9 @@ Apple Health export archive.
 | Strava export ZIP | Running activities from a local bulk export |
 | Apple Health export | Running workouts from `export.zip`, including indoor and route-less runs |
 
+Use the import commands, drop files on the window or the Dock icon, or choose
+**Open With** in Finder.
+
 See [import formats](docs/import-formats.md) and the
 [Apple Health guide](docs/apple-health-import.md) for details and limits.
 

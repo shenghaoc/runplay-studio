@@ -135,7 +135,7 @@ struct ExportView: View {
             }
         }
         .blocksBackgroundCommands(
-            showingError || showingSuccess || pngViewModel != nil || videoViewModel != nil
+            showingError || showingSuccess || showingExporter || pngViewModel != nil || videoViewModel != nil
         )
         .onChange(of: commandRelay?.pendingCommand) { _, _ in
             guard let command = commandRelay?.takePendingCommand() else { return }

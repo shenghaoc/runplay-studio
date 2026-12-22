@@ -4,6 +4,7 @@ import RunPlayCore
 /// The SwiftUI app. `RunPlayStudioEntryPoint` is the process entry point and
 /// launches it.
 struct RunPlayStudioApp: App {
+    @NSApplicationDelegateAdaptor(OpenedFilesDelegate.self) private var openedFilesDelegate
     @State private var appState: AppState
 
     init() {
@@ -15,6 +16,7 @@ struct RunPlayStudioApp: App {
             accessibilityAnnouncer: AccessibilityAnnouncer()
         )
         _appState = State(wrappedValue: appState)
+        openedFilesDelegate.openFiles = { [imports = appState.imports] in imports.openFiles($0) }
     }
 
     var body: some Scene {
