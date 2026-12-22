@@ -1,48 +1,25 @@
-#if os(macOS)
-import AppKit
 import SwiftUI
 
-// macOS-only: AppKit menu-button images need a blank accessibilityDescription,
-// which SwiftUI modifiers cannot apply to the underlying menu image.
-
-/// Icon for the label of a `Menu` that carries its own accessibility label,
-/// even one that repeats the visible title.
+/// Icon for the label of a borderless `Menu` that carries its own
+/// accessibility label, even one that repeats the visible title.
 ///
-/// A macOS `Menu` is backed by an AppKit menu button. When the view carries
-/// its own `accessibilityLabel`, AppKit fills the button's AXDescription from
-/// the label image's `accessibilityDescription`, and for an SF Symbol with
-/// none it synthesises one from the symbol name ("Downward point at the
-/// top-left corner of …"). VoiceOver's focus announcement skips it, but the
-/// Item Chooser (VO+I) reads it after the label. SwiftUI modifiers on the
-/// `Image` — `accessibilityHidden(true)`, `accessibilityLabel` — never reach
-/// that AppKit image, and an empty description counts as none, so the symbol
-/// is built as an `NSImage` with a blank description instead. Menus without
-/// an accessibility label override do not leak and do not need this.
+/// With such a label, macOS describes the menu button by its icon, and for an
+/// `Image(systemName:)` it speaks the symbol's name ("Paint palette") after the
+/// label. `accessibilityHidden(true)`, `accessibilityLabel` and the label
+/// styles do not change that. A symbol drawn into an image has no name to
+/// speak. Toolbar menus and menus without their own accessibility label are
+/// not affected and use a plain `systemImage`.
 enum DecorativeMenuSymbol {
-    /// Non-empty so AppKit keeps it, but with nothing for VoiceOver to speak.
-    static let blankAccessibilityDescription = " "
-
-    static func nsImage(systemName: String) -> NSImage? {
-        NSImage(
-            systemSymbolName: systemName,
-            accessibilityDescription: blankAccessibilityDescription
-        )
-    }
+    /// Fits the symbols in use at the body size a menu button draws them.
+    private static let size = CGSize(width: 18, height: 16)
 
     static func image(systemName: String) -> Image {
-        guard let image = nsImage(systemName: systemName) else {
-            return Image(systemName: systemName)
+        Image(size: size, label: Text(verbatim: "")) { context in
+            var symbol = context.resolve(Image(systemName: systemName))
+            // Opaque, because the button tints the image as a template.
+            symbol.shading = .color(.black)
+            context.draw(symbol, at: CGPoint(x: size.width / 2, y: size.height / 2))
         }
-        return Image(nsImage: image)
+        .renderingMode(.template)
     }
 }
-
-#else
-import SwiftUI
-
-enum DecorativeMenuSymbol {
-    static func image(systemName: String) -> Image {
-        Image(systemName: systemName)
-    }
-}
-#endif

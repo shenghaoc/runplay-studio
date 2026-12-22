@@ -200,9 +200,11 @@ per-keystroke search.
 - A required-name Create or Save control is disabled while the trimmed name is
   empty, on the same control that owns `.defaultAction`. Create and inline Edit
   keep separate drafts.
-- A `Menu` with its own `.accessibilityLabel` copies the label icon's
-  `NSImage.accessibilityDescription` into AXDescription; use
-  `DecorativeMenuSymbol.image(systemName:)` for that icon.
+- A borderless `Menu` with its own `.accessibilityLabel` puts the name of its
+  label's SF Symbol in AXDescription; use
+  `DecorativeMenuSymbol.image(systemName:)` for that icon. A toolbar menu does
+  not, and uses a plain `systemImage`. `MenuAccessibilityTests` checks both on
+  the running app.
 - A `Menu` with its own `.accessibilityLabel` puts the same label on its label
   view too (see the `PersonalHeatmapView` route filter).
 - Name each picker from one source. A picker with a visible label gets no
