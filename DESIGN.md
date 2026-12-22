@@ -55,7 +55,7 @@ components:
     backgroundColor: "transparent"
     textColor: "inherit"
   card-panel:
-    backgroundColor: "NSColor.controlBackgroundColor"
+    backgroundColor: "ShapeStyle.background"
     rounded: "{rounded.md}"
   card-active:
     backgroundColor: "accentColor.opacity(0.08)"
@@ -127,8 +127,8 @@ The palette is vibrant and semantic. Each color tells something about the data i
 
 The system uses **flat tonal layering**. Native adaptive backgrounds, not decorative shadows, show depth:
 
-- **Panel Background:** `controlBackgroundColor` — native grouped surface for panels.
-- **Card Background:** `underPageBackgroundColor` — subtly separated card surfaces.
+- **Panel Background:** `.background` — native grouped surface for panels.
+- **Card Background:** `.background.secondary` — subtly separated card surfaces.
 - **Active Card Background:** `Color.accentColor.opacity(0.08)` — selected or highlighted cards.
 - **Overlay Background:** `Color(nsColor: .controlBackgroundColor).opacity(0.85)` — map control overlays.
 

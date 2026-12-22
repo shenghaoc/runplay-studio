@@ -109,10 +109,7 @@ struct WorkoutDetailView: View {
             .padding(AppDesign.Spacing.large)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background {
-            AppDesign.workspaceBackground
-                .ignoresSafeArea()
-        }
+        .background(AppDesign.workspaceBackground, ignoresSafeAreaEdges: .all)
         .focusedSceneValue(\.workoutTabSelection, selectedTabBinding)
         .focusedSceneValue(\.elevationActions, elevationActions)
         .focusedSceneValue(\.replayActions, ReplayActions(

@@ -1,16 +1,15 @@
 #if DEBUG
-import AppKit
+import SwiftUI
 
-/// Shows the whole app in Dark for the README screenshot when
-/// `DemoScreenshotTests` launches it with `flag`. AppKit ignores an
-/// `-AppleInterfaceStyle` launch argument, so the app sets it.
-@MainActor
+/// Shows the app window in Dark for the README screenshot when
+/// `DemoScreenshotTests` launches it with `flag`. macOS ignores an
+/// `-AppleInterfaceStyle` launch argument, so the window content asks for it.
 enum DemoDarkAppearance {
     static let flag = "--demo-dark-appearance"
 
-    static func applyIfRequested() {
-        guard CommandLine.arguments.contains(flag) else { return }
-        NSApp.appearance = NSAppearance(named: .darkAqua)
+    /// `nil` keeps the system appearance.
+    static var colorScheme: ColorScheme? {
+        CommandLine.arguments.contains(flag) ? .dark : nil
     }
 }
 #endif

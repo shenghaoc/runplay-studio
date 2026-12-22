@@ -14,7 +14,8 @@ struct EmptyStateView: View {
 
     var body: some View {
         ZStack {
-            AppDesign.workspaceBackground
+            Rectangle()
+                .fill(AppDesign.workspaceBackground)
                 .ignoresSafeArea()
 
             VStack(spacing: AppDesign.Spacing.xxxLarge) {
