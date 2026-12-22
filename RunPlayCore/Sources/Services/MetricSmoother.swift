@@ -1,3 +1,4 @@
+import Accelerate
 import Foundation
 
 /// Smooths noisy metrics like pace, heart rate, and power.
@@ -13,13 +14,7 @@ public struct MetricSmoother {
         for i in 0..<values.count {
             let start = max(0, i - window / 2)
             let end = min(values.count, i + window / 2 + 1)
-            // ⚡ Bolt: Inline sum loop avoids closure call overhead from .reduce on every iteration.
-            var sum = 0.0
-            for j in start..<end {
-                sum += values[j]
-            }
-            let avg = sum / Double(end - start)
-            smoothed.append(avg)
+            smoothed.append(vDSP.mean(values[start..<end]))
         }
 
         return smoothed

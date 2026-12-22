@@ -1,3 +1,4 @@
+import Accelerate
 import Accessibility
 import RunPlayCore
 import SwiftUI
@@ -62,8 +63,7 @@ struct MetricChartDescriptor: AXChartDescriptorRepresentable {
         }
 
         let yValues = samples.map(\.value)
-        let yMin = yValues.min() ?? 0
-        let yMax = yValues.max() ?? 1
+        let (yMin, yMax) = vDSP.bounds(yValues) ?? (0, 1)
         let yScale = AXNumericDataAxisDescriptor(
             title: "\(model.yAxisTitle) (\(DisplayFormatter.unitSymbol(forToken: model.yAxisUnit)))",
             range: min(yMin, yMax)...max(yMin, yMax, yMin + 0.001),

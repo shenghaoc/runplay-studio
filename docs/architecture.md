@@ -52,7 +52,9 @@ target of [`Package.swift`](../Package.swift);
   Core uses the Apple frameworks that need no UI: Core Location for route
   distance ([ruling](rulings.md#apple-frameworks-first)), MapKit snapshots
   (AppKit's `NSAppearance` picks light or dark), Core Graphics and Core Text
-  frames, AVFoundation encoding, ImageIO DEM tile decoding and CryptoKit, plus the exact-pinned
+  frames, AVFoundation encoding, ImageIO DEM tile decoding, CryptoKit and
+  Accelerate array arithmetic
+  ([ruling](rulings.md#accelerate-for-array-arithmetic)), plus the exact-pinned
   ZIPFoundation and FIT SDK dependencies. It contains no SwiftUI and no views,
   windows, panels or menus; UI stays in Studio. Core owns route-size
   validation, basic field sanitization, sorting, initial source-segment
@@ -1770,6 +1772,7 @@ interpolates selected-distance markers without introducing another renderer.
 - **MapKit**: Core route/map data and snapshots, and one SwiftUI map (Studio) with top-down and pitched presentations
 - **AVFoundation**: File-backed H.264 route-replay encoding and validation
 - **Swift Charts**: Pace, elevation, heart rate charts
+- **Accelerate**: Running sums, means, minimums and maximums over arrays (vDSP)
 - **UniformTypeIdentifiers**: File import
 - **Foundation**: Parsing and models
 
@@ -1778,9 +1781,9 @@ interpolates selected-distance markers without introducing another renderer.
 - **Foundation**: Models, analysis and persistence
 - **Core Location**: Route distances (`GeoDistance`)
 - **MapKit** (with AppKit's `NSAppearance`), **Core Graphics**, **Core Text**,
-  **Core Video**, **AVFoundation**, **ImageIO**, **CryptoKit**: map snapshots,
+  **Core Video**, **AVFoundation**, **ImageIO**, **CryptoKit**, **Accelerate**: map snapshots,
   PNG and video frame rendering and encoding, DEM tile decoding, content
-  hashing. No SwiftUI.
+  hashing, array arithmetic. No SwiftUI.
 
 `Package.swift` declares only `.macOS(.v27)`, and every package target is
 unconditional.

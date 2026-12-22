@@ -1,3 +1,4 @@
+import Accelerate
 import Foundation
 
 /// Route metric aggregates shared by every recorded-lap query.
@@ -27,9 +28,9 @@ struct RecordedLapMetricIndex: Sendable {
         }
         maximumHeartRateLeafOffset = leafOffset
 
-        var hrSums = Array(repeating: 0.0, count: routePoints.count + 1)
+        var heartRates = Array(repeating: 0.0, count: routePoints.count)
         var hrCounts = Array(repeating: 0, count: routePoints.count + 1)
-        var cadenceSums = Array(repeating: 0.0, count: routePoints.count + 1)
+        var cadences = Array(repeating: 0.0, count: routePoints.count)
         var cadenceCounts = Array(repeating: 0, count: routePoints.count + 1)
         var maximumTree = Array(repeating: -Double.infinity, count: leafOffset * 2)
 
@@ -38,21 +39,19 @@ struct RecordedLapMetricIndex: Sendable {
                 throw CancellationError()
             }
 
-            hrSums[index + 1] = hrSums[index]
             hrCounts[index + 1] = hrCounts[index]
-            cadenceSums[index + 1] = cadenceSums[index]
             cadenceCounts[index + 1] = cadenceCounts[index]
 
             let point = routePoints[index]
             if let heartRate = point.heartRateBPM,
                MetricValidation.isValidHeartRate(heartRate) {
-                hrSums[index + 1] += heartRate
+                heartRates[index] = heartRate
                 hrCounts[index + 1] += 1
                 maximumTree[leafOffset + index] = heartRate
             }
             if let cadence = point.cadence,
                MetricValidation.isValidCadence(cadence) {
-                cadenceSums[index + 1] += cadence
+                cadences[index] = cadence
                 cadenceCounts[index + 1] += 1
             }
         }
@@ -66,9 +65,9 @@ struct RecordedLapMetricIndex: Sendable {
             }
         }
 
-        heartRateSums = hrSums
+        heartRateSums = vDSP.prefixSums(heartRates)
         heartRateCounts = hrCounts
-        self.cadenceSums = cadenceSums
+        cadenceSums = vDSP.prefixSums(cadences)
         self.cadenceCounts = cadenceCounts
         maximumHeartRateTree = maximumTree
     }

@@ -1,3 +1,4 @@
+import Accelerate
 import Foundation
 
 /// Analyzes a normalized workout and populates derived metrics.
@@ -668,18 +669,17 @@ public struct WorkoutAnalyzer: Sendable {
         guard windowSeconds > 0, points.count >= 2 else { return nil }
 
         // Prefix sums of valid power make each window evaluation O(1).
-        var powerPrefix = [Double](repeating: 0, count: points.count + 1)
+        var validPower = [Double](repeating: 0, count: points.count)
         var countPrefix = [Int](repeating: 0, count: points.count + 1)
         for (index, point) in points.enumerated() {
-            var value = 0.0
             var validCount = 0
             if let power = point.powerWatts, MetricValidation.isValidPower(power) {
-                value = power
+                validPower[index] = power
                 validCount = 1
             }
-            powerPrefix[index + 1] = powerPrefix[index] + value
             countPrefix[index + 1] = countPrefix[index] + validCount
         }
+        let powerPrefix = vDSP.prefixSums(validPower)
 
         let normalSampleGap = Self.normalSampleGap(in: points)
         // A gap more than this inside the window means its samples are not a
@@ -762,6 +762,10 @@ public struct WorkoutAnalyzer: Sendable {
         return min(median, 60)
     }
 
+    private static func positiveSum(_ values: [Double]) -> Double {
+        vDSP.sum(vDSP.threshold(values, to: 0, with: .clampToThreshold))
+    }
+
     /// Raw adjacent-delta elevation totals over source-altitude pairs.
     ///
     /// This is an extraction-stage sum, deliberately in Swift alongside raw
@@ -776,9 +780,7 @@ public struct WorkoutAnalyzer: Sendable {
         in points: [RoutePoint]
     ) -> (gain: Double?, loss: Double?) {
         guard points.count > 1 else { return (nil, nil) }
-        var gain = 0.0
-        var loss = 0.0
-        var pairs = 0
+        var deltas: [Double] = []
         var previous: (segment: Int, altitude: Double)? = nil
         for point in points {
             guard let altitude = point.altitudeMeters, altitude.isFinite else {
@@ -786,18 +788,12 @@ public struct WorkoutAnalyzer: Sendable {
                 continue
             }
             if let prior = previous, prior.segment == point.routeSegmentIndex {
-                let delta = altitude - prior.altitude
-                if delta > 0 {
-                    gain += delta
-                } else if delta < 0 {
-                    loss -= delta
-                }
-                pairs += 1
+                deltas.append(altitude - prior.altitude)
             }
             previous = (point.routeSegmentIndex, altitude)
         }
-        guard pairs > 0 else { return (nil, nil) }
-        return (gain, loss)
+        guard !deltas.isEmpty else { return (nil, nil) }
+        return (positiveSum(deltas), positiveSum(vDSP.negative(deltas)))
     }
 
     private static func speed(

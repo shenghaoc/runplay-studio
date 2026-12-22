@@ -1,4 +1,6 @@
+import Accelerate
 import CoreGraphics
+import RunPlayCore
 
 /// Thins the metric chart's series to what its width can show.
 ///
@@ -40,6 +42,7 @@ enum MetricChartDownsampler {
             return Int(min(max(position, 0), Double(columns - 1)))
         }
 
+        let values = points.map(\.value)
         var kept: [MetricChartDataPoint] = []
         kept.reserveCapacity(min(points.count, columns * 2))
         var start = points.startIndex
@@ -52,7 +55,7 @@ enum MetricChartDownsampler {
             }
             let startsSeries = start == points.startIndex || points[start - 1].seriesID != seriesID
             let endsSeries = end == points.endIndex || points[end].seriesID != seriesID
-            for index in keptIndices(of: points, in: start..<end, startsSeries: startsSeries, endsSeries: endsSeries) {
+            for index in keptIndices(of: values, in: start..<end, startsSeries: startsSeries, endsSeries: endsSeries) {
                 kept.append(points[index])
             }
             start = end
@@ -62,18 +65,18 @@ enum MetricChartDownsampler {
 
     /// The indices one column keeps, in route order.
     private static func keptIndices(
-        of points: [MetricChartDataPoint],
+        of values: [Double],
         in range: Range<Int>,
         startsSeries: Bool,
         endsSeries: Bool
     ) -> [Int] {
-        var lowest = range.lowerBound
-        var highest = range.lowerBound
-        for index in range.dropFirst() {
-            if points[index].value < points[lowest].value { lowest = index }
-            if points[index].value > points[highest].value { highest = index }
-        }
-        var indices: Set<Int> = [lowest, highest]
+        // vDSP counts from the start of the slice, and the first of equal
+        // values wins.
+        let column = values[range]
+        var indices: Set<Int> = [
+            range.lowerBound + Int(vDSP.indexOfMinimum(column).0),
+            range.lowerBound + Int(vDSP.indexOfMaximum(column).0)
+        ]
         if startsSeries { indices.insert(range.lowerBound) }
         if endsSeries { indices.insert(range.upperBound - 1) }
         return indices.sorted()

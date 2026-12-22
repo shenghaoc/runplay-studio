@@ -1,3 +1,4 @@
+import Accelerate
 import Accessibility
 import Charts
 import RunPlayCore
@@ -315,7 +316,7 @@ struct RouteProgressionChart: View {
             return String(localized: "route_group.chart.empty.ax", defaultValue: "Not enough runs for a progression", bundle: .main)
         }
         let count = points.count
-        let best = points.map(\.paceSecondsPerKilometer).min() ?? 0
+        let best = vDSP.bounds(points.map(\.paceSecondsPerKilometer))?.minimum ?? 0
         return String(
             format: String(localized: "route_group.chart.summary.ax", defaultValue: "%d runs from %@ to %@, best active pace %@", bundle: .main),
             count,
@@ -333,15 +334,15 @@ private struct RouteProgressionChartDescriptor: AXChartDescriptorRepresentable {
     func makeChartDescriptor() -> AXChartDescriptor {
         let times = points.map { $0.date.timeIntervalSince1970 }
         let paces = points.map(\.paceSecondsPerKilometer)
+        let timeBounds = vDSP.bounds(times) ?? (0, 1)
         let xScale = AXNumericDataAxisDescriptor(
             title: studioLocalized("Date"),
-            range: (times.min() ?? 0)...(times.max() ?? 1),
+            range: timeBounds.minimum...timeBounds.maximum,
             gridlinePositions: []
         ) { value in
             Date(timeIntervalSince1970: value).formatted(date: .abbreviated, time: .omitted)
         }
-        let paceMin = paces.min() ?? 0
-        let paceMax = paces.max() ?? 1
+        let (paceMin, paceMax) = vDSP.bounds(paces) ?? (0, 1)
         let yScale = AXNumericDataAxisDescriptor(
             title: studioLocalized("Active pace (seconds per kilometre)"),
             range: min(paceMin, paceMax)...max(paceMin, paceMax, paceMin + 0.001),

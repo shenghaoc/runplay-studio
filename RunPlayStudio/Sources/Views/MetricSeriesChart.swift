@@ -1,4 +1,6 @@
+import Accelerate
 import Charts
+import RunPlayCore
 import SwiftUI
 
 /// The distance chart's x domain, in kilometres: the whole workout.
@@ -121,7 +123,7 @@ struct MetricSeriesChart: View, Equatable {
     /// the y domain.
     private var highlightYRange: ClosedRange<Double>? {
         let values = points.map(\.value).filter { $0.isFinite }
-        guard let minimum = values.min(), let maximum = values.max(), maximum > minimum else {
+        guard let (minimum, maximum) = vDSP.bounds(values), maximum > minimum else {
             return nil
         }
         let padding = (maximum - minimum) * 0.05

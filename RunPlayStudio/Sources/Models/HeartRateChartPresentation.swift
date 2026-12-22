@@ -1,3 +1,4 @@
+import Accelerate
 import Foundation
 import RunPlayCore
 
@@ -240,14 +241,14 @@ struct TimeDomainHeartRateChartModel: Equatable {
 
     /// Nil when there is nothing to chart.
     static func make(points: [HeartRateTimePoint]) -> TimeDomainHeartRateChartModel? {
-        guard let first = points.first else { return nil }
         let values = points.map(\.bpm)
+        guard let bounds = vDSP.bounds(values) else { return nil }
         return TimeDomainHeartRateChartModel(
             points: points,
-            minimum: values.min() ?? first.bpm,
-            maximum: values.max() ?? first.bpm,
-            average: values.reduce(0, +) / Double(values.count),
-            durationMinutes: points.map(\.minutes).max() ?? 0,
+            minimum: bounds.minimum,
+            maximum: bounds.maximum,
+            average: vDSP.mean(values),
+            durationMinutes: vDSP.maximum(points.map(\.minutes)),
             sectionCount: Set(points.map(\.seriesID)).count
         )
     }
