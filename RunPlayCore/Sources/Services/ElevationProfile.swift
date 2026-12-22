@@ -199,6 +199,24 @@ public struct ElevationProfile: Sendable {
         return startID == endID
     }
 
+    /// The distances covered by each reliable elevation run, in route order.
+    var reliableDistanceRanges: [ClosedRange<Double>] {
+        var ranges: [ClosedRange<Double>] = []
+        var start = 0
+        while start < reliableRunIdentifiers.count {
+            var end = start + 1
+            while end < reliableRunIdentifiers.count,
+                  reliableRunIdentifiers[end] == reliableRunIdentifiers[start] {
+                end += 1
+            }
+            if reliableRunIdentifiers[start] != nil, distances[start] < distances[end - 1] {
+                ranges.append(distances[start]...distances[end - 1])
+            }
+            start = end
+        }
+        return ranges
+    }
+
     // MARK: - Construction
 
     static func build(
