@@ -60,9 +60,9 @@ import ZIPFoundation
         AppleHealthImportService(archiveService: makeArchiveService())
     }
 
-    private func makeStore(named name: String) -> (FileWorkoutLibraryStore, WorkoutLibraryStoreActor, URL) {
+    private func makeStore(named name: String) -> (SwiftDataWorkoutLibraryStore, WorkoutLibraryStoreActor, URL) {
         let root = tempDir.appendingPathComponent(name)
-        let store = FileWorkoutLibraryStore(rootURL: root)
+        let store = SwiftDataWorkoutLibraryStore(rootURL: root)
         return (store, WorkoutLibraryStoreActor(store: store), root)
     }
 
@@ -201,18 +201,12 @@ import ZIPFoundation
         )
     }
 
-    /// Every workout the library holds, in manifest order.
+    /// Every workout the library holds, in library state order.
     ///
-    /// A library that was never written has no manifest, which is the empty
-    /// library rather than an error — and is exactly the state an import that
+    /// Nothing saved yet is the empty library: the state an import that
     /// rolled back leaves behind.
-    private func libraryWorkouts(_ store: FileWorkoutLibraryStore) throws -> [RunWorkout] {
-        do {
-            return try store.loadManifest().workoutIDs.map { try store.loadWorkout(id: $0) }
-        } catch let error as WorkoutLibraryError {
-            if case .manifestMissing = error { return [] }
-            throw error
-        }
+    private func libraryWorkouts(_ store: SwiftDataWorkoutLibraryStore) throws -> [RunWorkout] {
+        try (store.loadState()?.workoutIDs ?? []).map { try store.loadWorkout(id: $0) }
     }
 
     // MARK: - Route window validation
@@ -711,7 +705,7 @@ import ZIPFoundation
             #expect(report.excludedWorkoutCount == 2)
             #expect(report.addedWorkoutCount == selected.count)
         }
-        #expect(try store.loadManifest().workoutIDs.count == 1)
+        #expect(try store.savedState().workoutIDs.count == 1)
     }
 
     @Test func testReportCarriesTheArchiveLossCountsBesideTheItemOutcomes() async throws {
@@ -956,11 +950,12 @@ import ZIPFoundation
     @Test func testFailingMidCommitLeavesTheLibraryUnchanged() async throws {
         let zip = try makeMixedArchive()
         let result = try await scan(zip)
-        let (store, storeActor, libraryRoot) = makeStore(named: "lib-commit-fail")
-
-        // Make the library directory read-only at the moment the pass is about to
-        // commit. Staging has already succeeded and the promote cannot, which is
-        // the failure the batch seam has to survive with the library untouched.
+        let (store, _, libraryRoot) = makeStore(named: "lib-commit-fail")
+        // Saves fail from the moment the pass is about to commit.
+        let failsToSave = Mutex(false)
+        let storeActor = WorkoutLibraryStoreActor(store: SwiftDataWorkoutLibraryStore(rootURL: libraryRoot) {
+            if failsToSave.withLock({ $0 }) { throw CocoaError(.fileWriteOutOfSpace) }
+        })
         let service = makeService()
         let report = try await service.importSelection(
             result.candidates,
@@ -968,11 +963,7 @@ import ZIPFoundation
             archiveAt: zip,
             storeActor: storeActor,
             progress: { progress in
-                guard progress.phase == .committing else { return }
-                try? FileManager.default.setAttributes(
-                    [.posixPermissions: 0o555],
-                    ofItemAtPath: libraryRoot.path
-                )
+                if progress.phase == .committing { failsToSave.withLock { $0 = true } }
             }
         )
 
@@ -983,12 +974,6 @@ import ZIPFoundation
         #expect(report.discardedCount == result.candidates.count)
         #expect(report.failedCount == 0, "a rolled-back workout is discarded, not failed")
 
-        // Restore write access before inspecting, then assert the library is as
-        // it was: no manifest, no promoted snapshots.
-        try? FileManager.default.setAttributes(
-            [.posixPermissions: 0o755],
-            ofItemAtPath: libraryRoot.path
-        )
         #expect(try libraryWorkouts(store).isEmpty, "a failed commit must add nothing")
     }
 

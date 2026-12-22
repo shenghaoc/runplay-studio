@@ -1,12 +1,12 @@
 import Foundation
 
 /// Merges an incremental route-group assignment pass's output into the
-/// manifest that `WorkoutLibraryStoreActor` re-reads after the pass. Pure
-/// value work: the actor reads the manifest and the workout snapshots, owns
+/// state that `WorkoutLibraryStoreActor` re-reads after the pass. Pure
+/// value work: the actor reads the state and the workout snapshots, owns
 /// the merge journal, and writes the result.
 enum RouteGroupPassMerge {
 
-    /// Upserts the pass's groups into the re-read manifest: a group the
+    /// Upserts the pass's groups into the re-read state: a group the
     /// re-read copy has keeps that copy's user intent, and a group only the
     /// pass created is appended.
     static func upsertPassGroups(
@@ -14,7 +14,7 @@ enum RouteGroupPassMerge {
         passGroupsByID: [UUID: WorkoutRouteGroup],
         currentGroupIDs: Set<UUID>,
         preAwaitGroupsByID: [UUID: WorkoutRouteGroup],
-        into current: inout WorkoutLibraryManifest
+        into current: inout WorkoutLibraryState
     ) {
         current.routeGroups = current.routeGroups.map { fresh in
             guard var passGroup = passGroupsByID[fresh.id] else { return fresh }
@@ -61,7 +61,7 @@ enum RouteGroupPassMerge {
         }
     }
 
-    /// Writes each pass assignment the re-read manifest has not already
+    /// Writes each pass assignment the re-read state has not already
     /// recorded, redirecting one whose group was merged away inside the
     /// window to the merge target. Returns the redirects.
     static func applyPassAssignments(
@@ -70,7 +70,7 @@ enum RouteGroupPassMerge {
         currentGroupIDs: Set<UUID>,
         preAwaitGroupIDs: Set<UUID>,
         mergeJournal: [UUID: UUID],
-        into current: inout WorkoutLibraryManifest
+        into current: inout WorkoutLibraryState
     ) -> [UUID: UUID] {
         var redirectedTargetsBySourceID: [UUID: UUID] = [:]
         for var assignment in assignments {
@@ -103,7 +103,7 @@ enum RouteGroupPassMerge {
     static func adoptRedirectedSummaries(
         _ redirectedTargetsBySourceID: [UUID: UUID],
         passGroupsByID: [UUID: WorkoutRouteGroup],
-        into current: inout WorkoutLibraryManifest
+        into current: inout WorkoutLibraryState
     ) {
         // A redirected newcomer reaches the target the way it would have had
         // it joined the source before the merge: the target keeps its pin,
@@ -144,7 +144,7 @@ enum RouteGroupPassMerge {
     }
 
     /// Reconciles route-group state transplanted from an assignment pass
-    /// that ran across a suspension against the manifest's final
+    /// that ran across a suspension against the state's final
     /// assignment set: records of workouts that left the library are
     /// dropped, a group with no members left is removed, and a pin or
     /// cached representative summary referencing a workout that is not a
@@ -152,20 +152,20 @@ enum RouteGroupPassMerge {
     /// suspended — is repaired with `bestSummary` over the surviving
     /// members, the same primitives `deleteWorkout`'s repair path uses.
     static func reconcileTransplantedRouteGroups(
-        in manifest: inout WorkoutLibraryManifest,
-        bestSummary: (_ workoutIDs: [UUID], _ manifest: WorkoutLibraryManifest) -> WorkoutRouteGroupSummary?
+        in state: inout WorkoutLibraryState,
+        bestSummary: (_ workoutIDs: [UUID], _ state: WorkoutLibraryState) -> WorkoutRouteGroupSummary?
     ) {
-        let presentIDs = Set(manifest.workoutIDs)
-        manifest.routeGroupAssignments.removeAll { !presentIDs.contains($0.workoutID) }
+        let presentIDs = Set(state.workoutIDs)
+        state.routeGroupAssignments.removeAll { !presentIDs.contains($0.workoutID) }
         var memberSetsByGroupID: [UUID: Set<UUID>] = [:]
-        memberSetsByGroupID.reserveCapacity(manifest.routeGroups.count)
-        for assignment in manifest.routeGroupAssignments {
+        memberSetsByGroupID.reserveCapacity(state.routeGroups.count)
+        for assignment in state.routeGroupAssignments {
             guard let groupID = assignment.groupID else { continue }
             memberSetsByGroupID[groupID, default: []].insert(assignment.workoutID)
         }
         var survivingGroups: [WorkoutRouteGroup] = []
-        survivingGroups.reserveCapacity(manifest.routeGroups.count)
-        for group in manifest.routeGroups {
+        survivingGroups.reserveCapacity(state.routeGroups.count)
+        for group in state.routeGroups {
             guard let members = memberSetsByGroupID[group.id], !members.isEmpty else { continue }
             var reconciled = group
             if let pinned = reconciled.pinnedRepresentativeWorkoutID,
@@ -175,13 +175,13 @@ enum RouteGroupPassMerge {
             if let summary = reconciled.representativeSummary,
                !members.contains(summary.workoutID) {
                 reconciled.representativeSummary = bestSummary(
-                    manifest.workoutIDs.filter { members.contains($0) },
-                    manifest
+                    state.workoutIDs.filter { members.contains($0) },
+                    state
                 )
             }
             survivingGroups.append(reconciled)
         }
-        manifest.routeGroups = survivingGroups
-        manifest.sortRouteGroupAssignmentsDeterministically()
+        state.routeGroups = survivingGroups
+        state.sortRouteGroupAssignmentsDeterministically()
     }
 }

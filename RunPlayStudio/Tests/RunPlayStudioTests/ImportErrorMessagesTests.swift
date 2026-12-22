@@ -100,8 +100,8 @@ import Testing
 
         let library = root.appendingPathComponent("library", isDirectory: true)
         try FileManager.default.createDirectory(at: library, withIntermediateDirectories: true)
-        // A regular file prevents the store from creating the workouts directory.
-        try Data().write(to: library.appendingPathComponent("workouts"))
+        // The store cannot open a file that is not a database.
+        try Data(repeating: 0x5A, count: 8_192).write(to: library.appendingPathComponent("Library.store"))
         let app = makeAppState(at: library)
         await expectFailure(in: app, importing: file, prefix: "Imported but could not save to your library.")
     }
@@ -126,7 +126,7 @@ import Testing
         importer: any WorkoutImportServicing = WorkoutImportService()
     ) -> AppState {
         AppState(
-            storeActor: WorkoutLibraryStoreActor(store: FileWorkoutLibraryStore(rootURL: library)),
+            storeActor: WorkoutLibraryStoreActor(store: SwiftDataWorkoutLibraryStore(rootURL: library)),
             importService: importer,
             accessibilityAnnouncer: RecordingAccessibilityAnnouncer()
         )

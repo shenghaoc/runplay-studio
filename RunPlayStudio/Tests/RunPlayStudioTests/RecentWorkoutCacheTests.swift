@@ -253,7 +253,7 @@ private final class CountingWorkoutSource: WorkoutLoading {
 
     func loadWorkout(id: UUID) async throws -> RunWorkout {
         readCount += 1
-        guard let workout = workouts[id] else { throw WorkoutLibraryError.workoutFileMissing(id) }
+        guard let workout = workouts[id] else { throw WorkoutLibraryError.workoutMissing(id) }
         if let duringRead {
             self.duringRead = nil
             duringRead()
@@ -263,7 +263,7 @@ private final class CountingWorkoutSource: WorkoutLoading {
 
     func loadWorkouts(ids: [UUID]) async throws -> [RunWorkout] {
         try ids.map { id in
-            guard let workout = workouts[id] else { throw WorkoutLibraryError.workoutFileMissing(id) }
+            guard let workout = workouts[id] else { throw WorkoutLibraryError.workoutMissing(id) }
             return workout
         }
     }

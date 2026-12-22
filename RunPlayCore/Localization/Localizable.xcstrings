@@ -2145,38 +2145,6 @@
         }
       }
     },
-    "Batch promote is not supported by this store" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此存储不支持批量提交暂存项"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此儲存區不支援批次提交暫存項目"
-          }
-        }
-      }
-    },
-    "Batch staging is not supported by this store" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此存储不支持批量暂存"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此儲存區不支援批次暫存"
-          }
-        }
-      }
-    },
     "Between %@ and %@." : {
       "localizations" : {
         "en" : {
@@ -2397,22 +2365,6 @@
         }
       }
     },
-    "Cannot decode manifest: %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法解码清单：%@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法解碼清單：%@"
-          }
-        }
-      }
-    },
     "Cannot decode: %@" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2425,66 +2377,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法解碼：%@"
-          }
-        }
-      }
-    },
-    "Cannot delete workout %@: %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cannot delete workout %1$@: %2$@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法删除运动 %1$@：%2$@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法刪除運動 %1$@：%2$@"
-          }
-        }
-      }
-    },
-    "Cannot encode manifest: %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法编码清单：%@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法編碼清單：%@"
-          }
-        }
-      }
-    },
-    "Cannot encode staged workout %@: %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cannot encode staged workout %1$@: %2$@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法编码暂存运动 %1$@：%2$@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法編碼暫存運動 %1$@：%2$@"
           }
         }
       }
@@ -2511,22 +2403,6 @@
         }
       }
     },
-    "Cannot list staging root: %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法列出暂存根目录：%@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法列出暫存根目錄：%@"
-          }
-        }
-      }
-    },
     "Cannot merge a route into itself." : {
       "localizations" : {
         "zh-Hans" : {
@@ -2543,62 +2419,24 @@
         }
       }
     },
-    "Cannot read manifest: %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法读取清单：%@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法讀取清單：%@"
-          }
-        }
-      }
-    },
-    "Cannot remove staging %@: %@" : {
+    "Cannot open %@: %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cannot remove staging %1$@: %2$@"
+            "value" : "Cannot open %1$@: %2$@"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无法移除暂存区 %1$@：%2$@"
+            "value" : "无法打开 %1$@：%2$@"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "無法移除暫存區 %1$@：%2$@"
-          }
-        }
-      }
-    },
-    "Cannot write to %@: %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cannot write to %1$@: %2$@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法写入 %1$@：%2$@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法寫入 %1$@：%2$@"
+            "value" : "無法開啟 %1$@：%2$@"
           }
         }
       }
@@ -3243,38 +3081,6 @@
         }
       }
     },
-    "Could not repair library manifest: %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法修复资料库清单：%@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法修復資料庫清單：%@"
-          }
-        }
-      }
-    },
-    "Could not repair the empty library manifest: %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法修复空的资料库清单：%@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法修復空白的資料庫清單：%@"
-          }
-        }
-      }
-    },
     "Could not save the video. Check that the destination is writable and has enough free space." : {
       "localizations" : {
         "zh-Hans" : {
@@ -3303,28 +3109,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法開始寫入影片。"
-          }
-        }
-      }
-    },
-    "Could not update the manifest (%@); cleanup of the saved workout also failed (%@)" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Could not update the manifest (%1$@); cleanup of the saved workout also failed (%2$@)"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法更新清单（%1$@）；清理已保存的运动也失败了（%2$@）"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法更新清單（%1$@）；清除已儲存的運動也失敗了（%2$@）"
           }
         }
       }
@@ -6415,38 +6199,6 @@
         }
       }
     },
-    "Library manifest corrupted: %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "资料库清单已损坏：%@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "資料庫資訊清單已損毀：%@"
-          }
-        }
-      }
-    },
-    "Library manifest missing: %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "资料库清单缺失：%@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "資料庫資訊清單遺失：%@"
-          }
-        }
-      }
-    },
     "Library Order" : {
       "localizations" : {
         "zh-Hans" : {
@@ -6459,38 +6211,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "資料庫順序"
-          }
-        }
-      }
-    },
-    "Library recovery:\n%@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "资料库恢复：\n%@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "資料庫復原：\n%@"
-          }
-        }
-      }
-    },
-    "Library warnings:\n%@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "资料库警告：\n%@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "資料庫警告：\n%@"
           }
         }
       }
@@ -7509,22 +7229,6 @@
         }
       }
     },
-    "No manifest at %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在 %@ 处找不到清单"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在 %@ 找不到資訊清單"
-          }
-        }
-      }
-    },
     "No record messages found in FIT file" : {
       "localizations" : {
         "zh-Hans" : {
@@ -8353,22 +8057,6 @@
         }
       }
     },
-    "Promote failed: %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "移入资料库失败：%@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "移入資料庫失敗：%@"
-          }
-        }
-      }
-    },
     "Racket sports" : {
       "localizations" : {
         "zh-Hans" : {
@@ -8579,86 +8267,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "本次運動中的相對功率"
-          }
-        }
-      }
-    },
-    "Removed duplicate route group %@…" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已移除重复的路线组 %@…"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已移除重複的路線組 %@…"
-          }
-        }
-      }
-    },
-    "Removed duplicate smart collection %@…" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已移除重复的智能合集 %@…"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已移除重複的智慧型合集 %@…"
-          }
-        }
-      }
-    },
-    "Removed duplicate tag definition %@…" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已移除重复的标签定义 %@…"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已移除重複的標籤定義 %@…"
-          }
-        }
-      }
-    },
-    "Removed empty route groups." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已移除空的路线组。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已移除空的路線組。"
-          }
-        }
-      }
-    },
-    "Removed missing tag references from smart collection “%@”." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已从智能合集“%@”中移除指向缺失标签的引用。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已從智慧型合集「%@」中移除指向遺失標籤的參照。"
           }
         }
       }
@@ -9782,22 +9390,6 @@
         }
       }
     },
-    "Smart collection “%@” no longer restricts by tags (all referenced tags were removed)." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "智能合集“%@”不再按标签筛选（引用的标签已全部移除）。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "智慧型合集「%@」不再依標籤篩選（參照的標籤已全部移除）。"
-          }
-        }
-      }
-    },
     "Smart collection %@ is not in the library" : {
       "localizations" : {
         "zh-Hans" : {
@@ -9938,6 +9530,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "純色"
+          }
+        }
+      }
+    },
+    "Some details of these runs could not be read:\n%@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法读取以下跑步的部分详细信息：\n%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法讀取以下跑步的部分詳細資訊：\n%@"
           }
         }
       }
@@ -10588,6 +10196,22 @@
         }
       }
     },
+    "The library cannot be read: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法读取资料库：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法讀取資料庫：%@"
+          }
+        }
+      }
+    },
     "The recorded barometric altitude is kept wherever it exists." : {
       "localizations" : {
         "zh-Hans" : {
@@ -10632,6 +10256,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "路線相距太遠，無法進行路線感知比較。"
+          }
+        }
+      }
+    },
+    "The workout's embedded ID does not match its library entry" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "运动内嵌的 ID 与资料库条目不符"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "運動內嵌的 ID 與資料庫項目不符"
           }
         }
       }
@@ -11464,102 +11104,6 @@
         }
       }
     },
-    "Truncated route group assignments to %lld." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已将路线组分配截断为 %lld 条。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已將路線組指派截斷為 %lld 筆。"
-          }
-        }
-      }
-    },
-    "Truncated route groups to %lld." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已将路线组截断为 %lld 个。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已將路線組截斷為 %lld 個。"
-          }
-        }
-      }
-    },
-    "Truncated search text in smart collection “%@”." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已截断智能合集“%@”中的搜索文本。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已截斷智慧型合集「%@」中的搜尋文字。"
-          }
-        }
-      }
-    },
-    "Truncated smart collections to %lld." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已将智能合集截断为 %lld 个。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已將智慧型合集截斷為 %lld 個。"
-          }
-        }
-      }
-    },
-    "Truncated tag assignments to %lld." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已将标签分配截断为 %lld 条。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已將標籤指派截斷為 %lld 筆。"
-          }
-        }
-      }
-    },
-    "Truncated tags to %lld definitions." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已将标签截断为 %lld 个定义。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已將標籤截斷為 %lld 個定義。"
-          }
-        }
-      }
-    },
     "Ultra" : {
       "localizations" : {
         "zh-Hans" : {
@@ -11636,22 +11180,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "FIT 檔案意外結束"
-          }
-        }
-      }
-    },
-    "Unexpected error loading library: %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "加载资料库时发生意外错误：%@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "載入資料庫時發生非預期的錯誤：%@"
           }
         }
       }
@@ -12446,56 +11974,18 @@
         }
       }
     },
-    "Workout %@ was removed from the library, but its file could not be deleted: %@" : {
+    "Workout data missing for ID: %@" : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Workout %1$@ was removed from the library, but its file could not be deleted: %2$@"
-          }
-        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "运动 %1$@ 已从资料库中移除，但无法删除其文件：%2$@"
+            "value" : "缺少 ID 为 %@ 的运动数据"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "運動 %1$@ 已從資料庫中移除，但無法刪除其檔案：%2$@"
-          }
-        }
-      }
-    },
-    "Workout file missing for ID: %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "找不到 ID 为 %@ 的运动文件"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "找不到 ID 為 %@ 的運動檔案"
-          }
-        }
-      }
-    },
-    "Workout file's embedded ID does not match its manifest key" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "运动文件中内嵌的 ID 与清单键不匹配"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "運動檔案中內嵌的 ID 與清單鍵不匹配"
+            "value" : "缺少 ID 為 %@ 的運動資料"
           }
         }
       }

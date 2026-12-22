@@ -397,7 +397,7 @@ import Testing
 
     private func makeStoredLibrary(workoutCount: Int) async throws -> WorkoutLibraryStoreActor {
         let store = WorkoutLibraryStoreActor(
-            store: FileWorkoutLibraryStore(rootURL: tempDir)
+            store: SwiftDataWorkoutLibraryStore(rootURL: tempDir)
         )
         for index in 0..<workoutCount {
             var workout = RunWorkout(

@@ -9,7 +9,7 @@ public protocol WorkoutBatchImportStaging: Sendable {
     /// Begin a staged batch import transaction.
     func beginBatchImport() async throws -> WorkoutLibraryBatchToken
 
-    /// Stage a normalized workout snapshot. Does not modify the manifest.
+    /// Stage a normalized workout. The library does not list it yet.
     func stageWorkout(_ workout: RunWorkout, in batch: WorkoutLibraryBatchToken) async throws
 
     /// Atomically commit all staged workouts in this batch, returning the
@@ -20,7 +20,7 @@ public protocol WorkoutBatchImportStaging: Sendable {
         selectedWorkoutID: UUID?
     ) async throws -> [UUID]
 
-    /// Discard staging for a batch without modifying the library.
+    /// Discard a batch without modifying the library.
     func rollbackBatchImport(_ batch: WorkoutLibraryBatchToken) async
 }
 

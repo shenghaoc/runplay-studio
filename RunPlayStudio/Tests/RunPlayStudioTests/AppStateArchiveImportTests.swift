@@ -26,7 +26,7 @@ import Testing
     // MARK: - Fixtures
 
     private func makeAppState(announcer: any AccessibilityAnnouncing) -> AppState {
-        let store = FileWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("library"))
+        let store = SwiftDataWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("library"))
         return AppState(
             storeActor: WorkoutLibraryStoreActor(store: store),
             importService: WorkoutImportService(),
@@ -90,32 +90,22 @@ import Testing
         await appState.imports.archiveTask?.value
     }
 
-    /// Assert the library holds nothing, in memory and on disk. A library that
-    /// was never written has no manifest, which is exactly the state an import
-    /// that rolled back leaves behind.
+    /// Assert the library holds nothing, in memory and on disk. Nothing saved
+    /// is exactly the state an import that rolled back leaves behind.
     private func assertLibraryUntouched(
         _ appState: AppState,
         sourceLocation: SourceLocation = #_sourceLocation
     ) async {
         #expect(appState.workouts.isEmpty, "a cancelled import must add nothing", sourceLocation: sourceLocation)
-        let store = FileWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("library"))
-        let error = #expect(
-            throws: (any Error).self,
-            "a cancelled import must write no manifest",
-            sourceLocation: sourceLocation
-        ) {
-            try store.loadManifest()
-        }
-        if let error, !isManifestMissing(error) {
+        let store = SwiftDataWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("library"))
+        do {
+            let saved = try store.loadState()
+            #expect(saved == nil, "a cancelled import must save nothing", sourceLocation: sourceLocation)
+        } catch {
             Issue.record("unexpected error: \(error)", sourceLocation: sourceLocation)
         }
         let hasActiveBatch = await appState.storeActor?.hasActiveBatch
         #expect(hasActiveBatch == false, "a cancelled import must release the batch", sourceLocation: sourceLocation)
-    }
-
-    private func isManifestMissing(_ error: any Error) -> Bool {
-        if case WorkoutLibraryError.manifestMissing = error { return true }
-        return false
     }
 
     // MARK: - Lifecycle
@@ -211,6 +201,27 @@ import Testing
         #expect(BatchImportReportPresentation.archiveTitle(for: report) == "Import Complete")
         #expect(BatchImportReportPresentation.archiveNotice(for: report) == nil)
         #expect(appState.workouts.count == 3)
+    }
+
+    /// The library is read again after the commit. What it could not read of
+    /// another run is shown beside the result.
+    @Test func testADamagedRunIsReportedAfterTheImport() async throws {
+        let stored = RunWorkout(metadata: WorkoutMetadata(name: "Stored"), source: .gpx)
+        let store = SwiftDataWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("library"))
+        try store.save(WorkoutLibraryState(workoutIDs: [stored.id]), writing: [stored])
+        try store.damageSummary(of: stored.id)
+
+        let appState = makeAppState(announcer: RecordingAccessibilityAnnouncer())
+        await appState.start()
+        appState.showingError = false
+        _ = try presentArchiveReview(on: appState)
+        appState.imports.confirmArchiveImport()
+        await waitForTerminalPhase(appState)
+
+        let open = try #require(appState.imports.archiveSession)
+        #expect(open.report?.importedCount == 3)
+        #expect(open.errorMessage?.contains(stored.id.uuidString) == true)
+        #expect(appState.workouts.count == 4)
     }
 }
 

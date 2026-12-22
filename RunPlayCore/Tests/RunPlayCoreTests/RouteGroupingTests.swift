@@ -887,8 +887,7 @@ import Testing
         )
     }
 
-    /// The terminal guard. Two candidates carrying the same group id — a
-    /// manifest whose duplicate groups were never repaired — reach the
+    /// The terminal guard. Two candidates carrying the same group id reach the
     /// digest tier still rendering alike, and nothing below can separate
     /// them. Escalation collects only members *below* the digest tier, so
     /// the round produces no climbers and the loop ends, accepting the

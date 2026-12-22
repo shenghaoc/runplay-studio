@@ -45,7 +45,7 @@ import Testing
 
     // MARK: - Migration
 
-    /// First load of a manifest that predates the field must persist exactly
+    /// First load of a library state that predates the field must persist exactly
     /// the names its surfaces were already showing for unnamed groups, and
     /// give every group — user-named ones too — a distinct derived name.
     @Test func testMigrationPersistsTheNamesAlreadyShownAndEveryDerivedNameIsDistinct() throws {
@@ -189,20 +189,20 @@ import Testing
         #expect(roundTripped == named)
     }
 
-    @Test func testManifestRepairMaterializesDerivedName() {
+    @Test func testSettlingRouteGroupsMaterializesDerivedName() {
         let workoutID = uuid(9)
         var group = loop(id: uuid(1), bearingDegrees: 0)
         group.representativeSummary?.workoutID = workoutID
-        var manifest = WorkoutLibraryManifest(
+        var state = WorkoutLibraryState(
             workoutIDs: [workoutID],
             routeGroups: [group],
             routeGroupAssignments: [
                 WorkoutRouteGroupAssignment(workoutID: workoutID, groupID: group.id)
             ]
         )
-        manifest.normalizeForPersistence()
+        state.settleRouteGroups()
         #expect(
-            manifest.routeGroups.first?.derivedName == WorkoutRouteGroup.defaultDisplayName(distanceMeters: 1_200, closesLoop: true)
+            state.routeGroups.first?.derivedName == WorkoutRouteGroup.defaultDisplayName(distanceMeters: 1_200, closesLoop: true)
         )
     }
 

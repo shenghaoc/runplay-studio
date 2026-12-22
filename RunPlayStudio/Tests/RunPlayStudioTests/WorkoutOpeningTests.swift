@@ -1,16 +1,16 @@
 import Foundation
-import RunPlayCore
 import Testing
+@testable import RunPlayCore
 @testable import RunPlayStudio
 
 /// The library holds summaries; opening a workout reads its route from disk.
 @Suite final class WorkoutOpeningTests {
     private let root: URL
-    private let store: FileWorkoutLibraryStore
+    private let store: SwiftDataWorkoutLibraryStore
 
     init() async throws {
         root = FileManager.default.temporaryDirectory.appendingPathComponent("WorkoutOpeningTests-\(UUID())")
-        store = FileWorkoutLibraryStore(rootURL: root)
+        store = SwiftDataWorkoutLibraryStore(rootURL: root)
     }
 
     deinit {
@@ -36,13 +36,10 @@ import Testing
     }
 
     private func startedAppState(_ workouts: [RunWorkout]) async throws -> AppState {
-        for workout in workouts {
-            try store.saveWorkout(workout)
-        }
-        try store.saveManifest(WorkoutLibraryManifest(
+        try store.save(WorkoutLibraryState(
             workoutIDs: workouts.map(\.id),
             selectedWorkoutID: workouts.first?.id
-        ))
+        ), writing: workouts)
         let appState = AppState(
             storeActor: WorkoutLibraryStoreActor(store: store),
             accessibilityAnnouncer: RecordingAccessibilityAnnouncer()
@@ -97,7 +94,7 @@ import Testing
     @Test func testUnreadableWorkoutIsReportedAndTheSelectionStays() async throws {
         let workouts = [makeWorkout("A"), makeWorkout("B")]
         let appState = try await startedAppState(workouts)
-        try store.deleteWorkout(id: workouts[1].id)
+        try store.damageData(of: workouts[1].id)
         appState.openWorkout(id: workouts[1].id)
         await appState.openingTask?.value
         #expect(appState.showingError)

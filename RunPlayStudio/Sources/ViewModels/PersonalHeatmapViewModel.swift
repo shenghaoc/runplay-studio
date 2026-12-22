@@ -112,6 +112,9 @@ extension PersonalHeatmapBuilder: PersonalHeatmapBuilding {}
 final class PersonalHeatmapViewModel {
     private(set) var loadState: PersonalHeatmapLoadState = .idle
     private(set) var snapshot: PersonalHeatmapSnapshot?
+    /// How many runs are missing from `snapshot` because the library could not
+    /// read them.
+    private(set) var unreadableRunCount = 0
     private(set) var mapAreas: [RouteMapArea] = []
     private(set) var isComputing = false
 
@@ -266,7 +269,7 @@ final class PersonalHeatmapViewModel {
         computeTask = nil
 
         if let cached = cache[key] {
-            apply(snapshot: cached, key: key, requestFit: fittedKey != key)
+            apply(HeatmapBuild(snapshot: cached), key: key, requestFit: fittedKey != key)
             return
         }
 
@@ -281,9 +284,9 @@ final class PersonalHeatmapViewModel {
         let routes = PersonalHeatmapRoutes(workouts: inputWorkouts, dateFilter: configuration.dateFilter)
 
         computeTask = Task(name: "computeHeatmap") { [weak self] in
-            let result: Result<PersonalHeatmapSnapshot, Error>
+            let result: Result<HeatmapBuild, Error>
             do {
-                let routes = try await Self.read(routes, from: workoutDetails)
+                let (routes, unreadableRunCount) = try await Self.read(routes, from: workoutDetails)
                 try Task.checkCancellation()
                 let build = Task.detached(name: "buildHeatmapSnapshot", priority: .userInitiated) {
                     try builder.build(
@@ -297,7 +300,7 @@ final class PersonalHeatmapViewModel {
                 } onCancel: {
                     build.cancel()
                 }
-                result = .success(snapshot)
+                result = .success(HeatmapBuild(snapshot: snapshot, unreadableRunCount: unreadableRunCount))
             } catch {
                 result = .failure(error)
             }
@@ -315,42 +318,74 @@ final class PersonalHeatmapViewModel {
     /// stays busy. Each workout is released once its route is appended, so the
     /// build holds compact coordinates rather than the workouts.
     ///
+    /// A workout that cannot be read adds no route and is counted. When none
+    /// can be read, the build fails with the reason.
+    ///
     /// The batches are child tasks of the caller: cancelling the build's task
     /// cancels every read in flight, and a cancelled build starts no read.
     @concurrent
     nonisolated private static func read(
         _ routes: PersonalHeatmapRoutes,
         from workoutDetails: WorkoutDetailLoader
-    ) async throws -> PersonalHeatmapRoutes {
+    ) async throws -> (routes: PersonalHeatmapRoutes, unreadableRunCount: Int) {
         let ids = routes.workoutIDsToRead
         let batches = stride(from: 0, to: ids.count, by: readBatchSize).map {
             Array(ids[$0..<min($0 + readBatchSize, ids.count)])
         }
         let isCancelled: @Sendable () -> Bool = { Task.isCancelled }
-        return try await withThrowingTaskGroup(of: (Int, [RunWorkout]).self) { group in
+        return try await withThrowingTaskGroup(of: (Int, HeatmapBatch).self) { group in
             var routes = routes
+            var unreadableRunCount = 0
             var started = 0
             var appended = 0
-            var read: [Int: [RunWorkout]] = [:]
+            var read: [Int: HeatmapBatch] = [:]
             while appended < batches.count {
                 if isCancelled() { throw CancellationError() }
                 while started < batches.count, started - appended < batchesInFlight {
                     let index = started
                     let batch = batches[index]
-                    group.addTask(name: "readHeatmapRoutes") { (index, try await workoutDetails.workouts(ids: batch)) }
+                    group.addTask(name: "readHeatmapRoutes") { (index, try await readBatch(batch, from: workoutDetails)) }
                     started += 1
                 }
-                guard let (index, workouts) = try await group.next() else { break }
-                read[index] = workouts
+                guard let (index, batch) = try await group.next() else { break }
+                read[index] = batch
                 // Batches end in any order; routes are appended in order.
-                while let workouts = read.removeValue(forKey: appended) {
-                    for workout in workouts {
+                while let batch = read.removeValue(forKey: appended) {
+                    for workout in batch.workouts {
                         try routes.append(workout, isCancelled: isCancelled)
                     }
+                    unreadableRunCount += batch.unreadableRunCount
+                    if let error = batch.error, unreadableRunCount == ids.count { throw error }
                     appended += 1
                 }
             }
-            return routes
+            return (routes, unreadableRunCount)
+        }
+    }
+
+    /// Reads one batch. One damaged workout fails the whole read, so the batch
+    /// is then read one workout at a time.
+    @concurrent
+    nonisolated private static func readBatch(
+        _ ids: [UUID],
+        from workoutDetails: WorkoutDetailLoader
+    ) async throws -> HeatmapBatch {
+        do {
+            return HeatmapBatch(workouts: try await workoutDetails.workouts(ids: ids))
+        } catch let error as WorkoutLibraryError where error.concernsOneWorkout {
+            var batch = HeatmapBatch()
+            for id in ids {
+                try Task.checkCancellation()
+                do {
+                    batch.workouts.append(try await workoutDetails.workoutForOneUse(id: id))
+                } catch let error as WorkoutLibraryError where error.concernsOneWorkout {
+                    // The routes need every workout in order; this one is empty.
+                    batch.workouts.append(RunWorkout(id: id))
+                    batch.unreadableRunCount += 1
+                    batch.error = error
+                }
+            }
+            return batch
         }
     }
 
@@ -373,17 +408,16 @@ final class PersonalHeatmapViewModel {
     }
 
     /// Caches and shows a built snapshot, or ends a cancelled or failed build.
-    private func publish(_ result: Result<PersonalHeatmapSnapshot, Error>, key: PersonalHeatmapRequestKey) {
+    private func publish(_ result: Result<HeatmapBuild, Error>, key: PersonalHeatmapRequestKey) {
         switch result {
-        case .success(let snapshot):
-            cache[key] = snapshot
-            // Bound cache size.
-            if cache.count > 12 {
-                let keep = snapshot
-                cache.removeAll(keepingCapacity: true)
-                cache[key] = keep
+        case .success(let build):
+            // A run that could not be read is read again by the next build.
+            if build.unreadableRunCount == 0 {
+                // Bound cache size.
+                if cache.count >= 12 { cache.removeAll(keepingCapacity: true) }
+                cache[key] = build.snapshot
             }
-            apply(snapshot: snapshot, key: key, requestFit: true)
+            apply(build, key: key, requestFit: true)
         case .failure(let error):
             if error is CancellationError {
                 isComputing = false
@@ -442,8 +476,10 @@ final class PersonalHeatmapViewModel {
         }
     }
 
-    private func apply(snapshot: PersonalHeatmapSnapshot, key: PersonalHeatmapRequestKey, requestFit: Bool) {
+    private func apply(_ build: HeatmapBuild, key: PersonalHeatmapRequestKey, requestFit: Bool) {
+        let snapshot = build.snapshot
         self.snapshot = snapshot
+        self.unreadableRunCount = build.unreadableRunCount
         self.mapAreas = RouteMapContent.areas(from: snapshot)
         self.isComputing = false
         self.lastKey = key
@@ -514,6 +550,31 @@ final class PersonalHeatmapViewModel {
         case .last30Days, .last90Days, .currentYear:
             let components = calendar.dateComponents([.year, .month, .day, .hour], from: now)
             return calendar.date(from: components) ?? Date(timeIntervalSince1970: floor(now.timeIntervalSince1970))
+        }
+    }
+}
+
+/// A finished build and the runs it had to leave out.
+nonisolated private struct HeatmapBuild: Sendable {
+    let snapshot: PersonalHeatmapSnapshot
+    var unreadableRunCount = 0
+}
+
+/// Workouts read together, with an empty one for each that could not be read.
+nonisolated private struct HeatmapBatch: Sendable {
+    var workouts: [RunWorkout] = []
+    var unreadableRunCount = 0
+    /// The error of the last workout that could not be read.
+    var error: WorkoutLibraryError?
+}
+
+nonisolated private extension WorkoutLibraryError {
+    /// Whether the data of one workout is missing or damaged. Any other error
+    /// is about the library.
+    var concernsOneWorkout: Bool {
+        switch self {
+        case .workoutMissing, .workoutCorrupted: true
+        default: false
         }
     }
 }

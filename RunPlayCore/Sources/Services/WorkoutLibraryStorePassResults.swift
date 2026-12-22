@@ -7,12 +7,12 @@ extension WorkoutLibraryStoreActor {
 
     /// Result of a delete operation.
     public enum DeleteResult: Sendable {
-        /// The workout was in the manifest and was the selected workout.
+        /// The workout was in the library and was the selected workout.
         case deletedSelected
-        /// The workout was in the manifest but was not the selected workout.
+        /// The workout was in the library but was not the selected workout.
         case deletedNonSelected
-        /// The workout was not in the manifest (e.g. a bundled demo).
-        case notInManifest
+        /// The workout was not in the library (e.g. a bundled demo).
+        case notInLibrary
     }
 
     /// One backfill step, reported after each workout so callers can apply
@@ -25,7 +25,7 @@ extension WorkoutLibraryStoreActor {
         /// this workout already carried records and was only counted.
         public let computedWorkout: RunWorkout?
         /// False when `computedWorkout` could not be written: it is newer than
-        /// its file until a later pass saves it.
+        /// the stored run until a later pass saves it.
         public let isSaved: Bool
 
         public init(
@@ -74,7 +74,7 @@ extension WorkoutLibraryStoreActor {
         /// The corrected workout; `nil` when it was skipped.
         public let correctedWorkout: RunWorkout?
         /// False when `correctedWorkout` could not be written: it is newer
-        /// than its file until a later pass saves it.
+        /// than the stored run until a later pass saves it.
         public let isSaved: Bool
 
         public init(
@@ -115,7 +115,7 @@ extension WorkoutLibraryStoreActor {
 
     /// Final totals for one incremental route-group assignment pass.
     ///
-    /// `groups` and `assignments` mirror the manifest state the pass
+    /// `groups` and `assignments` mirror the library state the pass
     /// persisted, after merging into the re-read snapshot. The counts are
     /// computed totals: they describe what the pass decided, not what the
     /// final write persisted. When writes interleave, `joinedCount` and

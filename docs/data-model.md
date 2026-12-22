@@ -68,7 +68,7 @@ Both fields decode lossily. A later build can write a value that this build
 cannot read. That value degrades to `.unknown` or no record; the workout does
 not fail (#207). See [dem-tiles.md](dem-tiles.md).
 
-Stored workout snapshots are current-format only. Required fields must be
+Stored run data is current-format only. Required fields must be
 present; there are no schema or analysis version numbers and no load-time
 renormalization or reanalysis.
 
@@ -391,10 +391,10 @@ centralised in `WorkoutMetadataEditingPolicy` (name ≤ 200 scalars, notes ≤ 5
 scalars, trim, empty → nil, reject NUL). Edits do not change activity type,
 dates, device, provenance, or route points.
 
-### WorkoutLibraryManifest
+### WorkoutLibraryState
 
 ```swift
-struct WorkoutLibraryManifest: Codable {
+struct WorkoutLibraryState {
     var workoutIDs: [UUID]           // library order
     var selectedWorkoutID: UUID?
     var favoriteWorkoutIDs: Set<UUID>
@@ -406,22 +406,47 @@ struct WorkoutLibraryManifest: Codable {
 }
 ```
 
-The manifest stores ordered tag definitions, tag assignments (one record per
+The state holds ordered tag definitions, tag assignments (one record per
 tagged workout; empty omitted), and ordered smart collections (saved queries
 with search/filter/sort; no stored membership). Tag names are unique under
 case/diacritic/width-insensitive folding (limits: 200 tags, 50 name scalars, 20
 tags per workout). Collection names use the same folding policy in a separate
-namespace (limits: 100 collections, 80 name scalars). Repair drops dangling
-assignment and saved-filter tag references without deleting collections.
-Missing favourite IDs are removed during library recovery. Favourites apply
-only to persisted library workouts, not bundled demos. The manifest has no
-schema version and no migration path; missing required fields fail decoding.
+namespace (limits: 100 collections, 80 name scalars). Deleting a tag removes it
+from the assignments and saved filters without deleting collections. Deleting a
+run removes its assignments and favourite marker. Favourites apply only to
+persisted library workouts, not bundled demos.
+
+### Library store
+
+`SwiftDataWorkoutLibraryStore` saves the state and the runs with SwiftData in
+`Library.store` in the library folder. The records are internal to RunPlayCore:
+
+| Record | Key | Holds |
+|---|---|---|
+| `LibraryRecord` | one row | Selected run. Its existence means that a library was saved |
+| `RunRecord` | run ID | Library position, favourite marker, and every value of `WorkoutSummary`: metadata, source, totals, point count |
+| `RunPayload` | run ID | The complete `RunWorkout`, encoded as JSON, in external storage |
+| `TagRecord`, `SmartCollectionRecord` | own ID | Position and definition |
+| `TagAssignmentRecord` | run ID and tag ID | One row for each tag of a run |
+| `RouteGroupRecord` | group ID | Names, pinned run, representative summary |
+| `RouteGroupAssignmentRecord` | run ID | Group, or the marker for no group |
+
+Records refer to each other by UUID, not by `@Relationship`. A run's personal
+records, import provenance and elevation correction, a collection's query and a
+group's summary are small JSON values in their row. Dates keep their fractions
+of a second. The store has no schema version and no migration path.
+
+The store is a SQLite file. SwiftData writes the `-wal` and `-shm` files beside it
+and keeps large payloads as files in a hidden support folder, `.Library_SUPPORT`.
+Copy or back up all of them together, while the app is closed. Apple does not
+document the table layout. Another app may only read the store. It must never
+write to it, and it can break after a macOS update.
 
 ### Presentation continuity (Studio-owned)
 
 `ContentView` persists the selected workout ID and workout-detail tab in
 SwiftUI `@SceneStorage`, and sidebar visibility in `@AppStorage`. None of them
-is stored on `RunWorkout`. The scene-stored ID is separate from the manifest's
+is stored on `RunWorkout`. The scene-stored ID is separate from the library's
 `selectedWorkoutID`, which stays the library's own startup selection: at launch
 the scene value, when present, is applied after it. A scene-stored ID that no
 longer exists in the loaded library resolves to no selection; one that cannot be
@@ -709,9 +734,10 @@ introduced for this feature.
 
 ## No migration or upgrade path
 
-Stored data is current-format only. Loading decodes snapshots as written and
-does not renormalize, reanalyze, or rewrite them. To use a pre-release library,
-choose a new, empty library folder and import the original files there.
+Stored data is current-format only. Loading decodes a run as written and
+does not renormalize, reanalyze, or rewrite it. The app does not read an earlier
+pre-release library (`manifest.json` and `workouts/`); import the original files
+again.
 
 ## Import provenance
 

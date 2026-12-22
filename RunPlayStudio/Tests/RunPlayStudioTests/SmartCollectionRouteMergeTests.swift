@@ -7,7 +7,7 @@ import Testing
 /// keeps the rewritten filter.
 @Suite final class SmartCollectionRouteMergeTests {
     private let root: URL
-    private let store: FileWorkoutLibraryStore
+    private let store: SwiftDataWorkoutLibraryStore
 
     private struct SeededLibrary {
         let actor: WorkoutLibraryStoreActor
@@ -21,7 +21,7 @@ import Testing
     init() async throws {
         root = FileManager.default.temporaryDirectory
             .appendingPathComponent("SmartCollectionRouteMergeTests-\(UUID())")
-        store = FileWorkoutLibraryStore(rootURL: root)
+        store = SwiftDataWorkoutLibraryStore(rootURL: root)
     }
 
     deinit {
@@ -35,9 +35,6 @@ import Testing
     private func seed() async throws -> SeededLibrary {
         let runA = makeWorkout(index: 0)
         let runB = makeWorkout(index: 1)
-        for workout in [runA, runB] {
-            try store.saveWorkout(workout)
-        }
         let groupA = RouteGroupsWorkspaceFixtures.namingGroup(
             bearingDegrees: 10,
             totalDistanceMeters: 5_000,
@@ -48,14 +45,14 @@ import Testing
             totalDistanceMeters: 5_000,
             name: "Group B"
         )
-        try store.saveManifest(WorkoutLibraryManifest(
+        try store.save(WorkoutLibraryState(
             workoutIDs: [runA.id, runB.id],
             routeGroups: [groupA, groupB],
             routeGroupAssignments: [
                 WorkoutRouteGroupAssignment(workoutID: runA.id, groupID: groupA.id),
                 WorkoutRouteGroupAssignment(workoutID: runB.id, groupID: groupB.id)
             ]
-        ))
+        ), writing: [runA, runB])
         let actor = WorkoutLibraryStoreActor(store: store)
         let collection = try await actor.createSmartCollection(
             name: "Group A runs",
@@ -226,7 +223,7 @@ import Testing
         #expect(appState.workoutLibrary.routeFilter == .group(seeded.groupB.id))
         let updated = await appState.libraryOrganization.updateActiveSmartCollectionFromCurrentQuery()
         #expect(updated)
-        let stored = try #require(try store.loadManifest().smartCollections.first)
+        let stored = try #require(try store.loadState()?.smartCollections.first)
         #expect(stored.query.filter.route == .group(seeded.groupB.id))
     }
 

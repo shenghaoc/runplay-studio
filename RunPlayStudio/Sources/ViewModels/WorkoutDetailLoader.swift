@@ -108,7 +108,7 @@ final class WorkoutDetailLoader {
     func workoutForOneUse(id: UUID) async throws -> RunWorkout {
         while true {
             if let workout = unsaved[id] ?? unwritten[id] ?? recent.peek(for: id) { return workout }
-            guard let store else { throw WorkoutLibraryError.workoutFileMissing(id) }
+            guard let store else { throw WorkoutLibraryError.workoutMissing(id) }
             let revision = revisions[id]
             let workout = try await store.loadWorkout(id: id)
             if revisions[id] == revision { return workout }
@@ -124,7 +124,7 @@ final class WorkoutDetailLoader {
             }
         }
         return try ids.map {
-            guard let workout = found[$0] else { throw WorkoutLibraryError.workoutFileMissing($0) }
+            guard let workout = found[$0] else { throw WorkoutLibraryError.workoutMissing($0) }
             return workout
         }
     }

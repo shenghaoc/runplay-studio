@@ -196,7 +196,7 @@ import ZIPFoundation
         #expect(scan.candidates.first?.status == .exceedsResourceLimit)
         #expect(!(scan.candidates.first?.isSelectedByDefault ?? true))
 
-        let store = FileWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("size-limit-lib"))
+        let store = SwiftDataWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("size-limit-lib"))
         let selection = WorkoutBatchImportSelection(
             selectedCandidateIDs: scan.candidates.map(\.id),
             candidates: scan.candidates
@@ -220,7 +220,7 @@ import ZIPFoundation
             ("activities.csv", csv),
             ("activities/301.gpx", makeGPX(name: "Hill", lat: 46.44, lon: 7.3)),
         ])
-        let store = FileWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("lib"))
+        let store = SwiftDataWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("lib"))
         let storeActor = WorkoutLibraryStoreActor(store: store)
         let service = StravaArchiveService()
         let scan = try await service.scanArchive(at: zip, existingWorkouts: [])
@@ -255,7 +255,7 @@ import ZIPFoundation
         ])
 
         let libraryRoot = tempDir.appendingPathComponent("lib")
-        let store = FileWorkoutLibraryStore(rootURL: libraryRoot)
+        let store = SwiftDataWorkoutLibraryStore(rootURL: libraryRoot)
         let storeActor = WorkoutLibraryStoreActor(store: store)
         let service = StravaArchiveService()
 
@@ -314,7 +314,7 @@ import ZIPFoundation
             ("activities.csv", csv),
             ("activities/301.gpx", makeGPX(name: "Original", lat: 37.1))
         ])
-        let store = FileWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("provider-conflict-lib"))
+        let store = SwiftDataWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("provider-conflict-lib"))
         let storeActor = WorkoutLibraryStoreActor(store: store)
         let service = StravaArchiveService()
 
@@ -376,7 +376,7 @@ import ZIPFoundation
             ("activities/401.gpx", makeGPX(name: "Count")),
             ("later-added.txt", Data("changed after scan".utf8))
         ])
-        let store = FileWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("entry-count-lib"))
+        let store = SwiftDataWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("entry-count-lib"))
         await #expect(throws: WorkoutArchiveError.tooManyEntries) {
             _ = try await service.importCandidates(
                 selection,
@@ -399,7 +399,7 @@ import ZIPFoundation
             ("activities/1.gpx", good),
             ("activities/2.gpx", bad)
         ])
-        let store = FileWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("lib2"))
+        let store = SwiftDataWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("lib2"))
         let storeActor = WorkoutLibraryStoreActor(store: store)
         let service = StravaArchiveService()
         let scan = try await service.scanArchive(at: zip, existingWorkouts: [])
@@ -446,7 +446,7 @@ import ZIPFoundation
             ("activities.csv", activitiesCSV(rows: [(id: "900", name: "Existing", type: "Run", file: "activities/900.gpx")])),
             ("activities/900.gpx", existing),
         ])
-        let storeActor = WorkoutLibraryStoreActor(store: FileWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("lib-order-\(concurrency)")))
+        let storeActor = WorkoutLibraryStoreActor(store: SwiftDataWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("lib-order-\(concurrency)")))
         let service = StravaArchiveService(policy: WorkoutArchiveSecurityPolicy(parsingConcurrency: concurrency))
         let preScan = try await service.scanArchive(at: preZip, existingWorkouts: [])
         _ = try await service.importCandidates(
@@ -498,8 +498,8 @@ import ZIPFoundation
         #expect(staged.count == 9)
         #expect(report.importedWorkoutIDs == staged)
         #expect(
-            try FileWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("lib-order-\(concurrency)"))
-            .loadManifest().workoutIDs.suffix(9) == staged[...]
+            try SwiftDataWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("lib-order-\(concurrency)"))
+            .savedState().workoutIDs.suffix(9) == staged[...]
         )
 
         let importing = await events.events.filter { $0.phase == .importing && $0.currentFilename != nil }
@@ -516,7 +516,7 @@ import ZIPFoundation
             ("activities.csv", csv),
             ("activities/1.gpx", gpx)
         ])
-        let store = FileWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("lib3"))
+        let store = SwiftDataWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("lib3"))
         let storeActor = WorkoutLibraryStoreActor(store: store)
         let service = StravaArchiveService()
         let scan = try await service.scanArchive(at: zip, existingWorkouts: [])
@@ -539,17 +539,13 @@ import ZIPFoundation
             // Either cancelled with zero imports or completed (race) — never partial commit.
             if report.wasCancelled {
                 #expect(report.importedCount == 0)
-                #expect(throws: (any Error).self) {
-                    try store.loadManifest()
-                }
+                #expect(try store.loadState() == nil)
             } else {
                 #expect(report.importedCount == 0 || report.importedCount == 1)
             }
         } catch is CancellationError {
             // Thrown cancellation is also acceptable; library must stay empty.
-            #expect(throws: (any Error).self) {
-                try store.loadManifest()
-            }
+            #expect(try store.loadState() == nil)
         }
     }
 
@@ -563,7 +559,7 @@ import ZIPFoundation
             ("activities.csv", csv),
             ("activities/1.gpx", makeGPX(name: "Commit"))
         ])
-        let store = FileWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("lib-commit-cancel"))
+        let store = SwiftDataWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("lib-commit-cancel"))
         let storeActor = WorkoutLibraryStoreActor(store: store)
         let service = StravaArchiveService()
         let scan = try await service.scanArchive(at: zip, existingWorkouts: [])
@@ -590,9 +586,7 @@ import ZIPFoundation
         #expect(!report.commitFailed)
         #expect(report.errorMessage == nil)
         #expect(report.importedCount == 0)
-        #expect(throws: (any Error).self) {
-            try store.loadManifest()
-        }
+        #expect(try store.loadState() == nil)
     }
 
     // MARK: - Local file URL validation
@@ -609,7 +603,7 @@ import ZIPFoundation
     @Test func testImportRejectsNonFileURL() async {
         let service = StravaArchiveService()
         let remote = URL(string: "https://example.com/tmp/export.zip")!
-        let store = FileWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("library-nonfile"))
+        let store = SwiftDataWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("library-nonfile"))
         let storeActor = WorkoutLibraryStoreActor(store: store)
         let selection = WorkoutBatchImportSelection(
             selectedCandidateIDs: [],

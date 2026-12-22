@@ -8,11 +8,6 @@ public struct WorkoutLibraryOrganizationSnapshot: Sendable, Equatable {
     public var routeGroups: [WorkoutRouteGroup]
     public var routeGroupAssignments: [WorkoutRouteGroupAssignment]
 
-    /// Persisted IDs excluded from the available workouts in this load.
-    /// Public to read because the app target is outside this package; only
-    /// the store sets it.
-    public package(set) var unloadableWorkoutIDs: [UUID] = []
-
     public init(
         tags: [WorkoutTag] = [],
         tagAssignments: [WorkoutTagAssignment] = [],
@@ -25,6 +20,16 @@ public struct WorkoutLibraryOrganizationSnapshot: Sendable, Equatable {
         self.smartCollections = smartCollections
         self.routeGroups = routeGroups
         self.routeGroupAssignments = routeGroupAssignments
+    }
+
+    init(_ state: WorkoutLibraryState) {
+        self.init(
+            tags: state.tags,
+            tagAssignments: state.tagAssignments,
+            smartCollections: state.smartCollections,
+            routeGroups: state.routeGroups,
+            routeGroupAssignments: state.routeGroupAssignments
+        )
     }
 
     public static let empty = WorkoutLibraryOrganizationSnapshot()
@@ -49,14 +54,14 @@ public struct WorkoutLibraryOrganizationSnapshot: Sendable, Equatable {
 
 /// Result of reading the persisted workout library before UI state is applied.
 public enum WorkoutLibraryLoadResult: Sendable {
-    /// No usable persisted workouts. May still carry organisation from an empty
-    /// library manifest (`manifestPresent`) so tags/collections survive.
+    /// No persisted workouts. May still carry organisation from an empty
+    /// library (`libraryExists`) so tags/collections survive.
     case demos(
         errorMessage: String?,
         organization: WorkoutLibraryOrganizationSnapshot = .empty,
-        manifestPresent: Bool = false
+        libraryExists: Bool = false
     )
-    /// A valid library was loaded (possibly empty after recovery of missing files).
+    /// A library with at least one workout.
     case workouts(
         [WorkoutSummary],
         selectedWorkoutID: UUID?,

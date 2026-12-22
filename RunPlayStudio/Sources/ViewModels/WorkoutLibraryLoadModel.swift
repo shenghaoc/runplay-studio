@@ -6,10 +6,9 @@ protocol WorkoutLibraryLoadHost: AnyObject {
     var workouts: [WorkoutSummary] { get set }
     var libraryWorkoutIDs: Set<UUID> { get set }
     var hasPersistedLibrary: Bool { get set }
-    /// Set when a manifest read failed and demos are shown instead; cleared
+    /// Set when a library read failed and demos are shown instead; cleared
     /// as soon as a real library loads.
     var libraryLoadFailed: Bool { get set }
-    var unloadableWorkoutIDs: Set<UUID> { get set }
     var detectedSegments: [SegmentHighlight] { get set }
     var workspaceMode: AppWorkspaceMode { get }
     var errorMessage: String? { get }
@@ -104,9 +103,8 @@ final class WorkoutLibraryLoadModel {
 
     func applyLibraryLoadResult(_ result: WorkoutLibraryLoadResult) async {
         switch result {
-        case .demos(let loadErrorMessage, let organization, let manifestPresent):
-            host?.libraryLoadFailed = loadErrorMessage != nil && !manifestPresent
-            host?.unloadableWorkoutIDs = Set(organization.unloadableWorkoutIDs)
+        case .demos(let loadErrorMessage, let organization, let libraryExists):
+            host?.libraryLoadFailed = loadErrorMessage != nil && !libraryExists
             analysisContexts.removeAll()
             workouts = []
             libraryOrganization.favoriteWorkoutIDs = []
@@ -116,10 +114,10 @@ final class WorkoutLibraryLoadModel {
             routeGroupsViewModel.routeGroupAssignments = organization.routeGroupAssignments
             libraryWorkoutIDs = []
             // Empty persisted libraries still own organisation (and future imports).
-            hasPersistedLibrary = manifestPresent
+            hasPersistedLibrary = libraryExists
             loadSampleWorkouts(resetOrganization: false)
-            if let message = workoutStorageWarning(loadErrorMessage, organization: organization) {
-                host?.presentError(message)
+            if let loadErrorMessage {
+                host?.presentError(loadErrorMessage)
             }
         case .workouts(let loaded, let selectedWorkoutID, let favoriteIDs, let organization, let warning):
             await adoptLoadedLibrary(
@@ -128,8 +126,8 @@ final class WorkoutLibraryLoadModel {
                 favoriteIDs: favoriteIDs,
                 organization: organization
             )
-            if let message = workoutStorageWarning(warning, organization: organization) {
-                host?.presentError(message)
+            if let warning {
+                host?.presentError(warning)
             }
         }
     }
@@ -143,7 +141,6 @@ final class WorkoutLibraryLoadModel {
         organization: WorkoutLibraryOrganizationSnapshot
     ) async {
         host?.libraryLoadFailed = false
-        host?.unloadableWorkoutIDs = Set(organization.unloadableWorkoutIDs)
         analysisContexts.removeAll()
         workoutDetails.forgetAll()
         workouts = loaded
@@ -168,13 +165,6 @@ final class WorkoutLibraryLoadModel {
         } else {
             selectWorkout(nil, persistSelection: false)
         }
-    }
-
-    func workoutStorageWarning(_ diagnostic: String?, organization: WorkoutLibraryOrganizationSnapshot) -> String? {
-        guard !organization.unloadableWorkoutIDs.isEmpty else { return diagnostic }
-        let notice = studioLocalized("This build cannot load some workouts. Their files and library entries were preserved.")
-        let ids = organization.unloadableWorkoutIDs.map(\.uuidString).joined(separator: "\n")
-        return [notice, ids, diagnostic].compactMap { $0 }.joined(separator: "\n\n")
     }
 
     /// Load bundled demo workouts.
@@ -219,12 +209,12 @@ final class WorkoutLibraryLoadModel {
 
     /// Adds or replaces the imported workout in memory. The first successful
     /// import after demos drops the non-persisted demos so favourites and
-    /// metadata cannot target IDs missing from the manifest.
+    /// metadata cannot target IDs missing from the library.
     func adoptImportedWorkout(_ workout: RunWorkout) {
         let summary = WorkoutSummary(workout)
         defer { workoutDetails.workoutDidChange(workout) }
         // First successful import after demos: drop non-persisted demos so
-        // favourites/metadata cannot target IDs missing from the manifest.
+        // favourites/metadata cannot target IDs missing from the library.
         if !hasPersistedLibrary || libraryWorkoutIDs.isEmpty {
             analysisContexts.removeAll()
             workoutDetails.forgetAll()
@@ -264,6 +254,7 @@ final class WorkoutLibraryLoadModel {
                 favoriteIDs: favoriteIDs,
                 organization: organization
             )
+            if let warning { onLoadFailure(warning) }
             navigation.refreshLibraryWorkspace()
             if host?.workspaceMode == .personalRecords {
                 personalRecords.startPersonalRecordsBackfillIfNeeded()
@@ -273,19 +264,15 @@ final class WorkoutLibraryLoadModel {
             // The pass skips workouts that already carry records, so only
             // the newly committed runs are matched.
             routeGroupsViewModel.startRouteGroupAssignment(for: Array(libraryWorkoutIDs))
-            if !organization.unloadableWorkoutIDs.isEmpty,
-               let message = workoutStorageWarning(warning, organization: organization) {
-                onLoadFailure(message)
-            }
-        case .demos(let message, let organization, let manifestPresent):
+        case .demos(let message, let organization, let libraryExists):
             // Unexpected after a successful commit; fall back without wiping
             // user organisation.
-            host?.libraryLoadFailed = message != nil && !manifestPresent
+            host?.libraryLoadFailed = message != nil && !libraryExists
             libraryOrganization.tags = organization.tags
             libraryOrganization.smartCollections = organization.smartCollections
-            hasPersistedLibrary = manifestPresent
-            if let warning = workoutStorageWarning(message, organization: organization) {
-                onLoadFailure(warning)
+            hasPersistedLibrary = libraryExists
+            if let message {
+                onLoadFailure(message)
             }
         }
     }

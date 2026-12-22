@@ -134,7 +134,7 @@ import Testing
             source: .healthKit,
             importProvenance: provenance
         )
-        let entry = WorkoutLibraryEntry.make(from: WorkoutSummary(run), manifestIndex: 0, isFavorite: false)
+        let entry = WorkoutLibraryEntry.make(from: WorkoutSummary(run), libraryIndex: 0, isFavorite: false)
         #expect(entry.importProvider == .appleHealthExport)
 
         let document = WorkoutLibrarySearchDocument.make(from: entry)

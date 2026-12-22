@@ -57,12 +57,12 @@ import Testing
 
     private func importTwoSessions(
         correction: DEMImportElevationCorrection?
-    ) async throws -> (FITSessionBatchImportReport, FileWorkoutLibraryStore) {
+    ) async throws -> (FITSessionBatchImportReport, SwiftDataWorkoutLibraryStore) {
         let url = tempDir.appendingPathComponent("two-sessions.fit")
         try FITMultiSessionFixtureBuilder.twoSequentialRuns().write(to: url, options: .atomic)
         let service = FITSessionImportService(digest: CryptoKitContentDigest())
         let scan = try await service.scanFITFile(at: url, existingWorkouts: []) { _ in }
-        let store = FileWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("library"))
+        let store = SwiftDataWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("library"))
 
         let report = try await service.importSessions(
             FITSessionImportSelection(

@@ -101,7 +101,7 @@ final class RouteGroupsViewModel {
     private(set) var reclusterCurrentName = ""
     private(set) var lastReclusterSummary: String?
 
-    /// Persisted route groups, kept in step with the library manifest.
+    /// Persisted route groups, kept in step with the library.
     var routeGroups: [WorkoutRouteGroup] = []
     /// Persisted per-workout route-group assignments.
     var routeGroupAssignments: [WorkoutRouteGroupAssignment] = []
@@ -660,7 +660,7 @@ extension RouteGroupsViewModel {
         host.applyHeatmapOrganization(organization)
     }
 
-    /// Reload route-group organization from the persisted manifest after the
+    /// Reload route-group organization from the library after the
     /// actor mutated it (deletion, manual controls).
     func refreshRouteGroupOrganization() async {
         guard let store else { return }

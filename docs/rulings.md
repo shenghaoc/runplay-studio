@@ -240,6 +240,38 @@ empty minimum, so callers pass finite values and use `vDSP.bounds`.
 **Evidence.** [`VectorMath.swift`](../RunPlayCore/Sources/Services/VectorMath.swift),
 [`DistanceWeightedStatistics.swift`](../RunPlayCore/Sources/Services/DistanceWeightedStatistics.swift).
 
+## SwiftData for the library
+
+**Rule.** The workout library is stored with SwiftData, in one store file that
+`SwiftDataWorkoutLibraryStore` owns. `@Model` classes stay internal to
+`RunPlayCore`'s persistence code and never leave the store. `RunPlayStudio` does
+not import SwiftData. No third-party database is added. A run's data is in its
+own record, linked by UUID and not by `@Relationship`, and the library list never
+reads it. Each write is one `save()` on a fresh context without autosave;
+`rollback()` is not called. A store that cannot be opened is reported and left as
+it is.
+
+**Scope.** Library persistence in `RunPlayCore`. The DEM settings file and
+exported session JSON are not part of it.
+
+**Reason.** Apple frameworks come first, and SwiftData covers what the library
+needs: atomic saves, records that load without the route data, and writes of only
+what changed. The JSON files that it replaces were all decoded at each launch.
+GRDB was considered. It gives a documented table layout and direct SQL, but the
+library needs neither, so a third-party dependency is not justified.
+`ModelContext.rollback()` can crash after a delete. Core Data traps when a fetch
+reads external data that another context's save replaces, so the store does not
+let the two run at the same time.
+
+**Evidence.** [`SwiftDataWorkoutLibraryStore`](../RunPlayCore/Sources/Services/SwiftDataWorkoutLibraryStore.swift),
+[`WorkoutLibraryRecords`](../RunPlayCore/Sources/Services/WorkoutLibraryRecords.swift),
+[`SwiftDataWorkoutLibraryStoreTests`](../RunPlayCore/Tests/RunPlayCoreTests/SwiftDataWorkoutLibraryStoreTests.swift),
+Apple Developer Forums threads [761522](https://developer.apple.com/forums/thread/761522)
+(large data in a separate entity),
+[783694](https://developer.apple.com/forums/thread/783694) (a fetch also queries
+to-many relationships) and
+[820173](https://developer.apple.com/forums/thread/820173) (`rollback()` crash).
+
 ## Third-party dependencies
 
 **Rule.** Use Apple's frameworks first. When no Apple framework does the job

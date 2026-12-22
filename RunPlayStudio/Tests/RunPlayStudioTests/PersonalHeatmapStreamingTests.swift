@@ -42,10 +42,8 @@ import Testing
 
     @Test func testCellsEqualTheBuildFromWorkoutsInMemory() async throws {
         let workouts = makeLibrary()
-        let store = FileWorkoutLibraryStore(rootURL: root)
-        for workout in workouts {
-            try store.saveWorkout(workout)
-        }
+        let store = SwiftDataWorkoutLibraryStore(rootURL: root)
+        try store.save(WorkoutLibraryState(workoutIDs: workouts.map(\.id)), writing: workouts)
         let actor = WorkoutLibraryStoreActor(store: store)
         let vm = PersonalHeatmapViewModel(
             workoutDetails: WorkoutDetailLoader(store: actor),
@@ -119,7 +117,7 @@ private final class HeldWorkoutSource: WorkoutLoading {
     }
 
     func loadWorkout(id: UUID) async throws -> RunWorkout {
-        throw WorkoutLibraryError.workoutFileMissing(id)
+        throw WorkoutLibraryError.workoutMissing(id)
     }
 
     func loadWorkouts(ids: [UUID]) async throws -> [RunWorkout] {

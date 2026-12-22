@@ -18,8 +18,8 @@ import Testing
 
     // MARK: - Helpers
 
-    private func makeStore() -> FileWorkoutLibraryStore {
-        FileWorkoutLibraryStore(rootURL: tempDir)
+    private func makeStore() -> SwiftDataWorkoutLibraryStore {
+        SwiftDataWorkoutLibraryStore(rootURL: tempDir)
     }
 
     private func makeWorkout(
@@ -75,7 +75,7 @@ import Testing
 
         #expect(appState.workouts.map(\.id) == [workout.id])
         #expect(appState.selectedWorkout?.id == workout.id)
-        #expect(try store.loadManifest().workoutIDs == [workout.id])
+        #expect(try #require(try store.loadState()).workoutIDs == [workout.id])
     }
 
     @Test func testMissingFileImportDoesNotAddToUI() async throws {
@@ -144,12 +144,10 @@ import Testing
         let storeActor = WorkoutLibraryStoreActor(store: store)
         let w1 = makeWorkout(name: "A")
         let w2 = makeWorkout(name: "B")
-        try store.saveWorkout(w1)
-        try store.saveWorkout(w2)
-        try store.saveManifest(WorkoutLibraryManifest(
+        try store.save(WorkoutLibraryState(
             workoutIDs: [w1.id, w2.id],
             selectedWorkoutID: w1.id
-        ))
+        ), writing: [w1, w2])
 
         let appState = AppState(storeActor: storeActor, importService: WorkoutImportService(), accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         await appState.start()
@@ -167,9 +165,9 @@ import Testing
         #expect(!appState.showingError)
         #expect(appState.selectedWorkout?.id == w2.id)
 
-        // Manifest should reflect w2.
-        let manifest = try store.loadManifest()
-        #expect(manifest.selectedWorkoutID == w2.id)
+        // The library should reflect w2.
+        let state = try #require(try store.loadState())
+        #expect(state.selectedWorkoutID == w2.id)
     }
 }
 

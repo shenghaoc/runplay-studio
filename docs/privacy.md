@@ -9,13 +9,19 @@ server, service, or API.
 ## Data Storage
 
 The app stores imported workouts locally in its
-`Application Support/RunPlayStudio/` directory as complete normalized snapshots.
+`Application Support/RunPlayStudio/` directory, in a SwiftData store:
+`Library.store`, the `-wal` and `-shm` files beside it, and the hidden
+`.Library_SUPPORT` folder for large run data.
 The original imported file is never modified. When you delete a workout in the
 app, it removes only RunPlay Studio's stored copy. The original file stays where
 you kept it.
 
-The app uses no external database, cloud storage, or sync service. All data
-stays on your filesystem under your control.
+The app uses no database server, cloud storage, or sync service, and iCloud sync
+is off for the store. All data stays on your filesystem under your control.
+
+The app never deletes or replaces a store that it cannot open. It also does not
+read, change or delete the `manifest.json` file and `workouts` folder of an
+earlier pre-release version. You can delete those yourself.
 
 ## Presentation continuity
 
@@ -58,7 +64,7 @@ Maps, as the map-inclusive card's footer does.
 ## Tags and smart collections
 
 Tags, tag assignments, and smart collections are local organisation metadata in
-`manifest.json`. They never leave the device, are not uploaded, and are not
+the library store. They never leave the device, are not uploaded, and are not
 included in existing CSV/JSON/PNG/MP4 exports. Smart collections store query
 criteria only (not result workout IDs). Bundled demos cannot receive persistent
 tags.

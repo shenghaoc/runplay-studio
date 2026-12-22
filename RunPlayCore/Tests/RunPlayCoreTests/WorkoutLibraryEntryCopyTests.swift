@@ -31,12 +31,12 @@ import Testing
         )
     }
 
-    @Test func testWithManifestIndexKeepsEveryOtherStoredProperty() {
+    @Test func testWithLibraryIndexKeepsEveryOtherStoredProperty() {
         let original = makeEntry()
-        let copy = original.withManifestIndex(2)
+        let copy = original.withLibraryIndex(2)
 
-        #expect(copy.manifestIndex == 2)
-        assertStoredProperties(of: copy, match: original, except: ["manifestIndex"])
+        #expect(copy.libraryIndex == 2)
+        assertStoredProperties(of: copy, match: original, except: ["libraryIndex"])
     }
 
     @Test func testWithRouteGroupIDKeepsEveryOtherStoredProperty() {
@@ -55,7 +55,7 @@ import Testing
         let tagID = UUID()
         return WorkoutLibraryEntry(
             id: UUID(),
-            manifestIndex: 7,
+            libraryIndex: 7,
             isFavorite: true,
             displayName: "Morning Run",
             metadataName: "Morning Run",

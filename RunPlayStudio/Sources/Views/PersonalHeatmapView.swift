@@ -398,6 +398,11 @@ struct PersonalHeatmapView: View {
                     .foregroundStyle(.secondary)
                     .help("Cell size was increased so the map stays within the rendered-cell budget.")
             }
+            if viewModel.unreadableRunCount > 0 {
+                Text("\(viewModel.unreadableRunCount) runs could not be read.")
+                    .font(AppDesign.Typography.compactLabel)
+                    .foregroundStyle(.secondary)
+            }
 
             Spacer()
         }
@@ -405,6 +410,10 @@ struct PersonalHeatmapView: View {
         .padding(.vertical, AppDesign.Spacing.medium)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(statisticsAccessibilityLabel(stats))
+        .accessibilityValue(
+            Text("\(viewModel.unreadableRunCount) runs could not be read."),
+            isEnabled: viewModel.unreadableRunCount > 0
+        )
     }
 
     private func stat(_ title: String, value: String) -> some View {

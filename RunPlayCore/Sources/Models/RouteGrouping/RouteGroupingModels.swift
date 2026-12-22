@@ -309,7 +309,7 @@ public struct WorkoutRouteGroupSummary: Codable, Hashable, Sendable {
     }
 }
 
-/// One automatic route group persisted in the library manifest (schema v4).
+/// One automatic route group of the library.
 ///
 /// Membership is derived from `WorkoutRouteGroupAssignment` records — the
 /// assignments are the single source of truth, so a group never stores a
@@ -324,14 +324,12 @@ public struct WorkoutRouteGroup: Codable, Hashable, Identifiable, Sendable {
     public var name: String?
 
     /// Automatic, collision-aware name materialized once — when the group is
-    /// first persisted, or on the first load of a manifest that predates the
-    /// field — and never recomputed afterwards: a representative change
+    /// first persisted — and never recomputed afterwards: a representative change
     /// (user pin, or the quality rule selecting a reversed member) cannot
     /// move it, and a full re-cluster carries it to the recomputed group.
     /// Kept apart from `name` so a derived name never passes for a
     /// user-assigned one; only derived names are ever collision-suffixed.
-    /// Display is `name ?? derivedName ?? fallback`. Additive optional:
-    /// manifests without it decode to `nil` and need no schema bump.
+    /// Display is `name ?? derivedName ?? fallback`.
     public var derivedName: String?
 
     /// User-pinned representative. When set (and still a member) it overrides
@@ -383,7 +381,7 @@ public struct WorkoutRouteGroup: Codable, Hashable, Identifiable, Sendable {
     }
 }
 
-/// One workout's route-group assignment record persisted in the manifest.
+/// One workout's route-group assignment record in the library.
 ///
 /// The record's *absence* is the nil marker — the assignment has not run for
 /// that workout and a later pass picks it up (the records-backfill

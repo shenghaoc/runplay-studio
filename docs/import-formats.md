@@ -68,8 +68,9 @@ their default app by itself.
   Its file name does not matter. Any other ZIP is reported as an error.
 - A file whose content is already in the library is skipped and reported.
   Every single-file import records the SHA-256 of the file for this check. A
-  run that was saved without that hash, or that the app could not load, is not
-  recognized, and its file is imported again. The **Import File…** command does
+  run without that hash, or whose stored source details are damaged, is not
+  recognized, and its file is imported again. A run whose route cannot be read
+  is still recognized. The **Import File…** command does
   not skip a file whose content is in the library.
 - Several files that wait together end in one summary: how many were imported,
   and the names of files that were already in the library, closed without
@@ -190,7 +191,7 @@ from that one `FITDecodedFile`, not by re-reading the binary.
 
 Selected sessions are parsed individually and staged. A per-session failure
 does not prevent valid siblings from being staged. All staged workouts commit
-together in one manifest update. Zero staged workouts roll back. A commit
+together in one save. Zero staged workouts roll back. A commit
 failure imports none of them, and the report says so. A staged session whose
 commit failed is reported as **Not saved**, never as imported. After a
 successful commit, the app selects the newest imported session by start date.
@@ -378,7 +379,7 @@ ZIP. There is **no** Strava login, OAuth, API call, or network access.
 - The archive is **not** fully extracted to a temporary folder.
 - Paths are validated (no traversal, absolute paths, or special file types).
 - Finite limits apply to archive size, entry count, compression ratio, and concurrency.
-- Processing is local-only. Staged snapshots live under the library `.staging/` directory. They are cleaned up on cancel, failure, or startup recovery.
+- Processing is local-only. Staged runs are saved in the library store but not listed until the commit. They are deleted on cancel or failure, or at the next launch after an interruption.
 
 ### Completion report
 

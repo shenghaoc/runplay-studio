@@ -56,11 +56,9 @@ import Testing
     @Test func testWorkoutsLoadInTheRequestedOrderOrNotAtAll() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("WorkoutSummaryTests-\(UUID())")
         defer { try? FileManager.default.removeItem(at: root) }
-        let store = FileWorkoutLibraryStore(rootURL: root)
+        let store = SwiftDataWorkoutLibraryStore(rootURL: root)
         let workouts = (0..<20).map { makeWorkout(name: "Run \($0)", startDate: start) }
-        for workout in workouts {
-            try store.saveWorkout(workout)
-        }
+        try store.save(WorkoutLibraryState(workoutIDs: workouts.map(\.id)), writing: workouts)
         let actor = WorkoutLibraryStoreActor(store: store)
 
         let ids = workouts.map(\.id).reversed() as [UUID]
@@ -76,7 +74,7 @@ import Testing
         let error = await #expect(throws: WorkoutLibraryError.self) {
             _ = try await actor.loadWorkouts(ids: ids + [UUID()])
         }
-        guard let error, case .workoutFileMissing = error else {
+        guard let error, case .workoutMissing = error else {
             Issue.record("\(String(describing: error))")
             return
         }

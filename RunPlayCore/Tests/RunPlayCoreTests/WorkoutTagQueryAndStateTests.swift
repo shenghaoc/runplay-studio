@@ -2,108 +2,7 @@ import Foundation
 import Testing
 @testable import RunPlayCore
 
-@Suite struct WorkoutTagQueryAndManifestTests {
-
-    // MARK: - Manifest round trip
-
-    @Test func testTagAndCollectionManifestRoundTrip() throws {
-        let workoutID = UUID()
-        let tag = WorkoutTag(name: "Race", color: .red)
-        let collection = WorkoutSmartCollection(
-            name: "Races",
-            query: WorkoutLibrarySavedQuery(
-                searchText: "race",
-                filter: WorkoutLibraryFilter(
-                    tags: .selected(tagIDs: [tag.id], match: .any)
-                ),
-                sort: .dateNewest
-            )
-        )
-        let original = WorkoutLibraryManifest(
-            workoutIDs: [workoutID],
-            selectedWorkoutID: workoutID,
-            favoriteWorkoutIDs: [workoutID],
-            tags: [tag],
-            tagAssignments: [WorkoutTagAssignment(workoutID: workoutID, tagIDs: [tag.id])],
-            smartCollections: [collection]
-        )
-        let data = try JSONEncoder().encode(original)
-        let decoded = try JSONDecoder().decode(WorkoutLibraryManifest.self, from: data)
-        #expect(decoded.tags == [tag])
-        #expect(decoded.tagAssignments.first?.tagIDs == [tag.id])
-        #expect(decoded.smartCollections.first?.name == "Races")
-        #expect(decoded.favoriteWorkoutIDs == [workoutID])
-    }
-
-    @Test func testManifestDecodeCapsOrganizationArrays() throws {
-        let workoutID = UUID()
-        let tags = (0...WorkoutLibraryManifest.ResourceLimits.maxTags).map { index in
-            WorkoutTag(name: "Tag " + String(index))
-        }
-        let tagIDs = (0..<(WorkoutTagPolicy.default.maxTagsPerWorkout + 1)).map { _ in UUID() }
-        let assignment = WorkoutTagAssignment(workoutID: workoutID, tagIDs: tagIDs)
-        let collections = (0...WorkoutLibraryManifest.ResourceLimits.maxSmartCollections).map { index in
-            WorkoutSmartCollection(name: "Collection " + String(index), query: WorkoutLibrarySavedQuery())
-        }
-        let original = WorkoutLibraryManifest(
-            workoutIDs: [workoutID],
-            tags: tags,
-            tagAssignments: [assignment],
-            smartCollections: collections
-        )
-
-        let data = try JSONEncoder().encode(original)
-        let decoded = try JSONDecoder().decode(WorkoutLibraryManifest.self, from: data)
-
-        #expect(decoded.tags.count == WorkoutLibraryManifest.ResourceLimits.maxTags)
-        #expect(
-            decoded.tagAssignments.first?.tagIDs.count == WorkoutLibraryManifest.ResourceLimits.maxTagIDsPerAssignment
-        )
-        #expect(
-            decoded.smartCollections.count == WorkoutLibraryManifest.ResourceLimits.maxSmartCollections
-        )
-    }
-
-
-    @Test func testRepairRemovesMissingWorkoutAssignments() {
-        let workoutID = UUID()
-        let tag = WorkoutTag(name: "Easy", color: .green)
-        var manifest = WorkoutLibraryManifest(
-            workoutIDs: [workoutID],
-            tags: [tag],
-            tagAssignments: [
-                WorkoutTagAssignment(workoutID: workoutID, tagIDs: [tag.id]),
-                WorkoutTagAssignment(workoutID: UUID(), tagIDs: [tag.id]),
-            ]
-        )
-        _ = manifest.repairOrganization()
-        #expect(manifest.tagAssignments.count == 1)
-        #expect(manifest.tagAssignments.first?.workoutID == workoutID)
-    }
-
-    @Test func testRepairRemovesMissingTagReferencesAndEmptiesCollectionTagFilter() {
-        let missingTag = UUID()
-        let collection = WorkoutSmartCollection(
-            name: "Tagged",
-            query: WorkoutLibrarySavedQuery(
-                filter: WorkoutLibraryFilter(
-                    tags: .selected(tagIDs: [missingTag], match: .all)
-                )
-            )
-        )
-        var manifest = WorkoutLibraryManifest(
-            workoutIDs: [UUID()],
-            tags: [],
-            smartCollections: [collection]
-        )
-        let report = manifest.repairOrganization()
-        #expect(!report.isEmpty)
-        if case .anyTags = manifest.smartCollections[0].query.filter.tags {
-            // ok
-        } else {
-            Issue.record("Expected anyTags after repair")
-        }
-    }
+@Suite struct WorkoutTagQueryAndStateTests {
 
     @Test func testDeleteTagStripsAssignmentsAndCollectionFilters() {
         let workoutID = UUID()
@@ -117,16 +16,16 @@ import Testing
                 )
             )
         )
-        var manifest = WorkoutLibraryManifest(
+        var state = WorkoutLibraryState(
             workoutIDs: [workoutID],
             tags: [tag, other],
             tagAssignments: [WorkoutTagAssignment(workoutID: workoutID, tagIDs: [tag.id, other.id])],
             smartCollections: [collection]
         )
-        manifest.deleteTag(id: tag.id)
-        #expect(manifest.tags.map(\.id) == [other.id])
-        #expect(manifest.tagAssignments.first?.tagIDSet == [other.id])
-        if case .selected(let ids, _) = manifest.smartCollections[0].query.filter.tags {
+        state.deleteTag(id: tag.id)
+        #expect(state.tags.map(\.id) == [other.id])
+        #expect(state.tagAssignments.first?.tagIDSet == [other.id])
+        if case .selected(let ids, _) = state.smartCollections[0].query.filter.tags {
             #expect(ids == [other.id])
         } else {
             Issue.record("Expected remaining selected tag")
@@ -147,7 +46,7 @@ import Testing
     ) -> WorkoutLibraryEntry {
         WorkoutLibraryEntry(
             id: id,
-            manifestIndex: 0,
+            libraryIndex: 0,
             isFavorite: favorite,
             displayName: name,
             metadataName: name,

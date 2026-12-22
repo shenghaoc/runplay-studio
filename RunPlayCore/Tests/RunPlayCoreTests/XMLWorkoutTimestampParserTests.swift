@@ -55,7 +55,7 @@ import Testing
         for seconds in recent + fullRange {
             let date = Date(timeIntervalSince1970: TimeInterval(seconds))
             let string = date.formatted(.iso8601)
-            #expect(LibraryDateParser.parseEncoderForm(string) == date, Comment(rawValue: string))
+            #expect(UTCTimestampParser.date(from: string) == date, Comment(rawValue: string))
             #expect(XMLWorkoutTimestampParser.formatStyleDate(from: string) == date, Comment(rawValue: string))
         }
     }

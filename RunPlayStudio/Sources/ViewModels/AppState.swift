@@ -58,16 +58,14 @@ final class AppState {
     /// not yet be observing.
     var showSmartCollectionsManager = false
 
-    /// True when the in-memory library is backed by a persisted manifest.
+    /// True when the in-memory library is backed by the library store.
     /// Bundled demos leave this false so favourite/metadata actions stay disabled.
     var hasPersistedLibrary = false
-    /// True after the startup manifest read fails and demos are shown, until
+    /// True after the startup library read fails and demos are shown, until
     /// a library loads; the remembered workout is then kept, not cleared.
     var libraryLoadFailed = false
-    /// Workouts the manifest lists but the last library load could not read.
-    var unloadableWorkoutIDs: Set<UUID> = []
 
-    /// IDs known to exist in the persisted library manifest.
+    /// IDs known to exist in the persisted library.
     /// Bundled demos are never added here, even if still shown in-session.
     var libraryWorkoutIDs: Set<UUID> = []
 
@@ -286,7 +284,7 @@ final class AppState {
 
     /// Convenience init for production: creates real services rooted at the given directory.
     convenience init(libraryRoot: URL, accessibilityAnnouncer: any AccessibilityAnnouncing) {
-        let store = FileWorkoutLibraryStore(rootURL: libraryRoot)
+        let store = SwiftDataWorkoutLibraryStore(rootURL: libraryRoot)
         let actor = WorkoutLibraryStoreActor(store: store)
         let importService = WorkoutImportService()
         let archiveService = StravaArchiveService()
@@ -331,6 +329,8 @@ final class AppState {
         let result = await storeActor.loadLibrary()
         await libraryLoader.applyLibraryLoadResult(result)
         announcementPolicy.handle(.libraryLoaded(count: workouts.count))
+        // The list is on screen: now delete what an interrupted import left.
+        await storeActor.recoverStaleState()
     }
 
     // MARK: - Selection
@@ -355,9 +355,7 @@ final class AppState {
             // Restored, or superseded by a newer request.
             guard failedOpeningWorkoutID == id else { return }
         }
-        let readFailed = failedOpeningWorkoutID == id
-            || libraryLoadFailed
-            || unloadableWorkoutIDs.contains(id)
+        let readFailed = failedOpeningWorkoutID == id || libraryLoadFailed
         selectWorkout(nil, persistSelection: false)
         unrestoredWorkoutID = readFailed ? id : nil
     }
@@ -431,7 +429,7 @@ final class AppState {
     /// comparison peer, clears comparison. Selection persistence is unchanged.
     ///
     /// UI state updates immediately. If `persistSelection` is true, the
-    /// manifest write is asynchronous with last-write-wins semantics.
+    /// library write is asynchronous with last-write-wins semantics.
     func selectWorkout(_ workout: RunWorkout?, persistSelection: Bool = true) {
         cancelOpening()
         if workout?.id != selectedWorkout?.id {
@@ -484,7 +482,7 @@ final class AppState {
 
     /// Delete a workout.
     ///
-    /// The manifest transaction runs off the main actor. UI state updates
+    /// The library write runs off the main actor. UI state updates
     /// only after the logical deletion commits.
     func deleteWorkout(id: UUID) async {
         guard operationState == .idle else { return }
@@ -498,7 +496,7 @@ final class AppState {
             operationState = .deleting(workoutID: id)
         }
         // The next selection is read before the deletion commits, so the
-        // manifest never names a run that cannot be shown, and the deleted
+        // library never names a run that cannot be shown, and the deleted
         // workout gives way to it and not to an empty workspace.
         var successor: RunWorkout?
         if selectedWorkout?.id == id, let next = workouts.first(where: { $0.id != id }) {
@@ -507,9 +505,8 @@ final class AppState {
         let newSelectedID = successor?.id
         let outcome = await deletion.delete(workoutID: id, newSelectedID: newSelectedID)
         switch outcome {
-        case .deleted, .deletedWithWarning:
-            // Always use the UI-level selection snapshot. With a warning the
-            // manifest committed but the file is orphaned: remove and warn.
+        case .deleted:
+            // Always use the UI-level selection snapshot.
             // A read of the workout that began before the deletion must not
             // show it afterwards.
             cancelOpenings(of: id)
@@ -524,9 +521,6 @@ final class AppState {
                 deletingComparisonWorkout: comparisonViewModel.comparisonWorkout?.id == id,
                 successor: successor
             )
-            if case .deletedWithWarning(let message) = outcome {
-                presentError(message)
-            }
         case .failed(let message):
             presentError(message)
         }
@@ -595,7 +589,7 @@ final class AppState {
 
     func currentOrganizationSnapshot() -> WorkoutLibraryOrganizationSnapshot {
         // Prefer live All Runs entry assignments so in-session tag edits stay
-        // coherent across replaceLibrary without reloading the manifest.
+        // coherent across replaceLibrary without reloading the library.
         let assignments = workoutLibrary.entries.compactMap { entry -> WorkoutTagAssignment? in
             guard !entry.tagIDs.isEmpty else { return nil }
             return WorkoutTagAssignment(workoutID: entry.id, tagIDs: entry.tagIDs)

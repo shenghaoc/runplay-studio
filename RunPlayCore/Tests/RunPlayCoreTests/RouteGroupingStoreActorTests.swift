@@ -7,14 +7,14 @@ import Testing
 /// file-backed library in a temp directory.
 @Suite(.timeLimit(.minutes(1))) final class RouteGroupingStoreActorTests {
     private let tempDirectory: URL
-    private let store: FileWorkoutLibraryStore
+    private let store: SwiftDataWorkoutLibraryStore
     private let actor: WorkoutLibraryStoreActor
 
     init() {
         tempDirectory = FileManager.default.temporaryDirectory
             .appendingPathComponent("route-grouping-store-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: tempDirectory, withIntermediateDirectories: true)
-        store = FileWorkoutLibraryStore(rootURL: tempDirectory)
+        store = SwiftDataWorkoutLibraryStore(rootURL: tempDirectory)
         actor = WorkoutLibraryStoreActor(store: store)
     }
 
@@ -78,10 +78,10 @@ import Testing
         #expect(second.groups.count == 1)
         #expect(second.assignments.count == 3)
 
-        // The manifest on disk carries the records (nil marker durability).
-        let manifest = try store.loadManifest()
-        #expect(manifest.routeGroups.count == 1)
-        #expect(manifest.routeGroupAssignments.count == 3)
+        // The library on disk carries the records (nil marker durability).
+        let state = try store.savedState()
+        #expect(state.routeGroups.count == 1)
+        #expect(state.routeGroupAssignments.count == 3)
     }
 
     @Test func testBackfillAssignsEverythingThenIdles() async throws {
@@ -107,25 +107,25 @@ import Testing
         let runs = loopRuns(sideMeters: 1_250, count: 3, latitude: 37.0)
         try await addAll(runs)
         _ = try await actor.assignRouteGroups(for: runs.map(\.id))
-        var manifest = try store.loadManifest()
-        let group = try #require(manifest.routeGroups.first)
+        var state = try store.savedState()
+        let group = try #require(state.routeGroups.first)
         let representativeID = try #require(group.representativeSummary?.workoutID)
         try await actor.pinRouteGroupRepresentative(groupID: group.id, workoutID: representativeID)
         let pending = try #require(runs.first { $0.id != representativeID })
 
         // Stale cached facts fall below the minimum route distance.
-        manifest = try store.loadManifest()
-        manifest.routeGroups[0].representativeSummary?.facts.totalDistanceMeters = 400
-        manifest.routeGroupAssignments.removeAll { $0.workoutID == pending.id }
-        try store.saveManifest(manifest)
+        state = try store.savedState()
+        state.routeGroups[0].representativeSummary?.facts.totalDistanceMeters = 400
+        state.routeGroupAssignments.removeAll { $0.workoutID == pending.id }
+        try store.save(state)
 
         let result = try await actor.backfillRouteGroupAssignments()
         #expect(result.groups.count == 1, "the run joins its route, not a new group")
-        manifest = try store.loadManifest()
-        #expect(manifest.routeGroupAssignment(forWorkoutID: pending.id)?.groupID == group.id)
-        #expect(manifest.routeGroups[0].pinnedRepresentativeWorkoutID == representativeID)
-        #expect(manifest.routeGroups[0].representativeSummary?.workoutID == representativeID)
-        #expect((manifest.routeGroups[0].representativeSummary?.facts.totalDistanceMeters ?? 0) > 500)
+        state = try store.savedState()
+        #expect(state.routeGroupAssignment(forWorkoutID: pending.id)?.groupID == group.id)
+        #expect(state.routeGroups[0].pinnedRepresentativeWorkoutID == representativeID)
+        #expect(state.routeGroups[0].representativeSummary?.workoutID == representativeID)
+        #expect((state.routeGroups[0].representativeSummary?.facts.totalDistanceMeters ?? 0) > 500)
     }
 
     // MARK: - Re-cluster
@@ -134,7 +134,7 @@ import Testing
         let runs = loopRuns(sideMeters: 1_250, count: 3, latitude: 37.0)
         try await addAll(runs)
         _ = try await actor.assignRouteGroups(for: runs.map(\.id))
-        let oldGroup = try #require(try store.loadManifest().routeGroups.first)
+        let oldGroup = try #require(try store.savedState().routeGroups.first)
 
         try await actor.renameRouteGroup(id: oldGroup.id, name: "Named Loop")
         let result = try await actor.reclusterRouteGroups()
@@ -145,20 +145,17 @@ import Testing
     }
 
     /// A single unreadable workout aborts the full re-cluster before it
-    /// replaces the manifest, so group names and pins remain intact.
+    /// replaces the library state, so group names and pins remain intact.
     @Test func testReclusterFailsWithoutPersistingWhenAWorkoutCannotBeRead() async throws {
         let runs = loopRuns(sideMeters: 1_250, count: 2, latitude: 37.0)
         try await addAll(runs)
         _ = try await actor.assignRouteGroups(for: runs.map(\.id))
-        let group = try #require(try store.loadManifest().routeGroups.first)
+        let group = try #require(try store.savedState().routeGroups.first)
         try await actor.renameRouteGroup(id: group.id, name: "Morning Loop")
         try await actor.pinRouteGroupRepresentative(groupID: group.id, workoutID: runs[0].id)
-        let before = try store.loadManifest()
+        let before = try store.savedState()
 
-        let unreadable = tempDirectory
-            .appendingPathComponent("workouts")
-            .appendingPathComponent("\(runs[0].id.uuidString).json")
-        try Data("not a workout".utf8).write(to: unreadable, options: .atomic)
+        try store.damageData(of: runs[0].id)
 
         let error = await #expect(throws: WorkoutLibraryStoreError.self) {
             _ = try await actor.reclusterRouteGroups()
@@ -170,40 +167,11 @@ import Testing
         #expect(count == 1)
         #expect(error.localizedDescription.contains("1"))
 
-        let after = try store.loadManifest()
+        let after = try store.savedState()
         #expect(after.routeGroups == before.routeGroups)
         #expect(after.routeGroupAssignments == before.routeGroupAssignments)
         #expect(after.routeGroups.first?.name == "Morning Loop")
         #expect(after.routeGroups.first?.pinnedRepresentativeWorkoutID == runs[0].id)
-    }
-
-    /// A manifest key whose file carries a different embedded ID is unloadable,
-    /// so Re-cluster Routes must stop rather than feed both records to grouping.
-    @Test func testReclusterTreatsAManifestKeyIdentityMismatchAsUnreadable() async throws {
-        let valid = try #require(loopRuns(sideMeters: 1_250, count: 1, latitude: 37.0).first)
-        try await addAll([valid])
-        let stored = try #require(
-            loopRuns(sideMeters: 1_250, count: 1, latitude: 37.0, firstDayOffset: 1).first
-        )
-        try store.saveWorkout(stored)
-        let misfiled = UUID()
-        let workouts = tempDirectory.appendingPathComponent("workouts")
-        try FileManager.default.moveItem(
-            at: workouts.appendingPathComponent("\(stored.id.uuidString).json"),
-            to: workouts.appendingPathComponent("\(misfiled.uuidString).json")
-        )
-        var manifest = try store.loadManifest()
-        manifest.workoutIDs.append(misfiled)
-        try store.saveManifest(manifest)
-
-        let error = await #expect(throws: WorkoutLibraryStoreError.self) {
-            _ = try await actor.reclusterRouteGroups()
-        }
-        guard let error, case .reclusterUnreadableWorkouts(let count) = error else {
-            Issue.record("Expected reclusterUnreadableWorkouts, got \(String(describing: error))")
-            return
-        }
-        #expect(count == 1)
     }
 
     // MARK: - Materialized derived names
@@ -212,7 +180,7 @@ import Testing
         let runs = loopRuns(sideMeters: 1_250, count: 3, latitude: 37.0)
         try await addAll(runs)
         _ = try await actor.assignRouteGroups(for: runs.map(\.id))
-        let created = try #require(try store.loadManifest().routeGroups.first)
+        let created = try #require(try store.savedState().routeGroups.first)
         let derived = try #require(created.derivedName, "a new group is named when first persisted")
         #expect(created.name == nil, "a derived name is never stored as a user name")
 
@@ -222,7 +190,7 @@ import Testing
 
         try await actor.renameRouteGroup(id: reclustered.groups[0].id, name: "Canal Loop")
         try await actor.renameRouteGroup(id: reclustered.groups[0].id, name: nil)
-        let reset = try #require(try store.loadManifest().routeGroups.first)
+        let reset = try #require(try store.savedState().routeGroups.first)
         #expect(reset.name == nil)
         #expect(reset.derivedName == derived, "clearing a rename returns the stable original")
     }
@@ -234,7 +202,7 @@ import Testing
         let runs = loopRuns(sideMeters: 1_250, count: 2, latitude: 37.0)
         try await addAll(runs)
         _ = try await actor.assignRouteGroups(for: runs.map(\.id))
-        let before = try #require(try store.loadManifest().routeGroups.first)
+        let before = try #require(try store.savedState().routeGroups.first)
         let stored = try #require(before.derivedName)
 
         // Denser sampling outranks the current representative; the longer
@@ -246,7 +214,7 @@ import Testing
         let pass = try await actor.assignRouteGroups(for: [joiner.id])
         #expect(pass.joinedCount == 1, "the joiner must group with the loop")
 
-        let after = try #require(try store.loadManifest().routeGroups.first { $0.id == before.id })
+        let after = try #require(try store.savedState().routeGroups.first { $0.id == before.id })
         #expect(after.representativeSummary?.workoutID == joiner.id, "the representative was re-picked")
         var unmaterialized = after
         unmaterialized.derivedName = nil
@@ -258,51 +226,21 @@ import Testing
         #expect(after.derivedName == stored, "the stored name does not follow the re-pick")
     }
 
-    @Test func testLoadLibraryMaterializesMissingDerivedNames() async throws {
-        let familyA = loopRuns(sideMeters: 1_250, count: 2, latitude: 37.0)
-        let familyB = loopRuns(sideMeters: 900, count: 2, latitude: 38.5)
-        try await addAll(familyA + familyB)
-        _ = try await actor.backfillRouteGroupAssignments()
-
-        // Rewrite the manifest without the materialized name.
-        var legacy = try store.loadManifest()
-        let shown = WorkoutRouteGroup.derivedDisplayNames(
-            for: legacy.routeGroups.map { group in
-                var stripped = group
-                stripped.derivedName = nil
-                return stripped
-            },
-            loopClosureDistanceMeters: WorkoutRouteGroup.defaultLoopClosureDistanceMeters
-        )
-        for index in legacy.routeGroups.indices {
-            legacy.routeGroups[index].derivedName = nil
-        }
-        try store.saveManifest(legacy)
-
-        _ = await actor.loadLibrary()
-
-        let migrated = try store.loadManifest()
-        #expect(migrated.routeGroups.count == 2)
-        for group in migrated.routeGroups {
-            #expect(group.derivedName == shown[group.id], "migration keeps the name already shown")
-        }
-    }
-
     // MARK: - Manual mutations
 
     @Test func testRenameRouteGroup() async throws {
         let runs = loopRuns(sideMeters: 1_250, count: 2, latitude: 37.0)
         try await addAll(runs)
         _ = try await actor.assignRouteGroups(for: runs.map(\.id))
-        let group = try #require(try store.loadManifest().routeGroups.first)
+        let group = try #require(try store.savedState().routeGroups.first)
 
         try await actor.renameRouteGroup(id: group.id, name: "  Morning Loop  ")
-        var manifest = try store.loadManifest()
-        #expect(manifest.routeGroups[0].name == "Morning Loop")
+        var state = try store.savedState()
+        #expect(state.routeGroups[0].name == "Morning Loop")
 
         try await actor.renameRouteGroup(id: group.id, name: "   ")
-        manifest = try store.loadManifest()
-        #expect(manifest.routeGroups[0].name == nil, "blank returns to the derived default")
+        state = try store.savedState()
+        #expect(state.routeGroups[0].name == nil, "blank returns to the derived default")
     }
 
     @Test func testMergeRouteGroupsMovesMembers() async throws {
@@ -311,58 +249,74 @@ import Testing
         try await addAll(familyA + familyB)
         _ = try await actor.assignRouteGroups(for: (familyA + familyB).map(\.id))
 
-        let manifestBefore = try store.loadManifest()
-        #expect(manifestBefore.routeGroups.count == 2)
-        let source = manifestBefore.routeGroups[0]
-        let target = manifestBefore.routeGroups[1]
+        let stateBefore = try store.savedState()
+        #expect(stateBefore.routeGroups.count == 2)
+        let source = stateBefore.routeGroups[0]
+        let target = stateBefore.routeGroups[1]
 
         try await actor.mergeRouteGroups(sourceID: source.id, into: target.id)
 
-        let manifest = try store.loadManifest()
-        #expect(manifest.routeGroups.count == 1)
-        #expect(manifest.routeGroups[0].id == target.id)
-        #expect(manifest.routeGroupMemberIDs(groupID: target.id).count == 4)
-        #expect(!(manifest.routeGroupAssignments.contains { $0.groupID == source.id }))
+        let state = try store.savedState()
+        #expect(state.routeGroups.count == 1)
+        #expect(state.routeGroups[0].id == target.id)
+        #expect(state.routeGroupMemberIDs(groupID: target.id).count == 4)
+        #expect(!(state.routeGroupAssignments.contains { $0.groupID == source.id }))
     }
 
     @Test func testRemoveWorkoutFromRouteGroupLeavesNilMarkerAndDropsEmptyGroup() async throws {
         let runs = loopRuns(sideMeters: 1_250, count: 2, latitude: 37.0)
         try await addAll(runs)
         _ = try await actor.assignRouteGroups(for: runs.map(\.id))
-        let groupID = try #require(try store.loadManifest().routeGroups.first?.id)
+        let groupID = try #require(try store.savedState().routeGroups.first?.id)
 
         // Remove one member: the group survives with one member.
         try await actor.removeWorkoutFromRouteGroup(workoutID: runs[1].id)
-        var manifest = try store.loadManifest()
-        #expect(manifest.routeGroups.count == 1)
-        #expect(manifest.routeGroupID(forWorkoutID: runs[1].id) == nil)
+        var state = try store.savedState()
+        #expect(state.routeGroups.count == 1)
+        #expect(state.routeGroupID(forWorkoutID: runs[1].id) == nil)
         // The removal is an evaluated-nil record, not a pending absence:
         // the backfill (which only touches pending or stale records) must
         // not re-add the run. Its returned assignment list is the complete
-        // manifest state, so assert the record itself stayed nil-grouped.
+        // library state state, so assert the record itself stayed nil-grouped.
         let backfill = try await actor.backfillRouteGroupAssignments()
         #expect(backfill.joinedCount + backfill.createdCount == 0)
         #expect(backfill.assignments.first { $0.workoutID == runs[1].id }?.groupID == nil)
 
         // Remove the last member: the empty group disappears.
         try await actor.removeWorkoutFromRouteGroup(workoutID: runs[0].id)
-        manifest = try store.loadManifest()
-        #expect(manifest.routeGroups.isEmpty)
-        #expect(manifest.routeGroupID(forWorkoutID: runs[0].id) == nil)
+        state = try store.savedState()
+        #expect(state.routeGroups.isEmpty)
+        #expect(state.routeGroupID(forWorkoutID: runs[0].id) == nil)
         _ = groupID
+    }
+
+    /// The remaining member cannot be read, so the group has no
+    /// representative. It must not keep the run that left it.
+    @Test func testRemovedRepresentativeIsNotKeptWhenNoMemberCanBeRead() async throws {
+        let runs = loopRuns(sideMeters: 1_250, count: 2, latitude: 37.0)
+        try await addAll(runs)
+        _ = try await actor.assignRouteGroups(for: runs.map(\.id))
+        let representative = try #require(try store.savedState().routeGroups.first?.representativeSummary?.workoutID)
+        let other = try #require(runs.map(\.id).first { $0 != representative })
+        try store.damageData(of: other)
+
+        try await actor.removeWorkoutFromRouteGroup(workoutID: representative)
+
+        let group = try #require(try store.savedState().routeGroups.first)
+        #expect(group.representativeSummary == nil)
     }
 
     @Test func testPinRouteGroupRepresentative() async throws {
         let runs = loopRuns(sideMeters: 1_250, count: 3, latitude: 37.0)
         try await addAll(runs)
         _ = try await actor.assignRouteGroups(for: runs.map(\.id))
-        let group = try #require(try store.loadManifest().routeGroups.first)
+        let group = try #require(try store.savedState().routeGroups.first)
 
         try await actor.pinRouteGroupRepresentative(groupID: group.id, workoutID: runs[2].id)
 
-        let manifest = try store.loadManifest()
-        #expect(manifest.routeGroups[0].pinnedRepresentativeWorkoutID == runs[2].id)
-        #expect(manifest.routeGroups[0].representativeSummary?.workoutID == runs[2].id)
+        let state = try store.savedState()
+        #expect(state.routeGroups[0].pinnedRepresentativeWorkoutID == runs[2].id)
+        #expect(state.routeGroups[0].representativeSummary?.workoutID == runs[2].id)
 
         // Pinning a non-member is rejected.
         let error = await #expect(throws: WorkoutLibraryStoreError.self) {
@@ -386,23 +340,37 @@ import Testing
 
         try await actor.deleteWorkout(id: runs[0].id, newSelectedID: nil)
 
-        let manifest = try store.loadManifest()
-        #expect(manifest.routeGroups.count == 1)
-        #expect(manifest.routeGroupMemberIDs(groupID: manifest.routeGroups[0].id).count == 2)
-        #expect(manifest.routeGroupAssignment(forWorkoutID: runs[0].id) == nil)
+        let state = try store.savedState()
+        #expect(state.routeGroups.count == 1)
+        #expect(state.routeGroupMemberIDs(groupID: state.routeGroups[0].id).count == 2)
+        #expect(state.routeGroupAssignment(forWorkoutID: runs[0].id) == nil)
 
         // Deleting every member removes the group.
         try await actor.deleteWorkout(id: runs[1].id, newSelectedID: nil)
         try await actor.deleteWorkout(id: runs[2].id, newSelectedID: nil)
-        let emptied = try store.loadManifest()
+        let emptied = try store.savedState()
         #expect(emptied.routeGroups.isEmpty)
+    }
+
+    /// A run that the user removed from its group keeps a record without a
+    /// group. Deleting the run deletes that record too.
+    @Test func testDeletingAnUngroupedRunDropsItsRecord() async throws {
+        let runs = loopRuns(sideMeters: 1_250, count: 2, latitude: 37.0)
+        try await addAll(runs)
+        _ = try await actor.assignRouteGroups(for: runs.map(\.id))
+        try await actor.removeWorkoutFromRouteGroup(workoutID: runs[1].id)
+        #expect(try store.savedState().routeGroupAssignment(forWorkoutID: runs[1].id) != nil)
+
+        try await actor.deleteWorkout(id: runs[1].id, newSelectedID: nil)
+
+        #expect(try store.savedState().routeGroupAssignments.map(\.workoutID) == [runs[0].id])
     }
 
     // MARK: - Deletion interleaved with an assignment pass
 
     /// Reproduces issue #131: `deleteWorkout` completing inside the
     /// assignment pass's suspension window must survive the pass's final
-    /// manifest write. The pass suspends deterministically through the
+    /// write. The pass suspends deterministically through the
     /// loader seam (no sleep race): the representative loader parks after
     /// loading the snapshot, the delete commits while it is parked, and
     /// only then is the loader released.
@@ -413,9 +381,9 @@ import Testing
         let family = loopRuns(sideMeters: 1_250, count: 2, latitude: 37.0)
         try await addAll(family)
         _ = try await actor.assignRouteGroups(for: family.map(\.id))
-        let groupID = try #require(try store.loadManifest().routeGroups.first?.id)
+        let groupID = try #require(try store.savedState().routeGroups.first?.id)
         let representativeID = try #require(
-            try store.loadManifest().routeGroups.first?.representativeSummary?.workoutID
+            try store.savedState().routeGroups.first?.representativeSummary?.workoutID
         )
         try await actor.pinRouteGroupRepresentative(groupID: groupID, workoutID: representativeID)
 
@@ -432,17 +400,17 @@ import Testing
         #expect(loaderCallCount == 1)
         #expect(result.joinedCount == 1)
 
-        // Assertions against the manifest reloaded from disk.
-        let manifest = try store.loadManifest()
+        // Assertions against the library state reloaded from disk.
+        let state = try store.savedState()
         #expect(
-            !manifest.workoutIDs.contains(representativeID),
+            !state.workoutIDs.contains(representativeID),
             "deleted workout resurrected in workoutIDs"
         )
         #expect(
-            manifest.routeGroupAssignment(forWorkoutID: representativeID) == nil,
+            state.routeGroupAssignment(forWorkoutID: representativeID) == nil,
             "deleted workout resurrected in routeGroupAssignments"
         )
-        for group in manifest.routeGroups {
+        for group in state.routeGroups {
             #expect(
                 group.pinnedRepresentativeWorkoutID != (representativeID as UUID?),
                 "deleted workout resurrected as a pinned representative"
@@ -452,8 +420,8 @@ import Testing
                 "deleted workout resurrected as a representative summary"
             )
         }
-        let presentIDs = Set(manifest.workoutIDs)
-        for assignment in manifest.routeGroupAssignments {
+        let presentIDs = Set(state.workoutIDs)
+        for assignment in state.routeGroupAssignments {
             #expect(
                 presentIDs.contains(assignment.workoutID),
                 "assignment references a deleted workout: \(assignment.workoutID)"
@@ -461,8 +429,8 @@ import Testing
         }
 
         // The pass result reports the persisted state, not a pre-filter one.
-        #expect(result.groups == manifest.routeGroups)
-        #expect(result.assignments == manifest.routeGroupAssignments)
+        #expect(result.groups == state.routeGroups)
+        #expect(result.assignments == state.routeGroupAssignments)
     }
 
     /// A rename committed inside the assignment window survives the pass's
@@ -472,7 +440,7 @@ import Testing
         let family = loopRuns(sideMeters: 1_250, count: 2, latitude: 37.0)
         try await addAll(family)
         _ = try await actor.assignRouteGroups(for: family.map(\.id))
-        let groupID = try #require(try store.loadManifest().routeGroups.first?.id)
+        let groupID = try #require(try store.savedState().routeGroups.first?.id)
 
         let newcomer = loopRuns(
             sideMeters: 1_250, count: 1, latitude: 37.0, firstDayOffset: 5
@@ -484,10 +452,10 @@ import Testing
         }
 
         #expect(result.joinedCount == 1)
-        let manifest = try store.loadManifest()
-        #expect(manifest.routeGroups.count == 1)
+        let state = try store.savedState()
+        #expect(state.routeGroups.count == 1)
         #expect(
-            manifest.routeGroups[0].name == "Morning Loop",
+            state.routeGroups[0].name == "Morning Loop",
             "rename committed inside the window is clobbered"
         )
         #expect(
@@ -503,7 +471,7 @@ import Testing
         let family = loopRuns(sideMeters: 1_250, count: 3, latitude: 37.0)
         try await addAll(family)
         _ = try await actor.assignRouteGroups(for: family.map(\.id))
-        let groupID = try #require(try store.loadManifest().routeGroups.first?.id)
+        let groupID = try #require(try store.savedState().routeGroups.first?.id)
         // family[0] is the derived representative; the in-window pin
         // targets a different member.
 
@@ -516,13 +484,13 @@ import Testing
             try await actor.pinRouteGroupRepresentative(groupID: groupID, workoutID: family[1].id)
         }
 
-        let manifest = try store.loadManifest()
-        #expect(manifest.routeGroups.count == 1)
+        let state = try store.savedState()
+        #expect(state.routeGroups.count == 1)
         #expect(
-            manifest.routeGroups[0].pinnedRepresentativeWorkoutID == family[1].id,
+            state.routeGroups[0].pinnedRepresentativeWorkoutID == family[1].id,
             "pin committed inside the window is clobbered"
         )
-        #expect(manifest.routeGroups[0].representativeSummary?.workoutID == family[1].id)
+        #expect(state.routeGroups[0].representativeSummary?.workoutID == family[1].id)
         #expect(result.groups.first?.pinnedRepresentativeWorkoutID == family[1].id)
     }
 
@@ -537,10 +505,10 @@ import Testing
         try await addAll(familyA + familyB)
         _ = try await actor.assignRouteGroups(for: (familyA + familyB).map(\.id))
 
-        let manifestBefore = try store.loadManifest()
-        #expect(manifestBefore.routeGroups.count == 2)
-        let targetID = try #require(manifestBefore.routeGroupID(forWorkoutID: familyA[0].id))
-        let sourceID = try #require(manifestBefore.routeGroupID(forWorkoutID: familyB[0].id))
+        let stateBefore = try store.savedState()
+        #expect(stateBefore.routeGroups.count == 2)
+        let targetID = try #require(stateBefore.routeGroupID(forWorkoutID: familyA[0].id))
+        let sourceID = try #require(stateBefore.routeGroupID(forWorkoutID: familyB[0].id))
 
         let newcomer = loopRuns(
             sideMeters: 1_250, count: 1, latitude: 37.0, firstDayOffset: 5
@@ -552,14 +520,14 @@ import Testing
         }
 
         #expect(result.joinedCount == 1)
-        let manifest = try store.loadManifest()
+        let state = try store.savedState()
         #expect(
-            manifest.routeGroups.count == 1,
+            state.routeGroups.count == 1,
             "merged-away source group resurrected by the pass's pre-await list"
         )
-        #expect(manifest.routeGroups[0].id == targetID)
-        #expect(manifest.routeGroupMemberIDs(groupID: targetID).count == 5)
-        #expect(!(manifest.routeGroupAssignments.contains { $0.groupID == sourceID }))
+        #expect(state.routeGroups[0].id == targetID)
+        #expect(state.routeGroupMemberIDs(groupID: targetID).count == 5)
+        #expect(!(state.routeGroupAssignments.contains { $0.groupID == sourceID }))
     }
 
     /// #200: a merge committed inside the assignment window re-ranks the
@@ -574,7 +542,7 @@ import Testing
         try await addAll(familyA + familyB)
         _ = try await actor.assignRouteGroups(for: (familyA + familyB).map(\.id))
 
-        let before = try store.loadManifest()
+        let before = try store.savedState()
         let targetID = try #require(before.routeGroupID(forWorkoutID: familyA[0].id))
         let sourceID = try #require(before.routeGroupID(forWorkoutID: familyB[0].id))
         let sourceSummary = try #require(before.routeGroups.first { $0.id == sourceID }?.representativeSummary)
@@ -587,10 +555,10 @@ import Testing
             try await actor.mergeRouteGroups(sourceID: sourceID, into: targetID)
         }
 
-        let manifest = try store.loadManifest()
-        #expect(manifest.routeGroups.count == 1)
+        let state = try store.savedState()
+        #expect(state.routeGroups.count == 1)
         #expect(
-            manifest.routeGroups[0].representativeSummary?.workoutID == sourceSummary.workoutID,
+            state.routeGroups[0].representativeSummary?.workoutID == sourceSummary.workoutID,
             "the pass overwrote the merged-in, higher-ranked representative with its pre-merge summary"
         )
     }
@@ -604,7 +572,7 @@ import Testing
         try await addAll(familyA + familyB)
         _ = try await actor.assignRouteGroups(for: (familyA + familyB).map(\.id))
 
-        let before = try store.loadManifest()
+        let before = try store.savedState()
         let targetID = try #require(before.routeGroupID(forWorkoutID: familyA[0].id))
         let sourceID = try #require(before.routeGroupID(forWorkoutID: familyB[0].id))
         try await actor.pinRouteGroupRepresentative(groupID: targetID, workoutID: familyA[1].id)
@@ -615,10 +583,10 @@ import Testing
             try await actor.mergeRouteGroups(sourceID: sourceID, into: targetID)
         }
 
-        let manifest = try store.loadManifest()
-        #expect(manifest.routeGroups.count == 1)
-        #expect(manifest.routeGroups[0].pinnedRepresentativeWorkoutID == familyA[1].id)
-        #expect(manifest.routeGroups[0].representativeSummary?.workoutID == familyA[1].id)
+        let state = try store.savedState()
+        #expect(state.routeGroups.count == 1)
+        #expect(state.routeGroups[0].pinnedRepresentativeWorkoutID == familyA[1].id)
+        #expect(state.routeGroups[0].representativeSummary?.workoutID == familyA[1].id)
     }
 
 
@@ -632,7 +600,7 @@ import Testing
         let family = loopRuns(sideMeters: 1_250, count: 2, latitude: 37.0)
         try await addAll(family)
         _ = try await actor.assignRouteGroups(for: family.map(\.id))
-        let familyGroupID = try #require(try store.loadManifest().routeGroups.first?.id)
+        let familyGroupID = try #require(try store.savedState().routeGroups.first?.id)
 
         // newcomer1 joins the family route (its pass parks on the
         // representative load); newcomer2 is a distinct route family whose
@@ -651,17 +619,17 @@ import Testing
         }
 
         #expect(result1.joinedCount == 1)
-        let manifest = try store.loadManifest()
+        let state = try store.savedState()
         #expect(
-            manifest.routeGroups.count == 2,
+            state.routeGroups.count == 2,
             "group created by the overlapping pass is discarded by the last write"
         )
         #expect(
-            manifest.routeGroupID(forWorkoutID: newcomer2.id) != nil,
+            state.routeGroupID(forWorkoutID: newcomer2.id) != nil,
             "overlapping pass's assignment discarded"
         )
-        #expect(manifest.routeGroupMemberIDs(groupID: familyGroupID).count == 3)
-        #expect(result1.groups == manifest.routeGroups)
+        #expect(state.routeGroupMemberIDs(groupID: familyGroupID).count == 3)
+        #expect(result1.groups == state.routeGroups)
     }
 
     /// A merge committed inside the window whose **source** is the group the
@@ -678,9 +646,9 @@ import Testing
         try await addAll(familyS + familyT)
         _ = try await actor.assignRouteGroups(for: (familyS + familyT).map(\.id))
 
-        let manifestBefore = try store.loadManifest()
-        let sourceID = try #require(manifestBefore.routeGroupID(forWorkoutID: familyS[0].id))
-        let targetID = try #require(manifestBefore.routeGroupID(forWorkoutID: familyT[0].id))
+        let stateBefore = try store.savedState()
+        let sourceID = try #require(stateBefore.routeGroupID(forWorkoutID: familyS[0].id))
+        let targetID = try #require(stateBefore.routeGroupID(forWorkoutID: familyT[0].id))
         // The target's user intent must ride out both the merge and the pass.
         try await actor.renameRouteGroup(id: targetID, name: "Target Route")
         try await actor.pinRouteGroupRepresentative(groupID: targetID, workoutID: familyT[1].id)
@@ -695,23 +663,23 @@ import Testing
         }
         #expect(result.joinedCount == 1)
 
-        let manifest = try store.loadManifest()
+        let state = try store.savedState()
         #expect(
-            manifest.routeGroup(id: sourceID) == nil,
+            state.routeGroups.first { $0.id == sourceID } == nil,
             "merged-away source group resurrected by the pass's pre-await list"
         )
         let record = try #require(
-            manifest.routeGroupAssignment(forWorkoutID: newcomer.id),
+            state.routeGroupAssignment(forWorkoutID: newcomer.id),
             "newcomer matched into the merged-away source was left in the backlog"
         )
         #expect(record.groupID == targetID, "newcomer did not follow the merge")
-        let target = try #require(manifest.routeGroup(id: targetID))
+        let target = try #require(state.routeGroups.first { $0.id == targetID })
         #expect(target.name == "Target Route")
         #expect(target.pinnedRepresentativeWorkoutID == familyT[1].id)
         #expect(target.representativeSummary?.workoutID == familyT[1].id)
-        #expect(manifest.routeGroupMemberIDs(groupID: targetID).count == 5)
-        assertEveryAssignmentReferencesAGroup(manifest)
-        #expect(result.groups == manifest.routeGroups)
+        #expect(state.routeGroupMemberIDs(groupID: targetID).count == 5)
+        assertEveryAssignmentReferencesAGroup(state)
+        #expect(result.groups == state.routeGroups)
     }
 
     /// Chained merges inside one window — the matched group into B, then B
@@ -728,10 +696,10 @@ import Testing
         try await addAll(familyA + familyB + familyC)
         _ = try await actor.assignRouteGroups(for: (familyA + familyB + familyC).map(\.id))
 
-        let manifestBefore = try store.loadManifest()
-        let groupA = try #require(manifestBefore.routeGroupID(forWorkoutID: familyA[0].id))
-        let groupB = try #require(manifestBefore.routeGroupID(forWorkoutID: familyB[0].id))
-        let groupC = try #require(manifestBefore.routeGroupID(forWorkoutID: familyC[0].id))
+        let stateBefore = try store.savedState()
+        let groupA = try #require(stateBefore.routeGroupID(forWorkoutID: familyA[0].id))
+        let groupB = try #require(stateBefore.routeGroupID(forWorkoutID: familyB[0].id))
+        let groupC = try #require(stateBefore.routeGroupID(forWorkoutID: familyC[0].id))
 
         // A denser recording of family A's loop: more route points, so it
         // outranks every existing representative.
@@ -746,16 +714,16 @@ import Testing
         }
         #expect(result.joinedCount == 1)
 
-        let manifest = try store.loadManifest()
-        #expect(manifest.routeGroups.map(\.id) == [groupC])
-        #expect(manifest.routeGroupID(forWorkoutID: newcomer.id) == groupC)
-        #expect(manifest.routeGroupMemberIDs(groupID: groupC).count == 7)
+        let state = try store.savedState()
+        #expect(state.routeGroups.map(\.id) == [groupC])
+        #expect(state.routeGroupID(forWorkoutID: newcomer.id) == groupC)
+        #expect(state.routeGroupMemberIDs(groupID: groupC).count == 7)
         #expect(
-            manifest.routeGroup(id: groupC)?.representativeSummary?.workoutID == newcomer.id,
+            state.routeGroups.first { $0.id == groupC }?.representativeSummary?.workoutID == newcomer.id,
             "unpinned merge target was not re-ranked against the redirected newcomer"
         )
-        assertEveryAssignmentReferencesAGroup(manifest)
-        #expect(result.groups == manifest.routeGroups)
+        assertEveryAssignmentReferencesAGroup(state)
+        #expect(result.groups == state.routeGroups)
     }
 
     /// When the merge target is itself gone by the final write — here
@@ -770,9 +738,9 @@ import Testing
         try await addAll(familyS + familyT)
         _ = try await actor.assignRouteGroups(for: (familyS + familyT).map(\.id))
 
-        let manifestBefore = try store.loadManifest()
-        let sourceID = try #require(manifestBefore.routeGroupID(forWorkoutID: familyS[0].id))
-        let targetID = try #require(manifestBefore.routeGroupID(forWorkoutID: familyT[0].id))
+        let stateBefore = try store.savedState()
+        let sourceID = try #require(stateBefore.routeGroupID(forWorkoutID: familyS[0].id))
+        let targetID = try #require(stateBefore.routeGroupID(forWorkoutID: familyT[0].id))
 
         let newcomer = loopRuns(
             sideMeters: 1_250, count: 1, latitude: 37.0, firstDayOffset: 5
@@ -787,34 +755,34 @@ import Testing
         }
         #expect(result.joinedCount == 1)
 
-        let manifest = try store.loadManifest()
-        #expect(manifest.routeGroup(id: sourceID) == nil)
-        #expect(manifest.routeGroup(id: targetID) == nil)
+        let state = try store.savedState()
+        #expect(state.routeGroups.first { $0.id == sourceID } == nil)
+        #expect(state.routeGroups.first { $0.id == targetID } == nil)
         #expect(
-            manifest.routeGroupAssignment(forWorkoutID: newcomer.id) == nil,
+            state.routeGroupAssignment(forWorkoutID: newcomer.id) == nil,
             Comment(
                 rawValue: "newcomer with no surviving merge target must fall back to record "
                     + "absence (the backlog marker), not keep any record"
             )
         )
-        assertEveryAssignmentReferencesAGroup(manifest)
-        #expect(result.groups == manifest.routeGroups)
+        assertEveryAssignmentReferencesAGroup(state)
+        #expect(result.groups == state.routeGroups)
 
         // Self-healing: with no interference, the next pass picks the
         // newcomer out of the backlog and gives it a record.
         _ = try await actor.assignRouteGroups(for: [newcomer.id])
         #expect(
-            try store.loadManifest().routeGroupAssignment(forWorkoutID: newcomer.id) != nil,
+            try store.savedState().routeGroupAssignment(forWorkoutID: newcomer.id) != nil,
             "backlogged newcomer is not re-assigned by the next pass"
         )
     }
 
     private func assertEveryAssignmentReferencesAGroup(
-        _ manifest: WorkoutLibraryManifest,
+        _ state: WorkoutLibraryState,
         sourceLocation: SourceLocation = #_sourceLocation
     ) {
-        let groupIDs = Set(manifest.routeGroups.map(\.id))
-        for assignment in manifest.routeGroupAssignments {
+        let groupIDs = Set(state.routeGroups.map(\.id))
+        for assignment in state.routeGroupAssignments {
             if let groupID = assignment.groupID {
                 #expect(
                     groupIDs.contains(groupID),
@@ -832,7 +800,7 @@ import Testing
         let family = loopRuns(sideMeters: 1_250, count: 2, latitude: 37.0)
         try await addAll(family)
         _ = try await actor.assignRouteGroups(for: family.map(\.id))
-        let existingGroupID = try #require(try store.loadManifest().routeGroups.first?.id)
+        let existingGroupID = try #require(try store.savedState().routeGroups.first?.id)
 
         let newcomer = loopRuns(
             sideMeters: 900, count: 1, latitude: 40.5, firstDayOffset: 5
@@ -842,15 +810,15 @@ import Testing
         let result = try await actor.assignRouteGroups(for: [newcomer.id])
         #expect(result.createdCount == 1)
 
-        let manifest = try store.loadManifest()
-        #expect(manifest.routeGroups.count == 2)
-        let createdGroup = try #require(manifest.routeGroups.first { $0.id != existingGroupID })
-        #expect(manifest.routeGroupMemberIDs(groupID: createdGroup.id) == [newcomer.id])
+        let state = try store.savedState()
+        #expect(state.routeGroups.count == 2)
+        let createdGroup = try #require(state.routeGroups.first { $0.id != existingGroupID })
+        #expect(state.routeGroupMemberIDs(groupID: createdGroup.id) == [newcomer.id])
         // The result reports the persisted groups; the encoder stores them
         // UUID-sorted while the in-memory list appends the created group,
         // so compare order-insensitively.
         #expect(
-            result.groups.sorted { $0.id.uuidString < $1.id.uuidString } == manifest.routeGroups.sorted { $0.id.uuidString < $1.id.uuidString },
+            result.groups.sorted { $0.id.uuidString < $1.id.uuidString } == state.routeGroups.sorted { $0.id.uuidString < $1.id.uuidString },
             "the pass result reports the persisted groups"
         )
     }

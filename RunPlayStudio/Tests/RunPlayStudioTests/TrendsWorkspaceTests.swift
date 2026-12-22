@@ -203,7 +203,7 @@ import Testing
         viewModel.refresh(inputs: TrendsRefreshInputs(
             workouts: workouts.summaries,
             entries: workouts.map {
-                WorkoutLibraryEntry.make(from: WorkoutSummary($0), manifestIndex: 0, isFavorite: false)
+                WorkoutLibraryEntry.make(from: WorkoutSummary($0), libraryIndex: 0, isFavorite: false)
             },
             documents: [:],
             smartCollections: [],
@@ -243,8 +243,8 @@ import Testing
         viewModel.refresh(inputs: TrendsRefreshInputs(
             workouts: workouts.summaries,
             entries: [
-                WorkoutLibraryEntry.make(from: WorkoutSummary(tagged), manifestIndex: 0, isFavorite: false, tagIDs: [tagID], tagsByID: [tagID: tag]),
-                WorkoutLibraryEntry.make(from: WorkoutSummary(untagged), manifestIndex: 1, isFavorite: false)
+                WorkoutLibraryEntry.make(from: WorkoutSummary(tagged), libraryIndex: 0, isFavorite: false, tagIDs: [tagID], tagsByID: [tagID: tag]),
+                WorkoutLibraryEntry.make(from: WorkoutSummary(untagged), libraryIndex: 1, isFavorite: false)
             ],
             documents: [:],
             smartCollections: [collection],
@@ -287,7 +287,7 @@ import Testing
         viewModel.scope = .smartCollection(collection.id)
         let inputs = TrendsRefreshInputs(
             workouts: [workout].summaries,
-            entries: [WorkoutLibraryEntry.make(from: WorkoutSummary(workout), manifestIndex: 0, isFavorite: false)],
+            entries: [WorkoutLibraryEntry.make(from: WorkoutSummary(workout), libraryIndex: 0, isFavorite: false)],
             documents: [:],
             smartCollections: [collection],
             currentQuery: nil
@@ -378,7 +378,7 @@ import Testing
 
         viewModel.refresh(inputs: TrendsRefreshInputs(
             workouts: [workout].summaries,
-            entries: [WorkoutLibraryEntry.make(from: WorkoutSummary(workout), manifestIndex: 0, isFavorite: false)],
+            entries: [WorkoutLibraryEntry.make(from: WorkoutSummary(workout), libraryIndex: 0, isFavorite: false)],
             documents: [:],
             smartCollections: [],
             currentQuery: WorkoutLibraryQuery(
