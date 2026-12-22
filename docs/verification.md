@@ -26,10 +26,11 @@ runs the Lizard complexity limit on every PR. The module graph is
 `RunPlayCore` → `RunPlayStudio`. Each
 change reaches its own module and the modules downstream. The package tests
 run through `swift test`. The Studio tests run through `xcodebuild`, and every
-macOS run of the PR lane runs them. `RunPlayStudioDemoUITests` is a
-screenshot-only XCUITest target invoked only by
-`scripts/generate-demo-assets.sh`; it is not part of `RunPlayStudioTests`, the
-`RunPlayStudio` scheme, or CI.
+macOS run of the PR lane runs them. `RunPlayStudioDemoUITests` holds
+XCUITests run by hand: the screenshot capture of
+`scripts/generate-demo-assets.sh` and the
+[keyboard and menu checks](accessibility-audit.md). It is not part of
+`RunPlayStudioTests`, the `RunPlayStudio` scheme, or CI.
 
 | Changed path | Runs |
 |---|---|

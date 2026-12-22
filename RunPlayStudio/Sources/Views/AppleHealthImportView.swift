@@ -281,7 +281,7 @@ struct AppleHealthImportView: View {
             Button("Cancel", action: onCancel)
                 .keyboardShortcut(.cancelAction)
                 .help("Cancel the import and leave your library unchanged")
-                .disabled(session.progress.phase == .committing)
+                .disabled(!AppleHealthReviewPresentation.canCancel(during: session.progress.phase))
 
             Spacer()
         }

@@ -212,7 +212,19 @@ per-keystroke search.
   reports `AXMenuItemMarkChar` (see `WorkoutRouteColorMode.menuCheck`).
 
 Verify AX behaviour with the Item Chooser or an AX attribute dump on a built app
-bundle. SwiftUI modifiers do not always reach AppKit menus.
+bundle. SwiftUI modifiers do not always reach the native menu button.
+
+Real key presses and the accessibility output of menus exist only in the
+running app. `RunPlayStudioDemoUITests` checks them with XCUITest, which takes
+over the screen. Run it by hand after changing a menu's label or the Apple
+Health review's keys:
+
+```bash
+TEST_RUNNER_DEMO_LIBRARY_ROOT="$(mktemp -d)" xcodebuild test \
+  -project RunPlayStudio.xcodeproj -scheme RunPlayStudioDemoScreenshots \
+  -destination 'platform=macOS,arch=arm64' -derivedDataPath .build/xcode \
+  -skip-testing:RunPlayStudioDemoUITests/DemoScreenshotTests
+```
 
 ## Automated tests
 

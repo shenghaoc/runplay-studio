@@ -48,10 +48,10 @@ The export settings live in `DemoAssetCatalog`
 ## The App-Window Screenshot
 
 The target `RunPlayStudioDemoUITests` (`RunPlayStudioDemoUITests/Sources/DemoScreenshotTests.swift`)
-is an XCUITest bundle that captures one real app window. The shared scheme
+captures one real app window through XCUITest. The shared scheme
 `RunPlayStudioDemoScreenshots` contains only that target and the app. It is not
 part of `RunPlayStudioTests`, the `RunPlayStudio` scheme, or CI;
-`scripts/generate-demo-assets.sh` is its only caller.
+`scripts/generate-demo-assets.sh` is the only caller of this test.
 
 For each run the script creates an empty temporary library and removes it when
 it exits. It passes the library directory to the test through `xcodebuild`'s

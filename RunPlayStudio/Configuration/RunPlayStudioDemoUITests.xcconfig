@@ -1,8 +1,8 @@
-// RunPlayStudioDemoUITests.xcconfig — the screenshot-only UI test bundle.
+// RunPlayStudioDemoUITests.xcconfig — the UI test bundle.
 //
-// This target is a local demo-assets tool, not part of RunPlayStudioTests or
-// CI. scripts/generate-demo-assets.sh is its only caller. It captures a real
-// app window on the bundled synthetic sample runs.
+// These tests are run by hand on synthetic runs, not part of RunPlayStudioTests
+// or CI: the screenshot capture of scripts/generate-demo-assets.sh, and the
+// keyboard and menu checks of docs/accessibility-audit.md.
 
 PRODUCT_NAME = RunPlayStudioDemoUITests
 PRODUCT_BUNDLE_IDENTIFIER = com.shenghaoc.runplay-studio.demo-ui-tests

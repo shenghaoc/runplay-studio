@@ -219,6 +219,12 @@ enum AppleHealthReviewPresentation {
         selectedCount > 0
     }
 
+    /// Whether the progress view's Cancel can be pressed. Saving the library
+    /// cannot be interrupted.
+    static func canCancel(during phase: AppleHealthImportProgress.Phase) -> Bool {
+        phase != .committing
+    }
+
     // MARK: - Filtering
 
     /// The candidates a review should show, in export order.
