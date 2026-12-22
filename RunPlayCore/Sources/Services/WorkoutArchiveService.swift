@@ -3,6 +3,10 @@ import ZIPFoundation
 
 /// Scans a bulk-export archive for importable activity candidates.
 public protocol WorkoutArchiveScanning: Sendable {
+    /// Whether the archive holds an activities.csv, the table of a Strava bulk
+    /// export. Reads the entry list only. Throws when the file is no archive.
+    func containsActivityTable(archiveAt url: URL) async throws -> Bool
+
     func scanArchive(
         at url: URL,
         existingWorkouts: [WorkoutSummary],
@@ -70,6 +74,10 @@ public actor StravaArchiveService: WorkoutArchiveScanning, WorkoutArchiveImporti
     }
 
     // MARK: - Scan
+
+    public func containsActivityTable(archiveAt url: URL) async throws -> Bool {
+        try entryInventory(of: openArchive(at: url)).activitiesCSVPath != nil
+    }
 
     public func scanArchive(
         at url: URL,

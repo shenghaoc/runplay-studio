@@ -33,16 +33,26 @@ public struct WorkoutImporterFactory {
     }
 
     /// Import a workout from any supported file format (local URL path).
+    ///
+    /// The file is read once, so the recorded hash is that of the bytes the
+    /// workout was made from, even if the file is replaced meanwhile.
     public static func importWorkout(from url: URL) throws -> RunWorkout {
         let importer = try self.importer(for: url)
-        var workout = try importer.importWorkout(from: url)
-        if workout.importProvenance == nil {
-            workout.importProvenance = WorkoutImportProvenance(
+        try importer.validateLocalFile(url)
+        let data = try importer.readBoundedSourceData(at: url)
+        return try importWorkout(from: WorkoutImportInput(
+            data: data,
+            fileExtension: url.pathExtension,
+            // A JSON file without a workout name does not take its file's name.
+            suggestedName: importer is JSONWorkoutImporter
+                ? coreLocalized("Imported Run")
+                : url.lastPathComponent,
+            provenance: WorkoutImportProvenance(
                 provider: .singleFile,
+                contentSHA256: ContentHasher.sha256Hex(of: data),
                 originalFilename: url.lastPathComponent
             )
-        }
-        return workout
+        ))
     }
 
     /// Import a workout from in-memory activity bytes.

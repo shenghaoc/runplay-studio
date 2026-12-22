@@ -72,4 +72,26 @@ import Testing
             return
         }
     }
+
+    /// The hash is how a file that is opened twice is recognized.
+    @Test func testSingleFileImportRecordsTheHashOfItsContent() async throws {
+        let url = try makeWorkoutJSON()
+        let workout = try await WorkoutImportService().importWorkout(from: url)
+        #expect(workout.importProvenance?.contentSHA256 == ContentHasher.sha256Hex(of: try Data(contentsOf: url)))
+    }
+
+    /// A JSON file without a workout name does not take its file's name.
+    @Test func testANamelessJSONFileGetsTheDefaultName() async throws {
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        let url = tempDir.appendingPathComponent("some-file.json")
+        try Data(#"""
+        {"source": "json", "routePoints": [
+          {"timestamp": "2024-01-01T08:00:00Z", "latitude": 37, "longitude": -122},
+          {"timestamp": "2024-01-01T08:01:00Z", "latitude": 37.001, "longitude": -122}
+        ]}
+        """#.utf8).write(to: url)
+        let workout = try await WorkoutImportService().importWorkout(from: url)
+        #expect(workout.metadata.name == "Imported Run")
+        #expect(workout.importProvenance?.originalFilename == "some-file.json")
+    }
 }
