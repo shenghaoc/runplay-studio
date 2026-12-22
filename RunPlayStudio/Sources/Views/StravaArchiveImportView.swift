@@ -10,14 +10,7 @@ struct StravaArchiveImportView: View {
     var onViewImported: () -> Void
     var onOpenHeatmap: () -> Void
 
-    // An explicit style lets a hosted layout exercise both AppKit modes
-    // without changing the shared system preference.
-    var scrollerStyle: SheetScrollerStyle?
-    @State private var preferredScrollerStyle = SheetScrollerStyle.preferred
-    @State private var presentingScreenWidth: CGFloat?
-
     var body: some View {
-        let visibleWidth = presentingScreenWidth ?? SheetScreenMetrics.initialVisibleFrameWidth
         VStack(spacing: 0) {
             header
             Divider()
@@ -30,26 +23,13 @@ struct StravaArchiveImportView: View {
                 reportBody
             }
         }
-        .frame(
-            minWidth: Column.minimumSheetWidth(
-                scrollerStyle: scrollerStyle ?? preferredScrollerStyle,
-                visibleFrameWidth: visibleWidth
-            ),
-            maxWidth: Column.maximumSheetWidth(visibleFrameWidth: visibleWidth),
-            minHeight: 480
-        )
-        .background {
-            SheetScreenProbe { presentingScreenWidth = $0 }
-        }
+        .reviewSheetSizing(for: Column.self)
         .background(AppDesign.workspaceBackground)
-        .onReceive(NotificationCenter.default.publisher(for: SheetScrollerStyle.didChangeNotification)) { _ in
-            preferredScrollerStyle = .preferred
-        }
     }
 
     private typealias Column = StravaArchiveTableColumn
 
-    private var header: some View {
+    var header: some View {
         HStack {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Import Strava Archive")
@@ -81,7 +61,7 @@ struct StravaArchiveImportView: View {
         }
     }
 
-    private var summaryBar: some View {
+    var summaryBar: some View {
         let d = session.scanResult
         return HStack(spacing: AppDesign.Spacing.large) {
             ImportSummaryChip(title: studioLocalized("Activities"), value: "\(d.candidates.count)")
@@ -99,7 +79,7 @@ struct StravaArchiveImportView: View {
         .padding(.vertical, AppDesign.Spacing.medium)
     }
 
-    private var filterBar: some View {
+    var filterBar: some View {
         HStack {
             TextField("Search activities", text: $session.searchText)
                 .textFieldStyle(.roundedBorder)
@@ -150,9 +130,8 @@ struct StravaArchiveImportView: View {
             // Date, Type and Status wrap onto a second line rather than
             // truncate when a locale or label is wider than the column.
             TableColumn("Date") { candidate in
-                Text(dateText(candidate.activityDate))
+                WrappingTableLabel(text: dateText(candidate.activityDate))
                     .font(AppDesign.Typography.compactLabel)
-                    .lineLimit(2)
             }
             .width(min: Column.date.minimumWidth, ideal: Column.date.idealWidth)
 
@@ -163,9 +142,8 @@ struct StravaArchiveImportView: View {
             .width(min: Column.name.minimumWidth, ideal: Column.name.idealWidth)
 
             TableColumn("Type") { candidate in
-                Text(candidate.activityType ?? "—")
+                WrappingTableLabel(text: candidate.activityType ?? "—")
                     .foregroundStyle(.secondary)
-                    .lineLimit(2)
             }
             .width(min: Column.type.minimumWidth, ideal: Column.type.idealWidth)
 
@@ -176,8 +154,7 @@ struct StravaArchiveImportView: View {
             .width(Column.format.idealWidth)
 
             TableColumn("Status") { candidate in
-                Text(candidate.status.userFacingSummary)
-                    .lineLimit(2)
+                WrappingTableLabel(text: candidate.status.userFacingSummary)
                     .foregroundStyle(statusColor(candidate.status))
                     .help(candidate.statusDetail ?? candidate.status.userFacingSummary)
             }
@@ -187,7 +164,7 @@ struct StravaArchiveImportView: View {
         .accessibilityLabel("Archive activity candidates")
     }
 
-    private var reviewFooter: some View {
+    var reviewFooter: some View {
         HStack {
             if !session.scanResult.diagnostics.warnings.isEmpty {
                 Image(systemName: "info.circle")

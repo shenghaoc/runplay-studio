@@ -3,7 +3,7 @@ import CoreGraphics
 /// The columns of the Strava archive review table, in display order, and the
 /// widths they start at.
 ///
-/// Extracted from `StravaArchiveImportView` so the sheet's minimum width
+/// Extracted from `StravaArchiveImportView` so the sheet's width
 /// follows from its columns instead of being declared separately, and so the
 /// arithmetic is testable without driving the GUI. A separately declared
 /// 720 pt sheet once held columns that needed 843 pt, and the Status column
