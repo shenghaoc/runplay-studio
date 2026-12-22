@@ -39,27 +39,14 @@ nonisolated final class AppleHealthKeyboardTests: XCTestCase {
         XCTAssertTrue(app.buttons["Done"].firstMatch.waitForExistence(timeout: 30), "Return should import")
         XCTAssertFalse(oneChecked.exists, "the review should have given way to the report")
 
-        // The report also has Done after a failed import, so check the library.
-        let startDates = try savedStartDates(in: app)
-        XCTAssertTrue(startDates.contains("2026-01-07T07:00:00Z"), "the checked run should be saved: \(startDates)")
-        XCTAssertFalse(startDates.contains("2026-01-05T07:00:00Z"), "the unchecked run should not: \(startDates)")
-    }
-
-    /// Start dates of the workouts in the app's temporary library, read from
-    /// its `workouts/<id>.json` files.
-    @MainActor private func savedStartDates(in app: XCUIApplication) throws -> [String] {
-        struct SavedWorkout: Decodable {
-            struct Metadata: Decodable { let startDate: String? }
-            let metadata: Metadata
-        }
-        let library = try XCTUnwrap(app.launchEnvironment["RUNPLAY_LIBRARY_ROOT"])
-        let files = try FileManager.default.contentsOfDirectory(
-            at: URL(filePath: library).appending(path: "workouts"),
-            includingPropertiesForKeys: nil
-        )
-        return try files.compactMap {
-            try JSONDecoder().decode(SavedWorkout.self, from: Data(contentsOf: $0)).metadata.startDate
-        }
+        // The report also has Done after a failed import, so start the app
+        // again and look for the runs in the library list. The checked
+        // run lasts 50 minutes, the unchecked one 25.
+        app.launch()
+        let checkedRun = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Elapsed 50:00")).firstMatch
+        XCTAssertTrue(checkedRun.waitForExistence(timeout: 60), "the checked run should be saved")
+        let uncheckedRun = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Elapsed 25:00")).firstMatch
+        XCTAssertFalse(uncheckedRun.exists, "the unchecked run should not be saved")
     }
 
     @MainActor private func openReview(in app: XCUIApplication) {
@@ -70,13 +57,20 @@ nonisolated final class AppleHealthKeyboardTests: XCTestCase {
         XCTAssertTrue(open.waitForExistence(timeout: 20), "the open panel should appear")
         // Go to Folder takes the whole path, so the panel's folder is irrelevant.
         app.typeKey("g", modifierFlags: [.command, .shift])
-        Thread.sleep(forTimeInterval: 1)
-        app.typeText(Self.export.path(percentEncoded: false))
-        Thread.sleep(forTimeInterval: 1)
-        app.typeKey(.return, modifierFlags: [])
+        let goToWindow = app.sheets["GoToWindow"]
+        XCTAssertTrue(goToWindow.waitForExistence(timeout: 10), "the Go to Folder sheet should appear")
+        let pathField = goToWindow.textFields["PathTextField"]
+        XCTAssertTrue(pathField.waitForExistence(timeout: 10), "the Go to Folder path field should appear")
+        pathField.click()
+        pathField.typeKey("a", modifierFlags: [.command])
+        pathField.typeText(Self.export.path(percentEncoded: false))
+        for _ in 0..<3 {
+            app.typeKey(.return, modifierFlags: [])
+            if goToWindow.waitForNonExistence(timeout: 3) { break }
+        }
+        XCTAssertFalse(goToWindow.exists, "Go to Folder should close after confirming the path")
         let enabled = expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: open)
         wait(for: [enabled], timeout: 10)
-        Thread.sleep(forTimeInterval: 1)
         open.click()
 
         XCTAssertTrue(
