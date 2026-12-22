@@ -23,7 +23,7 @@ public struct MapKitWorkoutMapSnapshotter: WorkoutMapSnapshotting, Sendable {
         let options = Self.makeSnapshotOptions(request: request, mapRect: mapRect)
 
         let holder = MapKitSnapshotterSession<WorkoutMapSnapshotResult>(
-            options: options
+            snapshotter: MKMapSnapshotter(options: options)
         ) { snapshot, isCancelled in
             let basemap = try WorkoutMapSnapshotImageNormalizer.normalizedCGImage(
                 from: snapshot,
@@ -60,6 +60,9 @@ public struct MapKitWorkoutMapSnapshotter: WorkoutMapSnapshotting, Sendable {
         options.size = CGSize(width: request.size.width, height: request.size.height)
         options.preferredConfiguration = MKStandardMapConfiguration(elevationStyle: .flat)
         #if os(macOS)
+        // `appearance` is the only light or dark setting that
+        // `MKMapSnapshotter.Options` has on macOS: `traitCollection` is
+        // unavailable there, and `MKStandardMapConfiguration` has none.
         options.appearance = NSAppearance(
             named: request.appearance == .dark ? .darkAqua : .aqua
         )
@@ -112,8 +115,8 @@ final class MapKitSnapshotterSession<Output: Sendable>: Sendable {
     private let state: Mutex<State>
     private let transform: Transform
 
-    init(options: sending MKMapSnapshotter.Options, transform: @escaping Transform) {
-        self.state = Mutex(State(snapshotter: MKMapSnapshotter(options: options)))
+    init(snapshotter: sending MKMapSnapshotter, transform: @escaping Transform) {
+        self.state = Mutex(State(snapshotter: snapshotter))
         self.transform = transform
     }
 
@@ -194,6 +197,7 @@ final class MapKitSnapshotterSession<Output: Sendable>: Sendable {
 private extension MKMapSnapshotter.Snapshot {
     func takeCGImage() -> CGImage? {
         #if os(macOS)
+        // On macOS the snapshot's only image property is an `NSImage`.
         var proposedRect = CGRect(origin: .zero, size: image.size)
         return unsafe image.cgImage(
             forProposedRect: &proposedRect,

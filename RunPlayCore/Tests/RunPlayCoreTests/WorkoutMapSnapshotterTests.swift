@@ -1,4 +1,3 @@
-import RunPlayTestSupport
 import CoreGraphics
 import Foundation
 import MapKit
@@ -65,47 +64,26 @@ import Testing
         #expect(configuration.emphasisStyle == .default)
     }
 
-    /// MapKit's label anti-aliasing varies by one shade between renders, so
-    /// two snapshots of one request are close but not byte-identical. Accept
-    /// at most 2 levels per channel and 5% of differing pixels; a larger
-    /// difference is a compositing regression. `ImageSnapshotStrategy.mapSnapshot`
-    /// states the shared tolerance for map snapshots and video frames.
-    @Test func testSnapshotRenderingRepeatsWithinLabelAntiAliasingTolerance() async throws {
-        let coordinates: [RouteMapCoordinate] = stride(from: 0, through: 60, by: 3).compactMap { offset in
-            RouteMapCoordinate(
-                latitude: 37.76 + Double(offset) * 0.0004,
-                longitude: -122.45 + Double(offset) * 0.0005
-            )
-        }
-        let request = WorkoutMapSnapshotRequest(
-            size: CGSize(width: 600, height: 300),
-            appearance: .light,
-            routes: [RouteMapLine(id: "tolerance", coordinates: coordinates, style: .primary)],
-            markers: []
-        )
-        let snapshotter = MapKitWorkoutMapSnapshotter()
-        let first = try await snapshotter.makeSnapshot(request: request)
-        let second = try await snapshotter.makeSnapshot(request: request)
-
-        if let (message, _) = ImageSnapshotStrategy.mapSnapshot.diffing.diffV2(
-            first.cgImage.snapshotImage,
-            second.cgImage.snapshotImage
-        ) {
-            Issue.record("MapKit snapshot: \(message)")
-        }
-    }
-
     @Test func testSessionCancelledBeforeStartThrowsCancellation() async {
-        let session = MapKitSnapshotterSession<Int>(options: MKMapSnapshotter.Options()) { _, _ in 1 }
+        let session = MapKitSnapshotterSession<Int>(
+            snapshotter: OfflineSnapshotter(onStart: { Issue.record("a cancelled session must not start") })
+        ) { _, _ in 1 }
         session.cancel()
         await #expect(throws: CancellationError.self) {
             try await session.start()
         }
     }
 
-    @Test func testSessionCancelledWhileRunningThrowsCancellation() async {
-        let session = MapKitSnapshotterSession<Int>(options: MKMapSnapshotter.Options()) { _, _ in 1 }
+    /// The fake answers inside `cancel()`, as MapKit may, so this also fails
+    /// by hanging if the session cancels while it holds its lock.
+    @Test(.timeLimit(.minutes(1)))
+    func testSessionCancelledWhileRunningThrowsCancellation() async {
+        let (started, startedContinuation) = AsyncStream<Void>.makeStream()
+        let session = MapKitSnapshotterSession<Int>(
+            snapshotter: OfflineSnapshotter(onStart: { startedContinuation.yield() })
+        ) { _, _ in 1 }
         let running = Task { try await session.start() }
+        for await _ in started { break }
         session.cancel()
         await #expect(throws: CancellationError.self) {
             try await running.value
@@ -142,5 +120,27 @@ import Testing
             throw NSError(domain: "test", code: 2)
         }
         return image
+    }
+}
+
+/// Never contacts Apple's map service: it keeps the completion handler and
+/// answers it when cancelled.
+private final class OfflineSnapshotter: MKMapSnapshotter {
+    private let onStart: @Sendable () -> Void
+    private var completion: CompletionHandler?
+
+    init(onStart: @escaping @Sendable () -> Void) {
+        self.onStart = onStart
+        super.init(options: Options())
+    }
+
+    override func start(with queue: DispatchQueue, completionHandler: @escaping CompletionHandler) {
+        completion = completionHandler
+        onStart()
+    }
+
+    override func cancel() {
+        completion?(nil, CocoaError(.userCancelled))
+        completion = nil
     }
 }

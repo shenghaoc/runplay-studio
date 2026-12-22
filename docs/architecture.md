@@ -50,9 +50,9 @@ target of [`Package.swift`](../Package.swift);
   Kernel types have `internal` access and must not appear in public
   `RunPlayCore` APIs.
   Core uses the Apple frameworks that need no UI: Core Location for route
-  distance ([ruling](rulings.md#apple-frameworks-first)), MapKit snapshots,
-  AppKit drawing values, Core Graphics and Core Text frames, AVFoundation
-  encoding, ImageIO DEM tile decoding and CryptoKit, plus the exact-pinned
+  distance ([ruling](rulings.md#apple-frameworks-first)), MapKit snapshots
+  (AppKit's `NSAppearance` picks light or dark), Core Graphics and Core Text
+  frames, AVFoundation encoding, ImageIO DEM tile decoding and CryptoKit, plus the exact-pinned
   ZIPFoundation and FIT SDK dependencies. It contains no SwiftUI and no views,
   windows, panels or menus; UI stays in Studio. Core owns route-size
   validation, basic field sanitization, sorting, initial source-segment
@@ -1777,7 +1777,7 @@ interpolates selected-distance markers without introducing another renderer.
 
 - **Foundation**: Models, analysis and persistence
 - **Core Location**: Route distances (`GeoDistance`)
-- **MapKit**, **AppKit** drawing values, **Core Graphics**, **Core Text**,
+- **MapKit** (with AppKit's `NSAppearance`), **Core Graphics**, **Core Text**,
   **Core Video**, **AVFoundation**, **ImageIO**, **CryptoKit**: map snapshots,
   PNG and video frame rendering and encoding, DEM tile decoding, content
   hashing. No SwiftUI.
