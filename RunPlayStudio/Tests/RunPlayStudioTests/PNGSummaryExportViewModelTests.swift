@@ -408,7 +408,7 @@ import Testing
 private final class AnnouncementHook: AccessibilityAnnouncing {
     var onAnnounce: (() -> Void)?
 
-    func announce(_ message: String) {
+    func announce(_ message: String, priority: AccessibilityAnnouncementPriority) {
         onAnnounce?()
     }
 }

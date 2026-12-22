@@ -1,9 +1,30 @@
+import Accessibility
 import Foundation
 import RunPlayCore
 import Testing
 @testable import RunPlayStudio
 
 @Suite struct AccessibilityAnnouncementTests {
+
+    /// A failure interrupts what VoiceOver is saying; any other announcement
+    /// waits, and can be skipped if a newer one starts first.
+    @Test(arguments: [
+        (AccessibilityAnnouncementEvent.importFailed(message: "bad zip"), AccessibilityAnnouncementPriority.default),
+        (.exportFailed(message: "disk full"), .default),
+        (.videoPreviewFailed(message: "no map"), .default),
+        (.videoExportFailed(message: "disk full"), .default),
+        (.importCompleted(name: "fixture.gpx"), .low),
+        (.replayPaused, .low),
+    ])
+    func testOnlyFailuresInterruptSpeech(
+        event: AccessibilityAnnouncementEvent,
+        priority: AccessibilityAnnouncementPriority
+    ) {
+        #expect(event.priority == priority)
+        let announcement = AccessibilityAnnouncer.announcement(for: event.message, priority: event.priority)
+        #expect(String(announcement.characters) == event.message)
+        #expect(announcement.accessibilitySpeechAnnouncementPriority == priority)
+    }
 
     @Test func testDeliberateEventsProduceMessages() {
         let recorder = RecordingAccessibilityAnnouncer()
@@ -93,13 +114,13 @@ import Testing
         // The app's announcer, not the recording double: a blank message
         // returns before it is stored or posted.
         let announcer = AccessibilityAnnouncer()
-        announcer.announce("   ")
+        announcer.announce("   ", priority: .low)
         #expect(announcer.lastAnnouncement == nil)
 
         // The recording double follows the same rule, so the tests that use
         // it cannot count a blank message.
         let recorder = RecordingAccessibilityAnnouncer()
-        recorder.announce("   ")
+        recorder.announce("   ", priority: .low)
         #expect(recorder.messages.isEmpty)
     }
 
