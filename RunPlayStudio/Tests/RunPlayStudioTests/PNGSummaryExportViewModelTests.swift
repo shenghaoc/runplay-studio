@@ -267,6 +267,38 @@ import Testing
         #expect(observedCancellation)
     }
 
+    @Test func testNoPhaseArrivesAfterThePreviewIsReady() async {
+        let announcer = AnnouncementHook()
+        let vm = PNGSummaryExportViewModel(
+            workout: sampleRouteWorkout(),
+            segments: [],
+            initialConfiguration: PNGSummaryExportConfiguration(
+                includeMap: false,
+                appearance: .light,
+                routeColorMode: .solid
+            ),
+            mapSnapshotter: BlankMapSnapshotter(),
+            announcementPolicy: AccessibilityAnnouncementPolicy(announcer: announcer)
+        )
+        // The preview is announced right after its phase becomes `.ready`.
+        var readyPhases: [PNGSummaryExportPhase] = []
+        let phaseChanged = Mutex(false)
+        announcer.onAnnounce = {
+            withObservationTracking {
+                readyPhases.append(vm.phase)
+            } onChange: {
+                phaseChanged.withLock { $0 = true }
+            }
+        }
+
+        vm.onAppear()
+        await vm.generateTask?.value
+
+        #expect(readyPhases == [.ready])
+        #expect(!phaseChanged.withLock { $0 })
+        #expect(vm.phase == .ready)
+    }
+
     @Test func testSaveReusesReadyPreview() async throws {
         let workout = sampleRouteWorkout()
         let vm = PNGSummaryExportViewModel(
@@ -383,6 +415,15 @@ import Testing
             routePoints: [],
             summary: RunSummary(totalDistanceMeters: 0, totalElapsedSeconds: 0)
         )
+    }
+}
+
+/// Runs a closure at each announcement.
+private final class AnnouncementHook: AccessibilityAnnouncing {
+    var onAnnounce: (() -> Void)?
+
+    func announce(_ message: String) {
+        onAnnounce?()
     }
 }
 

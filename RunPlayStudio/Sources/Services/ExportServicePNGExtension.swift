@@ -18,9 +18,11 @@ struct PNGExportService {
         profileProbe: RouteMetricProfileProbe? = nil,
         profileBuilder: RouteMetricProfileBuilding = DefaultRouteMetricProfileBuilder(),
         lineBuilder: RouteMetricMapLineBuilding = DefaultRouteMetricMapLineBuilder(),
-        onPhase: (@Sendable (PNGSummaryExportPhase) -> Void)? = nil
+        onPhase: ((PNGSummaryExportPhase) -> Void)? = nil
     ) async throws -> ExportResult {
-        let report: @Sendable (PNGSummaryExportPhase) -> Void = { phase in
+        // Runs in place on the main actor, so no phase can arrive after the
+        // export has returned.
+        func report(_ phase: PNGSummaryExportPhase) {
             onPhase?(phase)
         }
 

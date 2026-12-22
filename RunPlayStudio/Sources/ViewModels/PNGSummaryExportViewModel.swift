@@ -234,12 +234,9 @@ final class PNGSummaryExportViewModel: Identifiable {
             profileProbe: profileProbe,
             profileBuilder: profileBuilder,
             lineBuilder: lineBuilder,
-            onPhase: { [weak self] phase in
-                Task { @MainActor in
-                    guard let self else { return }
-                    if let serial, serial != self.requestSerial { return }
-                    self.phase = phase
-                }
+            onPhase: { phase in
+                if let serial, serial != self.requestSerial { return }
+                self.phase = phase
             }
         )
     }
