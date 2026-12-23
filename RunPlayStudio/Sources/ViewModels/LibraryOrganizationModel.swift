@@ -3,7 +3,6 @@ import Observation
 import RunPlayCore
 
 /// What the library-organization model needs from the application state.
-@MainActor
 protocol LibraryOrganizationHost: AnyObject {
     var hasPersistedLibrary: Bool { get }
     var libraryWorkoutIDs: Set<UUID> { get }
@@ -15,7 +14,6 @@ protocol LibraryOrganizationHost: AnyObject {
 
 /// Owns the library organization: favourites, tags, smart collections and
 /// workout details (name and notes), and their editor errors.
-@MainActor
 @Observable
 final class LibraryOrganizationModel {
     /// Local favourite markers for library workouts (not demos).

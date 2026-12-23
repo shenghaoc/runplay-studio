@@ -46,7 +46,6 @@ extension WorkoutLibraryTagFilter {
     /// removes it. A write that matches the current mark changes nothing.
     /// The closures are main-actor isolated because `Binding` takes
     /// `@Sendable` accessors.
-    @MainActor
     static func menuCheck(
         for tagID: UUID,
         match: WorkoutLibraryTagMatchMode,

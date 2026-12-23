@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-import os
+import Synchronization
 @testable import RunPlayStudio
 @testable import RunPlayCore
 
@@ -8,7 +8,6 @@ import os
 // The synthetic map preparer injected throughout this suite is compiled
 // only in DEBUG builds; guard the file so release-mode test builds — used
 // by every benchmark script — still compile.
-@MainActor
 @Suite struct WorkoutVideoExportViewModelTests {
     @Test func testInitialConfigurationAndFilename() {
         let workout = sampleWorkout()
@@ -408,8 +407,8 @@ import os
 }
 
 /// Counts MapKit/map preparation calls for duration-vs-appearance tests.
-private final class CountingVideoMapPreparer: WorkoutVideoMapPreparing, @unchecked Sendable {
-    private let countBox = OSAllocatedUnfairLock(initialState: 0)
+private nonisolated final class CountingVideoMapPreparer: WorkoutVideoMapPreparing, Sendable {
+    private let countBox = Mutex(0)
     private let base = SyntheticWorkoutVideoMapPreparer()
 
     var prepareCount: Int {
@@ -424,8 +423,8 @@ private final class CountingVideoMapPreparer: WorkoutVideoMapPreparing, @uncheck
     }
 }
 
-private final class GatedCountingVideoMapPreparer: WorkoutVideoMapPreparing, @unchecked Sendable {
-    private let countBox = OSAllocatedUnfairLock(initialState: 0)
+private nonisolated final class GatedCountingVideoMapPreparer: WorkoutVideoMapPreparing, Sendable {
+    private let countBox = Mutex(0)
     private let gate = MapPreparationGate()
     private let base = SyntheticWorkoutVideoMapPreparer()
 
@@ -485,10 +484,10 @@ private actor MapPreparationGate {
     }
 }
 
-private struct TestVideoExportClient: WorkoutVideoExportClient, Sendable {
+private nonisolated struct TestVideoExportClient: WorkoutVideoExportClient, Sendable {
     typealias ExportOperation = @Sendable (
         URL,
-        @Sendable (WorkoutVideoExportProgress) async -> Void
+        @Sendable @concurrent (WorkoutVideoExportProgress) async -> Void
     ) async throws -> WorkoutVideoExportResult
 
     private let base = WorkoutVideoExporter(
@@ -562,17 +561,17 @@ private struct TestVideoExportClient: WorkoutVideoExportClient, Sendable {
         policy: WorkoutVideoExportPolicy,
         mapPreparation: WorkoutVideoMapPreparation?,
         analysisContext: WorkoutAnalysisContext?,
-        progress: @Sendable (WorkoutVideoExportProgress) async -> Void
+        progress: @Sendable @concurrent (WorkoutVideoExportProgress) async -> Void
     ) async throws -> WorkoutVideoExportResult {
         try await operation(destinationURL, progress)
     }
 }
 
-private final class PosterFailureCounter: @unchecked Sendable {
-    private let state: OSAllocatedUnfairLock<Int>
+private nonisolated final class PosterFailureCounter: Sendable {
+    private let state: Mutex<Int>
 
     init(failuresRemaining: Int) {
-        state = OSAllocatedUnfairLock(initialState: failuresRemaining)
+        state = Mutex(failuresRemaining)
     }
 
     func consumeFailure() -> Bool {

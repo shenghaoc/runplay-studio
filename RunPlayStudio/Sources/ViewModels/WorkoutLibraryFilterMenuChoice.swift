@@ -53,7 +53,6 @@ enum WorkoutLibraryDateMenuChoice: CaseIterable {
     /// while `filter()` checks this row. Every write applies the row's
     /// filter, reading the pickers' dates from `customRange()`. The closures
     /// are main-actor isolated because `Binding` takes `@Sendable` accessors.
-    @MainActor
     func menuCheck(
         filter: @escaping @MainActor () -> WorkoutLibraryDateFilter,
         customRange: @escaping @MainActor () -> (start: Date, end: Date),
@@ -102,7 +101,6 @@ enum WorkoutLibraryTagMenuChoice: CaseIterable {
     /// while `filter()` checks this row. Every write applies the row's
     /// filter. The closures are main-actor isolated because `Binding` takes
     /// `@Sendable` accessors.
-    @MainActor
     func menuCheck(
         filter: @escaping @MainActor () -> WorkoutLibraryTagFilter,
         setFilter: @escaping @MainActor (WorkoutLibraryTagFilter) -> Void
@@ -144,7 +142,6 @@ enum WorkoutLibraryRouteMenuChoice: CaseIterable {
     /// while `filter()` checks this row. Every write applies the row's
     /// filter. The closures are main-actor isolated because `Binding` takes
     /// `@Sendable` accessors.
-    @MainActor
     func menuCheck(
         filter: @escaping @MainActor () -> WorkoutLibraryRouteFilter,
         setFilter: @escaping @MainActor (WorkoutLibraryRouteFilter) -> Void
@@ -158,7 +155,7 @@ enum WorkoutLibraryRouteMenuChoice: CaseIterable {
 
 /// The current choice that a Filters submenu shows under its title, so the
 /// active filter reads without opening the submenu (macOS 27 menu subtitles).
-enum WorkoutLibraryFilterMenuSubtitle {
+nonisolated enum WorkoutLibraryFilterMenuSubtitle {
     static func date(_ filter: WorkoutLibraryDateFilter) -> String {
         filter.displayName
     }

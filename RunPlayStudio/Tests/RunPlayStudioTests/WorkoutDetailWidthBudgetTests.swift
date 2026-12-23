@@ -13,7 +13,6 @@ import Testing
 /// so the Splits table lost its first columns and Power, HR and Elevation
 /// could not be scrolled to. The table itself was never the problem: on its
 /// own it stays inside its container and scrolls its full width.
-@MainActor
 @Suite struct WorkoutDetailWidthBudgetTests {
 
     private let budget = AppDesign.WindowLayout.workspaceWidthBudget

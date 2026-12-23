@@ -6,7 +6,6 @@ import Testing
 /// The bundled demo workout through every export, the PNG card included. The
 /// tests of `ExportService`, `CSVRow`, `ExportFilenameBuilder` and the card
 /// model's text are in RunPlayCoreTests, with the types they test.
-@MainActor
 @Suite struct ExportServiceTests {
 
     let exportService = ExportService()

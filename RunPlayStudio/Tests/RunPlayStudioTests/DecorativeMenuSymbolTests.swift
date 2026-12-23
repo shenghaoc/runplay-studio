@@ -1,4 +1,5 @@
 import Foundation
+import AppKit
 import Testing
 @testable import RunPlayStudio
 
@@ -7,7 +8,6 @@ import Testing
 /// warns about reading it from an assertion's autoclosure; Swift 6.3.3 rejects
 /// it. Marking the suite matches the other main-actor suites and is correct on
 /// both.
-@MainActor
 @Suite struct DecorativeMenuSymbolTests {
 
     @Test func testRouteColorSymbolResolvesWithBlankDescription() throws {

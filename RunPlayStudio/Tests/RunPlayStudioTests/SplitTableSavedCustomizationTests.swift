@@ -9,7 +9,6 @@ import Testing
 /// The table reads it when its state is created, not after it appears, so the
 /// first layout already has the user's columns. These tests pin what that
 /// first value is for each kind of saved data.
-@MainActor
 struct SplitTableSavedCustomizationTests {
     /// What `UserDefaults` can hold under the customization key.
     enum Stored: CaseIterable, CustomTestStringConvertible {

@@ -3,7 +3,6 @@ import Testing
 import RunPlayCore
 @testable import RunPlayStudio
 
-@MainActor
 @Suite final class ReplayControllerTests {
 
     var controller: ReplayController!
@@ -308,7 +307,6 @@ private func createSampleWorkout() -> RunWorkout {
     return RunWorkout(routePoints: points)
 }
 
-@MainActor
 @Suite struct ReplayControllerCaseTests {
     /// A fresh controller with the sample workout loaded, one for each row.
     private func makeController() -> ReplayController {

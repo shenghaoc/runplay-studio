@@ -5,7 +5,6 @@ import Testing
 
 /// A run is read from its file when a view needs it. These tests cover a read
 /// that fails, or that ends after the user moved on.
-@MainActor
 @Suite final class WorkoutReadFailureTests {
     private let root: URL
     private let store: FileWorkoutLibraryStore

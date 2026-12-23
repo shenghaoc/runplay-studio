@@ -6,7 +6,6 @@ import Testing
 /// The From and To row that edits a custom All Runs date range: which bounds
 /// are on, what each picker shows and offers, what an edit applies, and how
 /// the view model applies it.
-@MainActor
 @Suite struct WorkoutLibraryCustomDateRangeTests {
     private static let utc: Calendar = {
         var calendar = Calendar(identifier: .gregorian)

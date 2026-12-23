@@ -19,42 +19,42 @@ import Foundation
 /// (typically a few KB each), so this is acceptable for the current
 /// use case. If large datasets or frequent concurrent access arise,
 /// consider moving to async I/O with structured concurrency.
-public final class FileWorkoutLibraryStore: WorkoutLibraryPersisting, WorkoutBatchStaging, @unchecked Sendable {
+public final class FileWorkoutLibraryStore: WorkoutLibraryPersisting, WorkoutBatchStaging, Sendable {
 
     private let rootURL: URL
     private let workoutsDirectory: URL
     private let manifestURL: URL
-    private let fileManager: FileManager
-    private let encoder: JSONEncoder
-    private let decoder: JSONDecoder
 
     /// Create a store rooted at the given directory.
     ///
-    /// - Parameters:
-    ///   - rootURL: Directory that will contain `manifest.json` and `workouts/`.
-    ///   - fileManager: Injectable for testing.
-    public init(rootURL: URL, fileManager: FileManager = .default) {
+    /// - Parameter rootURL: Directory that will contain `manifest.json` and `workouts/`.
+    public init(rootURL: URL) {
         self.rootURL = rootURL
         self.workoutsDirectory = rootURL.appendingPathComponent("workouts", isDirectory: true)
         self.manifestURL = rootURL.appendingPathComponent("manifest.json")
-        self.fileManager = fileManager
+    }
 
-        let enc = JSONEncoder()
-        enc.outputFormatting = [.prettyPrinted, .sortedKeys]
-        enc.dateEncodingStrategy = .iso8601
-        self.encoder = enc
+    // Coders are per-operation values: sharing them as stored properties would
+    // make this immutable store non-Sendable for no benefit.
+    private static func makeEncoder() -> JSONEncoder {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        encoder.dateEncodingStrategy = .iso8601
+        return encoder
+    }
 
-        let dec = JSONDecoder()
-        dec.dateDecodingStrategy = LibraryDateParser.decodingStrategy
-        self.decoder = dec
+    private static func makeDecoder() -> JSONDecoder {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = LibraryDateParser.decodingStrategy
+        return decoder
     }
 
     // MARK: - Directory Setup
 
     /// Ensure the root and workouts directories exist.
     public func ensureDirectoriesExist() throws {
-        try fileManager.createDirectory(at: rootURL, withIntermediateDirectories: true)
-        try fileManager.createDirectory(at: workoutsDirectory, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: rootURL, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: workoutsDirectory, withIntermediateDirectories: true)
     }
 
     // MARK: - Manifest
@@ -64,7 +64,7 @@ public final class FileWorkoutLibraryStore: WorkoutLibraryPersisting, WorkoutBat
             throw WorkoutLibraryError.manifestCorrupted(coreLocalized("Only local file URLs are supported"))
         }
 
-        guard fileManager.fileExists(atPath: manifestURL.path) else {
+        guard FileManager.default.fileExists(atPath: manifestURL.path) else {
             throw WorkoutLibraryError.manifestMissing(coreLocalized("No manifest at \(manifestURL.path)"))
         }
 
@@ -77,7 +77,7 @@ public final class FileWorkoutLibraryStore: WorkoutLibraryPersisting, WorkoutBat
 
         let manifest: WorkoutLibraryManifest
         do {
-            manifest = try decoder.decode(WorkoutLibraryManifest.self, from: data)
+            manifest = try Self.makeDecoder().decode(WorkoutLibraryManifest.self, from: data)
         } catch {
             throw WorkoutLibraryError.manifestCorrupted(coreLocalized("Cannot decode manifest: \(error.localizedDescription)"))
         }
@@ -96,7 +96,7 @@ public final class FileWorkoutLibraryStore: WorkoutLibraryPersisting, WorkoutBat
 
         let data: Data
         do {
-            data = try encoder.encode(toSave)
+            data = try Self.makeEncoder().encode(toSave)
         } catch {
             throw WorkoutLibraryError.writeFailed(coreLocalized("Cannot encode manifest: \(error.localizedDescription)"))
         }
@@ -122,7 +122,7 @@ public final class FileWorkoutLibraryStore: WorkoutLibraryPersisting, WorkoutBat
 
         let workout: RunWorkout
         do {
-            workout = try decoder.decode(RunWorkout.self, from: data)
+            workout = try Self.makeDecoder().decode(RunWorkout.self, from: data)
         } catch {
             throw WorkoutLibraryError.workoutCorrupted(id, coreLocalized("Cannot decode: \(error.localizedDescription)"))
         }
@@ -145,7 +145,7 @@ public final class FileWorkoutLibraryStore: WorkoutLibraryPersisting, WorkoutBat
 
         let data: Data
         do {
-            data = try encoder.encode(workout)
+            data = try Self.makeEncoder().encode(workout)
         } catch {
             throw WorkoutLibraryError.writeFailed(coreLocalized("Cannot encode workout \(workout.id.uuidString): \(error.localizedDescription)"))
         }
@@ -155,16 +155,16 @@ public final class FileWorkoutLibraryStore: WorkoutLibraryPersisting, WorkoutBat
 
     public func deleteWorkout(id: UUID) throws {
         let url = workoutURL(for: id)
-        guard fileManager.fileExists(atPath: url.path) else { return }
+        guard FileManager.default.fileExists(atPath: url.path) else { return }
         do {
-            try fileManager.removeItem(at: url)
+            try FileManager.default.removeItem(at: url)
         } catch {
             throw WorkoutLibraryError.writeFailed(coreLocalized("Cannot delete workout \(id.uuidString): \(error.localizedDescription)"))
         }
     }
 
     public func workoutExists(id: UUID) -> Bool {
-        fileManager.fileExists(atPath: workoutURL(for: id).path)
+        FileManager.default.fileExists(atPath: workoutURL(for: id).path)
     }
 
     // MARK: - Helpers
@@ -189,15 +189,15 @@ public final class FileWorkoutLibraryStore: WorkoutLibraryPersisting, WorkoutBat
             previous = try Data(contentsOf: url)
         } catch let error as NSError where Self.isMissingFile(error) {
             // A dangling link is still an existing directory entry.
-            if (try? fileManager.destinationOfSymbolicLink(atPath: url.path)) != nil {
+            if (try? FileManager.default.destinationOfSymbolicLink(atPath: url.path)) != nil {
                 throw error
             }
             return
         }
 
-        let decoded = try decoder.decode(RunWorkout.self, from: previous)
+        let decoded = try Self.makeDecoder().decode(RunWorkout.self, from: previous)
         let original = try JSONSerialization.jsonObject(with: previous)
-        let reencoded = try JSONSerialization.jsonObject(with: encoder.encode(decoded))
+        let reencoded = try JSONSerialization.jsonObject(with: Self.makeEncoder().encode(decoded))
         guard decoded.id == id, Self.retainsJSON(original, in: reencoded) else {
             throw IncompatibleSnapshot()
         }
@@ -254,11 +254,11 @@ extension FileWorkoutLibraryStore {
 
     public func stageWorkout(_ workout: RunWorkout, batchID: UUID) throws {
         let dir = stagingDirectory(batchID: batchID)
-        try fileManager.createDirectory(at: dir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
 
         let data: Data
         do {
-            data = try encoder.encode(workout)
+            data = try Self.makeEncoder().encode(workout)
         } catch {
             throw WorkoutLibraryError.writeFailed(
                 coreLocalized("Cannot encode staged workout \(workout.id.uuidString): \(error.localizedDescription)")
@@ -274,10 +274,10 @@ extension FileWorkoutLibraryStore {
             for id in ids {
                 let source = stagedWorkoutURL(id: id, batchID: batchID)
                 let dest = workoutURL(for: id)
-                guard fileManager.fileExists(atPath: source.path) else {
+                guard FileManager.default.fileExists(atPath: source.path) else {
                     throw WorkoutLibraryError.workoutFileMissing(id)
                 }
-                try fileManager.moveItem(at: source, to: dest)
+                try FileManager.default.moveItem(at: source, to: dest)
                 moved.append(id)
             }
         } catch {
@@ -285,8 +285,8 @@ extension FileWorkoutLibraryStore {
             for id in moved {
                 let dest = workoutURL(for: id)
                 let source = stagedWorkoutURL(id: id, batchID: batchID)
-                if fileManager.fileExists(atPath: dest.path) {
-                    try? fileManager.moveItem(at: dest, to: source)
+                if FileManager.default.fileExists(atPath: dest.path) {
+                    try? FileManager.default.moveItem(at: dest, to: source)
                 }
             }
             if let libraryError = error as? WorkoutLibraryError {
@@ -298,18 +298,18 @@ extension FileWorkoutLibraryStore {
 
     public func removeStaging(batchID: UUID) throws {
         let dir = stagingDirectory(batchID: batchID)
-        guard fileManager.fileExists(atPath: dir.path) else { return }
+        guard FileManager.default.fileExists(atPath: dir.path) else { return }
         do {
-            try fileManager.removeItem(at: dir)
+            try FileManager.default.removeItem(at: dir)
         } catch {
             throw WorkoutLibraryError.writeFailed(
                 coreLocalized("Cannot remove staging \(batchID.uuidString): \(error.localizedDescription)")
             )
         }
         // Remove empty .staging root when possible.
-        if let contents = try? fileManager.contentsOfDirectory(atPath: stagingRoot.path),
+        if let contents = try? FileManager.default.contentsOfDirectory(atPath: stagingRoot.path),
            contents.isEmpty {
-            try? fileManager.removeItem(at: stagingRoot)
+            try? FileManager.default.removeItem(at: stagingRoot)
         }
     }
 
@@ -318,7 +318,7 @@ extension FileWorkoutLibraryStore {
         guard stagingKind?.isDirectory == true, stagingKind?.isSymbolicLink != true else { return }
         let contents: [URL]
         do {
-            contents = try fileManager.contentsOfDirectory(
+            contents = try FileManager.default.contentsOfDirectory(
                 at: stagingRoot,
                 includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
                 options: [.skipsHiddenFiles]
@@ -331,11 +331,11 @@ extension FileWorkoutLibraryStore {
         for url in contents where UUID(uuidString: url.lastPathComponent) != nil {
             let kind = try? url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
             guard kind?.isDirectory == true, kind?.isSymbolicLink != true else { continue }
-            try? fileManager.removeItem(at: url)
+            try? FileManager.default.removeItem(at: url)
         }
-        if let remaining = try? fileManager.contentsOfDirectory(atPath: stagingRoot.path),
+        if let remaining = try? FileManager.default.contentsOfDirectory(atPath: stagingRoot.path),
            remaining.isEmpty {
-            try? fileManager.removeItem(at: stagingRoot)
+            try? FileManager.default.removeItem(at: stagingRoot)
         }
     }
 }

@@ -2,7 +2,6 @@ import Foundation
 import RunPlayCore
 
 /// What the comparison workspace needs from the application state.
-@MainActor
 protocol ComparisonWorkspaceHost: AnyObject {
     /// The primary workout of the pair.
     var selectedWorkout: RunWorkout? { get }

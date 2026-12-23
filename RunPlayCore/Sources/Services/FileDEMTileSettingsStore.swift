@@ -13,11 +13,9 @@ public protocol DEMTileSettingsStoring: Sendable {
 /// Layout on disk: `<library-root>/dem-tiles.json`, beside the library
 /// manifest. Writes are atomic, and a missing or undecodable file loads as the
 /// default settings (no folder), so damaged settings never block the library
-/// or an import.
-///
-/// `@unchecked Sendable` because `FileManager` is documented thread-safe but
-/// not `Sendable`.
-public struct FileDEMTileSettingsStore: DEMTileSettingsStoring, @unchecked Sendable {
+/// or an import. The store holds only its URL; each operation uses the
+/// thread-safe default `FileManager`, so its `Sendable` conformance is checked.
+public struct FileDEMTileSettingsStore: DEMTileSettingsStoring {
     public enum LoadOutcome: Equatable, Sendable {
         case loaded(DEMTileSettings)
         /// No settings file exists yet.
@@ -28,15 +26,13 @@ public struct FileDEMTileSettingsStore: DEMTileSettingsStoring, @unchecked Senda
     }
 
     private let settingsURL: URL
-    private let fileManager: FileManager
 
-    public init(rootURL: URL, fileManager: FileManager = .default) {
+    public init(rootURL: URL) {
         self.settingsURL = rootURL.appendingPathComponent("dem-tiles.json")
-        self.fileManager = fileManager
     }
 
     public func load() -> LoadOutcome {
-        guard fileManager.fileExists(atPath: settingsURL.path) else {
+        guard FileManager.default.fileExists(atPath: settingsURL.path) else {
             return .missing
         }
         guard let data = try? Data(contentsOf: settingsURL),
@@ -59,7 +55,7 @@ public struct FileDEMTileSettingsStore: DEMTileSettingsStoring, @unchecked Senda
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         let data = try encoder.encode(settings)
-        try fileManager.createDirectory(
+        try FileManager.default.createDirectory(
             at: settingsURL.deletingLastPathComponent(),
             withIntermediateDirectories: true
         )

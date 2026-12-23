@@ -3,7 +3,6 @@ import RunPlayCore
 import Testing
 @testable import RunPlayStudio
 
-@MainActor
 @Suite final class AppStateAsyncTests {
 
     private let tempDir: URL

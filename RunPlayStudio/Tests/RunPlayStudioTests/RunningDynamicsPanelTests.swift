@@ -12,7 +12,6 @@ import Testing
 /// verifies — does not, and rejects them as actor-isolated calls from a
 /// nonisolated context. Matching the 28 other main-actor suites here keeps it
 /// correct on both.
-@MainActor
 @Suite struct RunningDynamicsPanelTests {
 
     private func powerWorkout() -> RunWorkout {

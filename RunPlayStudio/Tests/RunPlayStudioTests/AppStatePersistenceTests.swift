@@ -1,9 +1,9 @@
 import Foundation
+import Synchronization
 import RunPlayCore
 import Testing
 @testable import RunPlayStudio
 
-@MainActor
 @Suite final class AppStatePersistenceTests {
 
     private let tempDir: URL
@@ -472,12 +472,16 @@ import Testing
 
 // MARK: - Test Fakes
 
-private final class ManifestSaveFailingStore: WorkoutLibraryStoring, @unchecked Sendable {
+private nonisolated final class ManifestSaveFailingStore: WorkoutLibraryStoring, Sendable {
+    private struct State {
+        var didDeleteWorkoutFile = false
+        var savedWorkoutID: UUID?
+        var deletedWorkoutIDs: [UUID] = []
+    }
+
     private let workout: RunWorkout
     private let manifest: WorkoutLibraryManifest
-    private(set) var didDeleteWorkoutFile = false
-    private(set) var savedWorkoutID: UUID?
-    private(set) var deletedWorkoutIDs: [UUID] = []
+    private let state = Mutex(State())
 
     init(workout: RunWorkout) {
         self.workout = workout
@@ -500,12 +504,14 @@ private final class ManifestSaveFailingStore: WorkoutLibraryStoring, @unchecked 
     }
 
     func saveWorkout(_ workout: RunWorkout) throws {
-        savedWorkoutID = workout.id
+        state.withLock { $0.savedWorkoutID = workout.id }
     }
 
     func deleteWorkout(id: UUID) throws {
-        didDeleteWorkoutFile = true
-        deletedWorkoutIDs.append(id)
+        state.withLock { state in
+            state.didDeleteWorkoutFile = true
+            state.deletedWorkoutIDs.append(id)
+        }
     }
 
     func workoutExists(id: UUID) -> Bool {
@@ -513,24 +519,24 @@ private final class ManifestSaveFailingStore: WorkoutLibraryStoring, @unchecked 
     }
 }
 
-private final class WorkoutDeleteFailingStore: WorkoutLibraryStoring, @unchecked Sendable {
+private nonisolated final class WorkoutDeleteFailingStore: WorkoutLibraryStoring, Sendable {
     private let workout: RunWorkout
-    private var manifest: WorkoutLibraryManifest
+    private let manifest: Mutex<WorkoutLibraryManifest>
 
     init(workout: RunWorkout) {
         self.workout = workout
-        self.manifest = WorkoutLibraryManifest(
+        self.manifest = Mutex(WorkoutLibraryManifest(
             workoutIDs: [workout.id],
             selectedWorkoutID: workout.id
-        )
+        ))
     }
 
     func loadManifest() throws -> WorkoutLibraryManifest {
-        manifest
+        manifest.withLock { $0 }
     }
 
     func saveManifest(_ manifest: WorkoutLibraryManifest) throws {
-        self.manifest = manifest
+        self.manifest.withLock { $0 = manifest }
     }
 
     func loadWorkout(id: UUID) throws -> RunWorkout {

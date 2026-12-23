@@ -10,7 +10,6 @@ import Testing
 /// is everything above them: what a row says, which rows start checked, what the
 /// report claims afterwards, and that a pass which does not commit leaves the
 /// library exactly as it was.
-@MainActor
 @Suite final class AppleHealthReviewTests {
 
     private let tempDir: URL
@@ -617,9 +616,12 @@ import Testing
         )
         appState.imports.beginAppleHealthImport(from: archive)
         let cancelled = try #require(appState.imports.appleHealthTask)
+        let waitForEntered: @Sendable () -> Bool = {
+            entered.wait(timeout: .now() + 10) == .success
+        }
         let began = await withCheckedContinuation { continuation in
-            DispatchQueue.global().async {
-                continuation.resume(returning: entered.wait(timeout: .now() + 10) == .success)
+            _ = Task.detached {
+                continuation.resume(returning: waitForEntered())
             }
         }
         #expect(began)
@@ -918,7 +920,6 @@ import Testing
     }
 }
 
-@MainActor
 @Suite struct AppleHealthReviewCaseTests {
     /// A one-minute 5 km running candidate, as `AppleHealthReviewTests.candidate` builds it.
     private static func candidate(

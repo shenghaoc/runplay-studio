@@ -84,7 +84,6 @@ import Testing
     }
 }
 
-@MainActor
 @Suite struct WorkoutDetailLoaderCacheTests {
     private func makeWorkout(points: Int = 3) -> RunWorkout {
         let start = Date(timeIntervalSince1970: 1_700_000_000)

@@ -1,11 +1,11 @@
 import Foundation
+import SwiftUI
 import RunPlayCore
 import Testing
 @testable import RunPlayStudio
 
 /// The All Runs Tags filter's Match Any Selected and Match All Selected
 /// submenus: which rows are checked, and what choosing a row does.
-@MainActor
 @Suite struct WorkoutLibraryTagFilterMenuTests {
     private let hills = UUID()
     private let tempo = UUID()

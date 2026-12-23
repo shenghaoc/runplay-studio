@@ -11,7 +11,6 @@ enum ArchiveImportUIPhase: Equatable {
 }
 
 /// Main-actor UI state for a single Strava archive import session.
-@MainActor
 @Observable
 final class ArchiveImportSession {
     var phase: ArchiveImportUIPhase = .reviewing

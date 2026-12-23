@@ -3,7 +3,6 @@ import Observation
 import RunPlayCore
 
 /// What the import model needs from the application state.
-@MainActor
 protocol WorkoutImportHost: AnyObject {
     var workouts: [WorkoutSummary] { get }
     var libraryWorkoutIDs: Set<UUID> { get }
@@ -26,7 +25,6 @@ protocol WorkoutImportHost: AnyObject {
 /// Owns every way a workout enters the library: single files, Strava
 /// archives, multi-session FIT files and Apple Health exports, with their
 /// review sheets.
-@MainActor
 @Observable
 final class WorkoutImportModel {
     var archiveSession: ArchiveImportSession?

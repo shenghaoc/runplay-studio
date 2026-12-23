@@ -24,7 +24,6 @@ struct PNGExportRenderer {
     ///   - pixelSize: Expected output size in pixels (must match view frame when scale is 1).
     ///   - scale: Explicit rasterization scale; default 1.0 for deterministic export.
     ///   - appearance: Resolved Light/Dark applied to the render environment.
-    @MainActor
     static func renderPNG<Content: View>(
         from view: Content,
         pixelSize: CGSize = summaryPixelSize,

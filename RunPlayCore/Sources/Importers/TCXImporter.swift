@@ -12,7 +12,7 @@ import Foundation
 ///   whether recording paused or remained continuous.
 /// - Route distance stays monotonic; per-lap distance resets are retained only
 ///   in source-reported metrics.
-public struct TCXImporter: WorkoutImporting, @unchecked Sendable {
+public struct TCXImporter: WorkoutImporting {
     public init() {}
     public var supportedExtensions: [String] { ["tcx"] }
 

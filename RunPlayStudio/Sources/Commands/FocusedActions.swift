@@ -82,7 +82,6 @@ enum ExportCommand: Equatable, Sendable {
 /// (observed on macOS 26). The workspace content therefore publishes
 /// `ExportActions` that post requests here; `ExportView` performs each request
 /// through its own export paths and reports back the eligibility only it knows.
-@MainActor
 @Observable
 final class ExportCommandRelay {
     private(set) var pendingCommand: ExportCommand?
@@ -130,7 +129,6 @@ extension WorkoutRouteColorMode {
     /// sends `false`, which leaves the selection alone, so the row stays
     /// checked. The closures are main-actor isolated because `Binding` takes
     /// `@Sendable` accessors.
-    @MainActor
     func menuCheck(
         selectedMode: @escaping @MainActor () -> WorkoutRouteColorMode,
         select: @escaping @MainActor (WorkoutRouteColorMode) -> Void

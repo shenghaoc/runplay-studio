@@ -14,7 +14,6 @@ import Testing
 /// The structural tests pin the same properties without images, and the
 /// typesetting test checks the one thing snapshots are too coarse for: that
 /// Traditional text is drawn with Traditional glyph shapes.
-@MainActor
 @Suite struct ExportSummaryCardLocalizationTests {
     private static let locales: [(name: String, locale: Locale)] = [
         ("en", Locale(identifier: "en_US")),

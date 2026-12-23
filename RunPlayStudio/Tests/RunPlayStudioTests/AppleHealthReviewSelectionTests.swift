@@ -8,7 +8,6 @@ import Testing
 /// The rule is `AppleHealthReviewPresentation.toggledImportSelection`; the
 /// session applies it to the rows the table shows; the view only forwards the
 /// key. Every value here is invented.
-@MainActor
 @Suite struct AppleHealthReviewSelectionTests {
 
     // MARK: - The rule
@@ -130,7 +129,6 @@ import Testing
     }
 }
 
-@MainActor
 @Suite struct AppleHealthReviewSelectionCaseTests {
     @Test(arguments: [
         ("testOneUncheckedRowBecomesChecked", ["a"], ["b"], ["a", "b"]),

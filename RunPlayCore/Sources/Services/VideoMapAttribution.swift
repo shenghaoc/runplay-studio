@@ -1,6 +1,7 @@
 import CoreGraphics
 import CoreText
 import Foundation
+import Synchronization
 
 /// The Apple Maps credit on every Route Replay frame and poster.
 ///
@@ -88,19 +89,18 @@ enum VideoMapAttribution {
     /// One badge per appearance and language, rasterized on first use. A
     /// successful rasterization is kept; a failure is not, so a later frame may
     /// try again.
-    private final class BadgeCache: @unchecked Sendable {
+    private final class BadgeCache: Sendable {
         static let shared = BadgeCache()
-        private let lock = NSLock()
-        private var badges: [String: CGImage] = [:]
+        private let badges = Mutex<[String: CGImage]>([:])
 
         func badge(for appearance: PNGSummaryExportAppearance, locale: Locale?) -> CGImage? {
             let key = "\(appearance)|\(VideoHUDText.languageTag(for: locale))"
-            lock.lock()
-            defer { lock.unlock() }
-            if let cached = badges[key] { return cached }
-            guard let made = VideoMapAttribution.render(appearance: appearance, locale: locale) else { return nil }
-            badges[key] = made
-            return made
+            return badges.withLock { badges in
+                if let cached = badges[key] { return cached }
+                guard let made = VideoMapAttribution.render(appearance: appearance, locale: locale) else { return nil }
+                badges[key] = made
+                return made
+            }
         }
     }
 

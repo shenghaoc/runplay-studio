@@ -6,13 +6,11 @@ import Foundation
 /// Replay ticks, map camera motion, and high-frequency progress must never
 /// call this type. Prefer SwiftUI accessibility values on focused controls
 /// for continuous state.
-@MainActor
 protocol AccessibilityAnnouncing: AnyObject {
     func announce(_ message: String)
 }
 
 /// AppKit-backed announcer that posts to the system accessibility subsystem.
-@MainActor
 ///
 /// The app creates exactly one instance at its composition root and passes it
 /// in, so duplicate suppression covers the whole process.
@@ -54,7 +52,6 @@ final class AccessibilityAnnouncer: AccessibilityAnnouncing {
 }
 
 /// Records announcements without talking to AppKit (unit tests).
-@MainActor
 final class RecordingAccessibilityAnnouncer: AccessibilityAnnouncing {
     private(set) var messages: [String] = []
 
@@ -180,7 +177,6 @@ enum AccessibilityAnnouncementEvent: Equatable, Sendable {
 }
 
 /// Policy helper that maps events to announcements without spamming.
-@MainActor
 final class AccessibilityAnnouncementPolicy {
     private let announcer: any AccessibilityAnnouncing
     private var lastQueryAnnouncementKey: String?

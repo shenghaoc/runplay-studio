@@ -6,7 +6,6 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// Main application state manager.
-@MainActor
 @Observable
 final class AppState {
     var workouts: [WorkoutSummary] = []

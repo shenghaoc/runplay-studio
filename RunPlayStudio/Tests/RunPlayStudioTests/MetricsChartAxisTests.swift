@@ -7,7 +7,6 @@ import Testing
 /// The distance chart's x axis belongs to the workout, not to the replay
 /// position. An automatic domain widened to fit the position's label, so the
 /// axis ran to negative kilometres when replay started and moved on every tick.
-@MainActor
 @Suite struct MetricsChartAxisTests {
     @Test func testTheReplayPositionDoesNotMoveTheXAxis() throws {
         let start = try #require(try leftmostSeriesColumn(currentDistance: 0), "no series was drawn")

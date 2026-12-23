@@ -3,7 +3,6 @@ import RunPlayCore
 import Testing
 @testable import RunPlayStudio
 
-@MainActor
 @Suite struct WorkoutLibraryNavigationTests {
 
     private func makeWorkout(name: String, start: Date? = Date(timeIntervalSince1970: 1_700_000_000)) -> RunWorkout {
@@ -133,7 +132,6 @@ import Testing
     }
 }
 
-@MainActor
 @Suite final class WorkoutLibraryPersistenceIntegrationTests {
     private let tempDir: URL
 

@@ -72,7 +72,6 @@ private struct PersonalRecordsRequestKey: Hashable {
 /// pipeline, plus the inline one-off backfill progress state. Rows derive
 /// from stored record windows and summaries only; no route points are walked
 /// and no source files are re-parsed.
-@MainActor
 @Observable
 final class PersonalRecordsViewModel {
     private(set) var loadState: PersonalRecordsLoadState = .idle
@@ -262,6 +261,7 @@ final class PersonalRecordsViewModel {
     }
 
     /// Scope resolution and aggregation, off the main actor.
+    @concurrent
     private nonisolated static func computeResult(
         inputs: PersonalRecordsRefreshInputs,
         scope: WorkoutTrendsScope,
@@ -379,7 +379,6 @@ final class PersonalRecordsViewModel {
 }
 
 /// What the Personal Records workspace needs from the application state.
-@MainActor
 protocol PersonalRecordsHost: AnyObject {
     var workouts: [WorkoutSummary] { get }
     var hasPersistedLibrary: Bool { get }

@@ -3,7 +3,6 @@ import RunPlayCore
 import Testing
 @testable import RunPlayStudio
 
-@MainActor
 @Suite struct AccessibilityAnnouncementTests {
 
     @Test func testDeliberateEventsProduceMessages() {

@@ -19,13 +19,12 @@ SWIFT_VERSION = 6.0
 SWIFT_TREAT_WARNINGS_AS_ERRORS = YES
 GCC_TREAT_WARNINGS_AS_ERRORS = YES
 
-// SwiftPM defaults. New Xcode templates make every declaration MainActor and
-// turn on the "approachable concurrency" upcoming features; the package
-// uses neither, so isolation would change silently. Set the SwiftPM values
-// explicitly, and enable no upcoming feature the package does not.
-SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated
-SWIFT_APPROACHABLE_CONCURRENCY = NO
-SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = NO
+// Studio uses Swift 6's app-oriented defaults: unannotated declarations are
+// MainActor-isolated, approachable concurrency is on, and member import
+// visibility is explicit. RunPlayCore stays nonisolated (SwiftPM defaults).
+SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor
+SWIFT_APPROACHABLE_CONCURRENCY = YES
+SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES
 SWIFT_STRICT_CONCURRENCY = complete
 
 // Localization. Package.swift: defaultLocalization: "en". The String Catalog

@@ -1,9 +1,9 @@
 import Foundation
+import SwiftUI
 import RunPlayCore
 import Testing
 @testable import RunPlayStudio
 
-@MainActor
 @Suite struct FocusedActionTests {
 
     @Test func testReplayActionsAreUnavailableByDefault() {

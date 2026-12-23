@@ -1,4 +1,5 @@
 import Foundation
+import FITSwiftSDK
 import RunPlayCore
 import RunPlayFITTestSupport
 

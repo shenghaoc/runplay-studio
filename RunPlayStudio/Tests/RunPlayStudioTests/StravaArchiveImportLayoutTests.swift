@@ -13,7 +13,6 @@ import Testing
 /// sheet's edge, behind an overlay scroller that is hidden at rest. The
 /// Format column also cut "Unsupported", and the Type column cut long
 /// activity types such as "Mountain Bike Ride".
-@MainActor
 @Suite struct StravaArchiveImportLayoutTests {
 
     private typealias Column = StravaArchiveTableColumn

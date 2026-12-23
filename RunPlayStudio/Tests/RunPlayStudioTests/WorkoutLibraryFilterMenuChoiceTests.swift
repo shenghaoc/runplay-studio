@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 import RunPlayCore
 @testable import RunPlayStudio
@@ -6,7 +7,6 @@ import RunPlayCore
 /// The All Runs Filters menu's one-of-many rows: Date's presets and Custom
 /// Date Range…, Tags' Any Tags and Untagged Only, and Route's Any Route and
 /// Not on a Route. Which row is checked, and what choosing a row does.
-@MainActor
 @Suite struct WorkoutLibraryFilterMenuChoiceTests {
     private let pickerStart = Date(timeIntervalSince1970: 1_700_000_000)
     private let pickerEnd = Date(timeIntervalSince1970: 1_702_000_000)
@@ -172,7 +172,6 @@ import RunPlayCore
     }
 }
 
-@MainActor
 @Suite struct WorkoutLibraryFilterMenuChoiceCaseTests {
     struct TagRow: Sendable, CustomTestStringConvertible {
         let testDescription: String

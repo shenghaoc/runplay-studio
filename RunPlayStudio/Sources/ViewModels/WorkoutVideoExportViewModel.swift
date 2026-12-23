@@ -3,7 +3,7 @@ import Foundation
 import Observation
 import RunPlayCore
 
-protocol WorkoutVideoExportClient: Sendable {
+nonisolated protocol WorkoutVideoExportClient: Sendable {
     func prepareMap(
         workout: RunWorkout,
         configuration: WorkoutVideoExportConfiguration,
@@ -27,14 +27,13 @@ protocol WorkoutVideoExportClient: Sendable {
         policy: WorkoutVideoExportPolicy,
         mapPreparation: WorkoutVideoMapPreparation?,
         analysisContext: WorkoutAnalysisContext?,
-        progress: @Sendable (WorkoutVideoExportProgress) async -> Void
+        progress: @Sendable @concurrent (WorkoutVideoExportProgress) async -> Void
     ) async throws -> WorkoutVideoExportResult
 }
 
 extension WorkoutVideoExporter: WorkoutVideoExportClient {}
 
 /// Owns video-export configuration, poster preview, and offline encode workflow.
-@MainActor
 @Observable
 final class WorkoutVideoExportViewModel: Identifiable {
     let id = UUID()

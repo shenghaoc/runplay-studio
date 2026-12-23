@@ -9,7 +9,6 @@ import Testing
 /// Scanning and importing are `RunPlayCore`'s to prove. Proven here is what
 /// the sheet does with the outcome: above all, that a cancelled import ends on a
 /// report that says nothing was saved instead of closing without a word.
-@MainActor
 @Suite final class AppStateArchiveImportTests {
 
     private let tempDir: URL

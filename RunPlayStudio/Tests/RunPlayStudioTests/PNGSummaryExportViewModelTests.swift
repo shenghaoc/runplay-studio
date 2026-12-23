@@ -1,9 +1,9 @@
 import AppKit
+import Synchronization
 @testable import RunPlayStudio
 import RunPlayCore
 import Testing
 
-@MainActor
 @Suite struct PNGSummaryExportViewModelTests {
     @Test func testInitialConfigurationRespectsNoRoute() async {
         let workout = noGPSWorkout()
@@ -387,15 +387,13 @@ import Testing
 
 // MARK: - Fake snapshotters
 
-private final class SnapshotCallCounter: @unchecked Sendable {
-    private let lock = NSLock()
-    private var _calls = 0
+private nonisolated final class SnapshotCallCounter: Sendable {
+    private let callsBox = Mutex(0)
     var calls: Int {
-        lock.lock(); defer { lock.unlock() }
-        return _calls
+        callsBox.withLock { $0 }
     }
     func increment() {
-        lock.lock(); _calls += 1; lock.unlock()
+        callsBox.withLock { $0 += 1 }
     }
 }
 
@@ -454,20 +452,19 @@ private struct SlowMapSnapshotter: WorkoutMapSnapshotting {
     }
 }
 
-private final class ProfileProbeRecorder: @unchecked Sendable {
-    private let lock = NSLock()
-    private var _probeCount = 0
+private nonisolated final class ProfileProbeRecorder: Sendable {
+    private let countBox = Mutex(0)
 
     var probeCount: Int {
-        lock.withLock { _probeCount }
+        countBox.withLock { $0 }
     }
 
     func recordProbe() {
-        lock.withLock { _probeCount += 1 }
+        countBox.withLock { $0 += 1 }
     }
 }
 
-private struct ProbeRecordingProfileBuilder: RouteMetricProfileBuilding {
+private nonisolated struct ProbeRecordingProfileBuilder: RouteMetricProfileBuilding {
     let recorder: ProfileProbeRecorder
     private let base = RouteMetricProfileBuilder()
 
@@ -503,37 +500,32 @@ private struct ProbeRecordingProfileBuilder: RouteMetricProfileBuilding {
     }
 }
 
-private final class CancellationProbeRecorder: @unchecked Sendable {
-    private let lock = NSLock()
-    private var _started = false
-    private var _observedCancellation = false
+private nonisolated final class CancellationProbeRecorder: Sendable {
+    private struct State {
+        var started = false
+        var observedCancellation = false
+    }
+
+    private let state = Mutex(State())
 
     var started: Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        return _started
+        state.withLock { $0.started }
     }
 
     var observedCancellation: Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        return _observedCancellation
+        state.withLock { $0.observedCancellation }
     }
 
     func markStarted() {
-        lock.lock()
-        _started = true
-        lock.unlock()
+        state.withLock { $0.started = true }
     }
 
     func markObservedCancellation() {
-        lock.lock()
-        _observedCancellation = true
-        lock.unlock()
+        state.withLock { $0.observedCancellation = true }
     }
 }
 
-private struct CancellationObservingProfileBuilder: RouteMetricProfileBuilding {
+private nonisolated struct CancellationObservingProfileBuilder: RouteMetricProfileBuilding {
     let recorder: CancellationProbeRecorder
     private let base = RouteMetricProfileBuilder()
 

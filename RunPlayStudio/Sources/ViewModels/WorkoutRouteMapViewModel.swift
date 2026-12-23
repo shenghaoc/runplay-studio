@@ -3,7 +3,7 @@ import RunPlayCore
 import Observation
 
 /// Cache key for native metric route map lines.
-struct WorkoutRouteMapCacheKey: Hashable, Sendable {
+nonisolated struct WorkoutRouteMapCacheKey: Hashable, Sendable {
     let workoutID: UUID
     let pointCount: Int
     let firstPointID: UUID?
@@ -40,7 +40,7 @@ struct WorkoutRouteMapCacheKey: Hashable, Sendable {
 }
 
 /// Identifies a workout analysis revision for availability caching.
-struct WorkoutRouteMapWorkoutRevision: Hashable, Sendable {
+nonisolated struct WorkoutRouteMapWorkoutRevision: Hashable, Sendable {
     let workoutID: UUID
     let pointCount: Int
     let firstPointID: UUID?
@@ -50,7 +50,7 @@ struct WorkoutRouteMapWorkoutRevision: Hashable, Sendable {
 }
 
 /// Snapshot of map lines + legend ready for presentation.
-struct WorkoutRouteMapPresentation: Hashable, Sendable {
+nonisolated struct WorkoutRouteMapPresentation: Hashable, Sendable {
     let key: WorkoutRouteMapCacheKey
     let lines: [RouteMapLine]
     let profile: RouteMetricProfile?
@@ -61,7 +61,6 @@ struct WorkoutRouteMapPresentation: Hashable, Sendable {
 }
 
 /// Builds and caches native metric route map content off the main actor.
-@MainActor
 @Observable
 final class WorkoutRouteMapViewModel {
     /// Preferred mode from user settings (may be unavailable for a workout).
@@ -315,7 +314,7 @@ final class WorkoutRouteMapViewModel {
 
 // MARK: - Injectable builders
 
-protocol RouteMetricProfileBuilding: Sendable {
+nonisolated protocol RouteMetricProfileBuilding: Sendable {
     func build(
         routePoints: [RoutePoint],
         context: WorkoutAnalysisContext,
@@ -332,7 +331,7 @@ protocol RouteMetricProfileBuilding: Sendable {
     ) throws -> RouteMetricProfileProbe
 }
 
-struct DefaultRouteMetricProfileBuilder: RouteMetricProfileBuilding {
+nonisolated struct DefaultRouteMetricProfileBuilder: RouteMetricProfileBuilding {
     private let builder = RouteMetricProfileBuilder()
 
     func build(
@@ -366,7 +365,7 @@ struct DefaultRouteMetricProfileBuilder: RouteMetricProfileBuilding {
     }
 }
 
-protocol RouteMetricMapLineBuilding: Sendable {
+nonisolated protocol RouteMetricMapLineBuilding: Sendable {
     func build(
         routePoints: [RoutePoint],
         profile: RouteMetricProfile,
@@ -376,7 +375,7 @@ protocol RouteMetricMapLineBuilding: Sendable {
     ) throws -> RouteMetricMapLineBuildResult
 }
 
-struct DefaultRouteMetricMapLineBuilder: RouteMetricMapLineBuilding {
+nonisolated struct DefaultRouteMetricMapLineBuilder: RouteMetricMapLineBuilding {
     private let builder = RouteMetricMapLineBuilder()
 
     func build(

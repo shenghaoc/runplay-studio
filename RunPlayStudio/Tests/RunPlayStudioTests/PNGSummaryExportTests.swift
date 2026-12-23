@@ -1,9 +1,9 @@
 @testable import RunPlayStudio
 import AppKit
+import Synchronization
 import RunPlayCore
 import Testing
 
-@MainActor
 @Suite struct PNGSummaryExportTests {
     @Test func testAsyncMapExportWithBlankSnapshotter() async throws {
         let result = try await PNGExportService.exportSummaryPNG(
@@ -236,29 +236,32 @@ private struct AlwaysFailSnapshotter: WorkoutMapSnapshotting {
     }
 }
 
-private final class ExportProfileBuilderRecorder: @unchecked Sendable {
-    private let lock = NSLock()
-    private var _probeCount = 0
-    private var _buildModes: [WorkoutRouteColorMode] = []
+private nonisolated final class ExportProfileBuilderRecorder: Sendable {
+    private struct State {
+        var probeCount = 0
+        var buildModes: [WorkoutRouteColorMode] = []
+    }
+
+    private let state = Mutex(State())
 
     var probeCount: Int {
-        lock.withLock { _probeCount }
+        state.withLock { $0.probeCount }
     }
 
     var buildModes: [WorkoutRouteColorMode] {
-        lock.withLock { _buildModes }
+        state.withLock { $0.buildModes }
     }
 
     func recordProbe() {
-        lock.withLock { _probeCount += 1 }
+        state.withLock { $0.probeCount += 1 }
     }
 
     func recordBuild(_ mode: WorkoutRouteColorMode) {
-        lock.withLock { _buildModes.append(mode) }
+        state.withLock { $0.buildModes.append(mode) }
     }
 }
 
-private struct RecordingExportProfileBuilder: RouteMetricProfileBuilding {
+private nonisolated struct RecordingExportProfileBuilder: RouteMetricProfileBuilding {
     let recorder: ExportProfileBuilderRecorder
     private let base = RouteMetricProfileBuilder()
 

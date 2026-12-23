@@ -6,7 +6,6 @@ import RunPlayCore
 /// The manifest transaction runs off the main actor. The caller updates its
 /// in-memory state from the outcome, so the UI changes only after the
 /// logical deletion commits.
-@MainActor
 final class WorkoutDeletionModel {
     enum Outcome: Equatable {
         /// The deletion committed.

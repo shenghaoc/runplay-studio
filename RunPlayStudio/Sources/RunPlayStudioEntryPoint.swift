@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 
 /// Process entry point.
 ///
@@ -8,7 +9,6 @@ import Foundation
 /// exits without creating `AppState`, opening a window, or reading the workout
 /// library. Release builds contain no such mode.
 @main
-@MainActor
 enum RunPlayStudioEntryPoint {
     static func main() {
         #if DEBUG

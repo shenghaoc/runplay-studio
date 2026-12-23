@@ -7,7 +7,6 @@ import Observation
 ///
 /// Thin Timer wrapper around `PlaybackEngine` (RunPlayCore).
 /// Timer-driven playback updates current position at 30fps.
-@MainActor
 @Observable
 final class ReplayController {
 
