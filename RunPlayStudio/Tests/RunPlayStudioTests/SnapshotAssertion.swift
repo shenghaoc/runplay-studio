@@ -1,5 +1,5 @@
-import AppKit
 import CoreGraphics
+import ImageIO
 import Foundation
 import Testing
 
@@ -175,10 +175,20 @@ enum SnapshotAssertion {
     }
 
     private static func pngData(_ image: CGImage) throws -> Data {
-        guard let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else {
+        let data = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(
+            data as CFMutableData,
+            "public.png" as CFString,
+            1,
+            nil
+        ) else {
             throw SnapshotError.encodingFailed
         }
-        return data
+        CGImageDestinationAddImage(destination, image, nil)
+        guard CGImageDestinationFinalize(destination) else {
+            throw SnapshotError.encodingFailed
+        }
+        return data as Data
     }
 
     /// Failure renders go to `RUNPLAY_SNAPSHOT_FAILURES_DIR` when it is set

@@ -202,13 +202,13 @@ enum AppDesign {
     // MARK: - Background Treatments
 
     /// Opaque grouped surface. Avoids muddy transparency over maps and charts.
-    static let panelBackground = Color(nsColor: .controlBackgroundColor)
+    static var panelBackground: Color { MacSystemColors.panel }
 
     /// Card background with subtle warmth.
-    static let cardBackground = Color(nsColor: .underPageBackgroundColor)
+    static var cardBackground: Color { MacSystemColors.card }
 
     /// The stable canvas behind every analysis workspace.
-    static let workspaceBackground = Color(nsColor: .windowBackgroundColor)
+    static var workspaceBackground: Color { MacSystemColors.workspace }
 }
 
 // MARK: - Color Hex Initializer

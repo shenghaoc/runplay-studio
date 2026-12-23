@@ -1,6 +1,7 @@
 import Foundation
 import RunPlayCore
 import Testing
+import UniformTypeIdentifiers
 @testable import RunPlayStudio
 
 /// The bundled demo workout through every export, the PNG card included. The
@@ -9,6 +10,20 @@ import Testing
 @Suite struct ExportServiceTests {
 
     let exportService = ExportService()
+
+    // MARK: - Save panel
+
+    /// The save panel adds the extension only for a type the document declares.
+    @Test(arguments: ExportFormat.allCases)
+    func testTheSavePanelKnowsEveryFormat(_ format: ExportFormat) {
+        #expect(ExportFileDocument.writableContentTypes.contains(format.contentType))
+        #expect(format.contentType.preferredFilenameExtension == format.fileExtension)
+    }
+
+    @Test func testTheSavePanelKnowsVideos() {
+        #expect(ExportFileDocument.writableContentTypes.contains(.mpeg4Movie))
+        #expect(UTType.mpeg4Movie.preferredFilenameExtension == "mp4")
+    }
 
     // MARK: - Bundled demo export
 

@@ -1,4 +1,4 @@
-import AppKit
+import CoreGraphics
 import Foundation
 import Observation
 import RunPlayCore
@@ -47,7 +47,7 @@ final class WorkoutVideoExportViewModel: Identifiable {
 
     private(set) var phase: WorkoutVideoExportPhase = .idle
     private(set) var progress = WorkoutVideoExportProgress(phase: .idle)
-    private(set) var posterImage: NSImage?
+    private(set) var posterImage: CGImage?
     private(set) var posterAccessibilityLabel: String
     private(set) var errorMessage: String?
     private(set) var mapFailureMessage: String?
@@ -62,6 +62,9 @@ final class WorkoutVideoExportViewModel: Identifiable {
     private(set) var isCancelling = false
     private(set) var isPreviewFailure = false
     private(set) var lastExportedFilename: String?
+    /// The finished video in its own temporary folder, while the user chooses
+    /// where to save it.
+    private(set) var encodedVideoURL: URL?
 
     private let workout: RunWorkout
     private let exporter: any WorkoutVideoExportClient
@@ -88,6 +91,7 @@ final class WorkoutVideoExportViewModel: Identifiable {
             && mapFailureMessage == nil
             && !isExporting
             && !isPreparingPoster
+            && encodedVideoURL == nil
     }
 
     var isBusy: Bool {
@@ -198,10 +202,52 @@ final class WorkoutVideoExportViewModel: Identifiable {
         mapPreparationTask = nil
         requestSerial &+= 1
         exportSerial &+= 1
+        removeEncodedVideo()
     }
 
     func defaultFilename() -> String {
         ExportFilenameBuilder.videoReplayFilename(for: workout)
+    }
+
+    /// Reports the outcome of saving the encoded video, and removes the
+    /// temporary copy.
+    func finishSaving(_ result: Result<URL, any Error>) {
+        removeEncodedVideo()
+        switch result {
+        case .success(let url):
+            lastExportedFilename = url.lastPathComponent
+            phase = .completed
+            progress = WorkoutVideoExportProgress(
+                phase: .completed,
+                completedFrames: progress.completedFrames,
+                totalFrames: progress.totalFrames
+            )
+            announcementPolicy.handle(.videoExportCompleted(name: url.lastPathComponent))
+        case .failure(let error):
+            let message = studioLocalized("Failed to save: \(error.localizedDescription)")
+            errorMessage = message
+            isPreviewFailure = false
+            phase = .awaitingDestination
+            announcementPolicy.handle(.videoExportFailed(message: message))
+        }
+    }
+
+    /// The user closed the save panel, so the encoded video is discarded.
+    func cancelSaving() {
+        guard encodedVideoURL != nil else { return }
+        removeEncodedVideo()
+        phase = .awaitingDestination
+        progress = WorkoutVideoExportProgress(phase: .awaitingDestination)
+    }
+
+    private func removeEncodedVideo() {
+        guard let encodedVideoURL else { return }
+        self.encodedVideoURL = nil
+        Self.removeTemporaryFolder(encodedVideoURL.deletingLastPathComponent())
+    }
+
+    private static func removeTemporaryFolder(_ folder: URL) {
+        try? FileManager.default.removeItem(at: folder)
     }
 
     func isModeAvailable(_ mode: WorkoutRouteColorMode) -> Bool {
@@ -241,8 +287,11 @@ final class WorkoutVideoExportViewModel: Identifiable {
         }
     }
 
-    /// Encode to the chosen destination URL.
-    func export(to url: URL) async {
+    /// Encodes into a new temporary folder and publishes `encodedVideoURL`.
+    ///
+    /// The destination is chosen only once the video is finished, so a failed
+    /// or cancelled encode never touches an existing file.
+    func export() async {
         guard canExport else { return }
         errorMessage = nil
         isPreviewFailure = false
@@ -260,10 +309,18 @@ final class WorkoutVideoExportViewModel: Identifiable {
         let policy = self.policy
         let workout = self.workout
         let context = analysisContext
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("RunPlayStudio-Video-\(UUID().uuidString)", isDirectory: true)
+        let temporaryURL = folder.appendingPathComponent(defaultFilename())
 
         let task = Task(name: "exportVideo") { [weak self] in
             guard let self else { return }
+            // Kept only once `encodedVideoURL` names the finished video.
+            defer {
+                if self.encodedVideoURL != temporaryURL { Self.removeTemporaryFolder(folder) }
+            }
             do {
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 let resolvedContext: WorkoutAnalysisContext
                 if let context {
                     resolvedContext = context
@@ -273,7 +330,7 @@ final class WorkoutVideoExportViewModel: Identifiable {
                 let result = try await exporter.export(
                     workout: workout,
                     configuration: config,
-                    destinationURL: url,
+                    destinationURL: temporaryURL,
                     policy: policy,
                     mapPreparation: map,
                     analysisContext: resolvedContext
@@ -292,14 +349,13 @@ final class WorkoutVideoExportViewModel: Identifiable {
                 self.isExporting = false
                 self.isCancelling = false
                 self.exportTask = nil
-                self.lastExportedFilename = result.filename
-                self.phase = .completed
+                self.phase = .awaitingDestination
                 self.progress = WorkoutVideoExportProgress(
-                    phase: .completed,
+                    phase: .awaitingDestination,
                     completedFrames: result.frameCount,
                     totalFrames: result.frameCount
                 )
-                self.announcementPolicy.handle(.videoExportCompleted(name: result.filename))
+                self.encodedVideoURL = temporaryURL
             } catch is CancellationError {
                 self.finishCancelledExport(serial: serial)
             } catch let error as WorkoutVideoExportError where error.isCancellation {
@@ -422,10 +478,7 @@ final class WorkoutVideoExportViewModel: Identifiable {
                 }
 
                 guard serial == self.requestSerial else { return }
-                self.posterImage = NSImage(
-                    cgImage: poster.image,
-                    size: NSSize(width: poster.image.width, height: poster.image.height)
-                )
+                self.posterImage = poster.image
                 self.posterAccessibilityLabel = Self.posterAccessibilitySummary(
                     workout: workout,
                     configuration: config,

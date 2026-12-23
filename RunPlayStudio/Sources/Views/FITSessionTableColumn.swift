@@ -1,4 +1,3 @@
-import AppKit
 import CoreGraphics
 
 /// The columns of the multi-session FIT review table, in display order, and

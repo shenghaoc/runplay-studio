@@ -1,4 +1,3 @@
-import AppKit
 import CoreGraphics
 
 /// The columns of the Strava archive review table, in display order, and the

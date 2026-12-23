@@ -3506,22 +3506,6 @@
         }
       }
     },
-    "Choose a folder of Terrarium PNG elevation tiles (z/x/y.png)" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "选取存放 Terrarium PNG 海拔瓦片的文件夹（z/x/y.png）"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "選取存放 Terrarium PNG 海拔圖磚的檔案夾（z/x/y.png）"
-          }
-        }
-      }
-    },
     "Choose a run in the sidebar to begin" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3630,22 +3614,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "選擇上一個支援的更慢播放速度"
-          }
-        }
-      }
-    },
-    "Chooses a destination and encodes the offline route replay MP4" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "选取保存位置并编码离线路线回放 MP4"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "選取儲存位置並編碼離線路線回放 MP4"
           }
         }
       }
@@ -6391,6 +6359,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法儲存海拔設定：%@"
+          }
+        }
+      }
+    },
+    "Encodes the offline route replay MP4, then asks where to save it" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "编码离线路线回放 MP4，然后询问保存位置"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "編碼離線路線回放 MP4，然後詢問儲存位置"
           }
         }
       }
@@ -15263,22 +15247,6 @@
         }
       }
     },
-    "Save the offline H.264 MP4. Map imagery may have contacted Apple; the file stays on this Mac." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "保存离线 H.264 MP4。获取地图图像时可能联系了 Apple；文件会保留在这台 Mac 上。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "儲存離線 H.264 MP4。取得地圖影像時可能已連線至 Apple；檔案會保留在這部 Mac 上。"
-          }
-        }
-      }
-    },
     "Saved to %@" : {
       "localizations" : {
         "zh-Hans" : {
@@ -18449,22 +18417,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "使用距離對齊"
-          }
-        }
-      }
-    },
-    "Use Folder" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用文件夹"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用檔案夾"
           }
         }
       }

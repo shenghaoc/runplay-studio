@@ -1,4 +1,3 @@
-import AppKit
 import SwiftUI
 import RunPlayCore
 
@@ -17,15 +16,13 @@ struct FITSessionImportView: View {
 
     // An explicit style lets a hosted layout exercise both AppKit modes
     // without changing the shared system preference.
-    var scrollerStyle: NSScroller.Style?
+    var scrollerStyle: SheetScrollerStyle?
     var visibleFrameWidth: CGFloat?
-    @State private var preferredScrollerStyle = NSScroller.preferredScrollerStyle
+    @State private var preferredScrollerStyle = SheetScrollerStyle.preferred
     @State private var presentingScreenWidth: CGFloat?
 
     var body: some View {
-        let keyWindow = NSApp.keyWindow
-        let initialScreen = (keyWindow?.sheetParent ?? keyWindow)?.screen ?? NSScreen.main
-        let visibleWidth = visibleFrameWidth ?? presentingScreenWidth ?? initialScreen?.visibleFrame.width
+        let visibleWidth = visibleFrameWidth ?? presentingScreenWidth ?? SheetScreenMetrics.initialVisibleFrameWidth
         VStack(spacing: 0) {
             header
             Divider()
@@ -50,8 +47,8 @@ struct FITSessionImportView: View {
             SheetScreenProbe { presentingScreenWidth = $0 }
         }
         .background(AppDesign.workspaceBackground)
-        .onReceive(NotificationCenter.default.publisher(for: NSScroller.preferredScrollerStyleDidChangeNotification)) { _ in
-            preferredScrollerStyle = NSScroller.preferredScrollerStyle
+        .onReceive(NotificationCenter.default.publisher(for: SheetScrollerStyle.didChangeNotification)) { _ in
+            preferredScrollerStyle = .preferred
         }
     }
 

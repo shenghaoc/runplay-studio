@@ -1,4 +1,3 @@
-import AppKit
 import CoreGraphics
 import Foundation
 import MapKit
@@ -203,7 +202,7 @@ public struct MapKitWorkoutVideoMapPreparer: WorkoutVideoMapPreparing, Sendable 
             options: options
         ) { snapshot, isCancelled in
             let basemap = try WorkoutMapSnapshotImageNormalizer.normalizedCGImage(
-                from: snapshot.image,
+                from: snapshot,
                 targetSize: request.size
             )
             let converter = ImmediateCoordinateConverter(snapshot: snapshot)

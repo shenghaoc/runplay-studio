@@ -1,4 +1,4 @@
-import AppKit
+import CoreGraphics
 import RunPlayCore
 import SwiftUI
 
@@ -38,10 +38,10 @@ struct RouteMetricLegendModel: Hashable, Sendable {
 
 /// Studio-level presentation model for the PNG summary card.
 ///
-/// Keeps `NSImage` / SwiftUI types out of Core.
+/// Keeps SwiftUI types out of Core.
 struct ExportSummaryCardPresentation {
     let model: ExportSummaryCardModel
-    let mapImage: NSImage?
+    let mapImage: CGImage?
     let routeLegend: RouteMetricLegendModel?
     let appearance: PNGSummaryExportAppearance
     let layout: PNGSummaryCardLayout

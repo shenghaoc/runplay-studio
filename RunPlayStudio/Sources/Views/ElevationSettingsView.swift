@@ -1,6 +1,6 @@
-import AppKit
 import SwiftUI
 import RunPlayCore
+import UniformTypeIdentifiers
 
 /// Elevation settings (Settings pane): the DEM tile folder the user
 /// downloaded, whether new imports are corrected, and the explicit pass over
@@ -11,6 +11,7 @@ struct ElevationSettingsView: View {
     var appState: AppState
     var elevation: ElevationCorrectionModel
     @State private var folderMessage: String?
+    @State private var showingFolderImporter = false
 
     var body: some View {
         Form {
@@ -21,6 +22,18 @@ struct ElevationSettingsView: View {
         }
         .formStyle(.grouped)
         .frame(minWidth: 480, minHeight: 520)
+        .fileImporter(
+            isPresented: $showingFolderImporter,
+            allowedContentTypes: [.folder]
+        ) { result in
+            switch result {
+            case .success(let url):
+                folderMessage = elevation.chooseDEMTileFolder(at: url)
+            case .failure(let error):
+                guard !isUserFilePanelCancellation(error) else { return }
+                folderMessage = error.localizedDescription
+            }
+        }
     }
 
     // MARK: - Folder
@@ -49,7 +62,7 @@ struct ElevationSettingsView: View {
             }
             HStack {
                 Button(elevation.demTileSettings.folder == nil ? "Choose Folder…" : "Choose Another Folder…") {
-                    chooseFolder()
+                    showingFolderImporter = true
                 }
                 .disabled(passIsRunning)
                 if elevation.demTileSettings.folder != nil {
@@ -77,17 +90,6 @@ struct ElevationSettingsView: View {
             get: { elevation.demTileSettings.folder?.zoom ?? folder.zoom },
             set: { folderMessage = elevation.setDEMTileZoom($0) }
         )
-    }
-
-    private func chooseFolder() {
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.allowsMultipleSelection = false
-        panel.message = studioLocalized("Choose a folder of Terrarium PNG elevation tiles (z/x/y.png)")
-        panel.prompt = studioLocalized("Use Folder")
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        folderMessage = elevation.chooseDEMTileFolder(at: url)
     }
 
     // MARK: - New imports

@@ -1,5 +1,9 @@
+#if os(macOS)
 import AppKit
 import SwiftUI
+
+// macOS-only: AppKit menu-button images need a blank accessibilityDescription,
+// which SwiftUI modifiers cannot apply to the underlying menu image.
 
 /// Icon for the label of a `Menu` that carries its own accessibility label,
 /// even one that repeats the visible title.
@@ -32,3 +36,13 @@ enum DecorativeMenuSymbol {
         return Image(nsImage: image)
     }
 }
+
+#else
+import SwiftUI
+
+enum DecorativeMenuSymbol {
+    static func image(systemName: String) -> Image {
+        Image(systemName: systemName)
+    }
+}
+#endif

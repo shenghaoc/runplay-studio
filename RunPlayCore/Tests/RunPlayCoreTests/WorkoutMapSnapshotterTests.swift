@@ -1,4 +1,3 @@
-import AppKit
 import CoreGraphics
 import Foundation
 import MapKit
@@ -109,13 +108,9 @@ import Testing
 
     @Test func testRetinaBackedBasemapNormalizesToRequestedPixelSize() throws {
         let backingImage = try makeImage(width: 400, height: 200)
-        let image = NSImage(
-            cgImage: backingImage,
-            size: NSSize(width: 200, height: 100)
-        )
 
         let normalized = try WorkoutMapSnapshotImageNormalizer.normalizedCGImage(
-            from: image,
+            from: backingImage,
             targetSize: CGSize(width: 200, height: 100)
         )
 
@@ -135,7 +130,7 @@ import Testing
         ) else {
             throw NSError(domain: "test", code: 1)
         }
-        context.setFillColor(NSColor.systemBlue.cgColor)
+        context.setFillColor(CGColor(gray: 0.2, alpha: 1))
         context.fill(CGRect(x: 0, y: 0, width: width, height: height))
         guard let image = context.makeImage() else {
             throw NSError(domain: "test", code: 2)

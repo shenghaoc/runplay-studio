@@ -42,8 +42,13 @@ public struct SecurityScopedBookmarkStore: Sendable {
     /// Throws `creationFailed` when the system cannot produce bookmark data.
     public func createBookmark(for folderURL: URL) throws -> Data {
         do {
+            #if os(macOS)
+            let options: URL.BookmarkCreationOptions = [.withSecurityScope]
+            #else
+            let options: URL.BookmarkCreationOptions = []
+            #endif
             return try folderURL.bookmarkData(
-                options: .withSecurityScope,
+                options: options,
                 includingResourceValuesForKeys: nil,
                 relativeTo: nil
             )
@@ -61,11 +66,18 @@ public struct SecurityScopedBookmarkStore: Sendable {
         var stale = false
         let url: URL
         do {
+            #if os(macOS)
+            let options: URL.BookmarkResolutionOptions = [
+                .withSecurityScope, .withoutUI, .withoutMounting
+            ]
+            #else
+            let options: URL.BookmarkResolutionOptions = [.withoutUI, .withoutMounting]
+            #endif
             url = try URL(
                 resolvingBookmarkData: bookmarkData,
                 // Never prompt and never mount: a volume the user ejected
                 // stays ejected and the folder reports as unavailable (#181).
-                options: [.withSecurityScope, .withoutUI, .withoutMounting],
+                options: options,
                 relativeTo: nil,
                 bookmarkDataIsStale: &stale
             )

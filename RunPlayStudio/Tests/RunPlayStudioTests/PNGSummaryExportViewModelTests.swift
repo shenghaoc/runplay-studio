@@ -1,4 +1,5 @@
-import AppKit
+import Foundation
+import CoreGraphics
 import Synchronization
 @testable import RunPlayStudio
 import RunPlayCore
@@ -417,7 +418,7 @@ private struct BlankMapSnapshotter: WorkoutMapSnapshotting {
             space: colorSpace,
             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
         )!
-        context.setFillColor(NSColor.systemGray.cgColor)
+        context.setFillColor(CGColor(gray: 0.5, alpha: 1))
         context.fill(CGRect(x: 0, y: 0, width: width, height: height))
         let basemap = context.makeImage()!
         let converter = LinearMapCoordinateConverter(routes: request.routes, size: request.size)

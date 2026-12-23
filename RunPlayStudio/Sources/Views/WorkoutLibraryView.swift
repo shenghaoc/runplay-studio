@@ -1,4 +1,3 @@
-import AppKit
 import SwiftUI
 import RunPlayCore
 
@@ -66,7 +65,7 @@ struct WorkoutLibraryView: View {
             Divider()
             content
         }
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(AppDesign.workspaceBackground)
         .navigationTitle(navigationTitle)
         .focusSection()
         .focusedSceneValue(\.libraryActions, libraryActions)
@@ -1095,7 +1094,7 @@ struct WorkoutLibraryView: View {
             calendar.date(from: DateComponents(year: 2026, month: 12, day: 28, hour: hour, minute: 28))
         }
         let style = Date.FormatStyle(date: .abbreviated, time: .shortened).locale(locale)
-        let font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+        let font = TextMeasure.monospacedDigitSystemFont
         let text = TextMeasure.widest(of: samples.map { $0.formatted(style) }, font: font)
         return max(130, text + 12)
     }
