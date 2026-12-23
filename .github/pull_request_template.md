@@ -31,8 +31,7 @@ State the effects on:
 - the RunPlayCore public API;
 - import behaviour, per format;
 - kernel outputs;
-- performance, measured with the benchmark runners in
-  docs/architecture.md#benchmark-and-profile-runners when the change can affect it;
+- performance, when the change can affect it;
 - localization strings;
 - privacy: no private workout data, screenshots or exports in the repository
   (docs/privacy.md#private-workout-files).

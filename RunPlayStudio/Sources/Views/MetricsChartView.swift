@@ -505,8 +505,6 @@ struct MetricsChartView: View {
     // MARK: - Chart Data
 
     private func refreshChartData() {
-        let signpost = Signposts.charts.beginInterval("refreshChartData")
-        defer { Signposts.charts.endInterval("refreshChartData", signpost) }
         let smoothedValues: [Double?]
 
         switch selectedMetric {

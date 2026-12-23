@@ -111,17 +111,15 @@ extension WorkoutImportModel {
         archiveTask = Task(name: "importArchive") { [weak self] in
             guard let self else { return }
             do {
-                let report = try await Signposts.batchImport(itemCount: selection.selectedCandidates.count) {
-                    try await archiveService.importCandidates(
-                        selection,
-                        from: archiveURL,
-                        existingWorkouts: existing,
-                        storeActor: storeActor,
-                        elevationCorrection: elevationCorrection
-                    ) { progress in
-                        await MainActor.run {
-                            self.archiveSession?.progress = progress
-                        }
+                let report = try await archiveService.importCandidates(
+                    selection,
+                    from: archiveURL,
+                    existingWorkouts: existing,
+                    storeActor: storeActor,
+                    elevationCorrection: elevationCorrection
+                ) { progress in
+                    await MainActor.run {
+                        self.archiveSession?.progress = progress
                     }
                 }
 
@@ -308,17 +306,15 @@ extension WorkoutImportModel {
         fitImportTask = Task(name: "importFITSessions") { [weak self] in
             guard let self else { return }
             do {
-                let report = try await Signposts.batchImport(itemCount: selection.selectedCandidateIDs.count) {
-                    try await fitSessionService.importSessions(
-                        selection,
-                        from: fileURL,
-                        existingWorkouts: existing,
-                        storeActor: storeActor,
-                        elevationCorrection: elevationCorrection
-                    ) { progress in
-                        await MainActor.run {
-                            self.fitSessionImportSession?.progress = progress
-                        }
+                let report = try await fitSessionService.importSessions(
+                    selection,
+                    from: fileURL,
+                    existingWorkouts: existing,
+                    storeActor: storeActor,
+                    elevationCorrection: elevationCorrection
+                ) { progress in
+                    await MainActor.run {
+                        self.fitSessionImportSession?.progress = progress
                     }
                 }
 

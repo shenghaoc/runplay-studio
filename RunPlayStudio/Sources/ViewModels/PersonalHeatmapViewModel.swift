@@ -308,10 +308,6 @@ final class PersonalHeatmapViewModel: ObservableObject {
         let routes = PersonalHeatmapRoutes(workouts: inputWorkouts, dateFilter: configuration.dateFilter)
 
         computeTask = Task(name: "computeHeatmap") { [weak self] in
-            let signpost = Signposts.library.beginInterval(
-                "buildHeatmap", id: Signposts.library.makeSignpostID(), "\(routes.workoutIDsToRead.count) runs"
-            )
-            defer { Signposts.library.endInterval("buildHeatmap", signpost) }
             let result: Result<PersonalHeatmapSnapshot, Error>
             do {
                 let routes = try await Self.read(routes, from: workoutDetails, flag: flag)
