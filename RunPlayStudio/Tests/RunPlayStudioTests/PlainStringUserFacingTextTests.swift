@@ -43,7 +43,6 @@ import Testing
         "RunPlayCore/Sources/Services/VideoFrameBitmap.swift",
         "RunPlayCore/Sources/Services/VideoHUDText.swift",
         "RunPlayCore/Sources/Services/VideoMapAttribution.swift",
-        "RunPlayCore/Sources/Services/WatchFolderSupport.swift",
         "RunPlayCore/Sources/Services/WorkoutArchiveService.swift",
         "RunPlayCore/Sources/Services/WorkoutMapSnapshotModels.swift",
         "RunPlayCore/Sources/Services/WorkoutMapSnapshotter.swift",
@@ -58,8 +57,6 @@ import Testing
     private static let exemptFiles: [String: String] = [
         "RunPlayStudio/Sources/DemoAssets/":
             "headless README-asset command line: its output goes to a terminal, not a window",
-        "RunPlayStudio/Sources/Services/AppSessionValidator.swift":
-            "validation issues are developer diagnostics; no view reads them",
     ]
 
     @Test func testStudioAndPlatformHoldNoPlainStringUserFacingText() throws {

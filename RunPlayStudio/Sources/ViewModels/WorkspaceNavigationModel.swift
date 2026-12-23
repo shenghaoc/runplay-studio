@@ -19,7 +19,6 @@ protocol WorkspaceNavigationHost: AnyObject {
     func loadWorkout(id: UUID) async -> RunWorkout?
     @discardableResult
     func syncLibraryIndex() -> WorkoutLibraryOrganizationSnapshot
-    func requestSessionSave(replay: Bool)
 }
 
 /// Moves between the workout, comparison and library-level workspaces.
@@ -85,10 +84,6 @@ final class WorkspaceNavigationModel {
         host?.syncLibraryIndex()
     }
 
-    private func requestSessionSave() {
-        host?.requestSessionSave(replay: false)
-    }
-
     /// Native sidebar selection derived from workspace mode and selected workout.
     var sidebarSelection: SidebarSelection? {
         if let id = host?.openingWorkoutID {
@@ -140,93 +135,6 @@ final class WorkspaceNavigationModel {
         }
     }
 
-    /// The session destination for the current workspace; the library is a
-    /// smart collection when one is active.
-    func sessionDestination() -> AppSessionDestination {
-        switch workspaceMode {
-        case .workout:
-            return .workout
-        case .comparison:
-            return .comparison
-        case .personalHeatmap:
-            return .personalHeatmap
-        case .trends:
-            return .trends
-        case .personalRecords:
-            return .personalRecords
-        case .routeGroups:
-            return .routeGroups
-        case .workoutLibrary:
-            if case .smartCollection(let id, _) = workoutLibrary.queryContext {
-                return .smartCollection(id)
-            } else {
-                return .allRuns
-            }
-        }
-    }
-
-    /// Opens the restored workspace and starts the work it owns.
-    ///
-    /// - Returns: False when the restore could not finish: the compared run is
-    ///   in the library but could not be read. The saved session then still
-    ///   describes what the user left, and must not be replaced by the
-    ///   workspace shown instead.
-    @discardableResult
-    func restoreWorkspace(
-        _ destination: AppSessionDestination,
-        comparison: AppSessionComparisonState?
-    ) async -> Bool {
-        switch destination {
-        case .workout:
-            workspaceMode = .workout
-        case .allRuns, .smartCollection:
-            workspaceMode = .workoutLibrary
-        case .personalHeatmap:
-            workspaceMode = .personalHeatmap
-            personalHeatmap.refresh(workouts: workouts)
-        case .trends:
-            workspaceMode = .trends
-            refreshTrends()
-        case .personalRecords:
-            workspaceMode = .personalRecords
-            personalRecords.refreshPersonalRecords()
-            personalRecords.startPersonalRecordsBackfillIfNeeded()
-        case .routeGroups:
-            workspaceMode = .routeGroups
-            routeGroupsViewModel.refreshRouteGroups()
-            routeGroupsViewModel.startRouteGroupBackfillIfNeeded()
-        case .comparison:
-            return await restoreComparison(comparison)
-        }
-        return true
-    }
-
-    private func restoreComparison(_ comparison: AppSessionComparisonState?) async -> Bool {
-        guard let peerID = comparison?.peerWorkoutID,
-              workout(id: peerID) != nil,
-              comparisonViewModel.canCompare(peerID) else {
-            comparisonViewModel.clearComparison()
-            workspaceMode = .workout
-            return true
-        }
-        let modeBefore = workspaceMode
-        let primaryID = selectedWorkout?.id
-        let peer = await host?.loadWorkout(id: peerID)
-        // A command accepted while the run was read is newer than the saved
-        // session: it keeps its workspace.
-        guard workspaceMode == modeBefore, selectedWorkout?.id == primaryID else {
-            return true
-        }
-        guard let peer else {
-            comparisonViewModel.clearComparison()
-            workspaceMode = .workout
-            return false
-        }
-        workspaceMode = .comparison
-        comparisonViewModel.restorePair(with: peer, from: comparison)
-        return true
-    }
-
     /// Re-derive the visible library-level workspace after the library changed.
     func refreshLibraryWorkspace() {
         switch workspaceMode {
@@ -273,7 +181,6 @@ final class WorkspaceNavigationModel {
         }
         // Ensure the library index tracks the current in-memory library.
         syncLibraryIndex()
-        requestSessionSave()
     }
 
     /// Open All Runs under a smart collection.
@@ -283,14 +190,12 @@ final class WorkspaceNavigationModel {
         workspaceMode = .workoutLibrary
         syncLibraryIndex()
         workoutLibrary.openSmartCollection(id: id)
-        requestSessionSave()
     }
 
     /// Open All Runs with the favourites-only filter applied.
     func showAllFavoritesInLibrary() {
         showWorkoutLibrary(restoreManualQuery: true)
         workoutLibrary.showAllFavorites()
-        requestSessionSave()
     }
 
     /// Open a workout from All Runs (enters `.workout`).
@@ -327,7 +232,6 @@ final class WorkspaceNavigationModel {
         comparisonViewModel.resetPair()
         workspaceMode = .personalHeatmap
         personalHeatmap.refresh(workouts: workouts)
-        requestSessionSave()
     }
 
     /// Open the Trends workspace. Does not change selected workout.
@@ -347,7 +251,6 @@ final class WorkspaceNavigationModel {
         comparisonViewModel.resetPair()
         workspaceMode = .trends
         refreshTrends()
-        requestSessionSave()
     }
 
     /// Gather current library/query state and re-aggregate Trends.
@@ -368,7 +271,6 @@ final class WorkspaceNavigationModel {
         workspaceMode = .routeGroups
         routeGroupsViewModel.refreshRouteGroups()
         routeGroupsViewModel.startRouteGroupBackfillIfNeeded()
-        requestSessionSave()
     }
 
     /// Open the Personal Records workspace. Does not change selected workout.
@@ -382,7 +284,6 @@ final class WorkspaceNavigationModel {
         workspaceMode = .personalRecords
         personalRecords.refreshPersonalRecords()
         personalRecords.startPersonalRecordsBackfillIfNeeded()
-        requestSessionSave()
     }
 
     /// Open the workout behind one record effort, seek the replay position to
@@ -427,12 +328,10 @@ final class WorkspaceNavigationModel {
             weekConvention: trends.weekConvention
         )
         workoutLibrary.applyTrendsPeriodFilter(start: bounds.start, end: bounds.end)
-        requestSessionSave()
     }
 
     func enterComparisonWorkspace() {
         cancelActiveWorkspaceWork()
         workspaceMode = .comparison
-        requestSessionSave()
     }
 }

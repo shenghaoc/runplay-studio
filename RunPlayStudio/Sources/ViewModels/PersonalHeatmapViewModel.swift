@@ -230,48 +230,6 @@ final class PersonalHeatmapViewModel: ObservableObject {
         }
     }
 
-    /// The durable filter selections persisted in the application session.
-    func sessionState() -> AppSessionHeatmapState {
-        var routeGroupID: UUID?
-        if case .group(let id) = routeFilter {
-            routeGroupID = id
-        }
-        return AppSessionHeatmapState(
-            datePresetRaw: datePreset.rawValue,
-            customStartDate: customStartDate,
-            customEndDate: customEndDate,
-            resolutionRaw: resolution.rawValue,
-            minimumWorkoutCount: minimumWorkoutCount,
-            routeGroupID: routeGroupID
-        )
-    }
-
-    /// Apply durable filter selections without rebuilding generated map state.
-    /// The visible heatmap workspace owns the subsequent refresh.
-    func restoreSessionState(_ session: AppSessionHeatmapState) {
-        cancel()
-        datePreset = PersonalHeatmapDatePreset(rawValue: session.datePresetRaw) ?? .allTime
-        if let customStartDate = session.customStartDate {
-            self.customStartDate = customStartDate
-        }
-        if let customEndDate = session.customEndDate {
-            self.customEndDate = customEndDate
-        }
-        resolution = PersonalHeatmapResolution(rawValue: session.resolutionRaw) ?? .standard
-        minimumWorkoutCount = Self.minimumRepeatOptions.contains(session.minimumWorkoutCount)
-            ? session.minimumWorkoutCount
-            : 1
-        if let groupID = session.routeGroupID {
-            routeFilter = WorkoutLibraryViewModel.redirectingMergedGroup(
-                from: .group(groupID),
-                known: routeGroups,
-                mergedTargets: mergedRouteGroupTargets
-            )
-        } else {
-            routeFilter = .anyRoute
-        }
-    }
-
     deinit {
         cancelFlag?.cancel()
         computeTask?.cancel()

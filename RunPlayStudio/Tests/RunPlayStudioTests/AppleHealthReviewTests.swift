@@ -555,14 +555,8 @@ import Testing
             appleHealthArchiveService: AppleHealthArchiveService(),
             accessibilityAnnouncer: RecordingAccessibilityAnnouncer()
         )
-        appState.imports.attachWatchFolderCoordinator(
-            store: FileWatchFolderStore(rootURL: tempDir.appendingPathComponent("watch")),
-            digest: CryptoKitContentDigest()
-        )
         present(appState, scanResult(candidates: [candidate(index: 0, start: 1_000, end: 1_600)]))
         #expect(appState.operationState == .idle)
-
-        #expect(appState.imports.watchFolderCoordinator?.canImportNow() == false)
 
         let gpx = tempDir.appendingPathComponent("run.gpx")
         try Data("""

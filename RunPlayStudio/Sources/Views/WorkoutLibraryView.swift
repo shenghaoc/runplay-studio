@@ -71,9 +71,6 @@ struct WorkoutLibraryView: View {
         .focusSection()
         .focusedSceneValue(\.libraryActions, libraryActions)
         .blocksBackgroundCommands(isPresentingCommandBlockingUI)
-        .onReceive(viewModel.objectWillChange) { _ in
-            appState.requestSessionSave()
-        }
         .onExitCommand {
             if searchFocused, !viewModel.searchText.isEmpty {
                 viewModel.clearSearch()

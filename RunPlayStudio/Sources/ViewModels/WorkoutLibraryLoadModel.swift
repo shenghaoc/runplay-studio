@@ -10,6 +10,7 @@ protocol WorkoutLibraryLoadHost: AnyObject {
     /// Set when a manifest read failed and demos are shown instead; cleared
     /// as soon as a real library loads.
     var libraryLoadFailed: Bool { get set }
+    var unloadableWorkoutIDs: Set<UUID> { get set }
     var detectedSegments: [SegmentHighlight] { get set }
     var workspaceMode: AppWorkspaceMode { get }
     var errorMessage: String? { get }
@@ -20,7 +21,6 @@ protocol WorkoutLibraryLoadHost: AnyObject {
     func bumpPersonalRecordsLibraryRevision()
     @discardableResult
     func syncLibraryIndex() -> WorkoutLibraryOrganizationSnapshot
-    func requestSessionSave(replay: Bool)
     func presentError(_ message: String)
 }
 
@@ -104,14 +104,11 @@ final class WorkoutLibraryLoadModel {
         host?.syncLibraryIndex()
     }
 
-    private func requestSessionSave() {
-        host?.requestSessionSave(replay: false)
-    }
-
     func applyLibraryLoadResult(_ result: WorkoutLibraryLoadResult) async {
         switch result {
         case .demos(let loadErrorMessage, let organization, let manifestPresent):
             host?.libraryLoadFailed = loadErrorMessage != nil && !manifestPresent
+            host?.unloadableWorkoutIDs = Set(organization.unloadableWorkoutIDs)
             analysisContexts.removeAll()
             workouts = []
             libraryOrganization.favoriteWorkoutIDs = []
@@ -148,6 +145,7 @@ final class WorkoutLibraryLoadModel {
         organization: WorkoutLibraryOrganizationSnapshot
     ) async {
         host?.libraryLoadFailed = false
+        host?.unloadableWorkoutIDs = Set(organization.unloadableWorkoutIDs)
         analysisContexts.removeAll()
         workoutDetails.forgetAll()
         workouts = loaded
@@ -279,7 +277,6 @@ final class WorkoutLibraryLoadModel {
             // The pass skips workouts that already carry records, so only
             // the newly committed runs are matched.
             routeGroupsViewModel.startRouteGroupAssignment(for: Array(libraryWorkoutIDs))
-            requestSessionSave()
             if !organization.unloadableWorkoutIDs.isEmpty,
                let message = workoutStorageWarning(warning, organization: organization) {
                 onLoadFailure(message)

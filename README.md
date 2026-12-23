@@ -109,7 +109,6 @@ time. Sparse or irregular timing falls back safely to `moving = active`,
 - **Strava bulk archive import** — Import running activities from a local Strava export ZIP (no login or network)
 - **Apple Health export review** — Keeps running workouts, including indoor and treadmill runs. Counts skipped non-running activities. Leaves duplicate or overlapping runs unchecked by default. Warning icons expose the full flag reasons through tooltips and VoiceOver. The selected flagged row has a wrapping detail line. Headings and controls have separate accessibility labels.
 - **Multi-session FIT import** — Review every session in a multi-session `.fit` file and import the supported runs as separate workouts in one transaction
-- **Watch-folder import** — Optionally watch one or more local folders and import new GPX, TCX, FIT, and JSON files automatically. A settle check never imports a file that is still being written. A per-folder SHA-256 ledger never imports the same content twice. Results appear in a non-modal toolbar panel with per-file success/skip/error and Reveal in Finder
 
 ---
 

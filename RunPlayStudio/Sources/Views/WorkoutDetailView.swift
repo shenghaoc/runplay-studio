@@ -63,7 +63,6 @@ struct WorkoutDetailView: View {
             get: { ViewTab(rawValue: appState.workoutDetailTabRaw) ?? .overview },
             set: {
                 appState.workoutDetailTabRaw = $0.rawValue
-                appState.requestSessionSave()
             }
         )
     }
@@ -75,7 +74,6 @@ struct WorkoutDetailView: View {
             },
             set: {
                 appState.workoutMapDisplayModeRaw = $0.rawValue
-                appState.requestSessionSave()
             }
         )
     }
@@ -167,12 +165,6 @@ struct WorkoutDetailView: View {
                abs(replayController.state.currentTime - replayController.state.totalDuration) < 0.05 {
                 announcementPolicy.handle(.replayReachedEnd)
             }
-        }
-        .onChange(of: appState.workoutDetailTabRaw) { _, _ in
-            appState.requestSessionSave()
-        }
-        .onChange(of: appState.workoutMapDisplayModeRaw) { _, _ in
-            appState.requestSessionSave()
         }
         .onAppear {
             refreshRouteMapModel()
@@ -272,8 +264,7 @@ struct WorkoutDetailView: View {
     }
 
     /// The result of Workout ▸ Correct Elevation, in the same strip as the
-    /// other detail banners, so it shows on every tab; dismissible like the
-    /// watch-folder review banner.
+    /// other detail banners, so it shows on every tab and can be dismissed.
     private func elevationCorrectionResultBanner(_ message: String) -> some View {
         HStack(spacing: AppDesign.Spacing.small) {
             Image(systemName: "mountain.2")

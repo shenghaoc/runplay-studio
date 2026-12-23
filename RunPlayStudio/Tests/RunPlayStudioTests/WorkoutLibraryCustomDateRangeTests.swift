@@ -460,24 +460,6 @@ import Testing
         #expect(vm.dateFilter == .custom(start: day(2026, 3, 1), end: day(2026, 3, 1)))
     }
 
-    @Test func testRestoringAOneSidedManualRangeKeepsTheDatesInOrder() {
-        let vm = WorkoutLibraryViewModel(calendar: utc, announcementPolicy: .silent())
-        vm.customDateStart = day(2026, 1, 1)
-        vm.customDateEnd = day(2026, 1, 31)
-
-        vm.restoreSessionState(
-            manualQuery: WorkoutLibrarySavedQuery(
-                filter: WorkoutLibraryFilter(date: .custom(start: day(2026, 3, 1), end: nil))
-            ),
-            activeSmartCollectionID: nil,
-            activeSmartCollectionModified: false,
-            modifiedWorkingQuery: nil
-        )
-
-        #expect(vm.dateFilter == .custom(start: day(2026, 3, 1), end: nil))
-        #expect(vm.customDateEnd == day(2026, 3, 1))
-    }
-
     @Test func testATrendsPeriodShowsItsLastDayInTheToPicker() throws {
         let vm = WorkoutLibraryViewModel(calendar: utc, announcementPolicy: .silent())
 

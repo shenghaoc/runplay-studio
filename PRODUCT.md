@@ -35,19 +35,18 @@ RunPlay Studio is not:
 ## Desktop continuity
 
 RunPlay Studio is a single-workspace macOS app rather than a document editor.
-It presents one native main window backed by one app-owned coordinator.
-macOS restores the window frame. The app restores its logical workspace from
-a separate, versioned session file. A relaunch can return to a workout tab,
-manual All Runs query, active smart collection, Personal Heatmap filters,
-Trends period/range/scope, comparison pair and alignment mode, paused replay
-position, and sidebar visibility.
+It presents one native main window. macOS restores the window frame.
 
-The library manifest is the authority for library membership, order,
-selected workout, favourites, tags, assignments, and smart collections.
-Session restoration is best-effort. The app validates it against the freshly
-loaded library, and deleted references fall back safely. Sheets, alerts,
-active playback, map/cache data, query results, table selections, and
-in-progress operations are transient. The app never reopens them.
+The app remembers only three pieces of workspace state across launches:
+the selected workout, the workout-detail tab, and sidebar visibility. They use
+SwiftUI's system scene and app storage. If the remembered workout no longer
+exists in the loaded library, the app opens with no workout selected.
+
+The library manifest remains the authority for library membership, order,
+favourites, tags, assignments, and smart collections. Active playback, the
+selected comparison pair, search text and filters, map/cache data, query
+results, table selections, sheets, alerts, and in-progress operations are
+transient and are not restored.
 
 ## Brand Personality
 

@@ -80,7 +80,7 @@ or exports whose elevation came from these tiles, follow those terms.
    the zooms it found and the tile size. The app refuses a folder without
    Terrarium tiles and shows the expected layout.
 2. **Correct new imports** is on by default when a folder is chosen. Every
-   import (file, watch folder, Strava archive, multi-session FIT) is corrected
+   import (file, Strava archive, multi-session FIT) is corrected
    before it is saved. The import summary says how much of the route the tiles
    covered.
 3. **Correct Elevation of N Runs** corrects the runs already in your library.

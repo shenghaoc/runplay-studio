@@ -51,17 +51,14 @@ struct TrendsView: View {
         .onChange(of: viewModel.period) { _, _ in
             inspectedKey = nil
             appState.navigation.refreshTrends()
-            appState.requestSessionSave()
         }
         .onChange(of: viewModel.range) { _, _ in
             inspectedKey = nil
             appState.navigation.refreshTrends()
-            appState.requestSessionSave()
         }
         .onChange(of: viewModel.scope) { _, _ in
             inspectedKey = nil
             appState.navigation.refreshTrends()
-            appState.requestSessionSave()
         }
         .onDisappear {
             viewModel.cancel()

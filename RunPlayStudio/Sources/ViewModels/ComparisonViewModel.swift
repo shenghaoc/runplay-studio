@@ -141,15 +141,6 @@ final class ComparisonViewModel: ObservableObject {
         max(0, min(selectedAlignedProgressMeters, totalAlignedDistanceMeters))
     }
 
-    /// Preserve a validated restored selection while its alignment range is
-    /// still recomputing. Once a result exists, persist only the clamped value.
-    var persistableAlignedProgressMeters: Double {
-        guard selectedAlignedProgressMeters.isFinite else { return 0 }
-        let nonnegativeProgress = max(0, selectedAlignedProgressMeters)
-        guard routeAlignmentSnapshot != nil else { return nonnegativeProgress }
-        return min(nonnegativeProgress, totalAlignedDistanceMeters)
-    }
-
     var isRouteAwareReady: Bool {
         alignmentMode == .routeAware && routeAlignmentLoadState == .ready
     }
@@ -183,11 +174,6 @@ final class ComparisonViewModel: ObservableObject {
                 )
             }
         }
-    }
-
-    /// Restore mode from session without announcing.
-    func restoreAlignmentMode(_ mode: ComparisonAlignmentMode) {
-        alignmentMode = mode
     }
 
     func clear() {

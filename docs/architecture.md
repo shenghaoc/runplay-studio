@@ -644,10 +644,9 @@ class AppState: ObservableObject {
 Match the live source when changing observation rather than migrating the
 architecture incidentally.
 
-`FileAppSessionStore` is an actor that performs the session JSON I/O off the
-main actor. For what the snapshot holds and when `AppSessionController` applies
-and writes it, see
-[Application scene and session restoration](#application-scene-and-session-restoration).
+`ContentView` owns the three presentation values that survive a relaunch
+through SwiftUI scene and app storage. For their keys and fallbacks, see
+[Application scene and presentation continuity](#application-scene-and-presentation-continuity).
 
 Data crosses the layers in one direction, and every hop is an `await`:
 
@@ -671,7 +670,7 @@ UI state. `RunPlayCore` does not import it.
 | `AppState` | Central `@MainActor ObservableObject` coordinator. Owns `workouts`, `selectedWorkout`, `workspaceMode`, `replayController` and library operation state. Holds one model per concern: `comparisonViewModel`, `libraryOrganization`, `imports`, `elevationCorrection`, `navigation`, `libraryLoader`, `deletion`, `personalHeatmap`, `trends`, `personalRecords`, `routeGroupsViewModel` and `workoutLibrary`. |
 | `WorkoutDetailLoader` | Reads the full `RunWorkout` of a listed summary from the library. Keeps the runs opened last and the workouts that the library does not hold. |
 | `LibraryOrganizationModel` | Favourites, tags, smart collections, and workout name and notes, with their editor errors. |
-| `WorkoutImportModel` | Every way a workout enters the library: single files, watch folders, Strava archives, multi-session FIT files and Apple Health exports, with their review sheets. |
+| `WorkoutImportModel` | Every way a workout enters the library: single files, Strava archives, multi-session FIT files and Apple Health exports, with their review sheets. |
 | `AppWorkspaceMode` | Mutually exclusive top-level destinations; the cases are listed in [Workspace navigation](#workspace-navigation). |
 | `WorkoutLibraryViewModel` | All Runs search/filter/sort/tag state, smart-collection query context, multi-select, search documents, cancellable off-main queries, stale-result suppression. |
 | `WorkoutLibraryView` | All Runs table UI (Tags column), filters, tag/collection sheets, Modified/Revert/Update chrome, empty states, metadata editor. |
@@ -679,7 +678,7 @@ UI state. `RunPlayCore` does not import it.
 | `PersonalHeatmapViewModel` | Dedicated heatmap filters, background aggregation, stale-request suppression, and in-memory cache. |
 | `PersonalHeatmapView` | Heatmap workspace UI: filters, statistics, map areas, legend, empty/loading/error states. |
 | `ReplayController` | `@MainActor ObservableObject` wrapper around `PlaybackEngine`. Drives timeline, playback speed, and current route point. |
-| `ContentView` | Injected root view. Hosts the sidebar and detail split, owns the `.fileImporter` modifier, and delegates import/session lifecycle to app-owned state. |
+| `ContentView` | Injected root view. Hosts the sidebar and detail split, owns the `.fileImporter` modifier, and delegates import and workspace actions to app-owned state. |
 | `FITSessionImportSession` | `@MainActor ObservableObject` for one multi-session FIT import: security-scoped URL, scan result, selection, phase, progress, report. Holds descriptors only — never decoded FIT messages. |
 | `FITSessionImportView` | Import FIT Sessions review / progress / report sheet. Mirrors `StravaArchiveImportView` so keyboard, modal blocking, and dismissal behave identically. |
 | `WorkoutDetailView` | Detail host. Provides shared replay controls, metrics panel, and tab picker (Overview / Charts / Splits / Segments). |
@@ -690,11 +689,10 @@ UI state. `RunPlayCore` does not import it.
 | `MetricsChartView` | Pace, elevation, HR, speed charts. Drag-to-seek pauses playback and updates `ReplayController`. |
 | `CompareView` | Comparison host. Shows the comparison held in `ComparisonViewModel` (`comparisonWorkout`, `comparisonPair`), which `AppState` holds as `comparisonViewModel`. `WorkoutComparisonService` builds the results. The Route-Aware alignment state is in the same model. |
 
-- `RunPlayStudioApp` holds `AppState` and `AppSessionController` as
-  `@StateObject`. `ContentView` and dependent views use `@ObservedObject` for
-  app state and replay state. Scene ownership and the session snapshot are
-  described in
-  [Application scene and session restoration](#application-scene-and-session-restoration).
+- `RunPlayStudioApp` holds `AppState` as `@StateObject`. `ContentView` and
+  dependent views use `@ObservedObject` for app state and replay state.
+  Presentation continuity is described in
+  [Application scene and presentation continuity](#application-scene-and-presentation-continuity).
 - Chart drag-to-seek: `WorkoutDetailView` pauses `ReplayController`, then calls
   `seekToDistance(_:)` with the distance emitted by `MetricsChartView`.
 - `RouteMapCanvas` is the only map type (see [RouteMapCanvas](#routemapcanvas));
@@ -729,7 +727,7 @@ Where a concern belongs:
 | Distance/pace calculations | RunPlayCore |
 | Route projection, segment detection | RunPlayCore |
 | Workout library file I/O, manifest, persistence | RunPlayCore |
-| Logical application-session file I/O and restoration | RunPlayStudio |
+| Presentation continuity for selected workout, detail tab, sidebar | RunPlayStudio |
 
 ## PNG Summary Export
 
@@ -849,7 +847,7 @@ the heatmap, it never walks route points at view time either.
 | Layer | Responsibility |
 | --- | --- |
 | **RunPlayCore** | `WorkoutTrends*` models (period, range, scope, summary row, period key, bucket, aggregation), `WorkoutTrendsSummaryRow.make` (summary-only row derivation), `WorkoutTrendsAggregator` (bucketing, range anchoring, gap semantics), `WorkoutTrendsScopeResolver` (scope → workout ID set through `WorkoutLibraryQueryService`), persisted raw ascent/descent totals in `RunSummary` at analysis time, `TrendsAccessibilitySummary` / `TrendsChartAccessibilitySummary` spoken summaries |
-| **RunPlayStudio** | `TrendsViewModel` (filters, cancellable off-main aggregation, in-memory revision-keyed cache), `TrendsView` (Swift Charts panels, inspector, navigation), workspace/session/command wiring |
+| **RunPlayStudio** | `TrendsViewModel` (filters, cancellable off-main aggregation, in-memory revision-keyed cache), `TrendsView` (Swift Charts panels, inspector, navigation), workspace and command wiring |
 
 #### Derivation model
 
@@ -927,9 +925,8 @@ Mixed-zone libraries accept one display edge: a run recorded abroad near a
 period boundary can contribute to a nominal period whose system-zone filter
 excludes it.
 
-Trends state (period, range, scope kind + collection) participates in session
-restoration. The validator repairs raw values, dangling collections, and
-unknown destinations.
+Trends filters are transient: they stay in memory while the app runs and reset
+on relaunch.
 
 ### Personal Records
 
@@ -945,7 +942,7 @@ the run attempted no window.
 | **RunPlayCore** kernels (`RunPlayCore/Sources/Kernels`) | The five extra fixed-window fastest searches (1 mile, 5 km, 10 km, half marathon, marathon) inside the existing single segment-detection engine call; canonical window lengths live in engine constants so Core record identity cannot drift |
 | **RunPlayCore** | `PersonalRecordCategory`/`PersonalRecordWindow`/`WorkoutPersonalRecords` models, window finalization (HR averages, point ranges), `PersonalRecordsAggregator` (standing bests, strict-improvement progression capped at 10, longest run, corrected-else-raw biggest ascent), the resumable store-actor backfill, `PersonalRecordsAccessibilitySummary` |
 | **RunPlayCore** map services | `RouteMapLineStyle.highlight` and gap-split `highlightedRangeLines` for the map emphasis overlay |
-| **RunPlayStudio** | `PersonalRecordsViewModel` (scope, off-main aggregation, revision cache, inline backfill state), `PersonalRecordsView`, record click-through, Overview standing-record chips, session restoration |
+| **RunPlayStudio** | `PersonalRecordsViewModel` (scope, off-main aggregation, revision cache, inline backfill state), `PersonalRecordsView`, record click-through, Overview standing-record chips |
 
 Semantics:
 
@@ -1008,8 +1005,7 @@ Semantics:
   depend on sort stability, and the row keeps one identity across view
   updates.
 
-Records state (scope kind + collection) participates in session restoration.
-The validator repairs dangling scope collections and unknown destinations.
+Records scope is transient and resets on relaunch.
 
 ### Route grouping (Routes workspace)
 
@@ -1176,9 +1172,8 @@ through the ordinary query service and is saved-query compatible. Each
 route entry in both menus carries a secondary line with its run count and
 month span ("5 runs · Mar – Aug 2026"). `RouteGroupMenuDetail` derives it on
 the fly from library entries (the same `routeGroupID` membership that the
-filter evaluates), and it is never persisted. Routes
-state participates in session restoration as of session **v5**
-(destination only — the selected route is a transient table selection).
+filter evaluates), and it is never persisted. The Routes destination and
+selected route are transient table state; neither is restored on relaunch.
 
 The route detail shows best, median, and latest active pace over the members
 with a valid pace. The "Active Pace over Date" chart draws only when at least
@@ -1217,35 +1212,43 @@ per-feature decision. Progress a consumer must see per item (import counts,
 backfill progress) belongs to that feature's own published state, never to
 library-wide invalidation tokens.
 
-### Application scene and session restoration
+### Application scene and presentation continuity
 
-`RunPlayStudioApp` owns one stable-ID SwiftUI `Window`, one `AppState`, and one
-`AppSessionController`. `ContentView` is an injected root view. It does not
-construct a second production coordinator. `RunPlayStudioEntryPoint` is the
-process entry point and launches `RunPlayStudioApp`. In debug builds only, it
-first routes a `--demo-assets` launch to the headless README media generator
+`RunPlayStudioApp` owns one stable-ID SwiftUI `Window` and one `AppState`.
+`ContentView` is an injected root view and does not construct a second
+production coordinator. `RunPlayStudioEntryPoint` is the process entry point
+and launches `RunPlayStudioApp`. In debug builds only, it first routes a
+`--demo-assets` launch to the headless README media generator
 ([demo-assets.md](demo-assets.md)). That mode never constructs `AppState` or
-opens a window. Closing and reopening the main
-window in the same process reuses the app-owned state. The scene is left on
-native macOS restoration for frame, minimise, zoom, and full-screen behavior.
+opens a window. Closing and reopening the main window in the same process reuses
+the app-owned state. Native macOS window restoration owns frame, minimise, zoom,
+and full-screen behavior.
 
-The logical desktop context is separate from `WorkoutLibraryManifest`. The
-Studio-owned `AppSessionSnapshot` is stored as bounded, sorted-key JSON at
-`Application Support/RunPlayStudio/session.json` through the actor-backed
-`FileAppSessionStore`. It contains only restorable values: destination, workout
-tab/map presentation, manual All Runs query, active smart collection and its
-optional modified working query, heatmap filters, comparison peer/distance/alignment mode/aligned progress,
-paused replay scalars, and sidebar visibility. It never contains route points,
-map images, caches, query result IDs, selections, sheets, alerts, operations,
-or a playing flag.
+`ContentView` keeps three workspace values across launches:
 
-Startup is library-first. The manifest and organisation load first. Then the
-session is decoded, validated against lightweight loaded IDs/policies, applied
-once, and only then made active for writes. Invalid or missing references fall
-back to a usable workout/manual-library state without an alert. Structural
-changes debounce. Replay callbacks are throttled, and pause/inactive/close/
-termination paths flush. A failed library mutation does not publish a session
-reference until the committed in-memory state is available.
+- the selected workout ID and the workout-detail tab use `@SceneStorage`;
+- sidebar visibility uses `@AppStorage`.
+
+The route color mode and the split-table column choices are saved preferences,
+also in `@AppStorage`, owned by the views that show them.
+
+Startup is library-first. `ContentView` captures the scene-restored values
+before `await appState.start()` and applies them after the library load. An
+absent selected-workout ID keeps the library's normal startup selection. An ID
+that the library no longer holds falls back to no selected workout and clears
+the stored ID. When the manifest or the workout file cannot be read, nothing is
+selected either, but the stored ID stays for the next launch until another
+workout is selected (`AppState.workoutIDToRemember`). A selection made during
+the restore wins over it. Subsequent selection and tab changes are mirrored back
+to scene storage. Replay pauses when the scene becomes inactive or disappears.
+
+The library manifest remains authoritative for library membership, order,
+favourites, tags, route-group assignments, smart collections, and selection
+metadata. The rest of the workspace context is transient and resets on
+relaunch: destination, All Runs query and smart-collection context, Personal
+Heatmap filters, Trends filters and scope, comparison pair and alignment,
+replay position and speed, map display mode, selections, sheets, alerts,
+caches, query results, and in-progress operations. Replay always starts paused.
 
 ### Route metric coloring
 
@@ -1607,8 +1610,7 @@ decoding. Normalization still preserves workout identity, metadata, source,
 retained route-point IDs, library order, and selection: deliberately rejected
 points are removed and segment indexes are compacted when an importer analyzes
 a new workout. To use a pre-release library, choose a new, empty library folder
-and import the original files there; remove and re-add any watch folder so its
-old ledger does not skip files.
+and import the original files there.
 
 ### Performance and cancellation
 
@@ -1866,124 +1868,6 @@ Direct HealthKit access is not planned. See the
   Multi-session FIT is an additional service rather than a weakening of the
   general import contract.
 
-
-## Optional watch-folder import
-
-Watch-folder import is **opt-in**: no folder is scanned until the user adds
-one in Settings → Watch Folders (or the File → Watch Folders… menu item). It
-reuses the existing single-file import pipeline end-to-end and adds no engine
-kernel, and nothing in the
-`RunPlayStudio → RunPlayCore` dependency direction is
-reversed.
-
-- **RunPlayCore** owns the ledger and settle logic, which test with a
-  temporary directory:
-  * `WatchFolderConfiguration` (a folder's `UUID` identity, display name,
-    **opaque** security-scoped bookmark bytes, optional default tag name, and
-    paused flag), `WatchFolderState` (per-folder ledger plus the pending-FIT-review
-    queue keyed by content hash), `WatchFolderLedgerEntry`,
-    `WatchFolderImportRecord`, `WatchFolderPendingReviewEntry`, and the
-    `WatchFolderScanPolicy` tunables.
-  * `FileWatchFolderStore` persists the folder configuration and state to
-    `watch-folders.json` beside the library manifest, with
-    atomic writes. A missing or undecodable file loads empty rather than
-    throwing or wedging the library. Bookmark bytes are stored but never
-    interpreted in Core. The envelope also stores master pause independently
-    of each folder's paused flag.
-  * `WatchFolderScanner` is the pure, clock-injectable decision layer. It
-    lists non-recursive eligible files (skipping hidden files, directories, and
-    unsupported extensions). It classifies them against a folder state and a
-    caller-supplied content-hash map (candidates / duplicates / pending review /
-    unreadable). It tracks the **two-probe size+mtime settle** through
-    `SettleTracker` and performs the bounded content read + SHA-256 hash via
-    `ContentDigesting`. `isDirectoryListable(_:)` distinguishes "watched folder
-    is gone right now" from "watched folder is empty", which zero files alone
-    cannot tell apart. It re-throws the product resource-limit error for an
-    oversized file, so the failure is definitive rather than retried. That
-    error names the limit actually enforced rather than a second copy of the
-    product number.
-- **RunPlayCore** also owns the macOS-only filesystem access:
-  * `SecurityScopedBookmarkStore` creates and **stale-tolerantly** resolves
-    security-scoped bookmarks and hands back a `ScopedAccess` handle that holds
-    the folder's security scope for the whole watch lifetime (released on
-    deinit). These APIs are functional no-ops in the current unsigned build but
-    become load-bearing unchanged when App Sandbox entitlements land. Enabling
-    the sandbox is a deliberate follow-up, not part of this feature.
-  * `DirectoryWatching` / `DispatchSourceDirectoryWatcher` deliver coalesced
-    directory `.write` events as an **advisory early wake**. The coordinator's
-    periodic poll stays authoritative, so missed events only add poll latency
-    and never lose a file.
-- **RunPlayStudio** owns orchestration and every user-facing surface:
-  * `WatchFolderCoordinator` (`@MainActor`, `ObservableObject`) is the state
-    machine. It resolves bookmarks, holds scoped access, registers watchers,
-    runs the authoritative poll plus early-wake scans, drives settle, computes
-    content hashes off the main actor in a detached task, applies dedupe,
-    records outcomes, and persists state. Scan/settle tracker state is passed
-    across the detached-task boundary explicitly so it survives between passes.
-    It publishes `recentImports`, `folders`, `isPaused`,
-    `pendingReviewBanner`, and `unavailableFolderIDs`.
-  * **Unavailability is a first-class state, never silence.** An ejected volume
-    or deleted folder is reported once per available ⇄ unavailable edge (never
-    per poll) as a readable failure row. The Settings pane marks the folder
-    **Unavailable**. Watching resumes automatically when the directory
-    returns. The poll loop retries folders that never activated, so a volume
-    mounted after launch recovers without a restart. A paused folder is never
-    reported unavailable, because pausing stops access on purpose.
-  * **Pending-review state is durable and never stranded.** The queued FIT file
-    persists per folder, so its banner is restored on relaunch. Resolving or
-    removing one folder's review re-surfaces another folder's queued review
-    instead of dropping it. Entries whose file vanished are pruned rather than
-    surfaced, so the banner always offers a review that can actually be opened.
-  * **Recovery is folder state, not a file result.** A folder becoming
-    available again clears its badge but adds no Recent Imports row, because a
-    row there would falsely imply a workout was imported.
-  * `WorkoutImportModel.performWatchFolderImport` bridges into the existing pipeline. It
-    adds the workout through the store, refreshes the
-    library, applies the per-folder default tag through the existing tag APIs,
-    and returns a structured outcome with display detail. It deliberately never
-    sets `operationState`, `errorMessage`, or `showingError`, so a background
-    import cannot raise a modal alert over whatever the user is doing. The
-    three parse-level failure messages live in one shared helper
-    (`WorkoutImportModel.parseLevelImportErrorMessage`) consumed by both entry points, so
-    they cannot drift. Only `.unsupportedFormat` and `.fileNotFound` are worded
-    per caller, because "the selected file" and "import a file instead" are
-    both wrong for a file that arrived by itself.
-  * Files already in a folder when it is added are baselined, not imported.
-    **Import Existing Files Now** imports them. A file that arrives after the
-    folder was added imports in an ordinary pass. One case differs. A folder
-    that cannot be listed when it is added has no baseline yet
-    (`baselinePending`). Its first successful scan baselines every file
-    present then. A file that arrived before that scan is therefore not
-    imported by an ordinary pass. **Import Existing Files Now** imports it.
-  * A multi-session `.fit` file is **queued** for the existing FIT review sheet
-    behind a non-modal banner and is not ledgered until the user resolves it.
-    The review resolves it when its import saves a session, or finds every
-    selected session already in the library. A cancelled review, a failed
-    commit, or an import that saved nothing keeps it queued. Resolution
-    matches the queued entry by path as well as by content hash, so a file
-    rewritten while queued leaves the queue too, and ledgers the content the
-    sheet reviewed. Single-session files take the direct path.
-  * Results surface in a toolbar **Recent Imports** popover (per-file
-    success/skip/error with reveal-in-Finder) and a Settings pane. There is no
-    alert spam and no window blocking.
-    The popover keeps the 50 newest rows (`maxRecentRecords`).
-  * **Speech is aggregated once per scan pass**, never per file and never per
-    idle poll. Because the results are non-modal, a VoiceOver user has no other
-    signal that a background import finished. Thus the coordinator emits at most
-    a few concise `AccessibilityAnnouncementEvent`s through `AppState`'s
-    retained policy. Failure outranks success (an error must never be masked by
-    a sibling import). Unavailability is spoken once per transition. A
-    queued FIT review is announced once rather than re-announced on every poll
-    while it waits.
-- **Dedupe identity is content, not filename.** Every processed outcome
-  (imported, skipped-duplicate, and failed) is ledgered. Thus a failed file is
-  never retried on every scan, and a renamed or copied file with identical bytes
-  is recognized as a duplicate. Steady-state duplicates are silent. A skip row
-  appears only when the same content shows up under a new filename.
-- **A file too large to read has no hash, so it cannot be ledgered.** It is
-  instead suppressed by an in-memory size/mtime/path fingerprint, which is
-  sufficient. The purpose is to stop re-reading >100 MB from disk on every poll
-  and to stop repeating the row, not to survive relaunch.
 
 ## DEM elevation correction
 

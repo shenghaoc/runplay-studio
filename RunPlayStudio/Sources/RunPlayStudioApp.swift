@@ -2,19 +2,11 @@ import SwiftUI
 import RunPlayCore
 import AppKit
 
-enum StudioSettingsTab: Hashable {
-    case elevation, watchFolders
-}
-
 /// The SwiftUI app. `RunPlayStudioEntryPoint` is the process entry point and
 /// launches it.
 @MainActor
 struct RunPlayStudioApp: App {
-    @NSApplicationDelegateAdaptor(AppTerminationCoordinator.self)
-    private var terminationCoordinator
     @StateObject private var appState: AppState
-    @StateObject private var sessionController: AppSessionController
-    @State private var settingsTab: StudioSettingsTab = .elevation
 
     init() {
         let libraryRoot = ContentView.defaultLibraryRoot
@@ -24,22 +16,12 @@ struct RunPlayStudioApp: App {
             libraryRoot: libraryRoot,
             accessibilityAnnouncer: AccessibilityAnnouncer()
         )
-        let sessionController = AppSessionController(
-            appState: appState,
-            store: FileAppSessionStore(rootURL: libraryRoot)
-        )
-        appState.sessionController = sessionController
         _appState = StateObject(wrappedValue: appState)
-        _sessionController = StateObject(wrappedValue: sessionController)
-        terminationCoordinator.sessionController = sessionController
     }
 
     var body: some Scene {
         Window("RunPlay Studio", id: "main") {
-            ContentView(
-                appState: appState,
-                sessionController: sessionController
-            )
+            ContentView(appState: appState)
         }
         .windowStyle(.titleBar)
         .defaultSize(width: 1200, height: 800)
@@ -54,23 +36,10 @@ struct RunPlayStudioApp: App {
         .defaultLaunchBehavior(.presented)
         .restorationBehavior(.automatic)
         .commands {
-            WorkoutViewCommands(settingsTab: $settingsTab)
+            WorkoutViewCommands()
         }
         Settings {
-            TabView(selection: $settingsTab) {
-                ElevationSettingsView(appState: appState, elevation: appState.elevationCorrection)
-                    .tabItem {
-                        Label("Elevation", systemImage: "mountain.2")
-                    }
-                    .tag(StudioSettingsTab.elevation)
-                if let coordinator = appState.imports.watchFolderCoordinator {
-                    WatchFolderSettingsView(coordinator: coordinator)
-                        .tabItem {
-                            Label("Watch Folders", systemImage: "folder.badge.gearshape")
-                        }
-                        .tag(StudioSettingsTab.watchFolders)
-                }
-            }
+            ElevationSettingsView(appState: appState, elevation: appState.elevationCorrection)
         }
     }
 }
