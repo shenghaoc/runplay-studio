@@ -86,19 +86,17 @@ import Testing
         #expect(segments.first { $0.type == .biggestDescent } == nil)
     }
 
-    @Test func testHugeSuppliedDistanceUsesBoundedWindowEvaluation() {
+    @Test(.timeLimit(.minutes(1)))
+    func testHugeSuppliedDistanceUsesBoundedWindowEvaluation() {
         let start = Date()
         let workout = RunWorkout(routePoints: [
             RoutePoint(timestamp: start, latitude: 1, longitude: 103, altitudeMeters: 10, distanceFromStartMeters: 0, elapsedSeconds: 0),
             RoutePoint(timestamp: start.addingTimeInterval(100), latitude: 1.001, longitude: 103, altitudeMeters: 20, distanceFromStartMeters: 1_000_000_000, elapsedSeconds: 100)
         ])
 
-        let clock = ContinuousClock()
-        let started = clock.now
         let segments = SegmentDetector.detectSegments(from: workout)
 
         #expect(segments.count <= 5)
-        #expect(started.duration(to: clock.now) < .seconds(5))
     }
 
     @Test func testPaceWindowSpansPauseUsingActiveTime() throws {

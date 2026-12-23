@@ -64,11 +64,8 @@ struct SegmentDetectionTests {
     @Test func test_output_unchanged_on_error() throws {
         let prior = try Self.solve([Self.point(), Self.point(1, 10, 10)])
         var result = prior
-        do {
+        #expect(throws: SegmentDetectionError.invalidConfiguration) {
             result = try Self.solve([Self.point(), Self.point(1, 10, 10)], Config())
-            Issue.record("Expected invalid configuration")
-        } catch let error {
-            #expect(error == .invalidConfiguration)
         }
         #expect(result.candidateCount == prior.candidateCount)
         #expect(result.paceEvaluationCount == prior.paceEvaluationCount)

@@ -122,38 +122,34 @@ import Testing
         let destination = directory.appendingPathComponent("existing.mp4")
         let original = Data("preserve me".utf8)
         try original.write(to: destination)
-        let gate = EncodingPauseGate()
-
-        let task = Task {
-            try await exporter.export(
-                workout: workout,
-                configuration: WorkoutVideoExportConfiguration(
-                    duration: .fifteenSeconds,
-                    appearance: .light,
-                    routeColorMode: .solid
-                ),
-                destinationURL: destination,
-                policy: exportPolicy,
-                mapPreparation: nil,
-                analysisContext: nil
-            ) { progress in
-                if progress.phase == .encoding, progress.completedFrames > 0 {
-                    await gate.pauseOnce()
+        await confirmation("export is cancelled during encoding") { confirm in
+            let task = Task {
+                try await exporter.export(
+                    workout: workout,
+                    configuration: WorkoutVideoExportConfiguration(
+                        duration: .fifteenSeconds,
+                        appearance: .light,
+                        routeColorMode: .solid
+                    ),
+                    destinationURL: destination,
+                    policy: exportPolicy,
+                    mapPreparation: nil,
+                    analysisContext: nil
+                ) { progress in
+                    if progress.phase == .encoding, progress.completedFrames > 0 {
+                        withUnsafeCurrentTask { $0?.cancel() }
+                        await Task.yield()
+                        confirm()
+                    }
                 }
             }
-        }
-        await gate.waitUntilPaused()
-        task.cancel()
-        await gate.release()
-        do {
-            _ = try await task.value
-            Issue.record("Expected deterministic cancellation")
-        } catch is CancellationError {
-            // Expected.
-        } catch let error as WorkoutVideoExportError where error.isCancellation {
-            // Expected.
-        } catch {
-            Issue.record("Unexpected cancellation error: \(error)")
+            let error = await #expect(throws: (any Error).self) {
+                _ = try await task.value
+            }
+            #expect(
+                error is CancellationError || (error as? WorkoutVideoExportError)?.isCancellation == true,
+                "Unexpected cancellation error: \(String(describing: error))"
+            )
         }
         #expect(try Data(contentsOf: destination) == original)
         let leftovers = try FileManager.default.contentsOfDirectory(
@@ -186,39 +182,31 @@ import Testing
         let destination = directory.appendingPathComponent("existing.mp4")
         let original = Data("preserve me during validation".utf8)
         try original.write(to: destination)
-        let gate = EncodingPauseGate()
-
-        let task = Task {
-            try await exporter.export(
-                workout: workout,
-                configuration: WorkoutVideoExportConfiguration(
-                    duration: .fifteenSeconds,
-                    appearance: .light,
-                    routeColorMode: .solid
-                ),
-                destinationURL: destination,
-                policy: exportPolicy,
-                mapPreparation: nil,
-                analysisContext: nil
-            ) { progress in
-                if progress.phase == .finalizing {
-                    await gate.pauseOnce()
+        await confirmation("export is cancelled while finalizing") { confirm in
+            let task = Task {
+                try await exporter.export(
+                    workout: workout,
+                    configuration: WorkoutVideoExportConfiguration(
+                        duration: .fifteenSeconds,
+                        appearance: .light,
+                        routeColorMode: .solid
+                    ),
+                    destinationURL: destination,
+                    policy: exportPolicy,
+                    mapPreparation: nil,
+                    analysisContext: nil
+                ) { progress in
+                    if progress.phase == .finalizing {
+                        withUnsafeCurrentTask { $0?.cancel() }
+                        await Task.yield()
+                        confirm()
+                    }
                 }
             }
+            await #expect(throws: WorkoutVideoExportError.cancelled) {
+                _ = try await task.value
+            }
         }
-        await gate.waitUntilPaused()
-        task.cancel()
-        await gate.release()
-
-        do {
-            _ = try await task.value
-            Issue.record("Expected finalization cancellation")
-        } catch let error as WorkoutVideoExportError {
-            #expect(error == .cancelled)
-        } catch {
-            Issue.record("Unexpected finalization cancellation error: \(error)")
-        }
-
         #expect(try Data(contentsOf: destination) == original)
         let leftovers = try FileManager.default.contentsOfDirectory(
             at: directory,
@@ -235,7 +223,7 @@ import Testing
             .appendingPathComponent("runplay-video-fail-\(UUID().uuidString).mp4")
         defer { try? FileManager.default.removeItem(at: destination) }
 
-        do {
+        let error = await #expect(throws: WorkoutVideoExportError.self) {
             _ = try await exporter.export(
                 workout: sampleWorkout(),
                 configuration: WorkoutVideoExportConfiguration(
@@ -253,17 +241,16 @@ import Testing
                 ),
                 mapPreparation: nil
             ) { _ in }
-            Issue.record("Expected map failure")
-        } catch let error as WorkoutVideoExportError {
-            guard case .mapPreparationFailed = error else {
-                Issue.record("Unexpected error \(error)")
-                return
-            }
+        }
+        guard let error, case .mapPreparationFailed = error else {
+            Issue.record("Unexpected error \(String(describing: error))")
+            return
         }
         #expect(!FileManager.default.fileExists(atPath: destination.path))
     }
 
-    @Test func testPosterCarriesTheMapAttribution() async throws {
+    @Test(arguments: PNGSummaryExportAppearance.allCases)
+    func testPosterCarriesTheMapAttribution(appearance: PNGSummaryExportAppearance) async throws {
         let workout = sampleWorkout()
         let exporter = WorkoutVideoExporter(
             mapPreparer: SyntheticWorkoutVideoMapPreparer()
@@ -275,24 +262,22 @@ import Testing
             configuration: WorkoutVideoExportConfiguration(),
             policy: .production
         )
-        for appearance in PNGSummaryExportAppearance.allCases {
-            let poster = try exporter.renderPosterResult(
-                workout: workout,
-                configuration: WorkoutVideoExportConfiguration(
-                    duration: .fifteenSeconds,
-                    appearance: appearance,
-                    routeColorMode: .solid
-                ),
-                mapPreparation: map,
-                policy: .poster
-            )
-            #expect(poster.image.width == WorkoutVideoExportPolicy.poster.width)
-            try VideoFramePixels.assertCredit(
-                try VideoMapAttribution.badge(for: appearance),
-                isDrawnClearIn: poster.image,
-                "\(appearance) poster"
-            )
-        }
+        let poster = try exporter.renderPosterResult(
+            workout: workout,
+            configuration: WorkoutVideoExportConfiguration(
+                duration: .fifteenSeconds,
+                appearance: appearance,
+                routeColorMode: .solid
+            ),
+            mapPreparation: map,
+            policy: .poster
+        )
+        #expect(poster.image.width == WorkoutVideoExportPolicy.poster.width)
+        try VideoFramePixels.assertCredit(
+            try VideoMapAttribution.badge(for: appearance),
+            isDrawnClearIn: poster.image,
+            "\(appearance) poster"
+        )
     }
 
     @Test func testNoUsableRouteRejected() async {
@@ -301,7 +286,9 @@ import Testing
         )
         let destination = FileManager.default.temporaryDirectory
             .appendingPathComponent("runplay-video-empty-\(UUID().uuidString).mp4")
-        do {
+        // No route point has a valid coordinate, so the route check
+        // answers before the timeline check.
+        await #expect(throws: WorkoutVideoExportError.noUsableRoute) {
             _ = try await exporter.export(
                 workout: RunWorkout(routePoints: []),
                 configuration: WorkoutVideoExportConfiguration(),
@@ -309,13 +296,6 @@ import Testing
                 policy: .unitTest,
                 mapPreparation: nil
             ) { _ in }
-            Issue.record("Expected eligibility failure")
-        } catch let error as WorkoutVideoExportError {
-            // No route point has a valid coordinate, so the route check
-            // answers before the timeline check.
-            #expect(error == .noUsableRoute)
-        } catch {
-            Issue.record("Unexpected \(error)")
         }
     }
 
@@ -376,34 +356,4 @@ private final class ProgressBox: Sendable {
     }
 }
 
-private actor EncodingPauseGate {
-    private var paused = false
-    private var released = false
-    private var pausedWaiters: [CheckedContinuation<Void, Never>] = []
-    private var releaseWaiters: [CheckedContinuation<Void, Never>] = []
-
-    func pauseOnce() async {
-        guard !paused else { return }
-        paused = true
-        pausedWaiters.forEach { $0.resume() }
-        pausedWaiters.removeAll()
-        guard !released else { return }
-        await withCheckedContinuation { continuation in
-            releaseWaiters.append(continuation)
-        }
-    }
-
-    func waitUntilPaused() async {
-        guard !paused else { return }
-        await withCheckedContinuation { continuation in
-            pausedWaiters.append(continuation)
-        }
-    }
-
-    func release() {
-        released = true
-        releaseWaiters.forEach { $0.resume() }
-        releaseWaiters.removeAll()
-    }
-}
 #endif

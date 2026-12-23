@@ -96,15 +96,12 @@ struct RouteAlignmentDtwTests {
         sourceLocation: SourceLocation = #_sourceLocation
     ) {
         let sentinel = try? solve(six, six, policy: tight)
-        var output = sentinel
-        do {
-            output = try solve(
+        let output = sentinel
+        #expect(throws: error, sourceLocation: sourceLocation) {
+            _ = try solve(
                 primary, comparison, policy: policy,
                 primaryMeters: primaryMeters, comparisonMeters: comparisonMeters, interval: interval
             )
-            Issue.record("Unexpected success rather than \(error)", sourceLocation: sourceLocation)
-        } catch let failure {
-            #expect(failure == error, sourceLocation: sourceLocation)
         }
         #expect(output?.cells == sentinel?.cells, sourceLocation: sourceLocation)
         #expect(output?.bestEndCost.bitPattern == sentinel?.bestEndCost.bitPattern, sourceLocation: sourceLocation)

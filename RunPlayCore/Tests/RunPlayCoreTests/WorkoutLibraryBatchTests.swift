@@ -90,11 +90,8 @@ import Testing
         let w = makeWorkout()
         let token = try await actor.beginBatchImport()
         try await actor.stageWorkout(w, in: token)
-        do {
+        await #expect(throws: WorkoutLibraryStoreError.duplicateWorkoutID(w.id)) {
             try await actor.stageWorkout(w, in: token)
-            Issue.record("expected duplicate")
-        } catch let error as WorkoutLibraryStoreError {
-            #expect(error == .duplicateWorkoutID(w.id))
         }
         await actor.rollbackBatchImport(token)
     }
@@ -116,11 +113,8 @@ import Testing
     @Test func testConcurrentBatchConflict() async throws {
         let actor = WorkoutLibraryStoreActor(store: store)
         _ = try await actor.beginBatchImport()
-        do {
+        await #expect(throws: (any Error).self) {
             _ = try await actor.beginBatchImport()
-            Issue.record("expected conflict")
-        } catch {
-            // expected
         }
     }
 }

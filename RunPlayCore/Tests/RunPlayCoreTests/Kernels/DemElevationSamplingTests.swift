@@ -108,13 +108,12 @@ struct DemElevationSamplingTests {
                          "a sample on a tile corner needs all four tiles, in (y, x) order")
     }
 
-    @Test func test_plan_antimeridian_wraps_columns() throws {
+    @Test(arguments: [180.0, -180.0])
+    func test_plan_antimeridian_wraps_columns(longitude: Double) throws {
         // Boundary +180: the second column is past the world and wraps to column 0.
         // Boundary -180: the first column is negative and wraps to the last column.
-        for longitude in [180.0, -180.0] {
-            Self.expectTiles(try Self.plan([Self.route(Self.latitudeAt(6.25), longitude)]), [[0, 1], [3, 1]],
-                             "the antimeridian pairs the last and first tile columns")
-        }
+        Self.expectTiles(try Self.plan([Self.route(Self.latitudeAt(6.25), longitude)]), [[0, 1], [3, 1]],
+                         "the antimeridian pairs the last and first tile columns")
         let single = Self.makePolicy(0, 4)
         Self.expectTiles(try Self.plan([Self.route(10.0, 180.0), Self.route(-10.0, -179.0)], single), [[0, 0]],
                          "zoom 0 wraps within its only tile")
@@ -277,31 +276,30 @@ struct DemElevationSamplingTests {
         directoryFailure([Key(x: 0, y: 0), Key(x: 1, y: 0)], 32, Self.makePolicy(Self.gridZoom, Self.gridTileSize, 1), "more tiles than the budget")
     }
 
-    @Test func test_sample_bilinear_exactness() throws {
+    @Test(arguments: [
+        (globalX: 5.5, label: "one column (pixel centre), rows in two tiles"),
+        (globalX: 3.75, label: "columns in two tiles with unequal weights, rows in two tiles: four tiles"),
+    ])
+    func test_sample_bilinear_exactness_on_equator(globalX: Double, label: String) throws {
         let grid = Self.makeTiles(Self.allTiles(Self.gridZoom), Self.gridTileSize, Self.planarHeight)
+        let result = try Self.sample([Self.route(0.0, Self.longitudeAt(globalX))], grid)
+        let message = Comment(rawValue: label)
+        #expect(result.samples[0].status == .sampled, message)
+        #expect(result.samples[0].elevationMeters == Self.planarExpected(globalX, 8.0), message)
+    }
 
-        // On the equator the rows are 7 and 8, in tile rows 1 and 2, with equal weights.
-        let onEquator: [(Double, Comment)] = [
-            (5.5, "one column (pixel centre), rows in two tiles"),
-            (3.75, "columns in two tiles with unequal weights, rows in two tiles: four tiles"),
-        ]
-        for (globalX, label) in onEquator {
-            let result = try Self.sample([Self.route(0.0, Self.longitudeAt(globalX))], grid)
-            #expect(result.samples[0].status == .sampled, label)
-            #expect(result.samples[0].elevationMeters == Self.planarExpected(globalX, 8.0), label)
-        }
-
+    @Test(arguments: [
+        (globalY: 6.25, label: "all four corners in one present tile"),
+        (globalY: 3.9, label: "rows in two tiles with unequal weights, columns in one tile"),
+    ])
+    func test_sample_bilinear_exactness_off_equator(globalY: Double, label: String) throws {
+        let grid = Self.makeTiles(Self.allTiles(Self.gridZoom), Self.gridTileSize, Self.planarHeight)
         // Position 6.3 reads columns 5 and 6, both in tile column 1.
-        let offEquator: [(Double, Comment)] = [
-            (6.25, "all four corners in one present tile"),
-            (3.9, "rows in two tiles with unequal weights, columns in one tile"),
-        ]
-        for (globalY, label) in offEquator {
-            let result = try Self.sample([Self.atPixel(6.3, globalY)], grid)
-            #expect(result.samples[0].status == .sampled, label)
-            #expect(result.sampledCount == 1, label)
-            #expect(Self.near(result.samples[0].elevationMeters, Self.planarExpected(6.3, globalY), 1e-6), label)
-        }
+        let result = try Self.sample([Self.atPixel(6.3, globalY)], grid)
+        let message = Comment(rawValue: label)
+        #expect(result.samples[0].status == .sampled, message)
+        #expect(result.sampledCount == 1, message)
+        #expect(Self.near(result.samples[0].elevationMeters, Self.planarExpected(6.3, globalY), 1e-6), message)
     }
 
     @Test func test_sample_missing_tiles_fall_back_per_point() throws {

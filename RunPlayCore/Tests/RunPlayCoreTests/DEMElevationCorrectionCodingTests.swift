@@ -64,32 +64,36 @@ import Testing
         #expect(workout.recordedAltitudeSensor == .unknown)
     }
 
-    @Test func testUnreadableCorrectionRecordDropsTheRecordNotTheWorkout() throws {
+    @Test(arguments: [
+        "an outcome a later build added",
+        "a record of the wrong shape",
+        "a budget outcome missing its counts",
+    ])
+    func testUnreadableCorrectionRecordDropsTheRecordNotTheWorkout(name: String) throws {
         var corrected = makeWorkout()
         corrected.demElevationCorrection = makeCorrection(outcome: .applied)
         let encoded = try jsonObject(Self.libraryStoreEncoder().encode(corrected))
 
-        let malformedRecords: [(String, Any)] = [
-            ("an outcome a later build added", { () -> [String: Any] in
-                var record = encoded["demElevationCorrection"] as! [String: Any]
-                record["outcome"] = "hybridDatum"
-                return record
-            }()),
-            ("a record of the wrong shape", "not a record"),
-            ("a budget outcome missing its counts", { () -> [String: Any] in
-                var record = encoded["demElevationCorrection"] as! [String: Any]
-                record["outcome"] = "tileBudgetExceeded"
-                return record
-            }()),
-        ]
-        for (name, record) in malformedRecords {
-            var object = encoded
-            object["demElevationCorrection"] = record
-            let workout = try decodeSnapshot(object)
-            #expect(workout.demElevationCorrection == nil, Comment(rawValue: name))
-            #expect(workout.id == corrected.id, "\(name): the workout still loads")
-            #expect(workout.routePoints.count == corrected.routePoints.count, Comment(rawValue: name))
+        let record: Any
+        switch name {
+        case "an outcome a later build added":
+            var value = encoded["demElevationCorrection"] as! [String: Any]
+            value["outcome"] = "hybridDatum"
+            record = value
+        case "a record of the wrong shape":
+            record = "not a record"
+        default:
+            var value = encoded["demElevationCorrection"] as! [String: Any]
+            value["outcome"] = "tileBudgetExceeded"
+            record = value
         }
+
+        var object = encoded
+        object["demElevationCorrection"] = record
+        let workout = try decodeSnapshot(object)
+        #expect(workout.demElevationCorrection == nil, Comment(rawValue: name))
+        #expect(workout.id == corrected.id, "\(name): the workout still loads")
+        #expect(workout.routePoints.count == corrected.routePoints.count, Comment(rawValue: name))
     }
 
 

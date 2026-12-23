@@ -115,13 +115,12 @@ import Testing
 
     /// An existing snapshot's raw value must keep decoding, because adding this
     /// case must not invalidate libraries written before it existed.
-    @Test func testPreExistingProviderRawValuesStillDecode() throws {
-        for raw in ["singleFile", "stravaBulkExport", "fitMultiSessionFile", "unknown"] {
-            let json = Data(#"{"provider":"\#(raw)"}"#.utf8)
-            let decoded = try JSONDecoder().decode(WorkoutImportProvenance.self, from: json)
-            #expect(decoded.provider.rawValue == raw)
-            #expect(decoded.provider != .appleHealthExport)
-        }
+    @Test(arguments: ["singleFile", "stravaBulkExport", "fitMultiSessionFile", "unknown"])
+    func testPreExistingProviderRawValuesStillDecode(raw: String) throws {
+        let json = Data(#"{"provider":"\#(raw)"}"#.utf8)
+        let decoded = try JSONDecoder().decode(WorkoutImportProvenance.self, from: json)
+        #expect(decoded.provider.rawValue == raw)
+        #expect(decoded.provider != .appleHealthExport)
     }
 
     @Test func testAppleHealthImportIsSearchableByItsProvider() {

@@ -182,27 +182,26 @@ struct RouteQualityTests {
         #expect(throws: RouteQualityError.invalidInputContract) { try process(samples) }
     }
 
-    @Test func test_many_segments() throws {
+    @Test(arguments: [RouteQualityDistancePolicy.coordinates, .suppliedPerSegment, .allSupplied])
+    func test_many_segments(strategy: RouteQualityDistancePolicy) throws {
         let count = 100_000
         let length = 100
         let samples = (0..<count).map {
             sample($0, lat(Double($0)), Double($0), supplied: Double($0 % length), segment: $0 / length)
         }
-        for strategy in [RouteQualityDistancePolicy.coordinates, .suppliedPerSegment, .allSupplied] {
-            let result = try process(samples, strategy)
-            #expect(result.retainedCount == count)
-            #expect(result.segmentCount == count / length)
-            #expect(result.samples[count - 1].normalizedSegmentIndex == count / length - 1)
-            var previous = -1.0
-            var monotone = true
-            for entry in result.samples {
-                monotone = monotone && entry.normalizedDistance >= previous
-                previous = entry.normalizedDistance
-            }
-            #expect(monotone)
-            #expect(result.samples[0].normalizedDistance.bitPattern == 0)
-            #expect(result.distanceSource == (strategy == .coordinates ? .coordinates : .supplied))
+        let result = try process(samples, strategy)
+        #expect(result.retainedCount == count)
+        #expect(result.segmentCount == count / length)
+        #expect(result.samples[count - 1].normalizedSegmentIndex == count / length - 1)
+        var previous = -1.0
+        var monotone = true
+        for entry in result.samples {
+            monotone = monotone && entry.normalizedDistance >= previous
+            previous = entry.normalizedDistance
         }
+        #expect(monotone)
+        #expect(result.samples[0].normalizedDistance.bitPattern == 0)
+        #expect(result.distanceSource == (strategy == .coordinates ? .coordinates : .supplied))
     }
 
     @Test func test_dem_altitude_is_never_read() throws {

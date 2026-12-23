@@ -121,19 +121,18 @@ import Testing
         }
     }
 
-    @Test func testValidatedMapRectRefusesAnInvalidImageSize() {
+    @Test(arguments: [CGSize.zero, CGSize(width: CGFloat.infinity, height: 560)])
+    func testValidatedMapRectRefusesAnInvalidImageSize(size: CGSize) {
         let routes = [line(id: "a", coords: [(37.77, -122.42), (37.78, -122.41)])]
-        for size in [CGSize.zero, CGSize(width: CGFloat.infinity, height: 560)] {
-            let error = #expect(throws: (any Error).self) {
-                try MapSnapshotRegionPlanner.validatedMapRect(
-                    routes: routes,
-                    markers: [],
-                    imageSize: size
-                )
-            }
-            if let error {
-                #expect((error as? WorkoutMapSnapshotError) == .invalidRegion, "\(size)")
-            }
+        let error = #expect(throws: (any Error).self) {
+            try MapSnapshotRegionPlanner.validatedMapRect(
+                routes: routes,
+                markers: [],
+                imageSize: size
+            )
+        }
+        if let error {
+            #expect((error as? WorkoutMapSnapshotError) == .invalidRegion, "\(size)")
         }
     }
 

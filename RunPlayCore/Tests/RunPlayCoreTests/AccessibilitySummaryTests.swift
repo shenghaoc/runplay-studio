@@ -110,22 +110,22 @@ import Testing
         #expect(two.contains("Minimum 2 runs per cell."), Comment(rawValue: two))
     }
 
-    @Test func testHeatmapSummaryCountsAreTranslatedInChinese() {
+    private static let heatmapSummaryCases: [(locale: Locale, sentences: [String])] = [
+        (Locale(identifier: "zh-Hans"), ["包含 1 次跑步。", "最多重叠 1 次跑步。", "每个网格至少 1 次跑步。"]),
+        (Locale(identifier: "zh-Hant"), ["包含 1 次跑步。", "最多重疊 1 次跑步。", "每個網格至少 1 次跑步。"]),
+    ]
+
+    @Test(arguments: AccessibilitySummaryTests.heatmapSummaryCases)
+    func testHeatmapSummaryCountsAreTranslatedInChinese(locale: Locale, sentences: [String]) {
         let count = 1
-        let expected: [(Locale, [String])] = [
-            (Locale(identifier: "zh-Hans"), ["包含 1 次跑步。", "最多重叠 1 次跑步。", "每个网格至少 1 次跑步。"]),
-            (Locale(identifier: "zh-Hant"), ["包含 1 次跑步。", "最多重疊 1 次跑步。", "每個網格至少 1 次跑步。"])
-        ]
-        for (locale, sentences) in expected {
-            #expect(
-                [
-                    coreLocalized("\(count) runs included.", locale: locale),
-                    coreLocalized("Maximum overlap \(count) runs.", locale: locale),
-                    coreLocalized("Minimum \(count) runs per cell.", locale: locale)
-                ] == sentences,
-                Comment(rawValue: locale.identifier)
-            )
-        }
+        #expect(
+            [
+                coreLocalized("\(count) runs included.", locale: locale),
+                coreLocalized("Maximum overlap \(count) runs.", locale: locale),
+                coreLocalized("Minimum \(count) runs per cell.", locale: locale)
+            ] == sentences,
+            Comment(rawValue: locale.identifier)
+        )
     }
 
     @Test func testTagMixedStateWording() {

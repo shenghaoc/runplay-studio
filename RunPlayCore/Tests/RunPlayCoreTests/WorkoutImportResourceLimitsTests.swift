@@ -238,34 +238,35 @@ import Testing
         #expect(data.count == 1_024)
     }
 
-    @Test func testInMemoryImportRejectsOversizedPayload() {
+    @Test(arguments: ["gpx", "tcx", "json", "fit"])
+    func testInMemoryImportRejectsOversizedPayload(kind: String) {
         let oversized = Data(
             repeating: 0x20,
             count: WorkoutImportResourceLimits.maxSourceFileBytes + 1
         )
-        for importer in [
-            AnyImporter(GPXImporter()),
-            AnyImporter(TCXImporter()),
-            AnyImporter(JSONWorkoutImporter()),
-            AnyImporter(FITImporter()),
-        ] {
-            let error = #expect(throws: (any Error).self) {
-                try importer.importWorkout(
-                    from: WorkoutImportInput(
-                        data: oversized,
-                        fileExtension: importer.fileExtension,
-                        suggestedName: "oversized"
-                    )
+        let importer: AnyImporter
+        switch kind {
+        case "gpx": importer = AnyImporter(GPXImporter())
+        case "tcx": importer = AnyImporter(TCXImporter())
+        case "json": importer = AnyImporter(JSONWorkoutImporter())
+        default: importer = AnyImporter(FITImporter())
+        }
+        let error = #expect(throws: (any Error).self) {
+            try importer.importWorkout(
+                from: WorkoutImportInput(
+                    data: oversized,
+                    fileExtension: importer.fileExtension,
+                    suggestedName: "oversized"
                 )
-            }
-            if let error {
-                #expect(
-                    (error as? WorkoutResourceLimitError) == .sourceFileTooLarge(
-                        limitBytes: WorkoutImportResourceLimits.maxSourceFileBytes
-                    ),
-                    "\(importer.fileExtension) must reject an oversized payload"
-                )
-            }
+            )
+        }
+        if let error {
+            #expect(
+                (error as? WorkoutResourceLimitError) == .sourceFileTooLarge(
+                    limitBytes: WorkoutImportResourceLimits.maxSourceFileBytes
+                ),
+                "\(importer.fileExtension) must reject an oversized payload"
+            )
         }
     }
 

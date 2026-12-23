@@ -33,8 +33,7 @@ import Testing
 
     /// Sports whose names were added with the full profile enum (56, 58, 59,
     /// 63, 65–75, 78–88) pin their names and classifications.
-    @Test func testSportsAddedFromTheProfileHaveNamesAndClassifications() {
-        let expected: [(rawValue: UInt8, name: String, classification: FITSessionSportClassification)] = [
+    private static let sportRows: [(rawValue: UInt8, name: String, classification: FITSessionSportClassification)] = [
             (56, "Sport shooting", .unsupported),        // shooting
             (58, "Winter sports", .unsupported),         // winter_sport
             (59, "Sail grinding", .unsupported),         // grinding
@@ -62,14 +61,17 @@ import Testing
             (87, "Geocaching", .unsupported),            // geocaching
             (88, "Canoeing", .unsupported),              // canoeing
         ]
-        #expect(expected.count == 26)
-        for (rawValue, name, classification) in expected {
+
+    @Test(arguments: FITSportPolicyTests.sportRows)
+    func testSportsAddedFromTheProfileHaveNamesAndClassifications(
+        rawValue: UInt8, name: String, classification: FITSessionSportClassification
+    ) {
+        #expect(FITSportPolicyTests.sportRows.count == 26)
             #expect(
                 FITSportPolicy.classify(sport: rawValue) == classification,
                 "sport \(rawValue)"
             )
             #expect(FITSportPolicy.displayName(sport: rawValue) == name, "sport \(rawValue)")
-        }
     }
 
     /// A push run imports as a run, so its workout's activity type is
@@ -78,8 +80,7 @@ import Testing
         #expect(FITSportPolicy.activityType(sport: 66) == "running")  // wheelchair_push_run
     }
 
-    @Test func testRunningSubSportsUseTheirProfileNames() {
-        let expected: [(rawValue: UInt8, name: String)] = [
+    private static let subSportRows: [(rawValue: UInt8, name: String)] = [
             (1, "Treadmill"),        // treadmill
             (2, "Street"),           // street
             (3, "Trail"),            // trail
@@ -91,12 +92,13 @@ import Testing
             (82, "Adventure race"),  // adventure_race
             (87, "Indoor"),          // indoor_wheelchair_run
         ]
-        for (rawValue, name) in expected {
+
+    @Test(arguments: FITSportPolicyTests.subSportRows)
+    func testRunningSubSportsUseTheirProfileNames(rawValue: UInt8, name: String) {
             #expect(
                 FITSportPolicy.subSportDescription(subSport: rawValue) == name,
                 "sub_sport \(rawValue)"
             )
-        }
     }
 
     /// One row for each way a sub-sport stays hidden. A value the profile

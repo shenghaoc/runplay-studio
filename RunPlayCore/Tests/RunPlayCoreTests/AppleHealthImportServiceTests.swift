@@ -588,23 +588,21 @@ import ZIPFoundation
         #expect(routeLess.summary.maxHeartRateBPM == 140)
     }
 
-    @Test func testImportedRunsWithoutHeartRateHaveNoSummaryHeartRateRatherThanZero() async throws {
+    @Test(arguments: ["routed", "route-less"])
+    func testImportedRunsWithoutHeartRateHaveNoSummaryHeartRateRatherThanZero(kind: String) async throws {
         let (routed, routeLess) = try await importBothRuns(routedBPM: [], routeLessBPM: [])
-
-        for workout in [routed, routeLess] {
-            #expect(workout.heartRateSeries == nil)
-            #expect(workout.summary.averageHeartRateBPM == nil, "absent, not 0")
-            #expect(workout.summary.maxHeartRateBPM == nil, "absent, not 0")
-        }
+        let workout = kind == "routed" ? routed : routeLess
+        #expect(workout.heartRateSeries == nil)
+        #expect(workout.summary.averageHeartRateBPM == nil, "absent, not 0")
+        #expect(workout.summary.maxHeartRateBPM == nil, "absent, not 0")
     }
 
-    @Test func testRunsWhoseOnlyReadingsAreOutOfRangeHaveNoSummaryHeartRateEither() async throws {
+    @Test(arguments: ["routed", "route-less"])
+    func testRunsWhoseOnlyReadingsAreOutOfRangeHaveNoSummaryHeartRateEither(kind: String) async throws {
         let (routed, routeLess) = try await importBothRuns(routedBPM: [25, 240], routeLessBPM: [10, 250])
-
-        for workout in [routed, routeLess] {
-            #expect(workout.summary.averageHeartRateBPM == nil, "no valid reading means no average, not 0")
-            #expect(workout.summary.maxHeartRateBPM == nil)
-        }
+        let workout = kind == "routed" ? routed : routeLess
+        #expect(workout.summary.averageHeartRateBPM == nil, "no valid reading means no average, not 0")
+        #expect(workout.summary.maxHeartRateBPM == nil)
     }
 
     @Test func testRouteLessSummaryIsWhatTheAnalyzerMakesFromTheExportsTotals() async throws {
@@ -914,13 +912,8 @@ import ZIPFoundation
             )
         }
 
-        do {
+        await #expect(throws: CancellationError.self) {
             _ = try await task.value
-            Issue.record("expected the cancelled import to throw")
-        } catch is CancellationError {
-            // expected
-        } catch {
-            Issue.record("expected CancellationError, got \(error)")
         }
         #expect(try libraryWorkouts(store).isEmpty)
         let hasActiveBatch = await storeActor.hasActiveBatch
@@ -1027,16 +1020,13 @@ import ZIPFoundation
         let (_, storeActor, _) = makeStore(named: "lib-nonfile")
 
         let remote = try #require(URL(string: "https://example.com/export.zip"))
-        do {
+        await #expect(throws: AppleHealthImportError.notALocalFile) {
             _ = try await makeService().importSelection(
                 result.candidates,
                 from: result,
                 archiveAt: remote,
                 storeActor: storeActor
             )
-            Issue.record("expected a non-file archive to be refused")
-        } catch let error as AppleHealthImportError {
-            #expect(error == .notALocalFile)
         }
     }
 

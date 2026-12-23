@@ -30,16 +30,12 @@ import zlib
         #expect(TerrariumTileDirectory.decodeTerrarium(png, tileSize: 4) == heights)
     }
 
-    @Test func testColourChunksNeverChangeHeights() throws {
+    @Test(arguments: ["gAMA chunk", "sRGB chunk"])
+    func testColourChunksNeverChangeHeights(name: String) throws {
         let heights: [Float] = (0..<16).map { 8_848 - Float($0) * 97.75 }
-        let chunks: [(String, Data)] = [
-            ("gAMA chunk", TerrariumPNG.gammaChunk(45_455)),
-            ("sRGB chunk", TerrariumPNG.sRGBChunk)
-        ]
-        for (name, chunk) in chunks {
-            let png = TerrariumPNG.rgb(size: 4, heights: heights, ancillary: [chunk])
-            #expect(TerrariumTileDirectory.decodeTerrarium(png, tileSize: 4) == heights, Comment(rawValue: name))
-        }
+        let chunk = name == "gAMA chunk" ? TerrariumPNG.gammaChunk(45_455) : TerrariumPNG.sRGBChunk
+        let png = TerrariumPNG.rgb(size: 4, heights: heights, ancillary: [chunk])
+        #expect(TerrariumTileDirectory.decodeTerrarium(png, tileSize: 4) == heights, Comment(rawValue: name))
     }
 
     @Test func testTransparentPixelsHaveNoHeight() throws {
@@ -51,39 +47,52 @@ import zlib
         #expect(decoded.filter { $0 == 250 }.count == 14)
     }
 
-    @Test func testTilesOfAnyOtherShapeAreUnreadable() throws {
+    @Test(arguments: ["wrong size", "16-bit", "grayscale", "not an image", "a JPEG"])
+    func testTilesOfAnyOtherShapeAreUnreadable(name: String) throws {
         let rgb = TerrariumPNG.rgb(size: 4, heights: Array(repeating: 10, count: 16))
-        let cases: [(String, Data, Int)] = [
-            ("wrong size", rgb, 8),
-            ("16-bit", TerrariumPNG.png(size: 4, colorType: 2, bitDepth: 16, pixel: { _ in [0, 1, 0, 2, 0, 3] }), 4),
-            ("grayscale", TerrariumPNG.png(size: 4, colorType: 0, bitDepth: 8, pixel: { _ in [9] }), 4),
-            ("not an image", Data("x,y,height".utf8), 4),
-            ("a JPEG", try TerrariumPNG.jpeg(size: 4), 4),
-        ]
-        for (name, data, size) in cases {
-            #expect(TerrariumTileDirectory.decodeTerrarium(data, tileSize: size) == nil, Comment(rawValue: name))
+        let data: Data
+        let size: Int
+        switch name {
+        case "wrong size":
+            data = rgb
+            size = 8
+        case "16-bit":
+            data = TerrariumPNG.png(size: 4, colorType: 2, bitDepth: 16, pixel: { _ in [0, 1, 0, 2, 0, 3] })
+            size = 4
+        case "grayscale":
+            data = TerrariumPNG.png(size: 4, colorType: 0, bitDepth: 8, pixel: { _ in [9] })
+            size = 4
+        case "not an image":
+            data = Data("x,y,height".utf8)
+            size = 4
+        default:
+            data = try TerrariumPNG.jpeg(size: 4)
+            size = 4
         }
+        #expect(TerrariumTileDirectory.decodeTerrarium(data, tileSize: size) == nil, Comment(rawValue: name))
     }
 
-    @Test func testEveryByteOrderAndAlphaLayoutLocatesTheChannels() {
+    private static let layoutCases: [
+        (bits: Int, alpha: CGImageAlphaInfo, order: CGImageByteOrderInfo, channels: [Int?])
+    ] = [
+        (24, .none, .orderDefault, [0, 1, 2, nil]),
+        (32, .noneSkipLast, .order32Big, [0, 1, 2, nil]),
+        (32, .noneSkipLast, .order32Little, [3, 2, 1, nil]),
+        (32, .last, .orderDefault, [0, 1, 2, 3]),
+        (32, .premultipliedLast, .order32Little, [3, 2, 1, 0]),
+        (32, .noneSkipFirst, .order32Big, [1, 2, 3, nil]),
+        (32, .first, .order32Little, [2, 1, 0, 3]),
+    ]
+
+    @Test(arguments: TerrariumTileDirectoryTests.layoutCases)
+    func testEveryByteOrderAndAlphaLayoutLocatesTheChannels(
+        bits: Int, alpha: CGImageAlphaInfo, order: CGImageByteOrderInfo, channels: [Int?]
+    ) {
         typealias Layout = TerrariumTileDirectory.PixelLayout
-        let big: CGImageByteOrderInfo = .order32Big
-        let little: CGImageByteOrderInfo = .order32Little
-        let expectations: [(Int, CGImageAlphaInfo, CGImageByteOrderInfo, [Int?])] = [
-            (24, .none, .orderDefault, [0, 1, 2, nil]),
-            (32, .noneSkipLast, big, [0, 1, 2, nil]),
-            (32, .noneSkipLast, little, [3, 2, 1, nil]),
-            (32, .last, .orderDefault, [0, 1, 2, 3]),
-            (32, .premultipliedLast, little, [3, 2, 1, 0]),
-            (32, .noneSkipFirst, big, [1, 2, 3, nil]),
-            (32, .first, little, [2, 1, 0, 3]),
-        ]
-        for (bits, alpha, order, channels) in expectations {
-            let layout = Layout(bitsPerPixel: bits, alphaInfo: alpha, byteOrder: order)
-            #expect(layout.map { [$0.red, $0.green, $0.blue, $0.alpha] } == channels, "\(bits) \(alpha.rawValue) \(order.rawValue)")
-        }
-        #expect(Layout(bitsPerPixel: 24, alphaInfo: .none, byteOrder: little) == nil)
-        #expect(Layout(bitsPerPixel: 32, alphaInfo: .alphaOnly, byteOrder: big) == nil)
+        let layout = Layout(bitsPerPixel: bits, alphaInfo: alpha, byteOrder: order)
+        #expect(layout.map { [$0.red, $0.green, $0.blue, $0.alpha] } == channels, "\(bits) \(alpha.rawValue) \(order.rawValue)")
+        #expect(Layout(bitsPerPixel: 24, alphaInfo: .none, byteOrder: .order32Little) == nil)
+        #expect(Layout(bitsPerPixel: 32, alphaInfo: .alphaOnly, byteOrder: .order32Big) == nil)
         #expect(Layout(bitsPerPixel: 48, alphaInfo: .none, byteOrder: .orderDefault) == nil)
         #expect(Layout(bitsPerPixel: 32, alphaInfo: .last, byteOrder: .order16Little) == nil)
     }

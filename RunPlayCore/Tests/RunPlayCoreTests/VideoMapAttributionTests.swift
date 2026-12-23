@@ -16,7 +16,8 @@ import Testing
 
     /// The credit is written in the export's language, like the rest of the HUD,
     /// and the badge is rasterized for that language and kept for the next frame.
-    @Test func testCreditIsTranslatedAndTheBadgeIsRasterizedPerLanguage() throws {
+    @Test(arguments: PNGSummaryExportAppearance.allCases)
+    func testCreditIsTranslatedAndTheBadgeIsRasterizedPerLanguage(appearance: PNGSummaryExportAppearance) throws {
         let english = Locale(identifier: "en_US")
         let simplified = Locale(identifier: "zh-Hans_CN")
         let traditional = Locale(identifier: "zh-Hant_TW")
@@ -24,37 +25,39 @@ import Testing
         #expect(VideoMapAttribution.text(locale: simplified) == "地图影像来自 Apple 地图")
         #expect(VideoMapAttribution.text(locale: traditional) == "地圖影像來自 Apple 地圖")
 
-        for appearance in PNGSummaryExportAppearance.allCases {
-            let latin = try VideoMapAttribution.badge(for: appearance, locale: english)
-            let hans = try VideoMapAttribution.badge(for: appearance, locale: simplified)
-            let hant = try VideoMapAttribution.badge(for: appearance, locale: traditional)
-            // Sized to the translated text, not to the English one.
-            #expect(latin.width != hans.width)
-            #expect(hans.height == latin.height)
-            // The same language and appearance reuse the rasterized badge.
-            #expect(hans === (try VideoMapAttribution.badge(for: appearance, locale: simplified)))
-            #expect(hant === (try VideoMapAttribution.badge(for: appearance, locale: traditional)))
-        }
+        let latin = try VideoMapAttribution.badge(for: appearance, locale: english)
+        let hans = try VideoMapAttribution.badge(for: appearance, locale: simplified)
+        let hant = try VideoMapAttribution.badge(for: appearance, locale: traditional)
+        // Sized to the translated text, not to the English one.
+        #expect(latin.width != hans.width)
+        #expect(hans.height == latin.height)
+        // The same language and appearance reuse the rasterized badge.
+        #expect(hans === (try VideoMapAttribution.badge(for: appearance, locale: simplified)))
+        #expect(hant === (try VideoMapAttribution.badge(for: appearance, locale: traditional)))
     }
 
     /// WCAG AA for normal text (4.5:1), whatever the map shows through the
     /// translucent badge: checked over a black and a white basemap.
-    @Test func testCreditIsLegibleInBothAppearancesOverAnyMap() throws {
-        for appearance in PNGSummaryExportAppearance.allCases {
-            let colors = VideoMapAttribution.Colors(appearance: appearance)
-            let text = try sRGBComponents(colors.text)
-            let background = try sRGBComponents(colors.background)
-            for underlay in [0.0, 1.0] {
-                let composited = (0..<3).map { channel in
-                    background.alpha * background.rgb[channel] + (1 - background.alpha) * underlay
-                }
-                let ratio = contrastRatio(text.rgb, composited)
-                #expect(
-                    ratio >= 4.5,
-                    "\(appearance) credit over a \(underlay == 0 ? "black" : "white") map: \(ratio):1"
-                )
-            }
+    private static let legibilityCases: [(appearance: PNGSummaryExportAppearance, underlay: Double)] =
+        PNGSummaryExportAppearance.allCases.flatMap { appearance in
+            [0.0, 1.0].map { (appearance, $0) }
         }
+
+    @Test(arguments: VideoMapAttributionTests.legibilityCases)
+    func testCreditIsLegibleInBothAppearancesOverAnyMap(
+        appearance: PNGSummaryExportAppearance, underlay: Double
+    ) throws {
+        let colors = VideoMapAttribution.Colors(appearance: appearance)
+        let text = try sRGBComponents(colors.text)
+        let background = try sRGBComponents(colors.background)
+        let composited = (0..<3).map { channel in
+            background.alpha * background.rgb[channel] + (1 - background.alpha) * underlay
+        }
+        let ratio = contrastRatio(text.rgb, composited)
+        #expect(
+            ratio >= 4.5,
+            "\(appearance) credit over a \(underlay == 0 ? "black" : "white") map: \(ratio):1"
+        )
     }
 
     @Test func testBadgeSitsInTheFooterRowFlushWithTheRightMargin() throws {

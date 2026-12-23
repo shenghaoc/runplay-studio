@@ -461,11 +461,8 @@ import Testing
             withUnsafeCurrentTask { $0?.cancel() }
             return try GPXImporter().importWorkout(from: input)
         }
-        do {
+        await #expect(throws: CancellationError.self) {
             _ = try await task.value
-            Issue.record("a cancelled parse must not return a workout")
-        } catch {
-            #expect(error is CancellationError, "\(error)")
         }
     }
 

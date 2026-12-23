@@ -145,17 +145,11 @@ import Testing
     @Test func testPerWorkoutEditsRequireALibraryWorkout() async throws {
         try seed([])
         let stranger = UUID()
-        do {
+        await #expect(throws: WorkoutLibraryStoreError.workoutNotInLibrary(stranger)) {
             _ = try await actor.correctElevation(ofWorkout: stranger, using: SyntheticDEMTiles(height: 250))
-            Issue.record("expected workoutNotInLibrary")
-        } catch {
-            #expect((error as? WorkoutLibraryStoreError) == .workoutNotInLibrary(stranger))
         }
-        do {
+        await #expect(throws: WorkoutLibraryStoreError.workoutNotInLibrary(stranger)) {
             _ = try await actor.setUsesRecordedElevation(true, ofWorkout: stranger, source: nil)
-            Issue.record("expected workoutNotInLibrary")
-        } catch {
-            #expect((error as? WorkoutLibraryStoreError) == .workoutNotInLibrary(stranger))
         }
     }
 

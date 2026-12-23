@@ -5,7 +5,7 @@ import Testing
 
 /// Store-actor route-group passes and manual mutations over a real
 /// file-backed library in a temp directory.
-@Suite final class RouteGroupingStoreActorTests {
+@Suite(.timeLimit(.minutes(1))) final class RouteGroupingStoreActorTests {
     private let tempDirectory: URL
     private let store: FileWorkoutLibraryStore
     private let actor: WorkoutLibraryStoreActor
@@ -160,18 +160,15 @@ import Testing
             .appendingPathComponent("\(runs[0].id.uuidString).json")
         try Data("not a workout".utf8).write(to: unreadable, options: .atomic)
 
-        do {
+        let error = await #expect(throws: WorkoutLibraryStoreError.self) {
             _ = try await actor.reclusterRouteGroups()
-            Issue.record("Expected re-cluster to throw for an unreadable workout")
-        } catch let error as WorkoutLibraryStoreError {
-            guard case .reclusterUnreadableWorkouts(let count) = error else {
-                Issue.record("Expected reclusterUnreadableWorkouts, got \(error)"); return
-            }
-            #expect(count == 1)
-            #expect(error.localizedDescription.contains("1"))
-        } catch {
-            Issue.record("Unexpected error: \(error)")
         }
+        guard let error, case .reclusterUnreadableWorkouts(let count) = error else {
+            Issue.record("Expected reclusterUnreadableWorkouts, got \(String(describing: error))")
+            return
+        }
+        #expect(count == 1)
+        #expect(error.localizedDescription.contains("1"))
 
         let after = try store.loadManifest()
         #expect(after.routeGroups == before.routeGroups)
@@ -199,17 +196,14 @@ import Testing
         manifest.workoutIDs.append(misfiled)
         try store.saveManifest(manifest)
 
-        do {
+        let error = await #expect(throws: WorkoutLibraryStoreError.self) {
             _ = try await actor.reclusterRouteGroups()
-            Issue.record("Expected re-cluster to refuse the manifest-key mismatch")
-        } catch let error as WorkoutLibraryStoreError {
-            guard case .reclusterUnreadableWorkouts(let count) = error else {
-                Issue.record("Expected reclusterUnreadableWorkouts, got \(error)"); return
-            }
-            #expect(count == 1)
-        } catch {
-            Issue.record("Unexpected error: \(error)")
         }
+        guard let error, case .reclusterUnreadableWorkouts(let count) = error else {
+            Issue.record("Expected reclusterUnreadableWorkouts, got \(String(describing: error))")
+            return
+        }
+        #expect(count == 1)
     }
 
     // MARK: - Materialized derived names
@@ -371,14 +365,15 @@ import Testing
         #expect(manifest.routeGroups[0].representativeSummary?.workoutID == runs[2].id)
 
         // Pinning a non-member is rejected.
-        do {
+        let error = await #expect(throws: WorkoutLibraryStoreError.self) {
             try await actor.pinRouteGroupRepresentative(
                 groupID: group.id,
                 workoutID: UUID()
             )
-            Issue.record("expected invalidRouteGroup")
-        } catch WorkoutLibraryStoreError.invalidRouteGroup {
-            // Expected.
+        }
+        guard let error, case .invalidRouteGroup = error else {
+            Issue.record("Expected invalidRouteGroup, got \(String(describing: error))")
+            return
         }
     }
 
@@ -405,100 +400,6 @@ import Testing
 
     // MARK: - Deletion interleaved with an assignment pass
 
-    /// Deterministic handshake for the assignment-pass representative-loader
-    /// suspension seam. The loader parks in `suspendLoader()`; the test
-    /// awaits `waitForLoaderSuspension()` (cancellation-aware), interleaves
-    /// other actor work while the pass is parked, then unparks with
-    /// `release()`. Loader calls after the release — or while an earlier
-    /// call is still parked — run straight through, so extra representative
-    /// lookups cannot deadlock the pass.
-    private final class LoaderSuspensionGate: Sendable {
-        private struct State {
-            var parkedLoader: CheckedContinuation<Void, Never>?
-            var suspensionWaiter: CheckedContinuation<Bool, Never>?
-            var released = false
-            var parkedCount = 0
-        }
-
-        private let state = Mutex(State())
-
-        /// Number of loader calls that actually parked (diagnostic).
-        var parkCount: Int {
-            state.withLock { $0.parkedCount }
-        }
-
-        func suspendLoader() async {
-            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-                let outcome = state.withLock { state -> (resumeNow: Bool, waiter: CheckedContinuation<Bool, Never>?) in
-                    if state.released || state.parkedLoader != nil {
-                        return (true, nil)
-                    }
-                    state.parkedCount += 1
-                    state.parkedLoader = continuation
-                    let waiter = state.suspensionWaiter
-                    state.suspensionWaiter = nil
-                    return (false, waiter)
-                }
-                if outcome.resumeNow {
-                    continuation.resume()
-                }
-                outcome.waiter?.resume(returning: true)
-            }
-        }
-
-        @discardableResult
-        func waitForLoaderSuspension() async -> Bool {
-            await withTaskCancellationHandler {
-                await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
-                    let resumeNow = state.withLock { state -> Bool in
-                        if state.parkedLoader != nil { return true }
-                        state.suspensionWaiter = continuation
-                        return false
-                    }
-                    if resumeNow {
-                        continuation.resume(returning: true)
-                    }
-                }
-            } onCancel: {
-                let waiter = state.withLock { state -> CheckedContinuation<Bool, Never>? in
-                    let waiter = state.suspensionWaiter
-                    state.suspensionWaiter = nil
-                    return waiter
-                }
-                waiter?.resume(returning: false)
-            }
-        }
-
-        func release() {
-            let loader = state.withLock { state -> CheckedContinuation<Void, Never>? in
-                state.released = true
-                let loader = state.parkedLoader
-                state.parkedLoader = nil
-                return loader
-            }
-            loader?.resume()
-        }
-    }
-
-    /// Races `body` against a deadline and cancels the loser, so a broken
-    /// handshake fails the test instead of hanging the suite. Returns `nil`
-    /// only on timeout.
-    private func withTestTimeout<T: Sendable>(
-        seconds: TimeInterval = 10,
-        _ body: @escaping @Sendable () async -> T
-    ) async -> T? {
-        await withTaskGroup(of: T?.self) { group in
-            group.addTask { await body() }
-            group.addTask {
-                try? await Task.sleep(for: .seconds(seconds))
-                return nil
-            }
-            let first = await group.next() ?? nil
-            group.cancelAll()
-            return first
-        }
-    }
-
     /// Reproduces issue #131: `deleteWorkout` completing inside the
     /// assignment pass's suspension window must survive the pass's final
     /// manifest write. The pass suspends deterministically through the
@@ -506,6 +407,7 @@ import Testing
     /// loading the snapshot, the delete commits while it is parked, and
     /// only then is the loader released.
     @Test func testDeleteWorkoutInsideAssignmentWindowSurvivesFinalWrite() async throws {
+        let actor = self.actor
         // Two existing runs form one group; a pinned representative gives
         // the pass's pre-await state a pin and cached summary to resurrect.
         let family = loopRuns(sideMeters: 1_250, count: 2, latitude: 37.0)
@@ -524,10 +426,10 @@ import Testing
         )[0]
         try await actor.addWorkout(newcomer, select: false)
 
-        let (result, gate) = try await runAssignmentPass(for: newcomer.id) {
+        let (result, loaderCallCount) = try await runAssignmentPass(for: newcomer.id) {
             try await actor.deleteWorkout(id: representativeID, newSelectedID: nil)
         }
-        #expect(gate.parkCount == 1)
+        #expect(loaderCallCount == 1)
         #expect(result.joinedCount == 1)
 
         // Assertions against the manifest reloaded from disk.
@@ -566,6 +468,7 @@ import Testing
     /// A rename committed inside the assignment window survives the pass's
     /// final write: group names are user intent the pass never computes.
     @Test func testRenameRouteGroupInsideAssignmentWindowSurvivesFinalWrite() async throws {
+        let actor = self.actor
         let family = loopRuns(sideMeters: 1_250, count: 2, latitude: 37.0)
         try await addAll(family)
         _ = try await actor.assignRouteGroups(for: family.map(\.id))
@@ -596,6 +499,7 @@ import Testing
     /// A re-pin committed inside the assignment window survives the pass's
     /// final write, pin and cached summary together.
     @Test func testPinRouteGroupRepresentativeInsideAssignmentWindowSurvivesFinalWrite() async throws {
+        let actor = self.actor
         let family = loopRuns(sideMeters: 1_250, count: 3, latitude: 37.0)
         try await addAll(family)
         _ = try await actor.assignRouteGroups(for: family.map(\.id))
@@ -627,6 +531,7 @@ import Testing
     /// pass's pre-await group list. The pass-matched group is the merge
     /// target here; the source is the other family's group.
     @Test func testMergeRouteGroupsInsideAssignmentWindowSurvivesFinalWrite() async throws {
+        let actor = self.actor
         let familyA = loopRuns(sideMeters: 1_250, count: 2, latitude: 37.0)
         let familyB = loopRuns(sideMeters: 1_250, count: 2, latitude: 38.5)
         try await addAll(familyA + familyB)
@@ -662,6 +567,7 @@ import Testing
     /// pre-merge summary must not overwrite a merged-in representative that
     /// ranks higher.
     @Test func testMergedInRepresentativeInsideAssignmentWindowSurvivesFinalWrite() async throws {
+        let actor = self.actor
         let familyA = loopRuns(sideMeters: 1_250, count: 2, latitude: 37.0)
         // A finer step gives more route points, so this family's representative ranks above A's.
         let familyB = loopRuns(sideMeters: 1_250, count: 2, latitude: 38.5, stepMeters: 10)
@@ -692,6 +598,7 @@ import Testing
     /// A pin on the merge target outranks any summary: the pin and its
     /// summary survive both the merge and the pass's final write.
     @Test func testPinnedRepresentativeWinsOverMergedInRepresentativeInsideAssignmentWindow() async throws {
+        let actor = self.actor
         let familyA = loopRuns(sideMeters: 1_250, count: 2, latitude: 37.0)
         let familyB = loopRuns(sideMeters: 1_250, count: 2, latitude: 38.5, stepMeters: 10)
         try await addAll(familyA + familyB)
@@ -721,6 +628,7 @@ import Testing
     /// pre-await output — groups the other pass created survive, and their
     /// member records (already current-version) are not re-decided.
     @Test func testOverlappingAssignmentPassesKeepEachOthersGroups() async throws {
+        let actor = self.actor
         let family = loopRuns(sideMeters: 1_250, count: 2, latitude: 37.0)
         try await addAll(family)
         _ = try await actor.assignRouteGroups(for: family.map(\.id))
@@ -764,6 +672,7 @@ import Testing
     /// the pass's pre-await group list, and the target keeps its name and
     /// pin.
     @Test func testNewcomerMatchedIntoGroupMergedAwayInsideAssignmentWindowLandsInMergeTarget() async throws {
+        let actor = self.actor
         let familyS = loopRuns(sideMeters: 1_250, count: 2, latitude: 37.0)
         let familyT = loopRuns(sideMeters: 900, count: 2, latitude: 38.5)
         try await addAll(familyS + familyT)
@@ -812,6 +721,7 @@ import Testing
     /// `mergeRouteGroups` applies, so the representative is right on the
     /// first write too.
     @Test func testNewcomerFollowsChainedMergesInsideAssignmentWindow() async throws {
+        let actor = self.actor
         let familyA = loopRuns(sideMeters: 1_250, count: 2, latitude: 37.0)
         let familyB = loopRuns(sideMeters: 900, count: 2, latitude: 38.5)
         let familyC = loopRuns(sideMeters: 1_100, count: 2, latitude: 40.0)
@@ -854,6 +764,7 @@ import Testing
     /// to record *absence*: the backlog marker, not an evaluated-nil
     /// "deliberately ungrouped" record, and the next pass re-matches it.
     @Test func testNewcomerFallsBackToBacklogWhenMergeTargetIsGoneByFinalWrite() async throws {
+        let actor = self.actor
         let familyS = loopRuns(sideMeters: 1_250, count: 2, latitude: 37.0)
         let familyT = loopRuns(sideMeters: 900, count: 1, latitude: 38.5)
         try await addAll(familyS + familyT)
@@ -944,33 +855,44 @@ import Testing
         )
     }
 
-    /// Runs one assignment pass whose representative loader is parked on a
-    /// suspension gate, executes `interleave` while the pass is suspended
-    /// and the actor is free, then releases the loader and awaits the pass
-    /// result. Fails the test (rather than hanging) if the pass never
-    /// reaches the seam.
+    /// Runs one assignment pass whose representative loader suspends at the
+    /// injected seam. The pass is directly awaited; `interleave` runs while
+    /// that loader call is suspended so other actor work can commit before
+    /// the pass resumes and writes its result.
     @discardableResult
     private func runAssignmentPass(
         for workoutID: UUID,
-        interleaving interleave: () async throws -> Void
+        interleaving interleave: @escaping @Sendable () async throws -> Void
     ) async throws -> (
         result: WorkoutLibraryStoreActor.RouteGroupAssignmentPassResult,
-        gate: LoaderSuspensionGate
+        loaderCallCount: Int
     ) {
-        let gate = LoaderSuspensionGate()
-        await actor.setRouteGroupRepresentativeLoaderSuspension { await gate.suspendLoader() }
-
-        let library: WorkoutLibraryStoreActor = actor
-        let passTask = Task {
-            try await library.assignRouteGroups(for: [workoutID])
+        let calls = LoaderCallCounter()
+        let interleaveError = Mutex<(any Error)?>(nil)
+        await actor.setRouteGroupRepresentativeLoaderSuspension {
+            calls.increment()
+            do {
+                try await interleave()
+            } catch {
+                interleaveError.withLock { $0 = error }
+            }
         }
-        defer { gate.release() }
+        let result = try await actor.assignRouteGroups(for: [workoutID])
+        if let error = interleaveError.withLock({ $0 }) {
+            throw error
+        }
+        return (result, calls.value)
+    }
 
-        let suspended = await withTestTimeout { await gate.waitForLoaderSuspension() } ?? false
-        #expect(suspended, "assignment pass never reached the representative-loader seam")
-        try await interleave()
-        gate.release()
-        let result = try await passTask.value
-        return (result, gate)
+    private final class LoaderCallCounter: Sendable {
+        private let valueBox = Mutex(0)
+
+        func increment() {
+            valueBox.withLock { $0 += 1 }
+        }
+
+        var value: Int {
+            valueBox.withLock { $0 }
+        }
     }
 }

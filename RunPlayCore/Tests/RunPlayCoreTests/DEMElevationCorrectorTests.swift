@@ -237,53 +237,53 @@ import Testing
         #expect(workout.demElevationCorrection?.correctedAt == date.addingTimeInterval(60))
     }
 
-    @Test func testCancellationLeavesTheWorkoutUnchanged() throws {
+    private static let cancellationSites: [(limit: Int, site: String)] = [
+        (1, "inside the bridge"),
+        (27, "the corrector's precedence loop"),
+        (35, "reanalysis after DEM elevation was written to the copy"),
+    ]
+
+    // For this 480-point route with stride 64 and four tiles the bridge makes
+    // checks 1...26, the corrector's precedence loop makes checks 27...34, and
+    // the reanalysis of the changed elevation comes after. One case per place
+    // a cancellation can come from.
+    @Test(arguments: DEMElevationCorrectorTests.cancellationSites)
+    func testCancellationLeavesTheWorkoutUnchanged(limit: Int, site: String) throws {
         let original = try importedWorkout(recorded: { _ in 100 })
-        // For this 480-point route with stride 64 and four tiles the bridge
-        // makes checks 1...26, the corrector's precedence loop makes checks
-        // 27...34, and the reanalysis of the changed elevation comes after.
-        // One row per place a cancellation can come from.
-        let sites: [(limit: Int, site: String)] = [
-            (1, "inside the bridge"),
-            (27, "the corrector's precedence loop"),
-            (35, "reanalysis after DEM elevation was written to the copy"),
-        ]
-        for (limit, site) in sites {
-            var workout = original
-            let calls = CallCounter()
-            let error = #expect(throws: (any Error).self, "cancelled at check \(limit): \(site)") {
-                try DEMElevationCorrector(policy: .init(cancellationCheckStride: 64)).correct(
-                    &workout,
-                    using: SyntheticDEMTiles(height: 250),
-                    at: date,
-                    isCancelled: { calls.increment() >= limit }
-                )
-            }
-            if let error {
-                #expect(error is CancellationError, "\(site): \(error)")
-            }
-            #expect(workout.routePoints == original.routePoints, "cancelled at check \(limit): \(site)")
-            #expect(workout.demElevationCorrection == nil, Comment(rawValue: site))
+        var workout = original
+        let calls = CallCounter()
+        let error = #expect(throws: (any Error).self, "cancelled at check \(limit): \(site)") {
+            try DEMElevationCorrector(policy: .init(cancellationCheckStride: 64)).correct(
+                &workout,
+                using: SyntheticDEMTiles(height: 250),
+                at: date,
+                isCancelled: { calls.increment() >= limit }
+            )
         }
+        if let error {
+            #expect(error is CancellationError, "\(site): \(error)")
+        }
+        #expect(workout.routePoints == original.routePoints, "cancelled at check \(limit): \(site)")
+        #expect(workout.demElevationCorrection == nil, Comment(rawValue: site))
     }
 
-    @Test func testUnsupportedTileSetsAreRejected() throws {
+    private static let unsupportedTileSets: [(name: String, zoom: Int, tileSize: Int)] = [
+        ("zoom above the maximum", 25, 256),
+        ("zoom below the minimum", -1, 256),
+        ("tile size below the minimum", 12, 1),
+        ("tile size above the maximum", 12, 4_097),
+    ]
+
+    // One invalid value per row, each one step outside a bound.
+    @Test(arguments: DEMElevationCorrectorTests.unsupportedTileSets)
+    func testUnsupportedTileSetsAreRejected(name: String, zoom: Int, tileSize: Int) throws {
         var workout = try importedWorkout(recorded: { _ in 100 })
-        // One invalid value per row, each one step outside a bound.
-        let unsupported: [(name: String, zoom: Int, tileSize: Int)] = [
-            ("zoom above the maximum", 25, 256),
-            ("zoom below the minimum", -1, 256),
-            ("tile size below the minimum", 12, 1),
-            ("tile size above the maximum", 12, 4_097),
-        ]
-        for (name, zoom, tileSize) in unsupported {
-            let source = SyntheticDEMTiles(height: 250, zoom: zoom, tileSize: tileSize)
-            let error = #expect(throws: (any Error).self, Comment(rawValue: name)) {
-                try DEMElevationCorrector().correct(&workout, using: source)
-            }
-            if let error {
-                #expect((error as? DEMElevationCorrectionError) == .unsupportedTileSet, Comment(rawValue: name))
-            }
+        let source = SyntheticDEMTiles(height: 250, zoom: zoom, tileSize: tileSize)
+        let error = #expect(throws: (any Error).self, Comment(rawValue: name)) {
+            try DEMElevationCorrector().correct(&workout, using: source)
+        }
+        if let error {
+            #expect((error as? DEMElevationCorrectionError) == .unsupportedTileSet, Comment(rawValue: name))
         }
         #expect(workout.demElevationCorrection == nil)
     }

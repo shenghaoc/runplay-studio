@@ -143,13 +143,8 @@ import ZIPFoundation
         sourceLocation: SourceLocation = #_sourceLocation,
         _ operation: () async throws -> Void
     ) async {
-        do {
+        await #expect(throws: expected, sourceLocation: sourceLocation) {
             try await operation()
-            Issue.record("expected \(expected)", sourceLocation: sourceLocation)
-        } catch let error as AppleHealthArchiveError {
-            #expect(error == expected, sourceLocation: sourceLocation)
-        } catch {
-            Issue.record("expected \(expected), got \(error)", sourceLocation: sourceLocation)
         }
     }
 
@@ -157,11 +152,9 @@ import ZIPFoundation
         sourceLocation: SourceLocation = #_sourceLocation,
         _ operation: () async throws -> Void
     ) async {
-        do {
+        // Any error is acceptable here; the caller asserts the residue.
+        await #expect(throws: (any Error).self, sourceLocation: sourceLocation) {
             try await operation()
-            Issue.record("expected the operation to fail", sourceLocation: sourceLocation)
-        } catch {
-            // Any error is acceptable here; the caller asserts the residue.
         }
     }
 
@@ -169,13 +162,8 @@ import ZIPFoundation
         sourceLocation: SourceLocation = #_sourceLocation,
         _ operation: () async throws -> Void
     ) async {
-        do {
+        await #expect(throws: CancellationError.self, sourceLocation: sourceLocation) {
             try await operation()
-            Issue.record("expected CancellationError", sourceLocation: sourceLocation)
-        } catch is CancellationError {
-            // expected
-        } catch {
-            Issue.record("expected CancellationError, got \(error)", sourceLocation: sourceLocation)
         }
     }
 
@@ -708,21 +696,23 @@ import ZIPFoundation
         #expect(extractionFileNames().isEmpty)
     }
 
-    @Test func testCapacityPreferenceAndMissingValuesUseInjectedProvider() {
-        let cases: [(String, Int64?, Int64?, Int64?)] = [
-            ("important capacity above zero is preferred", 5, 10, 5),
-            ("no important capacity: plain capacity", nil, 10, 10),
-            ("important capacity zero: plain capacity, also zero", 0, 0, 0),
-            ("important capacity zero, no plain capacity", 0, nil, nil),
-        ]
-        for (name, important, plain, expected) in cases {
-            #expect(
-                AppleHealthArchiveService.availableCapacityOnDisk(
+    private static let capacityCases: [(name: String, important: Int64?, plain: Int64?, expected: Int64?)] = [
+        ("important capacity above zero is preferred", 5, 10, 5),
+        ("no important capacity: plain capacity", nil, 10, 10),
+        ("important capacity zero: plain capacity, also zero", 0, 0, 0),
+        ("important capacity zero, no plain capacity", 0, nil, nil),
+    ]
+
+    @Test(arguments: AppleHealthArchiveServiceTests.capacityCases)
+    func testCapacityPreferenceAndMissingValuesUseInjectedProvider(
+        name: String, important: Int64?, plain: Int64?, expected: Int64?
+    ) {
+        #expect(
+            AppleHealthArchiveService.availableCapacityOnDisk(
                 at: extractionRoot, capacityProvider: { _ in (important, plain) }
             ) == expected,
-                Comment(rawValue: name)
-            )
-        }
+            Comment(rawValue: name)
+        )
     }
 
     // MARK: - Routes
@@ -1055,14 +1045,8 @@ import ZIPFoundation
         )
 
         // What the caller sees. A refusal, not a crash and not an empty import.
-        do {
+        await #expect(throws: AppleHealthArchiveError.exportXMLNotFound) {
             _ = try await makeService().scan(archiveAt: fixtureURL)
-            Issue.record("expected the scan to refuse an archive whose sole entry cannot be listed")
-        } catch let error as AppleHealthArchiveError {
-            #expect(
-                error == .exportXMLNotFound,
-                "the scan must surface the unreadable listing as its existing refusal"
-            )
         }
     }
 

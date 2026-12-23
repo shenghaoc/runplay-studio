@@ -243,36 +243,29 @@ import Testing
                 )
             }
         )
-        do {
+        await #expect(throws: FITSessionImportError.tooManySessions(3)) {
             _ = try await scan(data, policy: policy)
-            Issue.record("Expected tooManySessions")
-        } catch let error as FITSessionImportError {
-            #expect(error == .tooManySessions(3))
         }
     }
 
     @Test func testNonLocalURLIsRejected() async throws {
         let service = makeService()
-        do {
+        await #expect(throws: FITSessionImportError.notLocalFile) {
             _ = try await service.scanFITFile(
                 at: URL(string: "https://example.com/run.fit")!,
                 existingWorkouts: []
             ) { _ in }
-            Issue.record("Expected notLocalFile")
-        } catch let error as FITSessionImportError {
-            #expect(error == .notLocalFile)
         }
     }
 
     @Test func testDirectoryURLIsRejected() async throws {
         let service = makeService()
-        do {
+        let error = await #expect(throws: FITSessionImportError.self) {
             _ = try await service.scanFITFile(at: tempDir, existingWorkouts: []) { _ in }
-            Issue.record("Expected cannotReadFile")
-        } catch let error as FITSessionImportError {
-            guard case .cannotReadFile = error else {
-                Issue.record("Expected cannotReadFile, got \(error)"); return
-            }
+        }
+        guard case .cannotReadFile = try #require(error) else {
+            Issue.record("Expected cannotReadFile, got \(String(describing: error))")
+            return
         }
     }
 
@@ -283,13 +276,8 @@ import Testing
             try await service.scanFITFile(at: url, existingWorkouts: []) { _ in }
         }
         task.cancel()
-        do {
+        await #expect(throws: CancellationError.self) {
             _ = try await task.value
-            Issue.record("Scan must not complete successfully after cancellation")
-        } catch is CancellationError {
-            // Expected.
-        } catch {
-            Issue.record("Cancellation surfaced as \(error)")
         }
     }
 
@@ -310,11 +298,8 @@ import Testing
     @Test func testContainerTooLargeIsRejected() async throws {
         let url = try write(FITMultiSessionFixtureBuilder.twoSequentialRuns())
         let service = makeService(policy: FITMultiSessionImportPolicy(maxContainerBytes: 16))
-        do {
+        await #expect(throws: FITSessionImportError.containerTooLarge) {
             _ = try await service.scanFITFile(at: url, existingWorkouts: []) { _ in }
-            Issue.record("Expected containerTooLarge")
-        } catch let error as FITSessionImportError {
-            #expect(error == .containerTooLarge)
         }
     }
 
@@ -703,7 +688,7 @@ import Testing
         let store = FileWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("lib"))
         let storeActor = WorkoutLibraryStoreActor(store: store)
 
-        do {
+        await #expect(throws: FITSessionImportError.tooManySelectedSessions(1)) {
             _ = try await service.importSessions(
                 FITSessionImportSelection(
                     selectedCandidateIDs: scanResult.candidates.map(\.providerActivityID),
@@ -713,9 +698,6 @@ import Testing
                 existingWorkouts: [],
                 storeActor: storeActor
             ) { _ in }
-            Issue.record("Expected tooManySelectedSessions")
-        } catch let error as FITSessionImportError {
-            #expect(error == .tooManySelectedSessions(1))
         }
     }
 

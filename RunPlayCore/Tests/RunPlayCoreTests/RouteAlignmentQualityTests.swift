@@ -37,10 +37,9 @@ import Testing
         #expect(abs((median ?? -1) - 100) <= 0.01)
     }
 
-    @Test func testUnavailableReasonsHaveUserFacingCopy() {
-        for reason in RouteAlignmentUnavailableReason.allCases {
-            #expect(!reason.userFacingExplanation.isEmpty)
-        }
+    @Test(arguments: RouteAlignmentUnavailableReason.allCases)
+    func testUnavailableReasonsHaveUserFacingCopy(reason: RouteAlignmentUnavailableReason) {
+        #expect(!reason.userFacingExplanation.isEmpty)
     }
 
     private func makeWorkout(distanceMeters: Double, step: Double) -> RunWorkout {

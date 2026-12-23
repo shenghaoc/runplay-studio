@@ -7,37 +7,43 @@ import Testing
 @Suite struct ElevationSourceSummaryTests {
     private let tileSet = DEMTileSetIdentity(folderID: UUID(), zoom: 13, tileSize: 256)
 
-    @Test func testLabelsNameEverySourceAndSensor() {
-        // One row per label. Only `.recorded` and `.demAndRecorded` read the
-        // sensor, so each has a row per sensor.
-        let cases: [(ElevationSourceSummary.Source, RecordedAltitudeSensor, String)] = [
-            (.none, .unknown, "No elevation data"),
-            (.recorded, .barometric, "Barometric altimeter"),
-            (.recorded, .unknown, "Recorded altitude (sensor unknown)"),
-            (.dem, .unknown, "DEM tiles"),
-            (.demAndRecorded, .barometric, "Barometric altimeter and DEM tiles"),
-            (.demAndRecorded, .unknown, "DEM tiles and recorded altitude"),
-        ]
-        for (source, sensor, label) in cases {
-            let summary = ElevationSourceSummary(source: source, recordedAltitudeSensor: sensor, correction: nil)
-            #expect(summary.label == label, "\(source), \(sensor)")
-            #expect(summary.notes.isEmpty, "never corrected: nothing to add")
-        }
+    private static let labelCases: [
+        (source: ElevationSourceSummary.Source, sensor: RecordedAltitudeSensor, label: String)
+    ] = [
+        (.none, .unknown, "No elevation data"),
+        (.recorded, .barometric, "Barometric altimeter"),
+        (.recorded, .unknown, "Recorded altitude (sensor unknown)"),
+        (.dem, .unknown, "DEM tiles"),
+        (.demAndRecorded, .barometric, "Barometric altimeter and DEM tiles"),
+        (.demAndRecorded, .unknown, "DEM tiles and recorded altitude"),
+    ]
+
+    // One case per label. Only `.recorded` and `.demAndRecorded` read the
+    // sensor, so each has a case per sensor.
+    @Test(arguments: ElevationSourceSummaryTests.labelCases)
+    func testLabelsNameEverySourceAndSensor(
+        source: ElevationSourceSummary.Source,
+        sensor: RecordedAltitudeSensor,
+        label: String
+    ) {
+        let summary = ElevationSourceSummary(source: source, recordedAltitudeSensor: sensor, correction: nil)
+        #expect(summary.label == label, "\(source), \(sensor)")
+        #expect(summary.notes.isEmpty, "never corrected: nothing to add")
     }
 
-    @Test func testSourceFollowsTheProfileCounts() throws {
+    private static let sourceCases: [(name: String, dem: Int, recorded: Int, source: ElevationSourceSummary.Source)] = [
+        ("no DEM, no recorded", 0, 0, .none),
+        ("recorded only", 0, 5, .recorded),
+        ("DEM only", 5, 0, .dem),
+        ("DEM and recorded", 3, 2, .demAndRecorded),
+    ]
+
+    // One decision reads both counts, so every pair of zero and non-zero.
+    @Test(arguments: ElevationSourceSummaryTests.sourceCases)
+    func testSourceFollowsTheProfileCounts(name: String, dem: Int, recorded: Int, source: ElevationSourceSummary.Source) throws {
         let workout = RunWorkout(routePoints: [])
-        // One decision reads both counts, so every pair of zero and non-zero.
-        let cases: [(String, Int, Int, ElevationSourceSummary.Source)] = [
-            ("no DEM, no recorded", 0, 0, .none),
-            ("recorded only", 0, 5, .recorded),
-            ("DEM only", 5, 0, .dem),
-            ("DEM and recorded", 3, 2, .demAndRecorded),
-        ]
-        for (name, dem, recorded, source) in cases {
-            let counts = ElevationSourceCounts(demPointCount: dem, recordedPointCount: recorded)
-            #expect(ElevationSourceSummary(workout: workout, sourceCounts: counts).source == source, Comment(rawValue: name))
-        }
+        let counts = ElevationSourceCounts(demPointCount: dem, recordedPointCount: recorded)
+        #expect(ElevationSourceSummary(workout: workout, sourceCounts: counts).source == source, Comment(rawValue: name))
     }
 
     /// Decision 5: a barometric GPX or TCX overridden by DEM must be visible.

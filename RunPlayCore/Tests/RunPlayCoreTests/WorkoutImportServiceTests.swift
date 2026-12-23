@@ -60,17 +60,16 @@ import Testing
         #expect(workout.routePoints.count == 2)
     }
 
-    @Test func testParseFailurePropagates() async {
+    @Test func testParseFailurePropagates() async throws {
         let url = tempDir.appendingPathComponent("nonexistent.json")
         let service = WorkoutImportService()
 
-        do {
+        let error = await #expect(throws: WorkoutImportError.self) {
             _ = try await service.importWorkout(from: url)
-            Issue.record("Expected error")
-        } catch {
-            guard case WorkoutImportError.fileNotFound = error else {
-                Issue.record("Expected the importer's fileNotFound error, got \(error)"); return
-            }
+        }
+        guard case .fileNotFound = try #require(error) else {
+            Issue.record("Expected the importer's fileNotFound error, got \(String(describing: error))")
+            return
         }
     }
 }
