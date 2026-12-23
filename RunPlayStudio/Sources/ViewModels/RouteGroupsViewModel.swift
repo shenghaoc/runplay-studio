@@ -1,3 +1,4 @@
+import Accelerate
 import Foundation
 import Observation
 import RunPlayCore
@@ -210,7 +211,7 @@ final class RouteGroupsViewModel {
                 displayName: displayName,
                 runCount: members.count,
                 lastRunDate: dates.max(),
-                bestPaceSecondsPerKilometer: paces.min(),
+                bestPaceSecondsPerKilometer: vDSP.bounds(paces)?.minimum,
                 medianPaceSecondsPerKilometer: Self.median(of: paces),
                 latestPaceSecondsPerKilometer: Self.latestPace(members),
                 representativeDistanceMeters: representative?.summary.totalDistanceMeters ?? 0,

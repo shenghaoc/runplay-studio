@@ -1,3 +1,4 @@
+import Accelerate
 import Foundation
 
 // MARK: - Route map summary
@@ -396,22 +397,18 @@ public struct ChartAccessibilityModel: Equatable, Sendable {
         let finite = values.filter(\.isFinite)
         let missing = finite.isEmpty
         let aggregateFinite = (aggregatesFromValues ?? values).filter(\.isFinite)
-        let minV = aggregateFinite.min()
-        let maxV = aggregateFinite.max()
-        let avg: Double? = {
-            guard !aggregateFinite.isEmpty else { return nil }
-            // Pace averages can be misleading physiologically; still report
-            // arithmetic mean of the aggregate source for orientation only.
-            return aggregateFinite.reduce(0, +) / Double(aggregateFinite.count)
-        }()
+        let bounds = vDSP.bounds(aggregateFinite)
+        // Pace averages can be misleading physiologically; still report
+        // arithmetic mean of the aggregate source for orientation only.
+        let average = aggregateFinite.isEmpty ? nil : vDSP.mean(aggregateFinite)
         let uniqueSeries = Set(seriesIDs).count
         let gapCount = max(0, uniqueSeries - 1)
         let series = ChartAccessibilitySeries(
             name: metricName,
             unit: unit,
-            minimum: minV,
-            maximum: maxV,
-            average: avg,
+            minimum: bounds?.minimum,
+            maximum: bounds?.maximum,
+            average: average,
             currentValue: currentValue,
             pointCount: finite.count,
             seriesCount: uniqueSeries,
@@ -563,7 +560,7 @@ public struct TrendsChartAccessibilitySummary: Equatable, Sendable {
         } else {
             parts.append(coreLocalized("Data in all \(values.count) periods."))
         }
-        if let minimum = populated.min(), let maximum = populated.max() {
+        if let (minimum, maximum) = vDSP.bounds(populated) {
             parts.append(coreLocalized(
                 "Between \(formatMetric(minimum, unit: unit)) and \(formatMetric(maximum, unit: unit))."
             ))

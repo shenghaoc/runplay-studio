@@ -3,6 +3,9 @@ import SwiftUI
 
 /// Personal Heatmap workspace: filters, statistics, Apple Maps heat cells, legend.
 struct PersonalHeatmapView: View {
+    /// Icon of the route filter menu, drawn through `DecorativeMenuSymbol`.
+    nonisolated static let routeFilterSymbolName = "point.topleft.down.curvedto.point.bottomright.up"
+
     var appState: AppState
     @Bindable var viewModel: PersonalHeatmapViewModel
 
@@ -278,9 +281,7 @@ struct PersonalHeatmapView: View {
             Label {
                 Text(filterTitle)
             } icon: {
-                DecorativeMenuSymbol.image(
-                    systemName: "point.topleft.down.curvedto.point.bottomright.up"
-                )
+                DecorativeMenuSymbol.image(systemName: Self.routeFilterSymbolName)
             }
             // Every update of the AppKit menu button, such as choosing the
             // checked row again or an appearance switch, copies this label's

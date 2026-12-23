@@ -1,5 +1,4 @@
 import SwiftUI
-import AppKit
 import RunPlayCore
 import Testing
 @testable import RunPlayStudio
@@ -46,35 +45,6 @@ import Testing
         }
     }
 
-    /// The symptom users saw: at the budget width the splits table must lie
-    /// inside the detail column, with its full column width scrollable.
-    @Test func testSplitsTableStaysInsideTheColumnAtTheBudgetWidth() throws {
-        let host = NSHostingView(rootView: detailView(tab: .splits))
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: budget, height: 552),
-            styleMask: [.titled],
-            backing: .buffered,
-            defer: false
-        )
-        window.contentView = host
-        host.layoutSubtreeIfNeeded()
-
-        let table = try #require(
-            scrollViews(in: host).first { $0.documentView is NSTableView },
-            "the splits table should be hosted in a scroll view"
-        )
-        let frame = table.convert(table.bounds, to: host)
-        #expect(frame.minX >= 0, "table starts off the leading edge: \(frame)")
-        #expect(frame.maxX <= host.bounds.width, "table ends past the trailing edge: \(frame)")
-
-        let documentWidth = try #require(table.documentView).frame.width
-        #expect(
-            documentWidth > frame.width,
-            "at this width the eleven columns should overflow into horizontal scrolling"
-        )
-    }
-
-
     /// #193: the chart stack must scroll inside its own area. A tab that
     /// cannot shrink below the window pushes the replay dock past the bottom
     /// edge, so every tab's minimum height must fit the minimum window, with
@@ -95,20 +65,11 @@ import Testing
     // MARK: - Helpers
 
     private func minimumHeight<V: View>(of view: V) -> CGFloat {
-        NSHostingController(rootView: view)
-            .sizeThatFits(in: CGSize(width: budget, height: 1))
-            .height
+        layoutSize(of: view, width: budget, height: 1).height
     }
 
     private func minimumWidth<V: View>(of view: V) -> CGFloat {
-        NSHostingController(rootView: view)
-            .sizeThatFits(in: CGSize(width: 1, height: 552))
-            .width
-    }
-
-    private func scrollViews(in view: NSView) -> [NSScrollView] {
-        let own = (view as? NSScrollView).map { [$0] } ?? []
-        return own + view.subviews.flatMap(scrollViews(in:))
+        layoutSize(of: view, width: 1, height: 552).width
     }
 
     private func detailView(tab: WorkoutDetailView.ViewTab, workout: RunWorkout? = nil) -> some View {

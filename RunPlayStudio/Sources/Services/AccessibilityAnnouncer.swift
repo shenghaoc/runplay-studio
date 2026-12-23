@@ -1,8 +1,5 @@
+import Accessibility
 import Foundation
-#if os(macOS)
-// macOS-only: AppKit posts announcements through the running NSApplication.
-import AppKit
-#endif
 
 /// Narrow announcement sink for deliberate accessibility status updates.
 ///
@@ -10,10 +7,14 @@ import AppKit
 /// call this type. Prefer SwiftUI accessibility values on focused controls
 /// for continuous state.
 protocol AccessibilityAnnouncing: AnyObject {
-    func announce(_ message: String)
+    func announce(_ message: String, priority: AccessibilityAnnouncementPriority)
 }
 
-/// AppKit-backed announcer that posts to the system accessibility subsystem.
+/// How an announcement treats the speech in progress.
+typealias AccessibilityAnnouncementPriority =
+    AttributeScopes.AccessibilityAttributes.AnnouncementPriorityAttribute.AnnouncementPriority
+
+/// Announcer that posts to the system accessibility subsystem.
 ///
 /// The app creates exactly one instance at its composition root and passes it
 /// in, so duplicate suppression covers the whole process.
@@ -27,7 +28,7 @@ final class AccessibilityAnnouncer: AccessibilityAnnouncing {
         self.minimumInterval = minimumInterval
     }
 
-    func announce(_ message: String) {
+    func announce(_ message: String, priority: AccessibilityAnnouncementPriority) {
         let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         if trimmed == lastAnnouncement,
@@ -37,16 +38,19 @@ final class AccessibilityAnnouncer: AccessibilityAnnouncing {
         }
         lastAnnouncement = trimmed
         lastAnnouncementDate = Date()
-        #if os(macOS)
-        NSAccessibility.post(
-            element: NSApp as Any,
-            notification: .announcementRequested,
-            userInfo: [
-                .announcement: trimmed,
-                .priority: NSAccessibilityPriorityLevel.medium.rawValue
-            ]
-        )
-        #endif
+        AccessibilityNotification.Announcement(Self.announcement(for: trimmed, priority: priority)).post()
+    }
+
+    /// The spoken text with its priority. `.default` interrupts the speech in
+    /// progress. `.low` waits for it, and is skipped if a newer announcement
+    /// starts first.
+    static func announcement(
+        for message: String,
+        priority: AccessibilityAnnouncementPriority
+    ) -> AttributedString {
+        var announcement = AttributedString(message)
+        announcement.accessibilitySpeechAnnouncementPriority = priority
+        return announcement
     }
 
     /// Test helper: clear suppression state.
@@ -56,11 +60,11 @@ final class AccessibilityAnnouncer: AccessibilityAnnouncing {
     }
 }
 
-/// Records announcements without talking to AppKit (unit tests).
+/// Records announcements without speaking them (unit tests).
 final class RecordingAccessibilityAnnouncer: AccessibilityAnnouncing {
     private(set) var messages: [String] = []
 
-    func announce(_ message: String) {
+    func announce(_ message: String, priority: AccessibilityAnnouncementPriority) {
         let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         messages.append(trimmed)
@@ -107,6 +111,14 @@ enum AccessibilityAnnouncementEvent: Equatable, Sendable {
     case elevationCorrectionFinished(summary: String)
     /// One run's elevation source changed; the message says how.
     case elevationSourceChanged(message: String)
+
+    /// A failure interrupts the speech in progress; everything else waits.
+    var priority: AccessibilityAnnouncementPriority {
+        switch self {
+        case .importFailed, .exportFailed, .videoPreviewFailed, .videoExportFailed: .default
+        default: .low
+        }
+    }
 
     var message: String {
         // #lizard forgives(cyclomatic_complexity): an exhaustive mapping from
@@ -200,7 +212,7 @@ final class AccessibilityAnnouncementPolicy {
             if key == lastQueryAnnouncementKey { return }
             lastQueryAnnouncementKey = key
         }
-        announcer.announce(event.message)
+        announcer.announce(event.message, priority: event.priority)
     }
 
     /// Replay timer ticks must never announce.

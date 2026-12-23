@@ -1,3 +1,4 @@
+import Accelerate
 import Foundation
 
 /// Builds a deterministic route metric profile for native map coloring.
@@ -607,22 +608,11 @@ public struct RouteMetricProfileBuilder: Sendable {
         // when thousands of samples share nearly the same distance.
         let count = validEnd - validStart
         let distanceOrigin = midpoint(of: intervals[validStart])
-        var distances = Array(repeating: 0.0, count: count)
-        var values = Array(repeating: 0.0, count: count)
-        var prefixDistance = Array(repeating: 0.0, count: count + 1)
-        var prefixValue = Array(repeating: 0.0, count: count + 1)
-        var prefixValueDistance = Array(repeating: 0.0, count: count + 1)
-
-        for offset in 0..<count {
-            let sourceIndex = validStart + offset
-            let distance = midpoint(of: intervals[sourceIndex]) - distanceOrigin
-            let value = rawValues[sourceIndex] ?? 0
-            distances[offset] = distance
-            values[offset] = value
-            prefixDistance[offset + 1] = prefixDistance[offset] + distance
-            prefixValue[offset + 1] = prefixValue[offset] + value
-            prefixValueDistance[offset + 1] = prefixValueDistance[offset] + value * distance
-        }
+        let distances = intervals[stretch].map { midpoint(of: $0) - distanceOrigin }
+        let values = rawValues[stretch].map { $0 ?? 0 }
+        let prefixDistance = vDSP.prefixSums(distances)
+        let prefixValue = vDSP.prefixSums(values)
+        let prefixValueDistance = vDSP.prefixSums(vDSP.multiply(values, distances))
 
         var left = 0
         var right = 0

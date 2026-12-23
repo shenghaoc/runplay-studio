@@ -1,3 +1,4 @@
+import Accelerate
 import Foundation
 
 /// Estimated per-interval movement classification derived from normalised
@@ -325,7 +326,7 @@ public struct MovementProfile: Sendable {
         }
 
         // Build cumulative arrays: uncertain counts as moving (conservative)
-        let (movingCum, stoppedCum) = Self.cumulativeTimes(states: merged, activeDeltas: activeDeltas, count: count)
+        let (movingCum, stoppedCum) = Self.cumulativeTimes(states: merged, activeDeltas: activeDeltas)
 
         // Enforce invariants
         let rawMoving = movingCum.last ?? 0
@@ -484,13 +485,8 @@ public struct MovementProfile: Sendable {
                 runEnd += 1
             }
 
-            // ⚡ Bolt: Inline loop instead of .reduce on ArraySlice to avoid closure/ARC overhead
-            var runDuration: Double = 0
-            var runDistance: Double = 0
-            for j in i...runEnd {
-                runDuration += activeDeltas[j]
-                runDistance += distanceDeltas[j]
-            }
+            let runDuration = vDSP.sum(activeDeltas[i...runEnd])
+            let runDistance = vDSP.sum(distanceDeltas[i...runEnd])
 
             if merged[i] == .stopped, runDuration < policy.minimumStopDurationSeconds {
                 for j in i...runEnd { merged[j] = .uncertain }
@@ -508,30 +504,22 @@ public struct MovementProfile: Sendable {
     /// Cumulative moving and stopped active time at each point; uncertain
     /// counts as moving.
     private static func cumulativeTimes(
-        states merged: [MovementState], activeDeltas: [Double], count: Int
+        states merged: [MovementState], activeDeltas: [Double]
     ) -> (moving: [Double], stopped: [Double]) {
-        var movingCum: [Double] = []
-        movingCum.reserveCapacity(count)
-        var stoppedCum: [Double] = []
-        stoppedCum.reserveCapacity(count)
-        movingCum.append(0)
-        stoppedCum.append(0)
-
-        for i in 0..<merged.count {
-            let delta = activeDeltas[i]
-            switch merged[i] {
+        var moving = activeDeltas
+        var stopped = Array(repeating: 0.0, count: activeDeltas.count)
+        for (index, state) in merged.enumerated() {
+            switch state {
             case .moving, .uncertain:
-                movingCum.append((movingCum.last ?? 0) + delta)
-                stoppedCum.append(stoppedCum.last ?? 0)
+                break
             case .stopped:
-                movingCum.append(movingCum.last ?? 0)
-                stoppedCum.append((stoppedCum.last ?? 0) + delta)
+                stopped[index] = moving[index]
+                moving[index] = 0
             case .paused:
-                movingCum.append(movingCum.last ?? 0)
-                stoppedCum.append(stoppedCum.last ?? 0)
+                moving[index] = 0
             }
         }
-        return (movingCum, stoppedCum)
+        return (vDSP.prefixSums(moving), vDSP.prefixSums(stopped))
     }
 
     // MARK: - Helpers

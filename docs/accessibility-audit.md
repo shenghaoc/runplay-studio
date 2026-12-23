@@ -200,9 +200,11 @@ per-keystroke search.
 - A required-name Create or Save control is disabled while the trimmed name is
   empty, on the same control that owns `.defaultAction`. Create and inline Edit
   keep separate drafts.
-- A `Menu` with its own `.accessibilityLabel` copies the label icon's
-  `NSImage.accessibilityDescription` into AXDescription; use
-  `DecorativeMenuSymbol.image(systemName:)` for that icon.
+- A borderless `Menu` with its own `.accessibilityLabel` puts the name of its
+  label's SF Symbol in AXDescription; use
+  `DecorativeMenuSymbol.image(systemName:)` for that icon. A toolbar menu does
+  not, and uses a plain `systemImage`. `MenuAccessibilityTests` checks both on
+  the running app.
 - A `Menu` with its own `.accessibilityLabel` puts the same label on its label
   view too (see the `PersonalHeatmapView` route filter).
 - Name each picker from one source. A picker with a visible label gets no
@@ -212,7 +214,19 @@ per-keystroke search.
   reports `AXMenuItemMarkChar` (see `WorkoutRouteColorMode.menuCheck`).
 
 Verify AX behaviour with the Item Chooser or an AX attribute dump on a built app
-bundle. SwiftUI modifiers do not always reach AppKit menus.
+bundle. SwiftUI modifiers do not always reach the native menu button.
+
+Real key presses and the accessibility output of menus exist only in the
+running app. `RunPlayStudioDemoUITests` checks them with XCUITest, which takes
+over the screen. Run it by hand after changing a menu's label or the Apple
+Health review's keys:
+
+```bash
+TEST_RUNNER_DEMO_LIBRARY_ROOT="$(mktemp -d)" xcodebuild test \
+  -project RunPlayStudio.xcodeproj -scheme RunPlayStudioDemoScreenshots \
+  -destination 'platform=macOS,arch=arm64' -derivedDataPath .build/xcode \
+  -skip-testing:RunPlayStudioDemoUITests/DemoScreenshotTests
+```
 
 ## Automated tests
 

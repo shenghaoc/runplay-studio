@@ -50,9 +50,11 @@ target of [`Package.swift`](../Package.swift);
   Kernel types have `internal` access and must not appear in public
   `RunPlayCore` APIs.
   Core uses the Apple frameworks that need no UI: Core Location for route
-  distance ([ruling](rulings.md#apple-frameworks-first)), MapKit snapshots,
-  AppKit drawing values, Core Graphics and Core Text frames, AVFoundation
-  encoding, ImageIO DEM tile decoding and CryptoKit, plus the exact-pinned
+  distance ([ruling](rulings.md#apple-frameworks-first)), MapKit snapshots
+  (AppKit's `NSAppearance` picks light or dark), Core Graphics and Core Text
+  frames, AVFoundation encoding, ImageIO DEM tile decoding, CryptoKit and
+  Accelerate array arithmetic
+  ([ruling](rulings.md#accelerate-for-array-arithmetic)), plus the exact-pinned
   ZIPFoundation and FIT SDK dependencies. It contains no SwiftUI and no views,
   windows, panels or menus; UI stays in Studio. Core owns route-size
   validation, basic field sanitization, sorting, initial source-segment
@@ -67,8 +69,9 @@ target of [`Package.swift`](../Package.swift);
   export. It is not a SwiftPM target: it is the app target of the committed
   Xcode project `RunPlayStudio.xcodeproj`, with its unit tests
   (`RunPlayStudioTests`, hosted by the app) as the project's unit-test target.
-  A separate screenshot-only XCUITest target (`RunPlayStudioDemoUITests`) is a
-  local demo-assets tool, not part of the unit-test scheme or CI.
+  A separate XCUITest target (`RunPlayStudioDemoUITests`) holds the demo
+  screenshot capture and the keyboard and menu checks that need the running
+  app. They are run by hand, not by the unit-test scheme or CI.
   The project uses the package at the repository root as a local package and
   links its `RunPlayCore` product (the test target also links the test-only
   `RunPlayFITTestSupport` product). Its build settings live in
@@ -111,15 +114,15 @@ RunPlayStudio/                 # macOS app target of RunPlayStudio.xcodeproj (Sw
 └── Tests/
     └── RunPlayStudioTests/    # Synchronized folder: unit tests, hosted by the app
 
-RunPlayStudioDemoUITests/      # Screenshot-only XCUITest tool (not in CI)
-└── Sources/                   # Synchronized folder: the real app-window capture test
+RunPlayStudioDemoUITests/      # XCUITests run by hand (not in CI)
+└── Sources/                   # Synchronized folder: window capture, keyboard and menu checks
 
 RunPlayStudio.xcodeproj/       # Committed Xcode project (no generator), JSON format (Xcode 27+)
-├── project.xcproj             # App, unit tests, and screenshot-only UI test target; local package at `.`
+├── project.xcproj             # App, unit tests, and UI test target; local package at `.`
 ├── project.xcworkspace/xcshareddata/swiftpm/Package.resolved   # Xcode's ZIPFoundation pin
 └── xcshareddata/xcschemes/
     ├── RunPlayStudio.xcscheme              # Shared scheme; Test runs RunPlayStudioTests only
-    └── RunPlayStudioDemoScreenshots.xcscheme  # Demo script only; runs the screenshot target
+    └── RunPlayStudioDemoScreenshots.xcscheme  # Runs the UI test target
 ```
 
 ### Computational kernels
@@ -569,7 +572,7 @@ Kernel boundaries:
 Menu shortcuts are owned by `CommandRegistry` and `WorkoutViewCommands`, with
 focused action bundles (`ReplayActions`, `LibraryActions`, `MapActions`) published
 from the active workspace. Pure summary text lives in RunPlayCore so its tests
-cover spoken semantics without AppKit. See
+cover spoken semantics without a UI. See
 [accessibility-audit.md](accessibility-audit.md).
 
 
@@ -1769,6 +1772,7 @@ interpolates selected-distance markers without introducing another renderer.
 - **MapKit**: Core route/map data and snapshots, and one SwiftUI map (Studio) with top-down and pitched presentations
 - **AVFoundation**: File-backed H.264 route-replay encoding and validation
 - **Swift Charts**: Pace, elevation, heart rate charts
+- **Accelerate**: Running sums, means, minimums and maximums over arrays (vDSP)
 - **UniformTypeIdentifiers**: File import
 - **Foundation**: Parsing and models
 
@@ -1776,10 +1780,10 @@ interpolates selected-distance markers without introducing another renderer.
 
 - **Foundation**: Models, analysis and persistence
 - **Core Location**: Route distances (`GeoDistance`)
-- **MapKit**, **AppKit** drawing values, **Core Graphics**, **Core Text**,
-  **Core Video**, **AVFoundation**, **ImageIO**, **CryptoKit**: map snapshots,
+- **MapKit** (with AppKit's `NSAppearance`), **Core Graphics**, **Core Text**,
+  **Core Video**, **AVFoundation**, **ImageIO**, **CryptoKit**, **Accelerate**: map snapshots,
   PNG and video frame rendering and encoding, DEM tile decoding, content
-  hashing. No SwiftUI.
+  hashing, array arithmetic. No SwiftUI.
 
 `Package.swift` declares only `.macOS(.v27)`, and every package target is
 unconditional.

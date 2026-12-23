@@ -167,7 +167,7 @@ struct MapReferenceView: View {
 
 
     /// Icon of the Route Color pull-down, drawn through `DecorativeMenuSymbol`.
-    static let routeColorSymbolName = "paintpalette"
+    nonisolated static let routeColorSymbolName = "paintpalette"
 
     private var routeColorControl: some View {
         HStack(spacing: AppDesign.Spacing.small) {

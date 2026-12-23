@@ -108,9 +108,8 @@ import Testing
         }
     }
 
-    /// MapKit's label anti-aliasing varies by one shade between renders, so
-    /// repeated frames use `ImageSnapshotStrategy.videoFrame`'s tolerance
-    /// rather than byte equality.
+    /// The static map is synthetic, so two renders of one frame must match
+    /// exactly.
     @Test func testRenderingIsDeterministic() throws {
         let policy = WorkoutVideoExportPolicy.poster
         let map = try blankMap(width: policy.width, height: policy.height, color: (0.2, 0.4, 0.3))

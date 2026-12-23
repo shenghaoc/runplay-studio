@@ -101,11 +101,7 @@ struct SidebarView: View {
                     .keyboardShortcut("i", modifiers: [.command, .shift])
                 }
             } label: {
-                Label {
-                    Text("Import")
-                } icon: {
-                    DecorativeMenuSymbol.image(systemName: "plus")
-                }
+                Label("Import", systemImage: "plus")
             }
             .help("Import a workout file or Strava archive")
             .accessibilityLabel("Import")

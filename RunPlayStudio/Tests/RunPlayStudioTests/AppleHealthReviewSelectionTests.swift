@@ -22,6 +22,18 @@ import Testing
         )
     }
 
+    // MARK: - Cancel
+
+    /// Only saving the library cannot be interrupted.
+    @Test(arguments: [
+        (AppleHealthImportProgress.Phase.importing, true),
+        (.staging, true),
+        (.committing, false),
+    ])
+    func testCancelIsAvailableUntilTheLibraryIsSaved(phase: AppleHealthImportProgress.Phase, expected: Bool) {
+        #expect(AppleHealthReviewPresentation.canCancel(during: phase) == expected)
+    }
+
     // MARK: - The session
 
     @Test func testSpaceOnOneRowUpdatesTheCountAndTheImportButton() {

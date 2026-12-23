@@ -1,4 +1,4 @@
-import AppKit
+import CoreGraphics
 import SwiftUI
 import RunPlayCore
 import Testing
@@ -58,29 +58,23 @@ import Testing
         .frame(width: 800, height: 400)
         .environment(\.colorScheme, .light)
 
-        let host = NSHostingView(rootView: view)
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 800, height: 400),
-            styleMask: [.titled],
-            backing: .buffered,
-            defer: false
-        )
-        window.appearance = NSAppearance(named: .aqua)
-        window.contentView = host
-        defer { window.contentView = nil }
-        // The chart builds its data in `onAppear`.
-        for _ in 0..<5 {
-            host.layoutSubtreeIfNeeded()
-            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.1))
-        }
-
-        let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-        host.cacheDisplay(in: host.bounds, to: bitmap)
-        return (0..<bitmap.pixelsWide).first { column in
-            (0..<bitmap.pixelsHigh).contains { row in
-                guard let color = bitmap.colorAt(x: column, y: row)?.usingColorSpace(.sRGB) else { return false }
-                return color.greenComponent - color.redComponent > 0.25
-                    && color.greenComponent - color.blueComponent > 0.15
+        // The chart builds its data in `onAppear`, which the renderer runs.
+        let image = try #require(ImageRenderer(content: view).cgImage)
+        let width = image.width
+        let height = image.height
+        let sRGB = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        let context = try #require(CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+            space: sRGB,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        let pixels = try #require(context.data).assumingMemoryBound(to: UInt8.self)
+        return (0..<width).first { column in
+            (0..<height).contains { row in
+                let pixel = pixels + (row * width + column) * 4
+                let red = Int(pixel[0]), green = Int(pixel[1]), blue = Int(pixel[2])
+                return green - red > 64 && green - blue > 38
             }
         }
     }

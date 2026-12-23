@@ -3,7 +3,7 @@ import CoreGraphics
 /// The columns of the multi-session FIT review table, in display order, and
 /// the widths they start at.
 ///
-/// Extracted from `FITSessionImportView` so the sheet's minimum width follows
+/// Extracted from `FITSessionImportView` so the sheet's width follows
 /// from its columns instead of being declared separately, and so the
 /// arithmetic is testable without driving the GUI. A separately declared
 /// 940 pt sheet once held columns that needed 996 pt, and the Status column

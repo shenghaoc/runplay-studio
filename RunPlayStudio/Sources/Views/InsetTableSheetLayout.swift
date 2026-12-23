@@ -1,150 +1,63 @@
 import SwiftUI
-#if os(macOS)
-import AppKit
-#endif
 
-/// The columns of an inset-style review table in a sheet, whose minimum
-/// width follows from the columns' ideal widths.
+/// The columns of an inset-style review table in a sheet, whose width follows
+/// from the columns' widths.
 protocol InsetTableColumnLayout: CaseIterable {
     /// Width the column starts at.
     var idealWidth: CGFloat { get }
-}
-
-enum SheetScrollerStyle: Equatable {
-    case overlay
-    case legacy
-
-    /// Space a legacy scrollbar takes outside the table's clip view.
-    var verticalReserve: CGFloat {
-        guard self == .legacy else { return 0 }
-        #if os(macOS)
-        // macOS-only: AppKit defines the legacy scrollbar width.
-        return NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy)
-        #else
-        return 15
-        #endif
-    }
-
-    static var preferred: SheetScrollerStyle {
-        #if os(macOS)
-        // macOS-only: the host's preferred scroller style is an AppKit setting.
-        NSScroller.preferredScrollerStyle == .legacy ? .legacy : .overlay
-        #else
-        .overlay
-        #endif
-    }
-
-    static var didChangeNotification: Notification.Name {
-        #if os(macOS)
-        // macOS-only: AppKit posts the preferred scroller style change.
-        NSScroller.preferredScrollerStyleDidChangeNotification
-        #else
-        Notification.Name("SheetScrollerStyleDidChange")
-        #endif
-    }
+    /// Narrowest width the user can drag the column to, or `nil` for a
+    /// fixed-width column.
+    var minimumWidth: CGFloat? { get }
 }
 
 extension InsetTableColumnLayout {
+    /// Room for a vertical scrollbar that is always shown (System Settings >
+    /// Appearance), which takes its width from the columns. SwiftUI does not
+    /// report the scrollbar style, so the sheet always leaves the room.
+    static var scrollbarAllowance: CGFloat { 17 }
+
     /// Width an inset-style table adds around its columns: 17 pt between
     /// neighbouring columns, and 16 pt at each outer edge (a 10 pt inset plus
-    /// 6 pt of cell padding). Measured from `NSTableView` on macOS 27.
+    /// 6 pt of cell padding). Measured on macOS 27.
     static func chromeWidth(columnCount: Int) -> CGFloat {
         17 * CGFloat(max(columnCount - 1, 0)) + 2 * 16
     }
 
-    /// Width the table needs to show every column at its ideal width.
-    static var idealTableWidth: CGFloat {
-        allCases.reduce(0) { $0 + $1.idealWidth } + chromeWidth(columnCount: allCases.count)
-    }
-
-    /// Legacy vertical scrollbars use space outside the table's clip view;
-    /// reserve it before the table needs it so gaining rows cannot clip a column.
-    static func minimumSheetWidth(
-        scrollerStyle: SheetScrollerStyle,
-        visibleFrameWidth: CGFloat?
-    ) -> CGFloat {
-        let fullWidth = idealTableWidth + scrollerStyle.verticalReserve
-        return min(fullWidth, maximumSheetWidth(visibleFrameWidth: visibleFrameWidth) ?? fullWidth)
-    }
-
-    static func maximumSheetWidth(visibleFrameWidth: CGFloat?) -> CGFloat? {
-        visibleFrameWidth.map { max(1, $0 - 16) }
+    /// Width that shows every column at its ideal width.
+    static var idealSheetWidth: CGFloat {
+        allCases.reduce(0) { $0 + $1.idealWidth }
+            + chromeWidth(columnCount: allCases.count) + scrollbarAllowance
     }
 }
 
-#if os(macOS)
-// macOS-only: NSWindow, NSApplication and NSScreen report the presenting sheet's screen.
+/// Narrowest a review sheet can get. Everything outside its table fits this
+/// width, so Cancel and Import stay on screen when the table does not fit.
+let reviewSheetMinimumWidth: CGFloat = 640
 
-/// Follow the actual presenting window, not whichever display is primary.
-struct SheetScreenProbe: NSViewRepresentable {
-    var reportWidth: (CGFloat) -> Void
+/// A review-table label that wraps onto a second line, which makes its row
+/// taller, where a longer locale or value does not fit the column.
+struct WrappingTableLabel: View {
+    let text: String
 
-    func makeNSView(context: Context) -> ScreenView {
-        let view = ScreenView()
-        view.reportWidth = reportWidth
-        return view
-    }
-
-    func updateNSView(_ view: ScreenView, context: Context) {
-        view.reportWidth = reportWidth
-        view.publishWidth()
-    }
-
-    final class ScreenView: NSView {
-        var reportWidth: ((CGFloat) -> Void)?
-        private var lastWidth: CGFloat?
-
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            NotificationCenter.default.removeObserver(self)
-            guard window != nil else { return }
-            let center = NotificationCenter.default
-            center.addObserver(
-                self, selector: #selector(screenChanged),
-                name: NSWindow.didChangeScreenNotification, object: nil
-            )
-            center.addObserver(
-                self, selector: #selector(screenChanged),
-                name: NSApplication.didChangeScreenParametersNotification, object: nil
-            )
-            publishWidth()
-        }
-
-        @objc private func screenChanged(_ notification: Notification) {
-            if let changedWindow = notification.object as? NSWindow,
-               changedWindow !== window && changedWindow !== window?.sheetParent {
-                return
-            }
-            publishWidth()
-        }
-
-        func publishWidth() {
-            guard let width = (window?.sheetParent ?? window)?.screen?.visibleFrame.width,
-                  width != lastWidth else { return }
-            lastWidth = width
-            // SwiftUI may be attaching or updating this representable.
-            Task { @MainActor [weak self] in
-                guard let self, self.window != nil, self.lastWidth == width else { return }
-                self.reportWidth?(width)
-            }
-        }
+    var body: some View {
+        Text(text).lineLimit(2)
     }
 }
 
-enum SheetScreenMetrics {
-    static var initialVisibleFrameWidth: CGFloat? {
-        let keyWindow = NSApp.keyWindow
-        let initialScreen = (keyWindow?.sheetParent ?? keyWindow)?.screen ?? NSScreen.main
-        return initialScreen?.visibleFrame.width
+extension View {
+    /// Opens a review sheet wide enough for every column of its table.
+    /// SwiftUI keeps the sheet within the screen, but never below its minimum
+    /// width, so the minimum does not depend on the columns; the table scrolls
+    /// what does not fit.
+    func reviewSheetSizing<Column: InsetTableColumnLayout>(for columns: Column.Type) -> some View {
+        frame(
+            minWidth: reviewSheetMinimumWidth,
+            idealWidth: columns.idealSheetWidth,
+            maxWidth: .infinity,
+            minHeight: 480,
+            idealHeight: 480,
+            maxHeight: .infinity
+        )
+        .presentationSizing(.fitted)
     }
 }
-#else
-struct SheetScreenProbe: View {
-    var reportWidth: (CGFloat) -> Void
-    var body: some View { EmptyView() }
-}
-
-enum SheetScreenMetrics {
-    static var initialVisibleFrameWidth: CGFloat? { nil }
-}
-#endif

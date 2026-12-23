@@ -202,13 +202,13 @@ enum AppDesign {
     // MARK: - Background Treatments
 
     /// Opaque grouped surface. Avoids muddy transparency over maps and charts.
-    static var panelBackground: Color { MacSystemColors.panel }
+    static var panelBackground: some ShapeStyle { .background }
 
     /// Card background with subtle warmth.
-    static var cardBackground: Color { MacSystemColors.card }
+    static var cardBackground: some ShapeStyle { .background.secondary }
 
     /// The stable canvas behind every analysis workspace.
-    static var workspaceBackground: Color { MacSystemColors.workspace }
+    static var workspaceBackground: some ShapeStyle { .windowBackground }
 }
 
 // MARK: - Color Hex Initializer
@@ -271,7 +271,7 @@ struct MetricDisplay: View {
 // MARK: - View Modifiers
 
 extension View {
-    /// Applies the standard panel background: control-background fill clipped to a large rounded rect.
+    /// Applies the standard panel background: system background fill clipped to a large rounded rect.
     ///
     /// Use this on any panel, card, or container that should sit on the workspace background
     /// with the system's standard surface color and a consistent corner radius.

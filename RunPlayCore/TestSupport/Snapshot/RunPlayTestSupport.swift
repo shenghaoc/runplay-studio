@@ -5,6 +5,11 @@ import AppKit
 ///
 /// The Swift Testing-hosted Studio tests and the Core render comparisons both
 /// use these strategies, so a kind of image has one definition of "matches".
+///
+/// They compare `NSImage` because SnapshotTesting 1.19.7 offers no other image
+/// type on macOS: it has no `CGImage` strategy, its SwiftUI `View` strategy is
+/// iOS and tvOS only, and its `NSView`, `CALayer` and `CGPath` image
+/// strategies also produce an `NSImage`.
 public enum ImageSnapshotStrategy {
     /// Export summary cards: text and vector chrome should be near-exact. At
     /// most 0.05% of the pixels may differ by a colour difference (Delta E)
@@ -14,17 +19,17 @@ public enum ImageSnapshotStrategy {
         .image(precision: 0.9995, perceptualPrecision: 0.95)
     }
 
-    /// MapKit snapshots: label anti-aliasing varies by a shade or two between
-    /// renders; the allowance mirrors the previous `RenderComparison` bound
-    /// (at most 2 levels per channel, at most 5% differing pixels).
+    /// Our route overlay on a fixed synthetic basemap: exact, because Core
+    /// Graphics draws the same input to the same pixels. Apple's own basemap
+    /// is never rendered in a test.
     public static var mapSnapshot: Snapshotting<NSImage, NSImage> {
-        .image(precision: 0.98)
+        .image(precision: 1)
     }
 
-    /// Rendered video frames include a static map for the same anti-aliasing
+    /// Video frames drawn over a synthetic static map: exact, for the same
     /// reason as `mapSnapshot`.
     public static var videoFrame: Snapshotting<NSImage, NSImage> {
-        .image(precision: 0.98)
+        .image(precision: 1)
     }
 }
 

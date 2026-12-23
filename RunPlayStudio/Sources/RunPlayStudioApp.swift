@@ -21,7 +21,7 @@ struct RunPlayStudioApp: App {
         Window("RunPlay Studio", id: "main") {
             ContentView(appState: appState)
                 #if DEBUG
-                .onAppear { DemoDarkAppearance.applyIfRequested() }
+                .preferredColorScheme(DemoDarkAppearance.colorScheme)
                 #endif
         }
         .windowStyle(.titleBar)

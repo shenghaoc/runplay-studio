@@ -1,3 +1,4 @@
+import Accelerate
 import Foundation
 
 /// Distance-weighted statistics without expanding values into repeated arrays.
@@ -27,7 +28,6 @@ public enum DistanceWeightedStatistics: Sendable {
         let q = min(1.0, max(0.0, quantile))
         var finite: [WeightedSample] = []
         finite.reserveCapacity(samples.count)
-        var maximumWeight = 0.0
 
         for sample in samples {
             guard sample.value.isFinite,
@@ -35,10 +35,9 @@ public enum DistanceWeightedStatistics: Sendable {
                   sample.weight > 0
             else { continue }
             finite.append(sample)
-            maximumWeight = max(maximumWeight, sample.weight)
         }
 
-        guard !finite.isEmpty, maximumWeight > 0 else { return nil }
+        guard !finite.isEmpty else { return nil }
         if finite.count == 1 { return finite[0].value }
 
         finite.sort { lhs, rhs in
@@ -48,16 +47,14 @@ public enum DistanceWeightedStatistics: Sendable {
 
         // Scale by the largest finite weight so summing several very large
         // weights cannot overflow to infinity and skew the CDF boundary.
-        let totalWeight = finite.reduce(0.0) { partial, sample in
-            partial + sample.weight / maximumWeight
-        }
-        let target = q * totalWeight
-        var cumulative = 0.0
-        for sample in finite {
-            cumulative += sample.weight / maximumWeight
-            if cumulative + 1e-12 >= target {
-                return sample.value
-            }
+        // The division stays scalar: `vDSP.divide` rounds differently, and a
+        // last-bit change could move the quantile to the neighbouring sample.
+        let weights = finite.map(\.weight)
+        let maximumWeight = vDSP.maximum(weights)
+        let cumulative = vDSP.prefixSums(weights.map { $0 / maximumWeight }).dropFirst()
+        let target = q * (cumulative.last ?? 0)
+        for (sample, weightSoFar) in zip(finite, cumulative) where weightSoFar + 1e-12 >= target {
+            return sample.value
         }
         return finite.last?.value
     }

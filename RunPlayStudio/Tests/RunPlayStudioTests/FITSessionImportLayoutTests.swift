@@ -1,5 +1,4 @@
 import SwiftUI
-import AppKit
 import RunPlayCore
 import Testing
 @testable import RunPlayStudio
@@ -24,111 +23,52 @@ import Testing
         #expect((column.minimumWidth ?? column.idealWidth) <= column.idealWidth, "\(column)")
     }
 
-    @Test(arguments: [SheetScrollerStyle.overlay, .legacy])
-    func testSheetWidthUsesVisibleFrameAfterSideDock(style: SheetScrollerStyle) {
-        let display = NSRect(x: 0, y: 0, width: 1_024, height: 768)
-        let visibleFrame = display.divided(atDistance: 176, from: .minXEdge).remainder
-        #expect(visibleFrame.width == 848)
-        #expect(Column.maximumSheetWidth(visibleFrameWidth: visibleFrame.width) == 832)
-        #expect(
-            Column.minimumSheetWidth(scrollerStyle: style, visibleFrameWidth: visibleFrame.width) == 832
-        )
+    // MARK: - Sheet size
+
+    /// The sheet opens wide enough for every column at its ideal width.
+    @Test func testSheetOpensAtItsColumnsWidth() {
+        let sheet = sheet(makeSession((0..<48).map { candidate(index: $0) }))
+        #expect(abs(layoutSize(of: sheet).width - Column.idealSheetWidth) <= 0.5)
     }
 
-    // MARK: - Hosted layout
-
-    @Test func testVerticallyScrollingTableFitsWithOverlayScrollbars() throws {
-        try assertVerticallyScrollingTableFits(style: .overlay)
+    /// On a screen narrower than the columns, the sheet shrinks with it and
+    /// Cancel and Import still fit; only the table is cut, and it scrolls.
+    @Test func testButtonsStayReachableOnANarrowScreen() {
+        let sheet = sheet(makeSession((0..<48).map { candidate(index: $0) }))
+        #expect(reviewSheetMinimumWidth < Column.idealSheetWidth)
+        #expect(abs(layoutSize(of: sheet, width: 1, height: 1).width - reviewSheetMinimumWidth) <= 0.5)
+        #expect(layoutSize(of: sheet.header.fixedSize()).width <= reviewSheetMinimumWidth)
+        #expect(layoutSize(of: sheet.summaryBar.fixedSize()).width <= reviewSheetMinimumWidth)
+        #expect(layoutSize(of: sheet.selectionBar.fixedSize()).width <= reviewSheetMinimumWidth)
+        #expect(layoutSize(of: sheet.reviewFooter.fixedSize()).width <= reviewSheetMinimumWidth)
     }
 
-    @Test func testVerticallyScrollingTableFitsWithLegacyScrollbars() throws {
-        try assertVerticallyScrollingTableFits(style: .legacy)
+    /// The ideal width covers the columns, the space the table adds around
+    /// them and an always-shown scrollbar.
+    @Test func testIdealWidthLeavesRoomAroundTheColumns() {
+        let columns = Column.allCases.reduce(0) { $0 + $1.idealWidth }
+        #expect(Column.idealSheetWidth == columns + 185)
     }
 
-    private func assertVerticallyScrollingTableFits(style: SheetScrollerStyle) throws {
-        let sheetWidth = Column.minimumSheetWidth(scrollerStyle: style, visibleFrameWidth: nil)
-        let rowCount = 48
-        let root = sheet(makeSession((0..<rowCount).map { candidate(index: $0) }), scrollerStyle: style)
-        let measuredWidth = NSHostingController(rootView: root)
-            .sizeThatFits(in: CGSize(width: 1, height: 600))
-            .width
-        #expect(abs(measuredWidth - sheetWidth) <= 0.5, "the sheet's minimum width should follow its columns")
-        let host = NSHostingView(rootView: root)
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: sheetWidth, height: 600),
-            styleMask: [.titled],
-            backing: .buffered,
-            defer: false
-        )
-        window.contentView = host
-        host.layoutSubtreeIfNeeded()
+    // MARK: - Row height
 
-        let scrollView = try #require(
-            scrollViews(in: host).first { $0.documentView is NSTableView },
-            "the session table should be hosted in a scroll view"
-        )
-        let nativeStyle: NSScroller.Style = style == .legacy ? .legacy : .overlay
-        scrollView.scrollerStyle = nativeStyle
-        scrollView.tile()
-        host.layoutSubtreeIfNeeded()
-        window.displayIfNeeded()
-        #expect(scrollView.scrollerStyle == nativeStyle)
+    /// A row is as tall as its tallest cell, so a label that wraps must need
+    /// more height at its column's width instead of being cut to one line.
+    @Test func testAWrappedLabelMakesItsRowTaller() {
+        assertRowGrows(from: "Running", to: "Stand-up paddleboarding", column: .sport)
+        assertRowGrows(from: FITSessionCandidateStatus.ready.userFacingSummary, to: FITSessionCandidateStatus.invalidBoundaries.userFacingSummary, column: .status)
+    }
 
-        let table = try #require(scrollView.documentView as? NSTableView)
-        #expect(table.numberOfRows == rowCount)
-        #expect(scrollView.hasVerticalScroller)
-        #expect(table.frame.height > scrollView.contentView.bounds.height, "the fixture must scroll vertically")
-
-        #expect(table.tableColumns.count == Column.allCases.count)
-        for (column, tableColumn) in zip(Column.allCases, table.tableColumns) {
-            #expect(abs(tableColumn.width - column.idealWidth) <= 0.5, "\(column) width")
-            #expect(
-                abs(tableColumn.minWidth - (column.minimumWidth ?? column.idealWidth)) <= 0.5,
-                "\(column) minimum width"
-            )
+    private func assertRowGrows(
+        from short: String,
+        to long: String,
+        column: Column,
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) {
+        func height(_ text: String) -> CGFloat {
+            layoutSize(of: WrappingTableLabel(text: text), width: column.idealWidth).height
         }
-
-        let frame = scrollView.convert(scrollView.bounds, to: host)
-        #expect(frame.maxX <= host.bounds.width, "table ends past the sheet's edge: \(frame)")
-        #expect(
-            table.frame.width <= scrollView.contentView.bounds.width,
-            "the columns need \(table.frame.width) pt in a \(scrollView.contentView.bounds.width) pt sheet"
-        )
-    }
-
-    /// Like the Strava table, the FIT table must grow its wrapped rows.
-    @Test func testLongSportAndStatusWrapOntoASecondLine() throws {
-        let session = makeSession([
-            candidate(index: 0),
-            candidate(index: 1, sport: "Stand-up paddleboarding", status: .invalidBoundaries),
-        ])
-        let style = SheetScrollerStyle.preferred
-        let host = NSHostingView(rootView: sheet(session, scrollerStyle: style))
-        let window = NSWindow(
-            contentRect: NSRect(
-                x: 0,
-                y: 0,
-                width: Column.minimumSheetWidth(scrollerStyle: style, visibleFrameWidth: nil),
-                height: 600
-            ),
-            styleMask: [.titled],
-            backing: .buffered,
-            defer: false
-        )
-        window.contentView = host
-        host.layoutSubtreeIfNeeded()
-        let table = try #require(scrollViews(in: host).lazy.compactMap { $0.documentView as? NSTableView }.first)
-        #expect(table.numberOfRows == 2)
-
-        for column in [Column.sport, .status] {
-            let index = try #require(Column.allCases.firstIndex(of: column))
-            let oneLine = try #require(table.view(atColumn: index, row: 0, makeIfNecessary: true)).fittingSize
-            let wrapped = try #require(table.view(atColumn: index, row: 1, makeIfNecessary: true)).fittingSize
-            #expect(wrapped.height > oneLine.height, "\(column) should wrap rather than truncate")
-        }
-
-        window.displayIfNeeded()
-        #expect(table.rect(ofRow: 1).height > table.rect(ofRow: 0).height, "the wrapped row should grow")
+        #expect(height(long) > height(short), "\(column): \(long)", sourceLocation: sourceLocation)
     }
 
     // MARK: - Labels
@@ -184,8 +124,7 @@ import Testing
     // MARK: - Helpers
 
     private func sheet(
-        _ session: FITSessionImportSession,
-        scrollerStyle: SheetScrollerStyle
+        _ session: FITSessionImportSession
     ) -> FITSessionImportView {
         FITSessionImportView(
             session: session,
@@ -193,9 +132,7 @@ import Testing
             onCancel: {},
             onDone: {},
             onViewImported: {},
-            onOpenAllRuns: {},
-            scrollerStyle: scrollerStyle,
-            visibleFrameWidth: 2_000
+            onOpenAllRuns: {}
         )
     }
 
@@ -228,14 +165,9 @@ import Testing
         )
     }
 
-    private func scrollViews(in view: NSView) -> [NSScrollView] {
-        let own = (view as? NSScrollView).map { [$0] } ?? []
-        return own + view.subviews.flatMap(scrollViews(in:))
-    }
-
     /// Width SwiftUI lays `view` out at on one line.
     private func lineWidth<V: View>(of view: V) -> CGFloat {
-        NSHostingView(rootView: view.fixedSize()).fittingSize.width
+        layoutSize(of: view.fixedSize()).width
     }
 
     private func assertFits(

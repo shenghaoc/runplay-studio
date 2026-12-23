@@ -1,3 +1,4 @@
+import Accelerate
 import Accessibility
 import Charts
 import RunPlayCore
@@ -642,8 +643,7 @@ private struct TrendsChartDescriptor: AXChartDescriptorRepresentable {
             return date.formatted(.dateTime.month(.abbreviated).year())
         }
         let yValues = populated.compactMap(\.value)
-        let yMin = yValues.min() ?? 0
-        let yMax = yValues.max() ?? 1
+        let (yMin, yMax) = vDSP.bounds(yValues) ?? (0, 1)
         let yScale = AXNumericDataAxisDescriptor(
             title: "\(metric.chartTitle) (\(DisplayFormatter.unitSymbol(forToken: metric.unit)))",
             range: min(yMin, yMax)...max(yMin, yMax, yMin + 0.001),
@@ -688,7 +688,7 @@ private struct TrendsChartDescriptor: AXChartDescriptorRepresentable {
 
     private var xRange: ClosedRange<Double> {
         let starts = points.map { $0.periodStart.timeIntervalSince1970 }
-        guard let first = starts.min(), let last = starts.max(), last > first else {
+        guard let (first, last) = vDSP.bounds(starts), last > first else {
             return 0...1
         }
         return first...last

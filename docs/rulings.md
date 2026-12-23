@@ -12,7 +12,7 @@ one library target of `Package.swift`, compiled from `RunPlayCore/Sources`.
 It holds the domain models, persistence, import and export, video and map
 rendering, and the [computational kernels](#kernels-inside-core). It may use
 any Apple framework that needs no UI (Core Location, MapKit, AppKit drawing
-values, Core Graphics, AVFoundation, ImageIO, CryptoKit) plus the approved
+values, Core Graphics, AVFoundation, ImageIO, CryptoKit, Accelerate) plus the approved
 third-party dependencies (ZIPFoundation, the FIT SDK), and it holds no SwiftUI
 and no views, windows, panels, or menus. `RunPlayStudio` is the app: the app
 target of `RunPlayStudio.xcodeproj`, which links the `RunPlayCore` product
@@ -39,7 +39,8 @@ the kernels with its own types ([kernels inside Core](#kernels-inside-core)).
 **Rule.** Safe code by default. `unsafe` needs a reason recorded where it's
 used: interop with no safe form, or a measured problem a user would notice.
 Performance work starts from a profiled, user-visible problem, not from an
-assumption.
+assumption. [Accelerate for array arithmetic](#accelerate-for-array-arithmetic)
+needs no profile.
 
 **Scope.** Every Swift source in `RunPlayCore` and `RunPlayStudio`.
 
@@ -213,6 +214,31 @@ recomputed instead of version-migrated.
 **Evidence.** [`GeoDistance.swift`](../RunPlayCore/Sources/Services/GeoDistance.swift),
 [`RouteQuality.swift`, `RouteDistanceMeasure`](../RunPlayCore/Sources/Kernels/RouteQuality.swift),
 [`ci.yml`, `gate` job](../.github/workflows/ci.yml).
+
+## Accelerate for array arithmetic
+
+**Rule.** Use vDSP for a running sum, sum, mean, minimum, maximum or
+element-wise operation over an array of `Double`, in Core and Studio, without
+waiting for a profile. Keep a loop when a step depends on a condition or on the
+previous result, or when the values are fields read from models in one pass and
+an array would exist only for the call.
+
+These stay loops: the elevation gain and loss trend (a state machine of trend,
+pivot and extreme with a deadband), the scale buckets' stable sort, heatmap
+traversal, DEM sampling, DTW, segment detection and route quality.
+
+**Scope.** `RunPlayCore` and `RunPlayStudio`.
+
+**Reason.** Owner ruling (2026-12-22), which replaces the plan of 2026-12-19 to
+adopt Accelerate only where a trace shows the cost. vDSP's running sum, minimum
+and maximum equal the loops they replaced. Its sum and mean add in another
+order, so their last digits can differ. `vDSP.divide` also rounds differently,
+so the weighted quantile, which picks a sample by comparison, divides in
+scalar code. vDSP has no defined result for NaN and answers infinity for an
+empty minimum, so callers pass finite values and use `vDSP.bounds`.
+
+**Evidence.** [`VectorMath.swift`](../RunPlayCore/Sources/Services/VectorMath.swift),
+[`DistanceWeightedStatistics.swift`](../RunPlayCore/Sources/Services/DistanceWeightedStatistics.swift).
 
 ## Third-party dependencies
 

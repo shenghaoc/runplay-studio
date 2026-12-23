@@ -83,13 +83,9 @@ struct ExportView: View {
             }
             .accessibilityLabel("Export distance splits, recorded laps, and segments as combined CSV")
         } label: {
-            Label {
-                Text("Export")
-            } icon: {
-                DecorativeMenuSymbol.image(systemName: "square.and.arrow.up")
-            }
+            Label("Export", systemImage: "square.and.arrow.up")
         }
-        // Without an explicit label AppKit titles the button with its symbol
+        // Without an explicit label macOS titles the button with its symbol
         // name ("chevron.pulldown"), as the Import menu did (#194).
         .accessibilityLabel("Export")
         .alert("Export Failed", isPresented: $showingError) {

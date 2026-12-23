@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import RunPlayTestSupport
 import Testing
 @testable import RunPlayCore
 
@@ -66,6 +67,32 @@ import Testing
         let blank = try makeBlankImage(size: size, color: CGColor(gray: 1, alpha: 1))
         #expect(pixelChecksum(result.cgImage) != pixelChecksum(blank))
         #expect(result.pixelWidth == Int(size.width))
+    }
+
+    /// Only our overlay is under test: the basemap is a fixed synthetic image,
+    /// so two composites of one request must match exactly.
+    @Test func testCompositingRepeatsExactlyOnTheSameBasemap() throws {
+        let basemap = try makeBlankImage(size: size, color: CGColor(gray: 0.75, alpha: 1))
+        let start = RouteMapCoordinate(latitude: 0.1, longitude: 0.1)!
+        let finish = RouteMapCoordinate(latitude: 0.9, longitude: 0.8)!
+        let routes = [
+            line(id: "r", style: .primary, coords: [(0.1, 0.1), (0.4, 0.3), (0.6, 0.7)]),
+            line(id: "n", style: .metric(mode: .pace, bucket: .noData), coords: [(0.6, 0.7), (0.9, 0.8)])
+        ]
+        let composites = try (0..<2).map { _ in
+            try MapSnapshotOverlayComposer.compose(
+                basemap: basemap,
+                routes: routes,
+                markers: [
+                    RouteMapMarker(id: "s", title: "Start", coordinate: start, style: .start),
+                    RouteMapMarker(id: "f", title: "Finish", coordinate: finish, style: .finish)
+                ],
+                converter: LinearMapCoordinateConverter(routes: routes, size: size)
+            ).cgImage.snapshotImage
+        }
+        if let (message, _) = ImageSnapshotStrategy.mapSnapshot.diffing.diffV2(composites[0], composites[1]) {
+            Issue.record("Overlay composite: \(message)")
+        }
     }
 
     @Test func testCancellationThrows() throws {

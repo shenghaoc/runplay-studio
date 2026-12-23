@@ -199,7 +199,7 @@ public struct MapKitWorkoutVideoMapPreparer: WorkoutVideoMapPreparing, Sendable 
         )
 
         let holder = MapKitSnapshotterSession<WorkoutVideoMapPreparation>(
-            options: options
+            snapshotter: MKMapSnapshotter(options: options)
         ) { snapshot, isCancelled in
             let basemap = try WorkoutMapSnapshotImageNormalizer.normalizedCGImage(
                 from: snapshot,
