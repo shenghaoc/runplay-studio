@@ -1,3 +1,4 @@
+import GameplayKit
 import Foundation
 import Testing
 @testable import RunPlayCore
@@ -48,9 +49,9 @@ import Testing
     /// without the format style, and give its date. The seed is fixed, so a
     /// failure can be repeated.
     @Test func testRandomTimesInTheCommonFormMatchTheFormatStyle() {
-        var generator = SplitMix64(seed: 3_401)
-        let recent = (0..<2_500).map { _ in Int.random(in: 0..<4_102_444_800, using: &generator) }
-        let fullRange = (0..<2_500).map { _ in Int.random(in: -11_676_096_000..<253_402_300_800, using: &generator) }
+        let generator = GKMersenneTwisterRandomSource(seed: 3_401)
+        let recent = (0..<2_500).map { _ in generator.nextInt(upperBound: 4_102_444_800) }
+        let fullRange = (0..<2_500).map { _ in -11_676_096_000 + generator.nextInt(upperBound: 265_078_396_800) }
         for seconds in recent + fullRange {
             let date = Date(timeIntervalSince1970: TimeInterval(seconds))
             let string = date.formatted(.iso8601)
@@ -112,10 +113,10 @@ import Testing
     /// No fraction and one to nine fractional digits; `Z`, numeric offsets
     /// and no time zone, which reads as nil.
     @Test func testWatchAndServiceFormsRead() {
-        var generator = SplitMix64(seed: 370)
+        let generator = GKMersenneTwisterRandomSource(seed: 370)
         for _ in 0..<200 {
-            let seconds = Int.random(in: 946_684_800..<4_102_444_800, using: &generator)
-            let fraction = Int.random(in: 0..<1_000_000_000, using: &generator)
+            let seconds = 946_684_800 + generator.nextInt(upperBound: 3_155_760_000)
+            let fraction = generator.nextInt(upperBound: 1_000_000_000)
             for zone in Self.zones {
                 for digits in 0...9 {
                     let text = Self.timestamp(seconds, fraction: fraction, digits: digits, zone: zone)

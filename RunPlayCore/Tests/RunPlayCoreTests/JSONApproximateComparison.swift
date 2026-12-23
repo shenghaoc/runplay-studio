@@ -1,4 +1,5 @@
 import Foundation
+import RealModule
 import Testing
 
 // Route distances come from `CLLocation.distance(from:)` through
@@ -6,41 +7,9 @@ import Testing
 // same moment: serial calls are reproducible, concurrent ones are not.
 // Swift Testing runs tests in parallel, so a test that compares two distance
 // computations, or one computation with a fixed value, needs a tolerance.
-// Each call site states the largest difference measured for its quantity
-// under concurrent load and the tolerance chosen just above it.
-
-/// Expects two series to agree element for element within
-/// `relativeTolerance` of the larger magnitude. Lengths must match exactly.
-func expectApproximatelyEqual(
-    _ actual: [Double?],
-    _ expected: [Double?],
-    relativeTolerance: Double,
-    _ comment: Comment? = nil,
-    sourceLocation: SourceLocation = #_sourceLocation
-) {
-    guard actual.count == expected.count else {
-        Issue.record(
-            "\(actual.count) values, expected \(expected.count)\(comment.map { ": \($0)" } ?? "")",
-            sourceLocation: sourceLocation
-        )
-        return
-    }
-    for (index, (value, reference)) in zip(actual, expected).enumerated() {
-        guard let value, let reference else {
-            #expect(
-                (value == nil) == (reference == nil),
-                "value \(index): \(String(describing: value)), expected \(String(describing: reference))",
-                sourceLocation: sourceLocation
-            )
-            continue
-        }
-        #expect(
-            abs(value - reference) <= relativeTolerance * max(abs(value), abs(reference)),
-            "value \(index): \(value), expected \(reference)\(comment.map { ": \($0)" } ?? "")",
-            sourceLocation: sourceLocation
-        )
-    }
-}
+// Numeric tolerance is supplied by swift-numerics' `isApproximatelyEqual`;
+// each call site states the largest difference measured for its quantity under
+// concurrent load and the tolerance chosen just above it.
 
 /// Expects two values to encode the same JSON fields. A number under a key in
 /// `toleratedFields` must be within `relativeTolerance` of the larger
@@ -97,7 +66,7 @@ private func compareJSON(
         let reference = expected.doubleValue
         let tolerance = key.map(toleratedFields.contains) == true ? relativeTolerance : 0
         #expect(
-            abs(value - reference) <= tolerance * max(abs(value), abs(reference)),
+            value.isApproximatelyEqual(to: reference, relativeTolerance: tolerance),
             "\(path): \(value), expected \(reference)",
             sourceLocation: sourceLocation
         )

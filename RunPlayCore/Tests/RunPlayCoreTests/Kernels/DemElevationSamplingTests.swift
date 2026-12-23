@@ -1,3 +1,4 @@
+import GameplayKit
 import Testing
 @testable import RunPlayCore
 import Darwin
@@ -377,34 +378,30 @@ struct DemElevationSamplingTests {
 
     // MARK: The property the two-call design depends on
 
-    private static func unit(_ random: inout SplitMix64) -> Double {
-        Double(random.next() >> 11) / Double(UInt64(1) << 53)
-    }
-
     /// Seeded routes that stress the footprint: random walks, scattered points,
     /// exact tile edges and corners, antimeridian crossings, the latitude limit,
     /// and invalid or polar coordinates.
-    private static func propertyRoute(_ random: inout SplitMix64, _ zoom: UInt32, _ tileSize: UInt32) -> [DemRouteSample] {
+    private static func propertyRoute(_ random: GKMersenneTwisterRandomSource, _ zoom: UInt32, _ tileSize: UInt32) -> [DemRouteSample] {
         var route: [DemRouteSample] = []
         let world = Double((UInt64(1) << UInt64(zoom)) * UInt64(tileSize))
         let tiles = Double(UInt64(1) << UInt64(zoom))
         let limit = DemLimits.webMercatorMaximumLatitudeDegrees
 
-        var latitude = -60.0 + 120.0 * unit(&random)
-        var longitude = 179.0 + unit(&random)
+        var latitude = -60.0 + 120.0 * Double(random.nextUniform())
+        var longitude = 179.0 + Double(random.nextUniform())
         for _ in 0..<200 {
-            latitude = min(max(latitude + (unit(&random) - 0.5) * 0.4, -limit), limit)
-            longitude += unit(&random) * 0.02
+            latitude = min(max(latitude + (Double(random.nextUniform()) - 0.5) * 0.4, -limit), limit)
+            longitude += Double(random.nextUniform()) * 0.02
             if longitude > 180.0 { longitude -= 360.0 }
             route.append(Self.route(latitude, longitude))
         }
         for _ in 0..<200 {
-            route.append(Self.route((unit(&random) * 2.0 - 1.0) * limit, unit(&random) * 360.0 - 180.0))
+            route.append(Self.route((Double(random.nextUniform()) * 2.0 - 1.0) * limit, Double(random.nextUniform()) * 360.0 - 180.0))
         }
         for _ in 0..<64 {
-            let tileEdgeX = (unit(&random) * tiles).rounded(.down) * Double(tileSize)
+            let tileEdgeX = (Double(random.nextUniform()) * tiles).rounded(.down) * Double(tileSize)
             route.append(Self.route(0.0, longitudeAt(tileEdgeX, world)))
-            route.append(Self.route((unit(&random) * 2.0 - 1.0) * 80.0, longitudeAt(tileEdgeX, world)))
+            route.append(Self.route((Double(random.nextUniform()) * 2.0 - 1.0) * 80.0, longitudeAt(tileEdgeX, world)))
             route.append(Self.route(0.0, longitudeAt(tileEdgeX + 0.5, world)))
         }
         route.append(Self.route(0.0, 180.0))
@@ -421,11 +418,11 @@ struct DemElevationSamplingTests {
         // One seeded route per grid: zoom 0 (one tile); a tile size that is not a power of two
         // (divide path); a power of two (shift path); the maximum zoom.
         let grids: [(UInt32, UInt32)] = [(0, 2), (1, 3), (2, 4), (UInt32(DemLimits.maximumZoom), 2)]
-        var random = SplitMix64(seed: 0x5EED)
+        let random = GKMersenneTwisterRandomSource(seed: 0x5EED)
         let heightAt: (Int64, Int64) -> Float = { column, row in Float(((column * 7_919 + row * 104_729) % 4_001) - 500) }
 
         for (zoom, tileSize) in grids {
-            let route = Self.propertyRoute(&random, zoom, tileSize)
+            let route = Self.propertyRoute(random, zoom, tileSize)
             let policy = Self.makePolicy(zoom, tileSize, 4_096)
             let planned = try Self.plan(route, policy)
 

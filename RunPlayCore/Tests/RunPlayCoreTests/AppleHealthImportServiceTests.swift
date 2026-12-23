@@ -1,3 +1,4 @@
+import RealModule
 import Foundation
 import Synchronization
 import Testing
@@ -268,18 +269,19 @@ import ZIPFoundation
         let workout = try #require(workouts.first)
         // Field for field. Only distances and what derives from them are compared
         // within a tolerance, because concurrent CLLocation distances differ
-        // (ApproximateEquality.swift); every other field is exact. Largest relative difference measured
+        // (swift-numerics isApproximatelyEqual); every other field is exact. Largest relative difference measured
         // over 1,280 concurrent runs: 0.00157 for a summary field and 0.00313
         // for a point distance; tolerances 0.002 and 0.004.
         try expectApproximatelyEqualFields(
             workout.summary, original.summary, toleratedFields: Self.distanceDerivedSummaryFields, relativeTolerance: 0.002
         )
         #expect(workout.routePoints.map(\.timestamp) == original.routePoints.map(\.timestamp))
-        expectApproximatelyEqual(
-            workout.routePoints.map(\.distanceFromStartMeters),
-            original.routePoints.map(\.distanceFromStartMeters),
-            relativeTolerance: 0.004
-        )
+        let actualDistances = workout.routePoints.map(\.distanceFromStartMeters)
+        let expectedDistances = original.routePoints.map(\.distanceFromStartMeters)
+        #expect(actualDistances.count == expectedDistances.count)
+        #expect(Swift.zip(actualDistances, expectedDistances).allSatisfy {
+            $0.isApproximatelyEqual(to: $1, relativeTolerance: 0.004)
+        })
         #expect(workout.summary.averageHeartRateBPM == nil)
         #expect(report.routeWindowMismatchCount == 0)
         #expect(report.trimmedRouteCount == 0)
@@ -299,7 +301,7 @@ import ZIPFoundation
 
         // Everything else is the ordinary GPX import's, field for field.
         // Only distances and what derives from them are compared within a tolerance,
-        // because concurrent CLLocation distances differ (ApproximateEquality.swift).
+        // because concurrent CLLocation distances differ (swift-numerics isApproximatelyEqual).
         // Largest relative difference measured over 1,280 concurrent runs: 0.00157
         // for a summary field and 0.00376 for a point value; tolerances 0.002
         // and 0.005.
@@ -321,11 +323,19 @@ import ZIPFoundation
             points.flatMap { [$0.distanceFromStartMeters, $0.speedMetersPerSecond, $0.paceSecondsPerKilometer] }
         }
         #expect(exact(workout.routePoints) == exact(original.routePoints))
-        expectApproximatelyEqual(
-            distanceDerived(workout.routePoints),
-            distanceDerived(original.routePoints),
-            relativeTolerance: 0.005
-        )
+        let actualDerived = distanceDerived(workout.routePoints)
+        let expectedDerived = distanceDerived(original.routePoints)
+        #expect(actualDerived.count == expectedDerived.count)
+        #expect(Swift.zip(actualDerived, expectedDerived).allSatisfy { actual, expected in
+            switch (actual, expected) {
+            case (nil, nil):
+                return true
+            case let (actual?, expected?):
+                return actual.isApproximatelyEqual(to: expected, relativeTolerance: 0.005)
+            default:
+                return false
+            }
+        })
     }
 
     @Test func testKeptRouteWithHeartRateKeepsItsElevationAndSplitsAfterTheSecondAnalysis() async throws {
@@ -361,20 +371,22 @@ import ZIPFoundation
         #expect(abs(workout.summary.elevationGainMeters - original.summary.elevationGainMeters) <= 0.000001)
         #expect(abs(workout.summary.elevationLossMeters - original.summary.elevationLossMeters) <= 0.000001)
         // Distances are compared within a tolerance, because concurrent
-        // CLLocation distances differ (ApproximateEquality.swift). Largest
+        // CLLocation distances differ (swift-numerics isApproximatelyEqual). Largest
         // relative difference measured over 1,280 concurrent runs: 0.000353 for
         // the total and 0.00142 for a split; tolerances 0.0005 and 0.002.
         // Elevation gain and loss never differed, so they keep 0.000001 m.
-        expectApproximatelyEqual(
-            [workout.summary.totalDistanceMeters],
-            [original.summary.totalDistanceMeters],
-            relativeTolerance: 0.0005
+        #expect(
+            workout.summary.totalDistanceMeters.isApproximatelyEqual(
+                to: original.summary.totalDistanceMeters,
+                relativeTolerance: 0.0005
+            )
         )
-        expectApproximatelyEqual(
-            workout.splits.map(\.distanceMeters),
-            original.splits.map(\.distanceMeters),
-            relativeTolerance: 0.002
-        )
+        let actualSplitDistances = workout.splits.map(\.distanceMeters)
+        let expectedSplitDistances = original.splits.map(\.distanceMeters)
+        #expect(actualSplitDistances.count == expectedSplitDistances.count)
+        #expect(Swift.zip(actualSplitDistances, expectedSplitDistances).allSatisfy {
+            $0.isApproximatelyEqual(to: $1, relativeTolerance: 0.002)
+        })
         #expect(workout.splits.map(\.formattedElapsed) == original.splits.map(\.formattedElapsed))
         #expect(workout.segments.map(\.type) == original.segments.map(\.type))
     }
@@ -399,7 +411,7 @@ import ZIPFoundation
         // summary is what the ordinary import of the retained points gives.
         #expect(try abs(#require(workout.summary.averageHeartRateBPM) - 150) <= 0.001)
         // Distance-derived fields within a tolerance, because concurrent
-        // CLLocation distances differ (ApproximateEquality.swift); every other
+        // CLLocation distances differ (swift-numerics isApproximatelyEqual); every other
         // field exact. Largest relative difference measured over
         // 1,280 concurrent runs: 0.00359; tolerance 0.005.
         var withoutHeartRate = workout.summary

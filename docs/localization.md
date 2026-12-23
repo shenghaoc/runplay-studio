@@ -197,15 +197,17 @@ temporary copy.
 - `ExportSummaryCardLocalizationTests`: summary-card snapshots in en, zh-Hans,
   and zh-Hant from a synthetic run, plus structural checks (no untranslated
   words, the locale's clock) and a typesetting check. The typesetting check
-  verifies that the card renders byte-identically whatever typesetting
-  language surrounds it, so Traditional text keeps Traditional glyph shapes.
-  Snapshots catch a card in the wrong language or script. A difference in
-  glyph shapes alone stays under the snapshot tolerance. References live in
-  `RunPlayStudio/Tests/Snapshots/`. After an intended visual change, rerun with
-  `RUNPLAY_RECORD_SNAPSHOTS=1` and review the PNGs before you commit them. A
-  failing snapshot writes its actual render and a diff image to
-  `RUNPLAY_SNAPSHOT_FAILURES_DIR` (default: a folder in the temporary
-  directory). CI uploads them as a `snapshot-failures-*` artifact.
+  verifies that the card renders byte-identically whatever typesetting language
+  surrounds it, so Traditional text keeps Traditional glyph shapes. Snapshots
+  catch a card in the wrong language or script. A difference in glyph shapes
+  alone can stay under the snapshot tolerance. References live in
+  `RunPlayStudio/Tests/RunPlayStudioTests/__Snapshots__/ExportSummaryCardLocalizationTests/`.
+  After an intended visual change, rerun with `SNAPSHOT_TESTING_RECORD=all` and
+  review the PNGs before you commit them. A failing snapshot writes its actual
+  render to `SNAPSHOT_ARTIFACTS` (default: the temporary directory). CI uploads
+  that folder as a `snapshot-failures-*` artifact. `xcodebuild` passes a
+  variable to the test process only with a `TEST_RUNNER_` prefix, for example
+  `TEST_RUNNER_SNAPSHOT_TESTING_RECORD=all`.
 - `PlainStringUserFacingTextTests`: no plain-String user-facing text in Studio
   or the Core sources it scans (see "Writing a localisable string"). It also
   tests its

@@ -1,3 +1,4 @@
+import GameplayKit
 import Foundation
 import Testing
 @testable import RunPlayCore
@@ -85,9 +86,9 @@ import Testing
 
     /// The seed is fixed, so a failure can be repeated.
     @Test func testRandomDatesRoundTripAsInFoundation() throws {
-        var generator = SplitMix64(seed: 360)
-        let recent = (0..<2_500).map { _ in Int.random(in: 0..<4_102_444_800, using: &generator) }
-        let fullRange = (0..<2_500).map { _ in Int.random(in: -11_676_096_000..<253_402_300_800, using: &generator) }
+        let generator = GKMersenneTwisterRandomSource(seed: 360)
+        let recent = (0..<2_500).map { _ in generator.nextInt(upperBound: 4_102_444_800) }
+        let fullRange = (0..<2_500).map { _ in -11_676_096_000 + generator.nextInt(upperBound: 265_078_396_800) }
         let dates = (recent + fullRange).map { Date(timeIntervalSince1970: TimeInterval($0)) }
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601

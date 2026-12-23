@@ -1,14 +1,14 @@
-import Foundation
 import FITSwiftSDK
-import RunPlayCore
-import RunPlayFITTestSupport
+import Foundation
 
-/// Builds minimal FIT binary data for the app-level FIT import tests.
-///
-/// Creates valid FIT files with record messages containing
-/// GPS, altitude, heart rate, and cadence data. The fixtures of Core's
-/// `FITImporter` tests are in `RunPlayCoreTests/FITImporterFixtureBuilder.swift`.
+/// Builds FIT binary data for the app-level FIT import tests with the Garmin
+/// FIT SDK Encoder. Only `buildInvalidDataType` deliberately hand-assembles
+/// malformed bytes; the valid containers are encoded by the SDK.
 struct FITFixtureBuilder {
+
+    private static let baseTimestamp: UInt32 = 1_000_000_000
+    private static let baseLatitude: Int32 = 12_780_237
+    private static let baseLongitude: Int32 = 1_241_516_163
 
     /// Build a 30-record route with one selected running session whose
     /// elapsed and timer totals can validate (or intentionally disagree
@@ -17,34 +17,38 @@ struct FITFixtureBuilder {
         elapsedSeconds: UInt32,
         timerSeconds: UInt32
     ) -> Data {
-        var content = Data()
-        writeDefinitionMessage(to: &content)
-
         let recordCount = 30
-        for index in 0..<recordCount {
-            writeRecordMessage(to: &content, index: index, total: recordCount)
+        var messages: [Mesg] = (0..<recordCount).map { index in
+            let fraction = Double(index) / Double(recordCount - 1)
+            return configured(RecordMesg()) { message in
+                try message.setTimestamp(
+                    DateTime(timestamp: baseTimestamp + UInt32(index * 10))
+                )
+                try message.setPositionLat(
+                    baseLatitude + Int32(fraction * 500_000)
+                )
+                try message.setPositionLong(
+                    baseLongitude + Int32(fraction * 500_000)
+                )
+                try message.setAltitude(15.0 + fraction * 30)
+                try message.setDistance(fraction * 5_000)
+                try message.setSpeed(3.0 + Double(index % 5) * 0.2)
+                try message.setHeartRate(UInt8(120 + Int(fraction * 50)))
+                try message.setCadence(UInt8(80 + Int(fraction * 15)))
+            }
         }
-        writeSessionDefinitionMessage(to: &content)
-        writeSessionMessage(
+        messages.append(session(
             elapsedSeconds: elapsedSeconds,
             timerSeconds: timerSeconds,
             numberOfLaps: 0,
-            to: &content
-        )
-
-        var data = Data()
-        writeHeader(to: &data, dataSize: UInt32(content.count))
-        let headerCRC = FITTestCRC.crc16(over: data[0..<12])
-        data[12] = UInt8(headerCRC & 0xFF)
-        data[13] = UInt8(headerCRC >> 8)
-        data.append(content)
-        let fileCRC = FITTestCRC.crc16(over: data)
-        data.append(UInt8(fileCRC & 0xFF))
-        data.append(UInt8(fileCRC >> 8))
-        return data
+            startOffset: 0,
+            endOffset: 290
+        ))
+        return encode(messages)
     }
 
-    /// Build a FIT file with invalid data type.
+    /// Build a FIT file with invalid data type. Deliberately hand-assembled:
+    /// this is malformed input, not a valid FIT container.
     static func buildInvalidDataType() -> Data {
         var data = Data()
         data.append(14) // header length
@@ -59,271 +63,125 @@ struct FITFixtureBuilder {
     /// Build a FIT file containing two sequential, non-overlapping running
     /// sessions with disjoint routes. Used to exercise the review flow.
     static func buildTwoRunningSessions() -> Data {
-        var content = Data()
-        writeDefinitionMessage(to: &content)
-
-        let perSession = 10
-        for index in 0..<perSession {
-            writeOffsetRecordMessage(
-                to: &content,
-                timestampOffset: UInt32(index * 10),
-                coordinateOffset: Int32(index) * 2_000
-            )
-        }
-        for index in 0..<perSession {
-            writeOffsetRecordMessage(
-                to: &content,
-                timestampOffset: 1_000 + UInt32(index * 10),
-                coordinateOffset: 500_000 + Int32(index) * 2_000
-            )
-        }
-
-        writeSessionDefinitionMessage(to: &content)
-        writeSessionMessage(
+        var messages: [Mesg] = offsetRecords(startOffset: 0, endOffset: 1_000)
+        messages.append(session(
             elapsedSeconds: 90,
             timerSeconds: 90,
             numberOfLaps: 0,
             startOffset: 0,
-            endOffset: 90,
-            to: &content
-        )
-        writeSessionMessage(
+            endOffset: 90
+        ))
+        messages.append(session(
             elapsedSeconds: 90,
             timerSeconds: 90,
             numberOfLaps: 0,
             startOffset: 1_000,
-            endOffset: 1_090,
-            to: &content
-        )
-
-        return finalize(content: content)
+            endOffset: 1_090
+        ))
+        return encode(messages)
     }
 
     /// Two sessions where the second is a cycling activity.
     static func buildRunningPlusCyclingSessions() -> Data {
-        var content = Data()
-        writeDefinitionMessage(to: &content)
-
-        for index in 0..<10 {
-            writeOffsetRecordMessage(
-                to: &content,
-                timestampOffset: UInt32(index * 10),
-                coordinateOffset: Int32(index) * 2_000
-            )
-        }
-        for index in 0..<10 {
-            writeOffsetRecordMessage(
-                to: &content,
-                timestampOffset: 1_000 + UInt32(index * 10),
-                coordinateOffset: 500_000 + Int32(index) * 2_000
-            )
-        }
-
-        writeSessionDefinitionMessage(to: &content)
-        writeSessionMessage(
+        var messages: [Mesg] = offsetRecords(startOffset: 0, endOffset: 1_000)
+        messages.append(session(
             elapsedSeconds: 90,
             timerSeconds: 90,
             numberOfLaps: 0,
             startOffset: 0,
-            endOffset: 90,
-            to: &content
-        )
-        writeSessionMessage(
+            endOffset: 90
+        ))
+        messages.append(session(
             elapsedSeconds: 90,
             timerSeconds: 90,
             numberOfLaps: 0,
             startOffset: 1_000,
             endOffset: 1_090,
-            sport: .cycling,
-            to: &content
-        )
-
-        return finalize(content: content)
+            sport: .cycling
+        ))
+        return encode(messages)
     }
 
     // MARK: - Private Helpers
 
-    private static func finalize(content: Data) -> Data {
-        var data = Data()
-        writeHeader(to: &data, dataSize: UInt32(content.count))
-        let headerCRC = FITTestCRC.crc16(over: data[0..<12])
-        data[12] = UInt8(headerCRC & 0xFF)
-        data[13] = UInt8(headerCRC >> 8)
-        data.append(content)
-        let fileCRC = FITTestCRC.crc16(over: data)
-        data.append(UInt8(fileCRC & 0xFF))
-        data.append(UInt8(fileCRC >> 8))
-        return data
+    private static func offsetRecords(
+        startOffset: UInt32,
+        endOffset: UInt32
+    ) -> [RecordMesg] {
+        let perSession = 10
+        var records: [RecordMesg] = []
+        for index in 0..<perSession {
+            records.append(offsetRecord(
+                timestampOffset: startOffset + UInt32(index * 10),
+                coordinateOffset: Int32(index) * 2_000
+            ))
+        }
+        for index in 0..<perSession {
+            records.append(offsetRecord(
+                timestampOffset: endOffset + UInt32(index * 10),
+                coordinateOffset: 500_000 + Int32(index) * 2_000
+            ))
+        }
+        return records
     }
 
-    /// Record writer with explicit time and coordinate offsets so several
-    /// sessions can occupy distinct time windows and distinct geography.
-    private static func writeOffsetRecordMessage(
-        to data: inout Data,
+    /// Record with explicit time and coordinate offsets so several sessions
+    /// can occupy distinct time windows and distinct geography.
+    private static func offsetRecord(
         timestampOffset: UInt32,
         coordinateOffset: Int32
-    ) {
-        data.append(0x00)
-
-        let baseTimestamp: UInt32 = 1_000_000_000
-        data.append(contentsOf: withUnsafeBytes(of: (baseTimestamp + timestampOffset).littleEndian) { Array($0) })
-
-        let lat: Int32 = 12_780_237 + coordinateOffset
-        data.append(contentsOf: withUnsafeBytes(of: lat.littleEndian) { Array($0) })
-        let lon: Int32 = 1_241_516_163 + coordinateOffset
-        data.append(contentsOf: withUnsafeBytes(of: lon.littleEndian) { Array($0) })
-
-        let altScaled = UInt16((20.0 + 500) * 5)
-        data.append(contentsOf: withUnsafeBytes(of: altScaled.littleEndian) { Array($0) })
-
-        let distScaled = UInt32(Double(coordinateOffset) / 20.0)
-        data.append(contentsOf: withUnsafeBytes(of: distScaled.littleEndian) { Array($0) })
-
-        let speedScaled = UInt16(3_000)
-        data.append(contentsOf: withUnsafeBytes(of: speedScaled.littleEndian) { Array($0) })
-
-        data.append(UInt8(140)) // heart rate
-        data.append(UInt8(85))  // cadence
+    ) -> RecordMesg {
+        let rawDistance = UInt32(Double(coordinateOffset) / 20.0)
+        return configured(RecordMesg()) { message in
+            try message.setTimestamp(
+                DateTime(timestamp: baseTimestamp + timestampOffset)
+            )
+            try message.setPositionLat(baseLatitude + coordinateOffset)
+            try message.setPositionLong(baseLongitude + coordinateOffset)
+            try message.setAltitude(20)
+            try message.setDistance(Double(rawDistance) / 100.0)
+            try message.setSpeed(3)
+            try message.setHeartRate(140)
+            try message.setCadence(85)
+        }
     }
 
-
-    private static func writeHeader(to data: inout Data, dataSize: UInt32) {
-        data.append(14) // header length
-        data.append(16) // protocol version
-        data.append(contentsOf: [0x40, 0x01]) // profile version (little-endian)
-        data.append(contentsOf: withUnsafeBytes(of: dataSize.littleEndian) { Array($0) })
-        data.append(contentsOf: [0x2E, 0x46, 0x49, 0x54]) // ".FIT"
-        data.append(contentsOf: [0x00, 0x00]) // header CRC
-    }
-
-    private static func writeDefinitionMessage(to data: inout Data) {
-        // Record header: definition message for local type 0
-        data.append(0x40) // bit 6=1 (definition), local type=0
-
-        // Definition message content
-        data.append(0x00) // reserved
-        data.append(0x00) // architecture: little-endian
-
-        // Global message number: 20 (Record)
-        data.append(contentsOf: [0x14, 0x00])
-
-        // Number of fields: 8
-        data.append(8)
-
-        // Field definitions
-        // timestamp (field 253, size 4, type 134 = uint32)
-        writeFieldDef(field: 253, size: 4, type: 134, to: &data)
-
-        // position_lat (field 0, size 4, type 133 = int32)
-        writeFieldDef(field: 0, size: 4, type: 133, to: &data)
-
-        // position_long (field 1, size 4, type 133 = int32)
-        writeFieldDef(field: 1, size: 4, type: 133, to: &data)
-
-        // altitude (field 2, size 2, type 132 = uint16)
-        writeFieldDef(field: 2, size: 2, type: 132, to: &data)
-
-        // distance (field 5, size 4, type 134 = uint32)
-        writeFieldDef(field: 5, size: 4, type: 134, to: &data)
-
-        // speed (field 6, size 2, type 132 = uint16)
-        writeFieldDef(field: 6, size: 2, type: 132, to: &data)
-
-        // heart_rate (field 3, size 1, type 2 = uint8)
-        writeFieldDef(field: 3, size: 1, type: 2, to: &data)
-
-        // cadence (field 4, size 1, type 2 = uint8)
-        writeFieldDef(field: 4, size: 1, type: 2, to: &data)
-    }
-
-    private static func writeSessionDefinitionMessage(to data: inout Data) {
-        data.append(0x41) // definition, local type 1
-        data.append(0x00) // reserved
-        data.append(0x00) // little-endian
-        data.append(contentsOf: [0x12, 0x00]) // global message 18 (session)
-        data.append(7)
-        writeFieldDef(field: 253, size: 4, type: 134, to: &data) // timestamp
-        writeFieldDef(field: 2, size: 4, type: 134, to: &data)   // start_time
-        writeFieldDef(field: 5, size: 1, type: 2, to: &data)     // sport
-        writeFieldDef(field: 7, size: 4, type: 134, to: &data)   // total_elapsed_time
-        writeFieldDef(field: 8, size: 4, type: 134, to: &data)   // total_timer_time
-        writeFieldDef(field: 25, size: 2, type: 132, to: &data)  // first_lap_index
-        writeFieldDef(field: 26, size: 2, type: 132, to: &data)  // num_laps
-    }
-
-    private static func writeSessionMessage(
+    private static func session(
         elapsedSeconds: UInt32,
         timerSeconds: UInt32,
         numberOfLaps: UInt16,
-        startOffset: UInt32 = 0,
-        endOffset: UInt32 = 290,
-        sport: FITSport = .running,
-        to data: inout Data
-    ) {
-        let baseTimestamp: UInt32 = 1_000_000_000
-        data.append(0x01) // data message, local type 1
-        data.append(contentsOf: withUnsafeBytes(of: (baseTimestamp + endOffset).littleEndian) { Array($0) })
-        data.append(contentsOf: withUnsafeBytes(of: (baseTimestamp + startOffset).littleEndian) { Array($0) })
-        data.append(sport.rawValue)
-        data.append(contentsOf: withUnsafeBytes(of: (elapsedSeconds * 1_000).littleEndian) { Array($0) })
-        data.append(contentsOf: withUnsafeBytes(of: (timerSeconds * 1_000).littleEndian) { Array($0) })
-        let firstLapIndex: UInt16 = 0
-        data.append(contentsOf: withUnsafeBytes(of: firstLapIndex.littleEndian) { Array($0) })
-        data.append(contentsOf: withUnsafeBytes(of: numberOfLaps.littleEndian) { Array($0) })
+        startOffset: UInt32,
+        endOffset: UInt32,
+        sport: Sport = .running
+    ) -> SessionMesg {
+        configured(SessionMesg()) { message in
+            try message.setTimestamp(DateTime(timestamp: baseTimestamp + endOffset))
+            try message.setStartTime(DateTime(timestamp: baseTimestamp + startOffset))
+            try message.setSport(sport)
+            try message.setTotalElapsedTime(Double(elapsedSeconds))
+            try message.setTotalTimerTime(Double(timerSeconds))
+            try message.setFirstLapIndex(0)
+            try message.setNumLaps(numberOfLaps)
+        }
     }
 
-    private static func writeFieldDef(field: UInt8, size: UInt8, type: UInt8, to data: inout Data) {
-        data.append(field)
-        data.append(size)
-        data.append(type)
+    private static func encode(_ messages: [Mesg]) -> Data {
+        let encoder = Encoder()
+        for message in messages {
+            encoder.write(mesg: message)
+        }
+        return encoder.close()
     }
 
-    private static func writeRecordMessage(to data: inout Data, index: Int, total: Int) {
-        // Record header: data message for local type 0
-        data.append(0x00)
-
-        let fraction = Double(index) / Double(total - 1)
-
-        // timestamp (uint32, seconds from FIT epoch)
-        let baseTimestamp: UInt32 = 1000000000 // Some arbitrary FIT timestamp
-        let timestamp = baseTimestamp + UInt32(index * 10) // 10 second intervals
-        data.append(contentsOf: withUnsafeBytes(of: timestamp.littleEndian) { Array($0) })
-
-        // position_lat (int32, semicircles)
-        // Singapore area: ~1.3 degrees = ~1.3 * (2^31 / 180) semicircles
-        let baseLat: Int32 = 12780237 // ~1.06 degrees in semicircles
-        let latOffset = Int32(fraction * 500000) // Move ~0.04 degrees over the run
-        let lat = baseLat + latOffset
-        data.append(contentsOf: withUnsafeBytes(of: lat.littleEndian) { Array($0) })
-
-        // position_long (int32, semicircles)
-        // Singapore area: ~103.8 degrees
-        let baseLon: Int32 = 1241516163 // ~103.5 degrees in semicircles
-        let lonOffset = Int32(fraction * 500000)
-        let lon = baseLon + lonOffset
-        data.append(contentsOf: withUnsafeBytes(of: lon.littleEndian) { Array($0) })
-
-        // altitude (uint16, scaled: value = (meters + 500) * 5)
-        let altitudeMeters = 15.0 + fraction * 30 // 15m to 45m
-        let altScaled = UInt16((altitudeMeters + 500) * 5)
-        data.append(contentsOf: withUnsafeBytes(of: altScaled.littleEndian) { Array($0) })
-
-        // distance (uint32, scaled: value = meters * 100)
-        let distanceMeters = fraction * 5000 // 0 to 5km
-        let distScaled = UInt32(distanceMeters * 100)
-        data.append(contentsOf: withUnsafeBytes(of: distScaled.littleEndian) { Array($0) })
-
-        // speed (uint16, scaled: value = m/s * 1000)
-        let speedMPS = 3.0 + Double(index % 5) * 0.2 // Varies 3.0-4.0 m/s
-        let speedScaled = UInt16(speedMPS * 1000)
-        data.append(contentsOf: withUnsafeBytes(of: speedScaled.littleEndian) { Array($0) })
-
-        // heart_rate (uint8, bpm)
-        let hr = UInt8(120 + Int(fraction * 50)) // 120-170 bpm
-        data.append(hr)
-
-        // cadence (uint8, rpm)
-        let cad = UInt8(80 + Int(fraction * 15)) // 80-95 rpm
-        data.append(cad)
+    private static func configured<Message: Mesg>(
+        _ message: Message,
+        _ configure: (Message) throws -> Void
+    ) -> Message {
+        do {
+            try configure(message)
+        } catch {
+            preconditionFailure("FIT fixture message configuration failed: \(error)")
+        }
+        return message
     }
 }

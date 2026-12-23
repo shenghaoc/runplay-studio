@@ -1,3 +1,4 @@
+import RealModule
 import Foundation
 import Testing
 @testable import RunPlayCore
@@ -100,14 +101,15 @@ import Testing
         #expect(actual.analysisWarnings == expected.analysisWarnings)
         #expect(actual.routePoints.map(\.id) == expected.routePoints.map(\.id))
         // Bit-identical when run alone, but concurrent CLLocation distances
-        // differ (ApproximateEquality.swift). Largest relative difference
+        // differ (swift-numerics isApproximatelyEqual). Largest relative difference
         // measured over 1,280 concurrent runs: 0.000122 (0.0039 m); tolerance
         // 0.0002.
-        expectApproximatelyEqual(
-            actual.routePoints.map(\.distanceFromStartMeters),
-            expected.routePoints.map(\.distanceFromStartMeters),
-            relativeTolerance: 0.0002
-        )
+        let actualDistances = actual.routePoints.map(\.distanceFromStartMeters)
+        let expectedDistances = expected.routePoints.map(\.distanceFromStartMeters)
+        #expect(actualDistances.count == expectedDistances.count)
+        #expect(Swift.zip(actualDistances, expectedDistances).allSatisfy {
+            $0.isApproximatelyEqual(to: $1, relativeTolerance: 0.0002)
+        })
         #expect(actual.routePoints.map(\.routeSegmentIndex) == expected.routePoints.map(\.routeSegmentIndex))
         // The elevation half of route quality is the one reader, by design.
         #expect(

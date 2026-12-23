@@ -1,4 +1,5 @@
 @testable import RunPlayCore
+import FITSwiftSDK
 import Foundation
 import RunPlayFITTestSupport
 import Testing
@@ -106,7 +107,7 @@ import Testing
     }
 
     @Test func testParserEnforcesDecodedMessageLimit() {
-        let data = Self.fitData(rawContent: Self.eventStreamContent(messageCount: 3))
+        let data = Self.eventStreamData(messageCount: 3)
 
         let error = #expect(throws: (any Error).self) {
             try FITParser.parse(
@@ -125,7 +126,7 @@ import Testing
     }
 
     @Test func testParserCooperativelyCancelsAtCheckpoint() {
-        let data = Self.fitData(rawContent: Self.eventStreamContent(messageCount: 1_001))
+        let data = Self.eventStreamData(messageCount: 1_001)
         var cancellationChecks = 0
 
         let error = #expect(throws: (any Error).self) {
@@ -171,32 +172,55 @@ import Testing
         records: [(timestamp: UInt32, latDegrees: Double, lonDegrees: Double, distanceMeters: Double)],
         zeroHeaderCRC: Bool = false
     ) -> Data {
-        var content = Data()
-        writeDefinition(to: &content)
+        var messages: [Mesg] = []
         for record in records {
-            content.append(0x00)
-            append(record.timestamp, to: &content)
-            append(semicircles(record.latDegrees), to: &content)
-            append(semicircles(record.lonDegrees), to: &content)
-            append(UInt32(record.distanceMeters * 100), to: &content)
+            messages.append(configured(RecordMesg()) { message in
+                try message.setTimestamp(DateTime(timestamp: record.timestamp))
+                try message.setPositionLat(semicircles(record.latDegrees))
+                try message.setPositionLong(semicircles(record.lonDegrees))
+                try message.setDistance(record.distanceMeters)
+            })
         }
-        return fitData(rawContent: content, zeroHeaderCRC: zeroHeaderCRC)
+        var data = encode(messages)
+        if zeroHeaderCRC {
+            // Deliberate malformed header: 0x0000 means "CRC not computed".
+            data[12] = 0
+            data[13] = 0
+            let fileCRC = FITTestCRC.crc16(over: data[0..<(data.count - 2)])
+            data[data.count - 2] = UInt8(fileCRC & 0xFF)
+            data[data.count - 1] = UInt8(fileCRC >> 8)
+        }
+        return data
     }
 
-    private static func eventStreamContent(messageCount: Int) -> Data {
-        var content = Data()
-        content.append(0x40) // definition, local type 0
-        content.append(0x00) // reserved
-        content.append(0x00) // little-endian
-        content.append(contentsOf: [0x15, 0x00]) // global msg 21 (event)
-        content.append(1)
-        writeField(0, size: 1, type: 0, to: &content) // event enum
-
+    private static func eventStreamData(messageCount: Int) -> Data {
+        let encoder = Encoder()
         for _ in 0..<messageCount {
-            content.append(0x00)
-            content.append(0)
+            encoder.write(mesg: configured(EventMesg()) { message in
+                try message.setEvent(.timer)
+            })
         }
-        return content
+        return encoder.close()
+    }
+
+    private static func encode(_ messages: [Mesg]) -> Data {
+        let encoder = Encoder()
+        for message in messages {
+            encoder.write(mesg: message)
+        }
+        return encoder.close()
+    }
+
+    private static func configured<Message: Mesg>(
+        _ message: Message,
+        _ configure: (Message) throws -> Void
+    ) -> Message {
+        do {
+            try configure(message)
+        } catch {
+            preconditionFailure("FIT fixture message configuration failed: \(error)")
+        }
+        return message
     }
 
     private static func fitData(
@@ -241,6 +265,24 @@ import Testing
         data.append(number)
         data.append(size)
         data.append(type)
+    }
+
+    private static func recordMessage(
+        timestamp: UInt32?,
+        latDegrees: Double,
+        lonDegrees: Double,
+        distanceMeters: Double
+    ) -> RecordMesg {
+        configured(RecordMesg()) { message in
+            if let timestamp {
+                try message.setTimestamp(DateTime(timestamp: timestamp))
+            } else {
+                try message.setFieldValue(fieldNum: RecordMesg.timestampFieldNum, value: nil)
+            }
+            try message.setPositionLat(semicircles(latDegrees))
+            try message.setPositionLong(semicircles(lonDegrees))
+            try message.setDistance(distanceMeters)
+        }
     }
 
     private static func record(
@@ -291,112 +333,67 @@ import Testing
     // MARK: - Multi-Message Type Tests
 
     @Test func testFileIDMessageIsParsed() throws {
-        var content = Data()
-
-        // Definition for file_id (global 0): 3 fields
-        content.append(0x40) // definition, local type 0
-        content.append(0x00)
-        content.append(0x00)
-        content.append(contentsOf: [0x00, 0x00]) // global msg 0 (file_id)
-        content.append(3)
-        Self.writeField(0, size: 1, type: 2, to: &content)   // type (uint8)
-        Self.writeField(1, size: 2, type: 132, to: &content)  // manufacturer (uint16)
-        Self.writeField(4, size: 4, type: 134, to: &content)  // time_created (uint32)
-
-        // Data message
-        content.append(0x00)
-        content.append(4) // type = activity
-        let manufacturer: UInt16 = 1 // Garmin
-        content.append(contentsOf: withUnsafeBytes(of: manufacturer.littleEndian) { Array($0) })
-        let timeCreated: UInt32 = 1_000_000
-        content.append(contentsOf: withUnsafeBytes(of: timeCreated.littleEndian) { Array($0) })
-
-        // Also add a record definition + record so the file isn't empty
-        Self.writeDefinition(to: &content)
-        content.append(0x00)
-        Self.append(UInt32(1_000_000), to: &content)
-        Self.append(Self.semicircles(37.7749), to: &content)
-        Self.append(Self.semicircles(-122.4194), to: &content)
-        Self.append(UInt32(0), to: &content)
-
-        let data = Self.fitData(rawContent: content)
+        let fileID = Self.configured(FileIdMesg()) { message in
+            try message.setType(.activity)
+            try message.setFieldValue(
+                fieldNum: FileIdMesg.manufacturerFieldNum,
+                value: UInt16(1)
+            )
+            try message.setTimeCreated(DateTime(timestamp: 1_000_000))
+        }
+        let record = Self.recordMessage(
+            timestamp: 1_000_000,
+            latDegrees: 37.7749,
+            lonDegrees: -122.4194,
+            distanceMeters: 0
+        )
+        let data = Self.encode([fileID, record])
         let decoded = try FITParser.parse(data: data)
 
         #expect(decoded.fileID != nil)
         #expect(decoded.fileID?.type == 4)
         #expect(decoded.fileID?.manufacturer == 1)
-        #expect(decoded.fileID?.timeCreated == timeCreated)
+        #expect(decoded.fileID?.timeCreated == 1_000_000)
     }
 
     @Test func testSessionMessageIsParsed() throws {
-        var content = Data()
-
-        // Definition for session (global 18): key fields
-        content.append(0x40) // definition, local type 0
-        content.append(0x00)
-        content.append(0x00)
-        content.append(contentsOf: [0x12, 0x00]) // global msg 18 (session)
-        content.append(4)
-        Self.writeField(253, size: 4, type: 134, to: &content) // timestamp
-        Self.writeField(5, size: 1, type: 2, to: &content)     // sport
-        Self.writeField(6, size: 1, type: 2, to: &content)     // sub_sport
-        Self.writeField(9, size: 4, type: 134, to: &content)   // total_distance
-
-        // Session data
-        content.append(0x00)
-        Self.append(UInt32(1_000_100), to: &content) // timestamp
-        content.append(1)  // sport = running
-        content.append(0)  // sub_sport = generic
-        Self.append(UInt32(500000), to: &content) // total_distance (5000m * 100)
-
-        // Record definition + record
-        Self.writeDefinition(to: &content)
-        content.append(0x00)
-        Self.append(UInt32(1_000_000), to: &content)
-        Self.append(Self.semicircles(37.7749), to: &content)
-        Self.append(Self.semicircles(-122.4194), to: &content)
-        Self.append(UInt32(0), to: &content)
-
-        let data = Self.fitData(rawContent: content)
-        let decoded = try FITParser.parse(data: data)
+        let session = Self.configured(SessionMesg()) { message in
+            try message.setTimestamp(DateTime(timestamp: 1_000_100))
+            try message.setSport(.running)
+            try message.setFieldValue(
+                fieldNum: SessionMesg.subSportFieldNum,
+                value: UInt8(0)
+            )
+            try message.setTotalDistance(5_000)
+        }
+        let record = Self.recordMessage(
+            timestamp: 1_000_000,
+            latDegrees: 37.7749,
+            lonDegrees: -122.4194,
+            distanceMeters: 0
+        )
+        let decoded = try FITParser.parse(data: Self.encode([session, record]))
 
         #expect(decoded.sessions.count == 1)
         #expect(decoded.sessions[0].sport == 1) // running
         #expect(decoded.sessions[0].subSport == 0)
-        #expect(decoded.sessions[0].totalDistance == 500000)
+        #expect(decoded.sessions[0].totalDistance == 500_000)
     }
 
     @Test func testEventMessageIsParsed() throws {
-        var content = Data()
-
-        // Definition for event (global 21)
-        content.append(0x40)
-        content.append(0x00)
-        content.append(0x00)
-        content.append(contentsOf: [0x15, 0x00]) // global msg 21 (event)
-        content.append(4)
-        Self.writeField(253, size: 4, type: 134, to: &content) // timestamp
-        Self.writeField(0, size: 1, type: 2, to: &content)     // event
-        Self.writeField(1, size: 1, type: 2, to: &content)     // event_type
-        Self.writeField(2, size: 1, type: 2, to: &content)     // event_group
-
-        // Timer start event
-        content.append(0x00)
-        Self.append(UInt32(1_000_000), to: &content)
-        content.append(0)  // event = timer
-        content.append(0)  // event_type = start
-        content.append(0)  // event_group
-
-        // Record definition + record
-        Self.writeDefinition(to: &content)
-        content.append(0x00)
-        Self.append(UInt32(1_000_000), to: &content)
-        Self.append(Self.semicircles(37.7749), to: &content)
-        Self.append(Self.semicircles(-122.4194), to: &content)
-        Self.append(UInt32(0), to: &content)
-
-        let data = Self.fitData(rawContent: content)
-        let decoded = try FITParser.parse(data: data)
+        let event = Self.configured(EventMesg()) { message in
+            try message.setTimestamp(DateTime(timestamp: 1_000_000))
+            try message.setEvent(.timer)
+            try message.setEventType(.start)
+            try message.setEventGroup(0)
+        }
+        let record = Self.recordMessage(
+            timestamp: 1_000_000,
+            latDegrees: 37.7749,
+            lonDegrees: -122.4194,
+            distanceMeters: 0
+        )
+        let decoded = try FITParser.parse(data: Self.encode([event, record]))
 
         #expect(decoded.events.count == 1)
         #expect(decoded.events[0].event == 0) // timer
@@ -405,34 +402,22 @@ import Testing
     }
 
     @Test func testActivityMessageAndSourceOrderAreRetained() throws {
-        var content = Data()
-
-        content.append(0x40)
-        content.append(0x00)
-        content.append(0x00)
-        content.append(contentsOf: [0x22, 0x00]) // global msg 34 (activity)
-        content.append(4)
-        Self.writeField(253, size: 4, type: 134, to: &content)
-        Self.writeField(0, size: 4, type: 134, to: &content)
-        // Profile activity fields: 1 num_sessions (uint16), 2 type (enum).
-        Self.writeField(1, size: 2, type: 132, to: &content)
-        Self.writeField(2, size: 1, type: 0, to: &content)
-
-        content.append(0x00)
-        Self.append(UInt32(1_000_100), to: &content)
-        Self.append(UInt32(60_000), to: &content)
-        let sessionCount: UInt16 = 1
-        content.append(contentsOf: withUnsafeBytes(of: sessionCount.littleEndian) { Array($0) })
-        content.append(0) // manual activity type
-
-        Self.writeDefinition(to: &content)
-        content.append(0x00)
-        Self.append(UInt32(1_000_000), to: &content)
-        Self.append(Self.semicircles(37.7749), to: &content)
-        Self.append(Self.semicircles(-122.4194), to: &content)
-        Self.append(UInt32(0), to: &content)
-
-        let decoded = try FITParser.parse(data: Self.fitData(rawContent: content))
+        let activity = Self.configured(ActivityMesg()) { message in
+            try message.setTimestamp(DateTime(timestamp: 1_000_100))
+            try message.setTotalTimerTime(60)
+            try message.setNumSessions(1)
+            try message.setFieldValue(
+                fieldNum: ActivityMesg.typeFieldNum,
+                value: UInt8(0)
+            )
+        }
+        let record = Self.recordMessage(
+            timestamp: 1_000_000,
+            latDegrees: 37.7749,
+            lonDegrees: -122.4194,
+            distanceMeters: 0
+        )
+        let decoded = try FITParser.parse(data: Self.encode([activity, record]))
 
         #expect(decoded.activities.count == 1)
         #expect(decoded.activities[0].timestamp == 1_000_100)
@@ -447,56 +432,34 @@ import Testing
     }
 
     @Test func testDeviceInfoMessageIsParsed() throws {
-        var content = Data()
-
-        // Definition for device_info (global 23), using official profile fields.
-        content.append(0x40)
-        content.append(0x00)
-        content.append(0x00)
-        content.append(contentsOf: [0x17, 0x00]) // global msg 23 (device_info)
-        content.append(9)
-        Self.writeField(253, size: 4, type: 134, to: &content) // timestamp
-        Self.writeField(0, size: 1, type: 2, to: &content)     // device_index
-        Self.writeField(1, size: 1, type: 2, to: &content)     // device_type
-        Self.writeField(2, size: 2, type: 132, to: &content)   // manufacturer
-        Self.writeField(3, size: 4, type: 140, to: &content)   // serial_number (uint32z)
-        Self.writeField(4, size: 2, type: 132, to: &content)   // product
-        Self.writeField(5, size: 2, type: 132, to: &content)   // software_version
-        Self.writeField(6, size: 1, type: 2, to: &content)     // hardware_version
-        Self.writeField(27, size: 10, type: 7, to: &content)   // product_name
-
-        // Device info data
-        content.append(0x00)
-        Self.append(UInt32(1_000_000), to: &content)
-        content.append(0) // device index
-        content.append(1) // device type
-        let manufacturer: UInt16 = 1 // Garmin
-        content.append(contentsOf: withUnsafeBytes(of: manufacturer.littleEndian) { Array($0) })
-        Self.append(UInt32(123_456), to: &content)
-        let product: UInt16 = 3111
-        content.append(contentsOf: withUnsafeBytes(of: product.littleEndian) { Array($0) })
-        let softwareVersion: UInt16 = 123
-        content.append(contentsOf: withUnsafeBytes(of: softwareVersion.littleEndian) { Array($0) })
-        content.append(7) // hardware version
-        content.append(contentsOf: Array("Forerunner".utf8))
-
-        // Record
-        Self.writeDefinition(to: &content)
-        content.append(0x00)
-        Self.append(UInt32(1_000_000), to: &content)
-        Self.append(Self.semicircles(37.7749), to: &content)
-        Self.append(Self.semicircles(-122.4194), to: &content)
-        Self.append(UInt32(0), to: &content)
-
-        let data = Self.fitData(rawContent: content)
-        let decoded = try FITParser.parse(data: data)
+        let deviceInfo = Self.configured(DeviceInfoMesg()) { message in
+            try message.setTimestamp(DateTime(timestamp: 1_000_000))
+            try message.setDeviceIndex(0)
+            try message.setDeviceType(1)
+            try message.setFieldValue(
+                fieldNum: DeviceInfoMesg.manufacturerFieldNum,
+                value: UInt16(1)
+            )
+            try message.setSerialNumber(123_456)
+            try message.setProduct(3_111)
+            try message.setSoftwareVersion(1.23)
+            try message.setHardwareVersion(7)
+            try message.setProductName("Forerunner")
+        }
+        let record = Self.recordMessage(
+            timestamp: 1_000_000,
+            latDegrees: 37.7749,
+            lonDegrees: -122.4194,
+            distanceMeters: 0
+        )
+        let decoded = try FITParser.parse(data: Self.encode([deviceInfo, record]))
 
         #expect(decoded.deviceInfo.count == 1)
         #expect(decoded.deviceInfo[0].deviceIndex == 0)
         #expect(decoded.deviceInfo[0].deviceType == 1)
         #expect(decoded.deviceInfo[0].manufacturer == 1)
         #expect(decoded.deviceInfo[0].serialNumber == 123_456)
-        #expect(decoded.deviceInfo[0].product == 3111)
+        #expect(decoded.deviceInfo[0].product == 3_111)
         #expect(decoded.deviceInfo[0].softwareVersion == 123)
         #expect(decoded.deviceInfo[0].hardwareVersion == 7)
         #expect(decoded.deviceInfo[0].productName == "Forerunner")
@@ -505,33 +468,23 @@ import Testing
     /// `source_type` is field 25 (enum) in the official profile; with a local
     /// source, `device_type` holds `local_device_type`, where 4 is barometer.
     @Test func testDeviceInfoSourceTypeIsParsed() throws {
-        var content = Data()
-        content.append(0x40)
-        content.append(0x00)
-        content.append(0x00)
-        content.append(contentsOf: [0x17, 0x00]) // global msg 23 (device_info)
-        content.append(3)
-        Self.writeField(0, size: 1, type: 2, to: &content)  // device_index
-        Self.writeField(1, size: 1, type: 2, to: &content)  // device_type
-        Self.writeField(25, size: 1, type: 0, to: &content) // source_type (enum)
-
-        content.append(0x00)
-        content.append(1)    // device index
-        content.append(4)    // device type: barometer when local
-        content.append(5)    // source type: local
-        content.append(0x00)
-        content.append(2)
-        content.append(0xFF) // device type invalid
-        content.append(0xFF) // source type invalid
-
-        Self.writeDefinition(to: &content)
-        content.append(0x00)
-        Self.append(UInt32(1_000_000), to: &content)
-        Self.append(Self.semicircles(37.7749), to: &content)
-        Self.append(Self.semicircles(-122.4194), to: &content)
-        Self.append(UInt32(0), to: &content)
-
-        let decoded = try FITParser.parse(data: Self.fitData(rawContent: content))
+        let local = Self.configured(DeviceInfoMesg()) { message in
+            try message.setDeviceIndex(1)
+            try message.setDeviceType(4)
+            try message.setSourceType(.local)
+        }
+        let invalid = Self.configured(DeviceInfoMesg()) { message in
+            try message.setDeviceIndex(2)
+            try message.setFieldValue(fieldNum: DeviceInfoMesg.deviceTypeFieldNum, value: nil)
+            try message.setFieldValue(fieldNum: DeviceInfoMesg.sourceTypeFieldNum, value: nil)
+        }
+        let record = Self.recordMessage(
+            timestamp: 1_000_000,
+            latDegrees: 37.7749,
+            lonDegrees: -122.4194,
+            distanceMeters: 0
+        )
+        let decoded = try FITParser.parse(data: Self.encode([local, invalid, record]))
 
         #expect(decoded.deviceInfo.count == 2)
         #expect(decoded.deviceInfo[0].deviceIndex == 1)
@@ -544,33 +497,17 @@ import Testing
     // MARK: - Enhanced Metrics Tests
 
     @Test func testEnhancedAltitudeAndSpeedAreParsed() throws {
-        var content = Data()
-
-        // Definition with enhanced altitude (field 78) and enhanced speed (field 73)
-        content.append(0x40) // definition, local type 0
-        content.append(0x00)
-        content.append(0x00)
-        content.append(contentsOf: [0x14, 0x00]) // global msg 20 (record)
-        content.append(6)
-        Self.writeField(253, size: 4, type: 134, to: &content) // timestamp (uint32)
-        Self.writeField(0, size: 4, type: 133, to: &content)   // position_lat (sint32)
-        Self.writeField(1, size: 4, type: 133, to: &content)   // position_long (sint32)
-        Self.writeField(5, size: 4, type: 134, to: &content)   // distance (uint32)
-        Self.writeField(78, size: 4, type: 134, to: &content)  // enhanced_altitude (uint32)
-        Self.writeField(73, size: 4, type: 134, to: &content)  // enhanced_speed (uint32)
-
-        // Values exceed UInt16 so this catches any accidental truncation of the
-        // profile-defined UInt32 enhanced fields.
-        content.append(0x00)
-        Self.append(UInt32(1_000_000), to: &content)
-        Self.append(Self.semicircles(37.7749), to: &content)
-        Self.append(Self.semicircles(-122.4194), to: &content)
-        Self.append(UInt32(0), to: &content)
-        Self.append(UInt32(100_000), to: &content) // enhanced_altitude
-        Self.append(UInt32(200_000), to: &content) // enhanced_speed
-
-        let data = Self.fitData(rawContent: content)
-        let decoded = try FITParser.parse(data: data)
+        let record = Self.configured(RecordMesg()) { message in
+            try message.setTimestamp(DateTime(timestamp: 1_000_000))
+            try message.setPositionLat(Self.semicircles(37.7749))
+            try message.setPositionLong(Self.semicircles(-122.4194))
+            try message.setDistance(0)
+            // Values exceed UInt16 so this catches any accidental truncation
+            // of the profile-defined UInt32 enhanced fields.
+            try message.setEnhancedAltitude(19_500)
+            try message.setEnhancedSpeed(200)
+        }
+        let decoded = try FITParser.parse(data: Self.encode([record]))
 
         #expect(decoded.records.count == 1)
         #expect(decoded.records[0].enhancedAltitude == 100_000)

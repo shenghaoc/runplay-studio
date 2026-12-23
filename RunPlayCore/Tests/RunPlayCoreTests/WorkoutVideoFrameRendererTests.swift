@@ -1,3 +1,4 @@
+import RunPlayTestSupport
 import CoreGraphics
 import CoreVideo
 import Foundation
@@ -108,7 +109,7 @@ import Testing
     }
 
     /// MapKit's label anti-aliasing varies by one shade between renders, so
-    /// repeated frames are compared with RenderComparison's small tolerance
+    /// repeated frames use `ImageSnapshotStrategy.videoFrame`'s tolerance
     /// rather than byte equality.
     @Test func testRenderingIsDeterministic() throws {
         let policy = WorkoutVideoExportPolicy.poster
@@ -123,20 +124,20 @@ import Testing
                 appearance: appearance
             )
             let renders = try (0..<2).map { _ in
-                try VideoFramePixels(renderer.renderImage(
+                try renderer.renderImage(
                     frame: model,
                     staticMap: map,
                     width: policy.width,
                     height: policy.height,
                     mapSize: CGSize(width: policy.width, height: policy.height)
-                ))
+                )
             }
-            let bounds = CGRect(x: 0, y: 0, width: policy.width, height: policy.height)
-            RenderComparison.assertMatches(
-                renders[0].region(bounds),
-                renders[1].region(bounds),
-                "\(appearance)"
-            )
+            if let (message, _) = ImageSnapshotStrategy.videoFrame.diffing.diffV2(
+                renders[0].snapshotImage,
+                renders[1].snapshotImage
+            ) {
+                Issue.record("\(appearance): \(message)")
+            }
         }
     }
 

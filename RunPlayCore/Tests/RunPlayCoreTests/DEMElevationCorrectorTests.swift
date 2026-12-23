@@ -1,3 +1,4 @@
+import GameplayKit
 import Foundation
 import Synchronization
 import Testing
@@ -35,10 +36,10 @@ import Testing
     /// GPS noise on a flat route is phantom climb; flat terrain tiles remove it
     /// from the summary, the splits, and the climb highlights.
     @Test func testFlatTilesRemovePhantomClimbFromEveryElevationResult() throws {
-        var random = SplitMix64(seed: 965)
+        let random = GKMersenneTwisterRandomSource(seed: 965)
         var noise = 0.0
         let noisy = (0..<SyntheticDEMTiles.routePointCount).map { _ -> Double in
-            noise = max(-12, min(12, noise + random.nextDouble(in: -2...2)))
+            noise = max(-12, min(12, noise + -2 + Double(random.nextUniform()) * 4))
             return 300 + noise
         }
         var workout = try importedWorkout(recorded: { noisy[$0] })
@@ -62,10 +63,10 @@ import Testing
     /// Trends, records, and the library must not fall back to the raw
     /// recorded sum, which is the GPS noise the correction removed.
     @Test func testFlatDEMRunsKeepZeroAscentEverywhereAscentIsTotalled() throws {
-        var random = SplitMix64(seed: 17)
+        let random = GKMersenneTwisterRandomSource(seed: 17)
         var noise = 0.0
         let noisy = (0..<SyntheticDEMTiles.routePointCount).map { _ -> Double in
-            noise = max(-12, min(12, noise + random.nextDouble(in: -2...2)))
+            noise = max(-12, min(12, noise + -2 + Double(random.nextUniform()) * 4))
             return 300 + noise
         }
         var workout = try importedWorkout(recorded: { noisy[$0] })
