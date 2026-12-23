@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import RunPlayCore
 
@@ -238,11 +239,10 @@ import Testing
 
 /// A file store whose first read of one workout returns the file as it was,
 /// then waits, so a test can change the library while a load is decoding.
-private final class HeldReadStore: WorkoutLibraryPersisting, @unchecked Sendable {
+private final class HeldReadStore: WorkoutLibraryPersisting, Sendable {
     private let inner: FileWorkoutLibraryStore
     private let heldID: UUID
-    private let lock = NSLock()
-    private var claimed = false
+    private let claimed = Mutex(false)
     private let release = DispatchSemaphore(value: 0)
     private let heldEvents: AsyncStream<Void>
     private let heldContinuation: AsyncStream<Void>.Continuation
@@ -263,11 +263,11 @@ private final class HeldReadStore: WorkoutLibraryPersisting, @unchecked Sendable
     }
 
     private func claimHold() -> Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        guard !claimed else { return false }
-        claimed = true
-        return true
+        claimed.withLock { claimed in
+            guard !claimed else { return false }
+            claimed = true
+            return true
+        }
     }
 
     func loadWorkout(id: UUID) throws -> RunWorkout {

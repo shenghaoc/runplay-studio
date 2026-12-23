@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import RunPlayCore
 
@@ -170,20 +171,19 @@ import Testing
         ))
     }
 
-    private final class PassRecorder: @unchecked Sendable {
-        private let lock = NSLock()
-        private var updates: [WorkoutLibraryStoreActor.DEMElevationPassUpdate] = []
+    private final class PassRecorder: Sendable {
+        private let updates = Mutex<[WorkoutLibraryStoreActor.DEMElevationPassUpdate]>([])
 
         func append(_ update: WorkoutLibraryStoreActor.DEMElevationPassUpdate) {
-            lock.withLock { updates.append(update) }
+            updates.withLock { $0.append(update) }
         }
 
         var correctedIDs: [UUID] {
-            lock.withLock { updates.compactMap { $0.correctedWorkout?.id } }
+            updates.withLock { $0.compactMap { $0.correctedWorkout?.id } }
         }
 
         var completedCounts: [Int] {
-            lock.withLock { updates.map(\.completedCount) }
+            updates.withLock { $0.map(\.completedCount) }
         }
     }
 }

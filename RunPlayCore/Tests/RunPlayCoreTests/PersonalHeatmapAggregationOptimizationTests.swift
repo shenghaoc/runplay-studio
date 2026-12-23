@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import RunPlayCore
 
@@ -271,19 +272,23 @@ import Testing
     }
 }
 
-private final class CancellationGate: @unchecked Sendable {
+private final class CancellationGate: Sendable {
     private let cancelOnCall: Int
-    private let lock = NSLock()
-    private(set) var callCount = 0
+    private let calls = Mutex(0)
 
     init(cancelOnCall: Int) {
         self.cancelOnCall = cancelOnCall
     }
 
+    private(set) var callCount: Int {
+        get { calls.withLock { $0 } }
+        set { calls.withLock { $0 = newValue } }
+    }
+
     func shouldCancel() -> Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        callCount += 1
-        return callCount >= cancelOnCall
+        calls.withLock {
+            $0 += 1
+            return $0 >= cancelOnCall
+        }
     }
 }

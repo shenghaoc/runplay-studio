@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import RunPlayCore
 
@@ -323,7 +324,7 @@ import Testing
 /// In-memory tiles for corrector tests: the block (2130, 1450)–(2131, 1451) at
 /// zoom 12 with 32-pixel tiles, or every tile when `tiles` is `nil`, every
 /// height the same.
-final class SyntheticDEMTiles: DEMTileSource, @unchecked Sendable {
+final class SyntheticDEMTiles: DEMTileSource, Sendable {
     static let zoom = 12
     static let tileSize = 32
     static let origin = DEMTileKey(x: 2_130, y: 1_450)
@@ -339,11 +340,37 @@ final class SyntheticDEMTiles: DEMTileSource, @unchecked Sendable {
     let tileSet: DEMTileSetIdentity
     private let height: Float
     private let tiles: Set<DEMTileKey>?
-    var unreadable: Set<DEMTileKey> = []
+
+    private struct State {
+        var unreadable: Set<DEMTileKey> = []
+        /// Thrown by every load, like a folder that disappeared mid-import.
+        var loadError: (any Error)?
+        var wronglySized: Set<DEMTileKey> = []
+        var requests: [[DEMTileKey]] = []
+    }
+
+    private let state = Mutex(State())
+
+    var unreadable: Set<DEMTileKey> {
+        get { state.withLock { $0.unreadable } }
+        set { state.withLock { $0.unreadable = newValue } }
+    }
+
     /// Thrown by every load, like a folder that disappeared mid-import.
-    var loadError: (any Error)?
-    var wronglySized: Set<DEMTileKey> = []
-    private(set) var requests: [[DEMTileKey]] = []
+    var loadError: (any Error)? {
+        get { state.withLock { $0.loadError } }
+        set { state.withLock { $0.loadError = newValue } }
+    }
+
+    var wronglySized: Set<DEMTileKey> {
+        get { state.withLock { $0.wronglySized } }
+        set { state.withLock { $0.wronglySized = newValue } }
+    }
+
+    private(set) var requests: [[DEMTileKey]] {
+        get { state.withLock { $0.requests } }
+        set { state.withLock { $0.requests = newValue } }
+    }
 
     static let folderID = UUID(uuidString: "6A1D1C0E-8E43-4C8B-9D6E-2B7A1C5D9E04")!
 
@@ -360,14 +387,17 @@ final class SyntheticDEMTiles: DEMTileSource, @unchecked Sendable {
     }
 
     func loadTiles(_ keys: [DEMTileKey], isCancelled: @Sendable () -> Bool) throws -> DEMTileLoadResult {
-        requests.append(keys)
-        if let loadError { throw loadError }
+        let snapshot = state.withLock { state in
+            state.requests.append(keys)
+            return (state.loadError, state.unreadable, state.wronglySized)
+        }
+        if let loadError = snapshot.0 { throw loadError }
         var result = DEMTileLoadResult()
         for key in keys where tiles?.contains(key) ?? true {
-            if unreadable.contains(key) {
+            if snapshot.1.contains(key) {
                 result.unreadableTiles.append(key)
             } else {
-                let count = tileSet.tileSize * tileSet.tileSize - (wronglySized.contains(key) ? 1 : 0)
+                let count = tileSet.tileSize * tileSet.tileSize - (snapshot.2.contains(key) ? 1 : 0)
                 result.tiles.append(DEMDecodedTile(key: key, heightsMeters: Array(repeating: height, count: count)))
             }
         }
@@ -413,14 +443,13 @@ final class SyntheticDEMTiles: DEMTileSource, @unchecked Sendable {
     }
 }
 
-private final class CallCounter: @unchecked Sendable {
-    private let lock = NSLock()
-    private var count = 0
+private final class CallCounter: Sendable {
+    private let count = Mutex(0)
 
     func increment() -> Int {
-        lock.withLock {
-            count += 1
-            return count
+        count.withLock {
+            $0 += 1
+            return $0
         }
     }
 }

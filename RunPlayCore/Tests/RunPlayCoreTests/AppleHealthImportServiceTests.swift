@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 import ZIPFoundation
 @testable import RunPlayCore
@@ -1059,29 +1060,22 @@ import ZIPFoundation
 ///
 /// The progress closures here are `@Sendable` and may run on the service's actor, so
 /// the test cannot keep the state in a captured `var`.
-private final class Atomic<Value>: @unchecked Sendable {
-    private let lock = NSLock()
-    private var storage: Value
+private final class Atomic<Value: Sendable>: Sendable {
+    private let storage: Mutex<Value>
 
     init(_ value: Value) {
-        storage = value
+        storage = Mutex(value)
     }
 
     var value: Value {
-        lock.lock()
-        defer { lock.unlock() }
-        return storage
+        storage.withLock { $0 }
     }
 
     func set(_ value: Value) {
-        lock.lock()
-        storage = value
-        lock.unlock()
+        storage.withLock { $0 = value }
     }
 
     func mutate(_ body: (inout Value) -> Void) {
-        lock.lock()
-        body(&storage)
-        lock.unlock()
+        storage.withLock { body(&$0) }
     }
 }

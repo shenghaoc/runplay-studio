@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import MapKit
 import Testing
 @testable import RunPlayCore
@@ -334,14 +335,13 @@ import Testing
         }
     }
 
-    private final class CancellationCounter: @unchecked Sendable {
-        private var calls = 0
-        private let lock = NSLock()
+    private final class CancellationCounter: Sendable {
+        private let calls = Mutex(0)
         func shouldCancel(after threshold: Int) -> Bool {
-            lock.lock()
-            defer { lock.unlock() }
-            calls += 1
-            return calls > threshold
+            calls.withLock {
+                $0 += 1
+                return $0 > threshold
+            }
         }
     }
 

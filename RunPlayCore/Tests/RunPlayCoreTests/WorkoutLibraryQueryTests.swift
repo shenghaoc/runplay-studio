@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import RunPlayCore
 
@@ -418,11 +419,14 @@ import Testing
             ))
         }
 
-        final class VisitCounter: @unchecked Sendable {
-            private let lock = NSLock()
-            private(set) var count = 0
+        final class VisitCounter: Sendable {
+            private let counter = Mutex(0)
+            private(set) var count: Int {
+                get { counter.withLock { $0 } }
+                set { counter.withLock { $0 = newValue } }
+            }
             func inc() {
-                lock.lock(); count += 1; lock.unlock()
+                counter.withLock { $0 += 1 }
             }
         }
         let visits = VisitCounter()

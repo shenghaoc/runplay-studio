@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import RunPlayCore
 
@@ -78,17 +79,22 @@ import Testing
 }
 
 /// Every requested tile, every height the same; records each request.
-private final class FlatDEMTiles: DEMTileSource, @unchecked Sendable {
+private final class FlatDEMTiles: DEMTileSource, Sendable {
     let tileSet = DEMTileSetIdentity(
         folderID: UUID(uuidString: "6A1D1C0E-8E43-4C8B-9D6E-2B7A1C5D9E04")!, zoom: 12, tileSize: 32
     )
     private let height: Float
-    private(set) var requests: [[DEMTileKey]] = []
+    private let recordedRequests = Mutex<[[DEMTileKey]]>([])
+
+    private(set) var requests: [[DEMTileKey]] {
+        get { recordedRequests.withLock { $0 } }
+        set { recordedRequests.withLock { $0 = newValue } }
+    }
 
     init(height: Float) { self.height = height }
 
     func loadTiles(_ keys: [DEMTileKey], isCancelled: @Sendable () -> Bool) throws -> DEMTileLoadResult {
-        requests.append(keys)
+        recordedRequests.withLock { $0.append(keys) }
         var result = DEMTileLoadResult()
         result.tiles = keys.map {
             DEMDecodedTile(key: $0, heightsMeters: Array(repeating: height, count: tileSet.tileSize * tileSet.tileSize))

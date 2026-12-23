@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import RunPlayCore
 
@@ -519,11 +520,10 @@ import Testing
     // MARK: - parse() is not the verdict
 
     /// A lock-guarded count a stream factory and a cancellation check can share.
-    private final class Counter: @unchecked Sendable {
-        private let lock = NSLock()
-        private var count = 0
-        func increment() { lock.lock(); count += 1; lock.unlock() }
-        var value: Int { lock.lock(); defer { lock.unlock() }; return count }
+    private final class Counter: Sendable {
+        private let count = Mutex(0)
+        func increment() { count.withLock { $0 += 1 } }
+        var value: Int { count.withLock { $0 } }
     }
 
     private struct InjectedReadError: Error {}
@@ -850,12 +850,10 @@ private final class ReadSizeProbe: InputStream {
 
 /// A cancellation predicate that counts how often it is consulted.
 ///
-/// `@unchecked Sendable` over a lock because the parser takes a `@Sendable`
-/// closure. The tests run single-threaded, but the predicate has to look
-/// thread-safe to the type system to be passed at all.
-private final class CancellationProbe: @unchecked Sendable {
-    private let lock = NSLock()
-    private var calls = 0
+/// The parser takes a `@Sendable` closure, so the mutable count lives behind
+/// a `Mutex` and the type has a checked `Sendable` conformance.
+private final class CancellationProbe: Sendable {
+    private let calls = Mutex(0)
     private let cancelAtCall: Int?
 
     init(cancelAtCall: Int? = nil) {
@@ -864,19 +862,17 @@ private final class CancellationProbe: @unchecked Sendable {
 
     /// Times the predicate has been consulted so far.
     var callCount: Int {
-        lock.lock()
-        defer { lock.unlock() }
-        return calls
+        calls.withLock { $0 }
     }
 
     /// Starts reporting `true` from `cancelAtCall` onward; never when nil.
     var predicate: @Sendable () -> Bool {
         { [self] in
-            lock.lock()
-            defer { lock.unlock() }
-            calls += 1
-            guard let cancelAtCall else { return false }
-            return calls >= cancelAtCall
+            calls.withLock { calls in
+                calls += 1
+                guard let cancelAtCall else { return false }
+                return calls >= cancelAtCall
+            }
         }
     }
 }

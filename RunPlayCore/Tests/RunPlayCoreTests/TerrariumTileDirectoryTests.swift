@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import Synchronization
 import ImageIO
 import Testing
 import zlib
@@ -304,7 +305,7 @@ enum TerrariumPNG {
 }
 
 /// Every tile present at one height, for import tests.
-final class UniformDEMTiles: DEMTileSource, @unchecked Sendable {
+final class UniformDEMTiles: DEMTileSource, Sendable {
     let tileSet = DEMTileSetIdentity(folderID: UUID(), zoom: 12, tileSize: 4)
     let height: Float
 

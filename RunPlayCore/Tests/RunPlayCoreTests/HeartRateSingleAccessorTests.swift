@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import RunPlayCore
 
@@ -316,11 +317,10 @@ import Testing
         workout.personalRecords = nil
         try await store.addWorkout(workout, select: true)
 
-        final class Latest: @unchecked Sendable {
-            private let lock = NSLock()
-            private var stored: RunWorkout?
-            func set(_ workout: RunWorkout) { lock.lock(); stored = workout; lock.unlock() }
-            var workout: RunWorkout? { lock.lock(); defer { lock.unlock() }; return stored }
+        final class Latest: Sendable {
+            private let stored = Mutex<RunWorkout?>(nil)
+            func set(_ workout: RunWorkout) { stored.withLock { $0 = workout } }
+            var workout: RunWorkout? { stored.withLock { $0 } }
         }
         let latest = Latest()
         let result = await store.backfillPersonalRecords { update in
