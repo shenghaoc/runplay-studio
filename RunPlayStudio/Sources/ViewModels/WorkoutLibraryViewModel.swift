@@ -92,7 +92,7 @@ final class WorkoutLibraryViewModel {
     /// Merged-away groups seen in this session, following chained merges.
     private var mergedRouteGroupTargets: [UUID: UUID] = [:]
     @ObservationIgnored
-    private var queryTask: Task<Void, Never>?
+    var queryTask: Task<Void, Never>?
     private var queryGeneration: UInt64 = 0
     private var lastPublishedKey: QueryCacheKey?
     private var isBatchingQueryChanges = false

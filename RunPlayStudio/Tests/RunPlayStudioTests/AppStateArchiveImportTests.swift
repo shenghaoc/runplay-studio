@@ -85,14 +85,9 @@ import Testing
         return session
     }
 
-    /// Wait for the sheet to reach a terminal phase, or to be dismissed.
+    /// Await the import task instead of polling the sheet's phase.
     private func waitForTerminalPhase(_ appState: AppState) async {
-        for _ in 0..<400 {
-            guard let session = appState.imports.archiveSession else { return }
-            if session.phase == .report { return }
-            try? await Task.sleep(nanoseconds: 10_000_000)
-        }
-        Issue.record("Strava archive import did not reach a terminal phase")
+        await appState.imports.archiveTask?.value
     }
 
     /// Assert the library holds nothing, in memory and on disk. A library that
@@ -180,8 +175,9 @@ import Testing
         // The task has not started when the cancel arrives, so the service
         // stops before it opens the archive.
         appState.imports.confirmArchiveImport()
+        let importTask = appState.imports.archiveTask
         appState.imports.cancelArchiveImport()
-        await waitForTerminalPhase(appState)
+        await importTask?.value
 
         let open = try #require(appState.imports.archiveSession, "a cancelled import must not close the sheet")
         #expect(open.phase == .report)

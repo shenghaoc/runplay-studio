@@ -58,13 +58,6 @@ import Testing
         return appState
     }
 
-    private func wait(until condition: () -> Bool) async throws {
-        for _ in 0..<500 where !condition() {
-            try await Task.sleep(nanoseconds: 10_000_000)
-        }
-        #expect(condition())
-    }
-
     // MARK: - A comparison read that ends late
 
     /// Compare was asked for with A selected. C is selected before B is read:
@@ -75,11 +68,12 @@ import Testing
         let comparison = appState.comparisonViewModel
 
         comparison.openComparison(id: workouts[1].id)
+        let opening = comparison.openingTask
         #expect(comparison.openingWorkoutID == workouts[1].id)
         appState.selectWorkout(workouts[2])
         #expect(comparison.openingWorkoutID == nil)
 
-        try await Task.sleep(nanoseconds: 200_000_000)
+        await opening?.value
         #expect(appState.selectedWorkout?.id == workouts[2].id)
         #expect(comparison.comparisonWorkout == nil)
         #expect(appState.workspaceMode != .comparison)
@@ -101,7 +95,7 @@ import Testing
         )
         #expect(appState.openingWorkoutID == nil)
 
-        try await wait { comparison.openingWorkoutID == nil }
+        await comparison.openingTask?.value
         #expect(WorkspaceOpeningRunIndicator.openingRunID(selection: appState, comparison: comparison) == nil)
         #expect(appState.workspaceMode == .comparison)
     }
@@ -113,10 +107,11 @@ import Testing
         let comparison = appState.comparisonViewModel
 
         comparison.openComparison(id: workouts[1].id)
+        let opening = comparison.openingTask
         appState.selectWorkout(appState.selectedWorkout)
         #expect(comparison.openingWorkoutID == workouts[1].id)
 
-        try await wait { comparison.openingWorkoutID == nil }
+        await opening?.value
         #expect(comparison.comparisonWorkout?.id == workouts[1].id)
     }
 
@@ -126,10 +121,11 @@ import Testing
         let comparison = appState.comparisonViewModel
 
         comparison.openComparison(id: workouts[1].id)
+        let opening = comparison.openingTask
         await appState.deleteWorkout(id: workouts[1].id)
         #expect(comparison.openingWorkoutID == nil)
 
-        try await Task.sleep(nanoseconds: 200_000_000)
+        await opening?.value
         #expect(comparison.comparisonWorkout == nil)
         #expect(appState.workspaceMode != .comparison)
         #expect(appState.workouts == [WorkoutSummary(workouts[0])])
@@ -166,7 +162,7 @@ import Testing
 
         heatmap.datePreset = .last30Days
         heatmap.refresh(workouts: appState.workouts)
-        try await wait { heatmap.loadState != .loading }
+        await heatmap.computeTask?.value
 
         #expect(heatmap.loadState == .ready)
         #expect(heatmap.snapshot?.statistics.includedWorkoutCount == 1)
@@ -174,7 +170,7 @@ import Testing
         // All Time needs the unreadable run, and says so.
         heatmap.datePreset = .allTime
         heatmap.refresh(workouts: appState.workouts)
-        try await wait { heatmap.loadState != .loading }
+        await heatmap.computeTask?.value
         guard case .failed = heatmap.loadState else {
             Issue.record("expected a failed build, got \(heatmap.loadState)")
             return
@@ -213,18 +209,18 @@ import Testing
         source.unreadable = [runs[2].id]
         viewModel.refresh(workouts: runs.summaries, organization: organization)
         viewModel.selectedGroupID = viewModel.rows[0].id
-        try await wait { source.attempts[runs[2].id] == 1 && viewModel.reversalFlags.count == 2 }
+        await viewModel.reversalTask?.value
 
         // The file is readable again.
         source.unreadable = []
         viewModel.refresh(workouts: runs.summaries, organization: organization)
-        try await wait { viewModel.reversalFlags.count == 3 }
+        await viewModel.reversalTask?.value
         #expect(source.attempts[runs[2].id] == 2)
 
         // Nothing is missing now, so the same group is not read again.
         let attempts = source.attempts
         viewModel.refresh(workouts: runs.summaries, organization: organization)
-        try await Task.sleep(nanoseconds: 200_000_000)
+        await viewModel.reversalTask?.value
         #expect(source.attempts == attempts)
     }
 

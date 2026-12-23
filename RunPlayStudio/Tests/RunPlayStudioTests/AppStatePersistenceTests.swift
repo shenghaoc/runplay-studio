@@ -349,8 +349,8 @@ import Testing
         appState1.selectWorkout(w2)
         #expect(appState1.selectedWorkout?.id == w2.id)
 
-        // Give async selection persistence time to complete.
-        try await Task.sleep(nanoseconds: 500_000_000)
+        // Await the selection persistence task before relaunching.
+        await appState1.selectionTask?.value
 
         // Second launch — should restore w2
         let appState2 = makeAppState(store: store)
@@ -368,8 +368,8 @@ import Testing
         appState.selectWorkout(workout)
 
         #expect(appState.selectedWorkout?.id == workout.id)
-        // Wait for async persistence to fail.
-        try? await Task.sleep(nanoseconds: 100_000_000)
+        // Await the selection persistence task to observe its failure.
+        await appState.selectionTask?.value
         #expect(appState.showingError)
         #expect(appState.errorMessage?.contains("could not be saved") == true)
     }
@@ -388,8 +388,7 @@ import Testing
         appState.selectWorkout(nil)
 
         #expect(appState.selectedWorkout == nil)
-        // Wait for async persistence.
-        try await Task.sleep(nanoseconds: 500_000_000)
+        await appState.selectionTask?.value
         #expect(try store.loadManifest().selectedWorkoutID == nil)
     }
 

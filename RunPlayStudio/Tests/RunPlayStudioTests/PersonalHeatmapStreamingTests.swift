@@ -5,7 +5,7 @@ import Testing
 
 /// The heatmap reads its routes from the library one batch at a time. Its
 /// cells are those that the builder makes from the workouts in memory.
-@Suite final class PersonalHeatmapStreamingTests {
+@Suite(.timeLimit(.minutes(1))) final class PersonalHeatmapStreamingTests {
     private let root: URL
     private let start = Date(timeIntervalSince1970: 1_780_000_000)
 
@@ -56,9 +56,7 @@ import Testing
             vm.resolution = resolution
             vm.minimumWorkoutCount = minimum
             vm.refresh(workouts: workouts.map(WorkoutSummary.init))
-            for _ in 0..<500 where vm.isComputing {
-                try await Task.sleep(nanoseconds: 10_000_000)
-            }
+            await vm.computeTask?.value
             let snapshot = try #require(vm.snapshot)
             let expected = try PersonalHeatmapBuilder().build(
                 workouts: workouts,
@@ -83,18 +81,18 @@ import Testing
             now: start,
             announcementPolicy: .silent()
         )
+        var started = source.started.makeAsyncIterator()
+        var cancelled = source.cancelled.makeAsyncIterator()
         vm.refresh(workouts: workouts.map(WorkoutSummary.init))
-        for _ in 0..<500 where source.startedCount < 3 {
-            try await Task.sleep(nanoseconds: 10_000_000)
-        }
+        for _ in 0..<3 { _ = await started.next() }
         #expect(source.startedCount == 3, "three batches are read at once")
 
+        // `cancel()` clears the handle, so take it first.
+        let build = try #require(vm.computeTask)
         vm.cancel()
-        for _ in 0..<500 where source.cancelledCount < 3 {
-            try await Task.sleep(nanoseconds: 10_000_000)
-        }
+        for _ in 0..<3 { _ = await cancelled.next() }
         #expect(source.cancelledCount == 3)
-        try await Task.sleep(nanoseconds: 100_000_000)
+        await build.value
         #expect(source.startedCount == 3, "a cancelled build starts no read")
         #expect(!vm.isComputing)
     }
@@ -103,8 +101,22 @@ import Testing
 /// Reads that do not end until they are cancelled.
 @MainActor
 private final class HeldWorkoutSource: WorkoutLoading {
+    let started: AsyncStream<Void>
+    let cancelled: AsyncStream<Void>
+    private let startedContinuation: AsyncStream<Void>.Continuation
+    private let cancelledContinuation: AsyncStream<Void>.Continuation
+    private let gate = TestCancellationGate()
     private(set) var startedCount = 0
     private(set) var cancelledCount = 0
+
+    init() {
+        let startedPair = AsyncStream<Void>.makeStream()
+        started = startedPair.stream
+        startedContinuation = startedPair.continuation
+        let cancelledPair = AsyncStream<Void>.makeStream()
+        cancelled = cancelledPair.stream
+        cancelledContinuation = cancelledPair.continuation
+    }
 
     func loadWorkout(id: UUID) async throws -> RunWorkout {
         throw WorkoutLibraryError.workoutFileMissing(id)
@@ -112,10 +124,12 @@ private final class HeldWorkoutSource: WorkoutLoading {
 
     func loadWorkouts(ids: [UUID]) async throws -> [RunWorkout] {
         startedCount += 1
+        startedContinuation.yield()
         do {
-            try await Task.sleep(nanoseconds: 30_000_000_000)
+            try await gate.suspendUntilCancelled()
         } catch {
             cancelledCount += 1
+            cancelledContinuation.yield()
             throw error
         }
         return []

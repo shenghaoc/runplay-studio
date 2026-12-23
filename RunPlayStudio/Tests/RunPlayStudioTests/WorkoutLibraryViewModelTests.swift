@@ -55,10 +55,7 @@ import Testing
         vm.replaceLibrary(workouts: [a, b].summaries, favoriteIDs: [a.id])
 
         // Allow async query to publish.
-        for _ in 0..<50 {
-            if vm.loadState == .ready { break }
-            try? await Task.sleep(nanoseconds: 10_000_000)
-        }
+        await vm.queryTask?.value
 
         #expect(vm.totalCount == 2)
         #expect(vm.entries.count == 2)
@@ -71,16 +68,10 @@ import Testing
         let vm = WorkoutLibraryViewModel(announcementPolicy: .silent())
         let a = makeWorkout(name: "Only")
         vm.replaceLibrary(workouts: [a].summaries, favoriteIDs: [])
-        for _ in 0..<50 {
-            if vm.loadState == .ready { break }
-            try? await Task.sleep(nanoseconds: 10_000_000)
-        }
+        await vm.queryTask?.value
 
         vm.searchText = "zzzz-no-match"
-        for _ in 0..<50 {
-            if case .emptySearch = vm.loadState { break }
-            try? await Task.sleep(nanoseconds: 10_000_000)
-        }
+        await vm.queryTask?.value
 
         if case .emptySearch(let q) = vm.loadState {
             #expect(q == "zzzz-no-match")
@@ -118,23 +109,14 @@ import Testing
         )
         vm.replaceLibrary(workouts: [a, b].summaries, favoriteIDs: [], organization: org)
 
-        for _ in 0..<50 {
-            if vm.loadState == .ready { break }
-            try? await Task.sleep(nanoseconds: 10_000_000)
-        }
+        await vm.queryTask?.value
 
         vm.searchText = "jog"
-        for _ in 0..<50 {
-            if vm.filteredCount == 1 { break }
-            try? await Task.sleep(nanoseconds: 10_000_000)
-        }
+        await vm.queryTask?.value
         #expect(vm.resultIDs == [b.id])
 
         vm.openSmartCollection(id: collection.id)
-        for _ in 0..<50 {
-            if vm.searchText == "race" { break }
-            try? await Task.sleep(nanoseconds: 10_000_000)
-        }
+        await vm.queryTask?.value
         #expect(vm.searchText == "race")
         #expect(vm.sort == .nameAZ)
         if case .smartCollection(let id, false) = vm.queryContext {
@@ -255,10 +237,7 @@ import Testing
                 smartCollections: [collection]
             )
         )
-        for _ in 0..<50 {
-            if vm.loadState == .ready { break }
-            try? await Task.sleep(nanoseconds: 10_000_000)
-        }
+        await vm.queryTask?.value
 
         vm.openSmartCollection(id: collection.id)
         vm.sourceFilter = .fit
@@ -305,10 +284,7 @@ import Testing
             favoriteIDs: [],
             organization: WorkoutLibraryOrganizationSnapshot(tags: [tag])
         )
-        for _ in 0..<200 {
-            if vm.loadState == .ready { break }
-            try? await Task.sleep(nanoseconds: 10_000_000)
-        }
+        await vm.queryTask?.value
         #expect(vm.loadState == .ready)
         let queriesBeforeChange = queries.value
 
@@ -320,12 +296,9 @@ import Testing
         #expect(vm.entry(for: b.id)?.tagNames == ["Easy"])
 
         // One query for the whole change, not one for each workout.
-        for _ in 0..<200 {
-            if queries.value > queriesBeforeChange { break }
-            try? await Task.sleep(nanoseconds: 10_000_000)
-        }
-        // Let a second query start, if one was scheduled.
-        try? await Task.sleep(nanoseconds: 50_000_000)
+        await vm.queryTask?.value
+        // Let any second query start, if one was scheduled.
+        for _ in 0..<10 { await Task.yield() }
         #expect(queries.value == queriesBeforeChange + 1)
         #expect(vm.loadState == .ready)
     }
@@ -335,16 +308,10 @@ import Testing
         let a = makeWorkout(name: "Alpha")
         let b = makeWorkout(name: "Bravo")
         vm.replaceLibrary(workouts: [a, b].summaries, favoriteIDs: [])
-        for _ in 0..<50 {
-            if vm.loadState == .ready { break }
-            try? await Task.sleep(nanoseconds: 10_000_000)
-        }
+        await vm.queryTask?.value
         vm.tableSelection = [a.id, b.id]
         vm.searchText = "Alpha"
-        for _ in 0..<50 {
-            if vm.filteredCount == 1 { break }
-            try? await Task.sleep(nanoseconds: 10_000_000)
-        }
+        await vm.queryTask?.value
         #expect(vm.tableSelection == [a.id])
     }
 
@@ -360,23 +327,17 @@ import Testing
                 tagAssignments: [WorkoutTagAssignment(workoutID: a.id, tagIDs: [tag.id])]
             )
         )
-        for _ in 0..<50 {
-            if vm.loadState == .ready { break }
-            try? await Task.sleep(nanoseconds: 10_000_000)
-        }
+        await vm.queryTask?.value
 
         var renamed = tag
         renamed.name = "Competition"
         vm.applyTagDefinitions([renamed])
         vm.searchText = "competition"
-        for _ in 0..<50 {
-            if vm.filteredCount == 1 { break }
-            try? await Task.sleep(nanoseconds: 10_000_000)
-        }
+        await vm.queryTask?.value
         #expect(vm.resultIDs == [a.id])
     }
 
-    @Test func testStaleResultSuppression() async {
+    @Test func testStaleResultSuppression() async throws {
         nonisolated final class Gate: Sendable {
             private struct State {
                 var allowSecond = false
@@ -427,26 +388,19 @@ import Testing
         let a = makeWorkout(name: "A")
         let b = makeWorkout(name: "B")
         vm.replaceLibrary(workouts: [a].summaries, favoriteIDs: [])
+        let staleQuery = try #require(vm.queryTask)
         // Immediately supersede.
         vm.replaceLibrary(workouts: [a, b].summaries, favoriteIDs: [])
 
-        for _ in 0..<200 {
-            if vm.resultIDs.count == 2, vm.loadState == .ready { break }
-            try? await Task.sleep(nanoseconds: 10_000_000)
-        }
+        await vm.queryTask?.value
         #expect(vm.loadState == .ready)
         #expect(Set(vm.resultIDs) == [a.id, b.id])
         #expect(staleQueryReturns.value == 0)
 
         // The superseded query's result now arrives after the newer one.
         gate.release()
-        for _ in 0..<200 {
-            if staleQueryReturns.value == 1 { break }
-            try? await Task.sleep(nanoseconds: 10_000_000)
-        }
+        await staleQuery.value
         #expect(staleQueryReturns.value == 1)
-        // Let a wrong publish of the late result land.
-        try? await Task.sleep(nanoseconds: 50_000_000)
 
         #expect(vm.totalCount == 2)
         #expect(vm.filteredCount == 2)
@@ -457,23 +411,14 @@ import Testing
         let vm = WorkoutLibraryViewModel(announcementPolicy: .silent())
         let a = makeWorkout(name: "A")
         vm.replaceLibrary(workouts: [a].summaries, favoriteIDs: [])
-        for _ in 0..<50 {
-            if vm.loadState == .ready { break }
-            try? await Task.sleep(nanoseconds: 10_000_000)
-        }
+        await vm.queryTask?.value
 
         vm.applyFavoriteChange(workoutID: a.id, isFavorite: true)
-        for _ in 0..<50 {
-            if vm.entries.first?.isFavorite == true { break }
-            try? await Task.sleep(nanoseconds: 10_000_000)
-        }
+        await vm.queryTask?.value
         #expect(vm.entries.first?.isFavorite == true)
 
         vm.favoriteFilter = .favoritesOnly
-        for _ in 0..<50 {
-            if vm.filteredCount == 1 { break }
-            try? await Task.sleep(nanoseconds: 10_000_000)
-        }
+        await vm.queryTask?.value
         #expect(vm.resultIDs == [a.id])
     }
 
@@ -482,10 +427,7 @@ import Testing
         let favorite = makeWorkout(name: "Favourite")
         let other = makeWorkout(name: "Other")
         vm.replaceLibrary(workouts: [favorite, other].summaries, favoriteIDs: [favorite.id])
-        for _ in 0..<50 {
-            if vm.loadState == .ready { break }
-            try? await Task.sleep(nanoseconds: 10_000_000)
-        }
+        await vm.queryTask?.value
 
         vm.searchText = "does-not-match"
         vm.sourceFilter = .fit
@@ -494,10 +436,7 @@ import Testing
 
         vm.showAllFavorites()
 
-        for _ in 0..<50 {
-            if vm.resultIDs == [favorite.id] { break }
-            try? await Task.sleep(nanoseconds: 10_000_000)
-        }
+        await vm.queryTask?.value
 
         #expect(vm.searchText == "")
         #expect(vm.favoriteFilter == .favoritesOnly)
@@ -511,20 +450,14 @@ import Testing
         let vm = WorkoutLibraryViewModel(announcementPolicy: .silent())
         let a = makeWorkout(name: "Original")
         vm.replaceLibrary(workouts: [a].summaries, favoriteIDs: [])
-        for _ in 0..<50 {
-            if vm.loadState == .ready { break }
-            try? await Task.sleep(nanoseconds: 10_000_000)
-        }
+        await vm.queryTask?.value
 
         var updated = a
         updated.metadata.name = "Renamed Unique"
         vm.applyWorkoutUpdate(WorkoutSummary(updated))
 
         vm.searchText = "Unique"
-        for _ in 0..<50 {
-            if vm.filteredCount == 1 { break }
-            try? await Task.sleep(nanoseconds: 10_000_000)
-        }
+        await vm.queryTask?.value
         #expect(vm.resultIDs == [a.id])
     }
 
@@ -533,16 +466,10 @@ import Testing
         let a = makeWorkout(name: "A")
         let b = makeWorkout(name: "B")
         vm.replaceLibrary(workouts: [a, b].summaries, favoriteIDs: [a.id])
-        for _ in 0..<50 {
-            if vm.totalCount == 2 { break }
-            try? await Task.sleep(nanoseconds: 10_000_000)
-        }
+        await vm.queryTask?.value
 
         vm.removeWorkout(id: a.id)
-        for _ in 0..<50 {
-            if vm.totalCount == 1 { break }
-            try? await Task.sleep(nanoseconds: 10_000_000)
-        }
+        await vm.queryTask?.value
         #expect(vm.totalCount == 1)
         #expect(vm.resultIDs == [b.id])
         #expect(!vm.favoriteIDs.contains(a.id))

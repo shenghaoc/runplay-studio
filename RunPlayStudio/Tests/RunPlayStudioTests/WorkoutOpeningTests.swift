@@ -51,13 +51,6 @@ import Testing
         return appState
     }
 
-    private func wait(until condition: () -> Bool) async throws {
-        for _ in 0..<500 where !condition() {
-            try await Task.sleep(nanoseconds: 10_000_000)
-        }
-        #expect(condition())
-    }
-
     @Test func testStartOpensTheStoredSelectionWithItsRoute() async throws {
         let workouts = [makeWorkout("A"), makeWorkout("B")]
         let appState = try await startedAppState(workouts)
@@ -75,7 +68,7 @@ import Testing
         #expect(appState.selectedWorkout?.id == workouts[0].id)
         #expect(appState.navigation.sidebarSelection == .workout(workouts[1].id))
 
-        try await wait { appState.openingWorkoutID == nil }
+        await appState.openingTask?.value
         #expect(appState.selectedWorkout?.id == workouts[1].id)
         #expect(abs(appState.replayController.state.totalDuration - 40) <= 0.001)
     }
@@ -85,7 +78,7 @@ import Testing
         let appState = try await startedAppState(workouts)
         appState.openWorkout(id: workouts[1].id)
         appState.openWorkout(id: workouts[2].id)
-        try await wait { appState.openingWorkoutID == nil }
+        await appState.openingTask?.value
         #expect(appState.selectedWorkout?.id == workouts[2].id)
     }
 
@@ -93,9 +86,10 @@ import Testing
         let workouts = [makeWorkout("A"), makeWorkout("B")]
         let appState = try await startedAppState(workouts)
         appState.openWorkout(id: workouts[1].id)
+        let opening = appState.openingTask
         appState.navigation.showTrends()
         #expect(appState.openingWorkoutID == nil)
-        try await Task.sleep(nanoseconds: 100_000_000)
+        await opening?.value
         #expect(appState.workspaceMode == .trends)
         #expect(appState.selectedWorkout?.id == workouts[0].id)
     }
@@ -105,7 +99,7 @@ import Testing
         let appState = try await startedAppState(workouts)
         try store.deleteWorkout(id: workouts[1].id)
         appState.openWorkout(id: workouts[1].id)
-        try await wait { appState.openingWorkoutID == nil }
+        await appState.openingTask?.value
         #expect(appState.showingError)
         #expect(appState.selectedWorkout?.id == workouts[0].id)
         #expect(appState.navigation.sidebarSelection == .workout(workouts[0].id))
@@ -119,7 +113,7 @@ import Testing
         #expect(comparison.openingWorkoutID == workouts[1].id)
         #expect(appState.workspaceMode != .comparison)
 
-        try await wait { comparison.openingWorkoutID == nil }
+        await comparison.openingTask?.value
         #expect(appState.workspaceMode == .comparison)
         #expect(comparison.comparisonPair?.comparison.routePoints.count == 5)
     }

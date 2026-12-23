@@ -13,14 +13,13 @@ import Testing
         )
     }
 
-    @Test func testEveryCommandIDHasDefinition() {
-        for id in CommandID.allCases {
-            let definition = CommandRegistry.definition(for: id)
-            #expect(definition.id == id)
-            #expect(!definition.menuTitle.isEmpty)
-            #expect(!definition.purpose.isEmpty)
-            #expect(!definition.accessibilityDescription.isEmpty)
-        }
+    @Test(arguments: CommandID.allCases)
+    func testEveryCommandIDHasDefinition(id: CommandID) {
+        let definition = CommandRegistry.definition(for: id)
+        #expect(definition.id == id)
+        #expect(!definition.menuTitle.isEmpty)
+        #expect(!definition.purpose.isEmpty)
+        #expect(!definition.accessibilityDescription.isEmpty)
     }
 
     @Test func testPreservedNavigationShortcuts() {

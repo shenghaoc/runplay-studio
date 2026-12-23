@@ -1,18 +1,11 @@
 import Foundation
 import RunPlayCore
-import Synchronization
 import Testing
 @testable import RunPlayStudio
 
-/// Holds every alignment until it is cancelled, for at most five seconds.
-private nonisolated final class HeldAligner: RouteComparisonAligning {
-    struct Counts: Equatable {
-        var started = 0
-        var cancelled = 0
-    }
-
-    private let state = Mutex(Counts())
-    var counts: Counts { state.withLock { $0 } }
+/// Holds every alignment until it is cancelled.
+private nonisolated struct HeldAligner: RouteComparisonAligning {
+    let worker = HeldWorker()
 
     func align(
         primary: RunWorkout,
@@ -22,12 +15,7 @@ private nonisolated final class HeldAligner: RouteComparisonAligning {
         policy: RouteAlignmentPolicy,
         isCancelled: @Sendable () -> Bool
     ) throws -> RouteAlignmentSnapshot {
-        state.withLock { $0.started += 1 }
-        let deadline = Date().addingTimeInterval(5)
-        while !isCancelled(), Date() < deadline {
-            Thread.sleep(forTimeInterval: 0.01)
-        }
-        if isCancelled() { state.withLock { $0.cancelled += 1 } }
+        worker.hold(isCancelled: isCancelled)
         return .unavailable(reason: .cancelled)
     }
 }
@@ -53,12 +41,7 @@ private nonisolated final class HeldAligner: RouteComparisonAligning {
             primaryContext: primaryContext,
             comparisonContext: comparisonContext
         )
-        await waitUntil(timeout: 5) {
-            vm.routeAlignmentLoadState == .ready || {
-                if case .unavailable = vm.routeAlignmentLoadState { return true }
-                return false
-            }()
-        }
+        await vm.alignmentTask?.value
         let firstSnapshot = vm.routeAlignmentSnapshot
         // Second ensure should hit cache and stay ready without loading flicker.
         vm.ensureRouteAlignment(
@@ -83,12 +66,7 @@ private nonisolated final class HeldAligner: RouteComparisonAligning {
             primaryContext: WorkoutAnalysisContext(workout: a),
             comparisonContext: WorkoutAnalysisContext(workout: b)
         )
-        await waitUntil(timeout: 5) {
-            vm.routeAlignmentSnapshot != nil || {
-                if case .unavailable = vm.routeAlignmentLoadState { return true }
-                return false
-            }()
-        }
+        await vm.alignmentTask?.value
         #expect(vm.routeAlignmentLoadState == .ready, "precondition: first pair aligned")
         #expect(vm.routeAlignmentSnapshot != nil, "precondition: first pair published a snapshot")
         vm.selectedAlignedProgressMeters = 100
@@ -110,22 +88,24 @@ private nonisolated final class HeldAligner: RouteComparisonAligning {
         let vm = ComparisonViewModel(aligner: aligner, announcementPolicy: .silent())
         vm.setComparisonAlignmentMode(.routeAware)
         let primary = makeWorkout(distanceMeters: 2_500)
-        for (index, distance) in [2_500.0, 2_800].enumerated() {
+        var requests: [Task<Void, Never>?] = []
+        for distance in [2_500.0, 2_800] {
             let comparison = makeWorkout(distanceMeters: distance)
             vm.pairDidChange(
                 pair: ComparisonPair(primary: primary, comparison: comparison),
                 primaryContext: WorkoutAnalysisContext(workout: primary),
                 comparisonContext: WorkoutAnalysisContext(workout: comparison)
             )
-            await waitUntil(timeout: 5) { aligner.counts == HeldAligner.Counts(started: index + 1, cancelled: index) }
+            requests.append(vm.alignmentTask)
+            await aligner.worker.waitForStart()
         }
-        #expect(aligner.counts == HeldAligner.Counts(started: 2, cancelled: 1), "the newer pair superseded the first")
-        // Let the first request finish its cleanup before the second is cancelled.
-        for _ in 0..<100 { await Task.yield() }
+        // The superseded request ends, cleanup included, before the newer one is cancelled.
+        await requests[0]?.value
+        #expect(aligner.worker.cancellationCount == 1)
 
         vm.clear()
-        await waitUntil(timeout: 5) { aligner.counts.cancelled == 2 }
-        #expect(aligner.counts.cancelled == 2)
+        await requests[1]?.value
+        #expect(aligner.worker.cancellationCount == 2)
         #expect(vm.routeAlignmentLoadState == .idle)
     }
 
@@ -140,9 +120,7 @@ private nonisolated final class HeldAligner: RouteComparisonAligning {
             primaryContext: WorkoutAnalysisContext(workout: primary),
             comparisonContext: WorkoutAnalysisContext(workout: comparison)
         )
-        await waitUntil(timeout: 5) {
-            vm.routeAlignmentLoadState == .ready
-        }
+        await vm.alignmentTask?.value
         #expect(vm.alignmentMode == .routeAware)
         #expect(vm.routeAlignmentLoadState == .ready, "precondition: alignment ready before slider stress")
         let before = vm.routeAlignmentLoadState
@@ -207,11 +185,4 @@ private nonisolated final class HeldAligner: RouteComparisonAligning {
         return RunWorkout(routePoints: points)
     }
 
-    private func waitUntil(timeout: TimeInterval, condition: @escaping @MainActor () -> Bool) async {
-        let deadline = Date().addingTimeInterval(timeout)
-        while Date() < deadline {
-            if condition() { return }
-            try? await Task.sleep(nanoseconds: 20_000_000)
-        }
-    }
 }

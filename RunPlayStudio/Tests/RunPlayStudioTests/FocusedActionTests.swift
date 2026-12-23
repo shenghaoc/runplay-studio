@@ -56,12 +56,11 @@ import Testing
         #expect(actions.routeColorMode() == .solid)
     }
 
-    @Test func testMapActionsDoNotOfferRouteColorByDefault() {
+    @Test(arguments: WorkoutRouteColorMode.allCases)
+    func testMapActionsDoNotOfferRouteColorByDefault(mode: WorkoutRouteColorMode) {
         let actions = MapActions(isAvailable: { true })
         #expect(!actions.supportsRouteColor())
-        for mode in WorkoutRouteColorMode.allCases {
-            #expect(!actions.canSelectRouteColor(mode))
-        }
+        #expect(!actions.canSelectRouteColor(mode))
     }
 
     @Test func testRouteColorSelectabilityFollowsAvailability() {
@@ -91,13 +90,12 @@ import Testing
         #expect(WorkoutRouteColorMode.solid.isSelectable(in: none))
     }
 
-    @Test func testRouteColorMenuChecksOnlyTheSelectedMode() {
-        for selected in WorkoutRouteColorMode.allCases {
-            let checked = WorkoutRouteColorMode.allCases.filter { mode in
-                mode.menuCheck(selectedMode: { selected }, select: { _ in }).wrappedValue
-            }
-            #expect(checked == [selected])
+    @Test(arguments: WorkoutRouteColorMode.allCases)
+    func testRouteColorMenuChecksOnlyTheSelectedMode(selected: WorkoutRouteColorMode) {
+        let checked = WorkoutRouteColorMode.allCases.filter { mode in
+            mode.menuCheck(selectedMode: { selected }, select: { _ in }).wrappedValue
         }
+        #expect(checked == [selected])
     }
 
     @Test func testChoosingAnUncheckedRouteColorRowSelectsItsMode() {

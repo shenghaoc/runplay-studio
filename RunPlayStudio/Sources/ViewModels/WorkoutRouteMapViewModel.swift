@@ -82,7 +82,8 @@ final class WorkoutRouteMapViewModel {
 
     private var workout: RunWorkout?
     private var analysisContext: WorkoutAnalysisContext?
-    private var buildTask: Task<Void, Never>?
+    @ObservationIgnored
+    var buildTask: Task<Void, Never>?
     private var requestSerial = 0
     private var cache: [WorkoutRouteMapCacheKey: WorkoutRouteMapPresentation] = [:]
     /// Availability is independent of preferred mode. Full probe profiles are

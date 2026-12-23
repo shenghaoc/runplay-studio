@@ -25,16 +25,15 @@ import Testing
         }
     }
 
-    @Test func testSheetWidthUsesVisibleFrameAfterSideDock() {
+    @Test(arguments: [SheetScrollerStyle.overlay, .legacy])
+    func testSheetWidthUsesVisibleFrameAfterSideDock(style: SheetScrollerStyle) {
         let display = NSRect(x: 0, y: 0, width: 1_024, height: 768)
         let visibleFrame = display.divided(atDistance: 192, from: .minXEdge).remainder
         #expect(visibleFrame.width == 832)
         #expect(Column.maximumSheetWidth(visibleFrameWidth: visibleFrame.width) == 816)
-        for style in [SheetScrollerStyle.overlay, .legacy] {
-            #expect(
-                Column.minimumSheetWidth(scrollerStyle: style, visibleFrameWidth: visibleFrame.width) == 816
-            )
-        }
+        #expect(
+            Column.minimumSheetWidth(scrollerStyle: style, visibleFrameWidth: visibleFrame.width) == 816
+        )
     }
 
     // MARK: - Hosted layout

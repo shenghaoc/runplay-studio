@@ -78,9 +78,7 @@ import Testing
         let workout = RunWorkout(metadata: WorkoutMetadata(name: "Synthetic"))
 
         viewModel.replaceLibrary(workouts: [workout].summaries, favoriteIDs: [])
-        for _ in 0..<100 where viewModel.loadState != .ready {
-            try? await Task.sleep(for: .milliseconds(10))
-        }
+        await viewModel.queryTask?.value
 
         #expect(viewModel.resultIDs == [workout.id])
         #expect(recorder.messages.contains("1 run."))

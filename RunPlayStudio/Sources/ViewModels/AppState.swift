@@ -154,15 +154,17 @@ final class AppState {
     /// Retained, injectable policy shared by app-owned transition models.
     let announcementPolicy: AccessibilityAnnouncementPolicy
 
-    /// The load behind `openingWorkoutID`.
+    /// The load behind `openingWorkoutID`. Internal so tests can await it
+    /// directly instead of polling `openingWorkoutID` on a timer.
     @ObservationIgnored
-    private var openingTask: Task<Void, Never>?
+    var openingTask: Task<Void, Never>?
     /// The workout whose load failed, until another load or selection starts.
     @ObservationIgnored
     private var failedOpeningWorkoutID: UUID?
-    /// Handle for the current selection persistence task.
+    /// Handle for the current selection persistence task. Internal so tests can
+    /// await the write they triggered instead of sleeping for it.
     @ObservationIgnored
-    private var selectionTask: Task<Void, Never>?
+    var selectionTask: Task<Void, Never>?
 
     /// Create AppState with injectable services.
     ///

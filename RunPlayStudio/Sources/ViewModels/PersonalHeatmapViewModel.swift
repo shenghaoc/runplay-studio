@@ -135,7 +135,7 @@ final class PersonalHeatmapViewModel {
     private let calendar: Calendar
     private let announcementPolicy: AccessibilityAnnouncementPolicy
     @ObservationIgnored
-    private var computeTask: Task<Void, Never>?
+    var computeTask: Task<Void, Never>?
     private var cache: [PersonalHeatmapRequestKey: PersonalHeatmapSnapshot] = [:]
     private var routeGroupIDByWorkout: [UUID: UUID] = [:]
     /// Merged-away groups seen in this session, following chained merges.

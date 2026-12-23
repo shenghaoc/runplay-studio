@@ -481,10 +481,7 @@ import Testing
         vm.pickCustomDate(day(2026, 3, 1, hour: 12), for: .start)
         vm.pickCustomDate(day(2026, 3, 31, hour: 9), for: .end)
 
-        for _ in 0..<200 {
-            if vm.loadState == .ready, vm.filteredCount == 2 { break }
-            try? await Task.sleep(nanoseconds: 10_000_000)
-        }
+        await vm.queryTask?.value
         #expect(Set(vm.resultIDs) == [firstDay.id, lastDay.id])
     }
 }

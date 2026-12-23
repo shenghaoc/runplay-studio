@@ -72,16 +72,9 @@ import Testing
         await waitForTerminalPhase(appState)
     }
 
-    /// Wait for the sheet to reach a terminal phase, or to be dismissed.
+    /// Await the import task instead of polling the sheet's phase.
     private func waitForTerminalPhase(_ appState: AppState) async {
-        for _ in 0..<400 {
-            if appState.imports.fitSessionImportSession?.phase == .report
-                || appState.imports.fitSessionImportSession == nil {
-                return
-            }
-            try? await Task.sleep(nanoseconds: 10_000_000)
-        }
-        Issue.record("FIT session import did not reach a terminal phase")
+        await appState.imports.fitImportTask?.value
     }
 
     // MARK: - Routing
@@ -365,8 +358,9 @@ import Testing
         // The task has not started when the cancel arrives, so the service
         // stops before it stages anything.
         appState.imports.confirmFITSessionImport()
+        let importTask = appState.imports.fitImportTask
         appState.imports.cancelFITSessionImport()
-        await waitForTerminalPhase(appState)
+        await importTask?.value
 
         let open = try #require(appState.imports.fitSessionImportSession, "a cancelled import must not close the sheet")
         #expect(open.phase == .report)

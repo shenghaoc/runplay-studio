@@ -122,10 +122,7 @@ import Testing
         appState.navigation.showPersonalHeatmap()
 
         #expect(appState.workspaceMode == .personalHeatmap)
-        for _ in 0..<500 {
-            if appState.personalHeatmap.snapshot != nil { break }
-            try? await Task.sleep(nanoseconds: 10_000_000)
-        }
+        await appState.personalHeatmap.computeTask?.value
         // Heatmap still receives full library, not All Runs filter subset: the
         // filter above matches no run, and the builder reports its input count.
         #expect(appState.personalHeatmap.snapshot?.diagnostics.totalCandidateWorkouts == 2)

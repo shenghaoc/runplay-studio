@@ -4,6 +4,19 @@ import Testing
 import RunPlayCore
 @testable import RunPlayStudio
 
+private nonisolated enum WorkoutLibraryDateFilterRows {
+    static let all: [(filter: WorkoutLibraryDateFilter, row: WorkoutLibraryDateMenuChoice)] = [
+        (.allTime, .allTime),
+        (.last30Days, .last30Days),
+        (.last90Days, .last90Days),
+        (.currentCalendarYear, .currentCalendarYear),
+        (.custom(
+            start: Date(timeIntervalSince1970: 1_700_000_000),
+            end: Date(timeIntervalSince1970: 1_702_000_000)
+        ), .customRange),
+    ]
+}
+
 /// The All Runs Filters menu's one-of-many rows: Date's presets and Custom
 /// Date Range…, Tags' Any Tags and Untagged Only, and Route's Any Route and
 /// Not on a Route. Which row is checked, and what choosing a row does.
@@ -22,17 +35,9 @@ import RunPlayCore
         }
     }
 
-    @Test func testEachDateFilterChecksOnlyItsOwnRow() {
-        let expected: [(WorkoutLibraryDateFilter, WorkoutLibraryDateMenuChoice)] = [
-            (.allTime, .allTime),
-            (.last30Days, .last30Days),
-            (.last90Days, .last90Days),
-            (.currentCalendarYear, .currentCalendarYear),
-            (.custom(start: pickerStart, end: pickerEnd), .customRange),
-        ]
-        for (filter, row) in expected {
-            #expect(checkedDateRows(for: filter) == [row], "\(filter)")
-        }
+    @Test(arguments: WorkoutLibraryDateFilterRows.all)
+    func testEachDateFilterChecksOnlyItsOwnRow(filter: WorkoutLibraryDateFilter, row: WorkoutLibraryDateMenuChoice) {
+        #expect(checkedDateRows(for: filter) == [row], "\(filter)")
     }
 
     @Test func testChoosingADatePresetAppliesItAndMovesTheCheck() {
