@@ -1067,7 +1067,7 @@ public struct RouteMetricProfileBuilder: Sendable {
             throw RouteMetricScaleBucketError.invalidPolicy
         }
         // Refuse an oversized interval set before the sample buffer is built.
-        guard metricValues.count <= EngineRouteLimits.maxRouteInputSamples else {
+        guard metricValues.count <= RouteLimits.maxRouteInputSamples else {
             throw RouteMetricScaleBucketError.resourceLimit
         }
         let stride = max(1, policy.cancellationStride)

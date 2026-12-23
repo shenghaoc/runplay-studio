@@ -20,18 +20,18 @@ enum FITError: Error, LocalizedError, Sendable {
         // #lizard forgives(cyclomatic_complexity): an exhaustive mapping from
         // each FIT parse error to its localized description.
         switch self {
-        case .emptyFile: return platformLocalized("FIT file is empty")
-        case .invalidHeader: return platformLocalized("Invalid FIT file header")
-        case .unsupportedProtocol(let v): return platformLocalized("Unsupported FIT protocol version: \(v)")
-        case .invalidDataType: return platformLocalized("Invalid FIT data type (expected '.FIT')")
-        case .unexpectedEndOfFile: return platformLocalized("Unexpected end of FIT file")
-        case .missingDefinition(let t): return platformLocalized("Missing definition for message type \(t)")
-        case .noRecordMessages: return platformLocalized("No record messages found in FIT file")
-        case .noGPSCoordinates: return platformLocalized("No GPS coordinates found in FIT file")
-        case .invalidCoordinates: return platformLocalized("Invalid coordinates in FIT file")
-        case .corruptedData(let d): return platformLocalized("Corrupted FIT data: \(d)")
-        case .crcMismatch: return platformLocalized("FIT file appears to be corrupted. Try re-exporting it from your device.")
-        case .unsupportedCompressedTimestamp: return platformLocalized("Compressed timestamp headers are not supported for this definition")
+        case .emptyFile: return coreLocalized("FIT file is empty")
+        case .invalidHeader: return coreLocalized("Invalid FIT file header")
+        case .unsupportedProtocol(let v): return coreLocalized("Unsupported FIT protocol version: \(v)")
+        case .invalidDataType: return coreLocalized("Invalid FIT data type (expected '.FIT')")
+        case .unexpectedEndOfFile: return coreLocalized("Unexpected end of FIT file")
+        case .missingDefinition(let t): return coreLocalized("Missing definition for message type \(t)")
+        case .noRecordMessages: return coreLocalized("No record messages found in FIT file")
+        case .noGPSCoordinates: return coreLocalized("No GPS coordinates found in FIT file")
+        case .invalidCoordinates: return coreLocalized("Invalid coordinates in FIT file")
+        case .corruptedData(let d): return coreLocalized("Corrupted FIT data: \(d)")
+        case .crcMismatch: return coreLocalized("FIT file appears to be corrupted. Try re-exporting it from your device.")
+        case .unsupportedCompressedTimestamp: return coreLocalized("Compressed timestamp headers are not supported for this definition")
         }
     }
 }
@@ -102,7 +102,7 @@ public struct FITParser {
             throw FITError.emptyFile
         }
         guard data.count <= maxFileSize else {
-            throw FITError.corruptedData(platformLocalized("FIT file exceeds maximum size of \(maxFileSize / (1024 * 1024)) MB"))
+            throw FITError.corruptedData(coreLocalized("FIT file exceeds maximum size of \(maxFileSize / (1024 * 1024)) MB"))
         }
         try validateHeaderAndCRC(data: data)
         if isCancelled() {
@@ -166,7 +166,7 @@ public struct FITParser {
             throw FITError.unexpectedEndOfFile
         }
         guard bytes.count == dataEnd + 2 else {
-            throw FITError.corruptedData(platformLocalized("FIT file contains trailing bytes after its CRC"))
+            throw FITError.corruptedData(coreLocalized("FIT file contains trailing bytes after its CRC"))
         }
         // The SDK checks the header CRC (skipped when it is 0x0000, meaning
         // not computed) and the file CRC.

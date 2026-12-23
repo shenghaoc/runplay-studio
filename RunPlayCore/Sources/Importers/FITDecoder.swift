@@ -113,7 +113,7 @@ struct FITDecoder {
         }
         guard index.decodedFile.sessions.indices.contains(sessionIndex) else {
             throw WorkoutImportError.parsingError(
-                platformLocalized("FIT session \(sessionIndex + 1) is not present in this file")
+                coreLocalized("FIT session \(sessionIndex + 1) is not present in this file")
             )
         }
 
@@ -192,7 +192,7 @@ struct FITDecoder {
         } else if gpsRunningSessions.count > 1 {
             // Multiple GPS-bearing running sessions - ambiguous
             throw WorkoutImportError.parsingError(
-                platformLocalized("This FIT file contains \(gpsRunningSessions.count) runs. Only single-run files are supported.")
+                coreLocalized("This FIT file contains \(gpsRunningSessions.count) runs. Only single-run files are supported.")
             )
         } else if anyGPSSessions.isEmpty {
             // No GPS sessions at all - try legacy fallback
@@ -211,7 +211,7 @@ struct FITDecoder {
                 }
                 let sportList = sportNames.joined(separator: ", ")
                 throw WorkoutImportError.parsingError(
-                    platformLocalized("This FIT file contains a non-running activity (\(sportList)). Only running workouts are supported.")
+                    coreLocalized("This FIT file contains a non-running activity (\(sportList)). Only running workouts are supported.")
                 )
             }
 

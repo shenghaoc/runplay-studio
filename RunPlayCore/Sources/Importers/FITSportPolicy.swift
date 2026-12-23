@@ -46,8 +46,8 @@ enum FITSportPolicy {
     /// Human-readable sport name for the review sheet. Never exposes raw
     /// numeric profile internals for values the profile enum recognises.
     public static func displayName(sport rawSport: UInt8?) -> String {
-        guard let rawSport else { return platformLocalized("Unspecified") }
-        guard let sport = FITSport(rawValue: rawSport), sport != .invalid else { return platformLocalized("Unrecognised") }
+        guard let rawSport else { return coreLocalized("Unspecified") }
+        guard let sport = FITSport(rawValue: rawSport), sport != .invalid else { return coreLocalized("Unrecognised") }
         return displayName(sport)
     }
 
@@ -61,16 +61,16 @@ enum FITSportPolicy {
             return nil
         }
         switch rawSubSport {
-        case 1: return platformLocalized("Treadmill")        // treadmill
-        case 2: return platformLocalized("Street")           // street
-        case 3: return platformLocalized("Trail")            // trail
-        case 4: return platformLocalized("Track")            // track
-        case 45: return platformLocalized("Indoor")          // indoor_running
-        case 58: return platformLocalized("Virtual")         // virtual_activity
-        case 59: return platformLocalized("Obstacle race")   // obstacle
-        case 67: return platformLocalized("Ultra")           // ultra
-        case 82: return platformLocalized("Adventure race")  // adventure_race
-        case 87: return platformLocalized("Indoor")          // indoor_wheelchair_run
+        case 1: return coreLocalized("Treadmill")        // treadmill
+        case 2: return coreLocalized("Street")           // street
+        case 3: return coreLocalized("Trail")            // trail
+        case 4: return coreLocalized("Track")            // track
+        case 45: return coreLocalized("Indoor")          // indoor_running
+        case 58: return coreLocalized("Virtual")         // virtual_activity
+        case 59: return coreLocalized("Obstacle race")   // obstacle
+        case 67: return coreLocalized("Ultra")           // ultra
+        case 82: return coreLocalized("Adventure race")  // adventure_race
+        case 87: return coreLocalized("Indoor")          // indoor_wheelchair_run
         default: return nil
         }
     }
@@ -93,89 +93,89 @@ enum FITSportPolicy {
         // #lizard forgives(cyclomatic_complexity): an exhaustive mapping from
         // each FIT sport to its localized display name.
         switch sport {
-        case .running: return platformLocalized("Running")
-        case .cycling: return platformLocalized("Cycling")
-        case .swimming: return platformLocalized("Swimming")
-        case .walking: return platformLocalized("Walking")
-        case .hiking: return platformLocalized("Hiking")
-        case .generic: return platformLocalized("Generic")
-        case .training: return platformLocalized("Training")
-        case .transition: return platformLocalized("Transition")
-        case .multisport: return platformLocalized("Multisport")
-        case .rowing: return platformLocalized("Rowing")
-        case .fitnessEquipment: return platformLocalized("Fitness equipment")
-        case .crossCountrySkiing: return platformLocalized("Cross-country skiing")
-        case .alpineSkiing: return platformLocalized("Alpine skiing")
-        case .snowboarding: return platformLocalized("Snowboarding")
-        case .paddling: return platformLocalized("Paddling")
-        case .inlineSkating: return platformLocalized("Inline skating")
-        case .rockClimbing: return platformLocalized("Rock climbing")
-        case .hiit: return platformLocalized("HIIT")
-        case .basketball: return platformLocalized("Basketball")
-        case .soccer: return platformLocalized("Soccer")
-        case .tennis: return platformLocalized("Tennis")
-        case .americanFootball: return platformLocalized("American football")
-        case .mountaineering: return platformLocalized("Mountaineering")
-        case .flying: return platformLocalized("Flying")
-        case .eBiking: return platformLocalized("E-biking")
-        case .motorcycling: return platformLocalized("Motorcycling")
-        case .boating: return platformLocalized("Boating")
-        case .driving: return platformLocalized("Driving")
-        case .golf: return platformLocalized("Golf")
-        case .hangGliding: return platformLocalized("Hang gliding")
-        case .horsebackRiding: return platformLocalized("Horseback riding")
-        case .hunting: return platformLocalized("Hunting")
-        case .fishing: return platformLocalized("Fishing")
-        case .sailing: return platformLocalized("Sailing")
-        case .iceSkating: return platformLocalized("Ice skating")
-        case .skyDiving: return platformLocalized("Skydiving")
-        case .snowshoeing: return platformLocalized("Snowshoeing")
-        case .snowmobiling: return platformLocalized("Snowmobiling")
-        case .standUpPaddleboarding: return platformLocalized("Stand-up paddleboarding")
-        case .surfing: return platformLocalized("Surfing")
-        case .wakeboarding: return platformLocalized("Wakeboarding")
-        case .waterSkiing: return platformLocalized("Water skiing")
-        case .kayaking: return platformLocalized("Kayaking")
-        case .rafting: return platformLocalized("Rafting")
-        case .windsurfing: return platformLocalized("Windsurfing")
-        case .kitesurfing: return platformLocalized("Kitesurfing")
-        case .tactical: return platformLocalized("Tactical")
-        case .jumpmaster: return platformLocalized("Jumpmaster")
-        case .boxing: return platformLocalized("Boxing")
-        case .floorClimbing: return platformLocalized("Floor climbing")
-        case .baseball: return platformLocalized("Baseball")
-        case .diving: return platformLocalized("Diving")
-        case .shooting: return platformLocalized("Sport shooting")
-        case .winterSport: return platformLocalized("Winter sports")
-        case .grinding: return platformLocalized("Sail grinding")
-        case .videoGaming: return platformLocalized("Video gaming")
-        case .racket: return platformLocalized("Racket sports")
-        case .wheelchairPushWalk: return platformLocalized("Wheelchair push walk")
-        case .wheelchairPushRun: return platformLocalized("Wheelchair push run")
-        case .meditation: return platformLocalized("Meditation")
-        case .paraSport: return platformLocalized("Para sports")
-        case .discGolf: return platformLocalized("Disc golf")
-        case .teamSport: return platformLocalized("Team sports")
-        case .cricket: return platformLocalized("Cricket")
-        case .rugby: return platformLocalized("Rugby")
-        case .hockey: return platformLocalized("Hockey")
-        case .lacrosse: return platformLocalized("Lacrosse")
-        case .volleyball: return platformLocalized("Volleyball")
-        case .waterTubing: return platformLocalized("Water tubing")
-        case .wakesurfing: return platformLocalized("Wakesurfing")
-        case .waterSport: return platformLocalized("Water sports")
-        case .archery: return platformLocalized("Archery")
-        case .mixedMartialArts: return platformLocalized("Mixed martial arts")
-        case .motorSports: return platformLocalized("Motor sports")
-        case .snorkeling: return platformLocalized("Snorkeling")
-        case .dance: return platformLocalized("Dance")
-        case .jumpRope: return platformLocalized("Jump rope")
-        case .poolApnea: return platformLocalized("Pool apnea")
-        case .mobility: return platformLocalized("Mobility")
-        case .geocaching: return platformLocalized("Geocaching")
-        case .canoeing: return platformLocalized("Canoeing")
-        case .all: return platformLocalized("All sports")
-        case .invalid: return platformLocalized("Unrecognised")
+        case .running: return coreLocalized("Running")
+        case .cycling: return coreLocalized("Cycling")
+        case .swimming: return coreLocalized("Swimming")
+        case .walking: return coreLocalized("Walking")
+        case .hiking: return coreLocalized("Hiking")
+        case .generic: return coreLocalized("Generic")
+        case .training: return coreLocalized("Training")
+        case .transition: return coreLocalized("Transition")
+        case .multisport: return coreLocalized("Multisport")
+        case .rowing: return coreLocalized("Rowing")
+        case .fitnessEquipment: return coreLocalized("Fitness equipment")
+        case .crossCountrySkiing: return coreLocalized("Cross-country skiing")
+        case .alpineSkiing: return coreLocalized("Alpine skiing")
+        case .snowboarding: return coreLocalized("Snowboarding")
+        case .paddling: return coreLocalized("Paddling")
+        case .inlineSkating: return coreLocalized("Inline skating")
+        case .rockClimbing: return coreLocalized("Rock climbing")
+        case .hiit: return coreLocalized("HIIT")
+        case .basketball: return coreLocalized("Basketball")
+        case .soccer: return coreLocalized("Soccer")
+        case .tennis: return coreLocalized("Tennis")
+        case .americanFootball: return coreLocalized("American football")
+        case .mountaineering: return coreLocalized("Mountaineering")
+        case .flying: return coreLocalized("Flying")
+        case .eBiking: return coreLocalized("E-biking")
+        case .motorcycling: return coreLocalized("Motorcycling")
+        case .boating: return coreLocalized("Boating")
+        case .driving: return coreLocalized("Driving")
+        case .golf: return coreLocalized("Golf")
+        case .hangGliding: return coreLocalized("Hang gliding")
+        case .horsebackRiding: return coreLocalized("Horseback riding")
+        case .hunting: return coreLocalized("Hunting")
+        case .fishing: return coreLocalized("Fishing")
+        case .sailing: return coreLocalized("Sailing")
+        case .iceSkating: return coreLocalized("Ice skating")
+        case .skyDiving: return coreLocalized("Skydiving")
+        case .snowshoeing: return coreLocalized("Snowshoeing")
+        case .snowmobiling: return coreLocalized("Snowmobiling")
+        case .standUpPaddleboarding: return coreLocalized("Stand-up paddleboarding")
+        case .surfing: return coreLocalized("Surfing")
+        case .wakeboarding: return coreLocalized("Wakeboarding")
+        case .waterSkiing: return coreLocalized("Water skiing")
+        case .kayaking: return coreLocalized("Kayaking")
+        case .rafting: return coreLocalized("Rafting")
+        case .windsurfing: return coreLocalized("Windsurfing")
+        case .kitesurfing: return coreLocalized("Kitesurfing")
+        case .tactical: return coreLocalized("Tactical")
+        case .jumpmaster: return coreLocalized("Jumpmaster")
+        case .boxing: return coreLocalized("Boxing")
+        case .floorClimbing: return coreLocalized("Floor climbing")
+        case .baseball: return coreLocalized("Baseball")
+        case .diving: return coreLocalized("Diving")
+        case .shooting: return coreLocalized("Sport shooting")
+        case .winterSport: return coreLocalized("Winter sports")
+        case .grinding: return coreLocalized("Sail grinding")
+        case .videoGaming: return coreLocalized("Video gaming")
+        case .racket: return coreLocalized("Racket sports")
+        case .wheelchairPushWalk: return coreLocalized("Wheelchair push walk")
+        case .wheelchairPushRun: return coreLocalized("Wheelchair push run")
+        case .meditation: return coreLocalized("Meditation")
+        case .paraSport: return coreLocalized("Para sports")
+        case .discGolf: return coreLocalized("Disc golf")
+        case .teamSport: return coreLocalized("Team sports")
+        case .cricket: return coreLocalized("Cricket")
+        case .rugby: return coreLocalized("Rugby")
+        case .hockey: return coreLocalized("Hockey")
+        case .lacrosse: return coreLocalized("Lacrosse")
+        case .volleyball: return coreLocalized("Volleyball")
+        case .waterTubing: return coreLocalized("Water tubing")
+        case .wakesurfing: return coreLocalized("Wakesurfing")
+        case .waterSport: return coreLocalized("Water sports")
+        case .archery: return coreLocalized("Archery")
+        case .mixedMartialArts: return coreLocalized("Mixed martial arts")
+        case .motorSports: return coreLocalized("Motor sports")
+        case .snorkeling: return coreLocalized("Snorkeling")
+        case .dance: return coreLocalized("Dance")
+        case .jumpRope: return coreLocalized("Jump rope")
+        case .poolApnea: return coreLocalized("Pool apnea")
+        case .mobility: return coreLocalized("Mobility")
+        case .geocaching: return coreLocalized("Geocaching")
+        case .canoeing: return coreLocalized("Canoeing")
+        case .all: return coreLocalized("All sports")
+        case .invalid: return coreLocalized("Unrecognised")
         }
     }
 }

@@ -44,7 +44,7 @@ extension WorkoutImporting {
         return (
             input.data,
             input.suggestedName.isEmpty
-                ? platformLocalized("Imported Run")
+                ? coreLocalized("Imported Run")
                 : (input.suggestedName as NSString).deletingPathExtension
         )
     }

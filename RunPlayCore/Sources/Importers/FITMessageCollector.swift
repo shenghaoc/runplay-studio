@@ -26,13 +26,13 @@ final class FITMessageCollector: MesgListener, MesgDefinitionListener {
         definitionCount += 1
         guard definitionCount <= FITParser.maxDefinitions else {
             throw FITError.corruptedData(
-                platformLocalized("Definition count exceeds maximum of \(FITParser.maxDefinitions)")
+                coreLocalized("Definition count exceeds maximum of \(FITParser.maxDefinitions)")
             )
         }
         let developerFieldCount = mesgDefinition.developerFieldDefinitions.count
         guard developerFieldCount <= FITParser.maxDeveloperFieldCount else {
             throw FITError.corruptedData(
-                platformLocalized("Developer field count must be between 1 and \(FITParser.maxDeveloperFieldCount); received \(developerFieldCount)")
+                coreLocalized("Developer field count must be between 1 and \(FITParser.maxDeveloperFieldCount); received \(developerFieldCount)")
             )
         }
     }
@@ -44,7 +44,7 @@ final class FITMessageCollector: MesgListener, MesgDefinitionListener {
         messageCount += 1
         guard messageCount <= maximumDecodedMessageCount else {
             throw FITError.corruptedData(
-                platformLocalized("Decoded message count exceeds maximum of \(maximumDecodedMessageCount)")
+                coreLocalized("Decoded message count exceeds maximum of \(maximumDecodedMessageCount)")
             )
         }
         append(mesg)

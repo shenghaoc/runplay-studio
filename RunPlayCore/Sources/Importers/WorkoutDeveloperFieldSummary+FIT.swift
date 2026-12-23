@@ -72,7 +72,7 @@ extension WorkoutDeveloperFieldSummary {
             guard fields.count < maximumRetainedFieldCount else {
                 let omitted = orderedStats.count - fields.count
                 notes.append(
-                    platformLocalized("\(omitted) additional developer fields not retained (cap \(maximumRetainedFieldCount)).")
+                    coreLocalized("\(omitted) additional developer fields not retained (cap \(maximumRetainedFieldCount)).")
                 )
                 break
             }
@@ -99,7 +99,7 @@ extension WorkoutDeveloperFieldSummary {
             ))
             if stat.declaresAccumulation {
                 notes.append(
-                    platformLocalized("\"\(stat.fieldName)\" declares accumulation; values were decoded as instantaneous samples.")
+                    coreLocalized("\"\(stat.fieldName)\" declares accumulation; values were decoded as instantaneous samples.")
                 )
             }
         }
@@ -127,8 +127,8 @@ extension WorkoutDeveloperFieldSummary {
         let list = named.map { "\"\($0)\"" }.joined(separator: ", ")
         let count = nonDefaultFieldNames.count
         return remainder > 0
-            ? platformLocalized("\(count) developer fields declare a non-default scale or offset (\(list) and \(remainder) more); decoded as raw / scale - offset, matching the Garmin Swift SDK.")
-            : platformLocalized("\(count) developer fields declare a non-default scale or offset (\(list)); decoded as raw / scale - offset, matching the Garmin Swift SDK.")
+            ? coreLocalized("\(count) developer fields declare a non-default scale or offset (\(list) and \(remainder) more); decoded as raw / scale - offset, matching the Garmin Swift SDK.")
+            : coreLocalized("\(count) developer fields declare a non-default scale or offset (\(list)); decoded as raw / scale - offset, matching the Garmin Swift SDK.")
     }
 
     /// The notes for developer values and descriptions that were skipped or
@@ -137,27 +137,27 @@ extension WorkoutDeveloperFieldSummary {
         var notes: [String] = []
         if report.missingDescriptionValueCount > 0 {
             notes.append(
-                platformLocalized("\(report.missingDescriptionValueCount) developer field values skipped: no field_description message defined them.")
+                coreLocalized("\(report.missingDescriptionValueCount) developer field values skipped: no field_description message defined them.")
             )
         }
         if report.invalidValueCount > 0 {
             notes.append(
-                platformLocalized("\(report.invalidValueCount) developer field values skipped: invalid or non-numeric.")
+                coreLocalized("\(report.invalidValueCount) developer field values skipped: invalid or non-numeric.")
             )
         }
         if report.conflictingPowerValueCount > 0 {
             notes.append(
-                platformLocalized("\(report.conflictingPowerValueCount) power values ignored: more than one developer source supplied power; the first was kept.")
+                coreLocalized("\(report.conflictingPowerValueCount) power values ignored: more than one developer source supplied power; the first was kept.")
             )
         }
         if report.droppedValueCount > 0 {
             notes.append(
-                platformLocalized("\(report.droppedValueCount) developer field values dropped: retention limit reached.")
+                coreLocalized("\(report.droppedValueCount) developer field values dropped: retention limit reached.")
             )
         }
         if report.droppedDescriptionCount > 0 {
             notes.append(
-                platformLocalized("\(report.droppedDescriptionCount) field_description messages dropped: description table limit reached.")
+                coreLocalized("\(report.droppedDescriptionCount) field_description messages dropped: description table limit reached.")
             )
         }
         return notes

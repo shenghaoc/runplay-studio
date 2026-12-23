@@ -47,7 +47,7 @@ struct PersonalHeatmapCoverageResult: Sendable {
 enum PersonalHeatmapCoverage {
     static let maximumLatitudeDegrees = 85.05112878
 
-    private static let halfWorldMeters = Double.pi * EngineGeodesy.earthRadiusMeters
+    private static let halfWorldMeters = Double.pi * GeoDistance.earthRadiusMeters
 
     private struct ProjectedSample {
         var x: Double
@@ -63,7 +63,7 @@ enum PersonalHeatmapCoverage {
     private static func cppMin(_ a: Double, _ b: Double) -> Double { b < a ? b : a }
 
     private static func project(latitude: Double, longitude: Double) -> (x: Double, y: Double)? {
-        guard EngineGeodesy.isValidCoordinate(latitude: latitude, longitude: longitude) else { return nil }
+        guard GeoDistance.isValidCoordinate(lat: latitude, lon: longitude) else { return nil }
 
         let lat = cppMin(cppMax(latitude, -maximumLatitudeDegrees), maximumLatitudeDegrees)
         // The coordinate is finite and within ±180, so the finite guard of the
@@ -78,7 +78,7 @@ enum PersonalHeatmapCoverage {
         // Keep the operation order: (lat * pi) / 180, then radius multiplications.
         let latRad = lat * Double.pi / 180.0
         let lonRad = lon * Double.pi / 180.0
-        let radius = EngineGeodesy.earthRadiusMeters
+        let radius = GeoDistance.earthRadiusMeters
 
         let x = radius * lonRad
         let y = radius * log(tan(Double.pi / 4.0 + latRad / 2.0))

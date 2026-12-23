@@ -134,17 +134,17 @@ public struct WorkoutVideoFrameRenderer: Sendable {
     static func metricRows(for frame: WorkoutVideoFrameModel) -> [(label: String, value: String)] {
         let locale = frame.locale
         var rows: [(label: String, value: String)] = [
-            (platformLocalized("Elapsed", locale: locale), frame.formattedElapsed),
-            (platformLocalized("Active", locale: locale), frame.formattedActive),
-            (platformLocalized("Distance", locale: locale), frame.formattedDistance),
-            (platformLocalized("Active Pace", locale: locale), frame.formattedPace),
-            (platformLocalized("Heart Rate", locale: locale), frame.formattedHeartRate),
-            (platformLocalized("Elevation", locale: locale), frame.formattedElevation),
+            (coreLocalized("Elapsed", locale: locale), frame.formattedElapsed),
+            (coreLocalized("Active", locale: locale), frame.formattedActive),
+            (coreLocalized("Distance", locale: locale), frame.formattedDistance),
+            (coreLocalized("Active Pace", locale: locale), frame.formattedPace),
+            (coreLocalized("Heart Rate", locale: locale), frame.formattedHeartRate),
+            (coreLocalized("Elevation", locale: locale), frame.formattedElevation),
         ]
         if let state = frame.stateLabel {
-            rows.append((platformLocalized("State", locale: locale), state))
+            rows.append((coreLocalized("State", locale: locale), state))
         }
-        rows.append((platformLocalized("Route Color", locale: locale), frame.routeColorMode.localizedName(locale: locale)))
+        rows.append((coreLocalized("Route Color", locale: locale), frame.routeColorMode.localizedName(locale: locale)))
         return rows
     }
 

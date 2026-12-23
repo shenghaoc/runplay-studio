@@ -17,16 +17,16 @@ enum GZIPDecoderError: Error, LocalizedError, Equatable, Sendable {
 
     var errorDescription: String? {
         switch self {
-        case .truncatedHeader: return platformLocalized("GZIP header is truncated")
-        case .invalidMagic: return platformLocalized("Not a GZIP stream")
-        case .unsupportedCompressionMethod: return platformLocalized("Unsupported GZIP compression method")
-        case .encryptedOrUnsupportedFlags: return platformLocalized("Encrypted or unsupported GZIP flags")
-        case .truncatedData: return platformLocalized("GZIP stream is truncated")
-        case .crcMismatch: return platformLocalized("GZIP CRC32 mismatch")
-        case .sizeMismatch: return platformLocalized("GZIP uncompressed size mismatch")
-        case .outputLimitExceeded: return platformLocalized("GZIP output exceeds size limit")
-        case .corruptDeflateData: return platformLocalized("GZIP data is corrupt or truncated")
-        case .cancelled: return platformLocalized("GZIP decoding was cancelled")
+        case .truncatedHeader: return coreLocalized("GZIP header is truncated")
+        case .invalidMagic: return coreLocalized("Not a GZIP stream")
+        case .unsupportedCompressionMethod: return coreLocalized("Unsupported GZIP compression method")
+        case .encryptedOrUnsupportedFlags: return coreLocalized("Encrypted or unsupported GZIP flags")
+        case .truncatedData: return coreLocalized("GZIP stream is truncated")
+        case .crcMismatch: return coreLocalized("GZIP CRC32 mismatch")
+        case .sizeMismatch: return coreLocalized("GZIP uncompressed size mismatch")
+        case .outputLimitExceeded: return coreLocalized("GZIP output exceeds size limit")
+        case .corruptDeflateData: return coreLocalized("GZIP data is corrupt or truncated")
+        case .cancelled: return coreLocalized("GZIP decoding was cancelled")
         }
     }
 }

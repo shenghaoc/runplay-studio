@@ -64,7 +64,7 @@ struct DemElevationSamplingTests {
 
     @Test func test_plan_validation_failures_leave_output_untouched() throws {
         let sample = Self.atPixel(6.25, 6.25)
-        let oversized = [DemRouteSample](repeating: sample, count: EngineRouteLimits.maxRouteInputSamples + 1)
+        let oversized = [DemRouteSample](repeating: sample, count: RouteLimits.maxRouteInputSamples + 1)
         #expect(throws: DemTilePlanError.resourceLimit, "oversized route is rejected") { try Self.plan(oversized) }
 
         var invalidPolicies: [Policy] = []
@@ -73,11 +73,11 @@ struct DemElevationSamplingTests {
             mutate(&policy)
             invalidPolicies.append(policy)
         }
-        with { $0.zoom = UInt32(EngineDemLimits.maximumZoom) + 1 }
-        with { $0.tileSize = UInt32(EngineDemLimits.minimumTileSize) - 1 }
-        with { $0.tileSize = UInt32(EngineDemLimits.maximumTileSize) + 1 }
+        with { $0.zoom = UInt32(DemLimits.maximumZoom) + 1 }
+        with { $0.tileSize = UInt32(DemLimits.minimumTileSize) - 1 }
+        with { $0.tileSize = UInt32(DemLimits.maximumTileSize) + 1 }
         with { $0.maximumTileCount = 0 }
-        with { $0.maximumTileCount = UInt64(EngineDemLimits.maximumTileCount) + 1 }
+        with { $0.maximumTileCount = UInt64(DemLimits.maximumTileCount) + 1 }
         with { $0.minimumPlausibleElevationMeters = Self.quietNaN }
         with { $0.maximumPlausibleElevationMeters = Self.infinity }
         with { $0.maximumPlausibleElevationMeters = -500.0 }
@@ -85,8 +85,8 @@ struct DemElevationSamplingTests {
             #expect(throws: DemTilePlanError.invalidPolicy, "invalid policy is rejected") { try Self.plan([sample], policy) }
         }
 
-        var boundary = Self.makePolicy(UInt32(EngineDemLimits.maximumZoom), UInt32(EngineDemLimits.maximumTileSize))
-        boundary.maximumTileCount = UInt64(EngineDemLimits.maximumTileCount)
+        var boundary = Self.makePolicy(UInt32(DemLimits.maximumZoom), UInt32(DemLimits.maximumTileSize))
+        boundary.maximumTileCount = UInt64(DemLimits.maximumTileCount)
         let accepted = try Self.plan([sample], boundary)
         #expect(!accepted.tiles.isEmpty, "inclusive policy bounds are accepted")
     }
@@ -126,13 +126,13 @@ struct DemElevationSamplingTests {
         #expect(outside.projectableSampleCount == 0, "no projectable samples")
         #expect(outside.tiles.isEmpty, "no tiles for polar samples")
 
-        let limit = EngineDemLimits.webMercatorMaximumLatitudeDegrees
+        let limit = DemLimits.webMercatorMaximumLatitudeDegrees
         Self.expectTiles(try Self.plan([Self.route(limit, Self.longitudeAt(6.25))]), [[1, 0]], "the northern limit reads only the top tile row")
         Self.expectTiles(try Self.plan([Self.route(-limit, Self.longitudeAt(6.25))]), [[1, 3]], "the southern limit reads only the bottom tile row")
     }
 
     @Test func test_plan_invalid_coordinates_need_no_tiles() throws {
-        // The planner only dispatches on `EngineGeodesy.isValidCoordinate`; GeodesyTests holds its partitions.
+        // The planner only dispatches on `GeoDistance.isValidCoordinate`; GeodesyTests holds its partitions.
         let result = try Self.plan([Self.route(Self.quietNaN, 10.0), Self.atPixel(6.25, 6.25)])
         #expect(result.invalidCoordinateCount == 1, "invalid coordinates are counted")
         #expect(result.projectableSampleCount == 1, "the valid sample is projectable")
@@ -161,14 +161,14 @@ struct DemElevationSamplingTests {
     @Test func test_plan_extreme_grids() throws {
         let fine = try Self.plan(
             [Self.route(-33.8568, 151.2153)],
-            Self.makePolicy(UInt32(EngineDemLimits.maximumZoom), UInt32(EngineDemLimits.maximumTileSize), 8)
+            Self.makePolicy(UInt32(DemLimits.maximumZoom), UInt32(DemLimits.maximumTileSize), 8)
         )
         #expect(!fine.tiles.isEmpty && fine.tiles.count <= 4, "one footprint needs one to four tiles")
         for key in fine.tiles { #expect(key.x < (1 << 24) && key.y < (1 << 24), "keys inside the zoom-24 grid") }
 
         Self.expectTiles(
             try Self.plan([Self.route(0.0, 0.0), Self.route(60.0, 179.9), Self.route(-60.0, -179.9)],
-                          Self.makePolicy(0, UInt32(EngineDemLimits.minimumTileSize), 4)),
+                          Self.makePolicy(0, UInt32(DemLimits.minimumTileSize), 4)),
             [[0, 0]], "coarsest grid has one tile"
         )
     }
@@ -232,7 +232,7 @@ struct DemElevationSamplingTests {
         #expect(empty.sampleCount == 0 && empty.samples.isEmpty, "empty route samples nothing")
 
         var invalid = Self.makePolicy()
-        invalid.zoom = UInt32(EngineDemLimits.maximumZoom) + 1
+        invalid.zoom = UInt32(DemLimits.maximumZoom) + 1
         #expect(throws: DemSamplingError.invalidPolicy, "empty route still validates the policy") {
             try Self.sample([], TileSet(keys: [], heights: []), invalid)
         }
@@ -249,7 +249,7 @@ struct DemElevationSamplingTests {
 
         // Boundary of the sample ceiling: the largest accepted route fills its whole output
         // buffer, and one sample more is rejected.
-        let ceiling = EngineRouteLimits.maxRouteInputSamples
+        let ceiling = RouteLimits.maxRouteInputSamples
         var largest = [DemRouteSample](repeating: route[0], count: ceiling)
         let atCeiling = try Self.sample(largest, grid)
         #expect(atCeiling.samples.count == ceiling && atCeiling.sampledCount == UInt64(ceiling), "at the ceiling: every element is written")
@@ -360,7 +360,7 @@ struct DemElevationSamplingTests {
 
     @Test func test_sample_pole_guards() throws {
         let grid = Self.makeTiles(Self.allTiles(Self.gridZoom), Self.gridTileSize, Self.planarHeight)
-        let limit = EngineDemLimits.webMercatorMaximumLatitudeDegrees
+        let limit = DemLimits.webMercatorMaximumLatitudeDegrees
         let result = try Self.sample([
             Self.route(limit, Self.longitudeAt(6.25)), Self.route(-limit, Self.longitudeAt(6.25)),
             Self.route(85.06, 10.0), Self.route(Self.quietNaN, 10.0),
@@ -388,7 +388,7 @@ struct DemElevationSamplingTests {
         var route: [DemRouteSample] = []
         let world = Double((UInt64(1) << UInt64(zoom)) * UInt64(tileSize))
         let tiles = Double(UInt64(1) << UInt64(zoom))
-        let limit = EngineDemLimits.webMercatorMaximumLatitudeDegrees
+        let limit = DemLimits.webMercatorMaximumLatitudeDegrees
 
         var latitude = -60.0 + 120.0 * unit(&random)
         var longitude = 179.0 + unit(&random)
@@ -420,7 +420,7 @@ struct DemElevationSamplingTests {
     @Test func test_sampler_reads_only_planned_tiles() throws {
         // One seeded route per grid: zoom 0 (one tile); a tile size that is not a power of two
         // (divide path); a power of two (shift path); the maximum zoom.
-        let grids: [(UInt32, UInt32)] = [(0, 2), (1, 3), (2, 4), (UInt32(EngineDemLimits.maximumZoom), 2)]
+        let grids: [(UInt32, UInt32)] = [(0, 2), (1, 3), (2, 4), (UInt32(DemLimits.maximumZoom), 2)]
         var random = SplitMix64(seed: 0x5EED)
         let heightAt: (Int64, Int64) -> Float = { column, row in Float(((column * 7_919 + row * 104_729) % 4_001) - 500) }
 

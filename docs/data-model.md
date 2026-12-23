@@ -166,22 +166,12 @@ with the `RoutePoint`. No kernel reads `demAltitudeMeters`. A kernel test
 shows that route quality produces bit-identical output for any DEM values in
 the points.
 
-### Non-persisted engine local-metre value
+### Non-persisted local-metre projection
 
-The engine geodesy primitives return planar offsets through a named value rather
-than a positional pair:
-
-```swift
-struct EngineLocalMeters: Equatable, Sendable {
-    let xMeters: Double
-    let zMeters: Double
-}
-```
-
-`GeoDistance.latLonToMeters(lat:lon:centerLat:centerLon:)` returns it as an
-`(x, z)` tuple. It is an engine-internal value. It is never persisted and
-changes no schema or version. Production route projection in Core goes through
-`GeoDistance`.
+`GeoDistance.latLonToMeters(lat:lon:centerLat:centerLon:)` returns a planar
+offset as an `(x: Double, z: Double)` tuple. It is an internal value, never
+persisted, and changes no schema or version. Production route projection in
+Core goes through `GeoDistance`.
 
 ### Route quality diagnostics and distance provenance
 

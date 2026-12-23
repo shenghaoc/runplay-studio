@@ -49,7 +49,7 @@ Behaviour when a limit is exceeded:
   They stay visible with their stored diagnostics and warnings.
 
 The engine has a separate internal ceiling of 1,250,000 samples
-(`EngineRouteLimits.maxRouteInputSamples`). This ceiling is a safety margin
+(`RouteLimits.maxRouteInputSamples`). This ceiling is a safety margin
 25% above the product limit. It is not a second product limit. The engine
 boundary can never reject a route that the app accepts.
 
@@ -583,7 +583,7 @@ and the `RouteQualityProcessor` preflight read them from there:
 | Source payload | `maxSourceFileBytes` | 100 MiB (`100 * 1024 * 1024`) |
 
 Raising the product limit requires raising
-`EngineRouteLimits.maxRouteInputSamples` to preserve the margin described in
+`RouteLimits.maxRouteInputSamples` to preserve the margin described in
 [Workout size limits](#workout-size-limits). A parity test enforces the
 relationship. Do not add a second copy of either number to an importer.
 

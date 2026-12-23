@@ -18,16 +18,22 @@ private func closeTo(_ value: Double, _ expected: Double, _ tolerance: Double) -
 }
 
 private func valid(_ latitude: Double, _ longitude: Double) -> Bool {
-    EngineGeodesy.isValidCoordinate(latitude: latitude, longitude: longitude)
+    GeoDistance.isValidCoordinate(lat: latitude, lon: longitude)
 }
 
-private func project(_ lat: Double, _ lon: Double, _ centerLat: Double, _ centerLon: Double) -> EngineLocalMeters {
-    EngineGeodesy.projectToLocalMeters(latitude: lat, longitude: lon, centerLatitude: centerLat, centerLongitude: centerLon)
+private struct ProjectedMeters {
+    let xMeters: Double
+    let zMeters: Double
+}
+
+private func project(_ lat: Double, _ lon: Double, _ centerLat: Double, _ centerLon: Double) -> ProjectedMeters {
+    let local = GeoDistance.latLonToMeters(lat: lat, lon: lon, centerLat: centerLat, centerLon: centerLon)
+    return ProjectedMeters(xMeters: local.x, zMeters: local.z)
 }
 
 /// The Swift two-value equivalent of the former C++ standard-layout check.
 @Test func testLocalMetersValueLayout() {
-    #expect(MemoryLayout<EngineLocalMeters>.size == 2 * MemoryLayout<Double>.size)
+    #expect(MemoryLayout<(x: Double, z: Double)>.size == 2 * MemoryLayout<Double>.size)
 }
 
 @Test func run_coordinate_validation_tests() {

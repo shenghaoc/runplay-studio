@@ -2,12 +2,12 @@ import Testing
 @testable import RunPlayCore
 
 /// Fixtures ported from the former C++ `ElevationProfileTests.cpp`.
-struct EngineElevationProfileTests {
+struct ElevationProfileKernelTests {
     private func defaultPolicy(
         low: Double = -500, high: Double = 9_000, spike: Double = 35, excursion: Double = 100,
         excursionCount: UInt64 = 2, neighbor: Double = 12, span: Double = 150,
         smoothing: Double = 15, reliable: UInt64 = 2, deadband: Double = 3
-    ) -> EngineElevationProfilePolicy {
+    ) -> ElevationProfilePolicy {
         .init(plausibleAltitudeMinimumMeters: low, plausibleAltitudeMaximumMeters: high,
               spikeMinimumDeviationMeters: spike, shortExcursionMinimumDeviationMeters: excursion,
               shortExcursionMaximumSampleCount: excursionCount, spikeMaximumNeighborDifferenceMeters: neighbor,
@@ -16,13 +16,13 @@ struct EngineElevationProfileTests {
     }
 
     private func sample(_ distance: Double, _ altitude: Double, _ group: Int32 = 0, _ present: Bool = true)
-        -> EngineElevationProfileInput {
+        -> ElevationProfileInput {
         .init(distanceMeters: distance, altitudeMeters: altitude, continuityGroup: group, hasAltitude: present ? 1 : 0)
     }
 
-    private func build(_ inputs: [EngineElevationProfileInput], _ policy: EngineElevationProfilePolicy? = nil)
-        throws(ElevationProfileError) -> EngineElevationProfileResult {
-        try EngineElevationProfile.build(samples: inputs.span, policy: policy ?? defaultPolicy())
+    private func build(_ inputs: [ElevationProfileInput], _ policy: ElevationProfilePolicy? = nil)
+        throws(ElevationProfileError) -> ElevationProfileResult {
+        try ElevationProfileKernel.build(samples: inputs.span, policy: policy ?? defaultPolicy())
     }
 
     private func nearEqual(_ a: Double, _ b: Double) -> Bool {
@@ -52,7 +52,7 @@ struct EngineElevationProfileTests {
     @Test func test_resource_limit() throws {
         // Boundary of the sample ceiling: the largest accepted route fills its whole output
         // buffer, and one sample more is rejected before the buffer is made.
-        var samples = Array(repeating: sample(0, 100), count: EngineRouteLimits.maxRouteInputSamples)
+        var samples = Array(repeating: sample(0, 100), count: RouteLimits.maxRouteInputSamples)
         let atCeiling = try build(samples)
         #expect(atCeiling.samples.count == samples.count, "at the ceiling: every element is written")
         #expect(atCeiling.samples[samples.count - 1].correctedAltitudeMeters == 100, "at the ceiling: the last element")
@@ -61,7 +61,7 @@ struct EngineElevationProfileTests {
     }
 
     @Test func test_malformed_presence_byte() {
-        let malformed = EngineElevationProfileInput(distanceMeters: 0, altitudeMeters: 100,
+        let malformed = ElevationProfileInput(distanceMeters: 0, altitudeMeters: 100,
                                                      continuityGroup: 0, hasAltitude: 2)
         #expect(throws: ElevationProfileError.invalidInputContract) { try build([malformed]) }
     }
