@@ -189,7 +189,6 @@ enum DemoAssetCommand {
                     poster: directory.appendingPathComponent(stem.lastPathComponent + "-poster.png")
                 )
             }
-            try await generator.renderComparisonReplays()
         }
     }
 

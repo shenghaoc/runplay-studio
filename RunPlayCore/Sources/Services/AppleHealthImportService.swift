@@ -608,8 +608,8 @@ public actor AppleHealthImportService {
 
         // The GPX file holds no heart rate, so the importer's own analysis built
         // this summary without any. Analyse again now that the series is
-        // attached, and the summary and training load read it through the
-        // analyzer's single heart-rate accessor. A trimmed route needs its
+        // attached, and the summary reads it through the analyzer's single
+        // heart-rate accessor. A trimmed route needs its
         // geometry analysed again anyway. A kept route is analysed again only
         // when there is heart rate to add, so one without any stays exactly
         // what the ordinary GPX import produced.

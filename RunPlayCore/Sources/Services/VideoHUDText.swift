@@ -2,8 +2,7 @@ import CoreGraphics
 import CoreText
 import Foundation
 
-/// Text measurement and drawing shared by the workout and comparison video
-/// renderers.
+/// Text measurement and drawing used by the offline video renderer.
 ///
 /// Every string is tagged with the export's language
 /// (`kCTLanguageAttributeName`). Han characters shared by Simplified Chinese,

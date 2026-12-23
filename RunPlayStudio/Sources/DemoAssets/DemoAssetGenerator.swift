@@ -21,7 +21,6 @@ enum DemoAssetCatalog {
 
     static let summaryCardPrefix = "demo-summary"
     static let routeReplayPrefix = "demo-route-replay"
-    static let comparisonReplayPrefix = "demo-comparison-replay"
 
     /// The production 1920×1080, 30 fps policy the export sheets use.
     static let videoPolicy = WorkoutVideoExportPolicy.production
@@ -52,17 +51,6 @@ enum DemoAssetCatalog {
             duration: videoDuration,
             appearance: appearance,
             routeColorMode: .heartRate
-        )
-    }
-
-    /// Route-Aware alignment, so the replay shows matched clocks.
-    static func comparisonReplayConfiguration(
-        _ appearance: PNGSummaryExportAppearance
-    ) -> ComparisonVideoExportConfiguration {
-        ComparisonVideoExportConfiguration(
-            duration: videoDuration,
-            appearance: appearance,
-            alignmentMode: .routeAware
         )
     }
 
@@ -237,9 +225,8 @@ struct DemoAssetSampleRuns: Sendable {
 // MARK: - Generator
 
 /// Renders the README demo media through the production export services:
-/// the PNG summary card, Route Replay MP4, and Comparison Replay MP4. It
-/// never records the screen or the live replay, and it writes only into
-/// `outputDirectory`.
+/// the PNG summary card and Route Replay MP4. It never records the screen or
+/// the live replay, and it writes only into `outputDirectory`.
 @MainActor
 struct DemoAssetGenerator {
     /// Attempts per MapKit basemap before a video fails; map content comes
@@ -338,57 +325,6 @@ struct DemoAssetGenerator {
         return written
     }
 
-    @discardableResult
-    func renderComparisonReplays() async throws -> [URL] {
-        let exporter = ComparisonVideoExporter()
-        let pair = ComparisonPair(primary: runs.primary, comparison: runs.comparison)
-        let primaryContext = WorkoutAnalysisContext(workout: pair.primary)
-        let comparisonContext = WorkoutAnalysisContext(workout: pair.comparison)
-        var written: [URL] = []
-        for appearance in DemoAssetCatalog.appearances {
-            let configuration = DemoAssetCatalog.comparisonReplayConfiguration(appearance)
-            let name = DemoAssetCatalog.filename(
-                DemoAssetCatalog.comparisonReplayPrefix,
-                appearance,
-                pathExtension: "mp4"
-            )
-            let map = try await withMapAttempts(name) {
-                try await exporter.prepareMap(
-                    pair: pair,
-                    configuration: configuration,
-                    policy: DemoAssetCatalog.videoPolicy
-                )
-            }
-            let url = outputDirectory.appendingPathComponent(name)
-            // Route-Aware unavailability throws rather than degrading to Distance.
-            let result = try await exporter.export(
-                pair: pair,
-                configuration: configuration,
-                destinationURL: url,
-                policy: DemoAssetCatalog.videoPolicy,
-                primaryContext: primaryContext,
-                comparisonContext: comparisonContext,
-                alignmentSeed: nil,
-                mapPreparation: map
-            )
-            guard result.alignmentMode == configuration.alignmentMode else {
-                throw DemoAssetError.unexpectedOutput(
-                    "\(name): alignment fell back to \(result.alignmentMode.rawValue)"
-                )
-            }
-            try verifyVideo(
-                name: name,
-                width: result.width,
-                height: result.height,
-                framesPerSecond: result.framesPerSecond,
-                frameCount: result.frameCount
-            )
-            log(Self.videoSummary(name: name, result.width, result.height, result.frameCount, result.fileSizeBytes))
-            written.append(url)
-        }
-        return written
-    }
-
     // MARK: Helpers
 
     private func verifyVideo(
@@ -430,8 +366,7 @@ struct DemoAssetGenerator {
 
     private static func isMapFailure(_ error: any Error) -> Bool {
         switch error {
-        case WorkoutVideoExportError.mapPreparationFailed,
-             ComparisonVideoExportError.mapPreparationFailed:
+        case WorkoutVideoExportError.mapPreparationFailed:
             return true
         default:
             return false

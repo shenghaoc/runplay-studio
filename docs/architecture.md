@@ -134,7 +134,6 @@ profile runner measures.
 | `RouteAlignmentDtw.solve`, over Core's `RouteAlignmentSample` and `RouteAlignmentPolicy` | `ConstrainedDynamicTimeWarpingAligner`, `RouteGroupingMatcher` |
 | `SegmentDetection.search` | `SegmentDetector.searchWindows` |
 | `RouteMetricScaleBuckets.assign` | `RouteMetricProfileBuilder.assignScaleBucketsInKernel` |
-| `TrainingLoadKernel.compute` | `TrainingLoadCalculator` |
 | `DemTilePlanning.plan`, `DemElevationSampling.sample` | `DEMElevationCorrector.sampleRoute` |
 | `EngineGeodesy` (coordinate validation, local-metre projection) | `GeoDistance` (`RunPlayCore/Sources/Services/GeoDistance.swift`), which adds Core Location distance, for route quality, comparison projection, route alignment, route grouping and the importers |
 
@@ -208,14 +207,6 @@ validation, local-metre projection), and one kernel per production operation:
   distance-domain smoothing, scale direction, localized labels, public
   route-metric models, availability and caching, map line coalescing,
   cancellation, diagnostics, UI state, and persistence.
-- heart-rate training load (`TrainingLoadKernel`): interval-weighted
-  Banister TRIMP accumulation and five-zone time bucketing, in one engine
-  call per training-load pass over a Core-built array of same-segment
-  heart-rate intervals. Core owns interval construction from route points
-  (active-time weights that never span a recording gap or pause), the
-  athlete-profile policy (resting/max heart rate, coefficient set, zone
-  bounds), the measured-versus-estimated decision, the pace/duration
-  estimator, public models, cancellation, and persistence.
 - DEM tile planning and bilinear sampling (`DemTilePlanning`,
   `DemElevationSampling`), in one engine call each per correction pass. The
   planner lists the exact set of XYZ Web Mercator tiles that bilinear
@@ -247,7 +238,7 @@ Location. Every other production operation above is one kernel call; see
 - A failed call throws the kernel's typed error (`RouteQualityError`,
   `ElevationProfileError`, `PersonalHeatmapCoverageError`,
   `RouteAlignmentDtwError`, `SegmentDetectionError`,
-  `RouteMetricScaleBucketError`, `TrainingLoadError`, `DemTilePlanError`,
+  `RouteMetricScaleBucketError`, `DemTilePlanError`,
   `DemSamplingError`) and returns nothing, so no partial output exists.
 - One engine call occurs per production operation; none occurs per sample,
   row, cell, window, tile, or interval.
@@ -296,9 +287,6 @@ signature, and test-only code in `RunPlayCore/Sources`.
   elevation) each keep their per-search evaluation bound.
 - Elevation profile: the output array is the route-sized workspace. The build
   makes no other route-sized allocation.
-- Training load is summary-only: every product of the pass (Banister TRIMP,
-  five-zone seconds, valid and covered time, interval counts) returns in one
-  summary value.
 - DEM tile planning returns the tiles strictly ascending by (y, x). The tile
   budget that Core passes bounds it. A route that needs more tiles throws
   the budget error. Core treats that error as "keep recorded elevation for this
@@ -342,8 +330,6 @@ in the [rulings register](rulings.md#literal-translation).
 - Elevation profile: 1 engine call per build.
 - Pace, heart-rate and power scale/bucket finalization: 1 engine call per
   finalization. Corrected-elevation finalization and solid mode: 0.
-- Training load: 1 engine call per measured pass; an estimated load uses Core
-  scalar arithmetic and makes none.
 - DEM elevation correction: 1 planning call and 1 sampling call per correction
   pass; 1 planning call and no sampling call when the route needs more tiles
   than the budget; 0 calls for an empty route. Tile decoding between the two
@@ -363,7 +349,6 @@ calls.
 | Segment detection | `SegmentDetectionTests` | `SegmentDetectorTests`, `PersonalRecordsTests` | `run-segment-detector-benchmark.sh` |
 | Elevation profile | `EngineElevationProfileTests` | `ElevationProfileTests`, `ElevationProfileDEMSourceTests` | `run-elevation-profile-benchmark.sh` |
 | Scale buckets | `RouteMetricScaleBucketTests` | `RouteMetricProfileTests`, `RouteMetricScaleBucketCompatibilityTests` | `run-route-metric-scale-bucket-benchmark.sh` |
-| Training load | `TrainingLoadTests` | `TrainingLoadCalculatorTests` | none |
 | DEM planning and sampling | `DemElevationSamplingTests` | `DEMElevationCorrectorTests` | `run-route-quality-benchmark.sh` (DEM section) |
 | Geodesy | `GeodesyTests` | `GeoDistanceTests` pin the Core Location distances | none |
 
@@ -545,11 +530,6 @@ filesystem persistence, and the kernel inputs it builds from its own models.
 Each route operation must cross the kernel boundary in one call, never one
 call per point.
 
-Heart-rate training load follows the same contract: one borrowed sample span,
-a fixed-size `TrainingLoadSummary` returned by value, and a typed
-`TrainingLoadError` on failure. Core retains interval weights (never across
-recording gaps or pauses), policy, estimation, cancellation, and persistence.
-
 Kernel boundaries:
 
 - combined route-quality geometry: a borrowed `Span<RoutePoint>`
@@ -688,11 +668,10 @@ UI state. `RunPlayCore` does not import it.
 
 | Type | Role |
 |------|------|
-| `AppState` | Central `@MainActor ObservableObject` coordinator. Owns `workouts`, `selectedWorkout`, `workspaceMode`, `replayController` and library operation state. Holds one model per concern: `comparisonViewModel`, `libraryOrganization`, `imports`, `trainingLoad`, `elevationCorrection`, `navigation`, `libraryLoader`, `deletion`, `personalHeatmap`, `trends`, `personalRecords`, `routeGroupsViewModel` and `workoutLibrary`. |
+| `AppState` | Central `@MainActor ObservableObject` coordinator. Owns `workouts`, `selectedWorkout`, `workspaceMode`, `replayController` and library operation state. Holds one model per concern: `comparisonViewModel`, `libraryOrganization`, `imports`, `elevationCorrection`, `navigation`, `libraryLoader`, `deletion`, `personalHeatmap`, `trends`, `personalRecords`, `routeGroupsViewModel` and `workoutLibrary`. |
 | `WorkoutDetailLoader` | Reads the full `RunWorkout` of a listed summary from the library. Keeps the runs opened last and the workouts that the library does not hold. |
 | `LibraryOrganizationModel` | Favourites, tags, smart collections, and workout name and notes, with their editor errors. |
 | `WorkoutImportModel` | Every way a workout enters the library: single files, watch folders, Strava archives, multi-session FIT files and Apple Health exports, with their review sheets. |
-| `TrainingLoadModel` | The local athlete profile and the training-load passes: the one-off library backfill and the explicit recompute. |
 | `AppWorkspaceMode` | Mutually exclusive top-level destinations; the cases are listed in [Workspace navigation](#workspace-navigation). |
 | `WorkoutLibraryViewModel` | All Runs search/filter/sort/tag state, smart-collection query context, multi-select, search documents, cancellable off-main queries, stale-result suppression. |
 | `WorkoutLibraryView` | All Runs table UI (Tags column), filters, tag/collection sheets, Modified/Revert/Update chrome, empty states, metadata editor. |
@@ -950,8 +929,7 @@ excludes it.
 
 Trends state (period, range, scope kind + collection) participates in session
 restoration. The validator repairs raw values, dangling collections, and
-unknown destinations. Restoring a session into Trends starts the training-load
-backfill, as opening Trends does.
+unknown destinations.
 
 ### Personal Records
 
@@ -1032,62 +1010,6 @@ Semantics:
 
 Records state (scope kind + collection) participates in session restoration.
 The validator repairs dangling scope collections and unknown destinations.
-
-### Heart-rate training load
-
-Per-workout training load is a stored analysis product. The fitness/fatigue
-rollup over the library is derived and never persisted.
-
-| Layer | Responsibility |
-| --- | --- |
-| **RunPlayCore** kernels (`RunPlayCore/Sources/Kernels`) | One summary-only engine call per measured pass: interval-weighted Banister TRIMP, five-zone seconds, and coverage aggregates |
-| **RunPlayCore** | `AthleteProfile` (optional birth year, resting/max HR, custom zone bounds, coefficient set) with `FileAthleteProfileStore` at `<library-root>/athlete-profile.json`; `EffectiveTrainingLoadProfile` derivation (measured max wins, else Tanaka `208 − 0.7 × age`, else population default — always disclosed); `TrainingLoadCalculator` interval construction and measured-vs-estimated policy; `TrainingLoadSnapshot` on `RunWorkout.trainingLoad`; the resumable store-actor backfill; `TrainingLoadRollup` daily aggregation and the CTL/ATL/TSB recursion; `TrainingLoadChartAccessibilitySummary` spoken disclosures |
-| **RunPlayStudio** | `TrendsViewModel` training-load compute stage (scope-resolution reuse, range-anchored day slicing, revision-keyed cache with a per-snapshot training-load digest), `TrendsView` training-load panel with daily bars + fitness/fatigue/form lines, model preference controls, inline backfill banner, and `TrainingLoadModel` orchestration (profile ownership, import re-stamp, one-pass backfill trigger on first Trends open) |
-
-Semantics:
-
-- **Interval weights are active-time semantics.** The calculator builds one
-  interval per adjacent same-segment point pair. An interval's rate is the
-  mean of its endpoints when both are valid (30–230 bpm). Recording gaps
-  or pauses that span a segment boundary contribute no weight at all.
-- **Measured requires real coverage.** Valid heart-rate time must reach both
-  300 seconds and half the covered active time. Otherwise the load is an
-  estimate. Zone seconds and mean rate exist only on measured loads.
-- **Estimates are labelled, conservative, and never silent.** The estimator
-  maps average pace onto an assumed heart-rate reserve banded from 0.30 to a
-  0.75 cap (duration-only floor 0.50 when pace is unusable). The assumed
-  reserve and basis are stored on the snapshot. The bands deliberately
-  understate hard strapless efforts rather than inflating load.
-- **`trainingLoad` follows the records pattern.** Absence is the backfill
-  marker. A present snapshot whose stored `profile` differs from the current
-  `AthleteProfile` is the stale marker. One rule covers both. It drives the
-  same resumable `WorkoutLibraryStoreActor.backfillTrainingLoad` pass (yields
-  between workouts, cancellation keeps completed snapshots and never counts
-  as a failure) and leaves `loadLibrary` untouched. Importers analyze with the
-  default profile; those snapshots are stale by exactly this rule whenever the
-  user configures a profile.
-- **The profile is local-only.** It is the only Core-owned persistence
-  besides the library store. A corrupt file falls back to the default
-  profile rather than blocking anything.
-- **The rollup is daily scalar Swift work.** `TrainingLoadRollup` aggregates
-  per-day measured and estimated loads (a day with runs but only estimated
-  loads is flagged `noHRData` — zero-contribution, never a rest day). It fills
-  the contiguous span with rest days. It runs the standard first-order
-  recursion `state_d = state_{d−1} + (load_d − state_{d−1})/τ` for fitness
-  (default 42 days) and fatigue (default 7). Form is the same-day
-  difference. Estimated loads are excluded from the model unless explicitly
-  opted in. HR coverage over the window is disclosed in captions,
-  hover, and spoken summaries. The Trends panel charts daily load bars
-  (estimated days visually distinct and never merged into the model) plus
-  the three lines. Time constants and the opt-in are presentation
-  preferences and never touch stored snapshots.
-- **Trends invalidation follows the library-level revision discipline.** The
-  backfill bumps no revision per workout. The pass-end `refreshTrends`
-  recomputes once. The Trends request key carries a per-snapshot
-  training-load digest so the cache cannot serve a pre-backfill result.
-  Import re-stamping happens before the in-memory library update, so the
-  normal revision hash (which includes each workout's training load) covers
-  it.
 
 ### Route grouping (Routes workspace)
 
@@ -1605,8 +1527,8 @@ continuous runs while interpolation remains confined to each run.
 ### Workout library persistence
 
 `WorkoutLibraryStoreActor.loadLibrary()` decodes every workout file and keeps a
-`WorkoutSummary` of each: its metadata, totals, records, training load, and a
-few facts about its route. The route points are released with the decoded
+`WorkoutSummary` of each: its metadata, totals, records, and a few facts
+about its route. The route points are released with the decoded
 `RunWorkout`. Nothing derived from them is written to disk.
 
 A workout's manifest key must equal the embedded `RunWorkout.id`. A file whose
@@ -1963,7 +1885,7 @@ reversed.
     `WatchFolderImportRecord`, `WatchFolderPendingReviewEntry`, and the
     `WatchFolderScanPolicy` tunables.
   * `FileWatchFolderStore` persists the folder configuration and state to
-    `watch-folders.json` beside the library manifest and athlete profile, with
+    `watch-folders.json` beside the library manifest, with
     atomic writes. A missing or undecodable file loads empty rather than
     throwing or wedging the library. Bookmark bytes are stored but never
     interpreted in Core. The envelope also stores master pause independently
@@ -2016,7 +1938,7 @@ reversed.
     available again clears its badge but adds no Recent Imports row, because a
     row there would falsely imply a workout was imported.
   * `WorkoutImportModel.performWatchFolderImport` bridges into the existing pipeline. It
-    re-stamps training load, adds the workout through the store, refreshes the
+    adds the workout through the store, refreshes the
     library, applies the per-folder default tag through the existing tag APIs,
     and returns a structured outcome with display detail. It deliberately never
     sets `operationState`, `errorMessage`, or `showingError`, so a background
@@ -2087,8 +2009,8 @@ and no network access. Nothing in the dependency direction is reversed.
   (barometric recorded altitude kept, DEM replacing any other recorded altitude
   and filling missing points, recorded altitude where no tile covers), writes
   `RoutePoint.demAltitudeMeters`, and reanalyzes elevation through
-  `WorkoutAnalyzer.reanalyzeAfterElevationChange` (route quality is not rerun;
-  training load is kept). It stores `DEMElevationCorrection`.
+  `WorkoutAnalyzer.reanalyzeAfterElevationChange` (route quality is not
+  rerun). It stores `DEMElevationCorrection`.
   `ElevationProfile.build` reads a point's DEM elevation in place of its recorded altitude and
   starts a new continuity group wherever the source switches, so the offset
   between sources never becomes ascent, descent, or a climb highlight.

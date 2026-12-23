@@ -15,7 +15,6 @@ protocol VideoExportStatusModel: AnyObject {
 }
 
 extension WorkoutVideoExportViewModel: VideoExportStatusModel {}
-extension ComparisonVideoExportViewModel: VideoExportStatusModel {}
 
 /// The segmented control that sets the length of an exported video.
 struct VideoLengthPicker: View {

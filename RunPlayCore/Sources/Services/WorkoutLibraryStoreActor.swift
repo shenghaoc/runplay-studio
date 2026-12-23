@@ -717,52 +717,6 @@ public actor WorkoutLibraryStoreActor {
         )
     }
 
-    // MARK: - Training load backfill
-
-    /// Compute and persist the heart-rate training load for every library
-    /// workout whose snapshot is missing one or carries a stale profile.
-    ///
-    /// One rule covers both targets: a snapshot is current when
-    /// `TrainingLoadSnapshot.isCurrent(for:)` holds; absence and a profile
-    /// mismatch both mean recompute. New imports and re-analyzed snapshots
-    /// already carry a load from the analysis pass (computed with the
-    /// analyzer's profile), so after a profile change those loads are stale
-    /// by exactly this rule and the pass corrects them. It is idempotent,
-    /// cooperative — the calling task's cancellation is checked before every
-    /// workout and inside each compute — and yields between workouts so
-    /// library operations interleave. Cancellation is never counted as a
-    /// failure: completed snapshots stay saved, the interrupted workout
-    /// keeps its previous marker, and the pass resumes. It never runs during
-    /// library load; callers trigger it explicitly.
-    public func backfillTrainingLoad(
-        profile: AthleteProfile,
-        referenceYear: Int = Calendar.current.component(.year, from: Date()),
-        progress: (@Sendable (TrainingLoadBackfillUpdate) -> Void)? = nil
-    ) async -> TrainingLoadBackfillResult {
-        let workoutIDs = (try? loadOrCreateManifest())?.workoutIDs ?? []
-        let totals = await runWorkoutPass(
-            workoutIDs: workoutIDs,
-            step: {
-                try WorkoutLibraryPassSteps.trainingLoad(&$0, profile: profile, referenceYear: referenceYear)
-            },
-            report: { completed, name, workout, isSaved in
-                progress?(TrainingLoadBackfillUpdate(
-                    completedCount: completed,
-                    totalCount: workoutIDs.count,
-                    currentWorkoutName: name,
-                    computedWorkout: workout,
-                    isSaved: isSaved
-                ))
-            }
-        )
-        return TrainingLoadBackfillResult(
-            computedCount: totals.changed,
-            skippedCount: totals.skipped,
-            failedCount: totals.failed,
-            saveFailureCount: totals.saveFailures
-        )
-    }
-
     // MARK: - DEM elevation
 
     /// Correct and persist the elevation of every library workout a pass with

@@ -181,8 +181,8 @@ with the last bit of libm's `tan` and `asinh`, a difference no user sees.
 `SegmentDetectionTests.test_fastest_kilometre_is_found_where_it_was_run`,
 `RouteAlignmentDtwTests.test_paths`. The libm-dependent goldens were removed:
 `DemElevation` in [#376](https://github.com/shenghaoc/runplay-studio/pull/376),
-and `ElevationProfile`, `Geodesy`, `PersonalHeatmapCoverage`, `RouteQuality`
-and `TrainingLoad` in the follow-up to it; the remaining `RouteAlignmentDtw`,
+and `ElevationProfile`, `Geodesy`, `PersonalHeatmapCoverage`, and
+`RouteQuality` in the follow-up to it; the remaining `RouteAlignmentDtw`,
 `RouteMetricScaleBucket` and `SegmentDetection` goldens with the adapter
 layer. Kernels ported in
 [#284](https://github.com/shenghaoc/runplay-studio/pull/284)–[#309](https://github.com/shenghaoc/runplay-studio/pull/309),

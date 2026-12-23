@@ -3,10 +3,9 @@ import Foundation
 /// File-backed persistence for watch-folder configuration and ledgers.
 ///
 /// Layout on disk: `<library-root>/watch-folders.json`, beside the library
-/// manifest and athlete profile. Writes are atomic, so a crash mid-write
-/// never leaves a half-written ledger. A missing or undecodable file loads
-/// as an empty configuration — a damaged store must never block the library
-/// or the app (the athlete-profile precedent).
+/// manifest. Writes are atomic, so a crash mid-write never leaves a
+/// half-written ledger. A missing or undecodable file loads as an empty
+/// configuration — a damaged store must never block the library or the app.
 ///
 /// The persisted shape carries the folder configurations plus per-folder
 /// ledger/pending-review state.

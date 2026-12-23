@@ -95,7 +95,6 @@ time. Sparse or irregular timing falls back safely to `moving = active`,
 - **Route metric coloring** — Color the single-workout map by solid, relative pace, relative heart rate, relative power, or corrected elevation (not HR zones; comparison and heatmap palettes stay separate)
 - **Personal heatmap** — Local density map of places you run most often across the library (distinct workouts per cell, not GPS sample density)
 - **Trends** — Whole-library trends by week (starting on your first weekday), month, or year: distance, active time, run count, active pace, heart rate, and ascent, with smart-collection scoping and click-through to the runs behind each period
-- **Training load** — Per-workout Banister TRIMP from heart rate (one kernel pass), clearly-labelled conservative estimates for runs without a strap, and a fitness/fatigue/form (CTL/ATL/TSB) chart in Trends. Local-only athlete profile with Tanaka-derived defaults; estimated loads stay out of the model unless you opt in. See [docs/training-load.md](docs/training-load.md)
 - **DEM elevation correction** — Correct elevation from Terrarium DEM tiles that you download yourself. The app never downloads them. Barometric altitude is kept, and only its gaps are filled. Other recorded altitude is replaced where tiles cover the route. Missing tiles fall back per point. A switch between sources is never counted as climb. Per-run Use Recorded Elevation, a manual library pass, and tile coverage in every import summary. See [docs/dem-tiles.md](docs/dem-tiles.md)
 - **Personal records** — Cross-library records for fastest 400 m / 1 km / 1 mile / 5 km / 10 km / half marathon / marathon windows, longest run, and biggest single-run ascent. Scope them to the whole library or any All Runs filter. Each record has an improvement history; Return, a double click or View Workout opens the workout with the record window highlighted on map and charts
 - **All Runs library** — Search, filter, sort, favourite, tag, and rename runs. Save smart collections as dynamic queries. The sidebar shows bounded Favourites, Recent, and Smart Collections instead of every workout
@@ -178,8 +177,8 @@ hardware.
 ## Demo
 
 The README media at the top are generated, not recorded:
-`./scripts/generate-demo-assets.sh` renders the PNG summary card, a Route
-Replay MP4, and a Comparison Replay MP4 in Light and Dark from the bundled
+`./scripts/generate-demo-assets.sh` renders the PNG summary card and a Route
+Replay MP4 in Light and Dark from the bundled
 synthetic sample runs. It then makes a GIF and reduced-motion poster from each
 Route Replay with ImageIO. The manually triggered **Demo Assets** workflow does the same on CI's
 runner image and uploads the files as an artifact. Only the summary cards,
@@ -213,7 +212,7 @@ tested without the app. Its computational kernels (`RunPlayCore/Sources/Kernels`
 route-quality geometry, per-workout personal heatmap coverage, the
 constrained-DTW path solve for Route-Aware comparison, the SegmentDetector
 window searches, the multi-pass ElevationProfile build, pace, heart-rate and
-power route-metric scale and bucket finalization, heart-rate training load, and
+power route-metric scale and bucket finalization, and
 DEM tile planning and bilinear sampling. Corrected-elevation scale/bucket
 finalization intentionally stays in Swift Core
 ([ruling](docs/rulings.md#kernels-that-stay-in-swift-core)).
@@ -375,7 +374,6 @@ Export workout data as local files:
 - **Combined CSV** — `# Distance Splits`, `# Recorded Laps` (only when present), `# Segment Highlights`, then `# Running Dynamics` (only with power or dynamics) in one file
 - **PNG Summary Card** — Exact 1200×1600 pixel summary image with optional static Apple Maps region, Light/Dark appearance, and Solid/Pace/HR/Power/Elevation route coloring (reuses live-map builders)
 - **Route Replay (MP4)** — Offline deterministic H.264 video at 1920×1080 / 30 fps (15, 30, or 60 second presets). Compresses the full source elapsed timeline (including pauses and recording gaps) into the selected length with a static top-down map, start/finish markers, moving position marker, and metric HUD. Does not record the screen or live replay.
-- **Comparison Replay (MP4)** — Same media contract for two-workout Distance or Route-Aware comparison. One combined top-down map with primary blue `P` and comparison orange `C` markers, dual metric panels, deltas, and matched clocks in Route-Aware mode. Opens from Compare when a valid pair exists. It never records the live Compare view.
 
 All exports are local-only. The app uploads no data to a RunPlay Studio service.
 PNG export opens a configuration sheet, generates a deterministic card with

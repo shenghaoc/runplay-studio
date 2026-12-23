@@ -71,7 +71,7 @@ Each route is checked independently against its workout's absolute time window:
 A run without a route keeps the source-reported distance when present, the
 duration from its workout window, joined HR and the recorded UTC offset. Its summary
 records `.sourceReported` provenance. The app invents no route or kilometre
-splits. Route-less runs are included in Trends and Training Load, and
+splits. Route-less runs are included in Trends, and
 longest-run records use summary distance. Heatmap, route grouping,
 distance-window records, comparison and replay exclude them.
 

@@ -14,7 +14,6 @@ public struct WorkoutSummary: Identifiable, Hashable, Sendable {
     public let source: WorkoutSource
     public let summary: RunSummary
     public let personalRecords: WorkoutPersonalRecords?
-    public let trainingLoad: TrainingLoadSnapshot?
     public let importProvenance: WorkoutImportProvenance?
     public let demElevationCorrection: DEMElevationCorrection?
     public let hasRecordedLaps: Bool
@@ -35,7 +34,6 @@ public struct WorkoutSummary: Identifiable, Hashable, Sendable {
         source = workout.source
         summary = workout.summary
         personalRecords = workout.personalRecords
-        trainingLoad = workout.trainingLoad
         importProvenance = workout.importProvenance
         demElevationCorrection = workout.demElevationCorrection
         hasRecordedLaps = !workout.recordedLaps.isEmpty

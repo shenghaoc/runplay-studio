@@ -85,11 +85,6 @@ enum AccessibilityAnnouncementEvent: Equatable, Sendable {
     case videoExportCompleted(name: String)
     case videoExportFailed(message: String)
     case videoExportCancelled
-    case comparisonVideoPreviewReady
-    case comparisonVideoExportCompleted(name: String)
-    case comparisonVideoExportFailed(message: String)
-    case comparisonVideoExportCancelled
-    case comparisonVideoRouteAwareUnavailable
     case heatmapReady(runCount: Int)
     case trendsReady(runCount: Int)
     case recordsReady(runCount: Int)
@@ -145,16 +140,6 @@ enum AccessibilityAnnouncementEvent: Equatable, Sendable {
             return studioLocalized("Video export failed. \(message)")
         case .videoExportCancelled:
             return studioLocalized("Video export cancelled.")
-        case .comparisonVideoPreviewReady:
-            return studioLocalized("Comparison video preview ready.")
-        case .comparisonVideoExportCompleted(let name):
-            return studioLocalized("Comparison video exported \(name).")
-        case .comparisonVideoExportFailed(let message):
-            return studioLocalized("Comparison video export failed. \(message)")
-        case .comparisonVideoExportCancelled:
-            return studioLocalized("Comparison video export cancelled.")
-        case .comparisonVideoRouteAwareUnavailable:
-            return studioLocalized("Route-Aware comparison video unavailable.")
         case .heatmapReady(let runCount):
             return studioLocalized("Heatmap ready. \(runCount) runs included.")
         case .trendsReady(let runCount):

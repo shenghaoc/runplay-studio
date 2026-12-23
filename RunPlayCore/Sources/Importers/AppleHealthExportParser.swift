@@ -792,7 +792,7 @@ private final class Delegate: NSObject, XMLParserDelegate {
         // A missing or unparseable value still yields a reading, with nil bpm
         // upstream — but this type has no nil bpm, so such records are dropped
         // here. Dropping is right: an HR record with no bpm contributes nothing
-        // to a series, and inventing one would corrupt training load.
+        // to a series, and inventing one would corrupt heart-rate analysis.
         guard let valueRaw = attributeDict[AppleHealthExportParser.Attribute.value],
               let bpm = Double(valueRaw), bpm.isFinite else { return nil }
 

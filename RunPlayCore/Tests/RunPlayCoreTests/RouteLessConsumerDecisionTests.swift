@@ -12,7 +12,7 @@ import Testing
 /// so each of these decisions is reachable in production.
 ///
 /// Expected decisions, all asserted below:
-/// - **include** route-less: training load, trends, longest run (summary distance)
+/// - **include** route-less: trends, longest run (summary distance)
 /// - **exclude** route-less: heatmap, route grouping, distance-window records,
 ///   comparison, replay, PNG export, MP4 export, splits, segments, and the
 ///   movement-reliability analysis note
@@ -89,26 +89,6 @@ import Testing
     }
 
     // MARK: - Consumers that INCLUDE route-less workouts
-
-    /// Training load is heart-rate-and-time based, never coordinate based, so a
-    /// route-less run with a standalone series is *measured* exactly like a
-    /// routed one.
-    @Test func testTrainingLoadIncludesRouteLessRun() throws {
-        let snapshot = try TrainingLoadCalculator.compute(
-            for: routeLessWorkout(elapsedSeconds: 3_000),
-            profile: AthleteProfile(restingHeartRateBPM: 50, maximumHeartRateBPM: 150),
-            referenceYear: 2026
-        )
-        #expect(snapshot.kind == .measured)
-        // 41 samples at 75 s spacing give 40 same-segment intervals covering the
-        // full 3,000 s, all at rate 150 — reserve exactly 1.0.
-        #expect(snapshot.validHeartRateSeconds == 40 * 75)
-        #expect(snapshot.meanHeartRateBPM == 150)
-        // A named expectation: the array literal inline in #expect crashes
-        // the Swift 6.4.4 optimizer (IRGen) in release builds.
-        let expectedZoneSeconds: [Double] = [0, 0, 0, 0, 40 * 75]
-        #expect(snapshot.zoneSeconds == expectedZoneSeconds)
-    }
 
     /// Trends rows are built from summary values only, so route-less runs are
     /// included in period totals.

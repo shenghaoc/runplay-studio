@@ -17,28 +17,6 @@
         }
       }
     },
-    "%@  ·  Output %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@  ·  Output %2$@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@  ·  输出 %2$@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@  ·  輸出 %2$@"
-          }
-        }
-      }
-    },
     "%@ (%lld m cells)" : {
       "localizations" : {
         "en" : {
@@ -79,22 +57,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ %2$@，創於 %3$@。"
-          }
-        }
-      }
-    },
-    "%@ Alignment" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "对齐方式：%@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "對齊方式：%@"
           }
         }
       }
@@ -581,74 +543,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld 次已校正"
-          }
-        }
-      }
-    },
-    "%lld days with runs have no heart rate and contribute nothing to the model." : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld day with runs has no heart rate and contributes nothing to the model."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld days with runs have no heart rate and contribute nothing to the model."
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "有 %lld 个跑步日没有心率数据，对模型没有任何贡献。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "有 %lld 個跑步日沒有心率資料，對模型沒有任何貢獻。"
-          }
-        }
-      }
-    },
-    "%lld days with runs have no measured heart rate; where no estimate stands in, the model decays as if you had rested." : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld day with runs has no measured heart rate; where no estimate stands in, the model decays as if you had rested."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld days with runs have no measured heart rate; where no estimate stands in, the model decays as if you had rested."
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "有 %lld 个跑步日没有实测心率；在没有估算值替代的日子，模型会像你休息了一样衰减。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "有 %lld 個跑步日沒有實測心率；在沒有估算值替代的日子，模型會像你休息了一樣衰減。"
           }
         }
       }
@@ -1657,22 +1551,6 @@
         }
       }
     },
-    "Active Δ" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "运动时间 Δ"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "運動時間 Δ"
-          }
-        }
-      }
-    },
     "activities.csv compressed size exceeds limit." : {
       "localizations" : {
         "zh-Hans" : {
@@ -1781,22 +1659,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "探險賽"
-          }
-        }
-      }
-    },
-    "Aligning routes" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在对齐路线"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在對齊路線"
           }
         }
       }
@@ -2407,44 +2269,6 @@
         }
       }
     },
-    "Block" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "区块"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "區塊"
-          }
-        }
-      }
-    },
-    "Block %lld of %lld" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Block %1$lld of %2$lld"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "第 %1$lld 个区块，共 %2$lld 个"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "第 %1$lld 個區塊，共 %2$lld 個"
-          }
-        }
-      }
-    },
     "Boating" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2505,38 +2329,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "粗略"
-          }
-        }
-      }
-    },
-    "C ahead by %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "C 领先 %@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "C 領先 %@"
-          }
-        }
-      }
-    },
-    "C faster by %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "C 快 %@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "C 快 %@"
           }
         }
       }
@@ -2955,44 +2747,6 @@
         }
       }
     },
-    "Common Distance" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "共同距离"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "共同距離"
-          }
-        }
-      }
-    },
-    "Common Distance %@ / %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Common Distance %1$@ / %2$@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "共同距离 %1$@ / %2$@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "共同距離 %1$@ / %2$@"
-          }
-        }
-      }
-    },
     "Common distance %@." : {
       "localizations" : {
         "zh-Hans" : {
@@ -3041,22 +2795,6 @@
         }
       }
     },
-    "Comparison" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "对比跑步"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "比較跑步"
-          }
-        }
-      }
-    },
     "Comparison C: %@." : {
       "localizations" : {
         "zh-Hans" : {
@@ -3069,38 +2807,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "比較跑步 C：%@。"
-          }
-        }
-      }
-    },
-    "Comparison domain is not ready for poster rendering" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "对比范围尚未就绪，无法渲染海报帧"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "比較範圍尚未就緒，無法渲染海報影格"
-          }
-        }
-      }
-    },
-    "Comparison domain length must be positive and finite" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "对比区间长度必须为有限的正数"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "比較區間長度必須為有限的正數"
           }
         }
       }
@@ -3133,38 +2839,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "比較跑步用時 %@。"
-          }
-        }
-      }
-    },
-    "Comparison video export cancelled." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "对比视频导出已取消。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "比較影片匯出已取消。"
-          }
-        }
-      }
-    },
-    "Comparison video export is not available for this pair." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法为这组跑步导出对比视频。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法為這組跑步匯出比較影片。"
           }
         }
       }
@@ -4083,22 +3757,6 @@
         }
       }
     },
-    "Deltas" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "差值"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "差值"
-          }
-        }
-      }
-    },
     "DEM correction is off for this workout because Use Recorded Elevation is chosen." : {
       "localizations" : {
         "zh-Hans" : {
@@ -4687,22 +4345,6 @@
         }
       }
     },
-    "Elapsed Δ" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "总用时 Δ"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "總用時 Δ"
-          }
-        }
-      }
-    },
     "Elevation" : {
       "localizations" : {
         "zh-Hans" : {
@@ -4975,22 +4617,6 @@
         }
       }
     },
-    "Estimated loads are included in the model on your explicit request; they are invented values and make the curve less trustworthy." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已按你的明确要求将估算负荷计入模型；这些是虚构的数值，会降低曲线的可信度。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已依你的明確要求將估算負荷納入模型；這些是虛構的數值，會降低曲線的可信度。"
-          }
-        }
-      }
-    },
     "Exceeds resource limit" : {
       "localizations" : {
         "zh-Hans" : {
@@ -5243,38 +4869,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最快馬拉松"
-          }
-        }
-      }
-    },
-    "fatigue %lld" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "疲劳 %lld"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "疲勞 %lld"
-          }
-        }
-      }
-    },
-    "Fatigue %lld." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "疲劳 %lld。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "疲勞 %lld。"
           }
         }
       }
@@ -5579,38 +5173,6 @@
         }
       }
     },
-    "fitness %lld" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "体能 %lld"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "體能 %lld"
-          }
-        }
-      }
-    },
-    "Fitness %lld." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "体能 %lld。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "體能 %lld。"
-          }
-        }
-      }
-    },
     "Fitness equipment" : {
       "localizations" : {
         "zh-Hans" : {
@@ -5655,38 +5217,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "飛行"
-          }
-        }
-      }
-    },
-    "form %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "状态 %@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "狀態 %@"
-          }
-        }
-      }
-    },
-    "Form %@." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "状态 %@。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "狀態 %@。"
           }
         }
       }
@@ -6169,22 +5699,6 @@
         }
       }
     },
-    "Heart-rate coverage %lld percent of days with runs." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "心率数据覆盖了百分之 %lld 的跑步日。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "心率資料覆蓋了百分之 %lld 的跑步日。"
-          }
-        }
-      }
-    },
     "HIIT" : {
       "localizations" : {
         "zh-Hans" : {
@@ -6443,22 +5957,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "直排輪"
-          }
-        }
-      }
-    },
-    "Invalid comparison video configuration: %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无效的对比视频配置：%@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無效的比較影片設定：%@"
           }
         }
       }
@@ -6853,22 +6351,6 @@
         }
       }
     },
-    "Latest daily load %lld TRIMP." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最近一天的负荷为 %lld TRIMP。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最近一天的負荷為 %lld TRIMP。"
-          }
-        }
-      }
-    },
     "less moving" : {
       "localizations" : {
         "zh-Hans" : {
@@ -7041,38 +6523,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "有限"
-          }
-        }
-      }
-    },
-    "Load %lld TRIMP" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "负荷 %lld TRIMP"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "負荷 %lld TRIMP"
-          }
-        }
-      }
-    },
-    "Load %lld TRIMP, estimated, not in model" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "负荷 %lld TRIMP，为估算值，未计入模型"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "負荷 %lld TRIMP，為估算值，未計入模型"
           }
         }
       }
@@ -7265,22 +6715,6 @@
         }
       }
     },
-    "Matched Active" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "匹配运动时间"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "匹配運動時間"
-          }
-        }
-      }
-    },
     "Matched distance %@." : {
       "localizations" : {
         "zh-Hans" : {
@@ -7297,38 +6731,6 @@
         }
       }
     },
-    "Matched Elapsed" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "匹配总用时"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "匹配總用時"
-          }
-        }
-      }
-    },
-    "Matched Pace" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "匹配配速"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "匹配配速"
-          }
-        }
-      }
-    },
     "Matched positions %lld metres apart." : {
       "localizations" : {
         "zh-Hans" : {
@@ -7341,44 +6743,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "匹配位置相距 %lld 公尺。"
-          }
-        }
-      }
-    },
-    "Matched Route" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "匹配路线"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "匹配路線"
-          }
-        }
-      }
-    },
-    "Matched Route %@ / %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Matched Route %1$@ / %2$@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "匹配路线 %1$@ / %2$@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "匹配路線 %1$@ / %2$@"
           }
         }
       }
@@ -8145,22 +7509,6 @@
         }
       }
     },
-    "No heart-rate load, modelled as rest" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无心率负荷，按休息计入模型"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無心率負荷，以休息計入模型"
-          }
-        }
-      }
-    },
     "No manifest at %@" : {
       "localizations" : {
         "zh-Hans" : {
@@ -8407,22 +7755,6 @@
         }
       }
     },
-    "Note" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "注意"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "注意"
-          }
-        }
-      }
-    },
     "Notes contains an invalid character." : {
       "localizations" : {
         "zh-Hans" : {
@@ -8531,22 +7863,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "其中一次或兩次跑步缺少心率資料"
-          }
-        }
-      }
-    },
-    "One or both workouts have no usable GPS route for comparison video export." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "其中一次或两次运动没有可用于导出对比视频的 GPS 路线。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "其中一次或兩次運動沒有可用於匯出比較影片的 GPS 路線。"
           }
         }
       }
@@ -8759,38 +8075,6 @@
         }
       }
     },
-    "P ahead by %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "P 领先 %@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "P 領先 %@"
-          }
-        }
-      }
-    },
-    "P faster by %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "P 快 %@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "P 快 %@"
-          }
-        }
-      }
-    },
     "Pace" : {
       "localizations" : {
         "zh-Hans" : {
@@ -8819,22 +8103,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "配速著色需要本次運動有更多有效的運動距離和運動時間。"
-          }
-        }
-      }
-    },
-    "Pace Δ" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "配速 Δ"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "配速 Δ"
           }
         }
       }
@@ -9015,38 +8283,6 @@
         }
       }
     },
-    "Preparing routes" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在准备路线"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在準備路線"
-          }
-        }
-      }
-    },
-    "Primary" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "主跑步"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "主要跑步"
-          }
-        }
-      }
-    },
     "Primary P: %@." : {
       "localizations" : {
         "zh-Hans" : {
@@ -9129,22 +8365,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "移入資料庫失敗：%@"
-          }
-        }
-      }
-    },
-    "Quality" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "质量"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "品質"
           }
         }
       }
@@ -9519,22 +8739,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要求的網格大小為 %lld 公尺。"
-          }
-        }
-      }
-    },
-    "Rest day" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "休息日"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "休息日"
           }
         }
       }
@@ -10162,38 +9366,6 @@
         }
       }
     },
-    "Route-Aware alignment has not been prepared yet." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "路线感知对齐尚未准备好。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "路線感知對齊尚未準備好。"
-          }
-        }
-      }
-    },
-    "Route-Aware unavailable" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "路线感知不可用"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "路線感知不可用"
-          }
-        }
-      }
-    },
     "Routes appear to be travelled in opposite directions." : {
       "localizations" : {
         "zh-Hans" : {
@@ -10222,22 +9394,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "路線不同；依距離比較"
-          }
-        }
-      }
-    },
-    "Routes far apart" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "路线相距较远"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "路線相距較遠"
           }
         }
       }
@@ -10466,22 +9622,6 @@
         }
       }
     },
-    "Select two different workouts to export a comparison video." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请选择两次不同的运动以导出对比视频。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請選擇兩次不同的運動以匯出比較影片。"
-          }
-        }
-      }
-    },
     "Selected archive entries exceed the total size limit" : {
       "localizations" : {
         "zh-Hans" : {
@@ -10542,22 +9682,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "所選跑步沒有記錄圈"
-          }
-        }
-      }
-    },
-    "Separation" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "间距"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "間距"
           }
         }
       }
@@ -11464,22 +10588,6 @@
         }
       }
     },
-    "The model has no load for those days and decays as if you had rested, so that stretch reads as lost fitness and gained freshness." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "模型中这些天没有负荷，曲线会像你在休息一样衰减，因此这段时间会显示为体能下降、状态回升。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "模型中這些天沒有負荷，曲線會像你在休息一樣衰減，因此這段期間會顯示為體能下降、狀態回升。"
-          }
-        }
-      }
-    },
     "The recorded barometric altitude is kept wherever it exists." : {
       "localizations" : {
         "zh-Hans" : {
@@ -11588,22 +10696,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在目前的運算預算下，這些路線過大，無法進行路線感知比較。"
-          }
-        }
-      }
-    },
-    "These workouts have no positive common distance for Distance-aligned export." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这些运动没有大于零的共同距离，无法按距离对齐导出。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這些運動沒有大於零的共同距離，無法依距離對齊匯出。"
           }
         }
       }
@@ -12174,22 +11266,6 @@
         }
       }
     },
-    "Tie" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "持平"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "持平"
-          }
-        }
-      }
-    },
     "Time" : {
       "localizations" : {
         "zh-Hans" : {
@@ -12320,22 +11396,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "訓練"
-          }
-        }
-      }
-    },
-    "Training load by day." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "每日训练负荷。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "每日訓練負荷。"
           }
         }
       }
@@ -13168,22 +12228,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "排球"
-          }
-        }
-      }
-    },
-    "vs" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "vs"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "vs"
           }
         }
       }

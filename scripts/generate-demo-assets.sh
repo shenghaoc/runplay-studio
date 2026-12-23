@@ -10,7 +10,6 @@
 # The default mode writes into <dir> (default .build/demo-assets):
 #   demo-summary-{light,dark}.png            PNG summary card, exactly 1200×1600
 #   demo-route-replay-{light,dark}.mp4       Route Replay, 1920×1080, 30 fps, 15 s
-#   demo-comparison-replay-{light,dark}.mp4  Comparison Replay (Route-Aware), same contract
 #   demo-route-replay-{light,dark}.gif       7.5 s loop derived from each Route Replay MP4
 #   demo-route-replay-{light,dark}-poster.png  Static first frame of each replay
 #   demo-assets-provenance.txt               macOS and Xcode versions used
