@@ -10,7 +10,7 @@ import RunPlayCore
 /// menu (`WorkoutViewCommands`). Bare Left/Right frame steps remain local to
 /// these buttons so tables, lists, and text fields keep native arrow behaviour.
 struct ReplayControlsView: View {
-    @ObservedObject var controller: ReplayController
+    var controller: ReplayController
     @FocusState private var controlsFocused: Bool
 
     var body: some View {

@@ -341,11 +341,11 @@ Split CSV uses `Corrected_Elevation_Gain_m`. Segment CSV pairs
 `Elevation_Metric` with `Corrected_Elevation_Value_m`. PNG summary labels use
 `Corrected Gain` and `Corrected Loss`.
 
-Video export configuration (`WorkoutVideoExportConfiguration`)
-is app-session UI state only and is not stored on `RunWorkout`. Video results are
-file-backed (`WorkoutVideoExportResult`) and never use in-memory `ExportResult`
-bytes. PNG export configuration (`PNGSummaryExportConfiguration`) is
-session/UI state only. It is never stored on `RunWorkout`. Map-inclusive cards
+Video export configuration (`WorkoutVideoExportConfiguration`) is transient UI
+state and is not stored on `RunWorkout`. Video results are file-backed
+(`WorkoutVideoExportResult`) and never use in-memory `ExportResult` bytes. PNG
+export configuration (`PNGSummaryExportConfiguration`) is transient UI state
+and is never stored on `RunWorkout`. Map-inclusive cards
 compact segment/split counts. They may attach a Studio-only map image and legend
 presentation model outside Core.
 

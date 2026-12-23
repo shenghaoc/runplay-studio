@@ -26,7 +26,10 @@ runs the Lizard complexity limit on every PR. The module graph is
 `RunPlayCore` → `RunPlayStudio`. Each
 change reaches its own module and the modules downstream. The package tests
 run through `swift test`. The Studio tests run through `xcodebuild`, and every
-macOS run of the PR lane runs them.
+macOS run of the PR lane runs them. `RunPlayStudioDemoUITests` is a
+screenshot-only XCUITest target invoked only by
+`scripts/generate-demo-assets.sh`; it is not part of `RunPlayStudioTests`, the
+`RunPlayStudio` scheme, or CI.
 
 | Changed path | Runs |
 |---|---|
@@ -174,20 +177,24 @@ so a stale Xcode lockfile fails the build instead of re-resolving. See the
 [ruling](rulings.md#zipfoundation-exact-pin).
 
 The nightly workflow (nightly.yml, via the reusable macos-verify.yml workflow)
-compiles every test target in release mode. The PR lane does not. No binaries
-are published ([ruling](rulings.md#distribution-build-from-source)). The macOS
-PR lane runs `scripts/build-app.sh`, the build that the README gives to users.
+compiles the package and Studio unit-test targets in release mode. The PR lane
+does not. A `v*` tag builds the portable release zip through
+`.github/workflows/release.yml`
+([ruling](rulings.md#distribution-portable-zip-on-github-releases)). The macOS
+PR lane runs `scripts/build-app.sh`, the local build that `CONTRIBUTING.md`
+gives to source builders.
 
 A change to the app's UI is also checked in the running app. The PR's Results
 section states what was exercised and what was seen. There is no fixed
 checklist. [docs/manual-testing.md](manual-testing.md) has the build and launch
 procedures.
 
-A change that alters the PNG summary card should refresh the committed README
-cards in the same PR, as [docs/demo-assets.md](demo-assets.md) describes.
-Run `./scripts/generate-demo-assets.sh` or the manual Demo Assets workflow, and
-commit the curated files. CI does not compare or enforce them. The cards are
-binary, so serialize PRs that change the card.
+A change that alters the app window, PNG summary card, or replay GIF should
+refresh the committed README media in the same PR, as
+[docs/demo-assets.md](demo-assets.md) describes. Run
+`./scripts/generate-demo-assets.sh` or the manual Demo Assets workflow, and
+commit the curated files. CI does not compare or enforce them. The media are
+binary, so serialize PRs that change the same asset.
 
 ## Reporting
 

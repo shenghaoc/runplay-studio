@@ -164,10 +164,10 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-      # Release-mode compile check for every test target. No other suite
-      # compiles the test targets in that configuration, so DEBUG-only test
-      # helpers would otherwise slip through debug-only CI. Build only;
-      # nothing is executed in release.
+      # Release-mode compile check for the package and Studio unit-test
+      # targets. No other suite compiles the unit tests in that configuration,
+      # so DEBUG-only test helpers would otherwise slip through debug-only CI.
+      # Build only; nothing is executed in release.
       - name: Build package test targets in release
         if: inputs.release-compile
         # `swift build -c release --build-tests` is not a valid gate: it

@@ -302,9 +302,7 @@ public struct RunWorkout: Identifiable, Codable, Hashable, Sendable {
     /// holds it.
     ///
     /// The materializing form of `forEachHeartRateSample`, for consumers that
-    /// need the samples as a value rather than as a visit. Training load is the
-    /// current one: it builds two route-sized interval arrays and checks
-    /// cancellation per sample, so it needs the list anyway.
+    /// need the samples as a value rather than as a visit.
     ///
     /// Prefer `forEachHeartRateSample` when merely aggregating — a million-point
     /// route must not be copied into a temporary array just to compute a mean.

@@ -9,7 +9,7 @@ import RunPlayCore
 /// therefore always safe — the sheet asks, and the library is left as it was.
 struct AppleHealthImportView: View {
 
-    @ObservedObject var session: AppleHealthImportSession
+    @Bindable var session: AppleHealthImportSession
     var onImport: () -> Void
     var onCancel: () -> Void
     var onDone: () -> Void

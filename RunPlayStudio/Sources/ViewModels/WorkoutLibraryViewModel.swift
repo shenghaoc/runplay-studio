@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import RunPlayCore
 import SwiftUI
 
@@ -37,52 +38,53 @@ private struct ManualQuerySnapshot: Equatable {
 ///
 /// Keeps heavy query work out of `AppState`. Search documents are in-memory only.
 @MainActor
-final class WorkoutLibraryViewModel: ObservableObject {
-    @Published private(set) var entries: [WorkoutLibraryEntry] = []
-    @Published private(set) var resultIDs: [UUID] = []
-    @Published private(set) var totalCount: Int = 0
-    @Published private(set) var filteredCount: Int = 0
-    @Published private(set) var loadState: WorkoutLibraryLoadState = .idle
-    @Published private(set) var favoriteIDs: Set<UUID> = []
-    @Published private(set) var tags: [WorkoutTag] = []
-    @Published private(set) var smartCollections: [WorkoutSmartCollection] = []
+@Observable
+final class WorkoutLibraryViewModel {
+    private(set) var entries: [WorkoutLibraryEntry] = []
+    private(set) var resultIDs: [UUID] = []
+    private(set) var totalCount: Int = 0
+    private(set) var filteredCount: Int = 0
+    private(set) var loadState: WorkoutLibraryLoadState = .idle
+    private(set) var favoriteIDs: Set<UUID> = []
+    private(set) var tags: [WorkoutTag] = []
+    private(set) var smartCollections: [WorkoutSmartCollection] = []
     /// Route groups used by the route filter menu (names resolve here).
-    @Published private(set) var routeGroups: [WorkoutRouteGroup] = []
-    @Published private(set) var queryContext: WorkoutLibraryQueryContext = .manual
+    private(set) var routeGroups: [WorkoutRouteGroup] = []
+    private(set) var queryContext: WorkoutLibraryQueryContext = .manual
 
-    @Published var searchText: String = "" {
+    var searchText: String = "" {
         didSet { handleQueryMutation() }
     }
-    @Published var sort: WorkoutLibrarySort = .dateNewest {
+    var sort: WorkoutLibrarySort = .dateNewest {
         didSet { handleQueryMutation() }
     }
-    @Published var favoriteFilter: WorkoutLibraryFavoriteFilter = .all {
+    var favoriteFilter: WorkoutLibraryFavoriteFilter = .all {
         didSet { handleQueryMutation() }
     }
-    @Published var sourceFilter: WorkoutLibrarySourceFilter = .all {
+    var sourceFilter: WorkoutLibrarySourceFilter = .all {
         didSet { handleQueryMutation() }
     }
-    @Published var dateFilter: WorkoutLibraryDateFilter = .allTime {
+    var dateFilter: WorkoutLibraryDateFilter = .allTime {
         didSet { handleQueryMutation() }
     }
-    @Published var customDateStart: Date = Calendar.current.date(byAdding: .month, value: -1, to: Date()) ?? Date() {
+    var customDateStart: Date = Calendar.current.date(byAdding: .month, value: -1, to: Date()) ?? Date() {
         didSet { handleQueryMutation() }
     }
-    @Published var customDateEnd: Date = Date() {
+    var customDateEnd: Date = Date() {
         didSet { handleQueryMutation() }
     }
-    @Published var dataFilters: WorkoutLibraryDataFilters = .none {
+    var dataFilters: WorkoutLibraryDataFilters = .none {
         didSet { handleQueryMutation() }
     }
-    @Published var tagFilter: WorkoutLibraryTagFilter = .anyTags {
+    var tagFilter: WorkoutLibraryTagFilter = .anyTags {
         didSet { handleQueryMutation() }
     }
-    @Published var routeFilter: WorkoutLibraryRouteFilter = .anyRoute {
+    var routeFilter: WorkoutLibraryRouteFilter = .anyRoute {
         didSet { handleQueryMutation() }
     }
 
     /// Multi-select table selection (Command/Shift-click).
-    @Published var tableSelection: Set<UUID> = []
+    var tableSelection: Set<UUID> = []
 
     private var documents: [UUID: WorkoutLibrarySearchDocument] = [:]
     private var entryByID: [UUID: WorkoutLibraryEntry] = [:]
@@ -90,6 +92,7 @@ final class WorkoutLibraryViewModel: ObservableObject {
     private var routeGroupIDByWorkout: [UUID: UUID] = [:]
     /// Merged-away groups seen in this session, following chained merges.
     private var mergedRouteGroupTargets: [UUID: UUID] = [:]
+    @ObservationIgnored
     private var queryTask: Task<Void, Never>?
     private var queryGeneration: UInt64 = 0
     private var lastPublishedKey: QueryCacheKey?
@@ -200,13 +203,8 @@ final class WorkoutLibraryViewModel: ObservableObject {
         }
         if !affected.isEmpty {
             rebuildTagsOnEntries(workoutIDs: affected)
-        }
-        // Color-only changes do not need a query rerun for text search.
-        let namesChanged = affected.isEmpty == false
-        if namesChanged {
+            // Color-only changes do not need a query rerun for text search.
             scheduleQuery(force: true)
-        } else {
-            objectWillChange.send()
         }
     }
 
@@ -235,21 +233,16 @@ final class WorkoutLibraryViewModel: ObservableObject {
 
     func applySmartCollectionChange(_ collections: [WorkoutSmartCollection]) {
         smartCollections = collections
-        if case .smartCollection(let id, let modified) = queryContext {
-            if let collection = collections.first(where: { $0.id == id }) {
-                if !modified {
-                    // Name-only or external update while unmodified: re-sync query.
-                    applySavedQuery(collection.query, markUnmodifiedCollectionID: id)
-                } else {
-                    objectWillChange.send()
-                }
-            } else {
-                // Collection deleted — leave current working filters as manual.
-                queryContext = .manual
-                manualQuerySnapshot = nil
+        guard case .smartCollection(let id, let modified) = queryContext else { return }
+        if let collection = collections.first(where: { $0.id == id }) {
+            if !modified {
+                // Name-only or external update while unmodified: re-sync query.
+                applySavedQuery(collection.query, markUnmodifiedCollectionID: id)
             }
         } else {
-            objectWillChange.send()
+            // Collection deleted — leave current working filters as manual.
+            queryContext = .manual
+            manualQuerySnapshot = nil
         }
     }
 

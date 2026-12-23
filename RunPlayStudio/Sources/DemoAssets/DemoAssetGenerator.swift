@@ -16,8 +16,10 @@ import RunPlayCore
 /// for iteration over a `Set` or `Dictionary` keyed by those identifiers,
 /// which no fixed seed makes repeatable.
 enum DemoAssetCatalog {
-    /// Both appearances are always rendered; neither is resolved from the system.
-    static let appearances = PNGSummaryExportAppearance.allCases
+    /// Summary cards are rendered in both appearances; neither is resolved
+    /// from the system. The replay GIF is one curated light-appearance loop.
+    static let summaryAppearances = PNGSummaryExportAppearance.allCases
+    static let routeReplayAppearances: [PNGSummaryExportAppearance] = [.light]
 
     static let summaryCardPrefix = "demo-summary"
     static let routeReplayPrefix = "demo-route-replay"
@@ -242,7 +244,7 @@ struct DemoAssetGenerator {
     func renderSummaryCards() async throws -> [URL] {
         var written: [URL] = []
         var datas: [Data] = []
-        for appearance in DemoAssetCatalog.appearances {
+        for appearance in DemoAssetCatalog.summaryAppearances {
             let result = try await PNGExportService.exportSummaryPNG(
                 workout: runs.primary,
                 segments: runs.primary.segments,
@@ -281,7 +283,7 @@ struct DemoAssetGenerator {
         let workout = runs.primary
         let context = WorkoutAnalysisContext(workout: workout)
         var written: [URL] = []
-        for appearance in DemoAssetCatalog.appearances {
+        for appearance in DemoAssetCatalog.routeReplayAppearances {
             let configuration = DemoAssetCatalog.routeReplayConfiguration(appearance)
             let name = DemoAssetCatalog.filename(
                 DemoAssetCatalog.routeReplayPrefix,

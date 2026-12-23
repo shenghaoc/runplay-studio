@@ -51,6 +51,22 @@ import RunPlayCore
         #expect(controller.state.playbackState == .stopped)
     }
 
+    @Test func testSeekingRefreshesAReaderOfOnlyTheSelectedMetrics() async {
+        var distances: [Double?] = []
+        let recorder = ObservationRecorder()
+        recorder.start(
+            read: { [controller] in _ = controller!.selectedMetrics },
+            onChange: { [controller] in distances.append(controller!.selectedMetrics.distanceMeters) }
+        )
+        defer { recorder.cancel() }
+
+        controller.seekToTime(controller.state.totalDuration / 2)
+        for _ in 0..<100 where distances.isEmpty { await Task.yield() }
+
+        #expect(distances == [controller.selectedMetrics.distanceMeters])
+        #expect(controller.selectedMetrics.distanceMeters != 0)
+    }
+
     @Test func testSeekToTime() {
         let halfTime = controller.state.totalDuration / 2
         controller.seekToTime(halfTime)

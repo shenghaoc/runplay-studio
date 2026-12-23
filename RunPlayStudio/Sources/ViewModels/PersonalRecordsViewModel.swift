@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import RunPlayCore
 import SwiftUI
 
@@ -72,20 +73,22 @@ private struct PersonalRecordsRequestKey: Hashable {
 /// from stored record windows and summaries only; no route points are walked
 /// and no source files are re-parsed.
 @MainActor
-final class PersonalRecordsViewModel: ObservableObject {
-    @Published private(set) var loadState: PersonalRecordsLoadState = .idle
-    @Published private(set) var snapshot: PersonalRecordsSnapshot?
-    @Published private(set) var isComputing = false
-    @Published private(set) var backfillState: PersonalRecordsBackfillState = .idle
+@Observable
+final class PersonalRecordsViewModel {
+    private(set) var loadState: PersonalRecordsLoadState = .idle
+    private(set) var snapshot: PersonalRecordsSnapshot?
+    private(set) var isComputing = false
+    private(set) var backfillState: PersonalRecordsBackfillState = .idle
 
     /// Reuses the Trends scope enum and resolver: entire library, the current
     /// All Runs query, or a smart collection all resolve through the same
     /// `WorkoutLibraryQueryService` path as the All Runs table.
-    @Published var scope: WorkoutTrendsScope = .entireLibrary
+    var scope: WorkoutTrendsScope = .entireLibrary
 
     private let queryService: any WorkoutLibraryQuerying
     private let calendar: Calendar
     private let announcementPolicy: AccessibilityAnnouncementPolicy
+    @ObservationIgnored
     private var computeTask: Task<Void, Never>?
     private var lastKey: PersonalRecordsRequestKey?
     private var cache: [PersonalRecordsRequestKey: PersonalRecordsSnapshot] = [:]
@@ -93,9 +96,11 @@ final class PersonalRecordsViewModel: ObservableObject {
     /// Injectable clock for relative date filters in scope resolution (tests).
     var nowProvider: () -> Date = { Date() }
 
+    @ObservationIgnored
     weak var host: (any PersonalRecordsHost)?
     private let backfillStore: (any PersonalRecordsBackfilling)?
     /// Handle for the active one-off records backfill.
+    @ObservationIgnored
     private var personalRecordsBackfillTask: Task<Void, Never>?
     /// Whether Records has been opened with a user-selected scope this
     /// process. See `TrendsViewModel.hasBeenOpened` for the preselect rule.

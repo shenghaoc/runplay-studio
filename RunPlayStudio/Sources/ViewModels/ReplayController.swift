@@ -1,19 +1,20 @@
 import Foundation
 import RunPlayCore
-import Combine
+import Observation
 
 
 /// Controls playback of a running workout replay.
 ///
-/// Thin Combine/Timer wrapper around `PlaybackEngine` (RunPlayCore).
+/// Thin Timer wrapper around `PlaybackEngine` (RunPlayCore).
 /// Timer-driven playback updates current position at 30fps.
 @MainActor
-class ReplayController: ObservableObject {
+@Observable
+final class ReplayController {
 
-    // MARK: - Published State (mirrors PlaybackEngine)
+    // MARK: - Observable State (mirrors PlaybackEngine)
 
-    @Published var state = ReplayState()
-    @Published var isPlaying = false
+    var state = ReplayState()
+    var isPlaying = false
 
     // MARK: - Engine
 
@@ -21,6 +22,7 @@ class ReplayController: ObservableObject {
 
     // MARK: - Private State
 
+    @ObservationIgnored
     private var timer: Timer?
     private let updateInterval: TimeInterval = 1.0 / 30.0 // 30fps
 
@@ -29,13 +31,11 @@ class ReplayController: ObservableObject {
     /// Available playback speeds.
     static let speedOptions: [Double] = PlaybackEngine.speedOptions
 
-    /// Called after a logical replay state change. The application session
-    /// controller throttles this callback so timer ticks never write at 30 fps.
+    /// Called after a logical replay state change.
     var onStateChange: (@MainActor () -> Void)?
 
     /// Called when replay transitions from playing to paused/stopped or reaches
-    /// its end. The application session controller uses this to flush the
-    /// latest position immediately.
+    /// its end.
     var onPause: (@MainActor () -> Void)?
 
     // MARK: - Public Interface
@@ -175,9 +175,11 @@ class ReplayController: ObservableObject {
             && currentRoutePoint != nil
     }
 
-    /// Selected metrics at the current position.
+    /// Selected metrics at the current position. The engine is not observable,
+    /// so reading `state` is what refreshes a view that shows only these.
     var selectedMetrics: SelectedMetrics {
-        engine.selectedMetrics
+        _ = state
+        return engine.selectedMetrics
     }
 
     // MARK: - Internal (testable)

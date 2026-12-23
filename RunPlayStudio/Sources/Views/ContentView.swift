@@ -37,11 +37,11 @@ extension UTType {
 
 /// Main content view with sidebar, 3D route view, and detail panels.
 struct ContentView: View {
-    @ObservedObject var appState: AppState
+    @Bindable var appState: AppState
     /// The sidebar lists smart collections and favourites.
-    @ObservedObject private var organization: LibraryOrganizationModel
+    private let organization: LibraryOrganizationModel
     /// The import sheets and their progress.
-    @ObservedObject private var imports: WorkoutImportModel
+    private let imports: WorkoutImportModel
     /// The selected workout and workout-detail tab are per-window scene state.
     @SceneStorage("runplay.selectedWorkoutID") private var storedSelectedWorkoutID = ""
     @SceneStorage("runplay.workoutDetailTab") private var storedWorkoutDetailTabRaw = "Overview"
@@ -56,7 +56,7 @@ struct ContentView: View {
     @FocusedValue(\.mapActions) private var mapActions
 
     init(appState: AppState) {
-        self.appState = appState
+        _appState = Bindable(wrappedValue: appState)
         self.organization = appState.libraryOrganization
         self.imports = appState.imports
         self._sidebarSelection = State(initialValue: appState.navigation.sidebarSelection)

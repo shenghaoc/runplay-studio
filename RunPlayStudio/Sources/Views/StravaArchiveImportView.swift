@@ -4,7 +4,7 @@ import RunPlayCore
 
 /// Sheet for reviewing, importing, and reporting a Strava bulk-export archive.
 struct StravaArchiveImportView: View {
-    @ObservedObject var session: ArchiveImportSession
+    @Bindable var session: ArchiveImportSession
     var onImport: () -> Void
     var onCancel: () -> Void
     var onDone: () -> Void

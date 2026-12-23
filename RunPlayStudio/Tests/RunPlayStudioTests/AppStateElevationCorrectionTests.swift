@@ -1,4 +1,3 @@
-import Combine
 import CoreGraphics
 import Foundation
 import ImageIO
@@ -125,46 +124,53 @@ import Testing
 
     /// A library pass that corrects nothing hands `finishElevationPass` an
     /// empty set, so `AppState` publishes nothing: the pass end reaches the
-    /// focused Workout-menu commands only if the detail view observes the
-    /// elevation model itself.
-    @Test func testSkippedPassPublishesOnTheModelTheDetailViewObserves() async throws {
-        let (appState, _, _) = try makeLibraryAppState()
+    /// focused Workout-menu commands only if building them reads the pass state.
+    @Test func testSkippedPassRefreshesTheWorkoutMenuCommands() async throws {
+        let (releases, release) = AsyncStream<Void>.makeStream()
+        let (appState, _, _) = try makeLibraryAppState(
+            elevationStore: { HeldElevationPassStore(store: $0, releases: releases) }
+        )
         #expect(appState.elevationCorrection.chooseDEMTileFolder(at: try writeTileBlock(height: 612)) == nil)
         await appState.imports.importWorkout(from: try writeGPX())
         let workout = try #require(appState.selectedWorkout)
         #expect(workout.demElevationCorrection?.outcome == .applied, "corrected at import, so the pass skips it")
 
         let view = WorkoutDetailView(workout: workout, appState: appState)
-        let observed = try #require(
-            observedElevationModel(of: view),
-            "the detail view observes the model that publishes the elevation pass state"
+        var finishedAvailability: [Bool] = []
+        var runningAvailability: [Bool] = []
+        let recorder = ObservationRecorder()
+        recorder.start(
+            read: { _ = view.elevationActions },
+            onChange: {
+                let canCorrect = view.elevationActions.canCorrect()
+                if case .finished = appState.elevationCorrection.demCorrectionPassState {
+                    finishedAvailability.append(canCorrect)
+                } else {
+                    runningAvailability.append(canCorrect)
+                }
+            }
         )
-        #expect(observed === appState.elevationCorrection)
+        defer { recorder.cancel() }
 
-        var publishCount = 0
-        let subscription = observed.objectWillChange.sink { _ in publishCount += 1 }
-        defer { subscription.cancel() }
-
+        #expect(view.elevationActions.canCorrect())
         appState.elevationCorrection.correctLibraryElevation()
-        #expect(!appState.elevationCorrection.canCorrectElevation(of: workout), "Correct Elevation is off while the pass runs")
-        let publishesWhileRunning = publishCount
+        #expect(!view.elevationActions.canCorrect(), "Correct Elevation is off while the pass runs")
+        // The pass is held until the recorder has handled its start and is
+        // observing again, so the second callback can come only from its end.
+        for _ in 0..<1_000 where runningAvailability.isEmpty { await Task.yield() }
+        #expect(runningAvailability == [false], "no refresh during the pass turns the command on")
+        #expect(finishedAvailability.isEmpty)
+        release.finish()
         try await waitForPass(appState)
+        for _ in 0..<1_000 where finishedAvailability.isEmpty { await Task.yield() }
 
         guard case .finished(let summary) = appState.elevationCorrection.demCorrectionPassState else {
             Issue.record("the pass reports what it did")
             return
         }
         #expect(summary == "Corrected 0 runs; 1 run needed no change.")
-        #expect(appState.elevationCorrection.canCorrectElevation(of: workout), "Correct Elevation is back on")
-        #expect(publishCount > publishesWhileRunning, "the pass end reaches what the detail view observes")
-    }
-
-    /// The elevation model `WorkoutDetailView` observes, found by reflection:
-    /// `@ObservedObject` wiring is otherwise invisible outside the view.
-    private func observedElevationModel(of view: WorkoutDetailView) -> ElevationCorrectionModel? {
-        Mirror(reflecting: view).children
-            .compactMap { ($0.value as? ObservedObject<ElevationCorrectionModel>)?.wrappedValue }
-            .first
+        #expect(runningAvailability.count == 1)
+        #expect(finishedAvailability == [true], "the pass end refreshes the menu, which turns the command back on")
     }
 
     // MARK: - One run
@@ -288,14 +294,18 @@ import Testing
 
     // MARK: - Helpers
 
-    private func makeLibraryAppState() throws -> (AppState, FileWorkoutLibraryStore, RecordingAccessibilityAnnouncer) {
+    private func makeLibraryAppState(
+        elevationStore: ((WorkoutLibraryStoreActor) -> any WorkoutElevationCorrecting)? = nil
+    ) throws -> (AppState, FileWorkoutLibraryStore, RecordingAccessibilityAnnouncer) {
         let library = root.appendingPathComponent("library", isDirectory: true)
         let store = FileWorkoutLibraryStore(rootURL: library)
+        let storeActor = WorkoutLibraryStoreActor(store: store)
         let recorder = RecordingAccessibilityAnnouncer()
         let appState = AppState(
-            storeActor: WorkoutLibraryStoreActor(store: store),
+            storeActor: storeActor,
             importService: WorkoutImportService(),
             demSettingsStore: FileDEMTileSettingsStore(rootURL: library),
+            elevationStore: elevationStore?(storeActor),
             accessibilityAnnouncer: recorder
         )
         return (appState, store, recorder)
@@ -371,5 +381,43 @@ import Testing
         let url = root.appendingPathComponent("run.gpx")
         try Data(gpx.utf8).write(to: url)
         return url
+    }
+}
+
+/// Holds each library pass until `releases` ends, and reports no progress, so
+/// the pass state changes only when the pass starts and ends.
+private nonisolated final class HeldElevationPassStore: WorkoutElevationCorrecting {
+    private let store: WorkoutLibraryStoreActor
+    private let releases: AsyncStream<Void>
+
+    init(store: WorkoutLibraryStoreActor, releases: AsyncStream<Void>) {
+        self.store = store
+        self.releases = releases
+    }
+
+    func correctElevation(
+        using source: any DEMTileSource,
+        corrector: DEMElevationCorrector,
+        progress: (@Sendable (WorkoutLibraryStoreActor.DEMElevationPassUpdate) -> Void)?
+    ) async -> WorkoutLibraryStoreActor.DEMElevationPassResult {
+        for await _ in releases {}
+        return await store.correctElevation(using: source, corrector: corrector, progress: nil)
+    }
+
+    func correctElevation(
+        ofWorkout workoutID: UUID,
+        using source: any DEMTileSource,
+        corrector: DEMElevationCorrector
+    ) async throws -> RunWorkout {
+        try await store.correctElevation(ofWorkout: workoutID, using: source, corrector: corrector)
+    }
+
+    func setUsesRecordedElevation(
+        _ usesRecorded: Bool,
+        ofWorkout workoutID: UUID,
+        source: (any DEMTileSource)?,
+        corrector: DEMElevationCorrector
+    ) async throws -> RunWorkout {
+        try await store.setUsesRecordedElevation(usesRecorded, ofWorkout: workoutID, source: source, corrector: corrector)
     }
 }

@@ -7,10 +7,9 @@ import RunPlayCore
 /// by the parent `WorkoutDetailView` below all tabs; this view focuses on the
 /// map/route context only.
 ///
-/// `currentPointIndex` is passed explicitly from the parent so the map marker
-/// tracks the replay position at 30 fps — `AppState` does not forward
-/// `replayController.objectWillChange`, so direct access alone would not
-/// trigger re-renders during playback.
+/// `currentPointIndex` is passed explicitly from the parent, which reads the
+/// observable replay position, so the map marker tracks it at 30 fps and this
+/// view needs no `ReplayController`.
 ///
 /// Metric route coloring is owned by `mapViewModel` and must not rebuild on
 /// every replay tick — only workout identity / analysis context updates should

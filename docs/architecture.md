@@ -66,7 +66,9 @@ target of [`Package.swift`](../Package.swift);
 - **RunPlayStudio** owns SwiftUI, Charts, app lifecycle, GUI state, and UI
   export. It is not a SwiftPM target: it is the app target of the committed
   Xcode project `RunPlayStudio.xcodeproj`, with its unit tests
-  (`RunPlayStudioTests`, hosted by the app) as that project's test target.
+  (`RunPlayStudioTests`, hosted by the app) as the project's unit-test target.
+  A separate screenshot-only XCUITest target (`RunPlayStudioDemoUITests`) is a
+  local demo-assets tool, not part of the unit-test scheme or CI.
   The project uses the package at the repository root as a local package and
   links its `RunPlayCore` product (the test target also links the test-only
   `RunPlayFITTestSupport` product). Its build settings live in
@@ -99,8 +101,8 @@ RunPlayStudio/                 # macOS app target of RunPlayStudio.xcodeproj (Sw
 │   ├── DemoAssets/            # Debug-only --demo-assets renderer for the README media
 │   ├── Localization/          # studioLocalized helper (Bundle.main tables)
 │   ├── Models/                # Studio presentation models
-│   ├── Services/              # UI-adjacent services (library, PNG/video/comparison-video export, announcements)
-│   ├── ViewModels/            # View state management (AppState, ReplayController, PNG/video/comparison-video export)
+│   ├── Services/              # UI-adjacent services (library, PNG/video export, announcements)
+│   ├── ViewModels/            # View state management (AppState, ReplayController, PNG/video export)
 │   └── Views/                 # SwiftUI views
 ├── Resources/                 # Folder reference: sample data and fixtures, copied to Contents/Resources/Resources
 ├── Localization/              # Synchronized folder: Studio's String Catalog, compiled into the main bundle
@@ -109,10 +111,15 @@ RunPlayStudio/                 # macOS app target of RunPlayStudio.xcodeproj (Sw
 └── Tests/
     └── RunPlayStudioTests/    # Synchronized folder: unit tests, hosted by the app
 
+RunPlayStudioDemoUITests/      # Screenshot-only XCUITest tool (not in CI)
+└── Sources/                   # Synchronized folder: the real app-window capture test
+
 RunPlayStudio.xcodeproj/       # Committed Xcode project (no generator), JSON format (Xcode 27+)
-├── project.xcproj             # RunPlayStudio app + RunPlayStudioTests; local package at `.`
+├── project.xcproj             # App, unit tests, and screenshot-only UI test target; local package at `.`
 ├── project.xcworkspace/xcshareddata/swiftpm/Package.resolved   # Xcode's ZIPFoundation pin
-└── xcshareddata/xcschemes/RunPlayStudio.xcscheme               # Shared scheme; Test runs RunPlayStudioTests only
+└── xcshareddata/xcschemes/
+    ├── RunPlayStudio.xcscheme              # Shared scheme; Test runs RunPlayStudioTests only
+    └── RunPlayStudioDemoScreenshots.xcscheme  # Demo script only; runs the screenshot target
 ```
 
 ### Computational kernels
@@ -568,8 +575,8 @@ cover spoken semantics without AppKit. See
 
 Swift 6 strict concurrency is enforced across the package.
 
-- UI state in `AppState` and `ReplayController` is isolated to `@MainActor` and
-  uses Combine's `ObservableObject` / `@Published` model.
+- UI state in `AppState`, `ReplayController`, and the other Studio view models
+  is isolated to `@MainActor` and uses Swift Observation's `@Observable` model.
 - Workout-library persistence and mutations are serialized through
   `WorkoutLibraryStoreActor` (an `actor` in `RunPlayCore`).
 - `WorkoutImportService` is an `actor` in `RunPlayCore`. Parsing never runs on
@@ -587,22 +594,25 @@ Rules:
   MainActor.run { }` or `@MainActor` method dispatch.
 - Do not introduce `DispatchQueue` or `OperationQueue`. Use Swift structured
   concurrency (`async`/`await`, `Task`, `actor`) exclusively.
-- `RunPlayCore` does not use Combine; Combine observation belongs to Studio's
-  view models.
+- Neither Core nor Studio imports Combine. Studio view models use Swift
+  Observation; Core values remain plain `Sendable` models.
 
-View models use Combine observation:
+Studio view models use Observation:
 
 ```swift
 @MainActor
-class AppState: ObservableObject {
-    @Published var workouts: [WorkoutSummary] = []
-    @Published var selectedWorkout: RunWorkout?
+@Observable
+final class AppState {
+    var workouts: [WorkoutSummary] = []
+    var selectedWorkout: RunWorkout?
     // ...
 }
 ```
 
-Match the live source when changing observation rather than migrating the
-architecture incidentally.
+Views read observable properties directly and use `@Bindable` where they need a
+SwiftUI binding. `RunPlayStudioApp` owns `AppState` with `@State`. Do not add
+`ObservableObject`, `@Published`, `@ObservedObject`, `@StateObject`, or Combine
+back into the UI layer.
 
 `ContentView` owns the three presentation values that survive a relaunch
 through SwiftUI scene and app storage. For their keys and fallbacks, see
@@ -614,7 +624,7 @@ Data crosses the layers in one direction, and every hop is an `await`:
 WorkoutLibraryStoreActor (actor, RunPlayCore)
     ↓ await
 AppState (@MainActor, RunPlayStudio)
-    ↓ @Published property
+    ↓ observed property
 SwiftUI View (implicit MainActor)
 ```
 
@@ -627,7 +637,7 @@ UI state. `RunPlayCore` does not import it.
 
 | Type | Role |
 |------|------|
-| `AppState` | Central `@MainActor ObservableObject` coordinator. Owns `workouts`, `selectedWorkout`, `workspaceMode`, `replayController` and library operation state. Holds one model per concern: `comparisonViewModel`, `libraryOrganization`, `imports`, `elevationCorrection`, `navigation`, `libraryLoader`, `deletion`, `personalHeatmap`, `trends`, `personalRecords`, `routeGroupsViewModel` and `workoutLibrary`. |
+| `AppState` | Central `@MainActor @Observable` coordinator. Owns `workouts`, `selectedWorkout`, `workspaceMode`, `replayController` and library operation state. Holds one model per concern: `comparisonViewModel`, `libraryOrganization`, `imports`, `elevationCorrection`, `navigation`, `libraryLoader`, `deletion`, `personalHeatmap`, `trends`, `personalRecords`, `routeGroupsViewModel` and `workoutLibrary`. |
 | `WorkoutDetailLoader` | Reads the full `RunWorkout` of a listed summary from the library. Keeps the runs opened last and the workouts that the library does not hold. |
 | `LibraryOrganizationModel` | Favourites, tags, smart collections, and workout name and notes, with their editor errors. |
 | `WorkoutImportModel` | Every way a workout enters the library: single files, Strava archives, multi-session FIT files and Apple Health exports, with their review sheets. |
@@ -637,9 +647,9 @@ UI state. `RunPlayCore` does not import it.
 | `WorkoutTagViews.swift` | Tag chips, single/bulk tag editors, Manage Tags, Save/Manage Smart Collections. |
 | `PersonalHeatmapViewModel` | Dedicated heatmap filters, background aggregation, stale-request suppression, and in-memory cache. |
 | `PersonalHeatmapView` | Heatmap workspace UI: filters, statistics, map areas, legend, empty/loading/error states. |
-| `ReplayController` | `@MainActor ObservableObject` wrapper around `PlaybackEngine`. Drives timeline, playback speed, and current route point. |
-| `ContentView` | Injected root view. Hosts the sidebar and detail split, owns the `.fileImporter` modifier, and delegates import and workspace actions to app-owned state. |
-| `FITSessionImportSession` | `@MainActor ObservableObject` for one multi-session FIT import: security-scoped URL, scan result, selection, phase, progress, report. Holds descriptors only — never decoded FIT messages. |
+| `ReplayController` | `@MainActor @Observable` timer wrapper around `PlaybackEngine`. Drives timeline, playback speed, and current route point. |
+| `ContentView` | Injected root view. Hosts the sidebar and detail split, owns the `.fileImporter` modifier, mirrors scene and app storage values, and delegates import and workspace actions to app-owned state. |
+| `FITSessionImportSession` | `@MainActor @Observable` model for one multi-session FIT import: security-scoped URL, scan result, selection, phase, progress, report. Holds descriptors only — never decoded FIT messages. |
 | `FITSessionImportView` | Import FIT Sessions review / progress / report sheet. Mirrors `StravaArchiveImportView` so keyboard, modal blocking, and dismissal behave identically. |
 | `WorkoutDetailView` | Detail host. Provides shared replay controls, metrics panel, and tab picker (Overview / Charts / Splits / Segments). |
 | `OverviewView` | Default landing tab. Embeds `MapReferenceView` / `RouteMapCanvas` and passes the current point index from `ReplayController`. |
@@ -649,8 +659,9 @@ UI state. `RunPlayCore` does not import it.
 | `MetricsChartView` | Pace, elevation, HR, speed charts. Drag-to-seek pauses playback and updates `ReplayController`. |
 | `CompareView` | Comparison host. Shows the comparison held in `ComparisonViewModel` (`comparisonWorkout`, `comparisonPair`), which `AppState` holds as `comparisonViewModel`. `WorkoutComparisonService` builds the results. The Route-Aware alignment state is in the same model. |
 
-- `RunPlayStudioApp` holds `AppState` as `@StateObject`. `ContentView` and
-  dependent views use `@ObservedObject` for app state and replay state.
+- `RunPlayStudioApp` holds `AppState` as its one `@State` and passes it to
+  `ContentView(appState:)`. Dependent views hold the observable models as plain
+  references, using `@Bindable` only where a SwiftUI binding is needed.
   Presentation continuity is described in
   [Application scene and presentation continuity](#application-scene-and-presentation-continuity).
 - Chart drag-to-seek: `WorkoutDetailView` pauses `ReplayController`, then calls
@@ -682,7 +693,7 @@ Where a concern belongs:
 | Concern | Layer |
 |---------|-------|
 | SwiftUI views and modifiers | RunPlayStudio |
-| `@MainActor` state, Combine publishers | RunPlayStudio |
+| `@MainActor` state, Observation models | RunPlayStudio |
 | PNG summary export | Split across layers; see [PNG Summary Export](#png-summary-export) |
 | Distance/pace calculations | RunPlayCore |
 | Route projection, segment detection | RunPlayCore |
@@ -1858,8 +1869,8 @@ and no network access. Nothing in the dependency direction is reversed.
   8-bit RGB(A) PNGs with ImageIO straight from the stored pixel bytes (never
   drawn, so no colour management). It rejects buffered and malformed tiles as
   unreadable and keeps a 64 MiB least-recently-used cache of decoded tiles.
-  `DEMTileFolderAccess` scans a chosen folder, bookmarks it with the watch
-  folders' stale-tolerant `SecurityScopedBookmarkStore`, and reopens it. The
+  `DEMTileFolderAccess` scans a chosen folder, bookmarks it with the
+  stale-tolerant `SecurityScopedBookmarkStore`, and reopens it. The
   Strava archive importer takes the same import correction.
 - **RunPlayStudio** owns the Settings → Elevation pane, the import hooks and
   their coverage reporting, the Workout menu's Correct Elevation and Use

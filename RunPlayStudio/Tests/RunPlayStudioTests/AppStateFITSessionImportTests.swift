@@ -1,4 +1,3 @@
-import Combine
 import Foundation
 import RunPlayCore
 import Testing
@@ -313,12 +312,18 @@ import Testing
         await appState.imports.importWorkout(from: url)
         let session = try #require(appState.imports.fitSessionImportSession)
 
-        // Cancel from inside the progress stream once a session is staged. That
+        // Cancel from an observation of progress once a session is staged. That
         // fixes the cancel at a point of the pass, after staging and before the
         // commit, instead of racing it.
-        let cancelOnceStaged = session.$progress.sink { progress in
-            if progress.stagedCount >= 1 { appState.imports.cancelFITSessionImport() }
-        }
+        let cancelOnceStaged = ObservationRecorder()
+        cancelOnceStaged.start(
+            read: { _ = session.progress },
+            onChange: {
+                if session.progress.stagedCount >= 1 {
+                    appState.imports.cancelFITSessionImport()
+                }
+            }
+        )
         defer { cancelOnceStaged.cancel() }
 
         await importAndWaitForReport(appState)

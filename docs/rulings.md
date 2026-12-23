@@ -308,26 +308,34 @@ termination and feedback clauses above, and the owner accepted them.
 [`FITParser.swift`](../RunPlayCore/Sources/Importers/FITParser.swift),
 [THIRD_PARTY_NOTICES.md: Garmin FIT Swift SDK](../THIRD_PARTY_NOTICES.md#garmin-fit-swift-sdk).
 
-## Distribution: build from source
+## Distribution: portable zip on GitHub Releases
 
-**Rule.** No binaries are published. Anyone who wants the app builds it
-locally from source. The Xcode project signs the app ad hoc
-(`CODE_SIGN_IDENTITY = -`) with no team, no App Sandbox, no hardened runtime
-and no entitlements file. A build needs no Apple ID, team or certificate.
-`scripts/build-app.sh` is the one-command build.
+**Rule.** GitHub Releases publishes a portable zip of `RunPlayStudio.app`,
+built on a `v*` tag by `.github/workflows/release.yml`. The zip also holds the
+license text of every package the app links, so a dependency that ships adds
+its text there. The app is ad-hoc
+signed by the build (`CODE_SIGN_IDENTITY = -`); it is unsigned for distribution
+purposes and is not notarized. There is no `.dmg`, no Apple Developer ID, no
+team, no App Sandbox, no hardened runtime and no entitlements file. Users
+download the zip, unzip it, move the app anywhere and complete the one-time
+Gatekeeper step (open once, then System Settings > Privacy & Security > Open
+Anyway). Building from source remains supported in `CONTRIBUTING.md`;
+`scripts/build-app.sh` is the one-command local build.
 
 **Scope.** `RunPlayStudio/Configuration/*.xcconfig`, `scripts/build-app.sh`,
-the README's build instructions, and any future packaging or release work.
+`.github/workflows/release.yml`, the README install instructions,
+`CONTRIBUTING.md` build instructions, and any future packaging or release work.
 
 **Reason.** No Developer ID identity exists: the owner will not pay for the
-Apple Developer Program. Gatekeeper blocks a downloaded app that is not
-notarised. Homebrew's main cask tap no longer accepts apps that fail
-Gatekeeper. An app that a user builds on their own Mac is not quarantined, so
-Gatekeeper does not block it.
+Apple Developer Program. Without notarization Gatekeeper blocks a downloaded
+app; the documented one-time Open Anyway step accepts the ad-hoc-signed app
+without a `.dmg`, notarization or a Homebrew cask. An app built locally from
+source is not quarantined.
 
 **Evidence.** [`Shared.xcconfig`, signing settings](../RunPlayStudio/Configuration/Shared.xcconfig),
 [`RunPlayStudio.xcconfig`, `CODE_SIGN_ENTITLEMENTS`](../RunPlayStudio/Configuration/RunPlayStudio.xcconfig),
 [`build-app.sh`](../scripts/build-app.sh),
+[`release.yml`](../.github/workflows/release.yml),
 [`macos-verify.yml`, step "Build the app as a user does"](../.github/workflows/macos-verify.yml).
 
 ## Apple Health export archive instead of direct HealthKit

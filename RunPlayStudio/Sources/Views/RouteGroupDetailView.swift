@@ -7,8 +7,8 @@ import SwiftUI
 /// representative-route map overlay, the active-pace-over-date progression
 /// chart, and the member list with direction markers and manual controls.
 struct RouteGroupDetailView: View {
-    @ObservedObject var appState: AppState
-    @ObservedObject var viewModel: RouteGroupsViewModel
+    var appState: AppState
+    var viewModel: RouteGroupsViewModel
     let groupID: UUID
     var onRename: (RouteGroupRow) -> Void
 

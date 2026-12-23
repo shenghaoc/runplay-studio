@@ -1,24 +1,31 @@
 #!/usr/bin/env bash
-# generate-demo-assets.sh — Render the README demo media from the bundled
-# synthetic sample runs through the app's offline export pipeline. Nothing is
-# screen-recorded: a debug build of the app runs headless (--demo-assets) and
-# calls the same PNG and video exporters as the export sheets.
+# generate-demo-assets.sh — Generate the README demo media from the bundled
+# synthetic sample runs.
+#
+# The real app-window screenshot comes from a screenshot-only XCUITest target
+# (RunPlayStudioDemoUITests) launched by the RunPlayStudioDemoScreenshots
+# scheme. That target is not part of RunPlayStudioTests, the RunPlayStudio
+# scheme, or CI; this script is its only caller. Summary cards and the replay
+# GIF are rendered through the app's export pipeline: a debug build of the app
+# runs headless (--demo-assets) and calls the same PNG and video exporters as
+# the export sheets.
 #
 # Usage:
 #   ./scripts/generate-demo-assets.sh [--output-dir <dir>] [--skip-build]
 #
 # The default mode writes into <dir> (default .build/demo-assets):
-#   demo-summary-{light,dark}.png            PNG summary card, exactly 1200×1600
-#   demo-route-replay-{light,dark}.mp4       Route Replay, 1920×1080, 30 fps, 15 s
-#   demo-route-replay-{light,dark}.gif       7.5 s loop derived from each Route Replay MP4
-#   demo-route-replay-{light,dark}-poster.png  Static first frame of each replay
-#   demo-assets-provenance.txt               macOS and Xcode versions used
+#   demo-app-window.png                     Real app window (Charts tab), captured by XCUITest
+#   demo-summary-{light,dark}.png           PNG summary card, exactly 1200×1600
+#   demo-route-replay-light.mp4             Route Replay, 1920×1080, 30 fps, 15 s
+#   demo-route-replay-light.gif             7.5 s loop derived from the Route Replay MP4
+#   demo-route-replay-light-poster.png      Static first frame of the replay
+#   demo-assets-provenance.txt              macOS and Xcode versions used
 #   SHA256SUMS
 #
-# The curated set a docs/assets refresh would commit (the summary cards, the
-# GIFs and posters, and the provenance file) must fit the size budget below;
-# generation fails when it does not. The script is a local tool and a manual
-# workflow, never part of CI.
+# The curated set a docs/assets refresh would commit (the app-window screenshot,
+# the summary cards, one replay GIF, and the provenance file) must fit the size
+# budget below; generation fails when it does not. The script is a local tool
+# and a manual workflow, never part of CI.
 #
 # A relative --output-dir is resolved from the current directory. Inside the
 # repository only descendants of .build/ (which git ignores) are accepted, so the script never
@@ -38,10 +45,10 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 # docs/assets/ size budget in bytes, enforced on the generated curated set.
-# Every committed byte
-# stays in clone history across refreshes, so the budget fits the curated set
-# (two summary cards near 120 KB and two GIFs near 2.7 MB) with modest
-# headroom. The MP4s (about 12 MB each) are workflow artifacts, never committed.
+# Every committed byte stays in clone history across refreshes, so the budget
+# fits the curated set (the app-window screenshot, two summary cards, one GIF)
+# with modest headroom. The MP4 and poster are workflow artifacts, never
+# committed.
 MAX_FILE_BYTES=3000000
 MAX_TOTAL_BYTES=7000000
 
@@ -60,12 +67,12 @@ usage() {
 Usage:
   generate-demo-assets.sh [--output-dir <dir>] [--skip-build]
 
-Render the README demo media from the bundled synthetic sample runs.
+Generate the README demo media from the bundled synthetic sample runs.
 
 Options:
   --output-dir <dir>  Where to write (default .build/demo-assets); it must
                       resolve to a strict descendant of .build/
-  --skip-build        Reuse the existing debug build
+  --skip-build        Reuse an existing build-for-testing product
   -h, --help          Show this help
 
 Never writes to docs/assets/ and never commits; see docs/demo-assets.md.
@@ -156,20 +163,20 @@ write_provenance() {
 
 cd "$REPO_ROOT"
 
-# Debug build: the app's --demo-assets mode exists only in debug builds. The
-# app is the RunPlayStudio target of RunPlayStudio.xcodeproj; its derived data
-# lives under the git-ignored .build/.
+# Debug build: the app's --demo-assets mode exists only in debug builds.
+# build-for-testing also builds the screenshot-only XCUITest target. Its
+# derived data lives under the git-ignored .build/.
 DERIVED_DATA="$REPO_ROOT/.build/xcode"
 if [[ "$SKIP_BUILD" -eq 0 ]]; then
-  log "building RunPlayStudio (debug)..."
-  xcodebuild build \
+  log "building RunPlayStudio and the demo screenshot target (debug)..."
+  xcodebuild build-for-testing \
     -project "$REPO_ROOT/RunPlayStudio.xcodeproj" \
-    -scheme RunPlayStudio \
+    -scheme RunPlayStudioDemoScreenshots \
     -configuration Debug \
     -destination 'platform=macOS,arch=arm64' \
     -derivedDataPath "$DERIVED_DATA" \
     -disableAutomaticPackageResolution \
-    >&2 || die "xcodebuild build failed"
+    >&2 || die "xcodebuild build-for-testing failed"
 fi
 APP="$DERIVED_DATA/Build/Products/Debug/RunPlayStudio.app/Contents/MacOS/RunPlayStudio"
 [[ -x "$APP" ]] || die "no debug RunPlayStudio binary at $APP; rerun without --skip-build"
@@ -177,6 +184,36 @@ APP="$DERIVED_DATA/Build/Products/Debug/RunPlayStudio.app/Contents/MacOS/RunPlay
 OUTPUT_DIR="$(resolve_output_dir "$OUTPUT_DIR")" || die "unsafe --output-dir"
 prepare_output_dir "$OUTPUT_DIR"
 write_provenance
+
+# Capture the real app window through the screenshot-only XCUITest target.
+# xcodebuild passes TEST_RUNNER_ variables on to the test runner. The runner is
+# sandboxed, so the screenshot comes back as a test attachment. The scratch
+# directory is new for each run and outside .build/, so never inside
+# --output-dir; the app opens its two bundled sample runs in the empty library.
+capture_app_window() {
+  SCRATCH_DIR="$(mktemp -d)" || die "could not create a scratch directory"
+  trap 'rm -rf "$SCRATCH_DIR"' EXIT
+  mkdir "$SCRATCH_DIR/library" || die "could not create the screenshot library"
+  log "capturing the app window with XCUITest..."
+  TEST_RUNNER_DEMO_LIBRARY_ROOT="$SCRATCH_DIR/library" \
+    xcodebuild test-without-building \
+    -project "$REPO_ROOT/RunPlayStudio.xcodeproj" \
+    -scheme RunPlayStudioDemoScreenshots \
+    -configuration Debug \
+    -destination 'platform=macOS,arch=arm64' \
+    -derivedDataPath "$DERIVED_DATA" \
+    -disableAutomaticPackageResolution \
+    -only-testing:RunPlayStudioDemoUITests/DemoScreenshotTests/testCaptureAppWindow \
+    -resultBundlePath "$SCRATCH_DIR/result.xcresult" \
+    >&2 || die "XCUITest app-window screenshot failed"
+  xcrun xcresulttool export attachments --path "$SCRATCH_DIR/result.xcresult" \
+    --output-path "$SCRATCH_DIR/attachments" --filter 'demo-app-window*' >&2 \
+    || die "could not export the app-window screenshot"
+  mv "$SCRATCH_DIR"/attachments/*.png "$OUTPUT_DIR/demo-app-window.png" \
+    || die "could not save the app-window screenshot"
+  [[ -s "$OUTPUT_DIR/demo-app-window.png" ]] \
+    || die "XCUITest did not capture demo-app-window.png"
+}
 
 # Every implicit input the renderer reads, pinned: the card's date line
 # (locale, time zone), MapKit label language, and Swift's Hasher seed. The app
@@ -211,6 +248,7 @@ check_budget() {
 }
 
 generate() {
+  capture_app_window || die "capturing the app window failed"
   render all || die "rendering failed"
   (cd "$OUTPUT_DIR" && shasum -a 256 demo-* > SHA256SUMS) || die "could not write SHA256SUMS"
 
@@ -223,12 +261,12 @@ generate() {
   # The curated set a docs/assets refresh would commit.
   # ${a[@]+"${a[@]}"} keeps an empty array legal under set -u on bash 3.2.
   local curated=(
+    "$OUTPUT_DIR"/demo-app-window.png
     "$OUTPUT_DIR"/demo-summary-*.png
-    "$OUTPUT_DIR"/demo-route-replay-*.gif
-    "$OUTPUT_DIR"/demo-route-replay-*-poster.png
+    "$OUTPUT_DIR"/demo-route-replay-light.gif
     "$OUTPUT_DIR/$PROVENANCE_FILE"
   )
-  if ! check_budget "curated set (summary PNGs, route GIFs and posters, provenance)" ${curated[@]+"${curated[@]}"}; then
+  if ! check_budget "curated set (app window, summary PNGs, one replay GIF, provenance)" ${curated[@]+"${curated[@]}"}; then
     log "error: this output does not fit the docs/assets budget; it cannot be committed as is (docs/demo-assets.md)"
     exit 1
   fi

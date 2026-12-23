@@ -8,7 +8,7 @@ import RunPlayCore
 /// Mirrors the Strava archive sheet's structure so keyboard handling, modal
 /// command blocking, and the cancel/dismiss lifecycle behave identically.
 struct FITSessionImportView: View {
-    @ObservedObject var session: FITSessionImportSession
+    var session: FITSessionImportSession
     var onImport: () -> Void
     var onCancel: () -> Void
     var onDone: () -> Void

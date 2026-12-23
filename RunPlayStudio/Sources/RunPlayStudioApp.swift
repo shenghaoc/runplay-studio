@@ -6,7 +6,7 @@ import AppKit
 /// launches it.
 @MainActor
 struct RunPlayStudioApp: App {
-    @StateObject private var appState: AppState
+    @State private var appState: AppState
 
     init() {
         let libraryRoot = ContentView.defaultLibraryRoot
@@ -16,12 +16,15 @@ struct RunPlayStudioApp: App {
             libraryRoot: libraryRoot,
             accessibilityAnnouncer: AccessibilityAnnouncer()
         )
-        _appState = StateObject(wrappedValue: appState)
+        _appState = State(wrappedValue: appState)
     }
 
     var body: some Scene {
         Window("RunPlay Studio", id: "main") {
             ContentView(appState: appState)
+                #if DEBUG
+                .onAppear { DemoDarkAppearance.applyIfRequested() }
+                #endif
         }
         .windowStyle(.titleBar)
         .defaultSize(width: 1200, height: 800)

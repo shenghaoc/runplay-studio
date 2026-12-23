@@ -8,8 +8,8 @@ import RunPlayCore
 /// colour alone.
 struct ElevationSettingsView: View {
     /// Observed for the library the uncorrected-run count reads.
-    @ObservedObject var appState: AppState
-    @ObservedObject var elevation: ElevationCorrectionModel
+    var appState: AppState
+    var elevation: ElevationCorrectionModel
     @State private var folderMessage: String?
 
     var body: some View {
