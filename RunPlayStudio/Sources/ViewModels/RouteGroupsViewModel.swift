@@ -25,10 +25,9 @@ struct RouteGroupMemberRow: Identifiable, Hashable {
     let date: Date?
     let paceSecondsPerKilometer: Double?
     /// The run traverses the representative's route in the opposite
-    /// direction (derived from start proximity to the representative's
-    /// finish versus its start). A hilly loop reversed has a different pace
-    /// profile, so the detail list marks it rather than leaving an
-    /// unexplained chart outlier.
+    /// direction (see `RouteGroupsViewModel.reversalFlags`). A hilly loop
+    /// reversed has a different pace profile, so the detail list marks it
+    /// rather than leaving an unexplained chart outlier.
     let isReversed: Bool
     let isRepresentative: Bool
 }
@@ -86,8 +85,9 @@ final class RouteGroupsViewModel {
     /// The workout whose route is in `representativeRoute` or on its way.
     private var representativeRouteID: UUID?
     private(set) var pendingAssignmentCount = 0
-    /// Reversal flags per member workout, computed off the main actor with
-    /// the coarse direction probe. Closed loops need the sequence probe —
+    /// Reversal flags per member workout, computed on the main actor, one
+    /// member at a time, with the coarse direction probe. Closed loops need the
+    /// sequence probe —
     /// their start and finish coincide, so endpoint proximity cannot
     /// distinguish direction.
     private(set) var reversalFlags: [UUID: Bool] = [:]
@@ -321,9 +321,10 @@ final class RouteGroupsViewModel {
         }
     }
 
-    /// Computes member reversal flags off the main actor. Results publish
-    /// once for the whole group; the cache key covers membership and
-    /// representative identity so pinning a representative recomputes.
+    /// Computes member reversal flags on the main actor, one member at a time.
+    /// Results publish once for the whole group; the cache key covers
+    /// membership and representative identity so pinning a representative
+    /// recomputes.
     private func refreshReversalFlags(
         groupID: UUID,
         representativeID: UUID?,
@@ -582,8 +583,8 @@ extension RouteGroupsViewModel {
     }
 
     /// Run a full re-cluster with progress and cancellation. A cancelled or
-    /// failed pass leaves the previous groups untouched on disk and in
-    /// memory; the visible list is only replaced on success.
+    /// failed pass leaves the previous groups untouched in the library and
+    /// in memory; the visible list is only replaced on success.
     func reclusterRouteGroups() {
         guard routeGroupReclusterTask == nil,
               let store,
@@ -655,8 +656,8 @@ extension RouteGroupsViewModel {
         let organization = host.syncLibraryIndex()
         // The heatmap route picker reads the heatmap view model's own copy
         // of the organization; without this hand-off a group created by the
-        // post-import pass (or a re-cluster) reached the All Runs filter but
-        // not the picker until the next relaunch or manual route control.
+        // post-import pass (or a re-cluster) reaches the All Runs filter but
+        // not the picker.
         host.applyHeatmapOrganization(organization)
     }
 

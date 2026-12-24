@@ -5,7 +5,6 @@ import Charts
 
 /// Chart showing active-pace comparison over distance or matched route progress.
 ///
-/// Uses semantic colors from the design system for primary/comparison routes.
 /// Route-Aware series are split per alignment block so gaps are not bridged.
 struct ComparisonChartView: View {
     let metrics: [ComparisonMetricPoint]
@@ -175,7 +174,7 @@ struct ComparisonChartView: View {
     /// Its average is the plain mean of the available pace samples.
     var chartAccessibilityModel: ChartAccessibilityModel {
         if usesAlignedChart {
-            // ⚡ Bolt: Inline loop avoids multiple intermediate O(N) array allocations from compactMap and +.
+            // One loop, without the intermediate arrays of compactMap and +.
             var paces: [Double] = []
             paces.reserveCapacity(alignedMetrics.count * 2)
             var seriesIDs: [Int] = []
@@ -198,7 +197,7 @@ struct ComparisonChartView: View {
                 xAxisUnit: "km"
             )
         }
-        // ⚡ Bolt: Inline loop avoids multiple intermediate O(N) array allocations from compactMap and +.
+        // One loop, without the intermediate arrays of compactMap and +.
         var paces: [Double] = []
         paces.reserveCapacity(metrics.count * 2)
         for metric in metrics {
@@ -281,7 +280,7 @@ struct SplitComparisonTableView: View {
                     .frame(maxWidth: .infinity, minHeight: 60)
             } else {
                 // Sized to the headers and values in the active language: widths
-                // picked for English cut the last column in the pane beside the map.
+                // picked for English would cut the last column in the pane beside the map.
                 let widths = Self.columnWidths(for: splits)
                 Table(splits) {
                     TableColumn("km") { split in

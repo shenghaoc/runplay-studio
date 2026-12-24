@@ -4,7 +4,7 @@ import RunPlayCore
 // MARK: - Color mapping
 
 extension WorkoutTagColor {
-    /// Reviewed light/dark presentation colors (supplemental to the tag name).
+    /// Light/dark presentation colors (supplemental to the tag name).
     var swiftUIColor: Color {
         switch self {
         case .blue: return .blue
@@ -204,7 +204,8 @@ struct BulkWorkoutTagEditorSheet: View {
     /// Initial state per tag ID.
     let initialStates: [UUID: BulkTagState]
     let onCancel: () -> Void
-    /// Final intended states after editing (all / none only; mixed means leave unchanged).
+    /// The tags to add to every run and the tags to remove from every run. A tag
+    /// whose state did not change is in neither.
     let onSave: (_ add: Set<UUID>, _ remove: Set<UUID>) -> Void
     @Binding var errorMessage: String?
 

@@ -7,9 +7,8 @@ import SwiftUI
 /// height to the enclosing `NavigationSplitView`, the detail column inflates
 /// past the window, and the overflow is centred. It is then the *top* that is
 /// cut off, taking the workspace header and filter bar with it, with no way to
-/// scroll them back. Both workspaces shipped that way (#109, #110); the
-/// measured ideal height was roughly 1,020 pt in each, independent of the
-/// window's width.
+/// scroll them back. When this was added, the ideal height of both measured
+/// roughly 1,020 pt, independent of the window's width.
 ///
 /// `GeometryReader` is what makes this work, and not only as a way to read the
 /// size: it has no ideal size of its own, so it stops the content's ideal

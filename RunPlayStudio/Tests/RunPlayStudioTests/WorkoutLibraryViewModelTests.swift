@@ -54,7 +54,6 @@ import Testing
         let b = makeWorkout(name: "Bravo")
         vm.replaceLibrary(workouts: [a, b].summaries, favoriteIDs: [a.id])
 
-        // Allow async query to publish.
         await vm.queryTask?.value
 
         #expect(vm.totalCount == 2)
@@ -180,9 +179,9 @@ import Testing
         #expect(vm.tagFilter == .anyTags)
     }
 
-    /// A smart collection saved on a route group that was since merged or
-    /// removed opens on Any Route, so the Route subtitle and the results
-    /// agree. The collection stays unmodified.
+    /// A smart collection saved on a route group that was since removed opens on
+    /// Any Route, so the Route subtitle and the results agree. The collection
+    /// stays unmodified.
     @Test func testOpeningACollectionOnARemovedGroupShowsAnyRoute() {
         let vm = WorkoutLibraryViewModel(announcementPolicy: .silent())
         let collection = WorkoutSmartCollection(
@@ -200,8 +199,8 @@ import Testing
         #expect(vm.queryContext == .smartCollection(id: collection.id, isModified: false))
     }
 
-    /// A route group merged or removed while a smart collection is open is
-    /// reset in the restored filter, as the live route filter is.
+    /// A route group removed while a smart collection is open is reset in the
+    /// restored filter, as the live route filter is.
     @Test func testRestoredRouteFilterOnARemovedGroupResets() {
         let kept = WorkoutRouteGroup(id: UUID(), name: "Lake", representativeSummary: nil)
         let removedID = UUID()
@@ -389,7 +388,6 @@ import Testing
         let b = makeWorkout(name: "B")
         vm.replaceLibrary(workouts: [a].summaries, favoriteIDs: [])
         let staleQuery = try #require(vm.queryTask)
-        // Immediately supersede.
         vm.replaceLibrary(workouts: [a, b].summaries, favoriteIDs: [])
 
         await vm.queryTask?.value

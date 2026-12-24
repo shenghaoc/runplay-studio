@@ -83,7 +83,7 @@ struct CommandDefinition: Equatable, Sendable, Identifiable {
 
     /// Titles and descriptions are catalog keys, not display text: a literal
     /// passed here is extracted by the catalog check, and a plain `String`
-    /// cannot be passed at all, so a command can no longer ship in English only.
+    /// cannot be passed at all, so a command cannot ship in English only.
     init(
         id: CommandID,
         menuTitle: String.LocalizationValue,
@@ -121,8 +121,8 @@ struct CommandDefinition: Equatable, Sendable, Identifiable {
 
     /// Menu-bar shortcut for a single ASCII letter or digit key equivalent.
     ///
-    /// Nil for menu-only commands and for named keys (Space, arrows), whose
-    /// call sites spell out the SwiftUI key directly.
+    /// Nil for menu-only commands and for every other key (Space, arrows,
+    /// Return, punctuation), whose call sites spell out the SwiftUI key directly.
     var menuKeyboardShortcut: KeyboardShortcut? {
         guard keyEquivalent.count == 1,
               let character = keyEquivalent.lowercased().first,
@@ -609,7 +609,7 @@ enum CommandRegistry {
     }
 
     // Reserved system shortcuts: intentional non-conflicts with standard
-    // macOS commands. No command in the registry binds these.
+    // macOS commands. Except for Space, no command in the registry binds these.
     //
     // - Command-N/O/S/W/Q remain system/document defaults (unused here).
     // - Command-Comma remains system Settings (unused).
@@ -620,8 +620,8 @@ enum CommandRegistry {
     //   text fields and text editors own first responder.
     // - Escape is not a global command; sheets use cancelAction and All Runs
     //   clears search only when the search field owns focus and is nonempty.
-    // - Delete is not a global command; All Runs delete requires a single
-    //   eligible selected persisted workout in the table context.
+    // - Delete is not a global command; the sidebar and the All Runs table
+    //   act on the one selected run, after a confirmation.
 
     private static func shortcutKey(_ command: CommandDefinition) -> String {
         "\(command.modifiers.rawValue)|\(command.keyEquivalent.uppercased())"

@@ -5,8 +5,8 @@ import Testing
 
     /// The bundled demo run states its timing three ways: timestamps,
     /// `elapsedSeconds`, and `speedMetersPerSecond`. They must describe one
-    /// run, because analysis rebuilds elapsed time from the timestamps while
-    /// Route Replay reads its pace from the speed field.
+    /// run, because analysis rebuilds elapsed time from the timestamps while the
+    /// smoothed speed that the charts and replay show comes from the speed field.
     @Test func testSampleFixtureTimingFieldsDescribeOneRun() throws {
         let data = try Data(contentsOf: resourceURL("sample_run.json"))
         let object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])

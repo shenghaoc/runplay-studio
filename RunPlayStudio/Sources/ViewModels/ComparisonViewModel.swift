@@ -49,15 +49,15 @@ final class ComparisonViewModel {
 
     /// The workout compared with the host's selected workout.
     var comparisonWorkout: RunWorkout?
-    /// The run being loaded to become the compared one.
+    /// The run being loaded to become the comparison run.
     private(set) var openingWorkoutID: UUID?
     @ObservationIgnored
     var openingTask: Task<Void, Never>?
     var comparisonSelectionMessage: String?
     var selectedComparisonDistanceMeters: Double = 0
 
-    /// Supplies the primary workout, cached analysis contexts and session
-    /// saves. Weak: the host owns this model.
+    /// Supplies the primary workout, the library and cached analysis contexts.
+    /// Weak: the host owns this model.
     @ObservationIgnored
     weak var host: (any ComparisonWorkspaceHost)?
     let comparisonService = WorkoutComparisonService()
@@ -295,7 +295,7 @@ final class ComparisonViewModel {
 
     /// Apply an interactive slider update only after a recomputed alignment
     /// supplies a real range. SwiftUI can reconcile a disabled slider while the
-    /// range is still loading; that must not overwrite restored progress.
+    /// range is still loading; that must not overwrite the chosen progress.
     func setAlignedProgressFromUser(_ progressMeters: Double) {
         guard totalAlignedDistanceMeters > 0 else { return }
         selectedAlignedProgressMeters = progressMeters

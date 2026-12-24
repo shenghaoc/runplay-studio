@@ -63,8 +63,8 @@ struct PNGExportRenderer {
         }
         // Draw through a context we own instead of ImageRenderer.cgImage.
         // The cgImage path produces antialias-level differences between a
-        // process's early and later renders (#354); this path is repeatable.
-        // Fill opaque black first, matching what isOpaque previously supplied.
+        // process's early and later renders; this path is repeatable.
+        // Fill opaque black first, because the PNG has no alpha.
         context.setFillColor(CGColor(gray: 0, alpha: 1))
         context.fill(CGRect(x: 0, y: 0, width: expectedW, height: expectedH))
         context.scaleBy(x: scale, y: scale)
@@ -111,7 +111,6 @@ struct PNGExportRenderer {
         guard !pngData.isEmpty else {
             throw ExportError.renderingFailed("PNG data is empty")
         }
-        // Validate PNG signature.
         let signature: [UInt8] = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]
         guard Array(pngData.prefix(8)) == signature else {
             throw ExportError.renderingFailed("Encoded data is not a valid PNG")

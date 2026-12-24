@@ -155,9 +155,9 @@ private struct TrendsRequestKey: Hashable {
 /// One finished aggregation plus everything the view needs to render it.
 ///
 /// Chart points and period labels are built once here, off the main actor,
-/// rather than recomputed in the view body: the body reads four panels plus
-/// four accessibility summaries per pass, and each rebuild was constructing a
-/// `Calendar` twice per period.
+/// not in the view body: the body reads four panels plus four accessibility
+/// summaries per pass, and building the points resolves the calendar bounds of
+/// every period.
 private struct TrendsResult: Sendable {
     let aggregation: WorkoutTrendsAggregation
     let undatedRunCount: Int
@@ -349,10 +349,9 @@ final class TrendsViewModel {
         isComputing = true
         loadState = .loading
 
-        // A structured child task, not `Task.detached`: a detached task does
-        // not inherit cancellation, so cancelling would discard the result
-        // while the work ran on to completion. `computeResult` is
-        // `@concurrent`, so the aggregation still runs off the main actor.
+        // This task awaits `computeResult` directly, so cancelling it also
+        // stops the work. `computeResult` is `@concurrent`, so the aggregation
+        // runs off the main actor.
         computeTask = Task { [weak self] in
             do {
                 let result = try await Self.computeResult(
@@ -384,7 +383,7 @@ final class TrendsViewModel {
 
     /// Row derivation, scope resolution, and bucketing, off the main actor.
     ///
-    /// Cancellation is cooperative Swift work checked around each stage; the
+    /// Cancellation is cooperative and checked around each stage; the
     /// synchronous aggregation itself cannot be interrupted, so it is bracketed
     /// rather than polled.
     @concurrent
@@ -509,7 +508,7 @@ final class TrendsViewModel {
     }
 
     /// Chart points for one metric, in display-zone period order. A lookup:
-    /// the points were built when the aggregation was applied.
+    /// the points are built with the aggregation.
     func chartPoints(for metric: TrendsMetric) -> [TrendsChartPoint] {
         appliedChartPoints[metric] ?? []
     }

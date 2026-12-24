@@ -86,7 +86,7 @@ struct ExportView: View {
             Label("Export", systemImage: "square.and.arrow.up")
         }
         // Without an explicit label macOS titles the button with its symbol
-        // name ("chevron.pulldown"), as the Import menu did (#194).
+        // name ("chevron.pulldown").
         .accessibilityLabel("Export")
         .alert("Export Failed", isPresented: $showingError) {
             Button("OK") { exportError = nil }

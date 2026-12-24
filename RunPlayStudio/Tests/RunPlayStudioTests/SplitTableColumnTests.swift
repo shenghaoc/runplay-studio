@@ -4,13 +4,10 @@ import Testing
 
 /// Which columns the distance-splits table shows.
 ///
-/// Regression context: Power and Elapsed Pace were once mutually exclusive.
-/// `TableColumnBuilder` accepts at most ten *direct* children and the table
-/// already had ten, so adding Power displaced Elapsed Pace — the app silently
-/// dropped a column the user relied on because a different column appeared.
-/// That is a result-builder limit, not a `Table` limit; wrapping columns in
-/// `Group` lifts it. These tests pin the outcome so the trade-off cannot
-/// quietly come back.
+/// `TableColumnBuilder` accepts at most ten *direct* children. That is a
+/// result-builder limit, not a `Table` limit; wrapping columns in `Group` lifts
+/// it. These tests pin that no column is dropped to make room for another, such
+/// as Elapsed Pace for Power.
 @Suite struct SplitTableColumnTests {
 
     /// Power is additive — it adds a column rather than swapping one out, so
@@ -43,11 +40,9 @@ import Testing
     /// Display order is stable and matches the declaration order in the view.
     /// Order is also what the saved customization is expressed against.
     ///
-    /// This list is also the regression pin: a power workout shows Power and
-    /// still shows Elapsed Pace. Twelve columns is the point: it is more than
-    /// the ten a `TableColumnBuilder` accepts as direct children, which is why
-    /// the view wraps them in `Group`. If this drops back to ten, the grouping
-    /// was probably removed and Power is displacing something again.
+    /// A power workout shows Power and still shows Elapsed Pace. Twelve columns
+    /// is the point: it is more than the ten a `TableColumnBuilder` accepts as
+    /// direct children, which is why the view wraps them in `Group`.
     @Test func testColumnOrderIsStable() {
         let columns = SplitTableColumn.visibleColumns(showsPower: true, showsGradeAdjustedPace: true)
 

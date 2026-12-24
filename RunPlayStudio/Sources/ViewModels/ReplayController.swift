@@ -43,14 +43,13 @@ final class ReplayController {
     func load(_ workout: RunWorkout) {
         stopTimer()
         engine.load(workout)
-        // Selection persistence owns the commit boundary for a newly loaded
-        // workout; do not save a transient pre-commit replay state here.
+        // A newly loaded workout is not a playback change, so nobody is notified.
         syncFromEngine(notifyState: false, notifyPause: false)
     }
 
-    /// Restore a durable replay position. Loading the workout remains the
-    /// authority for route data; persisted time is clamped by the engine and
-    /// playback is always paused after restoration.
+    /// Load a workout at a given replay position, for example the same run
+    /// after an elevation change. The engine clamps the time to the workout,
+    /// an unsupported speed becomes 1×, and playback is paused.
     func restore(
         workout: RunWorkout,
         elapsedSeconds: Double,
@@ -149,13 +148,13 @@ final class ReplayController {
         stop()
     }
 
-    /// Step forward one frame.
+    /// Step forward one route point.
     func stepForward() {
         engine.stepForward()
         syncFromEngine()
     }
 
-    /// Step backward one frame.
+    /// Step backward one route point.
     func stepBackward() {
         engine.stepBackward()
         syncFromEngine()

@@ -157,7 +157,7 @@ import Testing
         #expect(loader.workoutInMemory(id: workouts[1].id) != nil)
     }
 
-    /// The displayed runs stay while six others are opened.
+    /// The displayed runs stay while seven others are opened.
     @Test func testDisplayedRunsAreNotReadAgain() async throws {
         let workouts = (0..<9).map { _ in makeWorkout() }
         let source = CountingWorkoutSource(workouts)
@@ -174,7 +174,7 @@ import Testing
     }
 
     /// A value whose save failed is not a saved snapshot: it replaces the
-    /// kept copy of the file, and a saved change makes the file current again.
+    /// kept copy, and a saved change makes the stored run current again.
     @Test func testAnUnsavedChangeIsKeptApartFromSavedSnapshots() async throws {
         let workout = makeWorkout()
         let source = CountingWorkoutSource([workout])
@@ -187,7 +187,7 @@ import Testing
         #expect(loader.hasUnwrittenChanges(id: workout.id))
         #expect(loader.workoutInMemory(id: workout.id)?.metadata.name == "Corrected")
 
-        // The retry saved it. The next opening reads the file.
+        // The retry saved it. The next opening reads the library.
         loader.workoutDidChange(corrected, isSaved: true)
         #expect(!loader.hasUnwrittenChanges(id: workout.id))
         #expect(loader.workoutInMemory(id: workout.id) == nil)

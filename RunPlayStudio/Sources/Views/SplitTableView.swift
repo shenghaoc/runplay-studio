@@ -231,8 +231,7 @@ private struct DistanceSplitsTableView: View {
                 // `Group` is what lets this table exceed ten columns.
                 // TableColumnBuilder caps DIRECT children at ten; the table
                 // itself has no such limit, so grouping raises the ceiling
-                // without changing rendering or column order. Power is
-                // therefore additive: it no longer displaces Elapsed Pace.
+                // without changing rendering or column order.
                 Group {
                     TableColumn("Elapsed Pace") { (split: RunSplit) in
                         Text(split.formattedElapsedPace)
@@ -415,8 +414,8 @@ private struct RecordedLapsTableView: View {
                 }
             }
             .playsReplayWithSpace()
-            // Selecting a lap seeks, as clicking one did; Return, a double
-            // click and the context menu seek to the selected lap again.
+            // Selecting a lap seeks; Return and a double click seek to it again,
+            // and the context menu seeks to the lap it was opened on.
             .onChange(of: selection) { _, id in
                 if let lap = lap(for: id) { onSeekToRecordedLap?(lap) }
             }

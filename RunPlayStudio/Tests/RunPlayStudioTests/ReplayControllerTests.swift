@@ -146,7 +146,6 @@ import RunPlayCore
         controller.seekToTime(500)
         let metrics = controller.selectedMetrics
         #expect(metrics.elapsedSeconds != nil)
-        // Should be close to 500 seconds (within a few seconds due to discrete points)
         #expect(abs(metrics.elapsedSeconds! - 500) <= 30)
         #expect(metrics.distanceMeters != nil)
         #expect(metrics.distanceMeters! > 0)
@@ -158,18 +157,15 @@ import RunPlayCore
     }
 
     @Test func testSelectedMetricsHandlesMissingData() {
-        // Workout without HR data
         let noHRWorkout = createSampleWorkout()
         controller.load(noHRWorkout)
         controller.seekToTime(500)
 
         let metrics = controller.selectedMetrics
-        // Should not crash, HR should be nil
         #expect(metrics.heartRateBPM == nil)
     }
 
     @Test func testRepeatedTimestampsDoNotCrash() {
-        // Create workout with repeated timestamps
         let points = (0..<10).map { i in
             RoutePoint(
                 timestamp: Date(),
@@ -223,13 +219,11 @@ import RunPlayCore
         controller.advancePlayback(by: 1.0)
         let at1x = controller.state.currentTime
 
-        // 4x speed should advance 4x as far in the same wall-clock interval
         #expect(abs(at4x - (at1x * 4.0)) <= 0.01)
     }
 
     @Test func testAdvancePlaybackReachingEndLandsOnFinalPoint() {
         controller.play()
-        // Advance well past the end
         controller.advancePlayback(by: controller.state.totalDuration + 100)
 
         let lastRoutePoint = workout.routePoints.last!
@@ -250,7 +244,6 @@ import RunPlayCore
         controller.pause()
         controller.advancePlayback(by: 5.0)
 
-        // Should not have advanced while paused
         #expect(controller.state.currentTime == afterTick)
     }
 
@@ -283,7 +276,6 @@ import RunPlayCore
             previousIndex = controller.state.currentPointIndex
         }
 
-        // After 100 ticks at 1s each we should have moved significantly
         #expect(controller.state.currentTime > startTime)
         #expect(controller.state.currentDistance > 0)
         #expect(controller.state.currentPointIndex > 0)

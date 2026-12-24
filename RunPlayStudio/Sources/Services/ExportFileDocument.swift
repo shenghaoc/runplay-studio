@@ -3,8 +3,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// A SwiftUI file-export document that writes already-rendered bytes, or a
-/// finished file, unchanged. The export views use it to replace AppKit save
-/// panels.
+/// finished file, unchanged.
 struct ExportFileDocument: FileDocument {
     static var readableContentTypes: [UTType] { [.data] }
 

@@ -207,7 +207,6 @@ final class PNGSummaryExportViewModel: Identifiable {
                 guard serial == self.requestSerial else { return }
                 self.isGenerating = false
                 self.phase = .failed
-                // Map failures from wrapped errors
                 if let snap = error as? WorkoutMapSnapshotError, snap != .cancelled {
                     self.mapFailureMessage = snap.localizedDescription
                 } else {

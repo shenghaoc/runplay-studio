@@ -9,11 +9,10 @@ import SwiftUI
 // macOS menu draws a Toggle row's check mark and reports it as the item's AX
 // mark character, while a `Button` row has no mark.
 //
-// Every write to a row's `menuCheck` applies the row's choice, as its Button
-// did. Choosing an unchecked row writes `true`; choosing the checked row
-// writes `false`, and applying the choice again keeps it checked. The binding
-// does not ignore `false`, because choosing a row again is not always a
-// no-op: it marks an unmodified smart collection Modified, and Custom Date
+// Every write to a row's `menuCheck` applies the row's choice. Choosing an
+// unchecked row writes `true`; choosing the checked row writes `false`, and
+// applying the choice again keeps it checked. The binding does not ignore
+// `false`, because choosing a row again is not always a no-op: Custom Date
 // Range… takes the From and To pickers' dates again.
 
 /// A row of the All Runs Filters → Date submenu.

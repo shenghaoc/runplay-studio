@@ -5,13 +5,12 @@ import Testing
 
 /// The workout detail view must fit the detail column at the minimum window.
 ///
-/// Regression context (#146): the header's metric row and the replay dock
-/// could not shrink below roughly 750 pt, but at the 720 pt window minimum
-/// the detail column beside the sidebar is under 500 pt. The whole detail
-/// view was then laid out wider than its column and clipped on both edges,
-/// so the Splits table lost its first columns and Power, HR and Elevation
-/// could not be scrolled to. The table itself was never the problem: on its
-/// own it stays inside its container and scrolls its full width.
+/// At the 720 pt window minimum the detail column beside the sidebar is under
+/// 500 pt. If the header's metric row or the replay dock cannot shrink to that,
+/// the whole detail view is laid out wider than its column and clipped on both
+/// edges: the Splits table loses its first columns, and Power, HR and Elevation
+/// cannot be scrolled to. The table itself is not the problem: on its own it
+/// stays inside its container and scrolls its full width.
 @Suite struct WorkoutDetailWidthBudgetTests {
 
     private let budget = AppDesign.WindowLayout.workspaceWidthBudget
@@ -28,7 +27,7 @@ import Testing
 
     /// A run with no route adds a notice, a distance caption, a heart-rate
     /// chart over time and a Splits message. None may widen the detail view
-    /// past the column the way the metric row once did.
+    /// past the column.
     @Test func testEveryTabFitsTheWorkspaceWidthBudgetForARouteLessRun() {
         let workout = HeartRateDisplayFixtures.workout(
             series: HeartRateDisplayFixtures.series([(0, 120), (60, 130), (120, 140)])
@@ -45,7 +44,7 @@ import Testing
         }
     }
 
-    /// #193: the chart stack must scroll inside its own area. A tab that
+    /// The chart stack must scroll inside its own area. A tab that
     /// cannot shrink below the window pushes the replay dock past the bottom
     /// edge, so every tab's minimum height must fit the minimum window, with
     /// a run that also shows the power and dynamics panel.

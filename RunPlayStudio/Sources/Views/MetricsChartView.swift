@@ -165,7 +165,6 @@ struct SeekDistanceText: Equatable {
 ///
 /// Shows elevation, active pace, heart rate, power, and speed over distance
 /// with optional current position indicator and click/drag to seek.
-/// Uses semantic colors from the design system for each metric type.
 struct MetricsChartView: View {
     let routePoints: [RoutePoint]
     let elevationProfile: ElevationProfile
@@ -183,8 +182,8 @@ struct MetricsChartView: View {
     var highlightedRangeMeters: ClosedRange<Double>? = nil
     /// Where the elevation comes from; shown under the Elevation chart.
     var elevationSource: ElevationSourceSummary? = nil
-    /// How this workout's heart rate is charted. `.routePoints` is the
-    /// historical behaviour, so a caller that does not say keeps it.
+    /// How this workout's heart rate is charted. The default,
+    /// `.routePoints`, charts the readings on the route points.
     var heartRate: HeartRateChartPlan = .routePoints
 
     @State private var selectedMetric: MetricType = .elevation
@@ -344,7 +343,6 @@ struct MetricsChartView: View {
 
             Spacer()
 
-            // Current value readout
             if currentDistance > 0, !chartData.isEmpty {
                 HStack(spacing: AppDesign.Spacing.xxSmall) {
                     Circle()
@@ -362,13 +360,11 @@ struct MetricsChartView: View {
     var body: some View {
         let accessibilityModel = chartAccessibilityModel
         return VStack(spacing: AppDesign.Spacing.medium) {
-            // Metric picker with semantic color indicator
             metricPickerRow
 
             if let timeModel = timeDomainModel {
                 TimeDomainHeartRateChart(model: timeModel)
             } else {
-                // Chart
                 ZStack {
                     MetricSeriesChart(
                         points: chartData,
@@ -588,7 +584,6 @@ struct MetricsChartView: View {
         isDragging = true
         dragDistance = distance
 
-        // Seek replay
         onSeek?(distance)
     }
 
@@ -612,9 +607,8 @@ struct MetricsChartView: View {
             smoothedValues = smoothedSpeed.paces
         case .heartRate:
             // A standalone series is charted as the held readings the accessor
-            // resolves for each route point, unsmoothed. Heart rate on the route
-            // points is the historical, smoothed chart: the accessor returns
-            // each point's own reading verbatim there, so nothing changes.
+            // resolves for each route point, unsmoothed. Heart rate recorded on
+            // the route points is smoothed, as power is.
             smoothedValues = heartRate.heldValuesByRoutePoint
                 ?? MetricSmoother.smoothHeartRate(from: routePoints, windowSize: smoothingWindow)
         case .power:
@@ -709,8 +703,6 @@ struct MetricsChartView: View {
         }
     }
 
-    /// The over-time heart-rate chart, when that is what this run shows: Heart
-    /// Rate selected on a run whose readings have no route to be charted along.
     private var metricPickerHint: String {
         HeartRateChartPlan.metricPickerHint(
             paceSelected: selectedMetric == .pace,
@@ -718,6 +710,8 @@ struct MetricsChartView: View {
         )
     }
 
+    /// The over-time heart-rate chart, when that is what this run shows: Heart
+    /// Rate selected on a run whose readings have no route to be charted along.
     private var timeDomainModel: TimeDomainHeartRateChartModel? {
         guard selectedMetric == .heartRate, let points = heartRate.timeDomainPoints else { return nil }
         return TimeDomainHeartRateChartModel.make(

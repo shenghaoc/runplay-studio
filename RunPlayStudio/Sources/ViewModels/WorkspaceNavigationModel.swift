@@ -234,9 +234,9 @@ final class WorkspaceNavigationModel {
 
     /// Open the Trends workspace. Does not change selected workout.
     ///
-    /// When All Runs currently shows a smart collection and Trends is still on
-    /// the entire-library default, the scope preselects that collection so
-    /// trends respect the active filter.
+    /// On the first open, when All Runs shows a smart collection and Trends is
+    /// still on the entire-library default, the scope preselects that
+    /// collection so trends respect the active filter.
     func showTrends() {
         cancelActiveWorkspaceWork()
         if !trends.hasBeenOpened,

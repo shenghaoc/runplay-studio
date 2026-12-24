@@ -1,10 +1,9 @@
 import SwiftUI
 import RunPlayCore
 
-/// Shown when no workout is selected, prompting user to import or load a sample.
+/// Shown when no workout is selected, prompting the user to import a run.
 ///
-/// Uses a focused native workspace and a reduced-motion-aware entrance to make
-/// the next action clear without competing with the workout experience.
+/// The entrance animation respects Reduce Motion.
 struct EmptyStateView: View {
     var onImport: () -> Void
     var onArchiveImport: (() -> Void)? = nil
@@ -19,7 +18,6 @@ struct EmptyStateView: View {
                 .ignoresSafeArea()
 
             VStack(spacing: AppDesign.Spacing.xxxLarge) {
-                // Hero icon
                 ZStack {
                     Circle()
                         .fill(.ultraThinMaterial)
@@ -32,7 +30,6 @@ struct EmptyStateView: View {
                 .scaleEffect(appeared ? 1.0 : 0.8)
                 .opacity(appeared ? 1.0 : 0.0)
 
-                // Title and description
                 VStack(spacing: AppDesign.Spacing.medium) {
                     Text("No Run Selected")
                         .font(AppDesign.Typography.heading2)
@@ -46,7 +43,6 @@ struct EmptyStateView: View {
                 .opacity(appeared ? 1.0 : 0.0)
                 .offset(y: appeared ? 0 : 12)
 
-                // CTA buttons
                 VStack(spacing: AppDesign.Spacing.medium) {
                     Button(action: onImport) {
                         Label("Import File", systemImage: "doc.badge.plus")
@@ -75,7 +71,6 @@ struct EmptyStateView: View {
                 .opacity(appeared ? 1.0 : 0.0)
                 .offset(y: appeared ? 0 : 16)
 
-                // Supported formats hint
                 HStack(spacing: AppDesign.Spacing.small) {
                     ForEach(["GPX", "TCX", "FIT", "JSON"], id: \.self) { format in
                         Text(format)

@@ -109,9 +109,9 @@ import Testing
         #expect(!viewModel.resultIDs.isEmpty)
     }
 
-    /// A Studio merge refreshes the cached organization before the library
-    /// view is handed the pre-merge collection snapshot. Opening that
-    /// collection therefore filters by the surviving group without a reload.
+    /// A Studio merge refreshes the cached smart collections and then hands
+    /// them to the library view. Opening the collection therefore filters by
+    /// the surviving group without a reload.
     @Test func testStudioMergeAdoptsTheRewrittenCollectionWithoutAReload() async throws {
         let seeded = try await seed()
         let appState = AppState(

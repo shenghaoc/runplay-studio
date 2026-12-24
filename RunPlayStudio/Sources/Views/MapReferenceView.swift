@@ -199,7 +199,7 @@ struct MapReferenceView: View {
             } label: {
                 // The accessibility label below repeats this title, but any
                 // label override puts the symbol's generated name ("Paint
-                // palette") in the Item Chooser entry (#161).
+                // palette") in the Item Chooser entry.
                 Label {
                     Text(studioLocalized("Route Color"))
                 } icon: {

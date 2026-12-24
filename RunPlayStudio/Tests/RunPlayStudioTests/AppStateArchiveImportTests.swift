@@ -224,5 +224,3 @@ import Testing
         #expect(appState.workouts.count == 4)
     }
 }
-
-// MARK: - Synthetic archive

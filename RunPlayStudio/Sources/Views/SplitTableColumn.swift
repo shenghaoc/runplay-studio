@@ -9,11 +9,10 @@ import SwiftUI
 /// does this workout's splits table show?" is answerable — and testable —
 /// without driving the GUI.
 ///
-/// History worth keeping: Power and Elapsed Pace were once mutually
-/// exclusive, because `TableColumnBuilder` accepts at most ten *direct*
-/// children and the table already had ten. That is a result-builder limit,
-/// not a `Table` limit, and wrapping columns in `Group` lifts it. Power is
-/// now additive — it never displaces a column the user relies on.
+/// The table can show more than ten columns. `TableColumnBuilder` accepts at
+/// most ten *direct* children, but that is a result-builder limit, not a
+/// `Table` limit, and wrapping columns in `Group` lifts it. Power is therefore
+/// additive: it never displaces a column the user relies on.
 enum SplitTableColumn: String, CaseIterable, Sendable {
     case split
     case distance
@@ -75,10 +74,9 @@ enum SplitTableColumn: String, CaseIterable, Sendable {
 /// language.
 ///
 /// A `Table` keeps the widths it is given at first layout, so fixed widths picked
-/// for English headers ("Moving Pace (est.)") clipped the table at the pane's
-/// right edge at the default window width, and any longer translation would too.
-/// Measuring the strings the table will draw makes the table as wide as it needs
-/// to be and no wider; at narrower windows it still scrolls, as before.
+/// for English headers ("Moving Pace (est.)") would clip the longer
+/// headers of another language. Measuring the strings the table will draw makes
+/// the table as wide as it needs to be and no wider; at narrower windows it scrolls.
 struct SplitTableColumnWidths: Equatable {
     private let widths: [SplitTableColumn: CGFloat]
 
@@ -90,9 +88,7 @@ struct SplitTableColumnWidths: Equatable {
     static let minimumWidth: CGFloat = 50
 
     /// Room the header cell and a value cell keep around their text. The header
-    /// font is the table's 13 pt system font: the widths this table used to be
-    /// given for English headers match that font's text widths ("Moving Pace
-    /// (est.)" is 113 pt, in a 115 pt column).
+    /// font is the table's 13 pt system font.
     static let headerPadding: CGFloat = 8
     static let cellPadding: CGFloat = 6
 

@@ -424,8 +424,8 @@ private nonisolated struct HeldHeatmapBuilder: PersonalHeatmapBuilding {
         #expect(vm.loadState == .empty(.noGPSWorkouts))
         #expect(builder.buildCount == 1)
 
-        // Each duplicate used to take the cache-hit path and re-announce
-        // "0 runs", because only `.ready` counted as settled.
+        // An empty result is settled too, so a duplicate must not announce
+        // "0 runs" again.
         vm.refresh(workouts: kept([]))
         vm.refresh(workouts: kept([]))
         vm.refresh(workouts: kept([]))

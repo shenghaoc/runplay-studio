@@ -124,7 +124,7 @@ final class PersonalHeatmapViewModel {
     var resolution: PersonalHeatmapResolution = .standard
     var minimumWorkoutCount: Int = 1
     /// Route-group restriction. Membership filtering happens on the input
-    /// workout list before aggregation, so the existing cache key (which
+    /// workout list before aggregation, so the cache key (which
     /// covers the workout set) keys route-filtered builds correctly.
     var routeFilter: WorkoutLibraryRouteFilter = .anyRoute
     /// Route groups offered by the filter menu.
@@ -174,8 +174,8 @@ final class PersonalHeatmapViewModel {
         self.customEndDate = now
     }
 
-    /// Record a completed merge so the live filter and a restored session
-    /// resolve the source group to its surviving target.
+    /// Record a completed merge so the live filter resolves the source
+    /// group to its surviving target.
     func redirectMergedRouteGroup(sourceID: UUID, into targetID: UUID) {
         var targets = mergedRouteGroupTargets
         for (source, currentTarget) in targets where currentTarget == sourceID {
@@ -253,8 +253,8 @@ final class PersonalHeatmapViewModel {
         )
 
         // One user action reaches here more than once: `resetFilters` mutates
-        // three published filters and then refreshes, so its own call plus one
-        // `onChange` per property is four requests for the same key. Without
+        // four published filters and then refreshes, so its own call plus one
+        // `onChange` per property is up to five requests for the same key. Without
         // this guard each would cancel and restart the build the one before it
         // just started.
         if !force, key == lastKey, isRequestSettled(for: key) {
@@ -392,7 +392,7 @@ final class PersonalHeatmapViewModel {
     /// Batches read or waiting to be appended at once.
     nonisolated private static let batchesInFlight = 3
 
-    /// Workouts read at once: the store decodes up to eight files in parallel.
+    /// Workouts read at once: the store decodes up to eight runs in parallel.
     nonisolated private static let readBatchSize = 8
 
     /// The workouts the route filter keeps.

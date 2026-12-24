@@ -3,8 +3,8 @@ import RunPlayCore
 import Testing
 @testable import RunPlayStudio
 
-/// The heatmap reads its routes from the library one batch at a time. Its
-/// cells are those that the builder makes from the workouts in memory.
+/// The heatmap reads its routes from the library in batches. Its cells are
+/// those that the builder makes from the workouts in memory.
 @Suite(.timeLimit(.minutes(1))) final class PersonalHeatmapStreamingTests {
     private let root: URL
     private let start = Date(timeIntervalSince1970: 1_780_000_000)

@@ -5,9 +5,8 @@ import CoreGraphics
 ///
 /// Extracted from `StravaArchiveImportView` so the sheet's width
 /// follows from its columns instead of being declared separately, and so the
-/// arithmetic is testable without driving the GUI. A separately declared
-/// 720 pt sheet once held columns that needed 843 pt, and the Status column
-/// was clipped at the sheet's edge.
+/// arithmetic is testable without driving the GUI. A sheet narrower than its
+/// columns clips the Status column at its edge.
 enum StravaArchiveTableColumn: InsetTableColumnLayout, Sendable {
     /// The "Import" checkbox.
     case selection

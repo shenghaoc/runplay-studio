@@ -16,7 +16,6 @@ struct ReplayActions {
     var restart: () -> Void = {}
 }
 
-/// Library commands valid while All Runs owns focus.
 /// Per-run DEM elevation commands for the Workout menu.
 struct ElevationActions {
     var canCorrect: () -> Bool = { false }
@@ -26,6 +25,7 @@ struct ElevationActions {
     var setUsesRecordedElevation: (Bool) -> Void = { _ in }
 }
 
+/// Library commands valid while All Runs owns focus.
 struct LibraryActions {
     var isAvailable: () -> Bool = { false }
     var focusSearch: () -> Void = {}
@@ -248,8 +248,9 @@ extension FocusedValues {
         set { self[AppPresentationActionsKey.self] = newValue }
     }
 
-    /// When true, destructive or workspace-changing background shortcuts should
-    /// prefer the sheet context (sheets still use their own cancel/default keys).
+    /// True while this window shows a sheet, alert or file panel, other than the
+    /// Apple Health scan sheet. The menu commands, except Keyboard Shortcuts,
+    /// are then disabled; sheets still use their own cancel and default keys.
     var sheetPresentationActive: Bool? {
         get { self[SheetPresentationActiveKey.self] }
         set { self[SheetPresentationActiveKey.self] = newValue }

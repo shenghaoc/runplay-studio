@@ -5,8 +5,9 @@ import Testing
 @testable import RunPlayStudio
 
 /// The distance chart's x axis belongs to the workout, not to the replay
-/// position. An automatic domain widened to fit the position's label, so the
-/// axis ran to negative kilometres when replay started and moved on every tick.
+/// position. An automatic domain would widen to fit the position's label, so
+/// the axis would run to negative kilometres when replay starts and move on
+/// every tick.
 @Suite struct MetricsChartAxisTests {
     @Test(arguments: [100.0, 20_000, 39_800])
     func testTheReplayPositionDoesNotMoveTheXAxis(distance: Double) throws {
