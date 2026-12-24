@@ -2,7 +2,7 @@
 
 The README media come from the bundled synthetic sample runs, never from a
 private library. The app-window screenshot is captured from the real running
-app by a screenshot-only XCUITest target. The summary cards and the replay GIF
+app by an XCUITest. The summary cards and the replay GIF
 are rendered through the app's own PNG and video exporters. No build records
 the user's screen, and no step reads or writes the user's workout library.
 
@@ -13,9 +13,10 @@ Run") and
 ("Morning Park Progression Run"), the same pair the app loads on first launch.
 The Morning Park Run is a steady 5:00/km run, and it states its timing three
 ways: timestamps, `elapsedSeconds`, and `speedMetersPerSecond`. The summary card
-follows the timestamps. The Route Replay HUD derives its pace from the speed
-field. An edit must therefore keep all three in agreement. `JSONImporterTests`
-fails when they do not agree.
+follows the timestamps. The Route Replay HUD shows the
+[15-second pace](architecture.md#smoothedspeedseries), which comes from the
+speeds. An edit must therefore keep all three in agreement.
+`JSONImporterTests` and `JSONWorkoutImporterTests` fail when they do not agree.
 
 ## What Is Generated
 
@@ -162,7 +163,7 @@ as a static PNG. The README uses the single Light replay GIF.
 
 Only the curated set is committed to `docs/assets/`:
 
-- `demo-app-window.png` (about 0.6 MB)
+- `demo-app-window.png` (about 0.4 MB)
 - `demo-summary-light.png` and `demo-summary-dark.png` (about 120 KB each)
 - `demo-route-replay-light.gif` (about 1.9 MB)
 - `demo-assets-provenance.txt`
@@ -200,15 +201,18 @@ renaming a committed asset changes the curated set.
 
 - `scripts/generate-demo-assets.sh`: build, safe output directory, XCUITest
   capture, pinned headless render, provenance, checksums, and the size budget.
-- `RunPlayStudioDemoUITests/Sources/DemoScreenshotTests.swift`: the
-  screenshot-only XCUITest target.
+- `RunPlayStudioDemoUITests/Sources/DemoScreenshotTests.swift`: the window
+  capture. The target also holds the
+  [keyboard and menu checks](accessibility-audit.md#swiftui-conventions), which
+  the script does not run.
 - `RunPlayStudio.xcodeproj/xcshareddata/xcschemes/RunPlayStudioDemoScreenshots.xcscheme`:
-  the scheme used only by the demo script.
+  the scheme of that target.
 - `RunPlayStudio/Sources/RunPlayStudioEntryPoint.swift`: the process entry
   point. In debug builds, it sends a `--demo-assets` launch to the headless
   mode.
 - `RunPlayStudio/Sources/DemoAssets/`: the export specification, environment
   pins, bundled-data loading and rendering (`DemoAssetGenerator.swift`), the GIF
-  and poster step (`DemoAssetReplayGIF.swift`), and argument parsing and exit
-  codes (`DemoAssetCommand.swift`).
+  and poster step (`DemoAssetReplayGIF.swift`), argument parsing and exit codes
+  (`DemoAssetCommand.swift`), and the Dark window for the capture
+  (`DemoDarkAppearance.swift`).
 - `.github/workflows/demo-assets.yml`: the manual workflow.

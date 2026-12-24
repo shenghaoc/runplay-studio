@@ -43,8 +43,8 @@ target of [`Package.swift`](../Package.swift);
 
 - **RunPlayCore** is the logic library. It contains domain models, `Codable`
   models, Swift errors/diagnostics, actors and concurrency adaptation,
-  filesystem persistence, file import (`RunPlayCore/Sources/Importers`),
-  export, video and map rendering, the macOS services that need no UI, the
+  persistence, file import (`RunPlayCore/Sources/Importers`),
+  export, video and map rendering, the macOS services that need no UI, and the
   [computational kernels](#computational-kernels)
   (`RunPlayCore/Sources/Kernels`), which Core calls with its own models.
   Kernel types have `internal` access and must not appear in public
@@ -74,7 +74,7 @@ target of [`Package.swift`](../Package.swift);
   app. They are run by hand, not by the unit-test scheme or CI.
   The project uses the package at the repository root as a local package and
   links its `RunPlayCore` product (the test target also links the test-only
-  `RunPlayFITTestSupport` product). Its build settings live in
+  `RunPlayFITTestSupport` and `RunPlayTestSupport` products). Its build settings live in
   `RunPlayStudio/Configuration/*.xcconfig`, not in `project.xcproj`. Its
   source, catalog and test folders are synchronized folders, so adding or
   removing a file does not change `project.xcproj`. `RunPlayStudio/Resources`
@@ -93,8 +93,9 @@ RunPlayCore/                   # The logic library (no SwiftUI, no views)
 │   ├── Kernels/               # Computational kernels and their value types (`internal` access)
 │   ├── Localization/          # coreLocalized helper
 │   └── Services/              # Analysis, comparison, export, map/video rendering, archive import, DEM tiles
-├── TestSupport/
-│   └── FIT/                   # RunPlayFITTestSupport: FIT fixture support (Core and Studio tests)
+├── TestSupport/               # Test-only support for the Core and Studio tests
+│   ├── FIT/                   # RunPlayFITTestSupport: FIT fixture support
+│   └── Snapshot/              # RunPlayTestSupport: image snapshots
 └── Tests/
     └── RunPlayCoreTests/      # The one package test target (kernel tests in Kernels/, Fixtures/ copied as a resource)
 
@@ -104,7 +105,7 @@ RunPlayStudio/                 # macOS app target of RunPlayStudio.xcodeproj (Sw
 │   ├── DemoAssets/            # Debug-only --demo-assets renderer for the README media
 │   ├── Localization/          # studioLocalized helper (Bundle.main tables)
 │   ├── Models/                # Studio presentation models
-│   ├── Services/              # UI-adjacent services (library, PNG/video export, announcements)
+│   ├── Services/              # UI-adjacent services (PNG export, saved files, announcements)
 │   ├── ViewModels/            # View state management (AppState, ReplayController, PNG/video export)
 │   └── Views/                 # SwiftUI views
 ├── Resources/                 # Folder reference: sample data and fixtures, copied to Contents/Resources/Resources
@@ -115,11 +116,12 @@ RunPlayStudio/                 # macOS app target of RunPlayStudio.xcodeproj (Sw
     └── RunPlayStudioTests/    # Synchronized folder: unit tests, hosted by the app
 
 RunPlayStudioDemoUITests/      # XCUITests run by hand (not in CI)
+├── Fixtures/                  # Synthetic Apple Health export
 └── Sources/                   # Synchronized folder: window capture, keyboard and menu checks
 
 RunPlayStudio.xcodeproj/       # Committed Xcode project (no generator), JSON format (Xcode 27+)
 ├── project.xcproj             # App, unit tests, and UI test target; local package at `.`
-├── project.xcworkspace/xcshareddata/swiftpm/Package.resolved   # Xcode's ZIPFoundation pin
+├── project.xcworkspace/xcshareddata/swiftpm/Package.resolved   # Xcode's package pins
 └── xcshareddata/xcschemes/
     ├── RunPlayStudio.xcscheme              # Shared scheme; Test runs RunPlayStudio.xctestplan
     └── RunPlayStudioDemoScreenshots.xcscheme  # Runs the UI test target
@@ -143,7 +145,7 @@ boundary follows, and how each kernel is verified.
 | `RouteQuality.process`, over Core's `[RoutePoint]` | `RouteQualityProcessor.processGeometry` |
 | `ElevationProfileKernel.build` | `ElevationProfile.build` |
 | `PersonalHeatmapCoverage.compute` | `PersonalHeatmapBuilder` (samples collected by `PersonalHeatmapRoutes`) |
-| `RouteAlignmentDtw.solve`, over Core's `RouteAlignmentSample` and `RouteAlignmentPolicy` | `ConstrainedDynamicTimeWarpingAligner`, `RouteGroupingMatcher` |
+| `RouteAlignmentDtw.solve` | `ConstrainedDynamicTimeWarpingAligner`, `RouteGroupingMatcher` |
 | `SegmentDetection.search` | `SegmentDetector.searchWindows` |
 | `RouteMetricScaleBuckets.assign` | `RouteMetricProfileBuilder.assignScaleBucketsInKernel` |
 | `DemTilePlanning.plan`, `DemElevationSampling.sample` | `DEMElevationCorrector.sampleRoute` |
@@ -168,29 +170,29 @@ input value and its sample ceiling, and one kernel per production operation:
 - combined route-quality geometry (`RouteQuality`): outlier evidence,
   isolated-point rejection, implicit gap inference, final segment
   compaction, the supplied-distance policy, and normalized cumulative
-  distances, in one engine call per route. Swift Core owns stage-1
+  distances, in one kernel call per route. Swift Core owns stage-1
   validation and the source-speed checks.
 - per-workout personal heatmap coverage (`PersonalHeatmapCoverage`): Web
   Mercator projection, grid-cell quantization, effective-segment gap
   breaking, supercover interval traversal, per-workout cell de-duplication,
-  and deterministic cell ordering, in one engine call per workout per
-  adaptive attempt. The engine returns exactly the cells it found. Core
+  and deterministic cell ordering, in one kernel call per workout per
+  adaptive attempt. The kernel returns exactly the cells it found. Core
   owns date filtering, the adaptive resolution loop, cross-workout
   aggregation, the minimum-workout-count filter, and snapshot finalization.
   Core increments the cross-workout dictionary directly from the returned
   cells. The dictionary uses bounded reservation hints, not a product
   limit. `PersonalHeatmapCellID` equality and `Codable` identity remain
   the original X/Y pair.
-- the constrained-DTW path solve for Route-Aware comparison
+- the constrained-DTW path solve for Route-Aware comparison and route grouping
   (`RouteAlignmentDtw`): band radius, packed row layout, band-cell budget
   validation, geometry-only point cost, open prefix/suffix seeding,
   constrained transitions with fixed tie priority, consecutive-warp
-  capping, endpoint selection, and path reconstruction, in one engine call
+  capping, endpoint selection, and path reconstruction, in one kernel call
   per alignment attempt.
 - the segment and personal-record window searches (`SegmentDetection`):
   fastest 400m, fastest/slowest 1km, biggest climb/descent, and the five
   fixed-distance personal-record windows (fastest 1 mile, 5 km, 10 km, half
-  marathon, marathon), in one engine call per `SegmentDetector` invocation.
+  marathon, marathon), in one kernel call per `SegmentDetector` invocation.
   Core owns policy calculation, public `SegmentHighlight` and
   `PersonalRecordWindow` construction, UUIDs, titles, subtitles, final
   range metadata, HR averages, cancellation, diagnostics, and persistence.
@@ -200,7 +202,7 @@ input value and its sample ceiling, and one kernel per production operation:
   continuous altitude-run identification, reliable-run classification,
   distance-domain smoothing, cumulative corrected signed change,
   reliable-interval counting, and deadband-confirmed cumulative
-  ascent/descent, in one engine call per profile build. Core owns
+  ascent/descent, in one kernel call per profile build. Core owns
   route-point UUIDs, each point's source altitude (DEM or recorded) and the
   continuity break at a switch between them, the public
   `ElevationProfile`/`ElevationProfileSample` models, all distance-query
@@ -208,19 +210,19 @@ input value and its sample ceiling, and one kernel per production operation:
 - pace, heart-rate and power route-metric scale and bucket finalization
   (`RouteMetricScaleBuckets`): deterministic distance-weighted
   lower/median/upper scale construction, numeric normalization, bucket
-  assignment, and numeric summary construction, in one engine call per
+  assignment, and numeric summary construction, in one kernel call per
   profile finalization. Equal sort keys keep source order, so an
-  equal-weight `+0`/`-0` metric tie has one result on every platform.
+  equal-weight `+0`/`-0` metric tie has one result.
   Corrected-elevation scale/bucket finalization intentionally stays in
-  Swift Core (`RouteMetricScaleBucketSwiftFinalizer`, which makes no engine
+  Swift Core (`RouteMetricScaleBucketSwiftFinalizer`, which makes no kernel
   call). That is mode-owned ownership, not an error-driven fallback
-  ([ruling](rulings.md#kernels-that-stay-in-swift-core)). Core
+  ([ruling](rulings.md#computations-that-are-not-kernels)). Core
   owns raw pace, heart-rate, and corrected-elevation extraction,
   distance-domain smoothing, scale direction, localized labels, public
   route-metric models, availability and caching, map line coalescing,
   cancellation, diagnostics, UI state, and persistence.
 - DEM tile planning and bilinear sampling (`DemTilePlanning`,
-  `DemElevationSampling`), in one engine call each per correction pass. The
+  `DemElevationSampling`), in one kernel call each per correction pass. The
   planner lists the exact set of XYZ Web Mercator tiles that bilinear
   samples of a route read. That set includes neighbours within half a pixel
   of a tile edge and across the antimeridian. Coordinates beyond the
@@ -230,8 +232,8 @@ input value and its sample ceiling, and one kernel per production operation:
   implausible height). Both calls share one footprint rule, so sampling
   never reads a tile that planning did not list. Core owns tile
   discovery, file reading and image decoding, the tile budget, elevation
-  precedence, public models, cancellation, and persistence. No engine
-  source performs file I/O.
+  precedence, public models, cancellation, and persistence. No kernel
+  performs file I/O.
 
 `GeoDistance` owns coordinate validation, local-metre projection, the
 heatmap's sphere radius, and Core Location distance. Production route quality
@@ -240,9 +242,9 @@ is one kernel call; see [Call cardinality](#call-cardinality).
 
 #### Kernel boundary contract
 
-- Core owns every input. The engine borrows it as a `Span` for one synchronous
+- Core owns every input. The kernel borrows it as a `Span` for one synchronous
   call, retains nothing, and calls nothing back.
-- The engine returns its output by value: an array with exactly the entries it
+- The kernel returns its output by value: an array with exactly the entries it
   produced, or a result struct. A per-sample kernel returns one entry per
   input sample. No kernel takes a caller-owned output buffer, negotiates
   capacity, or asks for a retry.
@@ -251,7 +253,7 @@ is one kernel call; see [Call cardinality](#call-cardinality).
   `RouteAlignmentDtwError`, `SegmentDetectionError`,
   `RouteMetricScaleBucketError`, `DemTilePlanError`,
   `DemSamplingError`) and returns nothing, so no partial output exists.
-- One engine call occurs per production operation; none occurs per sample,
+- One kernel call occurs per production operation; none occurs per sample,
   row, cell, window, tile, or interval.
 - Cancellation is cooperative Core work, checked before and after the kernel
   call and while Core builds the input or reads the output, never inside the
@@ -290,7 +292,8 @@ signature, and test-only code in `RunPlayCore/Sources`.
   `maximumBandCells` (4,000,000) bounds the solve. That bound is checked
   twice: as an estimate before allocation, and exactly after the packed row
   layout is built. A valid path never exceeds
-  `primary_sample_count + comparison_sample_count + 1` cells.
+  the two sample counts plus one cells. A failed solve throws and returns no
+  path.
 - Segment detection returns at most ten candidates: the five
   segment-highlight kinds plus one candidate per personal-record window that
   the route actually covers. The eight internal searches (fastest 400m,
@@ -300,46 +303,52 @@ signature, and test-only code in `RunPlayCore/Sources`.
   makes no other route-sized allocation.
 - DEM tile planning returns the tiles strictly ascending by (y, x). The tile
   budget that Core passes bounds it. A route that needs more tiles throws
-  the budget error. Core treats that error as "keep recorded elevation for this
-  workout", not as a retry signal.
+  `DemTilePlanError.tileBudgetExceeded`. Core treats that error as "keep
+  recorded elevation for this workout", not as a retry signal. The listed tiles
+  are exactly those that hold a bilinear corner with non-zero weight. Pixels
+  hold the height at their centre, so a sample within half a pixel of a tile
+  edge also needs the neighbouring tile. Columns wrap across the antimeridian.
+  Rows clamp at the Web Mercator limit (±85.0511°) and never wrap across a pole.
 - DEM sampling takes the tiles present as a directory, strictly ascending by
-  (y, x) and within the tile budget. The input holds exactly
-  `tile_count * tile_size^2` single-precision heights in directory order. The
-  engine validates that whole contract before it produces any output. A tile
-  absent from the directory is not an error. Each affected coordinate reports
-  the missing-tile status and falls back on its own. The engine never reads a
-  file, decodes an image, or calls back for a tile.
+  (y, x) and within the tile budget. The heights follow in directory order, one
+  tile after the other, row by row from the north-west pixel. They are single
+  precision because every Terrarium height, a multiple of 1/256 m within
+  ±32,768 m, is exact in a `Float`. The kernel validates that whole contract
+  before it produces any output, and a violation throws
+  `DemSamplingError.invalidTileDirectory`. A tile absent from the directory is
+  not an error: each affected coordinate reports `DemSampleStatus.missingTile`
+  and falls back on its own. A height that is not finite or is outside the
+  policy's plausible range marks the coordinate `implausibleHeight`.
 
 #### Workout size limits
 
 Supported workout size is bounded in Core, never at the kernel boundary.
 `WorkoutImportResourceLimits` defines the product limits once: 1,000,000 route
 points per resulting workout and a 100 MB source payload. Every importer and
-the `RouteQualityProcessor` preflight read them from there. The engine's
-`RouteLimits.maxRouteInputSamples` is an internal safety ceiling 25%
-above the product limit. The engine therefore can never reject a route that
-the app accepts. Raising the product limit requires raising that ceiling to
+the `RouteQualityProcessor` preflight read them from there. The kernels'
+`RouteLimits.maxRouteInputSamples` (1,250,000) is an internal safety ceiling 25%
+above the product limit. A kernel therefore can never reject a route that
+the app accepts, and `RouteQualityError.resourceLimit` means that a Core-side
+limit failed to run, not that a user's workout is too long. Raising the product limit requires raising that ceiling to
 preserve the margin. A parity test enforces the relationship. Do not add a
 second copy of either number to an importer.
 
 #### Literal translation
 
-Engine numerical code is a literal translation of the C++23 kernels it
-replaced, and stays one until a change of behaviour is explicitly decided.
-Preserve constants, operation order, and existing limitations. Keep each
-multiply and add in its own statement where the original did. The one decided
-difference is the `+0`/`-0` scale-bucket tie above. The kernels have no golden
-digests: each kernel's tests assert its observable behaviour. The reasons are
-in the [rulings register](rulings.md#literal-translation).
+The kernels are a literal translation of the C++23 code they come from, and stay
+one until a change of behaviour is explicitly decided. The
+[ruling](rulings.md#literal-translation) states the rule, the decided
+differences and the reasons.
 
 #### Call cardinality
 
-- Route quality: 1 engine call per analysis.
-- Personal heatmap: 1 engine call per workout per adaptive resolution attempt.
-- Route-Aware DTW: 1 engine call per alignment attempt; never per cell or row.
-- Segment detection: 1 engine call per `SegmentDetector` invocation.
-- Elevation profile: 1 engine call per build.
-- Pace, heart-rate and power scale/bucket finalization: 1 engine call per
+- Route quality: 1 kernel call per analysis.
+- Personal heatmap: 1 kernel call per workout per adaptive resolution attempt.
+- DTW path solve: 1 kernel call per alignment attempt (Route-Aware comparison or
+  one candidate pair of route grouping); never per cell or row.
+- Segment detection: 1 kernel call per `SegmentDetector` invocation.
+- Elevation profile: 1 kernel call per build.
+- Pace, heart-rate and power scale/bucket finalization: 1 kernel call per
   finalization. Corrected-elevation finalization and solid mode: 0.
 - DEM elevation correction: 1 planning call and 1 sampling call per correction
   pass; 1 planning call and no sampling call when the route needs more tiles
@@ -399,9 +408,6 @@ matches input index, and point UUID ownership stays in Core. It reads each
 timestamp as `Date.timeIntervalSinceReferenceDate` with no rounding. It
 exposes no batch inspection, status, or digest call.
 
-Every kernel follows the
-[kernel boundary contract](#kernel-boundary-contract).
-
 #### Geodesy primitives
 
 `GeoDistance` (`RunPlayCore/Sources/Services/GeoDistance.swift`) provides
@@ -432,10 +438,6 @@ it propagates non-finite values. Distance is the one exception to literal
 translation: it comes from Core Location on the WGS-84 ellipsoid
 ([ruling](rulings.md#apple-frameworks-first)).
 
-Swift never contracts floating-point expressions, so a multiply and an add are
-always two rounded operations. As a literal-translation rule, each multiply and
-each add of an accumulation still stays in its own statement where the original
-kernel had it so ([ruling](rulings.md#literal-translation)).
 Results can differ between toolchains only through the platform math library,
 so kernel tests compare such results with a tolerance or by behaviour.
 
@@ -455,14 +457,6 @@ enum RouteQuality {
 }
 ```
 
-Route size is bounded in Core, not at the kernel boundary.
-`WorkoutImportResourceLimits.maxRoutePointCount` (1,000,000) is the product
-limit, enforced by every importer and by a preflight in
-`RouteQualityProcessor.process` before the kernel call.
-`RouteLimits.maxRouteInputSamples` (1,250,000) is an internal safety
-ceiling 25% above it, so `RouteQualityError.resourceLimit` means a Core-side
-limit failed to run rather than that a user's workout is too long.
-
 Semantics:
 
 - output index matches input index;
@@ -473,111 +467,13 @@ Semantics:
 - no distance is added across explicit or inferred boundaries;
 - point identity and order are preserved.
 
-**Core performs route-size validation, basic field sanitization, sorting,
-initial source-segment compaction, source-speed validation, elevation,
-diagnostics translation, public models, and persistence.**
-
-**The engine performs production outlier evidence, isolated-point rejection,
-implicit gap inference, final segment compaction, supplied-distance policy, and
-normalized cumulative distances through one engine call.**
-
-`RouteQualityProcessor.processGeometry` calls the route-quality kernel. Its
-per-point coordinate checks go through `GeoDistance`, and the kernel calls
-`GeoDistance.distanceMeters` for its distances. Production makes no per-point
-engine calls.
-
-Timelines, splits and projection services remain in `RunPlayCore`; the
-file parsers are in `RunPlayCore/Sources/Importers`. Elevation-profile construction runs in the engine (see
-[ElevationProfile and WorkoutAnalysisContext](#elevationprofile-and-workoutanalysiscontext)).
-Per-workout personal heatmap
-route coverage runs in the engine. Cross-workout heatmap aggregation stays
-in Core by decision
-([ruling](rulings.md#kernels-that-stay-in-swift-core)). See
-[Personal Heatmap](#personal-heatmap). The Route-Aware constrained-DTW path
-solve runs in the engine. Alignment sample construction, direction
-detection, blocks, diagnostics, quality, and aligned metrics remain in Core.
-See [WorkoutComparisonService](#workoutcomparisonservice).
-
-`RunPlayCore` remains the only Swift-facing core API and continues to own
-app-facing models, `Codable` models, errors/diagnostics, actors,
-filesystem persistence, and the kernel inputs it builds from its own models.
-
-Each route operation must cross the kernel boundary in one call, never one
-call per point.
-
-Kernel boundaries:
-
-- combined route-quality geometry: a borrowed `Span<RoutePoint>`
-  and an optional borrowed `Span<UInt8>` selection. Returns one
-  `RouteQualityOutput` per input sample.
-- per-workout personal heatmap coverage: a borrowed
-  `Span<PersonalHeatmapRouteSample>`. Returns a `PersonalHeatmapCoverageResult`
-  whose `cells` array holds exactly the de-duplicated cells the engine found,
-  strictly ascending by (y, x). There is no capacity negotiation and no retry.
-  Core increments its cross-workout counts dictionary directly from the
-  returned cells and creates no per-workout `[PersonalHeatmapCellID]` in
-  production.
-- constrained-DTW path solving: two borrowed `Span<RouteAlignmentDtwSample>`
-  inputs (primary and comparison) in one call. Returns a
-  `RouteAlignmentDtwPath` whose `cells` array is the path. A valid path never
-  exceeds `primary_sample_count + comparison_sample_count + 1` cells. A failed
-  solve throws `RouteAlignmentDtwError` and returns no path.
-- segment detection: a borrowed `Span<SegmentDetectionSample>`. Returns a
-  `SegmentDetectionResult` with a fixed ten-entry inline candidate array and a
-  `candidateCount` (at most ten: the five segment-highlight kinds plus one
-  candidate per personal-record window the route covers). Each internal
-  distance-window search retains its per-search evaluation bound.
-- elevation profile construction: a borrowed
-  `Span<ElevationProfileInput>`. Returns an
-  `ElevationProfileResult` with one output sample per input route point.
-  The output array is the route-sized workspace; the build makes no other
-  route-sized allocation. One engine call occurs per profile build. The engine
-  performs source altitude screening, spike and
-  short-excursion rejection, supported rejected-sample interpolation, run
-  classification, distance-domain smoothing, reliable interval tracking, and
-  deadband-confirmed cumulative ascent/descent. Core retains route-point
-  UUIDs, public `ElevationProfile`/`ElevationProfileSample` models, all
-  distance-query APIs, policy ownership, cancellation, diagnostics, and
-  persistence.
-- DEM tile planning: a borrowed `Span<DemRouteSample>` of coordinates. Returns
-  a `DemTilePlanResult` whose `tiles` array holds exactly the planned
-  `DemTileKey` values, strictly ascending by (y, x). It is bounded by the tile
-  budget Core passes in the policy. The planner's internal tile set never
-  grows past that budget. A route that needs more tiles throws
-  `DemTilePlanError.tileBudgetExceeded` (the workout keeps recorded
-  elevation). That error is not a retry signal. The listed tiles are exactly
-  those holding a bilinear corner with non-zero weight, computed by the same
-  internal footprint rule the sampler uses. Pixels hold the height at their
-  centre, so a sample within half a pixel of a tile edge also needs the
-  neighbouring tile. Columns wrap across the antimeridian. Rows clamp at the
-  Web Mercator limit (±85.0511°) and never wrap across a pole. Invalid or
-  polar coordinates need no tile.
-- DEM bilinear sampling: a borrowed `Span<DemRouteSample>` of coordinates, a
-  borrowed `Span<DemTileKey>` directory of the tiles present, and their
-  borrowed `Span<Float>` heights (`tile_size^2` per tile, row-major from
-  the north-west pixel, directory order). It borrows three inputs in
-  one call and returns a `DemSamplingResult` with one
-  `DemElevationOutputSample` per coordinate: an elevation
-  and a `DemSampleStatus` (`sampled`, `invalidCoordinate`, `outsideProjection`,
-  `missingTile`, or `implausibleHeight`, reported in that precedence). The
-  directory contract (order, key range, budget, height count) is validated
-  before any output is produced. A violation throws
-  `DemSamplingError.invalidTileDirectory`. A
-  missing tile is never an error, only a per-coordinate fallback.
-  Interpolation runs between pixel centres over non-zero-weight corners only,
-  with each multiply and add in its own statement. Heights
-  outside the policy's plausible range, or non-finite, mark the coordinate
-  implausible. The heights are single precision because every Terrarium height
-  — a multiple of 1/256 m within ±32,768 m — is exact in a float.
-
 ### Commands and accessibility
 
 Menu shortcuts are owned by `CommandRegistry` and `WorkoutViewCommands`, with
-focused action bundles (`ReplayActions`, `LibraryActions`, `MapActions`) published
-from the active workspace. Pure summary text lives in RunPlayCore so its tests
+focused action bundles (such as `ReplayActions`, `LibraryActions` and `MapActions`)
+published from the active workspace. Pure summary text lives in RunPlayCore so its tests
 cover spoken semantics without a UI. See
 [accessibility-audit.md](accessibility-audit.md).
-
 
 ### Swift concurrency
 
@@ -753,7 +649,7 @@ stored on each `RunWorkout` and adds no persisted format version.
 | Layer | Responsibility |
 | --- | --- |
 | **RunPlayCore** kernels (`RunPlayCore/Sources/Kernels`) | Per-workout coverage kernel: Web Mercator projection, grid-cell quantization, effective-segment gap breaking, Amanatides–Woo supercover traversal, per-workout de-duplication, deterministic cell ordering |
-| **RunPlayCore** | `PersonalHeatmap*` models, `PersonalHeatmapRoutes` date filtering and compact route collection (the coverage kernel's samples), `PersonalHeatmapBuilder` adaptive resolution, the coverage kernel call per workout, cross-workout aggregation, and snapshot finalization. The builder increments the Core counts dictionary directly from the cell array the kernel returns, without a production per-workout `[PersonalHeatmapCellID]`. `PersonalHeatmapProjection` maps each cell back to its geographic bounds for display. Core used to keep a Swift copy of the projection and traversal as a reference while the engine was C++; the engine is Swift now, so that copy had no job and is gone |
+| **RunPlayCore** | `PersonalHeatmap*` models, `PersonalHeatmapRoutes` date filtering and compact route collection (the coverage kernel's samples), `PersonalHeatmapBuilder` adaptive resolution, the coverage kernel call per workout, cross-workout aggregation, and snapshot finalization. The builder increments the Core counts dictionary directly from the cell array the kernel returns, without a production per-workout `[PersonalHeatmapCellID]`. `PersonalHeatmapProjection` maps each cell back to its geographic bounds for display |
 | **RunPlayCore** map services | `RouteMapArea` polygons and map-rect fitting for areas |
 | **RunPlayStudio** | `PersonalHeatmapViewModel`, workspace mode, sidebar/menu entry, SwiftUI map fills |
 
@@ -812,18 +708,18 @@ to use the original coordinates. Reservation hints are capped Swift allocation
 advice only. They never truncate aggregation or become a product/library limit.
 
 The reasons for keeping aggregation in Core are in the
-[rulings register](rulings.md#kernels-that-stay-in-swift-core).
+[rulings register](rulings.md#computations-that-are-not-kernels).
 
 #### Remaining Core ownership conclusion
 
 No further kernel is selected. `MovementProfile` remains in Core
-([ruling](rulings.md#kernels-that-stay-in-swift-core)).
+([ruling](rulings.md#computations-that-are-not-kernels)).
 
 **Intentional Core ownership:**
 
 - `WorkoutLibraryQueryService` over lightweight library entries;
 - `RouteAlignmentSampleBuilder` and Core post-DTW block/diagnostics work
-  (the DTW path solve runs in the engine);
+  (the DTW path solve runs in a kernel);
 - route-metric extraction, smoothing, label formatting, public profile
   materialization, and map-line presentation;
 - public elevation models, distance queries, and SegmentDetector snapshot
@@ -858,8 +754,8 @@ adds `rawElevationGainMeters` / `rawElevationLossMeters` (sum of positive and
 negative adjacent altitude deltas within one route segment, skipping missing
 or non-finite samples) to `RunSummary`. This is an extraction-stage linear sum
 in Core. It is deliberately in the same ownership bucket as raw pace/heart-rate
-extraction, not an engine kernel
-([ruling](rulings.md#kernels-that-stay-in-swift-core)).
+extraction, not a kernel
+([ruling](rulings.md#computations-that-are-not-kernels)).
 
 #### Bucketing, ranges, and gaps
 
@@ -924,14 +820,14 @@ on relaunch.
 
 Personal Records is a **derived, library-level** table like Trends. Best
 fixed-distance windows are computed once per workout in the same analysis
-pass as segments (one engine detection call produces both) and stored on the
+pass as segments (one kernel detection call produces both) and stored on the
 snapshot as `RunWorkout.personalRecords`. The field is optional: absence
 (`nil`) is the backfill marker, and a non-`nil` value with zero windows means
 the run attempted no window.
 
 | Layer | Responsibility |
 | --- | --- |
-| **RunPlayCore** kernels (`RunPlayCore/Sources/Kernels`) | The five extra fixed-window fastest searches (1 mile, 5 km, 10 km, half marathon, marathon) inside the existing single segment-detection engine call; canonical window lengths live in engine constants so Core record identity cannot drift |
+| **RunPlayCore** kernels (`RunPlayCore/Sources/Kernels`) | The five extra fixed-window fastest searches (1 mile, 5 km, 10 km, half marathon, marathon) inside the single segment-detection kernel call; canonical window lengths live in kernel constants so Core record identity cannot drift |
 | **RunPlayCore** | `PersonalRecordCategory`/`PersonalRecordWindow`/`WorkoutPersonalRecords` models, window finalization (HR averages, point ranges), `PersonalRecordsAggregator` (standing bests, strict-improvement progression capped at 10, longest run, corrected-else-raw biggest ascent), the resumable store-actor backfill, `PersonalRecordsAccessibilitySummary` |
 | **RunPlayCore** map services | `RouteMapLineStyle.highlight` and gap-split `highlightedRangeLines` for the map emphasis overlay |
 | **RunPlayStudio** | `PersonalRecordsViewModel` (scope, off-main aggregation, revision cache, inline backfill state), `PersonalRecordsView`, record click-through, Overview standing-record chips |
@@ -985,10 +881,10 @@ Semantics:
   marathon run is one evaluation). Every pace search asks for a 10 m step
   (`SegmentDetector.paceSearchStepMeters`), so a best effort is found within
   10 m of where it starts. Core's `RouteAnalysisBudget.boundedStep` raises each step to
-  at least `distanceSpan / (maxEvals − 1)` before the engine call. Thus a
+  at least the distance span ÷ (evaluation limit − 1) before the kernel call. Thus a
   compliant configuration can never exceed the per-search budget. Exhaustion
   degrades to a coarser step, and a candidate is never silently dropped. The
-  engine's `SegmentDetectionError.resourceLimit` pre-check remains a
+  kernel's `SegmentDetectionError.resourceLimit` pre-check remains a
   contract-violation safety net.
 - **Click-through.** Opening a record selects the workout, seeks replay to
   the window start, and sets a transient `highlightedWorkoutRange` rendered
@@ -997,7 +893,7 @@ Semantics:
   records open the workout without a range. The highlight clears when
   another workout is selected and is never persisted. Opening a record also
   shows the workout's Overview tab.
-- **Segments panel.** The panel still lists the original five segment kinds
+- **Segments panel.** The panel lists the five segment kinds
   first, then any long record window (1 mile and up) this run actually
   attempted, shortest window first. Windows longer than the run are absent,
   not "not attempted" rows. Each record row takes its own display priority
@@ -1011,8 +907,8 @@ Records scope is transient and resets on relaunch.
 
 Automatic route grouping clusters runs that follow substantially the same
 route and shows progression on each route. It is derived library-level
-state. Membership lives in the library store, while geometry never persists beyond
-each group's cached representative summary.
+state. Membership lives in the library store, while geometry never persists
+beyond each group's cached representative summary.
 
 Two-stage matching, both owned by RunPlayCore:
 
@@ -1055,9 +951,9 @@ product decision. The measured grid behind the
 (budget, threshold) pair is `RouteGroupingMeasurementTests`
 (`RUNPLAY_ROUTE_GROUPING_MEASURE=1`). At 100 m / 0.90 the margins are
 0.038 below the line (loop-plus-spur at 0.862, the closest reject) and
-0.050 above (a 2 km identical pair at 0.950, the closest accept; the
-engine's 10 %-of-length fraction cap makes short routes the coverage
-floor, which is why the grid includes one). Prefixes never fail to solve
+0.050 above (a 2 km identical pair at 0.950, the closest accept: the
+budget is a larger share of a short route, down to the 10 %-of-length cap
+below 1 km, which is why the grid includes one). Prefixes never fail to solve
 at tight budgets. They solve with mutual coverage pinned at
 shorter/longer and, when the shared section is small, separation blown
 out (5-of-10 km: coverage 0.500, p90 ≈ 4.5 km). 40 %-shared loops are
@@ -1176,8 +1072,8 @@ selected route are transient table state; neither is restored on relaunch.
 The route detail shows best, median, and latest active pace over the members
 with a valid pace. The "Active Pace over Date" chart draws only when at least
 two members have an active pace. With no routes, the workspace shows "No
-routes yet". While runs wait for assignment, the header reads "%d routes · %d
-runs awaiting analysis".
+routes yet". While runs wait for assignment, the header also gives their number,
+for example "2 routes · 3 runs awaiting analysis".
 
 ### Workspace navigation
 
@@ -1223,9 +1119,9 @@ and full-screen behavior.
 - the selected workout ID and the workout-detail tab use `@SceneStorage`;
 - sidebar visibility uses `@AppStorage`.
 
-The route color mode, the split-table column choices and the heart-rate zone
-settings are saved preferences, also in `@AppStorage`, owned by the views that
-show them.
+The route color mode, the split-table column choices, the heart-rate zone
+settings and the open Settings pane are saved preferences, also in
+`@AppStorage`, owned by the views that show them.
 
 Startup is library-first. `ContentView` captures the scene-restored values
 before `await appState.start()` and applies them after the library load. An
@@ -1259,25 +1155,23 @@ availability remains cached for later mode switches.
 
 For every non-solid profile, Core performs raw metric extraction and
 distance-domain smoothing. Pace, heart-rate, and power then make exactly one
-`RouteMetricScaleBuckets.assign` call over a borrowed sample span. The engine
+`RouteMetricScaleBuckets.assign` call over a borrowed sample span. The kernel
 groups the eligible weighted samples by sort key, constructs the deterministic
 numeric scale, normalizes values, assigns buckets, and returns the output
 samples and coverage/count summaries by value. Equal sort keys keep source
-order, so an equal-weight `+0`/`-0` metric tie has one result on every
-platform. This is the one decided difference from the C++23 kernel the engine
-replaced ([ruling](rulings.md#literal-translation)).
+order, so an equal-weight `+0`/`-0` metric tie has one result
+([ruling](rulings.md#literal-translation)).
 Corrected elevation intentionally finalizes scale and buckets
 in Core (`RouteMetricScaleBucketSwiftFinalizer`). That is
 mode-owned ownership, not an error-driven fallback
-([ruling](rulings.md#kernels-that-stay-in-swift-core)). Policy `bucketCount` and
+([ruling](rulings.md#computations-that-are-not-kernels)). Policy `bucketCount` and
 output `bucketIndex` use `Int64` so the public Swift `Int` domain is
 preserved. Valid intervals may carry positive-infinite weights (coverage may
 be `+infinity`). Only finite positive weights contribute to weighted quantiles.
 When a scale is known to be impossible after the read-only validation pass,
-the engine returns the output in source order and performs no sort. Core then
+the kernel returns the output in source order and performs no sort. Core then
 creates localized labels and
-public intervals in source order. Solid mode makes no engine call. Map-line
-hysteresis, adaptive chunking, and line coalescing are unchanged.
+public intervals in source order. Solid mode makes no kernel call.
 
 Comparison maps keep primary blue / comparison orange identity. The personal
 heatmap retains its own density palette. Missing HR is neutral no-data, not a
@@ -1294,9 +1188,10 @@ the menu as "<mode> — Unavailable", disabled, and its help gives the reason.
 All importers conform to `WorkoutImporting`:
 
 ```swift
-public protocol WorkoutImporting {
+public protocol WorkoutImporting: Sendable {
     var supportedExtensions: [String] { get }
     func importWorkout(from url: URL) throws -> RunWorkout
+    func importWorkout(from input: WorkoutImportInput) throws -> RunWorkout
 }
 ```
 
@@ -1695,32 +1590,15 @@ preparation):
   arrays derive from one source, build them in the same loop with
   `reserveCapacity`. Find the first or last non-nil value with `for case let`,
   not `compactMap { $0 }.first`.
-- Precompute a reduction that depends only on immutable construction inputs
-  (for example `FITDefinitionMessage.totalDataSize`) once in `init`.
+- Precompute a reduction that depends only on immutable construction inputs once
+  in `init`.
 - Cache `DateFormatter` and `ISO8601DateFormatter` as `static let`, never one
-  per parse, cell or render. `DateFormatter` is `Sendable` under Swift 6.3.
-  `ISO8601DateFormatter` still needs `nonisolated(unsafe)`.
+  per parse, cell or render. `DateFormatter` is `Sendable`.
+  `ISO8601DateFormatter` is not, so a shared instance sits behind a `Mutex`.
   `Date.formatted(date:time:)` is slower than a cached formatter and has no
   `.medium` date style, so it is not a drop-in replacement on model paths.
   Measure before replacing a cached formatter, and test the style against a
   reference `DateFormatter` in a non-English locale.
-
-### GeoDistance
-
-Distance from Core Location's `CLLocation.distance(from:)` on the WGS-84
-ellipsoid, the heatmap's Web Mercator sphere radius, coordinate validation,
-and local-metre projection:
-
-```swift
-enum GeoDistance {
-    static let earthRadiusMeters = 6_371_000.0
-    static func distanceMeters(fromLat: Double, lon: Double, toLat: Double, lon: Double) -> Double
-    static func isValidCoordinate(lat: Double, lon: Double) -> Bool
-    static func latLonToMeters(
-        lat: Double, lon: Double, centerLat: Double, centerLon: Double
-    ) -> (x: Double, z: Double)
-}
-```
 
 ### RoutePointInterpolator
 
@@ -1843,7 +1721,7 @@ The path solve runs in a kernel. The split is:
 | Layer | Responsibility |
 | --- | --- |
 | **RunPlayCore** kernels (`RunPlayCore/Sources/Kernels`) | Bounded band-packed constrained-DTW path solve: band radius, unmatched prefix/suffix expansion, packed row layout, band-cell budget validation, geometry-only point cost, open-beginning seeding, constrained transitions with fixed diagonal → primary-only → comparison-only tie priority, consecutive-warp capping, open-suffix endpoint selection, deterministic path reconstruction |
-| **RunPlayCore** | `RouteAlignmentSampleBuilder` compact alignment samples, route-direction detection, the `RouteAlignmentDtw.solve` call over Core's samples and policy, alignment blocks and anchors, diagnostics and quality classification, public alignment models |
+| **RunPlayCore** | `RouteAlignmentSampleBuilder` compact alignment samples, route-direction detection, the `RouteAlignmentDtw.solve` call, alignment blocks and anchors, diagnostics and quality classification, public alignment models |
 | **RunPlayStudio** | `ComparisonViewModel` cache, task lifecycle, request-generation stale-result suppression, Compare/Map/Chart UI |
 
 Bounds and boundary semantics:
@@ -1855,8 +1733,8 @@ Bounds and boundary semantics:
   matcher calls a kernel per row or cell;
 - input spans are borrowed synchronously and the kernel returns an owned path
   only on success;
-- cancellation is checked before and after the kernel call and during conversion
-  and output translation, not inside the solve;
+- cancellation is checked before and after the kernel call and while Core builds
+  the input or reads the output, not inside the solve;
 - `resourceLimit` surfaces as `.unavailable(.resourceLimit)` and `noPath` as
   `.unavailable(.routesTooFarApart)`. Contract violations surface as
   `.unavailable(.algorithmFailure)`.
@@ -1873,10 +1751,12 @@ only at its exact timestamp. No pause coordinates are synthesized.
 
 `RouteMapCanvas` is the shared SwiftUI MapKit surface for single-run,
 comparison, and personal-heatmap maps. It owns a `MapCameraPosition`, draws `MapPolyline` and
-`Annotation` content, and exposes one 2D/3D camera toggle plus native MapKit
-zoom controls. The 2D/3D state changes the same map camera:
+`Annotation` content, and shows MapKit's own pitch toggle (2D/3D), compass and
+zoom buttons. The camera fits the content, and fits it again when the view
+changes size, until the user moves the map. The 2D/3D state changes the same map
+camera:
 
-- one realistic-elevation map style in both modes
+- one realistic-elevation map style in both modes;
 - `MapCamera.pitch` of 0° versus a pitched perspective
 
 `RouteMapContent` filters invalid coordinates, computes fitting bounds, and
@@ -1884,25 +1764,26 @@ interpolates selected-distance markers without introducing another renderer.
 
 ## Dependencies
 
-### Apple Frameworks Used (macOS targets only)
+### Apple frameworks
 
-- **SwiftUI**: App UI and views
-- **ImageIO**: Terrarium DEM tile decoding (Core), and PNG summary export (Studio)
-- **MapKit**: Core route/map data and snapshots, and one SwiftUI map (Studio) with top-down and pitched presentations
-- **AVFoundation**: File-backed H.264 route-replay encoding and validation
-- **Swift Charts**: Pace, elevation, heart rate charts
-- **Accelerate**: Running sums, means, minimums and maximums over arrays (vDSP)
-- **UniformTypeIdentifiers**: File import
-- **Foundation**: Parsing and models
+`RunPlayCore` uses the frameworks that need no UI:
 
-### Core (RunPlayCore)
-
-- **Foundation**: Models, analysis and persistence
-- **Core Location**: Route distances (`GeoDistance`)
+- **Foundation**: models, parsing and analysis
+- **SwiftData**: the library store
+- **Core Location**: route distances (`GeoDistance`)
+- **Accelerate**: running sums, means, minimums and maximums over arrays (vDSP)
+- **TabularData** and **Compression**: the Strava activities CSV and GZIP files
+- **CryptoKit**: content hashing
+- **ImageIO**: DEM tile decoding
 - **MapKit** (with AppKit's `NSAppearance`), **Core Graphics**, **Core Text**,
-  **Core Video**, **AVFoundation**, **ImageIO**, **CryptoKit**, **Accelerate**: map snapshots,
-  PNG and video frame rendering and encoding, DEM tile decoding, content
-  hashing, array arithmetic. No SwiftUI.
+  **Core Video** and **AVFoundation**: map snapshots and video frames
+
+`RunPlayStudio` adds:
+
+- **SwiftUI** and **Observation**: the UI and its state
+- **Swift Charts**: the metric, comparison, Trends and Routes charts
+- **MapKit**: one SwiftUI map with a top-down and a pitched view
+- **ImageIO** and **UniformTypeIdentifiers**: PNG files, file import and export
 
 `Package.swift` declares only `.macOS(.v27)`, and every package target is
 unconditional.
@@ -1920,14 +1801,12 @@ unconditional.
 Direct HealthKit access is not planned. See the
 [ruling](rulings.md#apple-health-export-archive-instead-of-direct-healthkit).
 
-
 ## Strava bulk-export archive import
 
 - **RunPlayCore** owns archive-independent candidate models, activities CSV
   reading (TabularData; a row with the wrong number of fields is refused),
   path validation, sport policy, `WorkoutImportProvenance`, and staged batch
-  library APIs. It also owns ZIP access via the exact-pinned ZIPFoundation
-  0.9.20 SwiftPM dependency, GZIP envelope decoding (Compression framework),
+  library APIs. It also owns ZIP access through ZIPFoundation, GZIP envelope decoding (Compression framework),
   the `WorkoutImportInput` data importers, SHA-256 content hashing
   (CryptoKit), and `StravaArchiveService` (actor).
 - **RunPlayStudio** owns the file picker, review/progress/report sheet, and
@@ -1939,7 +1818,6 @@ Direct HealthKit access is not planned. See the
   `WorkoutArchiveSecurityPolicy.parsingConcurrency` of them at a time outside
   it (`parseWindow`; two by default, one makes the import serial), and records and stages them in selection order, so the
   report, the progress and the library are those of a serial import.
-
 
 ## Multi-session FIT import
 
@@ -1970,12 +1848,11 @@ Direct HealthKit access is not planned. See the
   Multi-session FIT is an additional service rather than a weakening of the
   general import contract.
 
-
 ## DEM elevation correction
 
 DEM correction samples terrain heights from a folder of Terrarium PNG tiles the
-user downloaded (see [dem-tiles.md](dem-tiles.md)). It adds two engine calls
-and no network access. Nothing in the dependency direction is reversed.
+user downloaded (see [dem-tiles.md](dem-tiles.md)). It adds two kernel calls
+and no network access.
 
 - **The kernels** (`RunPlayCore/Sources/Kernels`) plan and sample, never reading
   files or images. `DemTilePlanning.plan` lists the bounded set of XYZ tiles a

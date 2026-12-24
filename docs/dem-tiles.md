@@ -79,10 +79,11 @@ or exports whose elevation came from these tiles, follow those terms.
    zoom directories. The app scans it, remembers it as a bookmark, and shows
    the zooms it found and the tile size. The app refuses a folder without
    Terrarium tiles and shows the expected layout.
-2. **Correct new imports** is on by default when a folder is chosen. Every
-   import (file, Strava archive, multi-session FIT) is corrected
-   before it is saved. The import summary says how much of the route the tiles
-   covered.
+2. **Correct new imports** is on by default when a folder is chosen. File,
+   Strava archive and multi-session FIT imports are corrected before they are
+   saved. The import summary says how much of the route the tiles covered.
+   Apple Health imports are not corrected. **Correct Elevation of N Runs**
+   corrects those runs afterwards.
 3. **Correct Elevation of N Runs** corrects the runs already in your library.
    It never starts by itself. It shows progress and can be cancelled; runs
    corrected so far stay corrected. It resumes where it stopped. Later passes
@@ -121,9 +122,8 @@ choose it again."
   elevation chart breaks its line there and dashes the fallback source.
 - Corrected elevation feeds everything that elevation feeds: ascent and
   descent, split gain, biggest climb and descent, the elevation chart, the 3D
-  map height, elevation colouring, and the replay readout. The raw source
-  totals kept for comparison
-  stay computed over the recorded altitude.
+  map height, elevation colouring, and the replay readout. The raw source totals
+  kept for comparison stay computed over the recorded altitude.
 
 The chart note under the Elevation metric names the source: DEM tiles,
 barometric altimeter, recorded altitude with its sensor unknown, or a mix. The

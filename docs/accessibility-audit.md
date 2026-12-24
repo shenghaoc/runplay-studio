@@ -10,6 +10,7 @@ Focused scene values publish action bundles from the active workspace:
 |--------|--------|------|
 | `AppWorkspaceActions` | `ContentView` | File import, Library destinations |
 | `ReplayActions` | `WorkoutDetailView` | Replay |
+| `ElevationActions` | `WorkoutDetailView` | Workout → Correct Elevation, Use Recorded Elevation |
 | `LibraryActions` | `WorkoutLibraryView` | Find, Edit Tags |
 | `MapActions` | Map / Heatmap / Comparison map | Fit, 2D/3D; Route Color (single-workout map only) |
 | `ExportActions` | `ContentView` workout workspace, relayed to `ExportView` | File → Export |
@@ -25,15 +26,17 @@ workspace therefore publishes `ExportActions` that post to an
 `ExportCommandRelay`. `ExportView` performs each request through the same path
 as its pull-down. It reports its asynchronous MP4 eligibility back to the relay.
 
-The NotificationCenter fallback stays only for All Runs / Heatmap workspace
-commands, for when scene focus is cleared after the main window reopens.
+The NotificationCenter fallback stays only for the Library menu's destinations,
+for when scene focus is cleared after the main window reopens.
 
 ## Shortcut-conflict analysis
 
 - **⌘N / ⌘O / ⌘S / ⌘W / ⌘Q / ⌘,**: left to system/document defaults; not rebound.
 - **⌘+/-**: not bound; MapKit zoom steppers own zoom.
 - **Space**: menu command. macOS does not deliver it to the menu while a text
-  field or text editor is first responder.
+  field or text editor is first responder. The sidebar, the splits and laps
+  tables and the Segments list take the key themselves while they have focus
+  (`playsReplayWithSpace()`), because it does not reach the menu from them.
 - **Bare arrows**: not global. Tables, lists, sliders, and text retain native
   behaviour. Frame step uses local shortcuts on replay buttons.
 - **Escape / Delete**: not global. Escape clears All Runs search only when search

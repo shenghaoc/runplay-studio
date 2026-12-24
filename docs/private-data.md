@@ -23,7 +23,7 @@ Do not commit:
 
 - Personal GPX, TCX, FIT, JSON or Apple Health `export.zip`/`export.xml` files
 - Screenshots showing private routes or maps
-- Exported JSON, CSV, or PNG files generated from private workouts
+- Exported JSON, CSV, PNG, or MP4 files generated from private workouts
 - Derived route summaries that reveal private locations, timestamps, or health
   metrics
 
@@ -47,8 +47,8 @@ Do not use `git add -A` when private workout files are present.
 Committed fixtures and demo exports must be synthetic or anonymized:
 
 - Synthetic test fixtures belong under `RunPlayStudio/Resources/fixtures/` or
-  under the `Fixtures/` directory of a test target
-  (`RunPlayCore/Tests/RunPlayCoreTests/Fixtures/`).
+  under the `Fixtures/` directory of a test target, such as
+  `RunPlayCore/Tests/RunPlayCoreTests/Fixtures/`.
 - Public demo screenshots and exports belong under `docs/assets/`. The README
   media there are generated from the bundled synthetic sample runs
   ([demo-assets.md](demo-assets.md)).
