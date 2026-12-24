@@ -2,9 +2,9 @@ name: "Set up macOS build"
 description: >-
   The shared step sequence of every macOS CI job after checkout: the Xcode
   selection, the Swift toolchain identity probe (which also prints `swift
-  --version`), and the SwiftPM dependency cache restore. The xcode-27 runner image carries several Xcode 27.x
-  releases, and its default can move on an image roll, so the first step
-  selects one by path.
+  --version`), and the SwiftPM dependency cache restore. The xcode-27 runner
+  image carries several Xcode 27.x releases, and its default can move on an
+  image roll, so the first step selects one by path.
 
   GitHub Actions constraint: a local action resolves from the workspace, so
   the calling job MUST run actions/checkout before this action. Checkout
@@ -13,7 +13,8 @@ description: >-
 runs:
   using: "composite"
   steps:
-    # Xcode 27.2 bundles Swift 6.4.2, the toolchain the package pins.
+    # Xcode 27.2 bundles Swift 6.4.2. This path is the one toolchain pin
+    # (docs/verification.md#validation).
     - name: Select Xcode
       shell: bash
       run: |
