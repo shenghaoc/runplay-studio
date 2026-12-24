@@ -85,7 +85,7 @@ struct SidebarView: View {
     }
 
     /// The Import menu toolbar item. Its separate item keeps the label out of
-    /// an HStack, where the menu exposed its raw symbol name as its title (#194).
+    /// an HStack, where the menu exposes its raw symbol name as its title.
     @ToolbarContentBuilder
     private var importToolbarItems: some ToolbarContent {
         ToolbarItem(placement: .primaryAction) {

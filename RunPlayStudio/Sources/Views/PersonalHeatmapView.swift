@@ -69,8 +69,8 @@ struct PersonalHeatmapView: View {
     /// Invalidates heatmap work when library membership or route content changes.
     ///
     /// Hashed rather than rendered as strings: this is recomputed on every
-    /// body pass, and formatting three UUID strings per workout allocated its
-    /// way through the whole library on every layout tick of a window resize.
+    /// body pass, and formatting three UUID strings per workout would allocate
+    /// its way through the whole library on every layout tick of a window resize.
     /// It combines `PersonalHeatmapRequestKey.WorkoutRevision`, so the view
     /// invalidates on exactly the fields the view model re-keys on.
     private var libraryRevision: Int {
@@ -107,11 +107,10 @@ struct PersonalHeatmapView: View {
     // MARK: - Filters
 
     // The custom range gets its own row rather than widening the single bar.
-    // Its two date pickers barely compress, so inline they pushed the trailing
-    // Fit Heatmap button off the edge of a narrow detail column — the same
-    // controls-you-cannot-reach failure the vertical fix addressed, turned
-    // sideways. The window's minimum width is 720 pt (ContentView), which
-    // leaves roughly 500 pt of detail column once the sidebar is showing.
+    // Its two date pickers barely compress, so inline they would push
+    // controls off the edge of a narrow detail column. The window's minimum
+    // width is 720 pt (ContentView), which leaves roughly 500 pt of detail
+    // column once the sidebar is showing.
     private var filterBar: some View {
         VStack(alignment: .leading, spacing: AppDesign.Spacing.medium) {
             primaryFilterRow
@@ -127,7 +126,7 @@ struct PersonalHeatmapView: View {
     // picks the widest arrangement that fits rather than letting SwiftUI
     // compress it. Every picker is `.fixedSize()`: its static label is the
     // only thing that could give way, and a label wrapped one letter per
-    // line is worse than a second row (#160). The variants run from widest
+    // line is worse than a second row. The variants run from widest
     // to narrowest; `ViewThatFits` falls back to the last, which is the only
     // one where the route title may truncate — its menu entries still show
     // the full collision-aware name.
@@ -181,8 +180,8 @@ struct PersonalHeatmapView: View {
 
     // Each picker is named from one source. A visible label becomes the
     // pop-up's AXTitleUIElement and an accessibility label its AXDescription;
-    // with both, VoiceOver's Item Chooser read "All Time Date range Date range
-    // pop up button" (#195). The accessibility label therefore applies only
+    // with both, VoiceOver's Item Chooser reads "All Time Date range Date range
+    // pop up button". The accessibility label therefore applies only
     // when the label is not shown, and uses the label's words, so the name
     // does not change with the window width.
     private func datePresetPicker(labelled: Bool) -> some View {
@@ -236,11 +235,8 @@ struct PersonalHeatmapView: View {
     private func routePicker(truncating: Bool) -> some View {
         // Derived names are set-level: a name is only disambiguated against the
         // whole sibling set, so derive once per picker build and index by id.
-        // `heatmapRouteFilterTitle` is read twice below — the label and the
-        // accessibility value — so it takes the already-derived names instead
-        // of deriving a second and a third time. Deriving over the `prefix(15)`
-        // window would name a group bare here while the Routes workspace shows
-        // it with a token.
+        // Deriving over the `prefix(15)` window would name a group bare here
+        // while the Routes workspace shows it with a token.
         let names = derivedRouteGroupNames
         let filterTitle = heatmapRouteFilterTitle(derivedNames: names)
         // Run count and date span under each name, from the library entries
@@ -277,7 +273,7 @@ struct PersonalHeatmapView: View {
         } label: {
             // The accessibility labels differ from this title, so a plain
             // `systemImage` would put the symbol's generated name in the Item
-            // Chooser entry (#161).
+            // Chooser entry.
             Label {
                 Text(filterTitle)
             } icon: {
@@ -286,8 +282,8 @@ struct PersonalHeatmapView: View {
             // Every update of the AppKit menu button, such as choosing the
             // checked row again or an appearance switch, copies this label's
             // accessibility to the button as its AXTitle. Named by its text
-            // alone, the label replaced "Route filter" with the route name
-            // until the button's other accessibility changed (#196).
+            // alone, the label would replace "Route filter" with the route name
+            // until the button's other accessibility changes.
             .accessibilityLabel("Route filter")
         }
         .menuStyle(.borderlessButton)
@@ -298,9 +294,8 @@ struct PersonalHeatmapView: View {
     }
 
     /// The check mark on the route menu's Any Route row, read from and
-    /// written to the heatmap's route filter. Every write applies Any Route,
-    /// as the row's Button did: choosing the checked row writes `false`, and
-    /// Any Route stays checked.
+    /// written to the heatmap's route filter. Every write applies Any Route:
+    /// choosing the checked row writes `false`, and Any Route stays checked.
     static func anyRouteMenuCheck(for viewModel: PersonalHeatmapViewModel) -> Binding<Bool> {
         WorkoutLibraryRouteMenuChoice.anyRoute.menuCheck(
             filter: { viewModel.routeFilter },
@@ -346,8 +341,8 @@ struct PersonalHeatmapView: View {
     }
 
     // Each picker is bounded by the other, so an inverted range cannot be
-    // expressed. `makeConfiguration` still orders the pair defensively for
-    // values restored from an older session.
+    // expressed. The view model orders the pair as well, for dates set
+    // without these pickers.
     private var customRangeRow: some View {
         HStack(spacing: AppDesign.Spacing.medium) {
             Text("From")
@@ -559,7 +554,7 @@ struct PersonalHeatmapView: View {
                 .foregroundStyle(.secondary)
 
             // One swatch per distinct count: a maximum of 1 or 2 runs must not
-            // repeat the low value (#205).
+            // repeat the low value.
             ForEach(Array(counts.enumerated()), id: \.offset) { index, count in
                 legendSwatch(intensity: HeatmapLegendText.swatchIntensity(index: index, of: counts.count))
                 if index == 0 {

@@ -5,8 +5,8 @@ import RunPlayCore
 /// record's improvement history.
 ///
 /// Rows derive from stored per-workout record windows and summaries. The
-/// one-off library backfill runs inline with progress and Cancel the first
-/// time the workspace opens over a library that predates record computation.
+/// library backfill runs inline with progress and Cancel when the workspace
+/// opens and a run has no stored record windows.
 struct PersonalRecordsView: View {
     var appState: AppState
     var viewModel: PersonalRecordsViewModel

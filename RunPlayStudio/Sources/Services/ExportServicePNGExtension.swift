@@ -1,9 +1,9 @@
 import Foundation
 import RunPlayCore
 
-/// macOS-only PNG export support.
+/// PNG export of the summary card.
 ///
-/// PNG rendering requires SwiftUI/ImageIO frameworks not available in RunPlayCore.
+/// The card is a SwiftUI view, so this lives in Studio: RunPlayCore has no SwiftUI.
 struct PNGExportService {
     /// Default map image size inside the 1200×1600 card (horizontal padding 40).
     static let mapImageSize = CGSize(width: 1_120, height: 560)

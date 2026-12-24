@@ -123,7 +123,7 @@ import Testing
         #expect(appState.selectedWorkout?.id == workouts[1].id)
     }
 
-    /// An edit that is saved while the old file is being read must not be
+    /// An edit that is saved while the old data is being read must not be
     /// undone on screen.
     @Test func testReadThatOverlapsAChangeIsRepeated() async throws {
         let old = makeWorkout("Old name")

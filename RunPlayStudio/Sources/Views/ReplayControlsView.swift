@@ -3,9 +3,6 @@ import RunPlayCore
 
 /// Controls for the route replay: play/pause, timeline, speed.
 ///
-/// Uses pill-style speed selectors and a prominent play button with a native
-/// material background for clear visual hierarchy.
-///
 /// Global play/pause, seek, speed, and restart shortcuts live in the Replay
 /// menu (`WorkoutViewCommands`). Bare Left/Right frame steps remain local to
 /// these buttons so tables, lists, and text fields keep native arrow behaviour.
@@ -15,7 +12,6 @@ struct ReplayControlsView: View {
 
     var body: some View {
         VStack(spacing: AppDesign.Spacing.small) {
-            // Timeline slider
             HStack(spacing: AppDesign.Spacing.small) {
                 Text(controller.state.formattedCurrentTime)
                     .font(AppDesign.Typography.compactMetric.monospacedDigit())
@@ -47,7 +43,6 @@ struct ReplayControlsView: View {
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Elapsed replay timeline")
 
-            // Playback controls row
             HStack(spacing: AppDesign.Spacing.xLarge) {
                 Button(action: controller.stepBackward) {
                     Image(systemName: "backward.frame.fill")

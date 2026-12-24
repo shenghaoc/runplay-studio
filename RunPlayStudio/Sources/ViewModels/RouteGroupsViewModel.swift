@@ -25,10 +25,9 @@ struct RouteGroupMemberRow: Identifiable, Hashable {
     let date: Date?
     let paceSecondsPerKilometer: Double?
     /// The run traverses the representative's route in the opposite
-    /// direction (derived from start proximity to the representative's
-    /// finish versus its start). A hilly loop reversed has a different pace
-    /// profile, so the detail list marks it rather than leaving an
-    /// unexplained chart outlier.
+    /// direction (see `RouteGroupsViewModel.reversalFlags`). A hilly loop
+    /// reversed has a different pace profile, so the detail list marks it
+    /// rather than leaving an unexplained chart outlier.
     let isReversed: Bool
     let isRepresentative: Bool
 }
@@ -582,8 +581,8 @@ extension RouteGroupsViewModel {
     }
 
     /// Run a full re-cluster with progress and cancellation. A cancelled or
-    /// failed pass leaves the previous groups untouched on disk and in
-    /// memory; the visible list is only replaced on success.
+    /// failed pass leaves the previous groups untouched in the library and
+    /// in memory; the visible list is only replaced on success.
     func reclusterRouteGroups() {
         guard routeGroupReclusterTask == nil,
               let store,
@@ -655,8 +654,8 @@ extension RouteGroupsViewModel {
         let organization = host.syncLibraryIndex()
         // The heatmap route picker reads the heatmap view model's own copy
         // of the organization; without this hand-off a group created by the
-        // post-import pass (or a re-cluster) reached the All Runs filter but
-        // not the picker until the next relaunch or manual route control.
+        // post-import pass (or a re-cluster) reaches the All Runs filter but
+        // not the picker.
         host.applyHeatmapOrganization(organization)
     }
 

@@ -25,7 +25,7 @@ private final class SecurityScopedURL: Sendable {
     }
 }
 
-/// Supported import file types for the Swift Package app path.
+/// Supported import file types.
 /// Generic data keeps custom .tcx/.fit files selectable; importer validation
 /// still rejects unsupported extensions with a clear error.
 extension UTType {
@@ -47,7 +47,7 @@ private extension View {
     }
 }
 
-/// Main content view with sidebar, 3D route view, and detail panels.
+/// The main window's content: the sidebar and the workspace it selects.
 struct ContentView: View {
     @Bindable var appState: AppState
     /// The sidebar lists smart collections and favourites.
@@ -93,9 +93,8 @@ struct ContentView: View {
     ///
     /// Manual GUI checks need a throwaway library, and `HOME` cannot provide
     /// one: Application Support resolves through the OS rather than the
-    /// environment, so a Release test launch otherwise opens — and, on an
-    /// analysis version bump, rewrites — the real dogfood library. The override
-    /// is opt in and absent from normal launches.
+    /// environment, so a Release test launch otherwise opens the real
+    /// library. The override is opt in and absent from normal launches.
     static func libraryRoot(environment: [String: String]) -> URL {
         if let override = environment["RUNPLAY_LIBRARY_ROOT"],
            !override.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -421,13 +420,8 @@ struct ContentView: View {
         )
     }
 
-    /// The workspace shown in the detail column.
-    ///
-    /// Extracted so the whole column can be pinned to the window in one
-    /// place — see `fillsWorkspace()`.
     /// One Fit Map item for every map (workout, comparison, heatmap),
-    /// driving the same focused action as View ▸ Fit Map. It replaces a
-    /// Fit button drawn over each map.
+    /// driving the same focused action as View ▸ Fit Map.
     private var fitMapToolbarItem: some ToolbarContent {
         ToolbarItem(placement: .primaryAction) {
             if let mapActions {
@@ -447,6 +441,10 @@ struct ContentView: View {
         }
     }
 
+    /// The workspace shown in the detail column.
+    ///
+    /// Extracted so the whole column can be pinned to the window in one
+    /// place — see `fillsWorkspace()`.
     @ViewBuilder
     private var workspaceDetail: some View {
         switch appState.workspaceMode {

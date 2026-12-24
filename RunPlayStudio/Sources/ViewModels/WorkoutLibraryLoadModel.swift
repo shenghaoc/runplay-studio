@@ -24,7 +24,7 @@ protocol WorkoutLibraryLoadHost: AnyObject {
 
 /// Puts a loaded, imported or reloaded library into memory: the workouts,
 /// their organization, the library index and the selection, or the bundled
-/// demos when no persisted library exists.
+/// demos when the library is empty or cannot be read.
 final class WorkoutLibraryLoadModel {
     weak var host: (any WorkoutLibraryLoadHost)?
 
@@ -176,7 +176,6 @@ final class WorkoutLibraryLoadModel {
         workoutDetails.keepUnsaved(demos)
         workouts.append(contentsOf: demos.map(WorkoutSummary.init))
         if let lastDemo = demos.last {
-            // Use persisted segments from the analyzed workout.
             detectedSegments = lastDemo.segments
         }
 
@@ -213,8 +212,6 @@ final class WorkoutLibraryLoadModel {
     func adoptImportedWorkout(_ workout: RunWorkout) {
         let summary = WorkoutSummary(workout)
         defer { workoutDetails.workoutDidChange(workout) }
-        // First successful import after demos: drop non-persisted demos so
-        // favourites/metadata cannot target IDs missing from the library.
         if !hasPersistedLibrary || libraryWorkoutIDs.isEmpty {
             analysisContexts.removeAll()
             workoutDetails.forgetAll()
@@ -241,7 +238,7 @@ final class WorkoutLibraryLoadModel {
 
     /// Reload the authoritative post-commit library state.
     ///
-    /// Shared by the archive and FIT batch flows so both surface exactly the
+    /// Shared by the batch flows so all of them surface exactly the
     /// same library, selection, and heatmap behaviour after a commit.
     func reloadLibraryAfterBatchCommit(onLoadFailure: (String) -> Void) async {
         guard let storeActor else { return }

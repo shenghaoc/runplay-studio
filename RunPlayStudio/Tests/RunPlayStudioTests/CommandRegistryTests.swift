@@ -131,8 +131,8 @@ import Testing
     /// The menus AppKit and SwiftUI already put in RunPlay Studio's menu bar.
     private static let standardMenus: Set<String> = ["File", "Edit", "View", "Window", "Help"]
 
-    /// Titles of the `CommandMenu`s declared in Studio's sources. A test
-    /// process runs no `App`, so SwiftUI never builds a menu bar to inspect.
+    /// Titles of the `CommandMenu`s declared in Studio's sources, read from the
+    /// source text.
     private static func declaredCommandMenus(filePath: StaticString = #filePath) throws -> Set<String> {
         let sources = URL(filePath: "\(filePath)")
             .deletingLastPathComponent() // CommandRegistryTests.swift

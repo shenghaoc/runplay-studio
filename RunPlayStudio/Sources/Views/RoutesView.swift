@@ -7,8 +7,8 @@ import SwiftUI
 ///
 /// Rows come from the route-groups organization; heavy matching work runs in
 /// the store actor, never at view time. All manual controls (rename, merge,
-/// remove run, pin representative) are context-menu and toolbar actions with
-/// full keyboard/VoiceOver parity.
+/// remove run, pin representative) are context-menu actions; the detail also
+/// has a Rename button.
 struct RoutesView: View {
     var appState: AppState
     var viewModel: RouteGroupsViewModel
@@ -290,7 +290,7 @@ private struct RouteGroupListRow: View {
     }
 }
 
-/// Rename sheet shared by the list context menu and the detail toolbar.
+/// Rename sheet shared by the list context menu and the detail's Rename button.
 private struct RouteRenameSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var name: String

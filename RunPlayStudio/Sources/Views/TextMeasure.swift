@@ -10,7 +10,7 @@ import Foundation
 /// "2026年6月25日 下午3:49". CoreText measures the same system fonts without
 /// AppKit.
 enum TextMeasure {
-    /// The macOS system UI font size (13 pt).
+    /// The macOS system UI font at its standard size, 13 pt.
     static let systemFont: CTFont = {
         guard let font = CTFontCreateUIFontForLanguage(.system, 13, nil) else {
             fatalError("The system UI font is unavailable")

@@ -3,18 +3,16 @@ import RunPlayCore
 import Testing
 @testable import RunPlayStudio
 
-/// Import failure wording for the manual file-import path.
+/// Import failure wording for a file import.
 ///
-/// Parse-level failures are worded in exactly one place so every file-based
-/// entry point cannot drift. `.unsupportedFormat` and `.fileNotFound` are
-/// deliberately caller-owned: they name what the picker or import action saw.
+/// `parseLevelImportErrorMessage` words the failures that come from reading a
+/// file. Its caller, `importErrorMessage`, words `.unsupportedFormat` and
+/// `.fileNotFound`.
 @Suite struct ImportErrorMessagesTests {
 
     private let fileNotFoundURL = URL(fileURLWithPath: "/tmp/run.gpx")
 
-    /// Locks the user-visible strings the manual import path has always shown.
-    /// Unifying the shared cases must not change what a picker-based import
-    /// tells the user.
+    /// Pins what the user reads for each kind of failed file import.
     @Test func testManualImportWordingIsUnchanged() {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
 
@@ -56,9 +54,7 @@ import Testing
         )
     }
 
-    /// The two context-dependent cases must stay with each caller. If this ever
-    /// returns non-nil, the shared helper has taken over wording that only
-    /// makes sense for one entry point.
+    /// `parseLevelImportErrorMessage` leaves these two cases to its caller.
     @Test func testContextDependentCasesAreCallerOwned() {
         #expect(WorkoutImportModel.parseLevelImportErrorMessage(
             for: .unsupportedFormat("zip"),

@@ -83,7 +83,6 @@ import Testing
         let storeActor = WorkoutLibraryStoreActor(store: store)
         let appState = AppState(storeActor: storeActor, importService: WorkoutImportService(), accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
 
-        // Try to import a nonexistent file.
         let url = tempDir.appendingPathComponent("nonexistent.json")
         await appState.imports.importWorkout(from: url)
 
@@ -131,10 +130,8 @@ import Testing
         _ = await started.next()
         task.cancel()
 
-        // Wait for the task to finish.
         _ = await task.value
 
-        // The workout should NOT have been added.
         #expect(appState.workouts.isEmpty)
         #expect(appState.operationState == .idle)
     }
@@ -158,14 +155,12 @@ import Testing
         appState.selectWorkout(w1)
         appState.selectWorkout(w2)
 
-        // Await the latest selection persistence task.
         await appState.selectionTask?.value
 
         // Neither write shows an error, and the last selection wins.
         #expect(!appState.showingError)
         #expect(appState.selectedWorkout?.id == w2.id)
 
-        // The library should reflect w2.
         let state = try #require(try store.loadState())
         #expect(state.selectedWorkoutID == w2.id)
     }

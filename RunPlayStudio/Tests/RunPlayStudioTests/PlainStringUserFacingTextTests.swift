@@ -5,13 +5,13 @@ import Testing
 /// translation. It cannot see text that never reaches the catalog: a label built
 /// as a plain `String` and handed to `Text(_:)` as a variable, an error message
 /// returned from a presentation helper, a report line assembled from English
-/// fragments. Those shipped untranslated twice (the Apple Health sheets, the
-/// route-less run banner), because nothing failed.
+/// fragments.
 ///
-/// This test closes that gap from the other side. It reads Studio's and
-/// Platform's sources and fails on a string literal that reads like user-facing
-/// prose (two or more words, or a capitalised word passed to a call) unless it
-/// sits inside something that localises it.
+/// This test closes that gap from the other side. It reads Studio's sources,
+/// Core's `Importers` and the Core services listed below, and fails on a string
+/// literal that reads like user-facing prose (two or more words, or a
+/// capitalised word passed to a call) unless it sits inside something that
+/// localises it.
 ///
 /// **If it fails on your string:**
 /// - User-facing text: wrap it in `studioLocalized(…)` / `coreLocalized(…)`
@@ -22,8 +22,8 @@ import Testing
 ///   in `exemptFiles` with the reason.
 @Suite struct PlainStringUserFacingTextTests {
 
-    /// The former RunPlayPlatform sources outside `Importers`, now in
-    /// RunPlayCore. The rest of Core's sources were never scanned.
+    /// The Core sources outside `Importers` that this test scans. It does not
+    /// scan the rest of Core.
     private static let formerPlatformFiles = [
         "RunPlayCore/Sources/Services/AppleHealthArchiveService.swift",
         "RunPlayCore/Sources/Services/AppleHealthImportService.swift",

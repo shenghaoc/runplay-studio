@@ -3,15 +3,8 @@ import RunPlayCore
 import Testing
 @testable import RunPlayStudio
 
-/// The Apple Health sheets, the route-less run text, the File-menu command and
-/// the elevation axis once shipped in English in a Chinese app, and four layouts
-/// clipped Chinese text that fitted in English. These pin both.
-///
-/// `@MainActor` because the layout helpers under test are statics on SwiftUI
-/// `View`s, which are main-actor isolated. Swift 6.4 infers the isolation for
-/// those calls and compiles without it; Swift 6.3.3 does not, and rejects them
-/// as actor-isolated calls from a nonisolated context. Matching the other
-/// main-actor suites here keeps it correct on both.
+/// Keys from the Apple Health sheets, the route-less run text and the File
+/// menu, with their Simplified and Traditional Chinese translations.
 private nonisolated enum HealthTranslationRows {
     static let all: [(key: String.LocalizationValue, hans: String, hant: String)] = [
         ("Workouts", "运动", "運動"),
@@ -89,8 +82,8 @@ private nonisolated enum HealthTranslationRows {
     // MARK: - Layouts that size to content
 
     /// At the default 1200 pt window the Splits table has 896 pt (measured from
-    /// the table's frame), and a column sized for English clipped the last one.
-    /// Sized to the headers and values of each language, the table fits.
+    /// the table's frame). Columns sized for English would clip the last one in
+    /// another language; sized to each language's headers and values, all fit.
     @Test func testSplitsTableFitsTheDefaultWindowInEveryLanguage() {
         let splits = (1...8).map { index in
             RunSplit(
@@ -144,8 +137,8 @@ private nonisolated enum HealthTranslationRows {
         )
     }
 
-    /// The Compare split tables sit in a column beside the map that was fixed at
-    /// 380 pt (a 356 pt table, measured from its frame). A delta such as
+    /// The Compare split tables sit in a column beside the map that is at least
+    /// 380 pt wide, which leaves a 356 pt table. A delta such as
     /// "-0:38 /km faster" or "-0:38 /公里 快" is wider than that allows, so the
     /// column widens to the measured tables, and stays a modest share of the pane.
     @Test func testCompareSplitTablesFitTheirPaneInEveryLanguage() {
@@ -177,7 +170,7 @@ private nonisolated enum HealthTranslationRows {
     }
 
     /// The All Runs Date column fits the longest date each language writes, so
-    /// "2026年6月25日 下午3:49" is not cut to "2026年6月25日 1…".
+    /// "2026年6月25日 下午3:49" is not cut.
     @Test func testAllRunsDateColumnFitsTheLongestDateInEveryLanguage() throws {
         let calendar = Calendar.current
         let font = SplitTableColumnWidths.cellFont

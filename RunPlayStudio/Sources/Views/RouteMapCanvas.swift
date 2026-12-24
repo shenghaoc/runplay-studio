@@ -55,7 +55,7 @@ struct RouteMapCanvas: View {
     /// creating a reciprocal request.
     let presentationRequest: Int
     let controlBottomInset: CGFloat
-    /// When set, applied on appear if the binding still has the default value.
+    /// When set, replaces the binding's value on appear.
     let defaultDisplayMode: RouteMapDisplayMode?
     /// When false, fit/pitch updates jump without animation (Reduce Motion).
     let animateCamera: Bool
@@ -135,7 +135,7 @@ struct RouteMapCanvas: View {
             // the current 2D/3D state; tilting it ends in onMapCameraChange,
             // which updates `displayMode` like any other pitch change. One row
             // keeps them inside the map at the 720 × 552 pt window minimum,
-            // where a column was taller than the map.
+            // where a column would be taller than the map.
             HStack(alignment: .bottom, spacing: AppDesign.Spacing.small) {
                 MapPitchToggle(scope: mapScope)
                 MapCompass(scope: mapScope)

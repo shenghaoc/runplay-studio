@@ -177,7 +177,7 @@ import RunPlayCore
         }
     }
 
-    // Average heart rate in the header and the sidebar.
+    // Average heart rate in the header, the sidebar and the charts.
     @Test(arguments: AverageCase.allCases)
     func averageHeartRateDisplayValue(_ averageCase: AverageCase) {
         switch averageCase {

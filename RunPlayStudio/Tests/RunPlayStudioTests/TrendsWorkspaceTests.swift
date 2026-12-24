@@ -281,8 +281,6 @@ import Testing
         #expect(viewModel.loadState == .empty(.noWorkouts))
     }
 
-    // MARK: - Session persistence
-
     // MARK: - Empty-state caching and cancellation
 
     @Test func testCachedResultRestoresScopeExcludedEmptyState() async throws {

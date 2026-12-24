@@ -60,7 +60,8 @@ final class LibraryOrganizationModel {
             && host.libraryWorkoutIDs.contains(workout.id)
     }
 
-    /// Toggle favourite for a library workout. No-op / error for demos.
+    /// Set or clear the favourite mark of a library workout. Reports an error for
+    /// demos.
     @discardableResult
     func setFavorite(_ isFavorite: Bool, workoutID: UUID) async -> Bool {
         guard let store, let host, host.hasPersistedLibrary, host.libraryWorkoutIDs.contains(workoutID) else {
@@ -151,7 +152,6 @@ final class LibraryOrganizationModel {
         do {
             try await store.deleteTag(id: id)
             tags.removeAll { $0.id == id }
-            // Strip from local entry assignments and collection filters.
             var assignmentChanges: [UUID: Set<UUID>] = [:]
             for entry in workoutLibrary.entries where entry.tagIDs.contains(id) {
                 var next = entry.tagIDs
@@ -162,7 +162,6 @@ final class LibraryOrganizationModel {
                 workoutLibrary.applyBulkWorkoutTagChange(changes: assignmentChanges)
             }
             workoutLibrary.applyTagDefinitions(tags)
-            // Repair in-memory collection filters.
             for index in smartCollections.indices {
                 smartCollections[index].query.filter.tags = stripTag(
                     id,
@@ -170,7 +169,6 @@ final class LibraryOrganizationModel {
                 )
             }
             workoutLibrary.applySmartCollectionChange(smartCollections)
-            // Repair active tag filter.
             let repairedActiveFilter = stripTag(id, from: workoutLibrary.tagFilter)
             if repairedActiveFilter != workoutLibrary.tagFilter {
                 workoutLibrary.tagFilter = repairedActiveFilter
@@ -291,7 +289,7 @@ final class LibraryOrganizationModel {
             let collection: WorkoutSmartCollection
             if let existing = smartCollections.first(where: { $0.id == id }), existing.name != name {
                 // A rename must not write back the cached query: route-group
-                // merges can rewrite the stored query without this cache.
+                // merges rewrite the stored query before this cache adopts it.
                 collection = try await store.renameSmartCollection(
                     id: id,
                     name: name,
@@ -369,7 +367,6 @@ final class LibraryOrganizationModel {
             query: workoutLibrary.currentSavedQuery()
         )
         guard let updated else { return false }
-        // Only explicit Update Collection clears Modified after a successful save.
         workoutLibrary.markActiveCollectionUpdated(updated)
         return true
     }

@@ -18,9 +18,9 @@ protocol ComparisonWorkspaceHost: AnyObject {
     func analysisContext(for workout: RunWorkout) -> WorkoutAnalysisContext
 }
 
-/// The compared pair and the values derived from it.
+/// The comparison pair and the values derived from it.
 extension ComparisonViewModel {
-    /// Forget the compared workout, its message, distance and alignment.
+    /// Forget the comparison run, its message, distance and alignment.
     func resetPair() {
         cancelOpening()
         comparisonWorkout = nil
@@ -50,7 +50,7 @@ extension ComparisonViewModel {
         )
     }
 
-    /// Get the current comparison pair, if both workouts are selected.
+    /// Nil until two different runs are selected.
     var comparisonPair: ComparisonPair? {
         guard let primary = host?.selectedWorkout,
               let comparison = comparisonWorkout,
@@ -60,7 +60,6 @@ extension ComparisonViewModel {
         return ComparisonPair(primary: primary, comparison: comparison)
     }
 
-    /// Get the comparison summary, if available.
     var comparisonSummary: WorkoutComparisonSummary? {
         guard let pair = comparisonPair else { return nil }
         return comparisonService.compare(
@@ -71,7 +70,6 @@ extension ComparisonViewModel {
         )
     }
 
-    /// Get calculated split comparisons, if available.
     var splitComparisons: [SplitComparison] {
         guard let pair = comparisonPair else { return [] }
         return comparisonService.compareSplits(primary: pair.primary, comparison: pair.comparison)
@@ -86,7 +84,7 @@ extension ComparisonViewModel {
         )
     }
 
-    /// Get pace comparison metrics over distance.
+    /// Pace, elevation and heart rate of both runs over distance.
     var comparisonMetrics: [ComparisonMetricPoint] {
         guard let pair = comparisonPair else { return [] }
         return comparisonService.compareMetricsOverDistance(

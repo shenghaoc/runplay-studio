@@ -58,8 +58,9 @@ final class AppState {
     /// not yet be observing.
     var showSmartCollectionsManager = false
 
-    /// True when the in-memory library is backed by the library store.
-    /// Bundled demos leave this false so favourite/metadata actions stay disabled.
+    /// True when the library store holds a library, even an empty one shown as
+    /// bundled demos. Favourite and metadata actions also need the workout's ID
+    /// in `libraryWorkoutIDs`.
     var hasPersistedLibrary = false
     /// True after the startup library read fails and demos are shown, until
     /// a library loads; the remembered workout is then kept, not cleared.
@@ -70,7 +71,8 @@ final class AppState {
     var libraryWorkoutIDs: Set<UUID> = []
 
     /// Single source of truth for which workspace is visible. Changed by
-    /// `navigation` and the comparison model, never directly by a view.
+    /// `AppState`, `navigation` and the comparison model, never directly by a
+    /// view.
     var workspaceMode: AppWorkspaceMode = .workout
 
     /// Presentation state for the open workout. `ContentView` mirrors the
@@ -78,7 +80,7 @@ final class AppState {
     var workoutDetailTabRaw = "Overview"
     var workoutMapDisplayModeRaw = "2D"
 
-    /// Owns the compared workout, alignment mode, Route-Aware DTW load
+    /// Owns the comparison run, alignment mode, Route-Aware DTW load
     /// state, cache, and mapping.
     let comparisonViewModel: ComparisonViewModel
 
@@ -425,8 +427,8 @@ final class AppState {
 
     /// Select a loaded workout for viewing.
     ///
-    /// Selecting a workout exits heatmap and, when the selected workout is the
-    /// comparison peer, clears comparison. Selection persistence is unchanged.
+    /// Selecting a workout leaves a library-level workspace and, when the
+    /// workout is the comparison run, clears the comparison.
     ///
     /// UI state updates immediately. If `persistSelection` is true, the
     /// library write is asynchronous with last-write-wins semantics.
@@ -506,7 +508,6 @@ final class AppState {
         let outcome = await deletion.delete(workoutID: id, newSelectedID: newSelectedID)
         switch outcome {
         case .deleted:
-            // Always use the UI-level selection snapshot.
             // A read of the workout that began before the deletion must not
             // show it afterwards.
             cancelOpenings(of: id)
@@ -536,7 +537,7 @@ final class AppState {
     }
 
     /// Abandons the workout when it is being read to become the selection or
-    /// the compared run.
+    /// the comparison run.
     private func cancelOpenings(of id: UUID) {
         if openingWorkoutID == id {
             cancelOpening()

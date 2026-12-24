@@ -3,7 +3,7 @@ import Testing
 @testable import RunPlayStudio
 
 /// Plural forms and distinct swatches in the Personal Heatmap legend and
-/// statistics sentences (#205).
+/// statistics sentences.
 @Suite struct HeatmapLegendTextTests {
 
     private let english = Locale(identifier: "en")

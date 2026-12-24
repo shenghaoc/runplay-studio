@@ -6,8 +6,8 @@ import Synchronization
 
 #if DEBUG
 // The synthetic map preparer injected throughout this suite is compiled
-// only in DEBUG builds; guard the file so release-mode test builds — used
-// by every benchmark script — still compile.
+// only in DEBUG builds; guard the file so CI's release-mode test build still
+// compiles.
 @Suite struct WorkoutVideoExportViewModelTests {
     @Test func testInitialConfigurationAndFilename() {
         let workout = sampleWorkout()
@@ -28,7 +28,7 @@ import Synchronization
 
     @Test func testDurationChangeDoesNotDropCachedMapAfterPrepare() async throws {
         let exporter = WorkoutVideoExporter(mapPreparer: CountingVideoMapPreparer())
-        let counting = exporter // preparer is inside
+        let counting = exporter
         _ = counting
 
         let preparer = CountingVideoMapPreparer()
@@ -65,7 +65,6 @@ import Synchronization
         let preparesAfterFirst = preparer.prepareCount
         #expect(preparesAfterFirst >= 1)
 
-        // Assign whole configuration so Observable didSet fires reliably.
         var updated = vm.configuration
         updated.duration = .fifteenSeconds
         vm.configuration = updated
@@ -465,7 +464,7 @@ import Synchronization
     }
 }
 
-/// Counts MapKit/map preparation calls for duration-vs-appearance tests.
+/// Counts map preparation calls for duration-vs-appearance tests.
 private nonisolated final class CountingVideoMapPreparer: WorkoutVideoMapPreparing, Sendable {
     private let countBox = Mutex(0)
     private let base = SyntheticWorkoutVideoMapPreparer()

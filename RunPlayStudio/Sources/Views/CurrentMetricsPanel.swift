@@ -2,10 +2,6 @@ import SwiftUI
 import RunPlayCore
 
 /// Compact panel showing metrics at the current replay position.
-///
-/// Updates in real-time during playback and scrubbing.
-/// Each badge uses a semantic color from the design system to help
-/// runners visually parse metrics at a glance.
 struct CurrentMetricsPanel: View {
     let metrics: SelectedMetrics
     let hasHeartRate: Bool

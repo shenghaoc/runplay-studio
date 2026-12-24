@@ -1,7 +1,8 @@
 import Foundation
 import RunPlayCore
 
-/// The bundled demo workouts shown when no persisted library exists.
+/// The bundled demo workouts shown when the library is empty or cannot be
+/// read.
 ///
 /// Demos are loaded WITHOUT persisting them: they are not user library
 /// entries.

@@ -66,11 +66,13 @@ struct TrendsView: View {
         }
     }
 
-    /// Invalidates trends work when library membership or summaries change.
+    /// Invalidates trends work when library membership or a run's date changes.
+    /// An elevation change refreshes through `AppState.applyElevationChanges`
+    /// or `finishElevationPass`.
     ///
     /// Hashed rather than rendered as strings: this is recomputed on every
-    /// body pass, and formatting one UUID string per workout allocated its way
-    /// through the whole library each time the mouse moved over a chart.
+    /// body pass, and formatting one UUID string per workout would allocate its
+    /// way through the whole library each time the mouse moves over a chart.
     private var libraryRevision: Int {
         var hasher = Hasher()
         for workout in appState.workouts {
