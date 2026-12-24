@@ -393,6 +393,22 @@ import Testing
         #expect(vm.queryContext == .smartCollection(id: collection.id, isModified: false))
     }
 
+    /// SwiftUI writes a control's value back after Revert changes it, which is
+    /// no edit of the query.
+    @Test func testWritingBackTheSameQueryLeavesACollectionUnmodified() {
+        let savedStart = day(2022, 1, 1)
+        let (vm, collection) = openCollection(start: savedStart)
+        vm.searchText = "tempo"
+        #expect(vm.queryContext == .smartCollection(id: collection.id, isModified: true))
+
+        vm.revertActiveCollection()
+        vm.searchText = vm.searchText
+        vm.sort = vm.sort
+        vm.customDateEnd = vm.customDateEnd.addingTimeInterval(60)
+
+        #expect(vm.queryContext == .smartCollection(id: collection.id, isModified: false))
+    }
+
     /// A view model whose remembered custom dates do not depend on today.
     private func makeViewModel() -> WorkoutLibraryViewModel {
         let vm = WorkoutLibraryViewModel(calendar: utc, announcementPolicy: .silent())

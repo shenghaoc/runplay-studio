@@ -97,6 +97,8 @@ final class WorkoutLibraryViewModel {
     private var lastPublishedKey: QueryCacheKey?
     private var isBatchingQueryChanges = false
     private var isApplyingSavedQuery = false
+    /// The working query as it was when the open collection last matched it.
+    private var unmodifiedQuery: WorkoutLibrarySavedQuery?
     private var manualQuerySnapshot: ManualQuerySnapshot?
     private let queryService: any WorkoutLibraryQuerying
     private let calendar: Calendar
@@ -581,6 +583,7 @@ final class WorkoutLibraryViewModel {
             smartCollections.append(collection)
         }
         queryContext = .smartCollection(id: collection.id, isModified: false)
+        unmodifiedQuery = currentSavedQuery()
     }
 
     /// After creating a collection from the current query, open it unmodified.
@@ -597,6 +600,7 @@ final class WorkoutLibraryViewModel {
             manualQuerySnapshot = captureManualSnapshot()
         }
         queryContext = .smartCollection(id: collection.id, isModified: false)
+        unmodifiedQuery = currentSavedQuery()
     }
 
     func didDeleteSmartCollection(id: UUID) {
@@ -738,8 +742,7 @@ final class WorkoutLibraryViewModel {
 
     private func applySavedQuery(
         _ query: WorkoutLibrarySavedQuery,
-        markUnmodifiedCollectionID id: UUID,
-        isModified: Bool = false
+        markUnmodifiedCollectionID id: UUID
     ) {
         isApplyingSavedQuery = true
         isBatchingQueryChanges = true
@@ -762,7 +765,8 @@ final class WorkoutLibraryViewModel {
             customDateEnd = remembered.end
         }
         dateFilter = query.filter.date
-        queryContext = .smartCollection(id: id, isModified: isModified)
+        queryContext = .smartCollection(id: id, isModified: false)
+        unmodifiedQuery = currentSavedQuery()
         isBatchingQueryChanges = false
         isApplyingSavedQuery = false
         scheduleQuery(force: true)
@@ -770,10 +774,17 @@ final class WorkoutLibraryViewModel {
 
     private func handleQueryMutation() {
         guard !isBatchingQueryChanges else { return }
-        if !isApplyingSavedQuery, case .smartCollection(let id, false) = queryContext {
-            queryContext = .smartCollection(id: id, isModified: true)
-        }
+        markCollectionModifiedIfNeeded()
         scheduleQuery()
+    }
+
+    /// SwiftUI controls also write back the value they show, for example the
+    /// date pickers after Revert. Only a query that differs from the
+    /// collection's makes the collection Modified.
+    private func markCollectionModifiedIfNeeded() {
+        guard !isApplyingSavedQuery, case .smartCollection(let id, false) = queryContext,
+              currentSavedQuery() != unmodifiedQuery else { return }
+        queryContext = .smartCollection(id: id, isModified: true)
     }
 
     private func rebuildEntries(from workouts: [WorkoutSummary]) {
@@ -902,9 +913,7 @@ final class WorkoutLibraryViewModel {
         isBatchingQueryChanges = true
         update()
         isBatchingQueryChanges = false
-        if !isApplyingSavedQuery, case .smartCollection(let id, false) = queryContext {
-            queryContext = .smartCollection(id: id, isModified: true)
-        }
+        markCollectionModifiedIfNeeded()
         scheduleQuery(force: true)
     }
 
