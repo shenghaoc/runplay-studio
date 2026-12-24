@@ -51,10 +51,15 @@ struct WorkoutLibraryView: View {
             canEditTags: { !persistedSelection.isEmpty },
             editTags: {
                 guard !persistedSelection.isEmpty else { return }
-                organization.organizationEditError = nil
-                tagEditorWorkoutIDs = persistedSelection
+                openTagEditor(for: persistedSelection)
             }
         )
+    }
+
+    /// Opens the tag editor without the error of an earlier edit.
+    private func openTagEditor(for workoutIDs: Set<UUID>) {
+        organization.organizationEditError = nil
+        tagEditorWorkoutIDs = workoutIDs
     }
 
     var body: some View {
@@ -320,6 +325,8 @@ struct WorkoutLibraryView: View {
                             Text(mode.displayName).tag(mode)
                         }
                     }
+                    .pickerStyle(.inline)
+                    .labelsHidden()
                 } label: {
                     Label("Sort", systemImage: "arrow.up.arrow.down")
                 }
@@ -371,9 +378,9 @@ struct WorkoutLibraryView: View {
             if let bulkLabel = bulkTagActionLabel {
                 HStack {
                     Button(bulkLabel) {
-                        tagEditorWorkoutIDs = viewModel.persistedSelectedWorkoutIDs(
+                        openTagEditor(for: viewModel.persistedSelectedWorkoutIDs(
                             libraryIDs: appState.libraryWorkoutIDs
-                        )
+                        ))
                     }
                     Spacer()
                 }
@@ -824,8 +831,7 @@ struct WorkoutLibraryView: View {
             }
             if organization.canTag(workout) {
                 Button("Edit Tags…") {
-                    organization.organizationEditError = nil
-                    tagEditorWorkoutIDs = [id]
+                    openTagEditor(for: [id])
                 }
             } else {
                 Button("Edit Tags…") {}
@@ -838,8 +844,7 @@ struct WorkoutLibraryView: View {
             }
         } else if persisted.count > 1 {
             Button("Edit Tags for \(persisted.count) Runs…") {
-                organization.organizationEditError = nil
-                tagEditorWorkoutIDs = persisted
+                openTagEditor(for: persisted)
             }
         }
     }
