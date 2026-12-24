@@ -329,11 +329,10 @@ struct WorkoutDetailView: View {
                 VStack(spacing: 0) {
                     MetricsChartView(
                         routePoints: workout.routePoints,
-                        timeline: context.timeline,
                         elevationProfile: elevationProfile,
                         smoothedSpeed: context.smoothedSpeed,
                         summary: workout.summary,
-                        currentDistance: replayController.state.currentDistance,
+                        currentMetrics: replayController.selectedMetrics,
                         onSeek: { distance in
                             replayController.pause()
                             replayController.seekToDistance(distance)

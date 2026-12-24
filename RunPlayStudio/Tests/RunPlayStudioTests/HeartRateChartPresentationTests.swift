@@ -109,68 +109,6 @@ enum HeartRateDisplayFixtures {
         )
     }
 
-    /// Scrubbing the distance chart shows the reading replay shows at the same
-    /// distance: between two route points that is the earlier point's, not the
-    /// next one's.
-    @Test func testHeldReadingAtADistanceIsTheOneReplayShows() {
-        let workout = Fixtures.workout(
-            routePoints: Fixtures.routePoints(count: 6),
-            series: Fixtures.series([(0, 118), (50, 126), (95, 137), (140, 149)])
-        )
-        let plan = HeartRateChartPlan.plan(for: workout)
-        let replay = PlaybackEngine()
-        replay.load(workout)
-        let timeline = WorkoutAnalysisContext(workout: workout).timeline
-        let total = workout.routePoints.last?.distanceFromStartMeters ?? 0
-        let distances: [(label: String, metres: Double)] = [
-            ("before the start", -50),
-            ("at the first route point", 0),
-            ("between two route points", 150),
-            ("at a route point", 200),
-            ("at the last route point", total),
-            ("beyond the end", total + 50),
-        ]
-
-        for (label, distance) in distances {
-            replay.seekToDistance(distance)
-            #expect(
-                plan.heldReading(atDistance: distance, timeline: timeline) == replay.selectedMetrics.heartRateBPM,
-                "\(label), at \(distance) m"
-            )
-        }
-    }
-
-    @Test func testSteppedChartAndReplayAgreeAcrossARecordingGapAtRepeatedDistance() {
-        let positions: [(seconds: Double, metres: Double, segment: Int)] = [
-            (0, 0, 0), (30, 100, 0), (45, 100, 0), (100, 100, 1), (130, 200, 1)
-        ]
-        let points = positions.map {
-            RoutePoint(
-                timestamp: Fixtures.start.addingTimeInterval($0.seconds),
-                latitude: 1, longitude: 103,
-                distanceFromStartMeters: $0.metres,
-                elapsedSeconds: $0.seconds, routeSegmentIndex: $0.segment
-            )
-        }
-        let workout = Fixtures.workout(
-            routePoints: points,
-            series: Fixtures.series([(0, 110), (30, 120), (45, 130), (100, 150), (130, 155)])
-        )
-        let plan = HeartRateChartPlan.plan(for: workout)
-        let replay = PlaybackEngine()
-        replay.load(workout)
-        #expect(plan.heldValuesByRoutePoint == [110, 120, 130, 150, 155])
-        let timeline = WorkoutAnalysisContext(workout: workout).timeline
-        // At the pause itself the distance seek is still on the stop side:
-        // use the latest reading there, not the one after the gap.
-        for (distance, expected) in [(99.0, 110.0), (100, 130), (101, 150)] {
-            replay.seekToDistance(distance)
-            let chart = plan.heldReading(atDistance: distance, timeline: timeline)
-            #expect(chart == replay.selectedMetrics.heartRateBPM, "at \(distance) m")
-            #expect(chart == expected, "at \(distance) m")
-        }
-    }
-
     /// The held values come from one pass over the route and the series, and
     /// name what the accessor names at every point, through readings before the
     /// route, shared times, missing and out-of-range readings, and readings
@@ -186,11 +124,7 @@ enum HeartRateDisplayFixtures {
 
         let values = HeartRateChartPlan.heldValues(at: workout.routePoints, in: series)
 
-        #expect(values == workout.routePoints.indices.map { index in
-            workout.heartRateBPM(atRoutePointIndex: index).flatMap {
-                MetricValidation.isValidHeartRate($0) ? $0 : nil
-            }
-        })
+        #expect(values == workout.routePoints.indices.map { workout.heartRateBPM(atRoutePointIndex: $0) })
     }
 
     /// One pass, not a search per route point: the series times compared stay

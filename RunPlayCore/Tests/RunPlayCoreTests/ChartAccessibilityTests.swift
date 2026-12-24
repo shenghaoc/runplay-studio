@@ -74,7 +74,7 @@ import Testing
             totalDistanceMeters: 3_000
         )
         #expect(smoothedOnly.series.maximum == 685.20)
-        #expect(smoothedOnly.spokenSummary.contains("to 685.20 W"))
+        #expect(smoothedOnly.spokenSummary.contains("to 685 W"))
 
         let overridden = ChartAccessibilityModel.make(
             metricName: "Power",
@@ -88,12 +88,25 @@ import Testing
         #expect(overridden.series.minimum == 400)
         #expect(overridden.series.maximum == 704)
         #expect(overridden.series.average == rawSameShape.reduce(0, +) / Double(rawSameShape.count))
-        #expect(overridden.spokenSummary.contains("Range 400.00 W to 704.00 W"))
+        #expect(overridden.spokenSummary.contains("Range 400 W to 704 W"))
         // Plot structure stays anchored to `values`: pointCount/gapCount come
         // from the smoothed series, not the override.
         #expect(overridden.series.pointCount == smoothedPlotSeries.count)
         #expect(overridden.series.seriesCount == 1)
         #expect(overridden.gapCount == 0)
+    }
+
+    // The readout shows power in whole watts, so the spoken value does too.
+    @Test func testPowerIsSpokenInWholeWatts() {
+        let model = ChartAccessibilityModel.make(
+            metricName: "Power",
+            unit: "W",
+            values: [200.6, 204.4],
+            seriesIDs: [1, 1],
+            currentValue: 200.6,
+            totalDistanceMeters: 1_000
+        )
+        #expect(model.spokenSummary.contains("At current replay position 201 W."))
     }
 
     @Test func testAggregatesFromValuesEmptyKeepsSeriesMissingFromValues() {

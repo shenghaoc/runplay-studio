@@ -339,27 +339,30 @@ public struct RunWorkout: Identifiable, Codable, Hashable, Sendable {
     /// point index, so they need this rather than the flat sample list.
     ///
     /// When heart rate rides on the route points — every FIT/TCX/GPX/JSON
-    /// workout — this returns that point's own reading verbatim, so existing
-    /// behaviour is exactly preserved, including duplicate elapsed times. When
+    /// workout — this returns that point's own reading, also when points
+    /// share an elapsed time. When
     /// heart rate is a standalone series, the point's elapsed time indexes the
     /// series instead: this is what makes an Apple Health export run *with* a
     /// route GPX still show heart rate during replay, because its GPX carries
     /// position, elevation, speed, course and accuracy but no heart rate.
     ///
+    /// A reading that `MetricValidation.isValidHeartRate` rejects is no
+    /// reading. The result is then nil, not an earlier reading, so replay shows
+    /// no value where the chart's line has none.
+    ///
     /// Returns nil for an out-of-range index or when no reading covers it.
     public func heartRateBPM(atRoutePointIndex index: Int) -> Double? {
         guard routePoints.indices.contains(index) else { return nil }
 
-        guard let series = heartRateSourceSeries else {
-            return routePoints[index].heartRateBPM
+        let reading: Double?
+        if let series = heartRateSourceSeries {
+            let target = routePoints[index].elapsedSeconds
+            guard target.isFinite else { return nil }
+            reading = Self.heartRateReading(in: series, atOrBeforeElapsedSeconds: target)
+        } else {
+            reading = routePoints[index].heartRateBPM
         }
-
-        let target = routePoints[index].elapsedSeconds
-        guard target.isFinite else { return nil }
-        return Self.heartRateReading(
-            in: series,
-            atOrBeforeElapsedSeconds: target
-        )
+        return reading.flatMap { MetricValidation.isValidHeartRate($0) ? $0 : nil }
     }
 
     /// The heart rate that applies at one elapsed time in a sorted series.

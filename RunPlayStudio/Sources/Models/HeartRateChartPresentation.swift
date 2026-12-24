@@ -170,16 +170,6 @@ enum HeartRateChartPlan: Equatable {
             : studioLocalized("Select the metric shown over distance.")
     }
 
-    /// Hold the latest reading at or before the route point's time. Seek to
-    /// that point using the same distance boundary as PlaybackEngine, including
-    /// the last stop-side point when a recording gap shares one distance.
-    func heldReading(atDistance distance: Double, timeline: WorkoutTimeline) -> Double? {
-        guard let values = heldValuesByRoutePoint,
-              let sample = timeline.distanceSample(at: distance, boundary: .rangeEnd),
-              values.indices.contains(sample.pointIndex) else { return nil }
-        return values[sample.pointIndex]
-    }
-
     /// The readings a standalone series on a routed run actually holds, for the
     /// chart's spoken range: the readings themselves, not the route-point
     /// repetitions of them. The spoken average is the summary's.

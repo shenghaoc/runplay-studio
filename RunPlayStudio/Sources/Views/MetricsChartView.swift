@@ -131,12 +131,14 @@ enum MetricChartDataBuilder {
 /// Uses semantic colors from the design system for each metric type.
 struct MetricsChartView: View {
     let routePoints: [RoutePoint]
-    let timeline: WorkoutTimeline
     let elevationProfile: ElevationProfile
     let smoothedSpeed: SmoothedSpeedSeries
     /// The run's summary, whose averages the chart speaks.
     let summary: RunSummary
-    var currentDistance: Double = 0
+    /// Replay's metrics at its position: the current value of every metric. The
+    /// chart must not look a value up by distance, because points share one
+    /// while the runner stands still.
+    var currentMetrics = SelectedMetrics()
     var smoothingWindow: Int = 5
     var onSeek: ((Double) -> Void)? = nil
     /// Cumulative-distance window emphasized as a translucent band
@@ -159,11 +161,10 @@ struct MetricsChartView: View {
 
     init(
         routePoints: [RoutePoint],
-        timeline: WorkoutTimeline,
         elevationProfile: ElevationProfile? = nil,
         smoothedSpeed: SmoothedSpeedSeries,
         summary: RunSummary,
-        currentDistance: Double = 0,
+        currentMetrics: SelectedMetrics = SelectedMetrics(),
         smoothingWindow: Int = 5,
         onSeek: ((Double) -> Void)? = nil,
         highlightedRangeMeters: ClosedRange<Double>? = nil,
@@ -171,11 +172,10 @@ struct MetricsChartView: View {
         heartRate: HeartRateChartPlan = .routePoints
     ) {
         self.routePoints = routePoints
-        self.timeline = timeline
         self.elevationProfile = elevationProfile ?? ElevationProfile(routePoints: routePoints)
         self.smoothedSpeed = smoothedSpeed
         self.summary = summary
-        self.currentDistance = currentDistance
+        self.currentMetrics = currentMetrics
         self.smoothingWindow = smoothingWindow
         self.onSeek = onSeek
         self.highlightedRangeMeters = highlightedRangeMeters
@@ -258,6 +258,35 @@ struct MetricsChartView: View {
         }
     }
 
+    private var currentDistance: Double { currentMetrics.distanceMeters ?? 0 }
+
+    func currentValue(of metric: MetricType) -> Double? {
+        switch metric {
+        case .elevation: return currentMetrics.altitudeMeters
+        case .pace: return currentMetrics.paceSecondsPerKilometer
+        case .heartRate: return currentMetrics.heartRateBPM
+        case .power: return currentMetrics.powerWatts
+        case .speed: return currentMetrics.speedMetersPerSecond
+        }
+    }
+
+    /// The current value as the replay dock writes it.
+    func currentValueText(of metric: MetricType) -> String {
+        let hasValue = currentValue(of: metric).map(\.isFinite) == true
+        switch metric {
+        case .elevation:
+            return hasValue ? currentMetrics.formattedElevation : studioLocalized("No elevation data")
+        case .pace:
+            return hasValue ? currentMetrics.formattedPace : studioLocalized("No pace data")
+        case .heartRate:
+            return hasValue ? currentMetrics.formattedHeartRate : studioLocalized("No HR data")
+        case .power:
+            return hasValue ? currentMetrics.formattedPower : studioLocalized("No power data")
+        case .speed:
+            return hasValue ? currentMetrics.formattedSpeed : studioLocalized("No speed data")
+        }
+    }
+
     /// The metric picker and, while a position is shown, the current value.
     private var metricPickerRow: some View {
         HStack {
@@ -280,7 +309,7 @@ struct MetricsChartView: View {
                     Circle()
                         .fill(selectedMetric.chartColor)
                         .frame(width: 6, height: 6)
-                    Text(formatValue(valueForDistance(currentDistance)))
+                    Text(currentValueText(of: selectedMetric))
                         .font(AppDesign.Typography.compactMetric.monospacedDigit())
                         .foregroundStyle(selectedMetric.chartColor)
                 }
@@ -409,7 +438,7 @@ struct MetricsChartView: View {
             proxy: proxy,
             distanceMeters: displayDistance,
             isDragging: isDragging,
-            label: formatValue(valueForDistance(displayDistance))
+            label: currentValueText(of: selectedMetric)
         )
     }
 
@@ -472,7 +501,7 @@ struct MetricsChartView: View {
             currentValue: nil,
             totalDistanceMeters: routePoints.last?.distanceFromStartMeters ?? 0
         )
-        return base.updatingCurrentValue(valueForDistance(currentDistance))
+        return base.updatingCurrentValue(currentValue(of: selectedMetric))
     }
 
     // MARK: - No Data Overlay
@@ -669,49 +698,6 @@ struct MetricsChartView: View {
         case .heartRate: return studioLocalized("No heart rate data available")
         case .power: return studioLocalized("No power data available")
         default: return studioLocalized("No chart data available")
-        }
-    }
-
-    private func valueForDistance(_ distance: Double) -> Double? {
-        guard distance >= 0, !routePoints.isEmpty else { return nil }
-        if selectedMetric == .heartRate, heartRate.heldValuesByRoutePoint != nil {
-            return heartRate.heldReading(atDistance: distance, timeline: timeline)
-        }
-        let index = RoutePointInterpolator.firstIndex(atOrAfter: distance, in: routePoints) ?? routePoints.count - 1
-        guard index >= 0 && index < routePoints.count else { return nil }
-
-        switch selectedMetric {
-        case .elevation:
-            return MetricChartDataBuilder.correctedElevation(
-                at: index,
-                routePoints: routePoints,
-                profile: elevationProfile
-            )
-        case .pace: return smoothedSpeed.pace(atDistance: distance)
-        case .heartRate: return routePoints[index].heartRateBPM
-        case .power: return routePoints[index].powerWatts
-        case .speed: return smoothedSpeed.speed(atDistance: distance)
-        }
-    }
-
-    private func formatValue(_ value: Double?) -> String {
-        guard let value, value.isFinite else {
-            switch selectedMetric {
-            case .elevation: return studioLocalized("No elevation data")
-            case .pace: return studioLocalized("No pace data")
-            case .heartRate: return studioLocalized("No HR data")
-            case .power: return studioLocalized("No power data")
-            case .speed: return studioLocalized("No speed data")
-            }
-        }
-        switch selectedMetric {
-        case .elevation: return DisplayFormatter.formatMeters(Double(Int(value)))
-        case .pace: return DisplayFormatter.formatPace(value)
-        case .heartRate:
-            guard value.isFinite else { return studioLocalized("No HR data") }
-            return DisplayFormatter.formatHeartRate(Double(Int(value)))
-        case .power: return DisplayFormatter.formatPower(Double(Int(value)))
-        case .speed: return DisplayFormatter.formatSpeed(value)
         }
     }
 }

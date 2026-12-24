@@ -54,10 +54,9 @@ import Testing
         let analysis = WorkoutAnalysisContext(workout: workout)
         let view = MetricsChartView(
             routePoints: points,
-            timeline: analysis.timeline,
             smoothedSpeed: analysis.smoothedSpeed,
             summary: workout.summary,
-            currentDistance: currentDistance
+            currentMetrics: SelectedMetrics(distanceMeters: currentDistance)
         )
         .frame(width: 800, height: 400)
         .environment(\.colorScheme, .light)

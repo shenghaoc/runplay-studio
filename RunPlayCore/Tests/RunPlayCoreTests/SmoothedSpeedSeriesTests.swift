@@ -166,7 +166,7 @@ import Testing
 
     /// Between two points, replay by time holds the last point's distance and
     /// value. A distance seek stops between them and interpolates. Both agree
-    /// with the chart, which reads the speed at the distance shown.
+    /// with the comparison charts, which read the speed at a distance.
     @Test func replayShowsTheSpeedAtItsDistance() throws {
         let workout = RunWorkout(routePoints: [
             point(at: 0, distance: 0, speed: 2), point(at: 20, distance: 40, speed: 2),
