@@ -394,30 +394,20 @@ enum HeartRateDisplayFixtures {
 
     // MARK: - The header and the chart cannot disagree
 
-    @Test func testHeaderAverageIsTheMeanOfTheReadingsTheAlignedChartReports() throws {
-        let workout = Fixtures.workout(
-            routePoints: Fixtures.routePoints(count: 8),
-            series: Fixtures.series([(0, 118), (50, 126), (95, 137), (140, 149), (200, 152)])
-        )
-
-        let readings = try #require(HeartRateChartPlan.plan(for: workout).reportedReadings)
-        let mean = readings.reduce(0, +) / Double(readings.count)
-        let average = try #require(AverageHeartRateDisplay.value(for: workout.summary))
-
-        #expect(abs(average - mean) <= 1e-9)
-    }
-
-    @Test func testHeaderAverageIsTheMeanOfTheReadingsTheTimeChartDraws() throws {
-        let workout = Fixtures.workout(series: Fixtures.series([(0, 118), (60, 126), (120, 137), (180, 149)]))
+    /// Readings at uneven times, so the average weighted by time is not their
+    /// plain mean, and the time chart must say the header's.
+    @Test func testTheTimeChartSpeaksTheHeadersAverage() throws {
+        let workout = Fixtures.workout(series: Fixtures.series([(0, 120), (60, 120), (70, 160), (80, 160)]))
 
         let points = try #require(HeartRateChartPlan.plan(for: workout).timeDomainPoints)
-        let model = try #require(TimeDomainHeartRateChartModel.make(points: points))
         let average = try #require(AverageHeartRateDisplay.value(for: workout.summary))
+        let model = try #require(TimeDomainHeartRateChartModel.make(points: points, average: average))
 
-        #expect(abs(average - model.average) <= 1e-9)
-        #expect(model.average == 132.5)
-        // These readings average 132.5, which two rounding rules would split,
-        // so the text the header shows is compared with what the chart says.
+        // 60 s at 120, 10 s at 140 and 10 s at 160.
+        #expect(abs(average - 127.5) <= 1e-9)
+        #expect(model.average == average)
+        // Two rounding rules would split 127.5, so the text the header shows is
+        // compared with what the chart says.
         #expect(
             model.spokenSummary.contains("Average \(DisplayFormatter.formatHeartRate(average))."),
             Comment(rawValue: model.spokenSummary)

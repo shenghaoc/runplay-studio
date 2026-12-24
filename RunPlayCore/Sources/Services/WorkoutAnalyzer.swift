@@ -6,8 +6,6 @@ public struct WorkoutAnalyzer: Sendable {
 
     public init() {}
 
-    public static let validHeartRateRange: ClosedRange<Double> = 30...230
-
     /// Analyze a workout in place using `WorkoutTimeline` as the sole time
     /// authority for the summary, splits, and notable pace windows.
     public func analyze(_ workout: inout RunWorkout) {
@@ -364,7 +362,8 @@ public struct WorkoutAnalyzer: Sendable {
                     from: workout.summary,
                     policy: policy
                 ),
-                from: workout
+                from: workout,
+                timeline: context.timeline
             )
         }
 
@@ -394,21 +393,15 @@ public struct WorkoutAnalyzer: Sendable {
         let elevationLoss = context.elevationProfile.totalDescentMeters ?? 0
         let rawElevation = Self.rawElevationTotals(in: points)
 
-        // ⚡ Bolt: Replaced .compactMap { ... }.filter { ... }.reduce chain with inline loop.
-        // This avoids intermediate O(N) array allocations for heart rate aggregations.
-        //
-        // Read through the single heart-rate accessor rather than scanning
-        // `points` directly: for a route-bearing FIT/TCX/GPX/JSON workout the
-        // accessor maps those same points 1:1 in the same order, so this
-        // aggregation is value-identical to the historical loop. For an Apple
-        // Health export run it instead reads the standalone series, which is
-        // the only place that run's heart rate exists — its route GPX carries
-        // position, elevation, speed, course and accuracy but no heart rate.
-        let heartRate = Self.heartRateAggregate(in: workout)
+        // Read through the workout's single heart-rate source rather than
+        // scanning `points` directly. An Apple Health export run has its heart
+        // rate only in the standalone series; its route GPX carries position,
+        // elevation, speed, course and accuracy but no heart rate.
+        let heartRate = Self.heartRateAggregate(in: workout, timeline: timeline)
         let averageHeartRate = heartRate.average
         let maxHR = heartRate.max
 
-        let powerDynamics = Self.powerAndDynamicsAverages(in: points)
+        let powerDynamics = Self.powerAndDynamicsAverages(in: timeline)
 
         return RunSummary(
             totalDistanceMeters: totalDistance,
@@ -498,56 +491,26 @@ public struct WorkoutAnalyzer: Sendable {
         )
     }
 
-    /// Mean and maximum over one workout's valid heart-rate readings.
-    ///
-    /// The validation range and the unweighted-mean rule live in `Accumulator`
-    /// alone, so the routed and route-less summary paths cannot drift. Both
-    /// entry points below feed it; they differ only in whether the samples are
-    /// already materialized.
+    /// Time-weighted mean and maximum over one workout's valid heart-rate
+    /// readings.
     struct HeartRateAggregate {
         var average: Double?
         var max: Double?
     }
 
-    private struct HeartRateAccumulator {
-        private var sum: Double = 0
-        private var count: Int = 0
-        private var maximum: Double? = nil
-
-        mutating func add(_ sample: HeartRateSample) {
-            guard let hr = sample.heartRateBPM,
-                  WorkoutAnalyzer.validHeartRateRange.contains(hr),
-                  hr.isFinite else {
-                return
-            }
-            sum += hr
-            count += 1
-            if let currentMax = maximum {
-                maximum = Swift.max(currentMax, hr)
-            } else {
-                maximum = hr
-            }
-        }
-
-        var aggregate: HeartRateAggregate {
-            HeartRateAggregate(
-                average: count > 0 ? sum / Double(count) : nil,
-                max: maximum
-            )
-        }
-    }
-
-    /// Aggregates one workout's heart rate without copying its samples.
-    ///
-    /// The summary pass runs once per analysis over potentially a million
-    /// points, so it visits through the allocation-free accessor rather than
-    /// materializing `heartRateSamples`.
+    /// Aggregates one workout's heart rate, with or without a route, without
+    /// copying its samples: the summary pass runs once per analysis over
+    /// potentially a million points.
     static func heartRateAggregate(
-        in workout: RunWorkout
+        in workout: RunWorkout,
+        timeline: WorkoutTimeline
     ) -> HeartRateAggregate {
-        var accumulator = HeartRateAccumulator()
-        workout.forEachHeartRateSample { accumulator.add($0) }
-        return accumulator.aggregate
+        var maximum: Double?
+        workout.forEachHeartRateSample { sample in
+            guard let heartRate = sample.heartRateBPM, MetricValidation.isValidHeartRate(heartRate) else { return }
+            maximum = Swift.max(maximum ?? heartRate, heartRate)
+        }
+        return HeartRateAggregate(average: timeline.averageHeartRate(of: workout), max: maximum)
     }
 
     /// Overlay heart rate onto a summary that was built without it.
@@ -559,17 +522,18 @@ public struct WorkoutAnalyzer: Sendable {
     /// behaviour, because both fields stay `nil` and `nil` is omitted.
     private static func withHeartRate(
         _ summary: RunSummary,
-        from workout: RunWorkout
+        from workout: RunWorkout,
+        timeline: WorkoutTimeline
     ) -> RunSummary {
         var updated = summary
-        let aggregate = heartRateAggregate(in: workout)
+        let aggregate = heartRateAggregate(in: workout, timeline: timeline)
         updated.averageHeartRateBPM = aggregate.average
         updated.maxHeartRateBPM = aggregate.max
         return updated
     }
 
-    /// Power and running-dynamics averages over valid route points, plus the
-    /// best 1200-second mean power.
+    /// Time-weighted power and running-dynamics averages over valid route
+    /// points, plus the maximum power and the best 1200-second mean power.
     ///
     /// Same ownership bucket as raw heart-rate/elevation extraction: linear
     /// Swift passes that run once per analysis, never per view. The best
@@ -577,74 +541,36 @@ public struct WorkoutAnalyzer: Sendable {
     /// windows in `SegmentDetector`), computed from prefix sums with a
     /// two-pointer window that resets at route-segment boundaries so a pause
     /// can never inflate a "20-minute" effort.
-    private struct RunningMean {
-        var sum: Double = 0
-        var count: Int = 0
-        mutating func add(_ value: Double) {
-            sum += value
-            count += 1
+    static func powerAndDynamicsAverages(in timeline: WorkoutTimeline) -> PowerAndDynamicsAverages {
+        let points = timeline.routePoints
+        func average(_ metric: KeyPath<RoutePoint, Double?>, where isValid: (Double) -> Bool) -> Double? {
+            timeline.average(in: points.indices, of: metric, where: isValid)
         }
-        var mean: Double? { count > 0 ? sum / Double(count) : nil }
-    }
 
-    /// The means of the valid running-dynamics values.
-    private struct DynamicsMeans {
-        var groundContact = RunningMean()
-        var verticalOscillation = RunningMean()
-        var verticalRatio = RunningMean()
-        var stanceTimeBalance = RunningMean()
-        var stepLength = RunningMean()
-
-        mutating func add(_ point: RoutePoint) {
-            if let value = point.groundContactTimeMilliseconds,
-               MetricValidation.isValidGroundContactTime(value) {
-                groundContact.add(value)
-            }
-            if let value = point.verticalOscillationMillimeters,
-               MetricValidation.isValidVerticalOscillation(value) {
-                verticalOscillation.add(value)
-            }
-            if let value = point.verticalRatioPercent,
-               MetricValidation.isValidVerticalRatio(value) {
-                verticalRatio.add(value)
-            }
-            if let value = point.stanceTimeBalancePercent,
-               MetricValidation.isValidStanceTimeBalance(value) {
-                stanceTimeBalance.add(value)
-            }
-            if let value = point.stepLengthMeters,
-               MetricValidation.isValidStepLength(value) {
-                stepLength.add(value)
-            }
-        }
-    }
-
-    static func powerAndDynamicsAverages(in points: [RoutePoint]) -> PowerAndDynamicsAverages {
-        var powerMean = RunningMean()
         var maxPower: Double?
-        var dynamics = DynamicsMeans()
-
         for point in points {
             if let power = point.powerWatts, MetricValidation.isValidPower(power) {
-                powerMean.add(power)
-                if let currentMax = maxPower {
-                    maxPower = max(currentMax, power)
-                } else {
-                    maxPower = power
-                }
+                maxPower = max(maxPower ?? power, power)
             }
-            dynamics.add(point)
         }
 
         return PowerAndDynamicsAverages(
-            averagePowerWatts: powerMean.mean,
+            averagePowerWatts: average(\.powerWatts, where: MetricValidation.isValidPower),
             maxPowerWatts: maxPower,
             best20MinutePowerWatts: bestTimeWindowMeanPower(in: points, windowSeconds: 1_200),
-            averageGroundContactTimeMilliseconds: dynamics.groundContact.mean,
-            averageVerticalOscillationMillimeters: dynamics.verticalOscillation.mean,
-            averageVerticalRatioPercent: dynamics.verticalRatio.mean,
-            averageStanceTimeBalancePercent: dynamics.stanceTimeBalance.mean,
-            averageStepLengthMeters: dynamics.stepLength.mean
+            averageGroundContactTimeMilliseconds: average(
+                \.groundContactTimeMilliseconds, where: MetricValidation.isValidGroundContactTime
+            ),
+            averageVerticalOscillationMillimeters: average(
+                \.verticalOscillationMillimeters, where: MetricValidation.isValidVerticalOscillation
+            ),
+            averageVerticalRatioPercent: average(
+                \.verticalRatioPercent, where: MetricValidation.isValidVerticalRatio
+            ),
+            averageStanceTimeBalancePercent: average(
+                \.stanceTimeBalancePercent, where: MetricValidation.isValidStanceTimeBalance
+            ),
+            averageStepLengthMeters: average(\.stepLengthMeters, where: MetricValidation.isValidStepLength)
         )
     }
 

@@ -1,24 +1,25 @@
-import Accelerate
 import Foundation
 
 /// Route metric aggregates shared by every recorded-lap query.
 ///
-/// Prefix sums provide O(1) range averages. The segment tree provides O(log n)
+/// `TimeWeightedMeanIndex` provides O(1) range averages by the same rule as the
+/// summary and the splits. The segment tree provides O(log n)
 /// maximum-heart-rate queries without rescanning route points for each lap.
 struct RecordedLapMetricIndex: Sendable {
     private let pointCount: Int
-    private let heartRateSums: [Double]
-    private let heartRateCounts: [Int]
-    private let cadenceSums: [Double]
-    private let cadenceCounts: [Int]
+    private let heartRates: TimeWeightedMeanIndex
+    private let cadences: TimeWeightedMeanIndex
     private let maximumHeartRateTree: [Double]
     private let maximumHeartRateLeafOffset: Int
 
     init(
-        routePoints: [RoutePoint],
+        timeline: WorkoutTimeline,
         cancellationCheckStride: Int,
         isCancelled: @Sendable () -> Bool
     ) throws {
+        let routePoints = timeline.routePoints
+        let activeSeconds = timeline.activeElapsedSecondsByPoint
+        let elapsedSeconds = timeline.elapsedSecondsByPoint
         pointCount = routePoints.count
         let checkStride = max(1, cancellationCheckStride)
 
@@ -28,10 +29,8 @@ struct RecordedLapMetricIndex: Sendable {
         }
         maximumHeartRateLeafOffset = leafOffset
 
-        var heartRates = Array(repeating: 0.0, count: routePoints.count)
-        var hrCounts = Array(repeating: 0, count: routePoints.count + 1)
-        var cadences = Array(repeating: 0.0, count: routePoints.count)
-        var cadenceCounts = Array(repeating: 0, count: routePoints.count + 1)
+        var heartRates = TimeWeightedMeanIndex(capacity: routePoints.count)
+        var cadences = TimeWeightedMeanIndex(capacity: routePoints.count)
         var maximumTree = Array(repeating: -Double.infinity, count: leafOffset * 2)
 
         for index in routePoints.indices {
@@ -39,20 +38,17 @@ struct RecordedLapMetricIndex: Sendable {
                 throw CancellationError()
             }
 
-            hrCounts[index + 1] = hrCounts[index]
-            cadenceCounts[index + 1] = cadenceCounts[index]
-
             let point = routePoints[index]
-            if let heartRate = point.heartRateBPM,
-               MetricValidation.isValidHeartRate(heartRate) {
-                heartRates[index] = heartRate
-                hrCounts[index + 1] += 1
+            let heartRate = point.heartRateBPM.flatMap { MetricValidation.isValidHeartRate($0) ? $0 : nil }
+            let cadence = point.cadence.flatMap { MetricValidation.isValidCadence($0) ? $0 : nil }
+            heartRates.append(
+                heartRate, clock: activeSeconds[index], elapsed: elapsedSeconds[index], segment: point.routeSegmentIndex
+            )
+            cadences.append(
+                cadence, clock: activeSeconds[index], elapsed: elapsedSeconds[index], segment: point.routeSegmentIndex
+            )
+            if let heartRate {
                 maximumTree[leafOffset + index] = heartRate
-            }
-            if let cadence = point.cadence,
-               MetricValidation.isValidCadence(cadence) {
-                cadences[index] = cadence
-                cadenceCounts[index + 1] += 1
             }
         }
 
@@ -65,32 +61,18 @@ struct RecordedLapMetricIndex: Sendable {
             }
         }
 
-        heartRateSums = vDSP.prefixSums(heartRates)
-        heartRateCounts = hrCounts
-        cadenceSums = vDSP.prefixSums(cadences)
-        self.cadenceCounts = cadenceCounts
+        self.heartRates = heartRates
+        self.cadences = cadences
         maximumHeartRateTree = maximumTree
     }
 
     func heartRateStatistics(in sourceRange: Range<Int>) -> (average: Double?, maximum: Double?) {
         let range = clamped(sourceRange)
-        guard !range.isEmpty else { return (nil, nil) }
-
-        let count = heartRateCounts[range.upperBound] - heartRateCounts[range.lowerBound]
-        guard count > 0 else { return (nil, nil) }
-        let sum = heartRateSums[range.upperBound] - heartRateSums[range.lowerBound]
-        let maximum = maximumHeartRate(in: range)
-        return (sum / Double(count), maximum)
+        return (heartRates.mean(in: range), maximumHeartRate(in: range))
     }
 
     func averageCadence(in sourceRange: Range<Int>) -> Double? {
-        let range = clamped(sourceRange)
-        guard !range.isEmpty else { return nil }
-
-        let count = cadenceCounts[range.upperBound] - cadenceCounts[range.lowerBound]
-        guard count > 0 else { return nil }
-        let sum = cadenceSums[range.upperBound] - cadenceSums[range.lowerBound]
-        return sum / Double(count)
+        cadences.mean(in: clamped(sourceRange))
     }
 
     private func clamped(_ range: Range<Int>) -> Range<Int> {

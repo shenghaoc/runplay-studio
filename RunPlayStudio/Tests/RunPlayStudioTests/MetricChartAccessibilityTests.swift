@@ -78,4 +78,50 @@ import Testing
         )
         #expect(view.chartAccessibilityModel.series.average == 450)
     }
+
+    /// One kilometre at 300 s/km with a point every 10 m, then one at 600 s/km
+    /// with a point every 100 m. The run's pace is 450 s/km, but most of the
+    /// charted values are 300.
+    @MainActor
+    @Test func theChartSpeaksTheHeadersPaceAndSpeed() throws {
+        let distances = Array(stride(from: 0.0, through: 1_000, by: 10))
+            + Array(stride(from: 1_100.0, through: 2_000, by: 100))
+        let start = Date(timeIntervalSinceReferenceDate: 0)
+        var workout = RunWorkout(routePoints: distances.map { distance in
+            let seconds = min(distance, 1_000) * 0.3 + max(0, distance - 1_000) * 0.6
+            return RoutePoint(
+                timestamp: start.addingTimeInterval(seconds),
+                latitude: 1 + distance / 111_000,
+                longitude: 103,
+                distanceFromStartMeters: distance,
+                elapsedSeconds: seconds
+            )
+        })
+        WorkoutAnalyzer().analyze(&workout)
+        let context = WorkoutAnalysisContext(workout: workout)
+        let view = MetricsChartView(
+            routePoints: workout.routePoints, timeline: context.timeline,
+            smoothedSpeed: context.smoothedSpeed, summary: workout.summary
+        )
+
+        let pace = view.accessibilityBaseModel(
+            for: .pace, values: context.smoothedSpeed.paces.compactMap(\.self), seriesIDs: [1]
+        )
+        #expect(pace.series.average == workout.summary.averagePaceSecondsPerKilometer)
+        #expect(try abs(#require(pace.series.average) - 450) < 1)
+        // The header's text without its "/km" is in the spoken summary.
+        let shown = DisplayFormatter.formatPaceShort(workout.summary.averagePaceSecondsPerKilometer)
+        #expect(workout.summary.formattedPace.hasPrefix(shown))
+        #expect(pace.spokenSummary.contains(shown), Comment(rawValue: pace.spokenSummary))
+
+        let speed = view.accessibilityBaseModel(
+            for: .speed, values: context.smoothedSpeed.speeds.compactMap(\.self), seriesIDs: [1]
+        )
+        #expect(speed.series.average == workout.summary.averageSpeedMetersPerSecond)
+    }
+
+    @Test func aSummaryWithoutPaceOrSpeedGivesNoAverage() {
+        #expect(MetricsChartView.MetricType.pace.average(in: RunSummary()) == nil)
+        #expect(MetricsChartView.MetricType.speed.average(in: RunSummary()) == nil)
+    }
 }

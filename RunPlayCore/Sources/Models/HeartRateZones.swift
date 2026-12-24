@@ -51,59 +51,25 @@ public struct HeartRateZoneTimes: Hashable, Sendable {
     public private(set) var withoutReadingSeconds = 0.0
     public let activeSeconds: Double
 
-    /// The most elapsed time between two readings of a standalone series that
-    /// still counts as measured.
-    ///
-    /// Such a series holds only the readings that exist, and an Apple Health
-    /// one is a single segment, so nothing else shows where they stopped. A
-    /// watch reads every few seconds during a run; a minute allows for a few
-    /// lost readings.
-    static let maximumSeriesGapSeconds = 60.0
-
     /// Nil when the run has no heart rate or no active time.
     ///
-    /// Active time counts between two neighbouring readings of one segment, at
-    /// their mean. Where one of the two is missing, across a pause or a
-    /// recording gap, or where the readings of a standalone series are more than
-    /// `maximumSeriesGapSeconds` apart, there is no reading.
+    /// Active time counts by the rule in `TimeWeightedMean`: between two
+    /// neighbouring valid readings of one segment, at their mean, when they are
+    /// at most `TimeWeightedMean.maximumSeriesGapSeconds` apart. The rest of the
+    /// active time is without a reading: before the first valid reading of a
+    /// segment, after the last one, and in longer gaps.
     public init?(workout: RunWorkout, timeline: WorkoutTimeline, zones: HeartRateZones) {
         let activeSeconds = workout.hasRoute ? timeline.totalActiveSeconds : workout.summary.totalActiveSeconds
         guard workout.hasHeartRateData, activeSeconds.isFinite, activeSeconds > 0 else { return nil }
         self.activeSeconds = activeSeconds
 
-        let readsRoutePoints = workout.heartRateSampleSource == .routePoints
-        /// The active clock at a reading. A run without a route has no pauses
-        /// to leave out.
-        func activeClock(at sample: HeartRateSample, index: Int) -> Double {
-            if readsRoutePoints { return timeline.activeSeconds(atPointIndex: index) ?? 0 }
-            let elapsed = max(0, sample.elapsedSeconds)
-            guard workout.hasRoute else { return min(elapsed, activeSeconds) }
-            return elapsed >= timeline.totalElapsedSeconds
-                ? activeSeconds
-                : timeline.elapsedSample(at: elapsed, boundary: .rangeEnd)?.activeSeconds ?? 0
-        }
-
-        var index = 0
-        var previous: (sample: HeartRateSample, clock: Double)?
         var measuredSeconds = 0.0
-        workout.forEachHeartRateSample { sample in
-            let clock = activeClock(at: sample, index: index)
-            index += 1
-            defer { previous = (sample, clock) }
-            guard let previous,
-                  previous.sample.segmentIndex == sample.segmentIndex,
-                  clock > previous.clock,
-                  readsRoutePoints
-                      || sample.elapsedSeconds - previous.sample.elapsedSeconds <= Self.maximumSeriesGapSeconds,
-                  let first = previous.sample.heartRateBPM, MetricValidation.isValidHeartRate(first),
-                  let second = sample.heartRateBPM, MetricValidation.isValidHeartRate(second)
-            else { return }
-            let seconds = clock - previous.clock
-            measuredSeconds += seconds
-            if let zone = zones.index(for: (first + second) / 2) {
-                zoneSeconds[zone] += seconds
+        timeline.averageHeartRate(of: workout) { interval in
+            measuredSeconds += interval.seconds
+            if let zone = zones.index(for: interval.mean) {
+                zoneSeconds[zone] += interval.seconds
             } else {
-                belowZone1Seconds += seconds
+                belowZone1Seconds += interval.seconds
             }
         }
         withoutReadingSeconds = max(0, activeSeconds - measuredSeconds)

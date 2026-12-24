@@ -1733,6 +1733,28 @@ Corrected elevation comes from `ElevationProfile`; pause-aware heart-rate
 queries come from `WorkoutTimeline`; the pace and speed that the app shows come
 from `SmoothedSpeedSeries`.
 
+### Averages of sensor readings
+
+`TimeWeightedMean` is the one rule for the average of heart rate, power, cadence
+and running dynamics. Each interval between two neighbouring valid readings of
+one route segment counts at their mean, weighted by its active time, so the
+recording interval does not skew an average. The two readings must be at most
+60 seconds of elapsed time apart (`maximumSeriesGapSeconds`). A missing reading
+between them does not end the interval, because many devices record heart rate
+less often than position. The rule is the same for route points and for a
+standalone series. If no interval counts, the result is the plain mean of the
+valid readings.
+
+`WorkoutAnalyzer` uses it for the summary, and `WorkoutTimeline` for splits,
+highlights and records. `RecordedLapMetricIndex` holds its running totals in a
+`TimeWeightedMeanIndex`, so a lap's average still takes constant time.
+`HeartRateZoneTimes` sorts the same intervals into zones.
+`TimeWeightedMeanTests` checks that the summary, a split and a lap over the same
+range agree.
+
+The charts speak the summary's averages for pace, speed, heart rate and power,
+so they agree with the header and the panels.
+
 ### Heart-rate zones and grade-adjusted pace
 
 Both are derived when a run is shown and never stored, so every run in the
@@ -1743,13 +1765,12 @@ library has them without a new import.
   (`HeartRateZoneSettings`, in local preferences). Without a maximum there are
   no zones; the app never estimates one.
 - `HeartRateZoneTimes` reads the readings of `RunWorkout.heartRateSamples`: the
-  route points or a standalone series, with or without a route. An interval
-  between two neighbouring readings of one segment counts at their mean, on the
-  active clock. An interval without a reading at either end is time without a
-  reading. So is an interval of more than 60 seconds of elapsed time in a
-  standalone series: an Apple Health series has no mark where its readings
-  stop. Below zone 1, the zones and the time without a reading add up to active
-  time.
+  route points or a standalone series, with or without a route. It counts the
+  intervals of `TimeWeightedMean`, each at the mean of its two readings, on the
+  active clock. The rest of the active time is time without a reading: before
+  the first valid reading of a segment, after the last one, and between valid
+  readings more than 60 seconds apart. Below zone 1, the zones and the time
+  without a reading add up to active time.
 - `GradeAdjustedPace` compares the cost of running on the flat with the cost at
   each gradient ([Minetti et al. 2002](https://doi.org/10.1152/japplphysiol.01177.2001)).
   It reads corrected altitude in windows of about 100 m inside reliable

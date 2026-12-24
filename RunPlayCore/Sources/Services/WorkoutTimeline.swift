@@ -427,16 +427,16 @@ public struct WorkoutTimeline: Sendable {
         )
     }
 
-    /// Unweighted average of valid recorded heart-rate samples inside a range.
-    /// Samples from every covered route segment are included.
+    /// Time-weighted average of the valid heart-rate readings inside a range,
+    /// by the rule in `TimeWeightedMean`. Every covered route segment counts.
     ///
     /// Reads heart rate through the single accessor's resolution rule. When the
-    /// route points own heart rate — every existing FIT/TCX/GPX/JSON workout —
-    /// this is the historical loop over the covered points, unchanged. When a
-    /// standalone series owns it, the range is mapped onto the elapsed clock and
-    /// the series samples inside that clock are averaged instead: this is what
-    /// lets an Apple Health export run *with* a route GPX still report split and
-    /// record-window heart rate, since its GPX carries no heart rate at all.
+    /// route points own heart rate, as in every FIT/TCX/GPX/JSON workout, these
+    /// are the covered points' readings. When a standalone series owns it, the
+    /// range is mapped onto the elapsed clock and the series readings inside
+    /// that clock count instead: this is what lets an Apple Health export run
+    /// *with* a route GPX still report split and record-window heart rate, since
+    /// its GPX carries no heart rate at all.
     ///
     /// A route-less workout never reaches here, because `distanceRange` returns
     /// nil without route points; its splits are unavailable rather than
@@ -447,38 +447,26 @@ public struct WorkoutTimeline: Sendable {
         }
 
         if let samples = standaloneHeartRateSamples {
-            return Self.averageHeartRate(
+            return averageHeartRate(
                 in: samples,
                 fromElapsedSeconds: range.start.elapsedSeconds,
                 toElapsedSeconds: range.end.elapsedSeconds
             )
         }
-
-        var sumHR: Double = 0
-        var countHR: Int = 0
-
-        for point in routePoints[range.sourcePointRange] {
-            if let value = point.heartRateBPM, MetricValidation.isValidHeartRate(value) {
-                sumHR += value
-                countHR += 1
-            }
-        }
-
-        guard countHR > 0 else { return nil }
-        return sumHR / Double(countHR)
+        return average(in: range.sourcePointRange, of: \.heartRateBPM, where: MetricValidation.isValidHeartRate)
     }
 
-    /// Mean of the valid readings whose elapsed time falls inside a closed
-    /// elapsed range of a sorted standalone series.
+    /// The average of the valid readings whose elapsed time falls inside a
+    /// closed elapsed range of a sorted standalone series.
     ///
     /// Closed on both ends, unlike the half-open `[start, end)` rule used for
     /// distance-range boundary ownership: the point-based average above
     /// includes every sample in `sourcePointRange` inclusive, and this has to
     /// agree with it so a Health-export split is not missing its boundary
     /// readings. Binary search on the series' guaranteed ordering keeps this
-    /// linear in the samples it actually covers, not in the series length, so
+    /// proportional to the samples it covers, not to the series length, so
     /// twenty splits over a long series stay cheap.
-    private static func averageHeartRate(
+    private func averageHeartRate(
         in samples: [HeartRateSample],
         fromElapsedSeconds start: Double,
         toElapsedSeconds end: Double
@@ -499,41 +487,85 @@ public struct WorkoutTimeline: Sendable {
             }
         }
 
-        var sumHR: Double = 0
-        var countHR = 0
-        var index = low
-        while index < samples.count, samples[index].elapsedSeconds <= end {
-            if let value = samples[index].heartRateBPM,
-               MetricValidation.isValidHeartRate(value) {
-                sumHR += value
-                countHR += 1
-            }
-            index += 1
+        var mean = TimeWeightedMean()
+        for sample in samples[low...] {
+            guard sample.elapsedSeconds <= end else { break }
+            addStandalone(sample, to: &mean, limit: .infinity)
         }
-
-        guard countHR > 0 else { return nil }
-        return sumHR / Double(countHR)
+        return mean.mean
     }
 
-    /// Unweighted average of valid recorded power samples inside a range.
-    /// Samples from every covered route segment are included.
+    /// Time-weighted average of all of a workout's valid heart-rate readings,
+    /// with or without a route. `workout` is the one this timeline belongs to.
+    ///
+    /// - Parameter interval: Gets each interval that counts, with the mean of
+    ///   its two readings and its active time.
+    @discardableResult
+    func averageHeartRate(
+        of workout: RunWorkout,
+        forEachInterval interval: ((mean: Double, seconds: Double)) -> Void = { _ in }
+    ) -> Double? {
+        guard let samples = workout.heartRateSourceSeries else {
+            return average(
+                in: routePoints.indices, of: \.heartRateBPM, where: MetricValidation.isValidHeartRate,
+                forEachInterval: interval
+            )
+        }
+        // Without a route, readings after the reported end add no time.
+        let reported = workout.summary.totalElapsedSeconds
+        let limit = !workout.hasRoute && reported > 0 ? reported : .infinity
+        var mean = TimeWeightedMean()
+        for sample in samples {
+            if let counted = addStandalone(sample, to: &mean, limit: limit) { interval(counted) }
+        }
+        return mean.mean
+    }
+
+    /// Adds a standalone reading at its time on the active clock. A run without
+    /// a route has no pauses to leave out, so its clock stops only at `limit`.
+    @discardableResult
+    private func addStandalone(
+        _ sample: HeartRateSample, to mean: inout TimeWeightedMean, limit: Double
+    ) -> (mean: Double, seconds: Double)? {
+        let elapsed = max(0, sample.elapsedSeconds)
+        let clock: Double
+        if routePoints.isEmpty {
+            clock = min(elapsed, limit)
+        } else if elapsed >= totalElapsedSeconds {
+            clock = totalActiveSeconds
+        } else {
+            clock = elapsedSample(at: elapsed, boundary: .rangeEnd)?.activeSeconds ?? 0
+        }
+        let reading = sample.heartRateBPM.flatMap { MetricValidation.isValidHeartRate($0) ? $0 : nil }
+        return mean.add(reading, clock: clock, elapsed: sample.elapsedSeconds, segment: sample.segmentIndex)
+    }
+
+    /// Time-weighted average of the valid power readings inside a range, by the
+    /// rule in `TimeWeightedMean`. Every covered route segment counts.
     public func averagePower(from startDistance: Double, to endDistance: Double) -> Double? {
         guard let range = distanceRange(from: startDistance, to: endDistance) else {
             return nil
         }
+        return average(in: range.sourcePointRange, of: \.powerWatts, where: MetricValidation.isValidPower)
+    }
 
-        var sumPower: Double = 0
-        var countPower: Int = 0
-
-        for point in routePoints[range.sourcePointRange] {
-            if let value = point.powerWatts, MetricValidation.isValidPower(value) {
-                sumPower += value
-                countPower += 1
-            }
+    /// Time-weighted average of one metric of the route points in `range`.
+    func average(
+        in range: Range<Int>,
+        of metric: KeyPath<RoutePoint, Double?>,
+        where isValid: (Double) -> Bool,
+        forEachInterval interval: ((mean: Double, seconds: Double)) -> Void = { _ in }
+    ) -> Double? {
+        var mean = TimeWeightedMean()
+        for index in range {
+            let reading = routePoints[index][keyPath: metric].flatMap { isValid($0) ? $0 : nil }
+            let counted = mean.add(
+                reading, clock: activeSecondsByPoint[index], elapsed: elapsedSecondsByPoint[index],
+                segment: routePoints[index].routeSegmentIndex
+            )
+            if let counted { interval(counted) }
         }
-
-        guard countPower > 0 else { return nil }
-        return sumPower / Double(countPower)
+        return mean.mean
     }
 
     /// Cumulative positive elevation change inside a distance range, never
