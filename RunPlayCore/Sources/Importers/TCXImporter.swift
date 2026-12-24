@@ -12,6 +12,9 @@ import Foundation
 ///   whether recording paused or remained continuous.
 /// - Route distance stays monotonic; per-lap distance resets are retained only
 ///   in source-reported metrics.
+///
+/// Recorded speed (m/s) comes only from the `Speed` of a trackpoint's `TPX`
+/// element (Garmin ActivityExtension v2).
 public struct TCXImporter: WorkoutImporting {
     public init() {}
     public var supportedExtensions: [String] { ["tcx"] }
@@ -270,6 +273,7 @@ public struct TCXImporter: WorkoutImporting {
                 altitudeMeters: item.raw.altitudeMeters,
                 distanceFromStartMeters: dist,
                 elapsedSeconds: elapsed,
+                speedMetersPerSecond: item.raw.speedMetersPerSecond,
                 heartRateBPM: item.raw.heartRateBPM.map { Double($0) },
                 cadence: item.raw.cadence.map { Double($0) },
                 routeSegmentIndex: segmentIndex
@@ -430,6 +434,7 @@ private struct RawTCXTrackpoint {
     var distanceMeters: Double?
     var heartRateBPM: Int?
     var cadence: Int?
+    var speedMetersPerSecond: Double?
 }
 
 /// TCX XML parser that preserves activity/lap/track hierarchy and lap summaries.
@@ -500,6 +505,9 @@ private class TCXXMLParser: NSObject, XMLParserDelegate {
     private var currentDist: Double?
     private var currentHR: Int?
     private var currentCadence: Int?
+    private var currentSpeed: Double?
+    /// Local names of the open elements, from the current `<Trackpoint>` inwards.
+    private var openTrackpointElements: [String] = []
 
     // Character accumulation
     private var currentText: String = ""
@@ -586,6 +594,8 @@ private class TCXXMLParser: NSObject, XMLParserDelegate {
             currentDist = nil
             currentHR = nil
             currentCadence = nil
+            currentSpeed = nil
+            openTrackpointElements.removeAll(keepingCapacity: true)
         case "Position":
             inPosition = true
         case "HeartRateBpm":
@@ -598,6 +608,9 @@ private class TCXXMLParser: NSObject, XMLParserDelegate {
             inHeartRate = true
         default:
             break
+        }
+        if inTrackpoint {
+            openTrackpointElements.append(name)
         }
     }
 
@@ -615,6 +628,9 @@ private class TCXXMLParser: NSObject, XMLParserDelegate {
         // each TCX element to what its closing tag stores or closes.
         let text = currentText.trimmingCharacters(in: .whitespacesAndNewlines)
         let name = localName(elementName)
+        if inTrackpoint {
+            openTrackpointElements.removeLast()
+        }
 
         switch name {
         case "Id":
@@ -673,6 +689,10 @@ private class TCXXMLParser: NSObject, XMLParserDelegate {
             } else if inLap, !inTrack {
                 currentLapCadence = Int(text)
             }
+        case "Speed":
+            if inTrackpoint, openTrackpointElements.last == "TPX" {
+                currentSpeed = Double(text)
+            }
         case "Intensity":
             if inLap, !inTrack, !inTrackpoint {
                 currentLapIntensity = text
@@ -724,7 +744,8 @@ private class TCXXMLParser: NSObject, XMLParserDelegate {
                 altitudeMeters: currentAlt,
                 distanceMeters: currentDist,
                 heartRateBPM: currentHR,
-                cadence: currentCadence
+                cadence: currentCadence,
+                speedMetersPerSecond: currentSpeed
             ))
         }
         inTrackpoint = false

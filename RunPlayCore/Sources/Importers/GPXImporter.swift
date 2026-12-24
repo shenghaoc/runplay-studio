@@ -6,6 +6,8 @@ import Foundation
 /// - `<wpt>` (waypoint) elements are ignored.
 /// - `<rte>` / `<rtept>` (route) elements are not supported.
 /// - Each `<trkseg>` starts a new `routeSegmentIndex`.
+/// - Recorded speed (m/s) comes from a `TrackPointExtension` (Garmin v2), or
+///   else from a `<speed>` that is a direct child of `<trkpt>` (GPX 1.0).
 public struct GPXImporter: WorkoutImporting {
     public init() {}
     public var supportedExtensions: [String] { ["gpx"] }
@@ -65,6 +67,7 @@ public struct GPXImporter: WorkoutImporting {
                     altitudeMeters: raw.ele,
                     distanceFromStartMeters: 0,
                     elapsedSeconds: 0,
+                    speedMetersPerSecond: raw.speed,
                     heartRateBPM: raw.hr,
                     cadence: raw.cad,
                     routeSegmentIndex: segmentIndex
@@ -129,6 +132,7 @@ private struct RawGPXPoint {
     var time: Date?
     var hr: Double?
     var cad: Double?
+    var speed: Double?
 }
 
 /// A track segment containing ordered trackpoints.
@@ -156,6 +160,10 @@ private class GPXXMLParser: NSObject, XMLParserDelegate {
     private var currentTime: Date?
     private var currentHR: Double?
     private var currentCad: Double?
+    private var currentExtensionSpeed: Double?
+    private var currentDirectSpeed: Double?
+    /// Local names of the open elements, from the current `<trkpt>` inwards.
+    private var openTrackpointElements: [String] = []
 
     // Current segment points accumulator
     private var currentSegmentPoints: [RawGPXPoint] = []
@@ -243,8 +251,14 @@ private class GPXXMLParser: NSObject, XMLParserDelegate {
             currentTime = nil
             currentHR = nil
             currentCad = nil
+            currentExtensionSpeed = nil
+            currentDirectSpeed = nil
+            openTrackpointElements.removeAll(keepingCapacity: true)
         default:
             break
+        }
+        if inTrackpoint {
+            openTrackpointElements.append(name)
         }
     }
 
@@ -262,6 +276,7 @@ private class GPXXMLParser: NSObject, XMLParserDelegate {
         let name = localName(elementName)
 
         if inTrackpoint {
+            openTrackpointElements.removeLast()
             switch name {
             case "ele":
                 currentEle = Double(text)
@@ -276,6 +291,8 @@ private class GPXXMLParser: NSObject, XMLParserDelegate {
                 currentHR = Double(text)
             case "cad":
                 currentCad = Double(text)
+            case "speed":
+                recordSpeed(Double(text), parent: openTrackpointElements.last)
             case "trkpt":
                 if let lat = currentLat, let lon = currentLon {
                     trackpointCount += 1
@@ -293,7 +310,8 @@ private class GPXXMLParser: NSObject, XMLParserDelegate {
                         ele: currentEle,
                         time: currentTime,
                         hr: currentHR,
-                        cad: currentCad
+                        cad: currentCad,
+                        speed: currentExtensionSpeed ?? currentDirectSpeed
                     ))
                 }
                 inTrackpoint = false
@@ -310,6 +328,20 @@ private class GPXXMLParser: NSObject, XMLParserDelegate {
                 currentSegmentPoints = []
                 inTrackSegment = false
             }
+        default:
+            break
+        }
+    }
+
+    /// Keeps a speed only from the two places where the unit is known to be
+    /// m/s. Any other `<speed>`, such as one in another vendor's extension,
+    /// can be in km/h.
+    private func recordSpeed(_ speed: Double?, parent: String?) {
+        switch parent {
+        case "TrackPointExtension":
+            currentExtensionSpeed = speed
+        case "trkpt":
+            currentDirectSpeed = speed
         default:
             break
         }
