@@ -19,52 +19,33 @@ on that tree.
 
 ## Lane selection
 
-A pull request runs only the lanes and test targets that its changed paths can
-reach. `scripts/ci-select-lanes.sh` holds the table. The `changes` job in
-[.github/workflows/ci.yml](../.github/workflows/ci.yml) runs it. The `lint` job
-runs the Lizard complexity limit on every PR. The module graph is
-`RunPlayCore` → `RunPlayStudio`. Each
-change reaches its own module and the modules downstream. The package tests
-run through `swift test`. The Studio tests run through `xcodebuild`, and every
-macOS run of the PR lane runs them. `RunPlayStudioDemoUITests` holds
-XCUITests run by hand: the screenshot capture of
-`scripts/generate-demo-assets.sh` and the
+A pull request runs only the lanes that its changed paths can reach. The
+`changes` job in [.github/workflows/ci.yml](../.github/workflows/ci.yml) selects
+them with [`dorny/paths-filter`](https://github.com/dorny/paths-filter), pinned
+by commit. There are two lanes. `lint` runs on every PR: script syntax,
+actionlint and the Lizard complexity limit. The macOS lane runs the
+package tests, the Studio tests, the String Catalog check and
+`scripts/build-app.sh`. `RunPlayStudioDemoUITests` holds XCUITests run by hand: the screenshot
+capture of `scripts/generate-demo-assets.sh` and the
 [keyboard and menu checks](accessibility-audit.md). It is not part of
 `RunPlayStudioTests`, the `RunPlayStudio` scheme, or CI.
 
 | Changed path | Runs |
 |---|---|
 | `*.md` outside `RunPlay*/**`, `docs/**` (including `docs/assets/**`), `LICENSE`, `.github/ISSUE_TEMPLATE/**`, the Lizard tool files (`pyproject.toml`, `uv.lock`, `uv.toml`, `.python-version`) | lint only |
-| `RunPlayStudio/**` (a `*.md` there too; the xcconfigs and `Info.plist` live there), `RunPlayStudio.xcodeproj/**` (the project, its shared scheme and its `Package.resolved`), `scripts/build-app.sh` | macOS: Studio tests (xcodebuild) and `scripts/build-app.sh`, no package tests |
-| `RunPlayCore/**`, `Package.swift`, `Package.resolved`, `scripts/**`, `.github/**`, and any path not listed | everything |
+| any other path | lint and macOS |
 
-- Every path is classified, and the widest result wins. A renamed file counts
-  under both its old and its new path.
-- The selector fails open: an unlisted path, an empty or unreadable diff, or
-  any event other than `pull_request` selects everything. The nightly reaches
-  `ci.yml` through `workflow_call`, so it always runs everything on `main`.
-  A wrong mapping therefore shows up on the next nightly.
-- On a stacked PR, the diff is against the parent PR's branch, so the
+- One path outside the first row is enough to run the macOS lane. A renamed
+  file counts under both its old and its new path.
+- The selection fails open: an unlisted path, a list of changed files that is
+  empty or cannot be read, or any event other than `pull_request` selects
+  everything. The nightly reaches `ci.yml` through `workflow_call`, so it always
+  runs everything on `main`.
+- On a stacked PR, the list is against the parent PR's branch, so the
   selection of a child PR covers only its own changes. Each PR below it is
   verified by its own CI.
-- Every macOS run checks the String Catalogs
-  (`scripts/check-localization.sh`) without a second build. For Core, the
-  one package `swift build` passes `-emit-localized-strings`,
-  which only adds `.stringsdata` outputs. For Studio, the
-  `xcodebuild build-for-testing` of the app writes them under its derived data
-  (the project sets `SWIFT_EMIT_LOC_STRINGS = YES`). The check reads both with
-  `--skip-build --scratch-path .build --stringsdata-dir <dir>
-  --xcode-derived-data .build/xcode`. A Studio-only change still builds the
-  package products, without tests, for that extraction. A macOS-only change to the strings or catalog of a module
-  selects the macOS lane through `RunPlay*/**`.
-- Every macOS run of the PR lane also runs `scripts/build-app.sh`, the build
-  that the README gives to users, so that path cannot break unnoticed.
-- The `CI` gate accepts a skipped lane only when the selector turned that
-  lane off. A lane that the selector turned on must succeed.
-- When you add a module, or a test that reads a file outside its own module
-  (for example by `#filePath`), update `scripts/ci-select-lanes.sh` in the
-  same PR. The table above covers tests that read the repository
-  (`RunPlayStudio/Resources/**` fixtures).
+- The `CI` gate accepts a skipped macOS lane only when the selection turned it
+  off. A lane that the selection turned on must succeed.
 
 ## Validation
 

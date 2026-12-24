@@ -20,47 +20,43 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Selects the lanes this PR can affect, from the
-  # paths it changes (scripts/ci-select-lanes.sh holds the table). It
-  # diffs the PR's merge commit against the base commit, so on a stacked PR
-  # the diff is against the parent PR's branch and the selection covers only
+  # Selects the lanes this PR can affect, from the paths it changes. The table
+  # and its rules are in docs/verification.md#lane-selection. The action reads
+  # the changed files from the API, so it needs no checkout. On a stacked PR
+  # the list is against the parent PR's branch, so the selection covers only
   # that PR's own changes; every PR below it is verified by its own CI.
-  # Fail open: any event but pull_request (the nightly's workflow_call) and
-  # any diff that cannot be read select everything.
+  # Fail open: any event but pull_request (the nightly's workflow_call), a
+  # list that cannot be read and an empty list select everything.
   changes:
     name: Select affected lanes
     runs-on: ubuntu-26.04
     timeout-minutes: 30
+    permissions:
+      pull-requests: read
     outputs:
-      macos: ${{ steps.select.outputs.macos }}
-      macos_package_tests: ${{ steps.select.outputs.macos_package_tests }}
+      macos: ${{ github.event_name != 'pull_request' || steps.filter.outcome != 'success' || steps.filter.outputs.any != 'true' || steps.filter.outputs.macos == 'true' }}
     steps:
-      - uses: actions/checkout@v7
       - name: Select lanes from the changed paths
-        id: select
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          set -euo pipefail
-          if [[ "${EVENT_NAME}" != "pull_request" ]]; then
-            ./scripts/ci-select-lanes.sh --event "${EVENT_NAME}" < /dev/null | tee -a "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          # The checkout is the PR's merge commit, shallow. The diff needs
-          # only the base commit's tree. --no-renames lists a renamed file's
-          # old and new path, so both count.
-          if ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
-            git fetch --no-tags --depth=1 origin "${BASE_SHA}" || true
-          fi
-          if paths="$(git diff --name-only --no-renames "${BASE_SHA}" HEAD)"; then
-            echo "changed paths:"
-            printf '%s\n' "${paths}"
-            printf '%s\n' "${paths}" | ./scripts/ci-select-lanes.sh --event pull_request | tee -a "$GITHUB_OUTPUT"
-          else
-            echo "could not diff against ${BASE_SHA}; running everything" >&2
-            ./scripts/ci-select-lanes.sh --event unreadable < /dev/null | tee -a "$GITHUB_OUTPUT"
-          fi
+        id: filter
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          # A file counts when it matches every pattern: `**` and no exclusion.
+          # So a path that no line below names selects the lane.
+          predicate-quantifier: every
+          filters: |
+            any:
+              - '**'
+            macos:
+              - '**'
+              - '!docs/**'
+              - '!*.md'
+              # Markdown in any folder but the module trees (RunPlay*).
+              - '!!(RunPlay*)/**/*.md'
+              - '!LICENSE'
+              - '!.github/ISSUE_TEMPLATE/**'
+              - '!{pyproject.toml,uv.lock,uv.toml,.python-version}'
 
   # Free, runner-cheap lint lane: shell script syntax, actionlint over the
   # workflows and the Lizard complexity limit. Always runs.
@@ -76,7 +72,6 @@ jobs:
         run: |
           bash -n scripts/build-app.sh
           bash -n scripts/generate-demo-assets.sh
-          bash -n scripts/ci-select-lanes.sh
           bash -n scripts/check-localization.sh
           python3 -m py_compile scripts/check-localization.py
       # actionlint is third-party tooling: pinned by exact version with the
@@ -123,7 +118,7 @@ jobs:
     if: needs.changes.outputs.macos == 'true'
     uses: ./.github/workflows/macos-verify.yml
     with:
-      full-tests: ${{ needs.changes.outputs.macos_package_tests == 'true' }}
+      full-tests: true
       studio-tests: true
       release-compile: false
       localization: true

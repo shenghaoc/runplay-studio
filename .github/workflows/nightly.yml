@@ -18,6 +18,9 @@ permissions:
   contents: read
   # freshness lists this workflow's previous runs.
   actions: read
+  # A called workflow cannot hold more than its caller: ci.yml's `changes` job
+  # declares this.
+  pull-requests: read
 
 concurrency:
   # One nightly per ref, and a running nightly is never cancelled: a
