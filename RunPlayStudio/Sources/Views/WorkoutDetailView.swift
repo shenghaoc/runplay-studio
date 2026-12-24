@@ -530,30 +530,30 @@ private struct WorkoutHeaderView: View {
     let elevationAvailable: Bool
 
     // The metric row has a hard minimum of roughly 750 pt (each metric keeps
-    // 72 pt, with 24 pt gaps). The window's minimum is 720 pt, which leaves
-    // about 470 pt of detail column beside the sidebar, and a row that cannot
-    // shrink widened the whole detail view past the column: the overflow was
-    // clipped on both edges, taking the Splits table's first and last columns
-    // with it (#146). When the row does not fit, the metrics scroll instead,
-    // so every summary value stays reachable and wide windows are unchanged.
+    // 72 pt or its value's width, with 24 pt gaps). The window's minimum is
+    // 720 pt, which leaves about 470 pt of detail column beside the sidebar,
+    // and a row that cannot shrink widened the whole detail view past the
+    // column: the overflow was clipped on both edges, taking the Splits
+    // table's first and last columns with it (#146). When the row does not
+    // fit, the metrics scroll instead, so every summary value stays reachable
+    // and wide windows are unchanged.
     var body: some View {
         VStack(alignment: .leading, spacing: AppDesign.Spacing.small) {
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .center, spacing: AppDesign.Spacing.xxxLarge) {
+                    // `ViewThatFits` measures ideal widths. The full name and
+                    // every label on one line do not fit the default 1200 pt
+                    // window, so here both report the least they need: the name
+                    // truncates and the labels wrap.
                     title(maxWidth: 260)
+                        .frame(idealWidth: Self.titleMinimumWidth)
                     Spacer(minLength: AppDesign.Spacing.xLarge)
-                    metrics
+                    metrics(labelsWrap: true)
                 }
-                // `ViewThatFits` measures ideal widths, and this row's ideal —
-                // every label on one line, the full name — does not fit the
-                // default 1200 pt window, where the row has always fitted by
-                // truncating the name. Declaring its minimum instead keeps it
-                // wherever it fitted before.
-                .frame(idealWidth: wideRowMinimumWidth)
                 HStack(alignment: .center, spacing: AppDesign.Spacing.xLarge) {
                     title(maxWidth: 160)
                     ScrollView(.horizontal) {
-                        metrics
+                        metrics(labelsWrap: false)
                     }
                     .fixedSize(horizontal: false, vertical: true)
                 }
@@ -581,22 +581,6 @@ private struct WorkoutHeaderView: View {
     /// Room left for a truncated name, roughly "Morning…".
     private static let titleMinimumWidth: CGFloat = 96
 
-    private var metricCount: Int {
-        7 + (hasAverageHeartRate ? 1 : 0)
-    }
-
-    private var hasAverageHeartRate: Bool {
-        AverageHeartRateDisplay.value(for: workout.summary) != nil
-    }
-
-    /// Title, spacer and metrics at their minimums, with the row's gaps.
-    private var wideRowMinimumWidth: CGFloat {
-        let gap = AppDesign.Spacing.xxxLarge
-        let metrics = CGFloat(metricCount) * Self.metricMinimumWidth
-            + CGFloat(metricCount - 1) * gap
-        return Self.titleMinimumWidth + gap + AppDesign.Spacing.xLarge + gap + metrics
-    }
-
     private func title(maxWidth: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: AppDesign.Spacing.xSmall) {
             Text("WORKOUT")
@@ -615,43 +599,50 @@ private struct WorkoutHeaderView: View {
         .help(workout.displayName)
     }
 
-    private var metrics: some View {
-        HStack(alignment: .center, spacing: AppDesign.Spacing.xxxLarge) {
+    private func metrics(labelsWrap: Bool) -> some View {
+        // A label that wraps must not lift its value out of the row.
+        HStack(alignment: .top, spacing: AppDesign.Spacing.xxxLarge) {
             headerMetric(
                 studioLocalized("Distance"),
                 workout.summary.formattedDistance,
                 AppDesign.MetricColor.distance,
-                help: DistanceProvenancePresentation.distanceHelp(for: workout)
+                help: DistanceProvenancePresentation.distanceHelp(for: workout),
+                labelsWrap: labelsWrap
             )
             headerMetric(
                 studioLocalized("Elapsed"),
                 workout.summary.formattedElapsed,
                 AppDesign.MetricColor.duration,
-                help: studioLocalized("Elapsed time includes pauses and recording gaps.")
+                help: studioLocalized("Elapsed time includes pauses and recording gaps."),
+                labelsWrap: labelsWrap
             )
             headerMetric(
                 studioLocalized("Active"),
                 workout.summary.formattedActive,
                 AppDesign.MetricColor.duration,
-                help: studioLocalized("Active time excludes recording gaps between route segments.")
+                help: studioLocalized("Active time excludes recording gaps between route segments."),
+                labelsWrap: labelsWrap
             )
             headerMetric(
                 studioLocalized("Moving (est.)"),
                 workout.summary.formattedMoving,
                 AppDesign.MetricColor.duration,
-                help: studioLocalized("Estimated moving time. Uncertain active intervals count as moving.")
+                help: studioLocalized("Estimated moving time. Uncertain active intervals count as moving."),
+                labelsWrap: labelsWrap
             )
             headerMetric(
                 studioLocalized("Moving Pace (est.)"),
                 workout.summary.formattedMovingPace,
                 AppDesign.MetricColor.pace,
-                help: studioLocalized("Estimated pace while moving. The canonical Pace remains active-time based.")
+                help: studioLocalized("Estimated pace while moving. The canonical Pace remains active-time based."),
+                labelsWrap: labelsWrap
             )
             headerMetric(
                 studioLocalized("Pace"),
                 workout.summary.formattedPace,
                 AppDesign.MetricColor.pace,
-                help: studioLocalized("Pace uses active time and excludes recording gaps.")
+                help: studioLocalized("Pace uses active time and excludes recording gaps."),
+                labelsWrap: labelsWrap
             )
             headerMetric(
                 String(
@@ -666,27 +657,31 @@ private struct WorkoutHeaderView: View {
                 AppDesign.MetricColor.elevation,
                 help: elevationAvailable
                     ? studioLocalized("Corrected, threshold-confirmed elevation gain.")
-                    : studioLocalized("Elevation analysis is unavailable for this workout.")
+                    : studioLocalized("Elevation analysis is unavailable for this workout."),
+                labelsWrap: labelsWrap
             )
             if let heartRate = AverageHeartRateDisplay.value(for: workout.summary) {
                 headerMetric(
                     studioLocalized("Avg HR"),
                     DisplayFormatter.formatHeartRate(heartRate),
                     AppDesign.MetricColor.heartRate,
-                    help: studioLocalized("Average recorded heart rate.")
+                    help: studioLocalized("Average recorded heart rate."),
+                    labelsWrap: labelsWrap
                 )
             }
         }
     }
 
-    private func headerMetric(_ label: String, _ value: String, _ color: Color, help: String) -> some View {
+    private func headerMetric(_ label: String, _ value: String, _ color: Color, help: String, labelsWrap: Bool) -> some View {
         VStack(alignment: .leading, spacing: AppDesign.Spacing.xxSmall) {
             Text(value)
                 .font(AppDesign.Typography.metricLarge.monospacedDigit())
+                .fixedSize()
                 .foregroundStyle(color)
             Text(label)
                 .font(AppDesign.Typography.compactLabel)
                 .foregroundStyle(.tertiary)
+                .frame(idealWidth: labelsWrap ? 0 : nil, alignment: .leading)
         }
         .frame(minWidth: Self.metricMinimumWidth, alignment: .leading)
         .help(help)

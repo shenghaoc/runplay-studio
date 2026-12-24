@@ -166,7 +166,7 @@ struct SidebarView: View {
             if !bounded.favorites.isEmpty {
                 Section {
                     ForEach(bounded.favorites) { workout in
-                        WorkoutRow(workout: workout, showsFavorite: true)
+                        WorkoutRow(workout: workout, showsFavorite: true, isSelected: selection == .workout(workout.id))
                             .tag(SidebarSelection.workout(workout.id))
                             .contextMenu {
                                 Button(role: .destructive) {
@@ -195,7 +195,7 @@ struct SidebarView: View {
             if !bounded.recent.isEmpty {
                 Section {
                     ForEach(bounded.recent) { workout in
-                        WorkoutRow(workout: workout)
+                        WorkoutRow(workout: workout, isSelected: selection == .workout(workout.id))
                             .tag(SidebarSelection.workout(workout.id))
                             .contextMenu {
                                 Button(role: .destructive) {
@@ -215,7 +215,7 @@ struct SidebarView: View {
 
             if let selected = bounded.selectedOverflow {
                 Section {
-                    WorkoutRow(workout: selected)
+                    WorkoutRow(workout: selected, isSelected: selection == .workout(selected.id))
                         .tag(SidebarSelection.workout(selected.id))
                         .contextMenu {
                             Button(role: .destructive) {
@@ -260,6 +260,7 @@ struct SidebarView: View {
 struct WorkoutRow: View {
     let workout: WorkoutSummary
     var showsFavorite: Bool = false
+    var isSelected: Bool = false
 
     var body: some View {
         HStack(spacing: AppDesign.Spacing.medium) {
@@ -275,21 +276,11 @@ struct WorkoutRow: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
 
-                HStack(spacing: AppDesign.Spacing.small) {
-                    metricPill(icon: "figure.run", value: workout.summary.formattedDistance)
-                    metadataSeparator
-                    metricPill(icon: "clock", value: workout.summary.formattedElapsed)
-                        .help("Elapsed time, including pauses and recording gaps.")
-                        .accessibilityLabel("Elapsed \(workout.summary.formattedElapsed)")
-
-                    if let avgHR = AverageHeartRateDisplay.value(for: workout.summary) {
-                        metadataSeparator
-                        metricPill(
-                            icon: "heart.fill",
-                            value: DisplayFormatter.formatHeartRate(avgHR),
-                            color: AppDesign.MetricColor.heartRate
-                        )
-                    }
+                // A long run's values do not fit a narrow sidebar beside their
+                // icons, and a cut value is worth less than its icon.
+                ViewThatFits(in: .horizontal) {
+                    metadata(showsIcons: true)
+                    metadata(showsIcons: false)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -298,11 +289,33 @@ struct WorkoutRow: View {
         .help(workout.displayName)
     }
 
-    private func metricPill(icon: String, value: String, color: Color = .secondary) -> some View {
+    private func metadata(showsIcons: Bool) -> some View {
+        HStack(spacing: AppDesign.Spacing.small) {
+            metricPill(icon: showsIcons ? "figure.run" : nil, value: workout.summary.formattedDistance)
+            metadataSeparator
+            metricPill(icon: showsIcons ? "clock" : nil, value: workout.summary.formattedElapsed)
+                .help("Elapsed time, including pauses and recording gaps.")
+                .accessibilityLabel("Elapsed \(workout.summary.formattedElapsed)")
+
+            if let avgHR = AverageHeartRateDisplay.value(for: workout.summary) {
+                metadataSeparator
+                metricPill(
+                    icon: showsIcons ? "heart.fill" : nil,
+                    value: DisplayFormatter.formatHeartRate(avgHR),
+                    // Red cannot be read on the selection's blue.
+                    color: isSelected ? .primary : AppDesign.MetricColor.heartRate
+                )
+            }
+        }
+    }
+
+    private func metricPill(icon: String?, value: String, color: Color = .secondary) -> some View {
         HStack(spacing: AppDesign.Spacing.xxSmall) {
-            Image(systemName: icon)
-                .font(AppDesign.Typography.compactLabel)
-                .foregroundStyle(color.opacity(0.8))
+            if let icon {
+                Image(systemName: icon)
+                    .font(AppDesign.Typography.compactLabel)
+                    .foregroundStyle(color.opacity(0.8))
+            }
             Text(value)
                 .font(AppDesign.Typography.compactLabel)
                 .foregroundStyle(color)
