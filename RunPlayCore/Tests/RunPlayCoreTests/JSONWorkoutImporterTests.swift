@@ -44,6 +44,23 @@ import Testing
         #expect(abs(worst.pace - summaryPace) <= 10, "worst frame: \(worst.frameIndex)")
     }
 
+    /// The export card and the replay video read the run's date from its
+    /// metadata, which a JSON file may leave out.
+    @Test func testARunWithoutAStartDateStartsAtItsFirstPoint() throws {
+        let json = Data("""
+            {"routePoints": [
+                {"timestamp": "2026-10-04T06:30:00Z", "latitude": 1.30, "longitude": 103.80},
+                {"timestamp": "2026-10-04T06:30:30Z", "latitude": 1.301, "longitude": 103.80}
+            ]}
+            """.utf8)
+        let workout = try JSONWorkoutImporter().importWorkout(from: json)
+        #expect(workout.metadata.startDate == workout.routePoints.first?.timestamp)
+        let card = ExportSummaryCardModel(
+            workout: workout, segments: [], locale: Locale(identifier: "en_US"), timeZone: .gmt
+        )
+        #expect(card.dateText.contains("2026"))
+    }
+
     @Test func testComparisonFixtureLoads() throws {
         let resourcesURL = resourceURL("fixtures/comparison_park_run.json")
 

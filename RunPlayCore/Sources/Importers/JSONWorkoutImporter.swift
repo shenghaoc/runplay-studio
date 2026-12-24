@@ -227,6 +227,11 @@ public struct JSONWorkoutImporter: WorkoutImporting {
                 : .computeFromCoordinates,
             sourceInvalidCoordinatePointCount: invalidCoordinatePointCount
         )
+        // As the other importers do: a run's date must not depend on its file
+        // stating the start beside the timestamps.
+        if workout.metadata.startDate == nil {
+            workout.metadata.startDate = workout.routePoints.first?.timestamp
+        }
         if structurallyMalformedLapCount > 0 {
             workout.recordedLapDiagnostics = workout.recordedLapDiagnostics
                 .includingStructurallyMalformedLaps(
