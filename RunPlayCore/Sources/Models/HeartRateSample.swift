@@ -8,8 +8,8 @@ import Foundation
 /// `routePoints.isEmpty` to find heart rate — they read
 /// `RunWorkout.heartRateSamples`, which resolves the source once.
 public enum HeartRateSampleSource: String, Codable, Hashable, Sendable {
-    /// Heart rate rides on the GPS route points, as every route-bearing
-    /// importer produces it (FIT, TCX, GPX, JSON).
+    /// Heart rate rides on the GPS route points, as the FIT, TCX, GPX and JSON
+    /// importers produce it.
     case routePoints
     /// Heart rate arrives as a standalone time-indexed series. This is the
     /// Apple Health export shape: its route GPX files carry position,
@@ -47,8 +47,8 @@ public struct HeartRateSample: Codable, Hashable, Sendable {
     /// Adjacent samples in *different* segments are never connected by an
     /// interval weight, so a recording gap or pause contributes no heart-rate
     /// time. For route-derived samples this is the source
-    /// `RoutePoint.routeSegmentIndex`, passed through unchanged so existing
-    /// behaviour is preserved exactly. For a standalone series it defaults to
+    /// `RoutePoint.routeSegmentIndex`, passed through unchanged. For a
+    /// standalone series it defaults to
     /// `0` — one continuous segment — and the producer that builds the series
     /// is responsible for incrementing it at any recording gap it infers,
     /// because a standalone series has no geometry from which a gap could be

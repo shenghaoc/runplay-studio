@@ -638,11 +638,8 @@ import ZIPFoundation
 
     // Non-file-URL rejection is asserted at the service boundary — before
     // the archive is opened — by testScanRejectsNonFileURLBeforeFilesystemAccess
-    // and testImportRejectsNonFileURL. The upstream ZIPFoundation 0.9.20
-    // release does not itself reject non-file URL schemes in Archive init;
-    // the vendored copy this package replaces carried a local patch that
-    // did, and this test pinned that patch's CocoaError
-    // (.fileReadUnsupportedScheme), so it was removed with the vendoring.
+    // and testImportRejectsNonFileURL. ZIPFoundation's Archive init does not
+    // itself reject non-file URL schemes.
 }
 
 /// The progress reports of one import, in the order they arrived.

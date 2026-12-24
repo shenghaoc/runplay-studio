@@ -3,8 +3,8 @@ import Foundation
 /// Conversion from the decode-time report to the persisted snapshot model.
 extension WorkoutDeveloperFieldSummary {
 
-    /// Build the persisted summary; returns nil when the report carries no
-    /// developer data at all.
+    /// Build the persisted summary; returns nil when the report is empty: no
+    /// developer data and no native power or running dynamics.
     static func make(from report: FITDeveloperFieldReport) -> WorkoutDeveloperFieldSummary? {
         guard !report.isEmpty else { return nil }
 
@@ -108,15 +108,12 @@ extension WorkoutDeveloperFieldSummary {
 
     /// A non-default developer scale or offset is rare in the wild
     /// (nearly every field ships scale 1 / offset 0), which is exactly
-    /// why it must be surfaced: a non-zero offset is the only case where
-    /// the subtract-vs-add sign convention is observable, and a non-unit
-    /// scale is the only case where the C++ SDK's hard-coded 1.0 (which
-    /// declines developer scale/offset entirely) would disagree with the
-    /// Swift SDK's applied conversion this importer follows. The first
-    /// real file carrying either should make the assumption visible
-    /// instead of silently decoding wrong. Scanned across every stat,
-    /// not just the retained ones, so a field beyond the retention cap
-    /// still gets flagged.
+    /// why it must be surfaced: either one makes the C++ SDK, which declines
+    /// developer scale and offset, disagree with the Swift SDK's conversion
+    /// this importer follows (see
+    /// `FITDeveloperFieldResolver.physicalValue(of:description:)`). Scanned
+    /// across every stat, not just the retained ones, so a field beyond the
+    /// retention cap still gets flagged.
     private static func nonDefaultScaleOrOffsetNote(_ orderedStats: [FITDeveloperFieldReport.FieldStat]) -> String? {
         let nonDefaultFieldNames = orderedStats
             .filter { $0.offset != 0 || $0.scale != 1 }

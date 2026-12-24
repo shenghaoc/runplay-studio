@@ -378,8 +378,8 @@ import Testing
     }
 
     @Test func testDisplayNameFallsBackToOrdinalWithoutADate() async throws {
-        // Both sessions derive their start from elapsed totals only, so the
-        // second has no resolvable start at all.
+        // The second session has no start time, no end time and an invalid
+        // elapsed total, so its start cannot be resolved.
         let data = FITMultiSessionFixtureBuilder.build(
             records: (0..<10).map {
                 .init(offsetSeconds: UInt32($0 * 10), coordinateStep: Int32($0) * 2_000)
@@ -624,7 +624,8 @@ import Testing
             candidates: scanResult.candidates
         )
 
-        // Cancel deterministically once the first workout has been staged.
+        // Cancel at the first staging progress report, which arrives just before
+        // the first workout is staged.
         let box = TaskBox()
         let task = Task { () -> FITSessionBatchImportReport in
             try await service.importSessions(

@@ -2,8 +2,8 @@ import Foundation
 import Testing
 @testable import RunPlayCore
 
-/// Weekly Trends buckets follow the user's week-start convention, with
-/// ISO 8601 as the default every existing caller keeps.
+/// Weekly Trends buckets follow the week-start convention they are given.
+/// ISO 8601 is the aggregator's default.
 @Suite struct WorkoutTrendsWeekConventionTests {
     private let utc = TimeZone(secondsFromGMT: 0)!
     /// en_US and zh_TW: weeks start on Sunday, the first week holds 1 January.

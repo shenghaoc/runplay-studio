@@ -29,8 +29,8 @@ public protocol FITSessionBatchImporting: Sendable {
 /// decodes every selected session from that single `FITDecodedFile`; the review
 /// sheet holds only lightweight descriptors while it is open.
 ///
-/// `WorkoutImportServicing.importWorkout` is untouched: ordinary one-session
-/// FIT, GPX, TCX, JSON, and archive entries still return exactly one workout.
+/// Ordinary one-session FIT, GPX, TCX and JSON files import through
+/// `WorkoutImportServicing.importWorkout`, which returns exactly one workout.
 public actor FITSessionImportService: FITFileScanning, FITSessionBatchImporting {
 
     public let policy: FITMultiSessionImportPolicy
@@ -63,7 +63,7 @@ public actor FITSessionImportService: FITFileScanning, FITSessionBatchImporting 
 
         let decodedFile = try parseContainer(data)
 
-        // Zero or one session message keeps the existing single-workout path.
+        // Zero or one session message keeps the single-workout path.
         // A legacy sessionless FIT file must never open a review sheet.
         guard decodedFile.sessions.count > 1 else {
             await progress(WorkoutBatchImportProgress(phase: .awaitingSelection))

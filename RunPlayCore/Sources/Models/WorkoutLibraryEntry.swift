@@ -101,7 +101,6 @@ public struct WorkoutLibraryEntry: Identifiable, Hashable, Sendable {
         self.routeGroupID = routeGroupID
     }
 
-    /// Build a search/filter entry.
     public static func make(
         from workout: WorkoutSummary,
         libraryIndex: Int,
@@ -181,12 +180,10 @@ public struct WorkoutLibraryEntry: Identifiable, Hashable, Sendable {
         return "\(ids)#\(names)"
     }
 
-    /// Copy with updated favourite flag.
     public func withFavorite(_ isFavorite: Bool) -> WorkoutLibraryEntry {
         copy { $0.isFavorite = isFavorite }
     }
 
-    /// Copy with updated tag assignment / names.
     public func withTags(tagIDs: Set<UUID>, tagNames: [String]) -> WorkoutLibraryEntry {
         copy {
             $0.tagIDs = tagIDs
@@ -195,7 +192,6 @@ public struct WorkoutLibraryEntry: Identifiable, Hashable, Sendable {
         }
     }
 
-    /// Copy with updated library index.
     public func withLibraryIndex(_ index: Int) -> WorkoutLibraryEntry {
         copy { $0.libraryIndex = index }
     }

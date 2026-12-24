@@ -50,7 +50,7 @@ import Testing
     @Test func testFormattedSpeedLabelsEverySpeedOption() {
         let speeds = PlaybackEngine.speedOptions
 
-        // `%.1f` alone labelled 0.25 "0.2×"; no label keeps a trailing zero.
+        // `%.1f` alone would label 0.25 "0.2×"; no label keeps a trailing zero.
         #expect(
             speeds.map { ReplayState.formattedSpeed($0) } == ["0.25×", "0.5×", "1×", "2×", "4×", "8×"]
         )

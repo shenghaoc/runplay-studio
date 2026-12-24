@@ -33,9 +33,10 @@ public struct WorkoutLibraryState: Equatable, Sendable {
     /// from `routeGroupAssignments`, so a group never stores a member list.
     public var routeGroups: [WorkoutRouteGroup]
 
-    /// Route-group assignment records (one per evaluated workout; empty
-    /// omitted). The absence of a record means assignment has not run for
-    /// that workout yet — the nil marker a later pass picks up.
+    /// Route-group assignment records, one per evaluated workout. A record with
+    /// a `nil` group ID means evaluated but ungrouped. The absence of a record
+    /// means assignment has not run for that workout yet, so a later pass picks
+    /// it up.
     public var routeGroupAssignments: [WorkoutRouteGroupAssignment]
 
     public init(

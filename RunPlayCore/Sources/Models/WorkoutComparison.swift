@@ -38,7 +38,7 @@ public struct WorkoutComparisonSummary: Sendable {
     public let comparisonMovingPaceSecondsPerKm: Double
     public let movingPaceDeltaSecondsPerKm: Double
 
-    /// Source-compatible pace fields use active time.
+    /// These pace fields use active time.
     public let primaryPaceSecondsPerKm: Double
     public let comparisonPaceSecondsPerKm: Double
     public let paceDeltaSecondsPerKm: Double

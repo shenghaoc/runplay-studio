@@ -1,9 +1,8 @@
 /// The status failures the scale/bucket kernel can report with a borrowed input span and owned output.
 ///
-/// `invalid_input_buffer`, `invalid_output_buffer`, `invalid_workspace_buffer`,
-/// `insufficient_output_capacity` and `insufficient_workspace_capacity` have no
-/// Swift counterpart: a `Span` cannot pair a positive count with null storage,
-/// and the kernel owns its output and its eligible-sample workspace.
+/// There is no buffer or capacity failure: a `Span` cannot pair a positive count
+/// with null storage, and the kernel owns its output and its eligible-sample
+/// workspace.
 enum RouteMetricScaleBucketError: Error, Equatable {
     case invalidPolicy
     case invalidInputContract
@@ -173,7 +172,7 @@ enum RouteMetricScaleBuckets {
 
     /// Read-only validation pass. Also accumulates the counts that decide
     /// whether a scale can possibly exist, so guaranteed no-scale inputs skip
-    /// workspace compaction and sorting.
+    /// grouping and sorting.
     private static func validateAndCount(
         _ samples: Span<RouteMetricScaleBucketSample>
     ) throws(RouteMetricScaleBucketError) -> (validCount: UInt64, eligibleCount: Int, validCoverage: Double) {
@@ -334,7 +333,9 @@ enum RouteMetricScaleBuckets {
         return nonNegative < 1.0 ? nonNegative : 1.0
     }
 
-    /// Preserve Swift `bucketIndex` semantics across the full `Int64` domain.
+    /// Gives the same bucket as `RouteMetricScaleBucketSwiftFinalizer` for every
+    /// count up to 2^53. Above that, `Double(count - 1)` rounds, and the last
+    /// bucket can start earlier here.
     /// `count` is at least 2, so `count - 1` cannot overflow. `scaled` is checked
     /// to be below `Double(count - 1)` (at most 2^63) before the `Int64` cast,
     /// so the conversion cannot trap.

@@ -16,8 +16,8 @@ public struct FITDecodedFile: Sendable {
     public var fieldDescriptions: [FITFieldDescriptionMessage]
     /// Developer data identities (global message 207) in source order.
     public var developerDataIDs: [FITDeveloperDataIDMessage]
-    /// Developer field values dropped because the retention budget was
-    /// exhausted before their description was known to be absent or present.
+    /// Developer field values dropped because the file's retention budget was
+    /// exhausted.
     public var droppedDeveloperFieldValueCount: Int
     /// Field description messages dropped because the description table
     /// reached its bounded capacity.
@@ -155,7 +155,7 @@ public struct FITEventMessage: Sendable {
     public var timestamp: UInt32?
     public var event: UInt8?        // field 0: event type enum
     public var eventType: UInt8?    // field 1: event trigger type
-    public var eventGroup: UInt8?   // field 2
+    public var eventGroup: UInt8?   // field 4
 
     public init() {}
 
@@ -227,10 +227,10 @@ public struct FITSessionMessage: Sendable {
     public var numberOfLaps: UInt16?
     public var eventGroup: UInt8?
     public var trigger: UInt8?
-    public var necLong: Int32?          // field 29
-    public var necLat: Int32?           // field 30
-    public var swcLong: Int32?          // field 31
-    public var swcLat: Int32?           // field 32
+    public var necLong: Int32?          // field 30
+    public var necLat: Int32?           // field 29
+    public var swcLong: Int32?          // field 32
+    public var swcLat: Int32?           // field 31
 
     public init() {}
 }

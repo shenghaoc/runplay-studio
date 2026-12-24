@@ -13,7 +13,7 @@ public struct RouteAlignmentPolicy: Hashable, Sendable {
     public var minimumSamplesPerRoute: Int
     /// Minimum accepted matched aligned distance.
     public var minimumAlignedDistanceMeters: Double
-    /// Normalized Sakoe–Chiba band width as a fraction of the longer sample count.
+    /// Sakoe–Chiba band radius as a fraction of the longer sample count.
     public var bandWidthFraction: Double
     /// Absolute maximum unmatched prefix/suffix distance.
     public var maximumUnmatchedPrefixSuffixMeters: Double
@@ -59,9 +59,10 @@ public struct RouteAlignmentPolicy: Hashable, Sendable {
     public var maximumProjectedExtentMeters: Double
     /// Coarse samples used by the direction probe.
     public var directionProbeSampleCount: Int
-    /// Reverse-to-forward cost ratio above which reverse is preferred.
+    /// Cost ratio between the two directions below which the cheaper one is
+    /// chosen outright.
     public var oppositeDirectionCostRatio: Double
-    /// DTW cells between cooperative cancellation checks.
+    /// Samples prepared for the solver between cooperative cancellation checks.
     public var cancellationStride: Int
     /// Hard cap on active band cells for one alignment attempt.
     public var maximumBandCells: Int

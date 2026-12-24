@@ -3,13 +3,11 @@ import RealModule
 import Testing
 
 // Route distances come from `CLLocation.distance(from:)` through
-// `GeoDistance`. Its results depend on what other threads are measuring at the
-// same moment: serial calls are reproducible, concurrent ones are not.
-// Swift Testing runs tests in parallel, so a test that compares two distance
-// computations, or one computation with a fixed value, needs a tolerance.
-// Numeric tolerance is supplied by swift-numerics' `isApproximatelyEqual`;
-// each call site states the largest difference measured for its quantity under
-// concurrent load and the tolerance chosen just above it.
+// `GeoDistance`, which serializes the calls. A small difference between two
+// computations of the same distance remains (the measured relative error is in
+// docs/rulings.md), so a test that compares two distance computations, or one
+// computation with a fixed value, needs a tolerance. swift-numerics'
+// `isApproximatelyEqual` applies it; each call site chooses its own.
 
 /// Expects two values to encode the same JSON fields. A number under a key in
 /// `toleratedFields` must be within `relativeTolerance` of the larger

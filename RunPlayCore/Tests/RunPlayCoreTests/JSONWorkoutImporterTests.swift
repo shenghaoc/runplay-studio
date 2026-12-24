@@ -9,7 +9,7 @@ import Testing
 @Suite struct JSONWorkoutImporterTests {
 
     /// The README's Route Replay and summary card show the bundled run's pace
-    /// from different sources: the replay from each point's speed, the card
+    /// from different sources: the replay from the smoothed speed, the card
     /// from the timeline. Past the first minute's pick-up they must agree.
     @Test func testSampleFixtureReplayPaceMatchesItsSummaryPace() throws {
         let workout = try JSONWorkoutImporter().importWorkout(from: resourceURL("sample_run.json"))
@@ -113,7 +113,6 @@ import Testing
 
         #expect(workout.summary.totalDistanceMeters > 0)
 
-        // Pace should be positive and finite
         let pace = workout.summary.averagePaceSecondsPerKilometer
         #expect(pace > 0, "Pace should be positive")
         #expect(pace.isFinite, "Pace should be finite")
@@ -316,13 +315,11 @@ import Testing
         #expect(workout.summary.totalDistanceMeters > 0, "Distance should be > 0")
         #expect(workout.summary.totalElapsedSeconds > 0, "Elapsed time should be > 0")
 
-        // Verify no NaN or infinity
         #expect(!workout.summary.totalDistanceMeters.isNaN)
         #expect(!workout.summary.totalDistanceMeters.isInfinite)
         #expect(!workout.summary.averagePaceSecondsPerKilometer.isNaN)
         #expect(!workout.summary.averagePaceSecondsPerKilometer.isInfinite)
 
-        // Verify splits exist
         #expect(!workout.splits.isEmpty, "Workout should have splits")
     }
 

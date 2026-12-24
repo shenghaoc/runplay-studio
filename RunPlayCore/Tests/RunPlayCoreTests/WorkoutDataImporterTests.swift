@@ -33,7 +33,7 @@ import Testing
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         var data = try encoder.encode(workout)
-        // Ensure new field optional: decode after strip
+        // A workout without provenance decodes as nil.
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         let decoded = try decoder.decode(RunWorkout.self, from: data)

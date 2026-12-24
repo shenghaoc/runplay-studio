@@ -6,11 +6,13 @@ import Testing
 /// The heart-rate single-accessor invariant.
 ///
 /// Heart rate lives **either** on the GPS route points **or** in the standalone
-/// series, never in both, and every consumer reads it through one accessor
-/// (`forEachHeartRateSample` / `heartRateSamples` /
-/// `heartRateBPM(atRoutePointIndex:)`). Construction enforces the exclusivity;
-/// these tests pin it on routed, route-less and legacy-snapshot shapes so a
-/// future producer cannot accidentally double-store and silently double-count.
+/// series, never in both. `forEachHeartRateSample`, `heartRateSamples` and
+/// `heartRateBPM(atRoutePointIndex:)` read whichever holds it. Recorded laps,
+/// route colouring and the comparison's metric points read the route points
+/// alone. Construction enforces the exclusivity;
+/// these tests pin it on routed workouts, route-less workouts and decoded
+/// snapshots so a future producer cannot accidentally double-store and silently
+/// double-count.
 ///
 /// The Apple Health export is what makes the standalone series necessary: its
 /// route GPX files carry position, elevation, speed, course and accuracy but no
@@ -186,7 +188,7 @@ import Testing
         workout.heartRateSeries?.append(sample(elapsed: 30, rate: 142))
         #expect(try #require(workout.heartRateSeries).map(\.elapsedSeconds) == [0, 30, 60, 120])
 
-        // A series with no valid reading keeps the historical nil shape.
+        // A series with no valid reading is not stored.
         workout.heartRateSeries = [sample(elapsed: 0, rate: nil)]
         #expect(workout.heartRateSeries == nil)
     }
@@ -313,7 +315,7 @@ import Testing
         let store = WorkoutLibraryStoreActor(store: SwiftDataWorkoutLibraryStore(rootURL: root))
         var workout = routedRunWithStandaloneSeries()
         WorkoutAnalyzer().analyze(&workout)
-        // A snapshot written before personal records existed.
+        // The backfill computes records only for a workout without them.
         workout.personalRecords = nil
         try await store.addWorkout(workout, select: true)
 

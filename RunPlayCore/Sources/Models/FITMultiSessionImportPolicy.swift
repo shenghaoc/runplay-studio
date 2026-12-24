@@ -2,9 +2,7 @@ import Foundation
 
 /// Central resource limits for scanning and importing multi-session FIT files.
 ///
-/// Limits that the FIT parser already enforces (container bytes, decoded
-/// message count) are re-exported here rather than duplicated with different
-/// values, so the two layers can never disagree.
+/// The parser's own limits, such as the decoded message count, apply as well.
 public struct FITMultiSessionImportPolicy: Hashable, Sendable {
 
     /// Maximum size of the original `.fit` container, in bytes.

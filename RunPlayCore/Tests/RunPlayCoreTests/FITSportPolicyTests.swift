@@ -31,8 +31,7 @@ import Testing
         }
     }
 
-    /// Sports whose names were added with the full profile enum (56, 58, 59,
-    /// 63, 65–75, 78–88) pin their names and classifications.
+    /// The names and classifications of sports 56, 58, 59, 63, 65–75 and 78–88.
     private static let sportRows: [(rawValue: UInt8, name: String, classification: FITSessionSportClassification)] = [
             (56, "Sport shooting", .unsupported),        // shooting
             (58, "Winter sports", .unsupported),         // winter_sport

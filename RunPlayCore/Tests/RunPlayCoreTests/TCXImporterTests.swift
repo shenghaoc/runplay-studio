@@ -356,8 +356,8 @@ import Testing
         #expect(abs(workout.routePoints[0].distanceFromStartMeters - 0) <= 0.01)
         #expect(abs(workout.routePoints[1].distanceFromStartMeters - 50) <= 1)
 
-        // Second track: cumulative distance continues from prior segment end (~50).
-        // The sanitizer adds computed distance from coordinates on top.
+        // Second track: its supplied distances restart at 500 m, and the
+        // importer continues them from the end of the first track (~50).
         let seg2Start = workout.routePoints[2].distanceFromStartMeters
         #expect(seg2Start >= 49, "Second segment should continue from prior end")
 
@@ -409,7 +409,7 @@ import Testing
         let workout = try importer.importWorkout(from: tempURL)
 
         #expect(workout.routePoints.count == 4)
-        // Total distance should not include the ~100km GPS gap between laps.
+        // Total distance should not include the ~80 km GPS gap between laps.
         let totalDistance = workout.routePoints.last!.distanceFromStartMeters
         #expect(totalDistance < 1000, "Total distance should not include GPS gap")
     }
@@ -722,9 +722,8 @@ import Testing
         }
     }
 
-    /// An inline ATTLIST DTD with a default keyword crashed XMLParser on
-    /// Linux (#228). Linux is unsupported; this macOS test pins that the
-    /// importer still reads the file, matching the same file without the DTD.
+    /// The file has an inline ATTLIST DTD with a default keyword. The importer
+    /// must read it like the same file without the DTD.
     @Test func testTCXWithInlineAttlistDTDImports() throws {
         let body = """
         <TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2" version="2">

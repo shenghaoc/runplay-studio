@@ -1,8 +1,7 @@
 import Foundation
 
 /// Route points decoded from one FIT session, plus the diagnostics the
-/// analyzer needs. Named rather than a tuple so the explicit decode-by-index
-/// entry point can be public API.
+/// analyzer needs.
 public struct FITDecodedRouteResult: Sendable {
     public let routePoints: [RoutePoint]
     public let invalidCoordinatePointCount: Int
@@ -56,7 +55,7 @@ struct FITDecoder {
     }
 
     /// Decode source fields and explicit timer-event segments without route
-    /// quality normalization. FITImporter uses this so diagnostics are retained.
+    /// quality normalization.
     static func decodeRaw(decodedFile: FITDecodedFile) throws -> [RoutePoint] {
         try decodeRawResult(decodedFile: decodedFile).routePoints
     }
@@ -82,10 +81,9 @@ struct FITDecoder {
 
     /// Decode every record with no session scoping and no timer segmentation.
     ///
-    /// Reached when the selection policy finds no GPS-bearing session — either
-    /// because the container has no session messages at all, or because none of
-    /// its sessions carries GPS. Behaviour is unchanged from before the
-    /// multi-session refactor.
+    /// Reached when the selection policy finds no GPS-bearing session: either
+    /// the container has no session messages at all, or no session has valid
+    /// start coordinates or a GPS record inside its resolved time range.
     static func decodeLegacyWholeFile(
         decodedFile: FITDecodedFile
     ) throws -> FITDecodedRouteResult {
@@ -183,28 +181,22 @@ struct FITDecoder {
             entry.hasGPS && FITSportPolicy.classify(session: entry.session).isImportable
         }
 
-        // Filter to any GPS-bearing sessions
         let anyGPSSessions = gpsSessions.filter { $0.hasGPS }
 
         if gpsRunningSessions.count == 1 {
-            // Exactly one GPS-bearing running session - select it
             return .selected(gpsRunningSessions[0].session, index: gpsRunningSessions[0].index)
         } else if gpsRunningSessions.count > 1 {
-            // Multiple GPS-bearing running sessions - ambiguous
             throw WorkoutImportError.parsingError(
                 coreLocalized("This FIT file contains \(gpsRunningSessions.count) runs. Only single-run files are supported.")
             )
         } else if anyGPSSessions.isEmpty {
-            // No GPS sessions at all - try legacy fallback
             return .legacyFallback
         } else {
-            // Check if all sessions are non-running
             let hasNonRunningSessions = gpsSessions.contains { entry in
                 entry.hasGPS && FITSportPolicy.classify(session: entry.session) == .unsupported
             }
 
             if hasNonRunningSessions {
-                // All sessions are non-running
                 let sportNames = gpsSessions.compactMap { entry -> String? in
                     guard entry.hasGPS, let sport = entry.session.sport else { return nil }
                     return FITSportPolicy.displayName(sport: sport)
@@ -222,9 +214,8 @@ struct FITDecoder {
     /// The indexes of the sessions that contain a record with GPS data.
     ///
     /// Sorting the GPS timestamps once and binary searching each session's
-    /// range keeps this at O(r log r + s log r). The previous nested scan
-    /// was O(records × sessions); the containment rule is unchanged, so a
-    /// record inside two overlapping sessions still counts for both.
+    /// range keeps this at O(r log r + s log r). A record inside two
+    /// overlapping sessions counts for both.
     private static func sessionIndicesWithRecordGPS(in decodedFile: FITDecodedFile) -> Set<Int> {
         let gpsTimestamps = decodedFile.records
             .compactMap { record -> UInt32? in

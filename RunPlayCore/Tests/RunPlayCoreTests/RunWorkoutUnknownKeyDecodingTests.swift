@@ -2,9 +2,8 @@ import Foundation
 import Testing
 @testable import RunPlayCore
 
-/// Old library snapshots may still carry retired training-load keys. The model
-/// has no legacy decode paths: unknown keys must simply be ignored, and a
-/// re-encode must not write them back.
+/// The model ignores unknown keys on decode, and a re-encode does not write
+/// them back.
 @Suite struct RunWorkoutUnknownKeyDecodingTests {
     @Test func testRetiredTrainingLoadKeysAreIgnoredOnDecodeAndDroppedOnEncode() throws {
         let workout = RunWorkout(

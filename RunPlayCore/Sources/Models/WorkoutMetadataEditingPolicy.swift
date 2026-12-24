@@ -52,7 +52,7 @@ public struct WorkoutMetadataEditingPolicy: Hashable, Sendable {
 
     /// Validate and normalize editable fields.
     ///
-    /// - Trims leading/trailing whitespace (and newlines for name)
+    /// - Trims leading/trailing whitespace and newlines
     /// - Empty values become `nil`
     /// - Rejects over-limit values (no silent truncation)
     /// - Rejects embedded NUL

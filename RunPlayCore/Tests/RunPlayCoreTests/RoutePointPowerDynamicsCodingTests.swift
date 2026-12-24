@@ -4,8 +4,8 @@ import Testing
 
 @Suite struct RoutePointPowerDynamicsCodingTests {
     @Test func testLegacySnapshotWithoutPowerOrDynamicsDecodesWithNilOptionals() throws {
-        // A snapshot written before power/dynamics fields existed carries no
-        // matching keys; every new optional must decode as nil.
+        // A point without the power and dynamics keys decodes each of them
+        // as nil.
         let legacyJSON = """
         {
           "id": "51D6F2C6-4C4A-4E14-9E1B-BA1F5A0D3E7B",

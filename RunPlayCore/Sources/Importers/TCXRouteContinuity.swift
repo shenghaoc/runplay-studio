@@ -7,15 +7,18 @@ import Foundation
 /// continuity handling. Existing route-quality processing still infers
 /// geographic gaps after import.
 public struct TCXRouteContinuityPolicy: Hashable, Sendable {
-    /// Maximum wall-clock gap that may still be treated as continuous when the
-    /// geographic step is also small.
+    /// Maximum wall-clock gap that is still continuous when the geographic step
+    /// is above `maximumSeamlessDistanceMeters` and below
+    /// `forcedGapDistanceMeters`.
     public var maximumSeamlessTimeGapSeconds: Double
-    /// Maximum geographic step that may still be treated as continuous when the
-    /// time gap is also small.
+    /// Maximum geographic step that is continuous for any time gap below
+    /// `forcedGapTimeSeconds`, or with no known time gap.
     public var maximumSeamlessDistanceMeters: Double
-    /// A larger time gap forces a new route segment regardless of distance.
+    /// A time gap of at least this forces a new route segment regardless of
+    /// distance.
     public var forcedGapTimeSeconds: Double
-    /// A larger relocation forces a new route segment regardless of time.
+    /// A relocation of at least this forces a new route segment regardless of
+    /// time.
     public var forcedGapDistanceMeters: Double
 
     public static let runningDefault = TCXRouteContinuityPolicy()

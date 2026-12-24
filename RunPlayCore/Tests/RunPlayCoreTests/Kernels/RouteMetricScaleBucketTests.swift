@@ -1,8 +1,8 @@
 import Testing
 @testable import RunPlayCore
 
-/// Ported case for case from the former C++ `RouteMetricScaleBucketTests.cpp`,
-/// with the same names and expected literals.
+/// Most fixtures and expected values come from `RouteMetricScaleBucketTests.cpp`,
+/// the tests of the C++ reference kernel.
 @Suite
 struct RouteMetricScaleBucketTests {
     private typealias Sample = RouteMetricScaleBucketSample
@@ -223,10 +223,10 @@ struct RouteMetricScaleBucketTests {
             "repeated summary deterministic")
     }
 
-    /// The former C++ result for equal-weight `+0` and `-0` metrics depended on the
-    /// C++ library (libc++ selected `-0`, libstdc++ `+0`). Swift's stable sort keeps
-    /// source order, so this result is identical on every platform. Intended
-    /// behaviour change, recorded in docs/architecture.md and the PR.
+    /// Equal-weight `+0` and `-0` metrics are equal sort keys. The kernel groups
+    /// equal keys and records the zeros' signs in source order, so a tie resolves
+    /// as in a stable sort. The C++ reference kernel left the order to its
+    /// library (libc++ selected `-0`, libstdc++ `+0`), so it is no oracle here.
     @Test func test_signed_zero_tie_is_stable_and_platform_independent() throws {
         let base: [Double] = [0.0, 1.0, 0.0, 2.0]
         let input = (0..<32).map { Self.sample($0 == 26 ? -0.0 : base[$0 % 4], 1.0) }

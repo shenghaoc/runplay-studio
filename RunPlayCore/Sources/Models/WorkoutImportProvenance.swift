@@ -2,7 +2,8 @@ import Foundation
 
 /// Identifies how a workout entered the local library.
 public enum WorkoutImportProvider: String, Codable, Hashable, Sendable, CaseIterable {
-    /// Single-file import via the standard file picker.
+    /// One activity file imported on its own: chosen in the file picker, dropped
+    /// on the window, or opened with the app.
     case singleFile
     /// Activity extracted from a Strava bulk-export ZIP.
     case stravaBulkExport
@@ -31,7 +32,6 @@ public struct WorkoutImportProvenance: Codable, Hashable, Sendable {
     public var providerActivityID: String?
     /// Lowercase hex SHA-256 of the original activity-file bytes before parsing.
     ///
-    /// Semantics are unchanged for Strava and ordinary activity-file imports.
     /// Multi-session FIT leaves this `nil`: every sibling session shares one
     /// container, so a whole-file hash here would make them look identical.
     public var contentSHA256: String?

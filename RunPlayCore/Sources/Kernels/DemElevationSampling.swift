@@ -7,8 +7,8 @@ import Darwin
 // height at the pixel centre, so bilinear interpolation runs between pixel
 // centres and a point within half a pixel of a tile edge needs the neighbouring
 // tile. Columns wrap across the antimeridian; rows clamp at the Web Mercator
-// latitude limit and never wrap across a pole. The engine performs no file I/O
-// and no image decoding: Swift decodes tiles and passes decoded heights.
+// latitude limit and never wrap across a pole. The kernel performs no file I/O
+// and no image decoding: Core decodes tiles and passes decoded heights.
 
 enum DemLimits {
     /// At zoom 24 with 4,096-pixel tiles the global pixel grid is 2^36 pixels
@@ -16,7 +16,7 @@ enum DemLimits {
     static let maximumZoom = 24
     static let minimumTileSize = 2
     static let maximumTileSize = 4_096
-    /// Engine ceiling on distinct tiles in one pass.
+    /// Kernel ceiling on distinct tiles in one pass.
     static let maximumTileCount = 65_536
     /// Web Mercator latitude limit, atan(sinh(pi)) in degrees.
     static let webMercatorMaximumLatitudeDegrees = 85.0511287798066
@@ -87,7 +87,7 @@ struct DemElevationOutputSample: Sendable {
 }
 
 /// The status failures tile planning can report with a borrowed input span.
-/// The engine returns exactly the tiles it planned, so there is no buffer or
+/// The kernel returns exactly the tiles it planned, so there is no buffer or
 /// capacity failure.
 enum DemTilePlanError: Error, Equatable {
     case invalidPolicy
@@ -222,9 +222,9 @@ private struct DemTileGrid {
 /// position is offset by half a pixel before flooring. Planning and sampling both
 /// call this, so every tile a sample reads is a tile the planner lists.
 ///
-/// Statements are split so no single expression holds both a multiply and an add:
-/// the C++ build's default `-ffp-contract=on` could otherwise fuse them, and Swift
-/// performs them as two rounded operations.
+/// Statements are split so no single expression holds both a multiply and an add,
+/// as in the C++ reference, where the default `-ffp-contract=on` could otherwise
+/// fuse them. Swift performs them as two rounded operations.
 @inline(__always)
 private func demPixelFootprint(
     _ latitudeDegrees: Double, _ longitudeDegrees: Double, _ grid: DemTileGrid
@@ -608,7 +608,7 @@ enum DemElevationSampling {
         return elevation
     }
 
-    /// Bilinearly samples Swift-decoded tile heights at every route coordinate.
+    /// Bilinearly samples Core-decoded tile heights at every route coordinate.
     /// A tile absent from the directory is not an error: each affected coordinate
     /// reports `.missingTile` and falls back on its own.
     static func sample(

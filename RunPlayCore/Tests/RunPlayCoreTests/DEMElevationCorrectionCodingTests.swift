@@ -4,8 +4,7 @@ import Testing
 
 /// `RunWorkout.recordedAltitudeSensor` and `RunWorkout.demElevationCorrection`
 /// persist with the snapshot. Defaults stay omitted from the keys, and a
-/// value this build cannot read degrades instead of failing the whole workout
-/// (#207).
+/// value this build cannot read degrades instead of failing the whole workout.
 @Suite struct DEMElevationCorrectionCodingTests {
     private let tileSet = DEMTileSetIdentity(
         folderID: UUID(uuidString: "0F3C2A71-8E43-4C8B-9D6E-2B7A1C5D9E04")!,
@@ -53,7 +52,7 @@ import Testing
         #expect(object["demElevationCorrection"] == nil, "an uncorrected workout has no record key")
     }
 
-    // MARK: - Older and newer snapshots
+    // MARK: - Unreadable values
 
 
     @Test func testUnknownSensorValueDecodesAsUnknown() throws {

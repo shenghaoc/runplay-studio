@@ -3,8 +3,8 @@ import Testing
 @testable import RunPlayCore
 import Darwin
 
-/// Ported case for case from the former C++ `DemElevationSamplingTests.cpp`,
-/// with the same names and literals.
+/// Most fixtures and expected values come from `DemElevationSamplingTests.cpp`,
+/// the tests of the C++ reference kernel.
 @Suite
 struct DemElevationSamplingTests {
     private typealias Key = DemTileKey
@@ -150,7 +150,7 @@ struct DemElevationSamplingTests {
 
     @Test func test_plan_tile_budget() throws {
         let fiveTiles = [Self.atPixel(2.0, 2.0), Self.atPixel(6.0, 2.0), Self.atPixel(10.0, 2.0), Self.atPixel(14.0, 2.0), Self.atPixel(2.0, 6.0)]
-        // `tile_budget_exceeded` means "keep recorded elevation"; it is a typed error, not a retry signal.
+        // `.tileBudgetExceeded` means "keep recorded elevation"; it is not a retry signal.
         #expect(throws: DemTilePlanError.tileBudgetExceeded, "budget of four rejects five tiles") {
             try Self.plan(fiveTiles, Self.makePolicy(Self.gridZoom, Self.gridTileSize, 4))
         }

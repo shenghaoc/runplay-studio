@@ -112,7 +112,7 @@ public struct FITSessionDescriptor: Identifiable, Hashable, Sendable {
 
 /// Where a scanned FIT container should be routed.
 public enum FITSessionScanRouting: String, Codable, Hashable, Sendable {
-    /// Zero or one session message: keep the existing single-workout path.
+    /// Zero or one session message: use the single-workout path.
     case direct
     /// Two or more session messages: present the review sheet.
     case review
@@ -124,7 +124,7 @@ public struct FITSessionScanResult: Hashable, Sendable {
     public var fileName: String
     /// Lowercase hex SHA-256 of the whole original container.
     public var containerSHA256: String
-    /// Session messages present in the container, before any limit clamping.
+    /// Session messages present in the container.
     public var totalSessionMessageCount: Int
     /// Descriptors in FIT source order.
     public var candidates: [FITSessionDescriptor]
