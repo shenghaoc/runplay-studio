@@ -29,6 +29,18 @@ public struct PersonalRecordEffort: Hashable, Sendable, Identifiable {
         self.averageHeartRateBPM = averageHeartRateBPM
         self.window = window
     }
+
+    /// The record as the user reads it: the time of a fixed-distance window,
+    /// the climb of an ascent, or the distance of a run.
+    public func valueText(for category: PersonalRecordCategory, locale: Locale? = nil) -> String {
+        if category.isPaceWindow {
+            return DisplayFormatter.formatElapsed(window?.elapsedSeconds)
+        }
+        if category == .biggestAscent {
+            return DisplayFormatter.formatElevation(value, locale: locale)
+        }
+        return DisplayFormatter.formatDistanceKm(value, locale: locale)
+    }
 }
 
 /// One category's derived record row: the current standing best plus the

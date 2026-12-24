@@ -202,7 +202,7 @@ struct PersonalRecordsView: View {
             .width(min: 140, ideal: 180)
 
             TableColumn("Time / Value") { row in
-                Text(valueText(for: row))
+                Text(row.best?.valueText(for: row.category) ?? "—")
                     .font(AppDesign.Typography.metricValue)
                     .monospacedDigit()
                     .foregroundStyle(row.best == nil ? .secondary : .primary)
@@ -223,7 +223,7 @@ struct PersonalRecordsView: View {
                     .monospacedDigit()
                     .foregroundStyle(row.best == nil ? .secondary : .primary)
             }
-            .width(min: 80, ideal: 100)
+            .width(min: 100, ideal: 110)
 
             TableColumn("Workout") { row in
                 Text(row.best?.workoutName ?? studioLocalized("Not attempted"))
@@ -232,6 +232,8 @@ struct PersonalRecordsView: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
+            // A narrow window scrolls the table instead of hiding the name.
+            .width(min: 140)
         }
         .overlay(alignment: .bottom) {
             historyInspector
@@ -272,7 +274,7 @@ struct PersonalRecordsView: View {
                                 .font(AppDesign.Typography.compactLabel)
                                 .monospacedDigit()
                                 .frame(width: 100, alignment: .leading)
-                            Text(effortValueText(effort, category: row.category))
+                            Text(effort.valueText(for: row.category))
                                 .font(AppDesign.Typography.metricValue)
                                 .monospacedDigit()
                                 .frame(width: 90, alignment: .leading)
@@ -311,47 +313,19 @@ struct PersonalRecordsView: View {
 
     // MARK: - Formatting
 
-    private func valueText(for row: PersonalRecordRow) -> String {
-        guard let best = row.best else { return "—" }
-        if row.category.isPaceWindow {
-            return DisplayFormatter.formatPaceShort(best.value)
-        }
-        if row.category == .biggestAscent {
-            return DisplayFormatter.formatElevation(best.value)
-        }
-        return DisplayFormatter.formatDistanceKm(best.value)
-    }
-
     private func heartRateText(for row: PersonalRecordRow) -> String {
         guard let heartRate = row.best?.averageHeartRateBPM,
               row.category.isPaceWindow else {
             return "—"
         }
-        return "\(Int(heartRate))"
-    }
-
-    private func effortValueText(
-        _ effort: PersonalRecordEffort,
-        category: PersonalRecordCategory
-    ) -> String {
-        if category.isPaceWindow {
-            return DisplayFormatter.formatPaceShort(effort.value)
-        }
-        if category == .biggestAscent {
-            return DisplayFormatter.formatElevation(effort.value)
-        }
-        return DisplayFormatter.formatDistanceKm(effort.value)
+        return DisplayFormatter.formatHeartRate(heartRate)
     }
 
     private func accessibilityLabel(
         for effort: PersonalRecordEffort,
         category: PersonalRecordCategory
     ) -> String {
-        let value = effortValueText(effort, category: category)
-        if category.isPaceWindow {
-            return studioLocalized("\(category.displayName) \(value) per kilometre, \(effort.workoutName), \(Self.dateText(effort.date))")
-        }
-        return "\(category.displayName) \(value), \(effort.workoutName), \(Self.dateText(effort.date))"
+        "\(category.displayName) \(effort.valueText(for: category)), \(effort.workoutName), \(Self.dateText(effort.date))"
     }
 
     private static let dateFormatter: DateFormatter = {

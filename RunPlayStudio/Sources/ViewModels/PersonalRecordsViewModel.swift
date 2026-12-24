@@ -543,17 +543,9 @@ extension PersonalRecordsViewModel {
         var badges: [StandingRecordBadge] = []
         for (category, effort) in snapshot.currentHolders
         where effort.workoutID == workoutID {
-            let valueText: String
-            if category.isPaceWindow {
-                valueText = DisplayFormatter.formatPaceShort(effort.value)
-            } else if category == .biggestAscent {
-                valueText = DisplayFormatter.formatElevation(effort.value)
-            } else {
-                valueText = DisplayFormatter.formatDistanceKm(effort.value)
-            }
             badges.append(StandingRecordBadge(
                 category: category,
-                valueText: valueText
+                valueText: effort.valueText(for: category)
             ))
         }
         return badges.sorted { $0.category.rawValue < $1.category.rawValue }

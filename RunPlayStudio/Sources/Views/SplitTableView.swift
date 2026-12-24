@@ -330,7 +330,7 @@ private struct DistanceSplitsTableView: View {
     @ViewBuilder
     private func optionalBPM(_ value: Double?) -> some View {
         if let value {
-            Text(DisplayFormatter.formatHeartRate(Double(Int(value))))
+            Text(DisplayFormatter.formatHeartRate(value))
                 .monospacedDigit()
                 .foregroundStyle(AppDesign.MetricColor.heartRate)
         } else {
@@ -393,12 +393,12 @@ private struct RecordedLapsTableView: View {
                     TableColumn("Active") { (lap: RecordedLap) in metric(lap.formattedActive) }
                 }
                 Group {
-                    TableColumn("Moving") { (lap: RecordedLap) in metric(lap.formattedMoving) }
+                    TableColumn("Moving (est.)") { (lap: RecordedLap) in metric(lap.formattedMoving) }
                     TableColumn("Active Pace") { (lap: RecordedLap) in metric(lap.formattedActivePace) }
-                    TableColumn("Moving Pace") { (lap: RecordedLap) in metric(lap.formattedMovingPace) }
+                    TableColumn("Moving Pace (est.)") { (lap: RecordedLap) in metric(lap.formattedMovingPace) }
                     TableColumn("HR") { (lap: RecordedLap) in
                         if let hr = lap.averageHeartRateBPM {
-                            metric("\(Int(hr))").foregroundStyle(AppDesign.MetricColor.heartRate)
+                            metric(DisplayFormatter.formatHeartRate(hr)).foregroundStyle(AppDesign.MetricColor.heartRate)
                         } else {
                             metric("—").foregroundStyle(.quaternary)
                         }

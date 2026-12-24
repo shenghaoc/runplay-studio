@@ -340,28 +340,6 @@
         }
       }
     },
-    "%@ %@ per kilometre, %@, %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ %2$@ per kilometre, %3$@, %4$@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@，每公里 %2$@，%3$@，%4$@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@，每公里 %2$@，%3$@，%4$@"
-          }
-        }
-      }
-    },
     "%@ %@." : {
       "localizations" : {
         "en" : {
@@ -11109,22 +11087,6 @@
         }
       }
     },
-    "Moving" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "移动"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "移動"
-          }
-        }
-      }
-    },
     "Moving (est.)" : {
       "localizations" : {
         "zh-Hans" : {
@@ -11153,22 +11115,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "移動（估算）%@"
-          }
-        }
-      }
-    },
-    "Moving Pace" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "移动配速"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "移動配速"
           }
         }
       }

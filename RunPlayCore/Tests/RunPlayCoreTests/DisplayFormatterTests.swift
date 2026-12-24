@@ -68,6 +68,7 @@ import Testing
 
     @Test(arguments: [
         Row("testFormatElapsedNormal", (65, "1:05"), (nil, "--:--")),
+        Row("testFormatElapsedShowsHoursFromOneHour", (3_599, "59:59"), (3_600, "1:00:00"), (4_684, "1:18:04")),
         Row("testFormatElapsedNaNReturnsFallback", (Double.nan, "--:--")),
         Row("testFormatElapsedNegativeReturnsFallback", (-10, "--:--")),
     ])

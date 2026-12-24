@@ -211,7 +211,7 @@ struct TrendsView: View {
 
     private var heartRateStat: String {
         guard let heartRate = viewModel.aggregation?.meanHeartRateBPM else { return "—" }
-        return DisplayFormatter.formatHeartRate(Double(Int(heartRate)))
+        return DisplayFormatter.formatHeartRate(heartRate)
     }
 
     private var heartRateCaption: String? {
@@ -374,7 +374,7 @@ struct TrendsView: View {
             parts.append(DisplayFormatter.formatPace(pace))
         }
         if let heartRate = bucket.meanHeartRateBPM {
-            let heartRateText = DisplayFormatter.formatHeartRate(Double(Int(heartRate)))
+            let heartRateText = DisplayFormatter.formatHeartRate(heartRate)
             parts.append(bucket.heartRateContributingRuns < bucket.runCount
                 ? studioLocalized("\(heartRateText) (from \(bucket.heartRateContributingRuns) of \(bucket.runCount) runs)")
                 : heartRateText)
@@ -653,11 +653,11 @@ private struct TrendsChartDescriptor: AXChartDescriptorRepresentable {
             case .pace:
                 return DisplayFormatter.formatPace(value)
             case .heartRate:
-                return DisplayFormatter.formatHeartRate(Double(Int(value)))
+                return DisplayFormatter.formatHeartRate(value)
             case .distance:
                 return DisplayFormatter.formatKilometers(value * 1_000, fractionDigits: 1)
             case .ascent:
-                return DisplayFormatter.formatMeters(Double(Int(value)))
+                return DisplayFormatter.formatMeters(value)
             }
         }
 

@@ -133,7 +133,7 @@ struct SplitTableColumnWidths: Equatable {
         case .elapsedPace: return split.formattedElapsedPace
         case .gradeAdjustedPace: return gradeAdjustedPaces[split.id].map(DisplayFormatter.formatPaceShort) ?? "—"
         case .power: return split.averagePowerWatts.map { DisplayFormatter.formatPower($0, locale: locale) } ?? "—"
-        case .heartRate: return split.averageHeartRateBPM.map { DisplayFormatter.formatHeartRate(Double(Int($0)), locale: locale) } ?? "—"
+        case .heartRate: return split.averageHeartRateBPM.map { DisplayFormatter.formatHeartRate($0, locale: locale) } ?? "—"
         case .elevation: return split.elevationGainMeters.map { DisplayFormatter.formatMeters($0, signed: true, locale: locale) } ?? "—"
         }
     }

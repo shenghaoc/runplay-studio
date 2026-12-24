@@ -93,7 +93,10 @@ struct RunningDynamicsPanel: View {
 
         func powerPart() -> String? {
             guard let summary = workout.developerFieldSummary else {
-                return workout.hasPowerData ? studioLocalized("Power from the watch's native power field.") : nil
+                // Only a FIT file has a native power field to name.
+                return workout.source == .fit && workout.hasPowerData
+                    ? studioLocalized("Power from the watch's native power field.")
+                    : nil
             }
             if summary.powerSourceIsNativeRecordField {
                 return studioLocalized("Power from the watch's native power field.")

@@ -39,13 +39,15 @@ public enum DisplayFormatter {
         return "\(minutes.zeroPadded(toWidth: 2)):\(secs.zeroPadded(toWidth: 2))"
     }
 
-    /// Format elapsed seconds as MM:SS (no hours).
+    /// Format elapsed seconds as M:SS, or H:MM:SS from one hour. Unlike
+    /// `formatDuration`, minutes below an hour are not padded.
     public static func formatElapsed(_ seconds: Double?) -> String {
         guard let value = seconds,
               value.isFinite,
               value >= 0,
               value < Double(Int.max)
         else { return "--:--" }
+        guard value < 3_600 else { return formatDuration(value) }
         let totalSeconds = Int(value)
         let minutes = totalSeconds / 60
         let secs = totalSeconds % 60

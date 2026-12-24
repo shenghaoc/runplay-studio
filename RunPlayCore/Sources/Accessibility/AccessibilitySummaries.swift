@@ -497,7 +497,7 @@ public struct TrendsAccessibilitySummary: Equatable, Sendable {
         }
         if let heartRate = aggregation.meanHeartRateBPM {
             parts.append(coreLocalized("""
-                Mean heart rate \(Int(heartRate)) beats per minute from \
+                Mean heart rate \(Int(heartRate.rounded())) beats per minute from \
                 \(aggregation.heartRateContributingRuns) of \(includedRunCount) runs.
                 """))
         } else {
@@ -668,7 +668,7 @@ public struct PersonalRecordsAccessibilitySummary: Equatable, Sendable {
             ))
         }
         if snapshot.rows.contains(where: { $0.category.isPaceWindow && $0.best != nil }) {
-            parts.append(coreLocalized("Record paces count paused time, like a race clock."))
+            parts.append(coreLocalized("Record times count paused time, like a race clock."))
         }
         for row in snapshot.rows {
             guard let best = row.best else {
@@ -677,7 +677,7 @@ public struct PersonalRecordsAccessibilitySummary: Equatable, Sendable {
             }
             if row.category.isPaceWindow {
                 parts.append(coreLocalized("""
-                    \(row.category.displayName) \(formatMetric(best.value, unit: "s/km")), \
+                    \(row.category.displayName) \(best.valueText(for: row.category)), \
                     set on \(spokenDate(best.date)).
                     """))
             } else if row.category == .biggestAscent {
