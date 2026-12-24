@@ -419,6 +419,26 @@ public enum RouteMapContent {
         )
     }
 
+    /// The map rect that shows the content with a margin around it, so a route's
+    /// line and end markers clear the map's edges. With the view's
+    /// `aspectRatio` (width over height), the rect grows to that shape, so each
+    /// view shape has its own rect. Empty content returns `nil`.
+    public static func fittedMapRect(
+        routes: [RouteMapLine] = [],
+        areas: [RouteMapArea] = [],
+        aspectRatio: Double? = nil
+    ) -> MKMapRect? {
+        guard let rect = mapRect(routes: routes, areas: areas) else { return nil }
+        let margin = MapSnapshotRegionPlanner.paddingFraction
+        var fitted = rect.insetBy(dx: -rect.width * margin, dy: -rect.height * margin)
+        if let aspectRatio, aspectRatio > 0 {
+            let width = max(fitted.width, fitted.height * aspectRatio)
+            let height = max(fitted.height, fitted.width / aspectRatio)
+            fitted = fitted.insetBy(dx: (fitted.width - width) / 2, dy: (fitted.height - height) / 2)
+        }
+        return fitted.intersection(.world)
+    }
+
     public static func cameraPlan(
         routes: [RouteMapLine] = [],
         areas: [RouteMapArea] = []
