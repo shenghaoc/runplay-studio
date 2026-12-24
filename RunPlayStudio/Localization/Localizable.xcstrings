@@ -19278,22 +19278,6 @@
         }
       }
     },
-    "Without a route" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无路线"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無路線"
-          }
-        }
-      }
-    },
     "Workout" : {
       "localizations" : {
         "zh-Hans" : {

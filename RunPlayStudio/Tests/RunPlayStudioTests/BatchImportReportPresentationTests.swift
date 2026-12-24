@@ -47,6 +47,26 @@ import Testing
         #expect(BatchImportReportPresentation.archiveNotice(for: failed) == nil)
     }
 
+    /// "Ready" is the review's word. After the pass a run is in the library, or
+    /// it is not.
+    @Test func testAnArchiveRowSaysWhatHappenedToTheRun() {
+        func item(_ status: WorkoutArchiveCandidateStatus) -> WorkoutBatchImportItemResult {
+            WorkoutBatchImportItemResult(
+                candidateID: "run-0", archiveRelativePath: "activities/1.gpx", activityName: "Morning run",
+                status: status, detail: nil, importedWorkoutID: status == .ready ? UUID() : nil
+            )
+        }
+        func label(_ status: WorkoutArchiveCandidateStatus, _ report: WorkoutBatchImportReport) -> String {
+            BatchImportReportPresentation.archiveItemLabel(item(status), in: report)
+        }
+        #expect(label(.ready, WorkoutBatchImportReport()) == "Imported")
+        #expect(label(.ready, WorkoutBatchImportReport(wasCancelled: true)) == "Not saved")
+        #expect(label(.ready, WorkoutBatchImportReport(commitFailed: true)) == "Not saved")
+        #expect(
+            label(.noGPSRoute, WorkoutBatchImportReport()) == WorkoutArchiveCandidateStatus.noGPSRoute.userFacingSummary
+        )
+    }
+
     // MARK: - Multi-session FIT
 
     @Test func testACancelledFITReportIsTitledCancelledAndStatesNothingWasSaved() {

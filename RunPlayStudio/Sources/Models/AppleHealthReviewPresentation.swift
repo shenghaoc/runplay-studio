@@ -284,7 +284,7 @@ enum AppleHealthReviewPresentation {
     /// `WorkoutMetadata.recordedUTCOffsetSeconds` carries it into the library:
     /// two runs that look an hour apart on the clock can be the same instant.
     static func offsetText(_ utcOffsetSeconds: Int) -> String {
-        guard utcOffsetSeconds != 0 else { return "" }
+        guard utcOffsetSeconds != 0 else { return " (UTC)" }
         let magnitude = abs(utcOffsetSeconds)
         return String(
             format: " (UTC%@%02d:%02d)",
@@ -306,7 +306,7 @@ enum AppleHealthReviewPresentation {
 
     /// One row of the post-import detail list.
     static func itemTitle(_ item: AppleHealthImportItemResult) -> String {
-        "\(activityName(item.activityType)) · \(dateText(startSeconds: item.startSeconds))"
+        "\(activityName(item.activityType)) · \(dateText(startSeconds: item.startSeconds, utcOffsetSeconds: item.utcOffsetSeconds))"
     }
 
     /// What happened to one candidate, as the report's second column.
