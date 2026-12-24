@@ -76,6 +76,8 @@ public struct AppleHealthImportItemResult: Sendable, Equatable {
     /// re-deriving it from a formatting rule this layer does not own.
     public let activityType: String
     public let startSeconds: Int64
+    /// The recorded UTC offset, so a report shows the time the review showed.
+    public let utcOffsetSeconds: Int?
     public let outcome: Outcome
     /// Why, when the outcome is not a plain `imported`.
     public let detail: String?
@@ -85,6 +87,7 @@ public struct AppleHealthImportItemResult: Sendable, Equatable {
         candidateID: String,
         activityType: String,
         startSeconds: Int64,
+        utcOffsetSeconds: Int? = nil,
         outcome: Outcome,
         detail: String? = nil,
         importedWorkoutID: UUID? = nil,
@@ -96,6 +99,7 @@ public struct AppleHealthImportItemResult: Sendable, Equatable {
         self.candidateID = candidateID
         self.activityType = activityType
         self.startSeconds = startSeconds
+        self.utcOffsetSeconds = utcOffsetSeconds
         self.outcome = outcome
         self.detail = detail
         self.importedWorkoutID = importedWorkoutID
@@ -290,6 +294,7 @@ public actor AppleHealthImportService {
                         candidateID: candidate.id,
                         activityType: candidate.window.activityType,
                         startSeconds: candidate.window.startSeconds,
+                        utcOffsetSeconds: candidate.window.utcOffsetSeconds,
                         outcome: .alreadyInLibrary,
                         detail: coreLocalized("Your library already has a run at this time")
                     ))
@@ -465,6 +470,7 @@ public actor AppleHealthImportService {
             candidateID: candidate.id,
             activityType: candidate.window.activityType,
             startSeconds: candidate.window.startSeconds,
+            utcOffsetSeconds: candidate.window.utcOffsetSeconds,
             outcome: built.routeFailure == nil ? .imported : .importedWithoutRoute,
             detail: built.routeFailure,
             importedWorkoutID: workoutID,
@@ -480,6 +486,7 @@ public actor AppleHealthImportService {
             candidateID: candidate.id,
             activityType: candidate.window.activityType,
             startSeconds: candidate.window.startSeconds,
+            utcOffsetSeconds: candidate.window.utcOffsetSeconds,
             outcome: .failed,
             detail: detail
         )
@@ -722,6 +729,7 @@ public actor AppleHealthImportService {
                 candidateID: item.candidateID,
                 activityType: item.activityType,
                 startSeconds: item.startSeconds,
+                utcOffsetSeconds: item.utcOffsetSeconds,
                 outcome: .discarded,
                 detail: detail
             )

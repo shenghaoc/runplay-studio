@@ -233,6 +233,13 @@ import Testing
         #expect(east == eastClock + " (UTC+08:00)")
         #expect(west.hasSuffix(" (UTC−05:00)"))
         #expect(east.dropLast(12) != west.dropLast(12))
+
+        // The report names the run by the same time as the review.
+        let item = AppleHealthImportItemResult(
+            candidateID: "a", activityType: Self.running,
+            startSeconds: instant, utcOffsetSeconds: 28_800, outcome: .imported
+        )
+        #expect(AppleHealthReviewPresentation.itemTitle(item).hasSuffix(east))
     }
 
     @Test func testDistanceIsKilometresAndADashMeansNoNumber() {
@@ -345,8 +352,8 @@ import Testing
         #expect(AppleHealthReviewPresentation.flagText(candidate(index: 2, start: 300, end: 400)) == nil)
     }
 
-    @Test(arguments: [(offset: 0, text: ""), (offset: 19_800, text: " (UTC+05:30)")])
-    func testRecordedOffsetIsShownOnlyWhenTheExportStatedOne(offset: Int, text: String) {
+    @Test(arguments: [(offset: 0, text: " (UTC)"), (offset: 19_800, text: " (UTC+05:30)")])
+    func testTheRecordedOffsetIsShownAlsoWhenItIsZero(offset: Int, text: String) {
         #expect(AppleHealthReviewPresentation.offsetText(offset) == text)
     }
 
