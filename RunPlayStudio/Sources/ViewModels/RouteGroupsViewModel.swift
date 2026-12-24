@@ -610,14 +610,9 @@ extension RouteGroupsViewModel {
                     groups: result.groups,
                     assignments: result.assignments
                 )
-                self?.reclusterFinished(summary: String(
-                    format: String(
-                        localized: "route_group.recluster.summary",
-                        defaultValue: "%d runs on %d routes",
-                        bundle: .main
-                    ),
-                    result.workoutCount,
-                    result.groups.count
+                self?.reclusterFinished(summary: Self.reclusterSummary(
+                    groupCount: result.groups.count,
+                    assignments: result.assignments
                 ))
                 self?.bumpLibraryRevision()
                 self?.refreshRouteGroups()
@@ -629,6 +624,11 @@ extension RouteGroupsViewModel {
             }
             self?.routeGroupReclusterTask = nil
         }
+    }
+
+    /// The runs that are on a route, not every run the pass looked at.
+    static func reclusterSummary(groupCount: Int, assignments: [WorkoutRouteGroupAssignment]) -> String {
+        studioLocalized("\(assignments.count { $0.groupID != nil }) runs on \(groupCount) routes")
     }
 
     /// Whether a route-group pass is currently running.

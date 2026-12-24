@@ -5,6 +5,28 @@ import Testing
 
 /// Routes workspace navigation and the Routes view-model derivation.
 @Suite struct RouteGroupsWorkspaceTests {
+    @Test func testTheReclusterSummaryCountsOnlyTheRunsOnARoute() {
+        let route = UUID()
+        let summary = RouteGroupsViewModel.reclusterSummary(groupCount: 1, assignments: [
+            WorkoutRouteGroupAssignment(workoutID: UUID(), groupID: route),
+            WorkoutRouteGroupAssignment(workoutID: UUID(), groupID: route),
+            WorkoutRouteGroupAssignment(workoutID: UUID(), groupID: nil)
+        ])
+        #expect(summary == "2 runs on 1 route")
+    }
+
+    @Test(arguments: [(days: 0, marks: 1), (3, 4), (40, 3), (800, 3)])
+    func testTheProgressionAxisMarksDistinctDays(days: Int, marks: Int) throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        let first = Date(timeIntervalSince1970: 1_790_000_000)
+        let last = first.addingTimeInterval(Double(days) * 86_400)
+        let dates = RouteProgressionAxis.markDates(for: [last, first], calendar: calendar)
+        #expect(dates.count == marks)
+        #expect(Set(dates).count == dates.count)
+        #expect(dates.allSatisfy { $0 == calendar.startOfDay(for: $0) && $0 <= last })
+    }
+
 
     // MARK: - Navigation
 

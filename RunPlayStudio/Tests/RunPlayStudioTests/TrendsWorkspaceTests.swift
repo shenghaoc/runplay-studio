@@ -67,6 +67,22 @@ import Testing
         }
     }
 
+    // MARK: - Chart axis
+
+    /// A metric without values in the first and last periods still covers them,
+    /// and no two marks fall in one period.
+    @Test func testEveryChartCoversEveryPeriod() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = utc
+        let starts = (1...12).map { utcDate(2026, $0, 1, 0) }
+        #expect(
+            TrendsChartAxis.domain(of: starts, unit: .month, calendar: calendar)
+                == utcDate(2026, 1, 1, 0)...utcDate(2027, 1, 1, 0)
+        )
+        #expect(TrendsChartAxis.marks(for: starts) == [1, 3, 5, 7, 9, 11].map { utcDate(2026, $0, 1, 0) })
+        #expect(TrendsChartAxis.marks(for: Array(starts.prefix(3))) == Array(starts.prefix(3)))
+    }
+
     // MARK: - Workspace transitions
 
     @Test func testEnteringTrendsSetsWorkspaceModeAndKeepsSelection() {

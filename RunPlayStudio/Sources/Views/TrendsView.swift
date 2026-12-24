@@ -135,7 +135,7 @@ struct TrendsView: View {
             }
             .pickerStyle(.menu)
             .fixedSize()
-            .help("Group workouts by ISO week, calendar month, or calendar year")
+            .help("Group workouts by week, calendar month, or calendar year. Weeks start on the first day of the week set in System Settings.")
 
             Picker("Range", selection: $viewModel.range) {
                 ForEach(WorkoutTrendsRange.allCases, id: \.self) { range in
@@ -444,6 +444,27 @@ struct TrendsView: View {
     }
 }
 
+/// The time axis that every Trends chart shares.
+enum TrendsChartAxis {
+    /// From the start of the first period to the end of the last one.
+    static func domain(
+        of periodStarts: [Date],
+        unit: Calendar.Component,
+        calendar: Calendar = .current
+    ) -> ClosedRange<Date> {
+        guard let first = periodStarts.min(), let last = periodStarts.max() else {
+            return .distantPast ... .distantFuture
+        }
+        return first...(calendar.dateInterval(of: unit, for: last)?.end ?? last)
+    }
+
+    /// The starts of up to six evenly spread periods, whatever their length.
+    static func marks(for periodStarts: [Date]) -> [Date] {
+        let step = max(1, Int((Double(periodStarts.count) / 6).rounded(.up)))
+        return stride(from: 0, to: periodStarts.count, by: step).map { periodStarts[$0] }
+    }
+}
+
 /// One Trends chart panel: title, chart, gap-aware series, tap navigation,
 /// and a chart accessibility descriptor.
 private struct TrendsChartPanel: View {
@@ -525,8 +546,11 @@ private struct TrendsChartPanel: View {
                 }
             }
         }
+        // Every panel covers the same periods, also those it has no value for,
+        // so one period is at one place in all of them.
+        .chartXScale(domain: TrendsChartAxis.domain(of: points.map(\.periodStart), unit: unit))
         .chartXAxis {
-            AxisMarks(values: .stride(by: strideUnit, count: 1)) { value in
+            AxisMarks(values: TrendsChartAxis.marks(for: points.map(\.periodStart))) { _ in
                 AxisValueLabel(format: axisFormat, centered: false)
             }
         }
@@ -595,10 +619,6 @@ private struct TrendsChartPanel: View {
 
     private var periodKind: WorkoutTrendsPeriod {
         points.first?.key.kind ?? .month
-    }
-
-    private var strideUnit: Calendar.Component {
-        periodKind == .week ? .month : (periodKind == .month ? .year : .year)
     }
 
     private var axisFormat: Date.FormatStyle {
