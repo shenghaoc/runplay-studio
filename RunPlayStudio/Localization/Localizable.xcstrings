@@ -4,38 +4,6 @@
     "" : {
       "shouldTranslate" : false
     },
-    "%lld bpm and above" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 次/分及以上"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 次/分及以上"
-          }
-        }
-      }
-    },
-    "%lld–%lld bpm" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld–%2$lld 次/分"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld–%2$lld 次/分"
-          }
-        }
-      }
-    },
     "—" : {
       "localizations" : {
         "zh-Hans" : {
@@ -672,6 +640,28 @@
         }
       }
     },
+    "%@, %@, elapsed time %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@, elapsed time %3$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@，%2$@，总用时 %3$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@，%2$@，總用時 %3$@"
+          }
+        }
+      }
+    },
     "%@, preview loading" : {
       "localizations" : {
         "zh-Hans" : {
@@ -788,6 +778,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld"
+          }
+        }
+      }
+    },
+    "%lld bpm and above" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 次/分及以上"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 次/分及以上"
           }
         }
       }
@@ -1408,6 +1414,40 @@
         }
       }
     },
+    "%lld runs could not be read." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld run could not be read."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld runs could not be read."
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法读取 %lld 次跑步。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法讀取 %lld 次跑步。"
+          }
+        }
+      }
+    },
     "%lld runs could not be saved; the next pass retries them." : {
       "localizations" : {
         "en" : {
@@ -1472,40 +1512,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld 次跑步的路線已依其記錄時間裁剪。"
-          }
-        }
-      }
-    },
-    "%lld runs could not be read." : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld run could not be read."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld runs could not be read."
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法读取 %lld 次跑步。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法讀取 %lld 次跑步。"
           }
         }
       }
@@ -1828,6 +1834,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld 項運動已準備好匯入但未儲存，因為此次匯入未完成。你的資料庫保持不變。"
+          }
+        }
+      }
+    },
+    "%lld–%lld bpm" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld–%2$lld 次/分"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld–%2$lld 次/分"
           }
         }
       }
@@ -3184,6 +3206,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最佳 20 分鐘功率"
+          }
+        }
+      }
+    },
+    "Best efforts count paused time, like a race clock." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最佳成绩计入暂停时间，与比赛计时相同。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最佳成績計入暫停時間，與比賽計時相同。"
           }
         }
       }
@@ -17371,18 +17409,18 @@
         }
       }
     },
-    "Standing personal records across the scoped runs. A window longer than any single run is not attempted; equal efforts never replace the earlier holder. Select a record to see its improvement history." : {
+    "Standing personal records across the scoped runs. Paused time counts, like a race clock. A window longer than any single run is not attempted; equal efforts never replace the earlier holder. Select a record to see its improvement history." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "所选范围内跑步的当前个人纪录。长于任何单次跑步的区间不予尝试；成绩相同时，不会取代较早的纪录保持者。选择一项纪录可查看其进步历程。"
+            "value" : "所选范围内跑步的当前个人纪录。暂停时间计入成绩，与比赛计时相同。长于任何单次跑步的区间不予尝试；成绩相同时，不会取代较早的纪录保持者。选择一项纪录可查看其进步历程。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "所選範圍內跑步的目前個人紀錄。長於任何單次跑步的區間不予嘗試；成績相同時，不會取代較早的紀錄保持者。選擇一項紀錄可檢視其進步歷程。"
+            "value" : "所選範圍內跑步的目前個人紀錄。暫停時間計入成績，與比賽計時相同。長於任何單次跑步的區間不予嘗試；成績相同時，不會取代較早的紀錄保持者。選擇一項紀錄可檢視其進步歷程。"
           }
         }
       }
@@ -17908,18 +17946,18 @@
         }
       }
     },
-    "The flat-ground pace that would take about the same effort, from the corrected elevation." : {
+    "The flat-ground pace that would take about the same effort in a race, from the corrected elevation." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "按校正海拔估算：付出大致相同的体力时，在平地上能跑出的配速。"
+            "value" : "按校正海拔估算：在比赛中付出大致相同的体力时，在平地上能跑出的配速。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "依校正海拔估算：付出大致相同的體力時，在平地上能跑出的配速。"
+            "value" : "依校正海拔估算：在比賽中付出大致相同的體力時，在平地上能跑出的配速。"
           }
         }
       }

@@ -37,40 +37,28 @@ import Testing
         )
     }
 
-    // MARK: - Cost of running
+    // MARK: - Pace factors
 
-    /// The curve falls to its minimum on a downhill of about 20% and rises on
+    /// The factors at gradients worked out by hand from the published curve.
+    @Test(arguments: [(0.0, 1.0), (-0.08, 0.8231), (0.10, 1.5360), (-0.10, 0.8144)])
+    func testFactorMatchesTheCurve(gradient: Double, factor: Double) {
+        #expect(abs(GradeAdjustedPace.paceFactors(atGradients: [gradient])[0] - factor) < 1e-4)
+    }
+
+    /// The curve falls to its minimum on a downhill of about 10% and rises on
     /// both sides of it, which a wrong sign in a coefficient would break.
-    @Test func testCostIsLowestOnAModerateDownhill() throws {
-        let gradients = (-45...45).map { Double($0) / 100 }
-        let costs = GradeAdjustedPace.energyCost(ofGradients: gradients)
-        let lowest = try #require(costs.indices.min { costs[$0] < costs[$1] })
-        #expect((-0.25 ... -0.15).contains(gradients[lowest]))
-        #expect(zip(costs[...lowest], costs[...lowest].dropFirst()).allSatisfy(>))
-        #expect(zip(costs[lowest...], costs[lowest...].dropFirst()).allSatisfy(<))
-        #expect(abs(GradeAdjustedPace.energyCost(ofGradients: [0])[0] - 3.6) < 1e-12)
+    @Test func testRunningIsFastestOnAModerateDownhill() throws {
+        let gradients = (-25...32).map { Double($0) / 100 }
+        let factors = GradeAdjustedPace.paceFactors(atGradients: gradients)
+        let lowest = try #require(factors.indices.min { factors[$0] < factors[$1] })
+        #expect(gradients[lowest] == -0.10)
+        #expect(zip(factors[...lowest], factors[...lowest].dropFirst()).allSatisfy(>))
+        #expect(zip(factors[lowest...], factors[lowest...].dropFirst()).allSatisfy(<))
     }
 
-    @Test func testCostStaysPositiveAndTheGradientIsClamped() {
-        let costs = GradeAdjustedPace.energyCost(ofGradients: (-450...450).map { Double($0) / 1_000 })
-        #expect(costs.allSatisfy { $0 > 1 })
-        #expect(GradeAdjustedPace.energyCost(ofGradients: [-2, 2])
-            == GradeAdjustedPace.energyCost(ofGradients: [-0.45, 0.45]))
-    }
-
-    /// The measured energy costs in the Minetti et al. 2002 abstract, in
-    /// J/kg/m: the polynomial has to fall within each reported range.
-    @Test func testCostMatchesTheMeasuredValues() {
-        let measured: [(gradient: Double, mean: Double, tolerance: Double)] = [
-            (0, 3.40, 0.24),
-            (-0.20, 1.73, 0.36),
-            (-0.45, 3.92, 0.81),
-            (0.45, 18.93, 1.74),
-        ]
-        let costs = GradeAdjustedPace.energyCost(ofGradients: measured.map(\.gradient))
-        for (cost, value) in zip(costs, measured) {
-            #expect(abs(cost - value.mean) <= value.tolerance)
-        }
+    @Test func testTheGradientIsClamped() {
+        #expect(GradeAdjustedPace.paceFactors(atGradients: [-2, -0.26, 0.33, 2])
+            == GradeAdjustedPace.paceFactors(atGradients: [-0.25, -0.25, 0.32, 0.32]))
     }
 
     // MARK: - Pace
@@ -89,21 +77,21 @@ import Testing
         // Up 5% for the first kilometre, down 5% for the second.
         let run = workout { $0 <= 1_000 ? $0 * 0.05 : 100 - $0 * 0.05 }
         let splits = adjusted(run).splits
-        let costs = GradeAdjustedPace.energyCost(ofGradients: [0, 0.05, -0.05])
+        let factors = GradeAdjustedPace.paceFactors(atGradients: [0.05, -0.05])
         #expect(try #require(splits[0]) < 300)
         #expect(try #require(splits[1]) > 300)
         // Smoothing only touches the ends of each slope.
-        #expect(abs(try #require(splits[0]) - 300 * costs[0] / costs[1]) < 4)
-        #expect(abs(try #require(splits[1]) - 300 * costs[0] / costs[2]) < 4)
+        #expect(abs(try #require(splits[0]) - 300 / factors[0]) < 4)
+        #expect(abs(try #require(splits[1]) - 300 / factors[1]) < 4)
     }
 
-    /// Climbing 10% costs more than descending 10% saves, so an even pace over
-    /// both took more energy than on the flat: the estimate is faster.
-    @Test func testAnEvenPaceOverEqualHillsMatchesTheirWholeCost() throws {
+    /// A 10% climb slows a runner more than a 10% descent helps, so an even pace
+    /// over both took more effort than on the flat: the estimate is faster.
+    @Test func testAnEvenPaceOverEqualHillsIsFasterThanActual() throws {
         let run = workout { $0 <= 1_000 ? $0 * 0.1 : 200 - $0 * 0.1 }
         let whole = try #require(adjusted(run).whole)
-        let costs = GradeAdjustedPace.energyCost(ofGradients: [0, 0.10, -0.10])
-        #expect(abs(whole - 300 * 2 * costs[0] / (costs[1] + costs[2])) < 4)
+        let factors = GradeAdjustedPace.paceFactors(atGradients: [0.10, -0.10])
+        #expect(abs(whole - 300 * 2 / (factors[0] + factors[1])) < 4)
         #expect(whole < 300)
     }
 

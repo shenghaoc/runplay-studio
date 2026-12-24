@@ -210,7 +210,12 @@ final class ComparisonViewModel {
         activePairIDs = (pair.primary.id, pair.comparison.id)
 
         if let cached = cache[key] {
-            publish(snapshot: cached, pair: pair, generation: requestGeneration)
+            publish(
+                snapshot: cached,
+                primaryContext: primaryContext,
+                comparisonContext: comparisonContext,
+                generation: requestGeneration
+            )
             return
         }
 
@@ -268,7 +273,12 @@ final class ComparisonViewModel {
                     return
                 }
                 self.cache[key] = snapshot
-                self.publish(snapshot: snapshot, pair: pair, generation: generation)
+                self.publish(
+                    snapshot: snapshot,
+                    primaryContext: primaryCtx,
+                    comparisonContext: comparisonCtx,
+                    generation: generation
+                )
             }
         }
     }
@@ -315,7 +325,8 @@ final class ComparisonViewModel {
 
     private func publish(
         snapshot: RouteAlignmentSnapshot,
-        pair: ComparisonPair,
+        primaryContext: WorkoutAnalysisContext,
+        comparisonContext: WorkoutAnalysisContext,
         generation: Int
     ) {
         guard requestGeneration == generation else { return }
@@ -325,8 +336,8 @@ final class ComparisonViewModel {
             routeAlignmentLoadState = .ready
             alignedChartPoints = metricsService.chartPoints(
                 snapshot: snapshot,
-                primary: pair.primary,
-                comparison: pair.comparison,
+                primaryContext: primaryContext,
+                comparisonContext: comparisonContext,
                 policy: policy
             )
             clampAlignedProgress()

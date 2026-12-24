@@ -136,8 +136,32 @@ import Testing
         )
         let fields = descentRow.split(separator: ",", omittingEmptySubsequences: false).map(String.init)
 
-        #expect(fields[10] == "corrected_descent")
-        #expect(fields[11] == "30")
+        #expect(fields[11] == "corrected_descent")
+        #expect(fields[12] == "30")
+    }
+
+    @Test func segmentExportsNameTheClockOfTheirDuration() throws {
+        // A pause inside the window: 96 s of running and a 30 s stop.
+        func segment(_ type: SegmentType, seconds: Double) -> SegmentHighlight {
+            SegmentHighlight(
+                type: type, title: "T", subtitle: "S",
+                startDistanceMeters: 0, endDistanceMeters: 400,
+                startElapsedSeconds: 0, endElapsedSeconds: 126,
+                durationSeconds: seconds, distanceMeters: 400, sourcePointRange: 0..<2
+            )
+        }
+        let segments = [segment(.fastest400m, seconds: 126), segment(.slowest1km, seconds: 96)]
+
+        let rows = exportService.generateSegmentsCSV(segments: segments)
+            .split(separator: "\n").map { $0.split(separator: ",", omittingEmptySubsequences: false).map(String.init) }
+        let column = try #require(rows[0].firstIndex(of: "Duration_s"))
+        #expect(rows[0][column...].prefix(3) == ["Duration_s", "Duration_Clock", "Elapsed_Duration_s"])
+        #expect(rows[1][column...].prefix(3) == ["126", "elapsed", "126"])
+        #expect(rows[2][column...].prefix(3) == ["96", "active", "126"])
+
+        let exported = segments.map(SegmentExport.init)
+        #expect(exported.map(\.durationClock) == [.elapsed, .active])
+        #expect(exported.map(\.durationSeconds) == [126, 96])
     }
 
     // MARK: - CSV Escaping

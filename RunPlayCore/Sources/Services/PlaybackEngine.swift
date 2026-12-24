@@ -10,6 +10,7 @@ public class PlaybackEngine {
     private var timeline: WorkoutTimeline?
     private var elevationProfile: ElevationProfile?
     private var movementProfile: MovementProfile?
+    private var smoothedSpeed: SmoothedSpeedSeries?
 
     public static let speedOptions: [Double] = [0.25, 0.5, 1.0, 2.0, 4.0, 8.0]
 
@@ -28,6 +29,7 @@ public class PlaybackEngine {
         self.timeline = timeline
         self.elevationProfile = analysisContext.elevationProfile
         self.movementProfile = analysisContext.movementProfile
+        self.smoothedSpeed = analysisContext.smoothedSpeed
 
         state = ReplayState(
             playbackState: .stopped,
@@ -162,6 +164,7 @@ public class PlaybackEngine {
         guard let point = currentRoutePoint else { return SelectedMetrics() }
         let replaySample = timeline?.replaySample(atElapsedTime: state.currentTime)
         let pointActive = timeline?.activeSeconds(atPointIndex: state.currentPointIndex)
+        let speed = displayedSpeed
         let movState = timeline.flatMap { movementProfile?.state(atElapsedTime: state.currentTime, timeline: $0) }
 
         return SelectedMetrics(
@@ -174,7 +177,7 @@ public class PlaybackEngine {
             movementState: movState,
             isInRecordingGap: replaySample?.isInRecordingGap ?? false,
             distanceMeters: state.currentDistance,
-            paceSecondsPerKilometer: point.paceSecondsPerKilometer,
+            paceSecondsPerKilometer: SmoothedSpeedSeries.pace(forSpeed: speed),
             altitudeMeters: elevationProfile?.correctedAltitude(
                 atPointIndex: state.currentPointIndex
             ),
@@ -189,12 +192,28 @@ public class PlaybackEngine {
             // would be a second read path for the same value, which is what the
             // single-accessor invariant exists to prevent.
             heartRateBPM: workout?.heartRateBPM(atRoutePointIndex: state.currentPointIndex),
-            speedMetersPerSecond: point.speedMetersPerSecond,
+            speedMetersPerSecond: speed,
             cadence: point.cadence,
             powerWatts: point.powerWatts,
             splitIndex: findCurrentSplitIndex(),
             recordedLapIndex: findCurrentRecordedLapIndex()
         )
+    }
+
+    /// The 15-second speed at the distance shown, which is where the chart
+    /// reads it.
+    ///
+    /// Replay by time holds the distance at the current point, so it shows that
+    /// point's own value. Only a distance seek stops between two points, and
+    /// there the speed is interpolated. The value is not looked up by distance:
+    /// while the runner stands still, many points share one.
+    private var displayedSpeed: Double? {
+        let index = state.currentPointIndex
+        guard let smoothedSpeed, let timeline, smoothedSpeed.speeds.indices.contains(index) else { return nil }
+        guard state.currentDistance > timeline.distanceMetersByPoint[index] else {
+            return smoothedSpeed.speeds[index]
+        }
+        return smoothedSpeed.speed(atPointIndex: index, elapsedSeconds: state.currentTime)
     }
 
     public func advancePlayback(by interval: TimeInterval) {

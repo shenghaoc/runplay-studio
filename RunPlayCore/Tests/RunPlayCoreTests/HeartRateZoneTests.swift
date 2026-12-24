@@ -76,13 +76,23 @@ import Testing
         #expect(total(times) == times.activeSeconds)
     }
 
-    /// The pause from 20 s to 500 s is in no part.
-    @Test func testPausesAndMissingReadingsAddNoZoneTime() throws {
+    /// The pause from 20 s to 500 s is in no part. The missing reading at 520 s
+    /// is between two valid ones 30 s apart, so that time counts.
+    @Test func testAPauseAddsNoZoneTimeAndAMissingReadingEndsNoInterval() throws {
         let times = try #require(try times(route([
             (0, 130, 0), (20, 130, 0), (500, 130, 1), (520, nil, 1), (530, 130, 1), (560, 130, 1),
         ])))
         #expect(times.activeSeconds == 80)
-        #expect(times.zoneSeconds == [0, 50, 0, 0, 0])
+        #expect(times.zoneSeconds == [0, 80, 0, 0, 0])
+        #expect(times.withoutReadingSeconds == 0)
+        #expect(total(times) == times.activeSeconds)
+    }
+
+    @Test func testTimeBeforeTheFirstAndAfterTheLastReadingHasNoReading() throws {
+        let times = try #require(try times(route([
+            (0, nil, 0), (10, 130, 0), (40, 130, 0), (60, nil, 0),
+        ])))
+        #expect(times.zoneSeconds == [0, 30, 0, 0, 0])
         #expect(times.withoutReadingSeconds == 30)
         #expect(total(times) == times.activeSeconds)
     }
@@ -122,20 +132,20 @@ import Testing
         #expect(total(times) == times.activeSeconds)
     }
 
+    /// A standalone series and route points follow the same limit, whether or
+    /// not a point without a reading lies between.
     @Test(arguments: [(59.0, 59.0), (60, 60), (60.5, 0), (61, 0)])
-    func testStandaloneReadingsCountUpToAMinuteApart(gap: Double, counted: Double) throws {
+    func testReadingsCountUpToAMinuteApart(gap: Double, counted: Double) throws {
         let series = [0, gap].map { HeartRateSample(elapsedSeconds: $0, heartRateBPM: 130) }
-        let times = try #require(try times([], series: series, reportedSeconds: 100))
-        #expect(times.zoneSeconds == [0, counted, 0, 0, 0])
-        #expect(times.withoutReadingSeconds == 100 - counted)
-    }
-
-    /// A route point without a reading marks the loss itself, so the distance
-    /// between two route points with readings does not matter.
-    @Test func testRoutePointReadingsCountHoweverFarApart() throws {
-        let times = try #require(try times(route([(0, 130, 0), (90, 130, 0)])))
-        #expect(times.zoneSeconds == [0, 90, 0, 0, 0])
-        #expect(times.withoutReadingSeconds == 0)
+        for times in [
+            try times([], series: series, reportedSeconds: 100),
+            try times(route([(0, 130, 0), (gap, 130, 0), (100, nil, 0)])),
+            try times(route([(0, 130, 0), (30, nil, 0), (gap, 130, 0), (100, nil, 0)])),
+        ] {
+            let times = try #require(times)
+            #expect(times.zoneSeconds == [0, counted, 0, 0, 0])
+            #expect(times.withoutReadingSeconds == 100 - counted)
+        }
     }
 
     @Test func testRunWithoutHeartRateHasNoZoneTimes() throws {

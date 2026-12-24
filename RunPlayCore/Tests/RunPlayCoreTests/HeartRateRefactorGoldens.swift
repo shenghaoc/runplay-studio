@@ -2,6 +2,11 @@
 //  single-accessor refactor. Do not hand-edit the bit patterns: regenerate
 //  from the pre-refactor commit if a fixture changes. Every captured field is
 //  pure IEEE accumulation, comparison or division, so it is pinned exactly.
+//
+//  The averages of fixtures F and G are later: averages are now weighted by
+//  time, and these two have uneven rates. They were calculated with exact
+//  fractions, outside the app. The other fixtures keep their captured values:
+//  their weighted mean, or the plain mean it falls back to, is the same.
 
 import Foundation
 import Testing
@@ -59,13 +64,13 @@ enum BehaviourPreservationGoldens {
             totalDistanceMeters: Double(bitPattern: 0x40bbc60000000000),  // 7110.0
         ),
         "F": SummaryGolden(
-            averageHeartRateBPM: Double(bitPattern: 0x40609b0000000000),  // 132.84375
+            averageHeartRateBPM: Double(bitPattern: 0x40609cb7cb7cb7cb),  // 132.89743589743588
             maxHeartRateBPM: Double(bitPattern: 0x4061000000000000),  // 136.0
             totalActiveSeconds: Double(bitPattern: 0x4092480000000000),  // 1170.0
             totalDistanceMeters: Double(bitPattern: 0x40ab6c0000000000),  // 3510.0
         ),
         "G": SummaryGolden(
-            averageHeartRateBPM: Double(bitPattern: 0x405bc00000000000),  // 111.0
+            averageHeartRateBPM: Double(bitPattern: 0x405bbd89d89d89d9),  // 110.96153846153847
             maxHeartRateBPM: Double(bitPattern: 0x4061800000000000),  // 140.0
             totalActiveSeconds: Double(bitPattern: 0x4092480000000000),  // 1170.0
             totalDistanceMeters: Double(bitPattern: 0x40ab6c0000000000),  // 3510.0
@@ -131,23 +136,23 @@ enum BehaviourPreservationGoldens {
         "F": TimelineGolden(
             totalDistanceMeters: Double(bitPattern: 0x40ab6c0000000000),  // 3510.0
             quarters: [
-                Double(bitPattern: 0x4060900000000000),  // 132.5
-                Double(bitPattern: 0x40609c0000000000),  // 132.875
-                Double(bitPattern: 0x4060a80000000000),  // 133.25
-                Double(bitPattern: 0x4060980000000000),  // 132.75
+                Double(bitPattern: 0x406091c71c71c71c),  // 132.55555555555554
+                Double(bitPattern: 0x40609aaaaaaaaaab),  // 132.83333333333334
+                Double(bitPattern: 0x4060a38e38e38e39),  // 133.11111111111111
+                Double(bitPattern: 0x4060a00000000000),  // 133.0
             ],
-            whole: Double(bitPattern: 0x40609b0000000000),  // 132.84375
+            whole: Double(bitPattern: 0x40609cb7cb7cb7cb),  // 132.89743589743588
             outOfBounds: Double(bitPattern: 0x4060c00000000000),  // 134.0
         ),
         "G": TimelineGolden(
             totalDistanceMeters: Double(bitPattern: 0x40ab6c0000000000),  // 3510.0
             quarters: [
-                Double(bitPattern: 0x405bc00000000000),  // 111.0
-                Double(bitPattern: 0x405bc00000000000),  // 111.0
-                Double(bitPattern: 0x405bc00000000000),  // 111.0
-                Double(bitPattern: 0x405bc00000000000),  // 111.0
+                Double(bitPattern: 0x405bb55555555555),  // 110.83333333333333
+                Double(bitPattern: 0x405bb55555555555),  // 110.83333333333333
+                Double(bitPattern: 0x405bb55555555555),  // 110.83333333333333
+                Double(bitPattern: 0x405bb55555555555),  // 110.83333333333333
             ],
-            whole: Double(bitPattern: 0x405bc00000000000),  // 111.0
+            whole: Double(bitPattern: 0x405bbd89d89d89d9),  // 110.96153846153847
             outOfBounds: Double(bitPattern: 0x4061800000000000),  // 140.0
         ),
     ]

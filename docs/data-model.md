@@ -250,7 +250,8 @@ returns no interpolated elevation across a route segment, a missing-altitude run
 switch between DEM and recorded altitude.
 
 `WorkoutAnalysisContext` pairs one profile with a `WorkoutTimeline` built from
-that profile. `WorkoutAnalyzer` shares this immutable value with summary,
+that profile, and holds the derived
+[`SmoothedSpeedSeries`](architecture.md#smoothedspeedseries). `WorkoutAnalyzer` shares this immutable value with summary,
 splits, and notable-segment detection. Thus those consumers cannot drift to
 different smoothing or gap rules.
 
@@ -318,6 +319,13 @@ pause have equal elapsed and active values. The canonical names
 semantics; the explicit elapsed variants are separate.
 Moving pace and speed are additive estimated fields. They never replace
 canonical active pace/speed.
+Average heart rate, power, cadence and running dynamics are weighted by time,
+in the summary, the splits, the laps, the highlights and the records. Each
+interval between two neighbouring valid readings of one route segment counts at
+their mean, on the active clock, if the two are at most 60 s of elapsed time
+apart. A missing reading between them does not end the interval. In a range,
+both readings of an interval must be in the range. If no interval counts, the
+average is the plain mean of the valid readings.
 `best20MinutePowerWatts` is the highest mean valid power over a 1,200 s window
 inside one route segment. A window qualifies when its own samples span at least
 1,200 s minus the workout's normal sample gap: the median positive gap between
@@ -338,7 +346,10 @@ route-distance provenance and diagnostic metadata. `SegmentExport` pairs
 positive magnitudes that match the highlight subtitle.
 
 Split CSV uses `Corrected_Elevation_Gain_m`. Segment CSV pairs
-`Elevation_Metric` with `Corrected_Elevation_Value_m`. PNG summary labels use
+`Elevation_Metric` with `Corrected_Elevation_Value_m`, and `Duration_s` with
+`Duration_Clock` (`elapsed` or `active`), the clock that `Pace_min_km` uses too.
+The JSON names are `durationSeconds`, `durationClock` and
+`paceSecondsPerKilometer`. PNG summary labels use
 `Corrected Gain` and `Corrected Loss`.
 
 Video export configuration (`WorkoutVideoExportConfiguration`) is transient UI
@@ -366,10 +377,12 @@ enum WorkoutSource: String, Codable {
 }
 ```
 
-Pace-based fastest/slowest windows use active time and may span route-segment
-boundaries in cumulative distance. Their `durationSeconds` is active duration.
-Elapsed endpoints remain available separately. Elevation deltas never bridge a
-route gap.
+Pace windows may span route-segment boundaries in cumulative distance. The
+fastest windows and `PersonalRecordWindow` use elapsed time, so a pause inside
+the window counts, like on a race clock. The slowest kilometre and the climb
+and descent windows use active time. `SegmentType.clock` names the clock, and
+`durationSeconds` and the pace are both on it. Elapsed endpoints remain
+available separately. Elevation deltas never bridge a route gap.
 
 ### WorkoutMetadata
 
@@ -504,8 +517,8 @@ ascent or descent in a continuous reliable elevation window. The window equals
 `elevationDeltaMeters` value and subtitle therefore describe corrected
 cumulative movement, not a raw endpoint-altitude subtraction. A missing or
 gap-crossing elevation window does not produce an elevation highlight.
-`averagePowerWatts` is the mean valid power across the segment's samples when
-the route carries power. The segment row shows it when present.
+`averagePowerWatts` is the time-weighted mean of the valid power in the segment
+when the route carries power. The segment row shows it when present.
 
 ## Comparison Types
 
@@ -696,7 +709,10 @@ Replay uses the elapsed clock. During a recording gap, the latest route point at
 or before `currentTime` remains selected until the exact resume timestamp.
 `SelectedMetrics` exposes elapsed time, active time, distance, point metrics,
 and `isInRecordingGap`. Active time and distance hold while elapsed time
-advances.
+advances. Its pace and speed are the
+[15-second values](architecture.md#smoothedspeedseries) of the selected route
+point, not its raw values. They hold with the distance until the next point.
+After a seek to a distance between two points, they are interpolated there.
 
 ## Route metric coloring (derived presentation)
 

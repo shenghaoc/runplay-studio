@@ -181,9 +181,8 @@ enum HeartRateChartPlan: Equatable {
     }
 
     /// The readings a standalone series on a routed run actually holds, for the
-    /// chart's spoken range and average. These are the readings the summary's
-    /// average is taken over, not the route-point repetitions of them, so the
-    /// header and the spoken summary cannot disagree.
+    /// chart's spoken range: the readings themselves, not the route-point
+    /// repetitions of them. The spoken average is the summary's.
     var reportedReadings: [Double]? {
         if case .alignedToRoute(_, let readings) = self { return readings }
         return nil
@@ -240,14 +239,17 @@ struct TimeDomainHeartRateChartModel: Equatable {
     }
 
     /// Nil when there is nothing to chart.
-    static func make(points: [HeartRateTimePoint]) -> TimeDomainHeartRateChartModel? {
+    ///
+    /// - Parameter average: The run's average heart rate, as the header shows
+    ///   it. Without one, the model uses the mean of the points.
+    static func make(points: [HeartRateTimePoint], average: Double? = nil) -> TimeDomainHeartRateChartModel? {
         let values = points.map(\.bpm)
         guard let bounds = vDSP.bounds(values) else { return nil }
         return TimeDomainHeartRateChartModel(
             points: points,
             minimum: bounds.minimum,
             maximum: bounds.maximum,
-            average: vDSP.mean(values),
+            average: average ?? vDSP.mean(values),
             durationMinutes: vDSP.maximum(points.map(\.minutes)),
             sectionCount: Set(points.map(\.seriesID)).count
         )

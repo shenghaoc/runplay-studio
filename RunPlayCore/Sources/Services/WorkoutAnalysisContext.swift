@@ -5,6 +5,8 @@ public struct WorkoutAnalysisContext: Sendable {
     public let timeline: WorkoutTimeline
     public let elevationProfile: ElevationProfile
     public let movementProfile: MovementProfile?
+    /// The speed and pace the charts, replay and comparison show.
+    public let smoothedSpeed: SmoothedSpeedSeries
 
     public init(
         workout: RunWorkout,
@@ -25,6 +27,7 @@ public struct WorkoutAnalysisContext: Sendable {
             timeline: timeline
         )
         self.timeline = timeline
+        self.smoothedSpeed = SmoothedSpeedSeries(timeline: timeline)
         self.elevationProfile = profile
         self.movementProfile = movementProfile
     }
@@ -53,15 +56,18 @@ public struct WorkoutAnalysisContext: Sendable {
     ) {
         self.elevationProfile = elevationProfile
         self.movementProfile = movementProfile
-        self.timeline = WorkoutTimeline(
+        let timeline = WorkoutTimeline(
             routePoints: routePoints,
             elevationProfile: elevationProfile,
             standaloneHeartRateSamples: standaloneHeartRateSamples
         )
+        self.timeline = timeline
+        self.smoothedSpeed = SmoothedSpeedSeries(timeline: timeline)
     }
 
     public init(timeline: WorkoutTimeline, elevationProfile: ElevationProfile) {
         self.timeline = timeline
+        self.smoothedSpeed = SmoothedSpeedSeries(timeline: timeline)
         self.elevationProfile = elevationProfile
         self.movementProfile = nil
     }
@@ -78,6 +84,7 @@ public struct WorkoutAnalysisContext: Sendable {
         movementProfile: MovementProfile?
     ) {
         self.timeline = timeline
+        self.smoothedSpeed = SmoothedSpeedSeries(timeline: timeline)
         self.elevationProfile = elevationProfile
         self.movementProfile = movementProfile
     }

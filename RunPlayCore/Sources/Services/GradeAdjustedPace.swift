@@ -1,40 +1,43 @@
 import Accelerate
 import Foundation
 
-/// Estimates the pace on flat ground that costs as much energy as the pace that
-/// was run, from the cost of running on a slope.
+/// Estimates the pace on flat ground that would take the same effort in a race
+/// as the pace that was run, from how much a slope slows race runners.
 ///
-/// Minetti et al. 2002, "Energy cost of walking and running at extreme uphill
-/// and downhill slopes", J Appl Physiol 93:1039–1046. Derived when a run is
-/// opened and never stored.
+/// A. Kay 2012, "Pace and critical gradient for hill runners: an analysis of
+/// race records", Journal of Quantitative Analysis in Sports 8(4). Derived when
+/// a run is opened and never stored.
 public struct GradeAdjustedPace: Sendable {
-    /// The gradients the study tested.
-    static let testedGradients = -0.45...0.45
+    /// The gradients the curve is used for. The paper calls its downhill fits
+    /// unreliable below -0.25, and above 0.3214 the curve bends the wrong way.
+    static let gradientLimits = -0.25...0.32
 
     /// The distance over which one gradient is measured.
     ///
-    /// The corrected altitude can still be off by about a metre. The cost curve
-    /// bends upward, so noise in the gradient does not average out: it always
-    /// adds cost. Over 100 m a metre at each end adds about 0.3%; over 20 m it
-    /// would add more than 6%. Longer windows would flatten real hills.
+    /// The corrected altitude can still be off by about a metre. The curve bends
+    /// upward, so noise in the gradient does not average out: it always adds
+    /// flat distance. Over 100 m a metre at each end adds about 0.4%; over 20 m
+    /// it would add about 9%. Longer windows would flatten real hills.
     static let windowMeters = 100.0
 
     /// The part of a distance that needs a gradient before it gets a value.
     static let minimumCoverage = 0.9
 
-    /// The energy cost of running, in J/kg/m, for each gradient (rise over
-    /// distance). Gradients outside the tested range count as its nearest end.
-    static func energyCost(ofGradients gradients: [Double]) -> [Double] {
+    /// The race pace at each gradient (rise over distance) relative to the race
+    /// pace on the flat, which is also the flat metres that take the same effort
+    /// as a metre at that gradient. Gradients outside `gradientLimits` count as
+    /// the nearest limit.
+    static func paceFactors(atGradients gradients: [Double]) -> [Double] {
         vDSP.evaluatePolynomial(
-            usingCoefficients: [155.4, -30.4, -43.3, 46.3, 19.5, 3.6],
-            withVariables: vDSP.clip(gradients, to: testedGradients)
+            usingCoefficients: [-23.834, -3.100, 17.757, 3.639, 1],
+            withVariables: vDSP.clip(gradients, to: gradientLimits)
         )
     }
 
     private struct Window {
         let startMeters: Double
         let endMeters: Double
-        /// Flat metres that cost as much energy as a metre at this gradient.
+        /// Flat metres that take the same effort as a metre at this gradient.
         let flatMetersPerMeter: Double
     }
 
@@ -71,9 +74,7 @@ public struct GradeAdjustedPace: Sendable {
             windows = []
             return
         }
-        let flatCost = Self.energyCost(ofGradients: [0])[0]
-        let costRatios = vDSP.divide(Self.energyCost(ofGradients: gradients), flatCost)
-        windows = zip(measured, costRatios).map {
+        windows = zip(measured, Self.paceFactors(atGradients: gradients)).map {
             Window(startMeters: $0.start, endMeters: $0.end, flatMetersPerMeter: $1)
         }
     }
@@ -81,8 +82,8 @@ public struct GradeAdjustedPace: Sendable {
     /// The estimate for a stretch that was run at `pace`, or nil when its
     /// elevation is missing or not reliable enough.
     ///
-    /// The covered distance is turned into the flat distance that costs the
-    /// same energy; the estimate covers that distance in the same time.
+    /// The covered distance is turned into the flat distance that takes the
+    /// same effort; the estimate covers that distance in the same time.
     public func paceSecondsPerKilometer(
         forPace pace: Double, from startMeters: Double, to endMeters: Double
     ) -> Double? {

@@ -291,9 +291,12 @@ public struct SegmentExport: Codable, Sendable {
     public let distanceKm: Double
     public let startElapsedSeconds: Double
     public let endElapsedSeconds: Double
-    public let activeDurationSeconds: Double
+    /// The segment's time on `durationClock`, which its pace uses too.
+    public let durationSeconds: Double
+    /// `elapsed` when pauses inside the segment count, `active` when not.
+    public let durationClock: SegmentClock
     public let elapsedDurationSeconds: Double
-    public let activePaceSecondsPerKilometer: Double?
+    public let paceSecondsPerKilometer: Double?
     /// Defines whether the corrected elevation value is signed change,
     /// threshold-confirmed ascent, or threshold-confirmed descent.
     public let elevationMetric: String?
@@ -311,9 +314,10 @@ public struct SegmentExport: Codable, Sendable {
         distanceKm = ExportMetricSanitizer.nonNegative(segment.distanceMeters) / 1000
         startElapsedSeconds = ExportMetricSanitizer.nonNegative(segment.startElapsedSeconds)
         endElapsedSeconds = ExportMetricSanitizer.nonNegative(segment.endElapsedSeconds)
-        activeDurationSeconds = ExportMetricSanitizer.nonNegative(segment.activeDurationSeconds)
+        durationSeconds = ExportMetricSanitizer.nonNegative(segment.durationSeconds)
+        durationClock = segment.type.clock
         elapsedDurationSeconds = ExportMetricSanitizer.nonNegative(segment.elapsedDurationSeconds)
-        activePaceSecondsPerKilometer = ExportMetricSanitizer.positiveOptional(segment.paceSecondsPerKilometer)
+        paceSecondsPerKilometer = ExportMetricSanitizer.positiveOptional(segment.paceSecondsPerKilometer)
         elevationMetric = Self.elevationMetric(for: segment)
         correctedElevationValueMeters = Self.correctedElevationValue(for: segment)
         averageHeartRateBPM = ExportMetricSanitizer.optional(segment.averageHeartRate)

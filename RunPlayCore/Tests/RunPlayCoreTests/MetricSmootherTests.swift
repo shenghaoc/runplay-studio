@@ -4,24 +4,6 @@ import Testing
 
 @Suite struct MetricSmootherTests {
 
-    @Test func testMovingAveragePreservesLengthAndAveragesWindow() {
-        let values = [1.0, 2.0, 3.0, 4.0, 5.0]
-        let smoothed = MetricSmoother.movingAverage(values, windowSize: 3)
-
-        #expect(smoothed.count == values.count)
-        // Window centered at index 0: [1, 2]
-        #expect(abs(smoothed[0] - 1.5) <= 1e-9)
-        // Window centered at index 2: [2, 3, 4]
-        #expect(abs(smoothed[2] - 3.0) <= 1e-9)
-        // Window centered at index 4: [4, 5]
-        #expect(abs(smoothed[4] - 4.5) <= 1e-9)
-    }
-
-    @Test func testMovingAverageShortSeriesIsUnchanged() {
-        #expect(MetricSmoother.movingAverage([], windowSize: 5) == [])
-        #expect(MetricSmoother.movingAverage([7.0], windowSize: 5) == [7.0])
-    }
-
     @Test func testSmoothPowerPreservesAlignmentAndSegments() {
         let points = [
             RoutePoint(

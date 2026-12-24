@@ -76,7 +76,7 @@ struct RecordedLapAnalyzer: Sendable {
 
         let workoutStart = routePoints.first?.timestamp
         let metricIndex = try RecordedLapMetricIndex(
-            routePoints: routePoints,
+            timeline: timeline,
             cancellationCheckStride: cancellationCheckStride,
             isCancelled: isCancelled
         )

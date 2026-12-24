@@ -39,10 +39,8 @@ struct SegmentHighlightsPanel: View {
                         SegmentRow(segment: segment)
                             .accessibilityElement(children: .ignore)
                             .accessibilityLabel(segment.displayTitle())
-                            .accessibilityValue(
-                                "\(segment.displaySubtitle()), \(segment.formattedDistance), active time \(segment.formattedDuration)"
-                            )
-                            .help("Segment duration and pace use active time and exclude recording gaps.")
+                            .accessibilityValue(segment.spokenMetrics)
+                            .help(segment.clockHelp)
                     }
                 }
                 .contextMenu(forSelectionType: SegmentHighlight.ID.self) { _ in
@@ -71,6 +69,33 @@ struct SegmentHighlightsPanel: View {
     }
 }
 
+/// How a segment's time is named: a best effort is elapsed time, any other
+/// segment is active time.
+extension SegmentHighlight {
+    var durationLabel: String {
+        switch type.clock {
+        case .elapsed: studioLocalized("Elapsed \(formattedDuration)")
+        case .active: studioLocalized("Active \(formattedDuration)")
+        }
+    }
+
+    var spokenMetrics: String {
+        switch type.clock {
+        case .elapsed:
+            studioLocalized("\(displaySubtitle()), \(formattedDistance), elapsed time \(formattedDuration)")
+        case .active:
+            studioLocalized("\(displaySubtitle()), \(formattedDistance), active time \(formattedDuration)")
+        }
+    }
+
+    var clockHelp: String {
+        switch type.clock {
+        case .elapsed: studioLocalized("Best efforts count paused time, like a race clock.")
+        case .active: studioLocalized("Segment duration and pace use active time and exclude recording gaps.")
+        }
+    }
+}
+
 /// One segment's row: its colour-coded type, title, subtitle and metrics.
 struct SegmentRow: View {
     let segment: SegmentHighlight
@@ -93,7 +118,7 @@ struct SegmentRow: View {
 
             HStack(spacing: AppDesign.Spacing.small) {
                 Label(segment.formattedDistance, systemImage: "ruler")
-                Label("Active \(segment.formattedDuration)", systemImage: "timer")
+                Label(segment.durationLabel, systemImage: "timer")
                 if !segment.formattedElevation.isEmpty {
                     Label(segment.formattedElevation, systemImage: "mountain.2")
                 }

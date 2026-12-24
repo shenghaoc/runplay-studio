@@ -3,8 +3,10 @@ import Foundation
 /// Detects notable segments and personal-record windows using cumulative
 /// distance.
 ///
-/// Fastest and slowest windows use active pace. Windows may span recording
-/// gaps, but elevation never connects points from different route segments.
+/// The fastest windows and the records count elapsed time, like a race clock.
+/// The slowest kilometre and the elevation windows count active time
+/// (`SegmentType.clock`). Windows may span recording gaps, but elevation never
+/// connects points from different route segments.
 ///
 /// The `SegmentDetection` kernel selects at most ten winning distance windows — the five
 /// segment highlights plus five fixed-distance personal-record windows —
@@ -406,7 +408,7 @@ public struct SegmentDetector {
             endDistanceMeters: highlight.endDistanceMeters,
             startElapsedSeconds: highlight.startElapsedSeconds,
             endElapsedSeconds: highlight.endElapsedSeconds,
-            activeSeconds: highlight.durationSeconds,
+            elapsedSeconds: highlight.durationSeconds,
             paceSecondsPerKilometer: pace,
             averageHeartRateBPM: highlight.averageHeartRate,
             sourcePointRange: highlight.sourcePointRange
@@ -414,6 +416,11 @@ public struct SegmentDetector {
     }
 
     // MARK: - Configuration
+
+    /// How far apart the starts of two neighbouring pace windows are. A best
+    /// effort can start anywhere, and a window that starts d metres off it
+    /// covers d metres of the slower running around it.
+    static let paceSearchStepMeters = 10.0
 
     // Also used by the segment-detector benchmark, so it measures exactly
     // the production search policy.
@@ -426,35 +433,16 @@ public struct SegmentDetector {
         let distanceSpan = timeline.totalDistanceMeters - timeline.startDistanceMeters
         let routePointCount = points.count
 
-        // 400m step
-        let preferred400Step = min(50.0, 400.0 / 4)
-        let bounded400Step = RouteAnalysisBudget.boundedStep(
-            preferredStep: preferred400Step,
-            distanceSpan: distanceSpan,
-            routePointCount: routePointCount
-        )
-
-        // 1km step
-        let preferred1kmStep = min(50.0, 1_000.0 / 4)
-        let bounded1kmStep = RouteAnalysisBudget.boundedStep(
-            preferredStep: preferred1kmStep,
-            distanceSpan: distanceSpan,
-            routePointCount: routePointCount
-        )
-
-        // Personal-record windows. One mile is the shortest of the five, and
-        // min(50, w/4) is 50 m for it and therefore for every longer window,
-        // so one bounded value serves all five searches. `boundedStep` never
+        // One bounded step serves every pace search. `boundedStep` never
         // returns less than distanceSpan / (maximumEvaluations - 1), so each
         // search fits the per-search evaluation budget regardless of window
         // length and the kernel pre-check cannot trip.
-        let oneMileDistance = PersonalRecordCategory.fastest1mile.nominalWindowDistanceMeters ?? 0
-        let preferredRecordStep = min(50.0, oneMileDistance / 4)
-        let boundedRecordStep = RouteAnalysisBudget.boundedStep(
-            preferredStep: preferredRecordStep,
+        let paceStep = RouteAnalysisBudget.boundedStep(
+            preferredStep: paceSearchStepMeters,
             distanceSpan: distanceSpan,
             routePointCount: routePointCount
         )
+        let oneMileDistance = PersonalRecordCategory.fastest1mile.nominalWindowDistanceMeters ?? 0
         let fiveKmDistance = PersonalRecordCategory.fastest5km.nominalWindowDistanceMeters ?? 0
         let tenKmDistance = PersonalRecordCategory.fastest10km.nominalWindowDistanceMeters ?? 0
         let halfMarathonDistance =
@@ -490,13 +478,13 @@ public struct SegmentDetector {
         }
 
         var configuration = SegmentDetectionConfiguration()
-        configuration.fastest400m = .init(400, bounded400Step)
-        configuration.oneKilometer = .init(1_000, bounded1kmStep)
-        configuration.oneMile = .init(oneMileDistance, boundedRecordStep)
-        configuration.fiveKilometers = .init(fiveKmDistance, boundedRecordStep)
-        configuration.tenKilometers = .init(tenKmDistance, boundedRecordStep)
-        configuration.halfMarathon = .init(halfMarathonDistance, boundedRecordStep)
-        configuration.marathon = .init(marathonDistance, boundedRecordStep)
+        configuration.fastest400m = .init(400, paceStep)
+        configuration.oneKilometer = .init(1_000, paceStep)
+        configuration.oneMile = .init(oneMileDistance, paceStep)
+        configuration.fiveKilometers = .init(fiveKmDistance, paceStep)
+        configuration.tenKilometers = .init(tenKmDistance, paceStep)
+        configuration.halfMarathon = .init(halfMarathonDistance, paceStep)
+        configuration.marathon = .init(marathonDistance, paceStep)
         configuration.minimumPace = 120
         configuration.maximumPace = 1_200
         configuration.elevation = .init(elevationWindowDistance, elevationStep)
@@ -511,6 +499,8 @@ public struct SegmentDetector {
 
     private struct WindowEvaluation {
         let range: WorkoutTimeline.DistanceRange
+        /// The window's time on the clock its pace uses.
+        let seconds: Double
         let pace: Double
         let elevationDelta: Double?
         let averageHeartRate: Double?
@@ -526,6 +516,7 @@ public struct SegmentDetector {
         // Evaluate the winning window to get range and metadata
         guard let result = evaluateWindow(
             timeline: timeline,
+            clock: type.clock,
             startDistance: candidate.start,
             endDistance: candidate.end
         ) else {
@@ -551,6 +542,7 @@ public struct SegmentDetector {
 
     private static func evaluateWindow(
         timeline: WorkoutTimeline,
+        clock: SegmentClock,
         startDistance: Double,
         endDistance: Double
     ) -> WindowEvaluation? {
@@ -559,12 +551,14 @@ public struct SegmentDetector {
         }
 
         let distance = endDistance - startDistance
-        guard distance > 0, range.activeSeconds > 0 else { return nil }
-        let pace = (range.activeSeconds / distance) * 1000
+        let seconds = clock == .elapsed ? range.elapsedSeconds : range.activeSeconds
+        guard distance > 0, seconds > 0 else { return nil }
+        let pace = (seconds / distance) * 1000
         guard pace.isFinite, (120...1200).contains(pace) else { return nil }
 
         return WindowEvaluation(
             range: range,
+            seconds: seconds,
             pace: pace,
             elevationDelta: timeline.signedElevationChange(from: startDistance, to: endDistance),
             averageHeartRate: timeline.averageHeartRate(from: startDistance, to: endDistance),
@@ -588,7 +582,7 @@ public struct SegmentDetector {
             endDistanceMeters: endDistance,
             startElapsedSeconds: result.range.start.elapsedSeconds,
             endElapsedSeconds: result.range.end.elapsedSeconds,
-            durationSeconds: result.range.activeSeconds,
+            durationSeconds: result.seconds,
             distanceMeters: distanceMeters,
             paceSecondsPerKilometer: result.pace,
             elevationDeltaMeters: result.elevationDelta,

@@ -385,6 +385,10 @@ public struct ChartAccessibilityModel: Equatable, Sendable {
     /// panel showing the same metric on the same screen (e.g. the Power
     /// chart's smoothed line vs. the Power & Running Dynamics panel's raw
     /// Max Power).
+    ///
+    /// `average`, when non-nil, is the spoken average. Pass the run's own
+    /// average where the screen shows it, because the plain mean of values at
+    /// uneven distances or times is a different number.
     public static func make(
         metricName: String,
         unit: String,
@@ -392,7 +396,8 @@ public struct ChartAccessibilityModel: Equatable, Sendable {
         seriesIDs: [Int],
         currentValue: Double?,
         totalDistanceMeters: Double,
-        aggregatesFromValues: [Double]? = nil
+        aggregatesFromValues: [Double]? = nil,
+        average: Double? = nil
     ) -> ChartAccessibilityModel {
         let finite = values.filter(\.isFinite)
         let missing = finite.isEmpty
@@ -400,7 +405,7 @@ public struct ChartAccessibilityModel: Equatable, Sendable {
         let bounds = vDSP.bounds(aggregateFinite)
         // Pace averages can be misleading physiologically; still report
         // arithmetic mean of the aggregate source for orientation only.
-        let average = aggregateFinite.isEmpty ? nil : vDSP.mean(aggregateFinite)
+        let average = average ?? (aggregateFinite.isEmpty ? nil : vDSP.mean(aggregateFinite))
         let uniqueSeries = Set(seriesIDs).count
         let gapCount = max(0, uniqueSeries - 1)
         let series = ChartAccessibilitySeries(
@@ -658,6 +663,9 @@ public struct PersonalRecordsAccessibilitySummary: Equatable, Sendable {
             parts.append(coreLocalized(
                 "\(snapshot.pendingBackfillWorkoutCount) runs still need record computation."
             ))
+        }
+        if snapshot.rows.contains(where: { $0.category.isPaceWindow && $0.best != nil }) {
+            parts.append(coreLocalized("Record paces count paused time, like a race clock."))
         }
         for row in snapshot.rows {
             guard let best = row.best else {

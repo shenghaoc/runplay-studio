@@ -139,16 +139,36 @@ struct SegmentDetectionTests {
         #expect(abs(out.end - 400) < 1e-3)
     }
 
-    @Test func test_pause_spanning_active_time() throws {
+    /// The pause at 500 m makes the first kilometre 1,300 s long, so the
+    /// fastest one starts after it. The slowest one counts active time, so the
+    /// pause does not make it the first one.
+    @Test func test_pause_counts_for_the_fastest_window_only() throws {
         let samples = [
             Self.point(), Self.point(500, 150, 150), Self.point(500, 1_150, 150, 0, 0, 0, 1),
             Self.point(1_000, 1_300, 300, 0, 0, 0, 1), Self.point(1_500, 1_600, 600, 0, 0, 0, 1),
             Self.point(2_000, 1_900, 900, 0, 0, 0, 1),
         ]
-        let out = try #require(Self.values(Self.solve(samples)).first { $0.kind == .fastest1km })
-        expectEqualBits(out.start, 0)
-        expectEqualBits(out.end, 1_000)
-        #expect(abs(out.value - 300) < 1e-6)
+        let candidates = try Self.values(Self.solve(samples))
+        let fastest = try #require(candidates.first { $0.kind == .fastest1km })
+        expectEqualBits(fastest.start, 500)
+        expectEqualBits(fastest.end, 1_500)
+        #expect(abs(fastest.value - 450) < 1e-6)
+        let slowest = try #require(candidates.first { $0.kind == .slowest1km })
+        expectEqualBits(slowest.start, 1_000)
+        #expect(abs(slowest.value - 600) < 1e-6)
+    }
+
+    /// The pace limits apply to the clock of each search: with a pause that
+    /// takes every elapsed pace past the limit, only the slowest window stays.
+    @Test func test_pace_limits_apply_to_each_clock() throws {
+        let samples = [
+            Self.point(), Self.point(500, 150, 150), Self.point(500, 2_150, 150, 0, 0, 0, 1),
+            Self.point(1_000, 2_300, 300, 0, 0, 0, 1),
+        ]
+        let candidates = try Self.values(Self.solve(samples))
+        #expect(!candidates.contains { $0.kind == .fastest1km })
+        let slowest = try #require(candidates.first { $0.kind == .slowest1km })
+        #expect(abs(slowest.value - 300) < 1e-6)
     }
 
     @Test func test_same_segment_distance_plateau_uses_first_arrival() throws {

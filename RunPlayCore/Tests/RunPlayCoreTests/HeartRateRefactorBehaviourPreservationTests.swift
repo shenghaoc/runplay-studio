@@ -28,6 +28,9 @@ import Testing
 /// - E: measured path with a recording gap across two segments.
 /// - F: measured path with nil readings interspersed among valid ones.
 /// - G: a varied heart-rate distribution for the summary and timeline.
+///
+/// Averages are weighted by time since then. That moved only the averages of F
+/// and G, whose goldens hold the new values.
 @Suite struct HeartRateRefactorBehaviourPreservationTests {
     private static let fixtureNames = ["A", "B", "C", "D", "E", "F", "G"]
 

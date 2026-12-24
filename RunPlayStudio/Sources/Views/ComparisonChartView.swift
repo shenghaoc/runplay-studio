@@ -197,7 +197,8 @@ struct ComparisonChartView: View {
         }
     }
 
-    private var chartAccessibilityModel: ChartAccessibilityModel {
+    /// Its average is the plain mean of the available pace samples.
+    var chartAccessibilityModel: ChartAccessibilityModel {
         if usesAlignedChart {
             // ⚡ Bolt: Inline loop avoids multiple intermediate O(N) array allocations from compactMap and +.
             var paces: [Double] = []

@@ -39,9 +39,8 @@ public struct HeartRateSample: Codable, Hashable, Sendable {
     /// the producer's own data rather than a re-reading of someone else's.
     public var elapsedSeconds: Double
     /// Beats per minute. `nil` when the underlying source position carried no
-    /// usable reading — route points legitimately interleave heart-rate gaps,
-    /// and preserving them keeps interval weighting honest rather than
-    /// inventing a reading across the gap.
+    /// usable reading. Route points legitimately interleave such gaps, because
+    /// many devices record heart rate less often than position.
     public var heartRateBPM: Double?
     /// Index of the continuous segment this sample belongs to.
     ///

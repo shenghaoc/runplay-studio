@@ -315,8 +315,8 @@ public struct WorkoutComparisonService: Sendable {
         func metricPoint(at distance: Double) -> ComparisonMetricPoint {
             let primaryPoint = RoutePointInterpolator.point(at: distance, in: primary.routePoints)
             let comparisonPoint = RoutePointInterpolator.point(at: distance, in: comparison.routePoints)
-            let primaryPace = positiveFinite(primaryPoint?.paceSecondsPerKilometer)
-            let comparisonPace = positiveFinite(comparisonPoint?.paceSecondsPerKilometer)
+            let primaryPace = primaryContext.smoothedSpeed.pace(atDistance: distance)
+            let comparisonPace = comparisonContext.smoothedSpeed.pace(atDistance: distance)
 
             return ComparisonMetricPoint(
                 distanceMeters: distance,

@@ -133,8 +133,8 @@ public struct RouteAlignmentMetricsService: Sendable {
 
     public func chartPoints(
         snapshot: RouteAlignmentSnapshot,
-        primary: RunWorkout,
-        comparison: RunWorkout,
+        primaryContext: WorkoutAnalysisContext,
+        comparisonContext: WorkoutAnalysisContext,
         policy: RouteAlignmentPolicy = .default
     ) -> [AlignedComparisonMetricPoint] {
         guard snapshot.availability.isAvailable, !snapshot.blocks.isEmpty else { return [] }
@@ -155,16 +155,12 @@ public struct RouteAlignmentMetricsService: Sendable {
             while progress <= last.alignedProgressMeters + 1e-6 {
                 if points.count >= maxCount { return points }
                 if let position = snapshot.positions(atAlignedProgress: progress) {
-                    let primaryPoint = RoutePointInterpolator.point(
-                        at: position.primaryDistanceMeters,
-                        in: primary.routePoints
+                    let primaryPace = primaryContext.smoothedSpeed.pace(
+                        atDistance: position.primaryDistanceMeters
                     )
-                    let comparisonPoint = RoutePointInterpolator.point(
-                        at: position.comparisonDistanceMeters,
-                        in: comparison.routePoints
+                    let comparisonPace = comparisonContext.smoothedSpeed.pace(
+                        atDistance: position.comparisonDistanceMeters
                     )
-                    let primaryPace = positiveFinite(primaryPoint?.paceSecondsPerKilometer)
-                    let comparisonPace = positiveFinite(comparisonPoint?.paceSecondsPerKilometer)
                     points.append(
                         AlignedComparisonMetricPoint(
                             alignedProgressMeters: position.alignedProgressMeters,
@@ -196,11 +192,6 @@ public struct RouteAlignmentMetricsService: Sendable {
         guard let seconds, seconds.isFinite, seconds > 0,
               distanceMeters.isFinite, distanceMeters > 0 else { return nil }
         return (seconds / distanceMeters) * 1000
-    }
-
-    private func positiveFinite(_ value: Double?) -> Double? {
-        guard let value, value.isFinite, value > 0 else { return nil }
-        return value
     }
 
     private func optionalDifference(_ first: Double?, _ second: Double?) -> Double? {

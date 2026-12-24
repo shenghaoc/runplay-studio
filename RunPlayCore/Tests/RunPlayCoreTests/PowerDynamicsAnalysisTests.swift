@@ -40,7 +40,7 @@ import Testing
             point(index: 4, seconds: 40, groundContact: 10_000)
         ]
 
-        let averages = WorkoutAnalyzer.powerAndDynamicsAverages(in: points)
+        let averages = WorkoutAnalyzer.powerAndDynamicsAverages(in: WorkoutTimeline(routePoints: points))
 
         #expect(averages.averagePowerWatts == 250)
         #expect(averages.maxPowerWatts == 300)

@@ -294,7 +294,8 @@ import Testing
     @Test func testMetricSeriesFiltersNonFiniteValues() {
         var primary = createSampleWorkout(distance: 5000, pace: 300)
         var comparison = createSampleWorkout(distance: 5000, pace: 330)
-        primary.routePoints[0].paceSecondsPerKilometer = .nan
+        // The first step, from point 0 to point 1, has point 1's speed.
+        primary.routePoints[1].speedMetersPerSecond = .nan
         primary.routePoints[0].altitudeMeters = .infinity
         comparison.routePoints[0].heartRateBPM = .nan
 

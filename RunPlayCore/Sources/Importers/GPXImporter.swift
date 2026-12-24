@@ -7,7 +7,8 @@ import Foundation
 /// - `<rte>` / `<rtept>` (route) elements are not supported.
 /// - Each `<trkseg>` starts a new `routeSegmentIndex`.
 /// - Recorded speed (m/s) comes from a `TrackPointExtension` (Garmin v2), or
-///   else from a `<speed>` that is a direct child of `<trkpt>` (GPX 1.0).
+///   else from a `<speed>` that is a direct child of `<trkpt>` (GPX 1.0). An
+///   Apple Health export writes it directly in the point's `<extensions>`.
 public struct GPXImporter: WorkoutImporting {
     public init() {}
     public var supportedExtensions: [String] { ["gpx"] }
@@ -179,6 +180,11 @@ private class GPXXMLParser: NSObject, XMLParserDelegate {
     private var wasCancelled = false
     private var startedTrackpointCount = 0
 
+    private var hasReadRoot = false
+    /// Apple Health wrote the file, so a `<speed>` directly in a trackpoint's
+    /// `<extensions>` is in m/s.
+    private var isAppleHealthExport = false
+
     /// UTC offset of the first `<time>` text that carries one.
     private(set) var firstUTCOffsetSeconds: Int?
 
@@ -230,6 +236,10 @@ private class GPXXMLParser: NSObject, XMLParserDelegate {
     ) {
         currentText = ""
         let name = localName(elementName)
+        if !hasReadRoot {
+            hasReadRoot = true
+            isAppleHealthExport = name == "gpx" && attributes["creator"] == "Apple Health Export"
+        }
 
         switch name {
         case "trkseg":
@@ -292,7 +302,7 @@ private class GPXXMLParser: NSObject, XMLParserDelegate {
             case "cad":
                 currentCad = Double(text)
             case "speed":
-                recordSpeed(Double(text), parent: openTrackpointElements.last)
+                recordSpeed(Double(text))
             case "trkpt":
                 if let lat = currentLat, let lon = currentLon {
                     trackpointCount += 1
@@ -333,17 +343,15 @@ private class GPXXMLParser: NSObject, XMLParserDelegate {
         }
     }
 
-    /// Keeps a speed only from the two places where the unit is known to be
-    /// m/s. Any other `<speed>`, such as one in another vendor's extension,
-    /// can be in km/h.
-    private func recordSpeed(_ speed: Double?, parent: String?) {
-        switch parent {
-        case "TrackPointExtension":
+    /// Keeps the speed that just closed only from the places where the unit is
+    /// known to be m/s. Any other `<speed>`, such as one in another vendor's
+    /// extension, can be in km/h.
+    private func recordSpeed(_ speed: Double?) {
+        if openTrackpointElements.last == "TrackPointExtension"
+            || (isAppleHealthExport && openTrackpointElements == ["trkpt", "extensions"]) {
             currentExtensionSpeed = speed
-        case "trkpt":
+        } else if openTrackpointElements.last == "trkpt" {
             currentDirectSpeed = speed
-        default:
-            break
         }
     }
 

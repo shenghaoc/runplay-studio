@@ -133,6 +133,9 @@ struct MetricsChartView: View {
     let routePoints: [RoutePoint]
     let timeline: WorkoutTimeline
     let elevationProfile: ElevationProfile
+    let smoothedSpeed: SmoothedSpeedSeries
+    /// The run's summary, whose averages the chart speaks.
+    let summary: RunSummary
     var currentDistance: Double = 0
     var smoothingWindow: Int = 5
     var onSeek: ((Double) -> Void)? = nil
@@ -158,6 +161,8 @@ struct MetricsChartView: View {
         routePoints: [RoutePoint],
         timeline: WorkoutTimeline,
         elevationProfile: ElevationProfile? = nil,
+        smoothedSpeed: SmoothedSpeedSeries,
+        summary: RunSummary,
         currentDistance: Double = 0,
         smoothingWindow: Int = 5,
         onSeek: ((Double) -> Void)? = nil,
@@ -168,6 +173,8 @@ struct MetricsChartView: View {
         self.routePoints = routePoints
         self.timeline = timeline
         self.elevationProfile = elevationProfile ?? ElevationProfile(routePoints: routePoints)
+        self.smoothedSpeed = smoothedSpeed
+        self.summary = summary
         self.currentDistance = currentDistance
         self.smoothingWindow = smoothingWindow
         self.onSeek = onSeek
@@ -234,6 +241,19 @@ struct MetricsChartView: View {
             case .heartRate: return "bpm"
             case .power: return "W"
             case .speed: return "m/s"
+            }
+        }
+
+        /// The run's average, as the header and the panels show it, or nil when
+        /// the summary has none.
+        func average(in summary: RunSummary) -> Double? {
+            func positive(_ value: Double) -> Double? { value > 0 ? value : nil }
+            switch self {
+            case .elevation: return nil
+            case .pace: return positive(summary.averagePaceSecondsPerKilometer)
+            case .heartRate: return AverageHeartRateDisplay.value(for: summary)
+            case .power: return summary.averagePowerWatts
+            case .speed: return positive(summary.averageSpeedMetersPerSecond)
             }
         }
     }
@@ -345,6 +365,7 @@ struct MetricsChartView: View {
         .onChange(of: selectedMetric) { _, _ in refreshChartData() }
         .onChange(of: routePoints) { _, _ in refreshChartData() }
         .onChange(of: smoothingWindow) { _, _ in refreshChartData() }
+        .onChange(of: summary) { _, _ in refreshChartData() }
         .onChange(of: heartRate) { previous, current in
             if HeartRateChartPlan.movesPickerToHeartRate(from: previous, to: current) {
                 selectedMetric = .heartRate
@@ -514,7 +535,7 @@ struct MetricsChartView: View {
                 profile: elevationProfile
             )
         case .pace:
-            smoothedValues = MetricSmoother.smoothPace(from: routePoints, windowSize: smoothingWindow)
+            smoothedValues = smoothedSpeed.paces
         case .heartRate:
             // A standalone series is charted as the held readings the accessor
             // resolves for each route point, unsmoothed. Heart rate on the route
@@ -525,7 +546,7 @@ struct MetricsChartView: View {
         case .power:
             smoothedValues = MetricSmoother.smoothPower(from: routePoints, windowSize: smoothingWindow)
         case .speed:
-            smoothedValues = routePoints.map { $0.speedMetersPerSecond }
+            smoothedValues = smoothedSpeed.speeds
         }
 
         let sourceSplit = selectedMetric == .elevation ? elevationSourceSplit : nil
@@ -540,17 +561,28 @@ struct MetricsChartView: View {
         let gapSeriesIDs = sourceSplit == nil
             ? updatedData.map(\.seriesID)
             : MetricChartDataBuilder.build(routePoints: routePoints, values: smoothedValues).map(\.seriesID)
-        // Power's chart line is smoothed but the Power & Running Dynamics
-        // panel shows raw Max Power, so the descriptor summary reports the
-        // raw series' min/max/average — otherwise a VoiceOver user hears a
-        // smoothed maximum that contradicts the panel a sighted user reads
-        // on the same screen.
-        //
-        // A held standalone series is reported the same way, for the same
-        // reason: the line repeats each reading across many route points, and
-        // the readings themselves are what the header's average is taken over.
+        chartAccessibilityBaseModel = accessibilityBaseModel(
+            for: selectedMetric, values: updatedData.map(\.value), seriesIDs: gapSeriesIDs
+        )
+        downsampledChartSamples = MetricChartAccessibilityBuilder.downsample(updatedData)
+    }
+
+    /// What the chart of `metric` says about the values it draws, without the
+    /// current value.
+    ///
+    /// Power's chart line is smoothed but the Power & Running Dynamics panel
+    /// shows raw Max Power, so the descriptor summary reports the raw series'
+    /// range — otherwise a VoiceOver user hears a smoothed maximum that
+    /// contradicts the panel a sighted user reads on the same screen. A held
+    /// standalone series reports its own readings too: the line repeats each
+    /// one across many route points.
+    ///
+    /// The averages are the summary's, for the same reason.
+    func accessibilityBaseModel(
+        for metric: MetricType, values: [Double], seriesIDs: [Int]
+    ) -> ChartAccessibilityModel {
         let aggregatesFromValues: [Double]?
-        switch selectedMetric {
+        switch metric {
         case .power:
             aggregatesFromValues = routePoints.compactMap { point in
                 guard let watts = point.powerWatts,
@@ -562,16 +594,16 @@ struct MetricsChartView: View {
         case .elevation, .pace, .speed:
             aggregatesFromValues = nil
         }
-        chartAccessibilityBaseModel = ChartAccessibilityModel.make(
-            metricName: selectedMetric.displayName,
-            unit: selectedMetric.unit,
-            values: updatedData.map(\.value),
-            seriesIDs: gapSeriesIDs,
+        return ChartAccessibilityModel.make(
+            metricName: metric.displayName,
+            unit: metric.unit,
+            values: values,
+            seriesIDs: seriesIDs,
             currentValue: nil,
             totalDistanceMeters: routePoints.last?.distanceFromStartMeters ?? 0,
-            aggregatesFromValues: aggregatesFromValues
+            aggregatesFromValues: aggregatesFromValues,
+            average: metric.average(in: summary)
         )
-        downsampledChartSamples = MetricChartAccessibilityBuilder.downsample(updatedData)
     }
 
     private var elevationSourceSplit: ElevationChartSourceSplit {
@@ -618,7 +650,9 @@ struct MetricsChartView: View {
 
     private var timeDomainModel: TimeDomainHeartRateChartModel? {
         guard selectedMetric == .heartRate, let points = heartRate.timeDomainPoints else { return nil }
-        return TimeDomainHeartRateChartModel.make(points: points)
+        return TimeDomainHeartRateChartModel.make(
+            points: points, average: AverageHeartRateDisplay.value(for: summary)
+        )
     }
 
     /// A standalone series on a routed run holds each reading until the next,
@@ -653,10 +687,10 @@ struct MetricsChartView: View {
                 routePoints: routePoints,
                 profile: elevationProfile
             )
-        case .pace: return routePoints[index].paceSecondsPerKilometer
+        case .pace: return smoothedSpeed.pace(atDistance: distance)
         case .heartRate: return routePoints[index].heartRateBPM
         case .power: return routePoints[index].powerWatts
-        case .speed: return routePoints[index].speedMetersPerSecond
+        case .speed: return smoothedSpeed.speed(atDistance: distance)
         }
     }
 

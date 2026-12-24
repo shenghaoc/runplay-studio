@@ -677,7 +677,7 @@ UI state. `RunPlayCore` does not import it.
 | `RouteMapCanvas` | Shared SwiftUI `Map` surface for single-run, comparison, and heatmap maps. Owns `MapCameraPosition`, optional `RouteMapArea` fills, and the 2D/3D pitch toggle. |
 | `RouteMetricLegendView` | Focused numeric/no-data/accessibility legend for workout-relative route coloring. |
 | `HeartRateZonesPanel` | Time in each heart-rate zone on the Charts tab, or a prompt that opens Settings. |
-| `MetricsChartView` | Pace, elevation, HR, speed charts. Drag-to-seek pauses playback and updates `ReplayController`. |
+| `MetricsChartView` | Pace, elevation, HR, power, speed charts. Pace and speed come from `SmoothedSpeedSeries`. Drag-to-seek pauses playback and updates `ReplayController`. |
 | `CompareView` | Comparison host. Shows the comparison held in `ComparisonViewModel` (`comparisonWorkout`, `comparisonPair`), which `AppState` holds as `comparisonViewModel`. `WorkoutComparisonService` builds the results. The Route-Aware alignment state is in the same model. |
 
 - `RunPlayStudioApp` holds `AppState` as its one `@State` and passes it to
@@ -935,10 +935,16 @@ the run attempted no window.
 
 Semantics:
 
-- **Pause semantics match segments exactly.** Windows continue in cumulative
-  distance and may span a recording gap. Pace uses the active clock, so
-  paused time never counts. Windows longer than the run are *not attempted*:
-  the row shows no value (em dash / "not attempted"), never zero.
+- **Pause semantics.** Windows continue in cumulative distance and may span a
+  recording gap. Every fastest window (400 m, 1 km, mile, 5 km, 10 km, half
+  and full marathon) uses the elapsed clock, so paused time counts, as in a
+  race. A pause exactly at an edge of a window stays outside it. The slowest
+  kilometre and the climb and descent windows use the active clock. On the
+  elapsed clock, the kilometre with the longest rest would always be the
+  slowest. The kernel selects each window on the same clock that Core stores
+  (`SegmentType.clock`), and the 120 to 1,200 s/km limits apply to the pace on
+  that clock. Windows longer than the run are *not attempted*: the row shows
+  no value (em dash / "not attempted"), never zero.
 - **Standing bests and progression.** A record improves only on a strictly
   better effort. An exactly equal effort never replaces the earlier holder.
   The history list is the progression of set-or-beat events (oldest →
@@ -973,7 +979,9 @@ Semantics:
 - **Search cost.** Each fixed-window pace search is O(E log n) with
   E = ⌊(total − window)/step⌋ + 1. The *spare* distance beyond the
   window drives the cost, not the window length (a marathon window on a
-  marathon run is one evaluation). Core's `RouteAnalysisBudget.boundedStep` raises each step to
+  marathon run is one evaluation). Every pace search asks for a 10 m step
+  (`SegmentDetector.paceSearchStepMeters`), so a best effort is found within
+  10 m of where it starts. Core's `RouteAnalysisBudget.boundedStep` raises each step to
   at least `distanceSpan / (maxEvals − 1)` before the engine call. Thus a
   compliant configuration can never exceed the per-search budget. Exhaustion
   degrades to a coarser step, and a candidate is never silently dropped. The
@@ -1400,6 +1408,7 @@ running defaults deliberately favour retention:
 | Minimum reliable altitude run | 2 samples | A lone sample may remain displayable but cannot produce meaningful gain/loss |
 | Gain/loss deadband | 3 m | Confirms trend reversals before committing ascent or descent |
 | Elevation-highlight window | 20% of total distance, clamped to 100...1,000 m | Defines one comparable continuous window for biggest climb/descent |
+| Pace-window evaluation step | 10 m | Finds a best effort close to where it starts, while the evaluation budget still bounds the search |
 | Elevation-highlight evaluation step | max(25 m, window / 10) | Bounds window evaluations while retaining useful distance resolution |
 | Cancellation stride | 2,048 points | Bounds cooperative cancellation latency in long processing loops |
 
@@ -1463,6 +1472,30 @@ never uses raw endpoints or bridges a gap. UI and platform code receive the
 same immutable profile. `AppState` retains context values by workout
 (`WorkoutAnalysisContextCache`) rather than using a global mutable cache. Charts, route colouring/projection,
 comparison, replay metrics, and exports therefore use the same correction.
+
+### SmoothedSpeedSeries
+
+`WorkoutAnalysisContext` also holds the speed that the app shows at a point.
+For each route point, `SmoothedSpeedSeries` gives the time-weighted mean speed
+of the 15 seconds centred on that point, clipped to its route segment. A step
+between two points has the speed of the point that ends it. It counts for the
+time that it overlaps the window, so the spacing of the points does not change
+the result. A step without a speed is skipped, and a zero counts as zero. A
+segment without a time span uses each point's own speed. The build is linear in
+the points: Accelerate running totals, read at the two edges of each window.
+
+Pace is `1000 / speed`. There is no pace at 3,600 s/km or slower. The series
+averages speeds, never paces. At a distance between two points of a segment, the
+speed is interpolated and then converted. Replay by time holds the distance of
+the last point, so it shows that point's own value. The chart cursor reads the
+speed at that distance, so the two agree. While the runner stands still, many
+points share one distance, and replay still shows each point's own value.
+
+The pace and speed charts, their cursor and accessibility values, replay, the
+video readout, and both comparison charts read this one series. It is never
+stored. The recorded speed and pace of a `RoutePoint` do not change. Exports,
+summaries, splits, records, stop detection and route colours do not use the
+series.
 
 ### MovementProfile
 
@@ -1697,7 +1730,30 @@ public enum RoutePointInterpolator {
 ```
 
 Corrected elevation comes from `ElevationProfile`; pause-aware heart-rate
-queries come from `WorkoutTimeline`.
+queries come from `WorkoutTimeline`; the pace and speed that the app shows come
+from `SmoothedSpeedSeries`.
+
+### Averages of sensor readings
+
+`TimeWeightedMean` is the one rule for the average of heart rate, power, cadence
+and running dynamics. Each interval between two neighbouring valid readings of
+one route segment counts at their mean, weighted by its active time, so the
+recording interval does not skew an average. The two readings must be at most
+60 seconds of elapsed time apart (`maximumSeriesGapSeconds`). A missing reading
+between them does not end the interval, because many devices record heart rate
+less often than position. The rule is the same for route points and for a
+standalone series. If no interval counts, the result is the plain mean of the
+valid readings.
+
+`WorkoutAnalyzer` uses it for the summary, and `WorkoutTimeline` for splits,
+highlights and records. `RecordedLapMetricIndex` holds its running totals in a
+`TimeWeightedMeanIndex`, so a lap's average still takes constant time.
+`HeartRateZoneTimes` sorts the same intervals into zones.
+`TimeWeightedMeanTests` checks that the summary, a split and a lap over the same
+range agree.
+
+The charts speak the summary's averages for pace, speed, heart rate and power,
+so they agree with the header and the panels.
 
 ### Heart-rate zones and grade-adjusted pace
 
@@ -1709,20 +1765,20 @@ library has them without a new import.
   (`HeartRateZoneSettings`, in local preferences). Without a maximum there are
   no zones; the app never estimates one.
 - `HeartRateZoneTimes` reads the readings of `RunWorkout.heartRateSamples`: the
-  route points or a standalone series, with or without a route. An interval
-  between two neighbouring readings of one segment counts at their mean, on the
-  active clock. An interval without a reading at either end is time without a
-  reading. So is an interval of more than 60 seconds of elapsed time in a
-  standalone series: an Apple Health series has no mark where its readings
-  stop. Below zone 1, the zones and the time without a reading add up to active
-  time.
-- `GradeAdjustedPace` compares the cost of running on the flat with the cost at
-  each gradient ([Minetti et al. 2002](https://doi.org/10.1152/japplphysiol.01177.2001)).
-  It reads corrected altitude in windows of about 100 m inside reliable
-  elevation runs, adds up the flat distance that costs the same energy as each
-  window, and spreads the active time over that distance. A stretch has a value
-  only if 90% of its distance has a gradient. It is an estimate beside the
-  active pace; records, trends and exports do not use it.
+  route points or a standalone series, with or without a route. It counts the
+  intervals of `TimeWeightedMean`, each at the mean of its two readings, on the
+  active clock. The rest of the active time is time without a reading: before
+  the first valid reading of a segment, after the last one, and between valid
+  readings more than 60 seconds apart. Below zone 1, the zones and the time
+  without a reading add up to active time.
+- `GradeAdjustedPace` estimates the flat pace that would take the same effort in
+  a race. It uses the pace at each gradient relative to the flat, from hill-race
+  records ([Kay 2012](https://doi.org/10.1515/1559-0410.1456)), with gradients
+  clamped to -25% and 32%. It reads corrected altitude in windows of about 100 m
+  inside reliable elevation runs, adds up the flat distance that takes the same
+  effort as each window, and spreads the active time over that distance. A
+  stretch has a value only if 90% of its distance has a gradient. It is an
+  estimate beside the active pace; records, trends and exports do not use it.
 
 ### WorkoutComparisonService
 
