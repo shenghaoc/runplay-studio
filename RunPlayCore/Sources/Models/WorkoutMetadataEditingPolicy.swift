@@ -84,12 +84,9 @@ public struct WorkoutMetadataEditingPolicy: Hashable, Sendable {
             throw ValidationError.containsNUL(field: fieldLabel)
         }
 
-        let trimmed: String
-        if preserveInternalNewlines {
-            // Trim only leading/trailing whitespace and newlines; keep internal newlines.
-            trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        } else {
-            trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        var trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !preserveInternalNewlines {
+            trimmed = trimmed.split(whereSeparator: \.isNewline).joined(separator: " ")
         }
 
         if trimmed.isEmpty {
