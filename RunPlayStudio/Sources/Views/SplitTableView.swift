@@ -118,7 +118,7 @@ private struct GradeAdjustedPaceSummary: View {
                     .monospacedDigit()
             }
             .font(AppDesign.Typography.metricValue)
-            Text("The flat-ground pace that would take about the same effort, from the corrected elevation.")
+            Text("The flat-ground pace that would take about the same effort in a race, from the corrected elevation.")
                 .font(AppDesign.Typography.compactLabel)
                 .foregroundStyle(.secondary)
         }

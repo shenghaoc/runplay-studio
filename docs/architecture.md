@@ -1771,13 +1771,14 @@ library has them without a new import.
   the first valid reading of a segment, after the last one, and between valid
   readings more than 60 seconds apart. Below zone 1, the zones and the time
   without a reading add up to active time.
-- `GradeAdjustedPace` compares the cost of running on the flat with the cost at
-  each gradient ([Minetti et al. 2002](https://doi.org/10.1152/japplphysiol.01177.2001)).
-  It reads corrected altitude in windows of about 100 m inside reliable
-  elevation runs, adds up the flat distance that costs the same energy as each
-  window, and spreads the active time over that distance. A stretch has a value
-  only if 90% of its distance has a gradient. It is an estimate beside the
-  active pace; records, trends and exports do not use it.
+- `GradeAdjustedPace` estimates the flat pace that would take the same effort in
+  a race. It uses the pace at each gradient relative to the flat, from hill-race
+  records ([Kay 2012](https://doi.org/10.1515/1559-0410.1456)), with gradients
+  clamped to -25% and 32%. It reads corrected altitude in windows of about 100 m
+  inside reliable elevation runs, adds up the flat distance that takes the same
+  effort as each window, and spreads the active time over that distance. A
+  stretch has a value only if 90% of its distance has a gradient. It is an
+  estimate beside the active pace; records, trends and exports do not use it.
 
 ### WorkoutComparisonService
 

@@ -17946,18 +17946,18 @@
         }
       }
     },
-    "The flat-ground pace that would take about the same effort, from the corrected elevation." : {
+    "The flat-ground pace that would take about the same effort in a race, from the corrected elevation." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "按校正海拔估算：付出大致相同的体力时，在平地上能跑出的配速。"
+            "value" : "按校正海拔估算：在比赛中付出大致相同的体力时，在平地上能跑出的配速。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "依校正海拔估算：付出大致相同的體力時，在平地上能跑出的配速。"
+            "value" : "依校正海拔估算：在比賽中付出大致相同的體力時，在平地上能跑出的配速。"
           }
         }
       }
