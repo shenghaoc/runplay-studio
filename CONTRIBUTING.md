@@ -64,22 +64,20 @@ and the Xcode licence accepted. No Apple ID, team, or certificate is needed.
 # Build and run the app from source
 ./scripts/build-app.sh --open
 
-# The package (Core and its tests)
-swift build
-swift test
-swift build --target RunPlayCore
-swift test --filter RunPlayCoreTests
-
-# The app and Studio unit tests
-xcodebuild build-for-testing -project RunPlayStudio.xcodeproj -scheme RunPlayStudio \
+# Build the app and every test, then run both suites, as CI does
+xcodebuild build-for-testing -workspace RunPlayStudio.xcworkspace -scheme RunPlayStudio \
   -configuration Debug -destination 'platform=macOS,arch=arm64' \
-  -derivedDataPath .build/xcode -disableAutomaticPackageResolution
-xcodebuild test-without-building -project RunPlayStudio.xcodeproj -scheme RunPlayStudio \
+  -derivedDataPath .build/xcode -disableAutomaticPackageResolution \
+  SWIFT_SUPPRESS_WARNINGS=NO SWIFT_EMIT_LOC_STRINGS=YES
+xcodebuild test-without-building -workspace RunPlayStudio.xcworkspace -scheme RunPlayStudio \
   -destination 'platform=macOS,arch=arm64' -derivedDataPath .build/xcode \
   -disableAutomaticPackageResolution
 
-# Check String Catalogs against source
-./scripts/check-localization.sh
+# Check the String Catalogs against that build
+./scripts/check-localization.sh --skip-build
+
+# Core and its tests alone
+swift test
 ```
 
 To build from source instead of downloading the release zip, use the commands
@@ -96,14 +94,16 @@ module boundaries and kernel policy.
 
 Every pull request runs lint and the lane selector, then only the lanes that
 its changed paths reach (the table is in
-[verification](docs/verification.md#lane-selection)). The macOS lane runs the
-package tests, `xcodebuild build-for-testing` and `test-without-building` for
-the app and its unit tests, and `scripts/build-app.sh`. Test counts are
-reported in the GitHub Actions step summary.
+[verification](docs/verification.md#lane-selection)). The macOS lane makes
+[one build](docs/rulings.md#one-build-per-pull-request), runs both test suites
+from it, and checks the String Catalogs against it. The number of passed tests
+per suite is in the GitHub Actions step summary.
 
 A nightly workflow (`.github/workflows/nightly.yml`) runs on `main` when it
-moves: the full pull-request lane plus a release-mode compile of every test
-target. The screenshot-only demo UI test target is not part of CI.
+moves: the full pull-request lane, plus the Release builds
+(`scripts/build-app.sh` and every test target). A break that only a Release
+build shows appears there, not on the pull request. The screenshot-only demo UI
+test target is not part of CI.
 
 ## Demo assets
 

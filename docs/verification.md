@@ -23,9 +23,10 @@ A pull request runs only the lanes that its changed paths can reach. The
 `changes` job in [.github/workflows/ci.yml](../.github/workflows/ci.yml) selects
 them with [`dorny/paths-filter`](https://github.com/dorny/paths-filter), pinned
 by commit. There are two lanes. `lint` runs on every PR: script syntax,
-actionlint and the Lizard complexity limit. The macOS lane runs the
-package tests, the Studio tests, the String Catalog check and
-`scripts/build-app.sh`. `RunPlayStudioDemoUITests` holds XCUITests run by hand: the screenshot
+actionlint and the Lizard complexity limit. The macOS lane makes
+[one build](rulings.md#one-build-per-pull-request) of the app and every test
+target, runs both test suites from it, and checks the String Catalogs against
+it. `RunPlayStudioDemoUITests` holds XCUITests run by hand: the screenshot
 capture of `scripts/generate-demo-assets.sh` and the
 [keyboard and menu checks](accessibility-audit.md). It is not part of
 `RunPlayStudioTests`, the `RunPlayStudio` scheme, or CI.
@@ -49,14 +50,14 @@ capture of `scripts/generate-demo-assets.sh` and the
 
 ## Validation
 
-Use the same warning-clean SwiftPM and xcodebuild commands that CI enforces.
+Use the same warning-clean commands that CI enforces.
 Warnings are errors in every Swift target we own. `Package.swift` sets
 `.treatAllWarnings(as: .error)` on them. The Xcode project's `RunPlayStudio/Configuration/Shared.xcconfig`
 sets `SWIFT_TREAT_WARNINGS_AS_ERRORS` and `GCC_TREAT_WARNINGS_AS_ERRORS` for the
 app and its tests. So a plain `swift build`, `swift test` or `xcodebuild` is
 the gate. Do not pass `-Xswiftc -warnings-as-errors`. It also reaches
-dependency targets, which SwiftPM compiles with `-suppress-warnings`, and
-swift-build on Swift 6.3 rejects that combination.
+dependency targets. The workspace build passes `SWIFT_SUPPRESS_WARNINGS=NO`,
+because Xcode can silence the warnings of a package.
 
 **CI's Xcode is the toolchain authority.** `setup-macos-build` selects
 `/Applications/Xcode_27.2.app` (Swift 6.4.2) by path, on the `xcode-27`
@@ -81,37 +82,34 @@ The Xcode project uses the JSON project configuration format
 Keep it in that format: after you save the project in the IDE, check that no
 `project.pbxproj` came back.
 
+`RunPlayStudio.xcworkspace` holds the project and the package root. Xcode
+shows a package's test target only when the package is a root of the workspace.
+The test plan `RunPlayStudio.xctestplan` lists both suites, `RunPlayCoreTests`
+and `RunPlayStudioTests`, and gives them a throwaway library through
+`RUNPLAY_LIBRARY_ROOT`. These are the commands of the macOS lane:
+
 ```bash
-swift test --filter RunPlayCoreTests
-swift test                                                            # every package test
-# The app and its Studio tests, from RunPlayStudio.xcodeproj
-xcodebuild build-for-testing -project RunPlayStudio.xcodeproj -scheme RunPlayStudio \
+xcodebuild build-for-testing -workspace RunPlayStudio.xcworkspace -scheme RunPlayStudio \
   -configuration Debug -destination 'platform=macOS,arch=arm64' \
-  -derivedDataPath .build/xcode -disableAutomaticPackageResolution
-xcodebuild test-without-building -project RunPlayStudio.xcodeproj -scheme RunPlayStudio \
+  -derivedDataPath .build/xcode -disableAutomaticPackageResolution \
+  SWIFT_SUPPRESS_WARNINGS=NO SWIFT_EMIT_LOC_STRINGS=YES
+xcodebuild test-without-building -workspace RunPlayStudio.xcworkspace -scheme RunPlayStudio \
   -destination 'platform=macOS,arch=arm64' -derivedDataPath .build/xcode \
-  -disableAutomaticPackageResolution -resultBundlePath .build/xcode-results/studio.xcresult
-xcrun xcresulttool get test-results summary --path .build/xcode-results/studio.xcresult
-./scripts/check-localization.sh   # catalogs match source; zh-Hans/zh-Hant complete
+  -disableAutomaticPackageResolution -resultBundlePath .build/xcode-results/tests.xcresult
+xcrun xcresulttool get test-results summary --path .build/xcode-results/tests.xcresult
+./scripts/check-localization.sh --skip-build   # catalogs match source; zh-Hans/zh-Hant complete
 git diff --check
 ```
 
-**Swift 6.3.x needs `--build-system swiftbuild`.** SwiftPM 6.3's
-default (native) build system copies a String Catalog uncompiled. The resource
-bundles then get no `.lproj` folders and no plural forms, and the localization
-tests fail. The swift-build system compiles the catalogs and is the default
-from Swift 6.4. CI (`macos-verify.yml`) and `check-localization.sh` pass the
-flag to every SwiftPM call. A `swift test --skip-build` must use the build
-system that built. `xcodebuild` builds the app and compiles the catalogs
-itself.
+While you work on Core alone, `swift test` is quicker: it builds and runs
+`RunPlayCoreTests` without the app. CI does not use it.
 
-CI gates on the exit codes of `swift test` and `xcodebuild`, plus one check
-that some test ran: a run that executes no test, or skips every test, still
-exits 0. Each test step in `macos-verify.yml` keeps its console output and
-fails unless it holds one test that ran and passed, Swift Testing's
-`✔ Test … passed`, which `xcodebuild` prints too. The run summary does not
-serve: it counts skipped tests. CI does not check how many tests ran. Studio's tests run in an `xcodebuild`
-result bundle. Read its counts with
+CI gates on the exit code of `xcodebuild`, plus one check that each suite ran: a
+run that executes no test, or skips every test, still exits 0. The test step
+reads the result bundle and fails unless it holds at least one passed test of
+`RunPlayCoreTests` and at least one of `RunPlayStudioTests`. It writes both
+numbers to the step summary. CI does not compare them with an earlier run. Read
+the counts of a local result bundle with
 `xcrun xcresulttool get test-results summary` (`totalTestCount`,
 `skippedTests`).
 
@@ -137,8 +135,8 @@ that those tests ran.
 One warning is expected and accepted. While SwiftPM compiles ZIPFoundation's
 own `Package@swift-5.9.swift` manifest, it emits a watchOS `.v4` deprecation
 warning (`'v4' is deprecated: watchOS 9.0 is
-the oldest supported version`). It appears only in cold workspaces: every
-fresh CI runner, not local warm builds. The manifest's `treatAllWarnings(as: .error)` cannot catch it, because it is a
+the oldest supported version`). It appears only in cold workspaces, not
+in warm builds. The manifest's `treatAllWarnings(as: .error)` cannot catch it, because it is a
 dependency-manifest diagnostic, not target compilation. The fix is upstream's;
 do not re-investigate.
 
@@ -151,20 +149,25 @@ SwiftPM keeps the manifest cache under `--cache-path`, so a redirect of
 (`show-dependencies`, `resolve`), and as direct options of `swift build` and
 `swift test`. Use `swift package --scratch-path X --cache-path Y <subcommand>`.
 
-**Two lockfiles pin ZIPFoundation**: the root `Package.resolved` (SwiftPM) and
+**Three lockfiles pin the dependencies**: the root `Package.resolved` (SwiftPM),
+`RunPlayStudio.xcworkspace/xcshareddata/swiftpm/Package.resolved` (the workspace:
+CI and the String Catalog check) and
 `RunPlayStudio.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`
-(Xcode). They must pin the same revision. A ZIPFoundation bump updates both
-in the same PR. CI runs `xcodebuild` with `-disableAutomaticPackageResolution`,
-so a stale Xcode lockfile fails the build instead of re-resolving. See the
-[ruling](rulings.md#zipfoundation-exact-pin).
+(the project: `build-app.sh`, the release and the demo assets). Every pin that
+two of them share must be the same revision. The project's file has no
+`swift-numerics`, which only the package's tests use. A dependency bump updates
+all three in the same PR. CI runs `xcodebuild` with
+`-disableAutomaticPackageResolution`, so a stale workspace lockfile fails the
+build instead of re-resolving. See the [ruling](rulings.md#zipfoundation-exact-pin).
 
-The nightly workflow (nightly.yml, via the reusable macos-verify.yml workflow)
-compiles the package and Studio unit-test targets in release mode. The PR lane
-does not. A `v*` tag builds the portable release zip through
+The nightly workflow (`nightly.yml`) makes the Release builds, which the PR lane
+does not: `scripts/build-app.sh`, the local build that `CONTRIBUTING.md` gives to
+source builders, and every test target in release mode. A break that only a
+Release build shows therefore appears in the nightly, not on the PR. Before you
+merge a change to `scripts/build-app.sh` or the Release settings, run the script
+yourself. A `v*` tag builds the portable release zip through
 `.github/workflows/release.yml`
-([ruling](rulings.md#distribution-portable-zip-on-github-releases)). The macOS
-PR lane runs `scripts/build-app.sh`, the local build that `CONTRIBUTING.md`
-gives to source builders.
+([ruling](rulings.md#distribution-portable-zip-on-github-releases)).
 
 A change to the app's UI is also checked in the running app. The PR's Results
 section states what was exercised and what was seen. There is no fixed

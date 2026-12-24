@@ -102,27 +102,92 @@ jobs:
       - name: Lizard complexity limit
         run: uv run --locked --only-group complexity --managed-python python -X utf8 -m lizard RunPlayCore RunPlayStudio -l swift -C 15 -w
 
-  # Full stack: the RunPlayCore package and its tests
-  # and the RunPlayStudio app from RunPlayStudio.xcodeproj, in one call of
-  # the reusable macOS verification workflow (the same
-  # one the nightly calls). macOS runners are the
-  # bottleneck (about two run at once), so a PR pays for at most one macOS
-  # job, and only when a changed path can reach it. The job also runs
-  # scripts/build-app.sh, the documented way to build and run the app. The
-  # release-mode test compile is not here: nothing in a typical PR can break
-  # it, and the nightly (nightly.yml) checks it. The README media tool is not
-  # in CI at all.
+  # The whole macOS check: one build, then everything reads that build
+  # (docs/rulings.md#one-build-per-pull-request). Do not add a second build
+  # here; a check that needs one belongs in nightly.yml.
   macos:
     name: macOS
     needs: changes
     if: needs.changes.outputs.macos == 'true'
-    uses: ./.github/workflows/macos-verify.yml
-    with:
-      full-tests: true
-      studio-tests: true
-      release-compile: false
-      localization: true
-      build-app: true
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      # A local action resolves from the workspace, so checkout must precede
+      # the setup composite.
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-macos-build
+
+      # The workspace holds the project and the package root: only a root
+      # package shows Xcode its test target. The workspace's own
+      # Package.resolved pins the dependencies, and
+      # -disableAutomaticPackageResolution makes a stale or drifted lockfile
+      # fail here instead of re-resolving. SWIFT_EMIT_LOC_STRINGS makes this
+      # build write the strings of the package too, for the String Catalogs
+      # check below. SWIFT_SUPPRESS_WARNINGS=NO keeps Xcode from silencing
+      # warnings in the package, where Package.swift makes them errors.
+      - name: Build the app and every test target
+        run: |
+          set -euo pipefail
+          xcodebuild build-for-testing \
+            -workspace RunPlayStudio.xcworkspace \
+            -scheme RunPlayStudio \
+            -configuration Debug \
+            -destination 'platform=macOS,arch=arm64' \
+            -derivedDataPath .build/xcode \
+            -disableAutomaticPackageResolution \
+            SWIFT_SUPPRESS_WARNINGS=NO \
+            SWIFT_EMIT_LOC_STRINGS=YES
+
+      # The test plan lists both suites and gives them a throwaway library.
+      # TEST_RUNNER_-prefixed variables reach the test process without the
+      # prefix. A run that executes no test, or skips every test, still exits
+      # 0, so each suite must show at least one passed test in the result
+      # bundle; one total would hide a suite that did not run.
+      - name: Run every test
+        env:
+          TEST_RUNNER_SNAPSHOT_ARTIFACTS: ${{ runner.temp }}/snapshot-failures
+        run: |
+          set -euo pipefail
+          result="${RUNNER_TEMP}/tests.xcresult"
+          status=0
+          xcodebuild test-without-building \
+            -workspace RunPlayStudio.xcworkspace \
+            -scheme RunPlayStudio \
+            -destination 'platform=macOS,arch=arm64' \
+            -derivedDataPath .build/xcode \
+            -disableAutomaticPackageResolution \
+            -resultBundlePath "${result}" || status=$?
+          tests="$(xcrun xcresulttool get test-results tests --path "${result}")"
+          for suite in RunPlayCoreTests RunPlayStudioTests; do
+            passed="$(jq --arg suite "${suite}" \
+              '[.. | objects | select(.nodeType == "Unit test bundle" and .name == $suite)
+                | .. | objects | select(.nodeType == "Test Case" and .result == "Passed")] | length' \
+              <<< "${tests}")"
+            echo "${suite}: ${passed} tests passed" | tee -a "${GITHUB_STEP_SUMMARY}"
+            if [[ "${passed}" -eq 0 ]]; then
+              echo "::error::no test of ${suite} passed"
+              status=1
+            fi
+          done
+          exit "${status}"
+
+      # A failing image snapshot (SnapshotTesting) writes its actual render
+      # there; without it a difference that appears only on the runner could
+      # not be inspected.
+      - name: Upload snapshot failures
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: snapshot-failures-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/snapshot-failures
+          if-no-files-found: ignore
+          retention-days: 7
+
+      # Every String Catalog must list exactly the strings its module's
+      # source uses (no missing, no stale keys), each translated into zh-Hans
+      # and zh-Hant with matching placeholders. It reads the build above.
+      - name: Check String Catalogs
+        run: ./scripts/check-localization.sh --skip-build --derived-data .build/xcode
 
   # The single status check branch protection requires. Every verification
   # lane MUST appear in `needs:` below AND in the checks inside the gate

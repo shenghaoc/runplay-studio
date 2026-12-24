@@ -157,25 +157,22 @@ Chinese.
 ./scripts/check-localization.sh --update   # sync: add new keys, drop stale ones
 ```
 
-The script builds the package's product target (Core) with
-`-emit-localized-strings`. It builds the app (Studio) with `xcodebuild`, whose
-project sets `SWIFT_EMIT_LOC_STRINGS = YES`. Each build uses its own scratch
-path (`.build-localization`, the Xcode derived data under
-`.build-localization/xcode`). The script syncs a copy of each catalog with
-`xcrun xcstringstool sync` (the same merge Xcode performs). It fails on these
-problems:
+The script makes one `xcodebuild` build of the `RunPlayStudio` scheme in
+`RunPlayStudio.xcworkspace`, under `.build/xcode`. With
+`SWIFT_EMIT_LOC_STRINGS=YES` the compiler writes the strings of both modules as
+`.stringsdata` files under that folder. The script syncs a copy of each catalog
+with `xcrun xcstringstool sync` (the same merge Xcode performs). It fails on
+these problems:
 
 - keys missing from a catalog
 - stale keys no longer in source
 - live keys without a translated `zh-Hans` and `zh-Hant` value whose format
   specifiers match the English
 
-CI runs the script on every macOS pull-request run (and so in the nightly's PR
-lane). In CI the script does not build again. The
-package `swift build` passes `-emit-localized-strings`, and the app's
-`xcodebuild build-for-testing` writes Studio's `.stringsdata` under its derived
-data. The check reads both with
-`--skip-build --scratch-path .build --stringsdata-dir <dir> --xcode-derived-data .build/xcode`.
+To check a build that you already made with that setting, pass `--skip-build`,
+and `--derived-data <dir>` when it is not in `.build/xcode`. CI does this on
+every macOS run (and so in the nightly's PR lane): the check reads the
+`build-for-testing` that the tests run from, and does not build again.
 
 To change a string: edit the code, run `--update`, translate the new keys in
 Xcode's String Catalog editor (or the JSON), and rerun the check.
