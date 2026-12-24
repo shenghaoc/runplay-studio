@@ -677,7 +677,7 @@ UI state. `RunPlayCore` does not import it.
 | `RouteMapCanvas` | Shared SwiftUI `Map` surface for single-run, comparison, and heatmap maps. Owns `MapCameraPosition`, optional `RouteMapArea` fills, and the 2D/3D pitch toggle. |
 | `RouteMetricLegendView` | Focused numeric/no-data/accessibility legend for workout-relative route coloring. |
 | `HeartRateZonesPanel` | Time in each heart-rate zone on the Charts tab, or a prompt that opens Settings. |
-| `MetricsChartView` | Pace, elevation, HR, speed charts. Drag-to-seek pauses playback and updates `ReplayController`. |
+| `MetricsChartView` | Pace, elevation, HR, power, speed charts. Pace and speed come from `SmoothedSpeedSeries`. Drag-to-seek pauses playback and updates `ReplayController`. |
 | `CompareView` | Comparison host. Shows the comparison held in `ComparisonViewModel` (`comparisonWorkout`, `comparisonPair`), which `AppState` holds as `comparisonViewModel`. `WorkoutComparisonService` builds the results. The Route-Aware alignment state is in the same model. |
 
 - `RunPlayStudioApp` holds `AppState` as its one `@State` and passes it to
@@ -1464,6 +1464,30 @@ same immutable profile. `AppState` retains context values by workout
 (`WorkoutAnalysisContextCache`) rather than using a global mutable cache. Charts, route colouring/projection,
 comparison, replay metrics, and exports therefore use the same correction.
 
+### SmoothedSpeedSeries
+
+`WorkoutAnalysisContext` also holds the speed that the app shows at a point.
+For each route point, `SmoothedSpeedSeries` gives the time-weighted mean speed
+of the 15 seconds centred on that point, clipped to its route segment. A step
+between two points has the speed of the point that ends it. It counts for the
+time that it overlaps the window, so the spacing of the points does not change
+the result. A step without a speed is skipped, and a zero counts as zero. A
+segment without a time span uses each point's own speed. The build is linear in
+the points: Accelerate running totals, read at the two edges of each window.
+
+Pace is `1000 / speed`. There is no pace at 3,600 s/km or slower. The series
+averages speeds, never paces. At a distance between two points of a segment, the
+speed is interpolated and then converted. Replay by time holds the distance of
+the last point, so it shows that point's own value. The chart cursor reads the
+speed at that distance, so the two agree. While the runner stands still, many
+points share one distance, and replay still shows each point's own value.
+
+The pace and speed charts, their cursor and accessibility values, replay, the
+video readout, and both comparison charts read this one series. It is never
+stored. The recorded speed and pace of a `RoutePoint` do not change. Exports,
+summaries, splits, records, stop detection and route colours do not use the
+series.
+
 ### MovementProfile
 
 `MovementProfile` is another immutable analysis product created from normalized
@@ -1697,7 +1721,8 @@ public enum RoutePointInterpolator {
 ```
 
 Corrected elevation comes from `ElevationProfile`; pause-aware heart-rate
-queries come from `WorkoutTimeline`.
+queries come from `WorkoutTimeline`; the pace and speed that the app shows come
+from `SmoothedSpeedSeries`.
 
 ### Heart-rate zones and grade-adjusted pace
 

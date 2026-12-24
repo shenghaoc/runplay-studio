@@ -115,8 +115,8 @@ import Testing
         )
         let points = metricsService.chartPoints(
             snapshot: snapshot,
-            primary: workout,
-            comparison: workout,
+            primaryContext: WorkoutAnalysisContext(workout: workout),
+            comparisonContext: WorkoutAnalysisContext(workout: workout),
             policy: .default
         )
         #expect(snapshot.availability.isAvailable, "availability=\(snapshot.availability)")

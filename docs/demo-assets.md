@@ -13,7 +13,7 @@ Run") and
 ("Morning Park Progression Run"), the same pair the app loads on first launch.
 The Morning Park Run is a steady 5:00/km run, and it states its timing three
 ways: timestamps, `elapsedSeconds`, and `speedMetersPerSecond`. The summary card
-follows the timestamps. The Route Replay HUD reads its pace from the speed
+follows the timestamps. The Route Replay HUD derives its pace from the speed
 field. An edit must therefore keep all three in agreement. `JSONImporterTests`
 fails when they do not agree.
 

@@ -131,11 +131,11 @@ public struct WorkoutTimeline: Sendable {
         )
     }
 
-    private let routePoints: [RoutePoint]
+    let routePoints: [RoutePoint]
     private let elevationProfile: ElevationProfile
-    private let elapsedSecondsByPoint: [Double]
+    let elapsedSecondsByPoint: [Double]
     private let activeSecondsByPoint: [Double]
-    private let distanceMetersByPoint: [Double]
+    let distanceMetersByPoint: [Double]
     /// Standalone heart rate, when that representation owns this workout's
     /// readings instead of the route points.
     ///

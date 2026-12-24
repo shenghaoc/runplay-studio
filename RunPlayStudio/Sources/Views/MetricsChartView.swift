@@ -133,6 +133,7 @@ struct MetricsChartView: View {
     let routePoints: [RoutePoint]
     let timeline: WorkoutTimeline
     let elevationProfile: ElevationProfile
+    let smoothedSpeed: SmoothedSpeedSeries
     var currentDistance: Double = 0
     var smoothingWindow: Int = 5
     var onSeek: ((Double) -> Void)? = nil
@@ -158,6 +159,7 @@ struct MetricsChartView: View {
         routePoints: [RoutePoint],
         timeline: WorkoutTimeline,
         elevationProfile: ElevationProfile? = nil,
+        smoothedSpeed: SmoothedSpeedSeries,
         currentDistance: Double = 0,
         smoothingWindow: Int = 5,
         onSeek: ((Double) -> Void)? = nil,
@@ -168,6 +170,7 @@ struct MetricsChartView: View {
         self.routePoints = routePoints
         self.timeline = timeline
         self.elevationProfile = elevationProfile ?? ElevationProfile(routePoints: routePoints)
+        self.smoothedSpeed = smoothedSpeed
         self.currentDistance = currentDistance
         self.smoothingWindow = smoothingWindow
         self.onSeek = onSeek
@@ -514,7 +517,7 @@ struct MetricsChartView: View {
                 profile: elevationProfile
             )
         case .pace:
-            smoothedValues = MetricSmoother.smoothPace(from: routePoints, windowSize: smoothingWindow)
+            smoothedValues = smoothedSpeed.paces
         case .heartRate:
             // A standalone series is charted as the held readings the accessor
             // resolves for each route point, unsmoothed. Heart rate on the route
@@ -525,7 +528,7 @@ struct MetricsChartView: View {
         case .power:
             smoothedValues = MetricSmoother.smoothPower(from: routePoints, windowSize: smoothingWindow)
         case .speed:
-            smoothedValues = routePoints.map { $0.speedMetersPerSecond }
+            smoothedValues = smoothedSpeed.speeds
         }
 
         let sourceSplit = selectedMetric == .elevation ? elevationSourceSplit : nil
@@ -653,10 +656,10 @@ struct MetricsChartView: View {
                 routePoints: routePoints,
                 profile: elevationProfile
             )
-        case .pace: return routePoints[index].paceSecondsPerKilometer
+        case .pace: return smoothedSpeed.pace(atDistance: distance)
         case .heartRate: return routePoints[index].heartRateBPM
         case .power: return routePoints[index].powerWatts
-        case .speed: return routePoints[index].speedMetersPerSecond
+        case .speed: return smoothedSpeed.speed(atDistance: distance)
         }
     }
 

@@ -250,7 +250,8 @@ returns no interpolated elevation across a route segment, a missing-altitude run
 switch between DEM and recorded altitude.
 
 `WorkoutAnalysisContext` pairs one profile with a `WorkoutTimeline` built from
-that profile. `WorkoutAnalyzer` shares this immutable value with summary,
+that profile, and holds the derived
+[`SmoothedSpeedSeries`](architecture.md#smoothedspeedseries). `WorkoutAnalyzer` shares this immutable value with summary,
 splits, and notable-segment detection. Thus those consumers cannot drift to
 different smoothing or gap rules.
 
@@ -696,7 +697,10 @@ Replay uses the elapsed clock. During a recording gap, the latest route point at
 or before `currentTime` remains selected until the exact resume timestamp.
 `SelectedMetrics` exposes elapsed time, active time, distance, point metrics,
 and `isInRecordingGap`. Active time and distance hold while elapsed time
-advances.
+advances. Its pace and speed are the
+[15-second values](architecture.md#smoothedspeedseries) of the selected route
+point, not its raw values. They hold with the distance until the next point.
+After a seek to a distance between two points, they are interpolated there.
 
 ## Route metric coloring (derived presentation)
 

@@ -50,9 +50,11 @@ import Testing
     /// plotted line starts.
     private func leftmostSeriesColumn(currentDistance: Double) throws -> Int? {
         let points = routePoints
+        let analysis = WorkoutAnalysisContext(workout: RunWorkout(routePoints: points))
         let view = MetricsChartView(
             routePoints: points,
-            timeline: WorkoutTimeline(routePoints: points),
+            timeline: analysis.timeline,
+            smoothedSpeed: analysis.smoothedSpeed,
             currentDistance: currentDistance
         )
         .frame(width: 800, height: 400)

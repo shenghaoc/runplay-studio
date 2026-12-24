@@ -331,6 +331,7 @@ struct WorkoutDetailView: View {
                         routePoints: workout.routePoints,
                         timeline: context.timeline,
                         elevationProfile: elevationProfile,
+                        smoothedSpeed: context.smoothedSpeed,
                         currentDistance: replayController.state.currentDistance,
                         onSeek: { distance in
                             replayController.pause()
