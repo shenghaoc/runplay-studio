@@ -105,7 +105,7 @@ private nonisolated enum HealthTranslationRows {
                 endDistanceMeters: Double(index) * 1_000
             )
         }
-        let columns = SplitTableColumn.visibleColumns(showsPower: false)
+        let columns = SplitTableColumn.visibleColumns(showsPower: false, showsGradeAdjustedPace: false)
         for locale in [english, simplified, traditional] {
             let widths = SplitTableColumnWidths.measure(splits: splits, columns: columns, locale: locale)
             #expect(

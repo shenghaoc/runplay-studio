@@ -26,14 +26,23 @@ enum SplitTableColumn: String, CaseIterable, Sendable {
     case power
     case heartRate
     case elevation
+    /// Last, because the default window has no room for one more column: the
+    /// table scrolls to it and the other columns stay in view.
+    case gradeAdjustedPace
 
     /// Columns shown for a workout, in display order.
     ///
-    /// Power is the only conditional column: it appears when the workout
-    /// carries power data and is omitted otherwise, so the table never shows
-    /// a permanently empty column. Every other column is always present.
-    static func visibleColumns(showsPower: Bool) -> [SplitTableColumn] {
-        allCases.filter { $0 != .power || showsPower }
+    /// Power and grade-adjusted pace appear only when a split has a value for
+    /// them, so the table never shows a permanently empty column. Every other
+    /// column is always present.
+    static func visibleColumns(showsPower: Bool, showsGradeAdjustedPace: Bool) -> [SplitTableColumn] {
+        allCases.filter {
+            switch $0 {
+            case .power: showsPower
+            case .gradeAdjustedPace: showsGradeAdjustedPace
+            default: true
+            }
+        }
     }
 
     /// UserDefaults key for the user's saved show/hide and ordering choice.
@@ -101,6 +110,7 @@ struct SplitTableColumnWidths: Equatable {
         case .movingPace: return studioLocalized("Moving Pace (est.)", locale: locale)
         case .activePace: return studioLocalized("Active Pace", locale: locale)
         case .elapsedPace: return studioLocalized("Elapsed Pace", locale: locale)
+        case .gradeAdjustedPace: return studioLocalized("Grade-Adj. (est.)", locale: locale)
         case .power: return studioLocalized("Power", locale: locale)
         case .heartRate: return studioLocalized("HR", locale: locale)
         case .elevation: return studioLocalized("Elev", locale: locale)
@@ -108,7 +118,10 @@ struct SplitTableColumnWidths: Equatable {
     }
 
     /// What a column draws for one split, as text.
-    static func cellText(_ column: SplitTableColumn, for split: RunSplit, locale: Locale? = nil) -> String {
+    static func cellText(
+        _ column: SplitTableColumn, for split: RunSplit, gradeAdjustedPaces: [RunSplit.ID: Double] = [:],
+        locale: Locale? = nil
+    ) -> String {
         switch column {
         case .split: return "\(split.splitIndex)"
         case .distance: return DisplayFormatter.formatDistanceKm(split.distanceMeters, locale: locale)
@@ -118,6 +131,7 @@ struct SplitTableColumnWidths: Equatable {
         case .movingPace: return split.formattedMovingPace
         case .activePace: return split.formattedPace
         case .elapsedPace: return split.formattedElapsedPace
+        case .gradeAdjustedPace: return gradeAdjustedPaces[split.id].map(DisplayFormatter.formatPaceShort) ?? "—"
         case .power: return split.averagePowerWatts.map { DisplayFormatter.formatPower($0, locale: locale) } ?? "—"
         case .heartRate: return split.averageHeartRateBPM.map { DisplayFormatter.formatHeartRate(Double(Int($0)), locale: locale) } ?? "—"
         case .elevation: return split.elevationGainMeters.map { DisplayFormatter.formatMeters($0, signed: true, locale: locale) } ?? "—"
@@ -125,12 +139,16 @@ struct SplitTableColumnWidths: Equatable {
     }
 
     static func measure(
-        splits: [RunSplit], columns: [SplitTableColumn], locale: Locale? = nil
+        splits: [RunSplit], columns: [SplitTableColumn], gradeAdjustedPaces: [RunSplit.ID: Double] = [:],
+        locale: Locale? = nil
     ) -> SplitTableColumnWidths {
         var widths: [SplitTableColumn: CGFloat] = [:]
         for column in columns {
             let header = TextMeasure.width(of: title(of: column, locale: locale), font: headerFont) + headerPadding
-            let cells = TextMeasure.widest(of: splits.map { cellText(column, for: $0, locale: locale) }, font: cellFont) + cellPadding
+            let cells = TextMeasure.widest(
+                of: splits.map { cellText(column, for: $0, gradeAdjustedPaces: gradeAdjustedPaces, locale: locale) },
+                font: cellFont
+            ) + cellPadding
             widths[column] = max(minimumWidth, header, cells)
         }
         return SplitTableColumnWidths(widths: widths)

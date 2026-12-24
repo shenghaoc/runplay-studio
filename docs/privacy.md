@@ -21,7 +21,8 @@ stays on your filesystem under your control.
 
 The app remembers the selected workout ID and the workout-detail tab in macOS
 scene storage. It remembers sidebar visibility, the map's route color mode, and
-the split-table column choices in its local preferences. If the remembered
+the split-table column choices in its local preferences. The maximum heart rate
+and zone limits you enter in Settings are kept there too. If the remembered
 workout no longer exists in the loaded library, the app opens with no workout
 selected. These values stay on your Mac and are never uploaded or synchronized.
 

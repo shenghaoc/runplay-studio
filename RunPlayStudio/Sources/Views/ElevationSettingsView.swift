@@ -21,7 +21,6 @@ struct ElevationSettingsView: View {
             privacyFooter
         }
         .formStyle(.grouped)
-        .frame(minWidth: 480, minHeight: 520)
         .fileImporter(
             isPresented: $appState.showDEMFolderImporter,
             allowedContentTypes: [.folder]

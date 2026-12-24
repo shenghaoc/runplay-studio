@@ -37,6 +37,8 @@ Apple Health export archive.
 - **Synchronized analysis** — Current metrics, distance charts, calculated
   kilometre splits, source-recorded laps, and detected segments stay in sync
   with the replay position.
+- **Effort in context** — Time in heart-rate zones from your own maximum, and
+  an estimated grade-adjusted pace for the run and each split.
 - **Comparisons** — Compare two runs by distance or by Route-Aware GPS shape
   matching, with deltas, an active-pace chart, and a combined 2D/3D map.
 - **Library and records** — Search, filter, sort, tag, favourite, and rename

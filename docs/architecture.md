@@ -676,6 +676,7 @@ UI state. `RunPlayCore` does not import it.
 | `WorkoutRouteMapViewModel` | Single-workout metric route lines: off-main builds, cache, cancellation; does not rebuild on replay ticks. |
 | `RouteMapCanvas` | Shared SwiftUI `Map` surface for single-run, comparison, and heatmap maps. Owns `MapCameraPosition`, optional `RouteMapArea` fills, and the 2D/3D pitch toggle. |
 | `RouteMetricLegendView` | Focused numeric/no-data/accessibility legend for workout-relative route coloring. |
+| `HeartRateZonesPanel` | Time in each heart-rate zone on the Charts tab, or a prompt that opens Settings. |
 | `MetricsChartView` | Pace, elevation, HR, speed charts. Drag-to-seek pauses playback and updates `ReplayController`. |
 | `CompareView` | Comparison host. Shows the comparison held in `ComparisonViewModel` (`comparisonWorkout`, `comparisonPair`), which `AppState` holds as `comparisonViewModel`. `WorkoutComparisonService` builds the results. The Route-Aware alignment state is in the same model. |
 
@@ -1212,8 +1213,9 @@ and full-screen behavior.
 - the selected workout ID and the workout-detail tab use `@SceneStorage`;
 - sidebar visibility uses `@AppStorage`.
 
-The route color mode and the split-table column choices are saved preferences,
-also in `@AppStorage`, owned by the views that show them.
+The route color mode, the split-table column choices and the heart-rate zone
+settings are saved preferences, also in `@AppStorage`, owned by the views that
+show them.
 
 Startup is library-first. `ContentView` captures the scene-restored values
 before `await appState.start()` and applies them after the library load. An
@@ -1671,6 +1673,31 @@ public enum RoutePointInterpolator {
 
 Corrected elevation comes from `ElevationProfile`; pause-aware heart-rate
 queries come from `WorkoutTimeline`.
+
+### Heart-rate zones and grade-adjusted pace
+
+Both are derived when a run is shown and never stored, so every run in the
+library has them without a new import.
+
+- `HeartRateZones` holds five lower limits in whole bpm, from the maximum and
+  the percentages the user enters in Settings → Heart Rate
+  (`HeartRateZoneSettings`, in local preferences). Without a maximum there are
+  no zones; the app never estimates one.
+- `HeartRateZoneTimes` reads the readings of `RunWorkout.heartRateSamples`: the
+  route points or a standalone series, with or without a route. An interval
+  between two neighbouring readings of one segment counts at their mean, on the
+  active clock. An interval without a reading at either end is time without a
+  reading. So is an interval of more than 60 seconds of elapsed time in a
+  standalone series: an Apple Health series has no mark where its readings
+  stop. Below zone 1, the zones and the time without a reading add up to active
+  time.
+- `GradeAdjustedPace` compares the cost of running on the flat with the cost at
+  each gradient ([Minetti et al. 2002](https://doi.org/10.1152/japplphysiol.01177.2001)).
+  It reads corrected altitude in windows of about 100 m inside reliable
+  elevation runs, adds up the flat distance that costs the same energy as each
+  window, and spreads the active time over that distance. A stretch has a value
+  only if 90% of its distance has a gradient. It is an estimate beside the
+  active pace; records, trends and exports do not use it.
 
 ### WorkoutComparisonService
 

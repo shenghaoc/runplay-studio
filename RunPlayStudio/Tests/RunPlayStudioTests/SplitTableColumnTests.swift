@@ -16,39 +16,45 @@ import Testing
     /// Power is additive — it adds a column rather than swapping one out, so
     /// the power table is exactly the no-power table plus Power.
     @Test func testPowerIsAdditiveNotASubstitution() {
-        let withoutPower = SplitTableColumn.visibleColumns(showsPower: false)
-        let withPower = SplitTableColumn.visibleColumns(showsPower: true)
+        let withoutPower = SplitTableColumn.visibleColumns(showsPower: false, showsGradeAdjustedPace: true)
+        let withPower = SplitTableColumn.visibleColumns(showsPower: true, showsGradeAdjustedPace: true)
 
         #expect(withPower.count == withoutPower.count + 1)
         #expect(withPower.filter { $0 != .power } == withoutPower)
     }
 
-    /// Power is the only conditional column; nothing else depends on the
-    /// workout's contents, so a no-power workout loses Power and nothing else.
+    /// Nothing but Power depends on the workout's power, so a no-power workout loses Power and nothing else.
     @Test(arguments: SplitTableColumn.allCases.filter { $0 != .power })
-    func testPowerIsTheOnlyConditionalColumn(column: SplitTableColumn) {
-        let withoutPower = SplitTableColumn.visibleColumns(showsPower: false)
+    func testOnlyPowerDependsOnPower(column: SplitTableColumn) {
+        let withoutPower = SplitTableColumn.visibleColumns(showsPower: false, showsGradeAdjustedPace: true)
 
         #expect(!withoutPower.contains(.power))
         #expect(withoutPower.count == SplitTableColumn.allCases.count - 1)
         #expect(withoutPower.contains(column), "missing \(column)")
     }
 
+    /// A run without a reliable elevation shows no empty column.
+    @Test func testGradeAdjustedPaceNeedsAValue() {
+        let without = SplitTableColumn.visibleColumns(showsPower: true, showsGradeAdjustedPace: false)
+        #expect(!without.contains(.gradeAdjustedPace))
+        #expect(without.count == SplitTableColumn.allCases.count - 1)
+    }
+
     /// Display order is stable and matches the declaration order in the view.
     /// Order is also what the saved customization is expressed against.
     ///
     /// This list is also the regression pin: a power workout shows Power and
-    /// still shows Elapsed Pace. Eleven columns is the point: it is more than
+    /// still shows Elapsed Pace. Twelve columns is the point: it is more than
     /// the ten a `TableColumnBuilder` accepts as direct children, which is why
     /// the view wraps them in `Group`. If this drops back to ten, the grouping
     /// was probably removed and Power is displacing something again.
     @Test func testColumnOrderIsStable() {
-        let columns = SplitTableColumn.visibleColumns(showsPower: true)
+        let columns = SplitTableColumn.visibleColumns(showsPower: true, showsGradeAdjustedPace: true)
 
         #expect(columns == [
             .split, .distance, .elapsed, .active, .moving,
             .movingPace, .activePace, .elapsedPace, .power,
-            .heartRate, .elevation,
+            .heartRate, .elevation, .gradeAdjustedPace,
         ])
         #expect(
             columns.count > 10,
@@ -61,6 +67,7 @@ import Testing
     @Test func testCustomizationIDsAreStable() {
         #expect(SplitTableColumn.elapsedPace.rawValue == "elapsedPace")
         #expect(SplitTableColumn.power.rawValue == "power")
+        #expect(SplitTableColumn.gradeAdjustedPace.rawValue == "gradeAdjustedPace")
         #expect(
             SplitTableColumn.customizationDefaultsKey == "splitTable.columnCustomization"
         )

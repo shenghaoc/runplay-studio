@@ -11,6 +11,7 @@ struct SplitTableView: View {
     /// Whether the workout has a GPS route. Calculated splits are walked along
     /// it, so without one there are none and the tab says so.
     var hasRoute: Bool = true
+    var gradeAdjustedPaces = GradeAdjustedPaces()
     var currentSplitIndex: Int? = nil
     var currentRecordedLapIndex: Int? = nil
     var onSeekToRecordedLap: ((RecordedLap) -> Void)? = nil
@@ -57,10 +58,14 @@ struct SplitTableView: View {
 
             switch effectiveMode {
             case .distanceSplits:
+                if let pace = gradeAdjustedPaces.wholeRun {
+                    GradeAdjustedPaceSummary(paceSecondsPerKilometer: pace)
+                }
                 switch SplitsPresentation.distanceSplitsContent(hasRoute: hasRoute) {
                 case .table:
                     DistanceSplitsTableView(
                         splits: splits,
+                        gradeAdjustedPaces: gradeAdjustedPaces.bySplit,
                         currentSplitIndex: currentSplitIndex,
                         showsPower: splits.contains { $0.averagePowerWatts != nil }
                     )
@@ -101,15 +106,38 @@ struct SplitTableView: View {
 
 // MARK: - Distance splits
 
+/// The whole run's grade-adjusted pace, with what it means.
+private struct GradeAdjustedPaceSummary: View {
+    let paceSecondsPerKilometer: Double
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: AppDesign.Spacing.xxSmall) {
+            HStack(spacing: AppDesign.Spacing.medium) {
+                Text("Grade-adjusted pace (estimate)")
+                Text(DisplayFormatter.formatPace(paceSecondsPerKilometer))
+                    .monospacedDigit()
+            }
+            .font(AppDesign.Typography.metricValue)
+            Text("The flat-ground pace that would take about the same effort, from the corrected elevation.")
+                .font(AppDesign.Typography.compactLabel)
+                .foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
 private struct DistanceSplitsTableView: View {
     let splits: [RunSplit]
+    let gradeAdjustedPaces: [RunSplit.ID: Double]
     var currentSplitIndex: Int? = nil
     var showsPower: Bool = false
 
     /// Single source of truth for which columns this table renders, so the
     /// decision is unit-testable rather than buried in the view body.
     private var columns: [SplitTableColumn] {
-        SplitTableColumn.visibleColumns(showsPower: showsPower)
+        SplitTableColumn.visibleColumns(
+            showsPower: showsPower, showsGradeAdjustedPace: !gradeAdjustedPaces.isEmpty
+        )
     }
 
     /// Which columns the user has chosen to show or hide, and in what order.
@@ -127,7 +155,9 @@ private struct DistanceSplitsTableView: View {
             index >= 0 && index < splits.count ? splits[index].id : nil
         }
         // Sized to the headers and values this table draws in the active language.
-        let widths = SplitTableColumnWidths.measure(splits: splits, columns: columns)
+        let widths = SplitTableColumnWidths.measure(
+            splits: splits, columns: columns, gradeAdjustedPaces: gradeAdjustedPaces
+        )
 
         VStack(alignment: .leading, spacing: AppDesign.Spacing.small) {
             if let idx = currentSplitIndex, idx >= 0, idx < splits.count {
@@ -230,6 +260,14 @@ private struct DistanceSplitsTableView: View {
                     }
                     .width(min: widths.width(.elevation), ideal: widths.width(.elevation))
                     .customizationID(SplitTableColumn.elevation.rawValue)
+
+                    if columns.contains(.gradeAdjustedPace) {
+                        TableColumn("Grade-Adj. (est.)") { (split: RunSplit) in
+                            optionalGradeAdjustedPace(gradeAdjustedPaces[split.id])
+                        }
+                        .width(min: widths.width(.gradeAdjustedPace), ideal: widths.width(.gradeAdjustedPace))
+                        .customizationID(SplitTableColumn.gradeAdjustedPace.rawValue)
+                    }
                 }
             }
             .onChange(of: columnCustomization) { _, updated in
@@ -266,6 +304,16 @@ private struct DistanceSplitsTableView: View {
         .accessibilityValue(
             "Active pace \(split.formattedPace), active time \(split.formattedActive), elapsed time \(split.formattedElapsed)"
         )
+    }
+
+    @ViewBuilder
+    private func optionalGradeAdjustedPace(_ value: Double?) -> some View {
+        if let value {
+            Text(DisplayFormatter.formatPaceShort(value))
+                .monospacedDigit()
+        } else {
+            Text("—").foregroundStyle(.quaternary)
+        }
     }
 
     @ViewBuilder
