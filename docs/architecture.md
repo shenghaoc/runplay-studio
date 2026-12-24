@@ -935,10 +935,16 @@ the run attempted no window.
 
 Semantics:
 
-- **Pause semantics match segments exactly.** Windows continue in cumulative
-  distance and may span a recording gap. Pace uses the active clock, so
-  paused time never counts. Windows longer than the run are *not attempted*:
-  the row shows no value (em dash / "not attempted"), never zero.
+- **Pause semantics.** Windows continue in cumulative distance and may span a
+  recording gap. Every fastest window (400 m, 1 km, mile, 5 km, 10 km, half
+  and full marathon) uses the elapsed clock, so paused time counts, as in a
+  race. A pause exactly at an edge of a window stays outside it. The slowest
+  kilometre and the climb and descent windows use the active clock. On the
+  elapsed clock, the kilometre with the longest rest would always be the
+  slowest. The kernel selects each window on the same clock that Core stores
+  (`SegmentType.clock`), and the 120 to 1,200 s/km limits apply to the pace on
+  that clock. Windows longer than the run are *not attempted*: the row shows
+  no value (em dash / "not attempted"), never zero.
 - **Standing bests and progression.** A record improves only on a strictly
   better effort. An exactly equal effort never replaces the earlier holder.
   The history list is the progression of set-or-beat events (oldest →

@@ -3,8 +3,10 @@ import Foundation
 /// Detects notable segments and personal-record windows using cumulative
 /// distance.
 ///
-/// Fastest and slowest windows use active pace. Windows may span recording
-/// gaps, but elevation never connects points from different route segments.
+/// The fastest windows and the records count elapsed time, like a race clock.
+/// The slowest kilometre and the elevation windows count active time
+/// (`SegmentType.clock`). Windows may span recording gaps, but elevation never
+/// connects points from different route segments.
 ///
 /// The `SegmentDetection` kernel selects at most ten winning distance windows — the five
 /// segment highlights plus five fixed-distance personal-record windows —
@@ -406,7 +408,7 @@ public struct SegmentDetector {
             endDistanceMeters: highlight.endDistanceMeters,
             startElapsedSeconds: highlight.startElapsedSeconds,
             endElapsedSeconds: highlight.endElapsedSeconds,
-            activeSeconds: highlight.durationSeconds,
+            elapsedSeconds: highlight.durationSeconds,
             paceSecondsPerKilometer: pace,
             averageHeartRateBPM: highlight.averageHeartRate,
             sourcePointRange: highlight.sourcePointRange
@@ -497,6 +499,8 @@ public struct SegmentDetector {
 
     private struct WindowEvaluation {
         let range: WorkoutTimeline.DistanceRange
+        /// The window's time on the clock its pace uses.
+        let seconds: Double
         let pace: Double
         let elevationDelta: Double?
         let averageHeartRate: Double?
@@ -512,6 +516,7 @@ public struct SegmentDetector {
         // Evaluate the winning window to get range and metadata
         guard let result = evaluateWindow(
             timeline: timeline,
+            clock: type.clock,
             startDistance: candidate.start,
             endDistance: candidate.end
         ) else {
@@ -537,6 +542,7 @@ public struct SegmentDetector {
 
     private static func evaluateWindow(
         timeline: WorkoutTimeline,
+        clock: SegmentClock,
         startDistance: Double,
         endDistance: Double
     ) -> WindowEvaluation? {
@@ -545,12 +551,14 @@ public struct SegmentDetector {
         }
 
         let distance = endDistance - startDistance
-        guard distance > 0, range.activeSeconds > 0 else { return nil }
-        let pace = (range.activeSeconds / distance) * 1000
+        let seconds = clock == .elapsed ? range.elapsedSeconds : range.activeSeconds
+        guard distance > 0, seconds > 0 else { return nil }
+        let pace = (seconds / distance) * 1000
         guard pace.isFinite, (120...1200).contains(pace) else { return nil }
 
         return WindowEvaluation(
             range: range,
+            seconds: seconds,
             pace: pace,
             elevationDelta: timeline.signedElevationChange(from: startDistance, to: endDistance),
             averageHeartRate: timeline.averageHeartRate(from: startDistance, to: endDistance),
@@ -574,7 +582,7 @@ public struct SegmentDetector {
             endDistanceMeters: endDistance,
             startElapsedSeconds: result.range.start.elapsedSeconds,
             endElapsedSeconds: result.range.end.elapsedSeconds,
-            durationSeconds: result.range.activeSeconds,
+            durationSeconds: result.seconds,
             distanceMeters: distanceMeters,
             paceSecondsPerKilometer: result.pace,
             elevationDeltaMeters: result.elevationDelta,

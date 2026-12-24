@@ -171,8 +171,8 @@ public struct ExportService: Sendable {
         // Header
         lines.append(CSVRow.joined([
             "Type", "Title", "Start_km", "End_km", "Distance_km",
-            "Start_Elapsed_s", "End_Elapsed_s", "Active_Duration_s", "Elapsed_Duration_s",
-            "Active_Pace_min_km", "Elevation_Metric", "Corrected_Elevation_Value_m",
+            "Start_Elapsed_s", "End_Elapsed_s", "Duration_s", "Duration_Clock", "Elapsed_Duration_s",
+            "Pace_min_km", "Elevation_Metric", "Corrected_Elevation_Value_m",
             "Avg_HR_bpm", "Avg_Power_W", "Description"
         ]))
 
@@ -188,7 +188,8 @@ public struct ExportService: Sendable {
                 formatNumber(seg.distanceMeters / 1000),
                 formatNumber(seg.startElapsedSeconds),
                 formatNumber(seg.endElapsedSeconds),
-                formatNumber(seg.activeDurationSeconds),
+                formatNumber(seg.durationSeconds),
+                seg.type.clock.rawValue,
                 formatNumber(seg.elapsedDurationSeconds),
                 seg.paceSecondsPerKilometer != nil ? formatNumber(paceMin) : "",
                 semanticExport.elevationMetric ?? "",

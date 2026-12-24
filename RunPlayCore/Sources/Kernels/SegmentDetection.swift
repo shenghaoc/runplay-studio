@@ -309,23 +309,26 @@ enum SegmentDetection {
         else { throw .invalidConfiguration }
     }
 
-    /// The pace of the window from `start` to `end`, in seconds of active time
-    /// per kilometre, or nil when the window has no active time or no length.
+    /// The pace of the window from `start` to `end` that took `seconds` on one
+    /// clock, in seconds per kilometre, or nil when the window has no time or
+    /// no length, or its pace is outside the configured limits.
     @inline(__always)
     private static func windowPace(
-        from a: (elapsed: Double, active: Double), to b: (elapsed: Double, active: Double),
-        start: Double, end: Double
+        seconds: Double, start: Double, end: Double, config: SegmentDetectionConfiguration
     ) -> Double? {
-        let elapsed = max(0, b.elapsed - a.elapsed)
-        let active = min(max(0, b.active - a.active), elapsed)
         let evaluatedDistance = end - start
-        guard active > 0, evaluatedDistance > 0 else { return nil }
+        guard seconds > 0, evaluatedDistance > 0 else { return nil }
         // This is the rounded distance between boundaries, not the
         // configured mathematical window length.
-        return (active / evaluatedDistance) * 1000
+        let pace = (seconds / evaluatedDistance) * 1000
+        guard pace.isFinite, pace >= config.minimumPace, pace <= config.maximumPace else { return nil }
+        return pace
     }
 
-    /// A fastest-only sweep or the combined 1 km fastest/slowest sweep.
+    /// A fastest-only sweep or the combined 1 km fastest/slowest sweep. The
+    /// fastest window counts elapsed time, like a race clock. The slowest
+    /// counts active time: on the elapsed clock it would always be the
+    /// kilometre with the longest rest.
     private static func pace(
         _ samples: borrowing Span<SegmentDetectionSample>,
         window: SegmentDetectionConfiguration.Window,
@@ -346,13 +349,16 @@ enum SegmentDetection {
                   let b = clocks(samples, distance: end, start: false)
             else { break }
 
-            if let value = windowPace(from: a, to: b, start: start, end: end),
-               value.isFinite, value >= config.minimumPace, value <= config.maximumPace {
-                if value < fastestPace {
-                    fastestPace = value
-                    fastest = SegmentDetectionCandidate(fastestKind, start, end, value)
-                }
-                if recordSlowest, value > slowestPace {
+            let elapsed = max(0, b.elapsed - a.elapsed)
+            if let value = windowPace(seconds: elapsed, start: start, end: end, config: config),
+               value < fastestPace {
+                fastestPace = value
+                fastest = SegmentDetectionCandidate(fastestKind, start, end, value)
+            }
+            if recordSlowest {
+                let active = min(max(0, b.active - a.active), elapsed)
+                if let value = windowPace(seconds: active, start: start, end: end, config: config),
+                   value > slowestPace {
                     slowestPace = value
                     slowest = SegmentDetectionCandidate(.slowest1km, start, end, value)
                 }

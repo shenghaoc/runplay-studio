@@ -37,7 +37,7 @@ struct PersonalRecordsView: View {
             VStack(alignment: .leading, spacing: AppDesign.Spacing.xSmall) {
                 Text("Records")
                     .font(AppDesign.Typography.heading2)
-                Text("Standing personal records across the scoped runs. A window longer than any single run is not attempted; equal efforts never replace the earlier holder. Select a record to see its improvement history.")
+                Text("Standing personal records across the scoped runs. Paused time counts, like a race clock. A window longer than any single run is not attempted; equal efforts never replace the earlier holder. Select a record to see its improvement history.")
                     .font(AppDesign.Typography.compactLabel)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

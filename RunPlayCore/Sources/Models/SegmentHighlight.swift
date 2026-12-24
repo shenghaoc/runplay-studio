@@ -10,7 +10,8 @@ public struct SegmentHighlight: Identifiable, Codable, Hashable, Sendable {
     public var endDistanceMeters: Double
     public var startElapsedSeconds: Double
     public var endElapsedSeconds: Double
-    /// Active duration. Elapsed endpoints remain available separately.
+    /// The segment's time on its type's clock (`SegmentType.clock`), which its
+    /// pace uses too.
     public var durationSeconds: Double
     public var distanceMeters: Double
     public var paceSecondsPerKilometer: Double?
@@ -65,8 +66,6 @@ public struct SegmentHighlight: Identifiable, Codable, Hashable, Sendable {
         DisplayFormatter.formatElapsed(durationSeconds)
     }
 
-    public var activeDurationSeconds: Double { durationSeconds }
-
     public var elapsedDurationSeconds: Double {
         guard startElapsedSeconds.isFinite, endElapsedSeconds.isFinite else { return 0 }
         return max(0, endElapsedSeconds - startElapsedSeconds)
@@ -110,6 +109,14 @@ public struct SegmentHighlight: Identifiable, Codable, Hashable, Sendable {
     }
 }
 
+/// The clock a segment's duration and pace are measured on.
+public enum SegmentClock: String, Codable, Sendable {
+    /// Pauses inside the segment count, as on a race clock.
+    case elapsed
+    /// Pauses are left out.
+    case active
+}
+
 /// Types of notable route segments.
 public enum SegmentType: String, Codable, Hashable, CaseIterable, Sendable {
     case fastest400m
@@ -119,6 +126,16 @@ public enum SegmentType: String, Codable, Hashable, CaseIterable, Sendable {
     case biggestDescent
     case slowdown
     case custom
+
+    /// Best efforts count pauses. The slowest kilometre does not, or it would
+    /// always be the one with the longest rest. `custom` is a personal-record
+    /// window.
+    public var clock: SegmentClock {
+        switch self {
+        case .fastest400m, .fastest1km, .custom: return .elapsed
+        case .slowest1km, .biggestClimb, .biggestDescent, .slowdown: return .active
+        }
+    }
 
     /// Name in the app's language.
     public var displayName: String {

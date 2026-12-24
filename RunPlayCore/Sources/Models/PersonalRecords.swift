@@ -70,10 +70,10 @@ public enum PersonalRecordCategory: String, Codable, Hashable, CaseIterable, Sen
 
 /// The best fixed-distance window of one category within one workout.
 ///
-/// Stored in the workout snapshot at analysis time. Pause semantics match
-/// segment highlights exactly: the window continues in cumulative distance
-/// (it may span a recording gap geographically separated by a pause), and
-/// `activeSeconds`/`paceSecondsPerKilometer` exclude paused time.
+/// Stored in the workout snapshot at analysis time. The window continues in
+/// cumulative distance, so it may span a recording gap. A pause inside it
+/// counts, as on a race clock: `elapsedSeconds` and `paceSecondsPerKilometer`
+/// include it. A pause exactly at an edge of the window stays outside.
 public struct PersonalRecordWindow: Identifiable, Codable, Hashable, Sendable {
     public let id: UUID
     public let category: PersonalRecordCategory
@@ -81,9 +81,9 @@ public struct PersonalRecordWindow: Identifiable, Codable, Hashable, Sendable {
     public let endDistanceMeters: Double
     public let startElapsedSeconds: Double
     public let endElapsedSeconds: Double
-    /// Active duration of the window; pause time inside it is excluded.
-    public let activeSeconds: Double
-    /// Active pace in seconds per kilometre over the window.
+    /// Time from the window's start to its end, with the pauses inside it.
+    public let elapsedSeconds: Double
+    /// Elapsed pace in seconds per kilometre over the window.
     public let paceSecondsPerKilometer: Double
     public let averageHeartRateBPM: Double?
     public let sourcePointRange: Range<Int>
@@ -95,7 +95,7 @@ public struct PersonalRecordWindow: Identifiable, Codable, Hashable, Sendable {
         endDistanceMeters: Double,
         startElapsedSeconds: Double,
         endElapsedSeconds: Double,
-        activeSeconds: Double,
+        elapsedSeconds: Double,
         paceSecondsPerKilometer: Double,
         averageHeartRateBPM: Double?,
         sourcePointRange: Range<Int>
@@ -106,7 +106,7 @@ public struct PersonalRecordWindow: Identifiable, Codable, Hashable, Sendable {
         self.endDistanceMeters = endDistanceMeters
         self.startElapsedSeconds = startElapsedSeconds
         self.endElapsedSeconds = endElapsedSeconds
-        self.activeSeconds = activeSeconds
+        self.elapsedSeconds = elapsedSeconds
         self.paceSecondsPerKilometer = paceSecondsPerKilometer
         self.averageHeartRateBPM = averageHeartRateBPM
         self.sourcePointRange = sourcePointRange

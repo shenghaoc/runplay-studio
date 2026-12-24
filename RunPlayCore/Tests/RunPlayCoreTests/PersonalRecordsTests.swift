@@ -87,27 +87,62 @@ import Testing
         }
     }
 
-    @Test func testRecordWindowSpanningPauseUsesActiveTime() {
-        // Pause at 2 km so the first (tie-winning) 5 km window spans it.
-        // Active pace is 250 s/km; elapsed pace would be far slower.
+    @Test func testRecordWindowSpanningPauseCountsIt() {
+        // The only 5 km window spans the 500 s pause at 2 km: 1,250 s of
+        // running at 250 s/km make 1,750 s, which is 350 s/km.
         let points = makeRoute(totalDistance: 5_000, pauseAtDistance: 2_000)
         let records = detectRecords(points)
         let window = records.window(for: .fastest5km)
         #expect(window != nil, "5 km record should be attempted")
         guard let window else { return }
         #expect(
-            abs(window.paceSecondsPerKilometer - 250) <= 1e-6,
-            "pause time must not count toward record pace"
+            abs(window.paceSecondsPerKilometer - 350) <= 1e-6,
+            "pause time counts toward record pace"
         )
         let elapsedSpan = window.endElapsedSeconds - window.startElapsedSeconds
         #expect(
-            elapsedSpan > window.activeSeconds,
-            "elapsed span includes the pause; active time excludes it"
+            elapsedSpan == window.elapsedSeconds,
+            "the record's time is the time between its ends"
         )
         #expect(
-            abs(window.activeSeconds - 1_250) <= 1e-6,
-            "5 km at 250 s/km is 1,250 active seconds"
+            abs(window.elapsedSeconds - 1_750) <= 1e-6,
+            "1,250 s of running and a 500 s pause"
         )
+    }
+
+    @Test func restsBetweenRepeatsCountInTheLongerRecords() throws {
+        // Five kilometres in 3:40 each, with a 3-minute pause between them.
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        var points: [RoutePoint] = []
+        for repetition in 0..<5 {
+            for step in 0...10 {
+                let distance = Double(repetition) * 1_000 + Double(step) * 100
+                let elapsed = Double(repetition) * (220 + 180) + Double(step) * 22
+                points.append(RoutePoint(
+                    timestamp: start.addingTimeInterval(elapsed),
+                    latitude: 1 + distance / 100_000,
+                    longitude: 1,
+                    distanceFromStartMeters: distance,
+                    elapsedSeconds: elapsed,
+                    routeSegmentIndex: repetition
+                ))
+            }
+        }
+
+        let records = detectRecords(points)
+        let fiveKilometres = try #require(records.window(for: .fastest5km))
+        #expect(abs(fiveKilometres.elapsedSeconds - (30 * 60 + 20)) <= 1e-6)
+        #expect(abs(fiveKilometres.paceSecondsPerKilometer - 364) <= 1e-6)
+
+        // The pauses are at the edges of each repeat, so they stay outside it.
+        let kilometre = try #require(records.window(for: .fastest1km))
+        #expect(abs(kilometre.elapsedSeconds - (3 * 60 + 40)) <= 1e-6)
+
+        // The rests do not make a kilometre slow.
+        let slowest = try #require(
+            SegmentDetector.detectSegments(from: RunWorkout(routePoints: points)).first { $0.type == .slowest1km }
+        )
+        #expect(abs(slowest.durationSeconds - (3 * 60 + 40)) <= 1e-6)
     }
 
     @Test func testMileAndOneKilometerWindowsOverlapAndPickDifferentStarts() {
@@ -248,7 +283,7 @@ import Testing
                 endDistanceMeters: 5_000,
                 startElapsedSeconds: 0,
                 endElapsedSeconds: pace5k * 5,
-                activeSeconds: pace5k * 5,
+                elapsedSeconds: pace5k * 5,
                 paceSecondsPerKilometer: pace5k,
                 averageHeartRateBPM: 160,
                 sourcePointRange: 0..<10
@@ -380,6 +415,18 @@ import Testing
         #expect(spoken.contains("Fastest 5 km 5:00 per kilometre"))
         #expect(spoken.contains("Fastest Marathon not attempted."))
         #expect(spoken.contains("1 runs in scope."))
+        let clock = "Record paces count paused time, like a race clock."
+        #expect(spoken.contains(clock))
+
+        // Without a pace record, there is no clock to name.
+        let withoutPace = PersonalRecordsAccessibilitySummary(
+            scopeDescription: "entire library",
+            snapshot: PersonalRecordsAggregator.aggregate(
+                workouts: [makeAggregationWorkout(name: "A", daysAgo: 1)].summaries
+            )
+        ).spokenSummary
+        #expect(withoutPace.contains("Longest run"))
+        #expect(!withoutPace.contains(clock))
     }
 
     // MARK: - Backfill

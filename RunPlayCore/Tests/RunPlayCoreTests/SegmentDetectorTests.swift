@@ -118,7 +118,7 @@ import Testing
         #expect(segments.count <= 5)
     }
 
-    @Test func testPaceWindowSpansPauseUsingActiveTime() throws {
+    @Test func testPauseCountsForTheFastestWindowOnly() throws {
         let start = Date()
         let workout = RunWorkout(routePoints: [
             segmentPoint(start: start, time: 0, distance: 0, segment: 0),
@@ -129,16 +129,22 @@ import Testing
             segmentPoint(start: start, time: 1_900, distance: 2_000, segment: 1)
         ])
 
-        let fastest = try #require(
-            SegmentDetector.detectSegments(from: workout).first { $0.type == .fastest1km }
-        )
-
-        #expect(abs(fastest.startDistanceMeters - 0) <= 0.001)
-        #expect(abs(fastest.endDistanceMeters - 1_000) <= 0.001)
+        // The pause is exactly at the start of the kilometre from 500 m, so it
+        // stays outside: 150 s and 300 s. The kilometre from 0 m contains it.
+        let segments = SegmentDetector.detectSegments(from: workout)
+        let fastest = try #require(segments.first { $0.type == .fastest1km })
+        #expect(abs(fastest.startDistanceMeters - 500) <= 0.001)
+        #expect(abs(fastest.endDistanceMeters - 1_500) <= 0.001)
         #expect(abs(fastest.distanceMeters - 1_000) <= 0.001)
-        #expect(abs(fastest.activeDurationSeconds - 300) <= 0.001)
-        #expect(abs(fastest.elapsedDurationSeconds - 1_300) <= 0.001)
-        #expect(abs((fastest.paceSecondsPerKilometer ?? -1) - 300) <= 0.001)
+        #expect(abs(fastest.durationSeconds - 450) <= 0.001)
+        #expect(abs(fastest.elapsedDurationSeconds - 450) <= 0.001)
+        #expect(abs((fastest.paceSecondsPerKilometer ?? -1) - 450) <= 0.001)
+
+        // On the elapsed clock the kilometre from 0 m would be the slowest.
+        let slowest = try #require(segments.first { $0.type == .slowest1km })
+        #expect(abs(slowest.startDistanceMeters - 1_000) <= 0.001)
+        #expect(abs(slowest.durationSeconds - 600) <= 0.001)
+        #expect(abs((slowest.paceSecondsPerKilometer ?? -1) - 600) <= 0.001)
     }
 
     // MARK: - Edge Cases

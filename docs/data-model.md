@@ -339,7 +339,10 @@ route-distance provenance and diagnostic metadata. `SegmentExport` pairs
 positive magnitudes that match the highlight subtitle.
 
 Split CSV uses `Corrected_Elevation_Gain_m`. Segment CSV pairs
-`Elevation_Metric` with `Corrected_Elevation_Value_m`. PNG summary labels use
+`Elevation_Metric` with `Corrected_Elevation_Value_m`, and `Duration_s` with
+`Duration_Clock` (`elapsed` or `active`), the clock that `Pace_min_km` uses too.
+The JSON names are `durationSeconds`, `durationClock` and
+`paceSecondsPerKilometer`. PNG summary labels use
 `Corrected Gain` and `Corrected Loss`.
 
 Video export configuration (`WorkoutVideoExportConfiguration`) is transient UI
@@ -367,10 +370,12 @@ enum WorkoutSource: String, Codable {
 }
 ```
 
-Pace-based fastest/slowest windows use active time and may span route-segment
-boundaries in cumulative distance. Their `durationSeconds` is active duration.
-Elapsed endpoints remain available separately. Elevation deltas never bridge a
-route gap.
+Pace windows may span route-segment boundaries in cumulative distance. The
+fastest windows and `PersonalRecordWindow` use elapsed time, so a pause inside
+the window counts, like on a race clock. The slowest kilometre and the climb
+and descent windows use active time. `SegmentType.clock` names the clock, and
+`durationSeconds` and the pace are both on it. Elapsed endpoints remain
+available separately. Elevation deltas never bridge a route gap.
 
 ### WorkoutMetadata
 

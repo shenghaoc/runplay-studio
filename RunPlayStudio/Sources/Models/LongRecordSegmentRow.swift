@@ -34,7 +34,7 @@ enum LongRecordSegmentRow {
                 endDistanceMeters: window.endDistanceMeters,
                 startElapsedSeconds: window.startElapsedSeconds,
                 endElapsedSeconds: window.endElapsedSeconds,
-                durationSeconds: window.activeSeconds,
+                durationSeconds: window.elapsedSeconds,
                 distanceMeters: window.endDistanceMeters - window.startDistanceMeters,
                 paceSecondsPerKilometer: window.paceSecondsPerKilometer,
                 averageHeartRate: window.averageHeartRateBPM,

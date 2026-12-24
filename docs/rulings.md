@@ -153,11 +153,14 @@ C++ engine removed in
 **Rule.** Engine numerical code is a literal translation of the C++23 kernels
 it replaced, and stays one until a change of behaviour is explicitly decided.
 Preserve constants, operation order, and existing limitations. Keep each
-multiply and add in its own statement where the original did. Two differences
-are decided. One is the equal-weight `+0`/`-0` scale-bucket tie: equal sort
-keys keep source order, so the tie has one result. The other is route
+multiply and add in its own statement where the original did. Three differences
+are decided. The first is the equal-weight `+0`/`-0` scale-bucket tie: equal sort
+keys keep source order, so the tie has one result. The second is route
 distance, which Core Location supplies on the WGS-84 ellipsoid in place of the
 spherical haversine ([Apple frameworks first](#apple-frameworks-first)). The
+third is the clock of the fastest windows in segment detection. They count
+elapsed time, like a race clock, where the C++ kernel left paused time out. The
+slowest kilometre keeps active time. The
 kernels have no golden digests. Each kernel's tests assert its observable
 behaviour, such as identical routes aligning on the diagonal, or the fastest
 kilometre being found where it was run. In the kernels a complexity split may
@@ -179,6 +182,7 @@ with the last bit of libm's `tan` and `asinh`, a difference no user sees.
 **Evidence.** [`RouteMetricScaleBuckets.swift`, metric sort key](../RunPlayCore/Sources/Kernels/RouteMetricScaleBuckets.swift),
 `RouteMetricScaleBucketTests.test_signed_zero_tie_is_stable_and_platform_independent`,
 `SegmentDetectionTests.test_fastest_kilometre_is_found_where_it_was_run`,
+`SegmentDetectionTests.test_pause_counts_for_the_fastest_window_only`,
 `RouteAlignmentDtwTests.test_paths`. The libm-dependent goldens were removed:
 `DemElevation` in [#376](https://github.com/shenghaoc/runplay-studio/pull/376),
 and `ElevationProfile`, `Geodesy`, `PersonalHeatmapCoverage`, and

@@ -659,6 +659,9 @@ public struct PersonalRecordsAccessibilitySummary: Equatable, Sendable {
                 "\(snapshot.pendingBackfillWorkoutCount) runs still need record computation."
             ))
         }
+        if snapshot.rows.contains(where: { $0.category.isPaceWindow && $0.best != nil }) {
+            parts.append(coreLocalized("Record paces count paused time, like a race clock."))
+        }
         for row in snapshot.rows {
             guard let best = row.best else {
                 parts.append(coreLocalized("\(row.category.displayName) not attempted."))

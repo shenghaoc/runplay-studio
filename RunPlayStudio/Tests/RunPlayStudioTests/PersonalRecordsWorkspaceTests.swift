@@ -24,7 +24,7 @@ import Testing
                 endDistanceMeters: windowStartMeters + 5_000,
                 startElapsedSeconds: 0,
                 endElapsedSeconds: pace5k * 5,
-                activeSeconds: pace5k * 5,
+                elapsedSeconds: pace5k * 5,
                 paceSecondsPerKilometer: pace5k,
                 averageHeartRateBPM: 165,
                 sourcePointRange: 0..<2
@@ -219,11 +219,25 @@ import Testing
             endDistanceMeters: length,
             startElapsedSeconds: 0,
             endElapsedSeconds: pace * length / 1_000,
-            activeSeconds: pace * length / 1_000,
+            elapsedSeconds: pace * length / 1_000,
             paceSecondsPerKilometer: pace,
             averageHeartRateBPM: nil,
             sourcePointRange: 0..<2
         )
+    }
+
+    @Test func rowsNameTheClockOfTheirTime() throws {
+        let row = try #require(
+            LongRecordSegmentRow.rows(for: WorkoutPersonalRecords(windows: [window(.fastest5km)])).first
+        )
+        #expect(row.durationSeconds == 1_500)
+        #expect(row.durationLabel == studioLocalized("Elapsed \(row.formattedDuration)"))
+
+        var slowest = row
+        slowest.type = .slowest1km
+        #expect(slowest.durationLabel == studioLocalized("Active \(row.formattedDuration)"))
+        #expect(row.clockHelp != slowest.clockHelp)
+        #expect(row.spokenMetrics != slowest.spokenMetrics)
     }
 
     @Test func testRowsReuseTheStoredWindowIdentityAcrossEvaluations() {
@@ -368,7 +382,7 @@ import Testing
                 endDistanceMeters: 5_000,
                 startElapsedSeconds: 0,
                 endElapsedSeconds: pace5k * 5,
-                activeSeconds: pace5k * 5,
+                elapsedSeconds: pace5k * 5,
                 paceSecondsPerKilometer: pace5k,
                 averageHeartRateBPM: nil,
                 sourcePointRange: 0..<2
