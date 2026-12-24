@@ -115,10 +115,10 @@ import Testing
         // dedicated record tests alone must prove the overlapping windows
         // search independently. Three speed sections over 3 km — 260, 240,
         // and 270 s/km — make the fast block exactly 1 km: the 1 km record
-        // sits inside it (start 1 km), while the mile must cover the whole
-        // fast block plus both slow sides and starts earlier (400 m, where
-        // the cheaper leading slow section wins). The two windows overlap
-        // between 1.0 km and 2.009 km.
+        // sits inside it (start 1 km), while the mile is longer than the fast
+        // block and starts earlier (390 m, because the leading slow section
+        // costs less than the trailing one). The two windows overlap between
+        // 1.0 km and 1.999 km.
         let sections: [(end: Double, secondsPerMeter: Double)] = [
             (1_000, 0.26), (2_000, 0.24), (3_000, 0.27)
         ]
@@ -152,13 +152,13 @@ import Testing
         #expect(abs(oneKm.startDistanceMeters - 1_000) <= 1e-9)
         #expect(abs(oneKm.paceSecondsPerKilometer - 240) <= 1e-9)
 
-        // The mile starts at 400 m: 600 m at 260, the full fast kilometre,
-        // and 9.344 m at 270 = 398.52288 s over 1'609.344 m.
-        #expect(abs(mile.startDistanceMeters - 400) <= 1e-9)
+        // The mile starts at 390 m: 610 m at 260 and 999.344 m of the fast
+        // kilometre at 240 = 398.44256 s over 1'609.344 m.
+        #expect(abs(mile.startDistanceMeters - 390) <= 1e-9)
         #expect(
-            abs(mile.endDistanceMeters - (400 + PersonalRecordCategory.fastest1mile.nominalWindowDistanceMeters!)) <= 1e-9
+            abs(mile.endDistanceMeters - (390 + PersonalRecordCategory.fastest1mile.nominalWindowDistanceMeters!)) <= 1e-9
         )
-        let expectedMilePace = 398.52288
+        let expectedMilePace = 398.44256
             / PersonalRecordCategory.fastest1mile.nominalWindowDistanceMeters!
             * 1_000
         #expect(abs(mile.paceSecondsPerKilometer - expectedMilePace) <= 1e-6)

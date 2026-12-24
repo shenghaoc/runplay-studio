@@ -20,6 +20,25 @@ import Testing
         }
     }
 
+    @Test func fastest400mStartsBetweenFiftyMetreMarks() throws {
+        // 80 s for the 400 m from 2,030 m to 2,430 m, and a 7:00/km jog around
+        // it. A search every 50 m can only start 20 or 30 m off.
+        let start = Date(timeIntervalSinceReferenceDate: 0)
+        var elapsed = 0.0
+        let points = stride(from: 0.0, through: 4_000, by: 10).map { distance in
+            if distance > 0 {
+                elapsed += distance > 2_030 && distance <= 2_430 ? 2 : 4.2
+            }
+            return segmentPoint(start: start, time: elapsed, distance: distance, segment: 0)
+        }
+
+        let segments = SegmentDetector.detectSegments(from: RunWorkout(routePoints: points))
+        let fastest = try #require(segments.first { $0.type == .fastest400m })
+        #expect(fastest.startDistanceMeters == 2_030)
+        #expect(fastest.endDistanceMeters == 2_430)
+        #expect(abs(fastest.durationSeconds - 80) < 1e-6)
+    }
+
     // MARK: - Slowest 1km
 
     @Test func testSlowest1kmDetection() {

@@ -415,6 +415,11 @@ public struct SegmentDetector {
 
     // MARK: - Configuration
 
+    /// How far apart the starts of two neighbouring pace windows are. A best
+    /// effort can start anywhere, and a window that starts d metres off it
+    /// covers d metres of the slower running around it.
+    static let paceSearchStepMeters = 10.0
+
     // Also used by the segment-detector benchmark, so it measures exactly
     // the production search policy.
     static func searchConfiguration(
@@ -426,35 +431,16 @@ public struct SegmentDetector {
         let distanceSpan = timeline.totalDistanceMeters - timeline.startDistanceMeters
         let routePointCount = points.count
 
-        // 400m step
-        let preferred400Step = min(50.0, 400.0 / 4)
-        let bounded400Step = RouteAnalysisBudget.boundedStep(
-            preferredStep: preferred400Step,
-            distanceSpan: distanceSpan,
-            routePointCount: routePointCount
-        )
-
-        // 1km step
-        let preferred1kmStep = min(50.0, 1_000.0 / 4)
-        let bounded1kmStep = RouteAnalysisBudget.boundedStep(
-            preferredStep: preferred1kmStep,
-            distanceSpan: distanceSpan,
-            routePointCount: routePointCount
-        )
-
-        // Personal-record windows. One mile is the shortest of the five, and
-        // min(50, w/4) is 50 m for it and therefore for every longer window,
-        // so one bounded value serves all five searches. `boundedStep` never
+        // One bounded step serves every pace search. `boundedStep` never
         // returns less than distanceSpan / (maximumEvaluations - 1), so each
         // search fits the per-search evaluation budget regardless of window
         // length and the kernel pre-check cannot trip.
-        let oneMileDistance = PersonalRecordCategory.fastest1mile.nominalWindowDistanceMeters ?? 0
-        let preferredRecordStep = min(50.0, oneMileDistance / 4)
-        let boundedRecordStep = RouteAnalysisBudget.boundedStep(
-            preferredStep: preferredRecordStep,
+        let paceStep = RouteAnalysisBudget.boundedStep(
+            preferredStep: paceSearchStepMeters,
             distanceSpan: distanceSpan,
             routePointCount: routePointCount
         )
+        let oneMileDistance = PersonalRecordCategory.fastest1mile.nominalWindowDistanceMeters ?? 0
         let fiveKmDistance = PersonalRecordCategory.fastest5km.nominalWindowDistanceMeters ?? 0
         let tenKmDistance = PersonalRecordCategory.fastest10km.nominalWindowDistanceMeters ?? 0
         let halfMarathonDistance =
@@ -490,13 +476,13 @@ public struct SegmentDetector {
         }
 
         var configuration = SegmentDetectionConfiguration()
-        configuration.fastest400m = .init(400, bounded400Step)
-        configuration.oneKilometer = .init(1_000, bounded1kmStep)
-        configuration.oneMile = .init(oneMileDistance, boundedRecordStep)
-        configuration.fiveKilometers = .init(fiveKmDistance, boundedRecordStep)
-        configuration.tenKilometers = .init(tenKmDistance, boundedRecordStep)
-        configuration.halfMarathon = .init(halfMarathonDistance, boundedRecordStep)
-        configuration.marathon = .init(marathonDistance, boundedRecordStep)
+        configuration.fastest400m = .init(400, paceStep)
+        configuration.oneKilometer = .init(1_000, paceStep)
+        configuration.oneMile = .init(oneMileDistance, paceStep)
+        configuration.fiveKilometers = .init(fiveKmDistance, paceStep)
+        configuration.tenKilometers = .init(tenKmDistance, paceStep)
+        configuration.halfMarathon = .init(halfMarathonDistance, paceStep)
+        configuration.marathon = .init(marathonDistance, paceStep)
         configuration.minimumPace = 120
         configuration.maximumPace = 1_200
         configuration.elevation = .init(elevationWindowDistance, elevationStep)

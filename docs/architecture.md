@@ -973,7 +973,9 @@ Semantics:
 - **Search cost.** Each fixed-window pace search is O(E log n) with
   E = ⌊(total − window)/step⌋ + 1. The *spare* distance beyond the
   window drives the cost, not the window length (a marathon window on a
-  marathon run is one evaluation). Core's `RouteAnalysisBudget.boundedStep` raises each step to
+  marathon run is one evaluation). Every pace search asks for a 10 m step
+  (`SegmentDetector.paceSearchStepMeters`), so a best effort is found within
+  10 m of where it starts. Core's `RouteAnalysisBudget.boundedStep` raises each step to
   at least `distanceSpan / (maxEvals − 1)` before the engine call. Thus a
   compliant configuration can never exceed the per-search budget. Exhaustion
   degrades to a coarser step, and a candidate is never silently dropped. The
@@ -1400,6 +1402,7 @@ running defaults deliberately favour retention:
 | Minimum reliable altitude run | 2 samples | A lone sample may remain displayable but cannot produce meaningful gain/loss |
 | Gain/loss deadband | 3 m | Confirms trend reversals before committing ascent or descent |
 | Elevation-highlight window | 20% of total distance, clamped to 100...1,000 m | Defines one comparable continuous window for biggest climb/descent |
+| Pace-window evaluation step | 10 m | Finds a best effort close to where it starts, while the evaluation budget still bounds the search |
 | Elevation-highlight evaluation step | max(25 m, window / 10) | Bounds window evaluations while retaining useful distance resolution |
 | Cancellation stride | 2,048 points | Bounds cooperative cancellation latency in long processing loops |
 
