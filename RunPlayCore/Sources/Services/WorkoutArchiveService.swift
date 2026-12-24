@@ -307,6 +307,8 @@ public actor StravaArchiveService: WorkoutArchiveScanning, WorkoutArchiveImporti
                 metadataFound = true
             } catch is CancellationError {
                 throw WorkoutArchiveError.cancelled
+            } catch WorkoutArchiveCSVError.cancelled {
+                throw WorkoutArchiveError.cancelled
             } catch {
                 // Malformed CSV → not a supported export if we cannot parse it.
                 metadataFound = false

@@ -102,6 +102,21 @@ import ZIPFoundation
         #expect(result.rejectionMessage != nil)
     }
 
+    /// A scan cancelled while activities.csv is parsed is cancelled, not an
+    /// unsupported archive.
+    @Test func testScanCancelledDuringMetadataReportsCancellation() async throws {
+        let zip = try writeZip(named: "cancelled.zip", entries: [
+            ("activities.csv", activitiesCSV(rows: [("1", "Run", "Run", "activities/1.gpx")])),
+            ("activities/1.gpx", makeGPX(name: "Run"))
+        ])
+        let scan = Task {
+            try await StravaArchiveService().scanArchive(at: zip, existingWorkouts: []) { update in
+                if update.phase == .readingMetadata { withUnsafeCurrentTask { $0?.cancel() } }
+            }
+        }
+        await #expect(throws: WorkoutArchiveError.cancelled) { try await scan.value }
+    }
+
     @Test func testUnsupportedCyclingUnselected() async throws {
         let gpx = makeGPX(name: "Ride")
         let csv = activitiesCSV(rows: [
