@@ -1648,6 +1648,40 @@
         }
       }
     },
+    "%lld runs keep their recorded elevation." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld run keeps its recorded elevation."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld runs keep their recorded elevation."
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 次跑步保留记录的海拔。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 次跑步保留記錄的海拔。"
+          }
+        }
+      }
+    },
     "%lld runs on %lld routes" : {
       "localizations" : {
         "en" : {

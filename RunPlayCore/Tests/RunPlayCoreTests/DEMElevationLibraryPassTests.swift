@@ -46,6 +46,64 @@ import Testing
         #expect(again.skippedCount == 3)
     }
 
+    /// The pass must not claim a correction for a run that has no route, or for
+    /// one that no tile covers.
+    @Test func testRunsTheTilesCannotCorrectAreNotCountedAsCorrected() async throws {
+        let routeless = RunWorkout(metadata: WorkoutMetadata(name: "Treadmill"), source: .healthKit)
+        let uncovered = try SyntheticDEMTiles.importedWorkout(recorded: { _ in 100 })
+        try seed([routeless, uncovered])
+
+        let result = await actor.correctElevation(using: SyntheticDEMTiles(height: 250, tiles: []))
+
+        #expect(result == .init(
+            correctedCount: 0, keptRecordedCount: 1, skippedCount: 1, failedCount: 0, saveFailureCount: 0
+        ))
+        #expect(try store.loadWorkout(id: routeless.id).demElevationCorrection == nil)
+        #expect(try store.loadWorkout(id: uncovered.id).demElevationCorrection?.outcome == .noCoverage)
+    }
+
+    /// Barometric altitude outranks every tile sample, so the tiles cover the
+    /// run and change nothing.
+    @Test func testARunThatKeepsItsBarometricAltitudeIsNotCountedAsCorrected() async throws {
+        let barometric = try SyntheticDEMTiles.importedWorkout(sensor: .barometric, recorded: { _ in 100 })
+        try seed([barometric])
+
+        let result = await actor.correctElevation(using: SyntheticDEMTiles(height: 250))
+
+        #expect(result == .init(
+            correctedCount: 0, keptRecordedCount: 1, skippedCount: 0, failedCount: 0, saveFailureCount: 0
+        ))
+        let saved = try store.loadWorkout(id: barometric.id)
+        #expect(saved.demElevationCorrection?.outcome == .applied)
+        #expect(saved.demElevationCorrection?.coverage.keptBarometricPointCount == saved.routePoints.count)
+        #expect(saved.routePoints.allSatisfy { $0.demAltitudeMeters == nil })
+    }
+
+    /// After a failed save the library still holds the old elevation, so the run
+    /// is neither corrected nor one that keeps its recorded elevation.
+    @Test func testRunsThatCannotBeSavedAreCountedOnlyAsSaveFailures() async throws {
+        let correctable = try SyntheticDEMTiles.importedWorkout(recorded: { _ in 100 })
+        let barometric = try SyntheticDEMTiles.importedWorkout(sensor: .barometric, recorded: { _ in 100 })
+        try seed([correctable, barometric])
+        let stored = try [correctable, barometric].map { try store.loadWorkout(id: $0.id) }
+        let failing = WorkoutLibraryStoreActor(store: SwiftDataWorkoutLibraryStore(rootURL: tempDir) {
+            throw CocoaError(.fileWriteOutOfSpace)
+        })
+
+        let recorder = PassRecorder()
+        let result = await failing.correctElevation(
+            using: SyntheticDEMTiles(height: 250), progress: { recorder.append($0) }
+        )
+
+        #expect(result == .init(
+            correctedCount: 0, keptRecordedCount: 0, skippedCount: 0, failedCount: 0, saveFailureCount: 2
+        ))
+        #expect(recorder.correctedIDs == [correctable.id, barometric.id])
+        #expect(recorder.savedFlags == [false, false])
+        let reopened = SwiftDataWorkoutLibraryStore(rootURL: tempDir)
+        #expect(try stored.map { try reopened.loadWorkout(id: $0.id) } == stored)
+    }
+
     @Test func testAnotherFolderMakesCorrectedWorkoutsStale() async throws {
         let workout = try SyntheticDEMTiles.importedWorkout(recorded: { _ in 100 })
         try seed([workout])
@@ -173,6 +231,10 @@ import Testing
 
         var correctedIDs: [UUID] {
             updates.withLock { $0.compactMap { $0.correctedWorkout?.id } }
+        }
+
+        var savedFlags: [Bool] {
+            updates.withLock { $0.map(\.isSaved) }
         }
 
         var completedCounts: [Int] {

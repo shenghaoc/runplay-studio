@@ -46,8 +46,8 @@ enum WorkoutLibraryPassSteps {
     }
 
     /// Corrects a workout's elevation with `source` when a pass with its tile
-    /// set could change it. A workout that `shouldRecorrect(with:)` rules out
-    /// is skipped, and so is a re-check that changes nothing but the
+    /// set could change it. A workout without a route, or one that
+    /// `shouldRecorrect(with:)` rules out, is skipped, and so is a re-check that changes nothing but the
     /// correction date. Throws `CancellationError` when the calling task is
     /// cancelled.
     static func demElevation(
@@ -56,6 +56,7 @@ enum WorkoutLibraryPassSteps {
         tileSet: DEMTileSetIdentity,
         corrector: DEMElevationCorrector
     ) throws -> Outcome {
+        guard workout.hasRoute else { return .skipped }
         if let record = workout.demElevationCorrection, !record.shouldRecorrect(with: tileSet) {
             return .skipped
         }
