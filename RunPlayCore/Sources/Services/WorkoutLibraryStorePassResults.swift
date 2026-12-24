@@ -47,7 +47,7 @@ extension WorkoutLibraryStoreActor {
     public struct PersonalRecordsBackfillResult: Sendable, Equatable {
         public let computedCount: Int
         public let skippedCount: Int
-        /// Workouts an engine contract failure left without records. A
+        /// Workouts that could not be loaded or whose detection failed. A
         /// cancelled pass never adds to this: cancellation ends the pass and
         /// returns the partial totals.
         public let failedCount: Int
@@ -173,7 +173,7 @@ extension WorkoutLibraryStoreActor {
         public let assignments: [WorkoutRouteGroupAssignment]
         /// Workouts included in the pass.
         public let workoutCount: Int
-        /// Workouts that could not be loaded and stay unassigned.
+        /// Always zero: a re-cluster that cannot load every workout throws.
         public let failedCount: Int
 
         public init(

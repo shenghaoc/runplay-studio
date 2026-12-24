@@ -334,8 +334,7 @@ import Testing
     @Test func testReclusterCancellationLeavesNoPartialOutput() async throws {
         let runs = (0..<20).map { RouteGroupingFixtures.loopRepeat(sideMeters: 1_250, index: $0) }
 
-        // Cancel after the first check, using a lock-based token so the
-        // @Sendable closure stays Swift-6 clean.
+        // The pass starts, then cancels at its second check.
         let token = CancelAfterFirstCallCheckToken()
         #expect(throws: CancellationError.self) {
             _ = try service.recluster(

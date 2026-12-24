@@ -739,7 +739,7 @@ private func createSampleWorkout(
     struct DistanceRow: Sendable, CustomTestStringConvertible {
         let testDescription: String
         let distance: Double
-        /// The selected distance the former test checked, if it checked one.
+        /// The expected selected distance, for a row that checks it.
         let expectedSelectedDistance: Double?
         let primaryElapsed: Double
         let comparisonElapsed: Double

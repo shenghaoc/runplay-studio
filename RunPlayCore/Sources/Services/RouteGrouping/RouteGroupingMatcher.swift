@@ -3,13 +3,12 @@ import Foundation
 /// Stage-1 candidate filter: cheap geometric admission over route facts.
 ///
 /// Pure arithmetic on `RouteGroupingRouteFacts` — no route-point scans, no
-/// engine calls. A pair must pass bounding-box overlap with margin and
+/// kernel calls. A pair must pass bounding-box overlap with margin and
 /// start-to-either-endpoint proximity (which admits reversed-direction
-/// runs). A historical distance-ratio bound was removed after measurement:
-/// mutual coverage subsumes it for correctness and it saved 1 solve in
-/// 1,760 on the benchmark library (see `RouteGroupingPolicy`).
+/// runs). There is no distance-ratio bound; `RouteGroupingPolicy` gives the
+/// reason.
 enum RouteGroupCandidateFilter {
-    /// Degrees of latitude per metre (equatorial approximation; the filter
+    /// Metres per degree of latitude (equatorial approximation; the filter
     /// deliberately stays coarse).
     private static let metersPerDegreeLatitude = 111_000.0
 
@@ -22,8 +21,8 @@ enum RouteGroupCandidateFilter {
             return false
         }
 
-        // Bounding-box overlap with a margin. Using the latitude scale for
-        // both axes keeps the test conservative at high latitudes.
+        // Bounding-box overlap with a margin. Both axes use the latitude scale,
+        // so the east–west margin is fewer metres at high latitudes.
         let marginDegrees = policy.boundingBoxOverlapMarginMeters / metersPerDegreeLatitude
         let latitudeOverlap = min(a.maxLatitude, b.maxLatitude) - max(a.minLatitude, b.minLatitude)
         let longitudeOverlap = min(a.maxLongitude, b.maxLongitude) - max(a.minLongitude, b.minLongitude)
@@ -53,7 +52,7 @@ enum RouteGroupCandidateFilter {
 ///
 /// Reuses the Route-Aware comparison machinery end to end: the compact
 /// alignment samples come from `RouteAlignmentSampleBuilder`, the path from
-/// the existing one-bulk-call `RouteAlignmentDtw` kernel solve, and the
+/// the `RouteAlignmentDtw` kernel solve, and the
 /// direction probe from the aligner. No second DTW exists here — the only
 /// geometry work beyond the reuse is a scoring walk over the returned path
 /// cells, mirroring how the aligner derives its diagnostics.
@@ -147,8 +146,8 @@ public struct RouteGroupingMatcher: Sendable {
     /// Direction probe for member marking in the Routes detail list: whether
     /// `member` traverses `representative`'s route in the opposite direction.
     ///
-    /// Uses the same coarse ordered-sequence probe as matching (no engine
-    /// call, no DTW solve), so a reversed closed loop — whose start and
+    /// Uses the same coarse ordered-sequence probe as matching (no DTW
+    /// solve), so a reversed closed loop — whose start and
     /// finish coincide — is still detected. The endpoint heuristic is
     /// deliberately not used: it cannot distinguish direction on a loop.
     public static func memberRunsOppositeDirection(
@@ -253,17 +252,6 @@ public struct RouteGroupingMatcher: Sendable {
         }
     }
 
-    /// Scores one solved path: accumulates **diagonally matched** distance
-    /// per side, collects advance-weighted separations over the same
-    /// diagonal steps, and applies the grouping thresholds against mutual
-    /// coverage — the smaller of the two per-side coverages.
-    ///
-    /// Only diagonal (simultaneously matched) advances count toward a
-    /// side's matched distance. Warp-only steps advance one side past the
-    /// other, which is exactly the geometry mutual coverage must price: a
-    /// spur, warm-up, or longer finish traverses alone, so its distance
-    /// never enters that side's numerator. Both sides are read from the
-    /// single existing solve — no second solve and no new kernel call.
     /// The distance each route travels on diagonal steps of the path, and
     /// each diagonal step's separation weighted by its larger advance.
     private static func matchedTravel(
@@ -308,6 +296,17 @@ public struct RouteGroupingMatcher: Sendable {
         return (primaryMatched, comparisonMatched, weighted)
     }
 
+    /// Scores one solved path: accumulates **diagonally matched** distance
+    /// per side, collects advance-weighted separations over the same
+    /// diagonal steps, and applies the grouping thresholds against mutual
+    /// coverage — the smaller of the two per-side coverages.
+    ///
+    /// Only diagonal (simultaneously matched) advances count toward a
+    /// side's matched distance. Warp-only steps advance one side past the
+    /// other, which is exactly the geometry mutual coverage must price: a
+    /// spur, warm-up, or longer finish traverses alone, so its distance
+    /// never enters that side's numerator. Both sides are read from the
+    /// one solve.
     static func scorePath(
         path: [RouteAlignmentDtwCell],
         primary: [RouteAlignmentSample],
@@ -330,9 +329,8 @@ public struct RouteGroupingMatcher: Sendable {
         }
 
         // Unmatched prefix + suffix on the longer route, read straight off
-        // the solved path's first and last matched indices. No engine call:
-        // the path already carries this. Reported as a diagnostic only —
-        // measured (RouteGroupingMeasurementTests), the open-suffix endpoint
+        // the solved path's first and last matched indices. Reported as a
+        // diagnostic only — measured (RouteGroupingMeasurementTests), the open-suffix endpoint
         // truncates every low-cost path at the unmatched budget regardless
         // of whether the pair is a genuine repeat or a containment, so this
         // figure reads the budget, not the route class. Mutual coverage —
@@ -355,9 +353,8 @@ public struct RouteGroupingMatcher: Sendable {
         // Mutual coverage: the match rule evaluates the smaller of the two
         // per-side coverages, so a route wholly containing another — spur,
         // warm-up, or longer finish — cannot group however cleanly the
-        // shared section aligns. This deliberately reverses the original
-        // plan's superset rule; the manual merge action is the recovery
-        // path for genuine containment pairs.
+        // shared section aligns. The manual merge action joins a genuine
+        // containment pair.
         let mutualCoverage = min(primaryCoverage, comparisonCoverage)
 
         guard !weighted.isEmpty else {

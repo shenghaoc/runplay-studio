@@ -85,19 +85,6 @@ import Testing
         #expect(result!.heartRateBPM == 150)
     }
 
-    // MARK: - averageHeartRate
-
-
-
-
-    // MARK: - elevationGain
-
-
-
-
-    // MARK: - averageHeartRate inverted range
-
-
     // MARK: - Helpers
 
     private func createPoints(count: Int, totalDistance: Double) -> [RoutePoint] {

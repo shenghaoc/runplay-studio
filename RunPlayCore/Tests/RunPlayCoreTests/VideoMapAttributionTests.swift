@@ -93,7 +93,7 @@ import Testing
             #expect(
                 VideoMapAttribution.margin + width + VideoMapAttribution.captionGap == frame.minX
             )
-            // Room for the longest caption either renderer draws, so the clip
+            // Room for the longest caption the renderer draws, so the clip
             // never shortens it at a shipping size.
             #expect(width > 400)
         }
@@ -140,7 +140,7 @@ import Testing
 
 // MARK: - Rendered-frame inspection
 
-/// BGRA pixels of a rendered video frame, addressed in the renderers'
+/// BGRA pixels of a rendered video frame, addressed in the renderer's
 /// bottom-left-origin drawing coordinates.
 struct VideoFramePixels {
     let width: Int

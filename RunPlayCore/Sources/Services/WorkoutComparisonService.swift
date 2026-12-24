@@ -147,7 +147,6 @@ public struct WorkoutComparisonService: Sendable {
         }
     }
 
-    /// Ordinal recorded-lap comparison only. Does not invent route-aligned laps.
     /// The caveats for one row of the recorded-lap comparison: a run without
     /// laps, different lap counts, and, for a lap present in both runs,
     /// different triggers or materially different distances.
@@ -188,6 +187,7 @@ public struct WorkoutComparisonService: Sendable {
         }
     }
 
+    /// Ordinal recorded-lap comparison only. Does not invent route-aligned laps.
     public func compareRecordedLaps(
         primary: RunWorkout,
         comparison: RunWorkout

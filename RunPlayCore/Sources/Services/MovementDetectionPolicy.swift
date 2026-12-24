@@ -2,14 +2,13 @@ import Foundation
 
 /// Centralised thresholds for movement/stop detection.
 ///
-/// All magic numbers are defined here so detection logic stays parameter-free.
 /// Defaults are conservative running-oriented values using hysteresis.
 public struct MovementDetectionPolicy: Hashable, Sendable {
     /// Speed (m/s) at or below which a sustained interval may be stopped.
-    /// A runner below ~1.8 km/h is typically stationary.
+    /// The default is about 2.2 km/h.
     public var stopSpeedMetersPerSecond: Double
 
-    /// Speed (m/s) above which a sustained interval is considered moving.
+    /// Speed (m/s) at or above which a sustained interval is considered moving.
     /// Must be greater than `stopSpeedMetersPerSecond` for hysteresis.
     public var resumeSpeedMetersPerSecond: Double
 
@@ -17,20 +16,20 @@ public struct MovementDetectionPolicy: Hashable, Sendable {
     /// classifying as stopped.
     public var minimumStopDurationSeconds: Double
 
-    /// Minimum duration (seconds) of sustained higher-speed evidence before
-    /// moving past the resume threshold.
+    /// Minimum duration (seconds) of resumed movement. A moving run shorter
+    /// than this and than `minimumResumeDistanceMeters` is uncertain.
     public var minimumResumeDurationSeconds: Double
 
-    /// Minimum cumulative distance (meters) of resumed movement before
-    /// a stop is considered definitively ended.
+    /// Minimum cumulative distance (meters) of resumed movement; see
+    /// `minimumResumeDurationSeconds`.
     public var minimumResumeDistanceMeters: Double
 
-    /// Maximum net displacement (meters) during the candidate window to be
-    /// considered stationary.
+    /// Maximum straight-line displacement (meters) between two consecutive
+    /// points to be considered stationary.
     public var maximumStationaryRadiusMeters: Double
 
-    /// Maximum cumulative path length (meters) during a candidate stop
-    /// window. Drift beyond this distance is too much for stationary.
+    /// Maximum recorded distance (meters) between two consecutive points to be
+    /// considered stationary.
     public var maximumStationaryDriftMeters: Double
 
     /// Minimum duration (seconds) of an interval for direct speed evidence
@@ -38,7 +37,8 @@ public struct MovementDetectionPolicy: Hashable, Sendable {
     public var minimumReliableIntervalDurationSeconds: Double
 
     /// Maximum interval duration (seconds) used for direct speed evidence.
-    /// Longer intervals use distance-domain evidence instead.
+    /// Longer intervals, and ones shorter than
+    /// `minimumReliableIntervalDurationSeconds`, are judged by distance.
     public var maximumDirectSpeedIntervalDurationSeconds: Double
 
     /// Minimum number of reliable intervals needed for a confident estimate.

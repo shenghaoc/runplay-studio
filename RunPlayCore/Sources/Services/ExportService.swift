@@ -1,7 +1,7 @@
 import Foundation
 import UniformTypeIdentifiers
 
-/// Export formats supported by RunPlay Studio (core, platform-neutral).
+/// Export formats supported by RunPlay Studio.
 public enum ExportFormat: String, CaseIterable, Sendable {
     case json = "JSON Summary"
     case splitsCSV = "Splits CSV"
@@ -132,7 +132,6 @@ public struct ExportService: Sendable {
     public func generateSplitsCSV(workout: RunWorkout) -> String {
         var lines: [String] = []
 
-        // Header
         lines.append(CSVRow.joined([
             "Split", "Start_km", "End_km", "Distance_km",
             "Elapsed_Duration_s", "Active_Duration_s",
@@ -142,7 +141,6 @@ public struct ExportService: Sendable {
             "Corrected_Elevation_Gain_m", "Avg_HR_bpm", "Avg_Power_W"
         ]))
 
-        // Data rows
         for split in workout.splits {
             lines.append(CSVRow.joined([
                 "\(split.splitIndex)",
@@ -168,7 +166,6 @@ public struct ExportService: Sendable {
     public func generateSegmentsCSV(segments: [SegmentHighlight]) -> String {
         var lines: [String] = []
 
-        // Header
         lines.append(CSVRow.joined([
             "Type", "Title", "Start_km", "End_km", "Distance_km",
             "Start_Elapsed_s", "End_Elapsed_s", "Duration_s", "Duration_Clock", "Elapsed_Duration_s",
@@ -176,7 +173,6 @@ public struct ExportService: Sendable {
             "Avg_HR_bpm", "Avg_Power_W", "Description"
         ]))
 
-        // Data rows
         for seg in segments {
             let paceMin = (seg.paceSecondsPerKilometer ?? 0) / 60.0
             let semanticExport = SegmentExport(segment: seg)
@@ -316,17 +312,16 @@ public struct ExportService: Sendable {
 
 /// Safe CSV field escaping and joining.
 public enum CSVRow {
-    /// Escape a field for CSV (quote if it contains commas, quotes, newlines, or carriage returns).
-    /// Mitigates CSV Injection (OWASP A1.4) by prepending a single quote to non-numeric fields
-    /// starting with `=, +, -, @`. Effective in Excel, Google Sheets, and LibreOffice Calc.
-    /// NOTE: The single-quote prefix is not part of RFC 4180; behavior in other applications may vary.
-    /// Non-whitespace characters that could start a spreadsheet formula (OWASP A1.4).
+    /// Characters that could start a spreadsheet formula.
     private static let dangerousPrefixes: Set<Character> = ["=", "+", "-", "@"]
 
+    /// Escape a field for CSV (quote if it contains commas, quotes, newlines, or carriage returns).
+    /// Mitigates CSV injection by prepending a single quote to non-numeric fields whose first
+    /// non-whitespace character is `=, +, -, @`. Effective in Excel, Google Sheets, and LibreOffice Calc.
+    /// NOTE: The single-quote prefix is not part of RFC 4180; behavior in other applications may vary.
     public static func escape(_ field: String) -> String {
         var safeField = field
 
-        // CSV Injection mitigation: check first non-whitespace character for dangerous prefixes.
         if let first = field.first {
             if dangerousPrefixes.contains(first) {
                 // Fast path: first char is already a dangerous prefix, no trimming needed
@@ -356,7 +351,6 @@ public enum CSVRow {
 
     /// Join fields into a CSV row.
     public static func joined(_ fields: [String]) -> String {
-        // ⚡ Bolt: Inline string construction avoids creating an intermediate O(N) array from .map
         var result = ""
         for (index, field) in fields.enumerated() {
             if index > 0 {
@@ -402,7 +396,7 @@ public enum ExportFilenameBuilder {
     }
 
     private static func sanitize(_ name: String, maxLength: Int = 50) -> String {
-        // Remove characters not safe for filenames
+        // Replace characters not safe for filenames with "-".
         let allowed = CharacterSet.alphanumerics
             .union(CharacterSet(charactersIn: "-_ "))
         let sanitized = name.unicodeScalars.map { char -> Character in
@@ -416,7 +410,6 @@ public enum ExportFilenameBuilder {
             .lowercased()
     }
 
-    // ⚡ Bolt: Cache date formatter to avoid expensive initialization
     private static let filenameDateFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")

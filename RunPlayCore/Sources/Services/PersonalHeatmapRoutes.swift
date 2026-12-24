@@ -14,7 +14,7 @@ public struct PersonalHeatmapRoutes: Sendable {
     /// The workouts the build was asked for.
     public let candidateCount: Int
     let excludedUndated: Int
-    /// Workouts without a route, held out before the engine pass.
+    /// Workouts without a route, held out before the kernel calls.
     let excludedNoRoute: Int
     /// Where each workout of `workoutIDsToRead` is in the workouts given to
     /// the initializer.
@@ -97,9 +97,8 @@ public struct PersonalHeatmapRoutes: Sendable {
         var excludedUndated = 0
         var excludedNoRoute = 0
         for (index, candidate) in candidates.enumerated() {
-            // Date policy. Deliberately evaluated before route presence so a
-            // workout that fails both is counted as it always was — undated —
-            // and the two exclusion counters keep their existing meaning.
+            // Date policy. Evaluated before route presence, so a workout that
+            // fails both is counted as undated only.
             if case .range(let start, let end) = dateFilter {
                 guard let date = candidate.date else {
                     excludedUndated += 1
@@ -112,8 +111,8 @@ public struct PersonalHeatmapRoutes: Sendable {
             // Route presence. A heatmap is coverage of ground actually run, so
             // a route-less workout — including an Apple Health export run with
             // summary and heart rate but no GPX — can never contribute a cell.
-            // Holding it out here keeps empty routes out of the engine pass,
-            // and its file is never read.
+            // Holding it out here keeps empty routes out of the kernel calls,
+            // and its route is never read.
             guard candidate.pointCount > 0 else {
                 excludedNoRoute += 1
                 continue

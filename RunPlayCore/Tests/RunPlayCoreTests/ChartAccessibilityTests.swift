@@ -110,9 +110,9 @@ import Testing
     }
 
     @Test func testAggregatesFromValuesEmptyKeepsSeriesMissingFromValues() {
-        // If the override happens to be empty (all invalid), the descriptor
-        // should still report missing rather than fall back to the smoothed
-        // series' aggregates — an empty raw series is the honest state.
+        // With an empty override (all readings invalid), the descriptor reports
+        // no minimum, maximum or average rather than fall back to the smoothed
+        // series' aggregates.
         let smoothedPlotSeries: [Double] = [300, 320, 310]
         let model = ChartAccessibilityModel.make(
             metricName: "Power",

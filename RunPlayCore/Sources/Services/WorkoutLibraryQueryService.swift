@@ -163,7 +163,6 @@ public struct WorkoutLibraryQueryService: WorkoutLibraryQuerying, Sendable {
             return false
         }
 
-        // Date filter
         return matchesDateBounds(entry.startDate, dateBounds: dateBounds)
     }
 

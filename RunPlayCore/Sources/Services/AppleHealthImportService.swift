@@ -110,7 +110,7 @@ public struct AppleHealthImportItemResult: Sendable, Equatable {
 
 /// Everything one import pass produced, including what it could not do.
 ///
-/// The two archive-level counts are carried through from the scan rather than
+/// The two loss counts are carried through from the scan rather than
 /// recomputed, and sit beside the per-item outcomes on purpose: a dropped
 /// workout and a route reference naming an absent entry are the only ways an
 /// import can come up short without appearing in the selection, so a report that
@@ -147,7 +147,7 @@ public struct AppleHealthImportReport: Sendable {
     /// never received them. Never counted as imported.
     public var discardedCount: Int { items.count { $0.outcome == .discarded } }
 
-    /// Whether the library gained anything.
+    /// How many workouts the library gained.
     public var addedWorkoutCount: Int { importedWorkoutIDs.count }
 
     public init(
@@ -402,7 +402,6 @@ public actor AppleHealthImportService {
         do {
             return try await storeActor.beginBatchImport()
         } catch is CancellationError {
-            // A cancelled task is not a conflict with another import.
             throw CancellationError()
         } catch {
             throw AppleHealthImportError.batchConflict

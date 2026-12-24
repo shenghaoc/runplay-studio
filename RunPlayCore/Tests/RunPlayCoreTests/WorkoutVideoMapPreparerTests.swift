@@ -6,7 +6,7 @@ import Testing
 #if DEBUG
 // The synthetic preparer these tests inject is compiled only in DEBUG
 // builds (see WorkoutVideoMapPreparation.swift); guard the whole suite so
-// release-mode test builds — used by every benchmark script — still compile.
+// a release-mode test build still compiles.
 @Suite struct WorkoutVideoMapPreparerTests {
     @Test func testSyntheticPreparerMapsOnePixelPerValidPoint() async throws {
         let workout = sampleWorkout()

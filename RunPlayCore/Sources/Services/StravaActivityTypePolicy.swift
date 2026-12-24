@@ -65,7 +65,7 @@ public enum StravaActivityTypePolicy {
             return .unsupported
         }
 
-        // Strava sometimes uses SportType casing; strip spaces already done.
+        // Run variants the list above does not name.
         if type.hasSuffix("run") || type.hasPrefix("run ") {
             return .running
         }

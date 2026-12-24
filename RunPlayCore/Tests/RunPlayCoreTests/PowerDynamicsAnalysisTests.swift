@@ -78,7 +78,7 @@ import Testing
 
     @Test func testBestTwentyMinutePowerAcceptsIrregularSampleSpacing() {
         // 7-second sampling never lands a sample exactly 1,200 s after
-        // another: 1,204 / 7 is not an integer. The 1,204 s segment still
+        // another: 1,200 / 7 is not an integer. The 1,204 s segment still
         // holds a 20-minute window and its trailing window means 250 W.
         var points: [RoutePoint] = []
         for index in 0...172 {
@@ -91,7 +91,8 @@ import Testing
     }
 
     @Test func testBestTwentyMinutePowerStillRequiresAFullSegment() {
-        // 7-second sampling, but the segment ends 14 s short of 1,200 s.
+        // 7-second sampling, but the segment is 1,190 s, short of the 1,193 s
+        // minimum span (1,200 s less one normal gap).
         var points: [RoutePoint] = []
         for index in 0...170 {
             points.append(point(index: index, seconds: Double(index) * 7, power: 250))

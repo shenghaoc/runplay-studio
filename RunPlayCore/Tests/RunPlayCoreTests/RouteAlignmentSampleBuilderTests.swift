@@ -17,7 +17,7 @@ import Testing
     }
 
     @Test func testAdaptiveIntervalRespectsMaximumSampleCap() throws {
-        // 100k-class distance would exceed 2000 samples at 20 m without coarsening.
+        // 80 km at 20 m would give 4,001 samples, above the cap of 2,000.
         let long = makeLinearWorkout(distanceMeters: 80_000, stepMeters: 100)
         let pair = try builder.build(primary: long, comparison: long, policy: policy)
         #expect(pair.primary.count <= policy.maximumSamplesPerRoute)

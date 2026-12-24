@@ -2,8 +2,8 @@ import Foundation
 
 /// Validation helpers for workout metrics.
 ///
-/// Contains range checks and safe formatting for metric values
-/// that are not specific to geographic distance calculations.
+/// Contains range checks for metric values that are not specific to geographic
+/// distance calculations.
 public enum MetricValidation {
 
     /// Valid heart rate range for filtering outliers (30-230 bpm).

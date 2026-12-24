@@ -244,7 +244,7 @@ import Testing
     }
 
     // Tiny budget: the sample builder refuses before any solve. Rows: the
-    // zero-budget boundary, and the largest budget of the old sweep.
+    // zero-budget boundary, and a budget still too small for any solve.
     @Test(arguments: [0, 512])
     func testSnapshotForBuilderResourceLimit(cells: Int) throws {
         let workout = makeLinearWorkout(distanceMeters: 3_000, stepMeters: 20)
@@ -285,10 +285,9 @@ import Testing
     }
 
     /// The aligner does not poll cancellation per dynamic-programming cell.
-    /// What must hold is that flipping the
-    /// token at *any* observation point — including the one immediately after the
-    /// engine solve returns — yields `.unavailable(.cancelled)` and never an
-    /// available snapshot.
+    /// What must hold is that flipping the token at *any* observation point —
+    /// including the one immediately after the kernel solve returns — yields
+    /// `.unavailable(.cancelled)` and never an available snapshot.
     @Test func testCancellationAfterNativeWorkNeverPublishesAnAvailableResult() throws {
         let workout = makeLinearWorkout(distanceMeters: 1_400, stepMeters: 20)
         let context = WorkoutAnalysisContext(workout: workout)
@@ -373,8 +372,7 @@ import Testing
         #expect(rejected.availability == .unavailable(.insufficientMatchedDistance))
     }
 
-    /// One row of the old policy sweep ("warp-0" against the shifted route):
-    /// the boundary value 0 of `maximumConsecutiveWarpSteps`. The comparison
+    /// The boundary value 0 of `maximumConsecutiveWarpSteps`. The comparison
     /// starts 12 m further along the line, so the path opens with one
     /// primary-only step. The kernel does not apply the consecutive-warp limit
     /// to the open prefix, so the run of 1 is above the limit of 0 while the
@@ -629,8 +627,8 @@ import Testing
     }
 
     /// Exact pinned noise for `testSnapshotForGPSNoise`: its expected anchors and
-    /// aligned distance were recorded from the retired generator, so those draws
-    /// live as literal data in `DynamicTimeWarpingPinnedNoise`.
+    /// aligned distance were recorded with these draws, so the draws live as
+    /// literal data in `DynamicTimeWarpingPinnedNoise`.
     private func makePinnedNoisyWorkout(
         from workout: RunWorkout,
         noiseMeters: Double,

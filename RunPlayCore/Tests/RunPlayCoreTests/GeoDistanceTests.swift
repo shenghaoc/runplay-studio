@@ -92,7 +92,7 @@ import Testing
 }
 
 @Suite struct GeoDistanceCaseTests {
-    /// One former test: its name and the coordinate pairs it checks.
+    /// One case: its name and the coordinate pairs it checks.
     struct DistanceRow: Sendable, CustomTestStringConvertible {
         let testDescription: String
         let fromLat: Double, fromLon: Double, toLat: Double, toLon: Double

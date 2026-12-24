@@ -26,7 +26,7 @@ public struct RouteQualityResult: Sendable {
     }
 }
 
-/// Deterministic, platform-neutral GPS and elevation quality pipeline.
+/// Deterministic GPS and elevation quality pipeline.
 public struct RouteQualityProcessor: Sendable {
     public let policy: RouteQualityPolicy
 
@@ -40,18 +40,14 @@ public struct RouteQualityProcessor: Sendable {
         distancePolicy: RouteDistancePolicy = .computeFromCoordinates,
         sortByTimestamp: Bool = true,
         sourceInvalidCoordinatePointCount: Int = 0,
-        // Task.isCancelled respects cancellation shields, unlike the
-        // withUnsafeCurrentTask check this replaced: inside a shield a cancelled
-        // task reads as not cancelled and the pipeline completes. No caller in
-        // this repository installs a shield.
         isCancelled: @escaping @Sendable () -> Bool = {
             Task.isCancelled
         }
     ) throws -> RouteQualityResult {
         // Central preflight. Importers reject oversized routes at their own
         // boundaries, but programmatic callers reach this directly — fail here
-        // before building the per-point engine input buffer rather than at
-        // the engine's higher internal ceiling.
+        // before any per-point work rather than at the kernel's higher
+        // internal ceiling.
         try WorkoutImportResourceLimits.validateRoutePointCount(sourcePoints.count)
 
         var diagnostics = RouteQualityDiagnostics(
@@ -216,7 +212,9 @@ public struct RouteQualityProcessor: Sendable {
         }
     }
 
-    /// Compatibility path for synchronous callers that do not own an async task.
+    /// For synchronous callers that do not own a task. If `process` throws, the
+    /// valid points come back in source order with distances from their
+    /// coordinates.
     public func processUncancellable(
         _ sourcePoints: [RoutePoint],
         distancePolicy: RouteDistancePolicy = .computeFromCoordinates,
@@ -391,7 +389,7 @@ public struct RouteQualityProcessor: Sendable {
         }
     }
 
-    // MARK: - Legacy helpers retained in Swift
+    // MARK: - Series validation
 
     private static func suppliedDistanceSeriesIsValid(_ points: [RoutePoint]) -> Bool {
         guard !points.isEmpty else { return false }
@@ -420,7 +418,7 @@ public struct RouteQualityProcessor: Sendable {
         return true
     }
 
-    // MARK: - Post-geometry Swift stages
+    // MARK: - Source speed validation
 
     private func validateSourceSpeeds(
         in points: inout [RoutePoint],

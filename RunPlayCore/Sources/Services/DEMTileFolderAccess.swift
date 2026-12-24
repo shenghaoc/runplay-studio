@@ -4,10 +4,8 @@ import Synchronization
 /// Creates and resolves security-scoped bookmarks for user-chosen folders
 /// such as the DEM tile folder.
 ///
-/// The app currently ships without App Sandbox, where these APIs are
-/// functional no-ops that still round-trip correctly; they become load
-/// bearing the moment sandbox entitlements land (planned follow-up). Using
-/// them now means persistence already survives that switch unchanged.
+/// The app has no App Sandbox (see docs/rulings.md), so the security scope
+/// grants nothing extra. The bookmark still finds a folder that moved.
 ///
 /// Bookmark resolution is *stale-tolerant*: a bookmark whose target moved
 /// (volume renamed, folder relocated) is re-resolved against the live
@@ -18,8 +16,8 @@ public struct SecurityScopedBookmarkStore: Sendable {
 
     public struct ResolvedFolder: Equatable, Sendable {
         public let url: URL
-        /// True when resolution needed a stale-bookmark round-trip; callers
-        /// may persist the fresh bookmark data.
+        /// True when the bookmark data is out of date; callers may create and
+        /// save a new bookmark for `url`.
         public let wasStale: Bool
 
         public init(url: URL, wasStale: Bool) {
@@ -61,7 +59,7 @@ public struct SecurityScopedBookmarkStore: Sendable {
     ///
     /// Uses stale-tolerant resolution: when the system reports the bookmark
     /// stale, the returned URL still points at the current target and
-    /// `wasStale` is true so the caller can persist the refreshed bookmark.
+    /// `wasStale` is true so the caller can create and save a new bookmark.
     public func resolve(_ bookmarkData: Data) throws -> ResolvedFolder {
         var stale = false
         let url: URL
@@ -76,7 +74,7 @@ public struct SecurityScopedBookmarkStore: Sendable {
             url = try URL(
                 resolvingBookmarkData: bookmarkData,
                 // Never prompt and never mount: a volume the user ejected
-                // stays ejected and the folder reports as unavailable (#181).
+                // stays ejected and the folder reports as unavailable.
                 options: options,
                 relativeTo: nil,
                 bookmarkDataIsStale: &stale
@@ -89,9 +87,9 @@ public struct SecurityScopedBookmarkStore: Sendable {
 
     /// Begin accessing a resolved folder's security scope.
     ///
-    /// Returns an opaque handle that stops access on release, matching the
-    /// repo's `SecurityScopedURL` lifetime convention: scope is held for the
-    /// whole time the folder is in use, not per operation.
+    /// Returns an opaque handle that stops access on release, so the scope is
+    /// held for the whole time the folder is in use, not per operation. `nil`
+    /// when the system grants no scope.
     public func beginAccess(to folderURL: URL) -> ScopedAccess? {
         guard folderURL.startAccessingSecurityScopedResource() else {
             return nil

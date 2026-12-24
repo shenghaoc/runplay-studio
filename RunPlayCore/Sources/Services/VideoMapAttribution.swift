@@ -11,13 +11,13 @@ import Synchronization
 /// card's footer (`ExportSummaryCardModel.mapInclusivePrivacyNote`).
 ///
 /// The badge never changes during an export, so it is rasterized once per
-/// appearance and only composited per frame, the way the prepared basemap is.
+/// appearance and language and only composited per frame, the way the prepared
+/// basemap is.
 /// Its sizes are output pixels, like the rest of the HUD: the same badge
 /// serves the 1920×1080 video and the 960×540 poster.
 enum VideoMapAttribution {
     /// The credit in `locale`'s language, so an export in Chinese is credited in
-    /// Chinese like the rest of its HUD. The wording is the same as the
-    /// map-inclusive PNG card's footer. A `nil` locale gives the app's language.
+    /// Chinese like the rest of its HUD. A `nil` locale gives the app's language.
     static func text(locale: Locale?) -> String {
         coreLocalized("Map imagery via Apple Maps", locale: locale)
     }

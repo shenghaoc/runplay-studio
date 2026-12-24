@@ -4,9 +4,9 @@ import Foundation
 public enum WorkoutLibraryError: Error, LocalizedError, Equatable {
     /// The library's store cannot be opened or read.
     case libraryUnreadable(String)
-    /// The store has no data for this workout.
+    /// The store has no data for this workout, or the library does not list it.
     case workoutMissing(UUID)
-    /// The workout's data is corrupted and cannot be decoded.
+    /// The workout's data cannot be decoded, or carries another workout's ID.
     case workoutCorrupted(UUID, String)
     /// A write to the store failed; nothing was changed.
     case writeFailed(String)

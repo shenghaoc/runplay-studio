@@ -63,7 +63,7 @@ public final class TerrariumTileDirectory: DEMTileSource {
     // MARK: - Scanning a chosen folder
 
     /// Zoom levels the folder has a directory for, ascending: names that are
-    /// plain decimal integers the engine can sample.
+    /// plain decimal integers in the zoom range that DEM sampling supports.
     public static func availableZooms(in rootURL: URL) -> [Int] {
         integerNames(in: rootURL, as: \.isDirectory)
             .filter { (0...24).contains($0) }

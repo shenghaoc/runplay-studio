@@ -65,9 +65,7 @@ import Testing
     }
 
     @Test func testDifferentSamplingFrequenciesProduceSameCells() throws {
-        // Dense 1 Hz-like sampling of the same corridor.
         let dense = eastWestLine(startLon: 103.80, endLon: 103.81, steps: 40)
-        // Sparse sampling of the same corridor.
         let sparse = eastWestLine(startLon: 103.80, endLon: 103.81, steps: 4)
         let denseWorkout = workout(name: "Dense", points: dense, startDate: origin)
         let sparseWorkout = workout(name: "Sparse", points: sparse, startDate: origin)
@@ -83,8 +81,7 @@ import Testing
 
         let denseIDs = Set(denseOnly.cells.map(\.id))
         let sparseIDs = Set(sparseOnly.cells.map(\.id))
-        // Sparse must not invent cells outside the dense corridor set significantly;
-        // both should cover essentially the same cells for a straight line.
+        // Both cover the same cells for a straight line.
         #expect(denseIDs == sparseIDs)
     }
 
@@ -138,7 +135,8 @@ import Testing
             configuration: PersonalHeatmapConfiguration(cellSizeMeters: 50)
         )
         #expect(snapshot.cells.count == 1)
-        // The engine assigns the cell and Core computes its bounds; they agree.
+        // The coverage kernel assigns the cell and `PersonalHeatmapProjection`
+        // computes its bounds; they agree.
         #expect(covers(try #require(snapshot.cells.first), latitude: 1.3, longitude: 103.8))
         #expect(snapshot.statistics.includedWorkoutCount == 1)
     }
@@ -191,13 +189,8 @@ import Testing
 
     @Test func testAllTimeIncludesUndatedWorkouts() throws {
         let line = eastWestLine(startLon: 103.80, endLon: 103.81, steps: 4)
-        // No metadata start date; points still have timestamps but we set metadata nil
-        // and use points — trustworthyDate falls back to first point timestamp.
-        // For a truly undated case: empty startDate and we rely on point timestamps
-        // still providing a date. Create points and nil startDate — still has point date.
-        // Policy: undated means no metadata.startDate AND we treat first point as fallback.
-        // So "undated" exclusion happens when filter is ranged AND no date at all.
-        // For all-time, workout with only point timestamps is included.
+        // No metadata start date: the date falls back to the first point's
+        // timestamp. All-time applies no date filter, so the workout counts.
         let undatedMeta = workout(name: "Undated", points: line, startDate: nil)
         let snapshot = try builder.build(
             workouts: [undatedMeta],
@@ -281,8 +274,7 @@ import Testing
         if let maxCell = snapshot.cells.max(by: { $0.workoutCount < $1.workoutCount }) {
             #expect(abs(maxCell.normalizedIntensity - 1) <= 1e-9)
         }
-        // Count 1 remains visible ( > 0 ).
-        // Build a single-workout case.
+        // With one run, count 1 is the maximum, so it maps to 1 too.
         let single = try builder.build(
             workouts: [workouts[0]],
             configuration: PersonalHeatmapConfiguration(cellSizeMeters: 50)
@@ -300,7 +292,6 @@ import Testing
         let b = try builder.build(workouts: workouts, configuration: PersonalHeatmapConfiguration(cellSizeMeters: 50))
         #expect(a.cells.map(\.id) == b.cells.map(\.id))
         #expect(a.cells.map(\.workoutCount) == b.cells.map(\.workoutCount))
-        // Sorted by cell ID.
         #expect(a.cells.map(\.id) == a.cells.map(\.id).sorted())
     }
 

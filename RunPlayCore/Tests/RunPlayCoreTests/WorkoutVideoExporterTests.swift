@@ -8,7 +8,7 @@ import Testing
 #if DEBUG
 // The synthetic preparer these tests inject is compiled only in DEBUG
 // builds (see WorkoutVideoMapPreparation.swift); guard the whole suite so
-// release-mode test builds — used by every benchmark script — still compile.
+// a release-mode test build still compiles.
 @Suite struct WorkoutVideoExporterTests {
     @Test func testUnitPolicyExportWithMatchingDuration() async throws {
         // 15 s × 10 fps = 150 frames under a raised test ceiling.

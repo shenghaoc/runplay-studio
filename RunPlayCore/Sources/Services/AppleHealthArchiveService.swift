@@ -9,7 +9,7 @@ import ZIPFoundation
 /// is the very thing being validated. Each reason is distinct so a caller (and a
 /// test) can tell a traversal attempt from a plain malformed name.
 public enum AppleHealthRoutePathRejection: String, Equatable, Sendable {
-    /// The path was empty after trimming, or too long for the policy.
+    /// The path was empty.
     case empty
     /// The path exceeded the policy's maximum length.
     case tooLong
@@ -51,9 +51,10 @@ public enum AppleHealthArchiveError: Error, LocalizedError, Equatable, Sendable 
 
     /// More than one document in the export directory could be the export.
     ///
-    /// Only the fallback lookup can produce this: the exact `export.xml` path and
-    /// its case-insensitive match are unambiguous by definition. The count is
-    /// carried so the message can say how many candidates were seen.
+    /// Only the fallback lookup can produce this: the exact `export.xml` path
+    /// wins, and without it the first listed path that matches ignoring case.
+    /// The count is carried so the message can say how many candidates were
+    /// seen.
     case ambiguousExportXML(candidateCount: Int)
 
     /// The single fallback candidate's root element was not `HealthData`.
@@ -312,10 +313,9 @@ public protocol AppleHealthArchiveScanning: Sendable {
 
 /// Reads an Apple Health `export.zip` into a scan and its candidates.
 ///
-/// This is the only type that opens the ZIP. `RunPlayCore` handles XML supplied
-/// as a stream and never sees ZIPFoundation; every other layer asks this service
-/// for archive content. That keeps the archive format in one place and keeps
-/// `RunPlayCore` free of an archiving dependency.
+/// This is the only type that opens an Apple Health export's ZIP. The parser
+/// gets the XML as a stream, and the import service asks this service for route
+/// files.
 ///
 /// The export document is extracted to a temporary file before parsing rather
 /// than held in memory. Two facts make that the right trade: `ZIPFoundation`
@@ -345,13 +345,13 @@ public actor AppleHealthArchiveService: AppleHealthArchiveScanning {
     ///
     /// Age-gated rather than "delete everything", so a second copy of the app
     /// reading its own archive cannot delete a live extraction under the first.
-    /// An import takes seconds; an hour-old file is a crash in progress.
+    /// An import takes seconds; an hour-old file was left by a crash.
     private static let defaultStaleExtractionAge: TimeInterval = 3_600
 
     /// Bytes of the document read when peeking at its root element.
     private static let rootElementProbeBytes = 512 * 1024
 
-    /// How far a fallback extraction may write before it is abandoned.
+    /// Where extraction files go in tests; `nil` uses the default directory.
     private let extractionRootOverride: URL?
 
     /// Individual route payload limit; never applied to the streamed export document.
@@ -552,9 +552,9 @@ public actor AppleHealthArchiveService: AppleHealthArchiveScanning {
     /// Normalize and vet a route path, refusing anything that could escape.
     ///
     /// Unlike the listing's validator, this one does not unify backslashes to
-    /// slashes: a route path is produced by this codebase, so a backslash is not
-    /// noise to be normalized but a second separator to be refused. Nothing is
-    /// returned unless the input is already normalized.
+    /// slashes: a backslash here is not noise to be normalized but a second
+    /// separator to be refused. Nothing is returned unless the input is already
+    /// normalized.
     static func validatedRoutePath(_ raw: String, maxLength: Int) throws -> String {
         guard !raw.isEmpty else {
             throw AppleHealthArchiveError.routePathRejected(path: raw, reason: .empty)

@@ -9,8 +9,8 @@ import Foundation
 /// `PlaybackEngine` (replay state), and comparison/export services.
 ///
 /// The two-pass algorithm first classifies each consecutive point pair using
-/// geometry-first evidence, then applies hysteresis and dwell rules to merge
-/// short blips into their surrounding state.
+/// geometry-first evidence, then applies hysteresis and dwell rules that make
+/// short stopped and moving runs uncertain.
 public struct MovementProfile: Sendable {
     /// Movement state for each consecutive point pair within the same route
     /// segment. `states[i]` describes the interval between `routePoints[i]`
@@ -298,7 +298,7 @@ public struct MovementProfile: Sendable {
         let activeDeltas = intervals.activeDeltas
         let reliableCount = intervals.reliableCount
 
-        // Pass 2: apply hysteresis — merge short blips
+        // Pass 2: apply hysteresis — short runs become uncertain
         var merged = Self.mergeShortRuns(
             intervals.rawStates, activeDeltas: activeDeltas, distanceDeltas: intervals.distanceDeltas,
             policy: policy
@@ -313,7 +313,6 @@ public struct MovementProfile: Sendable {
             }
         }
 
-        // ⚡ Bolt: Replaced .filter { ... }.count with single-pass reduce(into:).
         let (stopCount, uncertainCount) = merged.reduce(into: (0, 0)) { counts, state in
             switch state {
             case .stopped:

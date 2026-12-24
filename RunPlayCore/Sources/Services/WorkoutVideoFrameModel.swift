@@ -150,7 +150,7 @@ public struct WorkoutVideoFrameModel: Sendable {
     }
 
     public var progressPercentLabel: String {
-        // Round half away from zero first (as before), then let the locale
+        // Round half away from zero first, then let the locale
         // place the percent sign.
         let wholePercent = (min(1, max(0, progress)) * 100).rounded()
         return (wholePercent / 100).formatted(

@@ -1,15 +1,11 @@
 import Foundation
 
-/// Production Swift numeric scale/bucket finalizer for corrected elevation.
+/// Numeric scale/bucket finalizer for corrected elevation.
 ///
-/// Pace and heart-rate finalization use the `RouteMetricScaleBuckets` kernel. Corrected
-/// elevation intentionally remains in Core because same-machine production
-/// A/B of the former C++ kernel showed a regression above the 1.05× hard gate. This is a
-/// mode-owned implementation decision, not an error-driven fallback.
-///
-/// Semantics match the pre-migration Swift implementation: eligible
-/// filtering, distance-weighted quantiles, minimum scale span, normalization,
-/// buckets, coverage, and diagnostic counts.
+/// Pace, heart-rate, and power finalization use the `RouteMetricScaleBuckets` kernel.
+/// Corrected elevation does not, because same-machine production
+/// A/B of the former C++ kernel showed a regression above the 1.05× hard gate
+/// (see docs/rulings.md). This is not an error-driven fallback.
 enum RouteMetricScaleBucketSwiftFinalizer {
     struct NumericScale: Equatable, Sendable {
         let lowerBound: Double

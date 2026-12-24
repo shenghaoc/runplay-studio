@@ -51,7 +51,7 @@ import Testing
         // Continuous movement, then a pause with no distance, then resume.
         var points: [RoutePoint] = []
         let start = Date(timeIntervalSince1970: 1_700_000_000)
-        // 10 points @ 5:00/km (300 s/km) for 1 km
+        // 10 points at 5:00/km over 900 m
         for i in 0..<10 {
             points.append(RoutePoint(
                 timestamp: start.addingTimeInterval(Double(i) * 30),
@@ -63,8 +63,7 @@ import Testing
                 routeSegmentIndex: 0
             ))
         }
-        // Pause 5 minutes at same location (same distance, same segment — if
-        // sanitizer keeps them). We model pause as zero-distance interval.
+        // Pause 5 minutes at the same location: a zero-distance interval.
         let pauseStart = start.addingTimeInterval(9 * 30)
         points.append(RoutePoint(
             timestamp: pauseStart.addingTimeInterval(300),

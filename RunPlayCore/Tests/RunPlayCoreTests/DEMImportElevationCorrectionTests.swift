@@ -32,7 +32,6 @@ import Testing
             let record = try #require(item.elevationCorrection, Comment(rawValue: item.sessionName))
             #expect(record.outcome == .applied)
             let saved = try store.loadWorkout(id: try #require(item.importedWorkoutID))
-            // The library stores whole-second dates, so compare the rest.
             #expect(saved.demElevationCorrection?.coverage == record.coverage)
             #expect(saved.demElevationCorrection?.tileSet == source.tileSet)
             #expect(saved.routePoints.allSatisfy { $0.demAltitudeMeters == 42 })

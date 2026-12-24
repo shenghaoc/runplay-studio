@@ -61,7 +61,7 @@ public enum WorkoutRouteColorMode: String, CaseIterable, Codable, Hashable, Send
 
 /// Palette-independent color token for a metric interval or map line.
 ///
-/// Core never emits RGB, hex, `Color`, or `NSColor` values.
+/// `RouteMetricPalette` maps it to a color.
 public enum RouteMetricColorBucket: Hashable, Sendable {
     case noData
     /// Zero-based level index in `0 ..< bucketCount`.
@@ -74,7 +74,7 @@ public enum RouteMetricColorBucket: Hashable, Sendable {
 public enum RouteMetricScaleDirection: String, Hashable, Sendable {
     /// Lower raw values map toward normalized 0 (e.g. faster pace seconds).
     case lowerIsBetter
-    /// Higher raw values map toward normalized 1 (HR, elevation).
+    /// Higher raw values map toward normalized 1 (heart rate, power, elevation).
     case higherIsMore
 }
 
@@ -175,7 +175,7 @@ public struct RouteMetricDiagnostics: Hashable, Sendable {
 
 // MARK: - Profile
 
-/// Canonical metric profile for native map coloring and legacy palette adapters.
+/// Canonical metric profile for map coloring.
 public struct RouteMetricProfile: Hashable, Sendable {
     public let mode: WorkoutRouteColorMode
     public let intervals: [RouteMetricInterval]
