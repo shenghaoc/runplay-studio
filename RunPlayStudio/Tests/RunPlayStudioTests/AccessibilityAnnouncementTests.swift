@@ -14,6 +14,8 @@ import Testing
         (.videoPreviewFailed(message: "no map"), .default),
         (.videoExportFailed(message: "disk full"), .default),
         (.importCompleted(name: "fixture.gpx"), .low),
+        (.openedFilesImported(summary: "Imported 2 files.", hasFailures: false), .low),
+        (.openedFilesImported(summary: "Could not import a.gpx.", hasFailures: true), .default),
         (.replayPaused, .low),
     ])
     func testOnlyFailuresInterruptSpeech(

@@ -35,6 +35,18 @@ extension UTType {
     static let appleHealthExportTypes: [UTType] = [.zip]
 }
 
+private extension View {
+    /// Imports files dropped on the view.
+    ///
+    /// Each column of the split view takes drops itself. A drop destination
+    /// around the whole split view makes the sidebar's list lay out forever.
+    func opensDroppedFiles(with imports: WorkoutImportModel) -> some View {
+        dropDestination(for: URL.self) { urls, _ in
+            imports.openFiles(urls)
+        }
+    }
+}
+
 /// Main content view with sidebar, 3D route view, and detail panels.
 struct ContentView: View {
     @Bindable var appState: AppState
@@ -142,7 +154,10 @@ struct ContentView: View {
         switch result {
         case .success(let urls):
             guard let url = urls.first else { return }
-            imports.beginArchiveImport(from: url)
+            Task {
+                await imports.waitForOpenedFiles()
+                imports.beginArchiveImport(from: url)
+            }
         case .failure(let error):
             appState.errorMessage = error.localizedDescription
             appState.showingError = true
@@ -153,7 +168,10 @@ struct ContentView: View {
         switch result {
         case .success(let urls):
             guard let url = urls.first else { return }
-            imports.beginAppleHealthImport(from: url)
+            Task {
+                await imports.waitForOpenedFiles()
+                imports.beginAppleHealthImport(from: url)
+            }
         case .failure(let error):
             appState.errorMessage = error.localizedDescription
             appState.showingError = true
@@ -254,9 +272,11 @@ struct ContentView: View {
                     appState.showSmartCollectionsManager = true
                 }
             )
+            .opensDroppedFiles(with: imports)
         } detail: {
             workspaceDetail
                 .fillsWorkspace()
+                .opensDroppedFiles(with: imports)
                 .toolbar { fitMapToolbarItem }
                 .overlay {
                     WorkspaceOpeningRunIndicator(appState: appState, comparison: appState.comparisonViewModel)
@@ -353,6 +373,7 @@ struct ContentView: View {
             }
         }
         .disabled(isWindowDisabled)
+        .onOpenURL { imports.openFiles([$0]) }
         .overlay {
             operationStateOverlay
         }
@@ -375,6 +396,9 @@ struct ContentView: View {
         }
         .onPreferenceChange(CommandBlockingPresentationPreferenceKey.self) {
             descendantPresentationActive = $0
+        }
+        .onChange(of: showKeyboardShortcuts || descendantPresentationActive, initial: true) { _, isActive in
+            appState.isViewPresentationActive = isActive
         }
         .onReceive(NotificationCenter.default.publisher(for: .runPlayWorkspaceCommand)) { notification in
             guard let command = notification.object as? AppWorkspaceCommand else { return }

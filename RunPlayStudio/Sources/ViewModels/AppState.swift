@@ -24,6 +24,8 @@ final class AppState {
     var showArchiveImporter = false
     /// Whether the Apple Health export file picker is on screen.
     var showAppleHealthImporter = false
+    /// Whether the elevation settings' folder picker is on screen.
+    var showDEMFolderImporter = false
     var errorMessage: String?
     var showingError = false
     var detectedSegments: [SegmentHighlight] = []
@@ -45,6 +47,10 @@ final class AppState {
     }
 
     var operationState: LibraryOperationState = .idle
+    /// True once `start()` has put a library, or the demos, on screen.
+    private(set) var hasStarted = false
+    /// Whether a view presents a sheet of its own; `ContentView` sets it.
+    var isViewPresentationActive = false
 
     /// Requests the All Runs view to present the collection manager. This is
     /// shared workspace state so a sidebar action survives the destination
@@ -141,6 +147,14 @@ final class AppState {
             || showAppleHealthImporter
             || showSmartCollectionsManager
             || showingError
+    }
+
+    var canImportOpenedFile: Bool {
+        hasStarted
+            && operationState == .idle
+            && !isModalPresentationActive
+            && !isViewPresentationActive
+            && !showDEMFolderImporter
     }
 
     /// The store actor for persistence. Nil only in tests without persistence.
@@ -301,6 +315,7 @@ final class AppState {
     /// `.loadingLibrary` while loading and `.idle` when complete.
     /// Always resets to `.idle` even if the task is cancelled.
     func start() async {
+        defer { hasStarted = true }
         elevationCorrection.openDEMTileFolder()
         guard let storeActor else {
             libraryLoader.loadSampleWorkouts()

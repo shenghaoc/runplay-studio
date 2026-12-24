@@ -700,6 +700,11 @@ UI state. `RunPlayCore` does not import it.
   Keep that workflow out of `AppState`.
 - FIT import routing through `WorkoutImportModel.importWorkout(from:)` is described in
   [Multi-session FIT import](#multi-session-fit-import).
+- Files opened from Finder, dropped on the window or dropped on the Dock icon
+  enter one queue, `WorkoutImportModel.openFiles(_:)`. It imports them one at a
+  time and waits while `AppState.canImportOpenedFile` is false. See
+  [Opening files from Finder](import-formats.md#opening-files-from-finder) and
+  the [ruling](rulings.md#opened-files-need-an-app-delegate).
 - Batch review sheets own their own progress. `LibraryOperationState`
   `.importingArchive` and `.importingFITSessions` deliberately do **not** disable
   the main window. `.scanningFITFile` disables it. `.scanningArchive` disables it

@@ -296,6 +296,11 @@ public struct AppleHealthArchiveScanResult: Sendable {
 /// Reads an Apple Health export far enough to offer its workouts for review:
 /// the one archive operation the app calls directly.
 public protocol AppleHealthArchiveScanning: Sendable {
+    /// Whether the archive holds an Apple Health export document. Reads the
+    /// entry list, and a translated document's first bytes. Throws when the
+    /// file is no archive or holds several possible documents.
+    func containsHealthExport(archiveAt archiveURL: URL) async throws -> Bool
+
     /// Scan the archive and build candidates. A cancellation throws
     /// `CancellationError` and returns nothing.
     func scan(
@@ -379,6 +384,17 @@ public actor AppleHealthArchiveService: AppleHealthArchiveScanning {
         self.extractionRootOverride = extractionRoot
         self.staleExtractionAge = staleExtractionAge
         self.availableCapacity = availableCapacity
+    }
+
+    public func containsHealthExport(archiveAt archiveURL: URL) async throws -> Bool {
+        guard archiveURL.isFileURL else { throw AppleHealthArchiveError.notALocalFile }
+        let archive = try openArchive(archiveURL)
+        do {
+            _ = try locateExportXML(in: listEntries(in: archive), archive: archive)
+            return true
+        } catch AppleHealthArchiveError.exportXMLNotFound, AppleHealthArchiveError.documentIsNotAHealthExport {
+            return false
+        }
     }
 
     /// Scan the archive and build candidates.

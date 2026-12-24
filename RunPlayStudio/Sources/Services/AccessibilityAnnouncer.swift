@@ -81,6 +81,8 @@ enum AccessibilityAnnouncementEvent: Equatable, Sendable {
     case importCompleted(name: String)
     /// A single-file import whose elevation was DEM-corrected on the way in.
     case importCompletedWithDetail(name: String, detail: String)
+    /// Several files opened together have been imported.
+    case openedFilesImported(summary: String, hasFailures: Bool)
     case importCancelled
     case importFailed(message: String)
     case exportPreviewReady
@@ -115,7 +117,8 @@ enum AccessibilityAnnouncementEvent: Equatable, Sendable {
     /// A failure interrupts the speech in progress; everything else waits.
     var priority: AccessibilityAnnouncementPriority {
         switch self {
-        case .importFailed, .exportFailed, .videoPreviewFailed, .videoExportFailed: .default
+        case .importFailed, .exportFailed, .videoPreviewFailed, .videoExportFailed,
+             .openedFilesImported(_, hasFailures: true): .default
         default: .low
         }
     }
@@ -130,6 +133,8 @@ enum AccessibilityAnnouncementEvent: Equatable, Sendable {
             return studioLocalized("Imported \(name).")
         case .importCompletedWithDetail(let name, let detail):
             return studioLocalized("Imported \(name). \(detail)")
+        case .openedFilesImported(let summary, _):
+            return summary
         case .importCancelled:
             return studioLocalized("Import cancelled.")
         case .importFailed(let message):

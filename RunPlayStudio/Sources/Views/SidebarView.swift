@@ -250,6 +250,7 @@ struct SidebarView: View {
         } message: { workout in
             Text("Delete RunPlay Studio’s stored copy of \"\(workout.displayName)\"? The original imported file will not be changed.")
         }
+        .blocksBackgroundCommands(workoutToDelete != nil)
     }
 }
 

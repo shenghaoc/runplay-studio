@@ -717,7 +717,7 @@ choose a new, empty library folder and import the original files there.
 
 Optional `WorkoutImportProvenance` on `RunWorkout` (absent decodes as `nil`):
 
-- `provider`: `singleFile` | `stravaBulkExport` | `fitMultiSessionFile` | `unknown`
+- `provider`: `singleFile` | `stravaBulkExport` | `appleHealthExport` | `fitMultiSessionFile` | `unknown`
 - `providerActivityID`: Strava activity ID, or a FIT session identity, when known
 - `contentSHA256`: lowercase hex digest of original activity-file bytes
 - `originalFilename`: archive-relative activity filename (not an absolute path)

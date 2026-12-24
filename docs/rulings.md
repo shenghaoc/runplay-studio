@@ -414,6 +414,40 @@ no `import HealthKit` anywhere in the sources, Apple's
 and [HealthKit framework reference](https://developer.apple.com/documentation/healthkit),
 [#238](https://github.com/shenghaoc/runplay-studio/pull/238).
 
+## Opened files need an app delegate
+
+**Rule.** The window's `onOpenURL` and
+`NSApplicationDelegate.application(_:open:)` both receive files that are opened
+from Finder or dropped on the Dock icon, and both add them to the one import
+queue. Keep both. The app keeps its single `Window` scene.
+
+**Scope.** `RunPlayStudio` app scene and file opening.
+
+**Reason.** Checked with a sample app on macOS 27.3 (2026-12-22). With a single
+`Window` scene, `onOpenURL` is called at launch and later, but only for the
+first of several files opened together; the rest are lost. With a delegate as
+well, `onOpenURL` gets the first file and the delegate gets the rest, in order.
+With the delegate alone, it gets every file, but SwiftUI builds the window's
+content again on each opening, which would start the app's launch work again.
+
+**Evidence.** [`OpenedFilesDelegate`](../RunPlayStudio/Sources/OpenedFilesDelegate.swift),
+[`ContentView`, `onOpenURL`](../RunPlayStudio/Sources/Views/ContentView.swift),
+`OpenedFilesTests`.
+
+## File drops belong to each column
+
+**Rule.** The sidebar and the detail column each have their own file
+`dropDestination`. Do not put one on the split view, or on anything around it.
+
+**Scope.** `ContentView`.
+
+**Reason.** On macOS 27.3 (2026-12-22), a `dropDestination` or `onDrop` around
+the split view makes the sidebar's `List` lay out without end: the main thread
+stays at 100% and the library never loads. A destination on each column has no
+such effect. Launch the app to check a change here; unit tests do not see it.
+
+**Evidence.** [`ContentView`, `opensDroppedFiles`](../RunPlayStudio/Sources/Views/ContentView.swift).
+
 ## Terrarium PNG DEM tiles only
 
 **Rule.** Only Terrarium PNG tiles are read, in the slippy-map `z/x/y.png`
