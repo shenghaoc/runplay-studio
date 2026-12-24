@@ -35,27 +35,31 @@ struct KeyboardShortcutsHelpView: View {
                 TableColumn("Command") { command in
                     Text(command.menuTitle)
                 }
-                .width(min: 160, ideal: 200)
+                .width(min: 160, ideal: 180)
 
                 TableColumn("Shortcut") { command in
                     Text(command.displayShortcut)
                         .font(AppDesign.Typography.monoCaption.monospacedDigit())
                 }
-                .width(min: 120, ideal: 160)
+                .width(min: 110, ideal: 120)
 
                 TableColumn("Workspace") { command in
                     Text(command.workspace.displayName)
                 }
-                .width(min: 100, ideal: 120)
+                .width(min: 80, ideal: 90)
 
                 TableColumn("Purpose") { command in
                     Text(command.purpose)
                         .foregroundStyle(.secondary)
+                        .lineLimit(2)
                 }
+                .width(min: 220, ideal: 380)
             }
             .tableStyle(.inset(alternatesRowBackgrounds: true))
             .accessibilityLabel("Keyboard shortcuts")
         }
-        .frame(minWidth: 720, minHeight: 480)
+        // A sheet does not grow to its table, and a table does not shrink below
+        // its ideal widths: this is their sum with the insets and dividers.
+        .frame(width: 860, height: 560)
     }
 }

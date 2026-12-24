@@ -234,6 +234,7 @@ struct SidebarView: View {
         }
         .listStyle(.sidebar)
         .navigationSplitViewColumnWidth(min: 220, ideal: 248, max: 320)
+        .playsReplayWithSpace()
         .onDeleteCommand {
             if case .workout(let id) = selection,
                let workout = workoutWithID(id) {

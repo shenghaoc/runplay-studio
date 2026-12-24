@@ -943,7 +943,6 @@ struct WorkoutLibraryView: View {
             libraryActions.openSelection()
             return .handled
         }
-        .focusable()
         .padding(.horizontal, AppDesign.Spacing.small)
     }
 
