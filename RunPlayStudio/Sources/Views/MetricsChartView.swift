@@ -121,8 +121,40 @@ enum MetricChartDataBuilder {
             )
         }
     }
+
+    /// The recording segment of each charted point, for counting recording
+    /// gaps. A new series is not always a gap: a missing value and a switch of
+    /// elevation source start one too.
+    static func recordingSegments(
+        of points: [MetricChartDataPoint],
+        in routePoints: [RoutePoint]
+    ) -> [Int] {
+        points.map { routePoints[$0.id].routeSegmentIndex }
+    }
 }
 
+
+/// The text of the Jump to distance field, in kilometres.
+struct SeekDistanceText: Equatable {
+    var text = ""
+    private var shownText = ""
+
+    /// Whether the user changed the text. Leaving the field unedited must not
+    /// seek: its distance is where replay was when the field took focus.
+    var isEdited: Bool { text != shownText }
+
+    mutating func show(meters: Double) {
+        shownText = String(format: "%.2f", meters / 1_000)
+        text = shownText
+    }
+
+    /// The typed distance, or nil when it is not a distance on the run.
+    func meters(upTo totalMeters: Double) -> Double? {
+        guard let km = Double(text.replacingOccurrences(of: ",", with: ".")),
+              km >= 0, km * 1_000 <= totalMeters else { return nil }
+        return km * 1_000
+    }
+}
 
 /// Displays running metrics as interactive charts using Swift Charts.
 ///
@@ -156,7 +188,7 @@ struct MetricsChartView: View {
     @State private var chartData: [MetricChartDataPoint] = []
     @State private var chartAccessibilityBaseModel: ChartAccessibilityModel?
     @State private var downsampledChartSamples: [MetricChartAccessibilitySample] = []
-    @State private var seekDistanceKmText: String = ""
+    @State private var seekDistance = SeekDistanceText()
     @FocusState private var seekFieldFocused: Bool
 
     init(
@@ -389,7 +421,7 @@ struct MetricsChartView: View {
         }
         .onAppear {
             refreshChartData()
-            seekDistanceKmText = String(format: "%.2f", currentDistance / 1000)
+            seekDistance.show(meters: currentDistance)
         }
         .onChange(of: selectedMetric) { _, _ in refreshChartData() }
         .onChange(of: routePoints) { _, _ in refreshChartData() }
@@ -403,13 +435,16 @@ struct MetricsChartView: View {
         }
         .onChange(of: currentDistance) { _, newValue in
             if !seekFieldFocused {
-                seekDistanceKmText = String(format: "%.2f", newValue / 1000)
+                seekDistance.show(meters: newValue)
             }
         }
         .onChange(of: seekFieldFocused) { _, isFocused in
-            if !isFocused {
-                let totalKm = (routePoints.last?.distanceFromStartMeters ?? 0) / 1000
-                commitSeekDistance(totalKm)
+            guard !isFocused else { return }
+            if seekDistance.isEdited {
+                commitSeekDistance()
+            } else {
+                // Replay may have moved on while the field had focus.
+                seekDistance.show(meters: currentDistance)
             }
         }
     }
@@ -451,20 +486,20 @@ struct MetricsChartView: View {
                 .font(AppDesign.Typography.compactMetric)
                 .foregroundStyle(.tertiary)
 
-            TextField("km", text: $seekDistanceKmText)
+            TextField("km", text: $seekDistance.text)
                 .font(AppDesign.Typography.monoCaption)
                 .frame(width: 80)
                 .textFieldStyle(.roundedBorder)
                 .focused($seekFieldFocused)
                 .accessibilityLabel("Jump to distance in kilometers")
-                .onSubmit { commitSeekDistance(totalKm) }
+                .onSubmit { commitSeekDistance() }
 
             Stepper(value: Binding(
                 get: { currentDistance / 1000 },
                 set: { newKm in
                     let distance = max(0, min(newKm * 1000, totalKm * 1000))
                     onSeek?(distance)
-                    seekDistanceKmText = String(format: "%.2f", newKm)
+                    seekDistance.show(meters: distance)
                 }
             ), in: 0...max(totalKm, 0.01), step: 0.1) {
                 Text(verbatim: "\(DisplayFormatter.formatDecimal(currentDistance / 1000, fractionDigits: 2)) / \(DisplayFormatter.formatDistanceKm(totalKm * 1_000))")
@@ -476,20 +511,21 @@ struct MetricsChartView: View {
         .padding(.horizontal)
     }
 
-    private func commitSeekDistance(_ totalKm: Double) {
-        guard let km = Double(seekDistanceKmText.replacingOccurrences(of: ",", with: ".")),
-              km >= 0, km <= totalKm else {
-            seekDistanceKmText = String(format: "%.2f", currentDistance / 1000)
+    private func commitSeekDistance() {
+        let total = routePoints.last?.distanceFromStartMeters ?? 0
+        guard let meters = seekDistance.meters(upTo: total) else {
+            seekDistance.show(meters: currentDistance)
             return
         }
-        onSeek?(km * 1000)
+        onSeek?(meters)
+        seekDistance.show(meters: meters)
     }
 
     private func seekRelative(meters: Double) {
         let total = routePoints.last?.distanceFromStartMeters ?? 0
         let next = max(0, min(currentDistance + meters, total))
         onSeek?(next)
-        seekDistanceKmText = String(format: "%.2f", next / 1000)
+        seekDistance.show(meters: next)
     }
 
     private var chartAccessibilityModel: ChartAccessibilityModel {
@@ -578,20 +614,16 @@ struct MetricsChartView: View {
             smoothedValues = smoothedSpeed.speeds
         }
 
-        let sourceSplit = selectedMetric == .elevation ? elevationSourceSplit : nil
         let updatedData = MetricChartDataBuilder.build(
             routePoints: routePoints,
             values: smoothedValues,
-            sourceSplit: sourceSplit
+            sourceSplit: selectedMetric == .elevation ? elevationSourceSplit : nil
         )
         chartData = updatedData
-        // The spoken summary counts recording gaps. A source switch also
-        // starts a new series but is not a gap, so group without the split.
-        let gapSeriesIDs = sourceSplit == nil
-            ? updatedData.map(\.seriesID)
-            : MetricChartDataBuilder.build(routePoints: routePoints, values: smoothedValues).map(\.seriesID)
         chartAccessibilityBaseModel = accessibilityBaseModel(
-            for: selectedMetric, values: updatedData.map(\.value), seriesIDs: gapSeriesIDs
+            for: selectedMetric,
+            values: updatedData.map(\.value),
+            seriesIDs: MetricChartDataBuilder.recordingSegments(of: updatedData, in: routePoints)
         )
         downsampledChartSamples = MetricChartAccessibilityBuilder.downsample(updatedData)
     }

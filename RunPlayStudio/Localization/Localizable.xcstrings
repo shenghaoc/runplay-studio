@@ -894,22 +894,6 @@
         }
       }
     },
-    "%lld km" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 公里"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 公里"
-          }
-        }
-      }
-    },
     "%lld laps" : {
       "localizations" : {
         "en" : {
