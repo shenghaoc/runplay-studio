@@ -573,21 +573,20 @@ public actor FITSessionImportService: FITFileScanning, FITSessionBatchImporting 
         else {
             throw FITSessionImportError.cannotReadFile(coreLocalized("The file could not be found."))
         }
-        let attributes: [FileAttributeKey: Any]
+        // One byte past the limit proves the file is too large; the declared
+        // size is not trusted.
+        let data: Data
         do {
-            attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+            let handle = try FileHandle(forReadingFrom: url)
+            defer { try? handle.close() }
+            data = try handle.read(upToCount: policy.maxContainerBytes + 1) ?? Data()
         } catch {
             throw FITSessionImportError.cannotReadFile(error.localizedDescription)
         }
-        let fileSize = (attributes[.size] as? NSNumber)?.intValue ?? 0
-        guard fileSize <= policy.maxContainerBytes else {
+        guard data.count <= policy.maxContainerBytes else {
             throw FITSessionImportError.containerTooLarge
         }
-        do {
-            return try Data(contentsOf: url)
-        } catch {
-            throw FITSessionImportError.cannotReadFile(error.localizedDescription)
-        }
+        return data
     }
 
     private func parseContainer(_ data: Data) throws -> FITDecodedFile {
