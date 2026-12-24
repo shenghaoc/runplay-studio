@@ -328,13 +328,14 @@ public struct WorkoutAnalyzer: Sendable {
         return nil
     }
 
-    /// A valid positive speed sets the pace; an invalid speed is dropped, and
-    /// without a valid positive speed there is no pace.
+    /// A valid positive speed sets the pace when that pace is finite; an
+    /// invalid speed is dropped. Otherwise there is no pace.
     private static func applySpeedLimits(to point: inout RoutePoint, policy: RouteQualityPolicy) {
         if let speed = point.speedMetersPerSecond,
            speed.isFinite,
            speed > 0,
-           speed <= policy.maximumSourceSpeedMetersPerSecond {
+           speed <= policy.maximumSourceSpeedMetersPerSecond,
+           (1000.0 / speed).isFinite {
             point.paceSecondsPerKilometer = 1000.0 / speed
         } else {
             if let speed = point.speedMetersPerSecond,
