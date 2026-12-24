@@ -159,9 +159,9 @@ public struct WorkoutComparisonService: Sendable {
         var caveats: [String] = []
 
         if primaryLaps.isEmpty {
-            caveats.append(coreLocalized("Selected run has no recorded laps"))
+            caveats.append(coreLocalized("Primary run has no recorded laps"))
         } else if comparisonLaps.isEmpty {
-            caveats.append(coreLocalized("Compared run has no recorded laps"))
+            caveats.append(coreLocalized("Comparison run has no recorded laps"))
         }
         if primaryLaps.count != comparisonLaps.count {
             caveats.append(coreLocalized("Lap counts differ (\(primaryLaps.count) vs \(comparisonLaps.count))"))

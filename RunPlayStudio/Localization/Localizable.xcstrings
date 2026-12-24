@@ -4298,38 +4298,6 @@
         }
       }
     },
-    "Comp. Finish" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "对比终点"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "比較終點"
-          }
-        }
-      }
-    },
-    "Comp. Start" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "对比起点"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "比較起點"
-          }
-        }
-      }
-    },
     "Compare" : {
       "localizations" : {
         "zh-Hans" : {
@@ -4456,22 +4424,6 @@
         }
       }
     },
-    "Compared run at matched position" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "匹配位置上的对比跑步"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "匹配位置上的比較跑步"
-          }
-        }
-      }
-    },
     "Comparison" : {
       "localizations" : {
         "zh-Hans" : {
@@ -4520,6 +4472,22 @@
         }
       }
     },
+    "Comparison Finish" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "对比终点"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "比較終點"
+          }
+        }
+      }
+    },
     "Comparison route map" : {
       "localizations" : {
         "zh-Hans" : {
@@ -4536,6 +4504,38 @@
         }
       }
     },
+    "Comparison run at matched position" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "匹配位置上的对比跑步"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "匹配位置上的比較跑步"
+          }
+        }
+      }
+    },
+    "Comparison Start" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "对比起点"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "比較起點"
+          }
+        }
+      }
+    },
     "Comparison: %@" : {
       "localizations" : {
         "zh-Hans" : {
@@ -4548,29 +4548,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "比較：%@"
-          }
-        }
-      }
-    },
-    "comparison.column.selected_run" : {
-      "comment" : "Column heading: values of the selected (primary) run in a comparison",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Selected"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "所选跑步"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "所選跑步"
           }
         }
       }
@@ -11317,22 +11294,6 @@
         }
       }
     },
-    "My Run" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "我的跑步"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "我的跑步"
-          }
-        }
-      }
-    },
     "Name" : {
       "localizations" : {
         "zh-Hans" : {
@@ -13605,6 +13566,22 @@
         }
       }
     },
+    "Primary" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主跑步"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主要跑步"
+          }
+        }
+      }
+    },
     "Primary at selected distance" : {
       "localizations" : {
         "zh-Hans" : {
@@ -13633,6 +13610,60 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "主要跑步終點"
+          }
+        }
+      }
+    },
+    "Primary Run" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主跑步"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主要跑步"
+          }
+        }
+      }
+    },
+    "Primary run %@ ↔ Comparison run %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Primary run %1$@ ↔ Comparison run %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主跑步 %1$@ ↔ 对比跑步 %2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主要跑步 %1$@ ↔ 比較跑步 %2$@"
+          }
+        }
+      }
+    },
+    "Primary run at matched position" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "匹配位置上的主跑步"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "匹配位置上的主要跑步"
           }
         }
       }
@@ -16347,44 +16378,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "所選跑步"
-          }
-        }
-      }
-    },
-    "Selected run %@ ↔ Compared run %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Selected run %1$@ ↔ Compared run %2$@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "所选跑步 %1$@ ↔ 对比跑步 %2$@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "所選跑步 %1$@ ↔ 比較跑步 %2$@"
-          }
-        }
-      }
-    },
-    "Selected run at matched position" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "匹配位置上的所选跑步"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "匹配位置上的所選跑步"
           }
         }
       }
@@ -19543,22 +19536,6 @@
         }
       }
     },
-    "Your selected run for comparison" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你为对比选择的跑步"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你為比較選擇的跑步"
-          }
-        }
-      }
-    },
     "Zone %lld" : {
       "localizations" : {
         "zh-Hans" : {
@@ -19635,6 +19612,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Δ 運動配速"
+          }
+        }
+      }
+    },
+    "The run that the comparison run is measured against" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "对比跑步以此跑步为基准"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "比較跑步以此跑步為基準"
           }
         }
       }

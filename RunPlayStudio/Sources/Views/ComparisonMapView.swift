@@ -3,17 +3,6 @@ import SwiftUI
 
 /// Displays both comparison routes on one Apple Maps surface with a native 2D/3D toggle.
 struct ComparisonMapView: View {
-    /// Column heading for the selected (primary) run's values — not the
-    /// "Selected" count shown in the import sheets.
-    static var selectedRunColumnTitle: String {
-        String(
-            localized: "comparison.column.selected_run",
-            defaultValue: "Selected",
-            bundle: .main,
-            comment: "Column heading: values of the selected (primary) run in a comparison"
-        )
-    }
-
     let primaryWorkout: RunWorkout
     let comparisonWorkout: RunWorkout
     let warnings: [ComparisonWarning]
@@ -97,8 +86,8 @@ struct ComparisonMapView: View {
         markers += RouteMapContent.endpointMarkers(
             points: comparisonWorkout.routePoints,
             idPrefix: "comparison",
-            startTitle: studioLocalized("Comp. Start"),
-            finishTitle: studioLocalized("Comp. Finish")
+            startTitle: studioLocalized("Comparison Start"),
+            finishTitle: studioLocalized("Comparison Finish")
         )
 
         if isRouteAware {
@@ -108,7 +97,7 @@ struct ComparisonMapView: View {
                     points: primaryWorkout.routePoints,
                     distance: metrics.primaryDistanceMeters,
                     id: "primary-current",
-                    title: studioLocalized("Selected run at matched position"),
+                    title: studioLocalized("Primary run at matched position"),
                     style: .primaryCurrent
                 ) {
                     markers.append(marker)
@@ -117,7 +106,7 @@ struct ComparisonMapView: View {
                     points: comparisonWorkout.routePoints,
                     distance: metrics.comparisonDistanceMeters,
                     id: "comparison-current",
-                    title: studioLocalized("Compared run at matched position"),
+                    title: studioLocalized("Comparison run at matched position"),
                     style: .comparisonCurrent
                 ) {
                     markers.append(marker)
@@ -150,38 +139,16 @@ struct ComparisonMapView: View {
     }
 
     var body: some View {
-        ZStack {
-            RouteMapCanvas(
-                displayMode: $displayMode,
-                routes: routes,
-                markers: markers,
-                fitRequest: fitRequest,
-                presentationRequest: presentationRequest,
-                controlBottomInset: 168,
-                animateCamera: !reduceMotion
-            )
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel("Comparison route map")
-            .accessibilityValue(comparisonSummary.spokenSummary)
-
-            VStack {
-                HStack(alignment: .top) {
-                    comparisonLegend
-                    Spacer()
-                    if !warnings.isEmpty {
-                        comparisonWarnings
-                    }
-                    Spacer()
-                }
-
-                Spacer()
-                if isRouteAware {
-                    matchedRouteSliderBar
-                } else {
-                    distanceSliderBar
-                }
+        VStack(spacing: AppDesign.Spacing.medium) {
+            map
+            if !warnings.isEmpty {
+                comparisonWarnings
             }
-            .padding()
+            if isRouteAware {
+                matchedRouteSliderBar
+            } else {
+                distanceSliderBar
+            }
         }
         .focusedSceneValue(\.mapActions, MapActions(
             isAvailable: { true },
@@ -195,6 +162,28 @@ struct ComparisonMapView: View {
         .onAppear {
             comparison.clampComparisonDistance()
         }
+    }
+
+    private var map: some View {
+        ZStack(alignment: .topLeading) {
+            RouteMapCanvas(
+                displayMode: $displayMode,
+                routes: routes,
+                markers: markers,
+                fitRequest: fitRequest,
+                presentationRequest: presentationRequest,
+                controlBottomInset: 0,
+                animateCamera: !reduceMotion
+            )
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Comparison route map")
+            .accessibilityValue(comparisonSummary.spokenSummary)
+
+            comparisonLegend
+                .padding()
+        }
+        .frame(minHeight: 280)
+        .clipShape(RoundedRectangle(cornerRadius: AppDesign.Radius.large))
     }
 
     private var comparisonLegend: some View {
@@ -228,6 +217,8 @@ struct ComparisonMapView: View {
         .padding(AppDesign.Spacing.medium)
         .background(.regularMaterial)
         .clipShape(RoundedRectangle(cornerRadius: AppDesign.Radius.medium))
+        // The divider would stretch the legend over the whole map.
+        .fixedSize(horizontal: true, vertical: false)
         .accessibilityElement(children: .combine)
     }
 
@@ -259,11 +250,12 @@ struct ComparisonMapView: View {
                 Label(warning.message, systemImage: warning.icon)
                     .font(AppDesign.Typography.compactLabel)
                     .foregroundStyle(AppDesign.comparisonOrange)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(AppDesign.Spacing.medium)
-        .background(.regularMaterial)
-        .clipShape(RoundedRectangle(cornerRadius: AppDesign.Radius.medium))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .panelBackground()
     }
 
     private var distanceSliderBar: some View {
@@ -320,8 +312,7 @@ struct ComparisonMapView: View {
             comparisonDistanceMetricsRow
         }
         .padding(AppDesign.Spacing.medium)
-        .background(.regularMaterial)
-        .clipShape(RoundedRectangle(cornerRadius: AppDesign.Radius.medium))
+        .panelBackground()
     }
 
     private var matchedRouteSliderBar: some View {
@@ -340,7 +331,7 @@ struct ComparisonMapView: View {
                     .font(AppDesign.Typography.compactMetric.monospacedDigit())
             }
 
-            Text("Selected run \(primaryDistance) ↔ Compared run \(comparisonDistance)")
+            Text("Primary run \(primaryDistance) ↔ Comparison run \(comparisonDistance)")
             .font(AppDesign.Typography.compactLabel)
             .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -390,8 +381,7 @@ struct ComparisonMapView: View {
             alignedMetricsRow(metrics)
         }
         .padding(AppDesign.Spacing.medium)
-        .background(.regularMaterial)
-        .clipShape(RoundedRectangle(cornerRadius: AppDesign.Radius.medium))
+        .panelBackground()
     }
 
     private var comparisonDistanceMetricsRow: some View {
@@ -399,7 +389,7 @@ struct ComparisonMapView: View {
         return Grid(horizontalSpacing: AppDesign.Spacing.large, verticalSpacing: AppDesign.Spacing.xSmall) {
             GridRow {
                 Text("")
-                Text(ComparisonMapView.selectedRunColumnTitle)
+                Text(studioLocalized("Primary"))
                 Text("Comparison")
                 Text("Delta")
             }
@@ -448,7 +438,7 @@ struct ComparisonMapView: View {
         Grid(horizontalSpacing: AppDesign.Spacing.large, verticalSpacing: AppDesign.Spacing.xSmall) {
             GridRow {
                 Text("")
-                Text(ComparisonMapView.selectedRunColumnTitle)
+                Text(studioLocalized("Primary"))
                 Text("Comparison")
                 Text("Delta")
             }
