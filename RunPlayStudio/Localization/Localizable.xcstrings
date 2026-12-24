@@ -1648,6 +1648,40 @@
         }
       }
     },
+    "%lld runs keep their recorded elevation, because the tiles could not correct them." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld run keeps its recorded elevation, because the tiles could not correct it."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld runs keep their recorded elevation, because the tiles could not correct them."
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 次跑步保留记录的海拔，因为瓦片无法校正。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 次跑步保留記錄的海拔，因為圖磚無法校正。"
+          }
+        }
+      }
+    },
     "%lld runs on %lld routes" : {
       "localizations" : {
         "en" : {

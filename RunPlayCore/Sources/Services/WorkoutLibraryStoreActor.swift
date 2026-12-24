@@ -407,7 +407,7 @@ public actor WorkoutLibraryStoreActor {
 
     /// Correct and persist the elevation of every library workout a pass with
     /// `source` could change (`DEMElevationCorrection.shouldRecorrect(with:)`):
-    /// never-corrected workouts, those corrected from another tile set, and
+    /// never-corrected workouts with a route, those corrected from another tile set, and
     /// those with points a tile did not cover. Opted-out workouts are skipped,
     /// and a re-check that changes nothing but the correction date is neither
     /// saved nor reported as corrected.
@@ -424,6 +424,7 @@ public actor WorkoutLibraryStoreActor {
     ) async -> DEMElevationPassResult {
         let workoutIDs = (try? store.loadState())?.workoutIDs ?? []
         let tileSet = source.tileSet
+        var keptRecordedCount = 0
         let totals = await runWorkoutPass(
             workoutIDs: workoutIDs,
             step: {
@@ -432,6 +433,9 @@ public actor WorkoutLibraryStoreActor {
                 )
             },
             report: { completed, name, workout, isSaved in
+                if let workout, workout.demElevationCorrection?.outcome != .applied {
+                    keptRecordedCount += 1
+                }
                 progress?(DEMElevationPassUpdate(
                     completedCount: completed,
                     totalCount: workoutIDs.count,
@@ -442,7 +446,8 @@ public actor WorkoutLibraryStoreActor {
             }
         )
         return DEMElevationPassResult(
-            correctedCount: totals.changed,
+            correctedCount: totals.changed - keptRecordedCount,
+            keptRecordedCount: keptRecordedCount,
             skippedCount: totals.skipped,
             failedCount: totals.failed,
             saveFailureCount: totals.saveFailures

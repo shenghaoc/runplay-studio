@@ -212,13 +212,13 @@ final class ElevationCorrectionModel {
 
     // MARK: - Library pass
 
-    /// Library runs not yet corrected with the current tile set; opted-out
-    /// runs are not counted.
+    /// Library runs not yet tried with the current tile set; opted-out runs and
+    /// runs without a route are not counted.
     var demUncorrectedCount: Int {
         guard let tileSet = demTileSettings.tileSet, let host else { return 0 }
         let libraryWorkoutIDs = host.libraryWorkoutIDs
         return host.workouts.count { workout in
-            guard libraryWorkoutIDs.contains(workout.id) else { return false }
+            guard libraryWorkoutIDs.contains(workout.id), workout.pointCount > 0 else { return false }
             guard let record = workout.demElevationCorrection else { return true }
             return record.outcome != .optedOut && record.tileSet != tileSet
         }
@@ -288,6 +288,11 @@ final class ElevationCorrectionModel {
         var sentences = [
             studioLocalized("Corrected \(result.correctedCount) runs; \(result.skippedCount) runs needed no change.")
         ]
+        if result.keptRecordedCount > 0 {
+            sentences.append(
+                studioLocalized("\(result.keptRecordedCount) runs keep their recorded elevation, because the tiles could not correct them.")
+            )
+        }
         if result.failedCount > 0 {
             sentences.append(
                 studioLocalized("\(result.failedCount) runs could not be corrected and keep their previous elevation.")

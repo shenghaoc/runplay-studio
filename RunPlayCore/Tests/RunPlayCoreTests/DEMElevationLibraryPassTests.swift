@@ -46,6 +46,22 @@ import Testing
         #expect(again.skippedCount == 3)
     }
 
+    /// The pass must not claim a correction for a run that has no route, or for
+    /// one that no tile covers.
+    @Test func testRunsTheTilesCannotCorrectAreNotCountedAsCorrected() async throws {
+        let routeless = RunWorkout(metadata: WorkoutMetadata(name: "Treadmill"), source: .healthKit)
+        let uncovered = try SyntheticDEMTiles.importedWorkout(recorded: { _ in 100 })
+        try seed([routeless, uncovered])
+
+        let result = await actor.correctElevation(using: SyntheticDEMTiles(height: 250, tiles: []))
+
+        #expect(result == .init(
+            correctedCount: 0, keptRecordedCount: 1, skippedCount: 1, failedCount: 0, saveFailureCount: 0
+        ))
+        #expect(try store.loadWorkout(id: routeless.id).demElevationCorrection == nil)
+        #expect(try store.loadWorkout(id: uncovered.id).demElevationCorrection?.outcome == .noCoverage)
+    }
+
     @Test func testAnotherFolderMakesCorrectedWorkoutsStale() async throws {
         let workout = try SyntheticDEMTiles.importedWorkout(recorded: { _ in 100 })
         try seed([workout])
