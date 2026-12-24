@@ -270,6 +270,7 @@ private struct DistanceSplitsTableView: View {
                     }
                 }
             }
+            .playsReplayWithSpace()
             .onChange(of: columnCustomization) { _, updated in
                 storedColumnCustomization =
                     (try? JSONEncoder().encode(updated)) ?? Data()
@@ -413,6 +414,7 @@ private struct RecordedLapsTableView: View {
                     }
                 }
             }
+            .playsReplayWithSpace()
             // Selecting a lap seeks, as clicking one did; Return, a double
             // click and the context menu seek to the selected lap again.
             .onChange(of: selection) { _, id in

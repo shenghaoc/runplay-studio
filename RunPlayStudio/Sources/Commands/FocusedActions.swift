@@ -149,6 +149,26 @@ struct AppPresentationActions {
 
 // MARK: - Focused value keys
 
+extension View {
+    /// Lets Space play and pause replay while this list or table has focus: it
+    /// takes the key before the Replay menu's shortcut sees it.
+    func playsReplayWithSpace() -> some View {
+        modifier(ReplaySpaceKey())
+    }
+}
+
+private struct ReplaySpaceKey: ViewModifier {
+    @FocusedValue(\.replayActions) private var replayActions
+
+    func body(content: Content) -> some View {
+        content.onKeyPress(.space) {
+            guard let replayActions, replayActions.isAvailable() else { return .ignored }
+            replayActions.togglePlayPause()
+            return .handled
+        }
+    }
+}
+
 private struct ReplayActionsKey: FocusedValueKey {
     typealias Value = ReplayActions
 }
