@@ -58,7 +58,10 @@ struct MetricSeriesChart: View, Equatable {
                 plotted,
                 x: .value("Distance (km)", \.distanceKm),
                 y: .value(metricName, \.value),
-                series: .value("Continuous route", \.seriesID)
+                series: .value("Continuous route", \.seriesID),
+                // The standard method adds up the points that share a
+                // distance, which a standstill has many of.
+                stacking: .unstacked
             )
             .foregroundStyle(
                 LinearGradient(
@@ -99,7 +102,7 @@ struct MetricSeriesChart: View, Equatable {
             AxisMarks(values: .automatic(desiredCount: 6)) { value in
                 AxisValueLabel {
                     if let km = value.as(Double.self) {
-                        Text("\(Int(km)) km")
+                        Text(DistanceAxisLabel.text(kilometers: km))
                     }
                 }
                 AxisGridLine()
@@ -128,6 +131,38 @@ struct MetricSeriesChart: View, Equatable {
         }
         let padding = (maximum - minimum) * 0.05
         return (minimum - padding)...(maximum + padding)
+    }
+}
+
+/// The numbers on a chart axis.
+enum AxisTickLabel {
+    /// The fewest decimals, from `minimum` to two, that show `value` exactly;
+    /// two for a value that needs more. Whole numbers alone would give marks
+    /// less than one apart the same label.
+    static func decimals(for value: Double, minimum: Int = 0) -> Int {
+        (minimum...2).first { digits in
+            let scaled = value * pow(10, Double(digits))
+            return abs(scaled - scaled.rounded()) < 1e-6
+        } ?? 2
+    }
+
+    /// `value` with the decimals it needs, in the locale's digits and
+    /// separators.
+    static func number(_ value: Double, minimumDecimals: Int = 0, locale: Locale? = nil) -> String {
+        DisplayFormatter.formatDecimal(
+            value, fractionDigits: decimals(for: value, minimum: minimumDecimals), locale: locale
+        )
+    }
+}
+
+/// The tick labels of a distance axis.
+enum DistanceAxisLabel {
+    /// Whole kilometres without decimals, and the marks between them, which a
+    /// short run has, with the decimals they need.
+    static func text(kilometers: Double, locale: Locale? = nil) -> String {
+        DisplayFormatter.formatKilometers(
+            kilometers * 1_000, fractionDigits: AxisTickLabel.decimals(for: kilometers), locale: locale
+        )
     }
 }
 

@@ -70,10 +70,10 @@ struct MetricChartDescriptor: AXChartDescriptorRepresentable {
             gridlinePositions: []
         ) { [metric] value in
             switch metric {
-            case .elevation: return DisplayFormatter.formatMeters(Double(Int(value)))
+            case .elevation: return DisplayFormatter.formatMeters(value)
             case .pace: return DisplayFormatter.formatPace(value)
-            case .heartRate: return DisplayFormatter.formatHeartRate(Double(Int(value)))
-            case .power: return DisplayFormatter.formatPower(Double(Int(value)))
+            case .heartRate: return DisplayFormatter.formatHeartRate(value)
+            case .power: return DisplayFormatter.formatPower(value)
             case .speed: return DisplayFormatter.formatSpeed(value)
             }
         }

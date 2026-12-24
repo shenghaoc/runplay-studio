@@ -164,7 +164,7 @@ struct ComparisonChartView: View {
         AxisMarks(values: .automatic(desiredCount: 6)) { value in
             AxisValueLabel {
                 if let km = value.as(Double.self) {
-                    Text("\(Int(km)) km")
+                    Text(DistanceAxisLabel.text(kilometers: km))
                 }
             }
             AxisGridLine()

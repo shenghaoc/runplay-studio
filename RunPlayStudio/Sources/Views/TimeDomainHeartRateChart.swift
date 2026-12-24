@@ -53,7 +53,7 @@ struct TimeDomainHeartRateChart: View {
             .chartYAxis {
                 AxisMarks(values: .automatic(desiredCount: 5)) { value in
                     AxisValueLabel {
-                        Text("\(Int(value.as(Double.self) ?? 0))")
+                        Text(AxisTickLabel.number(value.as(Double.self) ?? 0))
                     }
                     AxisGridLine()
                         .foregroundStyle(.quaternary)

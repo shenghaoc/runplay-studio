@@ -5,6 +5,25 @@ import Testing
 @testable import RunPlayStudio
 
 @Suite struct MetricChartAccessibilityTests {
+    /// Points without a reading break the line, but only a new recording
+    /// segment is a gap in the recording.
+    @Test func testAMissingReadingIsNoRecordingGap() {
+        let routePoints = (0..<6).map { index in
+            RoutePoint(
+                timestamp: Date(timeIntervalSinceReferenceDate: Double(index)),
+                latitude: 1.3, longitude: 103.8,
+                distanceFromStartMeters: Double(index) * 100,
+                elapsedSeconds: Double(index),
+                routeSegmentIndex: index < 4 ? 0 : 1
+            )
+        }
+        let points = MetricChartDataBuilder.build(
+            routePoints: routePoints, values: [150, nil, 151, 152, 153, 154]
+        )
+        #expect(Set(points.map(\.seriesID)).count == 3)
+        #expect(MetricChartDataBuilder.recordingSegments(of: points, in: routePoints) == [0, 0, 0, 1, 1])
+    }
+
     @Test func testDownsampleRetainsGapBoundariesAndDescriptorSeries() {
         let points = [
             MetricChartDataPoint(id: 0, distanceKm: 0, value: 1, seriesID: 1),
