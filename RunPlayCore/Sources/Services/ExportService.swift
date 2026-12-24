@@ -108,12 +108,16 @@ public struct ExportService: Sendable {
     }
 
     /// Export segment highlights as CSV.
-    public func exportSegmentsCSV(segments: [SegmentHighlight]) throws -> ExportResult {
+    public func exportSegmentsCSV(workout: RunWorkout, segments: [SegmentHighlight]) throws -> ExportResult {
         let csv = generateSegmentsCSV(segments: segments)
         guard let data = csv.data(using: .utf8) else {
             throw ExportError.encodingFailed(coreLocalized("Could not encode CSV as UTF-8"))
         }
-        let filename = ExportFilenameBuilder.filename(for: nil, format: .segmentsCSV)
+        let filename = ExportFilenameBuilder.filename(
+            for: workout,
+            format: .segmentsCSV,
+            suffix: "segments"
+        )
         return ExportResult(format: .segmentsCSV, filename: filename, data: data)
     }
 

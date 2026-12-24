@@ -33,7 +33,7 @@ import UniformTypeIdentifiers
 
         let json = try exportService.exportWorkoutSummaryJSON(workout: workout, segments: segments)
         let splits = try exportService.exportSplitsCSV(workout: workout)
-        let segmentCSV = try exportService.exportSegmentsCSV(segments: segments)
+        let segmentCSV = try exportService.exportSegmentsCSV(workout: workout, segments: segments)
         let combined = try exportService.exportCombinedCSV(workout: workout, segments: segments)
 
         #expect(!json.data.isEmpty)

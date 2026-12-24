@@ -355,6 +355,18 @@ import Testing
         #expect(filename.contains("runplay"))
     }
 
+    @Test func testEveryExportOfARunIsNamedAfterIt() throws {
+        let workout = createSampleWorkout()
+        let segments = createSampleSegments()
+        let splits = try exportService.exportSplitsCSV(workout: workout).filename
+        let segmentFile = try exportService.exportSegmentsCSV(workout: workout, segments: segments).filename
+        // No comparison with a second generated name: its timestamp can be a
+        // second later.
+        #expect(splits.hasPrefix("test-run-"))
+        #expect(segmentFile.hasPrefix("test-run-segments-"))
+        #expect(segmentFile.hasSuffix(".csv"))
+    }
+
     // MARK: - Edge Cases
 
     @Test func testEmptySplitsDoesNotCrash() {
