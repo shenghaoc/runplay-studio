@@ -102,8 +102,8 @@ per suite is in the GitHub Actions step summary.
 A nightly workflow (`.github/workflows/nightly.yml`) runs on `main` when it
 moves: the full pull-request lane, plus the Release builds
 (`scripts/build-app.sh` and every test target). A break that only a Release
-build shows appears there, not on the pull request. The screenshot-only demo UI
-test target is not part of CI.
+build shows appears there, not on the pull request. The UI test target is
+not part of CI.
 
 ## Demo assets
 
@@ -111,7 +111,7 @@ The README media are generated on demand by
 `./scripts/generate-demo-assets.sh`; the manual **Demo Assets** workflow
 (`.github/workflows/demo-assets.yml`) runs the same script and uploads the
 result as the `runplay-demo-assets` artifact. It never commits. The script
-captures a real app window through the screenshot-only XCUITest target
+captures a real app window through a test of the XCUITest target
 `RunPlayStudioDemoUITests` (scheme `RunPlayStudioDemoScreenshots`) and renders
 the summary cards and replay GIF through the app's exporters. That UI test
 target is a local tool, not part of `RunPlayStudioTests` or CI. See

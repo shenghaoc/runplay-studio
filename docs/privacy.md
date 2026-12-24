@@ -28,7 +28,8 @@ earlier pre-release version. You can delete those yourself.
 The app remembers the selected workout ID and the workout-detail tab in macOS
 scene storage. It remembers sidebar visibility, the map's route color mode, and
 the split-table column choices in its local preferences. The maximum heart rate
-and zone limits you enter in Settings are kept there too. If the remembered
+and zone limits you enter in Settings, and the open Settings pane, are kept
+there too. If the remembered
 workout no longer exists in the loaded library, the app opens with no workout
 selected. These values stay on your Mac and are never uploaded or synchronized.
 
@@ -157,14 +158,14 @@ RunPlay Studio service or cloud backend.
 For manual testing or dogfooding with real workout data, keep private files in
 gitignored local paths (`local-workouts/` or `private-workouts/`). Never commit
 real workout data, screenshots of private routes, or exports derived from
-personal activity files. See `docs/private-data.md` for the full policy.
+personal activity files. See [private-data.md](private-data.md) for the full
+policy.
 
 ## Direct HealthKit
 
 Direct HealthKit is not planned under this project's signing policy. Apple
 Health export archives use the local file import path below; see
 [the ruling](rulings.md#apple-health-export-archive-instead-of-direct-healthkit).
-
 
 ## DEM elevation tiles
 
@@ -195,7 +196,6 @@ Import provenance stores only provider activity IDs and content hashes. It never
 stores absolute archive paths, email addresses, or profile identifiers. The
 importer ignores photos and social data inside the export.
 
-
 ## Multi-session FIT import
 
 The importer reads a `.fit` container only from a user-selected **local** file.
@@ -206,9 +206,9 @@ dismissed. Nothing is uploaded, and no account is required.
 
 Stored provenance for an extracted session is a SHA-256 container digest and a
 `fit-session-v1:` identity digest. The identity digest comes from the container
-hash, source ordinal, raw FIT timestamps, sport, sub-sport, and lap metadata. It contains no absolute
-path, no filename-derived identity, no locale-formatted date, and no account or
-device serial. User-visible session names use the file's base name plus a
+hash, source ordinal, raw FIT timestamps, sport, sub-sport, and lap metadata. It
+contains no absolute path, no filename-derived identity, no locale-formatted
+date, and no account or device serial. User-visible session names use the file's base name plus a
 fixed-locale date or an ordinal. They never use a fingerprint, UUID, or raw FIT
 field.
 
@@ -239,9 +239,9 @@ parser does not consume nested HR. Transient parser metadata is not persisted.
 A bounded in-memory HR index may temporarily contain readings outside runs.
 Its second pass, if necessary, filters to workout windows. The app releases the
 index after the scan. A selected running workout keeps only the HR that overlaps
-its window. Import reads the GPX that the selected
-run explicitly references, including its coordinates, timestamps, elevation and supported HR/cadence
-extensions. Unreferenced GPX entries are not imported. The importer discards a
+its window. Import reads the GPX that the selected run explicitly references,
+including its coordinates, timestamps, elevation, and supported heart-rate,
+cadence and speed extensions. Unreferenced GPX entries are not imported. The importer discards a
 time-mismatched route from the imported workout. The running summary, joined HR
 and recorded offset of that workout stay.
 
@@ -250,5 +250,4 @@ stores a locally derived candidate identity. For an accepted route, it also
 stores the route's content digest and filename basename. It stores no source ZIP
 absolute path, account identifier or source/device name from the Health XML.
 Route-less snapshots keep source-reported summary provenance. The library
-contains no raw Health XML. Existing MapKit basemap loads stay the only app
-network activity. A route-less run has no map region to load.
+contains no raw Health XML. A route-less run has no map region to load.

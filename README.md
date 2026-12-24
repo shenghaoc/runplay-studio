@@ -57,8 +57,8 @@ Apple Health export archive.
 
 | Format | What works |
 | --- | --- |
-| GPX | Timestamped tracks, heart rate and cadence extensions |
-| TCX | Activities, laps, heart rate, cadence, and partial timestamps |
+| GPX | Timestamped tracks, with heart rate, cadence and recorded speed extensions |
+| TCX | Activities, laps, heart rate, cadence, recorded speed, and partial timestamps |
 | FIT | Common running activities, multi-session review, laps, power, and running dynamics |
 | JSON | Native format with every field |
 | Strava export ZIP | Running activities from a local bulk export |

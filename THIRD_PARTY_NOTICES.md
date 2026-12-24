@@ -5,12 +5,13 @@
 - **Version:** 0.9.20, exact-pinned (`.package(url:…, exact: "0.9.20")` in
   `Package.swift`); `Package.resolved` records resolved revision
   `22787ffb59de99e5dc1fbfe80b19c97a904ad48d` for that tag.
-- **Acquisition:** remote SwiftPM dependency of the root package. A dependency bump is a manual, reviewable
-  edit to the pin in `Package.swift`
+- **Acquisition:** remote SwiftPM dependency of the root package. A bump is a
+  manual, reviewable edit to the pin in `Package.swift`
   ([ruling](docs/rulings.md#zipfoundation-exact-pin)).
 - **Upstream:** https://github.com/weichsel/ZIPFoundation
 - **License:** MIT (see the upstream repository's `LICENSE`).
-- **Purpose:** ZIP container read access for local Strava bulk-export and Apple Health archive import in `RunPlayCore` only.
+- **Purpose:** ZIP container read access for local Strava bulk-export and Apple
+  Health archive import, and CRC-32 for GZIP files, in `RunPlayCore` only.
 - **Security review notes:**
   - CVE-2023-39138 (Zip Slip / path traversal) affected ZIPFoundation
     **below 0.9.18** during *extraction to disk*. The fix landed in 0.9.18,
@@ -44,3 +45,15 @@
 - **Upstream:** https://github.com/apple/swift-collections
 - **License:** Apache License 2.0 (see the upstream repository's `LICENSE.txt`).
 - **Purpose:** `OrderedCollections`, used inside the FIT SDK.
+
+## Test-only packages
+
+The tests link these packages. The app does not contain them, so the release
+zip does not carry their license texts.
+
+- **swift-snapshot-testing** 1.19.7, exact-pinned, MIT:
+  https://github.com/pointfreeco/swift-snapshot-testing. It resolves
+  swift-custom-dump and swift-issue-reporting (both MIT) and swift-syntax
+  (Apache License 2.0).
+- **swift-numerics** 1.1.1, exact-pinned, Apache License 2.0:
+  https://github.com/apple/swift-numerics.

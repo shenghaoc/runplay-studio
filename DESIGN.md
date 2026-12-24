@@ -36,7 +36,6 @@ rounded:
   sm: "6pt"
   md: "8pt"
   lg: "12pt"
-  xl: "16pt"
 spacing:
   xs: "2pt"
   sm: "4pt"
@@ -57,9 +56,6 @@ components:
   card-panel:
     backgroundColor: "ShapeStyle.background"
     rounded: "{rounded.md}"
-  card-active:
-    backgroundColor: "accentColor.opacity(0.08)"
-    rounded: "{rounded.md}"
 ---
 
 # Design System: RunPlay Studio
@@ -77,7 +73,7 @@ This system rejects the Strava/Garmin aesthetic: no dark/black-heavy schemes, no
 **Key Characteristics:**
 - Map-centric layout with metrics as supporting context
 - Semantic color: every hue maps to a specific data type or action
-- Flat tonal depth via opacity-based backgrounds (0.03–0.08)
+- Flat tonal depth via native backgrounds and light tints of a semantic color
 - System-native typography (SF Pro) — no custom fonts
 - Monospaced digits on all metric values for precise comparison
 - Vibrant but controlled palette — one small, fixed set of semantic colors
@@ -90,13 +86,13 @@ The palette is vibrant and semantic. Each color tells something about the data i
 - **Run Blue** (#0A84FF): The primary brand color. It marks the primary route polyline, key interactive elements, distance metrics, and primary action buttons. It is the dominant accent of the system.
 
 ### Secondary
-- **Comparison Orange** (#FF9F0A): The comparison/secondary accent. It marks comparison route overlays, speed metrics, split indicators, and chart drag indicators. It is visually distinct from blue and stays warm and energetic.
+- **Comparison Orange** (#FF9F0A): The comparison/secondary accent. It marks comparison route overlays, speed metrics, split indicators, pauses, and chart drag indicators. It is visually distinct from blue and stays warm and energetic.
 
 ### Tertiary
-- **Energetic Green** (#30D158): Positive deltas, elevation gain, start markers, success states. Signals improvement and upward movement.
-- **Alert Red** (#FF453A): Heart rate metrics, finish markers, negative deltas, destructive actions. High-impact, used sparingly.
+- **Energetic Green** (#30D158): Better deltas (such as a faster pace), elevation, start markers, success states. Signals improvement and upward movement.
+- **Alert Red** (#FF453A): Heart rate metrics, finish markers, worse deltas, destructive actions. High-impact, used sparingly.
 - **Soft Purple** (#BF5AF2): Elevation loss, descent segments, cadence. Cooler and calmer than the other accents.
-- **Warm Yellow** (#FFD60A): Current position marker, caution states, power metric accent. High visibility; never used as a background.
+- **Warm Yellow** (#FFD60A): Current position marker, caution states, power metric accent. High visibility; as a background, only a light tint behind a caution banner.
 
 ### Neutral
 - **Duration Ice** (#64D2FF): Duration metrics. A lighter, cooler blue distinct from the primary.
@@ -105,7 +101,7 @@ The palette is vibrant and semantic. Each color tells something about the data i
 ### Named Rules
 **The Semantic-Only Rule.** Every color in the palette maps to a specific data type or UI role. Never introduce a new color without defining its semantic purpose. Decorative accent colors are prohibited.
 
-**The One-Accent-Per-Screen Rule.** Primary blue dominates. Secondary orange appears only alongside comparisons. Tertiary colors appear only when their semantic data type is present. No rainbow dashboards.
+**The One-Accent-Per-Screen Rule.** Primary blue dominates. Secondary orange appears only for its listed uses. Tertiary colors appear only when their semantic data type is present. No rainbow dashboards.
 
 ## 3. Typography
 
@@ -116,10 +112,11 @@ The palette is vibrant and semantic. Each color tells something about the data i
 **Character:** Clean, native, unpretentious. The system font is at home on macOS and does not draw attention to itself. The rounded display weight on hero metrics adds warmth and keeps precision. Monospaced digits align numbers for scannable comparison.
 
 ### Hierarchy
-- **Hero Metric** (.largeTitle, rounded, bold): Large primary values in summary cards and export previews. The only use of the rounded design modifier.
+- **Hero Metric** (.largeTitle, rounded, bold): The largest value of a view.
+- **Large Metric** (.title3, rounded, semibold): The run header's values. The export card also uses the rounded design, at its own fixed sizes.
 - **Section Headline** (.headline, semibold): Panel titles, section headers. Secondary color.
 - **Metric Value** (.callout, semibold, monospaced): Data values in badges, cards, and tables. Colored by semantic metric type.
-- **Metric Label** (.caption, medium): Labels beneath metric values. Tertiary color.
+- **Metric Label** (.caption, medium): Labels beside or beneath metric values. Tertiary color.
 - **Compact Metric** (`caption`, medium): Tight-space values in comparison badges and sidebar rows.
 - **Compact Label** (`caption2`, medium): The smallest text tier — sidebar metadata, pill labels, chart axis labels.
 
@@ -129,36 +126,33 @@ The system uses **flat tonal layering**. Native adaptive backgrounds, not decora
 
 - **Panel Background:** `.background` — native grouped surface for panels.
 - **Card Background:** `.background.secondary` — subtly separated card surfaces.
-- **Active Card Background:** `Color.accentColor.opacity(0.08)` — selected or highlighted cards.
-- **Overlay Background:** `Color(nsColor: .controlBackgroundColor).opacity(0.85)` — map control overlays.
+- **Overlay Background:** `.regularMaterial` or `.ultraThinMaterial` — legends and controls on a map or chart.
 
 All surfaces are flat at rest. No component has a shadow. This keeps the interface clean and content-first: the data, not the chrome, defines the visual weight.
 
 ## 5. Components
 
 ### Buttons
-- **Primary:** `.borderedProminent` style with Run Blue background. Large control size for the CTA (empty state import).
+- **Primary:** `.borderedProminent` style, which follows the system accent color. Large control size for the CTA (empty state import).
 - **Toolbar:** System toolbar buttons with SF Symbols. Icon + label in compact form.
-- **Destructive:** System red role for delete actions. An alert dialog always confirms the action.
+- **Destructive:** System red role for delete actions. A dialog confirms each deletion.
 - **Shape:** Rounded rect, 8pt radius (system default for `.borderedProminent`).
 
 ### Metric Display
-The core data atom: label + value + optional icon, colored by semantic metric type. Two layouts:
-- **Centered:** Compact badge context (live metrics panel). Vertical stack, icon above value.
-- **Leading:** Summary cards and detail rows. Horizontal alignment for table-like layouts.
+The core data atom: label + value + optional icon, colored by semantic metric type.
+- A vertical stack, icon above value above label, in compact contexts such as the live metrics panel.
 - Value text always uses `.monospacedDigit()` for precise comparison.
 - Labels always use tertiary foreground style.
 
 ### Cards / Panels
-- **Corner Style:** 8pt radius (medium). Larger hero cards use 12–16pt.
-- **Background:** Native `controlBackgroundColor` panels and `underPageBackgroundColor` cards. They adapt automatically to the system appearance.
+- **Corner Style:** 12pt radius for panels, 8pt for cards, 6pt for badges and tags.
+- **Background:** The panel and card backgrounds of [Elevation](#4-elevation). They adapt automatically to the system appearance.
 - **Border:** Usually none. Selectable items, such as segments, laps and record history, are rows in a native `List` or `Table`, which draws their selection.
 - **Internal Padding:** 8–12pt (inner to component scale).
 
 ### Navigation
-- **Sidebar:** Native `.sidebar` list style. Library destinations and bounded workout rows share one selection. Library lists **All Runs**, **Personal Heatmap**, and
-**Trends**. Workout lists use capped **Favourites** and **Recent** sections (plus **Selected Run** when necessary), not the full library. Each row has one leading symbol, one title line, and one compact metadata line.
-- **All Runs:** Native search field, compact filter/sort controls, and a `Table` of lightweight columns (favourite, date, name, distance, pace, elapsed, source, device). A missing value shows an em dash, not a fake zero.
+- **Sidebar:** Native `.sidebar` list style. Library destinations and bounded workout rows share one selection. Library lists **All Runs**, **Personal Heatmap**, **Trends**, **Records**, and **Routes**. Workout lists use capped **Favourites** and **Recent** sections (plus **Selected Run** when necessary), not the full library. Each row has one leading symbol, one title line, and one compact metadata line.
+- **All Runs:** Native search field, compact filter/sort controls, and a `Table` of lightweight columns (favourite, date, name, tags, distance, active pace, elapsed, source, device). A missing value shows an em dash or "Unavailable", not a fake zero.
 - **Tab Bar:** Horizontal picker for workout detail tabs (Overview, Charts, Splits, Segments).
 - **Toolbar:** Primary action buttons (Compare, Export) in the toolbar, not inline.
 
@@ -183,10 +177,10 @@ Small badges that show the supported import/export formats. Semantic `.caption2`
 
 ### Batch import review sheets
 
-Strava archive import and multi-session FIT import share one shape: a titled
-header with the source name, a summary chip row, a filter row, a native
-`Table` of candidates in **source order**, and a footer with Cancel plus a
-counted primary action. Rows that cannot be imported stay visible and disabled
+Strava archive, Apple Health and multi-session FIT import share one shape: a
+titled header with the source name, a summary chip row, a row of filter or
+selection controls, a native `Table` of candidates, and a footer with Cancel
+plus a counted primary action. Rows that cannot be imported stay visible and disabled
 with a text status. Colour alone never shows status. The progress and report
 phases replace the table in place; they do not open a second sheet. A
 determinate bar appears only when the total work is known.
@@ -215,11 +209,11 @@ The temporary file can thus remain when the deletion fails.
 
 ### PNG Summary Export Card
 Fixed **1200×1600** canvas for offline sharing. The card uses **explicit Light and Dark export
-palettes** (never ambient `windowBackgroundColor`). Map-inclusive hierarchy:
+palettes** (never the ambient window background). Map-inclusive hierarchy:
 
 1. Branding, title, date, source
 2. Static Apple Maps basemap with composited route + start/finish
-3. Route-color legend when Pace/HR/Elevation is active
+3. Route-color legend when Pace, Heart Rate, Power or Elevation is active
 4. Primary metrics
 5. Compact key segments (up to 3) and splits (up to 5)
 6. Privacy/map note
@@ -234,16 +228,16 @@ shows no error alert.
 ## 6. Do's and Don'ts
 
 ### Do:
-- **Do** use Run Blue (#0A84FF) only for the primary route and primary actions. Its rarity on screen gives it meaning.
+- **Do** use Run Blue (#0A84FF) only for the uses listed in [Colors](#2-colors). Its rarity on screen gives it meaning.
 - **Do** use monospaced digits on all metric values so numbers align for scannable comparison.
-- **Do** use semantic metric colors consistently: distance=blue, pace=sky, speed=orange, elevation=green, heart rate=red, cadence=purple.
+- **Do** use semantic metric colors consistently: distance=blue, pace=sky, speed=orange, elevation=green, heart rate=red, cadence=purple, power=yellow.
 - **Do** keep single-workout route metric palettes sequential and relative to the workout. Never imply personalised HR zones. Comparison stays blue/orange, and heatmap density colors stay separate.
 - **Do** use native adaptive surfaces and restrained semantic tints for separation — never decorative shadows.
 - **Do** keep the map as the dominant visual element. Metrics support the map, not the reverse.
 - **Do** resolve export Light/Dark colors explicitly, so that the system appearance at render time does not change the PNG output.
 - **Do** prefer native SwiftUI components and SF Symbols over custom-drawn equivalents.
-- **Do** use system font scaling (Dynamic Type) so the interface respects the user's accessibility settings.
-- **Do** route menu shortcuts through focused action bundles and `CommandRegistry` so Help → Keyboard Shortcuts cannot drift from live commands.
+- **Do** use the system text styles, not fixed point sizes, in the app's views. Only the fixed-size export card sets sizes itself.
+- **Do** route menu commands through focused action bundles, and list each shortcut in `CommandRegistry`, which Help → Keyboard Shortcuts shows.
 - **Do not** announce replay ticks or continuous progress; announce only deliberate state changes.
 - **Do** provide chart descriptors, map summaries, and non-colour identity for comparison (P/C text) when Differentiate Without Colour is enabled.
 
@@ -255,7 +249,7 @@ shows no error alert.
 - **Don't** use side-stripe borders greater than 1pt as decorative accents on cards or panels.
 - **Don't** add gamification language ("You crushed it!", "New record!", streaks, challenges).
 - **Don't** clutter the interface with social features — no sharing buttons, follower counts, kudos, or community feeds.
-- **Don't** use custom fonts. SF Pro (system) is the only typeface. The rounded design modifier is for hero metrics only.
+- **Don't** use custom fonts. SF Pro (system) is the only typeface. The rounded design modifier is for large metrics and the export card only.
 
 ## Tags and smart collections
 

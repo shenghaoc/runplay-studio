@@ -1,7 +1,7 @@
 # RunPlay Studio — Phase Plan
 
 This page lists the open work. Git history records the completed work.
-Engine ownership decisions are in the [rulings register](rulings.md#kernels-that-stay-in-swift-core).
+Kernel ownership decisions are in the [rulings register](rulings.md#computations-that-are-not-kernels).
 
 ## Open work
 

@@ -51,6 +51,10 @@ struct RunWorkout: Identifiable, Codable, Hashable, Sendable {
     var routeDistanceProvenance: RouteDistanceProvenance
     var recordedAltitudeSensor: RecordedAltitudeSensor   // .barometric | .unknown
     var demElevationCorrection: DEMElevationCorrection?  // last DEM correction
+    var personalRecords: WorkoutPersonalRecords?         // record windows
+    var importProvenance: WorkoutImportProvenance?
+    var developerFieldSummary: WorkoutDeveloperFieldSummary?
+    var heartRateSeries: [HeartRateSample]?  // only when no route point has HR
 }
 ```
 
@@ -66,7 +70,7 @@ unreadable tiles. The field is absent for a workout that was never corrected.
 
 Both fields decode lossily. A later build can write a value that this build
 cannot read. That value degrades to `.unknown` or no record; the workout does
-not fail (#207). See [dem-tiles.md](dem-tiles.md).
+not fail. See [dem-tiles.md](dem-tiles.md).
 
 Stored run data is current-format only. Required fields must be
 present; there are no schema or analysis version numbers and no load-time
@@ -246,24 +250,24 @@ never inside a climb or descent highlight and is never interpolated across.
 The profile also provides corrected altitude at cumulative distance. It also
 provides threshold-confirmed ascent, descent, or signed elevation change over a
 distance range. Distance lookup respects duplicate-distance boundary roles. It
-returns no interpolated elevation across a route segment, a missing-altitude run, or a
-switch between DEM and recorded altitude.
+returns no interpolated elevation across a route segment, a missing-altitude run,
+or a switch between DEM and recorded altitude.
 
 `WorkoutAnalysisContext` pairs one profile with a `WorkoutTimeline` built from
 that profile, and holds the derived
-[`SmoothedSpeedSeries`](architecture.md#smoothedspeedseries). `WorkoutAnalyzer` shares this immutable value with summary,
-splits, and notable-segment detection. Thus those consumers cannot drift to
-different smoothing or gap rules.
+[`SmoothedSpeedSeries`](architecture.md#smoothedspeedseries). `WorkoutAnalyzer`
+shares this immutable value with summary, splits, and notable-segment detection.
+Thus those consumers cannot drift to different smoothing or gap rules.
 
 ### RunSplit
 
-A kilometer or mile split with summary metrics.
+A one-kilometre split with summary metrics. Only the last one can be shorter.
 
 ```swift
 struct RunSplit: Identifiable, Codable {
     let id: UUID
     var splitIndex: Int          // 1-based
-    var distanceMeters: Double   // 1000 for 1km splits
+    var distanceMeters: Double   // 1000, or the remainder
     var elapsedSeconds: Double
     var activeSeconds: Double
     var movingSeconds: Double
@@ -272,6 +276,7 @@ struct RunSplit: Identifiable, Codable {
     var movingPaceSecondsPerKilometer: Double  // estimated moving pace
     var elapsedPaceSecondsPerKilometer: Double
     var averageHeartRateBPM: Double?
+    var averagePowerWatts: Double?
     var elevationGainMeters: Double?
     var startDistanceMeters: Double
     var endDistanceMeters: Double
@@ -279,10 +284,10 @@ struct RunSplit: Identifiable, Codable {
 ```
 
 Splits follow global cumulative distance across route-segment boundaries. Only
-the final workout remainder is partial. An exact duplicate distance can occur at a
-stop/resume boundary. There, a range start uses the resumed segment's first
-point, and a range end uses the prior segment's final point. Time can aggregate across
-segments, but coordinate/elevation interpolation never crosses a gap.
+the final workout remainder is partial. An exact duplicate distance can occur at
+a stop/resume boundary. There, a range start uses the resumed segment's first
+point, and a range end uses the prior segment's final point. Time can aggregate
+across segments, but coordinate/elevation interpolation never crosses a gap.
 `elevationGainMeters` is threshold-confirmed ascent from the shared corrected
 profile. A split may aggregate reliable ascent from more than one continuous
 segment. Unavailable elevation remains `nil`.
@@ -309,7 +314,18 @@ struct RunSummary: Codable {
     var elevationLossMeters: Double
     var averageHeartRateBPM: Double?
     var maxHeartRateBPM: Double?
+    var averagePowerWatts: Double?
+    var maxPowerWatts: Double?
+    var best20MinutePowerWatts: Double?
+    var averageGroundContactTimeMilliseconds: Double?
+    var averageVerticalOscillationMillimeters: Double?
+    var averageVerticalRatioPercent: Double?
+    var averageStanceTimeBalancePercent: Double?
+    var averageStepLengthMeters: Double?
     var caloriesEstimate: Double?
+    var rawElevationGainMeters: Double?   // recorded altitude, no correction
+    var rawElevationLossMeters: Double?
+    var distanceProvenance: SummaryDistanceProvenance
 }
 ```
 
@@ -396,6 +412,7 @@ struct WorkoutMetadata: Codable {
     var startDate: Date?
     var endDate: Date?
     var deviceName: String?
+    var recordedUTCOffsetSeconds: Int?
 }
 ```
 
@@ -495,6 +512,7 @@ struct SegmentHighlight: Identifiable, Codable, Hashable {
     var paceSecondsPerKilometer: Double?
     var elevationDeltaMeters: Double?
     var averageHeartRate: Double?
+    var averagePowerWatts: Double?
     var sourcePointRange: Range<Int>
     var displayPriority: Int
 }
@@ -557,14 +575,23 @@ struct WorkoutComparisonSummary {
     let primaryPausedSeconds: Double
     let comparisonPausedSeconds: Double
     let pausedTimeDeltaSeconds: Double
+    let primaryMovingSeconds: Double
+    let comparisonMovingSeconds: Double
+    let movingTimeDeltaSeconds: Double
+    let primaryStoppedSeconds: Double
+    let comparisonStoppedSeconds: Double
+    let stoppedTimeDeltaSeconds: Double
 
-    // Active and elapsed pace
+    // Active, elapsed and moving pace
     let primaryPaceSecondsPerKm: Double
     let comparisonPaceSecondsPerKm: Double
     let paceDeltaSecondsPerKm: Double
     let primaryElapsedPaceSecondsPerKm: Double
     let comparisonElapsedPaceSecondsPerKm: Double
     let elapsedPaceDeltaSecondsPerKm: Double
+    let primaryMovingPaceSecondsPerKm: Double
+    let comparisonMovingPaceSecondsPerKm: Double
+    let movingPaceDeltaSecondsPerKm: Double
 
     // Elevation
     let primaryElevationGainMeters: Double?
@@ -596,6 +623,8 @@ struct SplitComparison: Identifiable {
     let comparisonSplit: RunSplit?
     let elapsedDurationDeltaSeconds: Double?
     let activeDurationDeltaSeconds: Double?
+    let movingDurationDeltaSeconds: Double?
+    let stoppedDurationDeltaSeconds: Double?
     let paceDeltaSecondsPerKm: Double?
     let winner: ComparisonResult
 }
@@ -636,6 +665,8 @@ enum ComparisonWarning {
     case missingElevation
     case tooFewPoints
     case differentPauseDurations
+    case movementEstimated
+    case movementEstimateReliabilityDiffers
 }
 ```
 
@@ -652,6 +683,12 @@ struct ComparisonDistanceMetrics {
     let primaryActiveSeconds: Double?
     let comparisonActiveSeconds: Double?
     let activeTimeDeltaSeconds: Double?
+    let primaryMovingSeconds: Double?
+    let comparisonMovingSeconds: Double?
+    let movingTimeDeltaSeconds: Double?
+    let primaryStoppedSeconds: Double?
+    let comparisonStoppedSeconds: Double?
+    let stoppedTimeDeltaSeconds: Double?
     let primaryPaceSecondsPerKm: Double?
     let comparisonPaceSecondsPerKm: Double?
     let paceDeltaSecondsPerKm: Double?
@@ -728,8 +765,8 @@ persisted workout snapshot. Core types include:
 Scales are **relative to the selected workout** (distance-weighted quantiles).
 Pace uses active time. Elevation uses a meaningful corrected profile. Missing HR is
 nil/no-data, never median-filled. Core maps buckets to `RouteMapLineStyle.metric`
-and coalesces them into a bounded line set. UI preference may use `@AppStorage`.
-This state is derived and never persisted.
+and coalesces them into a bounded line set. Only the chosen mode is saved, in
+`@AppStorage`.
 
 ## Personal heatmap (derived, not persisted)
 
@@ -744,9 +781,9 @@ Heatmap aggregation is library-level. It is **not** part of the persisted
 Primary intensity is **distinct workouts per cell**. Route intervals are
 rasterized only within the same effective route segment. Source segment
 boundaries and discarded invalid coordinates both break continuity. Studio
-holds an in-memory cache keyed by workout IDs, point counts and endpoint point
-IDs, date filter, resolution, and minimum-repeat count. No heatmap database is
-introduced for this feature.
+holds an in-memory cache keyed by the runs (ID, start date, point count and
+endpoint point IDs), the date filter with its custom range and the current hour,
+the resolution, and the minimum-repeat count. There is no heatmap database.
 
 ## No migration or upgrade path
 
@@ -760,7 +797,8 @@ again.
 Optional `WorkoutImportProvenance` on `RunWorkout` (absent decodes as `nil`):
 
 - `provider`: `singleFile` | `stravaBulkExport` | `appleHealthExport` | `fitMultiSessionFile` | `unknown`
-- `providerActivityID`: Strava activity ID, or a FIT session identity, when known
+- `providerActivityID`: Strava activity ID, FIT session identity, or Apple Health
+  candidate identity, when known
 - `contentSHA256`: lowercase hex digest of original activity-file bytes
 - `originalFilename`: archive-relative activity filename (not an absolute path)
 - `sourceContainerSHA256`: lowercase hex digest of the whole original container
@@ -780,7 +818,8 @@ fit-session-v1:<sha256 of container hash + source ordinal + raw start + raw end
 Components are joined with an ASCII unit separator. They are rendered from
 integers and enum raw values only. They contain no locale-formatted dates,
 absolute paths, or account identifiers. Session `message_index` is not included,
-because the importer does not yet parse it on session messages. The version prefix is bumped only when the tuple's shape changes.
+because the importer does not parse it on session messages. The version prefix
+is bumped only when the tuple's shape changes.
 
 `contentSHA256` is deliberately `nil` for these workouts. Every sibling session
 shares one container, so a whole-file hash there would make distinct workouts

@@ -10,7 +10,7 @@ The app does not upload files, create accounts, call analytics, or use AI APIs.
 | JSON | Full support | Native fixture format with route points, metadata, biometrics (heart rate, cadence, running power, and running dynamics), optional recorded laps, route normalization, and derived analysis. |
 | GPX | Track support | Parses `trk/trkseg/trkpt` GPS trackpoints, time, elevation, heart rate and cadence extensions, and recorded speed. Speed is in m/s. It is read from a `speed` directly inside a `TrackPointExtension` element (Garmin v2, `<gpxtpx:speed>`), or else from a `speed` that is a direct child of `trkpt` (GPX 1.0). When the `gpx` root has `creator="Apple Health Export"`, it is also read from a `speed` directly inside the `extensions` of a `trkpt`. A `speed` anywhere else is ignored, because its unit is unknown. Each track segment remains disconnected; waypoints and routes are ignored. Standard GPX does **not** define device laps — `recordedLaps` stays empty and `<trkseg>` is never treated as a lap. At least one timestamp is required for elapsed/active pace analysis; partial missing timestamps are interpolated. |
 | TCX | Track support | Parses one GPS-bearing activity's laps (including summary fields and `TriggerMethod`), tracks, trackpoints, distance, elevation, heart rate, cadence, and recorded speed. Speed is in m/s. It is read from a `Speed` directly inside the `TPX` element of a `Trackpoint` (Garmin ActivityExtension v2, `<ns3:TPX><ns3:Speed>`). Lap speed fields do not set a trackpoint speed. A `<Lap>` boundary alone does **not** create a route gap; multi-`<Track>` continuity is resolved deterministically. Files with multiple GPS activities are rejected as ambiguous. Partial missing timestamps are interpolated. |
-| FIT | Common running activities | Decodes CRC-validated file-ID, record, event, lap, session, activity, device-info, field_description (206), and developer_data_id (207) messages in source order. Lap messages from the selected session become `RecordedLap` values with FIT `lap_trigger` mapping. Garmin's FIT SDK reads the file. Enhanced altitude/speed, timer-derived route gaps, native record power and running dynamics, and developer fields (running power and dynamics) are supported; see "FIT developer data" below. Lap messages never create route segments. A container with two or more session messages opens the multi-session review flow described below. Importing real device activity files landed in #143 — earlier releases rejected every genuine file at the header. |
+| FIT | Common running activities | Decodes CRC-validated file-ID, record, event, lap, session, activity, device-info, field_description (206), and developer_data_id (207) messages in source order. Lap messages from the selected session become `RecordedLap` values with FIT `lap_trigger` mapping. Garmin's FIT SDK reads the file. Enhanced altitude/speed, timer-derived route gaps, native record power and running dynamics, and developer fields (running power and dynamics) are supported; see "FIT developer data" below. Lap messages never create route segments. A container with two or more session messages opens the multi-session review flow described below. |
 | Apple Health export archive | Supported | Running workouts from `export.zip`, with route-less and HR support; use **Import Apple Health Export…**. See [the import guide](apple-health-import.md). |
 | Direct HealthKit | Not planned | A provisioned HealthKit capability is outside this project's signing policy. See [the ruling](rulings.md#apple-health-export-archive-instead-of-direct-healthkit). |
 
@@ -48,10 +48,8 @@ Behaviour when a limit is exceeded:
 - Existing persisted workouts above the limit are never deleted or rewritten.
   They stay visible with their stored diagnostics and warnings.
 
-The engine has a separate internal ceiling of 1,250,000 samples
-(`RouteLimits.maxRouteInputSamples`). This ceiling is a safety margin
-25% above the product limit. It is not a second product limit. The engine
-boundary can never reject a route that the app accepts.
+The kernels' own ceiling is higher, so they never reject a route that the app
+accepts ([workout size limits](architecture.md#workout-size-limits)).
 
 ## Opening files from Finder
 
@@ -263,7 +261,7 @@ that entry. Nested batch review inside archive import is out of scope.
 - A FIT file that uses compressed-timestamp record headers is refused. Garmin's Swift SDK does not read them (`Decoder.decodeCompressedTimestampDataMessage` always throws).
 - A developer value whose `field_description` comes after the definition message that declares the field is skipped, because the SDK binds the field to the description known when it reads that definition. The import report does not count it, because the SDK drops it first.
 - FIT developer fields are decoded (see "FIT developer data"). Developer fields are not accumulated, and course/workout files remain unsupported.
-- All formats use route-derived clocks. Elapsed is final timestamp minus initial timestamp. When timestamps do not span, elapsed falls back to a normalized per-point elapsed series. Active sums positive adjacent deltas within a continuous route segment. The fallback treats all elapsed time as active, because it cannot infer pauses. Paused is elapsed minus active. Moving time is not estimated.
+- All formats use route-derived clocks. Elapsed is final timestamp minus initial timestamp. When timestamps do not span, elapsed falls back to a normalized per-point elapsed series. Active sums positive adjacent deltas within a continuous route segment. The fallback treats all elapsed time as active, because it cannot infer pauses. Paused is elapsed minus active. Moving and stopped times are estimates inside active time ([time terminology](data-model.md#time-terminology)).
 - Every format passes through the same local, UI-independent
   `RouteQualityProcessor`. It validates fields and removes only strongly
   supported isolated coordinate teleports. It adds a segment boundary for a
