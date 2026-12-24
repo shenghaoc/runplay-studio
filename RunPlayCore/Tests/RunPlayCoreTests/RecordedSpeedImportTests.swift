@@ -23,7 +23,7 @@ import Testing
 
         /// Imports a route with one point per element of `pointXML`, which is
         /// the XML added to that point.
-        func importRoute(_ pointXML: [String], lapXML: String = "") throws -> RunWorkout {
+        func importRoute(_ pointXML: [String], lapXML: String = "", creator: String = "Test") throws -> RunWorkout {
             let points = pointXML.enumerated().map { index, extra in
                 let latitude = 1.3 + Double(index) * 0.00002713
                 let time = "2026-07-05T07:00:0\(index)Z"
@@ -39,7 +39,7 @@ import Testing
             switch self {
             case .gpx:
                 let xml = """
-                <gpx version="1.1" xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v2">
+                <gpx version="1.1" creator="\(creator)" xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v2">
                 <trk><trkseg>\(points)</trkseg></trk></gpx>
                 """
                 return try GPXImporter().importWorkout(from: WorkoutImportInput(
@@ -173,6 +173,29 @@ import Testing
     func speedIsReadOnlyFromKnownPlaces(_ row: PlaceRow) throws {
         let workout = try row.format.importRoute(["", row.pointXML, ""])
         try expectSpeeds(workout, [nil, row.expected, nil])
+    }
+
+    /// The extensions Apple Health writes for a route point. The accuracies and
+    /// the course are not speeds.
+    private static func appleExtensions(speed: String) -> String {
+        "<extensions><speed>\(speed)</speed><course>12.5</course><hAcc>1.9</hAcc><vAcc>1.4</vAcc></extensions>"
+    }
+
+    @Test(arguments: [
+        ("Apple Health Export", [3.1, 2.9, 3.2, 2.8]),
+        ("Another App", [nil, nil, nil, nil]),
+    ] as [(String, [Double?])])
+    func bareExtensionSpeedIsReadOnlyFromAppleHealth(creator: String, expected: [Double?]) throws {
+        let workout = try Format.gpx.importRoute(
+            ["3.1", "2.9", "3.2", "2.8"].map(Self.appleExtensions), creator: creator
+        )
+        try expectSpeeds(workout, expected)
+    }
+
+    @Test func appleHealthSpeedDeeperInTheExtensionsIsIgnored() throws {
+        let nested = "<extensions><v:Data><extensions><speed>10.8</speed></extensions></v:Data></extensions>"
+        let workout = try Format.gpx.importRoute(["", nested, ""], creator: "Apple Health Export")
+        try expectSpeeds(workout, [nil, nil, nil])
     }
 
     /// The lap's `MaximumSpeed` and a lap extension stay out of the route, and
