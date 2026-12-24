@@ -82,6 +82,9 @@ import Testing
         #expect(
             studioLocalized("Corrected \(1) runs; \(1) runs needed no change.", locale: english) == "Corrected 1 run; 1 run needed no change."
         )
+        #expect(studioLocalized("\(1) runs on \(2) routes", locale: english) == "1 run on 2 routes")
+        #expect(studioLocalized("\(3) runs on \(1) routes", locale: english) == "3 runs on 1 route")
+        #expect(studioLocalized("\(3) runs on \(2) routes", locale: simplified) == "3 次跑步，分布在 2 条路线上")
         #expect(
             DisplayFormatter.formatCadence(180, locale: english) == "180 spm"
         )

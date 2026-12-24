@@ -135,7 +135,7 @@ struct TrendsView: View {
             }
             .pickerStyle(.menu)
             .fixedSize()
-            .help("Group workouts by ISO week, calendar month, or calendar year")
+            .help("Group workouts by week, calendar month, or calendar year. Weeks start on the first day of the week set in System Settings.")
 
             Picker("Range", selection: $viewModel.range) {
                 ForEach(WorkoutTrendsRange.allCases, id: \.self) { range in
@@ -257,6 +257,7 @@ struct TrendsView: View {
                 TrendsChartPanel(
                     metric: .distance,
                     points: viewModel.chartPoints(for: .distance),
+                    calendar: viewModel.chartCalendar,
                     color: AppDesign.MetricColor.distance,
                     spokenSummary: viewModel.chartAccessibilitySummary(for: .distance).spokenSummary,
                     onHoverPeriod: { inspectedKey = $0 },
@@ -265,6 +266,7 @@ struct TrendsView: View {
                 TrendsChartPanel(
                     metric: .pace,
                     points: viewModel.chartPoints(for: .pace),
+                    calendar: viewModel.chartCalendar,
                     color: AppDesign.MetricColor.pace,
                     spokenSummary: viewModel.chartAccessibilitySummary(for: .pace).spokenSummary,
                     onHoverPeriod: { inspectedKey = $0 },
@@ -273,6 +275,7 @@ struct TrendsView: View {
                 TrendsChartPanel(
                     metric: .heartRate,
                     points: viewModel.chartPoints(for: .heartRate),
+                    calendar: viewModel.chartCalendar,
                     color: AppDesign.MetricColor.heartRate,
                     spokenSummary: viewModel.chartAccessibilitySummary(for: .heartRate).spokenSummary,
                     onHoverPeriod: { inspectedKey = $0 },
@@ -281,6 +284,7 @@ struct TrendsView: View {
                 TrendsChartPanel(
                     metric: .ascent,
                     points: viewModel.chartPoints(for: .ascent),
+                    calendar: viewModel.chartCalendar,
                     color: AppDesign.MetricColor.elevation,
                     spokenSummary: viewModel.chartAccessibilitySummary(for: .ascent).spokenSummary,
                     onHoverPeriod: { inspectedKey = $0 },
@@ -444,11 +448,34 @@ struct TrendsView: View {
     }
 }
 
+/// The time axis that every Trends chart shares.
+enum TrendsChartAxis {
+    /// From the start of the first period to the end of the last one. The end
+    /// comes from the buckets, which are Gregorian whatever the system
+    /// calendar is.
+    static func domain(of points: [TrendsChartPoint]) -> ClosedRange<Date> {
+        guard let first = points.map(\.periodStart).min(),
+              let last = points.map(\.periodEnd).max(),
+              first <= last else {
+            return .distantPast ... .distantFuture
+        }
+        return first...last
+    }
+
+    /// The starts of up to six evenly spread periods, whatever their length.
+    static func marks(for periodStarts: [Date]) -> [Date] {
+        let step = max(1, Int((Double(periodStarts.count) / 6).rounded(.up)))
+        return stride(from: 0, to: periodStarts.count, by: step).map { periodStarts[$0] }
+    }
+}
+
 /// One Trends chart panel: title, chart, gap-aware series, tap navigation,
 /// and a chart accessibility descriptor.
 private struct TrendsChartPanel: View {
     let metric: TrendsMetric
     let points: [TrendsChartPoint]
+    /// The calendar of the buckets, which places each mark in its period.
+    let calendar: Calendar
     let color: Color
     let spokenSummary: String
     let onHoverPeriod: (WorkoutTrendsPeriodKey?) -> Void
@@ -499,14 +526,14 @@ private struct TrendsChartPanel: View {
                     switch metric {
                     case .distance, .ascent:
                         BarMark(
-                            x: .value("Period", point.periodStart, unit: unit),
+                            x: .value("Period", point.periodStart, unit: unit, calendar: calendar),
                             y: .value(metric.chartTitle, point.value ?? 0)
                         )
                         .foregroundStyle(color)
                         .cornerRadius(2)
                     case .pace, .heartRate:
                         LineMark(
-                            x: .value("Period", point.periodStart, unit: unit),
+                            x: .value("Period", point.periodStart, unit: unit, calendar: calendar),
                             y: .value(metric.chartTitle, point.value ?? 0),
                             // Without a distinct series, Charts joins every
                             // LineMark in the chart into one line and draws
@@ -517,7 +544,7 @@ private struct TrendsChartPanel: View {
                         .foregroundStyle(color)
                         .lineStyle(StrokeStyle(lineWidth: 2))
                         PointMark(
-                            x: .value("Period", point.periodStart, unit: unit),
+                            x: .value("Period", point.periodStart, unit: unit, calendar: calendar),
                             y: .value(metric.chartTitle, point.value ?? 0)
                         )
                         .foregroundStyle(color)
@@ -525,8 +552,11 @@ private struct TrendsChartPanel: View {
                 }
             }
         }
+        // Every panel covers the same periods, also those it has no value for,
+        // so one period is at one place in all of them.
+        .chartXScale(domain: TrendsChartAxis.domain(of: points))
         .chartXAxis {
-            AxisMarks(values: .stride(by: strideUnit, count: 1)) { value in
+            AxisMarks(values: TrendsChartAxis.marks(for: points.map(\.periodStart))) { _ in
                 AxisValueLabel(format: axisFormat, centered: false)
             }
         }
@@ -535,7 +565,7 @@ private struct TrendsChartPanel: View {
                 AxisGridLine()
                 AxisValueLabel {
                     if let numeric = value.as(Double.self) {
-                        Text(yAxisLabel(numeric))
+                        Text(metric.axisLabel(numeric))
                     }
                 }
             }
@@ -597,10 +627,6 @@ private struct TrendsChartPanel: View {
         points.first?.key.kind ?? .month
     }
 
-    private var strideUnit: Calendar.Component {
-        periodKind == .week ? .month : (periodKind == .month ? .year : .year)
-    }
-
     private var axisFormat: Date.FormatStyle {
         switch periodKind {
         case .week: return .dateTime.month(.abbreviated).day()
@@ -609,18 +635,19 @@ private struct TrendsChartPanel: View {
         }
     }
 
-    private func yAxisLabel(_ value: Double) -> String {
-        switch metric {
-        case .distance:
-            return String(format: "%.0f", value)
+}
+
+extension TrendsMetric {
+    /// A y-axis tick label. A short period's marks can be less than one apart,
+    /// so a number keeps the decimals it needs.
+    func axisLabel(_ value: Double, locale: Locale? = nil) -> String {
+        switch self {
+        case .distance, .heartRate, .ascent:
+            return AxisTickLabel.number(value, locale: locale)
         case .pace:
             let mins = Int(value) / 60
             let secs = Int(value) % 60
             return String(format: "%d:%02d", mins, secs)
-        case .heartRate:
-            return "\(Int(value))"
-        case .ascent:
-            return "\(Int(value))"
         }
     }
 }

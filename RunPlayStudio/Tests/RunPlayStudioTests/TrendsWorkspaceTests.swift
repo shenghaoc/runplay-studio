@@ -67,6 +67,77 @@ import Testing
         }
     }
 
+    // MARK: - Chart axis
+
+    /// A metric without values in the first and last periods still covers them,
+    /// and no two marks fall in one period.
+    @Test func testEveryChartCoversEveryPeriod() throws {
+        let starts = (1...12).map { utcDate(2026, $0, 1, 0) }
+        let points = (1...12).map { month in
+            TrendsChartPoint(
+                key: WorkoutTrendsPeriodKey(kind: .month, year: 2026, ordinal: month),
+                periodStart: utcDate(2026, month, 1, 0),
+                periodEnd: utcDate(2026, month + 1, 1, 0),
+                label: "",
+                value: (2...11).contains(month) ? 1 : nil,
+                runCount: 0,
+                contributingRuns: nil
+            )
+        }
+        #expect(TrendsChartAxis.domain(of: points) == utcDate(2026, 1, 1, 0)...utcDate(2027, 1, 1, 0))
+        #expect(TrendsChartAxis.domain(of: []) == .distantPast ... .distantFuture)
+        #expect(TrendsChartAxis.marks(for: starts) == [1, 3, 5, 7, 9, 11].map { utcDate(2026, $0, 1, 0) })
+        #expect(TrendsChartAxis.marks(for: Array(starts.prefix(3))) == Array(starts.prefix(3)))
+    }
+
+    /// The buckets are Gregorian years. With a Persian system calendar, the
+    /// year that contains 1 January 2026 ends in March 2026.
+    @Test func testTheAxisEndsWithTheLastBucketInANonGregorianCalendar() async throws {
+        var persian = Calendar(identifier: .persian)
+        persian.timeZone = utc
+        let viewModel = TrendsViewModel(calendar: persian, timeZone: utc, announcementPolicy: .silent())
+        viewModel.nowProvider = { self.utcDate(2026, 9, 14) }
+        viewModel.period = .year
+        viewModel.range = .allTime
+        let workouts = [
+            makeWorkout(name: "A", start: utcDate(2025, 5, 2)),
+            makeWorkout(name: "B", start: utcDate(2026, 9, 10))
+        ]
+        viewModel.refresh(inputs: TrendsRefreshInputs(
+            workouts: workouts.summaries,
+            entries: workouts.map {
+                WorkoutLibraryEntry.make(from: WorkoutSummary($0), libraryIndex: 0, isFavorite: false)
+            },
+            documents: [:],
+            smartCollections: [],
+            currentQuery: nil
+        ))
+        #expect(await waitForTrendsReady(viewModel))
+
+        let points = viewModel.chartPoints(for: .distance)
+        #expect(points.map(\.periodStart) == [utcDate(2025, 1, 1, 0), utcDate(2026, 1, 1, 0)])
+        #expect(TrendsChartAxis.domain(of: points) == utcDate(2025, 1, 1, 0)...utcDate(2027, 1, 1, 0))
+
+        // The marks are placed with the buckets' calendar, not with `persian`.
+        let chartCalendar = viewModel.chartCalendar
+        #expect(chartCalendar.identifier == .gregorian)
+        #expect(chartCalendar.timeZone == utc)
+        #expect(chartCalendar.firstWeekday == persian.firstWeekday)
+        #expect(chartCalendar.minimumDaysInFirstWeek == persian.minimumDaysInFirstWeek)
+        #expect(
+            chartCalendar.dateInterval(of: .year, for: utcDate(2026, 1, 1, 0))?.end == utcDate(2027, 1, 1, 0)
+        )
+        #expect(persian.dateInterval(of: .year, for: utcDate(2026, 1, 1, 0))?.end != utcDate(2027, 1, 1, 0))
+    }
+
+    /// Whole numbers would label the marks at 20 and 20.5 the same.
+    @Test(arguments: [TrendsMetric.distance, .heartRate, .ascent])
+    func testValueMarksKeepTheDecimalsTheyNeed(metric: TrendsMetric) {
+        let locale = Locale(identifier: "en_US")
+        #expect([20, 20.5, 21].map { metric.axisLabel($0, locale: locale) } == ["20", "20.5", "21"])
+        #expect(TrendsMetric.pace.axisLabel(330) == "5:30")
+    }
+
     // MARK: - Workspace transitions
 
     @Test func testEnteringTrendsSetsWorkspaceModeAndKeepsSelection() {
@@ -445,6 +516,7 @@ import Testing
         return TrendsChartPoint(
             key: key,
             periodStart: Date(timeIntervalSince1970: Double(ordinal) * 86_400),
+            periodEnd: Date(timeIntervalSince1970: Double(ordinal + 1) * 86_400),
             label: "M\(ordinal)",
             value: value,
             runCount: value == nil ? 0 : 1,

@@ -30,8 +30,9 @@ public struct WorkoutTrendsWeekConvention: Hashable, Sendable {
         )
     }
 
-    /// The Gregorian calendar the buckets use, in `timeZone`.
-    func calendar(in timeZone: TimeZone) -> Calendar {
+    /// The Gregorian calendar the buckets use, in `timeZone`. A chart that
+    /// places a period by its date must use this calendar, not the system's.
+    public func calendar(in timeZone: TimeZone) -> Calendar {
         var calendar = self == .iso8601
             ? Calendar(identifier: .iso8601)
             : Calendar(identifier: .gregorian)

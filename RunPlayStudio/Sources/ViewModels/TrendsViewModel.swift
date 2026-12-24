@@ -47,6 +47,8 @@ nonisolated struct TrendsChartPoint: Identifiable, Hashable {
     let key: WorkoutTrendsPeriodKey
     /// Period start in the display zone (chart x position).
     let periodStart: Date
+    /// Period end in the display zone: the start of the next period.
+    let periodEnd: Date
     /// Short localized axis label.
     let label: String
     let value: Double?
@@ -195,6 +197,13 @@ final class TrendsViewModel {
         WorkoutTrendsWeekConvention(calendar: calendar)
     }
     private let displayTimeZone: TimeZone
+
+    /// The calendar of the buckets: Gregorian, in the display zone, with the
+    /// user's week convention. The charts place periods with it, because the
+    /// system calendar can be another one.
+    var chartCalendar: Calendar {
+        weekConvention.calendar(in: displayTimeZone)
+    }
     private let announcementPolicy: AccessibilityAnnouncementPolicy
     @ObservationIgnored
     var computeTask: Task<Void, Never>?
@@ -461,11 +470,12 @@ final class TrendsViewModel {
             points[metric]?.reserveCapacity(aggregation.buckets.count)
         }
         for bucket in aggregation.buckets {
-            let start = WorkoutTrendsAggregator.periodBounds(
+            let bounds = WorkoutTrendsAggregator.periodBounds(
                 for: bucket.id,
                 timeZone: displayTimeZone,
                 weekConvention: weekConvention
-            ).start
+            )
+            let start = bounds.start
             let label = formatters.label(for: bucket.id.kind, start: start)
             for metric in TrendsMetric.allCases {
                 let value: Double?
@@ -487,6 +497,7 @@ final class TrendsViewModel {
                 points[metric]?.append(TrendsChartPoint(
                     key: bucket.id,
                     periodStart: start,
+                    periodEnd: bounds.end,
                     label: label,
                     value: value,
                     runCount: bucket.runCount,
