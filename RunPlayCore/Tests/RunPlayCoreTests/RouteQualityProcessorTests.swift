@@ -283,6 +283,24 @@ import Testing
         #expect(result.diagnostics.invalidSourceSpeedSampleCount == 1)
     }
 
+    /// The pace of a speed this small overflows to infinity, which JSON
+    /// cannot hold, so the point has no pace and the workout still encodes.
+    @Test func testTinySourceSpeedOnStationaryIntervalHasNoPaceAndEncodes() throws {
+        var workout = RunWorkout(routePoints: [
+            point(northMeters: 0, time: 0),
+            point(northMeters: 0, time: 10, speedMetersPerSecond: 1e-310)
+        ])
+
+        try WorkoutAnalyzer().normalizeAndAnalyze(
+            &workout,
+            distancePolicy: .computeFromCoordinates
+        )
+
+        #expect(workout.routePoints[1].speedMetersPerSecond == 1e-310)
+        #expect(workout.routePoints[1].paceSecondsPerKilometer == nil)
+        #expect(throws: Never.self) { try JSONEncoder().encode(workout) }
+    }
+
     @Test func testImpossibleDerivedSpeedFromSuppliedDistanceRemainsUnavailable() throws {
         var workout = RunWorkout(routePoints: [
             point(northMeters: 0, time: 0, suppliedDistance: 0),
