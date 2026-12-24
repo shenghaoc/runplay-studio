@@ -62,6 +62,7 @@ struct RouteMapCanvas: View {
 
     @State private var position: MapCameraPosition = .automatic
     @State private var currentCamera: MapCamera?
+    @State private var aspectRatio: Double?
     @Namespace private var mapScope
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -127,7 +128,8 @@ struct RouteMapCanvas: View {
             }
         }
         .mapStyle(.standard(elevation: .realistic))
-        .mapScope(mapScope)
+        // No default controls: they would show under the scoped ones below.
+        .mapControls {}
         .overlay(alignment: .bottomTrailing) {
             // MapKit's own controls, scoped to this map. The pitch toggle shows
             // the current 2D/3D state; tilting it ends in onMapCameraChange,
@@ -142,6 +144,19 @@ struct RouteMapCanvas: View {
             .controlSize(.regular)
             .padding()
             .padding(.bottom, controlBottomInset)
+        }
+        // Around the overlay too: outside the scope, the controls show but do
+        // nothing.
+        .mapScope(mapScope)
+        // A resized map keeps its camera, which can leave the route outside it.
+        // Fit again, unless the user has moved the map.
+        .onGeometryChange(for: Double.self) { geometry in
+            geometry.size.height > 0 ? geometry.size.width / geometry.size.height : 1
+        } action: { newRatio in
+            aspectRatio = newRatio
+            if !position.positionedByUser {
+                fitContent(animated: false)
+            }
         }
         .onMapCameraChange(frequency: .onEnd) { context in
             currentCamera = context.camera
@@ -194,7 +209,7 @@ struct RouteMapCanvas: View {
     }
 
     private func fitContent(animated: Bool) {
-        guard let rect = RouteMapContent.mapRect(routes: routes, areas: areas) else {
+        guard let rect = RouteMapContent.fittedMapRect(routes: routes, areas: areas, aspectRatio: aspectRatio) else {
             position = .automatic
             return
         }

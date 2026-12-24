@@ -8,7 +8,8 @@ import SwiftUI
 /// view model here.
 struct MapReferenceView: View {
     let routePoints: [RoutePoint]
-    var currentPointIndex: Int = 0
+    /// Replay's point; nil on a map without replay.
+    var currentPointIndex: Int?
     var showAnnotations: Bool = true
     /// When non-nil, drives metric route coloring. Solid primary color otherwise.
     var mapViewModel: WorkoutRouteMapViewModel?
@@ -27,7 +28,7 @@ struct MapReferenceView: View {
 
     init(
         routePoints: [RoutePoint],
-        currentPointIndex: Int = 0,
+        currentPointIndex: Int? = nil,
         showAnnotations: Bool = true,
         mapViewModel: WorkoutRouteMapViewModel? = nil,
         displayMode: Binding<RouteMapDisplayMode> = .constant(.twoD),
@@ -42,7 +43,7 @@ struct MapReferenceView: View {
     }
 
     private var currentDistanceMeters: Double? {
-        guard routePoints.indices.contains(currentPointIndex) else { return nil }
+        guard let currentPointIndex, routePoints.indices.contains(currentPointIndex) else { return nil }
         return routePoints[currentPointIndex].distanceFromStartMeters
     }
 
@@ -73,10 +74,11 @@ struct MapReferenceView: View {
         return lines
     }
 
-    private var markers: [RouteMapMarker] {
+    var markers: [RouteMapMarker] {
         guard showAnnotations else { return [] }
         var markers = RouteMapContent.endpointMarkers(points: routePoints, idPrefix: "route")
-        if let current = RouteMapContent.currentMarker(points: routePoints, index: currentPointIndex) {
+        if let currentPointIndex,
+           let current = RouteMapContent.currentMarker(points: routePoints, index: currentPointIndex) {
             markers.append(current)
         }
         return markers
@@ -103,9 +105,10 @@ struct MapReferenceView: View {
         }
         .overlay(alignment: .bottomLeading) {
             if mapViewModel != nil {
+                // Above Apple's logo and Legal link, which must stay visible.
                 metricLegendOverlay
                     .padding()
-                    .padding(.bottom, 4)
+                    .padding(.bottom, 12)
             }
         }
         .focusedSceneValue(\.mapActions, MapActions(

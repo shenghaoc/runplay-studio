@@ -52,6 +52,32 @@ import Testing
         #expect(rect!.height > 0)
     }
 
+    @Test func testTheFittedMapRectKeepsAMarginOnEverySide() throws {
+        let route = RouteMapLine(
+            id: "r",
+            coordinates: [
+                RouteMapCoordinate(latitude: 1.30, longitude: 103.80)!,
+                RouteMapCoordinate(latitude: 1.32, longitude: 103.82)!
+            ],
+            style: .primary
+        )
+        let tight = try #require(RouteMapContent.mapRect(routes: [route]))
+        let fitted = try #require(RouteMapContent.fittedMapRect(routes: [route]))
+        let margin = MapSnapshotRegionPlanner.paddingFraction
+        #expect(abs((tight.minX - fitted.minX) - tight.width * margin) < 1)
+        #expect(abs((fitted.maxX - tight.maxX) - tight.width * margin) < 1)
+        #expect(abs((tight.minY - fitted.minY) - tight.height * margin) < 1)
+        #expect(abs((fitted.maxY - tight.maxY) - tight.height * margin) < 1)
+        #expect(RouteMapContent.fittedMapRect() == nil)
+
+        for aspectRatio in [0.5, 3.0] {
+            let shaped = try #require(RouteMapContent.fittedMapRect(routes: [route], aspectRatio: aspectRatio))
+            #expect(abs(shaped.width / shaped.height - aspectRatio) < 0.001)
+            #expect(shaped.insetBy(dx: -1, dy: -1).contains(fitted))
+            #expect(abs(shaped.midX - fitted.midX) < 1 && abs(shaped.midY - fitted.midY) < 1)
+        }
+    }
+
     @Test func testMapRectFromRoutesAndAreas() {
         let route = RouteMapLine(
             id: "r",

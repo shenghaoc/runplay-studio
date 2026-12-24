@@ -162,6 +162,16 @@ import Testing
         #expect(plan.distance > 1_000)
     }
 
+    /// A route's reference map has no replay, so nothing on it is current.
+    @Test func testOnlyAMapWithReplayMarksTheCurrentPosition() {
+        let points = (0..<3).map { makePoint(latitude: 1.3 + Double($0) / 100, longitude: 103.8, distance: Double($0) * 1_000) }
+        #expect(MapReferenceView(routePoints: points).markers.map(\.title) == ["Start", "Finish"])
+        #expect(
+            MapReferenceView(routePoints: points, currentPointIndex: 1).markers.map(\.title)
+                == ["Start", "Finish", "Current position"]
+        )
+    }
+
     private func route(
         id: String,
         points: [RoutePoint],
