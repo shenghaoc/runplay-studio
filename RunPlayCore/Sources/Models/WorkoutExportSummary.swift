@@ -41,7 +41,8 @@ struct WorkoutExportSummary: Codable, Sendable {
     public let averagePowerWatts: Double?
     public let maxPowerWatts: Double?
     public let best20MinutePowerWatts: Double?
-    /// Running-dynamics averages; nil when the source carried no dynamics.
+    /// Running-dynamics averages. Its fields are nil when the source carried no
+    /// dynamics; the object itself is always present.
     let runningDynamics: RunningDynamicsExport?
     /// FIT developer-field provenance and diagnostics, when present.
     let developerFields: WorkoutDeveloperFieldSummary?
@@ -129,7 +130,8 @@ public struct DEMCorrectionExport: Codable, Sendable {
     public let correctedAt: Date
     public let zoom: Int?
     public let tileSize: Int?
-    /// Share of the points a tile could cover that a present tile covered.
+    /// Share of the points a tile could cover that a present tile gave a
+    /// plausible height for.
     public let tileCoverageFraction: Double?
     public let replacedRecordedPointCount: Int
     public let filledMissingPointCount: Int

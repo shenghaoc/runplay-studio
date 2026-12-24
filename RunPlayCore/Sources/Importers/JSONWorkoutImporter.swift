@@ -211,7 +211,6 @@ public struct JSONWorkoutImporter: WorkoutImporting {
         let provisionalLaps = raw.recordedLaps?.values ?? []
         let structurallyMalformedLapCount = raw.recordedLaps?.malformedElementCount ?? 0
 
-        // Build workout and analyze
         var workout = RunWorkout(
             metadata: metadata,
             source: source,

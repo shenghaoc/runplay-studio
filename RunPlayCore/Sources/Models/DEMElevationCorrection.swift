@@ -20,7 +20,7 @@ public enum RecordedAltitudeSensor: Hashable, Sendable {
 extension RecordedAltitudeSensor: Codable {
     public init(from decoder: any Decoder) throws {
         // A value this build does not know decodes as `.unknown` instead of
-        // failing the workout snapshot (#207).
+        // failing the workout snapshot.
         let value = try decoder.singleValueContainer().decode(String.self)
         self = value == "barometric" ? .barometric : .unknown
     }
@@ -114,8 +114,8 @@ public struct DEMElevationCoverage: Hashable, Sendable {
         sampledPointCount + missingTilePointCount + implausibleHeightPointCount
     }
 
-    /// Share of coverable points that a present tile covered, in 0...1; `nil`
-    /// when no point was coverable.
+    /// Share of coverable points that a present tile gave a plausible height
+    /// for, in 0...1; `nil` when no point was coverable.
     public var tileCoverageFraction: Double? {
         guard coverablePointCount > 0 else { return nil }
         return Double(sampledPointCount) / Double(coverablePointCount)

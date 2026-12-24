@@ -3,8 +3,8 @@ import Foundation
 /// Imports workouts from FIT (Flexible and Interoperable Data Transfer) files.
 ///
 /// Supports common running activity files with GPS records.
-/// Uses FIT binary parser to decode all message types, select the appropriate
-/// session, and extract route points with timer-event-based segmentation.
+/// Decodes the file with `FITParser`, selects the running session, and extracts
+/// route points with timer-event-based segmentation.
 public struct FITImporter: WorkoutImporting {
 
     public init() {}
@@ -21,8 +21,7 @@ public struct FITImporter: WorkoutImporting {
     }
 
     func importWorkout(data: Data, suggestedName: String) throws -> RunWorkout {
-        // Wrap all I/O and parsing errors into WorkoutImportError
-        // so upstream code only needs to handle that type.
+        // Parsing errors become WorkoutImportError; cancellation passes through.
         let decodedFile: FITDecodedFile
         do {
             decodedFile = try FITParser.parse(data: data, isCancelled: { Task.isCancelled })
@@ -155,7 +154,8 @@ public struct FITImporter: WorkoutImporting {
         }
 
         // Developer-field provenance and diagnostics (recognised, retained,
-        // skipped). Nil when the source carried no developer data at all.
+        // skipped). Nil when the source carried no developer data and no native
+        // power or running dynamics.
         workout.developerFieldSummary = WorkoutDeveloperFieldSummary.make(
             from: decodedRoute.developerFieldReport
         )
@@ -387,8 +387,7 @@ public struct FITImporter: WorkoutImporting {
             return productName
         }
 
-        // Only report device name for well-known manufacturers with product names
-        // Don't invent names from unknown numeric combinations
+        // Don't invent a name from numeric manufacturer and product codes.
         guard device.manufacturer != nil else { return nil }
         return nil
     }

@@ -5,7 +5,7 @@ import Foundation
 /// Explicit, deterministic date filter for personal heatmap aggregation.
 ///
 /// Resolve relative ranges (last N days, calendar year) once at the Studio
-/// boundary by injecting `now` and a calendar; Core never calls `Date()`.
+/// boundary by injecting `now` and a calendar; the filter never calls `Date()`.
 public enum PersonalHeatmapDateFilter: Hashable, Sendable, Codable {
     /// Include every workout with usable route data, including undated ones.
     case allTime
@@ -127,7 +127,7 @@ public struct PersonalHeatmapConfiguration: Hashable, Sendable, Codable {
 ///
 /// Negative indexes are valid in the western and southern hemispheres.
 /// Identity is not UUID-based so the same geographic cell is stable across
-/// launches and platforms for a given cell size.
+/// launches for a given cell size.
 public struct PersonalHeatmapCellID: Hashable, Codable, Sendable, Comparable {
     public let x: Int64
     public let y: Int64
@@ -335,7 +335,8 @@ public struct PersonalHeatmapSnapshot: Hashable, Sendable, Codable {
     public let cells: [PersonalHeatmapCell]
     public let statistics: PersonalHeatmapStatistics
     public let diagnostics: PersonalHeatmapDiagnostics
-    /// Configuration that produced this snapshot (effective cell size may differ).
+    /// Configuration that produced this snapshot, with the effective cell size,
+    /// which may differ from the requested one.
     public let configuration: PersonalHeatmapConfiguration
     public let bounds: PersonalHeatmapBounds?
 

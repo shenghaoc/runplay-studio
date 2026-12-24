@@ -106,8 +106,8 @@ struct RouteQualityTests {
         for index in [0, 1, 3, 4] { #expect(teleport.samples[index].retained) }
 
         // Boundary: a coordinate step that is not finite adds zero. The two points are exact
-        // antipodes whose haversine term rounds above one, so the distance between them is NaN
-        // (the preserved limitation that `GeodesyTests` pins). Both points stay in one segment.
+        // antipodes whose haversine term rounds above one, so the distance between them is NaN.
+        // Both points stay in one segment.
         let antipodes = try process([sample(0, 12, 0, longitude: 34), sample(1, -12, 1, longitude: -146)])
         #expect(antipodes.retainedCount == 2)
         #expect(antipodes.inferredGapCount == 0)

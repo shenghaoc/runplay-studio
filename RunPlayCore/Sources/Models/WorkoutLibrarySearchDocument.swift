@@ -157,7 +157,7 @@ public struct WorkoutLibrarySearchTerms: Hashable, Sendable {
                         String(current).trimmingCharacters(in: .whitespacesAndNewlines)
                     )
                     if !outside.isEmpty {
-                        // Unquoted segment may still contain spaces — split later.
+                        // Unquoted text may still contain spaces, so split it.
                         terms.append(contentsOf: Self.splitUnquoted(outside))
                     }
                     current = ""

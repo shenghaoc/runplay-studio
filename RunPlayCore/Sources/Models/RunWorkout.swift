@@ -139,8 +139,8 @@ public struct RunWorkout: Identifiable, Codable, Hashable, Sendable {
     /// summary aggregation.
     ///
     /// An empty or all-invalid series normalizes to `nil` rather than to an
-    /// empty array, so snapshots that never had standalone heart rate re-encode
-    /// byte for byte identically.
+    /// empty array, so a workout without standalone heart rate omits the key
+    /// when encoded.
     private static func sanitizedHeartRateSeries(
         _ series: [HeartRateSample]?,
         routePoints: [RoutePoint]
@@ -157,8 +157,8 @@ public struct RunWorkout: Identifiable, Codable, Hashable, Sendable {
         }
         if routeCarriesHeartRate { return nil }
 
-        // A series with no valid reading anywhere carries no information; keep
-        // the historical nil shape instead of persisting an inert array.
+        // A series with no valid reading anywhere carries no information;
+        // store nil instead of persisting an inert array.
         let hasAnyValidReading = series.contains { sample in
             sample.heartRateBPM.map(MetricValidation.isValidHeartRate) ?? false
         }
@@ -196,9 +196,8 @@ public struct RunWorkout: Identifiable, Codable, Hashable, Sendable {
     /// `Date.FormatStyle` has no `.medium` date style, so `.abbreviated` would change
     /// the rendered string in locales such as `de_DE`, `ja_JP`, and `zh_Hans_CN`, and it
     /// measures slower than the cached formatter it would replace (0.92 against 0.63 µs
-    /// per call over 20,000 formats, release build, Swift 6.3, arm64 macOS; a formatter
-    /// built per call costs about 68 µs). `DateFormatter` is `Sendable` under Swift 6.3,
-    /// so the cached instance needs no `nonisolated(unsafe)`.
+    /// per call over 20,000 formats, release build, arm64 macOS; a formatter
+    /// built per call costs about 68 µs).
     private static let displayFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale.autoupdatingCurrent
@@ -208,7 +207,6 @@ public struct RunWorkout: Identifiable, Codable, Hashable, Sendable {
         return formatter
     }()
 
-    /// Display name for the workout.
     public var displayName: String {
         Self.displayName(for: metadata)
     }
@@ -413,8 +411,8 @@ public struct RunWorkout: Identifiable, Codable, Hashable, Sendable {
 
     public var hasHeartRateData: Bool {
         // Deliberately does not materialize `heartRateSamples`: this predicate
-        // is reached from list rendering, where an O(N) array per row would be
-        // a needless allocation.
+        // is reached from view bodies, where an O(N) array per evaluation would
+        // be a needless allocation.
         if let series = heartRateSeries {
             return series.contains { sample in
                 sample.heartRateBPM.map(MetricValidation.isValidHeartRate) ?? false
@@ -510,7 +508,7 @@ public struct RunWorkout: Identifiable, Codable, Hashable, Sendable {
         )
         // Both decode lossily: a value this build cannot read degrades to
         // "sensor unknown" or "no correction record" instead of failing the
-        // whole snapshot, which the library would then drop (#207). An absent
+        // whole snapshot, which the library would then drop. An absent
         // sensor means `.unknown` because that default is omitted when encoded.
         recordedAltitudeSensor = (try? container.decodeIfPresent(
             RecordedAltitudeSensor.self,
@@ -552,8 +550,6 @@ public struct RunWorkout: Identifiable, Codable, Hashable, Sendable {
             try container.encode(recordedAltitudeSensor, forKey: .recordedAltitudeSensor)
         }
         try container.encodeIfPresent(demElevationCorrection, forKey: .demElevationCorrection)
-        // Omitted when nil, so snapshots written before standalone heart rate
-        // existed re-encode byte for byte identically.
         try container.encodeIfPresent(heartRateSeries, forKey: .heartRateSeries)
     }
 

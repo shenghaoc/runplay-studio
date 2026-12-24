@@ -10,12 +10,11 @@ import Foundation
 ///    points.
 /// 2. **Stage 2 (shape confirmation)** — the existing constrained-DTW path
 ///    solver (the Route-Aware comparison boundary) over compact alignment
-///    samples, scored in Swift from the returned path.
+///    samples, scored from the returned path.
 ///
 /// Matching requires coverage of **both** routes (mutual coverage): matched
 /// distance on each side divided by that side's total distance, both taken
-/// from the single existing solve. This deliberately reverses the original
-/// plan's superset rule: a run that covers a route plus extra distance — a
+/// from the same solve. A run that covers a route plus extra distance — a
 /// spur, a warm-up, or a longer finish — is NOT the same route, and the
 /// manual merge action is the recovery path.
 public struct RouteGroupingPolicy: Hashable, Sendable {
@@ -52,14 +51,13 @@ public struct RouteGroupingPolicy: Hashable, Sendable {
     /// Minimum valid route points before a workout can participate.
     public var minimumRoutePointCount: Int
 
-    /// Total-distance ratio bounds are deliberately absent: mutual coverage
-    /// subsumes the ratio as a correctness rule (mutual ≥ threshold forces
-    /// shorter/longer ≥ threshold − sampling slack), and the measured
-    /// solve-count difference with and without the historical bound on the
-    /// 2,000-workout benchmark library was 1,760 vs 1,761 solves — the
-    /// bounding-box and endpoint tests do the filtering. Removing it is the
-    /// measured decision, recorded here so the idea is not re-added on
-    /// intuition; see the containment section of docs/architecture.md.
+    // Total-distance ratio bounds are deliberately absent: mutual coverage
+    // subsumes the ratio as a correctness rule (mutual ≥ threshold forces
+    // shorter/longer ≥ threshold − sampling slack), and the measured
+    // solve-count difference with and without a ratio bound on the
+    // 2,000-workout benchmark library was 1,760 vs 1,761 solves — the
+    // bounding-box and endpoint tests do the filtering. Do not add one on
+    // intuition; see the containment section of docs/architecture.md.
 
     /// Unmatched prefix/suffix budget for grouping solves, in metres. This
     /// is the live grouping parameter behind
@@ -68,12 +66,12 @@ public struct RouteGroupingPolicy: Hashable, Sendable {
     /// mutual coverage measures.
     ///
     /// Interaction — read before choosing a pair with the coverage
-    /// threshold: the engine truncates within the budget for free, so a
-    /// route's own coverage cannot exceed 1 − budget/route-length
-    /// (whenever the fraction cap does not bite first). At a 500 m budget a
-    /// 3 km route tops out near 0.83, which a fixed 0.85 threshold would
-    /// reject even against itself. The chosen pair keeps identical short
-    /// routes above the threshold with margin; the measured grid is in
+    /// threshold: the solver truncates within the budget for free, so a
+    /// route's own coverage cannot exceed 1 − budget/route-length. The 10 %
+    /// fraction cap limits the budget of a short route, so at a 500 m budget
+    /// every route up to 5 km tops out at 0.90, the threshold itself. The
+    /// chosen pair keeps identical short routes above the threshold with
+    /// margin; the measured grid is in
     /// `RouteGroupingMeasurementTests`.
     public var unmatchedBudgetMeters: Double {
         get { alignment.maximumUnmatchedPrefixSuffixMeters }
@@ -244,10 +242,8 @@ public struct RouteGroupingRouteFacts: Codable, Hashable, Sendable {
 
     /// Whether this workout contributes route geometry at all.
     ///
-    /// Derived rather than stored: `RouteGroupingRouteFacts` is persisted
-    /// inside `WorkoutRouteGroupSummary`, so adding a stored flag would change
-    /// the on-disk shape of every existing snapshot for no gain. It cannot
-    /// drift from the counts it is derived from either.
+    /// Derived rather than stored, so it cannot drift from the count it is
+    /// derived from.
     ///
     /// `routePointCount` counts only *valid* coordinates, so this is false for
     /// both an Apple Health export run that has no GPX and a workout whose
@@ -271,8 +267,8 @@ public struct RouteGroupingRouteFacts: Codable, Hashable, Sendable {
 
     /// Representative-quality ranking: cleanest GPS first (fewest discarded
     /// coordinate points), then densest sampling — the representative is what
-    /// gets drawn on the map. Earlier canonical start date and a stable UUID
-    /// keep the order total.
+    /// gets drawn on the map. The earlier canonical start date breaks a tie;
+    /// when that is equal or missing too, neither ranks above the other.
     public func ranksAbove(_ other: RouteGroupingRouteFacts, earlierDate: Date?, otherEarlierDate: Date?) -> Bool {
         if discardedCoordinatePointCount != other.discardedCoordinatePointCount {
             return discardedCoordinatePointCount < other.discardedCoordinatePointCount
@@ -337,9 +333,10 @@ public struct WorkoutRouteGroup: Codable, Hashable, Identifiable, Sendable {
     /// preserves one whose workout still clusters into the same group.
     public var pinnedRepresentativeWorkoutID: UUID?
 
-    /// Cached effective representative identity + stage-1 facts. `nil` only
-    /// for a group whose representative snapshot could not be loaded; the
-    /// next membership change or re-cluster repairs it.
+    /// Cached effective representative identity + stage-1 facts. `nil` for a
+    /// group whose representative snapshot could not be loaded, or whose
+    /// representative is not a member any more; the next membership change or
+    /// re-cluster repairs it.
     public var representativeSummary: WorkoutRouteGroupSummary?
 
     public init(
@@ -358,7 +355,8 @@ public struct WorkoutRouteGroup: Codable, Hashable, Identifiable, Sendable {
 
     /// Descriptive default name derived from the representative's own
     /// geometry — no geocoding, no network. Examples: "5.2 km Loop",
-    /// "10.1 km Route". Used whenever the user has not renamed the group.
+    /// "10.1 km Route". A derived name starts from it and adds a discriminator
+    /// when groups would otherwise share a name.
     public static func defaultDisplayName(
         distanceMeters: Double,
         closesLoop: Bool

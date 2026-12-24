@@ -1,8 +1,8 @@
 import Testing
 @testable import RunPlayCore
 
-/// Ported case for case from the former C++ `PersonalHeatmapCoverageTests.cpp`,
-/// with the same names and literals.
+/// Most fixtures and expected values come from `PersonalHeatmapCoverageTests.cpp`,
+/// the tests of the C++ reference kernel.
 @Suite
 struct PersonalHeatmapCoverageTests {
     private typealias Sample = PersonalHeatmapRouteSample

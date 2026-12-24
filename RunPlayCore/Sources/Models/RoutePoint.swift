@@ -13,8 +13,7 @@ public struct RoutePoint: Identifiable, Hashable, Sendable {
     /// overwrites it. When present, elevation analysis reads it in place of
     /// `altitudeMeters` (see `ElevationProfile`). `nil` when the point has not
     /// been DEM-corrected, when no tile covered it, or when recorded barometric
-    /// altitude outranks DEM. Uncorrected points omit the key when encoded, so
-    /// snapshots without DEM data keep their existing size and bytes.
+    /// altitude outranks DEM. Uncorrected points omit the key when encoded.
     public var demAltitudeMeters: Double?
     public var distanceFromStartMeters: Double
     public var elapsedSeconds: Double
@@ -39,7 +38,8 @@ public struct RoutePoint: Identifiable, Hashable, Sendable {
     public var horizontalAccuracy: Double?
     /// Index of the continuous route segment this point belongs to.
     /// The first segment uses index 0. Each GPX `<trkseg>` or TCX `<Track>`
-    /// boundary increments the index. Points in distinct segments are not
+    /// boundary, FIT timer pause, and inferred recording gap increments the
+    /// index. Points in distinct segments are not
     /// connected by geometry, distance, speed, or elevation calculations.
     public var routeSegmentIndex: Int
 

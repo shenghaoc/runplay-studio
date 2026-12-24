@@ -6,18 +6,14 @@ import Testing
 /// The FIT file header's data-type field, pinned against the specification
 /// rather than against this repo's own fixtures.
 ///
-/// Why this suite exists: the parser previously expected `"FIT "` (F, I, T,
-/// space) while every real FIT file carries `".FIT"` (period, F, I, T). Every
-/// fixture builder in the test suite wrote the same wrong bytes, so the whole
-/// suite passed while the app could not import a single real FIT file. The
-/// bug was invisible precisely because production and fixtures agreed with
-/// each other and nothing checked either against the spec.
+/// Every real FIT file carries `".FIT"` (period, F, I, T). If the parser and
+/// the fixture builders share a wrong spelling, such as `"FIT "` (F, I, T,
+/// space), every fixture-based test passes while no real FIT file imports.
 ///
 /// These assertions therefore use literal bytes taken from the specification
 /// and from a real device file, never `FITParser.fitDataType` or a fixture
-/// builder — a test written in terms of the thing under test would have
-/// passed before the fix too. Because the parser is pinned here, a fixture
-/// that drifts from the spec fails every fixture-based test.
+/// builder. Because the parser is pinned here, a fixture that drifts from the
+/// spec fails every fixture-based test.
 @Suite struct FITHeaderDataTypeTests {
 
     /// The four bytes as the official SDKs spell them:
@@ -43,7 +39,7 @@ import Testing
         }
     }
 
-    /// And a header carrying the old wrong spelling must be refused, so a
+    /// And a header carrying the wrong spelling `"FIT "` must be refused, so a
     /// regression shows up as a rejection rather than as silent acceptance.
     @Test func testHeaderWithTransposedSpellingIsRefused() {
         var data = Data([0x0C, 0x10, 0xFF, 0x01])

@@ -175,8 +175,7 @@ import Testing
     }
 
     /// The same convention with a negative offset, which subtracts to a
-    /// larger value. Preserves the coverage of the original scale/offset
-    /// test while reading against the pinned sign.
+    /// larger value.
     @Test func testNegativeDeveloperOffsetAlsoSubtracts() throws {
         let data = FITMultiSessionFixtureBuilder.build(
             records: [
@@ -800,8 +799,7 @@ import Testing
     }
 
     /// A workout without a summary writes no `developerFieldSummary` key, and
-    /// a snapshot without that key (every snapshot from before the field
-    /// existed) decodes to a workout without a summary.
+    /// a snapshot without that key decodes to a workout without a summary.
     @Test func testLegacySnapshotJSONDecodesWithoutDeveloperSummary() throws {
         let workout = RunWorkout(
             metadata: WorkoutMetadata(name: "Legacy"),

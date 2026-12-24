@@ -1,8 +1,6 @@
 /// The status failures segment detection can report with a borrowed input span and owned output.
-/// `invalid_input_buffer`, `invalid_output_buffer` and `insufficient_output_capacity` have no
-/// Swift counterpart: a `Span` cannot pair a positive count with null storage, and the engine
-/// owns its fixed-size output. No check in the Swift kernel reaches `internal_failure`, so it has
-/// no counterpart either.
+/// There is no buffer or capacity failure: a `Span` cannot pair a positive count with null
+/// storage, and the kernel owns its fixed-size output.
 enum SegmentDetectionError: Error, Equatable {
     case invalidConfiguration
     case invalidInputContract

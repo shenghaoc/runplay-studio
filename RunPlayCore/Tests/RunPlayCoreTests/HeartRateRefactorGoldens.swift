@@ -1,18 +1,17 @@
-//  Generated from a capture taken at commit 1ac05da, before the heart-rate
-//  single-accessor refactor. Do not hand-edit the bit patterns: regenerate
-//  from the pre-refactor commit if a fixture changes. Every captured field is
-//  pure IEEE accumulation, comparison or division, so it is pinned exactly.
+//  Captured from the app at commit 1ac05da, except the averages of fixtures F
+//  and G. Every field is pure IEEE accumulation, comparison or division, so it
+//  is pinned exactly. Do not hand-edit the bit patterns.
 //
-//  The averages of fixtures F and G are later: averages are now weighted by
-//  time, and these two have uneven rates. They were calculated with exact
-//  fractions, outside the app. The other fixtures keep their captured values:
-//  their weighted mean, or the plain mean it falls back to, is the same.
+//  Averages are weighted by time, and F and G have uneven rates; commit 1ac05da
+//  took plain means. Their averages were calculated with exact fractions,
+//  outside the app. In the other fixtures the weighted mean, or the plain mean
+//  it falls back to, equals the captured value.
 
 import Foundation
 import Testing
 @testable import RunPlayCore
 
-/// One fixture's pre-refactor summary heart rate and totals.
+/// One fixture's pinned summary heart rate and totals.
 struct SummaryGolden {
     let averageHeartRateBPM: Double?
     let maxHeartRateBPM: Double?
@@ -20,17 +19,17 @@ struct SummaryGolden {
     let totalDistanceMeters: Double
 }
 
-/// One fixture's pre-refactor distance-range heart-rate averages.
+/// One fixture's pinned distance-range heart-rate averages.
 struct TimelineGolden {
     let totalDistanceMeters: Double
-    /// Four equal-distance quarters, then the whole range, then an
-    /// out-of-bounds range.
+    /// Four equal-distance quarters.
     let quarters: [Double?]
     let whole: Double?
+    /// From the end of the route to twice its length.
     let outOfBounds: Double?
 }
 
-/// The pinned pre-refactor outputs, keyed by fixture name.
+/// The pinned outputs, keyed by fixture name.
 enum BehaviourPreservationGoldens {
     static let summary: [String: SummaryGolden] = [
         "A": SummaryGolden(

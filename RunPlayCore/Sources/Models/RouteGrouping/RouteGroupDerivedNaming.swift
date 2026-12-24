@@ -9,12 +9,11 @@ import Foundation
 /// 1.24 km both render as 1.2 km. This extension derives names for a *set*
 /// of groups at once so colliding siblings can disambiguate one another,
 /// using only data already persisted in `WorkoutRouteGroupSummary` plus the
-/// group's own persisted id: no geocoding, no network, no new storage (the
-/// privacy model forbids the first two).
+/// group's own persisted id: no geocoding and no network (the privacy model
+/// forbids both).
 extension WorkoutRouteGroup {
     /// Start-to-finish distance under which a representative counts as a
-    /// loop for a derived name. The single product copy of the number; the
-    /// surfaces that used to hold their own constant read this one.
+    /// loop for a derived name. The single product copy of the number.
     public static let defaultLoopClosureDistanceMeters: Double = 100
 
     /// Derives a display name for every group in `groups`, aware of name
@@ -35,7 +34,7 @@ extension WorkoutRouteGroup {
     ///    returned verbatim and never re-derived. Stored names are frozen:
     ///    every group still derived here is disambiguated around them
     ///    (`settle(_:againstStoredNames:into:)`), never the reverse.
-    /// 3. A group with no `representativeSummary` keeps today's plain
+    /// 3. A group with no `representativeSummary` keeps the plain
     ///    fallback name ("Route"): no facts can be read, so it carries no
     ///    compass token.
     /// 4. Every other group's base name is exactly
@@ -169,9 +168,9 @@ extension WorkoutRouteGroup {
     /// exists; surfaces derive its name on the fly meanwhile.
     ///
     /// Two passes, unnamed groups first. The first pass sees exactly the set
-    /// the read-time derivation has always named — unnamed groups, never
+    /// the read-time derivation names — unnamed groups, never
     /// user-named ones — so materializing groups without names
-    /// persists precisely the names its surfaces were already showing. The
+    /// persists precisely the names that derivation gives the surfaces. The
     /// second pass gives user-named groups a derived name too, avoiding every
     /// name the first pass stored, so clearing a rename later returns a
     /// stable name that collides with nothing.
@@ -354,8 +353,8 @@ extension WorkoutRouteGroup {
     /// be compared this way because a sixteen-point sector can straddle
     /// an eight-point boundary — NNE spans [11.25°, 33.75°) across the
     /// N/NE boundary at 22.5° — so two groups can render the same
-    /// "(NNE)" from different coarse buckets; bucket-scoped escalation
-    /// let them do so without ever meeting (issue #158). Comparing
+    /// "(NNE)" from different coarse buckets, and an escalation scoped to
+    /// one bucket would never compare them. Comparing
     /// strings also covers a coarse label that equals another member's
     /// fine label, should the token tables ever allow it; with the
     /// current tables they cannot, because each same-labelled fine sector
@@ -540,7 +539,7 @@ extension WorkoutRouteGroup {
         return hash.zeroPadded(toWidth: 8, radix: 16)
     }
 
-    /// Today's plain fallback for a group whose representative summary is
+    /// The plain fallback for a group whose representative summary is
     /// missing (English default; same key and text the routes list uses).
     private static var unnamedFallbackName: String {
         String(localized: "route_group.unnamed", defaultValue: "Route", bundle: .module)

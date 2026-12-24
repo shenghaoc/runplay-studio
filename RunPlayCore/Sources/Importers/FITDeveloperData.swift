@@ -432,9 +432,9 @@ enum FITDeveloperFieldResolver {
     ///
     /// This importer applies the conversion, matching the Swift SDK, which
     /// decodes the file. Because that choice is
-    /// contested, every non-zero offset is surfaced in the import report
-    /// (`WorkoutDeveloperFieldSummary`): a non-zero offset is precisely the
-    /// case where the two bindings would report different numbers.
+    /// contested, every scale other than 1 and every non-zero offset is
+    /// surfaced in the import report (`WorkoutDeveloperFieldSummary`): those
+    /// are the cases where the two bindings would report different numbers.
     static func physicalValue(
         of raw: FITRecordDeveloperFieldValue,
         description: FITFieldDescriptionMessage
@@ -535,7 +535,7 @@ struct FITDeveloperDataContext: Sendable {
     }
 }
 
-/// File-level outcome of developer data decoding for one decoded session,
+/// Outcome of developer data decoding for one decoded session,
 /// carried on `FITDecodedRouteResult` for the importer to persist.
 public struct FITDeveloperFieldReport: Sendable, Equatable {
     public struct Source: Sendable, Equatable {

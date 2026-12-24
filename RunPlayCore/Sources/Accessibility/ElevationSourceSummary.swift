@@ -171,8 +171,8 @@ extension DEMElevationCorrection {
     }
 
     /// One sentence totalling a batch import's DEM corrections, or `nil`
-    /// when no workout was corrected. A `nil` record is a correction that
-    /// could not finish.
+    /// when there are no records or every workout opted out. A `nil` record is
+    /// a correction that could not finish.
     public static func batchImportSummary(_ records: [DEMElevationCorrection?]) -> String? {
         guard !records.isEmpty else { return nil }
         var corrected = 0

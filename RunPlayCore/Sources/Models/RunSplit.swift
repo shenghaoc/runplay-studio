@@ -1,6 +1,7 @@
 import Foundation
 
-/// A kilometer or mile split with explicit elapsed and active clocks.
+/// A one-kilometre split with explicit elapsed and active clocks. The last
+/// split holds the rest of the run and can be shorter.
 public struct RunSplit: Identifiable, Codable, Hashable, Sendable {
     public let id: UUID
     public var splitIndex: Int
@@ -15,11 +16,11 @@ public struct RunSplit: Identifiable, Codable, Hashable, Sendable {
     public var stoppedSeconds: Double
     /// Estimated moving pace; `paceSecondsPerKilometer` remains active pace.
     public var movingPaceSecondsPerKilometer: Double
-    /// Active pace retained under the source-compatible canonical name.
+    /// Active pace.
     public var paceSecondsPerKilometer: Double
     public var elapsedPaceSecondsPerKilometer: Double
     public var averageHeartRateBPM: Double?
-    /// Mean valid power in watts across the split's samples, when carried.
+    /// Time-weighted mean of the valid power in the split in watts, when carried.
     public var averagePowerWatts: Double?
     public var elevationGainMeters: Double?
     public var startDistanceMeters: Double

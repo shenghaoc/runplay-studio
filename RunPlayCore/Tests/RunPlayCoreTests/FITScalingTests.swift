@@ -3,7 +3,7 @@ import Testing
 @testable import RunPlayCore
 
 @Suite struct FITScalingCaseTests {
-    /// One former test: its name, the raw FIT value, the converted value and the tolerance.
+    /// One case: its name, the raw FIT value, the converted value and the tolerance.
     struct Row<Raw: Sendable>: Sendable, CustomTestStringConvertible {
         let testDescription: String
         let raw: Raw

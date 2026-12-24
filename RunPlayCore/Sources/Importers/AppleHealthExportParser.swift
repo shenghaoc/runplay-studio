@@ -306,12 +306,9 @@ public struct AppleHealthExportParser: Sendable {
 
     /// Directory prefix the export's own `FileReference@path` omits.
     ///
-    /// `package`, not `public`: the archive layout is shared by every layer in
-    /// this Swift package — Core resolves route paths through it, and the reader
-    /// that opens `export.zip` must find the same directory to locate the export
-    /// document — but it is not part of the library's external surface. One
-    /// constant keeps the layers from drifting without publishing an archive
-    /// layout detail to consumers.
+    /// The parser resolves route paths through it, and `AppleHealthArchiveService`
+    /// finds the export document in the same directory. `package`, not `public`:
+    /// the archive layout is not part of the library's external surface.
     package static let archiveRoot = "apple_health_export"
 
     /// Ceiling passed to each `AppleHealthHeartRateIndex` this parser builds.
@@ -501,9 +498,9 @@ public struct AppleHealthExportParser: Sendable {
 
 /// The `XMLParserDelegate` that does the actual scanning.
 ///
-/// A class because `XMLParser` holds its delegate weakly and because the
-/// delegate mutates during the parse while the caller keeps the only strong
-/// reference. Not part of the public API.
+/// A class because `XMLParser` takes an object and does not retain it, and
+/// because the delegate mutates during the parse while the caller keeps the only
+/// strong reference. Not part of the public API.
 private final class Delegate: NSObject, XMLParserDelegate {
 
     private var index: AppleHealthHeartRateIndex

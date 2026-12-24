@@ -89,7 +89,7 @@ public enum WorkoutArchiveActivityFormat: String, Codable, Hashable, Sendable, C
         }
     }
 
-    /// Detect format from a normalized archive-relative path (lowercase).
+    /// Detect format from a normalized archive-relative path, in any letter case.
     public static func detect(fromPath path: String) -> WorkoutArchiveActivityFormat {
         let lower = path.lowercased()
         if lower.hasSuffix(".fit.gz") { return .fitGzip }

@@ -110,7 +110,7 @@ import Testing
         let existing: String
         let color: WorkoutTagColor
         let candidate: String
-        /// The error the former test checked, or nil when it checked only that one was thrown.
+        /// The expected error, or nil when any error passes.
         let expectedError: WorkoutTagPolicy.ValidationError?
     }
 

@@ -62,7 +62,8 @@ import Testing
         index.append(reading(at: 150))   // inside
         index.append(reading(at: 250))   // after the window
         #expect(index.retainedCount == 1)
-        // Rejected offers are counted too: `offeredCount` is what the ceiling sees.
+        // Rejected offers are counted too; only retained readings count toward
+        // the ceiling.
         #expect(index.offeredCount == 3)
     }
 
@@ -181,7 +182,7 @@ import Testing
         #expect(reading(at: 1_000, duration: 120).endSeconds == 1_120)
     }
 
-    // MARK: - Review fixes: the ceiling, ordering and the window filter
+    // MARK: - The ceiling, ordering and the window filter
 
     @Test func testReadingsAfterTheCeilingTripsAreCountedButNotRetained() {
         var index = AppleHealthHeartRateIndex(sampleCountCeiling: 2)
@@ -260,9 +261,7 @@ import Testing
     struct CeilingRow: Sendable, CustomTestStringConvertible {
         let testDescription: String
         let ceiling: Int
-        /// Whether the former test also checked that nothing is retained.
         let checksRetainedCount: Bool
-        /// Whether the former test also checked the clamped ceiling.
         let checksClampedCeiling: Bool
     }
 
@@ -271,7 +270,6 @@ import Testing
             testDescription: "testZeroCeilingReleasesImmediately",
             ceiling: 0, checksRetainedCount: true, checksClampedCeiling: false
         ),
-        // A negative ceiling is clamped to zero.
         CeilingRow(
             testDescription: "testNegativeCeilingIsClampedToZero",
             ceiling: -5, checksRetainedCount: false, checksClampedCeiling: true

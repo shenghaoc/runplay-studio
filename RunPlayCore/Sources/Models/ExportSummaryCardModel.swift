@@ -30,7 +30,6 @@ public struct ExportSummaryCardModel: Sendable {
     public let layout: PNGSummaryCardLayout
     public let includesMapImagery: Bool
 
-    /// Source-compatible display aliases.
     public var durationText: String { elapsedTimeText }
     public var paceText: String { activePaceText }
 

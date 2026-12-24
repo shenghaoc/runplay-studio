@@ -27,11 +27,10 @@ struct AppleHealthTimestamp: Equatable, Sendable {
 /// the zone, which `Date.ISO8601FormatStyle` reads with a space separator and
 /// no colon in the offset.
 ///
-/// Parsing and writing back takes about 0.7 µs a timestamp on one core,
-/// against about 0.06 µs for the integer parser it replaced: about 0.65 s
-/// more per million timestamps. A real export carries 3.15M `Record`
-/// elements, and each heart-rate record has two timestamps. The style reads
-/// the instant only; the offset is the last five characters, read here.
+/// Parsing and writing back takes about 0.7 µs a timestamp on one core. A real
+/// export carries 3.15M `Record` elements, and each heart-rate record has two
+/// timestamps. The style reads the instant only; the offset is the last five
+/// characters, read here.
 enum AppleHealthDateParser {
 
     private static let style = Date.ISO8601FormatStyle(

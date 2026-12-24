@@ -452,7 +452,6 @@ import Testing
         let status: AppleHealthCandidateStatus
         let duplicateOrigin: AppleHealthDuplicateOrigin?
         let isSelectedByDefault: Bool
-        /// Whether the former test also checked the status detail text.
         let checksStatusDetail: Bool
     }
 

@@ -39,9 +39,9 @@ enum FITError: Error, LocalizedError, Sendable {
 /// Reads FIT files with Garmin's FIT SDK and maps the messages this app uses
 /// into `FITDecodedFile`.
 ///
-/// The SDK decodes the records. This type checks the file header, the CRCs
-/// and the resource limits first, and stops the decode on cancellation. The
-/// SDK does not read compressed-timestamp record headers
+/// The SDK decodes the records. This type checks the file size, the header and
+/// the CRCs first. `FITMessageCollector` enforces the other limits and stops the
+/// decode on cancellation. The SDK does not read compressed-timestamp record headers
 /// (`Decoder.decodeCompressedTimestampDataMessage` always throws), so a file
 /// that uses them is refused.
 public struct FITParser {

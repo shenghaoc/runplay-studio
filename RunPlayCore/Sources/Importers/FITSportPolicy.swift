@@ -20,9 +20,8 @@ public enum FITSessionSportClassification: String, Codable, Hashable, Sendable, 
 
 /// Single source of truth for FIT sport handling.
 ///
-/// The scanner and the importer both call this. Duplicating the policy is what
-/// previously allowed a session to be listed as importable in one place and
-/// rejected in another.
+/// The scanner and the importer both call this, so a session cannot be listed as
+/// importable in one place and rejected in another.
 ///
 /// Policy: `FITSport.running` and `FITSport.wheelchairPushRun` are supported,
 /// and a push run imports as a run; a missing or unrecognised sport falls back

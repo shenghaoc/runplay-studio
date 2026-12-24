@@ -15,7 +15,8 @@ public struct MovementDiagnostics: Codable, Hashable, Sendable {
     /// movement could not be estimated reliably.
     public var usedConservativeFallback: Bool
 
-    /// Total number of route points analysed (including intra-segment pairs).
+    /// Number of consecutive route-point pairs analysed, including pairs across
+    /// a recording gap.
     public var analysedPointPairCount: Int
 
     public init(

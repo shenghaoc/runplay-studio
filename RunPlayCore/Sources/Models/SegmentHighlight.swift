@@ -17,7 +17,8 @@ public struct SegmentHighlight: Identifiable, Codable, Hashable, Sendable {
     public var paceSecondsPerKilometer: Double?
     public var elevationDeltaMeters: Double?
     public var averageHeartRate: Double?
-    /// Mean valid power in watts across the segment's samples, when carried.
+    /// Time-weighted mean of the valid power in the segment in watts, when
+    /// carried.
     public var averagePowerWatts: Double?
     public var sourcePointRange: Range<Int>
     public var displayPriority: Int
