@@ -170,8 +170,8 @@ public enum ComparisonResult: Sendable {
 
     public var label: String {
         switch self {
-        case .primary: return coreLocalized("Selected run faster")
-        case .comparison: return coreLocalized("Compared run faster")
+        case .primary: return coreLocalized("Primary run faster")
+        case .comparison: return coreLocalized("Comparison run faster")
         case .tie: return coreLocalized("About the same")
         case .unavailable: return coreLocalized("N/A")
         }

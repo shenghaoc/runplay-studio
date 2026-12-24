@@ -2655,38 +2655,6 @@
         }
       }
     },
-    "Compared run faster" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "对比跑步更快"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "比較跑步更快"
-          }
-        }
-      }
-    },
-    "Compared run has no recorded laps" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "对比跑步没有记录圈"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "比較跑步沒有記錄圈"
-          }
-        }
-      }
-    },
     "Comparison C: %@." : {
       "localizations" : {
         "zh-Hans" : {
@@ -2715,6 +2683,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "比較地圖。"
+          }
+        }
+      }
+    },
+    "Comparison run faster" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "对比跑步更快"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "比較跑步更快"
+          }
+        }
+      }
+    },
+    "Comparison run has no recorded laps" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "对比跑步没有记录圈"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "比較跑步沒有記錄圈"
           }
         }
       }
@@ -8057,6 +8057,38 @@
         }
       }
     },
+    "Primary run faster" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主跑步更快"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主要跑步更快"
+          }
+        }
+      }
+    },
+    "Primary run has no recorded laps" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主跑步没有记录圈"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主要跑步沒有記錄圈"
+          }
+        }
+      }
+    },
     "Primary time %@." : {
       "localizations" : {
         "zh-Hans" : {
@@ -9328,38 +9360,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "所選距離 %@。"
-          }
-        }
-      }
-    },
-    "Selected run faster" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "所选跑步更快"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "所選跑步更快"
-          }
-        }
-      }
-    },
-    "Selected run has no recorded laps" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "所选跑步没有记录圈"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "所選跑步沒有記錄圈"
           }
         }
       }
