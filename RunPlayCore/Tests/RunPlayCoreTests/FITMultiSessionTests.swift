@@ -303,6 +303,23 @@ import Testing
         }
     }
 
+    /// The limit holds for the bytes read, not for the size the file system
+    /// states: a pipe states no size.
+    @Test func testContainerLimitDoesNotTrustTheStatedSize() async throws {
+        let url = tempDir.appendingPathComponent("pipe.fit")
+        #expect(mkfifo(url.path, 0o600) == 0)
+        Thread.detachNewThread {
+            // Opening waits for the reader; the bytes fit the pipe's buffer.
+            guard let handle = try? FileHandle(forWritingTo: url) else { return }
+            try? handle.write(contentsOf: Data(repeating: 0, count: 64))
+            try? handle.close()
+        }
+        let service = makeService(policy: FITMultiSessionImportPolicy(maxContainerBytes: 16))
+        await #expect(throws: FITSessionImportError.containerTooLarge) {
+            _ = try await service.scanFITFile(at: url, existingWorkouts: []) { _ in }
+        }
+    }
+
     // MARK: - Identity and provenance
 
     @Test func testSiblingSessionIdentitiesDiffer() async throws {
