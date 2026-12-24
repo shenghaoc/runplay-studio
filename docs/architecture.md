@@ -23,7 +23,7 @@ Import File → Importer → RouteQualityProcessor → Normalized Route + Diagno
 4. **Correct elevation**: `ElevationProfile` preserves source altitude on each `RoutePoint`. It derives an aligned, gap-safe corrected profile and threshold-confirmed ascent/descent
 5. **Build context**: `WorkoutAnalysisContext` owns one immutable profile and a `WorkoutTimeline` built from that same profile
 6. **Analyze**: `WorkoutAnalyzer` passes the context to summary, global-distance splits, source-recorded laps (`RecordedLapAnalyzer`), and notable-segment detection. Thus every elevation consumer shares one correction
-7. **Persist**: `FileWorkoutLibraryStore` atomically stores the normalized route, provenance, diagnostics, warnings, and analysis snapshot
+7. **Persist**: `SwiftDataWorkoutLibraryStore` saves the run's row and its complete `RunWorkout` in one transaction
 8. **Control**: `ReplayController` drives an elapsed-clock `PlaybackEngine` whose selected elevation comes from the corrected profile
 9. **Render and export**: Charts, route projection/colouring, comparison, and exports consume corrected analysis. Raw imported altitude remains source data. Video export uses an independent `WorkoutVideoReplaySampler` (private `PlaybackEngine`), so live replay state is never mutated. Core owns MapKit map preparation, Core Graphics frames, and AVFoundation encoding. Studio owns the sheet and save panel.
 
@@ -723,7 +723,7 @@ Where a concern belongs:
 | PNG summary export | Split across layers; see [PNG Summary Export](#png-summary-export) |
 | Distance/pace calculations | RunPlayCore |
 | Route projection, segment detection | RunPlayCore |
-| Workout library file I/O, manifest, persistence | RunPlayCore |
+| Workout library store (SwiftData), persistence | RunPlayCore |
 | Presentation continuity for selected workout, detail tab, sidebar | RunPlayStudio |
 
 ## PNG Summary Export
@@ -959,7 +959,7 @@ Semantics:
 - **One-off backfill.** Existing libraries never re-analyze at load. The
   backfill runs through `WorkoutLibraryStoreActor.backfillPersonalRecords`
   when the Records workspace first opens over snapshots missing records. It
-  walks the whole manifest and reports progress against that total. It skips
+  walks the whole library and reports progress against that total. It skips
   snapshots that already carry the marker. It honours task cancellation,
   whether it arrives between workouts or inside a detection, by ending the
   pass and returning the partial totals. Cancellation is never counted as a
@@ -1000,7 +1000,7 @@ Records scope is transient and resets on relaunch.
 
 Automatic route grouping clusters runs that follow substantially the same
 route and shows progression on each route. It is derived library-level
-state. Membership lives in the manifest, while geometry never persists beyond
+state. Membership lives in the library store, while geometry never persists beyond
 each group's cached representative summary.
 
 Two-stage matching, both owned by RunPlayCore:
@@ -1078,7 +1078,7 @@ minimums, or removed by the user — never auto re-added). Only a manual
 removal sets `removedByUser`; there is no version-based reassignment rule.
 New imports assign asynchronously after the commit. An interrupted pass
 leaves its workouts pending. Because the pass suspends while matching representatives,
-it merges its route-group result into a re-read manifest snapshot before
+it merges its route-group result into the re-read library state before
 that single write: deletes and manual decisions committed inside the
 window (rename, re-pin, merge, deliberate removal — never auto re-added)
 win over the pass's stale copies, groups written by another overlapping
@@ -1125,8 +1125,8 @@ the single product copy of the number.
 
 Derived names are **materialized**, not recomputed on every read. A group
 carries two fields: `name` (user-assigned) and `derivedName` (automatic).
-Display is `name ?? derivedName ?? fallback`. Manifest repair runs
-before every save. It fills `derivedName` for any group that has a
+Display is `name ?? derivedName ?? fallback`. `settleRouteGroups()` runs
+before a change to route groups is saved. It fills `derivedName` for any group that has a
 representative summary but no stored name. Thus a group is named once, when
 it is first persisted, as a set lookup against every name already stored.
 A newcomer that collides refines to the first free rung of its own ladder
@@ -1137,15 +1137,14 @@ representative) moves neither the base name nor the compass token. The
 trade-off is that a stored name describes the representative the group had
 when it was first saved, and only a rename changes it. Renaming is
 non-destructive: clearing a rename returns the stored original. User-named groups get a derived name too, chosen
-after the unnamed ones so it collides with nothing. Repair materializes
-missing names once, against the whole set, and persists exactly the names its
-surfaces were showing. Both fields are optional on the value type until
+after the unnamed ones so it collides with nothing. Missing
+names are materialized once, against the whole set. Both fields are optional on the value type until
 materialization.
 
 Manual controls: rename, merge two routes, remove a run from a route
 (evaluated-nil marker), and pin a representative. A full re-cluster action
 replays the greedy rule chronologically with progress and cancellation,
-replaces the manifest in one atomic write (cancelled or failed passes leave
+replaces the groups in one save (cancelled or failed passes leave
 the previous groups untouched), and carries over user names, derived names,
 and pins whose referenced workouts still cluster together. When several
 previous groups' reference workouts land in one new group, the previous
@@ -1221,13 +1220,13 @@ Startup is library-first. `ContentView` captures the scene-restored values
 before `await appState.start()` and applies them after the library load. An
 absent selected-workout ID keeps the library's normal startup selection. An ID
 that the library no longer holds falls back to no selected workout and clears
-the stored ID. When the manifest or the workout file cannot be read, nothing is
+the stored ID. When the library or the workout's data cannot be read, nothing is
 selected either, but the stored ID stays for the next launch until another
 workout is selected (`AppState.workoutIDToRemember`). A selection made during
 the restore wins over it. Subsequent selection and tab changes are mirrored back
 to scene storage. Replay pauses when the scene becomes inactive or disappears.
 
-The library manifest remains authoritative for library membership, order,
+The library store remains authoritative for library membership, order,
 favourites, tags, route-group assignments, smart collections, and selection
 metadata. The rest of the workspace context is transient and resets on
 relaunch: destination, All Runs query and smart-collection context, Personal
@@ -1514,15 +1513,42 @@ continuous runs while interpolation remains confined to each run.
 
 ### Workout library persistence
 
-`WorkoutLibraryStoreActor.loadLibrary()` decodes every workout file and keeps a
-`WorkoutSummary` of each: its metadata, totals, records, and a few facts
-about its route. The route points are released with the decoded
-`RunWorkout`. Nothing derived from them is written to disk.
+`SwiftDataWorkoutLibraryStore` keeps the library in one SwiftData store,
+`Library.store` in the library folder. Its `@Model` classes are internal to
+RunPlayCore's persistence code. No model object leaves the store: it takes and
+returns `RunWorkout`, `WorkoutSummary` and `WorkoutLibraryState` values. Studio
+does not import SwiftData. The [data model](data-model.md#library-store) lists
+the records.
 
-A workout's manifest key must equal the embedded `RunWorkout.id`. A file whose
-embedded ID names another workout cannot be opened later by the ID its summary
-reports, so it is not listed: the file and its manifest entry stay, reported
-as unloadable like any other unreadable workout.
+- **List and data are apart.** A run has one `RunRecord`, with the values of its
+  `WorkoutSummary`, and one `RunPayload`, with the complete encoded
+  `RunWorkout`. `WorkoutLibraryStoreActor.loadLibrary()` reads the records only
+  and never fetches a payload.
+- **Links are UUIDs, not relationships.** Fetching a model also queries its
+  to-many relationships, and large data belongs in a separate entity. The store
+  deletes dependent rows itself, in the same save.
+- **One context for each operation.** Autosave is off and a write ends in one
+  `save()`, so it is applied in full or not at all. When something fails, the
+  context is dropped. `rollback()` is not used, because it can crash after a
+  delete.
+- **Only changes are written.** The actor edits a `WorkoutLibraryState` value and
+  the store writes the rows that differ. Selection and favourites, the most
+  frequent edits, write one row without reading the others.
+- **A run's data is read outside the actor.** Opening a run does not wait for a
+  library pass. A lock keeps the read apart from a write: Core Data traps when a
+  fetch meets a save that replaces the same external file. The read waits for
+  one write at most.
+- **Batches stage payloads.** `stageWorkout(_:in:)` collects encoded runs and
+  saves their payloads in groups of about 4 MB. The commit inserts all records
+  in one save. A payload without a record is invisible to the library. It is
+  deleted when the batch is cancelled or fails. After an interrupted batch it is
+  deleted at the next launch, once the list is on screen.
+- **A damaged run stays listed.** Opening it reports the error, and the other
+  runs are not affected. A payload whose embedded `RunWorkout.id` differs from
+  its record counts as damaged.
+- **A store that cannot be opened is left alone.** The app shows the error and
+  the bundled demos. It never deletes, replaces or falls back from the file, and
+  the next operation tries to open it again.
 
 `AppState.workouts`, All Runs, the sidebar, Trends, Personal Records and the
 duplicate checks of the importers work on summaries. `WorkoutSummary` has no
@@ -1532,8 +1558,10 @@ that through `WorkoutDetailLoader`. The previous run stays on screen until the
 load ends. A route group loads the runs it draws. A heatmap build streams its
 routes: `PersonalHeatmapRoutes` lists the runs that the date filter keeps, the
 view model reads them in batches of eight, three batches at a time, and each run
-is released once a compact copy of its coordinates is appended. Bundled demo runs are not in the library,
-so `WorkoutDetailLoader` holds them.
+is released once a compact copy of its coordinates is appended. A run whose data
+is missing or damaged is left out, and the statistics row says how many were;
+the build fails only when no run could be read. Bundled demo runs are not in the
+library, so `WorkoutDetailLoader` holds them.
 
 `WorkoutDetailLoader` keeps the last six runs that a view opened, and
 `WorkoutAnalysisContextCache` the contexts of the last six runs it served, both
@@ -1567,19 +1595,15 @@ one-row Selected Run section when the selection is outside those bounds.
 complete favourites collection as a manual All Runs query. **Delete Run** asks
 for confirmation. Deleting the comparison workout clears comparison mode.
 
-The manifest stores `favoriteWorkoutIDs`, ordered `tags`, `tagAssignments`,
-`smartCollections`, `routeGroups`, and `routeGroupAssignments`. Order,
-selection, and favourites are preserved. Tags are not written into workout
-snapshots. Smart collections store `WorkoutLibrarySavedQuery` (no membership
-IDs). Relative date filters resolve when opened. There is no manifest schema
-version and no migration; missing required fields fail decoding.
+The library stores favourites, ordered tags, tag assignments, smart
+collections, route groups, and route-group assignments. Order, selection, and
+favourites are preserved. Tags are not written into the run data. Smart collections store `WorkoutLibrarySavedQuery` (no membership
+IDs). Relative date filters resolve when opened. There is no schema
+version and no migration, because no version of the app was released.
 `WorkoutLibraryStoreActor.setFavorite` and `updateWorkoutMetadata` persist
 favourites and editable name/notes without rerunning analysis.
 
-`WorkoutLibraryPersisting` (the store protocol, of which `WorkoutLibraryStoring` is an
-alias), `WorkoutBatchStaging` (batch-import staging),
-`FileWorkoutLibraryStore`, and `WorkoutLibraryManifest` live in `RunPlayCore`. The store writes complete
-normalized workout snapshots beneath Application Support using atomic writes.
+`SwiftDataWorkoutLibraryStore` and `WorkoutLibraryState` live in `RunPlayCore`.
 `RunPlayStudio` supplies the production root URL, and `WorkoutLibraryLoadModel`
 applies background load results to `AppState`. Bundled demos are app-bundle resources in
 `RunPlayStudio/Resources` (loaded through `Bundle.main`) rather than user
@@ -1589,13 +1613,14 @@ When the user library is empty, the two bundled demo runs appear. They are not
 persisted, not inserted alongside the persisted library, and cannot be
 favourited. An empty persisted library keeps its tags and collections.
 
-Stored workout snapshots are current-format only. Loading decodes them without
-renormalizing, reanalyzing, or rewriting them, and missing required fields fail
+Stored run data is current-format only. Loading decodes it without
+renormalizing, reanalyzing, or rewriting it, and missing required fields fail
 decoding. Normalization still preserves workout identity, metadata, source,
 retained route-point IDs, library order, and selection: deliberately rejected
 points are removed and segment indexes are compacted when an importer analyzes
-a new workout. To use a pre-release library, choose a new, empty library folder
-and import the original files there.
+a new workout. The app does not read or change the files of an
+earlier pre-release library (`manifest.json` and `workouts/`). Import the original
+files again.
 
 ### Performance and cancellation
 
@@ -1845,8 +1870,8 @@ Direct HealthKit access is not planned. See the
   (CryptoKit), and `StravaArchiveService` (actor).
 - **RunPlayStudio** owns the file picker, review/progress/report sheet, and
   `WorkoutImportModel` orchestration. Archive parsing never runs on `@MainActor`.
-- Persistence uses a private `.staging/<batch-id>/` directory, then a single
-  atomic manifest commit. The personal heatmap refreshes once after commit.
+- Staged runs are saved to the library store in small groups and stay invisible
+  until one save lists them all. The personal heatmap refreshes once after commit.
 - `StravaArchiveService` reads and deduplicates the selected candidates in
   order on the actor, parses up to
   `WorkoutArchiveSecurityPolicy.parsingConcurrency` of them at a time outside

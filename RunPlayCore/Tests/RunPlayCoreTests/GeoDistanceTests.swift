@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import RunPlayCore
 
@@ -45,6 +46,39 @@ import Testing
         )
         #expect(distance > 0)
         #expect(distance < 0.001)
+    }
+
+    /// Core Location can return a wrong distance when calls at different
+    /// latitudes run at the same time. Serialized, every result matches the
+    /// single-threaded value.
+    @Test func testConcurrentDistancesMatchSingleThreadedValues() {
+        struct CoordinatePair: Sendable {
+            let fromLat: Double, fromLon: Double, toLat: Double, toLon: Double
+        }
+        var pairs: [CoordinatePair] = [
+            CoordinatePair(fromLat: -64, fromLon: 10, toLat: -64, toLon: 11)
+        ]
+        for latitude in stride(from: -80.0, through: 80.0, by: 16.0) {
+            pairs.append(CoordinatePair(fromLat: latitude, fromLon: 10, toLat: latitude, toLon: 11))
+            pairs.append(CoordinatePair(fromLat: latitude, fromLon: 10, toLat: latitude + 1, toLon: 10))
+        }
+        let expected = pairs.map {
+            GeoDistance.distanceMeters(fromLat: $0.fromLat, lon: $0.fromLon, toLat: $0.toLat, lon: $0.toLon)
+        }
+        let worstError = Mutex(0.0)
+        DispatchQueue.concurrentPerform(iterations: 200_000) { iteration in
+            let index = iteration % pairs.count
+            let pair = pairs[index]
+            let actual = GeoDistance.distanceMeters(
+                fromLat: pair.fromLat, lon: pair.fromLon, toLat: pair.toLat, lon: pair.toLon
+            )
+            let error = actual.isFinite ? abs(actual - expected[index]) / expected[index] : Double.infinity
+            if error > 1e-5 {
+                worstError.withLock { $0 = max($0, error) }
+            }
+        }
+        let worst = worstError.withLock { $0 }
+        #expect(worst <= 1e-5, "largest relative error \(worst)")
     }
 
     // MARK: - Coordinate Validation

@@ -22,7 +22,7 @@ public enum WorkoutTagColor: String, CaseIterable, Codable, Hashable, Sendable {
 
 /// User-created reusable label assigned to zero or more workouts.
 ///
-/// Tag definitions live in the library manifest. Assignments are stored
+/// Tag definitions live in the library. Assignments are stored
 /// separately so renaming or recoloring does not rewrite workout snapshots.
 public struct WorkoutTag: Identifiable, Codable, Hashable, Sendable {
     public let id: UUID

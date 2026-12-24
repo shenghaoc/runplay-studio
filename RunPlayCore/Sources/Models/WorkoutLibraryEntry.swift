@@ -6,8 +6,8 @@ import Foundation
 /// queries never iterate GPS.
 public struct WorkoutLibraryEntry: Identifiable, Hashable, Sendable {
     public let id: UUID
-    /// Position in the library manifest (`workoutIDs` order).
-    public private(set) var manifestIndex: Int
+    /// Position in the library (`workoutIDs` order).
+    public private(set) var libraryIndex: Int
     public private(set) var isFavorite: Bool
 
     public let displayName: String
@@ -51,7 +51,7 @@ public struct WorkoutLibraryEntry: Identifiable, Hashable, Sendable {
 
     public init(
         id: UUID,
-        manifestIndex: Int,
+        libraryIndex: Int,
         isFavorite: Bool,
         displayName: String,
         metadataName: String?,
@@ -75,7 +75,7 @@ public struct WorkoutLibraryEntry: Identifiable, Hashable, Sendable {
         routeGroupID: UUID? = nil
     ) {
         self.id = id
-        self.manifestIndex = manifestIndex
+        self.libraryIndex = libraryIndex
         self.isFavorite = isFavorite
         self.displayName = displayName
         self.metadataName = metadataName
@@ -104,7 +104,7 @@ public struct WorkoutLibraryEntry: Identifiable, Hashable, Sendable {
     /// Build a search/filter entry.
     public static func make(
         from workout: WorkoutSummary,
-        manifestIndex: Int,
+        libraryIndex: Int,
         isFavorite: Bool,
         tagIDs: Set<UUID> = [],
         tagsByID: [UUID: WorkoutTag] = [:],
@@ -123,7 +123,7 @@ public struct WorkoutLibraryEntry: Identifiable, Hashable, Sendable {
         let orderedTagNames = Self.orderedTagNames(tagIDs: tagIDs, tagsByID: tagsByID)
         return WorkoutLibraryEntry(
             id: workout.id,
-            manifestIndex: manifestIndex,
+            libraryIndex: libraryIndex,
             isFavorite: isFavorite,
             displayName: workout.displayName,
             metadataName: name,
@@ -195,9 +195,9 @@ public struct WorkoutLibraryEntry: Identifiable, Hashable, Sendable {
         }
     }
 
-    /// Copy with updated manifest index.
-    public func withManifestIndex(_ index: Int) -> WorkoutLibraryEntry {
-        copy { $0.manifestIndex = index }
+    /// Copy with updated library index.
+    public func withLibraryIndex(_ index: Int) -> WorkoutLibraryEntry {
+        copy { $0.libraryIndex = index }
     }
 
     /// The one copy path of every `with…` method. It starts from `self`, so

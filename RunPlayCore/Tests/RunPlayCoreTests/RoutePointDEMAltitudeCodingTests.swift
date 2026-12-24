@@ -13,7 +13,7 @@ import Testing
     @Test func testCorrectedPointAddsOnlyTheDEMKey() throws {
         let uncorrected = makePoint(demAltitudeMeters: nil)
         let corrected = makePoint(demAltitudeMeters: 48.625)
-        let encoder = Self.libraryStoreEncoder()
+        let encoder = Self.exportEncoder()
 
         let uncorrectedObject = try jsonObject(encoder.encode(uncorrected))
         let correctedObject = try jsonObject(encoder.encode(corrected))
@@ -27,9 +27,9 @@ import Testing
 
     @Test func testDEMAltitudeRoundTripsBesideRecordedAltitude() throws {
         let point = makePoint(demAltitudeMeters: -12.375)
-        let decoded = try Self.libraryStoreDecoder().decode(
+        let decoded = try Self.exportDecoder().decode(
             RoutePoint.self,
-            from: Self.libraryStoreEncoder().encode(point)
+            from: Self.exportEncoder().encode(point)
         )
 
         #expect(decoded == point)
@@ -177,15 +177,15 @@ import Testing
         try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
     }
 
-    /// The exact encoder configuration `FileWorkoutLibraryStore` writes with.
-    private static func libraryStoreEncoder() -> JSONEncoder {
+    /// The encoder settings of the session JSON export.
+    private static func exportEncoder() -> JSONEncoder {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         encoder.dateEncodingStrategy = .iso8601
         return encoder
     }
 
-    private static func libraryStoreDecoder() -> JSONDecoder {
+    private static func exportDecoder() -> JSONDecoder {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         return decoder

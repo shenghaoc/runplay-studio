@@ -88,24 +88,18 @@ import Testing
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("RouteGroupsReclusterErrorTests-\(UUID())")
         defer { try? FileManager.default.removeItem(at: root) }
-        let store = FileWorkoutLibraryStore(rootURL: root)
+        let store = SwiftDataWorkoutLibraryStore(rootURL: root)
         let runs = (0..<2).map { RouteGroupsWorkspaceFixtures.loopRepeat(sideMeters: 1_250, index: $0) }
-        for run in runs {
-            try store.saveWorkout(run)
-        }
-        try store.saveManifest(WorkoutLibraryManifest(
+        try store.save(WorkoutLibraryState(
             workoutIDs: runs.map(\.id),
             selectedWorkoutID: runs[0].id
-        ))
+        ), writing: runs)
         let appState = AppState(
             storeActor: WorkoutLibraryStoreActor(store: store),
             accessibilityAnnouncer: RecordingAccessibilityAnnouncer()
         )
         await appState.start()
-        let unreadable = root
-            .appendingPathComponent("workouts")
-            .appendingPathComponent("\(runs[0].id.uuidString).json")
-        try Data("not a workout".utf8).write(to: unreadable, options: .atomic)
+        try store.damageData(of: runs[0].id)
 
         let routes = appState.routeGroupsViewModel
         routes.reclusterRouteGroups()

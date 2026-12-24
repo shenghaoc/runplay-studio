@@ -4,7 +4,7 @@ import Foundation
 ///
 /// The service is pure and store-free: callers supply loaded workouts (and,
 /// for incremental passes, a loader for existing group representatives) and
-/// receive manifest-level values. Persistence, revision discipline, and
+/// receive library-level values. Persistence, revision discipline, and
 /// progress UI belong to `WorkoutLibraryStoreActor` and the Studio view
 /// model.
 ///
@@ -67,7 +67,7 @@ struct RouteGroupingService: Sendable {
         var group: WorkoutRouteGroup
         /// Effective representative identity + facts. Always populated by
         /// the pass; the derived-rule override (pin) is applied when the
-        /// manifest value is materialized.
+        /// stored value is materialized.
         var representativeSummary: WorkoutRouteGroupSummary
         /// The representative snapshot itself. Re-cluster holds the whole
         /// library in memory and keeps this current; incremental passes
@@ -424,7 +424,7 @@ struct RouteGroupingService: Sendable {
     /// travels with its group like a user name: it is the group's durable
     /// identity, so a re-cluster never re-derives a name for a group it can
     /// map. New groups nobody claims get a fresh derived name when the
-    /// manifest is next repaired, collision-aware against the carried ones.
+    /// groups are next saved, collision-aware against the carried ones.
     private static func carryOverManualState(
         from previousGroups: [WorkoutRouteGroup],
         previousAssignments: [WorkoutRouteGroupAssignment],

@@ -2,11 +2,9 @@ import Foundation
 
 /// Errors specific to actor-level library operations.
 public enum WorkoutLibraryStoreError: Error, LocalizedError, Equatable {
-    /// The workout ID already exists in the manifest.
+    /// The workout ID is already in the library.
     case duplicateWorkoutID(UUID)
-    /// The manifest was committed but the workout file could not be deleted.
-    case orphanedFile(UUID, underlyingError: String)
-    /// The workout ID is not present in the library manifest.
+    /// The workout ID is not in the library.
     case workoutNotInLibrary(UUID)
     /// Metadata validation failed.
     case invalidMetadata(String)
@@ -29,8 +27,6 @@ public enum WorkoutLibraryStoreError: Error, LocalizedError, Equatable {
         switch self {
         case .duplicateWorkoutID(let id):
             return coreLocalized("Workout \(id.uuidString) already exists in the library")
-        case .orphanedFile(let id, let detail):
-            return coreLocalized("Workout \(id.uuidString) was removed from the library, but its file could not be deleted: \(detail)")
         case .workoutNotInLibrary(let id):
             return coreLocalized("Workout \(id.uuidString) is not in the library")
         case .invalidMetadata(let detail):
@@ -55,29 +51,25 @@ public enum WorkoutLibraryStoreError: Error, LocalizedError, Equatable {
 
 /// Actor that provides high-level transactional workout library operations.
 ///
-/// All file I/O and manifest coordination is serialized through this actor.
-/// The underlying `WorkoutLibraryPersisting` implementation is never
-/// accessed directly from outside.
+/// Every write to the library is serialized through this actor: it reads the
+/// state, edits the value, and saves it in one transaction.
+/// The underlying store is never accessed directly from outside.
 public actor WorkoutLibraryStoreActor {
 
-    private let store: any WorkoutLibraryPersisting
-
-    /// The store's batch-staging role, when it has one. Without it a batch
-    /// cannot stage or promote, and there is no staging to remove.
-    private let staging: (any WorkoutBatchStaging)?
+    private let store: SwiftDataWorkoutLibraryStore
 
     /// Deterministic test seam for the representative loader used by
     /// `assignRouteGroups`: when non-`nil`, awaited inside the loader after
     /// each representative snapshot load, opening the pass's suspension
     /// window so tests can interleave other actor work (a delete) before
-    /// the manifest write. Production never sets it; internal so it is not
+    /// the write. Production never sets it; internal so it is not
     /// part of the public API.
     private var routeGroupRepresentativeLoaderSuspension: (@Sendable () async -> Void)?
 
     /// Route-group merges committed while at least one `assignRouteGroups`
     /// pass is suspended, as merged-away source ID → merge target ID.
     ///
-    /// The manifest records only a merge's end state, which cannot be told
+    /// The library records only a merge's end state, which cannot be told
     /// apart from a group emptying out; this journal records the operation,
     /// so a pass that matched a newcomer into a group merged away inside
     /// its window can land it in the merge target on its own write instead
@@ -90,14 +82,9 @@ public actor WorkoutLibraryStoreActor {
     /// merge it does not know about still falls back to the backlog marker.
     private var routeGroupMergeJournal: [UUID: UUID] = [:]
 
-    /// Number of `assignRouteGroups` passes between their pre-await manifest
+    /// Number of `assignRouteGroups` passes between their pre-await
     /// read and their final write; gates `routeGroupMergeJournal`.
     private var inFlightRouteGroupAssignmentPassCount = 0
-
-    /// Counts changes to the library's workout files. `loadLibrary` decodes
-    /// outside the actor; a change while it does so makes it drop what it
-    /// decoded and read the files again.
-    private var workoutWriteGeneration = 0
 
     /// Installs the representative-loader suspension test seam. Internal
     /// test access to the stored property above; production never calls it.
@@ -105,94 +92,78 @@ public actor WorkoutLibraryStoreActor {
         routeGroupRepresentativeLoaderSuspension = hook
     }
 
-    /// Create a store actor on a store that persists the library and stages
-    /// batch imports, as `FileWorkoutLibraryStore` does.
-    ///
-    /// The staging role is part of the parameter type, so a store without it
-    /// is refused at compile time; see `init(persistenceOnlyStore:)`.
-    ///
-    /// - Parameter store: The low-level storage implementation (injectable
-    ///   for testing).
-    public init(store: some WorkoutLibraryPersisting & WorkoutBatchStaging) {
+    public init(store: SwiftDataWorkoutLibraryStore) {
         self.store = store
-        self.staging = store
-    }
-
-    /// Create a store actor on a store that persists the library but cannot
-    /// stage a batch import.
-    ///
-    /// Every other operation works as with `init(store:)`. A batch import
-    /// begins, but `stageWorkout(_:in:)` throws
-    /// `WorkoutLibraryError.writeFailed` at the first workout, and there is
-    /// no staging to remove or recover.
-    ///
-    /// - Parameter store: The low-level storage implementation (injectable
-    ///   for testing).
-    public init(persistenceOnlyStore store: some WorkoutLibraryPersisting) {
-        self.store = store
-        self.staging = nil
     }
 
     // MARK: - Load Library
 
-    /// Load the summaries of readable workouts without removing unreadable
-    /// snapshots or their entries.
+    /// Load the library's state and the summary of every run.
     ///
-    /// This replaces the synchronous `WorkoutLibraryLoader` with actor-isolated logic.
-    ///
-    /// Each workout is decoded in full and reduced to its `WorkoutSummary` at
-    /// once, so the library's routes are never in memory together. Views that
-    /// need a route load the workout with `loadWorkout(id:)`.
-    ///
-    /// Workout files are decoded concurrently. Everything that depends on
-    /// order (upgrading, re-saving, warnings, the returned list) runs serially
-    /// in manifest order, so the result and the files written are those of a
-    /// serial load. While the decode is in flight the actor serves other
-    /// calls; if one of them changes a workout file, the decoded workouts are
-    /// dropped and the files are read again, serially.
-    public func loadLibrary() async -> WorkoutLibraryLoadResult {
-        await loadLibrary(decodeWidth: Self.defaultDecodeWidth)
-    }
-
-    /// `loadLibrary()` with an explicit number of concurrent decodes; 1 loads
-    /// serially. Internal so tests can compare the two.
-    func loadLibrary(decodeWidth: Int) async -> WorkoutLibraryLoadResult {
-        recoverStaleState()
-        let prefetched = await prefetchWorkouts(width: decodeWidth)
-        return finishLoad(prefetched: prefetched)
-    }
-
-    /// Decode the manifest's workouts concurrently, or return nothing when
-    /// there is nothing to decode that way or a file changed meanwhile.
-    private func prefetchWorkouts(width: Int) async -> [UUID: DecodedWorkout] {
-        // A manifest that cannot be read is reported by `finishLoad`.
-        guard width > 1, let ids = try? store.loadManifest().workoutIDs, ids.count > 1 else { return [:] }
-        let generation = workoutWriteGeneration
-        let store = store
-        let decoded = await Self.decodeConcurrently(ids, width: width, taskName: "decodeLibraryWorkout") {
-            try Self.decode(id: $0, from: store)
+    /// Reads no route: a run whose data is missing or damaged is listed like
+    /// any other, and `loadWorkout(id:)` reports it when it is opened.
+    public func loadLibrary() -> WorkoutLibraryLoadResult {
+        let library: SwiftDataWorkoutLibraryStore.Library
+        do {
+            guard let stored = try store.loadLibrary() else { return .demos(errorMessage: nil) }
+            library = stored
+        } catch {
+            return .demos(errorMessage: coreLocalized("Failed to load library: \(error.localizedDescription)"))
         }
-        return generation == workoutWriteGeneration ? decoded : [:]
+        let state = library.state
+        // An empty library shows demos, but keeps its tags and collections.
+        guard !state.workoutIDs.isEmpty else {
+            return .demos(
+                errorMessage: nil,
+                organization: WorkoutLibraryOrganizationSnapshot(state),
+                libraryExists: true
+            )
+        }
+        let selectedWorkoutID = state.selectedWorkoutID.flatMap { selectedID in
+            state.workoutIDs.contains(selectedID) ? selectedID : nil
+        } ?? state.workoutIDs.first
+        let warning = library.damagedRunIDs.isEmpty
+            ? nil
+            : coreLocalized(
+                "Some details of these runs could not be read:\n\(library.damagedRunIDs.map(\.uuidString).joined(separator: "\n"))"
+            )
+        return .workouts(
+            library.summaries,
+            selectedWorkoutID: selectedWorkoutID,
+            favoriteWorkoutIDs: state.favoriteWorkoutIDs,
+            organization: WorkoutLibraryOrganizationSnapshot(state),
+            warning: warning
+        )
     }
 
-    private typealias DecodedWorkout = Result<WorkoutSummary, any Error>
+    // MARK: - Full Workouts
 
-    private nonisolated static func decode(
-        id: UUID,
-        from store: any WorkoutLibraryPersisting
-    ) throws -> WorkoutSummary {
-        WorkoutSummary(try store.loadWorkout(id: id))
+    /// Reads the run outside the actor: opening a workout does not wait for a
+    /// library pass.
+    public nonisolated func loadWorkout(id: UUID) async throws -> RunWorkout {
+        try store.loadWorkout(id: id)
     }
 
-    private static var defaultDecodeWidth: Int {
-        max(1, min(8, ProcessInfo.processInfo.activeProcessorCount))
+    public nonisolated func loadWorkouts(ids: [UUID]) async throws -> [RunWorkout] {
+        let store = store
+        // Each workout is read once; an ID listed twice gets the same workout at
+        // both positions.
+        var seen = Set<UUID>()
+        let distinct = ids.filter { seen.insert($0).inserted }
+        let read = await Self.decodeConcurrently(distinct, taskName: "readWorkout") {
+            try Task.checkCancellation()
+            return try store.loadWorkout(id: $0)
+        }
+        return try ids.map { id in
+            guard let result = read[id] else { throw WorkoutLibraryError.workoutMissing(id) }
+            return try result.get()
+        }
     }
 
-    /// Read `ids` with at most `width` reads in flight. Each read is a child
-    /// task named `taskName`, which is how Instruments labels it.
+    /// Read `ids` with a few reads in flight. Each read is a child task named
+    /// `taskName`, which is how Instruments labels it.
     private nonisolated static func decodeConcurrently<Value: Sendable>(
         _ ids: [UUID],
-        width: Int,
         taskName: String,
         read: @escaping @Sendable (UUID) throws -> Value
     ) async -> [UUID: Result<Value, any Error>] {
@@ -203,7 +174,7 @@ public actor WorkoutLibraryStoreActor {
                 guard let id = pending.next() else { return }
                 group.addTask(name: taskName) { (id, Result { try read(id) }) }
             }
-            for _ in 0..<width {
+            for _ in 0..<max(1, min(8, ProcessInfo.processInfo.activeProcessorCount)) {
                 addNext()
             }
             while let (id, result) = await group.next() {
@@ -214,277 +185,44 @@ public actor WorkoutLibraryStoreActor {
         }
     }
 
-    /// The part of `loadLibrary` that reads and repairs the manifest, without
-    /// suspending.
-    private func finishLoad(prefetched: [UUID: DecodedWorkout]) -> WorkoutLibraryLoadResult {
-        do {
-            let manifest = try store.loadManifest()
-            guard !manifest.workoutIDs.isEmpty else {
-                return loadEmptyLibrary(manifest)
-            }
-
-            let read = loadWorkouts(ids: manifest.workoutIDs, prefetched: prefetched)
-            let loaded = read.loaded
-            let unloadableIDs = read.unloadableIDs
-            var warnings = read.warnings
-
-            let repair = WorkoutLibraryLoadRepair.repairedManifest(manifest, loadedIDs: read.loadedIDs)
-            let workingManifest = repair.manifest
-            let organizationReport = repair.organizationReport
-            let manifestNeedsRepair = repair.needsRepair
-            let selectedWorkoutID = repair.selectedWorkoutID
-            var favoriteIDs = repair.favoriteIDs
-
-            if !organizationReport.warnings.isEmpty {
-                warnings.append(contentsOf: organizationReport.warnings)
-            }
-
-            if manifestNeedsRepair {
-                do {
-                    try persistManifest(workingManifest)
-                    favoriteIDs = workingManifest.favoriteWorkoutIDs
-                } catch {
-                    warnings.append(coreLocalized("Could not repair library manifest: \(error.localizedDescription)"))
-                }
-            }
-
-            var organization = WorkoutLibraryOrganizationSnapshot(
-                tags: workingManifest.tags,
-                tagAssignments: workingManifest.tagAssignments,
-                smartCollections: workingManifest.smartCollections,
-                routeGroups: workingManifest.routeGroups,
-                routeGroupAssignments: workingManifest.routeGroupAssignments
-            )
-            organization.unloadableWorkoutIDs = unloadableIDs
-            guard !loaded.isEmpty else {
-                return .demos(
-                    errorMessage: warnings.isEmpty
-                        ? nil
-                        : coreLocalized("Library recovery:\n\(warnings.joined(separator: "\n"))"),
-                    organization: organization,
-                    manifestPresent: true
-                )
-            }
-            let warning = warnings.isEmpty
-                ? nil
-                : coreLocalized("Library warnings:\n\(warnings.joined(separator: "\n"))")
-            return .workouts(
-                loaded,
-                selectedWorkoutID: selectedWorkoutID,
-                favoriteWorkoutIDs: favoriteIDs,
-                organization: organization,
-                warning: warning
-            )
-        } catch let error as WorkoutLibraryError {
-            if case .manifestMissing = error {
-                return .demos(errorMessage: nil)
-            }
-            return .demos(errorMessage: coreLocalized("Failed to load library: \(error.localizedDescription)"))
-        } catch {
-            return .demos(errorMessage: coreLocalized("Unexpected error loading library: \(error.localizedDescription)"))
-        }
-    }
-
-    /// An empty library still shows demos, but keeps user-defined tags and
-    /// smart collections. Only assignments (no workouts) plus selection and
-    /// favourites that cannot apply without library rows are dropped, and the
-    /// repaired manifest is saved when anything changed.
-    private func loadEmptyLibrary(_ manifest: WorkoutLibraryManifest) -> WorkoutLibraryLoadResult {
-        let (repaired, needsPersist) = WorkoutLibraryLoadRepair.repairedEmptyManifest(manifest)
-        if needsPersist {
-            do {
-                try persistManifest(repaired)
-            } catch {
-                return .demos(
-                    errorMessage: coreLocalized("Could not repair the empty library manifest: \(error.localizedDescription)"),
-                    organization: WorkoutLibraryOrganizationSnapshot(
-                        tags: repaired.tags,
-                        smartCollections: repaired.smartCollections
-                    ),
-                    manifestPresent: true
-                )
-            }
-        }
-        return .demos(
-            errorMessage: nil,
-            organization: WorkoutLibraryOrganizationSnapshot(
-                tags: repaired.tags,
-                tagAssignments: [],
-                smartCollections: repaired.smartCollections
-            ),
-            manifestPresent: true
-        )
-    }
-
-    /// The summaries of the workouts in the store. A workout that cannot be
-    /// read is kept in the manifest: its ID is listed as unloadable, with its
-    /// error as a warning.
-    private func loadWorkouts(
-        ids: [UUID],
-        prefetched: [UUID: DecodedWorkout]
-    ) -> (loaded: [WorkoutSummary], loadedIDs: [UUID], unloadableIDs: [UUID], warnings: [String]) {
-        var prefetched = prefetched
-        var loaded: [WorkoutSummary] = []
-        var loadedIDs: [UUID] = []
-        var unloadableIDs: [UUID] = []
-        var warnings: [String] = []
-
-        for id in ids {
-            do {
-                // Taken out, so an ID listed twice is read again, as a serial
-                // load reads it.
-                let summary = try prefetched.removeValue(forKey: id)?.get() ?? Self.decode(id: id, from: store)
-                loadedIDs.append(id)
-                loaded.append(summary)
-            } catch {
-                unloadableIDs.append(id)
-                warnings.append(error.localizedDescription)
-            }
-        }
-        return (loaded, loadedIDs, unloadableIDs, warnings)
-    }
-
-    // MARK: - Full Workouts
-
-    /// Reads the file outside the actor: opening a workout does not wait for a
-    /// library pass. A file is replaced atomically, so the read sees a
-    /// complete workout.
-    public nonisolated func loadWorkout(id: UUID) async throws -> RunWorkout {
-        try store.loadWorkout(id: id)
-    }
-
-    public nonisolated func loadWorkouts(ids: [UUID]) async throws -> [RunWorkout] {
-        let store = store
-        // Each file is read once; an ID listed twice gets the same workout at
-        // both positions.
-        var seen = Set<UUID>()
-        let distinct = ids.filter { seen.insert($0).inserted }
-        let read = await Self.decodeConcurrently(distinct, width: Self.defaultDecodeWidth, taskName: "readWorkout") {
-            try Task.checkCancellation()
-            return try store.loadWorkout(id: $0)
-        }
-        return try ids.map { id in
-            guard let result = read[id] else { throw WorkoutLibraryError.workoutFileMissing(id) }
-            return try result.get()
-        }
-    }
-
-    // MARK: - Workout Files
-
-    private func saveWorkoutFile(_ workout: RunWorkout) throws {
-        workoutWriteGeneration += 1
-        try store.saveWorkout(workout)
-    }
-
-    private func deleteWorkoutFile(id: UUID) throws {
-        workoutWriteGeneration += 1
-        try store.deleteWorkout(id: id)
-    }
-
     // MARK: - Add Workout
 
-    /// Persist a workout with transactional rollback.
-    ///
-    /// 1. Load or create the manifest.
-    /// 2. Guard against duplicate ID (idempotent no-op if already present).
-    /// 3. Save the workout file.
-    /// 4. Append the ID and optionally update selection.
-    /// 5. Save the manifest.
-    /// 6. Roll back the workout file if the manifest write fails.
+    /// Add a workout at the end of the library in one save. A workout that is
+    /// already in the library is left as it is.
     public func addWorkout(_ workout: RunWorkout, select: Bool) throws {
         try Task.checkCancellation()
-        var manifest: WorkoutLibraryManifest
-        do {
-            manifest = try store.loadManifest()
-        } catch let error as WorkoutLibraryError {
-            if case .manifestMissing = error {
-                manifest = WorkoutLibraryManifest()
-            } else {
-                throw error
-            }
-        }
-
-        // Idempotent: if the ID is already in the manifest, skip.
-        guard !manifest.workoutIDs.contains(workout.id) else {
-            return
-        }
-
-        guard !store.workoutExists(id: workout.id) else {
-            throw WorkoutLibraryStoreError.duplicateWorkoutID(workout.id)
-        }
-        try saveWorkoutFile(workout)
-
-        manifest.workoutIDs.append(workout.id)
+        var state = try loadOrCreateState()
+        guard !state.workoutIDs.contains(workout.id) else { return }
+        state.workoutIDs.append(workout.id)
         if select {
-            manifest.selectedWorkoutID = workout.id
+            state.selectedWorkoutID = workout.id
         }
-
-        do {
-            try persistManifest(manifest)
-        } catch {
-            // Rollback: remove the workout file we just wrote.
-            do {
-                try deleteWorkoutFile(id: workout.id)
-            } catch let cleanupError {
-                throw WorkoutLibraryError.writeFailed(
-                    coreLocalized("Could not update the manifest (\(error.localizedDescription)); cleanup of the saved workout also failed (\(cleanupError.localizedDescription))")
-                )
-            }
-            throw error
-        }
+        try store.save(state, writing: [workout])
     }
 
     // MARK: - Delete Workout
 
-    /// Delete a workout with transactional manifest update.
-    ///
-    /// 1. Load manifest, confirm the ID exists.
-    /// 2. Remove the ID and optionally update selection.
-    /// 3. Save the manifest.
-    /// 4. Delete the workout file.
-    /// 5. If file deletion fails after manifest commit, throw an orphaned-file error.
+    /// Delete a workout with everything that refers to it, in one save.
     @discardableResult
     public func deleteWorkout(id: UUID, newSelectedID: UUID?) throws -> DeleteResult {
-        var manifest: WorkoutLibraryManifest
-        do {
-            manifest = try store.loadManifest()
-        } catch let error as WorkoutLibraryError {
-            if case .manifestMissing = error {
-                // No manifest means this is a bundled demo — nothing to persist.
-                return .notInManifest
-            }
-            throw error
+        // A workout that is not in the library is a bundled demo.
+        guard var state = try store.loadState(), state.workoutIDs.contains(id) else {
+            return .notInLibrary
         }
 
-        guard manifest.workoutIDs.contains(id) else {
-            return .notInManifest
-        }
-
-        let wasSelected = manifest.selectedWorkoutID == id
-        manifest.workoutIDs.removeAll { $0 == id }
-        manifest.favoriteWorkoutIDs.remove(id)
-        manifest.removeTagAssignment(forWorkoutID: id)
+        let wasSelected = state.selectedWorkoutID == id
+        state.workoutIDs.removeAll { $0 == id }
+        state.favoriteWorkoutIDs.remove(id)
+        state.removeTagAssignment(forWorkoutID: id)
         // Drop the deleted workout's route-group record and repair the group
         // it left (representative pin/summary and empty-group removal).
-        WorkoutLibraryManifestEdits.removeDeletedWorkoutFromRouteGroup(id: id, in: &manifest) { workoutIDs, manifest in
-            bestSummary(amongWorkoutIDs: workoutIDs, in: manifest)
+        WorkoutLibraryStateEdits.removeDeletedWorkoutFromRouteGroup(id: id, in: &state) { workoutIDs, _ in
+            bestSummary(amongWorkoutIDs: workoutIDs)
         }
         if wasSelected {
-            manifest.selectedWorkoutID = newSelectedID
+            state.selectedWorkoutID = newSelectedID
         }
-
-        try persistManifest(manifest)
-
-        do {
-            try deleteWorkoutFile(id: id)
-        } catch {
-            // Manifest already committed. The file is orphaned.
-            throw WorkoutLibraryStoreError.orphanedFile(
-                id,
-                underlyingError: error.localizedDescription
-            )
-        }
-
+        try store.save(state)
         return wasSelected ? .deletedSelected : .deletedNonSelected
     }
 
@@ -495,40 +233,38 @@ public actor WorkoutLibraryStoreActor {
     /// Actor serialization guarantees that concurrent selection writes
     /// execute in FIFO order, so the last enqueued write always wins.
     ///
-    /// If no manifest exists (e.g. bundled demos), this is a silent no-op
-    /// because demos are intentionally not in the user library.
+    /// Without a library (bundled demos only) this does nothing, because demos
+    /// are intentionally not in the user library.
     public func setSelectedWorkoutID(_ id: UUID?) throws {
-        var manifest: WorkoutLibraryManifest
-        do {
-            manifest = try store.loadManifest()
-        } catch let error as WorkoutLibraryError {
-            if case .manifestMissing = error {
-                return // Bundled demos have no persisted selection.
-            }
-            throw error
-        }
-        manifest.selectedWorkoutID = id
-        try persistManifest(manifest)
+        try store.saveSelection(id)
     }
 
     // MARK: - Batch Import
 
     private struct ActiveBatch {
         let token: WorkoutLibraryBatchToken
-        /// Deterministic stage order for commit.
-        var stagedIDs: [UUID]
-        /// O(1) membership for within-batch duplicate detection.
-        var stagedIDSet: Set<UUID>
-        /// Snapshot of library IDs at batch start; commit re-validates against the live manifest.
+        /// Library IDs at batch start; commit checks the stored state again.
         let knownLibraryIDs: Set<UUID>
+        /// The staged runs in stage order, without their routes.
+        var summaries: [WorkoutSummary] = []
+        /// Membership in `summaries`, for duplicate detection.
+        var stagedIDs: Set<UUID> = []
+        /// Encoded runs that are not in the store yet.
+        var unsavedPayloads: [SwiftDataWorkoutLibraryStore.EncodedWorkout] = []
+        var unsavedByteCount = 0
     }
+
+    /// Staged runs are written to the store when this much is waiting, which
+    /// bounds the memory of a batch by one group and not by its run count.
+    private static let stagedGroupByteLimit = 4_000_000
 
     private var activeBatch: ActiveBatch?
 
-    /// Remove stale staging left by crashed imports. Safe to call at startup.
+    /// Remove what an interrupted batch import left in the store. The app
+    /// calls it at launch; it does nothing while a batch is active.
     public func recoverStaleState() {
         guard activeBatch == nil else { return }
-        try? staging?.cleanupStaleStaging()
+        try? store.deleteUnlistedPayloads()
     }
 
     /// Begin a staged batch import transaction.
@@ -537,49 +273,39 @@ public actor WorkoutLibraryStoreActor {
         if activeBatch != nil {
             throw WorkoutLibraryError.writeFailed(coreLocalized("A batch import is already in progress"))
         }
-        var knownLibraryIDs = Set<UUID>()
-        do {
-            knownLibraryIDs = Set(try store.loadManifest().workoutIDs)
-        } catch let error as WorkoutLibraryError {
-            if case .manifestMissing = error {
-                knownLibraryIDs = []
-            } else {
-                throw error
-            }
-        }
         let token = WorkoutLibraryBatchToken()
-        activeBatch = ActiveBatch(
-            token: token,
-            stagedIDs: [],
-            stagedIDSet: [],
-            knownLibraryIDs: knownLibraryIDs
-        )
+        activeBatch = ActiveBatch(token: token, knownLibraryIDs: Set(try store.loadState()?.workoutIDs ?? []))
         return token
     }
 
-    /// Stage a normalized workout snapshot. Does not modify the manifest.
+    /// Stage a normalized workout. The library does not list it until the
+    /// batch commits.
     public func stageWorkout(_ workout: RunWorkout, in batch: WorkoutLibraryBatchToken) throws {
         try Task.checkCancellation()
         guard var active = activeBatch, active.token == batch else {
             throw WorkoutLibraryError.writeFailed(coreLocalized("Invalid or inactive batch token"))
         }
-        // Reject duplicate IDs within the batch and against the library snapshot
-        // captured at beginBatchImport. commitBatchImport re-validates against
-        // the live manifest before promote.
-        if active.stagedIDSet.contains(workout.id) || active.knownLibraryIDs.contains(workout.id) {
+        // Reject duplicate IDs within the batch and against the library IDs
+        // captured at beginBatchImport. commitBatchImport checks the stored
+        // state again.
+        if active.stagedIDs.contains(workout.id) || active.knownLibraryIDs.contains(workout.id) {
             throw WorkoutLibraryStoreError.duplicateWorkoutID(workout.id)
         }
 
-        guard let staging else {
-            throw WorkoutLibraryError.writeFailed(coreLocalized("Batch staging is not supported by this store"))
+        let payload = try SwiftDataWorkoutLibraryStore.EncodedWorkout(workout)
+        active.unsavedPayloads.append(payload)
+        active.unsavedByteCount += payload.data.count
+        if active.unsavedByteCount >= Self.stagedGroupByteLimit {
+            try store.savePayloads(active.unsavedPayloads)
+            active.unsavedPayloads = []
+            active.unsavedByteCount = 0
         }
-        try staging.stageWorkout(workout, batchID: batch.id)
-        active.stagedIDs.append(workout.id)
-        active.stagedIDSet.insert(workout.id)
+        active.summaries.append(WorkoutSummary(workout))
+        active.stagedIDs.insert(workout.id)
         activeBatch = active
     }
 
-    /// Atomically commit all staged workouts in this batch.
+    /// List every staged workout of this batch in one save.
     ///
     /// - Parameters:
     ///   - batch: Token from `beginBatchImport`.
@@ -594,80 +320,40 @@ public actor WorkoutLibraryStoreActor {
         guard let active = activeBatch, active.token == batch else {
             throw WorkoutLibraryError.writeFailed(coreLocalized("Invalid or inactive batch token"))
         }
-        let stagedIDs = active.stagedIDs
-        if stagedIDs.isEmpty {
-            try staging?.removeStaging(batchID: batch.id)
+        guard !active.summaries.isEmpty else {
             activeBatch = nil
             return []
         }
 
-        var manifest: WorkoutLibraryManifest
         do {
-            manifest = try store.loadManifest()
-        } catch let error as WorkoutLibraryError {
-            if case .manifestMissing = error {
-                manifest = WorkoutLibraryManifest()
-            } else {
-                throw error
+            var state = try loadOrCreateState()
+            let stagedIDs = active.summaries.map(\.id)
+            if let duplicate = state.workoutIDs.first(where: active.stagedIDs.contains) {
+                throw WorkoutLibraryStoreError.duplicateWorkoutID(duplicate)
             }
-        }
-
-        // Validate no staged ID is already in the library.
-        for id in stagedIDs {
-            if manifest.workoutIDs.contains(id) {
-                try? staging?.removeStaging(batchID: batch.id)
-                activeBatch = nil
-                throw WorkoutLibraryStoreError.duplicateWorkoutID(id)
+            state.workoutIDs.append(contentsOf: stagedIDs)
+            if let selectedWorkoutID, state.workoutIDs.contains(selectedWorkoutID) {
+                state.selectedWorkoutID = selectedWorkoutID
             }
-        }
-
-        // Promote staged files to final paths.
-        do {
-            guard let staging else {
-                throw WorkoutLibraryError.writeFailed(coreLocalized("Batch promote is not supported by this store"))
-            }
-            workoutWriteGeneration += 1
-            try staging.promoteStagedWorkouts(ids: stagedIDs, batchID: batch.id)
-        } catch {
-            try? staging?.removeStaging(batchID: batch.id)
+            try store.save(state, summaries: active.summaries, payloads: active.unsavedPayloads)
             activeBatch = nil
+            return stagedIDs
+        } catch {
+            discard(active)
             throw error
         }
-
-        var updated = manifest
-        updated.workoutIDs.append(contentsOf: stagedIDs)
-        if let selectedWorkoutID {
-            if updated.workoutIDs.contains(selectedWorkoutID) {
-                updated.selectedWorkoutID = selectedWorkoutID
-            }
-        }
-
-        do {
-            try persistManifest(updated)
-        } catch {
-            // Rollback: delete every newly moved snapshot; preserve original manifest.
-            for id in stagedIDs {
-                try? deleteWorkoutFile(id: id)
-            }
-            try? staging?.removeStaging(batchID: batch.id)
-            activeBatch = nil
-            throw error
-        }
-
-        try? staging?.removeStaging(batchID: batch.id)
-        activeBatch = nil
-        return stagedIDs
     }
 
-    /// Discard staging for a batch without modifying the library.
+    /// Discard a batch without modifying the library.
     public func rollbackBatchImport(_ batch: WorkoutLibraryBatchToken) {
-        guard let active = activeBatch, active.token == batch else {
-            // Still try to remove staging dir if present.
-            try? staging?.removeStaging(batchID: batch.id)
-            return
-        }
-        try? staging?.removeStaging(batchID: batch.id)
+        guard let active = activeBatch, active.token == batch else { return }
+        discard(active)
+    }
+
+    /// Whatever cannot be deleted now is deleted at the next launch.
+    private func discard(_ batch: ActiveBatch) {
         activeBatch = nil
+        try? store.deleteUnlistedPayloads(among: batch.stagedIDs)
     }
 
     /// Whether a batch import is currently active.
@@ -695,7 +381,7 @@ public actor WorkoutLibraryStoreActor {
         policy: RouteQualityPolicy = .runningDefault,
         progress: (@Sendable (PersonalRecordsBackfillUpdate) -> Void)? = nil
     ) async -> PersonalRecordsBackfillResult {
-        let workoutIDs = (try? loadOrCreateManifest())?.workoutIDs ?? []
+        let workoutIDs = (try? store.loadState())?.workoutIDs ?? []
         let totals = await runWorkoutPass(
             workoutIDs: workoutIDs,
             step: { try WorkoutLibraryPassSteps.personalRecords(&$0, policy: policy) },
@@ -736,7 +422,7 @@ public actor WorkoutLibraryStoreActor {
         corrector: DEMElevationCorrector = DEMElevationCorrector(),
         progress: (@Sendable (DEMElevationPassUpdate) -> Void)? = nil
     ) async -> DEMElevationPassResult {
-        let workoutIDs = (try? loadOrCreateManifest())?.workoutIDs ?? []
+        let workoutIDs = (try? store.loadState())?.workoutIDs ?? []
         let tileSet = source.tileSet
         let totals = await runWorkoutPass(
             workoutIDs: workoutIDs,
@@ -772,7 +458,7 @@ public actor WorkoutLibraryStoreActor {
     ) throws -> RunWorkout {
         var workout = try loadLibraryWorkout(workoutID)
         try corrector.correct(&workout, using: source, isCancelled: { Task.isCancelled })
-        try saveWorkoutFile(workout)
+        try store.saveWorkout(workout)
         return workout
     }
 
@@ -800,23 +486,14 @@ public actor WorkoutLibraryStoreActor {
         } else {
             workout.demElevationCorrection = nil
         }
-        try saveWorkoutFile(workout)
+        try store.saveWorkout(workout)
         return workout
     }
 
-    /// Load a workout the manifest lists, as the per-workout edits do.
+    /// Load a listed workout, as the per-workout edits do.
     private func loadLibraryWorkout(_ workoutID: UUID) throws -> RunWorkout {
         try Task.checkCancellation()
-        let manifest: WorkoutLibraryManifest
-        do {
-            manifest = try store.loadManifest()
-        } catch let error as WorkoutLibraryError {
-            if case .manifestMissing = error {
-                throw WorkoutLibraryStoreError.workoutNotInLibrary(workoutID)
-            }
-            throw error
-        }
-        guard manifest.workoutIDs.contains(workoutID) else {
+        guard try store.lists(workoutID: workoutID) else {
             throw WorkoutLibraryStoreError.workoutNotInLibrary(workoutID)
         }
         return try store.loadWorkout(id: workoutID)
@@ -843,10 +520,10 @@ public actor WorkoutLibraryStoreActor {
     /// whose step fails for another reason, is counted as failed and left as
     /// it was. A failed save still counts the workout as changed and reports
     /// it, so the in-memory update applies; the next pass retries the
-    /// snapshot on disk. The loop yields between workouts so other library
+    /// save. The loop yields between workouts so other library
     /// operations are never starved. `report` receives the completed count,
     /// the workout's display name, the changed workout (`nil` when the step
-    /// skipped it), and whether that workout's file was written.
+    /// skipped it), and whether that workout was saved.
     private func runWorkoutPass(
         workoutIDs: [UUID],
         step: (inout RunWorkout) throws -> WorkoutLibraryPassSteps.Outcome,
@@ -883,7 +560,7 @@ public actor WorkoutLibraryStoreActor {
 
             var isSaved = true
             do {
-                try saveWorkoutFile(workout)
+                try store.saveWorkout(workout)
             } catch {
                 totals.saveFailures += 1
                 isSaved = false
@@ -896,21 +573,11 @@ public actor WorkoutLibraryStoreActor {
 
     // MARK: - Route groups
 
-    /// Read-only organization snapshot of the persisted manifest. Returns
-    /// `nil` when no manifest exists (bundled demos).
+    /// Read-only organization snapshot of the library, or `nil` without a
+    /// library (bundled demos).
     public func organizationSnapshot() -> WorkoutLibraryOrganizationSnapshot? {
-        guard let manifest = try? store.loadManifest() else {
-            return nil
-        }
-        return WorkoutLibraryOrganizationSnapshot(
-            tags: manifest.tags,
-            tagAssignments: manifest.tagAssignments,
-            smartCollections: manifest.smartCollections,
-            routeGroups: manifest.routeGroups,
-            routeGroupAssignments: manifest.routeGroupAssignments
-        )
+        (try? store.loadState()).flatMap { $0 }.map(WorkoutLibraryOrganizationSnapshot.init)
     }
-
 
     /// Incrementally assigns recently imported workouts to route groups,
     /// matching each only against existing groups' effective representatives.
@@ -918,10 +585,10 @@ public actor WorkoutLibraryStoreActor {
     /// The pass is the post-import durability hook: workouts without an
     /// assignment record (the nil marker) are picked up here, and workouts
     /// that already have a record are skipped, so re-running the pass is
-    /// idempotent. The manifest is written once at the end of
+    /// idempotent. The library is written once at the end of
     /// the pass — a cancelled or crashed pass leaves every one of its
     /// workouts unassigned, and the next pass retries them. The write merges
-    /// the pass's route-group output into a re-read manifest snapshot, so
+    /// the pass's route-group output into the re-read state, so
     /// changes committed while the pass was suspended survive it: deletes,
     /// manual decisions (rename, re-pin, merge, deliberate removal), and
     /// groups written by an overlapping pass win over the pass's staler
@@ -938,16 +605,16 @@ public actor WorkoutLibraryStoreActor {
         progress: (@Sendable (RouteGroupingPassProgress) -> Void)? = nil
     ) async throws -> RouteGroupAssignmentPassResult {
         try Task.checkCancellation()
-        let manifest = try loadOrCreateManifest()
+        let state = try loadOrCreateState()
         let representativeLoaderSuspension = routeGroupRepresentativeLoaderSuspension
 
         let (newWorkouts, failed) = try workoutsNeedingRouteGroups(
-            workoutIDs, manifest: manifest
+            workoutIDs, state: state
         )
         guard !newWorkouts.isEmpty else {
             return RouteGroupAssignmentPassResult(
-                groups: manifest.routeGroups,
-                assignments: manifest.routeGroupAssignments,
+                groups: state.routeGroups,
+                assignments: state.routeGroupAssignments,
                 joinedCount: 0,
                 createdCount: 0,
                 failedCount: failed
@@ -965,7 +632,7 @@ public actor WorkoutLibraryStoreActor {
         let service = RouteGroupingService()
         let result = try await service.assign(
             newWorkouts: newWorkouts,
-            existingGroups: manifest.routeGroups,
+            existingGroups: state.routeGroups,
             policy: policy,
             progress: progress,
             isCancelled: { Task.isCancelled },
@@ -979,7 +646,7 @@ public actor WorkoutLibraryStoreActor {
         // The matching pass ran outside actor isolation and may have
         // suspended; other actor work — a delete, a manual route-group
         // mutator, or another overlapping assignment pass — can have
-        // committed a newer manifest inside that window. Writing the
+        // committed a newer state inside that window. Writing the
         // pre-await copy back would clobber it, so merge the pass's
         // route-group output into a re-read snapshot instead. The re-read
         // group list is the base and the pass's groups are upserted by id,
@@ -995,7 +662,7 @@ public actor WorkoutLibraryStoreActor {
         // A record another writer already committed — a deliberate removal's
         // evaluated-nil marker, a merge's moved members, another pass's
         // write — is not overwritten by the pass's staler computation.
-        var current = try loadOrCreateManifest()
+        var current = try loadOrCreateState()
         let survivingIDs = Set(current.workoutIDs)
         let currentGroupIDs = Set(current.routeGroups.map(\.id))
         let passGroupsByID = Dictionary(
@@ -1003,7 +670,7 @@ public actor WorkoutLibraryStoreActor {
             uniquingKeysWith: { first, _ in first }
         )
         let preAwaitGroupsByID = Dictionary(
-            manifest.routeGroups.map { ($0.id, $0) },
+            state.routeGroups.map { ($0.id, $0) },
             uniquingKeysWith: { first, _ in first }
         )
         let preAwaitGroupIDs = Set(preAwaitGroupsByID.keys)
@@ -1019,11 +686,11 @@ public actor WorkoutLibraryStoreActor {
         RouteGroupPassMerge.adoptRedirectedSummaries(
             redirectedTargetsBySourceID, passGroupsByID: passGroupsByID, into: &current
         )
-        RouteGroupPassMerge.reconcileTransplantedRouteGroups(in: &current) { workoutIDs, manifest in
-            bestSummary(amongWorkoutIDs: workoutIDs, in: manifest)
+        RouteGroupPassMerge.reconcileTransplantedRouteGroups(in: &current) { workoutIDs, _ in
+            bestSummary(amongWorkoutIDs: workoutIDs)
         }
-        current.normalizeForPersistence()
-        try persistManifest(current)
+        current.settleRouteGroups()
+        try store.save(current)
 
         return RouteGroupAssignmentPassResult(
             groups: current.routeGroups,
@@ -1040,17 +707,17 @@ public actor WorkoutLibraryStoreActor {
     /// nil-marker backlog and fresh imports. Counts the workouts not in the
     /// library or not loadable.
     private func workoutsNeedingRouteGroups(
-        _ workoutIDs: [UUID], manifest: WorkoutLibraryManifest
+        _ workoutIDs: [UUID], state: WorkoutLibraryState
     ) throws -> (workouts: [RunWorkout], failed: Int) {
         var failed = 0
         var newWorkouts: [RunWorkout] = []
         for workoutID in workoutIDs {
             if Task.isCancelled { throw CancellationError() }
-            guard manifest.workoutIDs.contains(workoutID) else {
+            guard state.workoutIDs.contains(workoutID) else {
                 failed += 1
                 continue
             }
-            if manifest.routeGroupAssignment(forWorkoutID: workoutID) != nil {
+            if state.routeGroupAssignment(forWorkoutID: workoutID) != nil {
                 continue
             }
             guard let workout = try? store.loadWorkout(id: workoutID) else {
@@ -1074,12 +741,12 @@ public actor WorkoutLibraryStoreActor {
         progress: (@Sendable (RouteGroupingPassProgress) -> Void)? = nil
     ) async throws -> RouteGroupAssignmentPassResult {
         try Task.checkCancellation()
-        var manifest = try loadOrCreateManifest()
-        let pendingIDs = manifest.workoutIDs.filter { workoutID in
-            manifest.routeGroupAssignment(forWorkoutID: workoutID) == nil
+        var state = try loadOrCreateState()
+        let pendingIDs = state.workoutIDs.filter { workoutID in
+            state.routeGroupAssignment(forWorkoutID: workoutID) == nil
         }
-        if !pendingIDs.isEmpty, refreshRepresentativeSummaries(in: &manifest) {
-            try persistManifest(manifest)
+        if !pendingIDs.isEmpty, refreshRepresentativeSummaries(in: &state) {
+            try store.save(state)
         }
         return try await assignRouteGroups(
             for: pendingIDs,
@@ -1091,10 +758,10 @@ public actor WorkoutLibraryStoreActor {
     /// Recomputes each group's cached representative summary from the
     /// representative's snapshot, keeping the representative and its pin.
     /// Returns whether any summary changed.
-    private func refreshRepresentativeSummaries(in manifest: inout WorkoutLibraryManifest) -> Bool {
+    private func refreshRepresentativeSummaries(in state: inout WorkoutLibraryState) -> Bool {
         var changed = false
-        for index in manifest.routeGroups.indices {
-            guard let cached = manifest.routeGroups[index].representativeSummary,
+        for index in state.routeGroups.indices {
+            guard let cached = state.routeGroups[index].representativeSummary,
                   let workout = try? store.loadWorkout(id: cached.workoutID)
             else { continue }
             let refreshed = WorkoutRouteGroupSummary(
@@ -1103,7 +770,7 @@ public actor WorkoutLibraryStoreActor {
                 facts: RouteGroupingRouteFacts(workout: workout)
             )
             if refreshed != cached {
-                manifest.routeGroups[index].representativeSummary = refreshed
+                state.routeGroups[index].representativeSummary = refreshed
                 changed = true
             }
         }
@@ -1116,7 +783,7 @@ public actor WorkoutLibraryStoreActor {
     /// representatives — the same greedy rule as incremental assignment.
     /// User names and pinned representatives carry over when the referenced
     /// workout still clusters into a group; deliberate removals are
-    /// recomputed. The manifest is replaced with one atomic write only when
+    /// recomputed. The groups are replaced in one save only when
     /// the whole pass completes: a cancelled or failed re-cluster leaves the
     /// previous groups untouched.
     public func reclusterRouteGroups(
@@ -1124,11 +791,11 @@ public actor WorkoutLibraryStoreActor {
         progress: (@Sendable (RouteGroupingPassProgress) -> Void)? = nil
     ) async throws -> RouteGroupReclusterPassResult {
         try Task.checkCancellation()
-        var manifest = try loadOrCreateManifest()
+        var state = try loadOrCreateState()
 
         var workouts: [RunWorkout] = []
         var unreadable = 0
-        for workoutID in manifest.workoutIDs {
+        for workoutID in state.workoutIDs {
             if Task.isCancelled { throw CancellationError() }
             do {
                 workouts.append(try store.loadWorkout(id: workoutID))
@@ -1143,22 +810,22 @@ public actor WorkoutLibraryStoreActor {
         let service = RouteGroupingService()
         let result = try service.recluster(
             workouts: workouts,
-            previousGroups: manifest.routeGroups,
-            previousAssignments: manifest.routeGroupAssignments,
+            previousGroups: state.routeGroups,
+            previousAssignments: state.routeGroupAssignments,
             policy: policy,
             progress: progress,
             isCancelled: { Task.isCancelled }
         )
 
-        manifest.routeGroups = result.groups
-        manifest.routeGroupAssignments = result.assignments
-        manifest.normalizeForPersistence()
-        try persistManifest(manifest)
+        state.routeGroups = result.groups
+        state.routeGroupAssignments = result.assignments
+        state.settleRouteGroups()
+        try store.save(state)
         routeGroupMergeJournal.removeAll()
 
         return RouteGroupReclusterPassResult(
-            groups: manifest.routeGroups,
-            assignments: manifest.routeGroupAssignments,
+            groups: state.routeGroups,
+            assignments: state.routeGroupAssignments,
             workoutCount: workouts.count,
             failedCount: 0
         )
@@ -1167,18 +834,18 @@ public actor WorkoutLibraryStoreActor {
     /// Renames a route group. `nil` returns the group to its derived
     /// default name.
     public func renameRouteGroup(id: UUID, name: String?) throws {
-        var manifest = try loadOrCreateManifest()
-        try WorkoutLibraryManifestEdits.renameRouteGroup(id: id, name: name, in: &manifest)
-        try persistManifest(manifest)
+        var state = try loadOrCreateState()
+        try WorkoutLibraryStateEdits.renameRouteGroup(id: id, name: name, in: &state)
+        try store.save(state)
     }
 
     /// Merges one route group into another. Members move to the target
     /// group; the target keeps its own name and pin, and its derived
     /// representative only changes when the source's outranks it.
     public func mergeRouteGroups(sourceID: UUID, into targetID: UUID) throws {
-        var manifest = try loadOrCreateManifest()
-        try WorkoutLibraryManifestEdits.mergeRouteGroups(sourceID: sourceID, into: targetID, in: &manifest)
-        try persistManifest(manifest)
+        var state = try loadOrCreateState()
+        try WorkoutLibraryStateEdits.mergeRouteGroups(sourceID: sourceID, into: targetID, in: &state)
+        try store.save(state)
         if inFlightRouteGroupAssignmentPassCount > 0 {
             routeGroupMergeJournal[sourceID] = targetID
         }
@@ -1189,26 +856,26 @@ public actor WorkoutLibraryStoreActor {
     /// incremental pass silently re-adds it (only a full re-cluster
     /// recomputes removals). An emptied group is removed.
     public func removeWorkoutFromRouteGroup(workoutID: UUID) throws {
-        var manifest = try loadOrCreateManifest()
-        let changed = WorkoutLibraryManifestEdits.removeWorkoutFromRouteGroup(
+        var state = try loadOrCreateState()
+        let changed = WorkoutLibraryStateEdits.removeWorkoutFromRouteGroup(
             workoutID: workoutID,
-            in: &manifest
-        ) { workoutIDs, manifest in
-            bestSummary(amongWorkoutIDs: workoutIDs, in: manifest)
+            in: &state
+        ) { workoutIDs, _ in
+            bestSummary(amongWorkoutIDs: workoutIDs)
         }
         guard changed else { return }
-        try persistManifest(manifest)
+        try store.save(state)
     }
 
     /// Pins one member as the group's representative. The pin overrides the
     /// derived rule until a re-cluster whose recomputed groups no longer
     /// contain the pinned workout.
     public func pinRouteGroupRepresentative(groupID: UUID, workoutID: UUID) throws {
-        var manifest = try loadOrCreateManifest()
-        guard let groupIndex = manifest.routeGroups.firstIndex(where: { $0.id == groupID }) else {
+        var state = try loadOrCreateState()
+        guard let groupIndex = state.routeGroups.firstIndex(where: { $0.id == groupID }) else {
             throw WorkoutLibraryStoreError.routeGroupNotFound(groupID)
         }
-        guard manifest.routeGroupID(forWorkoutID: workoutID) == groupID else {
+        guard state.routeGroupID(forWorkoutID: workoutID) == groupID else {
             throw WorkoutLibraryStoreError.invalidRouteGroup(
                 coreLocalized("Only a member of the route can be its representative.")
             )
@@ -1217,20 +884,19 @@ public actor WorkoutLibraryStoreActor {
             throw WorkoutLibraryStoreError.workoutNotInLibrary(workoutID)
         }
 
-        manifest.routeGroups[groupIndex].pinnedRepresentativeWorkoutID = workoutID
-        manifest.routeGroups[groupIndex].representativeSummary = WorkoutRouteGroupSummary(
+        state.routeGroups[groupIndex].pinnedRepresentativeWorkoutID = workoutID
+        state.routeGroups[groupIndex].representativeSummary = WorkoutRouteGroupSummary(
             workoutID: workoutID,
             startDate: WorkoutLibraryEntry.canonicalStartDate(for: workout),
             facts: RouteGroupingRouteFacts(workout: workout)
         )
-        try persistManifest(manifest)
+        try store.save(state)
     }
 
     /// Derives the best representative summary among the given member IDs by
     /// loading their snapshots. Returns `nil` when none can be loaded.
     private func bestSummary(
-        amongWorkoutIDs workoutIDs: [UUID],
-        in manifest: WorkoutLibraryManifest
+        amongWorkoutIDs workoutIDs: [UUID]
     ) -> WorkoutRouteGroupSummary? {
         var best: WorkoutRouteGroupSummary?
         for workoutID in workoutIDs {
@@ -1251,43 +917,19 @@ public actor WorkoutLibraryStoreActor {
 
     /// Set or clear the favourite marker for a library workout.
     ///
-    /// Idempotent for repeated same-value requests. Persists one atomic
-    /// manifest update. Does not rewrite workout snapshots.
+    /// Idempotent for repeated same-value requests. Does not rewrite the
+    /// workout.
     public func setFavorite(_ isFavorite: Bool, workoutID: UUID) throws {
         try Task.checkCancellation()
-        var manifest: WorkoutLibraryManifest
-        do {
-            manifest = try store.loadManifest()
-        } catch let error as WorkoutLibraryError {
-            if case .manifestMissing = error {
-                throw WorkoutLibraryStoreError.workoutNotInLibrary(workoutID)
-            }
-            throw error
-        }
-
-        guard manifest.workoutIDs.contains(workoutID) else {
-            throw WorkoutLibraryStoreError.workoutNotInLibrary(workoutID)
-        }
-
-        let currentlyFavorite = manifest.favoriteWorkoutIDs.contains(workoutID)
-        if currentlyFavorite == isFavorite {
-            return
-        }
-
-        if isFavorite {
-            manifest.favoriteWorkoutIDs.insert(workoutID)
-        } else {
-            manifest.favoriteWorkoutIDs.remove(workoutID)
-        }
-        try persistManifest(manifest)
+        try store.saveFavorite(isFavorite, workoutID: workoutID)
     }
 
     // MARK: - Metadata
 
     /// Update only editable name/notes for a library workout.
     ///
-    /// Sequence: validate membership → normalize metadata → load snapshot →
-    /// save snapshot atomically → return updated workout. Does not rerun
+    /// Sequence: normalize metadata → load the listed workout → save it →
+    /// return the updated workout. Does not rerun
     /// normalization or analysis.
     public func updateWorkoutMetadata(
         workoutID: UUID,
@@ -1296,17 +938,7 @@ public actor WorkoutLibraryStoreActor {
         policy: WorkoutMetadataEditingPolicy = .default
     ) throws -> RunWorkout {
         try Task.checkCancellation()
-        var manifest: WorkoutLibraryManifest
-        do {
-            manifest = try store.loadManifest()
-        } catch let error as WorkoutLibraryError {
-            if case .manifestMissing = error {
-                throw WorkoutLibraryStoreError.workoutNotInLibrary(workoutID)
-            }
-            throw error
-        }
-
-        guard manifest.workoutIDs.contains(workoutID) else {
+        guard try store.lists(workoutID: workoutID) else {
             throw WorkoutLibraryStoreError.workoutNotInLibrary(workoutID)
         }
 
@@ -1324,24 +956,24 @@ public actor WorkoutLibraryStoreActor {
 
         workout.metadata.name = normalized.name
         workout.metadata.notes = normalized.notes
-        try saveWorkoutFile(workout)
+        try store.saveWorkout(workout)
         return workout
     }
 
     // MARK: - Tags
 
-    /// Create a user-defined tag and persist one atomic manifest update.
+    /// Create a user-defined tag.
     public func createTag(
         name: String,
         color: WorkoutTagColor,
         policy: WorkoutTagPolicy = .default
     ) throws -> WorkoutTag {
         try Task.checkCancellation()
-        var manifest = try loadOrCreateManifest()
-        let tag = try WorkoutLibraryManifestEdits.createTag(
-            name: name, color: color, policy: policy, in: &manifest
+        var state = try loadOrCreateState()
+        let tag = try WorkoutLibraryStateEdits.createTag(
+            name: name, color: color, policy: policy, in: &state
         )
-        try persistManifest(manifest)
+        try store.save(state)
         return tag
     }
 
@@ -1353,12 +985,12 @@ public actor WorkoutLibraryStoreActor {
         policy: WorkoutTagPolicy = .default
     ) throws -> WorkoutTag {
         try Task.checkCancellation()
-        var manifest = try loadOrCreateManifest()
-        let (tag, changed) = try WorkoutLibraryManifestEdits.updateTag(
-            id: id, name: name, color: color, policy: policy, in: &manifest
+        var state = try loadOrCreateState()
+        let (tag, changed) = try WorkoutLibraryStateEdits.updateTag(
+            id: id, name: name, color: color, policy: policy, in: &state
         )
         if changed {
-            try persistManifest(manifest)
+            try store.save(state)
         }
         return tag
     }
@@ -1366,17 +998,17 @@ public actor WorkoutLibraryStoreActor {
     /// Delete a tag, removing assignments and saved-collection tag references.
     public func deleteTag(id: UUID) throws {
         try Task.checkCancellation()
-        var manifest = try loadOrCreateManifest()
-        try WorkoutLibraryManifestEdits.deleteTag(id: id, in: &manifest)
-        try persistManifest(manifest)
+        var state = try loadOrCreateState()
+        try WorkoutLibraryStateEdits.deleteTag(id: id, in: &state)
+        try store.save(state)
     }
 
     /// Reorder tag definitions. `orderedIDs` must be a permutation of existing tag IDs.
     public func reorderTags(_ orderedIDs: [UUID]) throws {
         try Task.checkCancellation()
-        var manifest = try loadOrCreateManifest()
-        if try WorkoutLibraryManifestEdits.reorderTags(orderedIDs, in: &manifest) {
-            try persistManifest(manifest)
+        var state = try loadOrCreateState()
+        if try WorkoutLibraryStateEdits.reorderTags(orderedIDs, in: &state) {
+            try store.save(state)
         }
     }
 
@@ -1389,15 +1021,15 @@ public actor WorkoutLibraryStoreActor {
         policy: WorkoutTagPolicy = .default
     ) throws {
         try Task.checkCancellation()
-        var manifest = try loadOrCreateManifest()
-        if try WorkoutLibraryManifestEdits.setTags(
-            tagIDs, forWorkoutID: workoutID, policy: policy, in: &manifest
+        var state = try loadOrCreateState()
+        if try WorkoutLibraryStateEdits.setTags(
+            tagIDs, forWorkoutID: workoutID, policy: policy, in: &state
         ) {
-            try persistManifest(manifest)
+            try store.save(state)
         }
     }
 
-    /// Bulk add/remove tags across many workouts in one atomic manifest write.
+    /// Bulk add/remove tags across many workouts in one save.
     public func updateTags(
         workoutIDs: Set<UUID>,
         addTagIDs: Set<UUID>,
@@ -1409,15 +1041,15 @@ public actor WorkoutLibraryStoreActor {
             return
         }
 
-        var manifest = try loadOrCreateManifest()
-        if try WorkoutLibraryManifestEdits.updateTags(
+        var state = try loadOrCreateState()
+        if try WorkoutLibraryStateEdits.updateTags(
             workoutIDs: workoutIDs,
             addTagIDs: addTagIDs,
             removeTagIDs: removeTagIDs,
             policy: policy,
-            in: &manifest
+            in: &state
         ) {
-            try persistManifest(manifest)
+            try store.save(state)
         }
     }
 
@@ -1429,11 +1061,11 @@ public actor WorkoutLibraryStoreActor {
         policy: WorkoutSmartCollectionPolicy = .default
     ) throws -> WorkoutSmartCollection {
         try Task.checkCancellation()
-        var manifest = try loadOrCreateManifest()
-        let collection = try WorkoutLibraryManifestEdits.createSmartCollection(
-            name: name, query: query, policy: policy, in: &manifest
+        var state = try loadOrCreateState()
+        let collection = try WorkoutLibraryStateEdits.createSmartCollection(
+            name: name, query: query, policy: policy, in: &state
         )
-        try persistManifest(manifest)
+        try store.save(state)
         return collection
     }
 
@@ -1444,12 +1076,12 @@ public actor WorkoutLibraryStoreActor {
         policy: WorkoutSmartCollectionPolicy = .default
     ) throws -> WorkoutSmartCollection {
         try Task.checkCancellation()
-        var manifest = try loadOrCreateManifest()
-        let (collection, changed) = try WorkoutLibraryManifestEdits.updateSmartCollection(
-            id: id, name: name, query: query, policy: policy, in: &manifest
+        var state = try loadOrCreateState()
+        let (collection, changed) = try WorkoutLibraryStateEdits.updateSmartCollection(
+            id: id, name: name, query: query, policy: policy, in: &state
         )
         if changed {
-            try persistManifest(manifest)
+            try store.save(state)
         }
         return collection
     }
@@ -1460,59 +1092,38 @@ public actor WorkoutLibraryStoreActor {
         policy: WorkoutSmartCollectionPolicy = .default
     ) throws -> WorkoutSmartCollection {
         try Task.checkCancellation()
-        var manifest = try loadOrCreateManifest()
-        guard let existing = manifest.smartCollections.first(where: { $0.id == id }) else {
+        var state = try loadOrCreateState()
+        guard let existing = state.smartCollections.first(where: { $0.id == id }) else {
             throw WorkoutLibraryStoreError.smartCollectionNotFound(id)
         }
-        let (collection, changed) = try WorkoutLibraryManifestEdits.updateSmartCollection(
-            id: id, name: name, query: existing.query, policy: policy, in: &manifest
+        let (collection, changed) = try WorkoutLibraryStateEdits.updateSmartCollection(
+            id: id, name: name, query: existing.query, policy: policy, in: &state
         )
         if changed {
-            try persistManifest(manifest)
+            try store.save(state)
         }
         return collection
     }
 
     public func deleteSmartCollection(id: UUID) throws {
         try Task.checkCancellation()
-        var manifest = try loadOrCreateManifest()
-        try WorkoutLibraryManifestEdits.deleteSmartCollection(id: id, in: &manifest)
-        try persistManifest(manifest)
+        var state = try loadOrCreateState()
+        try WorkoutLibraryStateEdits.deleteSmartCollection(id: id, in: &state)
+        try store.save(state)
     }
 
     public func reorderSmartCollections(_ orderedIDs: [UUID]) throws {
         try Task.checkCancellation()
-        var manifest = try loadOrCreateManifest()
-        if try WorkoutLibraryManifestEdits.reorderSmartCollections(orderedIDs, in: &manifest) {
-            try persistManifest(manifest)
+        var state = try loadOrCreateState()
+        if try WorkoutLibraryStateEdits.reorderSmartCollections(orderedIDs, in: &state) {
+            try store.save(state)
         }
     }
 
     // MARK: - Private helpers
 
-    private func loadOrCreateManifest() throws -> WorkoutLibraryManifest {
-        var manifest: WorkoutLibraryManifest
-        do {
-            manifest = try store.loadManifest()
-        } catch let error as WorkoutLibraryError {
-            if case .manifestMissing = error {
-                manifest = WorkoutLibraryManifest()
-            } else {
-                throw error
-            }
-        }
-        // Mutations operate on the same repaired shape that loadLibrary
-        // publishes. This prevents malformed duplicate IDs from reaching the
-        // reorder dictionaries and keeps dangling organisation references from
-        // being carried into a later write.
-        manifest.normalizeForPersistence()
-        return manifest
-    }
-
-    /// Normalizes an edited manifest and writes it.
-    private func persistManifest(_ manifest: WorkoutLibraryManifest) throws {
-        var manifest = manifest
-        manifest.normalizeForPersistence()
-        try store.saveManifest(manifest)
+    /// The stored state, or an empty one when nothing has been saved yet.
+    private func loadOrCreateState() throws -> WorkoutLibraryState {
+        try store.loadState() ?? WorkoutLibraryState()
     }
 }

@@ -1,6 +1,6 @@
 import Foundation
-import RunPlayCore
 import Testing
+@testable import RunPlayCore
 @testable import RunPlayStudio
 
 /// The scene-storage selected-workout handoff: a valid ID restores that
@@ -43,21 +43,16 @@ import Testing
         return appState
     }
 
-    private func corruptWorkoutFile(_ id: UUID) throws {
-        let files = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil)
-        let file = try #require(files?.compactMap { $0 as? URL }.first { $0.lastPathComponent.contains(id.uuidString) })
-        try Data("not json".utf8).write(to: file)
+    private func damageRun(_ id: UUID) throws {
+        try SwiftDataWorkoutLibraryStore(rootURL: root).damageData(of: id)
     }
 
     private func savedAppState(_ workouts: [RunWorkout]) throws -> AppState {
-        let store = FileWorkoutLibraryStore(rootURL: root)
-        for workout in workouts {
-            try store.saveWorkout(workout)
-        }
-        try store.saveManifest(WorkoutLibraryManifest(
+        let store = SwiftDataWorkoutLibraryStore(rootURL: root)
+        try store.save(WorkoutLibraryState(
             workoutIDs: workouts.map(\.id),
             selectedWorkoutID: workouts.first?.id
-        ))
+        ), writing: workouts)
         return AppState(
             storeActor: WorkoutLibraryStoreActor(store: store),
             accessibilityAnnouncer: RecordingAccessibilityAnnouncer()
@@ -104,12 +99,12 @@ import Testing
         #expect(appState.selectedWorkout?.id == first.id)
     }
 
-    /// The file goes bad after the library was listed.
+    /// The data goes bad after the library was listed.
     @Test func testFailedOpenKeepsTheStoredIDUntilAnotherSelection() async throws {
         let first = makeWorkout("First")
         let second = makeWorkout("Second")
         let appState = try await startedAppState([first, second])
-        try corruptWorkoutFile(second.id)
+        try damageRun(second.id)
 
         await appState.restoreSelectedWorkoutFromStorage(second.id.uuidString)
 
@@ -124,7 +119,7 @@ import Testing
         let first = makeWorkout("First")
         let second = makeWorkout("Second")
         let appState = try savedAppState([first, second])
-        try corruptWorkoutFile(second.id)
+        try damageRun(second.id)
         await appState.start()
 
         await appState.restoreSelectedWorkoutFromStorage(second.id.uuidString)
@@ -133,10 +128,14 @@ import Testing
         #expect(appState.workoutIDToRemember == second.id)
     }
 
-    @Test func testUnreadableManifestKeepsTheStoredID() async throws {
+    @Test func testUnreadableLibraryKeepsTheStoredID() async throws {
         let first = makeWorkout("First")
-        let appState = try savedAppState([first])
-        try Data("not json".utf8).write(to: root.appendingPathComponent("manifest.json"))
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try Data(repeating: 0x5A, count: 8_192).write(to: root.appendingPathComponent("Library.store"))
+        let appState = AppState(
+            storeActor: WorkoutLibraryStoreActor(store: SwiftDataWorkoutLibraryStore(rootURL: root)),
+            accessibilityAnnouncer: RecordingAccessibilityAnnouncer()
+        )
         await appState.start()
         #expect(appState.libraryLoadFailed)
 
@@ -165,7 +164,7 @@ import Testing
     @Test func testStoredIDStaysUntilTheNewerSelectionSucceeds() async throws {
         let workouts = [makeWorkout("First"), makeWorkout("Second"), makeWorkout("Third")]
         let appState = try await startedAppState(workouts)
-        try corruptWorkoutFile(workouts[2].id)
+        try damageRun(workouts[2].id)
 
         let restore = Task { await appState.restoreSelectedWorkoutFromStorage(workouts[1].id.uuidString) }
         for _ in 0..<1_000 where appState.openingWorkoutID == nil {

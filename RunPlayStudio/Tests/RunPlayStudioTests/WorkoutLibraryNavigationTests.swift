@@ -166,7 +166,7 @@ import Testing
     }
 
     @Test func testFirstImportReplacesDemosAndEnablesFavoriteOnlyForLibraryID() async throws {
-        let store = FileWorkoutLibraryStore(rootURL: tempDir)
+        let store = SwiftDataWorkoutLibraryStore(rootURL: tempDir)
         let actor = WorkoutLibraryStoreActor(store: store)
         let appState = AppState(storeActor: actor, importService: WorkoutImportService(), accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         await appState.start()

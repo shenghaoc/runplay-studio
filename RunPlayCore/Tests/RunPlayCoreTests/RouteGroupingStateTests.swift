@@ -2,8 +2,8 @@ import Foundation
 import Testing
 @testable import RunPlayCore
 
-/// Route-group manifest persistence, repair, and the nil-marker semantics.
-@Suite struct RouteGroupingManifestTests {
+/// Route-group state rules and the nil-marker semantics.
+@Suite struct RouteGroupingStateTests {
     private func makeGroup(
         name: String? = nil,
         pin: UUID? = nil,
@@ -33,36 +33,6 @@ import Testing
         )
     }
 
-    // MARK: - Migration
-
-
-    @Test func testRouteGroupsRoundTripThroughJSON() throws {
-        let workoutA = UUID()
-        let workoutB = UUID()
-        let group = makeGroup(
-            name: "River Loop",
-            pin: workoutB,
-            summary: emptySummary(workoutID: workoutB)
-        )
-        let manifest = WorkoutLibraryManifest(
-            workoutIDs: [workoutA, workoutB],
-            routeGroups: [group],
-            routeGroupAssignments: [
-                WorkoutRouteGroupAssignment(workoutID: workoutA, groupID: group.id),
-                WorkoutRouteGroupAssignment(workoutID: workoutB, groupID: nil)
-            ]
-        )
-
-        let data = try JSONEncoder().encode(manifest)
-        let decoded = try JSONDecoder().decode(WorkoutLibraryManifest.self, from: data)
-
-        #expect(decoded.routeGroups == [group])
-        #expect(decoded.routeGroupAssignments.count == 2)
-        #expect(decoded.routeGroupID(forWorkoutID: workoutA) == group.id)
-        #expect(decoded.routeGroupID(forWorkoutID: workoutB) == nil)
-        #expect(decoded.routeGroupMemberIDs(groupID: group.id) == [workoutA])
-    }
-
     /// A collection saved on a source group follows the merge into the
     /// target, so reopening it filters by the surviving group rather than
     /// falling back to Any Route.
@@ -75,50 +45,50 @@ import Testing
                 filter: WorkoutLibraryFilter(route: .group(source.id))
             )
         )
-        var manifest = WorkoutLibraryManifest(
+        var state = WorkoutLibraryState(
             smartCollections: [collection],
             routeGroups: [source, target]
         )
 
-        try WorkoutLibraryManifestEdits.mergeRouteGroups(
+        try WorkoutLibraryStateEdits.mergeRouteGroups(
             sourceID: source.id,
             into: target.id,
-            in: &manifest
+            in: &state
         )
 
         #expect(
-            try #require(manifest.smartCollections.first).query.filter.route == WorkoutLibraryRouteFilter.group(target.id)
+            try #require(state.smartCollections.first).query.filter.route == WorkoutLibraryRouteFilter.group(target.id)
         )
     }
 
-    // MARK: - Repair
+    // MARK: - Settling
 
-    @Test func testRepairDropsAssignmentsForMissingWorkoutsAndEmptyGroups() {
-        let present = UUID()
-        let deleted = UUID()
-        let group = makeGroup(summary: emptySummary(workoutID: present))
+    @Test func testSettlingDropsEmptyGroupsAndAssignmentsToMissingGroups() {
+        let member = UUID()
+        let stray = UUID()
+        let group = makeGroup(summary: emptySummary(workoutID: member))
         let emptiedGroup = makeGroup()
-        var manifest = WorkoutLibraryManifest(
-            workoutIDs: [present],
+        var state = WorkoutLibraryState(
+            workoutIDs: [member, stray],
             routeGroups: [group, emptiedGroup],
             routeGroupAssignments: [
-                WorkoutRouteGroupAssignment(workoutID: present, groupID: group.id),
-                WorkoutRouteGroupAssignment(workoutID: deleted, groupID: emptiedGroup.id)
+                WorkoutRouteGroupAssignment(workoutID: member, groupID: group.id),
+                WorkoutRouteGroupAssignment(workoutID: stray, groupID: UUID())
             ]
         )
 
-        manifest.normalizeForPersistence()
+        state.settleRouteGroups()
 
-        // Compared by id: repair also materializes the kept group's derived name.
+        // Compared by id: settling also materializes the kept group's derived name.
         #expect(
-            manifest.routeGroups.map(\.id) == [group.id],
-            "a group with no surviving members is removed"
+            state.routeGroups.map(\.id) == [group.id],
+            "a group with no members is removed"
         )
-        #expect(manifest.routeGroupAssignments.count == 1)
-        #expect(manifest.routeGroupAssignment(forWorkoutID: deleted) == nil, "the nil marker: absence means pending")
+        #expect(state.routeGroupAssignments.count == 1)
+        #expect(state.routeGroupAssignment(forWorkoutID: stray) == nil, "the nil marker: absence means pending")
     }
 
-    @Test func testRepairClearsPinAndSummaryThatLeftTheGroup() {
+    @Test func testSettlingClearsPinAndSummaryThatLeftTheGroup() {
         let member = UUID()
         let leaver = UUID()
         let group = makeGroup(
@@ -126,7 +96,7 @@ import Testing
             pin: leaver,
             summary: emptySummary(workoutID: leaver)
         )
-        var manifest = WorkoutLibraryManifest(
+        var state = WorkoutLibraryState(
             workoutIDs: [member, leaver],
             routeGroups: [group],
             routeGroupAssignments: [
@@ -135,15 +105,15 @@ import Testing
             ]
         )
 
-        manifest.normalizeForPersistence()
+        state.settleRouteGroups()
 
-        let repaired = manifest.routeGroups.first { $0.id == group.id }
+        let repaired = state.routeGroups.first { $0.id == group.id }
         #expect(repaired != nil)
         #expect(repaired?.pinnedRepresentativeWorkoutID == nil)
         #expect(repaired?.representativeSummary == nil)
         // The group still has a member, so it survives with a pending
         // representative refresh.
-        #expect(manifest.routeGroupMemberIDs(groupID: group.id) == [member])
+        #expect(state.routeGroupMemberIDs(groupID: group.id) == [member])
     }
 
     // MARK: - Assignment record semantics
@@ -152,25 +122,25 @@ import Testing
         let workout = UUID()
         let groupA = UUID()
         let groupB = UUID()
-        var manifest = WorkoutLibraryManifest(
+        var state = WorkoutLibraryState(
             workoutIDs: [workout],
             routeGroupAssignments: [
                 WorkoutRouteGroupAssignment(workoutID: workout, groupID: groupA)
             ]
         )
 
-        manifest.setRouteGroupAssignment(WorkoutRouteGroupAssignment(
+        state.setRouteGroupAssignment(WorkoutRouteGroupAssignment(
             workoutID: workout,
             groupID: groupB))
 
-        #expect(manifest.routeGroupAssignments.count == 1)
-        #expect(manifest.routeGroupID(forWorkoutID: workout) == groupB)
+        #expect(state.routeGroupAssignments.count == 1)
+        #expect(state.routeGroupID(forWorkoutID: workout) == groupB)
         // A nil-group record is meaningful and persists.
-        manifest.setRouteGroupAssignment(WorkoutRouteGroupAssignment(
+        state.setRouteGroupAssignment(WorkoutRouteGroupAssignment(
             workoutID: workout,
             groupID: nil))
-        #expect(manifest.routeGroupAssignments.count == 1)
-        #expect(manifest.routeGroupID(forWorkoutID: workout) == nil)
+        #expect(state.routeGroupAssignments.count == 1)
+        #expect(state.routeGroupID(forWorkoutID: workout) == nil)
     }
 }
 
@@ -179,7 +149,7 @@ import Testing
     private func entry(_ id: UUID, groupID: UUID?) -> WorkoutLibraryEntry {
         WorkoutLibraryEntry.make(
             from: WorkoutSummary(RunWorkout(id: id, routePoints: [])),
-            manifestIndex: 0,
+            libraryIndex: 0,
             isFavorite: false,
             routeGroupID: groupID
         )

@@ -47,7 +47,7 @@ import Testing
     // MARK: - No growth for workouts without the data
 
     @Test func testUnknownSensorAndNoCorrectionWriteNoKeys() throws {
-        let object = try jsonObject(Self.libraryStoreEncoder().encode(makeWorkout()))
+        let object = try jsonObject(Self.exportEncoder().encode(makeWorkout()))
 
         #expect(object["recordedAltitudeSensor"] == nil, "the default sensor is not written")
         #expect(object["demElevationCorrection"] == nil, "an uncorrected workout has no record key")
@@ -72,7 +72,7 @@ import Testing
     func testUnreadableCorrectionRecordDropsTheRecordNotTheWorkout(name: String) throws {
         var corrected = makeWorkout()
         corrected.demElevationCorrection = makeCorrection(outcome: .applied)
-        let encoded = try jsonObject(Self.libraryStoreEncoder().encode(corrected))
+        let encoded = try jsonObject(Self.exportEncoder().encode(corrected))
 
         let record: Any
         switch name {
@@ -206,32 +206,32 @@ import Testing
     }
 
     private func roundTrip(_ workout: RunWorkout) throws -> RunWorkout {
-        try Self.libraryStoreDecoder().decode(RunWorkout.self, from: Self.libraryStoreEncoder().encode(workout))
+        try Self.exportDecoder().decode(RunWorkout.self, from: Self.exportEncoder().encode(workout))
     }
 
     private func snapshotObject(_ mutate: (inout [String: Any]) -> Void) throws -> [String: Any] {
-        var object = try jsonObject(Self.libraryStoreEncoder().encode(makeWorkout()))
+        var object = try jsonObject(Self.exportEncoder().encode(makeWorkout()))
         mutate(&object)
         return object
     }
 
     private func decodeSnapshot(_ object: [String: Any]) throws -> RunWorkout {
         let data = try JSONSerialization.data(withJSONObject: object)
-        return try Self.libraryStoreDecoder().decode(RunWorkout.self, from: data)
+        return try Self.exportDecoder().decode(RunWorkout.self, from: data)
     }
 
     private func jsonObject(_ data: Data) throws -> [String: Any] {
         try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
     }
 
-    private static func libraryStoreEncoder() -> JSONEncoder {
+    private static func exportEncoder() -> JSONEncoder {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         encoder.dateEncodingStrategy = .iso8601
         return encoder
     }
 
-    private static func libraryStoreDecoder() -> JSONDecoder {
+    private static func exportDecoder() -> JSONDecoder {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         return decoder

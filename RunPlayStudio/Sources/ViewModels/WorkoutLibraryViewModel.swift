@@ -157,7 +157,7 @@ final class WorkoutLibraryViewModel {
         let tagIDs = tagAssignmentsByWorkout[workout.id] ?? []
         let entry = WorkoutLibraryEntry.make(
             from: workout,
-            manifestIndex: entries[index].manifestIndex,
+            libraryIndex: entries[index].libraryIndex,
             isFavorite: favoriteIDs.contains(workout.id),
             tagIDs: tagIDs,
             tagsByID: tagsByID,
@@ -332,8 +332,8 @@ final class WorkoutLibraryViewModel {
         entryByID.removeValue(forKey: id)
         documents.removeValue(forKey: id)
         for i in entries.indices {
-            if entries[i].manifestIndex != i {
-                let updated = entries[i].withManifestIndex(i)
+            if entries[i].libraryIndex != i {
+                let updated = entries[i].withLibraryIndex(i)
                 entries[i] = updated
                 entryByID[updated.id] = updated
             }
@@ -786,7 +786,7 @@ final class WorkoutLibraryViewModel {
             let tagIDs = tagAssignmentsByWorkout[workout.id] ?? []
             let entry = WorkoutLibraryEntry.make(
                 from: workout,
-                manifestIndex: index,
+                libraryIndex: index,
                 isFavorite: favoriteIDs.contains(workout.id),
                 tagIDs: tagIDs,
                 tagsByID: tagMap,
@@ -943,7 +943,7 @@ final class WorkoutLibraryViewModel {
             let nameNotesRevision: String
             let tagRevision: String
             let isFavorite: Bool
-            let manifestIndex: Int
+            let libraryIndex: Int
         }
 
         let revisions: [EntryRevision]
@@ -964,7 +964,7 @@ final class WorkoutLibraryViewModel {
                     nameNotesRevision: $0.nameNotesRevision,
                     tagRevision: $0.tagRevision,
                     isFavorite: $0.isFavorite,
-                    manifestIndex: $0.manifestIndex
+                    libraryIndex: $0.libraryIndex
                 )
             }
             self.searchText = query.searchText

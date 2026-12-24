@@ -295,9 +295,9 @@ import Testing
 
     private func makeLibraryAppState(
         elevationStore: ((WorkoutLibraryStoreActor) -> any WorkoutElevationCorrecting)? = nil
-    ) throws -> (AppState, FileWorkoutLibraryStore, RecordingAccessibilityAnnouncer) {
+    ) throws -> (AppState, SwiftDataWorkoutLibraryStore, RecordingAccessibilityAnnouncer) {
         let library = root.appendingPathComponent("library", isDirectory: true)
-        let store = FileWorkoutLibraryStore(rootURL: library)
+        let store = SwiftDataWorkoutLibraryStore(rootURL: library)
         let storeActor = WorkoutLibraryStoreActor(store: store)
         let recorder = RecordingAccessibilityAnnouncer()
         let appState = AppState(

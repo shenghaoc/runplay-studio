@@ -11,7 +11,7 @@ public protocol DEMTileSettingsStoring: Sendable {
 /// File-backed persistence for the DEM tile settings.
 ///
 /// Layout on disk: `<library-root>/dem-tiles.json`, beside the library
-/// manifest. Writes are atomic, and a missing or undecodable file loads as the
+/// store. Writes are atomic, and a missing or undecodable file loads as the
 /// default settings (no folder), so damaged settings never block the library
 /// or an import. The store holds only its URL; each operation uses the
 /// thread-safe default `FileManager`, so its `Sendable` conformance is checked.

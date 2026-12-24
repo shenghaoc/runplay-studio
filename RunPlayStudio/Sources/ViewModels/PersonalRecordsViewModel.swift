@@ -429,7 +429,7 @@ extension PersonalRecordsViewModel {
               host.workouts.contains(where: { $0.personalRecords == nil }) else {
             return
         }
-        // The pass walks the whole manifest, skipping snapshots that already
+        // The pass walks the whole library, skipping runs that already
         // carry records, and reports progress against that total. Seeding the
         // banner with the pending count instead would make the first real
         // update jump to a different denominator.

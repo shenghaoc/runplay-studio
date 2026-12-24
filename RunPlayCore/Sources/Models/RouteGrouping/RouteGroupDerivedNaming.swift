@@ -164,14 +164,13 @@ extension WorkoutRouteGroup {
     /// representative summary but no stored derived name yet, collision-aware
     /// against every name already stored. Existing stored names are never
     /// changed — a stored name is the group's durable identity — except that
-    /// an empty or duplicated one (a hand-edited manifest, or two writers
-    /// racing) is dropped from all but the first holder in id order and
-    /// re-materialized. A group without a summary stays `nil` until one
+    /// an empty or duplicated one is dropped from all but the first holder in
+    /// id order and re-materialized. A group without a summary stays `nil` until one
     /// exists; surfaces derive its name on the fly meanwhile.
     ///
     /// Two passes, unnamed groups first. The first pass sees exactly the set
     /// the read-time derivation has always named — unnamed groups, never
-    /// user-named ones — so materializing a manifest without names
+    /// user-named ones — so materializing groups without names
     /// persists precisely the names its surfaces were already showing. The
     /// second pass gives user-named groups a derived name too, avoiding every
     /// name the first pass stored, so clearing a rename later returns a
@@ -386,8 +385,7 @@ extension WorkoutRouteGroup {
     /// fine sector nests inside its coarse sector — but the resolver takes
     /// whatever tokens it is given, so the tier budget is what guarantees
     /// the loop halts. Two members that reach the digest tier still
-    /// rendering alike (identical group ids from a manifest that
-    /// deduplication did not repair) stop there and share a name, rather
+    /// rendering alike (candidates that carry the same group id) stop there and share a name, rather
     /// than spinning on a set nothing can separate. Internal, not private,
     /// so a test can feed the resolver synthetic token tables.
     static func resolveCollisions(

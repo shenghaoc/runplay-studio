@@ -6,7 +6,7 @@ import Foundation
 /// without them; other text is read without them.
 ///
 /// Most files write every point's time as `2026-12-17T05:30:00Z`. That form is
-/// read by `LibraryDateParser`, which gives the format style's date for it
+/// read by `UTCTimestampParser`, which gives the format style's date for it
 /// without a calendar: `Date.ISO8601FormatStyle` parses contend on shared
 /// calendar state when several imports run at once. Every other string goes
 /// to the format style.
@@ -15,7 +15,7 @@ enum XMLWorkoutTimestampParser {
     private static let standard = Date.ISO8601FormatStyle()
 
     static func date(from string: String) -> Date? {
-        LibraryDateParser.parseEncoderForm(string) ?? formatStyleDate(from: string)
+        UTCTimestampParser.date(from: string) ?? formatStyleDate(from: string)
     }
 
     /// The date that the format styles give, for any string.

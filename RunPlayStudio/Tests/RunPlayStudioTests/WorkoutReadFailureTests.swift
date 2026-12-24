@@ -1,17 +1,17 @@
 import Foundation
-import RunPlayCore
 import Testing
+@testable import RunPlayCore
 @testable import RunPlayStudio
 
-/// A run is read from its file when a view needs it. These tests cover a read
+/// A run is read from the library when a view needs it. These tests cover a read
 /// that fails, or that ends after the user moved on.
 @Suite final class WorkoutReadFailureTests {
     private let root: URL
-    private let store: FileWorkoutLibraryStore
+    private let store: SwiftDataWorkoutLibraryStore
 
     init() async throws {
         root = FileManager.default.temporaryDirectory.appendingPathComponent("WorkoutReadFailureTests-\(UUID())")
-        store = FileWorkoutLibraryStore(rootURL: root)
+        store = SwiftDataWorkoutLibraryStore(rootURL: root)
     }
 
     deinit {
@@ -39,13 +39,10 @@ import Testing
     }
 
     private func savedLibrary(_ workouts: [RunWorkout]) throws -> AppState {
-        for workout in workouts {
-            try store.saveWorkout(workout)
-        }
-        try store.saveManifest(WorkoutLibraryManifest(
+        try store.save(WorkoutLibraryState(
             workoutIDs: workouts.map(\.id),
             selectedWorkoutID: workouts.first?.id
-        ))
+        ), writing: workouts)
         return AppState(
             storeActor: WorkoutLibraryStoreActor(store: store),
             accessibilityAnnouncer: RecordingAccessibilityAnnouncer()
@@ -133,31 +130,31 @@ import Testing
 
     // MARK: - Deletion
 
-    /// The run that would be selected next cannot be read: the manifest must
+    /// The run that would be selected next cannot be read: the library must
     /// not name it as the selection.
     @Test func testDeletionDoesNotSelectASuccessorThatCannotBeRead() async throws {
         let workouts = [makeWorkout("A"), makeWorkout("B")]
         let appState = try await startedAppState(workouts)
-        try store.deleteWorkout(id: workouts[1].id)
+        try store.damageData(of: workouts[1].id)
 
         await appState.deleteWorkout(id: workouts[0].id)
 
         #expect(appState.workouts == [WorkoutSummary(workouts[1])])
         #expect(appState.selectedWorkout == nil)
         #expect(appState.showingError)
-        #expect(try store.loadManifest().selectedWorkoutID == nil)
+        #expect(try #require(try store.loadState()).selectedWorkoutID == nil)
     }
 
     // MARK: - Heatmap
 
-    /// A run outside the date range is not part of the heatmap, so its file
-    /// is not read and cannot fail the build.
+    /// A run outside the date range is not read. One that is needed but cannot
+    /// be read is left out and counted; the other runs keep their heatmap.
     @Test func testHeatmapDoesNotReadRunsOutsideTheDateRange() async throws {
         let now = Date()
         let old = makeWorkout("Old", start: now.addingTimeInterval(-400 * 86_400))
         let recent = makeWorkout("Recent", start: now.addingTimeInterval(-86_400))
         let appState = try await startedAppState([recent, old])
-        try store.deleteWorkout(id: old.id)
+        try store.damageData(of: old.id)
         let heatmap = appState.personalHeatmap
 
         heatmap.datePreset = .last30Days
@@ -166,9 +163,25 @@ import Testing
 
         #expect(heatmap.loadState == .ready)
         #expect(heatmap.snapshot?.statistics.includedWorkoutCount == 1)
+        #expect(heatmap.unreadableRunCount == 0)
 
-        // All Time needs the unreadable run, and says so.
+        // All Time needs the unreadable run.
         heatmap.datePreset = .allTime
+        heatmap.refresh(workouts: appState.workouts)
+        await heatmap.computeTask?.value
+        #expect(heatmap.loadState == .ready)
+        #expect(heatmap.snapshot?.statistics.includedWorkoutCount == 1)
+        #expect(heatmap.unreadableRunCount == 1)
+
+        // The count belongs to the build on screen.
+        heatmap.datePreset = .last30Days
+        heatmap.refresh(workouts: appState.workouts)
+        #expect(heatmap.unreadableRunCount == 0)
+
+        // Nothing is left to draw when no run can be read.
+        heatmap.datePreset = .custom
+        heatmap.customStartDate = now.addingTimeInterval(-401 * 86_400)
+        heatmap.customEndDate = now.addingTimeInterval(-399 * 86_400)
         heatmap.refresh(workouts: appState.workouts)
         await heatmap.computeTask?.value
         guard case .failed = heatmap.loadState else {
@@ -211,7 +224,7 @@ import Testing
         viewModel.selectedGroupID = viewModel.rows[0].id
         await viewModel.reversalTask?.value
 
-        // The file is readable again.
+        // The run is readable again.
         source.unreadable = []
         viewModel.refresh(workouts: runs.summaries, organization: organization)
         await viewModel.reversalTask?.value
@@ -227,30 +240,30 @@ import Testing
     // MARK: - A change that could not be saved
 
     /// A backfill computed new values and the save failed. Opening the run
-    /// must give those values, not the older file, until a save succeeds.
+    /// must give those values, not the older data, until a save succeeds.
     @Test func testChangeThatCouldNotBeSavedStaysInMemoryUntilASaveSucceeds() async throws {
-        let onDisk = makeWorkout("Run")
-        var computed = onDisk
+        let stored = makeWorkout("Run")
+        var computed = stored
         computed.metadata.name = "Computed"
-        let source = SwitchableWorkoutSource([onDisk])
+        let source = SwitchableWorkoutSource([stored])
         let loader = WorkoutDetailLoader(store: source)
 
         loader.workoutDidChange(computed, isSaved: false)
-        #expect(loader.hasUnwrittenChanges(id: onDisk.id))
-        let opened = try await loader.workout(id: onDisk.id)
+        #expect(loader.hasUnwrittenChanges(id: stored.id))
+        let opened = try await loader.workout(id: stored.id)
         #expect(opened.metadata.name == "Computed")
-        let listed = try await loader.workouts(ids: [onDisk.id])
+        let listed = try await loader.workouts(ids: [stored.id])
         #expect(listed.map(\.metadata.name) == ["Computed"])
-        #expect(source.attempts[onDisk.id] == nil)
+        #expect(source.attempts[stored.id] == nil)
 
-        // The next pass saves it: the file is the newest version again.
+        // The next pass saves it: the store has the newest version again.
         source.replace(computed)
         loader.workoutDidChange(computed, isSaved: true)
-        #expect(!loader.hasUnwrittenChanges(id: onDisk.id))
-        #expect(loader.workoutInMemory(id: onDisk.id) == nil)
-        let reopened = try await loader.workout(id: onDisk.id)
+        #expect(!loader.hasUnwrittenChanges(id: stored.id))
+        #expect(loader.workoutInMemory(id: stored.id) == nil)
+        let reopened = try await loader.workout(id: stored.id)
         #expect(reopened.metadata.name == "Computed")
-        #expect(source.attempts[onDisk.id] == 1)
+        #expect(source.attempts[stored.id] == 1)
     }
 
 }
@@ -273,7 +286,7 @@ private final class SwitchableWorkoutSource: WorkoutLoading {
     func loadWorkout(id: UUID) async throws -> RunWorkout {
         attempts[id, default: 0] += 1
         guard !unreadable.contains(id), let workout = workouts[id] else {
-            throw WorkoutLibraryError.workoutFileMissing(id)
+            throw WorkoutLibraryError.workoutMissing(id)
         }
         return workout
     }

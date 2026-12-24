@@ -172,7 +172,7 @@ The core data atom: label + value + optional icon, colored by semantic metric ty
   default near 1200×800. The minimum content size is 720×500.
 - **Presentation continuity:** SwiftUI scene and app storage restore only the
   selected workout, the workout-detail tab, and sidebar visibility.
-  The library manifest state stays authoritative for library organisation.
+  The library store stays authoritative for library organisation.
 - **Transient state:** The app does not restore the workspace destination,
   queries, filters, comparison, replay position, sheets, alerts, editors, active
   operations, map/cache data, query results, or table selections. Replay pauses

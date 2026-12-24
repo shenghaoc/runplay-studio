@@ -1,7 +1,6 @@
 import Foundation
-import Synchronization
-import RunPlayCore
 import Testing
+@testable import RunPlayCore
 @testable import RunPlayStudio
 
 @Suite final class AppStatePersistenceTests {
@@ -19,16 +18,26 @@ import Testing
 
     // MARK: - Helpers
 
-    private func makeStore() -> FileWorkoutLibraryStore {
-        FileWorkoutLibraryStore(rootURL: tempDir)
+    private func makeStore() -> SwiftDataWorkoutLibraryStore {
+        SwiftDataWorkoutLibraryStore(rootURL: tempDir)
     }
 
-    private func makeStoreActor(store: FileWorkoutLibraryStore? = nil) -> WorkoutLibraryStoreActor {
+    /// A library with one saved run, whose further saves fail.
+    private func makeFailingStoreActor(listing workout: RunWorkout) throws -> WorkoutLibraryStoreActor {
+        try makeStore().save(
+            WorkoutLibraryState(workoutIDs: [workout.id], selectedWorkoutID: workout.id), writing: [workout]
+        )
+        return WorkoutLibraryStoreActor(store: SwiftDataWorkoutLibraryStore(rootURL: tempDir) {
+            throw WorkoutLibraryError.writeFailed("simulated")
+        })
+    }
+
+    private func makeStoreActor(store: SwiftDataWorkoutLibraryStore? = nil) -> WorkoutLibraryStoreActor {
         WorkoutLibraryStoreActor(store: store ?? makeStore())
     }
 
     private func makeAppState(
-        store: FileWorkoutLibraryStore? = nil,
+        store: SwiftDataWorkoutLibraryStore? = nil,
         loadSampleWorkout: Bool = true
     ) -> AppState {
         let storeActor = store.map { WorkoutLibraryStoreActor(store: $0) }
@@ -89,15 +98,15 @@ import Testing
 
         await appState.start()
 
-        // With no manifest, it should load bundled demos.
+        // With nothing saved, it should load bundled demos.
         #expect(appState.workouts.count >= 1)
         #expect(appState.selectedWorkout != nil)
         #expect(appState.operationState == .idle)
     }
 
-    @Test func testStartupWithEmptyManifestLoadsDemos() async throws {
+    @Test func testStartupWithEmptyLibraryLoadsDemos() async throws {
         let store = makeStore()
-        try store.saveManifest(WorkoutLibraryManifest(workoutIDs: []))
+        try store.save(WorkoutLibraryState(workoutIDs: []))
 
         let appState = makeAppState(store: store)
         await appState.start()
@@ -117,14 +126,13 @@ import Testing
                 )
             )
         )
-        try store.saveWorkout(workout)
-        try store.saveManifest(WorkoutLibraryManifest(
+        try store.save(WorkoutLibraryState(
             workoutIDs: [workout.id],
             selectedWorkoutID: workout.id,
             tags: [tag],
             tagAssignments: [WorkoutTagAssignment(workoutID: workout.id, tagIDs: [tag.id])],
             smartCollections: [collection]
-        ))
+        ), writing: [workout])
 
         let appState = makeAppState(store: store)
         await appState.start()
@@ -142,11 +150,10 @@ import Testing
     @Test func testStartupWithSavedWorkoutsDoesNotInsertDemos() async throws {
         let store = makeStore()
         let workout = makeWorkout(name: "My Persisted Run")
-        try store.saveWorkout(workout)
-        try store.saveManifest(WorkoutLibraryManifest(
+        try store.save(WorkoutLibraryState(
             workoutIDs: [workout.id],
             selectedWorkoutID: workout.id
-        ))
+        ), writing: [workout])
 
         let appState = makeAppState(store: store)
 
@@ -164,20 +171,18 @@ import Testing
         #expect(abs(appState.replayController.state.totalDistance - (workout.routePoints.last?.distanceFromStartMeters ?? 0)) <= 0.001)
     }
 
-    @Test func testStartupRepairsStaleSelectedWorkoutID() async throws {
+    @Test func testStartupIgnoresAStaleSelectedWorkoutID() async throws {
         let store = makeStore()
         let workout = makeWorkout(name: "Valid")
-        try store.saveWorkout(workout)
-        try store.saveManifest(WorkoutLibraryManifest(
+        try store.save(WorkoutLibraryState(
             workoutIDs: [workout.id],
             selectedWorkoutID: UUID()
-        ))
+        ), writing: [workout])
 
         let appState = makeAppState(store: store)
         await appState.start()
 
         #expect(appState.selectedWorkout?.id == workout.id)
-        #expect(try store.loadManifest().selectedWorkoutID == workout.id)
     }
 
     // MARK: - Successful Import Persists
@@ -193,8 +198,8 @@ import Testing
         #expect(appState.operationState == .idle)
         #expect(appState.workouts.count == 1)
         #expect(appState.selectedWorkout?.metadata.name == "Imported Run")
-        #expect(store.workoutExists(id: importedID))
-        #expect(try store.loadManifest().workoutIDs == [importedID])
+        #expect(try store.loadWorkout(id: importedID).id == importedID)
+        #expect(try #require(try store.loadState()).workoutIDs == [importedID])
 
         // Verify persistence across restarts.
         let freshAppState = makeAppState(store: store)
@@ -207,8 +212,7 @@ import Testing
 
     @Test func testFailedPersistenceDoesNotAddToMemory() async throws {
         let seed = makeWorkout(name: "Existing")
-        let store = ManifestSaveFailingStore(workout: seed)
-        let storeActor = WorkoutLibraryStoreActor(persistenceOnlyStore: store)
+        let storeActor = try makeFailingStoreActor(listing: seed)
         let importService = WorkoutImportService()
         let appState = AppState(storeActor: storeActor, importService: importService, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let url = try writeImportFile(for: makeWorkout(name: "Cannot Persist"))
@@ -231,12 +235,10 @@ import Testing
         let store = makeStore()
         let w1 = makeWorkout(name: "A")
         let w2 = makeWorkout(name: "B")
-        try store.saveWorkout(w1)
-        try store.saveWorkout(w2)
-        try store.saveManifest(WorkoutLibraryManifest(
+        try store.save(WorkoutLibraryState(
             workoutIDs: [w1.id, w2.id],
             selectedWorkoutID: w1.id
-        ))
+        ), writing: [w1, w2])
 
         let appState = makeAppState(store: store)
         await appState.start()
@@ -256,10 +258,9 @@ import Testing
         #expect(freshAppState.selectedWorkout?.id == w2.id)
     }
 
-    @Test func testDeleteManifestFailureLeavesPublishedStateUnchanged() async {
+    @Test func testFailedDeleteLeavesPublishedStateUnchanged() async throws {
         let workout = makeWorkout(name: "Cannot Delete")
-        let store = ManifestSaveFailingStore(workout: workout)
-        let storeActor = WorkoutLibraryStoreActor(persistenceOnlyStore: store)
+        let storeActor = try makeFailingStoreActor(listing: workout)
         let appState = AppState(storeActor: storeActor, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         appState.showLibrary([workout])
         appState.selectedWorkout = workout
@@ -272,7 +273,7 @@ import Testing
         #expect(appState.errorMessage?.contains("Could not delete workout") == true)
     }
 
-    @Test func testDeleteBundledDemoDoesNotRequirePersistedManifest() async {
+    @Test func testDeleteBundledDemoDoesNotRequireAPersistedLibrary() async {
         let store = makeStore()
         let appState = makeAppState(store: store)
         await appState.start()
@@ -285,36 +286,16 @@ import Testing
         #expect(!appState.showingError)
     }
 
-    @Test func testDeleteFileFailureOrphansFileAndWarns() async throws {
-        let workout = makeWorkout(name: "Orphaned")
-        let store = WorkoutDeleteFailingStore(workout: workout)
-        let storeActor = WorkoutLibraryStoreActor(persistenceOnlyStore: store)
-        let appState = AppState(storeActor: storeActor, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
-        appState.showLibrary([workout])
-        appState.selectedWorkout = workout
-
-        await appState.deleteWorkout(id: workout.id)
-
-        // Manifest committed, file orphaned. Workout removed from UI with warning.
-        // It was the last workout, so nothing stays selected.
-        #expect(appState.workouts.isEmpty)
-        #expect(appState.selectedWorkout == nil)
-        #expect(appState.showingError)
-        #expect(appState.operationState == .idle)
-    }
-
     // MARK: - Deleting Comparison Workout Clears Comparison State
 
     @Test func testDeleteComparisonWorkoutClearsComparison() async throws {
         let store = makeStore()
         let primary = makeWorkout(name: "Primary")
         let comparison = makeWorkout(name: "Comparison")
-        try store.saveWorkout(primary)
-        try store.saveWorkout(comparison)
-        try store.saveManifest(WorkoutLibraryManifest(
+        try store.save(WorkoutLibraryState(
             workoutIDs: [primary.id, comparison.id],
             selectedWorkoutID: primary.id
-        ))
+        ), writing: [primary, comparison])
 
         let appState = makeAppState(store: store)
         await appState.start()
@@ -333,12 +314,10 @@ import Testing
         let store = makeStore()
         let w1 = makeWorkout(name: "First")
         let w2 = makeWorkout(name: "Second")
-        try store.saveWorkout(w1)
-        try store.saveWorkout(w2)
-        try store.saveManifest(WorkoutLibraryManifest(
+        try store.save(WorkoutLibraryState(
             workoutIDs: [w1.id, w2.id],
             selectedWorkoutID: w1.id
-        ))
+        ), writing: [w1, w2])
 
         // First launch
         let appState1 = makeAppState(store: store)
@@ -358,10 +337,9 @@ import Testing
         #expect(appState2.selectedWorkout?.id == w2.id)
     }
 
-    @Test func testSelectionPersistenceFailureIsReported() async {
+    @Test func testSelectionPersistenceFailureIsReported() async throws {
         let workout = makeWorkout(name: "Selection")
-        let store = ManifestSaveFailingStore(workout: workout)
-        let storeActor = WorkoutLibraryStoreActor(persistenceOnlyStore: store)
+        let storeActor = try makeFailingStoreActor(listing: workout)
         let appState = AppState(storeActor: storeActor, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         appState.showLibrary([workout])
 
@@ -377,11 +355,10 @@ import Testing
     @Test func testClearingSelectionPersistsNilSelection() async throws {
         let store = makeStore()
         let workout = makeWorkout(name: "Selection")
-        try store.saveWorkout(workout)
-        try store.saveManifest(WorkoutLibraryManifest(
+        try store.save(WorkoutLibraryState(
             workoutIDs: [workout.id],
             selectedWorkoutID: workout.id
-        ))
+        ), writing: [workout])
         let appState = makeAppState(store: store)
         await appState.start()
 
@@ -389,74 +366,65 @@ import Testing
 
         #expect(appState.selectedWorkout == nil)
         await appState.selectionTask?.value
-        #expect(try store.loadManifest().selectedWorkoutID == nil)
+        #expect(try #require(try store.loadState()).selectedWorkoutID == nil)
     }
 
-    // MARK: - Corrupt Manifest Falls Back To Demos
+    // MARK: - Unreadable library falls back to demos
 
-    @Test func testCorruptManifestFallsBackToDemos() async throws {
-        let store = makeStore()
-        try store.ensureDirectoriesExist()
-        let manifestURL = tempDir.appendingPathComponent("manifest.json")
-        try "{bad json".data(using: .utf8)!.write(to: manifestURL)
+    @Test func testUnreadableLibraryShowsDemosAndIsLeftAlone() async throws {
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        let url = tempDir.appendingPathComponent("Library.store")
+        let garbage = Data(repeating: 0x5A, count: 8_192)
+        try garbage.write(to: url)
 
-        let appState = makeAppState(store: store)
+        let appState = makeAppState(store: makeStore())
         await appState.start()
 
-        // Should fall back to demos.
         #expect(appState.workouts.count >= 1)
         #expect(appState.showingError)
         #expect(appState.errorMessage?.contains("Failed to load library") == true)
+        #expect(appState.libraryLoadFailed)
+        #expect(try Data(contentsOf: url) == garbage)
     }
 
-    // MARK: - Corrupt Workout File Skips It
+    // MARK: - Damaged run
 
-    @Test func testCorruptWorkoutFileSkippedWithWarning() async throws {
+    @Test func testDamagedRunStaysListedAndOpeningItReportsTheError() async throws {
         let store = makeStore()
-        let validWorkout = makeWorkout(name: "Valid")
-        let corruptID = UUID()
-
-        try store.saveWorkout(validWorkout)
-        try store.ensureDirectoriesExist()
-        // Write corrupt file
-        let corruptURL = tempDir
-            .appendingPathComponent("workouts")
-            .appendingPathComponent("\(corruptID.uuidString).json")
-        try "not valid json".data(using: .utf8)!.write(to: corruptURL)
-
-        try store.saveManifest(WorkoutLibraryManifest(
-            workoutIDs: [corruptID, validWorkout.id],
-            selectedWorkoutID: corruptID
-        ))
+        let valid = makeWorkout(name: "Valid")
+        let damaged = makeWorkout(name: "Damaged")
+        try store.save(
+            WorkoutLibraryState(workoutIDs: [damaged.id, valid.id], selectedWorkoutID: valid.id),
+            writing: [damaged, valid]
+        )
+        try store.damageData(of: damaged.id)
 
         let appState = makeAppState(store: store)
         await appState.start()
+        #expect(appState.workouts == [WorkoutSummary(damaged), WorkoutSummary(valid)])
+        #expect(!appState.showingError)
 
-        // Valid workout should still load.
-        #expect(appState.workouts.count == 1)
-        #expect(appState.workouts.first?.metadata.name == "Valid")
-
-        // Should have reported an error about the corrupt workout.
+        await appState.openWorkoutAndWait(id: damaged.id, persistSelection: false)
         #expect(appState.showingError)
-        #expect(appState.errorMessage != nil)
-        #expect(appState.errorMessage!.contains("corrupted") || appState.errorMessage!.contains("skipped"))
+        #expect(appState.errorMessage?.contains("corrupted") == true)
+        #expect(appState.selectedWorkout?.id == valid.id)
     }
 
-    // MARK: - Missing All Workout Files Falls Back To Demos
-
-    @Test func testMissingAllWorkoutFilesFallsBackToDemos() async throws {
+    /// An import that the app did not finish left run data behind.
+    @Test func testStartupDeletesWhatAnInterruptedImportLeft() async throws {
         let store = makeStore()
-        let missingID = UUID()
-        try store.saveManifest(WorkoutLibraryManifest(
-            workoutIDs: [missingID],
-            selectedWorkoutID: missingID
-        ))
+        let workout = makeWorkout()
+        try store.save(WorkoutLibraryState(workoutIDs: [workout.id]), writing: [workout])
+        let leftover = makeWorkout(name: "Leftover")
+        try store.savePayloads([.init(leftover)])
+        #expect(try store.hasData(for: leftover.id))
 
         let appState = makeAppState(store: store)
         await appState.start()
 
-        // Should fall back to demos since all workouts are missing.
-        #expect(appState.workouts.count >= 1)
+        #expect(appState.workouts == [WorkoutSummary(workout)])
+        #expect(try !store.hasData(for: leftover.id))
+        #expect(try store.loadWorkout(id: workout.id) == workout)
     }
 
     // MARK: - No Store (Legacy Test Behavior)
@@ -466,89 +434,5 @@ import Testing
         await appState.start()
         // With nil store, should load demos via loadSampleWorkouts.
         #expect(appState.workouts.count >= 1)
-    }
-}
-
-// MARK: - Test Fakes
-
-private nonisolated final class ManifestSaveFailingStore: WorkoutLibraryStoring, Sendable {
-    private struct State {
-        var didDeleteWorkoutFile = false
-        var savedWorkoutID: UUID?
-        var deletedWorkoutIDs: [UUID] = []
-    }
-
-    private let workout: RunWorkout
-    private let manifest: WorkoutLibraryManifest
-    private let state = Mutex(State())
-
-    init(workout: RunWorkout) {
-        self.workout = workout
-        self.manifest = WorkoutLibraryManifest(
-            workoutIDs: [workout.id],
-            selectedWorkoutID: workout.id
-        )
-    }
-
-    func loadManifest() throws -> WorkoutLibraryManifest {
-        manifest
-    }
-
-    func saveManifest(_ manifest: WorkoutLibraryManifest) throws {
-        throw WorkoutLibraryError.writeFailed("simulated manifest failure")
-    }
-
-    func loadWorkout(id: UUID) throws -> RunWorkout {
-        workout
-    }
-
-    func saveWorkout(_ workout: RunWorkout) throws {
-        state.withLock { $0.savedWorkoutID = workout.id }
-    }
-
-    func deleteWorkout(id: UUID) throws {
-        state.withLock { state in
-            state.didDeleteWorkoutFile = true
-            state.deletedWorkoutIDs.append(id)
-        }
-    }
-
-    func workoutExists(id: UUID) -> Bool {
-        id == workout.id
-    }
-}
-
-private nonisolated final class WorkoutDeleteFailingStore: WorkoutLibraryStoring, Sendable {
-    private let workout: RunWorkout
-    private let manifest: Mutex<WorkoutLibraryManifest>
-
-    init(workout: RunWorkout) {
-        self.workout = workout
-        self.manifest = Mutex(WorkoutLibraryManifest(
-            workoutIDs: [workout.id],
-            selectedWorkoutID: workout.id
-        ))
-    }
-
-    func loadManifest() throws -> WorkoutLibraryManifest {
-        manifest.withLock { $0 }
-    }
-
-    func saveManifest(_ manifest: WorkoutLibraryManifest) throws {
-        self.manifest.withLock { $0 = manifest }
-    }
-
-    func loadWorkout(id: UUID) throws -> RunWorkout {
-        workout
-    }
-
-    func saveWorkout(_ workout: RunWorkout) throws {}
-
-    func deleteWorkout(id: UUID) throws {
-        throw WorkoutLibraryError.writeFailed("simulated file deletion failure")
-    }
-
-    func workoutExists(id: UUID) -> Bool {
-        id == workout.id
     }
 }

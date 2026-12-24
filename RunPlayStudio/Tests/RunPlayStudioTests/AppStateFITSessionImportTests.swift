@@ -23,7 +23,7 @@ import Testing
     private func makeAppState(
         announcer: any AccessibilityAnnouncing = RecordingAccessibilityAnnouncer()
     ) -> AppState {
-        let store = FileWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("library"))
+        let store = SwiftDataWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("library"))
         return AppState(
             storeActor: WorkoutLibraryStoreActor(store: store),
             importService: WorkoutImportService(),
@@ -269,32 +269,22 @@ import Testing
         #expect(appState.operationState == .idle)
     }
 
-    /// Assert the library holds nothing, in memory and on disk. A library that
-    /// was never written has no manifest, which is exactly the state an import
-    /// that rolled back leaves behind.
+    /// Assert the library holds nothing, in memory and on disk. Nothing saved
+    /// is exactly the state an import that rolled back leaves behind.
     private func assertLibraryUntouched(
         _ appState: AppState,
         sourceLocation: SourceLocation = #_sourceLocation
     ) async {
         #expect(appState.workouts.isEmpty, "a cancelled import must add nothing", sourceLocation: sourceLocation)
-        let store = FileWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("library"))
-        let error = #expect(
-            throws: (any Error).self,
-            "a cancelled import must write no manifest",
-            sourceLocation: sourceLocation
-        ) {
-            try store.loadManifest()
-        }
-        if let error, !isManifestMissing(error) {
+        let store = SwiftDataWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("library"))
+        do {
+            let saved = try store.loadState()
+            #expect(saved == nil, "a cancelled import must save nothing", sourceLocation: sourceLocation)
+        } catch {
             Issue.record("unexpected error: \(error)", sourceLocation: sourceLocation)
         }
         let hasActiveBatch = await appState.storeActor?.hasActiveBatch
         #expect(hasActiveBatch == false, "a cancelled import must release the batch", sourceLocation: sourceLocation)
-    }
-
-    private func isManifestMissing(_ error: any Error) -> Bool {
-        if case WorkoutLibraryError.manifestMissing = error { return true }
-        return false
     }
 
     @Test func testCancellingAfterStagingKeepsTheSheetOnACancelledReport() async throws {

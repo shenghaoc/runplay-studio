@@ -34,7 +34,7 @@ import Testing
         #expect(settings.tileSet == nil)
     }
 
-    @Test func testSettingsRoundTripBesideTheManifest() throws {
+    @Test func testSettingsRoundTripInTheLibraryFolder() throws {
         let store = FileDEMTileSettingsStore(rootURL: rootURL)
         let settings = DEMTileSettings(folder: folder, correctsNewImports: false)
         try store.save(settings)

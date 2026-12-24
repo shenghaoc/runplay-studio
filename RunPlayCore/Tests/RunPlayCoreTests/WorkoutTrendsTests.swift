@@ -450,7 +450,7 @@ import Testing
         func entry(_ id: UUID, tagIDs: Set<UUID>) -> WorkoutLibraryEntry {
             WorkoutLibraryEntry.make(
                 from: WorkoutSummary(summaryWorkout(startDate: utcDate(2026, 9, 2)).withID(id)),
-                manifestIndex: 0,
+                libraryIndex: 0,
                 isFavorite: false,
                 tagIDs: tagIDs,
                 tagsByID: [taggedTagID: tag]
@@ -507,12 +507,12 @@ import Testing
         let entries = [
             WorkoutLibraryEntry.make(
                 from: WorkoutSummary(summaryWorkout(startDate: utcDate(2020, 1, 2)).withID(old)),
-                manifestIndex: 0,
+                libraryIndex: 0,
                 isFavorite: false
             ),
             WorkoutLibraryEntry.make(
                 from: WorkoutSummary(summaryWorkout(startDate: utcDate(2026, 9, 2)).withID(recent)),
-                manifestIndex: 1,
+                libraryIndex: 1,
                 isFavorite: false
             )
         ]

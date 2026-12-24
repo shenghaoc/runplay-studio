@@ -310,7 +310,7 @@ import Testing
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("hr-backfill-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }
-        let store = WorkoutLibraryStoreActor(store: FileWorkoutLibraryStore(rootURL: root))
+        let store = WorkoutLibraryStoreActor(store: SwiftDataWorkoutLibraryStore(rootURL: root))
         var workout = routedRunWithStandaloneSeries()
         WorkoutAnalyzer().analyze(&workout)
         // A snapshot written before personal records existed.

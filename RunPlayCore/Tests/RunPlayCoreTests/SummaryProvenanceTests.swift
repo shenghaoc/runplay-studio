@@ -90,9 +90,9 @@ import Testing
         return points
     }
 
-    /// The store's exact encoder settings (`FileWorkoutLibraryStore`), so the
-    /// goldens below are the bytes a snapshot file actually carries.
-    private func storeEncoder() -> JSONEncoder {
+    /// The encoder settings of the session JSON export, so the goldens below
+    /// are the bytes that an exported file carries.
+    private func exportEncoder() -> JSONEncoder {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         encoder.dateEncodingStrategy = .iso8601
@@ -100,7 +100,7 @@ import Testing
     }
 
     private func encodedSummaryBytes(_ workout: RunWorkout) throws -> String {
-        let data = try storeEncoder().encode(workout.summary)
+        let data = try exportEncoder().encode(workout.summary)
         return String(decoding: data, as: UTF8.self)
     }
 
@@ -308,8 +308,7 @@ import Testing
     // MARK: - Codable contract
 
     /// `.gpsDerived` is omitted from the encoding and absent keys decode back
-    /// to it, which is the property that keeps existing snapshot files
-    /// byte-identical.
+    /// to it, which keeps the encoding of other runs unchanged.
     @Test func testGPSDerivedProvenanceIsOmittedFromEncoding() throws {
         let routed = try routedWorkout(points: suppliedDistanceRoute())
         #expect(routed.summary.distanceProvenance == .gpsDerived)
@@ -330,7 +329,7 @@ import Testing
             distanceProvenance: .sourceReported
         )
 
-        let data = try storeEncoder().encode(summary)
+        let data = try exportEncoder().encode(summary)
         #expect(String(decoding: data, as: UTF8.self).contains("sourceReported"))
 
         let decoded = try JSONDecoder().decode(RunSummary.self, from: data)

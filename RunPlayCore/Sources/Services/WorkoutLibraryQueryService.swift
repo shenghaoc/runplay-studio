@@ -268,8 +268,8 @@ public struct WorkoutLibraryQueryService: WorkoutLibraryQuerying, Sendable {
     ) -> Bool {
         switch sort {
         case .libraryOrder:
-            if lhs.manifestIndex != rhs.manifestIndex {
-                return lhs.manifestIndex < rhs.manifestIndex
+            if lhs.libraryIndex != rhs.libraryIndex {
+                return lhs.libraryIndex < rhs.libraryIndex
             }
             return lhs.id.uuidString < rhs.id.uuidString
 
@@ -417,8 +417,8 @@ public struct WorkoutLibraryQueryService: WorkoutLibraryQuerying, Sendable {
     }
 
     private static func tieBreak(_ lhs: WorkoutLibraryEntry, _ rhs: WorkoutLibraryEntry) -> Bool {
-        if lhs.manifestIndex != rhs.manifestIndex {
-            return lhs.manifestIndex < rhs.manifestIndex
+        if lhs.libraryIndex != rhs.libraryIndex {
+            return lhs.libraryIndex < rhs.libraryIndex
         }
         return lhs.id.uuidString < rhs.id.uuidString
     }
@@ -433,7 +433,7 @@ public enum WorkoutLibrarySidebarPolicy: Sendable {
     /// Maximum smart collections shown before "All Smart Collections…".
     public static let smartCollectionCap = 8
 
-    /// Favourites (manifest order), recent non-favourites (date desc), optional selected overflow.
+    /// Favourites (library order), recent non-favourites (date desc), optional selected overflow.
     public static func sidebarSections(
         workouts: [WorkoutSummary],
         favoriteIDs: Set<UUID>,

@@ -1,40 +1,22 @@
 import Foundation
 
-/// Parses the library's dates without Foundation's shared calendar.
+/// Reads `2026-12-17T05:30:00Z` without Foundation's shared calendar.
 ///
-/// `JSONDecoder`'s `.iso8601` strategy uses one calendar and time zone for
-/// every date in the process. Workout files decoded at the same time spend most
-/// of their time on the reference counts of those two objects, because every
-/// route point has a date. A separate `Date.ISO8601FormatStyle` for each file
-/// still contends: eight threads each parsing 200,000 strings with their own
-/// style took about ten times as long as one thread parsing all 1.6 million
-/// (Xcode 27.3, Apple silicon). An `ISO8601DateFormatter` is far slower.
+/// GPX and TCX files date every route point. A separate
+/// `Date.ISO8601FormatStyle` for each file still contends on that calendar:
+/// eight threads each parsing 200,000 strings with their own style took about
+/// ten times as long as one thread parsing all 1.6 million (Xcode 27.3, Apple
+/// silicon). An `ISO8601DateFormatter` is far slower.
 ///
-/// Only the form that `JSONEncoder`'s `.iso8601` strategy writes,
-/// `2026-12-17T05:30:00Z`, is read here. Every other string goes to Foundation,
-/// so the accepted strings and their dates are those of `.iso8601`. GPX and
-/// TCX import read the same form with it; see `XMLWorkoutTimestampParser`.
-package enum LibraryDateParser {
-    static let decodingStrategy = JSONDecoder.DateDecodingStrategy.custom { decoder in
-        let container = try decoder.singleValueContainer()
-        let string = try container.decode(String.self)
-        if let date = parseEncoderForm(string) { return date }
-        guard let date = try? Date(string, strategy: .iso8601) else {
-            throw DecodingError.dataCorruptedError(
-                in: container,
-                debugDescription: "Expected date string to be ISO8601-formatted."
-            )
-        }
-        return date
-    }
-
+/// `XMLWorkoutTimestampParser` gives every other form to Foundation.
+enum UTCTimestampParser {
     /// The date of `yyyy-MM-ddTHH:mm:ssZ`, or nil for any other string. Years
     /// before 1600 are left to Foundation, whose calendar changes in 1582.
-    package static func parseEncoderForm(_ string: String) -> Date? {
+    static func date(from string: String) -> Date? {
         var string = string
         string.makeContiguousUTF8()
         let text = string.utf8.span
-        guard text.count == 20, hasEncoderSeparators(text),
+        guard text.count == 20, hasSeparators(text),
               let year = number(in: text, 0..<4), year >= 1_600,
               let month = number(in: text, 5..<7), (1...12).contains(month),
               let day = number(in: text, 8..<10), (1...dayCount(year: year, month: month)).contains(day),
@@ -44,7 +26,7 @@ package enum LibraryDateParser {
         return Date(timeIntervalSince1970: TimeInterval(seconds))
     }
 
-    private static func hasEncoderSeparators(_ text: Span<UInt8>) -> Bool {
+    private static func hasSeparators(_ text: Span<UInt8>) -> Bool {
         text[4] == UInt8(ascii: "-") && text[7] == UInt8(ascii: "-") && text[10] == UInt8(ascii: "T")
             && text[13] == UInt8(ascii: ":") && text[16] == UInt8(ascii: ":") && text[19] == UInt8(ascii: "Z")
     }

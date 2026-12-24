@@ -225,7 +225,7 @@ import Testing
     }
 
     @Test func testDatesBeyondTheFarPastAndFutureKeepEveryRangeInOrder() {
-        // A hand-edited manifest can hold dates outside distantPast and
+        // A damaged collection can hold dates outside distantPast and
         // distantFuture; an inverted ClosedRange would trap.
         let farFuture = Date.distantFuture.addingTimeInterval(1_000 * 365 * 86_400)
         let farPast = Date.distantPast.addingTimeInterval(-365 * 86_400)

@@ -24,7 +24,7 @@ import UniformTypeIdentifiers
     private func makeAppState(importService: any WorkoutImportServicing = WorkoutImportService()) -> AppState {
         AppState(
             storeActor: WorkoutLibraryStoreActor(
-                store: FileWorkoutLibraryStore(rootURL: folder.appendingPathComponent("library"))
+                store: SwiftDataWorkoutLibraryStore(rootURL: folder.appendingPathComponent("library"))
             ),
             importService: importService,
             archiveService: StravaArchiveService(),

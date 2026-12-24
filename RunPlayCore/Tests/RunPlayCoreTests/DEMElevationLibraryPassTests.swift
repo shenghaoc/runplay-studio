@@ -7,13 +7,13 @@ import Testing
 /// `WorkoutLibraryStoreActor`, over the synthetic 2×2 tile set.
 @Suite final class DEMElevationLibraryPassTests {
     private let tempDir: URL
-    private let store: FileWorkoutLibraryStore
+    private let store: SwiftDataWorkoutLibraryStore
     private let actor: WorkoutLibraryStoreActor
 
     init() {
         tempDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("DEMElevationLibraryPassTests-\(UUID().uuidString)")
-        store = FileWorkoutLibraryStore(rootURL: tempDir)
+        store = SwiftDataWorkoutLibraryStore(rootURL: tempDir)
         actor = WorkoutLibraryStoreActor(store: store)
     }
 
@@ -89,9 +89,11 @@ import Testing
     @Test func testUnloadableWorkoutsAreCountedAndThePassContinues() async throws {
         let workout = try SyntheticDEMTiles.importedWorkout(recorded: { _ in 100 })
         try seed([workout])
-        var manifest = try store.loadManifest()
-        manifest.workoutIDs.insert(UUID(), at: 0)
-        try store.saveManifest(manifest)
+        let damaged = RunWorkout()
+        var state = try store.savedState()
+        state.workoutIDs.insert(damaged.id, at: 0)
+        try store.save(state, writing: [damaged])
+        try store.damageData(of: damaged.id)
 
         let result = await actor.correctElevation(using: SyntheticDEMTiles(height: 250))
 
@@ -156,13 +158,10 @@ import Testing
     // MARK: - Helpers
 
     private func seed(_ workouts: [RunWorkout]) throws {
-        for workout in workouts {
-            try store.saveWorkout(workout)
-        }
-        try store.saveManifest(WorkoutLibraryManifest(
-            workoutIDs: workouts.map(\.id),
-            selectedWorkoutID: workouts.first?.id
-        ))
+        try store.save(
+            WorkoutLibraryState(workoutIDs: workouts.map(\.id), selectedWorkoutID: workouts.first?.id),
+            writing: workouts
+        )
     }
 
     private final class PassRecorder: Sendable {

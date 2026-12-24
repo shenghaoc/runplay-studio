@@ -81,7 +81,7 @@ import Testing
             PersonalRecordsAggregator.aggregate(workouts: [workout].summaries).row(for: .biggestAscent)?.best == nil,
             "0 m is not a climb record"
         )
-        #expect(WorkoutLibraryEntry.make(from: WorkoutSummary(workout), manifestIndex: 0, isFavorite: false).hasCorrectedElevation)
+        #expect(WorkoutLibraryEntry.make(from: WorkoutSummary(workout), libraryIndex: 0, isFavorite: false).hasCorrectedElevation)
 
         try DEMElevationCorrector().useRecordedElevation(&workout, at: date)
         #expect(

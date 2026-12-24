@@ -9,8 +9,7 @@ import Testing
     init() throws {
         tempRoot = FileManager.default.temporaryDirectory
             .appendingPathComponent("TagActor-\(UUID().uuidString)", isDirectory: true)
-        let store = FileWorkoutLibraryStore(rootURL: tempRoot)
-        try store.ensureDirectoriesExist()
+        let store = SwiftDataWorkoutLibraryStore(rootURL: tempRoot)
         actor = WorkoutLibraryStoreActor(store: store)
     }
 
@@ -131,10 +130,10 @@ import Testing
         try await actor.setTags([tag.id], forWorkoutID: workout.id)
         _ = try await actor.deleteWorkout(id: workout.id, newSelectedID: nil)
 
-        let store = FileWorkoutLibraryStore(rootURL: tempRoot)
-        let manifest = try store.loadManifest()
-        #expect(manifest.tagAssignments.isEmpty)
-        #expect(manifest.tags.count == 1)
+        let store = SwiftDataWorkoutLibraryStore(rootURL: tempRoot)
+        let state = try store.savedState()
+        #expect(state.tagAssignments.isEmpty)
+        #expect(state.tags.count == 1)
     }
 
     @Test func testSmartCollectionCRUDAndRelativeDate() async throws {

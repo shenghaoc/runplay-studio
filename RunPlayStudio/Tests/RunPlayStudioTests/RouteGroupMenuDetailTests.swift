@@ -20,7 +20,7 @@ import Testing
         workout.metadata.startDate = start
         return WorkoutLibraryEntry.make(
             from: WorkoutSummary(workout),
-            manifestIndex: 0,
+            libraryIndex: 0,
             isFavorite: false,
             routeGroupID: group
         )

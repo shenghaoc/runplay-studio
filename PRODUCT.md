@@ -42,7 +42,7 @@ the selected workout, the workout-detail tab, and sidebar visibility. They use
 SwiftUI's system scene and app storage. If the remembered workout no longer
 exists in the loaded library, the app opens with no workout selected.
 
-The library manifest remains the authority for library membership, order,
+The library store remains the authority for library membership, order,
 favourites, tags, assignments, and smart collections. Active playback, the
 selected comparison pair, search text and filters, map/cache data, query
 results, table selections, sheets, alerts, and in-progress operations are

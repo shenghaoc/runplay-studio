@@ -38,7 +38,7 @@ import Testing
         let resolvedDisplay = displayName ?? name ?? "Untitled Run"
         return WorkoutLibraryEntry(
             id: id,
-            manifestIndex: index,
+            libraryIndex: index,
             isFavorite: favorite,
             displayName: resolvedDisplay,
             metadataName: name,
@@ -363,7 +363,7 @@ import Testing
         let a = makeEntry(id: id2, index: 5, distance: 5_000)
         let b = makeEntry(id: id1, index: 3, distance: 5_000)
         let result = try await run([a, b], query: query(sort: .distanceLongest))
-        // Equal distance → lower manifest index first, then UUID.
+        // Equal distance → lower library index first, then UUID.
         #expect(result.matchingIDs == [b.id, a.id])
     }
 
@@ -620,7 +620,7 @@ import Testing
         calendar.timeZone = try #require(TimeZone(secondsFromGMT: 0))
         let entry = WorkoutLibraryEntry(
             id: UUID(),
-            manifestIndex: 0,
+            libraryIndex: 0,
             isFavorite: false,
             displayName: "Run",
             metadataName: "Run",

@@ -7,7 +7,7 @@ import Foundation
 /// route points and no heart-rate series, so code that needs them has to load
 /// the `RunWorkout`; it cannot mistake a summary for a run without a route.
 ///
-/// Built from a decoded workout and never persisted.
+/// Built from a workout. The library store keeps its values in the run's row.
 public struct WorkoutSummary: Identifiable, Hashable, Sendable {
     public let id: UUID
     public let metadata: WorkoutMetadata
@@ -41,6 +41,35 @@ public struct WorkoutSummary: Identifiable, Hashable, Sendable {
         firstPointID = workout.routePoints.first?.id
         lastPointID = workout.routePoints.last?.id
         firstPointTimestamp = workout.routePoints.first?.timestamp
+    }
+
+    /// The summary the library store keeps for a workout.
+    init(
+        id: UUID,
+        metadata: WorkoutMetadata,
+        source: WorkoutSource,
+        summary: RunSummary,
+        personalRecords: WorkoutPersonalRecords?,
+        importProvenance: WorkoutImportProvenance?,
+        demElevationCorrection: DEMElevationCorrection?,
+        hasRecordedLaps: Bool,
+        pointCount: Int,
+        firstPointID: UUID?,
+        lastPointID: UUID?,
+        firstPointTimestamp: Date?
+    ) {
+        self.id = id
+        self.metadata = metadata
+        self.source = source
+        self.summary = summary
+        self.personalRecords = personalRecords
+        self.importProvenance = importProvenance
+        self.demElevationCorrection = demElevationCorrection
+        self.hasRecordedLaps = hasRecordedLaps
+        self.pointCount = pointCount
+        self.firstPointID = firstPointID
+        self.lastPointID = lastPointID
+        self.firstPointTimestamp = firstPointTimestamp
     }
 
     /// `RunWorkout.displayName` of the summarized workout.

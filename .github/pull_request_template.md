@@ -26,7 +26,7 @@ before/after dumps or long tables.
 
 <!--
 State the effects on:
-- persisted data: the library manifest schema, the workout snapshot and
+- persisted data: the library store's records, the encoded run data and
   analysis versions, and the session JSON;
 - the RunPlayCore public API;
 - import behaviour, per format;
