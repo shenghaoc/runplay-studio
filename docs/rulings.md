@@ -316,11 +316,13 @@ the local-header-offset defect pinned by
 The other is the readable archive with data descriptors pinned by
 `testZip64ArchiveWithDataDescriptorsImportsLikeAPlainArchive`
 ([Apple Health import](apple-health-import.md#limits-and-refusals)).
-The root `Package.resolved` and the Xcode project's `Package.resolved` must pin
-the same revision. A ZIPFoundation bump updates both in the same PR. ZIP access is confined to
+The `Package.resolved` files of the root, the workspace and the Xcode project
+must pin the same revision. A ZIPFoundation bump updates all three in the same
+PR. ZIP access is confined to
 `RunPlayCore`; `RunPlayStudio` never imports ZIPFoundation.
 
 **Scope.** `Package.swift`, `Package.resolved`,
+`RunPlayStudio.xcworkspace/xcshareddata/swiftpm/Package.resolved`,
 `RunPlayStudio.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`,
 `THIRD_PARTY_NOTICES.md`, `RunPlayCore`.
 
@@ -335,6 +337,7 @@ build instead of re-resolving."
 **Evidence.** [`Package.swift`, `dependencies`](../Package.swift),
 [`Package.swift`, `RunPlayCore` target](../Package.swift),
 [`Package.resolved`, ZIPFoundation `revision`](../Package.resolved),
+[the workspace's `Package.resolved`, ZIPFoundation `revision`](../RunPlayStudio.xcworkspace/xcshareddata/swiftpm/Package.resolved),
 [the Xcode project's `Package.resolved`, ZIPFoundation `revision`](../RunPlayStudio.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved),
 [THIRD_PARTY_NOTICES.md: ZIPFoundation](../THIRD_PARTY_NOTICES.md#zipfoundation),
 [`macos-verify.yml`, Studio build with `-disableAutomaticPackageResolution`](../.github/workflows/macos-verify.yml),
@@ -362,12 +365,13 @@ owner accepted that license for this project (2026-12-19). These terms apply:
   measure the app, not the SDK.
 
 The SDK brings `apple/swift-collections` (Apache 2.0), which `Package.resolved`
-pins with it. A version bump is a manual, reviewable edit that updates both
-`Package.resolved` files in the same PR, as for ZIPFoundation. The SDK does not
+pins with it. A version bump is a manual, reviewable edit that updates every
+`Package.resolved` file in the same PR, as for ZIPFoundation. The SDK does not
 read compressed-timestamp record headers, so such files are refused
 ([import formats](import-formats.md#current-limitations)).
 
 **Scope.** `Package.swift`, `Package.resolved`,
+`RunPlayStudio.xcworkspace/xcshareddata/swiftpm/Package.resolved`,
 `RunPlayStudio.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`,
 `THIRD_PARTY_NOTICES.md`, `RunPlayCore/Sources/Importers/FIT*`.
 

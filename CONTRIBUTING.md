@@ -42,6 +42,9 @@ The repository holds two things that build together:
   target and `RunPlayStudioTests` unit tests use that package as a local
   package.
 
+`RunPlayStudio.xcworkspace` holds both. Open it in Xcode to run the tests of
+both (⌘U).
+
 The Xcode project is committed and is the source of truth for the app target;
 no project generator is used. Its JSON configuration is
 `RunPlayStudio.xcodeproj/project.xcproj`, read by Xcode 27 or later. Source,

@@ -121,8 +121,11 @@ RunPlayStudio.xcodeproj/       # Committed Xcode project (no generator), JSON fo
 ├── project.xcproj             # App, unit tests, and UI test target; local package at `.`
 ├── project.xcworkspace/xcshareddata/swiftpm/Package.resolved   # Xcode's ZIPFoundation pin
 └── xcshareddata/xcschemes/
-    ├── RunPlayStudio.xcscheme              # Shared scheme; Test runs RunPlayStudioTests only
+    ├── RunPlayStudio.xcscheme              # Shared scheme; Test runs RunPlayStudio.xctestplan
     └── RunPlayStudioDemoScreenshots.xcscheme  # Runs the UI test target
+
+RunPlayStudio.xcworkspace/     # The project and the package root, so Xcode sees both test targets
+RunPlayStudio.xctestplan       # RunPlayCoreTests and RunPlayStudioTests, with a throwaway library
 ```
 
 ### Computational kernels

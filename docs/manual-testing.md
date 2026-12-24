@@ -3,8 +3,8 @@
 This page holds the procedures to build and launch the app to check a change
 in it. It defines no checklist:
 [verification](verification.md#validation) says what a UI change needs. These
-checks supplement the automated suites (the package's `swift test` and the
-app's `xcodebuild` tests). Do not commit local workout files or generated
+checks supplement the automated suites (`RunPlayCoreTests` and
+`RunPlayStudioTests`). Do not commit local workout files or generated
 exports.
 
 ## Building and running the app

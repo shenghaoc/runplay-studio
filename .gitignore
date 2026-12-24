@@ -1,10 +1,13 @@
 # Xcode. RunPlayStudio.xcodeproj is the app's committed project, with its
-# shared workspace data (the Xcode Package.resolved and the shared scheme);
-# any other project or workspace, and every user's own state, stays ignored.
+# shared workspace data (the Xcode Package.resolved and the shared scheme).
+# RunPlayStudio.xcworkspace holds the project and the package root, so that the
+# test plan reaches the package's tests. Any other project or workspace, and
+# every user's own state, stays ignored.
 *.xcodeproj/
 !/RunPlayStudio.xcodeproj/
 *.xcworkspace/
 !/RunPlayStudio.xcodeproj/project.xcworkspace/
+!/RunPlayStudio.xcworkspace/
 xcuserdata/
 DerivedData/
 *.pbxuser
