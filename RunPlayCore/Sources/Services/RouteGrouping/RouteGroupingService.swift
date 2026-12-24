@@ -50,7 +50,7 @@ struct RouteGroupingService: Sendable {
     /// Result of one full re-cluster pass.
     struct ReclusterResult: Sendable, Equatable {
         public var groups: [WorkoutRouteGroup]
-        /// Assignment records for every library workout.
+        /// Assignment records for every library workout with a start date.
         public var assignments: [WorkoutRouteGroupAssignment]
 
         public init(

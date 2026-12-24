@@ -85,7 +85,7 @@ import Testing
     }
 
     // The singular forms are the Core String Catalog's English plural
-    // variants (#205).
+    // variants.
     @Test func testHeatmapSummaryPluralisesEachCount() {
         func spoken(_ count: Int) -> String {
             HeatmapAccessibilitySummary(

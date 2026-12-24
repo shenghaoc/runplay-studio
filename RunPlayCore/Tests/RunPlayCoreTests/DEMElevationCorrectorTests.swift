@@ -243,10 +243,9 @@ import Testing
         (35, "reanalysis after DEM elevation was written to the copy"),
     ]
 
-    // For this 480-point route with stride 64 and four tiles the bridge makes
-    // checks 1...26, the corrector's precedence loop makes checks 27...34, and
-    // the reanalysis of the changed elevation comes after. One case per place
-    // a cancellation can come from.
+    // For this 480-point route with stride 64 and four tiles, planning, loading
+    // and sampling make checks 1...18, the corrector's precedence loop makes
+    // checks 19...26, and the reanalysis of the changed elevation starts at 27.
     @Test(arguments: DEMElevationCorrectorTests.cancellationSites)
     func testCancellationLeavesTheWorkoutUnchanged(limit: Int, site: String) throws {
         let original = try importedWorkout(recorded: { _ in 100 })

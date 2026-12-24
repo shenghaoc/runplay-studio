@@ -105,7 +105,8 @@ public actor StravaArchiveService: WorkoutArchiveScanning, WorkoutArchiveImporti
             at: inventory.activitiesCSVPath, entrySizes: entrySizes, archive: archive, entryIndex: entryIndex
         )
 
-        // Conservative recognition: need activities.csv with rows AND/OR mapped activity files.
+        // An activities.csv with rows, and either a row that names an entry of
+        // the archive or any supported activity file.
         let activityFiles = entryPaths.filter {
             WorkoutArchiveActivityFormat.detect(fromPath: $0) != .unsupported
         }
@@ -218,7 +219,6 @@ public actor StravaArchiveService: WorkoutArchiveScanning, WorkoutArchiveImporti
                 try Task.checkCancellation()
             }
 
-            // Skip directories.
             if entry.type == .directory {
                 inventory.ignoredCount += 1
                 continue
@@ -310,7 +310,6 @@ public actor StravaArchiveService: WorkoutArchiveScanning, WorkoutArchiveImporti
             } catch WorkoutArchiveCSVError.cancelled {
                 throw WorkoutArchiveError.cancelled
             } catch {
-                // Malformed CSV → not a supported export if we cannot parse it.
                 metadataFound = false
             }
         }
@@ -390,7 +389,6 @@ public actor StravaArchiveService: WorkoutArchiveScanning, WorkoutArchiveImporti
             let skipped = tally.skipped
             let failed = tally.failed
 
-            // Determine selection: newest by start date, then stage order.
             let selectedID = Self.selectNewest(stagedSummaries)
 
             await progress(WorkoutBatchImportProgress(
@@ -617,7 +615,6 @@ public actor StravaArchiveService: WorkoutArchiveScanning, WorkoutArchiveImporti
             let workoutID = workout.id
             let displayName = workout.displayName
             try await store.actor.stageWorkout(workout, in: store.batch)
-            // Release the full workout; retain only selection metadata.
             tally.stagedSummaries.append((id: workoutID, startDate: startDate))
             tally.seenHashes.insert(hash)
             tally.items.append(WorkoutBatchImportItemResult(
@@ -645,8 +642,7 @@ public actor StravaArchiveService: WorkoutArchiveScanning, WorkoutArchiveImporti
 
     /// Reads, unwraps and deduplicates one selected candidate, in selection
     /// order. A candidate that is skipped or fails is returned as rejected, in
-    /// the order the checks run; cancellation propagates. Content already in
-    /// the library is checked when the candidate is staged.
+    /// the order the checks run; cancellation propagates.
     private func readCandidate(
         _ candidate: WorkoutArchiveCandidate,
         from source: ArchiveSource,
@@ -739,7 +735,6 @@ public actor StravaArchiveService: WorkoutArchiveScanning, WorkoutArchiveImporti
             )
         }
 
-        // Decompress one GZIP layer when needed.
         do {
             if candidate.format.isGzipWrapped {
                 return try gzipDecoder.decode(rawBytes)

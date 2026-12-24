@@ -22,7 +22,7 @@ public enum DisplayFormatter {
 
     // MARK: - Duration
 
-    /// Format elapsed seconds as HH:MM:SS or MM:SS.
+    /// Format elapsed seconds as MM:SS, or H:MM:SS from one hour.
     public static func formatDuration(_ seconds: Double?) -> String {
         guard let value = seconds,
               value.isFinite,

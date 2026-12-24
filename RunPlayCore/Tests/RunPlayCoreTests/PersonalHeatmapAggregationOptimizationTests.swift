@@ -132,10 +132,8 @@ import Testing
         )
         #expect(actual.diagnostics.adaptiveResolutionRetries > 0)
 
-        // The complete snapshot, field by field. The values were taken from the
-        // production builder once the golden digests pinned the engine; they
-        // replace the comparison with the retired pre-migration builder, which
-        // also compared the whole snapshot exactly.
+        // The complete snapshot, field by field. The expected values were
+        // taken from the production builder.
         let expectedBounds = (
             minLatitude: 1.2949128620196582, maxLatitude: 1.3006670438748733,
             minLongitude: 103.79754138328568, maxLongitude: 103.80329704156355
@@ -184,10 +182,10 @@ import Testing
         #expect(bounds.maxLongitude == expectedBounds.maxLongitude)
     }
 
-    /// Checks 1-5 come before the workout's cells are counted (append, build,
-    /// adaptive pass, workout, after the kernel call); checks 6-8 are the
-    /// counting checks at cells 0, 2,048 and 4,096, so cancellation lands
-    /// inside the cross-workout counting.
+    /// Checks 1-6 come before the workout's cells are counted (build entry,
+    /// append, build from routes, adaptive pass, workout, after the kernel
+    /// call); checks 7 and 8 are the counting checks at cells 0 and 2,048, so
+    /// cancellation lands inside the cross-workout counting.
     @Test func testCancellationDuringDirectConsumptionPublishesNoSnapshot() {
         let gate = CancellationGate(cancelOnCall: 8)
         let longInterval = [

@@ -1,8 +1,8 @@
 import Foundation
 
 /// The per-workout computes of `WorkoutLibraryStoreActor`'s library passes
-/// (personal records and DEM elevation). Pure value work: the actor loads each
-/// workout, calls one step, and saves the result, in that order.
+/// (personal records and DEM elevation). The actor loads each workout, calls
+/// one step, and saves the result, in that order.
 enum WorkoutLibraryPassSteps {
 
     /// What one step did to a workout.
@@ -13,8 +13,8 @@ enum WorkoutLibraryPassSteps {
         case changed
     }
 
-    /// Detects personal-record windows for a workout whose snapshot predates
-    /// record computation. A workout that already carries records is skipped.
+    /// Detects personal-record windows for a workout whose `personalRecords` is
+    /// `nil`. A stored set, even an empty one, is skipped.
     /// Throws `CancellationError` when the calling task is cancelled.
     static func personalRecords(
         _ workout: inout RunWorkout,

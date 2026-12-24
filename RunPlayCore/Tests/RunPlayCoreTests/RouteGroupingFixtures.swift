@@ -2,11 +2,9 @@ import GameplayKit
 import Foundation
 @testable import RunPlayCore
 
-/// Shared synthetic route fixtures for route-grouping tests and benchmarks.
+/// Shared synthetic route fixtures for the route-grouping tests.
 ///
 /// Everything is deterministic: fixed epoch, fixed geometry, seeded jitter.
-/// Following the codebase convention these builders live in one shared enum
-/// so both the matcher tests and the benchmark construct identical routes.
 enum RouteGroupingFixtures {
     static let epoch = Date(timeIntervalSince1970: 1_700_000_000)
     static let baseLatitude = 37.7749
@@ -81,10 +79,9 @@ enum RouteGroupingFixtures {
 
     /// A square loop followed by a straight spur east from the start corner.
     ///
-    /// The containment shape the match rule must REJECT: the superset rule
-    /// was reversed deliberately (a run that covers a route plus extra
-    /// distance is not the same route), so loop-plus-spur no longer groups
-    /// with the bare loop. Mutual coverage prices the spur as warp-only
+    /// The containment shape the match rule must REJECT: a run that covers a
+    /// route plus extra distance is not the same route, so loop-plus-spur
+    /// does not group with the bare loop. Mutual coverage prices the spur as warp-only
     /// travel on the superset side. Manual merge is the recovery path.
     static func loopWithSpur(
         sideMeters: Double,
@@ -183,12 +180,11 @@ enum RouteGroupingFixtures {
         return points
     }
 
-    /// A shared northbound prefix followed by a diverging straight tail —
-    /// the boundary fixture for the mutual-coverage threshold. Two routes
-    /// built with the same `sharedMeters` and `totalMeters` but opposite
-    /// tail directions have mutual coverage ≈ sharedMeters / totalMeters,
-    /// so the threshold's decision boundary can be probed from either side
-    /// while stage 1 still admits the pair (ratio 1, shared start).
+    /// A shared northbound prefix followed by a diverging straight tail. The
+    /// solve pairs the tails of two routes built with opposite tail directions,
+    /// so mutual coverage stays near 1 and a long tail is rejected by its
+    /// separation, not by coverage. Stage 1 still admits the pair (overlapping
+    /// bounds, shared start).
     static func divergingRoute(
         sharedMeters: Double,
         totalMeters: Double,
@@ -401,7 +397,7 @@ enum RouteGroupingFixtures {
         )
     }
 
-    /// A deterministic population at the scale issue #130 produced (286
+    /// A deterministic population at the scale of a real library (286
     /// routes from 317 activities), built so base names collide heavily
     /// and clusters reach every tier:
     ///
@@ -410,7 +406,7 @@ enum RouteGroupingFixtures {
     /// - triples sharing a coarse sector but split at the sixteen-point
     ///   tier (fine-token tier);
     /// - straddling quads — one per fine sector that straddles a coarse
-    ///   boundary (issue #158): two members 4.5° either side of the
+    ///   boundary: two members 4.5° either side of the
     ///   boundary, sharing the fine token but not the coarse one, plus a
     ///   coarse sibling for each that forces both to the fine tier;
     /// - dense buckets — the bulk — whose members mostly share one fine
@@ -429,13 +425,12 @@ enum RouteGroupingFixtures {
         func nextDate() -> Date {
             epoch.addingTimeInterval(Double(generator.nextInt(upperBound: 100_000_000)))
         }
-        // Every angle is ≥4° from a compass boundary, so the
+        // Every angle is at least 1.5° from a compass boundary, so the
         // fixture/projection scale mismatch (≈0.3°) cannot flip a
         // sector. The first sixteen sit near fine-sector centres; the
         // remaining sixteen sit 4.5° either side of each coarse boundary
-        // (22.5° + 45°·k), inside the fine sector that straddles it —
-        // the issue #158 shape — and the random draws below can land on
-        // any of the thirty-two.
+        // (22.5° + 45°·k), inside the fine sector that straddles it.
+        // The random draws below can land on any of the thirty-two.
         let fineCentreAngles: [Double] = [3, 27, 45, 63, 93, 117, 135, 159, 183, 207, 225, 249, 273, 297, 315, 339]
         let straddlingAngles: [Double] = (0..<8).flatMap { boundaryIndex -> [Double] in
             let boundary = 22.5 + 45 * Double(boundaryIndex)

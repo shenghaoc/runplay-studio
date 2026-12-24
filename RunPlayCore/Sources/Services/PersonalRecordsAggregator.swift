@@ -73,8 +73,8 @@ public struct PersonalRecordRow: Hashable, Sendable, Identifiable {
 public struct PersonalRecordsSnapshot: Hashable, Sendable {
     public let rows: [PersonalRecordRow]
     public let includedWorkoutCount: Int
-    /// Workouts in scope whose snapshot predates record computation — the
-    /// remaining one-off backfill work.
+    /// Workouts in scope whose records are not computed yet — the remaining
+    /// backfill work.
     public let pendingBackfillWorkoutCount: Int
 
     public init(

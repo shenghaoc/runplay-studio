@@ -178,9 +178,8 @@ import Testing
     }
 
     @Test func testFallsBackToSuppliedElapsedWhenTimestampsDoNotSpan() {
-        // Simulate a route whose timestamps are all equal but whose
-        // RoutePoint.elapsedSeconds carries valid values — the scenario
-        // RoutePointSanitizer already handles for imported/legacy data.
+        // The timestamps are all equal, but RoutePoint.elapsedSeconds carries
+        // valid values.
         let commonDate = Date(timeIntervalSince1970: 1_700_000_000)
         let timeline = WorkoutTimeline(routePoints: [
             RoutePoint(

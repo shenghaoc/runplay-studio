@@ -46,7 +46,8 @@ import Testing
     }
 
     @Test func testPortraitAspectRatioExpansion() throws {
-        // Wide east-west route vs tall portrait image → height should expand.
+        // The route has no height, so the planner expands the rect's height
+        // to the image's 2:1 aspect ratio.
         let routes = [line(id: "wide", coords: [
             (37.77, -122.45),
             (37.77, -122.40)

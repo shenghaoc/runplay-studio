@@ -267,14 +267,9 @@ public struct RouteMetricMapLineBuilder: Sendable {
             let representative = Self.representativeBucket(of: chunkStart..<end, intervals: intervals, buckets: buckets)
 
             for j in chunkStart..<end {
-                // Preserve genuine no-data intervals inside a mostly-valid chunk
-                // when they form the majority of that interval's distance weight
-                // individually — keep per-interval no-data as no-data if original
-                // was no-data and weight is non-trivial relative to neighbours.
+                // A no-data interval stays no-data inside a coloured chunk, so
+                // missing data is never painted as a value.
                 if case .noData = buckets[j], case .level = representative {
-                    // Short no-data flicker inside a coloured chunk stays no-data
-                    // only when adjacent intervals are also no-data-heavy; safer
-                    // default: keep no-data.
                     result[j] = .noData
                 } else {
                     result[j] = representative
@@ -330,7 +325,7 @@ public struct RouteMetricMapLineBuilder: Sendable {
 
         if weighted.isEmpty {
             return .noData
-        } else if noDataWeight > dataWeight { // ⚡ Bolt: Tracked weight inline to avoid closure call overhead from .reduce
+        } else if noDataWeight > dataWeight {
             // Substantial no-data span: do not absorb into coloured run.
             return .noData
         } else if let median = DistanceWeightedStatistics.weightedMedianBucket(values: weighted) {

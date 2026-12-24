@@ -64,14 +64,11 @@ public struct MetricSmoother {
             let start = max(points.startIndex, index - halfWindow)
             let end = min(points.endIndex, index + halfWindow + 1)
 
-            // ⚡ Bolt: Use an inline loop instead of .compactMap { ... }.reduce(0, +)
-            // to avoid intermediate array allocations on every window slide (O(N)).
             var sum = 0.0
             var count = 0
 
             for j in start..<end {
                 let point = points[j]
-                // Don't smooth across segment boundaries.
                 guard point.routeSegmentIndex == segmentIndex else { continue }
                 guard let hr = point.heartRateBPM,
                       MetricValidation.isValidHeartRate(hr)

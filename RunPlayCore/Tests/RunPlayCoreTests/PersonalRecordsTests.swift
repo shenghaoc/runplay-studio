@@ -5,7 +5,7 @@ import Testing
 
 /// Personal-record window detection, aggregation, persistence, and backfill.
 ///
-/// All fixtures are synthetic constant-pace routes; no real workout data.
+/// All fixtures are synthetic; no real workout data.
 @Suite final class PersonalRecordsTests {
 
     // MARK: - Fixtures
@@ -146,10 +146,9 @@ import Testing
     }
 
     @Test func testMileAndOneKilometerWindowsOverlapAndPickDifferentStarts() {
-        // The bridge parity tests compare only the five segment kinds, so the
-        // dedicated record tests alone must prove the overlapping windows
-        // search independently. Three speed sections over 3 km — 260, 240,
-        // and 270 s/km — make the fast block exactly 1 km: the 1 km record
+        // The 1 km and mile windows must search independently. Three speed
+        // sections over 3 km — 260, 240, and 270 s/km — make the fast block
+        // exactly 1 km: the 1 km record
         // sits inside it (start 1 km), while the mile is longer than the fast
         // block and starts earlier (390 m, because the leading slow section
         // costs less than the trailing one). The two windows overlap between
@@ -226,7 +225,7 @@ import Testing
         )
         let categories = Set(workout.personalRecords?.windows.map(\.category) ?? [])
         #expect(categories == [.fastest400m, .fastest1km, .fastest1mile, .fastest5km])
-        // The public segment list still exposes only the original five kinds.
+        // The public segment list has only the five segment-highlight kinds.
         let segmentTypes = Set(workout.segments.map(\.type))
         #expect(
             segmentTypes.isSubset(of: [
@@ -471,7 +470,7 @@ import Testing
                 source: .gpx,
                 routePoints: makeRoute(totalDistance: 5_000 + Double(index) * 100)
             )
-            // Simulate a legacy snapshot: no analysis pass ever ran here.
+            // No analysis pass ran here, so the backfill has work.
             workout.personalRecords = nil
             try await store.addWorkout(workout, select: index == 0)
         }
@@ -502,7 +501,7 @@ import Testing
         #expect(updates.count == 3)
         #expect(updates.allSatisfy { $0.computedWorkout != nil })
 
-        // Saved snapshots now carry records.
+        // Each update carries the run's records.
         for update in updates {
             let workout = try #require(update.computedWorkout)
             #expect(

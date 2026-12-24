@@ -42,7 +42,6 @@ public enum WorkoutArchiveMetadataApplier {
         if workout.metadata.startDate == nil, let csvDate = metadata?.activityDate {
             workout.metadata.startDate = csvDate
         }
-        // Route timestamps remain canonical when present; CSV date conflicts are not overwritten.
     }
 
     private static func looksLikeFilename(_ name: String) -> Bool {

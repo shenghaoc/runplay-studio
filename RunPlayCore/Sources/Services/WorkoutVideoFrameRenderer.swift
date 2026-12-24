@@ -9,7 +9,7 @@ import Foundation
 public struct WorkoutVideoFrameRenderer: Sendable {
     public init() {}
 
-    /// Draw `frame` into a locked BGRA `pixelBuffer` using `staticMap` as background.
+    /// Draw `frame` into a BGRA `pixelBuffer` using `staticMap` as background.
     public func render(
         frame: WorkoutVideoFrameModel,
         staticMap: CGImage,
@@ -30,7 +30,6 @@ public struct WorkoutVideoFrameRenderer: Sendable {
             context.setFillColor(palette.background)
             context.fill(bounds)
 
-            // Static map — cover the full frame (aspect-fill top-down canvas).
             VideoHUDDrawing.drawMap(staticMap, in: context, bounds: bounds)
 
             // Moving marker in map pixel space scaled to frame.
@@ -149,7 +148,7 @@ public struct WorkoutVideoFrameRenderer: Sendable {
     }
 
     /// Column layout of the metrics panel: values start after the widest
-    /// label (never left of the original 140 pt) and the panel widens for a
+    /// label (never left of 140 pt) and the panel widens for a
     /// long value, within the frame.
     static func metricColumns(
         for rows: [(label: String, value: String)],

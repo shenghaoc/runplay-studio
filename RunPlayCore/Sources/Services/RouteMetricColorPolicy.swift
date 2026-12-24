@@ -1,8 +1,6 @@
 import Foundation
 
-/// Central policy for native route metric coloring.
-///
-/// All thresholds live here so Core, Platform, and UI do not scatter magic numbers.
+/// Thresholds for route metric coloring.
 public struct RouteMetricColorPolicy: Hashable, Sendable {
     // MARK: Pace
 
@@ -47,12 +45,13 @@ public struct RouteMetricColorPolicy: Hashable, Sendable {
     public let lowerQuantile: Double
     public let upperQuantile: Double
     public let bucketCount: Int
-    /// Minimum valid-distance fraction of the route for a metric mode to enable.
+    /// Minimum route-distance fraction of valid pace for the mode to be available.
+    /// Heart rate, power, and elevation have their own fractions.
     public let minimumValidCoverageFraction: Double
     /// Minimum number of valid weighted intervals for a scale.
     public let minimumValidIntervalCount: Int
 
-    // MARK: Line rendering (consumed by Platform)
+    // MARK: Line rendering
 
     public let maximumStyledLineCount: Int
     public let preferredMinimumColorRunDistanceMeters: Double

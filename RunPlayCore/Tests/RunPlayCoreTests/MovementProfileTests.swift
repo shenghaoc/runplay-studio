@@ -145,7 +145,7 @@ import Testing
                 time: Double(i), distance: Double(i) * 3, lat: 1 + Double(i) * 0.001, lon: 1, segment: 0
             ))
         }
-        // Segment 1 (gap): no points for 300 seconds, then resume at different location (not a stop)
+        // Segment 1: a 301 s recording gap, then the run resumes at the same place.
         let last = points.last!
         points.append(point(
             time: 305, distance: last.distanceFromStartMeters, lat: last.latitude, lon: last.longitude, segment: 1

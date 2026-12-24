@@ -49,7 +49,6 @@ public struct WorkoutAnalyzer: Sendable {
         )
         try throwIfCancelled(isCancelled)
 
-        // Build movement profile from the (possibly updated) route points
         let movementProfile: MovementProfile
         if let existing = context.movementProfile {
             movementProfile = existing
@@ -108,7 +107,6 @@ public struct WorkoutAnalyzer: Sendable {
     private func refreshAnalysisWarnings(
         _ workout: inout RunWorkout, movementProfile: MovementProfile, lapWarnings: [WorkoutAnalysisWarning]
     ) {
-        // Attach movement diagnostics as analysis warnings
         var warnings = workout.analysisWarnings.filter {
             $0 != .movementEstimatedStoppedTime
                 && $0 != .movementLowReliability
@@ -167,10 +165,6 @@ public struct WorkoutAnalyzer: Sendable {
         distancePolicy: RouteDistancePolicy,
         policy: RouteQualityPolicy = .runningDefault,
         sourceInvalidCoordinatePointCount: Int = 0,
-        // Task.isCancelled respects cancellation shields, unlike the
-        // withUnsafeCurrentTask check this replaced: inside a shield a cancelled
-        // task reads as not cancelled and the pipeline completes. No caller in
-        // this repository installs a shield.
         isCancelled: @escaping @Sendable () -> Bool = {
             Task.isCancelled
         }
@@ -191,8 +185,7 @@ public struct WorkoutAnalyzer: Sendable {
         let nonQualityWarnings = analyzed.analysisWarnings.filter { !$0.isRouteQualityWarning }
         analyzed.analysisWarnings = Self.uniqued(nonQualityWarnings + quality.analysisWarnings)
 
-        // Elevation is produced inside route quality; do not double-count it.
-        // Timeline construction is the remaining context-preparation phase.
+        // Route quality already built the elevation profile.
         let context = WorkoutAnalysisContext(
             routePoints: quality.routePoints,
             elevationProfile: quality.elevationProfile
@@ -438,13 +431,12 @@ public struct WorkoutAnalyzer: Sendable {
     /// The summary-path invariant: source-supplied distance and duration
     /// survive analysis **only** when `routePoints` is empty, and then only
     /// when the source actually reported them. A routed workout never reaches
-    /// this function, so it keeps route-derived distance exactly as before,
-    /// including Health-export runs that arrive with a route GPX — which keeps
+    /// this function, so it keeps route-derived distance, including
+    /// Health-export runs that arrive with a route GPX — which keeps
     /// pace and splits consistent with every other importer.
     ///
     /// An empty route with nothing reported stays an all-zero summary with the
-    /// `.gpsDerived` default, which is what every snapshot written before this
-    /// change produced; those bytes are unchanged.
+    /// `.gpsDerived` default.
     ///
     /// Heart rate is deliberately not carried through here: this function
     /// preserves only what the source reported about distance and duration.
@@ -458,8 +450,6 @@ public struct WorkoutAnalyzer: Sendable {
         let reportedDistance = existing.totalDistanceMeters
         let reportedElapsed = existing.totalElapsedSeconds
         guard reportedDistance > 0 || reportedElapsed > 0 else {
-            // Nothing to preserve: reproduce the historical empty summary,
-            // including its omitted provenance.
             return RunSummary()
         }
 
@@ -517,9 +507,7 @@ public struct WorkoutAnalyzer: Sendable {
     ///
     /// Used by the route-less path, whose totals come from the source's own
     /// report and which deliberately carries no heart rate of its own. Mutates
-    /// only the two heart-rate fields: a route-less workout with no readings
-    /// therefore re-encodes byte for byte identically to the pre-accessor
-    /// behaviour, because both fields stay `nil` and `nil` is omitted.
+    /// only the two heart-rate fields; both stay `nil` without readings.
     private static func withHeartRate(
         _ summary: RunSummary,
         from workout: RunWorkout,
@@ -535,12 +523,12 @@ public struct WorkoutAnalyzer: Sendable {
     /// Time-weighted power and running-dynamics averages over valid route
     /// points, plus the maximum power and the best 1200-second mean power.
     ///
-    /// Same ownership bucket as raw heart-rate/elevation extraction: linear
-    /// Swift passes that run once per analysis, never per view. The best
-    /// window is time-domain by definition (unlike the distance-domain record
-    /// windows in `SegmentDetector`), computed from prefix sums with a
-    /// two-pointer window that resets at route-segment boundaries so a pause
-    /// can never inflate a "20-minute" effort.
+    /// The passes run once per analysis, never per view. All are linear except
+    /// the sort for the median sample gap, which is O(n log n). The best window
+    /// is time-domain by definition (unlike the distance-domain record windows
+    /// in `SegmentDetector`), computed from prefix sums with a two-pointer
+    /// window that resets at route-segment boundaries so a pause can never
+    /// inflate a "20-minute" effort.
     static func powerAndDynamicsAverages(in timeline: WorkoutTimeline) -> PowerAndDynamicsAverages {
         let points = timeline.routePoints
         func average(_ metric: KeyPath<RoutePoint, Double?>, where isValid: (Double) -> Bool) -> Double? {
@@ -695,11 +683,9 @@ public struct WorkoutAnalyzer: Sendable {
 
     /// Raw adjacent-delta elevation totals over source-altitude pairs.
     ///
-    /// This is an extraction-stage sum, deliberately in Swift alongside raw
-    /// metric extraction: it runs once per analysis (never per Trends open)
-    /// and is linear with a trivial constant. It applies no spike rejection,
-    /// smoothing, or deadband, so it overcounts receiver noise by design; the
-    /// corrected profile remains the preferred source. Adjacent points count
+    /// It applies no spike rejection, smoothing, or deadband, so it overcounts
+    /// receiver noise by design; the corrected profile remains the preferred
+    /// source. It runs once per analysis, never per Trends open. Adjacent points count
     /// only within the same route segment, and pairs with a missing altitude
     /// on either side are skipped. Returns `nil` totals when no adjacent
     /// finite-altitude pair exists.

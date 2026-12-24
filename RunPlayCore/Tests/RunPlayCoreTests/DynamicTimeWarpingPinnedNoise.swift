@@ -1,9 +1,9 @@
 import Foundation
 
-/// Literal unit-interval draws from the retired SplitMix64 fixture generator.
-/// Pinned by `DynamicTimeWarpingRouteAlignerTests.testSnapshotForGPSNoise`: those
-/// assertions pin exact alignment anchors and distances, so their noise input
-/// stays frozen as data rather than changing with a new RNG implementation.
+/// Literal unit-interval draws from a SplitMix64 generator.
+/// Used by `DynamicTimeWarpingRouteAlignerTests.testSnapshotForGPSNoise`: its
+/// assertions pin exact anchor counts and aligned distances, so the noise input
+/// is data and does not depend on a random-number implementation.
 enum DynamicTimeWarpingPinnedNoise {
     static let unitsBySeed: [UInt64: [UInt64]] = [
         1: [

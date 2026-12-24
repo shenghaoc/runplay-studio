@@ -214,8 +214,6 @@ public actor WorkoutLibraryStoreActor {
         state.workoutIDs.removeAll { $0 == id }
         state.favoriteWorkoutIDs.remove(id)
         state.removeTagAssignment(forWorkoutID: id)
-        // Drop the deleted workout's route-group record and repair the group
-        // it left (representative pin/summary and empty-group removal).
         WorkoutLibraryStateEdits.removeDeletedWorkoutFromRouteGroup(id: id, in: &state) { workoutIDs, _ in
             bestSummary(amongWorkoutIDs: workoutIDs)
         }
@@ -230,8 +228,8 @@ public actor WorkoutLibraryStoreActor {
 
     /// Persist the selected workout ID.
     ///
-    /// Actor serialization guarantees that concurrent selection writes
-    /// execute in FIFO order, so the last enqueued write always wins.
+    /// Selection writes run one at a time. The actor does not promise the order
+    /// of writes that wait together.
     ///
     /// Without a library (bundled demos only) this does nothing, because demos
     /// are intentionally not in the user library.
@@ -366,11 +364,11 @@ public actor WorkoutLibraryStoreActor {
     /// Compute and persist personal-record windows for every library workout
     /// without stored windows.
     ///
-    /// New imports and analyzed snapshots already carry records from the
-    /// analysis pass, so workouts with a non-`nil` `personalRecords` value
-    /// are skipped and the pass is idempotent. Progress is cooperative: the calling task's
-    /// cancellation is checked before every workout and again inside each
-    /// detection, and either one ends the pass early and returns the partial
+    /// Analysis already writes records, so workouts with a non-`nil`
+    /// `personalRecords` value are skipped and the pass is idempotent.
+    /// Progress is cooperative: the calling task's cancellation is checked
+    /// before every workout and again inside each detection, and either one
+    /// ends the pass early and returns the partial
     /// totals rather than throwing. Cancellation is never counted as a
     /// failure — the interrupted workout simply keeps its unset marker, and
     /// every workout already saved stays saved, so the pass resumes. The loop
@@ -882,8 +880,8 @@ public actor WorkoutLibraryStoreActor {
     }
 
     /// Pins one member as the group's representative. The pin overrides the
-    /// derived rule until a re-cluster whose recomputed groups no longer
-    /// contain the pinned workout.
+    /// derived rule while the pinned workout stays in the group; a merge into
+    /// another group or a re-cluster can drop it.
     public func pinRouteGroupRepresentative(groupID: UUID, workoutID: UUID) throws {
         var state = try loadOrCreateState()
         guard let groupIndex = state.routeGroups.firstIndex(where: { $0.id == groupID }) else {

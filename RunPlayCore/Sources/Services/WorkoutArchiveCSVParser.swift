@@ -211,7 +211,7 @@ public struct WorkoutArchiveCSVParser: Sendable {
             let elapsed = Self.parseDouble(field(.elapsedTime))
             let moving = Self.parseDouble(field(.movingTime))
 
-            // Skip completely empty rows.
+            // A row with only distance or time names no activity.
             if id == nil, name == nil, type == nil, filename == nil, date == nil {
                 continue
             }

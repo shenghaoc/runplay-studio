@@ -44,7 +44,7 @@ import Testing
 }
 
 @Suite struct DisplayFormatterCaseTests {
-    /// One former test: its name and each input with the text it formats to.
+    /// One case: its name and each input with the text it formats to.
     struct Row: Sendable, CustomTestStringConvertible {
         let testDescription: String
         let checks: [(input: Double?, expected: String)]

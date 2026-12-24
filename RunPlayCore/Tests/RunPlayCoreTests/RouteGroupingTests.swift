@@ -5,9 +5,8 @@ import Testing
 
 /// Two-stage route-grouping matching tests over synthetic routes.
 ///
-/// Containment semantics — deliberately reversed from the original plan's
-/// superset rule: a run that covers a route plus extra distance (spur,
-/// warm-up, or longer finish) does NOT group with the route. Mutual
+/// Containment semantics: a run that covers a route plus extra distance
+/// (spur, warm-up, or longer finish) does NOT group with the route. Mutual
 /// coverage — matched distance ÷ total distance on BOTH routes, from the
 /// single existing solve — is the guard; the manual merge action is the
 /// recovery path for genuine containment pairs. The measured grid behind
@@ -116,15 +115,13 @@ import Testing
         #expect(!RouteGroupingMatcher.memberRunsOppositeDirection(member: forward, representative: forward))
     }
 
-    // MARK: - Containment (superset rule deliberately reversed)
+    // MARK: - Containment
 
     @Test func testLoopPlusSpurDoesNotGroupWithLoop() throws {
-        // 5 km loop + 800 m spur = 5.8 km, ratio 1.16 — inside [0.8, 1.25],
-        // so stage 1 admits the pair and mutual coverage must reject it:
-        // the superset side covers at most 5.0/5.8 ≈ 0.86 of itself. The
-        // original plan grouped this pair; the reversal is deliberate (see
-        // this file's header and the containment section of
-        // docs/architecture.md).
+        // 5 km loop + 800 m spur = 5.8 km. The boxes overlap and the start
+        // is shared, so stage 1 admits the pair and mutual coverage must
+        // reject it: the superset side covers at most 5.0/5.8 ≈ 0.86 of
+        // itself (see the containment section of docs/architecture.md).
         let loopDate = RouteGroupingFixtures.epoch
         let spurDate = loopDate.addingTimeInterval(86_400)
         let loop = RouteGroupingFixtures.workout(
@@ -165,7 +162,7 @@ import Testing
     }
 
     @Test func testFiveKilometrePrefixOfSixKilometreRouteDoesNotGroup() throws {
-        // Ratio 0.833 sits inside the stage-1 bounds, so this pair reaches
+        // The boxes overlap and the start is shared, so this pair reaches
         // the solve and mutual coverage must be the guard: the 5 km side is
         // fully covered but the 6 km side covers at most 5/6.
         let long = RouteGroupingFixtures.workout(
@@ -186,8 +183,8 @@ import Testing
     // MARK: - Boundary around the mutual-coverage threshold
 
     @Test func testSharedPrefixSlightlyAboveThresholdGroups() throws {
-        // Shared 4.9 km of a 5 km route → mutual coverage ≈ 0.97 (engine
-        // fraction cap keeps ~2% unmatched), above the 0.90 threshold with
+        // Shared 4.9 km of a 5 km route → mutual coverage about 0.98 (the
+        // 100 m budget leaves 2 % unmatched), above the 0.90 threshold with
         // margin. Same length, same start: stage 1 admits easily.
         let dateA = RouteGroupingFixtures.epoch
         let dateB = dateA.addingTimeInterval(86_400)
@@ -206,11 +203,10 @@ import Testing
     }
 
     @Test func testSharedPrefixWellBelowThresholdDoesNotGroup() throws {
-        // Shared 3.75 km of a 5 km route → mutual coverage ≈ 0.72 (with the
-        // fraction cap), below the 0.90 threshold: the diverging 1.25 km
-        // tails are real different routes even though both start
-        // identically. Sits between the loop+spur ceiling (0.862) and the
-        // accept class floor, guarding the line from below.
+        // Shared 3.75 km of a 5 km route. The solve pairs the two diverging
+        // 1.25 km tails step by step, so mutual coverage stays about 0.98; the
+        // 90th-percentile separation (about 1.3 km, limit 100 m) is what
+        // rejects the pair.
         let dateA = RouteGroupingFixtures.epoch
         let dateB = dateA.addingTimeInterval(86_400)
         let east = RouteGroupingFixtures.workout(
@@ -572,9 +568,8 @@ import Testing
         }
     }
 
-    /// The regression the rank-based scheme could not pass: a bulk archive
-    /// import injects historically earlier workouts, so inserting a
-    /// colliding group with an *earlier* start date must not rename any
+    /// A bulk archive import injects historically earlier workouts, so
+    /// inserting a colliding group with an *earlier* start date must not rename any
     /// group already named — every discriminator is intrinsic, none is a
     /// position in a sorted list.
     @Test func testAddingCollidingGroupDoesNotRenameExistingGroups() throws {
@@ -594,7 +589,7 @@ import Testing
         #expect(before[existing.id] != before[neighbour.id])
 
         // Same base name, same compass sector, start date earlier than
-        // both — under a rank-based scheme this shifts every ordinal.
+        // both — a rank-based scheme would shift every ordinal.
         let historical = RouteGroupingFixtures.group(
             representative: RouteGroupingFixtures.squareLoop(sideMeters: 280, date: day.addingTimeInterval(-2_592_000)),
             date: day.addingTimeInterval(-2_592_000),
@@ -712,7 +707,7 @@ import Testing
         )
     }
 
-    /// Issue #158. Eight of the sixteen fine sectors straddle a coarse
+    /// Eight of the sixteen fine sectors straddle a coarse
     /// boundary — NNE spans [11.25°, 33.75°) across the N/NE boundary at
     /// 22.5° — so the same fine token is reachable from two different
     /// coarse buckets. Each straddler is pushed to the fine tier by a
@@ -720,9 +715,8 @@ import Testing
     /// then render "(NNE)": escalation that compares only within a coarse
     /// bucket never sees the two meet, and no digest is appended. Every
     /// straddling sector gets the same four-group shape, at bearings 4.5°
-    /// either side of the boundary — inside the ≥4° margin the population
-    /// keeps against the fixture/projection scale mismatch — so a
-    /// regression in any of the eight fails by name.
+    /// either side of the boundary, well clear of the fixture/projection
+    /// scale mismatch, so a regression in any of the eight fails by name.
     @Test func testFineSectorStraddlingCoarseBoundaryNeverSharesAName() throws {
         var generator = GKMersenneTwisterRandomSource(seed: 158)
         let day = RouteGroupingFixtures.epoch
@@ -772,7 +766,7 @@ import Testing
 
     /// The two straddlers alone are not a collision — their coarse tokens
     /// differ ("(N)" / "(NE)") — so the names must stay at the coarse tier
-    /// until a coarse sibling of each arrives; the fix must not pre-empt
+    /// until a coarse sibling of each arrives; the resolver must not pre-empt
     /// the digest for a pair that never actually meets.
     @Test func testStraddlingPairWithoutCoarseSiblingsKeepsCoarseTokens() throws {
         let day = RouteGroupingFixtures.epoch
@@ -890,8 +884,8 @@ import Testing
     /// The terminal guard. Two candidates carrying the same group id reach the
     /// digest tier still rendering alike, and nothing below can separate
     /// them. Escalation collects only members *below* the digest tier, so
-    /// the round produces no climbers and the loop ends, accepting the
-    /// duplicate instead of spinning. Note the failure mode this pins is a
+    /// the round produces no climbers and the loop ends instead of spinning;
+    /// both candidates then take the same full-ID name. Note the failure mode this pins is a
     /// hang, not an assertion: if the guard were dropped, this test would
     /// run until the suite times out.
     @Test func testDuplicateGroupIDsStopAtTheTerminalTier() throws {
@@ -934,7 +928,7 @@ import Testing
     }
 
     /// The scheme's whole value is its invariants, so they are asserted
-    /// over generated populations at the scale issue #130 produced (286
+    /// over generated populations at the scale of a real library (286
     /// routes from 317 activities), not only over hand-picked examples.
     /// The seed is fixed — a failure is reproducible from the test name
     /// alone. One seed is one sample of the partition; the test itself

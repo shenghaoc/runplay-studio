@@ -116,8 +116,8 @@ enum VideoHUDText {
     }
 
     /// Measures rows so the value column starts after the widest label, never
-    /// earlier than `minimumValueOffset` (the original Latin layout), and the
-    /// panel grows to the widest value up to `maximumPanelWidth`.
+    /// earlier than `minimumValueOffset`, and the panel grows to the widest
+    /// value up to `maximumPanelWidth`.
     static func rowColumns(
         labels: [String],
         values: [String],

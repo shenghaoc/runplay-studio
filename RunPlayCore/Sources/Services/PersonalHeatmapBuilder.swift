@@ -5,7 +5,7 @@ public enum PersonalHeatmapError: Error, Sendable, Equatable {
     case invalidConfiguration
 }
 
-/// Bounded allocation hints for the Swift cross-workout counts dictionary.
+/// Bounded allocation hints for the cross-workout counts dictionary.
 ///
 /// These values influence reservation only. They never constrain aggregation,
 /// rendered output, or any public product limit.
@@ -78,8 +78,8 @@ enum PersonalHeatmapAggregationCapacityPolicy {
     }
 }
 
-/// Platform-neutral builder that aggregates distinct-workout route coverage
-/// into a personal heatmap snapshot.
+/// Aggregates distinct-workout route coverage into a personal heatmap
+/// snapshot.
 ///
 /// ## Intensity semantics
 ///
@@ -113,7 +113,8 @@ public struct PersonalHeatmapBuilder: Sendable {
     ///   - workouts: Library workouts (not modified).
     ///   - configuration: Requested filters and resolution.
     ///   - isCancelled: Cooperative cancellation checked between workouts and
-    ///     during long rasterization / adaptive retries.
+    ///     adaptive retries and while cells are counted, never inside a kernel
+    ///     call.
     /// - Throws: `CancellationError` when cancelled; never wraps cancellation
     ///   as a generic failure.
     public func build(
@@ -179,10 +180,8 @@ public struct PersonalHeatmapBuilder: Sendable {
                     includedWorkouts: pass.includedWorkoutCount,
                     totalDistanceMeters: pass.totalDistanceMeters,
                     excludedUndated: routes.excludedUndated,
-                    // Route-less workouts are held out before the engine pass.
-                    // Add the routes that gave no cell, so the reported
-                    // exclusion total equals what the pre-`hasRoute` code
-                    // computed from `cellCount == 0` alone.
+                    // The workouts without a route and the routes that gave
+                    // no cell.
                     excludedNoRoute: routes.excludedNoRoute
                         + (routes.appendedCount - pass.includedWorkoutCount),
                     requestedCellSize: configuration.cellSizeMeters,

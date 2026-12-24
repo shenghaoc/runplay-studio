@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import RunPlayCore
 
-/// Materialized derived route-group names (issue #134): decided once when a
+/// Materialized derived route-group names: decided once when a
 /// group is first persisted, frozen afterwards, carried across a re-cluster,
 /// and kept apart from user-assigned names.
 @Suite struct RouteGroupMaterializedNameTests {
@@ -45,9 +45,9 @@ import Testing
 
     // MARK: - Migration
 
-    /// First load of a library state that predates the field must persist exactly
-    /// the names its surfaces were already showing for unnamed groups, and
-    /// give every group — user-named ones too — a distinct derived name.
+    /// Materializing must persist exactly the names the surfaces already show
+    /// for unnamed groups, and give every group — user-named ones too — a
+    /// distinct derived name.
     @Test func testMigrationPersistsTheNamesAlreadyShownAndEveryDerivedNameIsDistinct() throws {
         let seed: UInt64 = 7
         let population = RouteGroupingFixtures.derivedNamePopulation(seed: seed, count: 300)
@@ -63,7 +63,7 @@ import Testing
         let derived = migrated.values.compactMap(\.derivedName)
         #expect(derived.count == population.count, "seed \(seed): every group is materialized")
         #expect(Set(derived).count == derived.count, "seed \(seed): derived names collide")
-        // Surfaces show the same names after migration as before it.
+        // Surfaces show the same names after materialization as before it.
         #expect(displayNames(Array(migrated.values)) == shownBefore, "seed \(seed)")
     }
 
@@ -222,8 +222,7 @@ import Testing
     }
 
     /// Two previous groups collapse into one new group: the one contributing
-    /// more members wins, even though the other has the smaller id — the
-    /// order that used to decide.
+    /// more members wins, even though the other has the smaller id.
     @Test func testMergeCollisionKeepsTheLargestContributorsNames() throws {
         let runs = (0..<3).map { RouteGroupingFixtures.loopRepeat(sideMeters: 1_250, index: $0) }
         let small = WorkoutRouteGroup(
