@@ -7998,6 +7998,38 @@
         }
       }
     },
+    "Follow Runner" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跟随跑者"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跟隨跑者"
+          }
+        }
+      }
+    },
+    "Follow the runner on the map" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在地图上跟随跑者"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在地圖上跟隨跑者"
+          }
+        }
+      }
+    },
     "Format" : {
       "localizations" : {
         "zh-Hans" : {
@@ -8874,6 +8906,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "心率"
+          }
+        }
+      }
+    },
+    "Hybrid" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "混合"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "混合"
           }
         }
       }
@@ -10124,6 +10172,22 @@
         }
       }
     },
+    "Keep the map on the runner during replay" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回放时让地图跟随跑者"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回放時讓地圖跟隨跑者"
+          }
+        }
+      }
+    },
     "Keep the run in the library but off this route" : {
       "localizations" : {
         "zh-Hans" : {
@@ -10168,6 +10232,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "保留所有已完成計算的跑步；下次打開個人紀錄時將繼續計算"
+          }
+        }
+      }
+    },
+    "Keeps the map on the runner during replay. In 3D the map turns with the direction of travel. Moving the map turns this off." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回放时让地图跟随跑者。在 3D 模式下，地图会随行进方向转动。移动地图会关闭此功能。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回放時讓地圖跟隨跑者。在 3D 模式下，地圖會隨行進方向轉動。移動地圖會關閉此功能。"
           }
         }
       }
@@ -10922,6 +11002,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "地圖預覽不可用"
+          }
+        }
+      }
+    },
+    "Map Style" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "地图样式"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "地圖樣式"
+          }
+        }
+      }
+    },
+    "Map style hybrid" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "地图样式：混合"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "地圖樣式：混合"
+          }
+        }
+      }
+    },
+    "Map style satellite" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "地图样式：卫星"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "地圖樣式：衛星"
+          }
+        }
+      }
+    },
+    "Map style standard" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "地图样式：标准"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "地圖樣式：標準"
           }
         }
       }
@@ -15950,6 +16094,22 @@
         }
       }
     },
+    "Satellite" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "卫星"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "衛星"
+          }
+        }
+      }
+    },
     "Save" : {
       "localizations" : {
         "zh-Hans" : {
@@ -17178,6 +17338,54 @@
         }
       }
     },
+    "Show route maps as a standard map" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以标准地图显示路线地图"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以標準地圖顯示路線地圖"
+          }
+        }
+      }
+    },
+    "Show route maps as satellite imagery" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以卫星图像显示路线地图"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以衛星影像顯示路線地圖"
+          }
+        }
+      }
+    },
+    "Show route maps as satellite imagery with roads and labels" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以带道路和标签的卫星图像显示路线地图"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以帶有道路和標籤的衛星影像顯示路線地圖"
+          }
+        }
+      }
+    },
     "Show running and walk/hike candidates" : {
       "localizations" : {
         "zh-Hans" : {
@@ -17222,6 +17430,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "顯示鍵盤快速鍵參考"
+          }
+        }
+      }
+    },
+    "Show the map as a standard map, satellite imagery, or both" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以标准地图、卫星图像或两者结合显示地图"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以標準地圖、衛星影像或兩者結合顯示地圖"
           }
         }
       }
@@ -17804,6 +18028,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在暫存運動…"
+          }
+        }
+      }
+    },
+    "Standard" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "标准"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "標準"
           }
         }
       }

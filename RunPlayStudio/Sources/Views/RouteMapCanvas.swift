@@ -59,9 +59,22 @@ struct RouteMapCanvas: View {
     let defaultDisplayMode: RouteMapDisplayMode?
     /// When false, fit/pitch updates jump without animation (Reduce Motion).
     let animateCamera: Bool
+    /// While non-nil, the camera goes where this says (Follow Runner). The
+    /// owner changes it a few times a second, never once a replay tick.
+    let followTarget: RunnerFollowTarget?
+    /// Called when the user moves, turns, tilts or zooms the map.
+    let onUserCameraChange: () -> Void
 
+    /// A little longer than the time between two targets, so one animation
+    /// runs into the next and the camera does not stop between them.
+    nonisolated static let followAnimationSeconds = 0.3
+
+    /// The imagery under the routes: one saved choice for every route map.
+    @AppStorage(RouteMapStyleChoice.storageKey) private var storedStyleRaw = RouteMapStyleChoice.standard.rawValue
     @State private var position: MapCameraPosition = .automatic
     @State private var currentCamera: MapCamera?
+    @State private var visibleRegion: MKCoordinateRegion?
+    @State private var followDistance: CLLocationDistance?
     @State private var aspectRatio: Double?
     @Namespace private var mapScope
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -75,7 +88,9 @@ struct RouteMapCanvas: View {
         presentationRequest: Int = 0,
         controlBottomInset: CGFloat,
         defaultDisplayMode: RouteMapDisplayMode? = nil,
-        animateCamera: Bool = true
+        animateCamera: Bool = true,
+        followTarget: RunnerFollowTarget? = nil,
+        onUserCameraChange: @escaping () -> Void = {}
     ) {
         self._displayMode = displayMode
         self.routes = routes
@@ -86,6 +101,21 @@ struct RouteMapCanvas: View {
         self.controlBottomInset = controlBottomInset
         self.defaultDisplayMode = defaultDisplayMode
         self.animateCamera = animateCamera
+        self.followTarget = followTarget
+        self.onUserCameraChange = onUserCameraChange
+    }
+
+    private var style: RouteMapStyleChoice {
+        RouteMapStyleChoice(rawValue: storedStyleRaw) ?? .standard
+    }
+
+    /// The gray of a stretch without data disappears on photographs, so it
+    /// is white there.
+    private func lineColor(_ lineStyle: RouteMapLineStyle) -> Color {
+        if style.showsImagery, case .metric(_, .noData) = lineStyle {
+            return .white.opacity(0.85)
+        }
+        return lineStyle.swiftUIColor
     }
 
     private var shouldAnimateCamera: Bool {
@@ -106,7 +136,7 @@ struct RouteMapCanvas: View {
             ForEach(routes) { route in
                 if route.coordinates.count >= 2 {
                     MapPolyline(coordinates: route.coordinates.map(\.mapKitCoordinate))
-                        .stroke(route.style.swiftUIColor, lineWidth: route.style.lineWidth)
+                        .stroke(lineColor(route.style), lineWidth: route.style.lineWidth + style.extraLineWidth)
                 }
             }
 
@@ -127,7 +157,7 @@ struct RouteMapCanvas: View {
                 }
             }
         }
-        .mapStyle(.standard(elevation: .realistic))
+        .mapStyle(style.mapStyle)
         // No default controls: they would show under the scoped ones below.
         .mapControls {}
         .overlay(alignment: .bottomTrailing) {
@@ -154,12 +184,13 @@ struct RouteMapCanvas: View {
             geometry.size.height > 0 ? geometry.size.width / geometry.size.height : 1
         } action: { newRatio in
             aspectRatio = newRatio
-            if !position.positionedByUser {
+            if !position.positionedByUser, followTarget == nil {
                 fitContent(animated: false)
             }
         }
         .onMapCameraChange(frequency: .onEnd) { context in
             currentCamera = context.camera
+            visibleRegion = context.region
             let newMode: RouteMapDisplayMode = context.camera.pitch >= 10 ? .threeD : .twoD
             if displayMode != newMode {
                 displayMode = newMode
@@ -186,8 +217,24 @@ struct RouteMapCanvas: View {
         .onChange(of: fitRequest) { _, _ in
             fitContent(animated: shouldAnimateCamera)
         }
+        .onChange(of: followTarget) { _, target in
+            if let target {
+                follow(target)
+            } else {
+                followDistance = nil
+            }
+        }
+        .onChange(of: position.positionedByUser) { _, byUser in
+            if byUser {
+                onUserCameraChange()
+            }
+        }
         .onChange(of: presentationRequest) { _, _ in
-            updatePitch(displayMode, animated: shouldAnimateCamera)
+            if let followTarget {
+                follow(followTarget, isNewStart: true)
+            } else {
+                updatePitch(displayMode, animated: shouldAnimateCamera)
+            }
         }
     }
 
@@ -234,6 +281,38 @@ struct RouteMapCanvas: View {
         }
     }
 
+    /// Moves the camera to the runner. In 3D the camera stays on the runner
+    /// and turns with the direction of travel. In 2D it stays north up and
+    /// moves only when the runner leaves the middle of the map.
+    ///
+    /// `isNewStart` moves the camera whatever the map shows: the first target,
+    /// and a 2D/3D change while it follows.
+    private func follow(_ target: RunnerFollowTarget, isNewStart: Bool = false) {
+        let distance = followDistance ?? RunnerFollowCamera.cameraDistance(current: currentCamera?.distance)
+        let isFirstTarget = isNewStart || followDistance == nil
+        followDistance = distance
+        let isThreeD = displayMode == .threeD
+        if !isThreeD, !isFirstTarget, !target.isJump,
+           let visibleRegion, visibleRegion.holdsInMiddle(target.coordinate) {
+            return
+        }
+        let newPosition = MapCameraPosition.camera(MapCamera(
+            centerCoordinate: target.coordinate,
+            distance: distance,
+            heading: isThreeD ? (target.heading ?? currentCamera?.heading ?? 0) : 0,
+            pitch: displayMode.cameraPitch
+        ))
+        guard shouldAnimateCamera else {
+            position = newPosition
+            return
+        }
+        // Along the route the speed is even; a seek or a 2D move eases.
+        let steady = isThreeD && !isFirstTarget && !target.isJump
+        withAnimation(steady ? .linear(duration: Self.followAnimationSeconds) : .easeInOut(duration: 0.5)) {
+            position = newPosition
+        }
+    }
+
     private func updatePitch(_ mode: RouteMapDisplayMode, animated: Bool) {
         guard let camera = currentCamera else {
             fitContent(animated: animated)
@@ -252,5 +331,24 @@ struct RouteMapCanvas: View {
         } else {
             position = newPosition
         }
+    }
+}
+
+private extension RouteMapStyleChoice {
+    var mapStyle: MapStyle {
+        switch self {
+        case .standard: .standard(elevation: .realistic)
+        case .satellite: .imagery(elevation: .realistic)
+        case .hybrid: .hybrid(elevation: .realistic)
+        }
+    }
+}
+
+extension MKCoordinateRegion {
+    /// True when `coordinate` is inside the middle 60% of the region each
+    /// way, so a map that shows the region need not move to keep it in view.
+    nonisolated func holdsInMiddle(_ coordinate: CLLocationCoordinate2D) -> Bool {
+        abs(coordinate.latitude - center.latitude) <= span.latitudeDelta * 0.3
+            && abs(coordinate.longitude - center.longitude) <= span.longitudeDelta * 0.3
     }
 }

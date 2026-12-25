@@ -1125,7 +1125,7 @@ and full-screen behavior.
 - the selected workout ID and the workout-detail tab use `@SceneStorage`;
 - sidebar visibility uses `@AppStorage`.
 
-The route color mode, the split-table column choices, the heart-rate zone
+The route color mode, the map style, the split-table column choices, the heart-rate zone
 settings and the open Settings pane are saved preferences, also in
 `@AppStorage`, owned by the views that show them.
 
@@ -1788,8 +1788,39 @@ zoom buttons. The camera fits the content, and fits it again when the view
 changes size, until the user moves the map. The 2D/3D state changes the same map
 camera:
 
-- one realistic-elevation map style in both modes;
+- realistic elevation in both modes;
 - `MapCamera.pitch` of 0° versus a pitched perspective
+
+The map style is one saved preference for every route map
+(`RouteMapStyleChoice`: standard, satellite or hybrid, in `@AppStorage`). The
+canvas reads it and sets the matching `MapStyle`. On satellite imagery the
+route lines are 1.5 pt wider and a stretch without metric data is white, not
+gray. Exports do not read this preference: the summary card and the video keep
+their own map.
+
+#### Follow Runner
+
+The single-workout map has a **Follow Runner** toggle, also in the View menu.
+While it is on, `MapReferenceView` passes each replay tick to
+`RunnerFollowCamera`, a value type with no MapKit in it. Replay ticks 30 times
+a second; `RunnerFollowCamera` lets through one camera target each 250 ms, and
+at once after a seek. `RouteMapCanvas` sets a `MapCameraPosition.camera` for
+each target inside `withAnimation`, so MapKit's own animation moves the camera
+between two targets. There is no camera code besides that.
+
+- **3D:** the camera centre is the runner and its heading is the direction of
+  travel. The direction is the bearing between the route points 40 m behind
+  and 40 m ahead, then smoothed over several targets, so GPS noise does not
+  turn the map. A runner who stands keeps the last heading.
+- **2D:** the map stays north up, and moves only when the runner leaves the
+  middle 60% of the visible region.
+- **Zoom:** following keeps the camera distance the map has when it starts,
+  up to 6 km. From a wider view, such as the whole route, it goes to 1.2 km.
+- **Off:** moving, turning, tilting or zooming the map, **Fit Map**, and
+  another run turn following off (`MapCameraPosition.positionedByUser`). It
+  starts again only from the toggle. A seek, a pause and a change of replay
+  speed leave it on.
+- **Reduce Motion:** the camera moves to each target without animation.
 
 `ReplaySpeedPicker` is an `Equatable` view under `.equatable()`. Without that,
 `ViewThatFits` measured both speed pickers on every replay tick, and a tick

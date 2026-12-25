@@ -57,6 +57,10 @@ enum CommandID: String, CaseIterable, Sendable, Equatable {
     case replayRestart
     case mapFit
     case mapTogglePresentation
+    case mapFollowRunner
+    case mapStyleStandard
+    case mapStyleSatellite
+    case mapStyleHybrid
     case routeColorSolid
     case routeColorPace
     case routeColorHeartRate
@@ -503,6 +507,50 @@ enum CommandRegistry {
             localOnly: false
         ),
         CommandDefinition(
+            id: .mapFollowRunner,
+            menuTitle: "Follow Runner",
+            menu: "View",
+            keyEquivalent: "",
+            modifiers: [],
+            workspace: .workout,
+            purpose: "Keep the map on the runner during replay",
+            accessibilityDescription: "Follow the runner on the map",
+            localOnly: false
+        ),
+        CommandDefinition(
+            id: .mapStyleStandard,
+            menuTitle: "Standard",
+            menu: "View",
+            keyEquivalent: "",
+            modifiers: [],
+            workspace: .any,
+            purpose: "Show route maps as a standard map",
+            accessibilityDescription: "Map style standard",
+            localOnly: false
+        ),
+        CommandDefinition(
+            id: .mapStyleSatellite,
+            menuTitle: "Satellite",
+            menu: "View",
+            keyEquivalent: "",
+            modifiers: [],
+            workspace: .any,
+            purpose: "Show route maps as satellite imagery",
+            accessibilityDescription: "Map style satellite",
+            localOnly: false
+        ),
+        CommandDefinition(
+            id: .mapStyleHybrid,
+            menuTitle: "Hybrid",
+            menu: "View",
+            keyEquivalent: "",
+            modifiers: [],
+            workspace: .any,
+            purpose: "Show route maps as satellite imagery with roads and labels",
+            accessibilityDescription: "Map style hybrid",
+            localOnly: false
+        ),
+        CommandDefinition(
             id: .routeColorSolid,
             menuTitle: "Solid",
             menu: "View",
@@ -598,6 +646,14 @@ enum CommandRegistry {
     }
 
     /// The View → Route Color command for one route color mode.
+    static func mapStyleCommand(for style: RouteMapStyleChoice) -> CommandID {
+        switch style {
+        case .standard: return .mapStyleStandard
+        case .satellite: return .mapStyleSatellite
+        case .hybrid: return .mapStyleHybrid
+        }
+    }
+
     static func routeColorCommand(for mode: WorkoutRouteColorMode) -> CommandID {
         switch mode {
         case .solid: return .routeColorSolid
