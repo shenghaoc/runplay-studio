@@ -49,6 +49,11 @@ final class AppState {
     var operationState: LibraryOperationState = .idle
     /// True once `start()` has put a library, or the demos, on screen.
     private(set) var hasStarted = false
+    /// The one startup of this process; see `startOnce()`.
+    private var startup: Task<Void, Never>?
+    /// True once an App Intent has asked for a run. The selection of the last
+    /// session is then not restored over that run.
+    var hasOutsideOpenRequest = false
     /// Whether a view presents a sheet of its own; `ContentView` sets it.
     var isViewPresentationActive = false
 
@@ -335,6 +340,18 @@ final class AppState {
         await storeActor.recoverStaleState()
     }
 
+    /// `start()`, at most once in the life of the process.
+    ///
+    /// The window asks for the library, and so does an App Intent that the
+    /// system runs before the window exists. The load is not cancelled with
+    /// either caller.
+    func startOnce() async {
+        if startup == nil {
+            startup = Task(name: "startApp") { await self.start() }
+        }
+        await startup?.value
+    }
+
     // MARK: - Selection
 
     /// Restore the selected workout recorded by SwiftUI scene storage.
@@ -343,8 +360,10 @@ final class AppState {
     /// workout that is gone, or that cannot be read now, falls back to no
     /// selection; `workoutIDToRemember` keeps the unreadable one. A selection
     /// or workspace change made during the restore wins over it.
+    /// A run that an App Intent asked for wins too, also when it was asked
+    /// for before the restore.
     func restoreSelectedWorkoutFromStorage(_ rawID: String) async {
-        guard !rawID.isEmpty else { return }
+        guard !rawID.isEmpty, !hasOutsideOpenRequest else { return }
         guard let id = UUID(uuidString: rawID) else {
             selectWorkout(nil, persistSelection: false)
             return

@@ -13044,6 +13044,22 @@
         }
       }
     },
+    "Opens a run from your library in RunPlay Studio." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 RunPlay Studio 中打开资料库里的一次跑步。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 RunPlay Studio 中打開資料庫裡的一次跑步。"
+          }
+        }
+      }
+    },
     "Opens options for offline H.264 route replay export" : {
       "localizations" : {
         "zh-Hans" : {
@@ -15854,6 +15870,38 @@
         }
       }
     },
+    "RunPlay Studio could not open this run." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RunPlay Studio 无法打开这次跑步。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RunPlay Studio 無法打開這次跑步。"
+          }
+        }
+      }
+    },
+    "RunPlay Studio is busy. Finish or close what is open in the app, then try again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RunPlay Studio 正忙。请先完成或关闭 App 中已打开的内容，然后再试一次。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RunPlay Studio 正在忙碌。請先完成或關閉 App 中已打開的內容，然後再試一次。"
+          }
+        }
+      }
+    },
     "Runs" : {
       "localizations" : {
         "zh-Hans" : {
@@ -18549,6 +18597,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這次跑步沒有可繪製的路線，因此沒有地圖或回放。其心率請見「圖表」標籤頁。"
+          }
+        }
+      }
+    },
+    "This run is no longer in your RunPlay Studio library." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这次跑步已不在你的 RunPlay Studio 资料库中。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這次跑步已不在你的 RunPlay Studio 資料庫中。"
           }
         }
       }
