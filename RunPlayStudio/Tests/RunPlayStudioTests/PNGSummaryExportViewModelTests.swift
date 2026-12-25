@@ -4,6 +4,8 @@ import Synchronization
 @testable import RunPlayStudio
 import RunPlayCore
 import Testing
+import CoreTransferable
+import UniformTypeIdentifiers
 
 @Suite(.timeLimit(.minutes(1))) struct PNGSummaryExportViewModelTests {
     @Test func testInitialConfigurationRespectsNoRoute() async {
@@ -45,6 +47,37 @@ import Testing
         let size = try #require(PNGExportRenderer.pngPixelSize(of: previewData))
         #expect(size.width == 1_200)
         #expect(size.height == 1_600)
+    }
+
+    /// `ShareLink` exports the item through the same Transferable call.
+    @Test func testSharingExportsTheCardThatSavingWouldWrite() async throws {
+        let vm = PNGSummaryExportViewModel(
+            workout: sampleRouteWorkout(),
+            segments: [],
+            initialConfiguration: PNGSummaryExportConfiguration(
+                includeMap: false,
+                appearance: .light,
+                routeColorMode: .solid
+            ),
+            mapSnapshotter: FailingMapSnapshotter(),
+            announcementPolicy: .silent()
+        )
+        vm.onAppear()
+        await waitForReady(vm)
+        let saved = try #require(vm.previewData)
+        let shared = vm.sharedCard
+
+        #expect(shared.suggestedFilename == vm.defaultFilename())
+        #expect(shared.exportedContentTypes() == [.png])
+        #expect(try await shared.exported(as: .png) == saved)
+
+        let received = FileManager.default.temporaryDirectory
+            .appendingPathComponent("SharedCardTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: received, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: received) }
+        let file = try await shared.export(to: received, contentType: .png)
+        #expect(file.lastPathComponent == vm.defaultFilename())
+        #expect(try Data(contentsOf: file) == saved)
     }
 
     @Test func testMapFailureExposesRetryAndExportWithoutMap() async {

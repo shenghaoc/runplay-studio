@@ -90,6 +90,8 @@ enum AccessibilityAnnouncementEvent: Equatable, Sendable {
     case exportFailed(message: String)
     case videoPreviewReady
     case videoPreviewFailed(message: String)
+    /// The video is encoded and waits to be saved or shared.
+    case videoReadyToSaveOrShare
     case videoExportCompleted(name: String)
     case videoExportFailed(message: String)
     case videoExportCancelled
@@ -149,6 +151,8 @@ enum AccessibilityAnnouncementEvent: Equatable, Sendable {
             return studioLocalized("Video preview ready.")
         case .videoPreviewFailed(let message):
             return studioLocalized("Video preview failed. \(message)")
+        case .videoReadyToSaveOrShare:
+            return studioLocalized("Video ready to save or share.")
         case .videoExportCompleted(let name):
             return studioLocalized("Video exported \(name).")
         case .videoExportFailed(let message):

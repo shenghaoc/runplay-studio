@@ -3064,6 +3064,22 @@
         }
       }
     },
+    "Asks where to save the finished route replay MP4" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "询问完成的路线回放 MP4 的保存位置"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "詢問完成的路線回放 MP4 的儲存位置"
+          }
+        }
+      }
+    },
     "At least %lld runs" : {
       "localizations" : {
         "en" : {
@@ -4054,6 +4070,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "按一下記錄圈可將回放跳到該圈的起點。回放會先暫停。"
+          }
+        }
+      }
+    },
+    "Close" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關閉"
           }
         }
       }
@@ -6652,18 +6684,18 @@
         }
       }
     },
-    "Encodes the offline route replay MP4, then asks where to save it" : {
+    "Encodes the offline route replay MP4, then lets you save or share it" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "编码离线路线回放 MP4，然后询问保存位置"
+            "value" : "编码离线路线回放 MP4，然后可以保存或共享"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "編碼離線路線回放 MP4，然後詢問儲存位置"
+            "value" : "編碼離線路線回放 MP4，然後可以儲存或分享"
           }
         }
       }
@@ -12804,6 +12836,38 @@
         }
       }
     },
+    "Opens the share menu for the finished route replay MP4" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开完成的路线回放 MP4 的共享菜单"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打開完成的路線回放 MP4 的分享選單"
+          }
+        }
+      }
+    },
+    "Opens the share menu for the generated summary card image" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开生成的摘要卡片图像的共享菜单"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打開產生的摘要卡片影像的分享選單"
+          }
+        }
+      }
+    },
     "Opens the workout holding this record and highlights the window" : {
       "localizations" : {
         "zh-Hans" : {
@@ -13910,6 +13974,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已就緒但未儲存"
+          }
+        }
+      }
+    },
+    "Ready to save or share" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可以保存或共享"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可以儲存或分享"
           }
         }
       }
@@ -15646,6 +15726,38 @@
         }
       }
     },
+    "Save video" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存视频"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "儲存影片"
+          }
+        }
+      }
+    },
+    "Save…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "儲存…"
+          }
+        }
+      }
+    },
     "Saved to %@" : {
       "localizations" : {
         "zh-Hans" : {
@@ -16534,6 +16646,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "占運動時間的比例，不含暫停。"
+          }
+        }
+      }
+    },
+    "Share summary card" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共享摘要卡片"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分享摘要卡片"
+          }
+        }
+      }
+    },
+    "Share video" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共享视频"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分享影片"
+          }
+        }
+      }
+    },
+    "Share…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共享…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分享…"
           }
         }
       }
@@ -17993,6 +18153,22 @@
         }
       }
     },
+    "The run that the comparison run is measured against" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "对比跑步以此跑步为基准"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "比較跑步以此跑步為基準"
+          }
+        }
+      }
+    },
     "The selected scope matches no workouts. Try All Workouts or another collection." : {
       "localizations" : {
         "zh-Hans" : {
@@ -19085,6 +19261,22 @@
         }
       }
     },
+    "Video ready to save or share." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "视频已就绪，可以保存或共享。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "影片已就緒，可以儲存或分享。"
+          }
+        }
+      }
+    },
     "View" : {
       "localizations" : {
         "zh-Hans" : {
@@ -19612,22 +19804,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Δ 運動配速"
-          }
-        }
-      }
-    },
-    "The run that the comparison run is measured against" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "对比跑步以此跑步为基准"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "比較跑步以此跑步為基準"
           }
         }
       }

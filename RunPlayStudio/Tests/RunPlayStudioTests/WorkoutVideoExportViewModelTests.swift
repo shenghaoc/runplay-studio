@@ -1,6 +1,8 @@
 import Foundation
 import Testing
 import Synchronization
+import CoreTransferable
+import UniformTypeIdentifiers
 @testable import RunPlayStudio
 @testable import RunPlayCore
 
@@ -232,14 +234,15 @@ import Synchronization
 
         await vm.export()
         #expect(vm.phase == .failed)
-        #expect(vm.encodedVideoURL == nil, "a failed encode never asks where to save")
+        #expect(vm.encodedVideoURL == nil, "a failed encode offers nothing to save or share")
         #expect(vm.canExport)
         #expect(!(vm.errorMessage?.contains("/private/tmp") ?? true))
 
         await vm.export()
         #expect(vm.phase == .awaitingDestination)
         #expect(vm.lastExportedFilename == nil)
-        #expect(!vm.canExport, "the encoded video is waiting to be saved")
+        #expect(!vm.canExport, "the encoded video is waiting to be saved or shared")
+        #expect(recorder.messages.contains("Video ready to save or share."))
 
         vm.finishSaving(.success(URL(fileURLWithPath: "/Movies/Retry.mp4")))
         #expect(vm.phase == .completed)
@@ -289,7 +292,7 @@ import Synchronization
         #expect(!vm.isExporting)
         #expect(!vm.isCancelling)
         #expect(vm.phase == .cancelled)
-        #expect(vm.encodedVideoURL == nil, "a cancelled encode never asks where to save")
+        #expect(vm.encodedVideoURL == nil, "a cancelled encode offers nothing to save or share")
         #expect(vm.canExport)
         let encodeFolder = try #require(folder.withLock { $0 })
         #expect(!FileManager.default.fileExists(atPath: encodeFolder.path))
@@ -314,36 +317,120 @@ import Synchronization
         #expect(!FileManager.default.fileExists(atPath: encodeFolder.path))
     }
 
-    /// How the save panel, or the sheet, ends after a finished encode.
-    enum UnsavedOutcome: CaseIterable {
-        case saveFailed, panelCancelled, sheetClosed
+    /// How a finished video that was never shared stops being needed.
+    enum UnsharedOutcome: CaseIterable {
+        case saved, saveFailed, sheetClosed, optionsChanged
     }
 
-    @Test(arguments: UnsavedOutcome.allCases)
-    func testUnsavedVideoIsRemoved(outcome: UnsavedOutcome) async throws {
-        let vm = makeViewModel(workout: sampleWorkout(), exporter: TestVideoExportClient { url, _ in
-            try Data("video".utf8).write(to: url)
-            return Self.fakeResult(url: url)
-        })
-        vm.onAppear()
-        await vm.previewTask?.value
-        #expect(vm.canExport)
-        await vm.export()
-        let encoded = try #require(vm.encodedVideoURL)
-        #expect(FileManager.default.fileExists(atPath: encoded.path))
+    @Test(arguments: UnsharedOutcome.allCases)
+    func testUnsharedVideoIsRemovedAtOnce(outcome: UnsharedOutcome) async throws {
+        let vm = makeViewModel(workout: sampleWorkout(), exporter: Self.writingClient)
+        let encoded = try await finishedVideo(of: vm)
 
         switch outcome {
+        case .saved: vm.finishSaving(.success(URL(fileURLWithPath: "/Movies/Chosen.mp4")))
         case .saveFailed: vm.finishSaving(.failure(CocoaError(.fileWriteOutOfSpace)))
-        case .panelCancelled: vm.cancelSaving()
         case .sheetClosed: vm.dismissCleanup()
+        case .optionsChanged: vm.configuration.duration = .sixtySeconds
         }
 
         #expect(vm.encodedVideoURL == nil)
+        #expect(vm.sharedVideo == nil)
         #expect(!FileManager.default.fileExists(atPath: encoded.deletingLastPathComponent().path))
-        #expect(vm.lastExportedFilename == nil)
-        #expect(vm.phase == .awaitingDestination)
         #expect((vm.errorMessage != nil) == (outcome == .saveFailed))
-        #expect(vm.canExport, "the export can be tried again")
+        #expect((vm.lastExportedFilename != nil) == (outcome == .saved))
+    }
+
+    /// `ShareLink` exports the item through the same Transferable call.
+    @Test func testSharingExportsTheFileThatSavingWouldWrite() async throws {
+        let root = try Self.makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let vm = makeViewModel(workout: sampleWorkout(), exporter: Self.writingClient, temporaryRoot: root)
+        let encoded = try await finishedVideo(of: vm)
+        let shared = try #require(vm.sharedVideo)
+
+        #expect(shared.suggestedFilename == vm.defaultFilename())
+        #expect(shared.exportedContentTypes() == [.mpeg4Movie])
+        let received = root.appendingPathComponent("received", isDirectory: true)
+        try FileManager.default.createDirectory(at: received, withIntermediateDirectories: true)
+        let copy = try await shared.export(to: received, contentType: .mpeg4Movie)
+
+        #expect(copy.lastPathComponent == vm.defaultFilename())
+        #expect(try Data(contentsOf: copy) == Data(contentsOf: encoded))
+    }
+
+    /// How the sheet ends after the share menu took the video.
+    enum SharedOutcome: CaseIterable {
+        case saved, sheetClosed, optionsChanged
+    }
+
+    @Test(arguments: SharedOutcome.allCases)
+    func testSharedVideoStaysReadableUntilItIsStale(outcome: SharedOutcome) async throws {
+        let root = try Self.makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let vm = makeViewModel(workout: sampleWorkout(), exporter: Self.writingClient, temporaryRoot: root)
+        let encoded = try await finishedVideo(of: vm)
+        let shared = try #require(vm.sharedVideo)
+        // The share menu asks for the file when it opens.
+        _ = try await shared.exported(as: .mpeg4Movie)
+        #expect(shared.video.wasOfferedForSharing)
+
+        switch outcome {
+        case .saved: vm.finishSaving(.success(URL(fileURLWithPath: "/Movies/Chosen.mp4")))
+        case .sheetClosed: vm.dismissCleanup()
+        case .optionsChanged: vm.configuration.duration = .sixtySeconds
+        }
+
+        #expect(vm.encodedVideoURL == nil, "the sheet has finished with the video")
+        #expect(try Data(contentsOf: encoded) == Data("video".utf8), "the receiving app can still read it")
+
+        let lifetime = TemporaryReplayVideo.sharedLifetime
+        TemporaryReplayVideo.removeStale(in: root, now: Date().addingTimeInterval(lifetime - 60))
+        #expect(FileManager.default.fileExists(atPath: encoded.path))
+        TemporaryReplayVideo.removeStale(in: root, now: Date().addingTimeInterval(lifetime + 60))
+        #expect(!FileManager.default.fileExists(atPath: encoded.deletingLastPathComponent().path))
+    }
+
+    @Test func testOfferingAnOldVideoStartsItsLifetimeAgain() throws {
+        let root = try Self.makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = TemporaryReplayVideo.newFolder(in: root)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let video = TemporaryReplayVideo(url: folder.appendingPathComponent("run-replay.mp4"))
+        try Data("video".utf8).write(to: video.url)
+        let lifetime = TemporaryReplayVideo.sharedLifetime
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date().addingTimeInterval(-2 * lifetime)],
+            ofItemAtPath: folder.path
+        )
+
+        video.markOfferedForSharing()
+        TemporaryReplayVideo.removeStale(in: root)
+
+        #expect(FileManager.default.fileExists(atPath: video.url.path))
+    }
+
+    @Test func testStaleRemovalTakesOnlyOldVideoFolders() throws {
+        let root = try Self.makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let fileManager = FileManager.default
+        let old = Date().addingTimeInterval(-2 * TemporaryReplayVideo.sharedLifetime)
+        let staleVideo = TemporaryReplayVideo.newFolder(in: root)
+        let freshVideo = TemporaryReplayVideo.newFolder(in: root)
+        let otherFolder = root.appendingPathComponent("AnotherApp-Video", isDirectory: true)
+        for folder in [staleVideo, freshVideo, otherFolder] {
+            try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
+            try Data("video".utf8).write(to: folder.appendingPathComponent("run-replay.mp4"))
+        }
+        for folder in [staleVideo, otherFolder] {
+            try fileManager.setAttributes([.modificationDate: old], ofItemAtPath: folder.path)
+        }
+
+        TemporaryReplayVideo.removeStale(in: root)
+
+        #expect(!fileManager.fileExists(atPath: staleVideo.path))
+        #expect(fileManager.fileExists(atPath: freshVideo.path))
+        #expect(fileManager.fileExists(atPath: otherFolder.path))
     }
 
     @Test func testUnavailableInitialRouteColorNormalizesToSolidTruthfully() async throws {
@@ -418,10 +505,35 @@ import Synchronization
         )
     }
 
+    /// Writes a small file where the encoder would write the video.
+    private static let writingClient = TestVideoExportClient { url, _ in
+        try Data("video".utf8).write(to: url)
+        return fakeResult(url: url)
+    }
+
+    private static func makeRoot() throws -> URL {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("VideoExportTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        return root
+    }
+
+    /// Runs the preview and the export, and returns the finished video.
+    private func finishedVideo(of vm: WorkoutVideoExportViewModel) async throws -> URL {
+        vm.onAppear()
+        await vm.previewTask?.value
+        #expect(vm.canExport)
+        await vm.export()
+        let encoded = try #require(vm.encodedVideoURL)
+        #expect(FileManager.default.fileExists(atPath: encoded.path))
+        return encoded
+    }
+
     private func makeViewModel(
         workout: RunWorkout,
         exporter: any WorkoutVideoExportClient,
-        announcementPolicy: AccessibilityAnnouncementPolicy = .silent()
+        announcementPolicy: AccessibilityAnnouncementPolicy = .silent(),
+        temporaryRoot: URL = FileManager.default.temporaryDirectory
     ) -> WorkoutVideoExportViewModel {
         WorkoutVideoExportViewModel(
             workout: workout,
@@ -446,7 +558,8 @@ import Synchronization
                 framesPerSecond: 10,
                 averageBitRate: 200_000,
                 maximumFrameCount: 200
-            )
+            ),
+            temporaryRoot: temporaryRoot
         )
     }
 

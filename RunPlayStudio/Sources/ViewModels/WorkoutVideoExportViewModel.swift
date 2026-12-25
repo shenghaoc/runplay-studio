@@ -62,15 +62,16 @@ final class WorkoutVideoExportViewModel: Identifiable {
     private(set) var isCancelling = false
     private(set) var isPreviewFailure = false
     private(set) var lastExportedFilename: String?
-    /// The finished video in its own temporary folder, while the user chooses
-    /// where to save it.
-    private(set) var encodedVideoURL: URL?
+    /// The finished video in its own temporary folder, while the user saves
+    /// or shares it.
+    private(set) var encodedVideo: TemporaryReplayVideo?
 
     private let workout: RunWorkout
     private let exporter: any WorkoutVideoExportClient
     private let announcementPolicy: AccessibilityAnnouncementPolicy
     private let policy: WorkoutVideoExportPolicy
     private let posterPolicy: WorkoutVideoExportPolicy
+    private let temporaryRoot: URL
 
     private var analysisContext: WorkoutAnalysisContext?
     @ObservationIgnored
@@ -96,7 +97,16 @@ final class WorkoutVideoExportViewModel: Identifiable {
             && mapFailureMessage == nil
             && !isExporting
             && !isPreparingPoster
-            && encodedVideoURL == nil
+            && encodedVideo == nil
+    }
+
+    var encodedVideoURL: URL? {
+        encodedVideo?.url
+    }
+
+    /// The finished video for `ShareLink`: the file that saving copies.
+    var sharedVideo: SharedReplayVideo? {
+        encodedVideo.map(SharedReplayVideo.init(video:))
     }
 
     var isBusy: Bool {
@@ -126,7 +136,8 @@ final class WorkoutVideoExportViewModel: Identifiable {
         exporter: (any WorkoutVideoExportClient)? = nil,
         announcementPolicy: AccessibilityAnnouncementPolicy,
         policy: WorkoutVideoExportPolicy = .production,
-        posterPolicy: WorkoutVideoExportPolicy = .poster
+        posterPolicy: WorkoutVideoExportPolicy = .poster,
+        temporaryRoot: URL = FileManager.default.temporaryDirectory
     ) {
         self.workout = workout
         self.analysisContext = analysisContext
@@ -134,6 +145,7 @@ final class WorkoutVideoExportViewModel: Identifiable {
         self.announcementPolicy = announcementPolicy
         self.policy = policy
         self.posterPolicy = posterPolicy
+        self.temporaryRoot = temporaryRoot
         self.exporter = exporter ?? WorkoutVideoExporter(
             mapPreparer: MapKitWorkoutVideoMapPreparer()
         )
@@ -215,7 +227,7 @@ final class WorkoutVideoExportViewModel: Identifiable {
     }
 
     /// Reports the outcome of saving the encoded video, and removes the
-    /// temporary copy.
+    /// temporary copy unless it was offered for sharing.
     func finishSaving(_ result: Result<URL, any Error>) {
         removeEncodedVideo()
         switch result {
@@ -237,18 +249,9 @@ final class WorkoutVideoExportViewModel: Identifiable {
         }
     }
 
-    /// The user closed the save panel, so the encoded video is discarded.
-    func cancelSaving() {
-        guard encodedVideoURL != nil else { return }
-        removeEncodedVideo()
-        phase = .awaitingDestination
-        progress = WorkoutVideoExportProgress(phase: .awaitingDestination)
-    }
-
     private func removeEncodedVideo() {
-        guard let encodedVideoURL else { return }
-        self.encodedVideoURL = nil
-        Self.removeTemporaryFolder(encodedVideoURL.deletingLastPathComponent())
+        encodedVideo?.discard()
+        encodedVideo = nil
     }
 
     private static func removeTemporaryFolder(_ folder: URL) {
@@ -292,10 +295,10 @@ final class WorkoutVideoExportViewModel: Identifiable {
         }
     }
 
-    /// Encodes into a new temporary folder and publishes `encodedVideoURL`.
+    /// Encodes into a new temporary folder and publishes `encodedVideo`.
     ///
-    /// The destination is chosen only once the video is finished, so a failed
-    /// or cancelled encode never touches an existing file.
+    /// The user saves or shares the video only once it is finished, so a
+    /// failed or cancelled encode never touches an existing file.
     func export() async {
         guard canExport else { return }
         errorMessage = nil
@@ -314,13 +317,16 @@ final class WorkoutVideoExportViewModel: Identifiable {
         let policy = self.policy
         let workout = self.workout
         let context = analysisContext
-        let folder = FileManager.default.temporaryDirectory
-            .appendingPathComponent("RunPlayStudio-Video-\(UUID().uuidString)", isDirectory: true)
+        let root = temporaryRoot
+        let folder = TemporaryReplayVideo.newFolder(in: root)
         let temporaryURL = folder.appendingPathComponent(defaultFilename())
+        Task.detached(name: "removeStaleVideos", priority: .utility) {
+            TemporaryReplayVideo.removeStale(in: root)
+        }
 
         let task = Task(name: "exportVideo") { [weak self] in
             guard let self else { return }
-            // Kept only once `encodedVideoURL` names the finished video.
+            // Kept only once `encodedVideo` names the finished video.
             defer {
                 if self.encodedVideoURL != temporaryURL { Self.removeTemporaryFolder(folder) }
             }
@@ -360,7 +366,8 @@ final class WorkoutVideoExportViewModel: Identifiable {
                     completedFrames: result.frameCount,
                     totalFrames: result.frameCount
                 )
-                self.encodedVideoURL = temporaryURL
+                self.encodedVideo = TemporaryReplayVideo(url: temporaryURL)
+                self.announcementPolicy.handle(.videoReadyToSaveOrShare)
             } catch is CancellationError {
                 self.finishCancelledExport(serial: serial)
             } catch let error as WorkoutVideoExportError where error.isCancellation {
@@ -380,6 +387,8 @@ final class WorkoutVideoExportViewModel: Identifiable {
 
     private func handleConfigurationChange(from old: WorkoutVideoExportConfiguration) {
         guard hasAppeared else { return }
+        // A finished video shows the old options.
+        removeEncodedVideo()
         let appearanceChanged = configuration.appearance != old.appearance
         let colorChanged = configuration.routeColorMode != old.routeColorMode
         let durationOnly = configuration.duration != old.duration
