@@ -62,7 +62,9 @@ import Testing
         // as /private/tmp, and the relative paths that match exemptions must agree.
         let root = Self.repositoryRoot.resolvingSymlinksInPath()
         var violations: [String] = []
-        let scanned = try ["RunPlayStudio/Sources", "RunPlayCore/Sources/Importers"]
+        let scanned = try [
+            "RunPlayStudio/Sources", "RunPlayStudio/QuickLookExtension/Sources", "RunPlayCore/Sources/Importers",
+        ]
             .flatMap { try Self.swiftFiles(under: root.appendingPathComponent($0)) }
             + Self.formerPlatformFiles.map { root.appendingPathComponent($0).resolvingSymlinksInPath() }
         for path in scanned {

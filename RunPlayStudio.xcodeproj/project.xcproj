@@ -42,9 +42,20 @@
             { "path": "RunPlayStudio.xcconfig" },
             { "path": "RunPlayStudioTests.xcconfig" },
             { "path": "RunPlayStudioDemoUITests.xcconfig" },
+            { "path": "RunPlayStudioQuickLook.xcconfig" },
           ],
         },
         { "path": "Info.plist" },
+        {
+          "kind": "group",
+          "path": "QuickLookExtension",
+          "children": [
+            { "kind": "folder", "path": "Sources", "target-membership": [ "RunPlayStudioQuickLook" ] },
+            { "kind": "folder", "path": "Localization", "target-membership": [ "RunPlayStudioQuickLook" ] },
+            { "path": "Info.plist" },
+            { "path": "RunPlayStudioQuickLook.entitlements" },
+          ],
+        },
       ],
     }, {
       "kind": "group",
@@ -59,6 +70,7 @@
         { "path": "<PRODUCTS>/RunPlayStudio.app", "id": "5A1F0000000000000000C001", "type": "wrapper.application", "index": false },
         { "path": "<PRODUCTS>/RunPlayStudioTests.xctest", "id": "5A1F0000000000000000C002", "type": "wrapper.cfbundle", "index": false },
         { "path": "<PRODUCTS>/RunPlayStudioDemoUITests.xctest", "id": "5A1F0000000000000000C003", "type": "wrapper.cfbundle", "index": false },
+        { "path": "<PRODUCTS>/RunPlayStudioQuickLook.appex", "id": "5A1F0000000000000000C004", "type": "wrapper.app-extension", "index": false, "target-membership": [ { "build-phase": "RunPlayStudio/copy/Embed Foundation Extensions", "header-preservation": "remove-on-copy" } ] },
       ],
     },
   ],
@@ -72,10 +84,18 @@
         { "name": "Debug", "file": "RunPlayStudio/Configuration/RunPlayStudio.xcconfig" },
         { "name": "Release", "file": "RunPlayStudio/Configuration/RunPlayStudio.xcconfig" },
       ],
+      "dependencies": [
+        "RunPlayStudioQuickLook",
+      ],
       "build-phases": [
         "compile-sources",
         "frameworks",
         "resources",
+        {
+          "kind": "copy",
+          "name": "Embed Foundation Extensions",
+          "bundle-base-path": "plugins-directory",
+        },
       ],
       "package-product-members": [
         {
@@ -128,6 +148,26 @@
         "compile-sources",
         "frameworks",
         "resources",
+      ],
+    }, {
+      "name": "RunPlayStudioQuickLook",
+      "id": "5A1F0000000000000000E004",
+      "product": "Products/RunPlayStudioQuickLook.appex",
+      "product-type": "app-extension",
+      "specialized-configurations": [
+        { "name": "Debug", "file": "RunPlayStudio/Configuration/RunPlayStudioQuickLook.xcconfig" },
+        { "name": "Release", "file": "RunPlayStudio/Configuration/RunPlayStudioQuickLook.xcconfig" },
+      ],
+      "build-phases": [
+        "compile-sources",
+        "frameworks",
+        "resources",
+      ],
+      "package-product-members": [
+        {
+          "product-name": "RunPlayCore",
+          "build-phase": { "build-phase": "frameworks" },
+        },
       ],
     },
   ],

@@ -33,6 +33,11 @@ import tempfile
 MODULES = [
     ("RunPlayCore", "RunPlayCore/Sources/", "RunPlayCore/Localization/Localizable.xcstrings"),
     ("RunPlayStudio", "RunPlayStudio/Sources/", "RunPlayStudio/Localization/Localizable.xcstrings"),
+    (
+        "RunPlayStudioQuickLook",
+        "RunPlayStudio/QuickLookExtension/Sources/",
+        "RunPlayStudio/QuickLookExtension/Localization/Localizable.xcstrings",
+    ),
 ]
 TRANSLATED_LANGUAGES = ["zh-Hans", "zh-Hant"]
 # printf-style specifiers as String(localized:) and catalogs write them:
