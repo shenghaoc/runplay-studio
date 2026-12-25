@@ -199,9 +199,7 @@ when called concurrently at different latitudes, and the archive importer
 parses several activities at once. `GeoDistance.distanceMeters` therefore
 serializes that call with one static `Mutex` from `Synchronization`;
 coordinate validation stays outside the lock. No other production code calls
-`CLLocation.distance(from:)` directly. Pre-release libraries are re-imported
-rather than migrated; there is no stored format version that re-derives them
-on load.
+`CLLocation.distance(from:)` directly.
 
 **Scope.** Every target; `Package.swift`; `.github/workflows`.
 
@@ -210,9 +208,7 @@ that is not available on linux. Remove the code from linux." The owner then
 approved the ellipsoid switch and chose to drop Linux completely ("Drop Linux
 now"). Core Location's
 ellipsoidal distance differs from the 6,371 km sphere by about −5.6 to
-+3.6 m/km on 10 km test tracks. The switch was made before any app release, so
-stored routes and route groups from pre-release builds are re-imported and
-recomputed instead of version-migrated. The lock exists because concurrent
++3.6 m/km on 10 km test tracks. The lock exists because concurrent
 `CLLocation.distance(from:)` calls at different latitudes can return a wrong
 distance: a 2,000,000-call stress through `GeoDistance.distanceMeters` measured
 a largest relative error of 1.194 before the lock and 2.49e-6 after it.
@@ -263,7 +259,7 @@ exported session JSON are not part of it.
 
 **Reason.** Apple frameworks come first, and SwiftData covers what the library
 needs: atomic saves, records that load without the route data, and writes of only
-what changed. The JSON files that it replaces were all decoded at each launch.
+what changed.
 GRDB was considered. It gives a documented table layout and direct SQL, but the
 library needs neither, so a third-party dependency is not justified.
 `ModelContext.rollback()` can crash after a delete. Core Data traps when a fetch
@@ -361,7 +357,7 @@ The SDK brings `apple/swift-collections` (Apache 2.0), which `Package.resolved`
 pins with it. A version bump is a manual, reviewable edit that updates every
 `Package.resolved` file in the same PR, as for ZIPFoundation. The SDK does not
 read compressed-timestamp record headers, so such files are refused
-([import formats](import-formats.md#current-limitations)).
+([import formats](import-formats.md#fit)).
 
 **Scope.** `Package.swift`, `Package.resolved`,
 `RunPlayStudio.xcworkspace/xcshareddata/swiftpm/Package.resolved`,
@@ -376,6 +372,26 @@ termination and feedback clauses above, and the owner accepted them.
 **Evidence.** [`Package.swift`, `dependencies`](../Package.swift),
 [`FITParser.swift`](../RunPlayCore/Sources/Importers/FITParser.swift),
 [THIRD_PARTY_NOTICES.md: Garmin FIT Swift SDK](../THIRD_PARTY_NOTICES.md#garmin-fit-swift-sdk).
+
+## FIT protocol questions
+
+**Rule.** Settle a question about the FIT protocol from Garmin's own SDKs, in this
+order: [C++](https://github.com/garmin/fit-cpp-sdk),
+[C](https://github.com/garmin/fit-c-sdk),
+[Swift](https://github.com/garmin/fit-swift-sdk). Quote the file and line. The
+Python and Java SDKs can support an answer but not decide it, and a third-party
+port cannot do either. When the C++ and Swift SDKs disagree, say so in the code,
+say which one the app follows, and make the case visible in the import report.
+
+**Scope.** `RunPlayCore/Sources/Importers/FIT*`.
+
+**Reason.** The SDKs disagree on scale and offset in developer fields. The C++ SDK
+ignores both, the Swift SDK applies them, and the C SDK does not decode these
+fields. The app follows the Swift SDK, which reads the file. A wrong choice gives
+a plausible number, so it would not be noticed.
+
+**Evidence.** [`FITDeveloperFieldResolver.physicalValue`](../RunPlayCore/Sources/Importers/FITDeveloperData.swift)
+and `FITDeveloperDataTests.testDeveloperFieldOffsetIsSubtractedNotAdded`.
 
 ## Distribution: portable zip on GitHub Releases
 

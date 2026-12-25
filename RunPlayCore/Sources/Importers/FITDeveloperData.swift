@@ -405,7 +405,7 @@ enum FITDeveloperFieldResolver {
     ///
     /// Offset is **subtracted**. Derived from the official Garmin SDKs whose
     /// bindings this codebase resembles (see
-    /// docs/import-formats.md#fit-reference-implementations), in order of
+    /// docs/rulings.md#fit-protocol-questions), in order of
     /// authority:
     ///
     /// 1. **C++ SDK** — the sign, for fields it scales at all, is subtract:

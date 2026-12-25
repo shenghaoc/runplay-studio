@@ -105,6 +105,23 @@ The selected run, the detail tab and the inspector state are in
 `@SceneStorage`. Sidebar visibility and preferences, such as the map style, are
 in `@AppStorage`. Everything else about the workspace resets at launch.
 
+## Clocks
+
+- **Elapsed** is the last timestamp minus the first one. If the timestamps do not
+  span any time, it comes from the elapsed value of each point.
+- **Active** is the elapsed time without pauses. A pause is the time between two
+  route segments.
+- **Moving** is the active time without the time that the runner stood still. It
+  is an estimate, and an uncertain interval counts as moving.
+
+Thus elapsed is active plus paused, and active is moving plus stopped. The time
+totals in a FIT or TCX file are only compared with these clocks. The average pace
+uses active time.
+
+Do not mix three divisions of a run. **Splits** are kilometres that the app
+calculates. **Laps** are what the watch recorded. **Route segments** are what
+pauses and gaps leave.
+
 ## Rules that are easy to break
 
 ### Routes and time

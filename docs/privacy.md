@@ -21,9 +21,7 @@ you kept it.
 The app uses no database server, cloud storage, or sync service, and iCloud sync
 is off for the store. All data stays on your filesystem under your control.
 
-The app never deletes or replaces a store that it cannot open. It also does not
-read, change or delete the `manifest.json` file and `workouts` folder of an
-earlier pre-release version. You can delete those yourself.
+The app never deletes or replaces a store that it cannot open.
 
 ## Presentation continuity
 
