@@ -3,20 +3,21 @@
 RunPlay Studio ships in English (the development language), Simplified Chinese
 (`zh-Hans`, mainland conventions) and Traditional Chinese (`zh-Hant`, Taiwan
 conventions). This page is the reference for how strings, formats, and exports
-are localised. `scripts/check-localization.sh`, the tests listed below, and CI
-are the executable truth.
+are localised. The tests listed below and CI are the executable truth.
 
 ## Where strings live
 
-Each Swift module owns one String Catalog. The Core catalog compiles into
+Each module with its own strings owns one String Catalog. The Core catalog compiles into
 Core's package resource bundle; it also holds the strings of the importer and
 service sources that the plain-string scan reads. Studio is the app target of
-`RunPlayStudio.xcodeproj`, so its catalog compiles into the app's main bundle:
+`RunPlayStudio.xcodeproj`, so its catalog compiles into the app's main bundle.
+The Quick Look preview extension has its own catalog, which is empty now:
 
 | Module | Catalog | Helper for strings built in Swift |
 |---|---|---|
 | RunPlayCore | `RunPlayCore/Localization/Localizable.xcstrings` | `coreLocalized("…")` |
 | RunPlayStudio | `RunPlayStudio/Localization/Localizable.xcstrings` | `studioLocalized("…")` |
+| RunPlayStudioQuickLook | `RunPlayStudio/QuickLookExtension/Localization/Localizable.xcstrings` | none |
 
 - The helpers take a `String.LocalizationValue` whose English text is the key.
   Each helper reads its module's own tables. `coreLocalized` reads Core's
@@ -152,42 +153,37 @@ Chinese.
 
 ## Checking catalogs
 
-```bash
-./scripts/check-localization.sh            # check: fails on any problem
-./scripts/check-localization.sh --update   # sync: add new keys, drop stale ones
-```
+Two checks read the three catalogs:
 
-The script makes one `xcodebuild` build of the `RunPlayStudio` scheme in
-`RunPlayStudio.xcworkspace`, under `.build/xcode`. With
-`SWIFT_EMIT_LOC_STRINGS=YES` the compiler writes the strings of every module as
-`.stringsdata` files under that folder. The script syncs a copy of each catalog
-with `xcrun xcstringstool sync` (the same merge Xcode performs). It fails on
-these problems:
+- `StringCatalogTranslationTests` reads them from the source tree. It fails when
+  a live key has no translated, non-blank `zh-Hans` and `zh-Hant` value, or when
+  the placeholders of a value do not match the English, plural forms included.
+  It also fails when an English text is in state `new`.
+- The CI step "Check String Catalog keys" compares the keys with the source. With
+  `SWIFT_EMIT_LOC_STRINGS=YES` the compiler writes the strings of every module as
+  `.stringsdata` files. The step merges them into a copy of each catalog with
+  `xcrun xcstringstool sync`, and fails on keys that are missing or stale. It
+  reads the build that the tests run from, and does not build again.
 
-- keys missing from a catalog
-- stale keys no longer in source
-- live keys without a translated `zh-Hans` and `zh-Hant` value whose format
-  specifiers match the English
+To add or remove a string:
 
-To check a build that you already made with that setting, pass `--skip-build`,
-and `--derived-data <dir>` when it is not in `.build/xcode`. CI does this on
-every macOS run (and so in the nightly's PR lane): the check reads the
-`build-for-testing` that the tests run from, and does not build again.
+1. Edit the code and build in Xcode (⌘B in `RunPlayStudio.xcworkspace`). Xcode
+   updates all three catalogs, the one of the `RunPlayCore` package included. It
+   adds the new keys and marks the removed ones `stale`. A build with
+   `xcodebuild` does not change the catalogs.
+2. Translate the new keys in Xcode's String Catalog editor or in the JSON, and
+   delete the stale ones.
+3. For a new key with several arguments, Xcode writes an English value with
+   argument positions in state `new`. Read it, then change the state to
+   `translated`: a `new` value is not compiled into the app.
 
-To change a string: edit the code, run `--update`, translate the new keys in
-Xcode's String Catalog editor (or the JSON), and rerun the check.
-
-The catalogs are committed in the form that the Xcode IDE writes, so a build
-in Xcode (⌘R) leaves a clean checkout clean. `--update` writes the same form:
-top-level keys in Foundation's `localizedStandardCompare` order (through
-`scripts/lib/xcstrings-key-order.swift`), nested keys in code-point order, no
-`"extractionState" : "extracted_with_value"`, and no newline at the end of the
-file. The check does not read `extractionState` from the committed catalogs. It
-reads only the `stale` marks that `xcstringstool sync` writes into its own
-temporary copy.
+The catalogs are committed in the form that Xcode writes, so a build in Xcode
+leaves a clean checkout clean.
 
 ## Tests
 
+- `StringCatalogTranslationTests` (all three catalogs): every live key is
+  translated, as [Checking catalogs](#checking-catalogs) says.
 - `CatalogResolutionTests` (Core, Studio): every catalog key resolves
   in English, Simplified, and Traditional Chinese through the compiled tables,
   and plural variants pick the right form.

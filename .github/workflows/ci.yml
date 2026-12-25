@@ -71,8 +71,6 @@ jobs:
       - name: Script syntax
         run: |
           bash -n scripts/generate-demo-assets.sh
-          bash -n scripts/check-localization.sh
-          python3 -m py_compile scripts/check-localization.py
       # actionlint is third-party tooling: pinned by exact version with the
       # published tarball checksum verified, never a floating tag.
       - name: Install actionlint (pinned)
@@ -182,11 +180,32 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-      # Every String Catalog must list exactly the strings its module's
-      # source uses (no missing, no stale keys), each translated into zh-Hans
-      # and zh-Hant with matching placeholders. It reads the build above.
-      - name: Check String Catalogs
-        run: ./scripts/check-localization.sh --skip-build --derived-data .build/xcode
+      # Every String Catalog must list exactly the strings its module's source
+      # uses. The build above wrote them as .stringsdata files, and
+      # `xcstringstool sync` merges them into a copy of the catalog as Xcode
+      # does. A "<" line of the diff is a stale key, a ">" line a missing one.
+      # failglob: without input files, sync would skip its check and pass.
+      # StringCatalogTranslationTests checks the translations.
+      - name: Check String Catalog keys
+        run: |
+          set -euo pipefail
+          shopt -s failglob
+          objects=.build/xcode/Build/Intermediates.noindex/RunPlayStudio.build/Debug
+          status=0
+          for pair in RunPlayCore-t:RunPlayCore RunPlayStudio:RunPlayStudio \
+            RunPlayStudioQuickLook:RunPlayStudio/QuickLookExtension; do
+            catalog="${pair#*:}/Localization/Localizable.xcstrings"
+            copy="$(mktemp -d)/Localizable.xcstrings"
+            cp "${catalog}" "${copy}"
+            strings=("${objects}/${pair%%:*}.build/Objects-normal/arm64/"*.stringsdata)
+            xcrun xcstringstool sync "${copy}" --stringsdata "${strings[@]}"
+            if ! diff <(jq '.strings | keys[]' "${catalog}") \
+              <(jq '.strings | with_entries(select(.value.extractionState != "stale")) | keys[]' "${copy}"); then
+              echo "::error file=${catalog}::keys differ from the source (docs/localization.md#checking-catalogs)"
+              status=1
+            fi
+          done
+          exit "${status}"
 
   # The single status check branch protection requires. Every verification
   # lane MUST appear in `needs:` below AND in the checks inside the gate

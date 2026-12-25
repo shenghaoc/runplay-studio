@@ -16,7 +16,7 @@ import Testing
 /// **If it fails on your string:**
 /// - User-facing text: wrap it in `studioLocalized(…)` / `coreLocalized(…)`
 ///   (or pass a `LocalizedStringKey` / `String.LocalizationValue` parameter), then
-///   run `scripts/check-localization.sh --update` and translate the new key.
+///   build in Xcode, which adds the new key to the catalog, and translate it.
 /// - Not user-facing (a developer diagnostic, a file name, a persisted raw
 ///   value): add `// l10n-exempt: <why>` to the same line, or list the whole file
 ///   in `exemptFiles` with the reason.

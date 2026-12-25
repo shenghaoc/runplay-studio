@@ -73,9 +73,6 @@ xcodebuild test-without-building -workspace RunPlayStudio.xcworkspace -scheme Ru
   -destination 'platform=macOS,arch=arm64' -derivedDataPath .build/xcode \
   -disableAutomaticPackageResolution
 
-# Check the String Catalogs against that build
-./scripts/check-localization.sh --skip-build
-
 # Core and its tests alone
 swift test
 ```

@@ -555,7 +555,7 @@ the `swiftlint:disable:next` sites (for example
 the package, the app and both test suites. A new check must read that build. A
 check that needs another build, such as a Release build, runs in the nightly.
 
-**Scope.** `.github/workflows/ci.yml` and every script that it calls.
+**Scope.** `.github/workflows/ci.yml` and every action that it calls.
 
 **Reason.** Owner ruling. The macOS job once compiled the same code three times:
 the package, the app and a Release app. Those builds took 14 of its 16 minutes,
@@ -566,5 +566,4 @@ the nightly, not on the pull request.
 **Evidence.** [`ci.yml`, job `macos`](../.github/workflows/ci.yml),
 [`nightly.yml`, job `release`](../.github/workflows/nightly.yml),
 [`RunPlayStudio.xctestplan`](../RunPlayStudio.xctestplan),
-[`check-localization.sh`, `--skip-build`](../scripts/check-localization.sh),
 [#373](https://github.com/shenghaoc/runplay-studio/pull/373).

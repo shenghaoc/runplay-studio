@@ -25,9 +25,10 @@ them with [`dorny/paths-filter`](https://github.com/dorny/paths-filter), pinned
 by commit. There are two lanes. `lint` runs on every PR: script syntax,
 actionlint and the SwiftLint complexity limit. The macOS lane makes
 [one build](rulings.md#one-build-per-pull-request) of the app and every test
-target, runs both test suites from it, and checks the String Catalogs against
-it. `RunPlayStudioDemoUITests` holds XCUITests run by hand: the screenshot
-capture of `scripts/generate-demo-assets.sh` and the
+target, runs both test suites from it, and
+[checks the String Catalogs](localization.md#checking-catalogs) against it.
+`RunPlayStudioDemoUITests` holds XCUITests run by hand: the screenshot capture of
+`scripts/generate-demo-assets.sh` and the
 [keyboard and menu checks](accessibility-audit.md). It is not part of
 `RunPlayStudioTests`, the `RunPlayStudio` scheme, or CI.
 
@@ -98,7 +99,6 @@ xcodebuild test-without-building -workspace RunPlayStudio.xcworkspace -scheme Ru
   -destination 'platform=macOS,arch=arm64' -derivedDataPath .build/xcode \
   -disableAutomaticPackageResolution -resultBundlePath .build/xcode-results/tests.xcresult
 xcrun xcresulttool get test-results summary --path .build/xcode-results/tests.xcresult
-./scripts/check-localization.sh --skip-build   # catalogs match source; zh-Hans/zh-Hant complete
 git diff --check
 ```
 
@@ -147,7 +147,7 @@ under `--cache-path` too; it has no `--manifest-cache-path`.
 
 **Three lockfiles pin the dependencies**: the root `Package.resolved` (SwiftPM),
 `RunPlayStudio.xcworkspace/xcshareddata/swiftpm/Package.resolved` (the workspace:
-CI and the String Catalog check) and
+CI) and
 `RunPlayStudio.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`
 (the project: the Release app build and the demo assets). Every pin that
 two of them share must be the same revision. The project's file has no

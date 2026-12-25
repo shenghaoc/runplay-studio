@@ -32,7 +32,7 @@ SWIFT_STRICT_CONCURRENCY = complete
 DEVELOPMENT_LANGUAGE = en
 LOCALIZATION_PREFERS_STRING_CATALOGS = YES
 STRING_CATALOG_GENERATE_SYMBOLS = NO
-// scripts/check-localization.sh reads the .stringsdata this extraction writes.
+// The String Catalog check in ci.yml reads the .stringsdata this extraction writes.
 SWIFT_EMIT_LOC_STRINGS = YES
 
 // Signing: ad hoc, no team, manual. No Apple ID, team or certificate is
