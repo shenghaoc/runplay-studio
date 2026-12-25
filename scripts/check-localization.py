@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Check (or update) the String Catalogs against compiler-extracted strings.
 
-Invoked by scripts/check-localization.sh after a build that passed
-`-emit-localized-strings`; see that script for the workflow. Python 3 standard
-library only.
+Invoked by scripts/check-localization.sh after a build with
+`SWIFT_EMIT_LOC_STRINGS=YES`; see that script for the workflow. Python 3
+standard library only.
 
 For every module catalog it:
 
@@ -257,7 +257,7 @@ def main():
             catalog_path = os.path.join(args.repo_root, relative_catalog)
             files = grouped[name]
             if not files:
-                failures.append(f"{name}: no .stringsdata found — was the build run with -emit-localized-strings?")
+                failures.append(f"{name}: no .stringsdata found — was the build run with SWIFT_EMIT_LOC_STRINGS=YES?")
                 continue
             synced, added, stale = sync_catalog(catalog_path, files, work_dir)
             live = len(synced.get("strings", {})) - len(stale)

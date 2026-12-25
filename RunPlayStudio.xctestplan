@@ -1,0 +1,43 @@
+{
+  "configurations" : [
+    {
+      "id" : "5A1F0000-0000-0000-0000-00000000F001",
+      "name" : "Default",
+      "options" : {
+
+      }
+    }
+  ],
+  "defaultOptions" : {
+    "codeCoverage" : false,
+    "environmentVariableEntries" : [
+      {
+        "key" : "RUNPLAY_LIBRARY_ROOT",
+        "value" : "$(TARGET_TEMP_DIR)\/RunPlayStudioTests-library"
+      }
+    ],
+    "targetForVariableExpansion" : {
+      "containerPath" : "container:RunPlayStudio.xcodeproj",
+      "identifier" : "5A1F0000000000000000E001",
+      "name" : "RunPlayStudio"
+    }
+  },
+  "testTargets" : [
+    {
+      "parallelizable" : false,
+      "target" : {
+        "containerPath" : "container:RunPlayStudio.xcodeproj",
+        "identifier" : "5A1F0000000000000000E002",
+        "name" : "RunPlayStudioTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:.",
+        "identifier" : "RunPlayCoreTests",
+        "name" : "RunPlayCoreTests"
+      }
+    }
+  ],
+  "version" : 1
+}

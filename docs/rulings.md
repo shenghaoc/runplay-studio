@@ -316,11 +316,13 @@ the local-header-offset defect pinned by
 The other is the readable archive with data descriptors pinned by
 `testZip64ArchiveWithDataDescriptorsImportsLikeAPlainArchive`
 ([Apple Health import](apple-health-import.md#limits-and-refusals)).
-The root `Package.resolved` and the Xcode project's `Package.resolved` must pin
-the same revision. A ZIPFoundation bump updates both in the same PR. ZIP access is confined to
+The `Package.resolved` files of the root, the workspace and the Xcode project
+must pin the same revision. A ZIPFoundation bump updates all three in the same
+PR. ZIP access is confined to
 `RunPlayCore`; `RunPlayStudio` never imports ZIPFoundation.
 
 **Scope.** `Package.swift`, `Package.resolved`,
+`RunPlayStudio.xcworkspace/xcshareddata/swiftpm/Package.resolved`,
 `RunPlayStudio.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`,
 `THIRD_PARTY_NOTICES.md`, `RunPlayCore`.
 
@@ -335,9 +337,10 @@ build instead of re-resolving."
 **Evidence.** [`Package.swift`, `dependencies`](../Package.swift),
 [`Package.swift`, `RunPlayCore` target](../Package.swift),
 [`Package.resolved`, ZIPFoundation `revision`](../Package.resolved),
+[the workspace's `Package.resolved`, ZIPFoundation `revision`](../RunPlayStudio.xcworkspace/xcshareddata/swiftpm/Package.resolved),
 [the Xcode project's `Package.resolved`, ZIPFoundation `revision`](../RunPlayStudio.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved),
 [THIRD_PARTY_NOTICES.md: ZIPFoundation](../THIRD_PARTY_NOTICES.md#zipfoundation),
-[`macos-verify.yml`, Studio build with `-disableAutomaticPackageResolution`](../.github/workflows/macos-verify.yml),
+[`ci.yml`, build with `-disableAutomaticPackageResolution`](../.github/workflows/ci.yml),
 [constitution: project invariants](constitution.md#project-invariants),
 [#145](https://github.com/shenghaoc/runplay-studio/pull/145).
 
@@ -362,12 +365,13 @@ owner accepted that license for this project (2026-12-19). These terms apply:
   measure the app, not the SDK.
 
 The SDK brings `apple/swift-collections` (Apache 2.0), which `Package.resolved`
-pins with it. A version bump is a manual, reviewable edit that updates both
-`Package.resolved` files in the same PR, as for ZIPFoundation. The SDK does not
+pins with it. A version bump is a manual, reviewable edit that updates every
+`Package.resolved` file in the same PR, as for ZIPFoundation. The SDK does not
 read compressed-timestamp record headers, so such files are refused
 ([import formats](import-formats.md#current-limitations)).
 
 **Scope.** `Package.swift`, `Package.resolved`,
+`RunPlayStudio.xcworkspace/xcshareddata/swiftpm/Package.resolved`,
 `RunPlayStudio.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`,
 `THIRD_PARTY_NOTICES.md`, `RunPlayCore/Sources/Importers/FIT*`.
 
@@ -408,7 +412,7 @@ source is not quarantined.
 [`RunPlayStudio.xcconfig`, `CODE_SIGN_ENTITLEMENTS`](../RunPlayStudio/Configuration/RunPlayStudio.xcconfig),
 [`build-app.sh`](../scripts/build-app.sh),
 [`release.yml`](../.github/workflows/release.yml),
-[`macos-verify.yml`, step "Build the app as a user does"](../.github/workflows/macos-verify.yml).
+[`nightly.yml`, step "Build the app as a user does"](../.github/workflows/nightly.yml).
 
 ## Apple Health export archive instead of direct HealthKit
 
@@ -544,3 +548,24 @@ old one without failing").
 `.python-version`, ten `#lizard forgives` sites (for example
 [`RouteAlignmentDtw.swift`](../RunPlayCore/Sources/Kernels/RouteAlignmentDtw.swift)),
 [#329](https://github.com/shenghaoc/runplay-studio/pull/329).
+
+## One build per pull request
+
+**Rule.** A pull request runs exactly one build on macOS: one Debug
+`xcodebuild build-for-testing` of `RunPlayStudio.xcworkspace`, which compiles
+the package, the app and both test suites. A new check must read that build. A
+check that needs another build, such as a Release build, runs in the nightly.
+
+**Scope.** `.github/workflows/ci.yml` and every script that it calls.
+
+**Reason.** Owner ruling. The macOS job once compiled the same code three times:
+the package, the app and a Release app. Those builds took 14 of its 16 minutes,
+and both test runs together took less than two. macOS runners are the scarce
+part of CI. The price is that a break that only a Release build shows appears in
+the nightly, not on the pull request.
+
+**Evidence.** [`ci.yml`, job `macos`](../.github/workflows/ci.yml),
+[`nightly.yml`, job `release`](../.github/workflows/nightly.yml),
+[`RunPlayStudio.xctestplan`](../RunPlayStudio.xctestplan),
+[`check-localization.sh`, `--skip-build`](../scripts/check-localization.sh),
+[#373](https://github.com/shenghaoc/runplay-studio/pull/373).

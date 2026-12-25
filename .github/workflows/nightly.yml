@@ -2,8 +2,11 @@ name: Nightly
 
 # What a pull request is not worth a macOS runner for, run on main once a
 # night (only when main moved since the last green nightly):
-#   - pr-lane         the exact PR lane, by calling ci.yml (no copy)
-#   - release-compile every test target compiled in release configuration
+#   - pr-lane  the exact PR lane, by calling ci.yml (no copy)
+#   - release  the Release builds: the app as a user builds it, and every test
+#              target. A pull request makes one Debug build only
+#              (docs/rulings.md#one-build-per-pull-request), so a break that
+#              only a Release build shows appears here.
 # A failure is reported by GitHub's default scheduled-run email; nothing here
 # writes to the repository or opens issues. Scheduled workflows run on the
 # default branch only.
@@ -18,6 +21,9 @@ permissions:
   contents: read
   # freshness lists this workflow's previous runs.
   actions: read
+  # A called workflow cannot hold more than its caller: ci.yml's `changes` job
+  # declares this.
+  pull-requests: read
 
 concurrency:
   # One nightly per ref, and a running nightly is never cancelled: a
@@ -69,15 +75,36 @@ jobs:
     if: needs.freshness.outputs.run == 'true'
     uses: ./.github/workflows/ci.yml
 
-  # The release-mode compile of every test target. Package and Studio tests
-  # are off explicitly: the
-  # PR lane above already ran them, and macos-verify.yml defaults both to on.
-  release-compile:
-    name: Release compile
-    needs: freshness
-    if: needs.freshness.outputs.run == 'true'
-    uses: ./.github/workflows/macos-verify.yml
-    with:
-      full-tests: false
-      studio-tests: false
-      release-compile: true
+  # The Release builds. Build only; no test runs in release. The account has one
+  # macOS runner, and GitHub drops a job that waits 15 minutes for it, so this
+  # job waits for the PR lane. It runs also when that lane failed.
+  release:
+    name: Release builds
+    needs: [freshness, pr-lane]
+    if: ${{ !cancelled() && needs.freshness.outputs.run == 'true' }}
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-macos-build
+      # The way CONTRIBUTING.md builds the app from source, and release.yml's
+      # build.
+      - name: Build the app as a user does (scripts/build-app.sh)
+        run: ./scripts/build-app.sh
+      # No other build compiles the tests in this configuration, so a test
+      # helper that exists only in DEBUG would go unnoticed. Release has
+      # testability off, which `@testable import` needs, so this build turns it
+      # on. It is not the app that build-app.sh makes, hence its own folder.
+      - name: Compile every test target in release
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          xcodebuild build-for-testing \
+            -workspace RunPlayStudio.xcworkspace \
+            -scheme RunPlayStudio \
+            -configuration Release \
+            -destination 'platform=macOS,arch=arm64' \
+            -derivedDataPath .build/xcode-release \
+            -disableAutomaticPackageResolution \
+            SWIFT_SUPPRESS_WARNINGS=NO \
+            ENABLE_TESTABILITY=YES
