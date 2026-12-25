@@ -58,12 +58,6 @@ let targets: [Target] = [
             .product(name: "RealModule", package: "swift-numerics"),
         ],
         path: "RunPlayCore/Tests/RunPlayCoreTests",
-        // `Fixtures` holds two generated archives plus the script that wrote
-        // them. Copied rather than processed so the bytes are exactly what the
-        // generator produced.
-        resources: [
-            .copy("Fixtures")
-        ],
         swiftSettings: strictWarnings
     ),
     // Test-only FIT fixture support shared by the Core and Studio suites.

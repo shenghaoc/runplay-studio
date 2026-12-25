@@ -98,7 +98,7 @@ RunPlayCore/                   # The logic library (no SwiftUI, no views)
 │   ├── FIT/                   # RunPlayFITTestSupport: FIT fixture support
 │   └── Snapshot/              # RunPlayTestSupport: image snapshots
 └── Tests/
-    └── RunPlayCoreTests/      # The one package test target (kernel tests in Kernels/, Fixtures/ copied as a resource)
+    └── RunPlayCoreTests/      # The one package test target (kernel tests in Kernels/)
 
 RunPlayStudio/                 # macOS app target of RunPlayStudio.xcodeproj (SwiftUI, Swift Charts)
 ├── Sources/                   # Synchronized folder: the app target's sources
