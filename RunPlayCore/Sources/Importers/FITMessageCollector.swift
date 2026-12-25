@@ -52,7 +52,6 @@ final class FITMessageCollector: MesgListener, MesgDefinitionListener {
 
     // MARK: - Message mapping
 
-    // #lizard forgives(cyclomatic_complexity): one case per supported message.
     private func append(_ mesg: Mesg) {
         switch mesg.mesgNum {
         case MesgNum.fileId.rawValue:

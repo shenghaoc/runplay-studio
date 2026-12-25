@@ -169,13 +169,11 @@ enum PersonalHeatmapCoverage {
         }
     }
 
+    // swiftlint:disable:next cyclomatic_complexity - one ordered operation; the cell cursor, boundary distances and cell count advance together
     private static func supercoverGridTraversal(
         start: ProjectedSample, end: ProjectedSample, cellSizeMeters: Double,
         maximumCells: UInt, visited: inout CellSet
     ) {
-        // #lizard forgives(cyclomatic_complexity): one ordered operation, the
-        // supercover walk of the C++ kernel, whose cell cursor, boundary
-        // distances and produced-cell count advance together.
         if maximumCells < 1 { return }
 
         guard let startX = cellIndex(start.x, cellSizeMeters),

@@ -1,0 +1,14 @@
+# The complexity limit of every Swift function (docs/rulings.md#complexity-limit).
+only_rules:
+  - cyclomatic_complexity
+
+included:
+  - Package.swift
+  - RunPlayCore
+  - RunPlayStudio
+  - RunPlayStudioDemoUITests
+
+# One number for both, so every violation is an error and fails the run.
+cyclomatic_complexity:
+  warning: 15
+  error: 15

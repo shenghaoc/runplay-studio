@@ -23,7 +23,7 @@ A pull request runs only the lanes that its changed paths can reach. The
 `changes` job in [.github/workflows/ci.yml](../.github/workflows/ci.yml) selects
 them with [`dorny/paths-filter`](https://github.com/dorny/paths-filter), pinned
 by commit. There are two lanes. `lint` runs on every PR: script syntax,
-actionlint and the Lizard complexity limit. The macOS lane makes
+actionlint and the SwiftLint complexity limit. The macOS lane makes
 [one build](rulings.md#one-build-per-pull-request) of the app and every test
 target, runs both test suites from it, and checks the String Catalogs against
 it. `RunPlayStudioDemoUITests` holds XCUITests run by hand: the screenshot
@@ -33,7 +33,7 @@ capture of `scripts/generate-demo-assets.sh` and the
 
 | Changed path | Runs |
 |---|---|
-| `*.md` outside `RunPlay*/**`, `docs/**` (including `docs/assets/**`), `LICENSE`, `.github/ISSUE_TEMPLATE/**`, the Lizard tool files (`pyproject.toml`, `uv.lock`, `uv.toml`, `.python-version`) | lint only |
+| `*.md` outside `RunPlay*/**`, `docs/**` (including `docs/assets/**`), `LICENSE`, `.github/ISSUE_TEMPLATE/**`, `.swiftlint.yml` | lint only |
 | any other path | lint and macOS |
 
 - One path outside the first row is enough to run the macOS lane. A renamed
@@ -190,52 +190,39 @@ evidence is not a reason to rerun.
 
 ## Complexity limit
 
-Every Swift function, in sources and tests, stays at or below Lizard
-cyclomatic complexity (CCN) 15. Run the check from the repository root:
+Every Swift function, in sources and tests, stays at or below cyclomatic
+complexity 15, counted by SwiftLint's `cyclomatic_complexity` rule.
+[`.swiftlint.yml`](../.swiftlint.yml) holds the rule and the limit. The `lint`
+job in [.github/workflows/ci.yml](../.github/workflows/ci.yml) runs the check on
+every pull request, from a SwiftLint release pinned by version and checksum.
+To run it locally, install [SwiftLint](https://github.com/realm/SwiftLint) and
+run this command from the repository root:
 
 ```bash
-uv run --locked --only-group complexity --managed-python python -X utf8 -m lizard RunPlayCore RunPlayStudio -l swift -C 15 -w
+swiftlint lint --quiet
 ```
 
-`-w` prints only the functions above the limit, one warning line each. The
-command exits non-zero when it prints one. The `lint` job in
-[.github/workflows/ci.yml](../.github/workflows/ci.yml) runs the same command on
-every pull request and fails on any warning. It installs uv with
-`astral-sh/setup-uv`, pinned by commit, which reads the minimum uv from
-`uv.toml`. The limit is plain CCN. There is no `-m` (which counts a whole
-`switch` as one decision) and no nesting limit. Lizard's default limits of
-1,000 lines and 100 parameters per function stay on as a backstop, so a
-function above either one also fails the check. For Swift, Lizard counts each
-`if`, `guard`, `for`, `while`, `case`, `catch`, `&&`, `||` and ternary `?`,
-and each comma between the clauses of an `if`, `guard` or `while` condition.
-A closure is part of the function that contains it, so a SwiftUI `body` counts
-the paths of every closure in it.
+It prints each function above the limit and exits non-zero when it prints one.
+SwiftLint counts each `if`, `guard`, `for`, `while`, `repeat`, `catch` and
+`switch` case. A closure is part of the function that contains it. SwiftLint
+does not count `&&`, `||` and `?:`. It checks functions and initializers only,
+not computed properties, so a SwiftUI `body` is not checked.
 
-Lizard is a tool, not a package dependency: nothing in `Package.swift`
-refers to it. `pyproject.toml` declares it in the `complexity` dependency
-group. `uv.lock` records the release and its hashes. `.python-version` names
-the Python that uv installs. `uv.toml` sets the minimum uv version and lets uv
-use only the Python it manages. The repository's `python3` scripts keep using
-the system Python.
-
-The reasons for the limit, its exception and the rejected alternatives are in
-the [rulings register](rulings.md#complexity-limit).
-
-The one exception is a `#lizard forgives(cyclomatic_complexity)` comment
-inside the function, with a one-sentence reason:
+The one exception is a disable comment on the line before the function, with
+its reason:
 
 ```swift
-// #lizard forgives(cyclomatic_complexity): an exhaustive mapping from each FIT sport to its display name.
+// swiftlint:disable:next cyclomatic_complexity - an exhaustive mapping from each FIT sport to its display name
 ```
 
 The reason is one of these: the function's paths are one ordered operation,
-an exhaustive mapping, or mutually exclusive implementations. The comment
-waives only the function that contains it, and only CCN. The length and
-parameter backstops still apply to it.
+an exhaustive mapping, or mutually exclusive implementations. The reasons for
+the limit and its exception are in the
+[rulings register](rulings.md#complexity-limit).
 
 In the kernels (`RunPlayCore/Sources/Kernels`) a split may only move
 statements: the same operations in the same order, each multiply and add still
 in its own statement, with `@inline(__always)` kept on a measured hot path, and
 every kernel test still passes
 ([literal translation](rulings.md#literal-translation)). Instead, an ordered
-numerical pass may be forgiven as one ordered operation.
+numerical pass may be excepted as one ordered operation.

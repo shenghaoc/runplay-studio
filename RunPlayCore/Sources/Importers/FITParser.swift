@@ -17,8 +17,6 @@ enum FITError: Error, LocalizedError, Sendable {
     case unsupportedCompressedTimestamp
 
     public var errorDescription: String? {
-        // #lizard forgives(cyclomatic_complexity): an exhaustive mapping from
-        // each FIT parse error to its localized description.
         switch self {
         case .emptyFile: return coreLocalized("FIT file is empty")
         case .invalidHeader: return coreLocalized("Invalid FIT file header")

@@ -616,14 +616,13 @@ private class TCXXMLParser: NSObject, XMLParserDelegate {
         currentText += string
     }
 
+    // swiftlint:disable:next cyclomatic_complexity - an exhaustive mapping from each TCX element to what its closing tag stores or closes
     func parser(
         _ parser: XMLParser,
         didEndElement elementName: String,
         namespaceURI: String?,
         qualifiedName: String?
     ) {
-        // #lizard forgives(cyclomatic_complexity): an exhaustive mapping from
-        // each TCX element to what its closing tag stores or closes.
         let text = currentText.trimmingCharacters(in: .whitespacesAndNewlines)
         let name = localName(elementName)
         if inTrackpoint {
