@@ -1791,6 +1791,10 @@ camera:
 - one realistic-elevation map style in both modes;
 - `MapCamera.pitch` of 0° versus a pitched perspective
 
+`ReplaySpeedPicker` is an `Equatable` view under `.equatable()`. Without that,
+`ViewThatFits` measured both speed pickers on every replay tick, and a tick
+took longer than its 33 ms.
+
 `RouteMapContent` filters invalid coordinates, computes fitting bounds, and
 interpolates selected-distance markers without introducing another renderer.
 
