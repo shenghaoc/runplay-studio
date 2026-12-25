@@ -58,11 +58,11 @@ Requirements: an Apple silicon Mac, macOS 27.0 or later, Xcode 27.2 or later,
 and the Xcode licence accepted. No Apple ID, team, or certificate is needed.
 
 ```bash
-# Build the Release app from source
-./scripts/build-app.sh
-
-# Build and run the app from source
-./scripts/build-app.sh --open
+# Build the Release app from source, then open it
+xcodebuild build -quiet -project RunPlayStudio.xcodeproj -scheme RunPlayStudio \
+  -configuration Release -destination 'platform=macOS,arch=arm64' \
+  -derivedDataPath build/DerivedData -onlyUsePackageVersionsFromResolvedFile \
+  && open build/DerivedData/Build/Products/Release/RunPlayStudio.app
 
 # Build the app and every test, then run both suites, as CI does
 xcodebuild build-for-testing -workspace RunPlayStudio.xcworkspace -scheme RunPlayStudio \
@@ -80,8 +80,8 @@ xcodebuild test-without-building -workspace RunPlayStudio.xcworkspace -scheme Ru
 swift test
 ```
 
-To build from source instead of downloading the release zip, use the commands
-above. A `v*` tag runs `.github/workflows/release.yml`, which builds the same
+To build from source instead of downloading the release zip, use the first two
+commands above. To keep the app, copy it to `~/Applications`. A `v*` tag runs `.github/workflows/release.yml`, which builds the same
 Release app ad hoc and attaches `RunPlayStudio.zip` to GitHub Releases; it does
 not produce a `.dmg` or notarize the app.
 
@@ -100,8 +100,8 @@ from it, and checks the String Catalogs against it. The number of passed tests
 per suite is in the GitHub Actions step summary.
 
 A nightly workflow (`.github/workflows/nightly.yml`) runs on `main` when it
-moves: the full pull-request lane, plus the Release builds
-(`scripts/build-app.sh` and every test target). A break that only a Release
+moves: the full pull-request lane, plus the Release builds (the app and every
+test target). A break that only a Release
 build shows appears there, not on the pull request. The UI test target is
 not part of CI.
 

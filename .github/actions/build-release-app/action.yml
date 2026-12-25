@@ -1,0 +1,44 @@
+name: "Build the Release app"
+description: >-
+  Builds the Release app as CONTRIBUTING.md does and checks its signatures. The
+  nightly and the release workflow share it, so the nightly tests the build that
+  a tag publishes. The calling job must run actions/checkout and
+  setup-macos-build first.
+
+outputs:
+  app:
+    description: "Path of the built app"
+    value: build/DerivedData/Build/Products/Release/RunPlayStudio.app
+
+runs:
+  using: "composite"
+  steps:
+    # -onlyUsePackageVersionsFromResolvedFile resolves exactly what the
+    # project's committed Package.resolved pins and never updates it.
+    - name: Build
+      shell: bash
+      run: |
+        xcodebuild build \
+          -quiet \
+          -project RunPlayStudio.xcodeproj \
+          -scheme RunPlayStudio \
+          -configuration Release \
+          -destination 'platform=macOS,arch=arm64' \
+          -derivedDataPath build/DerivedData \
+          -onlyUsePackageVersionsFromResolvedFile
+
+    # macOS loads the Quick Look extensions only with their sandbox
+    # entitlement. A later `codesign --deep` over the app would remove it.
+    - name: Check the signatures
+      shell: bash
+      run: |
+        app=build/DerivedData/Build/Products/Release/RunPlayStudio.app
+        codesign --verify --deep --strict "${app}"
+        for extension in RunPlayStudioQuickLook RunPlayStudioThumbnail; do
+          sandbox="$(codesign -d --entitlements - --xml "${app}/Contents/PlugIns/${extension}.appex" \
+            | plutil -extract 'com\.apple\.security\.app-sandbox' raw -)" || true
+          if [[ "${sandbox}" != "true" ]]; then
+            echo "::error::${extension}.appex has no sandbox entitlement"
+            exit 1
+          fi
+        done

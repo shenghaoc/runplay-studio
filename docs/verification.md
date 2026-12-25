@@ -73,8 +73,8 @@ warning level.
 
 **User Xcode and CI Xcode.** The deployment target is macOS 27.0
 (`Package.swift` `.macOS(.v27)`, which needs `swift-tools-version:6.4`, and
-`MACOSX_DEPLOYMENT_TARGET` in `Shared.xcconfig`). `scripts/build-app.sh` and
-the README both require Xcode 27.2 or later, which is CI's Xcode.
+`MACOSX_DEPLOYMENT_TARGET` in `Shared.xcconfig`). `CONTRIBUTING.md` requires
+Xcode 27.2 or later, which is CI's Xcode.
 Xcode 27.2 is the oldest Xcode tested with ⌘R; 27.0 and 27.1 were not
 tested.
 
@@ -149,7 +149,7 @@ under `--cache-path` too; it has no `--manifest-cache-path`.
 `RunPlayStudio.xcworkspace/xcshareddata/swiftpm/Package.resolved` (the workspace:
 CI and the String Catalog check) and
 `RunPlayStudio.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`
-(the project: `build-app.sh`, the release and the demo assets). Every pin that
+(the project: the Release app build and the demo assets). Every pin that
 two of them share must be the same revision. The project's file has no
 `swift-numerics`, which only the package's tests use. A dependency bump updates
 all three in the same PR. CI runs `xcodebuild` with
@@ -157,12 +157,15 @@ all three in the same PR. CI runs `xcodebuild` with
 build instead of re-resolving. See the [ruling](rulings.md#zipfoundation-exact-pin).
 
 The nightly workflow (`nightly.yml`) makes the Release builds, which the PR lane
-does not: `scripts/build-app.sh`, the local build that `CONTRIBUTING.md` gives to
-source builders, and every test target in release mode. A break that only a
-Release build shows therefore appears in the nightly, not on the PR. Before you
-merge a change to `scripts/build-app.sh` or the Release settings, run the script
-yourself. A `v*` tag builds the portable release zip through
-`.github/workflows/release.yml`
+does not: the app, with the build command that `CONTRIBUTING.md` gives to source
+builders, and every test target in release mode. A break that only a Release
+build shows therefore appears in the nightly, not on the PR. Before you merge a
+change to the Release settings, run that command yourself. A `v*` tag builds the
+portable release zip through `.github/workflows/release.yml`. Both workflows
+build the app with the composite action
+[`build-release-app`](../.github/actions/build-release-app/action.yml), which also
+checks the app's signature and the sandbox entitlement of both Quick Look
+extensions
 ([ruling](rulings.md#distribution-portable-zip-on-github-releases)).
 
 A change to the app's UI is also checked in the running app. The PR's Results

@@ -70,7 +70,6 @@ jobs:
       # runner starts.
       - name: Script syntax
         run: |
-          bash -n scripts/build-app.sh
           bash -n scripts/generate-demo-assets.sh
           bash -n scripts/check-localization.sh
           python3 -m py_compile scripts/check-localization.py

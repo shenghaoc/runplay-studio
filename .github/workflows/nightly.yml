@@ -75,9 +75,9 @@ jobs:
     if: needs.freshness.outputs.run == 'true'
     uses: ./.github/workflows/ci.yml
 
-  # The Release builds. Build only; no test runs in release. The account has one
-  # macOS runner, and GitHub drops a job that waits 15 minutes for it, so this
-  # job waits for the PR lane. It runs also when that lane failed.
+  # The Release builds. Build only; no test runs in release. Hosted macOS runners
+  # are scarce, and GitHub drops a job that gets none in about 15 minutes, so
+  # this job waits for the PR lane. It runs also when that lane failed.
   release:
     name: Release builds
     needs: [freshness, pr-lane]
@@ -89,12 +89,12 @@ jobs:
       - uses: ./.github/actions/setup-macos-build
       # The way CONTRIBUTING.md builds the app from source, and release.yml's
       # build.
-      - name: Build the app as a user does (scripts/build-app.sh)
-        run: ./scripts/build-app.sh
+      - name: Build the app as a user does
+        uses: ./.github/actions/build-release-app
       # No other build compiles the tests in this configuration, so a test
       # helper that exists only in DEBUG would go unnoticed. Release has
       # testability off, which `@testable import` needs, so this build turns it
-      # on. It is not the app that build-app.sh makes, hence its own folder.
+      # on. It is not the app built above, hence its own folder.
       - name: Compile every test target in release
         if: ${{ !cancelled() }}
         run: |

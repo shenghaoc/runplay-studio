@@ -392,11 +392,11 @@ and read-only access to the file. Nothing re-signs the built app with
 `codesign --deep`, which would drop the extensions' entitlements. Users
 download the zip, unzip it, move the app anywhere and complete the one-time
 Gatekeeper step (open once, then System Settings > Privacy & Security > Open
-Anyway). Building from source remains supported in `CONTRIBUTING.md`;
-`scripts/build-app.sh` is the one-command local build.
+Anyway). Building from source remains supported with the `xcodebuild` command in
+`CONTRIBUTING.md`.
 
-**Scope.** `RunPlayStudio/Configuration/*.xcconfig`, `scripts/build-app.sh`,
-`.github/workflows/release.yml`, the README install instructions,
+**Scope.** `RunPlayStudio/Configuration/*.xcconfig`,
+`.github/actions/build-release-app`, `.github/workflows/release.yml`, the README install instructions,
 `CONTRIBUTING.md` build instructions, and any future packaging or release work.
 
 **Reason.** No Developer ID identity exists: the owner will not pay for the
@@ -411,7 +411,7 @@ source is not quarantined.
 [`RunPlayStudioQuickLook.entitlements`](../RunPlayStudio/QuickLookExtension/RunPlayStudioQuickLook.entitlements),
 [`RunPlayStudioThumbnail.xcconfig`](../RunPlayStudio/Configuration/RunPlayStudioThumbnail.xcconfig),
 [`RunPlayStudioThumbnail.entitlements`](../RunPlayStudio/ThumbnailExtension/RunPlayStudioThumbnail.entitlements),
-[`build-app.sh`](../scripts/build-app.sh),
+[`build-release-app`](../.github/actions/build-release-app/action.yml),
 [`release.yml`](../.github/workflows/release.yml),
 [`nightly.yml`, step "Build the app as a user does"](../.github/workflows/nightly.yml).
 
