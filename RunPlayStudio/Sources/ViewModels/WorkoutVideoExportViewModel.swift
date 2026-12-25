@@ -1,3 +1,4 @@
+import AVFoundation
 import CoreGraphics
 import Foundation
 import Observation
@@ -65,6 +66,8 @@ final class WorkoutVideoExportViewModel: Identifiable {
     /// The finished video in its own temporary folder, while the user saves
     /// or shares it.
     private(set) var encodedVideo: TemporaryReplayVideo?
+    /// Plays `encodedVideo` in the sheet, for as long as there is one.
+    private(set) var player: AVPlayer?
 
     private let workout: RunWorkout
     private let exporter: any WorkoutVideoExportClient
@@ -124,6 +127,10 @@ final class WorkoutVideoExportViewModel: Identifiable {
 
     var outputResolutionText: String {
         "\(policy.width) × \(policy.height)"
+    }
+
+    var outputAspectRatio: CGFloat {
+        CGFloat(policy.width) / CGFloat(policy.height)
     }
 
     var outputFrameRateText: String {
@@ -257,7 +264,11 @@ final class WorkoutVideoExportViewModel: Identifiable {
         }
     }
 
+    /// The player lets go of the file before the file can be removed.
     private func removeEncodedVideo() {
+        player?.pause()
+        player?.replaceCurrentItem(with: nil)
+        player = nil
         encodedVideo?.discard()
         encodedVideo = nil
     }
@@ -391,6 +402,7 @@ final class WorkoutVideoExportViewModel: Identifiable {
                 totalFrames: result.frameCount
             )
             encodedVideo = TemporaryReplayVideo(url: temporaryURL)
+            player = AVPlayer(url: temporaryURL)
             announcementPolicy.handle(.videoReadyToSaveOrShare)
             return .finished(workoutName: workout.displayName)
         } catch is CancellationError {

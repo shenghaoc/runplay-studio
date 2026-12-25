@@ -1,3 +1,4 @@
+import AVKit
 import Foundation
 import RunPlayCore
 import SwiftUI
@@ -147,14 +148,23 @@ struct WorkoutVideoExportSheet: View {
 
     private var previewPane: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Poster Preview")
-                .font(.headline)
+            if viewModel.player == nil {
+                Text("Poster Preview")
+                    .font(.headline)
+            } else {
+                Text("Finished Video")
+                    .font(.headline)
+            }
 
             ZStack {
                 RoundedRectangle(cornerRadius: 8)
                     .fill(AppDesign.panelBackground)
 
-                if let image = viewModel.posterImage {
+                if let player = viewModel.player {
+                    VideoPlayer(player: player)
+                        .aspectRatio(viewModel.outputAspectRatio, contentMode: .fit)
+                        .padding(12)
+                } else if let image = viewModel.posterImage {
                     Image(decorative: image, scale: 1)
                         .resizable()
                         .interpolation(.high)

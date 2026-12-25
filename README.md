@@ -61,7 +61,7 @@ Apple Health export archive.
 - **Elevation** — Correct recorded elevation from Terrarium DEM tiles that you
   supply from a local folder; the app never downloads them.
 - **Exports** — JSON and CSV data, a 1200×1600 PNG summary card, and a
-  deterministic Route Replay MP4.
+  deterministic Route Replay MP4 that you can play before you save it.
 - **Accessible and localised** — English, 简体中文, and 繁體中文 UI, exports,
   and spoken summaries; keyboard shortcuts and VoiceOver support.
 - **Local-only privacy** — No account, telemetry, analytics, or AI service.

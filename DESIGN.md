@@ -202,7 +202,10 @@ progress caption, on every frame and on the poster.
 An unavailable metric route colour falls back to Solid. A video is thus never
 labelled with a colour mode that it cannot draw. During encoding, the
 configuration controls are disabled and the footer button becomes
-**Cancel Export**. An encode or save failure offers **Try Again…**. A cancelled
+**Cancel Export**. A finished video replaces the poster under the heading
+**Finished Video**, in AVKit's player with Apple's own controls. It does not
+start by itself. Changing an option discards the video and brings the poster
+back. An encode or save failure offers **Try Again…**. A cancelled
 or failed export leaves no partial destination file. The app also deletes its
 `runplay-video-*` temporary file, but it ignores an error from that deletion.
 The temporary file can thus remain when the deletion fails.

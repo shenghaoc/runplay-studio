@@ -164,7 +164,8 @@ Timer ticks never announce.
   view-model label tests).
 - Video export exposes full duration names, appearance and route-colour labels,
   one coherent poster summary, frame-count progress, and explicit completed,
-  failed, cancelling, and cancelled status. The native default and cancel
+  failed, cancelling, and cancelled status. The finished video plays in AVKit's
+  player, whose controls Apple labels. The native default and cancel
   actions remain keyboard reachable.
 
 ## Dynamic announcement policy

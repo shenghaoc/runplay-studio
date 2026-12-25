@@ -684,6 +684,11 @@ the sheet, so a slow notification centre holds neither.
 The view model's default is `NoVideoExportSystemSupport`, so tests ask macOS
 for nothing.
 
+The view model also owns the `AVPlayer` that the sheet shows in AVKit's
+`VideoPlayer` once a video is finished. `removeEncodedVideo()` is the one place
+where the sheet lets go of a video, on closing, after a save and when an option
+changes. It stops the player and takes its item out before the file goes.
+
 ## PNG Summary Export
 
 PNG summary export is a **data-driven card**, not a screenshot of the live window.
@@ -1965,6 +1970,7 @@ and macOS asks it for FIT files.
 - **SwiftUI** and **Observation**: the UI and its state
 - **Swift Charts**: the metric, comparison, Trends and Routes charts
 - **MapKit**: one SwiftUI map with a top-down and a pitched view
+- **AVKit**: the player for a finished video in the export sheet
 - **ImageIO** and **UniformTypeIdentifiers**: PNG files, file import and export
 - **App Intents** and **Core Spotlight**: the Open Run action and the run
   entries in the system's search index

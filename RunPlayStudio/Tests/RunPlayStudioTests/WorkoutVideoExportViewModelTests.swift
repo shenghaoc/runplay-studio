@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import Testing
 import Synchronization
@@ -322,22 +323,58 @@ import UniformTypeIdentifiers
         case saved, sheetClosed, optionsChanged
     }
 
-    @Test(arguments: UnsharedOutcome.allCases)
-    func testUnsharedVideoIsRemovedAtOnce(outcome: UnsharedOutcome) async throws {
-        let vm = makeViewModel(workout: sampleWorkout(), exporter: Self.writingClient)
-        let encoded = try await finishedVideo(of: vm)
-
+    private func end(_ vm: WorkoutVideoExportViewModel, _ outcome: UnsharedOutcome) {
         switch outcome {
         case .saved: vm.finishSaving(.success(URL(fileURLWithPath: "/Movies/Chosen.mp4")))
         case .sheetClosed: vm.dismissCleanup()
         case .optionsChanged: vm.configuration.duration = .sixtySeconds
         }
+    }
+
+    @Test(arguments: UnsharedOutcome.allCases)
+    func testUnsharedVideoIsRemovedAtOnce(outcome: UnsharedOutcome) async throws {
+        let vm = makeViewModel(workout: sampleWorkout(), exporter: Self.writingClient)
+        let encoded = try await finishedVideo(of: vm)
+
+        end(vm, outcome)
 
         #expect(vm.encodedVideoURL == nil)
         #expect(vm.sharedVideo == nil)
         #expect(!FileManager.default.fileExists(atPath: encoded.deletingLastPathComponent().path))
         #expect(vm.errorMessage == nil)
         #expect((vm.lastExportedFilename != nil) == (outcome == .saved))
+    }
+
+    /// The sheet plays the finished video. However the video ends, the player
+    /// stops and lets go of the file while the file is still there.
+    @Test(arguments: UnsharedOutcome.allCases)
+    func testThePlayerIsReleasedBeforeTheVideoIsRemoved(outcome: UnsharedOutcome) async throws {
+        let vm = makeViewModel(workout: sampleWorkout(), exporter: Self.writingClient)
+        #expect(vm.player == nil)
+        let encoded = try await finishedVideo(of: vm)
+        let player = try #require(vm.player)
+        #expect((player.currentItem?.asset as? AVURLAsset)?.url == encoded)
+        #expect(player.rate == 0, "the video does not start by itself")
+        let fileWasThere = Mutex<Bool?>(nil)
+        let release = player.observe(\.currentItem) { player, _ in
+            guard player.currentItem == nil else { return }
+            fileWasThere.withLock { $0 = FileManager.default.fileExists(atPath: encoded.path) }
+        }
+        defer { release.invalidate() }
+        player.play()
+
+        end(vm, outcome)
+
+        #expect(vm.player == nil)
+        #expect(player.rate == 0)
+        #expect(player.currentItem == nil)
+        #expect(fileWasThere.withLock { $0 } == true)
+        #expect(!FileManager.default.fileExists(atPath: encoded.path))
+    }
+
+    /// `VideoPlayer` aborts the app when the app does not link AVKit itself.
+    @Test func testTheAppLinksThePlayersFramework() {
+        #expect(NSClassFromString("AVPlayerView") != nil)
     }
 
     @Test func testFailedSaveKeepsTheVideoUntilTheSheetCloses() async throws {
@@ -353,6 +390,7 @@ import UniformTypeIdentifiers
         // "Try Again…" then saves; it does not export.
         #expect(vm.canSave)
         #expect(!vm.canExport)
+        #expect(vm.player?.currentItem != nil, "the video can still be played")
         #expect(vm.sharedVideo != nil)
         #expect(FileManager.default.fileExists(atPath: encoded.path))
 
