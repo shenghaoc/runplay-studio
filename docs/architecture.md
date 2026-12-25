@@ -568,7 +568,7 @@ UI state. `RunPlayCore` does not import it.
 | `WorkoutImportModel` | Every way a workout enters the library: single files, Strava archives, multi-session FIT files and Apple Health exports, with their review sheets. |
 | `AppWorkspaceMode` | Mutually exclusive top-level destinations; the cases are listed in [Workspace navigation](#workspace-navigation). |
 | `WorkoutLibraryViewModel` | All Runs search/filter/sort/tag state, smart-collection query context, multi-select, search documents, cancellable off-main queries, stale-result suppression. |
-| `WorkoutLibraryView` | All Runs table UI (Tags column), filters, tag/collection sheets, Modified/Revert/Update chrome, empty states, metadata editor. |
+| `WorkoutLibraryView` | All Runs table UI (Tags column), the `.searchable` toolbar search field with tag tokens, filters, tag/collection sheets, Modified/Revert/Update chrome, empty states, metadata editor. |
 | `WorkoutTagViews.swift` | Tag chips, single/bulk tag editors, Manage Tags, Save/Manage Smart Collections. |
 | `PersonalHeatmapViewModel` | Dedicated heatmap filters, background aggregation, stale-request suppression, and in-memory cache. |
 | `PersonalHeatmapView` | Heatmap workspace UI: filters, statistics, map areas, legend, empty/loading/error states. |
@@ -630,6 +630,13 @@ Where a concern belongs:
 | Route projection, segment detection | RunPlayCore |
 | Workout library store (SwiftData), persistence | RunPlayCore |
 | Presentation continuity for selected workout, detail tab, sidebar | RunPlayStudio |
+
+## All Runs search
+
+All Runs search is the system search field (`.searchable`). The tags that the
+Tags filter selects are its tokens: `WorkoutLibraryTagFilter.tokenTags(from:)`
+reads them and `settingTokenTags(_:)` writes them, so the field and the Filters
+menu show one state.
 
 ## PNG Summary Export
 
