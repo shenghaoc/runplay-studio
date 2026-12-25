@@ -149,6 +149,11 @@ final class PNGSummaryExportViewModel: Identifiable {
         ExportFilenameBuilder.filename(for: workout, format: .png)
     }
 
+    /// The card for `ShareLink`: the bytes and the filename of a save.
+    var sharedCard: SharedSummaryCard {
+        SharedSummaryCard(data: previewData ?? Data(), filename: defaultFilename())
+    }
+
     func previewAccessibilityLabel() -> String {
         let appearance = configuration.appearance.displayName
         let routeColor = configuration.routeColorMode.displayName

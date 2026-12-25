@@ -17,6 +17,10 @@ struct RunPlayStudioApp: App {
         )
         _appState = State(wrappedValue: appState)
         openedFilesDelegate.openFiles = { [imports = appState.imports] in imports.openFiles($0) }
+        // Shared replay videos outlive their sheet; old ones go here.
+        Task.detached(name: "removeStaleVideos", priority: .utility) {
+            TemporaryReplayVideo.removeStale(in: FileManager.default.temporaryDirectory)
+        }
     }
 
     var body: some Scene {

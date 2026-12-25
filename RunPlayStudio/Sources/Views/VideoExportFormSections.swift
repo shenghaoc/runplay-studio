@@ -6,6 +6,8 @@ protocol VideoExportStatusModel: AnyObject {
     var isPreviewFailure: Bool { get }
     var canRetryPreview: Bool { get }
     var canExport: Bool { get }
+    /// A finished video is still there, so a failed save can be tried again.
+    var canSave: Bool { get }
     var isExporting: Bool { get }
     var isBusy: Bool { get }
     var progress: WorkoutVideoExportProgress { get }
@@ -57,7 +59,7 @@ struct VideoExportMapFailureSection<Model: VideoExportStatusModel>: View {
 struct VideoExportErrorSection<Model: VideoExportStatusModel>: View {
     let message: String
     let model: Model
-    /// Exports again.
+    /// Saves the finished video again, or exports again when there is none.
     let tryAgain: () -> Void
 
     var body: some View {
@@ -75,7 +77,7 @@ struct VideoExportErrorSection<Model: VideoExportStatusModel>: View {
                 Button("Try Again…") {
                     tryAgain()
                 }
-                .disabled(!model.canExport)
+                .disabled(!model.canExport && !model.canSave)
             }
         }
     }
