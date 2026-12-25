@@ -565,6 +565,7 @@ UI state. `RunPlayCore` does not import it.
 | `AppState` | Central `@MainActor @Observable` coordinator. Owns `workouts`, `selectedWorkout`, `workspaceMode`, `replayController` and library operation state. Holds one model per concern: `comparisonViewModel`, `libraryOrganization`, `imports`, `elevationCorrection`, `navigation`, `libraryLoader`, `deletion`, `personalHeatmap`, `trends`, `personalRecords`, `routeGroupsViewModel` and `workoutLibrary`. |
 | `WorkoutDetailLoader` | Reads the full `RunWorkout` of a listed summary from the library. Keeps the runs opened last and the workouts that the library does not hold. |
 | `LibraryOrganizationModel` | Favourites, tags, smart collections, and workout name and notes, with their editor errors. |
+| `LibraryUndoModel` | Puts library edits on the window's `UndoManager`; see [Undo of library edits](#undo-of-library-edits). |
 | `WorkoutImportModel` | Every way a workout enters the library: single files, Strava archives, multi-session FIT files and Apple Health exports, with their review sheets. |
 | `AppWorkspaceMode` | Mutually exclusive top-level destinations; the cases are listed in [Workspace navigation](#workspace-navigation). |
 | `WorkoutLibraryViewModel` | All Runs search/filter/sort/tag state, smart-collection query context, multi-select, search documents, cancellable off-main queries, stale-result suppression. |
@@ -642,6 +643,29 @@ All Runs search is the system search field (`.searchable`). The tags that the
 Tags filter selects are its tokens: `WorkoutLibraryTagFilter.tokenTags(from:)`
 reads them and `settingTokenTags(_:)` writes them, so the field and the Filters
 menu show one state.
+
+## Undo of library edits
+
+`ContentView` gives the window's `UndoManager` (`@Environment(\.undoManager)`)
+to `AppState.libraryUndo`. An edit is recorded after the store has saved it, as
+two asynchronous steps: one takes it back, one makes it again.
+`LibraryOrganizationModel` records a change of name, notes, favourite mark and
+tags. One tag edit of several runs is one step, and the store restores the
+runs' tags in one save.
+
+`UndoManager` runs a handler synchronously and the store is an actor. The
+handler therefore records the opposite step at once, which puts it on the redo
+stack, and then starts the step. `LibraryUndoModel.inOrder` runs edits,
+deletions and steps one after another, in the order of the commands, so an edit
+records the state that it really changed. A step first checks that the library
+still holds what it takes back, so it cannot write over a newer edit. It
+restores a name or notes as they were, without the limits for typed text.
+
+A deletion is not recorded, and the app keeps nothing of a deleted run.
+Deleting a run or a tag clears the recorded steps, because a step can name
+that run or tag, and a step that still waits does not run. A step that fails
+leaves the library in a state that the other steps do not describe. The model
+then clears its steps too, and the app shows an error.
 
 ## PNG Summary Export
 

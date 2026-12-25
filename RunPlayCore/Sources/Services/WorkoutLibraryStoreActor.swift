@@ -943,31 +943,38 @@ public actor WorkoutLibraryStoreActor {
     /// Sequence: normalize metadata → load the listed workout → save it →
     /// return the updated workout. Does not rerun
     /// normalization or analysis.
+    ///
+    /// A `nil` policy saves the text as it is. Undo needs that: an imported
+    /// name can be longer than the policy lets a user type.
     public func updateWorkoutMetadata(
         workoutID: UUID,
         name: String?,
         notes: String?,
-        policy: WorkoutMetadataEditingPolicy = .default
+        policy: WorkoutMetadataEditingPolicy? = .default
     ) throws -> RunWorkout {
         try Task.checkCancellation()
         guard try store.lists(workoutID: workoutID) else {
             throw WorkoutLibraryStoreError.workoutNotInLibrary(workoutID)
         }
 
-        let normalized: WorkoutMetadataEditingPolicy.NormalizedMetadata
+        var name = name
+        var notes = notes
         do {
-            normalized = try policy.normalize(name: name, notes: notes)
+            if let normalized = try policy?.normalize(name: name, notes: notes) {
+                name = normalized.name
+                notes = normalized.notes
+            }
         } catch let error as WorkoutMetadataEditingPolicy.ValidationError {
             throw WorkoutLibraryStoreError.invalidMetadata(error.localizedDescription)
         }
 
         var workout = try store.loadWorkout(id: workoutID)
-        if workout.metadata.name == normalized.name, workout.metadata.notes == normalized.notes {
+        if workout.metadata.name == name, workout.metadata.notes == notes {
             return workout
         }
 
-        workout.metadata.name = normalized.name
-        workout.metadata.notes = normalized.notes
+        workout.metadata.name = name
+        workout.metadata.notes = notes
         try store.saveWorkout(workout)
         return workout
     }
@@ -1037,6 +1044,23 @@ public actor WorkoutLibraryStoreActor {
         if try WorkoutLibraryStateEdits.setTags(
             tagIDs, forWorkoutID: workoutID, policy: policy, in: &state
         ) {
+            try store.save(state)
+        }
+    }
+
+    /// Replace the tag sets of several library workouts in one save.
+    public func setTags(
+        _ tagIDsByWorkoutID: [UUID: Set<UUID>],
+        policy: WorkoutTagPolicy = .default
+    ) throws {
+        try Task.checkCancellation()
+        var state = try loadOrCreateState()
+        var changed = false
+        for (workoutID, tagIDs) in tagIDsByWorkoutID
+        where try WorkoutLibraryStateEdits.setTags(tagIDs, forWorkoutID: workoutID, policy: policy, in: &state) {
+            changed = true
+        }
+        if changed {
             try store.save(state)
         }
     }

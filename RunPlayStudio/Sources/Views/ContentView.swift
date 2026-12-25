@@ -58,6 +58,8 @@ struct ContentView: View {
     @SceneStorage("runplay.selectedWorkoutID") private var storedSelectedWorkoutID = ""
     @SceneStorage("runplay.workoutDetailTab") private var storedWorkoutDetailTabRaw = "Overview"
     @Environment(\.scenePhase) private var scenePhase
+    /// The window's undo manager, which Edit > Undo and Redo use.
+    @Environment(\.undoManager) private var undoManager
     /// Sidebar visibility is an application preference.
     @AppStorage("runplay.sidebarVisibility") private var storedSidebarVisibilityRaw = "automatic"
     @State private var sidebarSelection: SidebarSelection?
@@ -373,6 +375,9 @@ struct ContentView: View {
         }
         .disabled(isWindowDisabled)
         .onOpenURL { imports.openFiles([$0]) }
+        .onChange(of: undoManager, initial: true) { _, manager in
+            appState.libraryUndo.undoManager = manager
+        }
         .overlay {
             operationStateOverlay
         }

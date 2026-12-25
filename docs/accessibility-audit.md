@@ -42,6 +42,10 @@ for when scene focus is cleared after the main window reopens.
 - **Escape / Delete**: not global. Escape in the All Runs search field is the
   system search field's own key. Delete deletes only one eligible selected
   persisted workout from the table context.
+- **⌘Z / ⇧⌘Z**: the system Undo and Redo items. They take back and repeat a
+  change to a run's name, notes, tags or favourite mark. A deletion is not
+  undone. While a text field or the search field has focus, they act on its
+  text, as in every Mac app.
 - **⌘E / ⌘⇧E**: bound to Summary Card and Route Replay export. The app has no
   Find panel, so the standard "Use Selection for Find" (⌘E) is not displaced.
 - **⌥⌘0 – ⌥⌘4**: Route Color modes. The Option modifier makes them distinct
