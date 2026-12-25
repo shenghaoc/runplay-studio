@@ -14,7 +14,7 @@ import Testing
 /// Expected decisions, all asserted below:
 /// - **include** route-less: trends, longest run (summary distance)
 /// - **exclude** route-less: heatmap, route grouping, distance-window records,
-///   comparison, replay, PNG export, MP4 export, splits, segments, and the
+///   comparison, replay, MP4 export, splits, segments, and the
 ///   movement-reliability analysis note
 @Suite struct RouteLessConsumerDecisionTests {
 

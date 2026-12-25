@@ -11,7 +11,8 @@ public enum MapSnapshotRegionPlanner: Sendable {
     /// Bump when padding/aspect/clamp rules change so map caches invalidate.
     public static let version = 1
 
-    /// Outer padding as a fraction of the larger route span (before aspect fix).
+    /// Outer padding on each side, as a fraction of the route's width or height
+    /// (before the aspect fix).
     public static let paddingFraction: Double = 0.14
 
     /// Extra bottom fraction reserved so MapKit attribution is less likely to
@@ -82,14 +83,12 @@ public enum MapSnapshotRegionPlanner: Sendable {
             height: rect.size.height + bottomPad
         )
 
-        // Expand the shorter dimension to match the image aspect ratio.
         let imageAspect = Double(imageSize.width) / Double(imageSize.height)
         rect = expandedToAspect(rect, imageAspect: imageAspect)
 
         // Clamp before using center latitude so meter-per-map-point is well-defined.
         rect = clampToWorld(rect)
 
-        // Ensure minimum span in meters at the center latitude.
         rect = enforcingMinimumSpan(rect, imageAspect: imageAspect)
 
         return rect
@@ -148,7 +147,6 @@ public enum MapSnapshotRegionPlanner: Sendable {
         if rect.size.width < minimumSpan || rect.size.height < minimumSpan {
             let width = max(rect.size.width, minimumSpan)
             let height = max(rect.size.height, minimumSpan)
-            // Re-apply aspect after minimum span.
             var w = width
             var h = height
             let aspect = w / max(h, 1)

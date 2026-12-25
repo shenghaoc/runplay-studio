@@ -17,8 +17,11 @@ public enum DistanceWeightedStatistics: Sendable {
 
     /// Deterministic distance-weighted quantile in `0...1`.
     ///
-    /// Uses the CDF of sorted unique-value groups. Zero and non-finite weights
-    /// are ignored. Equal lower/upper quantiles remain safe.
+    /// The first value, in ascending order, whose cumulative weight reaches the
+    /// quantile or falls short of it by at most 1e-12, measured after the
+    /// weights are divided by the largest one. Samples with a non-finite value,
+    /// or a weight that is not finite and positive, are ignored. Nil when none
+    /// remain or `quantile` is not finite.
     public static func weightedQuantile(
         _ samples: [WeightedSample],
         quantile: Double

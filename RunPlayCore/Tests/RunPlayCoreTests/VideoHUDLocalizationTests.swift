@@ -86,7 +86,7 @@ import Testing
             columns.valueWidth >= VideoHUDText.width("1:02:03", font: valueFont, language: "en-Latn-US")
         )
 
-        // Short labels keep the original layout.
+        // Short labels keep the minimum value offset and panel width.
         let compact = VideoHUDText.rowColumns(
             labels: ["距离", "心率"],
             values: ["5.00公里"],

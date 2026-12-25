@@ -139,7 +139,6 @@ public struct RouteAlignmentSampleBuilder: Sendable {
             throw RouteAlignmentSampleError.insufficientRouteData
         }
 
-        // Fail conservatively on unsupported projected extent.
         try Self.validateProjectedExtent(primarySamples + comparisonSamples, policy: policy)
 
         return RouteAlignmentSamplePair(
@@ -193,10 +192,10 @@ public struct RouteAlignmentSampleBuilder: Sendable {
         guard minLat.isFinite, maxLat.isFinite, minLon.isFinite, maxLon.isFinite else {
             throw RouteAlignmentSampleError.insufficientRouteData
         }
-        // Antimeridian-safe centre for short routes; fail if span is extreme.
+        // A route that crosses the antimeridian spans more than 180 degrees
+        // here and is refused; its longitudes are not shifted.
         let lonSpan = maxLon - minLon
         if lonSpan > 180 {
-            // Shift longitudes that wrap; if still huge, reject.
             throw RouteAlignmentSampleError.unsupportedGeographicExtent
         }
         let centerLat = (minLat + maxLat) / 2
@@ -326,7 +325,6 @@ public struct RouteAlignmentSampleBuilder: Sendable {
             )
         }
 
-        // Attach headings from local projected tangents.
         return attachHeadings(samples)
     }
 
@@ -368,7 +366,7 @@ public struct RouteAlignmentSampleBuilder: Sendable {
             } else if index == samples.count - 1 {
                 computedHeading = tangentHeading(from: samples[index - 1], to: samples[index])
             } else {
-                // Prefer same-segment neighbours.
+                // Only same-segment neighbours give a heading.
                 let prev = samples[index - 1]
                 let next = samples[index + 1]
                 let current = samples[index]

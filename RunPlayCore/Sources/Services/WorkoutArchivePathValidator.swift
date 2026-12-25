@@ -123,8 +123,10 @@ public enum WorkoutArchivePathValidator {
 
     /// Match a metadata filename to an archive entry path.
     ///
-    /// Policy: (1) exact normalized path; (2) unique case-insensitive fallback;
-    /// (3) ambiguous matches rejected.
+    /// The first of these that matches wins: the exact normalized path, a
+    /// unique path suffix, a unique filename, then the path and the filename
+    /// without regard to case. The target is ambiguous when its exact path
+    /// repeats in the archive, or when several paths match a caseless step.
     public static func matchPath(
         _ target: String,
         in entries: [String]

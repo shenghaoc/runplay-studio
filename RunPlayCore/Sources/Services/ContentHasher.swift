@@ -11,9 +11,6 @@ enum ContentHasher {
 
     static func sha256Hex(of data: Data) -> String {
         let digest = SHA256.hash(data: data)
-        // ⚡ Bolt: Write both nibbles into one UTF-8 buffer — no intermediate
-        // [String] from map/joined, no per-byte String(format:), no Character appends.
-        // SHA-256 is always `SHA256.byteCount` bytes → fixed 2× hex length.
         var hex: [UInt8] = []
         hex.reserveCapacity(SHA256.byteCount * 2)
         for byte in digest {
@@ -27,9 +24,7 @@ enum ContentHasher {
 /// Injects CryptoKit hashing into core services.
 ///
 /// `RunPlayCore` depends on `ContentDigesting`, so its tests can inject a
-/// deterministic stand-in. This is
-/// the only FIT-adjacent type the platform layer owns: FIT parsing, session
-/// attribution, and workout construction all stay in core.
+/// deterministic stand-in.
 public struct CryptoKitContentDigest: ContentDigesting {
     public init() {}
 

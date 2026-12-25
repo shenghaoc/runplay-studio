@@ -1,19 +1,16 @@
 import Foundation
 
 /// Maps chart interaction positions to workout distances and route points.
-///
-/// Provides pure, testable logic for converting chart x-positions
-/// to workout distances, with safe clamping and validation.
 public struct ChartSelectionMapper {
 
     /// Map a chart x-position (in km) to a workout distance (in meters).
     ///
-    /// Safely clamps to valid range and handles edge cases.
+    /// Clamps to the workout's distance. Returns nil for a non-finite input or a
+    /// negative total.
     public static func distanceForChartPosition(
         positionKm: Double,
         totalDistanceMeters: Double
     ) -> Double? {
-        // Handle NaN/infinity
         guard positionKm.isFinite,
               totalDistanceMeters.isFinite,
               totalDistanceMeters >= 0 else {
@@ -22,27 +19,25 @@ public struct ChartSelectionMapper {
 
         let distanceMeters = positionKm * 1000
 
-        // Clamp to valid range
         return max(0, min(distanceMeters, totalDistanceMeters))
     }
 
     /// Find the nearest route point index for a given distance.
     ///
-    /// Uses binary search for efficiency. Returns nil for empty arrays.
+    /// Uses binary search for efficiency. Returns nil for empty arrays
+    /// and a non-finite distance.
     public static func nearestRoutePointIndex(
         forDistance distance: Double,
         in points: [RoutePoint]
     ) -> Int? {
         guard !points.isEmpty else { return nil }
 
-        // Handle NaN/infinity
         guard distance.isFinite, !distance.isNaN else {
             return nil
         }
 
         let clampedDistance = max(0, min(distance, points.last?.distanceFromStartMeters ?? 0))
 
-        // Binary search for closest point
         var low = 0
         var high = points.count - 1
 
@@ -55,7 +50,6 @@ public struct ChartSelectionMapper {
             }
         }
 
-        // Check if previous point is closer
         if low > 0 {
             let prevDiff = abs(points[low - 1].distanceFromStartMeters - clampedDistance)
             let currDiff = abs(points[low].distanceFromStartMeters - clampedDistance)
@@ -67,21 +61,20 @@ public struct ChartSelectionMapper {
 
     /// Find the nearest route point index for a given elapsed time.
     ///
-    /// Uses binary search for efficiency. Returns nil for empty arrays.
+    /// Uses binary search for efficiency. Returns nil for empty arrays
+    /// and a non-finite time.
     public static func nearestRoutePointIndex(
         forElapsedTime elapsed: Double,
         in points: [RoutePoint]
     ) -> Int? {
         guard !points.isEmpty else { return nil }
 
-        // Handle NaN/infinity
         guard elapsed.isFinite, !elapsed.isNaN else {
             return nil
         }
 
         let clampedTime = max(0, min(elapsed, points.last?.elapsedSeconds ?? 0))
 
-        // Binary search for closest point
         var low = 0
         var high = points.count - 1
 
@@ -94,7 +87,6 @@ public struct ChartSelectionMapper {
             }
         }
 
-        // Check if previous point is closer
         if low > 0 {
             let prevDiff = abs(points[low - 1].elapsedSeconds - clampedTime)
             let currDiff = abs(points[low].elapsedSeconds - clampedTime)

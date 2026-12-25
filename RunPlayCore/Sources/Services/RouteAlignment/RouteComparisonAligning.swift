@@ -1,6 +1,6 @@
 import Foundation
 
-/// Protocol for pure Core route-shape alignment implementations.
+/// Aligns two workouts by route shape.
 public protocol RouteComparisonAligning: Sendable {
     /// Aligns `comparison` to `primary`.
     ///
@@ -19,5 +19,6 @@ public protocol RouteComparisonAligning: Sendable {
     ) throws -> RouteAlignmentSnapshot
 }
 
-/// Cancellation token for cooperative DTW work.
+/// Thrown inside the aligner when `isCancelled` reports cancellation; `align`
+/// returns it as `.unavailable(.cancelled)`.
 struct RouteAlignmentCancellation: Error, Equatable, Sendable {}

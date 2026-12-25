@@ -11,13 +11,13 @@ import Testing
 /// product (budget, coverage-threshold) pair; re-run it before changing
 /// either value.
 ///
-/// The interaction to watch before choosing a pair: the engine truncates
+/// The interaction to watch before choosing a pair: the solve truncates
 /// freely within the unmatched budget, so a route's own coverage ceiling is
-/// 1 − budget/route-length (whenever the 10 % fraction cap does not bite
-/// first). At a 500 m budget a 3 km route tops out near 0.83, so a fixed
-/// 0.85 threshold would reject identical short routes — which is why the
-/// grid includes a 2 km identical pair and the chosen pair keeps it above
-/// the threshold with margin.
+/// 1 − budget/route-length, or 0.90 where the 10 % fraction cap bites first.
+/// At a 500 m budget every route up to 5 km has that 0.90 ceiling, so an
+/// identical short pair has no margin over a 0.90 threshold — which is why
+/// the grid includes a 2 km identical pair and the chosen pair keeps it
+/// above the threshold with margin.
 @Suite struct RouteGroupingMeasurementTests {
     private let matcher = RouteGroupingMatcher()
 

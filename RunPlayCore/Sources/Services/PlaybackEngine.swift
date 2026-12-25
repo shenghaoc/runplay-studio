@@ -1,6 +1,6 @@
 import Foundation
 
-/// Pure, platform-neutral state machine for elapsed-clock workout replay.
+/// State machine for elapsed-clock workout replay.
 public class PlaybackEngine {
 
     public private(set) var state = ReplayState()
@@ -182,11 +182,11 @@ public class PlaybackEngine {
                 atPointIndex: state.currentPointIndex
             ),
             // Read through the single heart-rate accessor rather than the route
-            // point: for every existing FIT/TCX/GPX/JSON workout this resolves
-            // to that same point's reading, so replay is unchanged. For an
-            // Apple Health export run it resolves through the standalone series
-            // by elapsed time, which is the only place that run's heart rate
-            // lives even when it does have a route GPX.
+            // point: for a FIT/TCX/GPX/JSON workout this resolves to that same
+            // point's reading. For an Apple Health export run it resolves
+            // through the standalone series by elapsed time, which is the only
+            // place that run's heart rate lives even when it does have a route
+            // GPX.
             //
             // Deliberately no `?? point.heartRateBPM` fallback: falling back
             // would be a second read path for the same value, which is what the

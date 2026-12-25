@@ -306,8 +306,7 @@ import Testing
     }
 
     private func createWorkoutWithVaryingPace() -> RunWorkout {
-        // Create a 5km run with varying pace
-        // Fast section (first 1km), slow section (middle), medium (end)
+        // A 3 km run with varying pace: fast, slow, then medium, 1 km each.
         var points: [RoutePoint] = []
         let startDate = Date()
 

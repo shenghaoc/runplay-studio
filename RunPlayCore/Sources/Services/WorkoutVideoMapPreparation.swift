@@ -268,7 +268,6 @@ struct SyntheticWorkoutVideoMapPreparer: WorkoutVideoMapPreparing, Sendable {
     private static func linearLayout(
         of routePoints: [RoutePoint], width: Int, height: Int
     ) throws -> [WorkoutVideoRoutePixel?] {
-        // ⚡ Bolt: Count valids with an inline loop instead of materializing a compactMapped pairs array.
         var validPointsCount = 0
         for point in routePoints {
             if RouteMapCoordinate(point) != nil {
@@ -347,14 +346,11 @@ struct SyntheticWorkoutVideoMapPreparer: WorkoutVideoMapPreparing, Sendable {
         context.setFillColor(fillColor)
         context.fill(CGRect(x: 0, y: 0, width: width, height: height))
 
-        // Simple linear layout of valid coordinates across the canvas.
         let pixels = try Self.linearLayout(of: request.routePoints, width: width, height: height)
 
-        // Draw route polyline through known pixels.
         Self.strokeRoute(through: pixels, in: context, lineWidth: request.lineWidth)
 
         // Start / finish markers.
-        // ⚡ Bolt: Scan for first/last non-nil instead of compactMap({ $0 }).first/last (full array).
         if let first = WorkoutVideoMapPreparation.firstNonNilPixel(in: pixels) {
             context.setFillColor(CGColor(srgbRed: 52 / 255, green: 199 / 255, blue: 89 / 255, alpha: 1))
             context.fillEllipse(in: CGRect(x: first.point.x - 8, y: first.point.y - 8, width: 16, height: 16))

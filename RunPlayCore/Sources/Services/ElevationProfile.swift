@@ -228,9 +228,8 @@ public struct ElevationProfile: Sendable {
             return (empty(alignedWith: []), 0)
         }
 
-        // Complete multi-pass elevation construction runs in one kernel
-        // call. Core retains UUIDs, public samples, distance queries, and
-        // segment-detection snapshots.
+        // One kernel call runs every elevation pass. The public samples,
+        // distance queries, and segment-detection snapshots are built here.
         guard routePoints.count <= WorkoutImportResourceLimits.maxRoutePointCount else {
             throw ElevationProfileError.resourceLimit
         }
@@ -410,7 +409,6 @@ public struct ElevationProfile: Sendable {
 
     private static func empty(alignedWith points: [RoutePoint]) -> ElevationProfile {
         let count = points.count
-        // ⚡ Bolt: Inline array building avoids multiple O(N) array allocations from .map(\.property).
         var samples: [ElevationProfileSample] = []
         var distances: [Double] = []
         var segmentIndexes: [Int] = []
@@ -557,7 +555,7 @@ public struct ElevationProfile: Sendable {
     // MARK: - Segment-detection snapshot
 
     /// Lightweight copy-on-write snapshot of elevation arrays consumed by
-    /// the engine SegmentDetector window-search kernel.
+    /// the `SegmentDetection` kernel.
     struct ElevationSegmentDetectionSnapshot: Sendable {
         let cumulativeAscentMeters: [Double]
         let cumulativeDescentMeters: [Double]

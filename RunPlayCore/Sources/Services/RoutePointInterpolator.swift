@@ -46,7 +46,6 @@ public enum RoutePointInterpolator {
         let after = points[low]
         let before = points[low - 1]
 
-        // Do not interpolate across segment boundaries.
         guard before.routeSegmentIndex == after.routeSegmentIndex else {
             return before
         }

@@ -46,7 +46,7 @@ import Testing
         #expect(ElevationSourceSummary(workout: workout, sourceCounts: counts).source == source, Comment(rawValue: name))
     }
 
-    /// Decision 5: a barometric GPX or TCX overridden by DEM must be visible.
+    /// A barometric GPX or TCX overridden by DEM must be visible.
     @Test func testReplacingAltitudeFromAnUnstatedSensorSaysSoPlainly() {
         var coverage = DEMElevationCoverage()
         coverage.pointCount = 1_000

@@ -29,7 +29,7 @@ enum RouteGroupPassMerge {
                 // A writer changed this group's summary inside the window (a
                 // merge into it re-ranked it against the source's). Keep the
                 // higher-ranked of the two rather than overwriting the
-                // re-read summary with the pass's pre-merge one (#200). A
+                // re-read summary with the pass's pre-merge one. A
                 // summary that now points at a non-member is repaired by
                 // `reconcileTransplantedRouteGroups` below.
                 if let passSummary = passGroup.representativeSummary {

@@ -27,7 +27,7 @@ import Testing
         #expect(DisplayFormatter.formatHeartRate(145.7, locale: english) == "146 bpm")
         #expect(DisplayFormatter.formatCadence(178, locale: english) == "178 spm")
         #expect(DisplayFormatter.formatPower(250, locale: english) == "250 W")
-        // Ties round half away from zero (printf rounded this exact tie to even).
+        // Ties round half away from zero.
         #expect(DisplayFormatter.formatSpeed(1.25, locale: english) == "1.3 m/s")
         #expect(DisplayFormatter.formatGroundContactTime(220, locale: english) == "220 ms")
         #expect(DisplayFormatter.formatVerticalOscillation(8.5, locale: english) == "8.5 mm")

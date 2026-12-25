@@ -97,9 +97,6 @@ public struct RouteMapMarker: Identifiable, Hashable, Sendable {
 }
 
 /// A filled map area (heatmap cell polygon) for MapKit presentation.
-///
-/// Core owns cell aggregation; Platform converts Core cells into ordered
-/// polygon coordinates without importing SwiftUI.
 public struct RouteMapArea: Identifiable, Hashable, Sendable {
     public let id: String
     /// Closed polygon ring in counter-clockwise order (SW → SE → NE → NW → SW).
@@ -372,15 +369,13 @@ public enum RouteMapContent {
 
     /// Map rect from routes and/or filled areas. Empty content returns `nil`.
     ///
-    /// Preserves the existing minimum span and world clamping used by route-only
-    /// fitting. Antimeridian-spanning content is handled conservatively by MapKit
+    /// The rect spans at least 400 m each way and stays inside the map world.
+    /// Antimeridian-spanning content is handled conservatively by MapKit
     /// point union (may expand near the dateline rather than wrapping).
     public static func mapRect(
         routes: [RouteMapLine] = [],
         areas: [RouteMapArea] = []
     ) -> MKMapRect? {
-        // Pre-size once; avoid flatMap + array concatenation intermediates on
-        // large heatmap area lists (up to the rendered-cell budget × ring size).
         var coordinateCount = 0
         for route in routes { coordinateCount += route.coordinates.count }
         for area in areas { coordinateCount += area.coordinates.count }
@@ -452,7 +447,7 @@ public enum RouteMapContent {
         return RouteMapCameraPlan(center: center, distance: distance)
     }
 
-    /// Convert Core heatmap cells into stable Platform map areas.
+    /// The map areas of the heatmap's cells, with IDs from the cell indices.
     public static func areas(from snapshot: PersonalHeatmapSnapshot) -> [RouteMapArea] {
         snapshot.cells.compactMap { cell in
             let coords = cell.bounds.polygonCoordinates.compactMap {

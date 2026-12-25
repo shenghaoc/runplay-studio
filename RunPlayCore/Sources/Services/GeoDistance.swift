@@ -50,8 +50,8 @@ enum GeoDistance {
     /// about 100 km. Shared by comparison projection, route alignment and
     /// route-group naming.
     ///
-    /// This is a literal translation of the former kernel primitive: the
-    /// coefficients and operation order are unchanged, including
+    /// This is a literal translation of the C++ primitive: the coefficients and
+    /// operation order are the same, including
     /// `degrees * pi / 180` evaluated left to right. It does not validate,
     /// clamp, or wrap its inputs and propagates non-finite values.
     static func latLonToMeters(

@@ -71,7 +71,7 @@ import Testing
         #expect(first.createdCount == 1)
         #expect(first.groups.count == 1)
 
-        // Re-running the pass with current-version records is a no-op.
+        // Re-running the pass is a no-op: every run already has a record.
         let second = try await actor.assignRouteGroups(for: runs.map(\.id))
         #expect(second.joinedCount == 0)
         #expect(second.createdCount == 0)
@@ -101,8 +101,8 @@ import Testing
 
 
 
-    /// Facts cached by an older version must not reject a match: the
-    /// backfill recomputes them first and keeps the pinned representative.
+    /// Stale cached facts must not reject a match: the backfill recomputes
+    /// them first and keeps the pinned representative.
     @Test func testBackfillRefreshesStaleRepresentativeFactsAndKeepsThePin() async throws {
         let runs = loopRuns(sideMeters: 1_250, count: 3, latitude: 37.0)
         try await addAll(runs)
@@ -195,7 +195,7 @@ import Testing
         #expect(reset.derivedName == derived, "clearing a rename returns the stable original")
     }
 
-    /// #165: a joiner that outranks the representative re-picks it, and
+    /// A joiner that outranks the representative re-picks it, and
     /// the new representative's facts would derive a different name. The
     /// stored name must not move — only a rename changes what the user sees.
     @Test func testDerivedNameSurvivesRepresentativeRepickOnJoin() async throws {
@@ -275,9 +275,9 @@ import Testing
         #expect(state.routeGroups.count == 1)
         #expect(state.routeGroupID(forWorkoutID: runs[1].id) == nil)
         // The removal is an evaluated-nil record, not a pending absence:
-        // the backfill (which only touches pending or stale records) must
+        // the backfill (which only decides runs without a record) must
         // not re-add the run. Its returned assignment list is the complete
-        // library state state, so assert the record itself stayed nil-grouped.
+        // library state, so assert the record itself stayed nil-grouped.
         let backfill = try await actor.backfillRouteGroupAssignments()
         #expect(backfill.joinedCount + backfill.createdCount == 0)
         #expect(backfill.assignments.first { $0.workoutID == runs[1].id }?.groupID == nil)
@@ -368,7 +368,7 @@ import Testing
 
     // MARK: - Deletion interleaved with an assignment pass
 
-    /// Reproduces issue #131: `deleteWorkout` completing inside the
+    /// `deleteWorkout` completing inside the
     /// assignment pass's suspension window must survive the pass's final
     /// write. The pass suspends deterministically through the
     /// loader seam (no sleep race): the representative loader parks after
@@ -530,7 +530,7 @@ import Testing
         #expect(!(state.routeGroupAssignments.contains { $0.groupID == sourceID }))
     }
 
-    /// #200: a merge committed inside the assignment window re-ranks the
+    /// A merge committed inside the assignment window re-ranks the
     /// merge target's representative against the source's. The pass's
     /// pre-merge summary must not overwrite a merged-in representative that
     /// ranks higher.
@@ -594,7 +594,7 @@ import Testing
     /// import commit, and both hop off the actor at the matching pass.
     /// Whichever resumes last must not replace the group list with its own
     /// pre-await output — groups the other pass created survive, and their
-    /// member records (already current-version) are not re-decided.
+    /// member records are not re-decided.
     @Test func testOverlappingAssignmentPassesKeepEachOthersGroups() async throws {
         let actor = self.actor
         let family = loopRuns(sideMeters: 1_250, count: 2, latitude: 37.0)
@@ -636,7 +636,7 @@ import Testing
     /// pass is matching into must not be undone, and the workout the pass
     /// matched into the source lands in the merge target on the pass's own
     /// write — where the user put its siblings — instead of waiting a pass
-    /// in the backlog (#164). The merged-away source is not resurrected by
+    /// in the backlog. The merged-away source is not resurrected by
     /// the pass's pre-await group list, and the target keeps its name and
     /// pin.
     @Test func testNewcomerMatchedIntoGroupMergedAwayInsideAssignmentWindowLandsInMergeTarget() async throws {
@@ -814,8 +814,8 @@ import Testing
         #expect(state.routeGroups.count == 2)
         let createdGroup = try #require(state.routeGroups.first { $0.id != existingGroupID })
         #expect(state.routeGroupMemberIDs(groupID: createdGroup.id) == [newcomer.id])
-        // The result reports the persisted groups; the encoder stores them
-        // UUID-sorted while the in-memory list appends the created group,
+        // The result reports the persisted groups; the store reads them back
+        // sorted by UUID while the in-memory list appends the created group,
         // so compare order-insensitively.
         #expect(
             result.groups.sorted { $0.id.uuidString < $1.id.uuidString } == state.routeGroups.sorted { $0.id.uuidString < $1.id.uuidString },

@@ -3,7 +3,7 @@ import Testing
 @testable import RunPlayCore
 
 /// The safe integer padding and the one `%.Nf` wrapper print exactly what
-/// `String(format:)` printed at every call site they replaced.
+/// `String(format:)` prints.
 @Suite struct PrintfNumberTextTests {
     private static let decimalRows: [(value: Int, width: Int)] =
         [Int.min, -1_000, -100, -10, -9, -5, -1, 0, 1, 5, 9, 10, 59, 99, 100, 12_345, Int.max]

@@ -463,10 +463,9 @@ import Testing
             toLat: points[pointCount - 1].latitude,
             lon: points[pointCount - 1].longitude
         )
-        // Within 1 m when run alone. Concurrent CLLocation distances differ
-        // (swift-numerics isApproximatelyEqual): the largest difference measured was
-        // 20.15 m in 1,000 km (45 parallel full-suite runs; 3.28 m over 1,280
-        // runs of this computation under synthetic load); tolerance 25 m.
+        // A sum over the 99,999 steps between 100,000 points against one
+        // computation of the whole distance; the 25 m tolerance is small
+        // against 1,000 km.
         #expect(
             abs((result.routePoints.last?.distanceFromStartMeters ?? -1) - expectedDistance) <= 25
         )

@@ -4,7 +4,7 @@ import Testing
 
 /// The summary-path invariant: source-supplied distance and duration survive
 /// analysis **only** when `routePoints` is empty. Routed workouts keep
-/// route-derived distance exactly as they always have, so pace and splits stay
+/// route-derived distance, so pace and splits stay
 /// consistent with every other importer — including Apple Health export runs
 /// that arrive with a route GPX.
 @Suite struct SummaryProvenanceTests {
@@ -131,7 +131,7 @@ import Testing
 
     /// The direction that matters most: a routed run whose summary already
     /// carries a source-reported total must not inherit it. Distance comes
-    /// from the route, and provenance stays the historical default.
+    /// from the route, and provenance stays `.gpsDerived`.
     @Test func testRoutedWorkoutIgnoresPresetSourceTotals() throws {
         var workout = RunWorkout(
             metadata: WorkoutMetadata(activityType: "running", startDate: Self.origin),
@@ -302,9 +302,6 @@ import Testing
         #expect(summary.distanceProvenance == .sourceReported)
     }
 
-    // MARK: - Legacy snapshots are untouched
-
-
     // MARK: - Codable contract
 
     /// `.gpsDerived` is omitted from the encoding and absent keys decode back
@@ -340,12 +337,11 @@ import Testing
 
     // MARK: - Byte-identical goldens
 
-    /// Summaries captured from the analyzer **before** provenance existed, in
-    /// the store's own canonical encoding. These fixtures are pure IEEE
+    /// The complete encoding of each summary. A `.gpsDerived` summary writes
+    /// no `distanceProvenance` key. These fixtures are pure IEEE
     /// arithmetic (device-supplied distances, no altitude), so they are byte-stable;
     /// coordinate-derived routes are deliberately excluded because their
-    /// distances come from Core Location. Any change here means an existing snapshot would be
-    /// rewritten on reanalysis.
+    /// distances come from Core Location.
     @Test func testRoutedSummariesAreByteIdenticalToPreProvenanceGoldens() throws {
         let goldenSupplied = """
         {

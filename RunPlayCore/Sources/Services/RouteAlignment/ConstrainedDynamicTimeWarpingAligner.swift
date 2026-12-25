@@ -2,7 +2,7 @@ import Foundation
 
 /// Constrained dynamic time warping over route geometry only.
 ///
-/// Swift builds the compact alignment samples, detects route direction, and
+/// This type builds the compact alignment samples, detects route direction, and
 /// turns the matched index path into blocks, diagnostics, and quality. The
 /// band-packed dynamic-programming solve itself runs in the `RouteAlignmentDtw`
 /// kernel: one kernel call per alignment attempt, never one per row, cell, or
@@ -29,8 +29,7 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
         policy: RouteAlignmentPolicy = .default,
         isCancelled: @Sendable () -> Bool = { false }
     ) throws -> RouteAlignmentSnapshot {
-        // Contexts are accepted for API stability / future matched metrics
-        // construction at the call site; DTW cost remains geometry-only.
+        // The DTW cost is geometry-only, so the contexts are unused.
         _ = primaryContext
         _ = comparisonContext
 
@@ -149,7 +148,7 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
     // MARK: - Direction probe
 
     /// Internal so route grouping can reuse the same coarse ordered-sequence
-    /// probe; it performs no engine call.
+    /// probe; it makes no kernel call.
     func detectDirection(
         primary: [RouteAlignmentSample],
         comparison: [RouteAlignmentSample],
@@ -385,7 +384,6 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
                 currentAnchors.removeAll(keepingCapacity: true)
                 return
             }
-            // Ensure monotonic aligned progress within block.
             blocks.append(RouteAlignmentBlock(id: blocks.count, anchors: currentAnchors))
             currentAnchors.removeAll(keepingCapacity: true)
         }
@@ -406,8 +404,6 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
 
             let primaryDelta = max(0, pSample.distanceFromStartMeters - lastPrimaryDistance)
             let comparisonDelta = max(0, cSample.distanceFromStartMeters - lastComparisonDistance)
-            // Aligned progress advances by the larger matched travel when both move,
-            // or by the moving side alone on warp steps.
             let advance = alignedAdvance(cell.step, primaryDelta: primaryDelta, comparisonDelta: comparisonDelta)
             if index > 0, advance > 0 {
                 alignedProgress += advance
@@ -439,7 +435,6 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
         }
         flushBlock()
 
-        // Re-normalize aligned progress to be continuous 0...total across blocks.
         let normalized = normalizedBlocks(blocks)
 
         return BuiltBlocks(
@@ -477,10 +472,8 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
         blocks: [RouteAlignmentBlock]
     ) {
         if let last = currentAnchors.last, abs(last.alignedProgressMeters - alignedProgress) < 1e-9 {
-            // Prefer updating to the later pair only when progress truly stalled.
             if pSample.distanceFromStartMeters >= last.primaryDistanceMeters
                 && cSample.distanceFromStartMeters >= last.comparisonDistanceMeters {
-                // Replace last for monotonic endpoint capture.
                 currentAnchors[currentAnchors.count - 1] = RouteAlignmentAnchor(
                     alignedProgressMeters: alignedProgress,
                     primaryDistanceMeters: pSample.distanceFromStartMeters,
@@ -533,7 +526,7 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
                     )
                 )
             }
-            // Enforce strict monotonic primary/comparison distances inside block.
+            // Keep distances non-decreasing inside the block.
             newAnchors = enforceMonotonic(newAnchors)
             guard newAnchors.count >= 2 else { continue }
             normalized.append(RouteAlignmentBlock(id: normalized.count, anchors: newAnchors))
@@ -622,7 +615,6 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
     ) -> Bool {
         let maxUnmatchedPrimary = policy.maximumUnmatchedDistance(forRouteDistance: diagnostics.primaryRouteDistanceMeters)
         let maxUnmatchedComparison = policy.maximumUnmatchedDistance(forRouteDistance: diagnostics.comparisonRouteDistanceMeters)
-        // Allow one sample interval of quantisation slack on unmatched ends.
         let slack = max(diagnostics.effectiveSampleIntervalMeters, 1)
         return diagnostics.primaryUnmatchedPrefixMeters > maxUnmatchedPrimary + slack
             || diagnostics.primaryUnmatchedSuffixMeters > maxUnmatchedPrimary + slack

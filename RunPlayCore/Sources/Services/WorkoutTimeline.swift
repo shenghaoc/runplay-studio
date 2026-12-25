@@ -140,8 +140,7 @@ public struct WorkoutTimeline: Sendable {
     /// readings instead of the route points.
     ///
     /// Nil for every workout whose heart rate rides on `routePoints`, which is
-    /// every FIT/TCX/GPX/JSON import — so the distance-range heart-rate
-    /// average below takes exactly its historical path for all existing data.
+    /// every FIT/TCX/GPX/JSON import.
     /// Apple Health export runs are the case that sets it: their route GPX
     /// carries position, elevation, speed, course and accuracy but no heart
     /// rate, so heart rate is joined by time.
@@ -212,8 +211,6 @@ public struct WorkoutTimeline: Sendable {
 
         // When timestamps do not span (all equal or invalid) but the route
         // points carry a valid elapsedSeconds series, fall back to that series.
-        // RoutePointSanitizer already normalises this case for imported or
-        // synthetic workouts whose timestamps cannot supply elapsed time.
         let useTimestampElapsed: Bool
         let elapsedTotal: Double
 
@@ -284,9 +281,7 @@ public struct WorkoutTimeline: Sendable {
                     ? Self.clamp(timestampElapsed, lowerBound: 0, upperBound: elapsedTotal)
                     : previousElapsed
             } else {
-                // Fall back to the per-point elapsed series normalised by
-                // RoutePointSanitizer. Non-finite or regressing values hold the
-                // prior position.
+                // Non-finite or regressing values hold the prior position.
                 candidate = point.elapsedSeconds.isFinite
                     ? Self.clamp(point.elapsedSeconds, lowerBound: 0, upperBound: elapsedTotal)
                     : previousElapsed
@@ -964,7 +959,7 @@ public struct WorkoutTimeline: Sendable {
     // MARK: - Segment-detection snapshot
 
     /// Lightweight copy-on-write snapshot of the timeline arrays consumed by
-    /// the engine SegmentDetector window-search kernel.
+    /// the segment-detection kernel.
     struct WorkoutTimelineSegmentDetectionSnapshot: Sendable {
         let distancesMeters: [Double]
         let elapsedSeconds: [Double]
@@ -972,7 +967,7 @@ public struct WorkoutTimeline: Sendable {
     }
 
     /// Returns the exact internal timeline arrays through copy-on-write so
-    /// the segment-detection bridge can build compact engine input without
+    /// `SegmentDetector` can build the kernel input without
     /// recomputing any timeline values.
     func segmentDetectionSnapshot()
         -> WorkoutTimelineSegmentDetectionSnapshot

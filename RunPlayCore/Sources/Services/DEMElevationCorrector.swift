@@ -48,11 +48,11 @@ public protocol DEMTileSource: Sendable {
 // MARK: - Corrector
 
 enum DEMElevationCorrectionError: Error, Equatable, Sendable {
-    /// The tile set's zoom or tile size is outside what the engine samples.
+    /// The tile set's zoom or tile size is outside what the kernel samples.
     case unsupportedTileSet
     /// The route exceeds the supported workout size.
     case routeTooLarge
-    /// The sampling engine rejected its input: a defect, not a data problem.
+    /// The sampling kernel rejected its input: a defect, not a data problem.
     case samplingFailed
 }
 
@@ -70,7 +70,7 @@ public struct DEMElevationCorrector: Sendable {
         /// Heights outside this range, such as no-data fill values, are unusable.
         public var plausibleElevationMeters: ClosedRange<Double>
         /// Decoded height bytes one correction may hold. The tile budget follows
-        /// from it; handing the heights to the engine briefly doubles it.
+        /// from it; handing the heights to the kernel briefly doubles it.
         public var maximumDecodedTileBytes: Int
         public var cancellationCheckStride: Int
 
@@ -110,10 +110,6 @@ public struct DEMElevationCorrector: Sendable {
         _ workout: inout RunWorkout,
         using source: any DEMTileSource,
         at date: Date = Date(),
-        // Task.isCancelled respects cancellation shields, unlike the
-        // withUnsafeCurrentTask check this replaced: inside a shield a cancelled
-        // task reads as not cancelled and the pipeline completes. No caller in
-        // this repository installs a shield.
         isCancelled: @escaping @Sendable () -> Bool = {
             Task.isCancelled
         }
@@ -196,11 +192,10 @@ public struct DEMElevationCorrector: Sendable {
     }
 
     /// Plans the tiles the route reads, loads them from `source`, and samples
-    /// them. That is two kernel calls per route; `source` runs in Swift
-    /// between them, and the kernels never call back. Returns nil when the
-    /// route needs more tiles than the budget allows. Cancellation is checked
-    /// during conversion and around each kernel call and the tile load, never
-    /// inside a kernel call.
+    /// them. That is two kernel calls per route, with the tile load between
+    /// them. Returns nil when the route needs more tiles than the budget
+    /// allows. Cancellation is checked during conversion and around each kernel
+    /// call and the tile load, never inside a kernel call.
     func sampleRoute(
         _ routePoints: [RoutePoint],
         source: any DEMTileSource,
@@ -217,7 +212,6 @@ public struct DEMElevationCorrector: Sendable {
         guard let planned = try Self.planTiles(samples, policy: samplingPolicy) else { return nil }
         if isCancelled() { throw CancellationError() }
 
-        // Swift decodes whichever planned tiles exist.
         let accepted = planned.isEmpty
             ? (tiles: [], loaded: [], unreadable: [])
             : Self.acceptedTiles(
@@ -333,10 +327,6 @@ public struct DEMElevationCorrector: Sendable {
     public func useRecordedElevation(
         _ workout: inout RunWorkout,
         at date: Date = Date(),
-        // Task.isCancelled respects cancellation shields, unlike the
-        // withUnsafeCurrentTask check this replaced: inside a shield a cancelled
-        // task reads as not cancelled and the pipeline completes. No caller in
-        // this repository installs a shield.
         isCancelled: @escaping @Sendable () -> Bool = {
             Task.isCancelled
         }

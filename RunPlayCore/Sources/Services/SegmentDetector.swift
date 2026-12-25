@@ -10,9 +10,8 @@ import Foundation
 ///
 /// The `SegmentDetection` kernel selects at most ten winning distance windows — the five
 /// segment highlights plus five fixed-distance personal-record windows —
-/// through one bulk kernel call per detection pass. Swift retains public
-/// highlight and record materialization, UUIDs, titles, subtitles, final
-/// range metadata, HR averages, and cancellation.
+/// through one kernel call per detection pass. This type builds the public
+/// highlights and records from them.
 public struct SegmentDetector {
 
     public static func detectSegments(from workout: RunWorkout) -> [SegmentHighlight] {
@@ -60,7 +59,7 @@ public struct SegmentDetector {
         return WorkoutPersonalRecords(windows: records)
     }
 
-    /// Segment-only throwing entry retained for parity tests and benchmarks.
+    /// Segment-only throwing entry for tests.
     /// Delegates to the combined pass, so a call remains exactly one kernel
     /// detection invocation.
     static func detectSegments(
@@ -110,7 +109,6 @@ public struct SegmentDetector {
             return DetectionResult(segments: [], records: [])
         }
 
-        // Build search configuration from policy
         let config = searchConfiguration(
             points: points,
             timeline: timeline,
@@ -118,7 +116,6 @@ public struct SegmentDetector {
             policy: policy
         )
 
-        // One kernel call
         let candidates = try searchWindows(
             points: points,
             timeline: timeline,
@@ -128,7 +125,6 @@ public struct SegmentDetector {
             isCancelled: isCancelled
         )
 
-        // Finalize candidates in Swift
         var segments: [SegmentHighlight] = []
         var records: [PersonalRecordWindow] = []
 
@@ -422,8 +418,6 @@ public struct SegmentDetector {
     /// covers d metres of the slower running around it.
     static let paceSearchStepMeters = 10.0
 
-    // Also used by the segment-detector benchmark, so it measures exactly
-    // the production search policy.
     static func searchConfiguration(
         points: [RoutePoint],
         timeline: WorkoutTimeline,
@@ -449,7 +443,6 @@ public struct SegmentDetector {
             PersonalRecordCategory.fastestHalfMarathon.nominalWindowDistanceMeters ?? 0
         let marathonDistance = PersonalRecordCategory.fastestMarathon.nominalWindowDistanceMeters ?? 0
 
-        // Elevation
         let elevationEnabled = elevationProfile.hasMeaningfulElevation
             && timeline.totalDistanceMeters >= policy.elevationHighlightMinimumWindowMeters
 
@@ -513,7 +506,6 @@ public struct SegmentDetector {
         timeline: WorkoutTimeline,
         displayPriority: Int
     ) -> SegmentHighlight? {
-        // Evaluate the winning window to get range and metadata
         guard let result = evaluateWindow(
             timeline: timeline,
             clock: type.clock,
@@ -604,7 +596,6 @@ public struct SegmentDetector {
     ) -> SegmentHighlight? {
         let elevationProfile = context.elevationProfile
 
-        // Verify continuous reliable elevation
         guard elevationProfile.hasContinuousReliableElevation(
             from: candidate.start,
             to: candidate.end
@@ -627,7 +618,6 @@ public struct SegmentDetector {
         }
         guard delta != 0 else { return nil }
 
-        // Get timeline range
         guard let range = timeline.distanceRange(
             from: candidate.start,
             to: candidate.end

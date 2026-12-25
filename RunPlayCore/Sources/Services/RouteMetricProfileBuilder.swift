@@ -4,7 +4,7 @@ import Foundation
 /// Builds a deterministic route metric profile for native map coloring.
 ///
 /// Single source of truth for pace, heart-rate, power, and corrected-elevation
-/// interval semantics. Platform and UI must not recompute metrics independently.
+/// interval semantics. Other code must not recompute metrics independently.
 public struct RouteMetricProfileBuilder: Sendable {
     public init() {}
 
@@ -68,7 +68,8 @@ public struct RouteMetricProfileBuilder: Sendable {
         }
     }
 
-    /// Lightweight availability probe without full line coalescing.
+    /// Mode availability alone. It builds every metric profile; use `probe` to
+    /// keep them.
     public func availability(
         routePoints: [RoutePoint],
         context: WorkoutAnalysisContext,
@@ -83,7 +84,7 @@ public struct RouteMetricProfileBuilder: Sendable {
         ).availability
     }
 
-    /// Build availability and all three metric profiles in one reusable probe.
+    /// Build availability and all four metric profiles in one reusable probe.
     public func probe(
         routePoints: [RoutePoint],
         context: WorkoutAnalysisContext,
@@ -335,7 +336,7 @@ public struct RouteMetricProfileBuilder: Sendable {
 
     /// Power interval profile, mirroring heart rate: endpoint mean with a
     /// single-endpoint gap guard, distance-domain smoothing, then the shared
-    /// engine scale/bucket finalization with `higherIsMore` direction.
+    /// kernel scale/bucket finalization with `higherIsMore` direction.
     private func powerProfile(
         routePoints: [RoutePoint],
         context: WorkoutAnalysisContext,
@@ -689,9 +690,8 @@ public struct RouteMetricProfileBuilder: Sendable {
         }
 
         // Structural no-scale: interval count alone cannot satisfy the minimum
-        // valid-interval policy. Skip the engine call and still report exact
+        // valid-interval policy. Skip the scale step and still report exact
         // valid coverage / count diagnostics from a single source-order scan.
-        // This is not a numeric fallback — scale math remains exclusively in the engine.
         if rawIntervals.count < policy.minimumValidIntervalCount {
             return try finalizeStructurallyImpossibleScale(
                 mode: mode,
@@ -712,9 +712,9 @@ public struct RouteMetricProfileBuilder: Sendable {
             weightsMeters.append(max(0, raw.endDistanceMeters - raw.startDistanceMeters))
         }
 
-        // Pace and heart-rate: one engine scale/bucket call when a scale may
-        // still exist. Corrected elevation intentionally uses the production
-        // Swift numeric finalizer (mode-owned ownership; not an error fallback).
+        // Pace, heart rate, and power: one kernel scale/bucket call. Corrected
+        // elevation uses `RouteMetricScaleBucketSwiftFinalizer`, which gives
+        // the reason.
         let scaleValues: (lower: Double, median: Double, upper: Double)?
         let assignmentNormalized: [Double?]
         let assignmentBuckets: [Int?]
@@ -810,7 +810,7 @@ public struct RouteMetricProfileBuilder: Sendable {
         )
     }
 
-    /// Pace and heart-rate scale and buckets: one `RouteMetricScaleBuckets`
+    /// Pace, heart-rate, and power scale and buckets: one `RouteMetricScaleBuckets`
     /// kernel call, with cancellation checked while the samples are built and
     /// before and after the call.
     func assignScaleBucketsInKernel(
@@ -847,7 +847,7 @@ public struct RouteMetricProfileBuilder: Sendable {
         return result
     }
 
-    /// Mode-owned Swift numeric finalization for corrected elevation only.
+    /// Scale and buckets for corrected elevation only.
     private func finalizeCorrectedElevationScaleBucketsInSwift(
         metricValues: [Double?],
         weightsMeters: [Double],
@@ -929,10 +929,10 @@ public struct RouteMetricProfileBuilder: Sendable {
         )
     }
 
-    /// Normalize raw metric into `0...1` with explicit direction handling.
+    /// Normalize raw metric into `0...1`. The same formula serves both directions.
     ///
     /// Pace (lowerIsBetter): lower seconds → 0 (fast end of legend).
-    /// HR / elevation (higherIsMore): lower → 0, higher → 1.
+    /// Heart rate, power, elevation (higherIsMore): lower → 0, higher → 1.
     public func normalize(value: Double, scale: RouteMetricScale) -> Double {
         guard value.isFinite else { return 0.5 }
         let lower = scale.lowerBound
@@ -941,8 +941,8 @@ public struct RouteMetricProfileBuilder: Sendable {
         guard span.isFinite, abs(span) > 1e-12 else { return 0.5 }
 
         // Both directions store lowerBound as the palette-start (normalized 0)
-        // quantile: fast pace / low HR / low elevation. Direction is retained for
-        // legend wording only.
+        // quantile: fast pace, or low heart rate, power, or elevation.
+        // Nothing here reads `direction`.
         let clamped = min(max(value, min(lower, upper)), max(lower, upper))
         let t = (clamped - lower) / span
         return min(1, max(0, t))

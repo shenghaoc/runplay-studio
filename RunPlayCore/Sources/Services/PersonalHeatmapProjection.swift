@@ -2,7 +2,7 @@ import Foundation
 
 /// Geographic bounds of personal heatmap grid cells.
 ///
-/// The engine's `PersonalHeatmapCoverage` projects route points to Web
+/// The `PersonalHeatmapCoverage` kernel projects route points to Web
 /// Mercator metres on the spherical Earth radius `GeoDistance.earthRadiusMeters`
 /// and assigns them to fixed-size cells. This type maps a cell back to
 /// latitude and longitude for display.
