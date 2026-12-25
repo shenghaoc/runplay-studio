@@ -62,3 +62,37 @@ extension WorkoutLibraryTagFilter {
         )
     }
 }
+
+/// The All Runs search field shows the selected tags as search tokens.
+extension WorkoutLibraryTagFilter {
+    /// The tags to show as tokens: the tags the filter selects, in the
+    /// library's tag order. Any Tags and Untagged Only have no token.
+    func tokenTags(from tags: [WorkoutTag]) -> [WorkoutTag] {
+        guard case .selected(let ids, _) = self else { return [] }
+        return tags.filter { ids.contains($0.id) }
+    }
+
+    /// The tags the search field offers as new tokens: all that are not
+    /// tokens yet.
+    func suggestedTokenTags(from tags: [WorkoutTag]) -> [WorkoutTag] {
+        guard case .selected(let ids, _) = self else { return tags }
+        return tags.filter { !ids.contains($0.id) }
+    }
+
+    /// The filter after the search field's tokens became `tokens`.
+    ///
+    /// Tokens keep the match mode of a tag selection, and start a new
+    /// selection with Match Any. Removing the last token ends the tag
+    /// selection; without one, Untagged Only stays as it is.
+    func settingTokenTags(_ tokens: [WorkoutTag]) -> WorkoutLibraryTagFilter {
+        let ids = Set(tokens.map(\.id))
+        guard !ids.isEmpty else {
+            if case .selected = self { return .anyTags }
+            return self
+        }
+        if case .selected(_, let match) = self {
+            return .selected(tagIDs: ids, match: match)
+        }
+        return .selected(tagIDs: ids, match: .any)
+    }
+}
