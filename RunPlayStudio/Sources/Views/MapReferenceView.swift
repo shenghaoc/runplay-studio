@@ -21,6 +21,9 @@ struct MapReferenceView: View {
     var highlightedRangeMeters: ClosedRange<Double>? = nil
     /// When non-nil, the map has a Look Around button for replay's point.
     var lookAround: LookAroundModel<MKLookAroundScene>?
+    /// When both are set, the map shows the run's photos and a Photos menu.
+    var photos: RunPhotosModel?
+    var photoWorkout: RunWorkout?
 
     @AppStorage("routeColorMode") private var storedColorModeRaw: String = WorkoutRouteColorMode.solid.rawValue
     @AppStorage(RouteMapStyleChoice.storageKey) private var storedMapStyleRaw = RouteMapStyleChoice.standard.rawValue
@@ -43,7 +46,9 @@ struct MapReferenceView: View {
         mapViewModel: WorkoutRouteMapViewModel? = nil,
         displayMode: Binding<RouteMapDisplayMode> = .constant(.twoD),
         highlightedRangeMeters: ClosedRange<Double>? = nil,
-        lookAround: LookAroundModel<MKLookAroundScene>? = nil
+        lookAround: LookAroundModel<MKLookAroundScene>? = nil,
+        photos: RunPhotosModel? = nil,
+        photoWorkout: RunWorkout? = nil
     ) {
         self.routePoints = routePoints
         self.currentPointIndex = currentPointIndex
@@ -52,6 +57,8 @@ struct MapReferenceView: View {
         self._displayMode = displayMode
         self.highlightedRangeMeters = highlightedRangeMeters
         self.lookAround = lookAround
+        self.photos = photos
+        self.photoWorkout = photoWorkout
     }
 
     private var currentDistanceMeters: Double? {
@@ -145,6 +152,13 @@ struct MapReferenceView: View {
                 if isFollowingRunner {
                     setFollowingRunner(false)
                 }
+            },
+            photoMarkers: photos?.markers ?? [],
+            onOpenPhoto: { id in
+                Task { await photos?.openPreview(photoID: id) }
+            },
+            onRemovePhoto: { id in
+                Task { await photos?.remove(photoID: id) }
             }
         )
         .accessibilityElement(children: .contain)
@@ -165,10 +179,15 @@ struct MapReferenceView: View {
             .padding()
         }
         .overlay(alignment: .topTrailing) {
-            if let lookAround, currentPoint != nil {
-                LookAroundControl(model: lookAround) { lookAroundAtCurrentPoint() }
-                    .padding()
+            VStack(alignment: .trailing, spacing: AppDesign.Spacing.small) {
+                if let lookAround, currentPoint != nil {
+                    LookAroundControl(model: lookAround) { lookAroundAtCurrentPoint() }
+                }
+                if let photos, let photoWorkout, photos.canAddPhotos {
+                    RunPhotosControl(model: photos, workout: photoWorkout)
+                }
             }
+            .padding()
         }
         .overlay(alignment: .bottomLeading) {
             if mapViewModel != nil {

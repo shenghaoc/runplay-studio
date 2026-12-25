@@ -171,6 +171,8 @@ final class AppState {
     let deletion: WorkoutDeletionModel
     /// Undo and redo for library edits: name, notes, tags, favourite, delete.
     let libraryUndo = LibraryUndoModel()
+    /// The photos on the route of the library run on screen.
+    let runPhotos: RunPhotosModel
 
     /// Retained, injectable policy shared by app-owned transition models.
     let announcementPolicy: AccessibilityAnnouncementPolicy
@@ -210,6 +212,7 @@ final class AppState {
             announcer: accessibilityAnnouncer
         )
         self.storeActor = storeActor
+        self.runPhotos = RunPhotosModel(store: storeActor)
         let workoutDetails = WorkoutDetailLoader(store: storeActor)
         self.workoutDetails = workoutDetails
         self.elevationCorrection = ElevationCorrectionModel(
@@ -574,7 +577,8 @@ final class AppState {
     // MARK: - Undo of a deletion
 
     /// A deleted library run as Undo brings it back: the whole stored run,
-    /// with its route, name and notes, and its favourite mark and tags.
+    /// with its route, name and notes, its favourite mark and tags, and the
+    /// library's copies of its photos.
     ///
     /// It exists only in the undo history, in memory. It is gone when the
     /// history is cleared and when the app quits.
@@ -582,6 +586,7 @@ final class AppState {
         let workout: RunWorkout
         let isFavorite: Bool
         let tagIDs: Set<UUID>
+        let photos: [SwiftDataWorkoutLibraryStore.StoredPhoto]
     }
 
     private func deletedWorkoutSnapshot(id: UUID) async -> DeletedWorkout? {
@@ -591,7 +596,8 @@ final class AppState {
         return DeletedWorkout(
             workout: workout,
             isFavorite: libraryOrganization.favoriteWorkoutIDs.contains(id),
-            tagIDs: workoutLibrary.entry(for: id)?.tagIDs ?? []
+            tagIDs: workoutLibrary.entry(for: id)?.tagIDs ?? [],
+            photos: await runPhotos.storedPhotos(workoutID: id)
         )
     }
 
@@ -608,7 +614,7 @@ final class AppState {
     }
 
     /// Saves a deleted run in the library again, as an import saves a new
-    /// one, and then its favourite mark and tags.
+    /// one, and then its favourite mark, tags and photos.
     func restoreDeletedWorkout(_ deleted: DeletedWorkout) async -> Bool {
         guard operationState == .idle, let storeActor, !libraryWorkoutIDs.contains(deleted.workout.id) else {
             return false
@@ -628,7 +634,7 @@ final class AppState {
                 return false
             }
         }
-        return true
+        return await runPhotos.restore(deleted.photos)
     }
 
     /// Abandons the workout when it is being read to become the selection or

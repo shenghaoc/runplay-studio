@@ -37,6 +37,9 @@ Apple Health export archive.
   the replay position, and in 3D turns it with the direction of travel. The
   map is a standard map, satellite imagery or both. Look Around shows Apple's
   street-level imagery at the replay position when you ask for it.
+- **Photos on the route** — Add photos from the system photo picker or from
+  image files. The app places each one by its GPS position or capture time
+  and keeps a small copy without metadata in the library.
 - **Shortcuts and Spotlight** — The Open Run action opens a run of your
   library from Shortcuts. The app lists your runs in the on-device Spotlight
   index by name, date and distance.

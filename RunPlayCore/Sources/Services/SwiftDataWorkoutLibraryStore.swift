@@ -35,7 +35,7 @@ public final class SwiftDataWorkoutLibraryStore: Sendable {
     /// Held by each write and each read of a run's data. Core Data traps when
     /// a fetch reads an `.externalStorage` file that a save replaces. A read
     /// waits for one write at most, never for a library pass.
-    private let runDataAccess = Mutex(())
+    let runDataAccess = Mutex(())
     /// Test seam: runs after a write changed its context and before the save.
     private let beforeSave: (@Sendable () throws -> Void)?
 
@@ -64,6 +64,7 @@ public final class SwiftDataWorkoutLibraryStore: Sendable {
                     LibraryRecord.self, RunRecord.self, RunPayload.self,
                     TagRecord.self, TagAssignmentRecord.self, SmartCollectionRecord.self,
                     RouteGroupRecord.self, RouteGroupAssignmentRecord.self,
+                    RunPhotoRecord.self, RunPhotoPayload.self,
                 ])
                 let configuration = ModelConfiguration(schema: schema, url: storeURL, cloudKitDatabase: .none)
                 let container = try ModelContainer(for: schema, configurations: configuration)
@@ -84,7 +85,7 @@ public final class SwiftDataWorkoutLibraryStore: Sendable {
         return context
     }
 
-    private func read<Value>(_ body: (ModelContext) throws -> Value) throws -> Value {
+    func read<Value>(_ body: (ModelContext) throws -> Value) throws -> Value {
         let context = try makeContext()
         do {
             return try body(context)
@@ -95,7 +96,7 @@ public final class SwiftDataWorkoutLibraryStore: Sendable {
         }
     }
 
-    private func write(_ body: (ModelContext) throws -> Void) throws {
+    func write(_ body: (ModelContext) throws -> Void) throws {
         let context = try makeContext()
         do {
             try runDataAccess.withLock { _ in
@@ -248,7 +249,7 @@ public final class SwiftDataWorkoutLibraryStore: Sendable {
         try read { try Self.runRow(id: workoutID, in: $0) != nil }
     }
 
-    private static func runRow(id: UUID, in context: ModelContext) throws -> RunRecord? {
+    static func runRow(id: UUID, in context: ModelContext) throws -> RunRecord? {
         var descriptor = FetchDescriptor<RunRecord>(predicate: #Predicate { $0.workoutID == id })
         descriptor.fetchLimit = 1
         return try context.fetch(descriptor).first
@@ -355,6 +356,7 @@ public final class SwiftDataWorkoutLibraryStore: Sendable {
             for payload in try payloadRows(ids: Array(rowsByID.keys), in: context) {
                 context.delete(payload)
             }
+            try deletePhotos(ofWorkoutIDs: Array(rowsByID.keys), in: context)
             for row in rowsByID.values {
                 context.delete(row)
             }

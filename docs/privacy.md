@@ -16,8 +16,8 @@ The original imported file is never modified. When you delete a workout in the
 app, it removes only RunPlay Studio's stored copy. The original file stays where
 you kept it.
 
-**Edit > Undo** can bring a deleted run back, with its route, name, notes, tags
-and favourite mark. For this the app keeps the deleted run in memory only, as
+**Edit > Undo** can bring a deleted run back, with its route, name, notes, tags,
+favourite mark and photos. For this the app keeps the deleted run in memory only, as
 part of the window's undo history. It is no longer in the library store or in
 the system's search index. The run can be brought back until you quit the app
 or delete a tag, which clears the undo history. After that
@@ -95,6 +95,43 @@ finished video shows the route region, as map-inclusive PNG export does, and
 should be shared deliberately. Every frame credits the map imagery to Apple
 Maps, as the map-inclusive card's footer does.
 
+## Photos on the route
+
+You can add photos to a run of your library, from the system photo picker
+(**Add from Photos…**) or from image files (**Add Image Files…**).
+
+- **No photo library permission.** The system photo picker runs outside the
+  app and gives the app only the photos you choose. The app never asks for
+  access to your photo library and cannot read any other photo.
+- **What the app reads.** From each chosen photo the app reads the capture
+  time and the GPS position with ImageIO, on this Mac. It uses them once, to
+  find the photo's place on the route: the GPS position if it is within 75 m
+  of the route, otherwise the capture time if it is within the run. A capture
+  time without a time zone is read in the zone the run was recorded in. If
+  neither fits, the app tells you so and does not add the photo. It never
+  guesses a place.
+- **What the app stores.** The library store keeps a downscaled JPEG copy
+  (2,048 pixels on its longer side at most) **without the photo's metadata**:
+  no GPS position, no camera data and no capture time inside the image. Beside
+  the copy it keeps the photo's place on the route and, if the photo had one,
+  its capture time. The copy is in `Library.store` or in `.Library_SUPPORT`
+  with the run.
+- **The original is never changed.** The app only reads the photo or file you
+  chose. It does not move, edit or delete it, and it keeps no path to it.
+- **Deleting.** **Remove Photo** deletes the library's copy. Deleting a run
+  deletes the copies of all its photos in the same save. An undone deletion
+  brings them back, as [Data Storage](#data-storage) says.
+- **Larger view.** A click on a photo marker opens the library's copies in
+  Quick Look. For this the app writes them to a folder in the temporary
+  directory and removes the folder when Quick Look closes. A folder that a
+  crash left behind is removed at the next launch.
+- **Not in exports, not in Spotlight.** No export (JSON, CSV, PNG, MP4) and no
+  shared file includes a photo or says that a run has photos. The Spotlight
+  entries and the Shortcuts action hold nothing about photos. Photos are never
+  uploaded.
+
+Bundled demo runs cannot receive photos.
+
 ## Tags and smart collections
 
 Tags, tag assignments, and smart collections are local organisation metadata in
@@ -122,8 +159,8 @@ The app gives macOS two things, both on this Mac only:
 - **Entries in the system's on-device search index** (Core Spotlight), so a
   run can be found and opened from Spotlight. An entry holds the run's
   identifier, its name, its date, and one line of text with the date and the
-  distance. It holds no coordinates, no heart rate, no notes, no tags and no
-  file names.
+  distance. It holds no coordinates, no heart rate, no notes, no tags, no
+  photos and no file names.
 
 The index follows the library: an import adds an entry, a rename changes it,
 and **deleting a run removes its entry**. After launch the app compares the

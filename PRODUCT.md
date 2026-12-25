@@ -46,7 +46,8 @@ no workout selected. Preferences, such as the route color and the map style,
 are saved too.
 
 The library store remains the authority for library membership, order,
-favourites, tags, assignments, and smart collections. Active playback, the
+favourites, tags, assignments, smart collections, and the photos on a run's
+route. Active playback, the
 selected comparison pair, search text and filters, map/cache data, query
 results, table selections, sheets, alerts, and in-progress operations are
 transient and are not restored.

@@ -24,6 +24,8 @@ struct OverviewView: View {
     /// navigation); `nil` draws no overlay.
     var highlightedRangeMeters: ClosedRange<Double>? = nil
     let announcementPolicy: AccessibilityAnnouncementPolicy
+    /// The photos of the run, when it is a library run.
+    var photos: RunPhotosModel?
 
     /// Look Around belongs to this map: it ends when the map goes away or
     /// shows another run.
@@ -37,7 +39,9 @@ struct OverviewView: View {
                 mapViewModel: mapViewModel,
                 displayMode: displayMode,
                 highlightedRangeMeters: highlightedRangeMeters,
-                lookAround: lookAround
+                lookAround: lookAround,
+                photos: photos,
+                photoWorkout: workout
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .onAppear {

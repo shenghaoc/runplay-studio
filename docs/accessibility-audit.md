@@ -54,6 +54,11 @@ for when scene focus is cleared after the main window reopens.
   It has no global chord on purpose, because ⌘⌥D belongs to the system Dock.
 - **Follow Runner** and **Map Style**: in the View menu, without a chord. The
   map has the same two controls, with labels, values and hints for VoiceOver.
+- **Photos**: the map's Photos menu adds photos and has **Show Photos**, so
+  Quick Look opens without a pointer. The menu's value is the number of photos
+  on the route. Each photo marker is a button labelled with its distance
+  ("Photo at 2.78 km"); **Open Photo** and **Remove Photo** are in its context
+  menu, and **Remove Photo** is also a VoiceOver action. A photo that cannot be placed is named with its reason in an alert.
 
 ## Focus management
 

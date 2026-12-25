@@ -26,6 +26,8 @@ struct RunPlayStudioApp: App {
         // Shared replay videos outlive their sheet; old ones go here.
         Task.detached(name: "removeStaleVideos", priority: .utility) {
             TemporaryReplayVideo.removeStale(in: FileManager.default.temporaryDirectory)
+            // Quick Look copies of route photos that a crash left behind.
+            RunPhotosModel.removeStalePreviews()
         }
     }
 

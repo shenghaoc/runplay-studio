@@ -566,6 +566,7 @@ UI state. `RunPlayCore` does not import it.
 | `WorkoutDetailLoader` | Reads the full `RunWorkout` of a listed summary from the library. Keeps the runs opened last and the workouts that the library does not hold. |
 | `LibraryOrganizationModel` | Favourites, tags, smart collections, and workout name and notes, with their editor errors. |
 | `LibraryUndoModel` | Puts library edits on the window's `UndoManager`; see [Undo of library edits](#undo-of-library-edits). |
+| `RunPhotosModel` | The photos on the route of the library run on screen: adds, removes, map markers and the Quick Look copies; see [Photos on the route](#photos-on-the-route). |
 | `WorkoutImportModel` | Every way a workout enters the library: single files, Strava archives, multi-session FIT files and Apple Health exports, with their review sheets. |
 | `AppWorkspaceMode` | Mutually exclusive top-level destinations; the cases are listed in [Workspace navigation](#workspace-navigation). |
 | `WorkoutLibraryViewModel` | All Runs search/filter/sort/tag state, smart-collection query context, multi-select, search documents, cancellable off-main queries, stale-result suppression. |
@@ -657,9 +658,9 @@ stack, and then starts the step. `LibraryUndoModel` runs the steps one after
 another, in the order of the commands.
 
 Before a library run is deleted, `AppState` reads the whole `RunWorkout`, its
-favourite mark and its tag IDs. The undo step saves that run with
-`addWorkout`, adopts it as an import does, and then restores the mark and the
-tags. The Spotlight index follows as for any other library change. The deleted
+favourite mark, its tag IDs and the library's copies of its photos. The undo
+step saves that run with `addWorkout`, adopts it as an import does, and then
+restores the mark, the tags and the photos. The Spotlight index follows as for any other library change. The deleted
 run lives only in the undo history, in memory: nothing on disk keeps it, and
 it is gone when the history is cleared or the app quits. Deleting a demo is not
 recorded.
@@ -667,6 +668,51 @@ recorded.
 A step that fails leaves the library in a state that the other steps do not
 describe. The model then clears its steps and the app shows an error. Deleting
 a tag also clears them, because a recorded step can name that tag.
+
+## Photos on the route
+
+A library run can hold photos. The Overview map shows each as a small marker
+at its place on the route, and a click opens the photos in Quick Look
+(`.quickLookPreview`).
+
+**Reading a photo.** `RunPhotosControl` offers the system photo picker
+(`.photosPicker`, with `preferredItemEncoding: .current` so the app gets the
+original data with its metadata) and `.fileImporter` for image files. The
+picker runs out of process, so the app requests no photo library access.
+`RunPhotoImageReader` (ImageIO, off the main actor) reads the EXIF capture
+time, its UTC offset and the GPS dictionary from the original data, and makes
+the library's copy: `CGImageSourceCreateThumbnailAtIndex` with the orientation
+applied, at most 2,048 pixels, written as a JPEG with no properties. The copy
+therefore has no metadata. The original data is only read.
+
+**Placing a photo.** `RunPhotoPlacer` (RunPlayCore, no Apple API) takes the
+metadata and the route points:
+
+1. The GPS position, if the nearest route point is within 75 m. When the route
+   passes there more than once, a capture time within the run picks the pass.
+2. Otherwise the capture time, if it is within the first and last point's
+   timestamps. The marker goes to the nearest point in time.
+3. Otherwise the photo is not placed, and `RunPhotoPlacer.Failure` says why.
+
+A capture time is `RunPhotoCaptureTime`: `.absolute` when the photo has an
+EXIF offset, or a GPS time from which the offset follows, and `.wallClock`
+when it has only a clock reading. A clock reading becomes a moment with the
+run's `recordedUTCOffsetSeconds`. Without that the photo is not placed by
+time: the placer never uses the Mac's time zone. `RunPhotoImportOutcome`
+turns the results into the notice the user reads.
+
+**Storing a photo.** `RunPhotoRecord` (place, capture time, order) and
+`RunPhotoPayload` (the JPEG, `.externalStorage`) are two more models of the
+library store, keyed by photo ID and run ID like the run rows. Listing photos
+never reads an image. The save that removes a run from the library removes its
+photo rows (`deletePhotos(ofWorkoutIDs:in:)`). Demo runs take no photos.
+
+**Showing a photo.** `RunPhotosModel` loads the photos of the run on screen
+and makes 96-pixel marker images off the main actor. For Quick Look it writes
+the copies to a `RunPlayStudio-Photos-<UUID>` folder in the temporary
+directory, removes the folder when the preview closes or the run changes, and
+removes stale folders at launch. Exports, shared files and the Spotlight index
+do not read photos.
 
 ## PNG Summary Export
 
@@ -1599,7 +1645,8 @@ complete favourites collection as a manual All Runs query. **Delete Run** asks
 for confirmation. Deleting the comparison workout clears comparison mode.
 
 The library stores favourites, ordered tags, tag assignments, smart
-collections, route groups, and route-group assignments. Order, selection, and
+collections, route groups, route-group assignments, and the photos on a run's
+route. Order, selection, and
 favourites are preserved. Tags are not written into the run data. Smart collections store `WorkoutLibrarySavedQuery` (no membership
 IDs). Relative date filters resolve when opened. There is no schema
 version and no migration, because no version of the app was released.

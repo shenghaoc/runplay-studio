@@ -56,7 +56,7 @@ public enum WorkoutLibraryStoreError: Error, LocalizedError, Equatable {
 /// The underlying store is never accessed directly from outside.
 public actor WorkoutLibraryStoreActor {
 
-    private let store: SwiftDataWorkoutLibraryStore
+    let store: SwiftDataWorkoutLibraryStore
 
     /// Deterministic test seam for the representative loader used by
     /// `assignRouteGroups`: when non-`nil`, awaited inside the loader after

@@ -1,3 +1,4 @@
+import QuickLook
 import SwiftUI
 import RunPlayCore
 
@@ -159,6 +160,11 @@ struct WorkoutDetailView: View {
         .onChange(of: appState.personalRecordsLibraryRevision) { _, _ in
             refreshStandingRecordBadges()
         }
+        // Photos belong to library runs; a demo has none.
+        .task(id: libraryPhotoWorkoutID) {
+            await appState.runPhotos.show(workoutID: libraryPhotoWorkoutID)
+        }
+        .quickLookPreview(photoPreviewURL, in: appState.runPhotos.previewURLs)
         .onChange(of: workout.id) { _, _ in
             refreshRouteMapModel()
             refreshStandingRecordBadges()
@@ -302,6 +308,23 @@ struct WorkoutDetailView: View {
 
     // MARK: - Main Content
 
+    /// The run's ID when its photos can be shown: only library runs have any.
+    private var libraryPhotoWorkoutID: UUID? {
+        appState.libraryWorkoutIDs.contains(workout.id) ? workout.id : nil
+    }
+
+    /// The photo that Quick Look shows. Closing Quick Look sets it to nil,
+    /// and the model then removes its temporary copies.
+    private var photoPreviewURL: Binding<URL?> {
+        Binding(
+            get: { appState.runPhotos.previewURL },
+            set: { url in
+                appState.runPhotos.previewURL = url
+                appState.runPhotos.previewDidChange()
+            }
+        )
+    }
+
     @ViewBuilder
     private var mainContentArea: some View {
         switch selectedTab {
@@ -312,7 +335,8 @@ struct WorkoutDetailView: View {
                 mapViewModel: routeMapViewModel,
                 displayMode: mapDisplayModeBinding,
                 highlightedRangeMeters: highlightedRangeMeters,
-                announcementPolicy: appState.announcementPolicy
+                announcementPolicy: appState.announcementPolicy,
+                photos: libraryPhotoWorkoutID == nil ? nil : appState.runPhotos
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipShape(RoundedRectangle(cornerRadius: AppDesign.Radius.large))

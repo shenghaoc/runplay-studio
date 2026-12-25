@@ -64,6 +64,10 @@ struct RouteMapCanvas: View {
     let followTarget: RunnerFollowTarget?
     /// Called when the user moves, turns, tilts or zooms the map.
     let onUserCameraChange: () -> Void
+    /// The run's photos, drawn above the route and below the markers.
+    let photoMarkers: [RouteMapPhotoMarker]
+    let onOpenPhoto: (UUID) -> Void
+    let onRemovePhoto: (UUID) -> Void
 
     /// A little longer than the time between two targets, so one animation
     /// runs into the next and the camera does not stop between them.
@@ -90,7 +94,10 @@ struct RouteMapCanvas: View {
         defaultDisplayMode: RouteMapDisplayMode? = nil,
         animateCamera: Bool = true,
         followTarget: RunnerFollowTarget? = nil,
-        onUserCameraChange: @escaping () -> Void = {}
+        onUserCameraChange: @escaping () -> Void = {},
+        photoMarkers: [RouteMapPhotoMarker] = [],
+        onOpenPhoto: @escaping (UUID) -> Void = { _ in },
+        onRemovePhoto: @escaping (UUID) -> Void = { _ in }
     ) {
         self._displayMode = displayMode
         self.routes = routes
@@ -103,6 +110,9 @@ struct RouteMapCanvas: View {
         self.animateCamera = animateCamera
         self.followTarget = followTarget
         self.onUserCameraChange = onUserCameraChange
+        self.photoMarkers = photoMarkers
+        self.onOpenPhoto = onOpenPhoto
+        self.onRemovePhoto = onRemovePhoto
     }
 
     private var style: RouteMapStyleChoice {
@@ -137,6 +147,20 @@ struct RouteMapCanvas: View {
                 if route.coordinates.count >= 2 {
                     MapPolyline(coordinates: route.coordinates.map(\.mapKitCoordinate))
                         .stroke(lineColor(route.style), lineWidth: route.style.lineWidth + style.extraLineWidth)
+                }
+            }
+
+            ForEach(photoMarkers) { photo in
+                Annotation(
+                    "",
+                    coordinate: CLLocationCoordinate2D(latitude: photo.latitude, longitude: photo.longitude),
+                    anchor: .bottom
+                ) {
+                    RoutePhotoMarkerView(
+                        marker: photo,
+                        open: { onOpenPhoto(photo.id) },
+                        remove: { onRemovePhoto(photo.id) }
+                    )
                 }
             }
 

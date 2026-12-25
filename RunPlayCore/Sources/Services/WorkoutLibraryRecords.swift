@@ -94,6 +94,59 @@ final class RunPayload {
     }
 }
 
+/// A photo on a run's route. The image is in `RunPhotoPayload`, so listing
+/// a run's photos reads no image.
+@Model
+final class RunPhotoRecord {
+    @Attribute(.unique) var photoID: UUID
+    var workoutID: UUID
+    var position: Int
+    var captureDate: Date?
+    var distanceFromStartMeters: Double
+    var latitude: Double
+    var longitude: Double
+    var basis: String
+
+    init(_ photo: RunPhoto, position: Int) {
+        photoID = photo.id
+        workoutID = photo.workoutID
+        self.position = position
+        captureDate = photo.captureDate
+        distanceFromStartMeters = photo.placement.distanceFromStartMeters
+        latitude = photo.placement.latitude
+        longitude = photo.placement.longitude
+        basis = photo.placement.basis.rawValue
+    }
+
+    var value: RunPhoto {
+        RunPhoto(
+            id: photoID,
+            workoutID: workoutID,
+            captureDate: captureDate,
+            placement: RunPhotoPlacement(
+                distanceFromStartMeters: distanceFromStartMeters,
+                latitude: latitude,
+                longitude: longitude,
+                basis: RunPhotoPlacement.Basis(rawValue: basis) ?? .location
+            )
+        )
+    }
+}
+
+/// The library's copy of a photo: downscaled, without metadata.
+@Model
+final class RunPhotoPayload {
+    @Attribute(.unique) var photoID: UUID
+    var workoutID: UUID
+    @Attribute(.externalStorage) var data: Data
+
+    init(photoID: UUID, workoutID: UUID, data: Data) {
+        self.photoID = photoID
+        self.workoutID = workoutID
+        self.data = data
+    }
+}
+
 @Model
 final class TagRecord {
     @Attribute(.unique) var tagID: UUID

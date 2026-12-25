@@ -460,11 +460,18 @@ persisted library workouts, not bundled demos.
 | `TagAssignmentRecord` | run ID and tag ID | One row for each tag of a run |
 | `RouteGroupRecord` | group ID | Names, pinned run, representative summary |
 | `RouteGroupAssignmentRecord` | run ID | Group, or the marker for no group |
+| `RunPhotoRecord` | photo ID | Run ID, order, capture time, and the photo's place on the route: distance, coordinate, and whether the GPS position or the capture time gave it |
+| `RunPhotoPayload` | photo ID | Run ID and the downscaled JPEG copy without metadata, in external storage |
 
 Records refer to each other by UUID, not by `@Relationship`. A run's personal
 records, import provenance and elevation correction, a collection's query and a
 group's summary are small JSON values in their row. Dates keep their fractions
 of a second. The store has no schema version and no migration path.
+
+A photo is `RunPhoto` with a `RunPhotoPlacement`. It is not part of
+`RunWorkout`, so the run's JSON, every export and the Spotlight entry are the
+same with and without photos. The save that removes a run removes its photo
+rows.
 
 The store is a SQLite file. SwiftData writes the `-wal` and `-shm` files beside it
 and keeps large payloads as files in a hidden support folder, `.Library_SUPPORT`.
