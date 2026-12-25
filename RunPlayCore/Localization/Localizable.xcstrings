@@ -2053,6 +2053,22 @@
         }
       }
     },
+    "Average pace" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "平均配速"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "平均配速"
+          }
+        }
+      }
+    },
     "Barometric altimeter" : {
       "localizations" : {
         "zh-Hans" : {
@@ -8597,6 +8613,22 @@
         }
       }
     },
+    "Route of this run" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此次跑步的路线"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此次跑步的路線"
+          }
+        }
+      }
+    },
     "route_group.compass.east" : {
       "localizations" : {
         "en" : {
@@ -9168,6 +9200,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "跑步"
+          }
+        }
+      }
+    },
+    "RunPlay Studio cannot read this file as a run." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RunPlay Studio 无法将此文件读取为跑步。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RunPlay Studio 無法將此檔案讀取為跑步。"
           }
         }
       }
@@ -10646,6 +10694,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此檔案不是 Apple 健康匯出檔案。請從「健康」App 匯出你的資料後再試一次。"
+          }
+        }
+      }
+    },
+    "This file takes too long to read, so it has no preview." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "读取此文件用时过长，因此无法预览。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讀取此檔案耗時過長，因此無法預覽。"
           }
         }
       }

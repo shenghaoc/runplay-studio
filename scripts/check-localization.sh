@@ -11,7 +11,7 @@
 #                                               # read a build you already made
 #
 # One xcodebuild build of the RunPlayStudio scheme, in the workspace, extracts
-# the strings of both modules. With SWIFT_EMIT_LOC_STRINGS=YES the Swift
+# the strings of every module. With SWIFT_EMIT_LOC_STRINGS=YES the Swift
 # compiler writes every localizable literal (SwiftUI LocalizedStringKey
 # arguments, String(localized:), and the module helpers coreLocalized and
 # studioLocalized, whose parameters are String.LocalizationValue) into one

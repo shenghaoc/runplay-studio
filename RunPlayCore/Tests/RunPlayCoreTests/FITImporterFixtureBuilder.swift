@@ -33,6 +33,13 @@ enum FITImporterFixtureBuilder {
         return encode(messages)
     }
 
+    /// The same route as one cycling session, which the importer refuses.
+    static func sampleRide() -> Data {
+        var messages: [Mesg] = sampleRecords()
+        messages.append(session(numberOfLaps: 0, sport: .cycling))
+        return encode(messages)
+    }
+
     /// The same route with one session and two laps (manual, then distance).
     static func sampleRunWithLaps() -> Data {
         var messages: [Mesg] = sampleRecords()

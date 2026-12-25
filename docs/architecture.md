@@ -92,6 +92,7 @@ RunPlayCore/                   # The logic library (no SwiftUI, no views)
 │   ├── Importers/             # File format parsers (JSON, GPX, TCX, FIT, Apple Health)
 │   ├── Kernels/               # Computational kernels and their value types (`internal` access)
 │   ├── Localization/          # coreLocalized helper
+│   ├── QuickLook/             # The Finder preview of a workout file: model, route picture, HTML page
 │   └── Services/              # Analysis, comparison, export, map/video rendering, archive import, DEM tiles
 ├── TestSupport/               # Test-only support for the Core and Studio tests
 │   ├── FIT/                   # RunPlayFITTestSupport: FIT fixture support
@@ -110,7 +111,12 @@ RunPlayStudio/                 # macOS app target of RunPlayStudio.xcodeproj (Sw
 │   └── Views/                 # SwiftUI views
 ├── Resources/                 # Folder reference: sample data and fixtures, copied to Contents/Resources/Resources
 ├── Localization/              # Synchronized folder: Studio's String Catalog, compiled into the main bundle
-├── Configuration/             # Build settings (Shared, Debug, Release, app and test xcconfigs)
+├── Configuration/             # Build settings (Shared, Debug, Release, app, extension and test xcconfigs)
+├── QuickLookExtension/        # The Quick Look preview extension target (RunPlayStudioQuickLook)
+│   ├── Sources/               # Synchronized folder: PreviewProvider
+│   ├── Localization/          # Synchronized folder: the extension's String Catalog (no keys yet)
+│   ├── Info.plist             # NSExtension: preview point, data-based, GPX, TCX and FIT
+│   └── RunPlayStudioQuickLook.entitlements   # App Sandbox and read-only file access
 ├── Info.plist                 # The app's Info.plist (version and build from build settings)
 └── Tests/
     └── RunPlayStudioTests/    # Synchronized folder: unit tests, hosted by the app
@@ -120,7 +126,7 @@ RunPlayStudioDemoUITests/      # XCUITests run by hand (not in CI)
 └── Sources/                   # Synchronized folder: window capture, keyboard and menu checks
 
 RunPlayStudio.xcodeproj/       # Committed Xcode project (no generator), JSON format (Xcode 27+)
-├── project.xcproj             # App, unit tests, and UI test target; local package at `.`
+├── project.xcproj             # App, Quick Look extension, unit tests, and UI test target; local package at `.`
 ├── project.xcworkspace/xcshareddata/swiftpm/Package.resolved   # Xcode's package pins
 └── xcshareddata/xcschemes/
     ├── RunPlayStudio.xcscheme              # Shared scheme; Test runs RunPlayStudio.xctestplan
@@ -1790,6 +1796,34 @@ interpolates selected-distance markers without introducing another renderer.
 
 ## Dependencies
 
+### Quick Look preview extension
+
+`RunPlayStudioQuickLook` is an app extension that the app target embeds in
+`Contents/PlugIns`. Finder asks it for the preview of a GPX, TCX or FIT file.
+It is the one sandboxed target: its entitlements are App Sandbox and read-only
+access to the file, and the app itself has none
+([ruling](rulings.md#distribution-portable-zip-on-github-releases)).
+
+The extension holds one class, `PreviewProvider` (a data-based
+`QLPreviewProvider`). The work is in `RunPlayCore/Sources/QuickLook`, where
+the package tests reach it:
+
+- `WorkoutFilePreview.load(fileAt:)` imports the file with
+  `WorkoutImporterFactory`, so there is no second parser and the importers'
+  byte and point limits hold. An importer's error becomes the preview's
+  message. The importers block and cannot be cancelled, so the import has a
+  thread of its own and a time limit of 10 seconds gives a message as well.
+- `WorkoutFilePreviewRoute` holds the route as `MKMapPoint` values, one line
+  per route segment, and draws it with Core Graphics into a transparent PNG.
+  The conversion is arithmetic, so the shape has the proportions of the
+  app's map without a map view, tiles or the network. A long route is thinned
+  to 4,000 points.
+- `WorkoutFilePreviewPage` is the HTML page that Quick Look shows: name, date,
+  distance, time and average pace as text, and the route picture by its `cid:`
+  name. Text keeps the preview readable by VoiceOver and lets the system's
+  light and dark colours apply. Every text from the file is escaped, and the
+  page's content security policy allows only that picture and inline styles.
+
 ### Apple frameworks
 
 `RunPlayCore` uses the frameworks that need no UI:
@@ -1812,6 +1846,8 @@ interpolates selected-distance markers without introducing another renderer.
 - **ImageIO** and **UniformTypeIdentifiers**: PNG files, file import and export
 - **App Intents** and **Core Spotlight**: the Open Run action and the run
   entries in the system's search index
+
+`RunPlayStudioQuickLook` adds **Quick Look UI** (`QLPreviewProvider`).
 
 `Package.swift` declares only `.macOS(.v27)`, and every package target is
 unconditional.

@@ -159,7 +159,7 @@ Chinese.
 
 The script makes one `xcodebuild` build of the `RunPlayStudio` scheme in
 `RunPlayStudio.xcworkspace`, under `.build/xcode`. With
-`SWIFT_EMIT_LOC_STRINGS=YES` the compiler writes the strings of both modules as
+`SWIFT_EMIT_LOC_STRINGS=YES` the compiler writes the strings of every module as
 `.stringsdata` files under that folder. The script syncs a copy of each catalog
 with `xcrun xcstringstool sync` (the same merge Xcode performs). It fails on
 these problems:
