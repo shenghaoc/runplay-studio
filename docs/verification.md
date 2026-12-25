@@ -52,21 +52,22 @@ capture of `scripts/generate-demo-assets.sh` and the
 
 Use the same warning-clean commands that CI enforces.
 Warnings are errors in every Swift target we own. `Package.swift` sets
-`.treatAllWarnings(as: .error)` on them. The Xcode project's `RunPlayStudio/Configuration/Shared.xcconfig`
-sets `SWIFT_TREAT_WARNINGS_AS_ERRORS` and `GCC_TREAT_WARNINGS_AS_ERRORS` for the
-app and its tests. So a plain `swift build`, `swift test` or `xcodebuild` is
-the gate. Do not pass `-Xswiftc -warnings-as-errors`. It also reaches
-dependency targets. The workspace build passes `SWIFT_SUPPRESS_WARNINGS=NO`,
-because Xcode can silence the warnings of a package.
+`.treatAllWarnings(as: .error)` on them. The Xcode project's
+`RunPlayStudio/Configuration/Shared.xcconfig` sets
+`SWIFT_TREAT_WARNINGS_AS_ERRORS` and `GCC_TREAT_WARNINGS_AS_ERRORS` for the app
+and its tests. So a plain `swift build`, `swift test` or `xcodebuild` is the
+gate. Do not pass `-Xswiftc -warnings-as-errors`: it also reaches the
+dependencies, whose warnings are not ours to fix. The workspace build passes
+`SWIFT_SUPPRESS_WARNINGS=NO`, because Xcode can silence the warnings of a
+package.
 
 **CI's Xcode is the toolchain authority.** `setup-macos-build` selects
 `/Applications/Xcode_27.2.app` (Swift 6.4.2) by path, on the `xcode-27`
 runner image (macOS 27). That path is the one toolchain pin. The
 repository has no `.swift-version` or `.xcode-version` file. A local build may
-use a newer Xcode. Select it with `xcode-select` or `DEVELOPER_DIR`; never use a swiftly
-toolchain for macOS builds. Name the Xcode that produced each local result. A
-change that passes on a newer Xcode but fails on CI's Xcode is a real failure.
-The cause can be a newer language feature, an SDK-only API, or a warning that
+use a newer Xcode. Select it with `xcode-select` or `DEVELOPER_DIR`; never use a
+swiftly toolchain. Name the Xcode that produced each local result. A change that
+passes on a newer Xcode but fails on CI's Xcode is a real failure. The cause can be a newer language feature, an SDK-only API, or a warning that
 only one toolchain emits. Fix the code to build on both, never by lowering the
 warning level.
 
@@ -134,20 +135,15 @@ that those tests ran.
 
 One warning is expected and accepted. While SwiftPM compiles ZIPFoundation's
 own `Package@swift-5.9.swift` manifest, it emits a watchOS `.v4` deprecation
-warning (`'v4' is deprecated: watchOS 9.0 is
-the oldest supported version`). It appears only in cold workspaces, not
-in warm builds. The manifest's `treatAllWarnings(as: .error)` cannot catch it, because it is a
+warning (`'v4' is deprecated: watchOS 9.0 is the oldest supported version`). It
+appears only in cold workspaces, not in warm builds.
+Our `treatAllWarnings(as: .error)` cannot catch it, because it is a
 dependency-manifest diagnostic, not target compilation. The fix is upstream's;
 do not re-investigate.
 
-For isolated verification runs, note that SwiftPM has no
-`--manifest-cache-path`. On 6.3.3, `swift build`, `swift test` and
-`swift package`, with or without a subcommand, reject it as an unknown option.
-SwiftPM keeps the manifest cache under `--cache-path`, so a redirect of
-`--cache-path` covers both caches. On 6.3.3, `--scratch-path` and
-`--cache-path` are accepted before and after the `package` subcommand
-(`show-dependencies`, `resolve`), and as direct options of `swift build` and
-`swift test`. Use `swift package --scratch-path X --cache-path Y <subcommand>`.
+For an isolated verification run, pass `--scratch-path` and `--cache-path` to
+`swift build`, `swift test` or `swift package`. SwiftPM keeps the manifest cache
+under `--cache-path` too; it has no `--manifest-cache-path`.
 
 **Three lockfiles pin the dependencies**: the root `Package.resolved` (SwiftPM),
 `RunPlayStudio.xcworkspace/xcshareddata/swiftpm/Package.resolved` (the workspace:
@@ -237,8 +233,9 @@ an exhaustive mapping, or mutually exclusive implementations. The comment
 waives only the function that contains it, and only CCN. The length and
 parameter backstops still apply to it.
 
-In the kernels (`RunPlayCore/Sources/Kernels`) a split may only move statements: the same operations in
-the same order, each multiply and add still in its own statement, with
-`@inline(__always)` kept on a measured hot path, and every kernel test still
-passes (see [literal translation](architecture.md#literal-translation)). Instead, an
-ordered numerical pass may be forgiven as one ordered operation.
+In the kernels (`RunPlayCore/Sources/Kernels`) a split may only move
+statements: the same operations in the same order, each multiply and add still
+in its own statement, with `@inline(__always)` kept on a measured hot path, and
+every kernel test still passes
+([literal translation](rulings.md#literal-translation)). Instead, an ordered
+numerical pass may be forgiven as one ordered operation.

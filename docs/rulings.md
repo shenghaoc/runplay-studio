@@ -12,24 +12,23 @@ one library target of `Package.swift`, compiled from `RunPlayCore/Sources`.
 It holds the domain models, persistence, import and export, video and map
 rendering, and the [computational kernels](#kernels-inside-core). It may use
 any Apple framework that needs no UI (Core Location, MapKit, AppKit drawing
-values, Core Graphics, AVFoundation, ImageIO, CryptoKit, Accelerate) plus the approved
-third-party dependencies (ZIPFoundation, the FIT SDK), and it holds no SwiftUI
-and no views, windows, panels, or menus. `RunPlayStudio` is the app: the app
+values, Core Graphics, AVFoundation, ImageIO, CryptoKit, Accelerate) plus the
+approved third-party dependencies (ZIPFoundation, the FIT SDK), and it holds no
+SwiftUI and no views, windows, panels, or menus. `RunPlayStudio` is the app: the app
 target of `RunPlayStudio.xcodeproj`, which links the `RunPlayCore` product
-(its tests also link the test-only `RunPlayFITTestSupport` product). UI stays in
-Studio. `RunPlayCore` never depends on `RunPlayStudio`. All package tests are
-one target, `RunPlayCoreTests` (`RunPlayCore/Tests/RunPlayCoreTests`); its
-test-only support target is `RunPlayFITTestSupport`
-(`RunPlayCore/TestSupport/FIT`).
+(its tests also link the test-only `RunPlayFITTestSupport` and
+`RunPlayTestSupport` products). UI stays in Studio. `RunPlayCore` never depends
+on `RunPlayStudio`. All package tests are one target, `RunPlayCoreTests`
+(`RunPlayCore/Tests/RunPlayCoreTests`). The two test-only support targets are in
+`RunPlayCore/TestSupport`.
 
 **Scope.** `Package.swift`, `RunPlayStudio.xcodeproj/project.xcproj`, and every
 Swift source.
 
-**Reason.** Owner ruling: the engine and platform modules (formerly
-`RunPlayEngine` and `RunPlayPlatform`) merged into Core, leaving one logic
-library with the app on top. The adapter layer that converted between Core
-models and kernel values across the old module boundary is gone: Core calls
-the kernels with its own types ([kernels inside Core](#kernels-inside-core)).
+**Reason.** Owner ruling: one logic library with the app on top. Separate
+engine and platform modules needed an adapter layer that converted between Core
+models and kernel values and gave the user nothing. Core calls the kernels with
+its own types ([kernels inside Core](#kernels-inside-core)).
 
 **Evidence.** [`Package.swift`, `RunPlayCore` target](../Package.swift),
 [`project.xcproj`, package product members](../RunPlayStudio.xcodeproj/project.xcproj).
@@ -66,30 +65,26 @@ calls, and call nothing back. Their tests live in
 **Scope.** `RunPlayCore/Sources/Kernels`, the Core services that call them,
 and their tests.
 
-**Reason.** The kernels were a separate `RunPlayEngine` target with its own
-import-boundary validator. The project is moving to two modules, a logic
-library and the app, and `internal` access keeps kernel types out of the
-public `RunPlayCore` API, so the separate module and its validator guarded no
-user-visible property. The adapter types in `RunPlayCore/Sources/Engine`
-existed only to cross that former boundary, so they were removed, together
-with the tests that compared or counted calls across it. One call per
-production operation keeps conversion out of per-sample loops; each calling
-service makes its call outside every per-sample loop.
+**Reason.** `internal` access keeps kernel types out of the public `RunPlayCore`
+API, so a separate module with an import-boundary validator would guard no
+user-visible property. One call per production operation keeps conversion out of
+per-sample loops; each calling service makes its call outside every per-sample
+loop.
 
 **Evidence.** [`Package.swift`, `RunPlayCore` target](../Package.swift),
 [`ConstrainedDynamicTimeWarpingAligner.swift`, kernel entry point](../RunPlayCore/Sources/Services/RouteAlignment/ConstrainedDynamicTimeWarpingAligner.swift),
 [`RouteQualityProcessor.swift`, `processGeometry`](../RunPlayCore/Sources/Services/RouteQualityProcessor.swift).
-C++ engine removed in
+The C++ code that the kernels come from was removed in
 [#314](https://github.com/shenghaoc/runplay-studio/pull/314).
 
-## Kernels that stay in Swift Core
+## Computations that are not kernels
 
-**Rule.** These computations stay in Swift Core and are not engine kernels:
+**Rule.** These computations stay in Core's services and are not kernels:
 
 - Corrected-elevation scale/bucket finalization
-  (`RouteMetricScaleBucketSwiftFinalizer`, which makes no engine call). This is
-  mode-owned ownership, not an error-driven fallback.
-- Cross-workout personal heatmap aggregation. For each workout the engine
+  (`RouteMetricScaleBucketSwiftFinalizer`, which makes no kernel call). The
+  route-metric mode selects it; it is not a fallback after an error.
+- Cross-workout personal heatmap aggregation. For each workout the kernel
   returns exactly the cells it found. Core increments the counts
   dictionary directly from that array.
 - The raw ascent fallback (`rawElevationGainMeters` /
@@ -97,37 +92,35 @@ C++ engine removed in
   Core.
 - No further kernel is selected. `MovementProfile`,
   `MetricSmoother`, `SplitCalculator`, `RouteAlignmentSampleBuilder` and Core
-  post-DTW block/diagnostics work, and `WorkoutLibraryQueryService` stay in
-  Core.
+  post-DTW block/diagnostics work, and `WorkoutLibraryQueryService` stay
+  services.
 
 **Scope.** Kernel ownership in `RunPlayCore`.
 
 **Reason.**
 
-- Corrected elevation: a production A/B showed an engine regression above the
-  hard gate. The finalizer's doc comment names the gate: "same-machine production A/B of the former C++ kernel showed a regression
-  above the 1.05× hard gate".
+- Corrected elevation: a same-machine production A/B of the former C++ kernel
+  showed a regression above the 1.05× hard gate.
 - Heatmap aggregation: these results come from profiling while the kernel
   was C++23. The per-workout coverage kernel dominated every
   production-reachable configuration. Cross-workout counting was the largest
   remaining Core cost. That cost was Swift `Hasher` work plus dictionary
   growth, not algorithmic work. Output allocation was too small to justify a
   new boundary. The rendered-cell budget caps sorting and materialization.
-  The contract reasons hold for the Swift engine. A whole-pass engine
-  aggregation call would require a new arbitrary whole-library route-point
+  The contract reasons also hold for the Swift kernel. A whole-pass aggregation
+  kernel would require a new arbitrary whole-library route-point
   limit (`WorkoutImportResourceLimits` bounds a single workout, not a library).
   It would also run uninterruptibly across the whole library and lose
   per-workout cancellation. A per-workout call would require one of two
-  things. One is a retained engine accumulator, which contradicts the contract
-  that the engine retains nothing between calls. The other is a Core-owned
+  things. One is a retained accumulator, which contradicts the contract that a
+  kernel retains nothing between calls. The other is a Core-owned
   open-addressed table plus a rehash boundary.
-- Raw ascent fallback: "it runs once per analysis, is never on a per-view
-  path, and an engine boundary would add a kernel contract for no user-visible
-  gain."
+- Raw ascent fallback: it runs once per analysis and is never on a per-view
+  path, so a kernel contract would give no user-visible gain.
 - `MovementProfile`: "the refreshed one-million-point analysis profile measured
   about 17 ms (8.5% of `analyze`); ordinary routes remain sub-millisecond end
-  to end"; its analysis share was too small to justify another engine
-  boundary.
+  to end"; its analysis share was too small to justify another
+  kernel.
 - Import parsers: "XML/binary decode is Foundation-bound; end-to-end import is
   not dominated by a portable numeric core once normalization/analysis is
   separated"; they "are not portable pure-numeric kernels".
@@ -150,7 +143,7 @@ C++ engine removed in
 
 ## Literal translation
 
-**Rule.** Engine numerical code is a literal translation of the C++23 kernels
+**Rule.** The kernels' numerical code is a literal translation of the C++23 code
 it replaced, and stays one until a change of behaviour is explicitly decided.
 Preserve constants, operation order, and existing limitations. Keep each
 multiply and add in its own statement where the original did. Three differences
@@ -215,7 +208,7 @@ on load.
 **Reason.** The owner's rule (2026-12-19): "if there's an apple library for it
 that is not available on linux. Remove the code from linux." The owner then
 approved the ellipsoid switch and chose to drop Linux completely ("Drop Linux
-now"), which retired the engine's Swift-and-C-math import allowlist. Core Location's
+now"). Core Location's
 ellipsoidal distance differs from the 6,371 km sphere by about −5.6 to
 +3.6 m/km on 10 km test tracks. The switch was made before any app release, so
 stored routes and route groups from pre-release builds are re-imported and
@@ -318,8 +311,8 @@ The other is the readable archive with data descriptors pinned by
 ([Apple Health import](apple-health-import.md#limits-and-refusals)).
 The `Package.resolved` files of the root, the workspace and the Xcode project
 must pin the same revision. A ZIPFoundation bump updates all three in the same
-PR. ZIP access is confined to
-`RunPlayCore`; `RunPlayStudio` never imports ZIPFoundation.
+PR. ZIP access is confined to `RunPlayCore`; `RunPlayStudio` never imports
+ZIPFoundation.
 
 **Scope.** `Package.swift`, `Package.resolved`,
 `RunPlayStudio.xcworkspace/xcshareddata/swiftpm/Package.resolved`,
@@ -527,25 +520,25 @@ of 1,000 lines and 100 parameters per function stay on as a backstop. The one
 exception is a `#lizard forgives(cyclomatic_complexity)` comment inside the
 function with a one-sentence reason: one ordered operation, an exhaustive
 mapping, or mutually exclusive implementations. It waives only CCN for that
-function. In the kernels (`RunPlayCore/Sources/Kernels`) a split may only move statements. Lizard is a
-tool, not a package dependency.
+function. In the kernels a split may only move statements
+([literal translation](#literal-translation)). Lizard is a tool, not a package
+dependency.
 
-**Scope.** All Swift functions in `RunPlayCore`, `RunPlayStudio` and
-`Tests`; the `lint` job on every pull
-request.
+**Scope.** All Swift functions in `RunPlayCore` and `RunPlayStudio`, their
+tests included; the `lint` job on every pull request.
 
 **Reason.** CCN counts the linearly independent paths through a function.
 That count is the number of test cases that basis-path testing needs, so it
 indicates testing effort. A split helps only when each part can be understood
-alone. The exception exists because there "a split would increase what a reader must hold
-to follow the function". The rejected alternatives are a limit with no exceptions
+alone. The exception exists because there "a split would increase what a reader
+must hold to follow the function". The rejected alternatives are a limit with no exceptions
 ("some splits would serve the metric, not the reader"); an allowed count of
 warnings or a baseline of known violations ("a new violation could replace an
 old one without failing").
 
 **Evidence.** [`ci.yml`, `lint` step "Lizard complexity limit"](../.github/workflows/ci.yml),
 [`pyproject.toml`, `complexity` dependency group](../pyproject.toml), `uv.lock`, `uv.toml`,
-`.python-version`, ten `#lizard forgives` sites (for example
+`.python-version`, the `#lizard forgives` sites (for example
 [`RouteAlignmentDtw.swift`](../RunPlayCore/Sources/Kernels/RouteAlignmentDtw.swift)),
 [#329](https://github.com/shenghaoc/runplay-studio/pull/329).
 

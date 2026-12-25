@@ -2,10 +2,10 @@
 # generate-demo-assets.sh — Generate the README demo media from the bundled
 # synthetic sample runs.
 #
-# The real app-window screenshot comes from a screenshot-only XCUITest target
-# (RunPlayStudioDemoUITests) launched by the RunPlayStudioDemoScreenshots
+# The real app-window screenshot comes from an XCUITest (DemoScreenshotTests in
+# RunPlayStudioDemoUITests) launched by the RunPlayStudioDemoScreenshots
 # scheme. That target is not part of RunPlayStudioTests, the RunPlayStudio
-# scheme, or CI; this script is its only caller. Summary cards and the replay
+# scheme, or CI. Summary cards and the replay
 # GIF are rendered through the app's export pipeline: a debug build of the app
 # runs headless (--demo-assets) and calls the same PNG and video exporters as
 # the export sheets.
@@ -164,7 +164,7 @@ write_provenance() {
 cd "$REPO_ROOT"
 
 # Debug build: the app's --demo-assets mode exists only in debug builds.
-# build-for-testing also builds the screenshot-only XCUITest target. Its
+# build-for-testing also builds the XCUITest target. Its
 # derived data lives under the git-ignored .build/.
 DERIVED_DATA="$REPO_ROOT/.build/xcode"
 if [[ "$SKIP_BUILD" -eq 0 ]]; then
@@ -185,7 +185,7 @@ OUTPUT_DIR="$(resolve_output_dir "$OUTPUT_DIR")" || die "unsafe --output-dir"
 prepare_output_dir "$OUTPUT_DIR"
 write_provenance
 
-# Capture the real app window through the screenshot-only XCUITest target.
+# Capture the real app window through the XCUITest target.
 # xcodebuild passes TEST_RUNNER_ variables on to the test runner. The runner is
 # sandboxed, so the screenshot comes back as a test attachment. The scratch
 # directory is new for each run and outside .build/, so never inside

@@ -12,7 +12,7 @@ Context: post-run analysis at a desk, not mid-activity. The user has just finish
 
 ## Product Purpose
 
-RunPlay Studio is a local-first desktop replay and analysis studio for GPS running workouts. Import completed runs from GPX, TCX, FIT, or JSON files, from a multi-session FIT container, or from a local Strava bulk-export ZIP. Explore them with synchronized 2D/3D maps, charts, split analysis, and route comparison. Export summaries in these forms:
+RunPlay Studio is a local-first desktop replay and analysis studio for GPS running workouts. Import completed runs from GPX, TCX, FIT, or JSON files, from a multi-session FIT container, from a local Strava bulk-export ZIP, or from an Apple Health export archive. Explore them with synchronized 2D/3D maps, charts, split analysis, and route comparison. Export summaries in these forms:
 
 - JSON or CSV.
 - Configurable PNG summary cards (optional static Apple Maps region, Light/Dark appearance, and metric route coloring) at a fixed 1200×1600 pixel size.
@@ -38,9 +38,9 @@ RunPlay Studio is a single-workspace macOS app rather than a document editor.
 It presents one native main window. macOS restores the window frame.
 
 The app remembers only three pieces of workspace state across launches:
-the selected workout, the workout-detail tab, and sidebar visibility. They use
-SwiftUI's system scene and app storage. If the remembered workout no longer
-exists in the loaded library, the app opens with no workout selected.
+the selected workout, the workout-detail tab, and sidebar visibility. If the
+remembered workout no longer exists in the loaded library, the app opens with
+no workout selected. Preferences, such as the route color, are saved too.
 
 The library store remains the authority for library membership, order,
 favourites, tags, assignments, and smart collections. Active playback, the
@@ -76,9 +76,7 @@ RunPlay Studio is a precision instrument, not a social network. The vibe is "pro
 
 3. **Energetic precision.** Color signals meaning: blue = primary/action, orange = comparison, green = improvement, red = heart rate/effort. Colors are vibrant but never gratuitous. Motion is purposeful (map transitions, chart scrubbing), never decorative.
 
-4. **Focused depth, not shallow breadth.** Deep replay, rich comparison, relative route metric coloring on the native map, personal route heatmap across the local library, a scalable All Runs browser (search, filter, sort, favourites, tags, smart collections, name/notes),
-library-wide trends over time (distance, pace, heart rate, ascent by week/month/year, scoped to
-any smart collection), and precise segment detection. No feature-creep: if it does not help a runner understand their workout better, it does not ship.
+4. **Focused depth, not shallow breadth.** Deep replay, rich comparison, relative route metric coloring on the native map, personal route heatmap across the local library, a scalable All Runs browser (search, filter, sort, favourites, tags, smart collections, name/notes), library-wide trends over time (distance, pace, heart rate, ascent by week/month/year, scoped to any smart collection), personal records, route groups, and precise segment detection. No feature-creep: if it does not help a runner understand their workout better, it does not ship.
 
 5. **Native-first, not cross-platform lowest-common-denominator.** The app feels like a macOS app — native navigation, system fonts, platform conventions, Apple Maps integration. No Electron-style generic UI.
 
@@ -87,4 +85,4 @@ any smart collection), and precise segment detection. No feature-creep: if it do
 - WCAG 2.1 AA equivalent where applicable on macOS (sufficient color contrast, keyboard navigation, VoiceOver compatibility). See [docs/accessibility-audit.md](docs/accessibility-audit.md) for the accessibility conventions.
 - Semantic color usage ensures metrics remain distinguishable for common forms of color blindness (blue/orange/green/red are on distinct hue axes)
 - Reduced motion support via system `Reduce Motion` accessibility setting
-- Dynamic Type support for system font scaling
+- Text uses system text styles, not fixed sizes

@@ -28,7 +28,7 @@ let remoteDependencies: [Package.Dependency] = [
 /// Warnings are errors in the Swift targets we own. This lives in the manifest, not in a command-line
 /// `-Xswiftc -warnings-as-errors`: that flag reaches every target, dependencies
 /// included, and SwiftPM compiles dependencies with `-suppress-warnings`, which
-/// swift-build on Swift 6.3 rejects as a conflicting option. A manifest setting
+/// conflicts with it. A manifest setting
 /// applies to our targets only, and gates every `swift build` and `swift test`.
 let strictWarnings: [SwiftSetting] = [
     .treatAllWarnings(as: .error),
@@ -58,8 +58,8 @@ let targets: [Target] = [
             .product(name: "RealModule", package: "swift-numerics"),
         ],
         path: "RunPlayCore/Tests/RunPlayCoreTests",
-        // `Fixtures` holds one generated archive plus the script that wrote it.
-        // Copied rather than processed so the bytes are exactly what the
+        // `Fixtures` holds two generated archives plus the script that wrote
+        // them. Copied rather than processed so the bytes are exactly what the
         // generator produced.
         resources: [
             .copy("Fixtures")
