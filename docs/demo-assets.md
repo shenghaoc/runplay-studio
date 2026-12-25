@@ -9,11 +9,19 @@ Run") and
 A UI test captures the app windows. A debug build of the app renders the summary
 cards and the replay with its own exporters.
 
-The Morning Park Run states its timing three ways: timestamps, `elapsedSeconds`
-and `speedMetersPerSecond`. The summary card follows the timestamps, and the
+Both runs are invented. Their routes are two different loops on the drives of
+Golden Gate Park in San Francisco. The waypoints were plotted by hand and
+adjusted by eye on a map; no geometry was exported from a map service or taken
+from a recorded run. The Morning Park Run is an easy run at an even pace. The
+Morning Park Progression Run gets faster with each kilometre.
+
+Each run states its timing three ways: timestamps, `elapsedSeconds` and
+`speedMetersPerSecond`. The summary card follows the timestamps, and the
 replay's [15-second pace](../RunPlayCore/Sources/Services/SmoothedSpeedSeries.swift) follows the
-speeds. An edit must keep all three in agreement. `JSONImporterTests` and
-`JSONWorkoutImporterTests` fail when they do not agree.
+speeds. An edit must keep all three in agreement, and
+`distanceFromStartMeters` must be the distance that the app computes from the
+coordinates. `JSONImporterTests` and `JSONWorkoutImporterTests` fail when these
+values do not agree, or when a run opens with an analysis note.
 
 ## The files
 

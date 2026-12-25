@@ -43,9 +43,8 @@ enum DemoAssetCatalog {
     }
 
     /// Relative heart-rate route colouring, so the replay also shows the route
-    /// metric palette. The sample's heart rate climbs steadily, while its
-    /// timestamps put every split at 5:00, so pace colouring would paint one
-    /// flat colour.
+    /// metric palette. The sample is an easy run at an even pace, so its heart
+    /// rate tells more than its pace.
     static func routeReplayConfiguration(
         _ appearance: PNGSummaryExportAppearance
     ) -> WorkoutVideoExportConfiguration {

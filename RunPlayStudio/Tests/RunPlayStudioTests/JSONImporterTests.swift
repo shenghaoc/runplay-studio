@@ -3,12 +3,13 @@ import Testing
 
 @Suite struct JSONImporterTests {
 
-    /// The bundled demo run states its timing three ways: timestamps,
+    /// Each bundled demo run states its timing three ways: timestamps,
     /// `elapsedSeconds`, and `speedMetersPerSecond`. They must describe one
     /// run, because analysis rebuilds elapsed time from the timestamps while the
     /// smoothed speed that the charts and replay show comes from the speed field.
-    @Test func testSampleFixtureTimingFieldsDescribeOneRun() throws {
-        let data = try Data(contentsOf: resourceURL("sample_run.json"))
+    @Test(arguments: ["sample_run.json", "fixtures/comparison_park_run.json"])
+    func testBundledRunTimingFieldsDescribeOneRun(_ path: String) throws {
+        let data = try Data(contentsOf: resourceURL(path))
         let object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
         let metadata = try #require(object["metadata"] as? [String: Any])
         let points = try #require(object["routePoints"] as? [[String: Any]])

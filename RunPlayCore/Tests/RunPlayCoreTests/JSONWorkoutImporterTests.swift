@@ -1,3 +1,4 @@
+import Accelerate
 import Foundation
 import Testing
 @testable import RunPlayCore
@@ -8,40 +9,62 @@ import Testing
 /// `RunPlayStudio/Resources/fixtures/comparison_park_run.json`, read by path.
 @Suite struct JSONWorkoutImporterTests {
 
+    private static let bundledRuns = ["sample_run.json", "fixtures/comparison_park_run.json"]
+
+    /// A bundled run states the distance that its coordinates add up to, and
+    /// opens without a note about its data.
+    @Test(arguments: bundledRuns)
+    func testBundledRunStatesTheDistanceOfItsCoordinates(_ path: String) throws {
+        let workout = try JSONWorkoutImporter().importWorkout(from: resourceURL(path))
+        let points = workout.routePoints
+        #expect(workout.routeDistanceSource == .deviceSupplied)
+
+        var distance = 0.0
+        for (previous, point) in zip(points, points.dropFirst()) {
+            distance += GeoDistance.distanceMeters(
+                fromLat: previous.latitude, lon: previous.longitude,
+                toLat: point.latitude, lon: point.longitude
+            )
+            #expect(abs(point.distanceFromStartMeters - distance) <= 1, "at \(point.elapsedSeconds) s")
+        }
+        #expect(abs(workout.summary.totalDistanceMeters - distance) <= 1)
+        #expect(workout.analysisWarnings.isEmpty)
+        #expect(workout.qualityDiagnostics.invalidSourceSpeedSampleCount == 0)
+    }
+
     /// The README's Route Replay and summary card show the bundled run's pace
     /// from different sources: the replay from the smoothed speed, the card
-    /// from the timeline. Past the first minute's pick-up they must agree.
+    /// from the timeline. Over the whole replay they must agree, and no frame
+    /// may be further off than the run's own slowest stretch (68 s/km).
     @Test func testSampleFixtureReplayPaceMatchesItsSummaryPace() throws {
         let workout = try JSONWorkoutImporter().importWorkout(from: resourceURL("sample_run.json"))
         validateWorkout(workout)
+
+        let paces = try replayPaces(of: workout, afterElapsedSeconds: 0)
+        #expect(paces.count == 450)
+        let speeds = paces.compactMap { $0.map { 1_000 / $0 } }
+        #expect(speeds.count == paces.count, "every frame should have a pace")
+        let summaryPace = workout.summary.averagePaceSecondsPerKilometer
+        #expect(abs(1_000 / vDSP.mean(speeds) - summaryPace) <= 3)
+        for (index, pace) in paces.enumerated() {
+            #expect(try abs(#require(pace) - summaryPace) <= 70, "frame \(index)")
+        }
+    }
+
+    /// With one point a minute, the smoothing window holds no more than two
+    /// steps. An even run must still replay at its summary pace, past the
+    /// first minute's pick-up, and must carry the note about sparse data.
+    @Test func testSparseEvenRunReplaysAtItsSummaryPace() throws {
+        let workout = try JSONWorkoutImporter().importWorkout(from: sparseEvenRunJSON())
         #expect(workout.qualityDiagnostics.invalidSourceSpeedSampleCount == 0)
+        #expect(workout.analysisWarnings.contains(.movementLowReliability))
 
         let summaryPace = workout.summary.averagePaceSecondsPerKilometer
-        let sampler = WorkoutVideoReplaySampler(workout: workout)
-        // The 15-second replay the README GIF is cut from: 450 frames at 30 fps.
-        let plan = try WorkoutVideoFramePlan(
-            frameCount: 450,
-            framesPerSecond: 30,
-            sourceTotalElapsedSeconds: sampler.totalElapsedSeconds
-        )
-        var checkedFrameCount = 0
-        var framesWithoutPace: [Int] = []
-        var worst = (frameIndex: -1, pace: summaryPace)
-        for frameIndex in 0..<plan.frameCount {
-            let frame = sampler.sample(frameIndex: frameIndex, plan: plan)
-            guard frame.sourceElapsedSeconds >= 60 else { continue }
-            checkedFrameCount += 1
-            guard let pace = frame.activePaceSecondsPerKilometer else {
-                framesWithoutPace.append(frameIndex)
-                continue
-            }
-            if abs(pace - summaryPace) > abs(worst.pace - summaryPace) {
-                worst = (frameIndex, pace)
-            }
+        let paces = try replayPaces(of: workout, afterElapsedSeconds: 60)
+        #expect(paces.count > 450 * 9 / 10)
+        for (index, pace) in paces.enumerated() {
+            #expect(try abs(#require(pace) - summaryPace) <= 10, "frame \(index)")
         }
-        #expect(checkedFrameCount > plan.frameCount * 9 / 10)
-        #expect(framesWithoutPace == [])
-        #expect(abs(worst.pace - summaryPace) <= 10, "worst frame: \(worst.frameIndex)")
     }
 
     /// The export card and the replay video read the run's date from its
@@ -72,7 +95,15 @@ import Testing
         let workout = try JSONWorkoutImporter().importWorkout(from: resourcesURL)
         validateWorkout(workout)
         #expect(workout.displayName == "Morning Park Progression Run")
-        #expect(workout.splits.count >= 7)
+
+        let fullSplitPaces = workout.splits
+            .filter { $0.distanceMeters > 999 }
+            .map(\.paceSecondsPerKilometer)
+        #expect(fullSplitPaces.count == 5)
+        #expect(
+            zip(fullSplitPaces, fullSplitPaces.dropFirst()).allSatisfy { $0 > $1 },
+            "each kilometre of the progression run should be faster than the one before"
+        )
     }
 
     @Test func testJSONImporterParsesRoutePoints() throws {
@@ -250,6 +281,47 @@ import Testing
     }
 
     // MARK: - Helpers
+
+    /// The pace of each frame of the 15-second replay the README GIF is cut
+    /// from, 450 frames at 30 fps, from an elapsed time on.
+    private func replayPaces(
+        of workout: RunWorkout, afterElapsedSeconds start: Double
+    ) throws -> [Double?] {
+        let sampler = WorkoutVideoReplaySampler(workout: workout)
+        let plan = try WorkoutVideoFramePlan(
+            frameCount: 450,
+            framesPerSecond: 30,
+            sourceTotalElapsedSeconds: sampler.totalElapsedSeconds
+        )
+        return (0..<plan.frameCount)
+            .map { sampler.sample(frameIndex: $0, plan: plan) }
+            .filter { $0.sourceElapsedSeconds >= start }
+            .map(\.activePaceSecondsPerKilometer)
+    }
+
+    /// A 30-minute run due north at 5:00 /km, slower for its first 15 seconds,
+    /// with one point a minute after the first minute.
+    private func sparseEvenRunJSON() throws -> Data {
+        let elapsed = [0, 5, 15, 30] + Array(stride(from: 60, through: 1_800, by: 60))
+        let formatter = ISO8601DateFormatter()
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        var distance = 0.0
+        var previous = 0
+        let points: [[String: Any]] = elapsed.map { seconds in
+            let speed = seconds == 0 ? 0 : seconds <= 15 ? 2.8 : 1_000.0 / 300
+            distance += speed * Double(seconds - previous)
+            previous = seconds
+            return [
+                "timestamp": formatter.string(from: start.addingTimeInterval(Double(seconds))),
+                "latitude": 1 + distance / 110_574,
+                "longitude": 103.0,
+                "distanceFromStartMeters": distance,
+                "elapsedSeconds": seconds,
+                "speedMetersPerSecond": speed
+            ]
+        }
+        return try JSONSerialization.data(withJSONObject: ["routePoints": points])
+    }
 
     private func resourceURL(_ path: String) -> URL {
         URL(filePath: #filePath)
