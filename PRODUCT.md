@@ -73,7 +73,7 @@ RunPlay Studio is a precision instrument, not a social network. The vibe is "pro
 
 ## Design Principles
 
-1. **Local-first privacy by design.** No accounts, no cloud backend, no telemetry, no AI APIs. The app processes everything on-device. Its one network activity is Apple's map services: map loading, and Look Around, which sends the location of the chosen replay point to Apple and only when the user asks. This is not a feature flag. It shapes every decision: no login screen, no sync settings, no "share to web" buttons.
+1. **Local-first privacy by design.** No accounts, no cloud backend, no telemetry, no AI APIs. The app processes everything on-device. Its one network activity is Apple's map services: map loading, and Look Around, which sends the location of the chosen replay point to Apple and only when the user asks. Open in Maps hands the location of that point to the Apple Maps app, also only on the user's click. This is not a feature flag. It shapes every decision: no login screen, no sync settings, no "share to web" buttons.
 
 2. **Data clarity over decoration.** Metrics use monospaced digits, semantic color, and consistent typography. Charts are interactive but uncluttered. Question every pixel of chrome: does it help the user understand their run?
 

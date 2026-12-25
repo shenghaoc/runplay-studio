@@ -36,7 +36,8 @@ Apple Health export archive.
   heart rate, power, or corrected elevation. Follow Runner keeps the map on
   the replay position, and in 3D turns it with the direction of travel. The
   map is a standard map, satellite imagery or both. Look Around shows Apple's
-  street-level imagery at the replay position when you ask for it.
+  street-level imagery at the replay position when you ask for it. Open in
+  Maps hands the location of that point to Apple Maps and shows it there.
 - **Shortcuts and Spotlight** — The Open Run action opens a run of your
   library from Shortcuts. The app lists your runs in the on-device Spotlight
   index by name, date and distance.

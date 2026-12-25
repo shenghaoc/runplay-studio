@@ -53,6 +53,7 @@ import Testing
         let actions = MapActions()
         #expect(!actions.isAvailable())
         #expect(actions.canTogglePresentation())
+        #expect(!actions.canOpenInMaps())
         #expect(actions.routeColorMode() == .solid)
     }
 

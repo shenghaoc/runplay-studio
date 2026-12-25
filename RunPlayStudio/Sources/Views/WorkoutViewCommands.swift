@@ -310,6 +310,12 @@ struct WorkoutViewCommands: Commands {
             .help(CommandRegistry.definition(for: .mapFollowRunner).purpose)
             .disabled(!mapAvailable || !(mapActions?.canFollowRunner() ?? false))
 
+            Button(CommandRegistry.definition(for: .mapOpenInMaps).menuTitle) {
+                mapActions?.openInMaps()
+            }
+            .help(CommandRegistry.definition(for: .mapOpenInMaps).purpose)
+            .disabled(!mapAvailable || !(mapActions?.canOpenInMaps() ?? false))
+
             Menu {
                 ForEach(RouteMapStyleChoice.allCases, id: \.self) { style in
                     Toggle(style.displayName, isOn: Binding(

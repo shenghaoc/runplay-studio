@@ -12996,6 +12996,22 @@
         }
       }
     },
+    "Open in Maps" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在“地图”中打开"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在「地圖」中打開"
+          }
+        }
+      }
+    },
     "Open keyboard shortcuts help" : {
       "localizations" : {
         "zh-Hans" : {
@@ -13156,6 +13172,22 @@
         }
       }
     },
+    "Open the replay position in Apple Maps" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Apple 地图中打开回放位置"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Apple 地圖中打開回放位置"
+          }
+        }
+      }
+    },
     "Open the single selected All Runs row" : {
       "localizations" : {
         "zh-Hans" : {
@@ -13280,6 +13312,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打開該運動並醒目標示紀錄區間"
+          }
+        }
+      }
+    },
+    "Opens the replay position in Apple Maps. This hands the location of that point to Apple Maps." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Apple 地图中打开回放位置。这会将该点的位置交给 Apple 地图。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Apple 地圖中打開回放位置。這會將該點的位置交給 Apple 地圖。"
           }
         }
       }
@@ -14978,6 +15026,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在播放回放。"
+          }
+        }
+      }
+    },
+    "Replay position at %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 处的回放位置"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 處的回放位置"
           }
         }
       }

@@ -58,6 +58,7 @@ enum CommandID: String, CaseIterable, Sendable, Equatable {
     case mapFit
     case mapTogglePresentation
     case mapFollowRunner
+    case mapOpenInMaps
     case mapStyleStandard
     case mapStyleSatellite
     case mapStyleHybrid
@@ -515,6 +516,17 @@ enum CommandRegistry {
             workspace: .workout,
             purpose: "Keep the map on the runner during replay",
             accessibilityDescription: "Follow the runner on the map",
+            localOnly: false
+        ),
+        CommandDefinition(
+            id: .mapOpenInMaps,
+            menuTitle: "Open in Maps",
+            menu: "View",
+            keyEquivalent: "",
+            modifiers: [],
+            workspace: .workout,
+            purpose: "Opens the replay position in Apple Maps. This hands the location of that point to Apple Maps.",
+            accessibilityDescription: "Open the replay position in Apple Maps",
             localOnly: false
         ),
         CommandDefinition(

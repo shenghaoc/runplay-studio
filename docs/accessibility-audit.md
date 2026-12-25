@@ -12,7 +12,7 @@ Focused scene values publish action bundles from the active workspace:
 | `ReplayActions` | `WorkoutDetailView` | Replay |
 | `ElevationActions` | `WorkoutDetailView` | Workout → Correct Elevation, Use Recorded Elevation |
 | `LibraryActions` | `WorkoutLibraryView` | Find, Edit Tags |
-| `MapActions` | Map / Heatmap / Comparison map | Fit, 2D/3D; Route Color and Follow Runner (single-workout map only) |
+| `MapActions` | Map / Heatmap / Comparison map | Fit, 2D/3D; Route Color, Follow Runner and Open in Maps (single-workout map only) |
 | `ExportActions` | `ContentView` workout workspace, relayed to `ExportView` | File → Export |
 | `AppPresentationActions` | `ContentView` | Help → Keyboard Shortcuts |
 | `workoutTabSelection` | `WorkoutDetailView` | Workout tabs |
@@ -52,8 +52,9 @@ for when scene focus is cleared after the main window reopens.
   from Fit Map (⌘0) and Workout tabs (⌘1 – ⌘4).
 - **Toggle 2D/3D**: stays keyboard reachable through the native View menu.
   It has no global chord on purpose, because ⌘⌥D belongs to the system Dock.
-- **Follow Runner** and **Map Style**: in the View menu, without a chord. The
-  map has the same two controls, with labels, values and hints for VoiceOver.
+- **Follow Runner**, **Open in Maps** and **Map Style**: in the View menu,
+  without a chord. The map has the same three controls, with labels, hints
+  and, where they have one, values for VoiceOver.
 
 ## Focus management
 

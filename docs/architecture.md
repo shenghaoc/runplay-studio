@@ -1853,6 +1853,13 @@ route lines are 1.5 pt wider and a stretch without metric data is white, not
 gray. Exports do not read this preference: the summary card and the video keep
 their own map.
 
+#### Open in Maps
+
+`MapsOpener` makes an `MKMapItem` for the current replay point, names it by
+its distance along the run, and calls `openInMaps`. The call is a closure, so
+a test checks the item and Maps does not start. The single-workout map's
+button and the View menu command do the same.
+
 #### Follow Runner
 
 The single-workout map has a **Follow Runner** toggle, also in the View menu.
