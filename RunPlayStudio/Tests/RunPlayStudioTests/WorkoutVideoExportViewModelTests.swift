@@ -454,6 +454,152 @@ import UniformTypeIdentifiers
         #expect(fileManager.fileExists(atPath: otherFolder.path))
     }
 
+    // MARK: - App Nap, sleep and the notice
+
+    /// The activity that keeps App Nap and idle sleep away is held while the
+    /// exporter runs, and released when the encode ends, however it ends.
+    @Test(arguments: [ExportEnding.finished, .failed, .cancelled])
+    func testTheExportActivityIsHeldDuringTheEncodeAndAlwaysReleased(ending: ExportEnding) async throws {
+        let system = RecordingVideoExportSystem()
+        let heldDuringEncode = Mutex<Int?>(nil)
+        let client = TestVideoExportClient { url, _ in
+            heldDuringEncode.withLock { $0 = system.heldActivityCount }
+            switch ending {
+            case .finished: return Self.fakeResult(url: url)
+            case .failed: throw WorkoutVideoExportError.finalizationFailed("disk full")
+            case .cancelled: throw WorkoutVideoExportError.cancelled
+            }
+        }
+        let vm = makeViewModel(workout: sampleWorkout(), exporter: client, system: system)
+        vm.onAppear()
+        await vm.previewTask?.value
+        #expect(system.heldActivityCount == 0, "the preview needs no activity")
+
+        await vm.export()
+
+        #expect(heldDuringEncode.withLock { $0 } == 1)
+        #expect(system.heldActivityCount == 0)
+        #expect(system.begunActivityCount == 1)
+    }
+
+    @Test func testTheUserIsAskedAboutNotificationsWhenAnExportStartsAndNotBefore() async throws {
+        let system = RecordingVideoExportSystem()
+        let vm = makeViewModel(workout: sampleWorkout(), exporter: TestVideoExportClient.succeeding, system: system)
+        vm.onAppear()
+        await vm.previewTask?.value
+        #expect(system.permissionRequestCount == 0, "opening the sheet asks nothing")
+
+        await vm.export()
+
+        #expect(system.permissionRequestCount == 1)
+    }
+
+    @Test func testAFinishedExportBehindAnotherAppPostsANotice() async throws {
+        let system = RecordingVideoExportSystem(isAppActive: false)
+        let workout = sampleWorkout()
+        let vm = makeViewModel(workout: workout, exporter: TestVideoExportClient.succeeding, system: system)
+        vm.onAppear()
+        await vm.previewTask?.value
+
+        await vm.export()
+
+        #expect(system.notices == [.finished(workoutName: workout.displayName)])
+        #expect(vm.phase == .awaitingDestination)
+    }
+
+    @Test func testAFailedExportBehindAnotherAppPostsANoticeWithoutAPath() async throws {
+        let system = RecordingVideoExportSystem(isAppActive: false)
+        let workout = sampleWorkout()
+        let client = TestVideoExportClient { _, _ in
+            throw WorkoutVideoExportError.finalizationFailed("/private/tmp/runplay-video-secret.mp4")
+        }
+        let vm = makeViewModel(workout: workout, exporter: client, system: system)
+        vm.onAppear()
+        await vm.previewTask?.value
+
+        await vm.export()
+
+        let notice = try #require(system.notices.first)
+        guard case .failed(let name, let message) = notice else {
+            Issue.record("expected a failure notice")
+            return
+        }
+        #expect(name == workout.displayName)
+        #expect(message == vm.errorMessage)
+        #expect(!notice.body.contains("/private/tmp"))
+        #expect(system.notices.count == 1)
+    }
+
+    /// In this app the sheet shows the result, and a cancelled export is the
+    /// user's own act: neither posts a notice.
+    @Test func testNoNoticeInTheFrontAppOrAfterCancelling() async throws {
+        let front = RecordingVideoExportSystem(isAppActive: true)
+        let frontVM = makeViewModel(workout: sampleWorkout(), exporter: TestVideoExportClient.succeeding, system: front)
+        frontVM.onAppear()
+        await frontVM.previewTask?.value
+        await frontVM.export()
+        #expect(front.notices.isEmpty)
+
+        let behind = RecordingVideoExportSystem(isAppActive: false)
+        let cancelling = TestVideoExportClient { _, _ in throw WorkoutVideoExportError.cancelled }
+        let behindVM = makeViewModel(workout: sampleWorkout(), exporter: cancelling, system: behind)
+        behindVM.onAppear()
+        await behindVM.previewTask?.value
+        await behindVM.export()
+        #expect(behindVM.phase == .cancelled)
+        #expect(behind.notices.isEmpty)
+    }
+
+    /// The system can take long to post the notice. Meanwhile the Mac may
+    /// sleep, and the user can come back, share the video and close the sheet:
+    /// the end of the export must not delete the shared video.
+    @Test func testTheEncodeIsOverBeforeTheNoticeIsPosted() async throws {
+        let root = try Self.makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let system = RecordingVideoExportSystem(isAppActive: false)
+        let vm = makeViewModel(workout: sampleWorkout(), exporter: Self.writingClient, temporaryRoot: root, system: system)
+        var heldWhilePosting: Int?
+        var sharedURL: URL?
+        system.whilePosting = {
+            heldWhilePosting = system.heldActivityCount
+            sharedURL = vm.encodedVideoURL
+            _ = try? await vm.sharedVideo?.exported(as: .mpeg4Movie)
+            vm.dismissCleanup()
+        }
+        vm.onAppear()
+        await vm.previewTask?.value
+
+        await vm.export()
+
+        #expect(heldWhilePosting == 0)
+        let url = try #require(sharedURL)
+        #expect(FileManager.default.fileExists(atPath: url.path))
+    }
+
+    @Test func testAFailedExportReleasesTheActivityBeforeTheNotice() async throws {
+        let system = RecordingVideoExportSystem(isAppActive: false)
+        let client = TestVideoExportClient { _, _ in throw WorkoutVideoExportError.finalizationFailed("disk full") }
+        let vm = makeViewModel(workout: sampleWorkout(), exporter: client, system: system)
+        var heldWhilePosting: Int?
+        system.whilePosting = { heldWhilePosting = system.heldActivityCount }
+        vm.onAppear()
+        await vm.previewTask?.value
+
+        await vm.export()
+
+        #expect(heldWhilePosting == 0)
+    }
+
+    @Test func testNoticeTextNamesTheRun() {
+        let finished = VideoExportNotice.finished(workoutName: "Morning Run")
+        let failed = VideoExportNotice.failed(workoutName: "Morning Run", message: "The disk is full.")
+
+        #expect(finished.title == "Route replay video is ready")
+        #expect(finished.body == "Morning Run: open RunPlay Studio to save or share it.")
+        #expect(failed.title == "Route replay export failed")
+        #expect(failed.body == "Morning Run: The disk is full.")
+    }
+
     @Test func testUnavailableInitialRouteColorNormalizesToSolidTruthfully() async throws {
         let sparse = sampleWorkout(includeHeartRate: false)
         let vm = WorkoutVideoExportViewModel(
@@ -554,7 +700,8 @@ import UniformTypeIdentifiers
         workout: RunWorkout,
         exporter: any WorkoutVideoExportClient,
         announcementPolicy: AccessibilityAnnouncementPolicy = .silent(),
-        temporaryRoot: URL = FileManager.default.temporaryDirectory
+        temporaryRoot: URL = FileManager.default.temporaryDirectory,
+        system: any VideoExportSystemSupport = NoVideoExportSystemSupport()
     ) -> WorkoutVideoExportViewModel {
         WorkoutVideoExportViewModel(
             workout: workout,
@@ -580,7 +727,8 @@ import UniformTypeIdentifiers
                 averageBitRate: 200_000,
                 maximumFrameCount: 200
             ),
-            temporaryRoot: temporaryRoot
+            temporaryRoot: temporaryRoot,
+            system: system
         )
     }
 
@@ -595,6 +743,51 @@ import UniformTypeIdentifiers
             height: 180,
             framesPerSecond: 10
         )
+    }
+}
+
+enum ExportEnding: Sendable {
+    case finished, failed, cancelled
+}
+
+/// Records what an export asks of the system, and asks the system nothing.
+@MainActor
+private final class RecordingVideoExportSystem: VideoExportSystemSupport {
+    private let held = Mutex<Set<ObjectIdentifier>>([])
+    private(set) var begunActivityCount = 0
+    private(set) var permissionRequestCount = 0
+    private(set) var notices: [VideoExportNotice] = []
+    let isAppActive: Bool
+    /// What happens in the app while the system takes its time over a notice.
+    var whilePosting: () async -> Void = {}
+
+    init(isAppActive: Bool = true) {
+        self.isAppActive = isAppActive
+    }
+
+    /// Read from the exporter's own task, so it is not main-actor state.
+    nonisolated var heldActivityCount: Int {
+        held.withLock { $0.count }
+    }
+
+    func beginExportActivity() -> any NSObjectProtocol {
+        let token = NSObject()
+        begunActivityCount += 1
+        held.withLock { _ = $0.insert(ObjectIdentifier(token)) }
+        return token
+    }
+
+    func endExportActivity(_ token: any NSObjectProtocol) {
+        held.withLock { _ = $0.remove(ObjectIdentifier(token)) }
+    }
+
+    func askForNotificationPermissionOnce() {
+        permissionRequestCount += 1
+    }
+
+    func post(_ notice: VideoExportNotice) async {
+        notices.append(notice)
+        await whilePosting()
     }
 }
 

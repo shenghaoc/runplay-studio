@@ -667,6 +667,19 @@ that run or tag, and a step that still waits does not run. A step that fails
 leaves the library in a state that the other steps do not describe. The model
 then clears its steps too, and the app shows an error.
 
+## Video export activity and notice
+
+`WorkoutVideoExportViewModel` reaches the system through the
+`VideoExportSystemSupport` seam. `SystemVideoExportSupport` holds a
+`ProcessInfo` activity (user-initiated, idle system sleep disabled) from the
+start of an encode to its end by any path, asks for notification permission
+when an export starts and the user has not yet answered, and posts a local
+notification when an export finishes or fails while the app is not active. The
+notice comes after the encode has released the activity and handed the video to
+the sheet, so a slow notification centre holds neither.
+The view model's default is `NoVideoExportSystemSupport`, so tests ask macOS
+for nothing.
+
 ## PNG Summary Export
 
 PNG summary export is a **data-driven card**, not a screenshot of the live window.
@@ -1929,6 +1942,8 @@ the package tests reach it:
 - **ImageIO** and **UniformTypeIdentifiers**: PNG files, file import and export
 - **App Intents** and **Core Spotlight**: the Open Run action and the run
   entries in the system's search index
+
+- **User Notifications**: the notice when a video export ends in the background
 
 `RunPlayStudioQuickLook` adds **Quick Look UI** (`QLPreviewProvider`).
 

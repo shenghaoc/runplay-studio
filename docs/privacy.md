@@ -131,6 +131,22 @@ The bundled demo runs are never indexed. A library that `RUNPLAY_LIBRARY_ROOT`
 names is never indexed, and no test writes to the index. The app sends none of
 this over the network, and it does not register phrases for Siri.
 
+## Notice when a video export ends
+
+At the first video export the app asks macOS for permission to show
+notifications. It asks at no other time. A refusal changes nothing else: the
+export runs and the sheet shows the result as before.
+
+With permission, the app posts one local notification when a video export
+finishes or fails while another app is in front. The notification holds the
+run's name and, for a failure, the reason. macOS shows it and keeps it in
+Notification Centre on this Mac. The app uses no push service and sends
+nothing over the network for it. A cancelled export posts nothing.
+
+During a video export the app also tells macOS that user-started work is in
+progress, so App Nap and idle sleep do not stop the export. It withdraws this
+when the export finishes, fails or is cancelled.
+
 ## Quick Look preview in Finder
 
 The app holds a Quick Look extension. When the user previews a GPX, TCX or FIT
