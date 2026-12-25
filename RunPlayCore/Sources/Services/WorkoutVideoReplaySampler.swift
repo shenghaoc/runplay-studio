@@ -136,12 +136,7 @@ public final class WorkoutVideoReplaySampler: Sendable {
             } else {
                 pace = nil
             }
-            let hr: Double?
-            if let h = metrics.heartRateBPM, MetricValidation.isValidHeartRate(h) {
-                hr = h
-            } else {
-                hr = nil
-            }
+            let hr = metrics.heartRateBPM
             let elev: Double?
             if let e = metrics.altitudeMeters, e.isFinite {
                 elev = e

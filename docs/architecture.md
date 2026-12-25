@@ -1490,9 +1490,12 @@ the points: Accelerate running totals, read at the two edges of each window.
 Pace is `1000 / speed`. There is no pace at 3,600 s/km or slower. The series
 averages speeds, never paces. At a distance between two points of a segment, the
 speed is interpolated and then converted. Replay by time holds the distance of
-the last point, so it shows that point's own value. The chart cursor reads the
-speed at that distance, so the two agree. While the runner stands still, many
-points share one distance, and replay still shows each point's own value.
+the last point, so it shows that point's own value. While the runner stands
+still, many points share one distance, and replay still shows each point's own
+value. The metric chart takes its current value from replay for every metric:
+the readout, the cursor label and the accessibility value. Only the cursor's
+position comes from the distance. A heart-rate reading outside the valid range
+is no value: replay and the chart both show none.
 
 The pace and speed charts, their cursor and accessibility values, replay, the
 video readout, and both comparison charts read this one series. It is never

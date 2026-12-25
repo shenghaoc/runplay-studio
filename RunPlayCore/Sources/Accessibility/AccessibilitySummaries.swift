@@ -631,6 +631,9 @@ private func formatMetric(_ value: Double, unit: String) -> String {
         let speed = value.fixedPointText(fractionDigits: 1)
         return coreLocalized("\(speed) metres per second")
     }
+    if unit == "W" {
+        return DisplayFormatter.formatPower(value)
+    }
     return "\(DisplayFormatter.formatDecimal(value, fractionDigits: 2)) \(DisplayFormatter.unitSymbol(forToken: unit))"
 }
 

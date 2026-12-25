@@ -200,8 +200,8 @@ public class PlaybackEngine {
         )
     }
 
-    /// The 15-second speed at the distance shown, which is where the chart
-    /// reads it.
+    /// The 15-second speed at the distance shown. The metric chart takes its
+    /// current value from here.
     ///
     /// Replay by time holds the distance at the current point, so it shows that
     /// point's own value. Only a distance seek stops between two points, and

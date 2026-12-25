@@ -100,7 +100,7 @@ import Testing
         WorkoutAnalyzer().analyze(&workout)
         let context = WorkoutAnalysisContext(workout: workout)
         let view = MetricsChartView(
-            routePoints: workout.routePoints, timeline: context.timeline,
+            routePoints: workout.routePoints,
             smoothedSpeed: context.smoothedSpeed, summary: workout.summary
         )
 
