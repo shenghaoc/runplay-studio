@@ -2968,6 +2968,22 @@
         }
       }
     },
+    "Apple has no street-level imagery near this point of the run." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple 在这次跑步的这个位置附近没有街景图像。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple 在這次跑步的這個位置附近沒有街景影像。"
+          }
+        }
+      }
+    },
     "Apple Health import is unavailable in this session." : {
       "localizations" : {
         "zh-Hans" : {
@@ -3012,6 +3028,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Apple 健康運動候選項目"
+          }
+        }
+      }
+    },
+    "Apple's map service did not answer. Try again later." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple 的地图服务没有响应。请稍后再试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple 的地圖服務沒有回應。請稍後再試。"
           }
         }
       }
@@ -4086,6 +4118,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "關閉"
+          }
+        }
+      }
+    },
+    "Close Look Around" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭四处看看"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關閉環顧四周"
           }
         }
       }
@@ -10526,6 +10574,22 @@
         }
       }
     },
+    "Loading Look Around…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在载入四处看看…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在載入環顧四周…"
+          }
+        }
+      }
+    },
     "Loading workout library" : {
       "localizations" : {
         "zh-Hans" : {
@@ -10586,6 +10650,134 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "根據你的整個運動資料庫在本機產生的覆蓋範圍。強度表示每個網格內不同跑步的數量，而非 GPS 取樣密度。"
+          }
+        }
+      }
+    },
+    "Look Around" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "四处看看"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "環顧四周"
+          }
+        }
+      }
+    },
+    "Look Around at %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 处的四处看看"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 處的環顧四周"
+          }
+        }
+      }
+    },
+    "Look Around imagery" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "四处看看图像"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "環顧四周影像"
+          }
+        }
+      }
+    },
+    "Look Around imagery comes from Apple over the network." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "四处看看图像通过网络从 Apple 获取。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "環顧四周影像透過網路從 Apple 取得。"
+          }
+        }
+      }
+    },
+    "Look Around imagery loaded." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "四处看看图像已载入。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "環顧四周影像已載入。"
+          }
+        }
+      }
+    },
+    "Look Around is unavailable" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "四处看看不可用"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法使用環顧四周"
+          }
+        }
+      }
+    },
+    "Look Around is unavailable." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "四处看看不可用。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法使用環顧四周。"
+          }
+        }
+      }
+    },
+    "Look Around needs a network connection." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "四处看看需要网络连接。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "環顧四周需要網路連線。"
           }
         }
       }
@@ -11662,6 +11854,38 @@
         }
       }
     },
+    "No Look Around imagery here" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此处没有四处看看图像"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此處沒有環顧四周影像"
+          }
+        }
+      }
+    },
+    "No Look Around imagery here." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此处没有四处看看图像。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此處沒有環顧四周影像。"
+          }
+        }
+      }
+    },
     "No metres data in this scope." : {
       "localizations" : {
         "zh-Hans" : {
@@ -11674,6 +11898,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此範圍內沒有爬升資料。"
+          }
+        }
+      }
+    },
+    "No network connection" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有网络连接"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有網路連線"
           }
         }
       }
@@ -17066,6 +17306,22 @@
         }
       }
     },
+    "Shows Apple's Look Around imagery at the replay position. This sends the location of that point to Apple." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示回放位置的 Apple 四处看看图像。这会将该点的位置发送给 Apple。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示回放位置的 Apple 環顧四周影像。這會將該點的位置傳送給 Apple。"
+          }
+        }
+      }
+    },
     "Shows distance, pace, heart rate, and ascent trends across your workout library over time" : {
       "localizations" : {
         "zh-Hans" : {
@@ -18647,6 +18903,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "觸發方式"
+          }
+        }
+      }
+    },
+    "Try Again" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重试"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重試"
           }
         }
       }

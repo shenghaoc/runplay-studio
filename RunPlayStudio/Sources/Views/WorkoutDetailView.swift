@@ -311,7 +311,8 @@ struct WorkoutDetailView: View {
                 currentPointIndex: replayController.state.currentPointIndex,
                 mapViewModel: routeMapViewModel,
                 displayMode: mapDisplayModeBinding,
-                highlightedRangeMeters: highlightedRangeMeters
+                highlightedRangeMeters: highlightedRangeMeters,
+                announcementPolicy: appState.announcementPolicy
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipShape(RoundedRectangle(cornerRadius: AppDesign.Radius.large))

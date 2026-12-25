@@ -43,11 +43,26 @@ The operating system owns native macOS window frame restoration.
 
 The app uses a SwiftUI MapKit view with flat 2D and realistic-elevation 3D
 presentations on the same map. MapKit loads map tiles and context from Apple
-map services over the network. **Map loading is the one network activity in the
-app**. Apple's MapKit framework handles all of it, and Apple's privacy policies
-apply to it. Requests cover the map region derived from your route
+map services over the network. **Requests to Apple's map services are the one
+network activity in the app**: map loading, and Look Around when you ask for
+it. Apple's MapKit framework handles all of it, and Apple's privacy policies
+apply to it. Map loading requests cover the map region derived from your route
 coordinates, so Apple Maps can see the general area of your route. Map requests
 include no workout file data, metrics, heart rate, or account information.
+
+### Look Around
+
+The Overview map has a **Look Around** button. When you click it, the app
+sends the latitude and longitude of one point to Apple: the replay position at
+that moment. Apple answers with its street-level imagery near that point, or
+with none. The app sends nothing else with the request: no other route point,
+time, metric or workout name.
+
+The app sends a request only when you click **Look Around** or **Try Again**.
+Replay does not send requests while it moves the position, and an open panel
+keeps its imagery until you click the button again. When you move inside the
+imagery, Apple's viewer loads the imagery of the places you move to. The app
+stores no Look Around imagery and no record of the points you looked at.
 
 ## Video export (MP4)
 
