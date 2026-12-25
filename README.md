@@ -6,7 +6,8 @@ your records and trends. It works with files on your Mac, and it needs no
 account.
 
 <p align="center">
-  <img src="docs/assets/demo-app-window.png" width="760" alt="RunPlay Studio showing the bundled synthetic Morning Park Run on its Charts tab, with the run library sidebar, summary metrics, elevation chart, and replay controls">
+  <img src="docs/assets/demo-app-window.png" width="760" alt="RunPlay Studio replaying the bundled synthetic Morning Park Run: the route on Apple Maps coloured by heart rate, a marker at 3.20 km, and the time, pace, elevation and heart rate at that point">
+  <br><sub>Map imagery: Apple Maps</sub>
 </p>
 
 ## What it does
@@ -45,12 +46,18 @@ share menu.
 </tr>
 </table>
 
+**Compare two runs.** Compare them by distance, or match the shape of their
+routes, with the differences on charts and a shared map.
+
+<p align="center">
+  <img src="docs/assets/demo-compare-window.png" width="760" alt="RunPlay Studio comparing the two bundled synthetic runs: both routes on one Apple Maps map, the times and paces of each run at 3.30 km, a table of kilometre splits, and a chart of both paces">
+  <br><sub>Map imagery: Apple Maps</sub>
+</p>
+
 - **Read the details.** See charts, kilometre splits, the laps your watch
   recorded, and your fastest and hilliest stretches.
 - **Judge the effort.** See the time in each heart-rate zone and an estimated
   grade-adjusted pace. The zones use the maximum heart rate that you enter.
-- **Compare two runs.** Compare them by distance, or match the shape of their
-  routes, with the differences on charts and a shared map.
 - **Organise your library.** Search, filter, tag, rename and favourite runs, and
   save a search as a smart collection.
 - **Follow your progress.** See personal records, trends by week, month or year,
