@@ -255,7 +255,7 @@ struct ExportView: View {
 
     private func exportSegmentsCSV() {
         do {
-            let result = try exportService.exportSegmentsCSV(segments: segments)
+            let result = try exportService.exportSegmentsCSV(workout: workout, segments: segments)
             saveFile(result)
         } catch {
             showError(error.localizedDescription)

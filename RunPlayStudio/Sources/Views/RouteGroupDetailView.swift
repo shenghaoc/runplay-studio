@@ -81,10 +81,7 @@ struct RouteGroupDetailView: View {
 
     private func summaryLine(_ row: RouteGroupRow) -> String {
         var parts: [String] = []
-        parts.append(String(
-            format: String(localized: "route_group.detail.runs", defaultValue: "%d runs", bundle: .main),
-            row.runCount
-        ))
+        parts.append(studioLocalized("\(row.runCount) runs"))
         if let last = row.lastRunDate {
             parts.append(String(
                 format: String(localized: "route_group.detail.last", defaultValue: "last %@", bundle: .main),
@@ -163,6 +160,7 @@ struct RouteGroupDetailView: View {
                 .font(AppDesign.Typography.sectionHeadline)
             if viewModel.progressionPoints.count >= 2 {
                 RouteProgressionChart(points: viewModel.progressionPoints)
+                    .padding(AppDesign.Spacing.large)
                     .frame(height: 220)
                     .panelBackground()
             } else {
@@ -286,13 +284,15 @@ struct RouteProgressionChart: View {
             )
             .foregroundStyle(AppDesign.MetricColor.pace)
         }
+        .chartXScale(range: .plotDimension(padding: AppDesign.Spacing.large))
         .chartXAxis {
-            AxisMarks(values: .stride(by: .month)) { _ in
+            AxisMarks(values: RouteProgressionAxis.markDates(for: points.map(\.date))) { _ in
                 AxisGridLine()
-                AxisValueLabel(format: .dateTime.month(.abbreviated).year())
+                AxisValueLabel(format: .dateTime.year().month(.abbreviated).day())
                     .font(AppDesign.Typography.compactLabel)
             }
         }
+        .chartYScale(domain: .automatic(includesZero: false))
         .chartYAxis {
             AxisMarks { value in
                 AxisGridLine()
@@ -324,6 +324,21 @@ struct RouteProgressionChart: View {
             last.date.formatted(date: .abbreviated, time: .omitted),
             DisplayFormatter.formatPace(best)
         )
+    }
+}
+
+/// The date marks of a route's progression chart.
+enum RouteProgressionAxis {
+    /// Up to four days, evenly spread from the first run to the last. A route
+    /// can be a week or some years old, so no calendar unit fits them all.
+    static func markDates(for dates: [Date], calendar: Calendar = .current) -> [Date] {
+        guard let first = dates.min(), let last = dates.max() else { return [] }
+        let start = calendar.startOfDay(for: first)
+        let days = calendar.dateComponents([.day], from: start, to: last).day ?? 0
+        let step = max(1, Int((Double(days) / 3).rounded(.up)))
+        return stride(from: 0, through: days, by: step).compactMap {
+            calendar.date(byAdding: .day, value: $0, to: start)
+        }
     }
 }
 

@@ -407,7 +407,7 @@ public actor WorkoutLibraryStoreActor {
 
     /// Correct and persist the elevation of every library workout a pass with
     /// `source` could change (`DEMElevationCorrection.shouldRecorrect(with:)`):
-    /// never-corrected workouts, those corrected from another tile set, and
+    /// never-corrected workouts with a route, those corrected from another tile set, and
     /// those with points a tile did not cover. Opted-out workouts are skipped,
     /// and a re-check that changes nothing but the correction date is neither
     /// saved nor reported as corrected.
@@ -424,6 +424,8 @@ public actor WorkoutLibraryStoreActor {
     ) async -> DEMElevationPassResult {
         let workoutIDs = (try? store.loadState())?.workoutIDs ?? []
         let tileSet = source.tileSet
+        var correctedCount = 0
+        var keptRecordedCount = 0
         let totals = await runWorkoutPass(
             workoutIDs: workoutIDs,
             step: {
@@ -432,6 +434,17 @@ public actor WorkoutLibraryStoreActor {
                 )
             },
             report: { completed, name, workout, isSaved in
+                // Only saved runs count here: after a failed save the library
+                // still holds the old elevation. An applied correction can
+                // leave every point as recorded: barometric altitude outranks
+                // the tile samples.
+                if let workout, isSaved {
+                    if (workout.demElevationCorrection?.coverage.appliedPointCount ?? 0) == 0 {
+                        keptRecordedCount += 1
+                    } else {
+                        correctedCount += 1
+                    }
+                }
                 progress?(DEMElevationPassUpdate(
                     completedCount: completed,
                     totalCount: workoutIDs.count,
@@ -442,7 +455,8 @@ public actor WorkoutLibraryStoreActor {
             }
         )
         return DEMElevationPassResult(
-            correctedCount: totals.changed,
+            correctedCount: correctedCount,
+            keptRecordedCount: keptRecordedCount,
             skippedCount: totals.skipped,
             failedCount: totals.failed,
             saveFailureCount: totals.saveFailures

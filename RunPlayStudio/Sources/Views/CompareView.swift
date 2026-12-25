@@ -16,53 +16,14 @@ struct CompareView: View {
             Divider()
 
             if let pair = comparison.comparisonPair {
-                VStack(spacing: AppDesign.Spacing.large) {
-                    if let summary = comparison.comparisonSummary {
-                        ComparisonSummaryView(summary: summary)
+                GeometryReader { geometry in
+                    ScrollView {
+                        comparisonContent(primary: pair.primary, comparison: pair.comparison)
+                            .padding(AppDesign.Spacing.large)
+                            // A tall window's extra height goes to the map.
+                            .frame(minHeight: geometry.size.height)
                     }
-
-                    alignmentControls
-
-                    HStack(spacing: AppDesign.Spacing.large) {
-                        ComparisonMapView(
-                            primaryWorkout: pair.primary,
-                            comparisonWorkout: pair.comparison,
-                            warnings: comparison.comparisonDisplayWarnings,
-                            comparison: comparison
-                        )
-                        .layoutPriority(1)
-                        .clipShape(RoundedRectangle(cornerRadius: AppDesign.Radius.large))
-
-                        VStack(spacing: AppDesign.Spacing.large) {
-                            SplitComparisonTableView(
-                                splits: comparison.splitComparisons,
-                                isRouteAwareMode: comparison.alignmentMode == .routeAware
-                            )
-                            if !comparison.recordedLapComparisons.isEmpty {
-                                RecordedLapComparisonTableView(
-                                    comparisons: comparison.recordedLapComparisons
-                                )
-                            }
-                        }
-                        .padding(AppDesign.Spacing.large)
-                        .frame(minWidth: splitTablesColumnWidth.minimum, maxWidth: splitTablesColumnWidth.maximum, maxHeight: .infinity)
-                        .panelBackground()
-                    }
-                    .layoutPriority(1)
-
-                    ComparisonChartView(
-                        metrics: comparison.comparisonMetrics,
-                        alignedMetrics: comparison.alignedChartPoints,
-                        alignmentMode: comparison.alignmentMode,
-                        isRouteAwareReady: comparison.isRouteAwareReady,
-                        primaryName: pair.primary.displayName,
-                        comparisonName: pair.comparison.displayName
-                    )
-                    .padding(AppDesign.Spacing.large)
-                    .frame(height: 190)
-                    .panelBackground()
                 }
-                .padding(AppDesign.Spacing.large)
             } else {
                 ComparisonEmptyView(
                     workoutCount: appState.workouts.count,
@@ -73,6 +34,73 @@ struct CompareView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(AppDesign.workspaceBackground)
+    }
+
+    // MARK: - Content
+
+    private func comparisonContent(primary: RunWorkout, comparison other: RunWorkout) -> some View {
+        VStack(spacing: AppDesign.Spacing.large) {
+            if let summary = comparison.comparisonSummary {
+                ComparisonSummaryView(summary: summary)
+            }
+
+            alignmentControls
+
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: AppDesign.Spacing.large) {
+                    comparisonMap(primary: primary, comparison: other)
+                    splitTables
+                }
+                VStack(spacing: AppDesign.Spacing.large) {
+                    comparisonMap(primary: primary, comparison: other)
+                    splitTables
+                }
+            }
+            .layoutPriority(1)
+
+            ComparisonChartView(
+                metrics: comparison.comparisonMetrics,
+                alignedMetrics: comparison.alignedChartPoints,
+                alignmentMode: comparison.alignmentMode,
+                isRouteAwareReady: comparison.isRouteAwareReady,
+                primaryName: primary.displayName,
+                comparisonName: other.displayName
+            )
+            .padding(AppDesign.Spacing.large)
+            .frame(height: 190)
+            .panelBackground()
+        }
+    }
+
+    private func comparisonMap(primary: RunWorkout, comparison other: RunWorkout) -> some View {
+        ComparisonMapView(
+            primaryWorkout: primary,
+            comparisonWorkout: other,
+            warnings: comparison.comparisonDisplayWarnings,
+            comparison: comparison
+        )
+        .frame(minWidth: 360, idealWidth: 360, maxWidth: .infinity)
+        .layoutPriority(1)
+    }
+
+    private var splitTables: some View {
+        VStack(spacing: AppDesign.Spacing.large) {
+            SplitComparisonTableView(
+                splits: comparison.splitComparisons,
+                isRouteAwareMode: comparison.alignmentMode == .routeAware
+            )
+            if !comparison.recordedLapComparisons.isEmpty {
+                RecordedLapComparisonTableView(comparisons: comparison.recordedLapComparisons)
+            }
+        }
+        .padding(AppDesign.Spacing.large)
+        .frame(
+            minWidth: splitTablesColumnWidth.minimum,
+            maxWidth: splitTablesColumnWidth.maximum,
+            minHeight: 240,
+            maxHeight: .infinity
+        )
+        .panelBackground()
     }
 
     // MARK: - Alignment controls
@@ -95,6 +123,7 @@ struct CompareView: View {
                     }
                 }
                 .pickerStyle(.segmented)
+                .labelsHidden()
                 .frame(maxWidth: 280)
                 .help(vm.alignmentMode.helpText)
                 .accessibilityLabel("Comparison alignment mode")
@@ -210,7 +239,7 @@ struct CompareView: View {
                 .foregroundStyle(.tertiary)
 
             workoutLabel(
-                studioLocalized("My Run"),
+                studioLocalized("Primary Run"),
                 name: appState.selectedWorkout?.displayName ?? studioLocalized("None")
             )
 
@@ -235,7 +264,7 @@ struct CompareView: View {
         VStack(alignment: .leading, spacing: AppDesign.Spacing.medium) {
             HStack {
                 workoutLabel(
-                    studioLocalized("My Run"),
+                    studioLocalized("Primary Run"),
                     name: appState.selectedWorkout?.displayName ?? studioLocalized("None")
                 )
                 Spacer()
@@ -287,7 +316,7 @@ struct CompareView: View {
                 .font(.subheadline)
                 .fontWeight(.semibold)
                 .lineLimit(1)
-                .help("Your selected run for comparison")
+                .help("The run that the comparison run is measured against")
         }
     }
 
@@ -323,6 +352,7 @@ struct CompareView: View {
                         Text(workout.displayName).tag(workout.id as UUID?)
                     }
                 }
+                .labelsHidden()
                 .frame(minWidth: 160, idealWidth: 220, maxWidth: 280)
                 .help("Choose another run to compare")
             }

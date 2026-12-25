@@ -42,6 +42,34 @@ private extension RouteMapMarkerStyle {
     }
 }
 
+/// Whether the map still shows the route as the last fit framed it.
+///
+/// `MapCameraPosition.positionedByUser` alone cannot tell: the 2D/3D command
+/// sets the position in code, which clears it, also after the user has moved
+/// the map.
+struct RouteMapFitState: Equatable {
+    /// True from a fit until the user moves the map. The automatic position a
+    /// map starts with frames its content too.
+    private(set) var showsFittedRoute = true
+
+    /// The map was fitted to its content.
+    mutating func didFit() {
+        showsFittedRoute = true
+    }
+
+    /// The 2D/3D command is about to set the position in code. The view stays
+    /// a fitted one only if the user had not moved the map before.
+    mutating func willSetPitch(positionedByUser: Bool) {
+        showsFittedRoute = showsFittedRoute && !positionedByUser
+    }
+
+    /// Whether a resized map fits its content again: only while it shows the
+    /// fitted route and the user has not moved it since.
+    func refitsOnResize(positionedByUser: Bool) -> Bool {
+        showsFittedRoute && !positionedByUser
+    }
+}
+
 /// One SwiftUI Map surface whose 2D/3D control switches the same route between
 /// flat 2D and realistic-elevation 3D presentations.
 struct RouteMapCanvas: View {
@@ -62,6 +90,8 @@ struct RouteMapCanvas: View {
 
     @State private var position: MapCameraPosition = .automatic
     @State private var currentCamera: MapCamera?
+    @State private var aspectRatio: Double?
+    @State private var fitState = RouteMapFitState()
     @Namespace private var mapScope
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -127,7 +157,8 @@ struct RouteMapCanvas: View {
             }
         }
         .mapStyle(.standard(elevation: .realistic))
-        .mapScope(mapScope)
+        // No default controls: they would show under the scoped ones below.
+        .mapControls {}
         .overlay(alignment: .bottomTrailing) {
             // MapKit's own controls, scoped to this map. The pitch toggle shows
             // the current 2D/3D state; tilting it ends in onMapCameraChange,
@@ -142,6 +173,20 @@ struct RouteMapCanvas: View {
             .controlSize(.regular)
             .padding()
             .padding(.bottom, controlBottomInset)
+        }
+        // Around the overlay too: outside the scope, the controls show but do
+        // nothing.
+        .mapScope(mapScope)
+        // A resized map keeps its camera, which can leave the route outside it.
+        // Fit again, unless the user has moved the map, also before a 2D/3D
+        // command.
+        .onGeometryChange(for: Double.self) { geometry in
+            geometry.size.height > 0 ? geometry.size.width / geometry.size.height : 1
+        } action: { newRatio in
+            aspectRatio = newRatio
+            if fitState.refitsOnResize(positionedByUser: position.positionedByUser) {
+                fitContent(animated: false)
+            }
         }
         .onMapCameraChange(frequency: .onEnd) { context in
             currentCamera = context.camera
@@ -194,7 +239,8 @@ struct RouteMapCanvas: View {
     }
 
     private func fitContent(animated: Bool) {
-        guard let rect = RouteMapContent.mapRect(routes: routes, areas: areas) else {
+        fitState.didFit()
+        guard let rect = RouteMapContent.fittedMapRect(routes: routes, areas: areas, aspectRatio: aspectRatio) else {
             position = .automatic
             return
         }
@@ -226,6 +272,7 @@ struct RouteMapCanvas: View {
         }
         guard abs(camera.pitch - mode.cameraPitch) >= 1 else { return }
 
+        fitState.willSetPitch(positionedByUser: position.positionedByUser)
         let newPosition = MapCameraPosition.camera(MapCamera(
             centerCoordinate: camera.centerCoordinate,
             distance: camera.distance,

@@ -43,6 +43,7 @@ struct SegmentHighlightsPanel: View {
                             .help(segment.clockHelp)
                     }
                 }
+                .playsReplayWithSpace()
                 .contextMenu(forSelectionType: SegmentHighlight.ID.self) { _ in
                 } primaryAction: { ids in
                     // Return or a double click seeks to the segment again.

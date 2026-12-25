@@ -404,8 +404,8 @@ import Testing
             workouts: workouts.summaries
         )
         #expect(fasterBadges.contains {
-            $0.category == .fastest5km && $0.valueText == "4:30"
-        }, "the strictly faster run holds the 5 km chip (270 s/km = 4:30)")
+            $0.category == .fastest5km && $0.valueText == "22:30"
+        }, "the strictly faster run holds the 5 km chip (5 km at 270 s/km = 22:30)")
 
         let firstBadges = PersonalRecordsViewModel.standingBadges(
             forWorkoutID: first.id,

@@ -590,7 +590,7 @@ import Testing
         )
         let spoken = heartRate.spokenSummary
         #expect(spoken.contains("2 of 3 periods"))
-        #expect(spoken.contains("1 periods use runs that carry only part"))
+        #expect(spoken.contains("1 period uses runs that carry only part"))
 
         let empty = TrendsChartAccessibilitySummary(
             metricName: "Heart rate",

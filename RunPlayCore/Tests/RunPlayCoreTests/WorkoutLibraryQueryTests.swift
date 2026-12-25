@@ -590,6 +590,7 @@ import Testing
         let normalized = try policy.normalize(name: "  Hello  ", notes: "  line1\nline2  ")
         #expect(normalized.name == "Hello")
         #expect(normalized.notes == "line1\nline2")
+        #expect(try policy.normalize(name: "Hill\nrepeats\r\n5 km", notes: nil).name == "Hill repeats 5 km")
 
         #expect(try policy.normalize(name: "   ", notes: "").name == nil)
         #expect(try policy.normalize(name: "   ", notes: "").notes == nil)

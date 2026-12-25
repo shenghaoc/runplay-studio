@@ -260,7 +260,7 @@ import Testing
         #expect(row.comparisonLap == nil)
         #expect(row.activePaceDeltaSecondsPerKm == nil)
         #expect(row.winner == .unavailable)
-        #expect(row.caveats.contains("Compared run has no recorded laps"))
+        #expect(row.caveats.contains("Comparison run has no recorded laps"))
     }
 
     @Test func testRecordedLapComparisonDoesNotTreatUnavailablePaceAsWinner() throws {
@@ -537,8 +537,8 @@ import Testing
     }
 
     @Test func testComparisonResultLabels() {
-        #expect(ComparisonResult.primary.label == "Selected run faster")
-        #expect(ComparisonResult.comparison.label == "Compared run faster")
+        #expect(ComparisonResult.primary.label == "Primary run faster")
+        #expect(ComparisonResult.comparison.label == "Comparison run faster")
         #expect(ComparisonResult.tie.label == "About the same")
         #expect(ComparisonResult.unavailable.label == "N/A")
     }

@@ -334,7 +334,7 @@ struct WorkoutViewCommands: Commands {
             Divider()
         }
 
-        CommandGroup(after: .help) {
+        CommandGroup(replacing: .help) {
             Button(CommandRegistry.definition(for: .keyboardShortcutsHelp).menuTitle) {
                 presentationActions?.showKeyboardShortcuts()
             }

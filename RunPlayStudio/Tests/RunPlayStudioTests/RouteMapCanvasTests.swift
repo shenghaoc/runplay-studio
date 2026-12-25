@@ -162,6 +162,40 @@ import Testing
         #expect(plan.distance > 1_000)
     }
 
+    /// A route's reference map has no replay, so nothing on it is current.
+    @Test func testOnlyAMapWithReplayMarksTheCurrentPosition() {
+        let points = (0..<3).map { makePoint(latitude: 1.3 + Double($0) / 100, longitude: 103.8, distance: Double($0) * 1_000) }
+        // Styles, not titles: the titles follow the app language.
+        #expect(MapReferenceView(routePoints: points).markers.map(\.style) == [.start, .finish])
+        #expect(
+            MapReferenceView(routePoints: points, currentPointIndex: 1).markers.map(\.style)
+                == [.start, .finish, .current]
+        )
+    }
+
+    /// The 2D/3D command sets the position in code, so MapKit no longer says
+    /// that the user moved the map. A resize must still leave that view alone.
+    @Test func testAResizeKeepsAViewTheUserChoseBeforeThe2D3DCommand() {
+        var state = RouteMapFitState()
+        state.didFit()
+        #expect(state.refitsOnResize(positionedByUser: false))
+        #expect(!state.refitsOnResize(positionedByUser: true), "the user moved the map")
+
+        state.willSetPitch(positionedByUser: true)
+        #expect(!state.refitsOnResize(positionedByUser: false))
+
+        state.didFit()
+        #expect(state.refitsOnResize(positionedByUser: false), "Fit Route shows the route again")
+    }
+
+    @Test func testAFittedMapStillRefitsAfterThe2D3DCommand() {
+        var state = RouteMapFitState()
+        state.didFit()
+        state.willSetPitch(positionedByUser: false)
+        state.willSetPitch(positionedByUser: false)
+        #expect(state.refitsOnResize(positionedByUser: false))
+    }
+
     private func route(
         id: String,
         points: [RoutePoint],

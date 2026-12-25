@@ -169,7 +169,7 @@ private nonisolated enum HealthTranslationRows {
                 "\(locale.identifier): the delta column is narrower than \"\(delta)\""
             )
             let header = TextMeasure.width(
-                of: ComparisonChartView.selectedRunColumnTitle(locale: locale),
+                of: studioLocalized("Primary", locale: locale),
                 font: SplitTableColumnWidths.headerFont
             )
             #expect(widths.selected >= header + SplitTableColumnWidths.headerPadding)

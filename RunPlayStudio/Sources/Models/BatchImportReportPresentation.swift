@@ -26,6 +26,18 @@ enum BatchImportReportPresentation {
         notice(wasCancelled: report.wasCancelled, commitFailed: report.commitFailed)
     }
 
+    /// The label for one activity row of an archive report, under the same rule
+    /// as `fitItemLabel`: "Ready" describes the review, not the result.
+    static func archiveItemLabel(
+        _ item: WorkoutBatchImportItemResult,
+        in report: WorkoutBatchImportReport
+    ) -> String {
+        guard item.status == .ready else { return item.status.userFacingSummary }
+        return archiveStagedItemsWereRolledBack(in: report)
+            ? studioLocalized("Not saved")
+            : studioLocalized("Imported")
+    }
+
     // MARK: - Multi-session FIT
 
     static func fitTitle(for report: FITSessionBatchImportReport) -> String {

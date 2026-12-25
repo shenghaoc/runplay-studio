@@ -8,31 +8,6 @@ import Charts
 /// Uses semantic colors from the design system for primary/comparison routes.
 /// Route-Aware series are split per alignment block so gaps are not bridged.
 struct ComparisonChartView: View {
-    /// Column heading for the selected (primary) run's values — not the
-    /// "Selected" count shown in the import sheets.
-    static var selectedRunColumnTitle: String { selectedRunColumnTitle(locale: nil) }
-
-    /// The heading in `locale`'s language (tests and layout measurement).
-    static func selectedRunColumnTitle(locale: Locale?) -> String {
-        guard let locale else {
-            return String(
-                localized: "comparison.column.selected_run",
-                defaultValue: "Selected",
-                bundle: .main,
-                comment: "Column heading: values of the selected (primary) run in a comparison"
-            )
-        }
-        return String(
-            localized: LocalizedStringResource(
-                "comparison.column.selected_run",
-                defaultValue: "Selected",
-                locale: locale,
-                bundle: .atURL(StudioLocalization.bundle.bundleURL),
-                comment: "Column heading: values of the selected (primary) run in a comparison"
-            )
-        )
-    }
-
     let metrics: [ComparisonMetricPoint]
     let alignedMetrics: [AlignedComparisonMetricPoint]
     let alignmentMode: ComparisonAlignmentMode
@@ -164,7 +139,7 @@ struct ComparisonChartView: View {
         AxisMarks(values: .automatic(desiredCount: 6)) { value in
             AxisValueLabel {
                 if let km = value.as(Double.self) {
-                    Text("\(Int(km)) km")
+                    Text(DistanceAxisLabel.text(kilometers: km))
                 }
             }
             AxisGridLine()
@@ -315,7 +290,7 @@ struct SplitComparisonTableView: View {
                     }
                     .width(min: widths.index, ideal: widths.index)
 
-                    TableColumn(ComparisonChartView.selectedRunColumnTitle) { split in
+                    TableColumn(studioLocalized("Primary")) { split in
                         if let s = split.primarySplit {
                             Text(s.formattedPace)
                                 .monospacedDigit()
@@ -355,6 +330,9 @@ struct SplitComparisonTableView: View {
                     }
                     .width(min: widths.delta, ideal: widths.delta)
                 }
+                // The same minimum as the recorded-lap table. Without one, the
+                // table below the map kept its header and lost its rows.
+                .frame(minHeight: 120)
             }
         }
     }
@@ -397,7 +375,7 @@ struct SplitComparisonTableView: View {
         ColumnWidths(
             index: TextMeasure.columnWidth(header: studioLocalized("km", locale: locale), cells: indexCells),
             selected: TextMeasure.columnWidth(
-                header: ComparisonChartView.selectedRunColumnTitle(locale: locale), cells: selectedCells
+                header: studioLocalized("Primary", locale: locale), cells: selectedCells
             ),
             comparison: TextMeasure.columnWidth(
                 header: studioLocalized("Comparison", locale: locale), cells: comparisonCells
@@ -452,7 +430,7 @@ struct RecordedLapComparisonTableView: View {
                     }
                     .width(min: widths.lap, ideal: widths.lap)
 
-                    TableColumn(ComparisonChartView.selectedRunColumnTitle) { row in
+                    TableColumn(studioLocalized("Primary")) { row in
                         if let lap = row.primaryLap {
                             Text(lap.formattedActivePace)
                                 .monospacedDigit()
@@ -503,7 +481,7 @@ struct RecordedLapComparisonTableView: View {
                 header: studioLocalized("Lap", locale: locale), cells: comparisons.map { "\($0.lapIndex)" }
             ),
             selected: TextMeasure.columnWidth(
-                header: ComparisonChartView.selectedRunColumnTitle(locale: locale),
+                header: studioLocalized("Primary", locale: locale),
                 cells: comparisons.compactMap { $0.primaryLap?.formattedActivePace }
             ),
             comparison: TextMeasure.columnWidth(

@@ -327,7 +327,7 @@ struct AppleHealthImportView: View {
 
                     HStack(spacing: AppDesign.Spacing.large) {
                         ImportReportStat(title: studioLocalized("Imported"), value: report.importedCount)
-                        ImportReportStat(title: studioLocalized("Without a route"), value: report.importedWithoutRouteCount)
+                        ImportReportStat(title: studioLocalized("Imported without its route"), value: report.importedWithoutRouteCount)
                         ImportReportStat(title: studioLocalized("Already in your library"), value: report.alreadyInLibraryCount)
                         ImportReportStat(title: studioLocalized("Could not be read"), value: report.failedCount)
                         ImportReportStat(title: studioLocalized("Not saved"), value: report.discardedCount)

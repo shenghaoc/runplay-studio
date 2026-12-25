@@ -49,12 +49,12 @@ public struct ReplayState: Sendable, Equatable {
 
     /// Formatted current time.
     public var formattedCurrentTime: String {
-        formatSeconds(currentTime)
+        DisplayFormatter.formatElapsed(currentTime)
     }
 
     /// Formatted total duration.
     public var formattedTotalDuration: String {
-        formatSeconds(totalDuration)
+        DisplayFormatter.formatElapsed(totalDuration)
     }
 
     /// Formatted current distance in km.
@@ -81,13 +81,6 @@ public struct ReplayState: Sendable, Equatable {
         while text.hasSuffix("0") { text.removeLast() }
         if text.hasSuffix(".") { text.removeLast() }
         return text
-    }
-
-    private func formatSeconds(_ seconds: Double) -> String {
-        let clampedSeconds = Self.nonNegativeFinite(seconds)
-        let mins = Int(clampedSeconds) / 60
-        let secs = Int(clampedSeconds) % 60
-        return "\(mins):\(secs.zeroPadded(toWidth: 2))"
     }
 
     private static func nonNegativeFinite(_ value: Double) -> Double {

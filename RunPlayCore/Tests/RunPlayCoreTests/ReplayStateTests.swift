@@ -40,6 +40,13 @@ import Testing
         #expect(state.distanceProgress == 1)
     }
 
+    /// The scrubber names a run's length as the run's header does.
+    @Test func testTimesShowHoursFromOneHour() {
+        let state = ReplayState(currentTime: 65, totalDuration: 4_695)
+        #expect(state.formattedCurrentTime == "1:05")
+        #expect(state.formattedTotalDuration == "1:18:15")
+    }
+
     @Test func testFormattedSpeedLabelsEverySpeedOption() {
         let speeds = PlaybackEngine.speedOptions
 

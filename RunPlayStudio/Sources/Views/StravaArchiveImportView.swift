@@ -290,7 +290,7 @@ struct StravaArchiveImportView: View {
                                 Text(elevation)
                                     .foregroundStyle(.secondary)
                             }
-                            Text(item.status.userFacingSummary)
+                            Text(BatchImportReportPresentation.archiveItemLabel(item, in: report))
                                 .foregroundStyle(.secondary)
                         }
                         .accessibilityElement(children: .combine)

@@ -412,10 +412,10 @@ import Testing
         )
         let spoken = summary.spokenSummary
         #expect(spoken.contains("Personal records."))
-        #expect(spoken.contains("Fastest 5 km 5:00 per kilometre"))
+        #expect(spoken.contains("Fastest 5 km 25:00, set on"))
         #expect(spoken.contains("Fastest Marathon not attempted."))
-        #expect(spoken.contains("1 runs in scope."))
-        let clock = "Record paces count paused time, like a race clock."
+        #expect(spoken.contains("1 run in scope."))
+        let clock = "Record times count paused time, like a race clock."
         #expect(spoken.contains(clock))
 
         // Without a pace record, there is no clock to name.
@@ -427,6 +427,22 @@ import Testing
         ).spokenSummary
         #expect(withoutPace.contains("Longest run"))
         #expect(!withoutPace.contains(clock))
+    }
+
+    /// A record is read as the time of its window: "25:00" for 5 km, where a
+    /// bare pace would claim five minutes.
+    @Test func testRecordTextIsTheTimeOfTheWindow() throws {
+        let snapshot = PersonalRecordsAggregator.aggregate(
+            workouts: [makeAggregationWorkout(name: "A", daysAgo: 1, pace5k: 300)].summaries
+        )
+        let locale = Locale(identifier: "en_US")
+        let fastest = try #require(snapshot.row(for: .fastest5km)?.best)
+        #expect(fastest.valueText(for: .fastest5km, locale: locale) == "25:00")
+        let longest = try #require(snapshot.row(for: .longestRun)?.best)
+        #expect(
+            longest.valueText(for: .longestRun, locale: locale)
+                == DisplayFormatter.formatDistanceKm(longest.value, locale: locale)
+        )
     }
 
     // MARK: - Backfill

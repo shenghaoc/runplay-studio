@@ -27,8 +27,10 @@ struct RoutesView: View {
                     routeList
                         .frame(
                             minWidth: AppDesign.WindowLayout.routeListMinWidth,
-                            idealWidth: 360
+                            idealWidth: 360,
+                            maxWidth: 480
                         )
+                        .layoutPriority(1)
                     routeDetail
                         .frame(
                             minWidth: AppDesign.WindowLayout.routeDetailMinWidth,
@@ -54,34 +56,16 @@ struct RoutesView: View {
 
     // MARK: - Header
 
+    private var headerText: String {
+        let routes = studioLocalized("\(viewModel.rows.count) routes")
+        guard viewModel.pendingAssignmentCount > 0 else { return routes }
+        return "\(routes) · \(studioLocalized("\(viewModel.pendingAssignmentCount) runs awaiting analysis"))"
+    }
+
     private var header: some View {
         HStack(spacing: AppDesign.Spacing.large) {
-            Label(
-                viewModel.pendingAssignmentCount > 0
-                    ? String(
-                        format: String(localized: "route_group.header.pending", defaultValue: "%d routes · %d runs awaiting analysis", bundle: .main),
-                        viewModel.rows.count,
-                        viewModel.pendingAssignmentCount
-                    )
-                    : String(
-                        format: String(localized: "route_group.header", defaultValue: "%d routes", bundle: .main),
-                        viewModel.rows.count
-                    ),
-                systemImage: "point.topleft.down.curvedto.point.bottomright.up"
-            )
-            .font(AppDesign.Typography.sectionHeadline)
-            .accessibilityLabel(
-                viewModel.pendingAssignmentCount > 0
-                    ? String(
-                        format: String(localized: "route_group.header.pending.ax", defaultValue: "%d routes, %d runs awaiting route analysis", bundle: .main),
-                        viewModel.rows.count,
-                        viewModel.pendingAssignmentCount
-                    )
-                    : String(
-                        format: String(localized: "route_group.header.ax", defaultValue: "%d routes", bundle: .main),
-                        viewModel.rows.count
-                    )
-            )
+            Label(headerText, systemImage: "point.topleft.down.curvedto.point.bottomright.up")
+                .font(AppDesign.Typography.sectionHeadline)
 
             Spacer()
 
@@ -187,16 +171,6 @@ struct RoutesView: View {
                     mergeMenu(for: row)
                 }
         }
-        .overlay {
-            if viewModel.selectedGroupID == nil, !viewModel.rows.isEmpty {
-                Text("Select a route to see its runs and pace progression")
-                    .font(AppDesign.Typography.metricLabel)
-                    .foregroundStyle(.secondary)
-                    .padding()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-                    .allowsHitTesting(false)
-            }
-        }
     }
 
     /// Merge submenu listing every other group, capped at a bounded count to
@@ -241,7 +215,12 @@ struct RoutesView: View {
             )
             .id(groupID)
         } else {
-            Color.clear
+            Text("Select a route to see its runs and pace progression")
+                .font(AppDesign.Typography.metricLabel)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .padding()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 }
@@ -261,30 +240,46 @@ private struct RouteGroupListRow: View {
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
             }
-            HStack(spacing: AppDesign.Spacing.large) {
-                if let last = row.lastRunDate {
-                    Text(last, format: .dateTime.month(.abbreviated).day().year())
+            // A narrow list puts the date on its own line.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: AppDesign.Spacing.large) {
+                    lastRunDate
+                    distanceAndBest
                 }
-                Text(DisplayFormatter.formatDistance(row.representativeDistanceMeters))
-                if let best = row.bestPaceSecondsPerKilometer {
-                    Text("Best \(DisplayFormatter.formatPaceShort(best))")
+                VStack(alignment: .leading, spacing: AppDesign.Spacing.xxSmall) {
+                    lastRunDate
+                    distanceAndBest
                 }
             }
             .font(AppDesign.Typography.compactLabel)
             .foregroundStyle(.secondary)
             .monospacedDigit()
+            .lineLimit(1)
         }
         .padding(.vertical, AppDesign.Spacing.xSmall)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilitySummary)
     }
 
+    @ViewBuilder
+    private var lastRunDate: some View {
+        if let last = row.lastRunDate {
+            Text(last, format: .dateTime.month(.abbreviated).day().year())
+        }
+    }
+
+    private var distanceAndBest: some View {
+        HStack(spacing: AppDesign.Spacing.large) {
+            Text(DisplayFormatter.formatDistance(row.representativeDistanceMeters))
+            if let best = row.bestPaceSecondsPerKilometer {
+                Text("Best \(DisplayFormatter.formatPaceShort(best))")
+            }
+        }
+    }
+
     private var accessibilitySummary: String {
         var parts: [String] = [row.displayName]
-        parts.append(String(
-            format: String(localized: "route_group.row.runs.ax", defaultValue: "%d runs", bundle: .main),
-            row.runCount
-        ))
+        parts.append(studioLocalized("\(row.runCount) runs"))
         if let best = row.bestPaceSecondsPerKilometer {
             parts.append(String(
                 format: String(localized: "route_group.row.best.ax", defaultValue: "best active pace %@", bundle: .main),

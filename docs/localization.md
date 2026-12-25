@@ -54,7 +54,7 @@ service sources that the plain-string scan reads. Studio is the app target of
   bundle: .module, comment: "…")`. The module helpers cannot carry semantic
   keys, because the compiler would extract the default value as the key. These
   semantic keys are in use: `*.paused_time` (a duration, not the paused state), `*.elevation_gain` (gain,
-  not altitude), `comparison.column.selected_run`, and the `route_group.*` keys.
+  not altitude), and the `route_group.*` keys.
 
 - A label, tooltip, error or report line built as a plain `String` and shown
   through `Text(variable)` is never extracted, so the catalog check cannot see

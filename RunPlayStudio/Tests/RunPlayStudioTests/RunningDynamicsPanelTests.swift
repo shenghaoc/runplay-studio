@@ -14,10 +14,10 @@ import Testing
 /// correct on both.
 @Suite struct RunningDynamicsPanelTests {
 
-    private func powerWorkout() -> RunWorkout {
+    private func powerWorkout(source: WorkoutSource = .fit) -> RunWorkout {
         var workout = RunWorkout(
             metadata: WorkoutMetadata(name: "Power Run"),
-            source: .fit,
+            source: source,
             routePoints: [
                 RoutePoint(
                     timestamp: Date(timeIntervalSinceReferenceDate: 0),
@@ -97,6 +97,10 @@ import Testing
     @Test func testProvenanceNamesNativeFieldWithoutSummary() {
         let provenance = RunningDynamicsPanel.provenanceText(for: powerWorkout())
         #expect(provenance == "Power from the watch's native power field.")
+        #expect(
+            RunningDynamicsPanel.provenanceText(for: powerWorkout(source: .json)) == nil,
+            "a JSON file has no native power field"
+        )
     }
 
     /// The most common hardware writes power and dynamics natively; the

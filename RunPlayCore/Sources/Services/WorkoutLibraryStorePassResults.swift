@@ -94,19 +94,31 @@ extension WorkoutLibraryStoreActor {
 
     /// Final totals for one DEM elevation pass.
     public struct DEMElevationPassResult: Sendable, Equatable {
-        /// Workouts corrected, whatever the outcome: applied, no coverage, or
-        /// over the tile budget.
+        /// Saved workouts with at least one point that now carries DEM elevation.
         public let correctedCount: Int
-        /// Workouts left as they were: opted out, current for the tile set,
+        /// Saved workouts that keep recorded altitude everywhere: no tile
+        /// covers them, they need more tiles than one pass may decode, or
+        /// their barometric altitude outranks every tile sample.
+        public let keptRecordedCount: Int
+        /// Workouts left as they were: without a route, opted out, current for the tile set,
         /// or re-checked for new tiles without any change.
         public let skippedCount: Int
         /// Workouts that could not be loaded or corrected; they keep their
         /// previous elevation. A cancelled pass never adds to this.
         public let failedCount: Int
+        /// Workouts whose new elevation could not be saved. They are in
+        /// neither `correctedCount` nor `keptRecordedCount`.
         public let saveFailureCount: Int
 
-        public init(correctedCount: Int, skippedCount: Int, failedCount: Int, saveFailureCount: Int) {
+        public init(
+            correctedCount: Int,
+            keptRecordedCount: Int = 0,
+            skippedCount: Int,
+            failedCount: Int,
+            saveFailureCount: Int
+        ) {
             self.correctedCount = correctedCount
+            self.keptRecordedCount = keptRecordedCount
             self.skippedCount = skippedCount
             self.failedCount = failedCount
             self.saveFailureCount = saveFailureCount
