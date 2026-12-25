@@ -35,6 +35,9 @@ Apple Health export archive.
   timeline controls, chart click or drag to seek, and route coloring by pace,
   heart rate, power, or corrected elevation. Look Around shows Apple's
   street-level imagery at the replay position when you ask for it.
+- **Shortcuts and Spotlight** — The Open Run action opens a run of your
+  library from Shortcuts. The app lists your runs in the on-device Spotlight
+  index by name, date and distance.
 - **Synchronized analysis** — Current metrics, distance charts, calculated
   kilometre splits, source-recorded laps, and detected segments stay in sync
   with the replay position.

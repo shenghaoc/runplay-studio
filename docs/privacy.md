@@ -103,6 +103,29 @@ coordinates, raw FIT messages, export history, or absolute local paths.
 The app does not write the documents to disk as a second full-text database.
 Favourites and editable name/notes stay local Application Support data only.
 
+## Shortcuts and Spotlight
+
+The app gives macOS two things, both on this Mac only:
+
+- **An action for Shortcuts.** "Open Run" opens one run of the library in the
+  app. Shortcuts asks the app for the runs when the user picks one; the app
+  answers with each run's name, date and distance.
+- **Entries in the system's on-device search index** (Core Spotlight), so a
+  run can be found and opened from Spotlight. An entry holds the run's
+  identifier, its name, its date, and one line of text with the date and the
+  distance. It holds no coordinates, no heart rate, no notes and no tags. A
+  run whose file gave no name has the file's name, without the extension, as
+  its name until you rename it.
+
+The index follows the library: an import adds an entry, a rename changes it,
+and **deleting a run removes its entry**. After launch the app compares the
+index with the library and writes it again when they differ. The app makes
+the entries off the main actor.
+
+The bundled demo runs are never indexed. A library that `RUNPLAY_LIBRARY_ROOT`
+names is never indexed, and no test writes to the index. The app sends none of
+this over the network, and it does not register phrases for Siri.
+
 ## Personal Heatmap
 
 The Personal Heatmap workspace aggregates route coverage **locally** across the
