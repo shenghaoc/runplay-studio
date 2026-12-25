@@ -591,7 +591,12 @@ UI state. `RunPlayCore` does not import it.
   Presentation continuity is described in
   [Application scene and presentation continuity](#application-scene-and-presentation-continuity).
 - Chart drag-to-seek: `WorkoutDetailView` pauses `ReplayController`, then calls
-  `seekToDistance(_:)` with the distance emitted by `MetricsChartView`.
+  `seekToDistance(_:)` with the distance emitted by `MetricsChartView`. A drag
+  past an edge of the plot stops at the start or the finish. `ChartScrubFeedback`
+  decides the trackpad feedback of a drag (`.sensoryFeedback`): one kind when
+  the position crosses a whole kilometre, another when it stops at the start or
+  the finish. Only the drag handler counts these events, so replay, which moves
+  the same position 30 times a second, gives none.
 - `RouteMapCanvas` is the only map type (see [RouteMapCanvas](#routemapcanvas));
   do not create a second one. Heatmap uses filled `MapPolygon`
   areas under routes. Heat intensity must not reuse primary-blue vs

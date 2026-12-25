@@ -189,6 +189,9 @@ struct MetricsChartView: View {
     @State private var selectedMetric: MetricType = .elevation
     @State private var isDragging: Bool = false
     @State private var dragDistance: Double? = nil
+    /// Each counts one kind of `ChartScrubFeedback`; a change plays it.
+    @State private var kilometreCrossings = 0
+    @State private var endSnaps = 0
     @State private var chartData: [MetricChartDataPoint] = []
     @State private var chartAccessibilityBaseModel: ChartAccessibilityModel?
     @State private var downsampledChartSamples: [MetricChartAccessibilitySample] = []
@@ -473,6 +476,8 @@ struct MetricsChartView: View {
                             handleChartDragEnd()
                         }
                 )
+                .sensoryFeedback(.levelChange, trigger: kilometreCrossings)
+                .sensoryFeedback(.alignment, trigger: endSnaps)
         }
         MetricChartCursor(
             proxy: proxy,
@@ -571,8 +576,9 @@ struct MetricsChartView: View {
     private func handleChartDrag(at location: CGPoint, proxy: ChartProxy, geometry: GeometryProxy) {
         guard let anchor = proxy.plotFrame else { return }
         let plotFrame = geometry[anchor]
-        let plotX = location.x - plotFrame.origin.x
-        guard plotFrame.width > 0, plotX >= 0, plotX <= plotFrame.width else { return }
+        guard plotFrame.width > 0 else { return }
+        // A drag past an edge of the plot stops at the start or the finish.
+        let plotX = min(max(location.x - plotFrame.origin.x, 0), plotFrame.width)
         guard let positionKm: Double = proxy.value(atX: plotX, as: Double.self) else { return }
 
         let totalDistance = routePoints.last?.distanceFromStartMeters ?? 0
@@ -581,6 +587,11 @@ struct MetricsChartView: View {
             totalDistanceMeters: totalDistance
         ) else { return }
 
+        switch ChartScrubFeedback.event(from: dragDistance, to: distance, totalDistanceMeters: totalDistance) {
+        case .kilometre: kilometreCrossings += 1
+        case .snap: endSnaps += 1
+        case nil: break
+        }
         isDragging = true
         dragDistance = distance
 
