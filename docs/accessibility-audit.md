@@ -41,11 +41,16 @@ for when scene focus is cleared after the main window reopens.
   behaviour. Frame step uses local shortcuts on replay buttons.
 - **Escape / Delete**: not global. Escape in the All Runs search field is the
   system search field's own key. Delete deletes only one eligible selected
-  persisted workout from the table context.
+  persisted workout from the table context. In a field of the All Runs
+  inspector it deletes text.
 - **⌘Z / ⇧⌘Z**: the system Undo and Redo items. They take back and repeat a
   change to a run's name, notes, tags or favourite mark. A deletion is not
   undone. While a text field or the search field has focus, they act on its
-  text, as in every Mac app.
+  text, as in every Mac app. The fields of the All Runs inspector have an undo
+  history of their own, so there they never reach a change to a run.
+- **⌃⌘I**: Show or Hide Inspector in the View menu, from SwiftUI's
+  `InspectorCommands`. It is disabled outside All Runs, and it is not in
+  `CommandRegistry` because the system owns it.
 - **⌘E / ⌘⇧E**: bound to Summary Card and Route Replay export. The app has no
   Find panel, so the standard "Use Selection for Find" (⌘E) is not displaced.
 - **⌥⌘0 – ⌥⌘4**: Route Color modes. The Option modifier makes them distinct
@@ -62,7 +67,15 @@ for when scene focus is cleared after the main window reopens.
   (`.searchable`); Command-F focuses it through `.searchFocused`. The tags of
   the Tags filter are tokens in the field, each with the tag's name as its
   label, and the field suggests the other tags.
-- The metadata editor focuses the name field and uses default/cancel actions.
+- **Edit Details…** selects the run, opens the All Runs inspector and focuses
+  the name field. Return saves the name and gives up the focus. The name and
+  the notes are also saved when the focus leaves the field, another run is
+  selected, the inspector closes or the app quits. A text that is not valid
+  stays in its field with the reason below the notes, and is not saved. A save
+  that fails shows its reason there too, or in an alert that names the run when
+  the inspector no longer shows it. The text is back when the run is selected
+  again, until the app quits. In the notes, Tab types a tab, as in every
+  text view; ⌃Tab and ⌃⇧Tab leave the field.
 - Sheets use `.keyboardShortcut(.defaultAction)` / `.cancelAction` where primary
   and dismiss actions exist.
 - Strava archive and PNG export keep progress as a single status element. They
@@ -70,8 +83,9 @@ for when scene focus is cleared after the main window reopens.
 - Descendant sheet/alert hosts publish
   `CommandBlockingPresentationPreferenceKey`. `ContentView` folds that into
   `sheetPresentationActive`. Background workspace shortcuts therefore disable
-  for metadata, tag, collection, export, help, archive, importer, and error
-  presentations.
+  for tag, collection, export, help, archive, importer, and error
+  presentations. The All Runs inspector is no such presentation and leaves them
+  enabled.
 
 ## Replay keyboard behaviour
 

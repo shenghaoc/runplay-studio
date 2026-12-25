@@ -27,8 +27,8 @@ earlier pre-release version. You can delete those yourself.
 
 ## Presentation continuity
 
-The app remembers the selected workout ID and the workout-detail tab in macOS
-scene storage. It remembers sidebar visibility, the map's route color mode, the
+The app remembers the selected workout ID, the workout-detail tab, and whether
+the All Runs inspector is open in macOS scene storage. It remembers sidebar visibility, the map's route color mode, the
 map style, and the split-table column choices in its local preferences. The maximum heart rate
 and zone limits you enter in Settings, and the open Settings pane, are kept
 there too. If the remembered

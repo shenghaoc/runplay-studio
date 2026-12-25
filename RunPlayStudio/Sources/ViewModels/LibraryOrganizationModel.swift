@@ -13,7 +13,8 @@ protocol LibraryOrganizationHost: AnyObject {
 }
 
 /// Owns the library organization: favourites, tags, smart collections and
-/// workout details (name and notes), and their editor errors.
+/// workout details (name and notes), and the errors of the tag and collection
+/// editors.
 @Observable
 final class LibraryOrganizationModel {
     /// Local favourite markers for library workouts (not demos).
@@ -24,9 +25,6 @@ final class LibraryOrganizationModel {
 
     /// Smart collections (saved dynamic All Runs queries).
     var smartCollections: [WorkoutSmartCollection] = []
-
-    /// Transient metadata editor error (stays in the sheet; not a workspace overlay).
-    var metadataEditError: String?
 
     /// Transient tag/collection editor error (stays in the sheet).
     var organizationEditError: String?
@@ -476,26 +474,40 @@ final class LibraryOrganizationModel {
     }
 
     /// Persist name/notes for a library workout. UI updates only after success.
-    @discardableResult
-    func updateWorkoutMetadata(workoutID: UUID, name: String?, notes: String?) async -> Bool {
-        await undo.inOrder { [self] in
+    ///
+    /// `edit` gets the run as it is when its turn comes, so a field that it
+    /// leaves alone keeps what an earlier edit gave it.
+    func updateWorkoutMetadata(workoutID: UUID, edit: @escaping (inout WorkoutMetadata) -> Void) async throws {
+        let result: Result<Void, any Error> = await undo.inOrder { [self] in
             let earlier = host?.workout(id: workoutID)?.metadata
-            guard await saveWorkoutMetadata(workoutID: workoutID, name: name, notes: notes, policy: .default) else {
-                return false
+            var edited = earlier ?? WorkoutMetadata()
+            edit(&edited)
+            do {
+                try await saveWorkoutMetadata(
+                    workoutID: workoutID, name: edited.name, notes: edited.notes, policy: .default
+                )
+            } catch {
+                return .failure(error)
             }
-            guard let earlier, let saved = host?.workout(id: workoutID)?.metadata,
-                  earlier.name != saved.name || earlier.notes != saved.notes else { return true }
-            undo.record(
-                earlier.notes == saved.notes ? studioLocalized("Rename Run") : studioLocalized("Edit Run Details"),
-                undo: { [weak self] in
-                    await self?.changeWorkoutMetadata(workoutID: workoutID, from: saved, to: earlier) ?? false
-                },
-                redo: { [weak self] in
-                    await self?.changeWorkoutMetadata(workoutID: workoutID, from: earlier, to: saved) ?? false
-                }
-            )
-            return true
+            if let earlier, let saved = host?.workout(id: workoutID)?.metadata {
+                recordMetadataEdit(workoutID: workoutID, from: earlier, to: saved)
+            }
+            return .success(())
         }
+        try result.get()
+    }
+
+    private func recordMetadataEdit(workoutID: UUID, from earlier: WorkoutMetadata, to saved: WorkoutMetadata) {
+        guard earlier.name != saved.name || earlier.notes != saved.notes else { return }
+        undo.record(
+            earlier.notes == saved.notes ? studioLocalized("Rename Run") : studioLocalized("Edit Run Details"),
+            undo: { [weak self] in
+                await self?.changeWorkoutMetadata(workoutID: workoutID, from: saved, to: earlier) ?? false
+            },
+            redo: { [weak self] in
+                await self?.changeWorkoutMetadata(workoutID: workoutID, from: earlier, to: saved) ?? false
+            }
+        )
     }
 
     /// Gives the run a name and notes that it had. They go back as they were:
@@ -507,9 +519,14 @@ final class LibraryOrganizationModel {
     ) async -> Bool {
         guard let held = host?.workout(id: workoutID)?.metadata,
               held.name == current.name, held.notes == current.notes else { return false }
-        return await saveWorkoutMetadata(
-            workoutID: workoutID, name: metadata.name, notes: metadata.notes, policy: nil
-        )
+        do {
+            try await saveWorkoutMetadata(
+                workoutID: workoutID, name: metadata.name, notes: metadata.notes, policy: nil
+            )
+            return true
+        } catch {
+            return false
+        }
     }
 
     private func saveWorkoutMetadata(
@@ -517,30 +534,23 @@ final class LibraryOrganizationModel {
         name: String?,
         notes: String?,
         policy: WorkoutMetadataEditingPolicy?
-    ) async -> Bool {
-        metadataEditError = nil
+    ) async throws {
         guard let store, let host, host.hasPersistedLibrary, host.libraryWorkoutIDs.contains(workoutID) else {
-            metadataEditError = studioLocalized("Details can only be edited for imported library workouts.")
-            return false
+            throw WorkoutLibraryStoreError.invalidMetadata(
+                studioLocalized("Details can only be edited for imported library workouts.")
+            )
         }
         guard host.workout(id: workoutID) != nil else {
-            metadataEditError = studioLocalized("Workout is not in the library.")
-            return false
+            throw WorkoutLibraryStoreError.invalidMetadata(studioLocalized("Workout is not in the library."))
         }
-        do {
-            let updated = try await store.updateWorkoutMetadata(
-                workoutID: workoutID,
-                name: name,
-                notes: notes,
-                policy: policy
-            )
-            host.applyEditedWorkout(updated)
-            workoutLibrary.applyWorkoutUpdate(WorkoutSummary(updated))
-            return true
-        } catch {
-            metadataEditError = error.localizedDescription
-            return false
-        }
+        let updated = try await store.updateWorkoutMetadata(
+            workoutID: workoutID,
+            name: name,
+            notes: notes,
+            policy: policy
+        )
+        host.applyEditedWorkout(updated)
+        workoutLibrary.applyWorkoutUpdate(WorkoutSummary(updated))
     }
 
 }

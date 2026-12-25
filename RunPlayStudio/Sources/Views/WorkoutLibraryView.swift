@@ -8,7 +8,6 @@ struct WorkoutLibraryView: View {
     var organization: LibraryOrganizationModel
 
     @State private var workoutToDelete: WorkoutSummary?
-    @State private var metadataEditorWorkout: WorkoutSummary?
     @State private var tagEditorWorkoutIDs: Set<UUID>?
     @State private var showManageTags = false
     @State private var showCreateTag = false
@@ -18,6 +17,24 @@ struct WorkoutLibraryView: View {
     @State private var createTagName = ""
     @State private var createTagColor: WorkoutTagColor = .default
     @FocusState private var searchFocused: Bool
+    static let inspectorStorageKey = "runplay.libraryInspector"
+    /// The inspector's state is per window, and it starts closed.
+    @SceneStorage(inspectorStorageKey) private var showsInspector = false
+    @State private var nameFocusRequest: UUID?
+
+    init(appState: AppState, viewModel: WorkoutLibraryViewModel, organization: LibraryOrganizationModel) {
+        self.appState = appState
+        self.viewModel = viewModel
+        self.organization = organization
+    }
+
+    private var detailsEditor: WorkoutDetailsEditor { appState.detailsEditor }
+
+    /// The one selected run, which the inspector shows.
+    private var inspectedWorkout: WorkoutSummary? {
+        guard viewModel.tableSelection.count == 1, let id = viewModel.tableSelection.first else { return nil }
+        return appState.workout(id: id)
+    }
 
     private var canOpenSelection: Bool {
         viewModel.tableSelection.count == 1
@@ -32,7 +49,6 @@ struct WorkoutLibraryView: View {
 
     private var isPresentingCommandBlockingUI: Bool {
         workoutToDelete != nil
-            || metadataEditorWorkout != nil
             || tagEditorWorkoutIDs != nil
             || showManageTags
             || showCreateTag
@@ -95,6 +111,27 @@ struct WorkoutLibraryView: View {
             Text(tag.name)
         }
         .searchFocused($searchFocused)
+        .inspector(isPresented: $showsInspector) {
+            inspector
+                .inspectorColumnWidth(min: 220, ideal: 260, max: 400)
+        }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    showsInspector.toggle()
+                } label: {
+                    Label("Inspector", systemImage: "sidebar.trailing")
+                }
+                .help("Show or hide the details of the selected run")
+            }
+        }
+        .onChange(of: inspectedWorkout, initial: true) { _, workout in
+            detailsEditor.show(workout)
+        }
+        .onChange(of: showsInspector, initial: true) { _, isShown in
+            detailsEditor.isShown = isShown
+        }
+        .onDisappear { detailsEditor.isShown = false }
         .alert("Delete Run", item: $workoutToDelete) { workout in
             Button("Cancel", role: .cancel) {}
             Button("Delete", role: .destructive) {
@@ -102,28 +139,6 @@ struct WorkoutLibraryView: View {
             }
         } message: { workout in
             Text("Delete RunPlay Studio’s stored copy of \"\(workout.displayName)\"? The original imported file will not be changed.")
-        }
-        .sheet(item: $metadataEditorWorkout) { workout in
-            WorkoutMetadataEditorSheet(
-                workout: workout,
-                onCancel: { metadataEditorWorkout = nil },
-                onSave: { name, notes in
-                    Task {
-                        let ok = await organization.updateWorkoutMetadata(
-                            workoutID: workout.id,
-                            name: name,
-                            notes: notes
-                        )
-                        if ok {
-                            metadataEditorWorkout = nil
-                        }
-                    }
-                },
-                errorMessage: Binding(
-                    get: { organization.metadataEditError },
-                    set: { organization.metadataEditError = $0 }
-                )
-            )
         }
         .sheet(isPresented: Binding(
             get: { tagEditorWorkoutIDs != nil },
@@ -383,13 +398,9 @@ struct WorkoutLibraryView: View {
                     .foregroundStyle(.secondary)
             }
 
-            if let bulkLabel = bulkTagActionLabel {
+            if persistedSelection.count > 1 {
                 HStack {
-                    Button(bulkLabel) {
-                        openTagEditor(for: viewModel.persistedSelectedWorkoutIDs(
-                            libraryIDs: appState.libraryWorkoutIDs
-                        ))
-                    }
+                    bulkTagButton
                     Spacer()
                 }
             }
@@ -398,10 +409,13 @@ struct WorkoutLibraryView: View {
         .padding(.vertical, AppDesign.Spacing.small)
     }
 
-    private var bulkTagActionLabel: String? {
-        let ids = viewModel.persistedSelectedWorkoutIDs(libraryIDs: appState.libraryWorkoutIDs)
-        guard ids.count > 1 else { return nil }
-        return studioLocalized("Edit Tags for \(ids.count) Runs…")
+    @ViewBuilder
+    private var bulkTagButton: some View {
+        if persistedSelection.count > 1 {
+            Button("Edit Tags for \(persistedSelection.count) Runs…") {
+                openTagEditor(for: persistedSelection)
+            }
+        }
     }
 
     private var filterMenu: some View {
@@ -829,8 +843,9 @@ struct WorkoutLibraryView: View {
             }
             if organization.canEditLibraryMetadata(workout) {
                 Button("Edit Details…") {
-                    organization.metadataEditError = nil
-                    metadataEditorWorkout = workout
+                    viewModel.tableSelection = [id]
+                    showsInspector = true
+                    nameFocusRequest = id
                 }
             } else {
                 Button("Edit Details…") {}
@@ -883,9 +898,7 @@ struct WorkoutLibraryView: View {
             .width(min: 140, ideal: 220)
 
             TableColumn("Tags") { entry in
-                let tags = entry.tagIDs.compactMap { viewModel.tagsByID[$0] }
-                    .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-                WorkoutTagChipRow(tags: tags)
+                WorkoutTagChipRow(tags: tags(of: entry.id))
             }
             .width(min: 100, ideal: 160)
 
@@ -961,6 +974,43 @@ struct WorkoutLibraryView: View {
             return
         }
         appState.navigation.openWorkoutFromLibrary(workout)
+    }
+
+    // MARK: - Inspector
+
+    @ViewBuilder
+    private var inspector: some View {
+        if let workout = inspectedWorkout, let draft = detailsEditor.draft, draft.workoutID == workout.id {
+            TextUndoScope {
+                WorkoutInspectorView(
+                    workout: workout,
+                    draft: draft,
+                    tags: tags(of: workout.id),
+                    isEditable: organization.canEditLibraryMetadata(workout),
+                    nameFocusRequest: $nameFocusRequest,
+                    editTags: { openTagEditor(for: [workout.id]) }
+                )
+            }
+            .id(workout.id)
+        } else if viewModel.tableSelection.count > 1 {
+            ContentUnavailableView {
+                Label("\(viewModel.tableSelection.count) runs selected", systemImage: "figure.run")
+            } actions: {
+                bulkTagButton
+            }
+        } else {
+            ContentUnavailableView(
+                "No Run Selected",
+                systemImage: "figure.run",
+                description: Text("Select a run to see its details.")
+            )
+        }
+    }
+
+    private func tags(of workoutID: UUID) -> [WorkoutTag] {
+        guard let entry = viewModel.entry(for: workoutID) else { return [] }
+        return entry.tagIDs.compactMap { viewModel.tagsByID[$0] }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
     // MARK: - Tag editor sheets
@@ -1124,109 +1174,5 @@ struct WorkoutLibraryView: View {
     private static func formatElapsed(_ seconds: Double) -> String {
         guard seconds.isFinite, seconds >= 0 else { return missing }
         return DisplayFormatter.formatDuration(seconds)
-    }
-}
-
-// MARK: - Metadata editor
-
-struct WorkoutMetadataEditorSheet: View {
-    let workout: WorkoutSummary
-    let onCancel: () -> Void
-    let onSave: (String?, String?) -> Void
-    @Binding var errorMessage: String?
-
-    @State private var name: String
-    @State private var notes: String
-    @FocusState private var focusedField: Field?
-
-    private enum Field { case name, notes }
-
-    private let policy = WorkoutMetadataEditingPolicy.default
-
-    init(
-        workout: WorkoutSummary,
-        onCancel: @escaping () -> Void,
-        onSave: @escaping (String?, String?) -> Void,
-        errorMessage: Binding<String?>
-    ) {
-        self.workout = workout
-        self.onCancel = onCancel
-        self.onSave = onSave
-        self._errorMessage = errorMessage
-        _name = State(initialValue: workout.metadata.name ?? "")
-        _notes = State(initialValue: workout.metadata.notes ?? "")
-    }
-
-    private var isChanged: Bool {
-        let originalName = workout.metadata.name ?? ""
-        let originalNotes = workout.metadata.notes ?? ""
-        return name != originalName || notes != originalNotes
-    }
-
-    private var validationError: String? {
-        do {
-            _ = try policy.normalize(name: name, notes: notes)
-            return nil
-        } catch {
-            return error.localizedDescription
-        }
-    }
-
-    private var canSave: Bool {
-        isChanged && validationError == nil
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: AppDesign.Spacing.medium) {
-            Text("Edit Details")
-                .font(.title2.weight(.semibold))
-
-            Text("Name")
-                .font(.headline)
-            TextField("Workout name", text: $name)
-                .textFieldStyle(.roundedBorder)
-                .focused($focusedField, equals: .name)
-                .accessibilityLabel("Workout name")
-            Text("Up to \(policy.maxNameScalars) characters. Leave empty for automatic naming.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-
-            Text("Notes")
-                .font(.headline)
-            TextEditor(text: $notes)
-                .font(.body)
-                .frame(minHeight: 140)
-                .border(Color.secondary.opacity(0.3))
-                .focused($focusedField, equals: .notes)
-                .accessibilityLabel("Workout notes")
-            Text("Up to \(policy.maxNotesScalars) characters.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-
-            if let validationError {
-                Text(validationError)
-                    .foregroundStyle(.red)
-                    .font(.callout)
-            }
-            if let errorMessage {
-                Text(errorMessage)
-                    .foregroundStyle(.red)
-                    .font(.callout)
-            }
-
-            HStack {
-                Spacer()
-                Button("Cancel", role: .cancel, action: onCancel)
-                    .keyboardShortcut(.cancelAction)
-                Button("Save") {
-                    onSave(name, notes)
-                }
-                .keyboardShortcut(.defaultAction)
-                .disabled(!canSave)
-            }
-        }
-        .padding(AppDesign.Spacing.large)
-        .frame(minWidth: 420, minHeight: 360)
-        .onAppear { focusedField = .name }
     }
 }

@@ -62,6 +62,9 @@ struct ContentView: View {
     @Environment(\.undoManager) private var undoManager
     /// Sidebar visibility is an application preference.
     @AppStorage("runplay.sidebarVisibility") private var storedSidebarVisibilityRaw = "automatic"
+    /// The All Runs inspector, which `WorkoutLibraryView` opens and closes.
+    @SceneStorage(WorkoutLibraryView.inspectorStorageKey) private var showsLibraryInspector = false
+    @State private var isWindowNarrow = false
     @State private var sidebarSelection: SidebarSelection?
     @State private var showKeyboardShortcuts = false
     @State private var descendantPresentationActive = false
@@ -109,6 +112,11 @@ struct ContentView: View {
         let folder = "RunPlayStudio"
         #endif
         return appSupport.appendingPathComponent(folder, isDirectory: true)
+    }
+
+    /// The sidebar, the All Runs table and its inspector do not fit together.
+    private var libraryInspectorNeedsRoom: Bool {
+        isWindowNarrow && showsLibraryInspector && appState.workspaceMode == .workoutLibrary
     }
 
     private var sidebarVisibilityBinding: Binding<NavigationSplitViewVisibility> {
@@ -282,6 +290,14 @@ struct ContentView: View {
                 .overlay {
                     WorkspaceOpeningRunIndicator(appState: appState, comparison: appState.comparisonViewModel)
                 }
+        }
+        .onGeometryChange(for: CGFloat.self, of: \.size.width) { width in
+            isWindowNarrow = width < AppDesign.WindowLayout.sidebarAndInspectorWidth
+        }
+        .onChange(of: libraryInspectorNeedsRoom) { _, needsRoom in
+            // The user brings the sidebar back. That widens the window, so
+            // doing it here would undo itself.
+            if needsRoom { storedSidebarVisibilityRaw = "detailOnly" }
         }
         .fileImporter(
             isPresented: $appState.showImporter,

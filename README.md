@@ -55,6 +55,8 @@ Apple Health export archive.
   matching, with deltas, an active-pace chart, and a combined 2D/3D map.
 - **Library and records** — Search, filter, sort, tag, favourite, and rename
   runs; save smart collections; see personal records and improvement history.
+  In All Runs, an inspector shows the selected run's source, and you edit its
+  name, notes and tags there while you browse.
   Undo and redo a change of name, notes, tags or favourite from the Edit menu.
 - **Across the library** — Personal Heatmap, Trends, and route grouping show
   where, when, and how often you run.

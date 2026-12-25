@@ -39,8 +39,9 @@ RunPlay Studio is not:
 RunPlay Studio is a single-workspace macOS app rather than a document editor.
 It presents one native main window. macOS restores the window frame.
 
-The app remembers only three pieces of workspace state across launches:
-the selected workout, the workout-detail tab, and sidebar visibility. If the
+The app remembers only four pieces of workspace state across launches: the
+selected workout, the workout-detail tab, whether the All Runs inspector is
+open, and sidebar visibility. If the
 remembered workout no longer exists in the loaded library, the app opens with
 no workout selected. Preferences, such as the route color and the map style,
 are saved too.
