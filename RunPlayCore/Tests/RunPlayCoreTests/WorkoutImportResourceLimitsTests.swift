@@ -17,8 +17,8 @@ import Testing
         #expect(WorkoutImportResourceLimits.maxSourceFileBytes == 100 * 1024 * 1024)
     }
 
-    /// The engine ceiling must stay at least 25% above the product limit so a
-    /// route the app accepts can never be rejected at the engine boundary.
+    /// The kernel ceiling must stay at least 25% above the product limit so a
+    /// route the app accepts can never be rejected by the kernel.
     @Test func testEngineCeilingKeepsDocumentedMarginOverProductLimit() {
         let engineCeiling = RouteLimits.maxRouteInputSamples
         let productLimit = WorkoutImportResourceLimits.maxRoutePointCount
@@ -89,7 +89,7 @@ import Testing
     // MARK: - Central route-processing preflight
 
     /// Programmatic callers bypass the importers, so the processor rejects an
-    /// oversized route before building the native input buffer.
+    /// oversized route before building the kernel's input buffer.
     @Test func testRouteProcessorPreflightRejectsOversizedRouteAtTheRealLimit() {
         let overLimit = WorkoutImportResourceLimits.maxRoutePointCount + 1
         var points: [RoutePoint] = []

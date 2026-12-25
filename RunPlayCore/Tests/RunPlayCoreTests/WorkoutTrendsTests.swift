@@ -118,7 +118,7 @@ import Testing
 
     @Test func testRecordedOffsetBucketsLocalDateNotUTC() {
         // Same instant, Sunday 20:00 UTC: with +09:00 the local date is
-        // Monday 15 September; with no recorded offset it stays 13 September.
+        // Monday 14 September; with no recorded offset it stays 13 September.
         let instant = utcDate(2026, 9, 13, 20, 0, 0)
         #expect(
             WorkoutTrendsAggregator.periodKey(

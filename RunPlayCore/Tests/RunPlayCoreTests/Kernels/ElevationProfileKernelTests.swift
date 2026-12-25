@@ -1,7 +1,8 @@
 import Testing
 @testable import RunPlayCore
 
-/// Fixtures ported from the former C++ `ElevationProfileTests.cpp`.
+/// Most fixtures come from `ElevationProfileTests.cpp`, the tests of the C++
+/// reference kernel.
 struct ElevationProfileKernelTests {
     private func defaultPolicy(
         low: Double = -500, high: Double = 9_000, spike: Double = 35, excursion: Double = 100,

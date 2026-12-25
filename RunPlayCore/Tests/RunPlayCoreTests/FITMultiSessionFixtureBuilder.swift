@@ -144,9 +144,9 @@ enum FITMultiSessionFixtureBuilder {
     /// Assemble a FIT container from explicit message specifications using the
     /// official SDK Encoder.
     ///
-    /// Messages are written developer ids → field descriptions → records →
-    /// events → laps → sessions, which is the usual device layout (summary
-    /// messages trail their samples). Set `descriptionsFollowRecords` to
+    /// Messages are written device infos → developer ids → field descriptions →
+    /// records → events → laps → sessions, which is the usual device layout
+    /// (summary messages trail their samples). Set `descriptionsFollowRecords` to
     /// build the out-of-order case where descriptions trail their users.
     /// `redescribed` writes more descriptions after the records, then a new
     /// record definition and its records: a field described again.

@@ -2,7 +2,8 @@ import Foundation
 
 /// Aggregation granularity for the Trends workspace.
 public enum WorkoutTrendsPeriod: String, Codable, CaseIterable, Sendable, Hashable {
-    /// ISO 8601 week (Monday start, ISO week-date year).
+    /// Week of the `WorkoutTrendsWeekConvention` in use: ISO 8601 by default,
+    /// the user's calendar convention in the app.
     case week
     /// Calendar month.
     case month
@@ -43,7 +44,7 @@ public enum WorkoutTrendsScope: Hashable, Sendable {
     /// A saved smart collection, resolved against the live library.
     case smartCollection(UUID)
 
-    /// Stable raw kind used by session persistence.
+    /// Stable raw kind, for the Trends and Records request keys.
     public var sessionKindRawValue: String {
         switch self {
         case .entireLibrary: return "entireLibrary"
@@ -52,8 +53,8 @@ public enum WorkoutTrendsScope: Hashable, Sendable {
         }
     }
 
-    /// Restores a scope from persisted raw values; unknown kinds fall back to
-    /// the entire library.
+    /// Builds a scope from its raw kind. An unknown kind, or a smart collection
+    /// without an ID, gives the entire library.
     public static func make(sessionKindRawValue: String, collectionID: UUID?) -> WorkoutTrendsScope {
         switch sessionKindRawValue {
         case "currentLibraryFilter":
@@ -71,10 +72,11 @@ public enum WorkoutTrendsScope: Hashable, Sendable {
 
 /// Nominal identity of one aggregation period.
 ///
-/// For weeks, `year` is the ISO week-date year and `ordinal` is the ISO week
-/// number, so 29 December can belong to week 1 of the next year and 1 January
-/// to week 52 or 53 of the previous year. Keys are only meaningfully compared
-/// within one `kind`; ordering across kinds is by declared case for totality.
+/// For weeks, `year` is the week-based year and `ordinal` the week number of
+/// the `WorkoutTrendsWeekConvention` in use, so 29 December can belong to week 1
+/// of the next year and, under ISO 8601, 1 January to week 52 or 53 of the
+/// previous year. Keys are only meaningfully compared within one `kind`;
+/// ordering across kinds is by the kind's raw value, for totality.
 public struct WorkoutTrendsPeriodKey: Hashable, Comparable, Codable, Sendable {
     public let kind: WorkoutTrendsPeriod
     public let year: Int

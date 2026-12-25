@@ -30,7 +30,6 @@ import Testing
             zeroHeaderCRC: true
         )
 
-        // Should not throw — 0x0000 header CRC is treated as absent
         let decoded = try FITParser.parse(data: data)
         #expect(decoded.records.count == 1)
     }
@@ -655,7 +654,6 @@ import Testing
     @Test func testTimerEventSegmentationSplitsRoute() throws {
         var decodedFile = FITDecodedFile()
 
-        // Running session
         var session = FITSessionMessage()
         session.sport = FITSport.running.rawValue
         session.startPositionLat = Self.semicircles(37.7749)
@@ -685,7 +683,6 @@ import Testing
         event3.eventType = 0 // start
         decodedFile.events.append(event3)
 
-        // 6 records spanning the full session
         for i in 0..<6 {
             var record = FITRecordMessage()
             record.timestamp = UInt32(1_000_000 + i * 20)
@@ -835,7 +832,7 @@ import Testing
         #expect(points.last?.routeSegmentIndex == cycleCount - 1)
     }
 
-    // MARK: - Ordered Messages Test
+    // MARK: - Helpers
 
     private static func append(_ value: UInt32, to data: inout Data) {
         data.append(contentsOf: withUnsafeBytes(of: value.littleEndian) { Array($0) })

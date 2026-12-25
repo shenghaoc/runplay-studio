@@ -26,8 +26,6 @@ import ZIPFoundation
     }
 
     deinit {
-        // A test that made the library read-only must not leave it that way, or
-        // the recursive delete below fails and the next test starts dirty.
         try? FileManager.default.setAttributes(
             [.posixPermissions: 0o755],
             ofItemAtPath: tempDir.path
@@ -211,9 +209,9 @@ import ZIPFoundation
 
     // MARK: - Route window validation
 
-    /// The `RunSummary` fields that derive from route distances, which differ
-    /// between concurrent computations (ApproximateEquality.swift). Every other
-    /// summary field is compared exactly.
+    /// The `RunSummary` fields that derive from route distances, compared within
+    /// a tolerance (JSONApproximateComparison.swift). Every other summary field
+    /// is compared exactly.
     private static let distanceDerivedSummaryFields: Set<String> = [
         "totalDistanceMeters",
         "averagePaceSecondsPerKilometer", "elapsedPaceSecondsPerKilometer", "movingPaceSecondsPerKilometer",
@@ -262,10 +260,8 @@ import ZIPFoundation
         let (report, workouts) = try await importTimedRoute(offsets, heartRate: false)
         let workout = try #require(workouts.first)
         // Field for field. Only distances and what derives from them are compared
-        // within a tolerance, because concurrent CLLocation distances differ
-        // (swift-numerics isApproximatelyEqual); every other field is exact. Largest relative difference measured
-        // over 1,280 concurrent runs: 0.00157 for a summary field and 0.00313
-        // for a point distance; tolerances 0.002 and 0.004.
+        // within a tolerance (JSONApproximateComparison.swift); every other field
+        // is exact.
         try expectApproximatelyEqualFields(
             workout.summary, original.summary, toleratedFields: Self.distanceDerivedSummaryFields, relativeTolerance: 0.002
         )
@@ -289,16 +285,13 @@ import ZIPFoundation
         let (_, workouts) = try await importTimedRoute(offsets)
         let workout = try #require(workouts.first)
 
-        // The export's reading is the default 150 bpm, and the summary now says so.
+        // The export's reading is the default 150 bpm, and the summary says so.
         #expect(try abs(#require(workout.summary.averageHeartRateBPM) - 150) <= 0.001)
         #expect(workout.summary.maxHeartRateBPM == 150)
 
         // Everything else is the ordinary GPX import's, field for field.
-        // Only distances and what derives from them are compared within a tolerance,
-        // because concurrent CLLocation distances differ (swift-numerics isApproximatelyEqual).
-        // Largest relative difference measured over 1,280 concurrent runs: 0.00157
-        // for a summary field and 0.00376 for a point value; tolerances 0.002
-        // and 0.005.
+        // Only distances and what derives from them are compared within a
+        // tolerance (JSONApproximateComparison.swift).
         var withoutHeartRate = workout.summary
         withoutHeartRate.averageHeartRateBPM = nil
         withoutHeartRate.maxHeartRateBPM = nil
@@ -364,11 +357,7 @@ import ZIPFoundation
 
         #expect(abs(workout.summary.elevationGainMeters - original.summary.elevationGainMeters) <= 0.000001)
         #expect(abs(workout.summary.elevationLossMeters - original.summary.elevationLossMeters) <= 0.000001)
-        // Distances are compared within a tolerance, because concurrent
-        // CLLocation distances differ (swift-numerics isApproximatelyEqual). Largest
-        // relative difference measured over 1,280 concurrent runs: 0.000353 for
-        // the total and 0.00142 for a split; tolerances 0.0005 and 0.002.
-        // Elevation gain and loss never differed, so they keep 0.000001 m.
+        // Distances are compared within a tolerance (JSONApproximateComparison.swift).
         #expect(
             workout.summary.totalDistanceMeters.isApproximatelyEqual(
                 to: original.summary.totalDistanceMeters,
@@ -404,10 +393,8 @@ import ZIPFoundation
         // The trimmed run carries the export's reading; apart from it, the
         // summary is what the ordinary import of the retained points gives.
         #expect(try abs(#require(workout.summary.averageHeartRateBPM) - 150) <= 0.001)
-        // Distance-derived fields within a tolerance, because concurrent
-        // CLLocation distances differ (swift-numerics isApproximatelyEqual); every other
-        // field exact. Largest relative difference measured over
-        // 1,280 concurrent runs: 0.00359; tolerance 0.005.
+        // Distance-derived fields are compared within a tolerance
+        // (JSONApproximateComparison.swift); every other field is exact.
         var withoutHeartRate = workout.summary
         withoutHeartRate.averageHeartRateBPM = nil
         withoutHeartRate.maxHeartRateBPM = nil
@@ -613,7 +600,6 @@ import ZIPFoundation
         #expect(routeLess.summary.distanceProvenance == .sourceReported)
         #expect(try abs(#require(routeLess.summary.averageHeartRateBPM) - 150) <= 0.001)
 
-        // The analysis version is the current one, not a new one.
         // No GPS, so no note about GPS reliability.
         #expect(!routeLess.analysisWarnings.contains(.movementLowReliability))
     }
@@ -709,8 +695,8 @@ import ZIPFoundation
     }
 
     @Test func testReportCarriesTheArchiveLossCountsBesideTheItemOutcomes() async throws {
-        // A document the scan cannot build a workout from, plus a workout naming
-        // an absent route: one dropped, one unmatched.
+        // A workout element the scan cannot read, plus a workout naming an
+        // absent route: one dropped, one unmatched.
         let unreadable = "<Workout workoutActivityType=\"HKWorkoutActivityTypeRunning\" "
             + "startDate=\"not-a-date\" endDate=\"also-not-a-date\"/>"
         let zip = try writeZip(named: "losses.zip", entries: [
@@ -826,9 +812,9 @@ import ZIPFoundation
         #expect(result.candidates.count == 2)
         let (store, storeActor, _) = makeStore(named: "lib-cancel")
 
-        // Cancel from the first staging progress report, which arrives after one
-        // workout has already been handed to the library's staging area. The
-        // batch must therefore be rolled back rather than left half-promoted.
+        // Cancel from the first staging progress report, which arrives just
+        // before the first workout is staged. The service next checks before the
+        // second candidate, so one staged workout must be rolled back.
         let cancelled = Atomic(false)
         let service = makeService()
         let report = try await service.importSelection(
@@ -845,7 +831,7 @@ import ZIPFoundation
         #expect(report.wasCancelled)
         #expect(report.addedWorkoutCount == 0)
         #expect(!report.commitFailed)
-        // The cancellation landed after the first workout was staged, which is
+        // The cancellation took effect after the first workout was staged, which is
         // what makes this a test of the rollback rather than of the early exit.
         #expect(report.items.count == 1, "expected to stop after the first candidate staged")
         #expect(report.discardedCount == 1)
@@ -1043,7 +1029,7 @@ import ZIPFoundation
     }
 }
 
-/// A tiny lock-free box the progress closures can write from another task.
+/// A small locked box the progress closures can write from another task.
 ///
 /// The progress closures here are `@Sendable` and may run on the service's actor, so
 /// the test cannot keep the state in a captured `var`.

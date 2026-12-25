@@ -209,7 +209,7 @@ import Testing
 
     /// The direct import path and the explicit decode-by-index builder must
     /// produce identical workouts for an ordinary one-session file. If they
-    /// ever diverge, direct and batch import have two implementations again.
+    /// ever diverge, direct and batch import have two implementations.
     @Test func testDirectImportMatchesExplicitSessionBuilderFieldByField() throws {
         let data = FITImporterFixtureBuilder.sampleRunWithLaps()
         let url = try writeTempFIT(data: data)

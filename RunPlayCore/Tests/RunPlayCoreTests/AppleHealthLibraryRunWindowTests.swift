@@ -108,13 +108,11 @@ import Testing
         let decoded = try JSONDecoder().decode(WorkoutImportProvenance.self, from: data)
 
         #expect(decoded == provenance)
-        // The persisted raw value is stable: snapshots written today must decode
-        // as themselves after any future case is added to the enum.
+        // The raw value is stored in the library, so it must not change.
         #expect(WorkoutImportProvider.appleHealthExport.rawValue == "appleHealthExport")
     }
 
-    /// An existing snapshot's raw value must keep decoding, because adding this
-    /// case must not invalidate libraries written before it existed.
+    /// Raw values are stored in the library, so each must decode to its own case.
     @Test(arguments: ["singleFile", "stravaBulkExport", "fitMultiSessionFile", "unknown"])
     func testPreExistingProviderRawValuesStillDecode(raw: String) throws {
         let json = Data(#"{"provider":"\#(raw)"}"#.utf8)

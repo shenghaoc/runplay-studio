@@ -121,8 +121,6 @@ struct RouteAlignmentDtwTests {
         #expect(policy.bandWidthFraction == 0)
         #expect(policy.maximumConsecutiveWarpSteps == 0)
         #expect(policy.maximumBandCells == 0)
-        // No zeroed success summary exists; only a successful solve can make
-        // the owned output.
     }
 
     @Test func test_buffer_contracts() throws {

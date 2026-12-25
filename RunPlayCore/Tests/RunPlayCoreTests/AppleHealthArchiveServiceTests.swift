@@ -252,8 +252,7 @@ import ZIPFoundation
         #expect(result.report.unmatchedRouteReferenceCount == 1)
     }
 
-    /// The import report carries both loss counts together, which is what a
-    /// review screen shows after an import finishes.
+    /// The scan report carries both loss counts together.
     @Test func testReportCarriesDroppedWorkoutsAlongsideUnmatchedRoutes() async throws {
         let unreadable = "<Workout workoutActivityType=\"HKWorkoutActivityTypeRunning\" "
             + "startDate=\"not-a-date\" endDate=\"also-not-a-date\"/>"
@@ -294,7 +293,7 @@ import ZIPFoundation
         #expect(result.report.droppedWorkoutCount == 0)
     }
 
-    /// Duplicate flagging reaches the candidates without a second heart-rate path.
+    /// Overlapping workouts are flagged on the candidates the scan returns.
     @Test func testOverlappingWorkoutsAreFlaggedAsPossibleDuplicates() async throws {
         let first = runningWorkout("2026-09-01 08:00:00 +0000", "2026-09-01 09:00:00 +0000")
         let second = runningWorkout("2026-09-01 08:30:00 +0000", "2026-09-01 09:30:00 +0000")
@@ -588,8 +587,6 @@ import ZIPFoundation
         #expect(extractionFileNames().isEmpty)
     }
 
-    /// Cancelling partway through extraction removes the half-written file and
-    /// returns nothing.
     /// A document whose bytes no longer match the archive's checksum is refused
     /// before it is parsed, and its extraction is removed. The damage keeps it
     /// well formed, so without the check it would scan as a different workout.
@@ -605,6 +602,8 @@ import ZIPFoundation
         #expect(extractionFileNames() == [])
     }
 
+    /// Cancelling partway through extraction removes the half-written file and
+    /// returns nothing.
     @Test func testCancellationDuringExtractionLeavesNoExtractionFile() async throws {
         // Larger than one 64 KiB chunk, so extraction is still running when the
         // predicate first says to stop.

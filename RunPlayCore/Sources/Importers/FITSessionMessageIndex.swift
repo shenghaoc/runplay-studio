@@ -13,7 +13,7 @@ public struct FITSessionMessageIndex: Sendable {
     public enum Mode: String, Hashable, Sendable {
         /// No session messages at all — the legacy whole-file fallback.
         case legacyNoSessions
-        /// Exactly one session; pre-existing single-session semantics apply.
+        /// Exactly one session; one inclusive time filter applies.
         case singleSession
         /// Two or more sessions; bounded timestamp attribution applies.
         case multiSession
@@ -58,9 +58,8 @@ public struct FITSessionMessageIndex: Sendable {
         guard !isCancelled() else { throw CancellationError() }
 
         if sessions.count == 1 {
-            // Preserve the exact pre-existing single-session filter, including
-            // its open upper bound when the session timestamp is invalid and
-            // its "keep everything" fallback when no start can be resolved.
+            // The upper bound is open when the session has no usable end, and
+            // everything is kept when no start can be resolved.
             let session = sessions[0]
             let start = FITSessionAttribution.resolveStart(of: session)
             let end = FITSessionAttribution.resolveDeclaredEnd(of: session)
@@ -180,10 +179,10 @@ public struct FITSessionMessageIndex: Sendable {
         return recordBuckets[sessionIndex].map { decodedFile.records[$0] }
     }
 
-    /// Timer events attributed to one session, in FIT source order.
+    /// Event messages of every type attributed to one session, in FIT source order.
     ///
-    /// Legacy containers return none: the pre-existing fallback path never
-    /// applied timer segmentation without a session.
+    /// Legacy containers return none: the fallback path applies no timer
+    /// segmentation without a session.
     public func events(for sessionIndex: Int) -> [FITEventMessage] {
         guard mode != .legacyNoSessions else { return [] }
         guard eventBuckets.indices.contains(sessionIndex) else { return [] }
@@ -214,8 +213,9 @@ public struct FITSessionMessageIndex: Sendable {
         return lapBuckets[sessionIndex].count
     }
 
-    /// Records excluded because they carry no timestamp that could attribute
-    /// them to any session. Multi-session mode only; reported as a warning.
+    /// Records attributed to no session: no usable timestamp, a timestamp outside
+    /// every session, or one inside a session with no reliable range or with a
+    /// material overlap. Multi-session mode only; reported as a warning.
     public func unattributedRecordCount() -> Int {
         guard mode == .multiSession else { return 0 }
         let attributed = recordBuckets.reduce(0) { $0 + $1.count }

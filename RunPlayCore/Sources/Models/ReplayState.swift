@@ -47,12 +47,10 @@ public struct ReplayState: Sendable, Equatable {
         return max(0, min(currentDistance / totalDistance, 1.0))
     }
 
-    /// Formatted current time.
     public var formattedCurrentTime: String {
         DisplayFormatter.formatElapsed(currentTime)
     }
 
-    /// Formatted total duration.
     public var formattedTotalDuration: String {
         DisplayFormatter.formatElapsed(totalDuration)
     }
@@ -62,7 +60,6 @@ public struct ReplayState: Sendable, Equatable {
         DisplayFormatter.formatKilometers(currentDistance, fractionDigits: 2)
     }
 
-    /// Formatted playback speed.
     public var formattedSpeed: String {
         Self.formattedSpeed(playbackSpeed)
     }

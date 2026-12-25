@@ -6,8 +6,8 @@ import zlib
 @Suite struct GZIPDecoderTests {
 
     private func gzip(_ payload: Data) -> Data {
-        // Build a minimal GZIP member using zlib compress with gzip wrapper.
-        // Use compress2 is zlib format; build manually via deflateInit2 with windowBits 15+16.
+        // One GZIP member. `compress2` writes the zlib format, so this uses
+        // `deflateInit2` with windowBits 15 + 16, which selects the gzip wrapper.
         var stream = z_stream()
         let initStatus = deflateInit2_(
             &stream,

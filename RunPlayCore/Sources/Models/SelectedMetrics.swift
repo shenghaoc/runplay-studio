@@ -2,8 +2,9 @@ import Foundation
 
 /// Metrics at the currently selected replay position.
 ///
-/// This is a snapshot of the route point data at the current position,
-/// used to drive the current metrics panel and synchronized views.
+/// This is a snapshot used to drive the current metrics panel and synchronized
+/// views. Pace and speed are the smoothed speed (`SmoothedSpeedSeries`) and
+/// altitude is the corrected one, not the route point's raw values.
 public struct SelectedMetrics: Sendable {
     public var elapsedSeconds: Double?
     public var activeSeconds: Double?

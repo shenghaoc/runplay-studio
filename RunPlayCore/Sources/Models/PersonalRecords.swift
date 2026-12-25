@@ -3,7 +3,7 @@ import Foundation
 /// One personal-record category tracked across the library.
 ///
 /// The seven pace categories are fixed-distance windows computed by the
-/// segment-detection engine; `longestRun` and `biggestAscent` are whole-run
+/// segment-detection kernel; `longestRun` and `biggestAscent` are whole-run
 /// values derived from stored summaries. Categories are persisted with the
 /// workout snapshot only for the seven window cases (as
 /// `PersonalRecordWindow.category`); the whole-run cases exist so the

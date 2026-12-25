@@ -399,12 +399,12 @@ import Testing
 
     // MARK: - Cancellation during translation
 
-    /// Cancelling after the native parse has finished but while heart rate is
+    /// Cancelling after the XML parse has finished but while heart rate is
     /// still being joined to the workouts.
     ///
     /// The join runs entirely after the parse, in `buildScan`, so a predicate
     /// that turns true partway through the workouts exercises the translation
-    /// check rather than the ones around the native call.
+    /// check rather than the ones around the parse.
     @Test func testCancellationDuringTranslationThrowsAndReturnsNoPartialScan() throws {
         let workouts = (1...6).map { day in
             runningWorkout(
@@ -415,7 +415,7 @@ import Testing
         }.joined()
         let xml = document(records: "", workouts: workouts)
 
-        // A full parse consults cancellation once before the native parse, once
+        // A full parse consults cancellation once before the XML parse, once
         // after it, once per workout in the join loop, and once after the loop:
         // 2 + 6 + 1 here. Pinning that count is what makes the cancel-at value
         // below provably land inside the loop; if the parser gains or loses a
@@ -428,8 +428,9 @@ import Testing
         )
         #expect(baseline.callCount == 2 + 6 + 1)
 
-        // Four calls in: the two around the parse, then two workouts already
-        // joined, leaving four untranslated.
+        // Calls one and two are around the parse, three is before the first
+        // workout and four before the second: one workout is joined and five
+        // are left.
         let cancelling = CancellationProbe(cancelAtCall: 4)
         let error = #expect(throws: (any Error).self) {
             try parser.parse(

@@ -16,13 +16,11 @@ import Testing
         let workout = try GPXImporter().importWorkout(from: url)
         let summary = workout.summary
 
-        // Should have parsed all trackpoints (63 points in the fixture)
+        // The fixture has 63 trackpoints.
         #expect(workout.routePoints.count >= 50, "Should parse at least 50 trackpoints")
 
-        // Should have splits (5K should produce at least 4-5 splits)
         #expect(workout.splits.count >= 4, "5K run should have at least 4 splits")
 
-        // Verify no NaN or infinity in key metrics
         #expect(!summary.totalDistanceMeters.isNaN)
         #expect(!summary.totalDistanceMeters.isInfinite)
         #expect(!summary.averagePaceSecondsPerKilometer.isNaN)
@@ -41,7 +39,6 @@ import Testing
         #expect(pace > 240, "Pace should be > 4:00/km")
         #expect(pace < 480, "Pace should be < 8:00/km")
 
-        // Elapsed time and cumulative distance should be non-decreasing
         for i in 1..<workout.routePoints.count {
             #expect(
                 workout.routePoints[i].elapsedSeconds >= workout.routePoints[i - 1].elapsedSeconds,
@@ -54,21 +51,17 @@ import Testing
         }
 
         for (i, point) in workout.routePoints.enumerated() {
-            // Latitude should be in valid range
             #expect(point.latitude >= -90, "Latitude out of range at index \(i)")
             #expect(point.latitude <= 90, "Latitude out of range at index \(i)")
 
-            // Longitude should be in valid range
             #expect(point.longitude >= -180, "Longitude out of range at index \(i)")
             #expect(point.longitude <= 180, "Longitude out of range at index \(i)")
 
-            // No NaN or infinity
             #expect(!point.latitude.isNaN, "NaN latitude at index \(i)")
             #expect(!point.longitude.isNaN, "NaN longitude at index \(i)")
             #expect(!point.latitude.isInfinite, "Infinite latitude at index \(i)")
             #expect(!point.longitude.isInfinite, "Infinite longitude at index \(i)")
 
-            // All points should have elevation data
             #expect(point.altitudeMeters != nil, "Missing elevation at index \(i)")
             if let ele = point.altitudeMeters {
                 #expect(!ele.isNaN, "NaN elevation at index \(i)")
@@ -76,10 +69,8 @@ import Testing
             }
         }
 
-        // Should detect elevation changes
         #expect(workout.hasAltitudeData, "Workout should have altitude data")
 
-        // Splits should be valid
         for (i, split) in workout.splits.enumerated() {
             #expect(split.distanceMeters > 0, "Split \(i) distance should be > 0")
             #expect(split.elapsedSeconds > 0, "Split \(i) elapsed should be > 0")
@@ -319,10 +310,8 @@ import Testing
         let workout = try GPXImporter().importWorkout(from: tempURL)
 
         #expect(workout.routePoints.count == 4)
-        // First segment: indexes 0, 0
         #expect(workout.routePoints[0].routeSegmentIndex == 0)
         #expect(workout.routePoints[1].routeSegmentIndex == 0)
-        // Second segment: indexes 1, 1
         #expect(workout.routePoints[2].routeSegmentIndex == 1)
         #expect(workout.routePoints[3].routeSegmentIndex == 1)
     }
@@ -388,9 +377,8 @@ import Testing
 
         #expect(workout.routePoints.count == 4)
 
-        // Distance at segment boundary should not include the ~100km GPS gap.
-        // The first segment is ~100m, second is ~150m.
-        // Total should be ~250m, not ~100km.
+        // The jump of about 82 km between the segments must not count. The
+        // segments are about 80 m and 157 m long.
         let totalDistance = workout.routePoints.last!.distanceFromStartMeters
         #expect(totalDistance < 1000, "Total distance should not include GPS gap (~100km)")
         #expect(totalDistance > 100, "Total distance should include both segments")
@@ -466,9 +454,7 @@ import Testing
         }
     }
 
-    /// An inline ATTLIST DTD with a default keyword crashed XMLParser on
-    /// Linux (#228). Linux is unsupported; this macOS test pins that the
-    /// importer still reads the file, matching the same file without the DTD.
+    /// A file with an inline ATTLIST DTD imports the same as without the DTD.
     @Test func testGPXWithInlineAttlistDTDImports() throws {
         let body = """
         <gpx xmlns="http://www.topografix.com/GPX/1/1" version="1.1">

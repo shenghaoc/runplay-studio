@@ -89,7 +89,6 @@ public struct GPXImporter: WorkoutImporting {
             throw WorkoutImportError.missingData(coreLocalized("GPX file has no timestamps; cannot compute pace or duration"))
         }
 
-        // Apply resolved timestamps and compute elapsed.
         for i in routePoints.indices {
             routePoints[i].timestamp = resolvedTimestamps[i]
             routePoints[i].elapsedSeconds = resolvedTimestamps[i].timeIntervalSince(startDate)
@@ -185,7 +184,7 @@ private class GPXXMLParser: NSObject, XMLParserDelegate {
     /// `<extensions>` is in m/s.
     private var isAppleHealthExport = false
 
-    /// UTC offset of the first `<time>` text that carries one.
+    /// UTC offset of the first trackpoint `<time>` text that carries one.
     private(set) var firstUTCOffsetSeconds: Int?
 
     private let maxRoutePointCount: Int
@@ -332,7 +331,6 @@ private class GPXXMLParser: NSObject, XMLParserDelegate {
 
         switch name {
         case "trkseg":
-            // Finalize segment — only if it contained trackpoints.
             if inTrackSegment {
                 segments.append(RawGPXSegment(points: currentSegmentPoints))
                 currentSegmentPoints = []

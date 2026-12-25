@@ -1,10 +1,10 @@
 import Foundation
 
-/// Platform-neutral data-based import request.
+/// Data-based import request.
 ///
 /// Prefer this over temporary files when activity bytes already live in memory
-/// (e.g. archive entries). URL-based import remains supported and delegates
-/// here after local-file validation.
+/// (e.g. archive entries). `WorkoutImporterFactory` turns a local file into one
+/// after it validates and reads the file.
 public struct WorkoutImportInput: Sendable {
     public let data: Data
     /// Lowercase file extension without a leading dot (e.g. `"gpx"`, `"fit"`).
@@ -26,8 +26,8 @@ public struct WorkoutImportInput: Sendable {
 }
 
 extension WorkoutImporting {
-    /// The bytes and workout name of a local workout file, as every file
-    /// importer reads them: the URL is checked, the read stops at the source
+    /// The bytes and workout name of a local workout file, as the GPX, TCX and FIT
+    /// importers read them: the URL is checked, the read stops at the source
     /// byte limit, and the workout takes the file's name without its extension.
     func localFileSource(at url: URL) throws -> (data: Data, suggestedName: String) {
         try validateLocalFile(url)
@@ -35,8 +35,8 @@ extension WorkoutImporting {
         return (data, url.deletingPathExtension().lastPathComponent)
     }
 
-    /// The bytes and workout name of an in-memory import, as every file
-    /// importer checks them: the byte count must be within the source limit,
+    /// The bytes and workout name of an in-memory import, as the GPX, TCX and FIT
+    /// importers check them: the byte count must be within the source limit,
     /// and the workout takes the suggested name without its extension, or
     /// "Imported Run" when the caller suggests none.
     func inMemorySource(_ input: WorkoutImportInput) throws -> (data: Data, suggestedName: String) {

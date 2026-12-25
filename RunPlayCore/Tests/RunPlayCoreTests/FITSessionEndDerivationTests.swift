@@ -5,17 +5,16 @@ import Testing
 /// Session end-boundary resolution when a device does not follow the profile's
 /// convention for `session.timestamp`.
 ///
-/// Why this suite exists: a real Garmin activity file (4,115 GPS records over
-/// 68 minutes) imported as a **single route point**. The file writes
-/// `session.timestamp == session.start_time` and carries the true duration
-/// only in `total_elapsed_time`. The official Garmin Python SDK decodes the
-/// same values, so this is the file's own shape, not a decode error — the
-/// importer simply took `timestamp` literally, produced a zero-length session
-/// window, and attributed exactly one record to it.
+/// Some real Garmin activity files write
+/// `session.timestamp == session.start_time` and carry the true duration only
+/// in `total_elapsed_time`. The official Garmin Python SDK decodes the same
+/// values, so this is the file's own shape, not a decode error. Taken
+/// literally, `timestamp` gives a zero-length session window and a run of one
+/// route point.
 ///
-/// `resolveStart` already derived a missing start from the end and the elapsed
-/// time (`FITSessionAttributionTests` pins that direction); this is the mirror
-/// of that, and these tests pin it.
+/// `resolveStart` derives a missing start from the end and the elapsed time
+/// (`FITSessionAttributionTests` pins that direction); this is the mirror of
+/// that, and these tests pin it.
 @Suite struct FITSessionEndDerivationTests {
 
     /// `total_elapsed_time` is profile-scaled by 1000 (milliseconds).
@@ -63,8 +62,8 @@ import Testing
         #expect(FITSessionAttribution.resolveDeclaredEnd(of: s) == start + 120)
     }
 
-    /// With nothing to derive from, behaviour is unchanged — the importer
-    /// stays fail-safe rather than inventing a window.
+    /// With nothing to derive from, the declared end stays: the importer does
+    /// not invent a window.
     @Test func testNoElapsedTimeLeavesDeclaredEndAlone() {
         let start: UInt32 = 1_000_000
         #expect(

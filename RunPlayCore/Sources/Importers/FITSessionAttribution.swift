@@ -4,7 +4,8 @@ import Foundation
 public enum FITSessionBoundaryProblem: String, Hashable, Sendable {
     /// No valid `start_time`, and no valid end timestamp plus elapsed total.
     case missingStart
-    /// No valid session `timestamp`, and no reliably ordered next session.
+    /// No valid end from the session's own fields, and no reliably ordered next
+    /// session.
     case missingEnd
     /// The resolved end precedes the resolved start.
     case invalidOrder
@@ -35,15 +36,14 @@ public struct FITSessionRange: Hashable, Sendable {
     /// Exclusive upper bound used for attribution.
     public let upperExclusive: UInt32
     /// True when `end` was derived from the next session's start rather than
-    /// read from this session's own `timestamp` field.
+    /// resolved from this session's own fields.
     public let endWasDerived: Bool
 }
 
 /// Boundary outcome for one session source index.
 ///
-/// Encodes the XOR that parallel optional arrays used to leave unenforced:
-/// a session either has a resolved range or a boundary problem, never both
-/// and never neither once `prepare` finishes.
+/// A session either has a resolved range or a boundary problem, never both and
+/// never neither once `prepare` finishes.
 public enum FITSessionBoundaryResolution: Hashable, Sendable {
     case resolved(FITSessionRange)
     case failed(FITSessionBoundaryProblem)
@@ -190,8 +190,7 @@ enum FITSessionAttribution {
             declaredEnds[index] = resolveDeclaredEnd(of: sessions[index])
         }
 
-        // Default failed; every index is overwritten below so the sum type is
-        // total — no parallel optional holes.
+        // Default failed; every index is overwritten below.
         var resolutions = [FITSessionBoundaryResolution](
             repeating: .failed(.missingStart),
             count: count
@@ -401,7 +400,7 @@ enum FITSessionAttribution {
 
         // One walk body for both orders. Chronological source order is the
         // common FIT case and stays O(n); otherwise sort a non-nil index
-        // permutation once so the cursor still advances monotically.
+        // permutation once so the cursor still advances monotonically.
         let order: [Int]
         guard let chronological = isChronological(
             timestamps,

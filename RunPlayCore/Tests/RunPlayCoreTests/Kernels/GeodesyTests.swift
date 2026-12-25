@@ -31,7 +31,6 @@ private func project(_ lat: Double, _ lon: Double, _ centerLat: Double, _ center
     return ProjectedMeters(xMeters: local.x, zMeters: local.z)
 }
 
-/// The Swift two-value equivalent of the former C++ standard-layout check.
 @Test func testLocalMetersValueLayout() {
     #expect(MemoryLayout<(x: Double, z: Double)>.size == 2 * MemoryLayout<Double>.size)
 }

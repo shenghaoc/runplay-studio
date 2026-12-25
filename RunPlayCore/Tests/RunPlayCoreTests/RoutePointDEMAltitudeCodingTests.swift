@@ -100,10 +100,8 @@ import Testing
         #expect(actual.distanceProvenance == expected.distanceProvenance)
         #expect(actual.analysisWarnings == expected.analysisWarnings)
         #expect(actual.routePoints.map(\.id) == expected.routePoints.map(\.id))
-        // Bit-identical when run alone, but concurrent CLLocation distances
-        // differ (swift-numerics isApproximatelyEqual). Largest relative difference
-        // measured over 1,280 concurrent runs: 0.000122 (0.0039 m); tolerance
-        // 0.0002.
+        // Two computations of the same distances, compared within a tolerance
+        // (JSONApproximateComparison.swift).
         let actualDistances = actual.routePoints.map(\.distanceFromStartMeters)
         let expectedDistances = expected.routePoints.map(\.distanceFromStartMeters)
         #expect(actualDistances.count == expectedDistances.count)
@@ -155,7 +153,7 @@ import Testing
     private func makePoint(demAltitudeMeters: Double?) -> RoutePoint {
         RoutePoint(
             id: UUID(uuidString: "6C1B2E9A-3F4D-4B8E-9C7A-1D2E3F4A5B6C")!,
-            // Whole seconds: the library store's ISO-8601 strategy writes no
+            // Whole seconds: the JSON export's ISO-8601 strategy writes no
             // fractional seconds, and this suite is about DEM altitude.
             timestamp: Date(timeIntervalSinceReferenceDate: 812_345_678),
             latitude: 1.2875,

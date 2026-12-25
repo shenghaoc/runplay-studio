@@ -2,24 +2,16 @@ import Foundation
 import Testing
 @testable import RunPlayCore
 
-/// Proves the heart-rate single-accessor refactor changes no computed value for
-/// any existing workout.
+/// Pins, bit for bit, the heart rate that the summary pass and the timeline's
+/// distance-range average compute for seven fixtures. The goldens and their
+/// source are in `HeartRateRefactorGoldens.swift`.
 ///
-/// The goldens in `HeartRateRefactorGoldens.swift` were captured at commit
-/// `1ac05da`, before the refactor, by running these exact fixtures through the
-/// same public entry points used here. This suite is therefore expected to pass
-/// **both** before and after the refactor; a failure after it means a value
-/// moved, which is the whole thing this layer must not do.
+/// Both averages come from `WorkoutTimeline`, which reads these fixtures' route
+/// points directly; the summary's maximum reads `forEachHeartRateSample`. A
+/// subtle change in either would silently shift a number: a different validation
+/// range, a dropped boundary sample, an altered accumulation order.
 ///
-/// That is a stronger claim than "the new tests pass". The refactor swaps the
-/// route-point loops in the summary pass and the timeline's distance-range
-/// average for reads through one accessor. Each of those is a place a subtle
-/// change — a different validation range, a dropped boundary sample, an
-/// altered accumulation order — would silently shift a number. Pinning the
-/// outputs is what makes the swap reviewable as behaviour-preserving rather
-/// than as plausible.
-///
-/// Fixtures are chosen to cover the paths the refactor touches:
+/// The fixtures:
 /// - A: steady measured run, the simplest accumulation.
 /// - B: a segment boundary and nil readings across two segments.
 /// - C: no heart rate at all, so the summary stays nil.
@@ -28,9 +20,6 @@ import Testing
 /// - E: measured path with a recording gap across two segments.
 /// - F: measured path with nil readings interspersed among valid ones.
 /// - G: a varied heart-rate distribution for the summary and timeline.
-///
-/// Averages are weighted by time since then. That moved only the averages of F
-/// and G, whose goldens hold the new values.
 @Suite struct HeartRateRefactorBehaviourPreservationTests {
     private static let fixtureNames = ["A", "B", "C", "D", "E", "F", "G"]
 
@@ -176,12 +165,11 @@ import Testing
             )
     }
 
-    // MARK: - Legacy snapshot bytes
+    // MARK: - Snapshot bytes
 
-    /// A snapshot written before standalone heart rate existed must re-encode
-    /// byte for byte identically: the new field is optional, absent keys decode
-    /// to nil, and nil is omitted on encode. Without this, opening an existing
-    /// library and saving it would rewrite every file.
+    /// A workout without a standalone series writes no `heartRateSeries` key, and
+    /// its snapshot re-encodes byte for byte: an absent key decodes to nil, and
+    /// nil is omitted on encode.
     @Test func testLegacySnapshotReEncodesWithoutTheNewKey() throws {
         let points = [
             point(elapsed: 0, rate: 120),

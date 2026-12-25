@@ -2,7 +2,7 @@ import Foundation
 
 /// Alignment domain used when comparing two workouts.
 ///
-/// - `distance`: equal cumulative distance (legacy/default behaviour).
+/// - `distance`: equal cumulative distance (the default).
 /// - `routeAware`: geographic route-shape matching via constrained DTW.
 public enum ComparisonAlignmentMode: String, CaseIterable, Codable, Hashable, Sendable {
     case distance

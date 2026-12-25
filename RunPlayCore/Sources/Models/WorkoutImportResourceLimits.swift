@@ -1,10 +1,10 @@
 import Foundation
 
-/// Central, Swift-owned resource limits for every workout import path.
+/// Central resource limits for one imported workout.
 ///
 /// These are product limits. Each importer and the shared route processor read
-/// them from here so the maximum supported workout size is defined exactly
-/// once rather than duplicated per format.
+/// them from here rather than repeating them per format. Archive imports also
+/// apply the per-entry limits that `WorkoutArchiveSecurityPolicy` sets.
 ///
 /// The kernels carry their own `maxRouteInputSamples` ceiling. That value
 /// is an internal safety ceiling sized above `maxRoutePointCount`, not the
@@ -21,7 +21,7 @@ public enum WorkoutImportResourceLimits {
 
     /// Maximum source payload accepted from one activity file, in bytes.
     ///
-    /// Reuses the FIT container ceiling so every format shares one value.
+    /// Every format shares this one value.
     /// `FITParser.maxFileSize` and `FITMultiSessionImportPolicy.maxContainerBytes`
     /// derive from this constant rather than restating it.
     public static let maxSourceFileBytes = 100 * 1024 * 1024

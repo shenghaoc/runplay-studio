@@ -2,7 +2,7 @@ import Foundation
 
 /// Where a summary's distance and duration came from.
 ///
-/// `gpsDerived` is the historical behaviour: the workout carried route points,
+/// `gpsDerived` means the workout carried route points,
 /// so distance and every time figure were derived from the route. It covers
 /// both coordinate-derived and device-supplied distance series, because both
 /// come from the route; `RunWorkout.routeDistanceSource` keeps that finer
@@ -19,9 +19,12 @@ public enum SummaryDistanceProvenance: String, Codable, Hashable, Sendable {
 
 /// Aggregated metrics for an entire running workout.
 ///
-/// `averagePaceSecondsPerKilometer` and `averageSpeedMetersPerSecond` retain
-/// their source-compatible names but use active time. Elapsed variants include
-/// recording gaps.
+/// `averagePaceSecondsPerKilometer` and `averageSpeedMetersPerSecond` use
+/// active time. Elapsed variants include recording gaps.
+///
+/// The average power and the running-dynamics averages are time-weighted means
+/// of the valid readings, or their plain mean when no interval between two
+/// readings counts (`TimeWeightedMean`).
 public struct RunSummary: Codable, Hashable, Sendable {
     public var totalDistanceMeters: Double
     public var totalElapsedSeconds: Double
@@ -42,7 +45,7 @@ public struct RunSummary: Codable, Hashable, Sendable {
     public var averageHeartRateBPM: Double?
     public var maxHeartRateBPM: Double?
     public var caloriesEstimate: Double?
-    /// Mean valid running power in watts. Nil when the source carried none.
+    /// Average running power in watts. Nil when the source carried none.
     public var averagePowerWatts: Double?
     /// Maximum valid running power in watts.
     public var maxPowerWatts: Double?
@@ -50,15 +53,15 @@ public struct RunSummary: Codable, Hashable, Sendable {
     /// inside one route segment. A time-domain effort metric (unlike the
     /// distance-domain record windows); nil when no qualifying window exists.
     public var best20MinutePowerWatts: Double?
-    /// Mean ground contact time in milliseconds across valid samples.
+    /// Average ground contact time in milliseconds.
     public var averageGroundContactTimeMilliseconds: Double?
-    /// Mean vertical oscillation in millimeters across valid samples.
+    /// Average vertical oscillation in millimeters.
     public var averageVerticalOscillationMillimeters: Double?
-    /// Mean vertical ratio in percent across valid samples.
+    /// Average vertical ratio in percent.
     public var averageVerticalRatioPercent: Double?
-    /// Mean stance time balance in percent across valid samples.
+    /// Average stance time balance in percent.
     public var averageStanceTimeBalancePercent: Double?
-    /// Mean step length in meters across valid samples.
+    /// Average step length in meters.
     public var averageStepLengthMeters: Double?
     /// Raw ascent: sum of positive adjacent altitude deltas within one route
     /// segment, with no spike rejection, smoothing, or deadband. `nil` when no
@@ -217,7 +220,6 @@ public struct RunSummary: Codable, Hashable, Sendable {
         DisplayFormatter.formatPace(movingPaceSecondsPerKilometer)
     }
 
-    /// Formatted total distance.
     public var formattedDistance: String {
         DisplayFormatter.formatDistanceKm(totalDistanceMeters)
     }
@@ -323,8 +325,6 @@ public struct RunSummary: Codable, Hashable, Sendable {
         try container.encodeIfPresent(averageStepLengthMeters, forKey: .averageStepLengthMeters)
         try container.encodeIfPresent(rawElevationGainMeters, forKey: .rawElevationGainMeters)
         try container.encodeIfPresent(rawElevationLossMeters, forKey: .rawElevationLossMeters)
-        // Omit the historical default so snapshots written before this field
-        // existed re-encode byte for byte identically.
         if distanceProvenance != .gpsDerived {
             try container.encode(distanceProvenance, forKey: .distanceProvenance)
         }

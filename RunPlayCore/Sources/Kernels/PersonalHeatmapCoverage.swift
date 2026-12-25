@@ -1,11 +1,11 @@
 import Darwin
 
 /// The status failures per-workout heatmap coverage can report with a borrowed
-/// input span and an engine-owned result.
+/// input span and a kernel-owned result.
 ///
-/// The engine returns exactly the cells it found, so there is no buffer or
-/// capacity failure. `invalidInputContract` is kept from the former C++ status
-/// set; the kernel never throws it.
+/// The kernel returns exactly the cells it found, so there is no buffer or
+/// capacity failure. It throws only `invalidConfiguration`; the other two cases
+/// match the C++ status set.
 enum PersonalHeatmapCoverageError: Error, Equatable {
     case invalidConfiguration
     case invalidInputContract

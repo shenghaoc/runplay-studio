@@ -64,8 +64,7 @@ import Testing
     }
 
     // Expected instants below were computed with an independent oracle
-    // (Python's `datetime.strptime` with `%z`), not by hand — a hand-computed
-    // literal that happens to match a hand-rolled parser proves nothing.
+    // (Python's `datetime.strptime` with `%z`), not by hand.
     @Test(arguments: [
         // Offsets with a minutes part, one per sign. 2026-09-01 08:00:00 +0530
         // is 2026-09-01 02:30:00 UTC. Half-hour zones are where an hours-only

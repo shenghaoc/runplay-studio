@@ -69,7 +69,6 @@ public struct TCXImporter: WorkoutImporting {
 
         let hasCompleteSuppliedDistanceSeries = route.hasAnySuppliedDistance && route.allSuppliedDistancesValid
 
-        // Build metadata
         let metadata = WorkoutMetadata(
             name: suggestedName,
             activityType: activity.sport ?? "running",
@@ -122,7 +121,6 @@ public struct TCXImporter: WorkoutImporting {
             throw WorkoutImportError.missingData(coreLocalized("No activities found in TCX file"))
         }
 
-        // Select the activity with GPS data.
         let gpsActivities = rawActivities.filter { activity in
             activity.laps.contains { lap in
                 lap.tracks.contains { track in

@@ -555,7 +555,7 @@ extension RouteAlignmentSnapshot {
             if progress >= block.alignedStartMeters && progress <= block.alignedEndMeters {
                 return index
             }
-            // Between blocks: snap to the nearest boundary of the next/previous block.
+            // Between blocks: snap to the start of the next block.
             if progress < block.alignedStartMeters {
                 return index
             }
