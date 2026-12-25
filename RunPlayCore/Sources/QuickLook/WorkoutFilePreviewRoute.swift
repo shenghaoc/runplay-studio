@@ -86,8 +86,9 @@ public struct WorkoutFilePreviewRoute: Sendable, Equatable {
     }
 
     /// Draws the lines, a filled dot at the start and a ring at the finish.
-    public func draw(in context: CGContext, size: CGSize) {
-        let lineWidth = max(2, min(size.width, size.height) / 110)
+    /// `lineScale` makes the lines and the dots thicker than in a preview.
+    public func draw(in context: CGContext, size: CGSize, lineScale: CGFloat = 1) {
+        let lineWidth = max(2, min(size.width, size.height) / 110) * lineScale
         context.saveGState()
         context.setLineWidth(lineWidth)
         context.setLineJoin(.round)

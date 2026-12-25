@@ -42,7 +42,9 @@ Apple Health export archive.
   index by name, date and distance.
 - **Quick Look in Finder** — Press the space bar on a GPX, TCX or FIT file to
   see the run's route, date, distance, time and average pace. macOS finds the
-  preview after you have opened the app once.
+  preview after you have opened the app once. A FIT file with a route also
+  has that route as its icon. GPX and TCX files keep the icon that macOS gives
+  to text files.
 - **Synchronized analysis** — Current metrics, distance charts, calculated
   kilometre splits, source-recorded laps, and detected segments stay in sync
   with the replay position.
