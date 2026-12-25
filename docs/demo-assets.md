@@ -11,7 +11,7 @@ cards and the replay with its own exporters.
 
 The Morning Park Run states its timing three ways: timestamps, `elapsedSeconds`
 and `speedMetersPerSecond`. The summary card follows the timestamps, and the
-replay's [15-second pace](architecture.md#smoothedspeedseries) follows the
+replay's [15-second pace](../RunPlayCore/Sources/Services/SmoothedSpeedSeries.swift) follows the
 speeds. An edit must keep all three in agreement. `JSONImporterTests` and
 `JSONWorkoutImporterTests` fail when they do not agree.
 

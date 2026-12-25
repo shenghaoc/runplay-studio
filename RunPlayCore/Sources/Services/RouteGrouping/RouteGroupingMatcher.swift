@@ -335,7 +335,7 @@ public struct RouteGroupingMatcher: Sendable {
         // of whether the pair is a genuine repeat or a containment, so this
         // figure reads the budget, not the route class. Mutual coverage —
         // which prices warp-only travel — is the operative discriminator.
-        // See the containment section of docs/architecture.md.
+        // See docs/rulings.md#route-grouping-thresholds.
         let longerIsPrimary = primaryRouteDistanceMeters >= comparisonRouteDistanceMeters
         let longerTotal = longerIsPrimary
             ? primaryRouteDistanceMeters

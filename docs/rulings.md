@@ -499,6 +499,43 @@ such effect. Launch the app to check a change here; unit tests do not see it.
 
 **Evidence.** [`ContentView`, `opensDroppedFiles`](../RunPlayStudio/Sources/Views/ContentView.swift).
 
+## Route grouping thresholds
+
+**Rule.** Two runs are on the same route when the matched part covers at least
+90% of both routes, the median separation is at most 35 m, and the 90th
+percentile is at most 100 m. The allowance for an unmatched start or finish is
+100 m, or 10% of a shorter route. A route that contains another one is a different route. The user can merge
+two routes by hand.
+
+**Scope.** `RouteGroupingPolicy`. Route-Aware comparison has its own, looser
+limits in `RouteAlignmentPolicy`.
+
+**Reason.** A wrong merge silently spoils a progress chart, but a wrong split is
+visible and the user can merge it. Coverage decides, because GPS quality has a
+large effect on separation. The values were measured. With 100 m and 90%, the
+closest wrong pair (a loop with a spur) covers 86% and the closest right pair (the
+same 2 km twice) covers 95%. A larger unmatched part would also lower the coverage
+of two identical short routes. There is no limit on the ratio of the two
+distances, because the coverage already gives one.
+
+**Evidence.** [`RouteGroupingPolicy`](../RunPlayCore/Sources/Models/RouteGrouping/RouteGroupingModels.swift),
+`RouteGroupingMeasurementTests` (run with `RUNPLAY_ROUTE_GROUPING_MEASURE=1`).
+
+## Trends and the heatmap are not saved
+
+**Rule.** Trends and the personal heatmap are computed from the library when they
+are shown, and kept only in memory. Neither has a file or a record in the store.
+
+**Scope.** `TrendsViewModel`, `PersonalHeatmapViewModel` and the Core types that
+they use.
+
+**Reason.** The run summaries are already in memory, so a saved copy of a trend
+would be a second source of truth that the app must keep correct. The heatmap
+depends on filters that the user changes often.
+
+**Evidence.** [`TrendsViewModel`](../RunPlayStudio/Sources/ViewModels/TrendsViewModel.swift),
+[`PersonalHeatmapViewModel`](../RunPlayStudio/Sources/ViewModels/PersonalHeatmapViewModel.swift).
+
 ## Terrarium PNG DEM tiles only
 
 **Rule.** Only Terrarium PNG tiles are read, in the slippy-map `z/x/y.png`

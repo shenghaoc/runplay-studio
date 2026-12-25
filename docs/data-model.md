@@ -255,7 +255,7 @@ or a switch between DEM and recorded altitude.
 
 `WorkoutAnalysisContext` pairs one profile with a `WorkoutTimeline` built from
 that profile, and holds the derived
-[`SmoothedSpeedSeries`](architecture.md#smoothedspeedseries). `WorkoutAnalyzer`
+[`SmoothedSpeedSeries`](../RunPlayCore/Sources/Services/SmoothedSpeedSeries.swift). `WorkoutAnalyzer`
 shares this immutable value with summary, splits, and notable-segment detection.
 Thus those consumers cannot drift to different smoothing or gap rules.
 
@@ -749,7 +749,7 @@ or before `currentTime` remains selected until the exact resume timestamp.
 `SelectedMetrics` exposes elapsed time, active time, distance, point metrics,
 and `isInRecordingGap`. Active time and distance hold while elapsed time
 advances. Its pace and speed are the
-[15-second values](architecture.md#smoothedspeedseries) of the selected route
+[15-second values](../RunPlayCore/Sources/Services/SmoothedSpeedSeries.swift) of the selected route
 point, not its raw values. They hold with the distance until the next point.
 After a seek to a distance between two points, they are interpolated there.
 

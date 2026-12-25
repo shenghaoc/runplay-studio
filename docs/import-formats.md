@@ -49,7 +49,7 @@ Behaviour when a limit is exceeded:
   They stay visible with their stored diagnostics and warnings.
 
 The kernels' own ceiling is higher, so they never reject a route that the app
-accepts ([workout size limits](architecture.md#workout-size-limits)).
+accepts ([kernel policy](architecture.md#kernel-policy)).
 
 ## Opening files from Finder
 
