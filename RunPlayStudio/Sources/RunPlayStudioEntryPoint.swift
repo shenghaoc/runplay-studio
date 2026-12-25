@@ -4,9 +4,8 @@ import SwiftUI
 /// Process entry point.
 ///
 /// A normal launch goes straight to the SwiftUI app. Debug builds also accept
-/// the headless `--demo-assets` mode that `scripts/generate-demo-assets.sh`
-/// drives: it renders the README demo media through the export services and
-/// exits without creating `AppState`, opening a window, or reading the workout
+/// the headless `--demo-assets` mode of docs/demo-assets.md: it renders the
+/// README demo media through the export services and exits without creating `AppState`, opening a window, or reading the workout
 /// library. Release builds contain no such mode.
 @main
 enum RunPlayStudioEntryPoint {

@@ -58,19 +58,14 @@ jobs:
               - '!.github/ISSUE_TEMPLATE/**'
               - '!.swiftlint.yml'
 
-  # Free, runner-cheap lint lane: shell script syntax, actionlint over the
-  # workflows and the SwiftLint complexity limit. Always runs.
+  # Free, runner-cheap lint lane: actionlint over the workflows and the
+  # SwiftLint complexity limit. Always runs.
   lint:
     name: Lint
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      # A syntax slip in a script fails here for free, before a macOS
-      # runner starts.
-      - name: Script syntax
-        run: |
-          bash -n scripts/generate-demo-assets.sh
       # actionlint is third-party tooling: pinned by exact version with the
       # published tarball checksum verified, never a floating tag.
       - name: Install actionlint (pinned)

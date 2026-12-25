@@ -22,13 +22,13 @@ on that tree.
 A pull request runs only the lanes that its changed paths can reach. The
 `changes` job in [.github/workflows/ci.yml](../.github/workflows/ci.yml) selects
 them with [`dorny/paths-filter`](https://github.com/dorny/paths-filter), pinned
-by commit. There are two lanes. `lint` runs on every PR: script syntax,
-actionlint and the SwiftLint complexity limit. The macOS lane makes
+by commit. There are two lanes. `lint` runs on every PR: actionlint and the
+SwiftLint complexity limit. The macOS lane makes
 [one build](rulings.md#one-build-per-pull-request) of the app and every test
 target, runs both test suites from it, and
 [checks the String Catalogs](localization.md#checking-catalogs) against it.
-`RunPlayStudioDemoUITests` holds XCUITests run by hand: the screenshot capture of
-`scripts/generate-demo-assets.sh` and the
+`RunPlayStudioDemoUITests` holds XCUITests run by hand: the
+[README screenshot capture](demo-assets.md#generating-the-media) and the
 [keyboard and menu checks](accessibility-audit.md). It is not part of
 `RunPlayStudioTests`, the `RunPlayStudio` scheme, or CI.
 
@@ -175,10 +175,8 @@ procedures.
 
 A change that alters the app window, PNG summary card, or replay GIF should
 refresh the committed README media in the same PR, as
-[docs/demo-assets.md](demo-assets.md) describes. Run
-`./scripts/generate-demo-assets.sh` or the manual Demo Assets workflow, and
-commit the curated files. CI does not compare or enforce them. The media are
-binary, so serialize PRs that change the same asset.
+[docs/demo-assets.md](demo-assets.md) describes. CI does not compare or enforce
+them. The media are binary, so serialize PRs that change the same asset.
 
 ## Reporting
 

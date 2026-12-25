@@ -22,7 +22,7 @@ enum DemoAssetCommandLine {
     static let flag = "--demo-assets"
 
     static let usage = """
-    usage (debug builds; scripts/generate-demo-assets.sh is the supported entry point):
+    usage (debug builds; docs/demo-assets.md has the full command):
       RunPlayStudio --demo-assets render --output-dir <dir> [--only all|summary|videos]
     """
 
@@ -124,7 +124,7 @@ enum DemoAssetCommandLine {
 
 /// Runs a `--demo-assets` launch to completion and exits the process.
 enum DemoAssetCommand {
-    /// Process exit codes the script interprets.
+    /// Process exit codes.
     enum ExitStatus: Int32 {
         case success = 0
         case failure = 2
@@ -191,22 +191,20 @@ enum DemoAssetCommand {
         }
     }
 
-    /// Recheck the wrapper-prepared output directory at the native write boundary.
+    /// Accepts only an existing directory beneath the repository's `.build/`,
+    /// which git ignores, so generated media are never committed by accident.
     private static func validatedRenderDirectory(_ requested: URL) throws -> URL {
         let fm = FileManager.default
         let repo = URL(fileURLWithPath: fm.currentDirectoryPath, isDirectory: true).resolvingSymlinksInPath()
         let build = repo.appendingPathComponent(".build", isDirectory: true)
         let directory = requested.resolvingSymlinksInPath()
         var isDirectory = ObjCBool(false)
-        let marker = directory.appendingPathComponent(".runplay-demo-assets")
-        let markerValues = try? marker.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
         guard build.resolvingSymlinksInPath().path == build.path,
               directory.path.hasPrefix(build.path + "/"),
               fm.fileExists(atPath: directory.path, isDirectory: &isDirectory),
-              isDirectory.boolValue,
-              markerValues?.isRegularFile == true, markerValues?.isSymbolicLink == false else {
+              isDirectory.boolValue else {
             throw DemoAssetError.unexpectedOutput(
-                "unsafe --output-dir: use scripts/generate-demo-assets.sh to prepare a directory beneath .build/"
+                "unsafe --output-dir: run from the repository root with an existing directory beneath .build/"
             )
         }
         return directory
