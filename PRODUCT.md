@@ -42,7 +42,8 @@ It presents one native main window. macOS restores the window frame.
 The app remembers only three pieces of workspace state across launches:
 the selected workout, the workout-detail tab, and sidebar visibility. If the
 remembered workout no longer exists in the loaded library, the app opens with
-no workout selected. Preferences, such as the route color, are saved too.
+no workout selected. Preferences, such as the route color and the map style,
+are saved too.
 
 The library store remains the authority for library membership, order,
 favourites, tags, assignments, and smart collections. Active playback, the

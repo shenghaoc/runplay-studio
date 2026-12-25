@@ -309,6 +309,8 @@ struct WorkoutDetailView: View {
             OverviewView(
                 workout: workout,
                 currentPointIndex: replayController.state.currentPointIndex,
+                replaySeekCount: replayController.seekCount,
+                playbackSpeed: replayController.state.playbackSpeed,
                 mapViewModel: routeMapViewModel,
                 displayMode: mapDisplayModeBinding,
                 highlightedRangeMeters: highlightedRangeMeters,

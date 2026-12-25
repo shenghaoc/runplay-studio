@@ -28,8 +28,8 @@ earlier pre-release version. You can delete those yourself.
 ## Presentation continuity
 
 The app remembers the selected workout ID and the workout-detail tab in macOS
-scene storage. It remembers sidebar visibility, the map's route color mode, and
-the split-table column choices in its local preferences. The maximum heart rate
+scene storage. It remembers sidebar visibility, the map's route color mode, the
+map style, and the split-table column choices in its local preferences. The maximum heart rate
 and zone limits you enter in Settings, and the open Settings pane, are kept
 there too. If the remembered
 workout no longer exists in the loaded library, the app opens with no workout
@@ -51,6 +51,11 @@ it. Apple's MapKit framework handles all of it, and Apple's privacy policies
 apply to it. Map loading requests cover the map region derived from your route
 coordinates, so Apple Maps can see the general area of your route. Map requests
 include no workout file data, metrics, heart rate, or account information.
+
+The **Map Style** menu shows the map as a standard map, satellite imagery or
+both. Satellite imagery comes from the same Apple map services, by the same
+map loading requests. **Follow Runner** moves the map with the replay position,
+so the map loads the regions along your route as the replay passes them.
 
 ### Look Around
 

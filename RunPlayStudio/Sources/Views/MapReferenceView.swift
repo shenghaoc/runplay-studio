@@ -10,8 +10,14 @@ import SwiftUI
 /// view model here.
 struct MapReferenceView: View {
     let routePoints: [RoutePoint]
+    /// The run that the route belongs to, where the map shows one run.
+    /// Follow Runner ends when it changes.
+    var runID: UUID?
     /// Replay's point; nil on a map without replay.
     var currentPointIndex: Int?
+    /// `ReplayController.seekCount` and the replay speed, for Follow Runner.
+    var replaySeekCount = 0
+    var playbackSpeed = 1.0
     var showAnnotations: Bool = true
     /// When non-nil, drives metric route coloring. Solid primary color otherwise.
     var mapViewModel: WorkoutRouteMapViewModel?
@@ -23,6 +29,12 @@ struct MapReferenceView: View {
     var lookAround: LookAroundModel<MKLookAroundScene>?
 
     @AppStorage("routeColorMode") private var storedColorModeRaw: String = WorkoutRouteColorMode.solid.rawValue
+    @AppStorage(RouteMapStyleChoice.storageKey) private var storedMapStyleRaw = RouteMapStyleChoice.standard.rawValue
+    /// Follow Runner. It ends when the user moves the map, fits the route or
+    /// opens another run, and starts again only from its control.
+    @State private var isFollowingRunner = false
+    @State private var followCamera = RunnerFollowCamera()
+    @State private var followTarget: RunnerFollowTarget?
     @Binding private var displayMode: RouteMapDisplayMode
     @State private var fitRequest = 0
     @State private var presentationRequest = 0
@@ -32,7 +44,10 @@ struct MapReferenceView: View {
 
     init(
         routePoints: [RoutePoint],
+        runID: UUID? = nil,
         currentPointIndex: Int? = nil,
+        replaySeekCount: Int = 0,
+        playbackSpeed: Double = 1,
         showAnnotations: Bool = true,
         mapViewModel: WorkoutRouteMapViewModel? = nil,
         displayMode: Binding<RouteMapDisplayMode> = .constant(.twoD),
@@ -40,7 +55,10 @@ struct MapReferenceView: View {
         lookAround: LookAroundModel<MKLookAroundScene>? = nil
     ) {
         self.routePoints = routePoints
+        self.runID = runID
         self.currentPointIndex = currentPointIndex
+        self.replaySeekCount = replaySeekCount
+        self.playbackSpeed = playbackSpeed
         self.showAnnotations = showAnnotations
         self.mapViewModel = mapViewModel
         self._displayMode = displayMode
@@ -66,6 +84,32 @@ struct MapReferenceView: View {
             at: CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude),
             placeLabel: studioLocalized("Look Around at \(distance)")
         )
+    }
+
+    private func setFollowingRunner(_ isOn: Bool) {
+        isFollowingRunner = isOn
+        followCamera.reset()
+        followTarget = nil
+        updateFollowTarget()
+    }
+
+    /// Runs on every replay tick. `RunnerFollowCamera` lets only a few
+    /// targets a second through, so the map camera does not move per tick.
+    private func updateFollowTarget() {
+        guard isFollowingRunner, let currentPointIndex else { return }
+        if let target = followCamera.target(
+            points: routePoints,
+            index: currentPointIndex,
+            now: .now,
+            seekCount: replaySeekCount,
+            playbackSpeed: playbackSpeed
+        ) {
+            followTarget = target
+        }
+    }
+
+    private var mapStyle: RouteMapStyleChoice {
+        RouteMapStyleChoice(rawValue: storedMapStyleRaw) ?? .standard
     }
 
     private var routeSummary: RouteAccessibilitySummary {
@@ -113,16 +157,30 @@ struct MapReferenceView: View {
             fitRequest: fitRequest,
             presentationRequest: presentationRequest,
             controlBottomInset: legendBottomInset,
-            animateCamera: !reduceMotion
+            animateCamera: !reduceMotion,
+            followTarget: followTarget,
+            onUserCameraChange: {
+                if isFollowingRunner {
+                    setFollowingRunner(false)
+                }
+            }
         )
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Workout route map")
         .accessibilityValue(routeSummary.spokenSummary)
         .overlay(alignment: .topLeading) {
-            if mapViewModel != nil {
-                routeColorControl
-                    .padding()
+            VStack(alignment: .leading, spacing: AppDesign.Spacing.small) {
+                HStack(spacing: AppDesign.Spacing.small) {
+                    if mapViewModel != nil {
+                        routeColorControl
+                    }
+                    mapStyleControl
+                }
+                if currentPoint != nil {
+                    followRunnerControl
+                }
             }
+            .padding()
         }
         .overlay(alignment: .topTrailing) {
             if let lookAround, currentPoint != nil {
@@ -140,12 +198,18 @@ struct MapReferenceView: View {
         }
         .focusedSceneValue(\.mapActions, MapActions(
             isAvailable: { !routePoints.isEmpty },
-            fit: { fitRequest += 1 },
+            fit: {
+                setFollowingRunner(false)
+                fitRequest += 1
+            },
             togglePresentation: {
                 displayMode = displayMode == .threeD ? .twoD : .threeD
                 presentationRequest += 1
             },
             canTogglePresentation: { !routePoints.isEmpty },
+            canFollowRunner: { currentPoint != nil },
+            isFollowingRunner: { isFollowingRunner },
+            setFollowingRunner: { setFollowingRunner($0) },
             supportsRouteColor: { mapViewModel != nil },
             routeColorMode: { preferredMode },
             canSelectRouteColor: { $0.isSelectable(in: mapViewModel?.availability) },
@@ -163,6 +227,26 @@ struct MapReferenceView: View {
         }
         .onChange(of: routePoints.count) { _, _ in
             syncHighlightLines()
+        }
+        // Not the point count: two runs can have the same number of points.
+        .onChange(of: runID) { _, _ in
+            setFollowingRunner(false)
+        }
+        .onChange(of: currentPointIndex) { _, _ in
+            updateFollowTarget()
+        }
+        // A seek can stay on the same point, which playback may have reached
+        // without giving the camera a target.
+        .onChange(of: replaySeekCount) { _, _ in
+            updateFollowTarget()
+        }
+        // The end of a drag. The camera value holds the newest point; this
+        // closure's own `currentPointIndex` is the one from when it started.
+        .task(id: followCamera.heldUntil) {
+            guard let due = followCamera.heldUntil,
+                  (try? await Task.sleep(until: due, clock: .continuous)) != nil,
+                  let target = followCamera.heldTarget(points: routePoints, now: .now) else { return }
+            followTarget = target
         }
     }
 
@@ -250,6 +334,59 @@ struct MapReferenceView: View {
                     .accessibilityLabel(studioLocalized("Updating route colors"))
             }
         }
+    }
+
+    /// Icon of the Map Style pull-down, drawn through `DecorativeMenuSymbol`.
+    nonisolated static let mapStyleSymbolName = "map"
+    nonisolated static let followRunnerSymbolName = "location.north.line"
+
+    private var mapStyleControl: some View {
+        Menu {
+            ForEach(RouteMapStyleChoice.allCases, id: \.self) { style in
+                Toggle(style.displayName, isOn: Binding(
+                    get: { mapStyle == style },
+                    set: { isOn in
+                        if isOn { storedMapStyleRaw = style.rawValue }
+                    }
+                ))
+            }
+        } label: {
+            Label {
+                Text(studioLocalized("Map Style"))
+            } icon: {
+                DecorativeMenuSymbol.image(systemName: Self.mapStyleSymbolName)
+            }
+            .font(AppDesign.Typography.compactMetric)
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .padding(.horizontal, AppDesign.Spacing.medium)
+        .padding(.vertical, AppDesign.Spacing.small)
+        .background(.regularMaterial)
+        .clipShape(Capsule())
+        .help(studioLocalized("Show the map as a standard map, satellite imagery, or both"))
+        .accessibilityLabel(studioLocalized("Map Style"))
+        .accessibilityValue(mapStyle.displayName)
+        .accessibilityHint(studioLocalized("Show the map as a standard map, satellite imagery, or both"))
+    }
+
+    private var followRunnerControl: some View {
+        Toggle(isOn: Binding(
+            get: { isFollowingRunner },
+            set: { setFollowingRunner($0) }
+        )) {
+            Label(studioLocalized("Follow Runner"), systemImage: Self.followRunnerSymbolName)
+                .font(AppDesign.Typography.compactMetric)
+        }
+        .toggleStyle(.button)
+        .buttonStyle(.borderless)
+        .padding(.horizontal, AppDesign.Spacing.medium)
+        .padding(.vertical, AppDesign.Spacing.small)
+        .background(.regularMaterial)
+        .clipShape(Capsule())
+        .help(studioLocalized("Keeps the map on the runner during replay. In 3D the map turns with the direction of travel. Moving the map turns this off."))
+        .accessibilityLabel(studioLocalized("Follow Runner"))
+        .accessibilityHint(studioLocalized("Keeps the map on the runner during replay. In 3D the map turns with the direction of travel. Moving the map turns this off."))
     }
 
     @ViewBuilder

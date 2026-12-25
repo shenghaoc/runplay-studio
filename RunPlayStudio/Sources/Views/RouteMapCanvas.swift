@@ -45,11 +45,11 @@ private extension RouteMapMarkerStyle {
 /// Whether the map still shows the route as the last fit framed it.
 ///
 /// `MapCameraPosition.positionedByUser` alone cannot tell: the 2D/3D command
-/// sets the position in code, which clears it, also after the user has moved
-/// the map.
+/// and Follow Runner set the position in code, which clears it, also when the
+/// map no longer shows the whole route.
 struct RouteMapFitState: Equatable {
-    /// True from a fit until the user moves the map. The automatic position a
-    /// map starts with frames its content too.
+    /// True from a fit until the user moves the map or the camera follows the
+    /// runner. The automatic position a map starts with frames its content too.
     private(set) var showsFittedRoute = true
 
     /// The map was fitted to its content.
@@ -58,9 +58,15 @@ struct RouteMapFitState: Equatable {
     }
 
     /// The 2D/3D command is about to set the position in code. The view stays
-    /// a fitted one only if the user had not moved the map before.
+    /// a fitted one only if it was one and the user had not moved the map.
     mutating func willSetPitch(positionedByUser: Bool) {
         showsFittedRoute = showsFittedRoute && !positionedByUser
+    }
+
+    /// The camera now follows the runner. The view it leaves behind when
+    /// following ends is not a fitted one either, until the next fit.
+    mutating func didFollowRunner() {
+        showsFittedRoute = false
     }
 
     /// Whether a resized map fits its content again: only while it shows the
@@ -87,9 +93,23 @@ struct RouteMapCanvas: View {
     let defaultDisplayMode: RouteMapDisplayMode?
     /// When false, fit/pitch updates jump without animation (Reduce Motion).
     let animateCamera: Bool
+    /// While non-nil, the camera goes where this says (Follow Runner). The
+    /// owner changes it a few times a second, never once a replay tick.
+    let followTarget: RunnerFollowTarget?
+    /// Called when the user moves, turns, tilts or zooms the map.
+    let onUserCameraChange: () -> Void
 
+    /// The imagery under the routes: one saved choice for every route map.
+    @AppStorage(RouteMapStyleChoice.storageKey) private var storedStyleRaw = RouteMapStyleChoice.standard.rawValue
     @State private var position: MapCameraPosition = .automatic
     @State private var currentCamera: MapCamera?
+    @State private var visibleRegion: MKCoordinateRegion?
+    @State private var followDistance: CLLocationDistance?
+    /// The target that the 3D camera glides to along the route.
+    @State private var glideTarget: RunnerFollowTarget?
+    /// Starts a glide. Two glides can have the same target, with a seek
+    /// between them.
+    @State private var glideCount = 0
     @State private var aspectRatio: Double?
     @State private var fitState = RouteMapFitState()
     @Namespace private var mapScope
@@ -104,7 +124,9 @@ struct RouteMapCanvas: View {
         presentationRequest: Int = 0,
         controlBottomInset: CGFloat,
         defaultDisplayMode: RouteMapDisplayMode? = nil,
-        animateCamera: Bool = true
+        animateCamera: Bool = true,
+        followTarget: RunnerFollowTarget? = nil,
+        onUserCameraChange: @escaping () -> Void = {}
     ) {
         self._displayMode = displayMode
         self.routes = routes
@@ -115,6 +137,21 @@ struct RouteMapCanvas: View {
         self.controlBottomInset = controlBottomInset
         self.defaultDisplayMode = defaultDisplayMode
         self.animateCamera = animateCamera
+        self.followTarget = followTarget
+        self.onUserCameraChange = onUserCameraChange
+    }
+
+    private var style: RouteMapStyleChoice {
+        RouteMapStyleChoice(rawValue: storedStyleRaw) ?? .standard
+    }
+
+    /// The gray of a stretch without data disappears on photographs, so it
+    /// is white there.
+    private func lineColor(_ lineStyle: RouteMapLineStyle) -> Color {
+        if style.showsImagery, case .metric(_, .noData) = lineStyle {
+            return .white.opacity(0.85)
+        }
+        return lineStyle.swiftUIColor
     }
 
     private var shouldAnimateCamera: Bool {
@@ -135,7 +172,7 @@ struct RouteMapCanvas: View {
             ForEach(routes) { route in
                 if route.coordinates.count >= 2 {
                     MapPolyline(coordinates: route.coordinates.map(\.mapKitCoordinate))
-                        .stroke(route.style.swiftUIColor, lineWidth: route.style.lineWidth)
+                        .stroke(lineColor(route.style), lineWidth: route.style.lineWidth + style.extraLineWidth)
                 }
             }
 
@@ -156,7 +193,7 @@ struct RouteMapCanvas: View {
                 }
             }
         }
-        .mapStyle(.standard(elevation: .realistic))
+        .mapStyle(style.mapStyle)
         // No default controls: they would show under the scoped ones below.
         .mapControls {}
         .overlay(alignment: .bottomTrailing) {
@@ -174,12 +211,26 @@ struct RouteMapCanvas: View {
             .padding()
             .padding(.bottom, controlBottomInset)
         }
+        // MapKit gives a new `position` its own short animation, whatever
+        // `withAnimation` asks for, and turns the map at once. Only keyframes
+        // take the time that the runner takes.
+        .mapCameraKeyframeAnimator(trigger: glideCount) { camera in
+            let duration = glideTarget?.animationSeconds ?? 0
+            KeyframeTrack(\MapCamera.centerCoordinate) {
+                LinearKeyframe(glideTarget?.coordinate ?? camera.centerCoordinate, duration: duration)
+            }
+            KeyframeTrack(\MapCamera.heading) {
+                LinearKeyframe(
+                    RunnerFollowCamera.heading(glideTarget?.heading, nearestTo: camera.heading), duration: duration
+                )
+            }
+        }
         // Around the overlay too: outside the scope, the controls show but do
         // nothing.
         .mapScope(mapScope)
         // A resized map keeps its camera, which can leave the route outside it.
         // Fit again, unless the user has moved the map, also before a 2D/3D
-        // command.
+        // command, or the camera has followed the runner since the last fit.
         .onGeometryChange(for: Double.self) { geometry in
             geometry.size.height > 0 ? geometry.size.width / geometry.size.height : 1
         } action: { newRatio in
@@ -190,6 +241,7 @@ struct RouteMapCanvas: View {
         }
         .onMapCameraChange(frequency: .onEnd) { context in
             currentCamera = context.camera
+            visibleRegion = context.region
             let newMode: RouteMapDisplayMode = context.camera.pitch >= 10 ? .threeD : .twoD
             if displayMode != newMode {
                 displayMode = newMode
@@ -216,8 +268,24 @@ struct RouteMapCanvas: View {
         .onChange(of: fitRequest) { _, _ in
             fitContent(animated: shouldAnimateCamera)
         }
+        .onChange(of: followTarget) { _, target in
+            if let target {
+                follow(target)
+            } else {
+                followDistance = nil
+            }
+        }
+        .onChange(of: position.positionedByUser) { _, byUser in
+            if byUser {
+                onUserCameraChange()
+            }
+        }
         .onChange(of: presentationRequest) { _, _ in
-            updatePitch(displayMode, animated: shouldAnimateCamera)
+            if let followTarget {
+                follow(followTarget, isNewStart: true)
+            } else {
+                updatePitch(displayMode, animated: shouldAnimateCamera)
+            }
         }
     }
 
@@ -265,6 +333,43 @@ struct RouteMapCanvas: View {
         }
     }
 
+    /// Moves the camera to the runner. In 3D the camera stays on the runner
+    /// and turns with the direction of travel. In 2D it stays north up and
+    /// moves only when the runner leaves the middle of the map.
+    ///
+    /// `isNewStart` moves the camera whatever the map shows: the first target,
+    /// and a 2D/3D change while it follows.
+    private func follow(_ target: RunnerFollowTarget, isNewStart: Bool = false) {
+        fitState.didFollowRunner()
+        let distance = followDistance ?? RunnerFollowCamera.cameraDistance(current: currentCamera?.distance)
+        let isFirstTarget = isNewStart || followDistance == nil
+        followDistance = distance
+        let isThreeD = displayMode == .threeD
+        if !isThreeD, !isFirstTarget, !target.isJump,
+           let visibleRegion, visibleRegion.holdsInMiddle(target.coordinate) {
+            return
+        }
+        // Along the route the camera glides; a seek or a 2D move is a short one.
+        if isThreeD, !isFirstTarget, !target.isJump, shouldAnimateCamera {
+            glideTarget = target
+            glideCount += 1
+            return
+        }
+        let newPosition = MapCameraPosition.camera(MapCamera(
+            centerCoordinate: target.coordinate,
+            distance: distance,
+            heading: isThreeD ? (target.heading ?? currentCamera?.heading ?? 0) : 0,
+            pitch: displayMode.cameraPitch
+        ))
+        guard shouldAnimateCamera else {
+            position = newPosition
+            return
+        }
+        withAnimation {
+            position = newPosition
+        }
+    }
+
     private func updatePitch(_ mode: RouteMapDisplayMode, animated: Bool) {
         guard let camera = currentCamera else {
             fitContent(animated: animated)
@@ -284,5 +389,24 @@ struct RouteMapCanvas: View {
         } else {
             position = newPosition
         }
+    }
+}
+
+private extension RouteMapStyleChoice {
+    var mapStyle: MapStyle {
+        switch self {
+        case .standard: .standard(elevation: .realistic)
+        case .satellite: .imagery(elevation: .realistic)
+        case .hybrid: .hybrid(elevation: .realistic)
+        }
+    }
+}
+
+extension MKCoordinateRegion {
+    /// True when `coordinate` is inside the middle 60% of the region each
+    /// way, so a map that shows the region need not move to keep it in view.
+    nonisolated func holdsInMiddle(_ coordinate: CLLocationCoordinate2D) -> Bool {
+        abs(coordinate.latitude - center.latitude) <= span.latitudeDelta * 0.3
+            && abs(coordinate.longitude - center.longitude) <= span.longitudeDelta * 0.3
     }
 }

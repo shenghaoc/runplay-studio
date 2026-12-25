@@ -1125,7 +1125,7 @@ and full-screen behavior.
 - the selected workout ID and the workout-detail tab use `@SceneStorage`;
 - sidebar visibility uses `@AppStorage`.
 
-The route color mode, the split-table column choices, the heart-rate zone
+The route color mode, the map style, the split-table column choices, the heart-rate zone
 settings and the open Settings pane are saved preferences, also in
 `@AppStorage`, owned by the views that show them.
 
@@ -1787,11 +1787,50 @@ only at its exact timestamp. No pause coordinates are synthesized.
 comparison, and personal-heatmap maps. It owns a `MapCameraPosition`, draws `MapPolyline` and
 `Annotation` content, and shows MapKit's own pitch toggle (2D/3D), compass and
 zoom buttons. The camera fits the content, and fits it again when the view
-changes size, until the user moves the map. The 2D/3D state changes the same map
-camera:
+changes size, until the user moves the map or the camera follows the runner. The
+2D/3D state changes the same map camera:
 
-- one realistic-elevation map style in both modes;
+- realistic elevation in both modes;
 - `MapCamera.pitch` of 0° versus a pitched perspective
+
+The map style is one saved preference for every route map
+(`RouteMapStyleChoice`: standard, satellite or hybrid, in `@AppStorage`). The
+canvas reads it and sets the matching `MapStyle`. On satellite imagery the
+route lines are 1.5 pt wider and a stretch without metric data is white, not
+gray. Exports do not read this preference: the summary card and the video keep
+their own map.
+
+#### Follow Runner
+
+The single-workout map has a **Follow Runner** toggle, also in the View menu.
+While it is on, `MapReferenceView` passes each replay tick to
+`RunnerFollowCamera`, a value type with no MapKit in it. Replay ticks 30 times a
+second; `RunnerFollowCamera` lets through one camera target each 250 ms, counted
+in the run's own time at the replay speed, so a late tick does not change which
+point is next. A target comes at once after a seek (`ReplayController.seekCount`
+tells a short seek from playback) and at the start of a route segment. A drag is
+many seeks, so it also gives one target each 250 ms, and its last point is held
+until it is due. In 3D, `RouteMapCanvas` gives each target along the route to
+`mapCameraKeyframeAnimator`, which moves and turns the camera at an even speed
+until the next target is due: the first point 250 ms or more ahead, at most 2
+seconds away. A new `MapCameraPosition` cannot do this: MapKit moves to it in
+about 0.3 seconds, whatever `withAnimation` asks for, and turns the map at once.
+A seek and a 2D move are such a short move.
+
+- **3D:** the camera centre is the runner and its heading is the direction of
+  travel. The direction is the bearing between the route points 40 m behind
+  and 40 m ahead in the same route segment, then smoothed over several
+  targets, so GPS noise does not turn the map. While the runner stands (the
+  speed limit of moving time), the last heading stays.
+- **2D:** the map stays north up, and moves only when the runner leaves the
+  middle 60% of the visible region.
+- **Zoom:** following keeps the camera distance the map has when it starts,
+  up to 6 km. From a wider view, such as the whole route, it goes to 1.2 km.
+- **Off:** moving, turning, tilting or zooming the map, **Fit Map**, and
+  another run turn following off (`MapCameraPosition.positionedByUser`). It
+  starts again only from the toggle. A seek, a pause and a change of replay
+  speed leave it on.
+- **Reduce Motion:** the camera moves to each target without animation.
 
 `ReplaySpeedPicker` is an `Equatable` view under `.equatable()`. Without that,
 `ViewThatFits` measured both speed pickers on every replay tick, and a tick
