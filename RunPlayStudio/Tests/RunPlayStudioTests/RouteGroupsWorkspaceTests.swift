@@ -133,10 +133,10 @@ import Testing
         #expect(routes.lastReclusterSummary == nil, "a failed pass must not report completion")
     }
 
-    // MARK: - Derived-name adoption (#134 part 1)
+    // MARK: - Derived-name adoption
 
     /// Two unrelated groups whose geometry rounds to the same base name must
-    /// not render identically in the routes list: the rows now read the
+    /// not render identically in the routes list: the rows read the
     /// set-level derived names, so colliding siblings disambiguate.
     @Test func testCollidingGroupsGetDistinctDerivedRowNames() {
         let north = RouteGroupsWorkspaceFixtures.namingGroup(
@@ -176,10 +176,7 @@ import Testing
     /// must carry one name everywhere. Deriving per row, or over the menus'
     /// `prefix(15)` window instead of the full set, breaks this.
     ///
-    /// This test does **not** assert that the 21 names are pairwise distinct:
-    /// a straddling fine sector can defeat Core's digest escalation, so that
-    /// invariant currently fails and is tracked as issue #158 rather than
-    /// being papered over here. What #149 owns is that every surface agrees.
+    /// Core's `RouteGroupingTests` prove that the names are pairwise distinct.
     @Test func testMenuNamesMatchRowNamesForTheSameGroupSet() {
         // Twenty-one colliding groups: more than the menus' 15-row cap, so a
         // window-scoped derivation would name the visible ones differently.
@@ -228,10 +225,9 @@ import Testing
         )
     }
 
-    /// The loop-closure threshold has exactly one product copy: the Studio
-    /// constant was removed in favour of Core's, so the routes list must name
-    /// its rows with Core's 100 m: a finish 90 m from the start closes a
-    /// loop, and one 110 m away does not.
+    /// The loop-closure threshold has exactly one product copy, in Core, so the
+    /// routes list must name its rows with Core's 100 m: a finish 90 m from the
+    /// start closes a loop, and one 110 m away does not.
     @Test func testRepresentativeLoopClosureUsesTheCoreThreshold() {
         #expect(
             WorkoutRouteGroup.defaultLoopClosureDistanceMeters == 100,
@@ -261,9 +257,7 @@ import Testing
     /// `applyOrganization`. The post-import assignment pass (and a full
     /// re-cluster) publish their result through `applyRouteGroupPassResult`,
     /// so a group created in this session must reach the picker without a
-    /// relaunch — found by the #159 manual pass, where a fresh 317-run import
-    /// left the picker at "Any Route" alone while the All Runs filter listed
-    /// fifteen groups.
+    /// relaunch.
     @Test func testAssignmentPassResultReachesTheHeatmapPicker() {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let group = RouteGroupsWorkspaceFixtures.namingGroup(bearingDegrees: 45, totalDistanceMeters: 1_200)
@@ -289,10 +283,10 @@ import Testing
     // MARK: - Layout budget
 
     /// The Routes split panes plus the navigation sidebar have to fit inside
-    /// the declared minimum window width. They previously summed to exactly
-    /// the window minimum (300 + 420 = 720), leaving nothing for the sidebar,
-    /// so at 720x500 the detail pane was squeezed below its own minimum and
-    /// the Latest Pace column and the Rename button clipped off-window.
+    /// the declared minimum window width. Panes that sum to the whole window
+    /// minimum leave nothing for the sidebar: at 720x500 the detail pane is
+    /// squeezed below its own minimum, and the Latest Pace value and the
+    /// Rename button are clipped off-window.
     @Test func testRoutesSplitMinimumsFitTheMinimumWindowAlongsideTheSidebar() {
         let panes = AppDesign.WindowLayout.routeListMinWidth
             + AppDesign.WindowLayout.routeDetailMinWidth

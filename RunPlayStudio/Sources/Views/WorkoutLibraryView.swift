@@ -287,7 +287,7 @@ struct WorkoutLibraryView: View {
             }
             if let collection = viewModel.activeSmartCollection {
                 Button("Rename…") {
-                    // Lightweight rename via the manage sheet focused flow.
+                    // The manager sheet does the renaming.
                     appState.showSmartCollectionsManager = true
                 }
                 Button("Delete…", role: .destructive) {
@@ -414,7 +414,7 @@ struct WorkoutLibraryView: View {
                 // Toggles, not Buttons: the menu draws a Toggle row's check
                 // mark and exposes it as the item's AX mark character, so the
                 // active range is marked. Choosing a row applies its range
-                // even when it is already checked, as the Buttons did.
+                // even when it is already checked.
                 Toggle("All Time", isOn: dateMenuCheck(.allTime))
                 Toggle("Last 30 Days", isOn: dateMenuCheck(.last30Days))
                 Toggle("Last 90 Days", isOn: dateMenuCheck(.last90Days))

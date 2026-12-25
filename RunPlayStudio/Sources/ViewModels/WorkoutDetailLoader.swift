@@ -7,19 +7,20 @@ import RunPlayCore
 /// workout is read from the library when a view opens it; one the library
 /// does not hold (a bundled demo, or any workout in an application state
 /// without a store) stays in memory. The runs opened last stay too, so going
-/// back to one does not read its file again.
+/// back to one does not read it from the library again.
 final class WorkoutDetailLoader {
     private let store: (any WorkoutLoading)?
     private var unsaved: [UUID: RunWorkout] = [:]
-    /// Library workouts whose newest values could not be written to their
-    /// files: a backfill or an elevation correction computed them and the
-    /// save failed. They stand in for the older file until a save succeeds.
-    /// They are kept apart from `recent`, which holds only what a file holds.
+    /// Library workouts whose newest values could not be saved: a backfill or
+    /// an elevation correction computed them and the save failed. They stand in
+    /// for the older stored copy until a save succeeds or the library is read
+    /// again. They are kept apart from `recent`, which holds only what the
+    /// library holds.
     private var unwritten: [UUID: RunWorkout] = [:]
-    /// Saved workouts as their files hold them.
+    /// Saved workouts as the library holds them.
     private var recent = RecentWorkoutCache<RunWorkout>()
     /// Changes announced per workout since launch. A read that overlaps one is
-    /// repeated, so an edited workout is never replaced by its older file.
+    /// repeated, so an edited workout is never replaced by its older stored copy.
     private var revisions: [UUID: Int] = [:]
     /// Counts the times the library was replaced. A read that began in an
     /// earlier library is not kept.
@@ -58,10 +59,10 @@ final class WorkoutDetailLoader {
 
     /// Call when a workout was imported, or its contents changed.
     ///
-    /// - Parameter isSaved: False when the change could not be written to the
-    ///   workout's file. The workout is then kept in memory, so a view that
+    /// - Parameter isSaved: False when the change could not be saved in the
+    ///   library. The workout is then kept in memory, so a view that
     ///   opens it gets the values the library shows, until a later change of
-    ///   that workout is saved.
+    ///   that workout is saved or the library is read again.
     func workoutDidChange(_ workout: RunWorkout, isSaved: Bool = true) {
         revisions[workout.id, default: 0] += 1
         if store == nil || unsaved[workout.id] != nil {
@@ -72,13 +73,13 @@ final class WorkoutDetailLoader {
                 keepRecent(workout)
             }
         } else {
-            // The file is older than this value: it is no saved snapshot.
+            // The library's copy is older than this value.
             unwritten[workout.id] = workout
             recent.remove(workout.id)
         }
     }
 
-    /// Whether the workout in memory is newer than its file.
+    /// Whether the workout in memory is newer than the library's copy.
     func hasUnwrittenChanges(id: UUID) -> Bool {
         unwritten[id] != nil
     }

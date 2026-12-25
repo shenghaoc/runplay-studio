@@ -26,8 +26,8 @@ extension ComparisonViewModel {
             return
         }
         // SwiftUI pickers may write their already-selected value while
-        // reconciling a restored view. Treat that as a no-op so a valid
-        // restored Route-Aware position is not cleared and recomputed.
+        // reconciling a view. Treat that as a no-op so the Route-Aware
+        // alignment and position are not cleared and recomputed.
         if host.isComparisonWorkspaceActive, comparisonWorkout?.id == workout.id {
             return
         }

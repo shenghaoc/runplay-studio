@@ -35,7 +35,7 @@ protocol ElevationCorrectionHost: AnyObject {
     var libraryWorkoutIDs: Set<UUID> { get }
     func canEditLibraryMetadata(_ workout: RunWorkout) -> Bool
     /// Replace one in-memory workout without rebuilding the library index.
-    /// `isSaved` is false when the workout is newer than its file.
+    /// `isSaved` is false when the workout is newer than the library's copy.
     func replaceInMemoryWorkout(_ workout: RunWorkout, isSaved: Bool)
     func forgetAnalysisContext(for workoutID: UUID)
     /// Apply runs whose elevation changed to everything that shows elevation.
@@ -403,7 +403,7 @@ final class ElevationCorrectionModel {
 /// of many runs at once.
 nonisolated final class ElevationPassInbox: Sendable {
     private struct State {
-        /// Each corrected run, and whether its file was written.
+        /// Each corrected run, and whether the library saved it.
         var pending: [(workout: RunWorkout, isSaved: Bool)] = []
         var latest: WorkoutLibraryStoreActor.DEMElevationPassUpdate?
         var corrected: Set<UUID> = []

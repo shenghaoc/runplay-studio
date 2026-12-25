@@ -5,9 +5,10 @@ import SwiftUI
 
 /// The distance chart's x domain, in kilometres: the whole workout.
 ///
-/// It is fixed so that nothing drawn at the replay position can widen it: an
-/// automatic domain grew to fit the position's label, which put negative
-/// kilometres on the axis and laid the series out again on each tick.
+/// It is fixed so that nothing drawn at the replay position can widen it. With
+/// the position's label drawn as a mark's annotation, an automatic domain would
+/// grow to fit it, put negative kilometres on the axis and lay the series out
+/// again on each tick.
 enum MetricChartXDomain {
     static func kilometers(totalDistanceMeters: Double) -> ClosedRange<Double> {
         let kilometers = totalDistanceMeters / 1_000

@@ -4,9 +4,10 @@ import Testing
 import UniformTypeIdentifiers
 @testable import RunPlayStudio
 
-/// The bundled demo workout through every export, the PNG card included. The
-/// tests of `ExportService`, `CSVRow`, `ExportFilenameBuilder` and the card
-/// model's text are in RunPlayCoreTests, with the types they test.
+/// The save panel's file types, and the bundled demo workout through the JSON,
+/// splits, segments, combined CSV and PNG exports. The tests of
+/// `ExportService`, `CSVRow`, `ExportFilenameBuilder` and the card model's text
+/// are in RunPlayCoreTests, with the types they test.
 @Suite struct ExportServiceTests {
 
     let exportService = ExportService()

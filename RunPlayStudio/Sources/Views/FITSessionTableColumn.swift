@@ -5,9 +5,8 @@ import CoreGraphics
 ///
 /// Extracted from `FITSessionImportView` so the sheet's width follows
 /// from its columns instead of being declared separately, and so the
-/// arithmetic is testable without driving the GUI. A separately declared
-/// 940 pt sheet once held columns that needed 996 pt, and the Status column
-/// was clipped at the sheet's edge.
+/// arithmetic is testable without driving the GUI. A sheet narrower than its
+/// columns clips the Status column at its edge.
 enum FITSessionTableColumn: InsetTableColumnLayout, Sendable {
     case include
     case session

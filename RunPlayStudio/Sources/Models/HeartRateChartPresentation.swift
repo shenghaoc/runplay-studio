@@ -27,7 +27,7 @@ enum HeartRateChartPlan: Equatable {
     case none
 
     /// Heart rate rides on the route points. Charted per point over distance,
-    /// smoothed, exactly as it always was.
+    /// smoothed.
     case routePoints
 
     /// A standalone series on a run that has a route. Each route point takes

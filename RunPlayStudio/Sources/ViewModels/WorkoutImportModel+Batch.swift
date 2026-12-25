@@ -40,8 +40,7 @@ extension WorkoutImportModel {
 
     /// Begin scanning a user-selected Strava bulk-export ZIP.
     func beginArchiveImport(from url: URL) {
-        // Mutual exclusion with multi-session FIT review / import and with the
-        // Apple Health review (same as `importWorkout` guarding `archiveSession`).
+        // Mutual exclusion with the multi-session FIT and Apple Health reviews.
         guard host?.operationState == .idle,
               archiveSession == nil,
               fitSessionImportSession == nil,
@@ -228,8 +227,8 @@ extension WorkoutImportModel {
             try Task.checkCancellation()
 
             guard result.routing == .review else {
-                // Legacy sessionless files and ordinary one-session files keep
-                // the existing direct-import flow — no sheet.
+                // Files with no session message or only one take the
+                // direct-import flow — no sheet.
                 host?.operationState = .idle
                 return .notNeeded
             }

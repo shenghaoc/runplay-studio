@@ -44,8 +44,6 @@ import Testing
         let importService = WorkoutImportService()
         let state = AppState(storeActor: storeActor, importService: importService, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         if loadSampleWorkout {
-            // For tests that need synchronous startup, call start() and wait.
-            // But many tests set up state directly, so we handle that below.
         }
         return state
     }
@@ -98,7 +96,6 @@ import Testing
 
         await appState.start()
 
-        // With nothing saved, it should load bundled demos.
         #expect(appState.workouts.count >= 1)
         #expect(appState.selectedWorkout != nil)
         #expect(appState.operationState == .idle)
@@ -201,7 +198,6 @@ import Testing
         #expect(try store.loadWorkout(id: importedID).id == importedID)
         #expect(try #require(try store.loadState()).workoutIDs == [importedID])
 
-        // Verify persistence across restarts.
         let freshAppState = makeAppState(store: store)
         await freshAppState.start()
         #expect(freshAppState.workouts.map(\.id) == [importedID])
@@ -250,7 +246,6 @@ import Testing
         #expect(appState.workouts.count == 1)
         #expect(appState.selectedWorkout?.id == w2.id)
 
-        // Verify persistence
         let freshAppState = makeAppState(store: store)
         await freshAppState.start()
         #expect(freshAppState.workouts.count == 1)
@@ -324,7 +319,6 @@ import Testing
         await appState1.start()
         #expect(appState1.selectedWorkout?.id == w1.id)
 
-        // User selects second workout
         appState1.selectWorkout(w2)
         #expect(appState1.selectedWorkout?.id == w2.id)
 
@@ -427,12 +421,11 @@ import Testing
         #expect(try store.loadWorkout(id: workout.id) == workout)
     }
 
-    // MARK: - No Store (Legacy Test Behavior)
+    // MARK: - No Store
 
     @Test func testNoStoreLoadsDemos() async {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         await appState.start()
-        // With nil store, should load demos via loadSampleWorkouts.
         #expect(appState.workouts.count >= 1)
     }
 }

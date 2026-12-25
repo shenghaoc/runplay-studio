@@ -2,10 +2,7 @@ import Foundation
 import SwiftUI
 import RunPlayCore
 
-/// Main comparison view showing two workouts side by side.
-///
-/// Uses the design system's comparison orange for visual identity
-/// and improved spacing throughout.
+/// Main comparison view: the primary run and the comparison run together.
 struct CompareView: View {
     var appState: AppState
     var comparison: ComparisonViewModel
@@ -208,7 +205,7 @@ struct CompareView: View {
         }
     }
 
-    /// Shared recovery CTA for route-aware alignment unavailable/failed states.
+    /// Shared recovery CTA for Route-Aware alignment unavailable/failed states.
     /// Kept in one place so both banners stay accessibility-parity.
     private var useDistanceAlignmentFallbackButton: some View {
         Button("Use Distance Alignment") {
@@ -224,9 +221,7 @@ struct CompareView: View {
 
     private var comparisonSelector: some View {
         ViewThatFits(in: .horizontal) {
-            // Wide layout
             wideComparisonSelector
-            // Compact layout
             compactComparisonSelector
         }
     }
@@ -287,14 +282,13 @@ struct CompareView: View {
         .background(AppDesign.panelBackground)
     }
 
-    /// Shared actions for wide and compact comparison selectors.
     private var comparisonActions: some View {
         clearButton
     }
 
     /// The column beside the map is 380...480 pt, widened to the split tables'
     /// measured width in the active language: "0:00 /公里 持平" is longer than
-    /// "0:00 /km", and a column sized for English cut the Δ column.
+    /// "0:00 /km", and a column sized for English would cut the Δ column.
     private var splitTablesColumnWidth: (minimum: CGFloat, maximum: CGFloat) {
         let tables = max(
             SplitComparisonTableView.columnWidths(for: comparison.splitComparisons).tableWidth,

@@ -3,7 +3,7 @@ import XCTest
 /// Captures a real RunPlay Studio window for the README.
 ///
 /// This is a local demo-assets tool, not part of the Studio unit-test suite or
-/// CI. `scripts/generate-demo-assets.sh` invokes this target through the
+/// CI. `scripts/generate-demo-assets.sh` invokes this test through the
 /// `RunPlayStudioDemoScreenshots` scheme and passes the library directory in
 /// the test runner's environment. The runner is sandboxed and cannot write to
 /// the output directory, so the script exports the attached screenshot.

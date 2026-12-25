@@ -1,6 +1,6 @@
 import Foundation
 
-/// Text and swatch rules for the Personal Heatmap legend and statistics (#205).
+/// Text and swatch rules for the Personal Heatmap legend and statistics.
 ///
 /// Kept as pure functions so the plural forms and the distinct-swatch rule
 /// are unit-tested for every language without rendering the view. Each count

@@ -50,8 +50,8 @@ private struct PersonalRecordsRequestKey: Hashable {
     struct WorkoutRevision: Hashable {
         let id: UUID
         let startDate: Date?
-        /// Record windows are the only persisted input; their identity is the
-        /// marker plus per-category window bounds.
+        /// Identifies the stored record windows: whether they were computed,
+        /// and each category's bounds and pace.
         let recordWindowsDigest: String
         /// The biggest-ascent input, which a DEM correction changes without
         /// touching any record window.
@@ -101,8 +101,8 @@ final class PersonalRecordsViewModel {
     /// Handle for the active one-off records backfill.
     @ObservationIgnored
     private var personalRecordsBackfillTask: Task<Void, Never>?
-    /// Whether Records has been opened with a user-selected scope this
-    /// process. See `TrendsViewModel.hasBeenOpened` for the preselect rule.
+    /// Whether Records has been opened this process. See
+    /// `TrendsViewModel.hasBeenOpened` for the preselect rule.
     private var hasBeenOpened = false
 
     init(
@@ -174,8 +174,6 @@ final class PersonalRecordsViewModel {
 
     // MARK: - Refresh
 
-    /// Recompute when the library, All Runs state, scope, or backfill output
-    /// changes.
     /// The cache key: each workout's record-relevant revision, the library
     /// entries, the smart collections, the query and the scope.
     private func requestKey(for inputs: PersonalRecordsRefreshInputs) -> PersonalRecordsRequestKey {
@@ -208,6 +206,8 @@ final class PersonalRecordsViewModel {
         }
     }
 
+    /// Recompute when the library, All Runs state, scope, or backfill output
+    /// changes.
     func refresh(inputs: PersonalRecordsRefreshInputs) {
         lastInputs = inputs
         let key = requestKey(for: inputs)
@@ -387,7 +387,7 @@ protocol PersonalRecordsHost: AnyObject {
     var activeLibrarySmartCollectionID: UUID? { get }
     func personalRecordsRefreshInputs() -> PersonalRecordsRefreshInputs
     /// Replace one in-memory workout without rebuilding the library index.
-    /// `isSaved` is false when the workout is newer than its file.
+    /// `isSaved` is false when the workout is newer than the library's copy.
     func replaceInMemoryWorkout(_ workout: RunWorkout, isSaved: Bool)
     func bumpPersonalRecordsLibraryRevision()
 }
@@ -415,8 +415,8 @@ extension PersonalRecordsViewModel {
         refresh(inputs: host.personalRecordsRefreshInputs())
     }
 
-    /// Start the one-off library backfill for snapshots that predate record
-    /// computation. Auto-starts the first time the Records workspace opens
+    /// Start the library backfill for runs stored without record windows.
+    /// Auto-starts the first time the Records workspace opens
     /// with pending work; never runs during library load. Each computed
     /// snapshot is applied in memory as it arrives so no work is lost, and
     /// the table re-aggregates once when the pass ends; cancellation keeps
@@ -492,7 +492,8 @@ extension PersonalRecordsViewModel {
     /// The inline banner text for a finished pass, or `nil` when every
     /// workout was analyzed and saved. Analysis failures are retried the next
     /// time Records opens; a save failure leaves the in-memory snapshot
-    /// complete, so only a later launch re-reads the incomplete file.
+    /// complete, so the run is analyzed again only after its stored copy is read
+    /// again: at the next launch or, for example, after a batch import.
     static func personalRecordsBackfillFailureMessage(
         _ result: WorkoutLibraryStoreActor.PersonalRecordsBackfillResult
     ) -> String? {

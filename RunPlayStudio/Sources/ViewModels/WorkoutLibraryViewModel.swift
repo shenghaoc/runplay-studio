@@ -752,8 +752,8 @@ final class WorkoutLibraryViewModel {
         sourceFilter = query.filter.source
         dataFilters = query.filter.data
         tagFilter = query.filter.tags
-        // A collection saved on a group since merged or removed keeps its ID;
-        // a merged-away group resolves to its target.
+        // A collection can still name a group since merged or removed; a
+        // merged-away group resolves to its target.
         routeFilter = Self.redirectingMergedGroup(
             from: query.filter.route,
             known: routeGroups,

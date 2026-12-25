@@ -3,8 +3,8 @@ import RunPlayCore
 import Testing
 @testable import RunPlayStudio
 
-/// `MetricChartDataBuilder` (Studio) only. The `ChartSelectionMapper` tests are
-/// in RunPlayCoreTests, with the type they test.
+/// Studio's `MetricChartDataBuilder` and `MetricChartXDomain`. The other
+/// `ChartSelectionMapper` tests are in RunPlayCoreTests, with the type they test.
 @Suite struct ChartSelectionMapperTests {
 
     // MARK: - Elevation chart data
@@ -60,7 +60,7 @@ import Testing
                 longitude: -122.4194,
                 altitudeMeters: 10 + fraction * 20,
                 distanceFromStartMeters: fraction * totalDistance,
-                elapsedSeconds: fraction * totalDistance / 3.0 // ~3 m/s pace
+                elapsedSeconds: fraction * totalDistance / 3.0 // 3 m/s
             )
         }
     }

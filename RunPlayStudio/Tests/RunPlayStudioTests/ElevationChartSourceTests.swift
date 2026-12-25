@@ -54,7 +54,7 @@ import Testing
 
     /// A source switch breaks the drawn line but is not a recording gap: the
     /// series built without the split has none, and the split series would be
-    /// spoken as one. The chart view chooses between them.
+    /// spoken as one.
     @Test func testUnsplitSeriesHaveNoGapAtASourceSwitch() {
         let values: [Double?] = [612, 612, 600, 600]
         let split = ElevationChartSourceSplit(sourceIsDEM: [true, true, false, false], fallbackIsDEM: false)

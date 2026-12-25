@@ -6,11 +6,10 @@ import Testing
 /// The Strava archive review table must fit its sheet, and its widest labels
 /// must fit their columns.
 ///
-/// Regression context: the sheet declared a 720 pt minimum width of its own
-/// while its six columns needed 843 pt, so the table was laid out wider than
-/// the sheet. The last 123 pt (Status and part of Format) were clipped at the
-/// sheet's edge, behind an overlay scroller that is hidden at rest. The
-/// Format column also cut "Unsupported", and the Type column cut long
+/// A sheet narrower than its columns lays the table out wider than itself and
+/// clips Status and part of Format at its edge, behind an overlay scroller that
+/// is hidden at rest. A narrow Format column cuts "Unsupported". Type labels
+/// wrap onto a second line; on one line, a narrow Type column would cut long
 /// activity types such as "Mountain Bike Ride".
 @Suite struct StravaArchiveImportLayoutTests {
 

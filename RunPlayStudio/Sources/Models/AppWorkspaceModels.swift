@@ -1,6 +1,6 @@
 import Foundation
 
-/// Observable state for library operations.
+/// The library operation in progress.
 public enum LibraryOperationState: Equatable {
     case idle
     case loadingLibrary

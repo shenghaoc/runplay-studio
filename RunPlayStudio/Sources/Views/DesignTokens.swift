@@ -3,9 +3,8 @@ import SwiftUI
 
 /// Central design tokens for RunPlay Studio.
 ///
-/// All views reference these tokens instead of hardcoding colors, spacing,
-/// or typography values. This keeps the visual language cohesive and makes
-/// future theme adjustments trivial.
+/// Views use these tokens for the shared colors, spacing and typography, which
+/// keeps the visual language cohesive.
 enum AppDesign {
 
     // MARK: - Color Palette
@@ -16,13 +15,13 @@ enum AppDesign {
     /// Warm comparison orange — used for comparison route and secondary emphasis.
     static let comparisonOrange = Color(hex: 0xFF9F0A)
 
-    /// Energetic green — used for start markers, positive deltas, success states.
+    /// Energetic green — used for start markers, elevation, better deltas.
     static let energeticGreen = Color(hex: 0x30D158)
 
-    /// Alert red — used for finish markers, negative deltas, heart rate.
+    /// Alert red — used for finish markers, worse deltas, heart rate.
     static let alertRed = Color(hex: 0xFF453A)
 
-    /// Soft purple — used for elevation, descent segments.
+    /// Soft purple — used for cadence, descent segments.
     static let softPurple = Color(hex: 0xBF5AF2)
 
     /// Warm yellow — used for current position, caution states.
@@ -72,7 +71,8 @@ enum AppDesign {
 
     // MARK: - Semantic Helpers
 
-    /// Returns a green/red color for positive/negative deltas, with a dead-zone threshold.
+    /// Green for a negative delta (less time, a faster pace) and red for a positive
+    /// one. Secondary for no delta, or one smaller than `threshold`.
     static func deltaColor(_ delta: Double?, threshold: Double = 0.5) -> Color {
         guard let d = delta, d.isFinite, abs(d) >= threshold else { return .secondary }
         return d < 0 ? energeticGreen : alertRed
@@ -125,18 +125,18 @@ enum AppDesign {
     // MARK: - Corner Radius
 
     enum Radius {
-        /// 6pt — small badges, tags
+        /// 6pt — small badges, tags, banners
         static let small: CGFloat = 6
-        /// 8pt — cards, panels
+        /// 8pt — cards, map legends
         static let medium: CGFloat = 8
-        /// 12pt — large cards, overlays
+        /// 12pt — panels, maps, overlays
         static let large: CGFloat = 12
     }
 
     // MARK: - Typography
     //
     // Semantic type tokens with clear role assignments.
-    // Uses SwiftUI semantic font sizes to respect Dynamic Type.
+    // Uses SwiftUI's semantic text styles; macOS has no Dynamic Type.
     // Weights are assigned by role, not by feel:
     //   .bold     — primary data, hero values
     //   .semibold — section heads, metric values
@@ -144,7 +144,7 @@ enum AppDesign {
     //   .regular  — body prose (default .body)
 
     enum Typography {
-        /// Display — largest hero numbers in export cards and key stat callouts.
+        /// Display — the title of a route group's detail.
         /// `.largeTitle` ~26pt on macOS.
         static let display = Font.system(.largeTitle, design: .rounded, weight: .bold)
 
@@ -152,7 +152,7 @@ enum AppDesign {
         /// `.title2` ~17pt on macOS.
         static let heading2 = Font.title2.weight(.semibold)
 
-        /// Sub-section heading — compare panels, export sub-headers.
+        /// Sub-section heading — titles of the comparison and heatmap empty states.
         /// `.title3` ~15pt on macOS.
         static let heading3 = Font.title3.weight(.semibold)
 
@@ -171,7 +171,7 @@ enum AppDesign {
         static let secondary = Font.subheadline
 
         /// Large metric value — prominent data numbers (title3 at ~15pt).
-        /// Used for key metrics in detail panels and comparison cards.
+        /// Used for the metrics in the run header.
         static let metricLarge = Font.system(.title3, design: .rounded, weight: .semibold)
 
         /// Standard metric value — data numbers in badges, cards, and tables.
@@ -179,11 +179,11 @@ enum AppDesign {
         static let metricValue = Font.callout.weight(.semibold)
 
         /// Metric label — label text beneath metric values.
-        /// `.caption` ~11pt medium on macOS.
+        /// `.caption` ~10pt medium on macOS.
         static let metricLabel = Font.caption.weight(.medium)
 
         /// Compact metric — tighter data numbers for badge / sidebar contexts.
-        /// `.caption` ~11pt medium on macOS (same base size as metricLabel, different context).
+        /// `.caption` ~10pt medium on macOS (same font as metricLabel, different context).
         static let compactMetric = Font.caption.weight(.medium)
 
         /// Compact label — smallest label text for tight spaces.
@@ -191,11 +191,10 @@ enum AppDesign {
         static let compactLabel = Font.caption2.weight(.medium)
 
         /// Monospaced number caption — compact aligned digits.
-        /// Uses `.caption`; apply `.monospacedDigit()`.
         static let monoCaption = Font.caption.monospacedDigit()
 
         /// Empty-state icon — decorative symbol in empty views.
-        /// `.largeTitle` weight .light for airy presence.
+        /// A fixed 40pt, light weight.
         static let emptyStateIcon = Font.system(size: 40, weight: .light)
     }
 
@@ -204,7 +203,7 @@ enum AppDesign {
     /// Opaque grouped surface. Avoids muddy transparency over maps and charts.
     static var panelBackground: some ShapeStyle { .background }
 
-    /// Card background with subtle warmth.
+    /// Card background: the system's secondary background.
     static var cardBackground: some ShapeStyle { .background.secondary }
 
     /// The stable canvas behind every analysis workspace.
@@ -231,7 +230,7 @@ extension Color {
 ///
 /// Supports two layout modes:
 /// - `.centered` (default) — used in compact badge contexts like the live metrics panel.
-/// - `.leading` — used in summary cards and detail rows.
+/// - `.leading` — the same stack, aligned to its leading edge.
 struct MetricDisplay: View {
     enum Layout {
         case centered, leading

@@ -3,7 +3,7 @@ import Testing
 @testable import RunPlayCore
 @testable import RunPlayStudio
 
-/// The route filter menus' secondary line (issue #134): run count and date
+/// The route filter menus' secondary line: run count and date
 /// span per route, derived from library entries.
 @Suite struct RouteGroupMenuDetailTests {
     private let utc = TimeZone(identifier: "UTC")!
@@ -75,8 +75,6 @@ import Testing
         #expect(subtitle(RouteGroupMenuDetail(runCount: 4)) == "4 runs")
     }
 
-    /// Two routes whose names collide on the bare base name still read
-    /// differently on the secondary line.
     @Test func testSpanningYearsNamesBothYears() {
         let text = subtitle(RouteGroupMenuDetail(
             runCount: 12,

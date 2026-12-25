@@ -2,9 +2,6 @@ import SwiftUI
 import RunPlayCore
 
 /// Main detail view for a selected workout showing Apple Maps, charts, and summary.
-///
-/// Uses grouped backgrounds instead of divider-heavy layouts to create
-/// visual hierarchy without clutter.
 struct WorkoutDetailView: View {
     let workout: RunWorkout
     @Bindable var appState: AppState
@@ -79,7 +76,6 @@ struct WorkoutDetailView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // GPS data warning banner
             if !workout.hasRoute {
                 gpsWarningBanner
             }
@@ -322,7 +318,7 @@ struct WorkoutDetailView: View {
         case .charts:
             let context = appState.analysisContext(for: workout)
             let elevationProfile = context.elevationProfile
-            // The chart stack scrolls inside its own panel (#193): its natural
+            // The chart stack scrolls inside its own panel: its natural
             // height can exceed the minimum window, and the replay dock below
             // must stay on screen.
             ScrollView(.vertical) {
@@ -393,13 +389,12 @@ struct WorkoutDetailView: View {
 
     // The side-by-side dock is chosen only when the metrics panel at its own
     // width and the controls fit together, so it sizes to the panel's labels in
-    // the active language instead of to a share picked for English: a 620 pt cap
-    // scrolled the last tile ("Split" / "分段") out of the panel in Chinese.
+    // the active language instead of to a share picked for English.
     // Otherwise the dock stacks, and the panel gets the full row. The panel is
     // fixed at its ideal width beside the controls, so `HStack` cannot offer it
-    // less than it needs, which is how the controls once overflowed and widened
-    // the whole detail view past the window, clipping the Splits table's first
-    // and last columns at the 720 pt window minimum (#146).
+    // less than it needs: the controls would overflow and widen the whole detail
+    // view past the window, clipping the Splits table's first and last columns
+    // at the 720 pt window minimum.
     private var replayDock: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: AppDesign.Spacing.xxLarge) {
@@ -427,7 +422,7 @@ struct WorkoutDetailView: View {
     }
 
     // Compressing the panel wraps its labels one letter per line ("Moving"
-    // did at a 1200 pt window), so below its ideal width it scrolls instead.
+    // does at a 1200 pt window), so below its ideal width it scrolls instead.
     private var scrollingMetricsPanel: some View {
         ViewThatFits(in: .horizontal) {
             currentMetricsPanel
@@ -467,8 +462,8 @@ private struct StandingRecordsBadgesRow: View {
     let badges: [StandingRecordBadge]
 
     // A chip's text never wraps: squeezed into the detail column at the 720 pt
-    // window minimum, titles broke one letter per line and the row grew tall
-    // enough to leave the Splits table no height at all (#146). Chips that
+    // window minimum, titles would break one letter per line and the row would
+    // grow tall enough to leave the Splits table no height at all. Chips that
     // do not fit move to further rows; a scroll view would hide their values.
     var body: some View {
         // Every chips-per-row count is tried, widest first, so nine chips
@@ -532,11 +527,10 @@ private struct WorkoutHeaderView: View {
     // The metric row has a hard minimum of roughly 750 pt (each metric keeps
     // 72 pt or its value's width, with 24 pt gaps). The window's minimum is
     // 720 pt, which leaves about 470 pt of detail column beside the sidebar,
-    // and a row that cannot shrink widened the whole detail view past the
-    // column: the overflow was clipped on both edges, taking the Splits
-    // table's first and last columns with it (#146). When the row does not
-    // fit, the metrics scroll instead, so every summary value stays reachable
-    // and wide windows are unchanged.
+    // and a row that cannot shrink would widen the whole detail view past the
+    // column: the overflow is clipped on both edges, taking the Splits
+    // table's first and last columns with it. When the row does not fit, the
+    // metrics scroll instead, so every summary value stays reachable.
     var body: some View {
         VStack(alignment: .leading, spacing: AppDesign.Spacing.small) {
             ViewThatFits(in: .horizontal) {
@@ -720,7 +714,7 @@ private struct TabBarView: View {
             Spacer()
         }
         // The window subtitle describes the selected tab; beside the tabs the
-        // grey text read as a disabled button.
+        // grey text would read as a disabled button.
         .navigationSubtitle(tabContext)
     }
 

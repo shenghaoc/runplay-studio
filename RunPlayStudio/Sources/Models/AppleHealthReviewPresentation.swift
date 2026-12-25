@@ -31,7 +31,7 @@ enum AppleHealthReviewPresentation {
         return spaced(remainder)
     }
 
-    /// Split lowerCamelCase into words, keeping acronym runs together.
+    /// Split UpperCamelCase into words, keeping acronym runs together.
     private static func spaced(_ identifier: String) -> String {
         var words: [String] = []
         var current = ""

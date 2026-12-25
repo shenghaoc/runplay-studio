@@ -41,10 +41,11 @@ extension FocusedValues {
 
 /// Window-wide navigation and replay commands exposed through the native menu bar.
 ///
-/// Shortcut definitions are owned by `CommandRegistry`. Handlers use focused
-/// action bundles so availability follows the active workspace. A narrow
-/// NotificationCenter fallback remains for workspace navigation when macOS
-/// clears scene focus (for example after reopening the singleton window).
+/// Titles and help come from `CommandRegistry`, which also lists each shortcut
+/// for Help ▸ Keyboard Shortcuts, so a shortcut set here must match its entry
+/// there. Handlers use focused action bundles so availability follows the
+/// active workspace. A narrow NotificationCenter fallback remains for workspace
+/// navigation when macOS clears scene focus (for example after reopening the singleton window).
 struct WorkoutViewCommands: Commands {
     @FocusedBinding(\.workoutTabSelection) private var selectedTab
     @FocusedValue(\.appWorkspaceActions) private var workspaceActions

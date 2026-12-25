@@ -29,7 +29,7 @@ struct ExportSummaryCardView: View {
     let cardWidth: CGFloat = CGFloat(PNGSummaryExportDimensions.width)
     let cardHeight: CGFloat = CGFloat(PNGSummaryExportDimensions.height)
 
-    /// Metrics-only convenience used by older call sites.
+    /// Metrics-only convenience: a light card without a map.
     init(model: ExportSummaryCardModel) {
         self.presentation = ExportSummaryCardPresentation(
             model: model,

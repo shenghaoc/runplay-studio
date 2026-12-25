@@ -4,9 +4,9 @@ import RunPlayCore
 
 /// Thins the metric chart's series to what its width can show.
 ///
-/// Swift Charts lays out every mark, so a metric switch on a long run held the
-/// main thread. The x domain is cut into columns about a point wide, and each
-/// column of each continuous series keeps its lowest and highest point, so no
+/// Swift Charts lays out every mark, so a metric switch on a long run would
+/// hold the main thread. The x domain is cut into columns about a point wide,
+/// and each column of each continuous series keeps its lowest and highest point, so no
 /// peak is lost. A series also keeps its first and last point, so lines still
 /// start and stop, and gaps still open, where they did.
 ///

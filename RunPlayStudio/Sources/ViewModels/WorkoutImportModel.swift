@@ -42,7 +42,7 @@ final class WorkoutImportModel {
     let storeActor: WorkoutLibraryStoreActor?
     /// The import service for parsing workout files off the main actor.
     let importService: WorkoutImportServicing?
-    /// Platform archive service (ZIP scan/import). Nil in tests without platform.
+    /// Strava archive service (ZIP scan/import). Nil disables archive import.
     let archiveService: (any WorkoutArchiveScanning & WorkoutArchiveImporting)?
     /// Core multi-session FIT scan/import service. Nil disables the review
     /// sheet entirely; every FIT file then follows the direct import path.
@@ -109,7 +109,7 @@ final class WorkoutImportModel {
         openedFilesTask?.cancel()
     }
 
-    /// True while an import review sheet or Apple Health scan is open.
+    /// True while an import review sheet is open.
     var isPresentingImportSession: Bool {
         archiveSession != nil
             || fitSessionImportSession != nil
@@ -203,7 +203,7 @@ final class WorkoutImportModel {
             var workout = try await importService.importWorkout(from: url)
             try Task.checkCancellation()
             if skipsDuplicates, isInLibrary(workout) { return .duplicate }
-            // Correct elevation before the load re-stamp so the saved snapshot
+            // Correct elevation before the save, so the saved workout
             // is final; a correction that cannot finish keeps the import.
             workout = try await ElevationCorrectionModel.correctImportedElevation(
                 of: workout,
@@ -272,12 +272,9 @@ final class WorkoutImportModel {
         }
     }
 
-    /// Wording for the parse-level failures, shared by every file-based import
-    /// entry point so it cannot drift between them.
-    ///
-    /// These three cases do not depend on how the file was selected. Returns
-    /// nil for `.unsupportedFormat` and `.fileNotFound`, whose wording depends
-    /// on the entry point and is therefore owned by each caller.
+    /// Wording for the parse-level failures. Returns nil for
+    /// `.unsupportedFormat` and `.fileNotFound`, which `importErrorMessage`
+    /// words itself.
     static func parseLevelImportErrorMessage(
         for error: WorkoutImportError,
         filename: String
