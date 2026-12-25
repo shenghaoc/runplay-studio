@@ -33,6 +33,9 @@ final class LibraryOrganizationModel {
 
     @ObservationIgnored
     weak var host: (any LibraryOrganizationHost)?
+    /// Records the favourite, tag, name and notes edits for Undo.
+    @ObservationIgnored
+    var undo: LibraryUndoModel?
     private let store: (any WorkoutLibraryOrganizationStoring)?
     private let workoutLibrary: WorkoutLibraryViewModel
     private let announcementPolicy: AccessibilityAnnouncementPolicy
@@ -63,7 +66,24 @@ final class LibraryOrganizationModel {
     /// Set or clear the favourite mark of a library workout. Reports an error for
     /// demos.
     @discardableResult
-    func setFavorite(_ isFavorite: Bool, workoutID: UUID) async -> Bool {
+    func setFavorite(_ isFavorite: Bool, workoutID: UUID, recordsUndo: Bool = true) async -> Bool {
+        let wasFavorite = favoriteWorkoutIDs.contains(workoutID)
+        guard await saveFavorite(isFavorite, workoutID: workoutID) else { return false }
+        if recordsUndo, wasFavorite != isFavorite {
+            undo?.record(
+                isFavorite ? studioLocalized("Add to Favourites") : studioLocalized("Remove from Favourites"),
+                undo: { [weak self] in
+                    await self?.setFavorite(wasFavorite, workoutID: workoutID, recordsUndo: false) ?? false
+                },
+                redo: { [weak self] in
+                    await self?.setFavorite(isFavorite, workoutID: workoutID, recordsUndo: false) ?? false
+                }
+            )
+        }
+        return true
+    }
+
+    private func saveFavorite(_ isFavorite: Bool, workoutID: UUID) async -> Bool {
         guard let store, let host, host.hasPersistedLibrary, host.libraryWorkoutIDs.contains(workoutID) else {
             self.host?.presentError(studioLocalized("Favourites apply to imported library workouts, not bundled demos."))
             return false
@@ -151,6 +171,8 @@ final class LibraryOrganizationModel {
         }
         do {
             try await store.deleteTag(id: id)
+            // The recorded edits can name this tag, and it does not come back.
+            undo?.forgetAll()
             tags.removeAll { $0.id == id }
             var assignmentChanges: [UUID: Set<UUID>] = [:]
             for entry in workoutLibrary.entries where entry.tagIDs.contains(id) {
@@ -199,7 +221,24 @@ final class LibraryOrganizationModel {
     }
 
     @discardableResult
-    func setTags(_ tagIDs: Set<UUID>, forWorkoutID workoutID: UUID) async -> Bool {
+    func setTags(_ tagIDs: Set<UUID>, forWorkoutID workoutID: UUID, recordsUndo: Bool = true) async -> Bool {
+        let earlier = workoutLibrary.entry(for: workoutID)?.tagIDs ?? []
+        guard await saveTags(tagIDs, forWorkoutID: workoutID) else { return false }
+        if recordsUndo, earlier != tagIDs {
+            undo?.record(
+                studioLocalized("Edit Tags"),
+                undo: { [weak self] in
+                    await self?.setTags(earlier, forWorkoutID: workoutID, recordsUndo: false) ?? false
+                },
+                redo: { [weak self] in
+                    await self?.setTags(tagIDs, forWorkoutID: workoutID, recordsUndo: false) ?? false
+                }
+            )
+        }
+        return true
+    }
+
+    private func saveTags(_ tagIDs: Set<UUID>, forWorkoutID workoutID: UUID) async -> Bool {
         organizationEditError = nil
         guard let store, let host, host.hasPersistedLibrary, host.libraryWorkoutIDs.contains(workoutID) else {
             organizationEditError = studioLocalized("Tags apply to imported library workouts, not bundled demos.")
@@ -216,8 +255,50 @@ final class LibraryOrganizationModel {
         }
     }
 
+    /// One edit of several runs is one step for Undo: it gives every run
+    /// the tags it had before.
     @discardableResult
     func updateTags(
+        workoutIDs: Set<UUID>,
+        addTagIDs: Set<UUID>,
+        removeTagIDs: Set<UUID>,
+        recordsUndo: Bool = true
+    ) async -> Bool {
+        var earlier: [UUID: Set<UUID>] = [:]
+        for id in workoutIDs.intersection(host?.libraryWorkoutIDs ?? []) {
+            earlier[id] = workoutLibrary.entry(for: id)?.tagIDs ?? []
+        }
+        guard await saveTagChanges(workoutIDs: workoutIDs, addTagIDs: addTagIDs, removeTagIDs: removeTagIDs) else {
+            return false
+        }
+        if recordsUndo {
+            undo?.record(
+                studioLocalized("Edit Tags"),
+                undo: { [weak self] in
+                    await self?.restoreTags(earlier) ?? false
+                },
+                redo: { [weak self] in
+                    await self?.updateTags(
+                        workoutIDs: workoutIDs,
+                        addTagIDs: addTagIDs,
+                        removeTagIDs: removeTagIDs,
+                        recordsUndo: false
+                    ) ?? false
+                }
+            )
+        }
+        return true
+    }
+
+    /// Gives each run the tags it had. It stops at the first run that fails.
+    private func restoreTags(_ earlier: [UUID: Set<UUID>]) async -> Bool {
+        for (workoutID, tagIDs) in earlier {
+            guard await setTags(tagIDs, forWorkoutID: workoutID, recordsUndo: false) else { return false }
+        }
+        return true
+    }
+
+    private func saveTagChanges(
         workoutIDs: Set<UUID>,
         addTagIDs: Set<UUID>,
         removeTagIDs: Set<UUID>
@@ -386,6 +467,33 @@ final class LibraryOrganizationModel {
     /// Persist name/notes for a library workout. UI updates only after success.
     @discardableResult
     func updateWorkoutMetadata(
+        workoutID: UUID,
+        name: String?,
+        notes: String?,
+        recordsUndo: Bool = true
+    ) async -> Bool {
+        let earlier = host?.workout(id: workoutID)?.metadata
+        guard await saveWorkoutMetadata(workoutID: workoutID, name: name, notes: notes) else { return false }
+        let saved = host?.workout(id: workoutID)?.metadata
+        if recordsUndo, let earlier, let saved, earlier.name != saved.name || earlier.notes != saved.notes {
+            undo?.record(
+                earlier.notes == saved.notes ? studioLocalized("Rename Run") : studioLocalized("Edit Run Details"),
+                undo: { [weak self] in
+                    await self?.updateWorkoutMetadata(
+                        workoutID: workoutID, name: earlier.name, notes: earlier.notes, recordsUndo: false
+                    ) ?? false
+                },
+                redo: { [weak self] in
+                    await self?.updateWorkoutMetadata(
+                        workoutID: workoutID, name: saved.name, notes: saved.notes, recordsUndo: false
+                    ) ?? false
+                }
+            )
+        }
+        return true
+    }
+
+    private func saveWorkoutMetadata(
         workoutID: UUID,
         name: String?,
         notes: String?

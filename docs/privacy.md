@@ -16,6 +16,13 @@ The original imported file is never modified. When you delete a workout in the
 app, it removes only RunPlay Studio's stored copy. The original file stays where
 you kept it.
 
+**Edit > Undo** can bring a deleted run back, with its route, name, notes, tags
+and favourite mark. For this the app keeps the deleted run in memory only, as
+part of the window's undo history. It is no longer in the library store or in
+the system's search index. The run can be brought back until you quit the app
+or delete a tag, which clears the undo history. After that
+the app holds nothing of it.
+
 The app uses no database server, cloud storage, or sync service, and iCloud sync
 is off for the store. All data stays on your filesystem under your control.
 

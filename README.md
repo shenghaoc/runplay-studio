@@ -52,6 +52,7 @@ Apple Health export archive.
   matching, with deltas, an active-pace chart, and a combined 2D/3D map.
 - **Library and records** — Search, filter, sort, tag, favourite, and rename
   runs; save smart collections; see personal records and improvement history.
+  Undo and redo these changes, and the deletion of a run, from the Edit menu.
 - **Across the library** — Personal Heatmap, Trends, and route grouping show
   where, when, and how often you run.
 - **Elevation** — Correct recorded elevation from Terrarium DEM tiles that you

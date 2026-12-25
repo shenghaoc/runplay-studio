@@ -169,6 +169,8 @@ final class AppState {
     let imports: WorkoutImportModel
     /// Deletes workouts from the persisted library.
     let deletion: WorkoutDeletionModel
+    /// Undo and redo for library edits: name, notes, tags, favourite, delete.
+    let libraryUndo = LibraryUndoModel()
 
     /// Retained, injectable policy shared by app-owned transition models.
     let announcementPolicy: AccessibilityAnnouncementPolicy
@@ -285,6 +287,10 @@ final class AppState {
         routeGroupsViewModel.host = self
         personalRecords.host = self
         libraryOrganization.host = self
+        libraryOrganization.undo = libraryUndo
+        libraryUndo.onFailure = { [weak self] in
+            self?.presentError(studioLocalized("That change could not be undone or redone, so the undo history was cleared."))
+        }
         elevationCorrection.host = self
         imports.host = self
     }
@@ -505,9 +511,14 @@ final class AppState {
     ///
     /// The library write runs off the main actor. UI state updates
     /// only after the logical deletion commits.
-    func deleteWorkout(id: UUID) async {
-        guard operationState == .idle else { return }
+    @discardableResult
+    func deleteWorkout(id: UUID, recordsUndo: Bool = true) async -> Bool {
+        guard operationState == .idle else { return false }
         cancelOpenings(of: id)
+        // What Undo needs to bring the run back. Demos are not in the library
+        // and their deletion is not recorded.
+        let deleted = recordsUndo ? await deletedWorkoutSnapshot(id: id) : nil
+        var didDelete = false
 
         // Cancel pending selection persistence to prevent a stale write
         // from saving the deleted workout as selected after removal.
@@ -527,6 +538,7 @@ final class AppState {
         let outcome = await deletion.delete(workoutID: id, newSelectedID: newSelectedID)
         switch outcome {
         case .deleted:
+            didDelete = true
             // A read of the workout that began before the deletion must not
             // show it afterwards.
             cancelOpenings(of: id)
@@ -541,6 +553,9 @@ final class AppState {
                 deletingComparisonWorkout: comparisonViewModel.comparisonWorkout?.id == id,
                 successor: successor
             )
+            if let deleted {
+                recordDeletion(of: deleted)
+            }
         case .failed(let message):
             presentError(message)
         }
@@ -553,6 +568,67 @@ final class AppState {
         Task { @MainActor in
             await self.routeGroupsViewModel.refreshRouteGroupOrganization()
         }
+        return didDelete
+    }
+
+    // MARK: - Undo of a deletion
+
+    /// A deleted library run as Undo brings it back: the whole stored run,
+    /// with its route, name and notes, and its favourite mark and tags.
+    ///
+    /// It exists only in the undo history, in memory. It is gone when the
+    /// history is cleared and when the app quits.
+    struct DeletedWorkout {
+        let workout: RunWorkout
+        let isFavorite: Bool
+        let tagIDs: Set<UUID>
+    }
+
+    private func deletedWorkoutSnapshot(id: UUID) async -> DeletedWorkout? {
+        guard deletion.persists, libraryWorkoutIDs.contains(id),
+              let workout = try? await workoutDetails.workout(id: id)
+        else { return nil }
+        return DeletedWorkout(
+            workout: workout,
+            isFavorite: libraryOrganization.favoriteWorkoutIDs.contains(id),
+            tagIDs: workoutLibrary.entry(for: id)?.tagIDs ?? []
+        )
+    }
+
+    private func recordDeletion(of deleted: DeletedWorkout) {
+        libraryUndo.record(
+            studioLocalized("Delete Run"),
+            undo: { [weak self] in
+                await self?.restoreDeletedWorkout(deleted) ?? false
+            },
+            redo: { [weak self] in
+                await self?.deleteWorkout(id: deleted.workout.id, recordsUndo: false) ?? false
+            }
+        )
+    }
+
+    /// Saves a deleted run in the library again, as an import saves a new
+    /// one, and then its favourite mark and tags.
+    func restoreDeletedWorkout(_ deleted: DeletedWorkout) async -> Bool {
+        guard operationState == .idle, let storeActor, !libraryWorkoutIDs.contains(deleted.workout.id) else {
+            return false
+        }
+        do {
+            try await storeActor.addWorkout(deleted.workout, select: false)
+        } catch {
+            return false
+        }
+        adoptCommittedImport(deleted.workout)
+        let id = deleted.workout.id
+        if deleted.isFavorite {
+            guard await libraryOrganization.setFavorite(true, workoutID: id, recordsUndo: false) else { return false }
+        }
+        if !deleted.tagIDs.isEmpty {
+            guard await libraryOrganization.setTags(deleted.tagIDs, forWorkoutID: id, recordsUndo: false) else {
+                return false
+            }
+        }
+        return true
     }
 
     /// Abandons the workout when it is being read to become the selection or

@@ -2454,6 +2454,22 @@
         }
       }
     },
+    "Add to Favourites" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加到收藏"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加入收藏"
+          }
+        }
+      }
+    },
     "Adds Apple Maps imagery to the summary card" : {
       "localizations" : {
         "zh-Hans" : {
@@ -6324,6 +6340,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "編輯詳細資訊…"
+          }
+        }
+      }
+    },
+    "Edit Run Details" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "编辑跑步详细信息"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "編輯跑步詳細資訊"
           }
         }
       }
@@ -14662,6 +14694,22 @@
         }
       }
     },
+    "Remove from Favourites" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消收藏"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消收藏"
+          }
+        }
+      }
+    },
     "Remove from Route" : {
       "localizations" : {
         "zh-Hans" : {
@@ -14738,6 +14786,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重新命名路線…"
+          }
+        }
+      }
+    },
+    "Rename Run" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重命名跑步"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新命名跑步"
           }
         }
       }
@@ -18515,6 +18579,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "標籤已更新。"
+          }
+        }
+      }
+    },
+    "That change could not be undone or redone, so the undo history was cleared." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法撤销或重做该更改，因此已清除撤销历史记录。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法還原或重做該變更，因此已清除還原記錄。"
           }
         }
       }
