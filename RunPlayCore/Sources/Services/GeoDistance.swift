@@ -14,9 +14,17 @@ enum GeoDistance {
     /// meters. Route distances do not use it.
     static let earthRadiusMeters = 6_371_000.0
 
-    /// `CLLocation.distance(from:)` can return a wrong distance when calls at
-    /// different latitudes run at the same time. Serialize only the call;
-    /// coordinate validation stays outside the lock.
+    /// `CLLocation.distance(from:)` can return a wrong distance, by more than
+    /// the distance itself, when calls at different latitudes run at the same
+    /// time. Serialize only the call; coordinate validation stays outside the
+    /// lock.
+    ///
+    /// The lock does not make the result depend on the coordinates alone.
+    /// Core Location reuses a scale from the previous call when that call was
+    /// within about 0.005 degrees of latitude, on one thread too. The largest
+    /// measured difference is 8.8e-5 of a one-degree step, and about 2e-5 of
+    /// a 10 km route. That is far below GPS error, so it is accepted
+    /// (docs/rulings.md, "Apple frameworks first").
     private static let distanceCallLock = Mutex(())
 
     /// The distance between two coordinates in meters, from

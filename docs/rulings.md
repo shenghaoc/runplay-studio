@@ -199,7 +199,10 @@ when called concurrently at different latitudes, and the archive importer
 parses several activities at once. `GeoDistance.distanceMeters` therefore
 serializes that call with one static `Mutex` from `Synchronization`;
 coordinate validation stays outside the lock. No other production code calls
-`CLLocation.distance(from:)` directly.
+`CLLocation.distance(from:)` directly. The lock stops that race only. The
+result can still depend on the previous call, and the code accepts this: it
+does not reset Core Location's state between calls. A test that compares such a
+distance with a reference allows a relative difference of 1e-4.
 
 **Scope.** Every target; `Package.swift`; `.github/workflows`.
 
@@ -212,9 +215,19 @@ ellipsoidal distance differs from the 6,371 km sphere by about −5.6 to
 `CLLocation.distance(from:)` calls at different latitudes can return a wrong
 distance: a 2,000,000-call stress through `GeoDistance.distanceMeters` measured
 a largest relative error of 1.194 before the lock and 2.49e-6 after it.
+The remaining difference is not a race. Core Location reuses a scale from the
+previous call when that call was within about 0.005° of latitude, on one
+thread too: 0° to 1° of latitude measures 110,574.360 m, and 110,574.614 m
+directly after a call at latitude 1°. Measured on macOS 27.3 (2026-12-26), the
+largest relative difference was 8.8e-5 on one-degree steps and about 2e-5
+(0.19 m) on a simulated 10 km route of 5 m steps; San Francisco to Los Angeles
+did not change. This is accepted because it is far below GPS error, and the
+one known way to remove it, a fixed call before every real call, depends on
+undocumented behaviour and doubles the cost. `MKMapPoint.distance(to:)` is not
+a replacement: it measures on a sphere.
 
 **Evidence.** [`GeoDistance.swift`](../RunPlayCore/Sources/Services/GeoDistance.swift),
-[`GeoDistanceTests.testConcurrentDistancesMatchSingleThreadedValues`](../RunPlayCore/Tests/RunPlayCoreTests/GeoDistanceTests.swift),
+[`GeoDistanceTests.testConcurrentDistancesMatchSingleThreadedValues` and `testDegreeLengthAfterACallAtTheSameLatitudeStaysWithinTolerance`](../RunPlayCore/Tests/RunPlayCoreTests/GeoDistanceTests.swift),
 [`RouteQuality.swift`, `RouteDistanceMeasure`](../RunPlayCore/Sources/Kernels/RouteQuality.swift),
 [`ci.yml`, `gate` job](../.github/workflows/ci.yml).
 

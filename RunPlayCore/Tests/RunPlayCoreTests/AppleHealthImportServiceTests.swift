@@ -415,11 +415,13 @@ import ZIPFoundation
         let trimmed = try #require(workouts.first)
         #expect(report.trimmedRouteCount == 1)
         #expect(trimmed.summary.totalPausedSeconds == original.summary.totalPausedSeconds)
-        // Joining across a gap would add hundreds of metres. A millimetre allows
-        // for equal latitude steps whose ellipsoidal lengths differ by latitude.
-        #expect(
-            abs(trimmed.summary.totalDistanceMeters - (retained.last!.distanceFromStartMeters - retained.first!.distanceFromStartMeters)) <= 0.001
-        )
+        // Joining across a gap would add hundreds of metres. The two imports
+        // measure the same steps, but Core Location reuses a scale from the
+        // call before each one, so the sums can differ.
+        #expect(GeoDistance.isWithinPreviousCallTolerance(
+            trimmed.summary.totalDistanceMeters,
+            of: retained.last!.distanceFromStartMeters - retained.first!.distanceFromStartMeters
+        ))
         #expect(
             Set(trimmed.routePoints.map(\.routeSegmentIndex)).count == Set(retained.map(\.routeSegmentIndex)).count
         )
