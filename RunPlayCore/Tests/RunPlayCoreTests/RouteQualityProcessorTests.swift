@@ -484,14 +484,17 @@ import Testing
         )
 
         #expect(abs(result.routePoints[1].distanceFromStartMeters - 0) <= 1e-9)
-        #expect(
-            abs(result.routePoints[2].distanceFromStartMeters - GeoDistance.distanceMeters(
+        // A second call for the same pair can differ: Core Location reuses a
+        // scale from the call before it.
+        #expect(GeoDistance.isWithinPreviousCallTolerance(
+            result.routePoints[2].distanceFromStartMeters,
+            of: GeoDistance.distanceMeters(
                 fromLat: points[1].latitude,
                 lon: points[1].longitude,
                 toLat: points[2].latitude,
                 lon: points[2].longitude
-            )) <= 1e-6
-        )
+            )
+        ))
     }
 
     /// When full processing fails, the uncancellable fallback keeps the
@@ -525,11 +528,13 @@ import Testing
         #expect(result.distanceSource == .coordinateDerived)
         #expect(result.routePoints.map(\.id) == points.map(\.id))
         #expect(abs(result.routePoints[0].distanceFromStartMeters - 0) <= 1e-6)
-        #expect(abs(result.routePoints[1].distanceFromStartMeters - firstStep) <= 1e-6)
-        #expect(abs(result.routePoints[2].distanceFromStartMeters - firstStep) <= 1e-6)
-        #expect(
-            abs(result.routePoints[3].distanceFromStartMeters - (firstStep + secondStep)) <= 1e-6
-        )
+        // The fallback's calls and the two above can differ: Core Location
+        // reuses a scale from the call before each one.
+        #expect(GeoDistance.isWithinPreviousCallTolerance(result.routePoints[1].distanceFromStartMeters, of: firstStep))
+        #expect(GeoDistance.isWithinPreviousCallTolerance(result.routePoints[2].distanceFromStartMeters, of: firstStep))
+        #expect(GeoDistance.isWithinPreviousCallTolerance(
+            result.routePoints[3].distanceFromStartMeters, of: firstStep + secondStep
+        ))
     }
 
     private func point(
