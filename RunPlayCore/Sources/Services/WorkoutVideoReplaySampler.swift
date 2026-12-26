@@ -71,19 +71,20 @@ public struct WorkoutVideoFrameSample: Hashable, Sendable {
         self.recordedLapIndex = recordedLapIndex
     }
 
-    /// Concise state label for the video HUD.
+    /// Concise state label for the video HUD. Uncertain counts as moving, as it
+    /// does in the moving time.
     public var stateLabel: String? {
         if isInRecordingGap {
             return coreLocalized("Recording Gap")
         }
         switch movementState {
-        case .moving:
+        case .moving, .uncertain:
             return coreLocalized("Running")
         case .stopped:
             return coreLocalized("Stopped")
         case .paused:
             return coreLocalized("Paused")
-        case .uncertain, .none:
+        case .none:
             return nil
         }
     }

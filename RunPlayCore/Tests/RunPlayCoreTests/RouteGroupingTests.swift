@@ -591,10 +591,13 @@ import Testing
         // Same base name, same compass sector, start date earlier than
         // both — a rank-based scheme would shift every ordinal.
         let historical = RouteGroupingFixtures.group(
-            representative: RouteGroupingFixtures.squareLoop(sideMeters: 280, date: day.addingTimeInterval(-2_592_000)),
+            representative: RouteGroupingFixtures.squareLoop(sideMeters: 300, date: day.addingTimeInterval(-2_592_000)),
             date: day.addingTimeInterval(-2_592_000),
             id: try #require(UUID(uuidString: "66666666-6666-6666-6666-666666666666"))
         )
+        // A group on its own has its base name.
+        let baseNames = try Set([existing, neighbour, historical].map { try derivedName(of: $0, in: derivedNames([$0])) })
+        #expect(baseNames.count == 1, "the groups must collide: \(baseNames)")
         let after = derivedNames([existing, neighbour, historical])
 
         #expect(after[existing.id] == before[existing.id], "an earlier-dated colliding group must not rename an existing one")

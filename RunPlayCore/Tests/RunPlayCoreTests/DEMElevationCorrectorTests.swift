@@ -239,7 +239,8 @@ import Testing
 
     private static let cancellationSites: [(limit: Int, site: String)] = [
         (1, "inside the bridge"),
-        (27, "the corrector's precedence loop"),
+        (22, "the corrector's precedence loop"),
+        (27, "the start of the reanalysis"),
         (35, "reanalysis after DEM elevation was written to the copy"),
     ]
 

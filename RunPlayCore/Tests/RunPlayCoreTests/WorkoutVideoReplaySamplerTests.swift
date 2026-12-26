@@ -47,6 +47,33 @@ import Testing
         #expect(sawGap)
     }
 
+    /// At one point per second a runner covers about 3 m between points. That
+    /// is too short to be sure of movement, but it counts as moving time.
+    @Test(arguments: [(at: 30.0, panel: "Moving", video: "Running"), (90, "Stopped", "Stopped")])
+    func testAOnePointPerSecondRunIsLabelledLikeItsClock(at seconds: Double, panel: String, video: String) throws {
+        let workout = oneSecondWorkoutWithAStop()
+        let engine = PlaybackEngine()
+        engine.load(workout)
+        engine.seekToTime(seconds)
+        #expect(engine.selectedMetrics.movementState == (panel == "Moving" ? .uncertain : .stopped))
+        #expect(engine.selectedMetrics.movementStateLabel == panel)
+
+        // One frame per second of the run.
+        let sampler = WorkoutVideoReplaySampler(workout: workout)
+        let plan = try WorkoutVideoFramePlan(
+            frameCount: 121,
+            framesPerSecond: 10,
+            sourceTotalElapsedSeconds: sampler.totalElapsedSeconds
+        )
+        let sample = sampler.sample(frameIndex: Int(seconds), plan: plan)
+        #expect(sample.sourceElapsedSeconds == seconds)
+        #expect(sample.stateLabel == video)
+    }
+
+    @Test func testNoMovementStateHasNoLabel() {
+        #expect(SelectedMetrics().movementStateLabel == "---")
+    }
+
     @Test func testMissingMetricsRemainNilNotZero() throws {
         let workout = metricsSparseWorkout()
         let sampler = WorkoutVideoReplaySampler(workout: workout)
@@ -158,6 +185,27 @@ import Testing
                 elevationGainMeters: 8,
                 averageHeartRateBPM: 145
             )
+        )
+    }
+
+    /// 60 s at 3 m/s, then 60 s standing still, with a point every second.
+    private func oneSecondWorkoutWithAStop() -> RunWorkout {
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let points = (0...120).map { second in
+            let distance = Double(min(second, 60)) * 3
+            return RoutePoint(
+                timestamp: start.addingTimeInterval(Double(second)),
+                latitude: 37.77 + distance / 111_000,
+                longitude: -122.42,
+                distanceFromStartMeters: distance,
+                elapsedSeconds: Double(second)
+            )
+        }
+        return RunWorkout(
+            metadata: WorkoutMetadata(name: "One Second", activityType: "run", startDate: start),
+            source: .json,
+            routePoints: points,
+            summary: RunSummary(totalDistanceMeters: 180, totalElapsedSeconds: 120)
         )
     }
 

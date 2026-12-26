@@ -198,6 +198,7 @@ final class AppState {
     /// true. `ContentView` combines it with its own view-local presentations.
     var isModalPresentationActive: Bool {
         imports.isPresentingImportSession
+            || imports.appleHealthScan != nil
             || showImporter
             || showArchiveImporter
             || showAppleHealthImporter
