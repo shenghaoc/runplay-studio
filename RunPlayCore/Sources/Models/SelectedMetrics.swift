@@ -104,12 +104,12 @@ public struct SelectedMetrics: Sendable {
         DisplayFormatter.formatElapsed(stoppedSeconds)
     }
 
+    /// Uncertain counts as moving, as it does in the moving time.
     public var movementStateLabel: String {
         switch movementState {
-        case .moving: return coreLocalized("Moving")
+        case .moving, .uncertain: return coreLocalized("Moving")
         case .stopped: return coreLocalized("Stopped")
         case .paused: return coreLocalized("Paused")
-        case .uncertain: return "---"
         case .none: return "---"
         }
     }
