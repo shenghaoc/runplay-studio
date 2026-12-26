@@ -529,15 +529,16 @@ import Testing
 
     private struct InjectedReadError: Error {}
 
-    /// Serves `data` until `failAt` bytes have been served, then fails every
-    /// read with -1. Records how much it served, so a test can see a pass stop
-    /// reading early.
+    /// Serves `data` until `failAt` bytes have been served or the stream is
+    /// closed, then fails every read with -1. Records how much it served, so a
+    /// test can see a pass stop reading early.
     private final class ServingStream: InputStream {
         private let bytes: [UInt8]
         private let failAt: Int
         private let reportsError: Bool
         private(set) var served = 0
         private var failed = false
+        private var closed = false
 
         init(_ data: Data, failAt: Int = .max, reportsError: Bool = true) {
             bytes = [UInt8](data)
@@ -547,12 +548,13 @@ import Testing
         }
 
         override func open() {}
-        override func close() {}
-        override var streamStatus: Stream.Status { failed ? .error : .open }
+        override func close() { closed = true }
+        override var streamStatus: Stream.Status { failed ? .error : closed ? .closed : .open }
         override var streamError: Error? { failed && reportsError ? InjectedReadError() : nil }
         override var hasBytesAvailable: Bool { !failed }
 
         override func read(_ buffer: UnsafeMutablePointer<UInt8>, maxLength len: Int) -> Int {
+            guard !closed else { return -1 }
             guard served < failAt else {
                 failed = true
                 return -1
@@ -645,6 +647,46 @@ import Testing
             #expect(error is CancellationError, "expected cancellation, got \(error)")
         }
         #expect(opens.value == 2, "cancellation is seen after the filtered pass, not before it")
+    }
+
+    /// Pass 1 is the plain scan, pass 2 the filtered one. The document holds no
+    /// heart rate after its first two readings, so the check has to count every
+    /// kind of record.
+    @Test(arguments: [1, 2])
+    func testCancellationPartwayStopsReadingTheDocument(cancelledPass: Int) {
+        let instant = "2026-09-01 08:30:00 +0800"
+        let steps = record(type: "HKQuantityTypeIdentifierStepCount", value: "1", start: instant, end: instant)
+        let data = Data(document(
+            records: heartRate("150", start: instant, end: instant)
+                + heartRate("151", start: instant, end: instant)
+                + String(repeating: steps, count: 20_000),
+            workouts: ""
+        ).utf8)
+        let opens = Counter()
+        let checksInPass = Counter()
+        var streams: [ServingStream] = []
+        let error = #expect(throws: (any Error).self) {
+            try AppleHealthExportParser(heartRateCeiling: 1).parse(
+                openStream: {
+                    opens.increment()
+                    let stream = ServingStream(data)
+                    streams.append(stream)
+                    return stream
+                },
+                // The third check once the pass has opened is inside its parse. Only
+                // that check reports the cancel, so the parser has to remember it.
+                isCancelled: {
+                    guard opens.value == cancelledPass else { return false }
+                    checksInPass.increment()
+                    return checksInPass.value == 3
+                }
+            )
+        }
+        if let error {
+            #expect(error is CancellationError, "expected cancellation, got \(error)")
+        }
+        #expect(streams.count == cancelledPass)
+        #expect((streams.last?.served ?? data.count) < data.count, "the rest of the document is not read")
     }
 
     @Test func testCeilingRefusalReportsAsTheCeilingWhenTheFilteredPassStopsEarly() throws {

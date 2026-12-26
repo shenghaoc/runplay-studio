@@ -263,9 +263,9 @@ public struct AppleHealthWorkoutStatistic: Equatable, Hashable, Sendable {
 ///
 /// ## Cancellation
 ///
-/// Checked cooperatively around the native parse call and while translating
-/// results, never inside it — the same shape every other importer in this
-/// package uses.
+/// Checked before and after each pass, every 1,024 elements during it, and
+/// while translating results. A cancelled pass also closes its stream, because
+/// `abortParsing()` alone lets `XMLParser` read the rest of the document.
 public struct AppleHealthExportParser: Sendable {
 
     /// Element and attribute names in the export's own vocabulary.
@@ -364,7 +364,7 @@ public struct AppleHealthExportParser: Sendable {
     /// failure of its own.
     public func parse(
         openStream: () throws -> InputStream,
-        isCancelled: @Sendable () -> Bool = { false }
+        isCancelled: @escaping @Sendable () -> Bool = { false }
     ) throws -> AppleHealthExportScan {
         let first = try runPass(
             openStream: openStream,
@@ -402,7 +402,7 @@ public struct AppleHealthExportParser: Sendable {
     /// entry point has no way to read the document again.
     public func parse(
         stream: InputStream,
-        isCancelled: @Sendable () -> Bool = { false }
+        isCancelled: @escaping @Sendable () -> Bool = { false }
     ) throws -> AppleHealthExportScan {
         var isOpen = true
         return try parse(
@@ -421,7 +421,7 @@ public struct AppleHealthExportParser: Sendable {
     private func runPass(
         openStream: () throws -> InputStream,
         windowFilter: [AppleHealthWorkoutWindow]?,
-        isCancelled: @Sendable () -> Bool
+        isCancelled: @escaping @Sendable () -> Bool
     ) throws -> PassResult {
         guard !isCancelled() else { throw CancellationError() }
 
@@ -429,7 +429,9 @@ public struct AppleHealthExportParser: Sendable {
 
         let delegate = Delegate(
             windowFilter: windowFilter,
-            heartRateCeiling: heartRateCeiling
+            heartRateCeiling: heartRateCeiling,
+            input: input,
+            isCancelled: isCancelled
         )
 
         let parser = XMLParser(stream: input)
@@ -450,7 +452,7 @@ public struct AppleHealthExportParser: Sendable {
         // that error set and misleading.
         //
         // 1. Cancellation.
-        guard !isCancelled() else { throw CancellationError() }
+        guard !delegate.stoppedByCancellation, !isCancelled() else { throw CancellationError() }
 
         // 2. The ceiling refusal. A filtered pass that reached the ceiling
         //    stopped itself with `abortParsing()`, which sets `parserError`.
@@ -540,10 +542,23 @@ private final class Delegate: NSObject, XMLParserDelegate {
     /// True on the filtered second pass, where reaching the ceiling is final.
     private let isFilteredPass: Bool
 
+    /// Elements between two cancellation checks.
+    private static let cancellationStride = 1_024
+    private var startedElementCount = 0
+    private let input: InputStream
+    private let isCancelled: @Sendable () -> Bool
+
+    /// Whether this pass stopped itself because it saw a cancel.
+    private(set) var stoppedByCancellation = false
+
     init(
         windowFilter: [AppleHealthWorkoutWindow]?,
-        heartRateCeiling: Int
+        heartRateCeiling: Int,
+        input: InputStream,
+        isCancelled: @escaping @Sendable () -> Bool
     ) {
+        self.input = input
+        self.isCancelled = isCancelled
         index = AppleHealthHeartRateIndex(sampleCountCeiling: heartRateCeiling)
         isFilteredPass = windowFilter != nil
         super.init()
@@ -612,6 +627,16 @@ private final class Delegate: NSObject, XMLParserDelegate {
         qualifiedName qName: String?,
         attributes attributeDict: [String: String]
     ) {
+        // Every element counts, not only heart rate: most records are neither
+        // heart rate nor part of a workout.
+        startedElementCount += 1
+        if startedElementCount.isMultiple(of: Self.cancellationStride), isCancelled() {
+            stoppedByCancellation = true
+            parser.abortParsing()
+            input.close()
+            return
+        }
+
         let isRoot = !sawRootElement
         sawRootElement = true
 

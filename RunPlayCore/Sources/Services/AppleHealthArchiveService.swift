@@ -305,7 +305,7 @@ public protocol AppleHealthArchiveScanning: Sendable {
     func scan(
         archiveAt archiveURL: URL,
         existingLibraryRuns: [AppleHealthLibraryRunWindow],
-        isCancelled: @Sendable () -> Bool
+        isCancelled: @escaping @Sendable () -> Bool
     ) async throws -> AppleHealthArchiveScanResult
 }
 
@@ -408,7 +408,7 @@ public actor AppleHealthArchiveService: AppleHealthArchiveScanning {
     public func scan(
         archiveAt archiveURL: URL,
         existingLibraryRuns: [AppleHealthLibraryRunWindow] = [],
-        isCancelled: @Sendable () -> Bool = { false }
+        isCancelled: @escaping @Sendable () -> Bool = { false }
     ) async throws -> AppleHealthArchiveScanResult {
         guard archiveURL.isFileURL else { throw AppleHealthArchiveError.notALocalFile }
 
