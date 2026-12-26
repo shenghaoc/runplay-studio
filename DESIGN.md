@@ -152,7 +152,7 @@ The core data atom: label + value + optional icon, colored by semantic metric ty
 
 ### Navigation
 - **Sidebar:** Native `.sidebar` list style. Library destinations and bounded workout rows share one selection. Library lists **All Runs**, **Personal Heatmap**, **Trends**, **Records**, and **Routes**. Workout lists use capped **Favourites** and **Recent** sections (plus **Selected Run** when necessary), not the full library. Each row has one leading symbol, one title line, and one compact metadata line.
-- **All Runs:** Native search field, compact filter/sort controls, and a `Table` of lightweight columns (favourite, date, name, tags, distance, active pace, elapsed, source, device). A missing value shows an em dash or "Unavailable", not a fake zero.
+- **All Runs:** The system search field in the window toolbar, with the selected tags as search tokens, compact filter/sort controls, and a `Table` of lightweight columns (favourite, date, name, tags, distance, active pace, elapsed, source, device). A missing value shows an em dash or "Unavailable", not a fake zero.
 - **Tab Bar:** Horizontal picker for workout detail tabs (Overview, Charts, Splits, Segments).
 - **Toolbar:** Primary action buttons (Compare, Export) in the toolbar, not inline.
 

@@ -178,6 +178,8 @@ final class AppState {
     let imports: WorkoutImportModel
     /// Deletes workouts from the persisted library.
     let deletion: WorkoutDeletionModel
+    /// Undo and redo for library edits: name, notes, tags and favourite.
+    let libraryUndo = LibraryUndoModel()
 
     /// Retained, injectable policy shared by app-owned transition models.
     let announcementPolicy: AccessibilityAnnouncementPolicy
@@ -296,6 +298,10 @@ final class AppState {
         routeGroupsViewModel.host = self
         personalRecords.host = self
         libraryOrganization.host = self
+        libraryOrganization.undo = libraryUndo
+        libraryUndo.onFailure = { [weak self] in
+            self?.presentError(studioLocalized("That change could not be undone or redone, so the undo history was cleared."))
+        }
         elevationCorrection.host = self
         imports.host = self
     }
@@ -547,7 +553,14 @@ final class AppState {
             successor = await loadWorkout(id: next.id)
         }
         let newSelectedID = successor?.id
-        let outcome = await deletion.delete(workoutID: id, newSelectedID: newSelectedID)
+        let outcome = await libraryUndo.inOrder { [self] in
+            let outcome = await deletion.delete(workoutID: id, newSelectedID: newSelectedID)
+            if outcome == .deleted {
+                // The recorded edits can name this run, and it does not come back.
+                libraryUndo.forgetAll()
+            }
+            return outcome
+        }
         switch outcome {
         case .deleted:
             // A read of the workout that began before the deletion must not

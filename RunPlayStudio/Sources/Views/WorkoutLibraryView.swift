@@ -56,6 +56,14 @@ struct WorkoutLibraryView: View {
         )
     }
 
+    /// The search field's tokens: the tags that the Tags filter selects.
+    private var tagTokens: Binding<[WorkoutTag]> {
+        Binding(
+            get: { viewModel.tagFilter.tokenTags(from: organization.tags) },
+            set: { viewModel.tagFilter = viewModel.tagFilter.settingTokenTags($0) }
+        )
+    }
+
     /// Opens the tag editor without the error of an earlier edit.
     private func openTagEditor(for workoutIDs: Set<UUID>) {
         organization.organizationEditError = nil
@@ -75,11 +83,18 @@ struct WorkoutLibraryView: View {
         .focusSection()
         .focusedSceneValue(\.libraryActions, libraryActions)
         .blocksBackgroundCommands(isPresentingCommandBlockingUI)
-        .onExitCommand {
-            if searchFocused, !viewModel.searchText.isEmpty {
-                viewModel.clearSearch()
-            }
+        // The system search field of the window toolbar. A tag of the Tags
+        // filter is a token in it, and the field suggests the other tags.
+        .searchable(
+            text: $viewModel.searchText,
+            tokens: tagTokens,
+            suggestedTokens: .constant(viewModel.tagFilter.suggestedTokenTags(from: organization.tags)),
+            placement: .toolbar,
+            prompt: Text("Search runs")
+        ) { tag in
+            Text(tag.name)
         }
+        .searchFocused($searchFocused)
         .alert("Delete Run", item: $workoutToDelete) { workout in
             Button("Cancel", role: .cancel) {}
             Button("Delete", role: .destructive) {
@@ -312,13 +327,6 @@ struct WorkoutLibraryView: View {
     private var controls: some View {
         VStack(alignment: .leading, spacing: AppDesign.Spacing.small) {
             HStack(spacing: AppDesign.Spacing.medium) {
-                TextField("Search runs", text: $viewModel.searchText)
-                    .textFieldStyle(.roundedBorder)
-                    .focused($searchFocused)
-                    .accessibilityLabel("Search runs")
-                    .frame(maxWidth: 360)
-                    .onSubmit { /* keep focus; filtering is live */ }
-
                 Menu {
                     Picker("Sort", selection: $viewModel.sort) {
                         ForEach(WorkoutLibrarySort.allCases, id: \.self) { mode in

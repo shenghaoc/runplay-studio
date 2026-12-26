@@ -481,6 +481,40 @@ import Testing
         #expect(updated.metadata.name == nil)
     }
 
+    @Test func testUpdateMetadataWithoutAPolicyKeepsTheText() async throws {
+        let workout = makeWorkout(name: "Original")
+        let actor = WorkoutLibraryStoreActor(store: store)
+        try await actor.addWorkout(workout, select: true)
+        let longName = " " + String(repeating: "a", count: 300)
+
+        _ = try await actor.updateWorkoutMetadata(workoutID: workout.id, name: longName, notes: nil, policy: nil)
+
+        #expect(try store.loadWorkout(id: workout.id).metadata.name == longName)
+    }
+
+    /// One run that cannot take its tags stops the change of the others.
+    @Test func testSetTagsOfSeveralRunsIsAllOrNothing() async throws {
+        let first = makeWorkout(name: "First")
+        let second = makeWorkout(name: "Second")
+        let actor = WorkoutLibraryStoreActor(store: store)
+        try await actor.addWorkout(first, select: true)
+        try await actor.addWorkout(second, select: false)
+        let race = try await actor.createTag(name: "Race", color: .red)
+        let hills = try await actor.createTag(name: "Hills", color: .green)
+
+        try await actor.setTags([first.id: [race.id], second.id: [hills.id]])
+        let saved = try #require(try store.loadState())
+        #expect(saved.tagIDs(forWorkoutID: first.id) == [race.id])
+        #expect(saved.tagIDs(forWorkoutID: second.id) == [hills.id])
+
+        await #expect(throws: WorkoutLibraryStoreError.self) {
+            try await actor.setTags([first.id: [], second.id: [UUID()]])
+        }
+        let unchanged = try #require(try store.loadState())
+        #expect(unchanged.tagIDs(forWorkoutID: first.id) == [race.id])
+        #expect(unchanged.tagIDs(forWorkoutID: second.id) == [hills.id])
+    }
+
     @Test func testUpdateMetadataRejectsNUL() async {
         let workout = makeWorkout()
         let actor = WorkoutLibraryStoreActor(store: store)
