@@ -199,8 +199,8 @@ and analysis results remain on your local Mac.
 
 ## Builds and code signing
 
-GitHub Releases publishes a portable zip of the app; you can also build it
-from source ([ruling](rulings.md#distribution-portable-zip-on-github-releases)).
+GitHub Releases publishes the app in a `.dmg`; you can also build it
+from source ([ruling](rulings.md#distribution-disk-image-on-github-releases)).
 The app bundle contains only application code and approved synthetic demo
 resources. User libraries
 (`Application Support/RunPlayStudio/`) and imported snapshots are **never**
@@ -210,7 +210,7 @@ repository is a build input: the build copies everything in
 Personal data stays out of the bundle as long as you save no export or other
 personal file inside that folder.
 
-The Xcode project signs the app ad hoc for both the release zip and local
+The Xcode project signs the app ad hoc for both the release `.dmg` and local
 builds. Signing processes the signature metadata locally. Nothing is uploaded
 to Apple: the app is not notarized.
 

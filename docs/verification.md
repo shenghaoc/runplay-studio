@@ -161,12 +161,12 @@ does not: the app, with the build command that `CONTRIBUTING.md` gives to source
 builders, and every test target in release mode. A break that only a Release
 build shows therefore appears in the nightly, not on the PR. Before you merge a
 change to the Release settings, run that command yourself. A `v*` tag builds the
-portable release zip through `.github/workflows/release.yml`. Both workflows
+release `.dmg` through `.github/workflows/release.yml`. Both workflows
 build the app with the composite action
 [`build-release-app`](../.github/actions/build-release-app/action.yml), which also
 checks the app's signature and the sandbox entitlement of both Quick Look
 extensions
-([ruling](rulings.md#distribution-portable-zip-on-github-releases)).
+([ruling](rulings.md#distribution-disk-image-on-github-releases)).
 
 A change to the app's UI is also checked in the running app. The PR's Results
 section states what was exercised and what was seen. There is no fixed
