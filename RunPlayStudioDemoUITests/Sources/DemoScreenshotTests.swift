@@ -21,14 +21,6 @@ nonisolated final class DemoScreenshotTests: XCTestCase {
         overview.click()
 
         try moveSlider("Elapsed replay time", to: 0.45, in: app)
-        let map = try waitForMap("Workout route map", in: app)
-
-        // The fitted route starts under the heart-rate legend, so move the map.
-        let grab = map.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.75))
-        grab.click(
-            forDuration: 0.2, thenDragTo: grab.withOffset(CGVector(dx: 50, dy: -25)),
-            withVelocity: .slow, thenHoldForDuration: 0.5
-        )
         _ = try waitForMap("Workout route map", in: app)
         attachWindow(named: "demo-app-window", in: app)
     }
@@ -42,11 +34,19 @@ nonisolated final class DemoScreenshotTests: XCTestCase {
         XCTAssertTrue(compare.waitForExistence(timeout: 30), "a run should be open")
         compare.click()
 
-        try moveSlider("Distance along route", to: 0.45, in: app)
+        try moveSlider("Distance along route", to: 0.87, in: app)
         // From the margin beside the content: over the map a scroll zooms.
         app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.6))
             .withOffset(CGVector(dx: -6, dy: 0))
             .scroll(byDeltaX: 0, deltaY: -1000)
+
+        // The fitted routes pass under the legend, so move the map.
+        let map = try waitForMap("Comparison route map", in: app)
+        let grab = map.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.9))
+        grab.click(
+            forDuration: 0.2, thenDragTo: grab.withOffset(CGVector(dx: 45, dy: 24)),
+            withVelocity: .slow, thenHoldForDuration: 0.5
+        )
         // The scroll bar stays while the pointer is on it.
         app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.09, dy: 0.8)).hover()
         _ = try waitForMap("Comparison route map", in: app)

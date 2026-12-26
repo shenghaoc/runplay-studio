@@ -6,7 +6,7 @@ your records and trends. It works with files on your Mac, and it needs no
 account.
 
 <p align="center">
-  <img src="docs/assets/demo-app-window.png" width="760" alt="RunPlay Studio replaying the bundled synthetic Morning Park Run: the route on Apple Maps coloured by heart rate, a marker at 3.20 km, and the time, pace, elevation and heart rate at that point">
+  <img src="docs/assets/demo-app-window.png" width="760" alt="RunPlay Studio replaying the bundled synthetic Morning Park Run: a loop in Golden Gate Park on Apple Maps coloured by heart rate, a marker at 2.43 km, and the time, pace, elevation and heart rate at that point">
   <br><sub>Map imagery: Apple Maps</sub>
 </p>
 
@@ -25,7 +25,7 @@ position, or show the position in Apple Maps.
 
 </td>
 <td align="center">
-<img src="docs/assets/demo-route-replay-light.gif" width="440" alt="Route Replay export of the synthetic run: a top-down Apple Maps route coloured by relative heart rate, a moving position marker, and a live metrics panel">
+<img src="docs/assets/demo-route-replay-light.gif" width="440" alt="Route Replay export of the synthetic run: a top-down Apple Maps view of the park loop coloured by relative heart rate, a moving position marker, and a live metrics panel">
 <br><sub>Map imagery: Apple Maps</sub>
 </td>
 </tr>
@@ -50,7 +50,7 @@ share menu.
 routes, with the differences on charts and a shared map.
 
 <p align="center">
-  <img src="docs/assets/demo-compare-window.png" width="760" alt="RunPlay Studio comparing the two bundled synthetic runs: both routes on one Apple Maps map, the times and paces of each run at 3.30 km, a table of kilometre splits, and a chart of both paces">
+  <img src="docs/assets/demo-compare-window.png" width="760" alt="RunPlay Studio comparing the two bundled synthetic runs: two loops in Golden Gate Park on one Apple Maps map, the times and paces of each run at 4.58 km, a table of kilometre splits, and a chart of both paces">
   <br><sub>Map imagery: Apple Maps</sub>
 </p>
 

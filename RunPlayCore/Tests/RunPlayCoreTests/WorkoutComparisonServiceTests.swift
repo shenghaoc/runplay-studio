@@ -182,7 +182,8 @@ import Testing
         #expect(!summary.comparisonTitle.isEmpty)
         #expect(!summary.warnings.contains(.differentRouteShape))
         #expect(!summary.warnings.contains(.differentDistances))
-        #expect(splits.count >= 7)
+        #expect(splits.count == 6)
+        #expect(splits.allSatisfy { $0.primarySplit != nil && $0.comparisonSplit != nil })
         #expect(metrics.count > 10, "Demo fixtures should produce enough chart points")
         #expect((metrics.last?.distanceMeters ?? .infinity) <= min(primary.summary.totalDistanceMeters, comparison.summary.totalDistanceMeters))
     }

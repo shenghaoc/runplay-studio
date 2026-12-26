@@ -9,18 +9,26 @@ Run") and
 A UI test captures the app windows. A debug build of the app renders the summary
 cards and the replay with its own exporters.
 
-The Morning Park Run states its timing three ways: timestamps, `elapsedSeconds`
-and `speedMetersPerSecond`. The summary card follows the timestamps, and the
+Both runs are invented. Their routes are two different loops on the drives of
+Golden Gate Park in San Francisco. The waypoints were plotted by hand and
+adjusted by eye on a map; no geometry was exported from a map service or taken
+from a recorded run. The Morning Park Run is an easy run at an even pace. The
+Morning Park Progression Run gets faster with each kilometre.
+
+Each run states its timing three ways: timestamps, `elapsedSeconds` and
+`speedMetersPerSecond`. The summary card follows the timestamps, and the
 replay's [15-second pace](../RunPlayCore/Sources/Services/SmoothedSpeedSeries.swift) follows the
-speeds. An edit must keep all three in agreement. `JSONImporterTests` and
-`JSONWorkoutImporterTests` fail when they do not agree.
+speeds. An edit must keep all three in agreement, and
+`distanceFromStartMeters` must be the distance that the app computes from the
+coordinates. `JSONImporterTests` and `JSONWorkoutImporterTests` fail when these
+values do not agree, or when a run opens with an analysis note.
 
 ## The files
 
 | File | Source | Fixed settings | Committed |
 |---|---|---|---|
 | `demo-app-window.png` | UI test | Overview tab with the heart-rate route, replay at 45%, Light, 1400×880 pt window | yes |
-| `demo-compare-window.png` | UI test | comparison of the two runs by distance, at 45%, Light, 1400×850 pt window, scrolled to its end | yes |
+| `demo-compare-window.png` | UI test | comparison of the two runs by distance, at 87%, Light, 1400×850 pt window, scrolled to its end | yes |
 | `demo-summary-light.png`, `demo-summary-dark.png` | summary card exporter | metrics-only layout, 1200×1600 at scale 1 | yes |
 | `demo-route-replay-light.gif` | the replay MP4 | 720×405, 10 fps, 7.5 s loop at 2× playback | yes |
 | `demo-assets-provenance.txt` | the last command below | macOS and Xcode versions | yes |
@@ -106,9 +114,9 @@ change that caused it.
    `docs/assets/`.
 2. Open each file and look at it. In both windows the map has its tiles, the
    Apple Maps logo is readable, and no title or control is cut off. The main
-   window shows the whole route with the replay marker on it. The GIF marker
-   travels the coloured route and the progress bar fills. Both cards show the
-   same run.
+   window shows the whole route with the replay marker on it. The comparison
+   shows both routes clear of the legend. The GIF marker travels the coloured
+   route and the progress bar fills. Both cards show the same run.
 3. Stage the files by name, commit, and check the README.
 
 The files are binary and cannot be merged. When two open PRs change the same
