@@ -10,12 +10,9 @@ struct WorkoutLibraryView: View {
     @State private var workoutToDelete: WorkoutSummary?
     @State private var tagEditorWorkoutIDs: Set<UUID>?
     @State private var showManageTags = false
-    @State private var showCreateTag = false
     @State private var showSaveCollection = false
     @State private var collectionToDelete: WorkoutSmartCollection?
     @State private var collectionDeleteError: String?
-    @State private var createTagName = ""
-    @State private var createTagColor: WorkoutTagColor = .default
     @FocusState private var searchFocused: Bool
     static let inspectorStorageKey = "runplay.libraryInspector"
     /// The inspector's state is per window, and it starts closed.
@@ -51,7 +48,6 @@ struct WorkoutLibraryView: View {
         workoutToDelete != nil
             || tagEditorWorkoutIDs != nil
             || showManageTags
-            || showCreateTag
             || showSaveCollection
             || appState.showSmartCollectionsManager
             || collectionToDelete != nil
@@ -170,9 +166,6 @@ struct WorkoutLibraryView: View {
                     set: { organization.organizationEditError = $0 }
                 )
             )
-        }
-        .sheet(isPresented: $showCreateTag) {
-            createTagSheet
         }
         .sheet(isPresented: $showSaveCollection) {
             SaveSmartCollectionSheet(
@@ -1025,20 +1018,11 @@ struct WorkoutLibraryView: View {
                     title: studioLocalized("Edit Tags"),
                     onCancel: { tagEditorWorkoutIDs = nil },
                     onSave: { selected in
-                        Task {
-                            let ok = await organization.setTags(selected, forWorkoutID: id)
-                            if ok { tagEditorWorkoutIDs = nil }
-                        }
+                        let ok = await organization.setTags(selected, forWorkoutID: id)
+                        if ok { tagEditorWorkoutIDs = nil }
                     },
-                    onCreateTag: {
-                        // Dismiss the tag editor before presenting the create
-                        // sheet; SwiftUI cannot reliably stack both sheets
-                        // from the same parent presentation transaction.
-                        tagEditorWorkoutIDs = nil
-                        Task { @MainActor in
-                            await Task.yield()
-                            showCreateTag = true
-                        }
+                    onCreateTag: { name, color in
+                        await organization.createTag(name: name, color: color)
                     },
                     onManageTags: {
                         tagEditorWorkoutIDs = nil
@@ -1093,47 +1077,6 @@ struct WorkoutLibraryView: View {
             }
         }
         return result
-    }
-
-    private var createTagSheet: some View {
-        VStack(alignment: .leading, spacing: AppDesign.Spacing.medium) {
-            Text("Create Tag")
-                .font(.title2.weight(.semibold))
-            TextField("Tag name", text: $createTagName)
-                .textFieldStyle(.roundedBorder)
-            Picker("Color", selection: $createTagColor) {
-                ForEach(WorkoutTagColor.allCases, id: \.self) { color in
-                    Text(color.displayName).tag(color)
-                }
-            }
-            if let error = organization.organizationEditError {
-                Text(error)
-                    .foregroundStyle(.red)
-                    .font(.callout)
-            }
-            HStack {
-                Spacer()
-                Button("Cancel", role: .cancel) {
-                    showCreateTag = false
-                    createTagName = ""
-                }
-                .keyboardShortcut(.cancelAction)
-                Button("Create") {
-                    Task {
-                        let tag = await organization.createTag(name: createTagName, color: createTagColor)
-                        if tag != nil {
-                            createTagName = ""
-                            createTagColor = .default
-                            showCreateTag = false
-                        }
-                    }
-                }
-                .keyboardShortcut(.defaultAction)
-                .disabled(createTagName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            }
-        }
-        .padding(AppDesign.Spacing.large)
-        .frame(minWidth: 360)
     }
 
     // MARK: - Formatting

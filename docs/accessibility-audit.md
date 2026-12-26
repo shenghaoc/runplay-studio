@@ -117,7 +117,7 @@ Timer ticks never announce.
 
 ## Tags and smart collections
 
-- Manage Tags / Create Tag / Smart Collection sheets keep cancel and default
+- Manage Tags / Edit Tags / Smart Collection sheets keep cancel and default
   actions.
 - Collection Modified badge has an explicit accessibility label.
 - The Organise menu is reachable without the pointer.
