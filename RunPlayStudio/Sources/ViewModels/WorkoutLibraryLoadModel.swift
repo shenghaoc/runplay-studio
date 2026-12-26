@@ -11,7 +11,6 @@ protocol WorkoutLibraryLoadHost: AnyObject {
     var libraryLoadFailed: Bool { get set }
     var detectedSegments: [SegmentHighlight] { get set }
     var workspaceMode: AppWorkspaceMode { get }
-    var errorMessage: String? { get }
     func workoutIndex(id: UUID) -> Int?
     func selectWorkout(_ workout: RunWorkout?, persistSelection: Bool)
     /// Load a workout and select it; returns when that is done.
@@ -115,10 +114,11 @@ final class WorkoutLibraryLoadModel {
             libraryWorkoutIDs = []
             // Empty persisted libraries still own organisation (and future imports).
             hasPersistedLibrary = libraryExists
-            loadSampleWorkouts(resetOrganization: false)
+            // Before the demos, which can report an error of their own.
             if let loadErrorMessage {
                 host?.presentError(loadErrorMessage)
             }
+            loadSampleWorkouts(resetOrganization: false)
         case .workouts(let loaded, let selectedWorkoutID, let favoriteIDs, let organization, let warning):
             await adoptLoadedLibrary(
                 loaded,
@@ -201,7 +201,7 @@ final class WorkoutLibraryLoadModel {
 
         if let firstDemo = demos.first {
             selectWorkout(firstDemo, persistSelection: false)
-        } else if host?.errorMessage == nil {
+        } else {
             host?.presentError(studioLocalized("Bundled demo workouts are unavailable. You can still import a GPX, TCX, FIT, or JSON file."))
         }
     }

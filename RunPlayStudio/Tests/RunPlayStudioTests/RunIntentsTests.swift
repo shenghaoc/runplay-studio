@@ -190,7 +190,7 @@ import Testing
     /// is gone, whatever keeps the app busy says nothing about that run.
     @Test func testAfterTheAlertOfAnUnreadableRunAnOpenImporterIsBusy() async throws {
         let (appState, id) = try await appStateShowingAFailedRead()
-        appState.showingError = false
+        appState.closeErrorAlert()
         appState.showImporter = true
 
         await #expect(throws: RunIntentError.appIsBusy) { try await appState.openRunFromOutside(id: id) }
@@ -198,16 +198,22 @@ import Testing
 
     @Test func testAfterTheAlertOfAnUnreadableRunAnotherErrorIsBusy() async throws {
         let (appState, id) = try await appStateShowingAFailedRead()
-        appState.showingError = false
+        appState.closeErrorAlert()
         appState.presentError("Another error")
 
         await #expect(throws: RunIntentError.appIsBusy) { try await appState.openRunFromOutside(id: id) }
     }
 
-    @Test func testAnErrorThatReplacesTheAlertOfAnUnreadableRunIsBusy() async throws {
+    @Test func testAnErrorAfterTheAlertOfAnUnreadableRunIsBusy() async throws {
         let (appState, id) = try await appStateShowingAFailedRead()
         appState.presentError("Another error")
 
+        await #expect(throws: RunIntentError.runCouldNotBeOpened) { try await appState.openRunFromOutside(id: id) }
+        appState.showingError = false
+        // Busy at once, also before the next alert is on screen.
+        await #expect(throws: RunIntentError.appIsBusy) { try await appState.openRunFromOutside(id: id) }
+        appState.showNextError()
+        #expect(appState.errorMessage == "Another error")
         await #expect(throws: RunIntentError.appIsBusy) { try await appState.openRunFromOutside(id: id) }
     }
 

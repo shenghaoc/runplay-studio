@@ -142,7 +142,7 @@ import UniformTypeIdentifiers
 
         appState.presentError("Something else")
         #expect(!appState.canImportOpenedFile)
-        appState.showingError = false
+        appState.closeErrorAlert()
 
         appState.isViewPresentationActive = true
         #expect(!appState.canImportOpenedFile)
@@ -174,7 +174,7 @@ import UniformTypeIdentifiers
         imports.cancelFITSessionImport()
         await waitUntil { appState.showingError }
         #expect(appState.errorMessage == "Closed without importing: multi.fit.")
-        appState.showingError = false
+        appState.closeErrorAlert()
 
         await chosenImport.value
         #expect(appState.workouts.map(\.displayName) == ["chosen"])
@@ -301,7 +301,7 @@ import UniformTypeIdentifiers
             #expect(appState.errorMessage == message)
             #expect(appState.showingError)
             #expect(announcer.messages.filter { $0.hasSuffix(message) || $0.contains("ancel") } == [message])
-            appState.showingError = false
+            appState.closeErrorAlert()
         }
     }
 

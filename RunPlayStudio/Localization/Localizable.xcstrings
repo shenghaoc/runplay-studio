@@ -18124,22 +18124,6 @@
         }
       }
     },
-    "Something went wrong. Please try again." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "出现问题。请重试。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "發生問題。請再試一次。"
-          }
-        }
-      }
-    },
     "Sort" : {
       "localizations" : {
         "zh-Hans" : {

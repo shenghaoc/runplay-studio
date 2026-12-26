@@ -213,7 +213,7 @@ import Testing
 
         let appState = makeAppState(announcer: RecordingAccessibilityAnnouncer())
         await appState.start()
-        appState.showingError = false
+        appState.closeErrorAlert()
         _ = try presentArchiveReview(on: appState)
         appState.imports.confirmArchiveImport()
         await waitForTerminalPhase(appState)
