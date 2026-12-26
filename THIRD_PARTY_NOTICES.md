@@ -49,7 +49,7 @@
 ## Test-only packages
 
 The tests link these packages. The app does not contain them, so the release
-zip does not carry their license texts.
+`.dmg` does not carry their license texts.
 
 - **swift-snapshot-testing** 1.19.7, exact-pinned, MIT:
   https://github.com/pointfreeco/swift-snapshot-testing. It resolves

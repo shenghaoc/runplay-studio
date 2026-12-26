@@ -393,22 +393,28 @@ a plausible number, so it would not be noticed.
 **Evidence.** [`FITDeveloperFieldResolver.physicalValue`](../RunPlayCore/Sources/Importers/FITDeveloperData.swift)
 and `FITDeveloperDataTests.testDeveloperFieldOffsetIsSubtractedNotAdded`.
 
-## Distribution: portable zip on GitHub Releases
+## Distribution: disk image on GitHub Releases
 
-**Rule.** GitHub Releases publishes a portable zip of `RunPlayStudio.app`,
-built on a `v*` tag by `.github/workflows/release.yml`. The zip also holds the
-license text of every package the app links, so a dependency that ships adds
-its text there. The app is ad-hoc
+**Rule.** GitHub Releases publishes `RunPlayStudio.dmg`, a plain compressed
+disk image built with `hdiutil` on a `v*` tag by
+`.github/workflows/release.yml`. The release has no zip. The image holds
+`RunPlayStudio.app`, a link to `/Applications` and the license text of every
+package the app links, so a dependency that ships adds its text there. The
+image has no custom background or window layout, and no script or added tool
+builds it. The app is ad-hoc
 signed by the build (`CODE_SIGN_IDENTITY = -`); it is unsigned for distribution
-purposes and is not notarized. There is no `.dmg`, no Apple Developer ID, no
+purposes and is not notarized. The `.dmg` itself is not signed. There is no
+Apple Developer ID, no
 team and no hardened runtime. The app has no App Sandbox and no entitlements
 file. The two Quick Look extensions inside it, for the preview and for the
 thumbnail, have only what macOS requires of such an extension: App Sandbox
 and read-only access to the file. Nothing re-signs the built app with
 `codesign --deep`, which would drop the extensions' entitlements. Users
-download the zip, unzip it, move the app anywhere and complete the one-time
-Gatekeeper step (open once, then System Settings > Privacy & Security > Open
-Anyway). Building from source remains supported with the `xcodebuild` command in
+download the `.dmg`, open it, drag the app to Applications, eject the image
+and complete the Gatekeeper step (open once, then System Settings > Privacy &
+Security > Open Anyway). The step is needed once for each version, because
+each downloaded build is a new ad-hoc-signed app to Gatekeeper. Building from
+source remains supported with the `xcodebuild` command in
 `CONTRIBUTING.md`.
 
 **Scope.** `RunPlayStudio/Configuration/*.xcconfig`,
@@ -417,9 +423,11 @@ Anyway). Building from source remains supported with the `xcodebuild` command in
 
 **Reason.** No Developer ID identity exists: the owner will not pay for the
 Apple Developer Program. Without notarization Gatekeeper blocks a downloaded
-app; the documented one-time Open Anyway step accepts the ad-hoc-signed app
-without a `.dmg`, notarization or a Homebrew cask. An app built locally from
-source is not quarantined.
+app; the documented Open Anyway step accepts the ad-hoc-signed app without
+notarization or a Homebrew cask. The owner chose a `.dmg` in place of the
+earlier zip: it shows the app next to the Applications folder, which is the
+usual way to install a Mac app. An app built locally from source is not
+quarantined.
 
 **Evidence.** [`Shared.xcconfig`, signing settings](../RunPlayStudio/Configuration/Shared.xcconfig),
 [`RunPlayStudio.xcconfig`, `CODE_SIGN_ENTITLEMENTS`](../RunPlayStudio/Configuration/RunPlayStudio.xcconfig),
