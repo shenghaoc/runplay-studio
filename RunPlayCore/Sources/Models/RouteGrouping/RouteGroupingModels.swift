@@ -58,7 +58,7 @@ public struct RouteGroupingPolicy: Hashable, Sendable {
     // solve-count difference with and without a ratio bound on the
     // 2,000-workout benchmark library was 1,760 vs 1,761 solves — the
     // bounding-box and endpoint tests do the filtering. Do not add one on
-    // intuition; see the containment section of docs/architecture.md.
+    // intuition; see docs/rulings.md#route-grouping-thresholds.
 
     /// Unmatched prefix/suffix budget for grouping solves, in metres. This
     /// is the live grouping parameter behind
@@ -462,8 +462,8 @@ public struct RouteGroupingMatchOutcome: Hashable, Sendable {
     /// taken from the solved path's first and last matched indices.
     /// Reported as a diagnostic only: the endpoint truncation is free
     /// within the unmatched budget, so this figure reads the budget, not
-    /// the route class (measured; see the containment section of
-    /// docs/architecture.md). `.infinity` when no path was solved.
+    /// the route class (measured; see
+    /// docs/rulings.md#route-grouping-thresholds). `.infinity` when no path was solved.
     public let unmatchedLongerRouteMeters: Double
     /// `unmatchedLongerRouteMeters` as a fraction of the longer route's
     /// total distance.

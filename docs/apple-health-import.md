@@ -100,7 +100,7 @@ depending on whether the run has a route:
   distance carries no provenance label.
 
 PNG export can produce a metrics-only card without a map. MP4 replay requires
-a usable route and explains its absence. Library JSON snapshots keep the summary provenance.
+a usable route and explains its absence. The library keeps the summary provenance.
 HR has one source: route points or the standalone series, never both. Missing
 HR stays missing. The recorded start offset is kept separately from the
 UTC instant, so that Trends uses the workout's recorded local date.
@@ -142,15 +142,13 @@ records.
 it from a private extracted file. Extraction needs free space equal to the
 central directory's declared uncompressed XML size. Actual bytes written may not
 exceed that declaration. The importer refuses an oversized expansion and removes
-the partial file. Individual GPX entries keep the **100 MiB** payload cap, and
-each resulting workout keeps the **1,000,000-point** limit.
+the partial file.
 
-The shared archive policy also limits the ZIP file to **2 GiB**, its
-listing to **100,000 entries**, and one review to **50,000** running workouts.
-The importer refuses an export with more runs before review. The whole-ZIP
-limit can reject a legitimate large Health export. It is a known limitation,
+The [limits of all imports](import-formats.md#limits) also apply to the ZIP file,
+its entries, the runs in one review, each route file and each run. The importer
+refuses an export with too many runs before review. The whole-ZIP limit can reject a legitimate large Health export. It is a known limitation,
 not a limit on streamed XML.
-The HR buffer holds at most **2,000,000 samples**. Above that, parsing reads the
+The HR buffer has a [limit](import-formats.md#limits) too. Above it, parsing reads the
 XML again and keeps only HR that overlaps workout windows. It refuses the import
 if that filtered index still exceeds the ceiling.
 

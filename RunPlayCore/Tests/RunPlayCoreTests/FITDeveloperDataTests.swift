@@ -91,7 +91,7 @@ import Testing
     /// `physical = raw / scale - offset`. Offset is SUBTRACTED.
     ///
     /// Derived from the official Garmin SDKs closest to this codebase (see
-    /// docs/import-formats.md#fit-reference-implementations), in order of
+    /// docs/rulings.md#fit-protocol-questions), in order of
     /// authority.
     ///
     /// THE SIGN IS UNANIMOUS — no official binding adds the offset:

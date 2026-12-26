@@ -121,7 +121,7 @@ import Testing
         // 5 km loop + 800 m spur = 5.8 km. The boxes overlap and the start
         // is shared, so stage 1 admits the pair and mutual coverage must
         // reject it: the superset side covers at most 5.0/5.8 ≈ 0.86 of
-        // itself (see the containment section of docs/architecture.md).
+        // itself (see docs/rulings.md#route-grouping-thresholds).
         let loopDate = RouteGroupingFixtures.epoch
         let spurDate = loopDate.addingTimeInterval(86_400)
         let loop = RouteGroupingFixtures.workout(
