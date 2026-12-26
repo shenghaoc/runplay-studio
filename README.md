@@ -38,6 +38,9 @@ Apple Health export archive.
 - **Shortcuts and Spotlight** — The Open Run action opens a run of your
   library from Shortcuts. The app lists your runs in the on-device Spotlight
   index by name, date and distance.
+- **Quick Look in Finder** — Press the space bar on a GPX, TCX or FIT file to
+  see the run's route, date, distance, time and average pace. macOS finds the
+  preview after you have opened the app once.
 - **Synchronized analysis** — Current metrics, distance charts, calculated
   kilometre splits, source-recorded laps, and detected segments stay in sync
   with the replay position.

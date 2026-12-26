@@ -126,6 +126,21 @@ The bundled demo runs are never indexed. A library that `RUNPLAY_LIBRARY_ROOT`
 names is never indexed, and no test writes to the index. The app sends none of
 this over the network, and it does not register phrases for Siri.
 
+## Quick Look preview in Finder
+
+The app holds a Quick Look extension. When the user previews a GPX, TCX or FIT
+file in Finder (space bar), macOS starts the extension and gives it that one
+file. The extension reads the file with the app's importers and shows the
+run's name, date, distance, time and average pace, and the route as a line.
+
+- The extension runs in the App Sandbox with read-only access to the previewed
+  file. It has no network access, so it loads no map: the route is a line on a
+  plain background.
+- It does not open the library, and it stores nothing. A previewed file is
+  not imported.
+- Text from the file is shown as text only. The preview page can load nothing
+  except its own route picture.
+
 ## Personal Heatmap
 
 The Personal Heatmap workspace aggregates route coverage **locally** across the

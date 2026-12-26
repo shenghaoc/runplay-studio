@@ -127,6 +127,11 @@ rm -rf "$APP_PATH"
 ditto "$built" "$APP_PATH"
 codesign --verify --deep --strict "$APP_PATH" \
   || fail "The signature of $APP_PATH is not valid: run this script again."
+# macOS loads the Quick Look extension only with its sandbox entitlement. The
+# build signs it; a later `codesign --deep` over the app would remove it.
+codesign -d --entitlements - --xml "$APP_PATH/Contents/PlugIns/RunPlayStudioQuickLook.appex" 2>/dev/null \
+  | grep -q "com.apple.security.app-sandbox" \
+  || fail "The Quick Look extension in $APP_PATH has no sandbox entitlement: run this script again."
 printf 'build-app: built %s\n' "$APP_PATH"
 
 launch="$APP_PATH"
