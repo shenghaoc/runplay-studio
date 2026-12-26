@@ -215,15 +215,14 @@ struct DemElevationSamplingTests {
     private static func sample(_ samples: [DemRouteSample], _ tiles: TileSet, _ policy: Policy = makePolicy()) throws(DemSamplingError) -> DemSamplingResult {
         let result = try DemElevationSampling.sample(samples: samples.span, policy: policy, tiles: tiles.keys.span, tileHeights: tiles.heights.span)
         for output in result.samples {
-            let sampled = output.status == .sampled
-            #expect(output.hasElevation == (sampled ? 1 : 0), "has_elevation mirrors the sampled status")
-            #expect(sampled || output.elevationMeters == 0.0, "no elevation value without a sample")
+            #expect((output.elevationMeters != nil) == (output.status == .sampled), "an elevation exactly when sampled")
         }
         return result
     }
 
-    private static func near(_ value: Double, _ expected: Double, _ tolerance: Double = 1e-9) -> Bool {
-        value.isFinite && abs(value - expected) <= tolerance
+    private static func near(_ value: Double?, _ expected: Double, _ tolerance: Double = 1e-9) -> Bool {
+        guard let value else { return false }
+        return value.isFinite && abs(value - expected) <= tolerance
     }
 
     @Test func test_sample_contract() throws {
@@ -444,7 +443,7 @@ struct DemElevationSamplingTests {
                 let whole = try Self.sample(route, Self.makeTiles(Self.allTiles(zoom), tileSize, heightAt), policy)
                 for index in route.indices {
                     #expect(whole.samples[index].status == sampled.samples[index].status
-                        && whole.samples[index].elevationMeters.bitPattern == sampled.samples[index].elevationMeters.bitPattern,
+                        && whole.samples[index].elevationMeters?.bitPattern == sampled.samples[index].elevationMeters?.bitPattern,
                         "tiles outside the plan never influence a sample")
                 }
             }

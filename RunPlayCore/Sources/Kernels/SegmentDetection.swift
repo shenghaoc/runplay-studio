@@ -77,9 +77,9 @@ struct SegmentDetectionConfiguration: Sendable {
     var marathon = Window(SegmentDetection.marathonMeters)
     var minimumPace: Double = 120
     var maximumPace: Double = 1_200
-    var elevation = Window(0, 0)
+    /// The climb and descent search window; `nil` turns that search off.
+    var elevation: Window?
     var maximumEvaluations: UInt64 = 0
-    var elevationEnabled: UInt8 = 0
 
     init() {}
 
@@ -301,9 +301,8 @@ enum SegmentDetection {
         for i in 0..<windows.count where !windows[i].isValid { throw .invalidConfiguration }
         guard config.minimumPace.isFinite, config.maximumPace.isFinite,
               config.minimumPace > 0, config.maximumPace >= config.minimumPace,
-              config.elevation.distance.isFinite, config.elevation.step.isFinite,
-              config.elevationEnabled <= 1, config.maximumEvaluations > 0,
-              config.elevationEnabled == 0 || config.elevation.isValid
+              config.maximumEvaluations > 0,
+              config.elevation?.isValid ?? true
         else { throw .invalidConfiguration }
     }
 
@@ -387,9 +386,8 @@ enum SegmentDetection {
 
     private static func elevation(
         _ samples: borrowing Span<SegmentDetectionSample>,
-        total: Double, config: SegmentDetectionConfiguration
+        total: Double, window: SegmentDetectionConfiguration.Window, config: SegmentDetectionConfiguration
     ) -> (climb: SegmentDetectionCandidate?, descent: SegmentDetectionCandidate?, evaluations: UInt64) {
-        let window = config.elevation
         guard total >= window.distance, window.step > 0, samples.count >= 2 else { return (nil, nil, 0) }
         var climb: SegmentDetectionCandidate?
         var descent: SegmentDetectionCandidate?
@@ -450,7 +448,7 @@ enum SegmentDetection {
         for i in 0..<windows.count where !windows[i].fits(span, maximum: config.maximumEvaluations) {
             throw .resourceLimit
         }
-        if config.elevationEnabled == 1, !config.elevation.fits(span, maximum: config.maximumEvaluations) {
+        if let window = config.elevation, !window.fits(span, maximum: config.maximumEvaluations) {
             throw .resourceLimit
         }
 
@@ -466,8 +464,8 @@ enum SegmentDetection {
             result.append(evaluated.fastest)
             if i == 1 {
                 result.append(evaluated.slowest)
-                if config.elevationEnabled == 1 {
-                    let evaluated = elevation(samples, total: total, config: config)
+                if let window = config.elevation {
+                    let evaluated = elevation(samples, total: total, window: window, config: config)
                     result.elevationEvaluationCount = evaluated.evaluations
                     result.append(evaluated.climb)
                     result.append(evaluated.descent)

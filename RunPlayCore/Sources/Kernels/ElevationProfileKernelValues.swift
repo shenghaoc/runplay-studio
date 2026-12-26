@@ -8,16 +8,14 @@ enum ElevationProfileError: Error, Equatable {
 /// A route point already compacted into the continuity groups used by elevation.
 struct ElevationProfileInput: Sendable {
     let distanceMeters: Double
-    let altitudeMeters: Double
+    /// `nil` when the point has no altitude.
+    let altitudeMeters: Double?
     let continuityGroup: Int32
-    // Keep the byte tag contract of the former C++ kernel for typed validation, including malformed inputs.
-    let hasAltitude: UInt8
 
-    init(distanceMeters: Double, altitudeMeters: Double, continuityGroup: Int32, hasAltitude: UInt8) {
+    init(distanceMeters: Double, altitudeMeters: Double?, continuityGroup: Int32) {
         self.distanceMeters = distanceMeters
         self.altitudeMeters = altitudeMeters
         self.continuityGroup = continuityGroup
-        self.hasAltitude = hasAltitude
     }
 }
 

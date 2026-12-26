@@ -46,7 +46,7 @@ struct RouteQualityTests {
     private func process(
         _ samples: [RoutePoint],
         _ strategy: RouteQualityDistancePolicy = .coordinates,
-        selection: [UInt8]? = nil,
+        selection: [Bool]? = nil,
         geometry: RouteQualityKernelPolicy? = nil
     ) throws(RouteQualityError) -> RouteQualityKernelResult {
         if let selection {
@@ -162,12 +162,12 @@ struct RouteQualityTests {
         #expect(mixed.samples[0].distanceSource == .supplied)
         #expect(mixed.samples[3].distanceSource == .coordinates)
 
-        let selected = try process(samples, .suppliedForSelection, selection: [1, 1, 1, 0, 0, 0])
+        let selected = try process(samples, .suppliedForSelection, selection: [true, true, true, false, false, false])
         #expect(selected.distanceSource == .mixed || selected.distanceSource == .supplied)
         #expect(selected.samples[0].distanceSource == .supplied)
         #expect(selected.samples[3].distanceSource == .coordinates)
         #expect(throws: RouteQualityError.invalidSelectionBuffer) {
-            try process(samples, .suppliedForSelection, selection: [1])
+            try process(samples, .suppliedForSelection, selection: [true])
         }
     }
 

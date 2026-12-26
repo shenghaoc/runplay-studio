@@ -165,7 +165,7 @@ public struct RouteQualityProcessor: Sendable {
                     selection: nil
                 )
             case .useSuppliedDistancesForSegments(let selected):
-                let selection: [UInt8] = ordered.map { selected.contains($0.routeSegmentIndex) ? 1 : 0 }
+                let selection = ordered.map { selected.contains($0.routeSegmentIndex) }
                 result = try RouteQuality.process(
                     ordered.span, policy: kernelPolicy, distancePolicy: .suppliedForSelection,
                     selection: selection.span

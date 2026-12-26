@@ -14,8 +14,7 @@ enum ElevationProfileKernel {
         var output = samples.indices.map { index in
             let sample = samples[index]
             var value = ElevationProfileKernelSample()
-            if sample.hasAltitude != 0 {
-                let altitude = sample.altitudeMeters
+            if let altitude = sample.altitudeMeters {
                 if altitude.isFinite && altitude >= policy.plausibleAltitudeMinimumMeters
                     && altitude <= policy.plausibleAltitudeMaximumMeters {
                     value.setWorkingAltitude(altitude)
@@ -85,7 +84,7 @@ enum ElevationProfileKernel {
         var previousGroup: Int32 = 0
         for index in samples.indices {
             let sample = samples[index]
-            guard sample.hasAltitude <= 1, sample.continuityGroup >= previousGroup,
+            guard sample.continuityGroup >= previousGroup,
                   sample.continuityGroup - previousGroup <= 1 else { throw .invalidInputContract }
             previousGroup = sample.continuityGroup
         }

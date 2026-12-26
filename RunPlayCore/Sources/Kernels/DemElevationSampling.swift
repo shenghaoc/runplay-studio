@@ -76,12 +76,10 @@ enum DemSampleStatus: UInt8, Sendable {
     case implausibleHeight
 }
 
-/// `hasElevation` is 1 exactly when `status` is `.sampled`; otherwise
-/// `elevationMeters` is 0 and carries no meaning.
+/// `elevationMeters` has a value exactly when `status` is `.sampled`.
 struct DemElevationOutputSample: Sendable {
-    var elevationMeters: Double = 0
+    var elevationMeters: Double?
     var status: DemSampleStatus = .invalidCoordinate
-    var hasElevation: UInt8 = 0
 
     init() {}
 }
@@ -553,7 +551,6 @@ enum DemElevationSampling {
             let elevation = bilinearElevation(corner, footprint)
             out.status = .sampled
             out.elevationMeters = elevation
-            out.hasElevation = 1
         }
     }
 

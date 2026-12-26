@@ -115,8 +115,7 @@ struct RouteAlignmentDtwTests {
         #expect(sample.xMeters == 0)
         #expect(sample.zMeters == 0)
         #expect(sample.normalizedProgress == 0)
-        #expect(sample.headingRadians == 0)
-        #expect(sample.hasHeading == 0)
+        #expect(sample.headingRadians == nil)
         let policy = Policy()
         #expect(policy.bandWidthFraction == 0)
         #expect(policy.maximumConsecutiveWarpSteps == 0)
@@ -143,8 +142,7 @@ struct RouteAlignmentDtwTests {
             (Sample(normalizedProgress: .nan), true),                    // progress not finite
             (Sample(normalizedProgress: -0.1), false),                   // progress below 0
             (Sample(normalizedProgress: 1.1), true),                     // progress above 1
-            (Sample(hasHeading: 2), false),                              // presence byte above 1
-            (Sample(headingRadians: .nan, hasHeading: 1), true),         // present heading not finite
+            (Sample(headingRadians: .nan), true),                        // heading not finite
         ]
         for row in invalid {
             var route = Self.six
@@ -162,10 +160,10 @@ struct RouteAlignmentDtwTests {
         Self.rejected(.invalidInputContract, Self.six, Self.six, comparisonMeters: 0)
         Self.rejected(.invalidInputContract, Self.six, Self.six, interval: .nan)
         Self.rejected(.invalidInputContract, Self.six, Self.six, interval: 0)
-        // Accepted: progress on both bounds, and a NaN heading that is not present.
+        // Accepted: progress on both bounds, with and without a heading.
         var accepted = Self.six
-        accepted[0] = Sample(normalizedProgress: 0, headingRadians: .pi, hasHeading: 1)
-        accepted[5] = Sample(xMeters: 50, normalizedProgress: 1, headingRadians: .nan, hasHeading: 0)
+        accepted[0] = Sample(normalizedProgress: 0, headingRadians: .pi)
+        accepted[5] = Sample(xMeters: 50, normalizedProgress: 1)
         _ = try Self.accepted(accepted, accepted)
     }
 
@@ -274,15 +272,15 @@ struct RouteAlignmentDtwTests {
 
         policy = Self.tight
         policy.headingPenaltyWeight = 0.45
-        let north = Sample(headingRadians: 0, hasHeading: 1)
-        let south = Sample(headingRadians: .pi, hasHeading: 1)
-        let heading = Sample(headingRadians: 1.25, hasHeading: 1)
+        let north = Sample(headingRadians: 0)
+        let south = Sample(headingRadians: .pi)
+        let heading = Sample(headingRadians: 1.25)
         expectEqualBits(try Self.accepted([north], [zero], policy: policy).bestEndCost, 0)
         expectEqualBits(try Self.accepted([zero], [south], policy: policy).bestEndCost, 0)
         expectEqualBits(try Self.accepted([heading], [heading], policy: policy).bestEndCost, 0)
         expectEqualBits(try Self.accepted([north], [south], policy: policy).bestEndCost, 0.45)
         expectEqualBits(try Self.accepted(
-            [Sample(headingRadians: 3, hasHeading: 1)], [Sample(headingRadians: -3, hasHeading: 1)], policy: policy
+            [Sample(headingRadians: 3)], [Sample(headingRadians: -3)], policy: policy
         ).bestEndCost, ((2 * Double.pi - 6) / Double.pi) * 0.45)
 
         policy = Self.tight
@@ -298,7 +296,7 @@ struct RouteAlignmentDtwTests {
         policy.headingPenaltyWeight = 1e308
         policy.progressPenaltyWeight = 1e308
         expectEqualBits(try Self.accepted(
-            [north], [Sample(normalizedProgress: 1, headingRadians: .pi, hasHeading: 1)], policy: policy
+            [north], [Sample(normalizedProgress: 1, headingRadians: .pi)], policy: policy
         ).bestEndCost, 1e300)
         policy = Self.tight
         policy.maximumSpatialCost = 1e308

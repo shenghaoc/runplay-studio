@@ -352,9 +352,8 @@ public struct ElevationProfile: Sendable {
             let altitude = demAltitude ?? point.altitudeMeters
             samples.append(ElevationProfileInput(
                 distanceMeters: point.distanceFromStartMeters,
-                altitudeMeters: altitude ?? 0,
-                continuityGroup: compactGroup,
-                hasAltitude: altitude == nil ? 0 : 1
+                altitudeMeters: altitude,
+                continuityGroup: compactGroup
             ))
         }
         return samples
