@@ -211,6 +211,15 @@ struct PNGSummaryExportSheet: View {
             }
             .keyboardShortcut(.cancelAction)
             Spacer()
+            ShareLink(
+                item: viewModel.sharedCard,
+                preview: SharePreview(viewModel.defaultFilename(), image: sharePreviewImage)
+            ) {
+                Text("Share…")
+            }
+            .disabled(!viewModel.canExportCurrentPreview)
+            .accessibilityLabel("Share summary card")
+            .accessibilityHint("Opens the share menu for the generated summary card image")
             Button("Export PNG") {
                 presentExporter()
             }
@@ -220,6 +229,10 @@ struct PNGSummaryExportSheet: View {
             .accessibilityHint("Saves the generated summary card image")
         }
         .padding(20)
+    }
+
+    private var sharePreviewImage: Image {
+        viewModel.previewImage.map { Image(decorative: $0, scale: 1) } ?? Image(systemName: "photo")
     }
 
     private func presentExporter() {

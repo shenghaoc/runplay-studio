@@ -53,9 +53,16 @@ include no workout file data, metrics, heart rate, or account information.
 
 Route Replay (MP4) export is offline and local-only. The exporter renders
 frames with Core Graphics into an AVFoundation H.264 MP4 in the app's temporary
-folder. When the video is finished, the app saves it to the destination you
-choose. It then removes the temporary file, also when you cancel or the export
-fails. The exporter does not upload workouts, attach GPS coordinates as hidden
+folder. When the video is finished, you can save it to a destination you
+choose, share it, or both. The app removes the temporary file at once when the
+export fails or is cancelled. For a finished video, it removes the file when
+you save the video, close the sheet or change the export options, unless you
+opened the share menu for that video. A save that fails keeps the file, so
+you can save again. A video whose share menu you opened stays
+in the temporary folder, because macOS does not report when the receiving app
+has finished reading it. The app removes such a video when you next export a
+video or start the app, once an hour has passed since the share menu last
+opened for it. The exporter does not upload workouts, attach GPS coordinates as hidden
 MP4 metadata, or include library UUIDs, device serials, or absolute paths. One
 MapKit snapshot may load basemap tiles under the MapKit policy above. The
 finished video shows the route region, as map-inclusive PNG export does, and
@@ -140,6 +147,15 @@ frameworks.
 The app generates all exports (JSON, CSV, PNG, and Route Replay MP4) locally
 and saves them through the macOS save panel. No export data is uploaded to a
 RunPlay Studio service or cloud backend.
+
+### Sharing
+
+The summary card sheet and the route replay sheet each have a **Share…** button
+that opens the macOS share menu. It offers the same file that saving writes,
+under the same name. Nothing leaves the app until you pick a destination in
+that menu. The destination you pick (AirDrop, Mail, Messages or another app or
+extension) then receives the file, and its own privacy policy applies. A card
+or video that includes a map shows the route region, so share it deliberately.
 
 ### PNG summary card
 

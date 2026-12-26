@@ -25,7 +25,7 @@ Import File → Importer → RouteQualityProcessor → Normalized Route + Diagno
 6. **Analyze**: `WorkoutAnalyzer` passes the context to summary, global-distance splits, source-recorded laps (`RecordedLapAnalyzer`), and notable-segment detection. Thus every elevation consumer shares one correction
 7. **Persist**: `SwiftDataWorkoutLibraryStore` saves the run's row and its complete `RunWorkout` in one transaction
 8. **Control**: `ReplayController` drives an elapsed-clock `PlaybackEngine` whose selected elevation comes from the corrected profile
-9. **Render and export**: Charts, route projection/colouring, comparison, and exports consume corrected analysis. Raw imported altitude remains source data. Video export uses an independent `WorkoutVideoReplaySampler` (private `PlaybackEngine`), so live replay state is never mutated. Core owns MapKit map preparation, Core Graphics frames, and AVFoundation encoding. Studio owns the sheet and save panel.
+9. **Render and export**: Charts, route projection/colouring, comparison, and exports consume corrected analysis. Raw imported altitude remains source data. Video export uses an independent `WorkoutVideoReplaySampler` (private `PlaybackEngine`), so live replay state is never mutated. Core owns MapKit map preparation, Core Graphics frames, and AVFoundation encoding. Studio owns the sheet, the save panel and the share menu.
 
 ## Module Structure
 

@@ -18,6 +18,8 @@ RunPlay Studio is a local-first desktop replay and analysis studio for GPS runni
 - Configurable PNG summary cards (optional static Apple Maps region, Light/Dark appearance, and metric route coloring) at a fixed 1200×1600 pixel size.
 - Offline deterministic H.264 MP4 route-replay videos (1920×1080, 30 fps, 15/30/60 second presets). They compress the full source elapsed timeline without screen capture.
 
+A summary card or a finished video can also go to the macOS share menu. The file leaves the app only when the user picks a destination there.
+
 Success means: a runner opens the app, imports a workout, and within seconds sees the route on a map with meaningful metrics. There are no accounts, no cloud, and no friction.
 
 ## Scope

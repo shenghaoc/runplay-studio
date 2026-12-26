@@ -38,18 +38,16 @@ struct WorkoutVideoExportSheet: View {
                 onDismiss()
             }
         }
-        .onChange(of: viewModel.encodedVideoURL) { _, url in
-            showingExporter = url != nil
-        }
-        // Only this overload reports a cancelled panel.
+        // A cancelled panel reports nothing, so the video stays ready.
         .fileExporter(
             isPresented: $showingExporter,
             document: viewModel.encodedVideoURL.map(ExportFileDocument.init(fileURL:)),
-            contentTypes: [.mpeg4Movie],
-            defaultFilename: viewModel.defaultFilename(),
-            onCompletion: { viewModel.finishSaving($0) },
-            onCancellation: { viewModel.cancelSaving() }
-        )
+            contentType: .mpeg4Movie,
+            defaultFilename: videoFilename
+        ) { result in
+            if case .failure(let error) = result, isUserFilePanelCancellation(error) { return }
+            viewModel.finishSaving(result)
+        }
     }
 
     private var header: some View {
@@ -129,7 +127,11 @@ struct WorkoutVideoExportSheet: View {
 
             if let error = viewModel.errorMessage {
                 VideoExportErrorSection(message: error, model: viewModel) {
-                    exportVideo()
+                    if viewModel.canSave {
+                        showingExporter = true
+                    } else {
+                        exportVideo()
+                    }
                 }
             }
 
@@ -198,22 +200,47 @@ struct WorkoutVideoExportSheet: View {
                 .keyboardShortcut(.cancelAction)
                 .accessibilityLabel("Cancel video export")
             } else {
-                Button("Cancel") {
+                Button {
                     viewModel.cancel()
                     onDismiss()
+                } label: {
+                    if viewModel.sharedVideo == nil {
+                        Text("Cancel")
+                    } else {
+                        Text("Close")
+                    }
                 }
                 .keyboardShortcut(.cancelAction)
             }
             Spacer()
-            Button("Export Video…") {
-                exportVideo()
+            if let video = viewModel.sharedVideo {
+                ShareLink(item: video, preview: SharePreview(videoFilename)) {
+                    Text("Share…")
+                }
+                .accessibilityLabel("Share video")
+                .accessibilityHint("Opens the share menu for the finished route replay MP4")
+                Button("Save…") {
+                    showingExporter = true
+                }
+                .keyboardShortcut(.defaultAction)
+                .accessibilityLabel("Save video")
+                .accessibilityHint("Asks where to save the finished route replay MP4")
+            } else {
+                Button("Export Video…") {
+                    exportVideo()
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(!viewModel.canExport)
+                .accessibilityLabel("Export video")
+                .accessibilityHint("Encodes the offline route replay MP4, then lets you save or share it")
             }
-            .keyboardShortcut(.defaultAction)
-            .disabled(!viewModel.canExport)
-            .accessibilityLabel("Export video")
-            .accessibilityHint("Encodes the offline route replay MP4, then asks where to save it")
         }
         .padding(20)
+    }
+
+    /// The finished video's own name, so saving and sharing offer one name.
+    private var videoFilename: String {
+        viewModel.encodedVideoURL?.lastPathComponent ?? viewModel.defaultFilename()
     }
 
     private var statusText: String {
@@ -222,6 +249,9 @@ struct WorkoutVideoExportSheet: View {
         }
         if viewModel.isExporting, viewModel.progress.totalFrames > 0 {
             return "\(viewModel.phase.displayName) · \(viewModel.progress.completedFrames)/\(viewModel.progress.totalFrames)"
+        }
+        if viewModel.sharedVideo != nil {
+            return studioLocalized("Ready to save or share")
         }
         return viewModel.phase.displayName
     }
@@ -233,7 +263,7 @@ struct WorkoutVideoExportSheet: View {
         if viewModel.isExporting, viewModel.progress.totalFrames > 0 {
             return studioLocalized("Encoding video \(viewModel.progress.completedFrames) of \(viewModel.progress.totalFrames) frames, \(viewModel.progress.percentComplete) percent complete")
         }
-        return studioLocalized("Export status \(viewModel.phase.displayName)")
+        return studioLocalized("Export status \(statusText)")
     }
 
     private func exportVideo() {
