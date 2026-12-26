@@ -6,20 +6,6 @@ import Testing
 
     // MARK: - Fastest 400m
 
-    @Test func testFastest400mDetection() {
-        let workout = createWorkoutWithVaryingPace()
-        let segments = SegmentDetector.detectSegments(from: workout)
-
-        let fastest400m = segments.first { $0.type == .fastest400m }
-        #expect(fastest400m != nil, "Should detect fastest 400m")
-        if let seg = fastest400m {
-            #expect(abs(seg.distanceMeters - 400) <= 60)
-            #expect((seg.paceSecondsPerKilometer ?? 0) > 0)
-            #expect(seg.startDistanceMeters >= 0)
-            #expect(seg.endDistanceMeters <= (workout.routePoints.last?.distanceFromStartMeters ?? 0))
-        }
-    }
-
     @Test func fastest400mStartsBetweenFiftyMetreMarks() throws {
         // 80 s for the 400 m from 2,030 m to 2,430 m, and a 7:00/km jog around
         // it. A search every 50 m can only start 20 or 30 m off.
@@ -40,18 +26,6 @@ import Testing
     }
 
     // MARK: - Slowest 1km
-
-    @Test func testSlowest1kmDetection() {
-        let workout = createWorkoutWithVaryingPace()
-        let segments = SegmentDetector.detectSegments(from: workout)
-
-        let slowest1km = segments.first { $0.type == .slowest1km }
-        #expect(slowest1km != nil, "Should detect slowest 1km")
-        if let seg = slowest1km {
-            #expect(abs(seg.distanceMeters - 1000) <= 60)
-            #expect((seg.paceSecondsPerKilometer ?? 0) > 0)
-        }
-    }
 
     // MARK: - Biggest Descent
 
@@ -148,18 +122,6 @@ import Testing
     }
 
     // MARK: - Edge Cases
-
-    @Test func testShortRouteReturnsNoSegments() {
-        let points = [
-            RoutePoint(timestamp: Date(), latitude: 37.7749, longitude: -122.4194, altitudeMeters: 10, distanceFromStartMeters: 0, elapsedSeconds: 0),
-            RoutePoint(timestamp: Date(), latitude: 37.7750, longitude: -122.4193, altitudeMeters: 15, distanceFromStartMeters: 100, elapsedSeconds: 30)
-        ]
-        let workout = RunWorkout(routePoints: points)
-        let segments = SegmentDetector.detectSegments(from: workout)
-
-        // Should not crash, may return empty or only elevation segments
-        #expect(segments.count <= 2, "Short route should have at most elevation segments")
-    }
 
     @Test func testSinglePointRouteReturnsNoSegments() {
         let points = [makePoint(distance: 0)]

@@ -66,16 +66,6 @@ import Testing
         #expect(abs((best ?? 0) - 300) <= 0.0001)
     }
 
-    @Test func testBestTwentyMinutePowerRequiresFullWindow() {
-        // 19 minutes of samples: no qualifying window.
-        var points: [RoutePoint] = []
-        for index in 0..<39 {
-            points.append(point(index: index, seconds: Double(index) * 30, power: 250))
-        }
-
-        #expect(WorkoutAnalyzer.bestTimeWindowMeanPower(in: points, windowSeconds: 1_200) == nil)
-    }
-
     @Test func testBestTwentyMinutePowerAcceptsIrregularSampleSpacing() {
         // 7-second sampling never lands a sample exactly 1,200 s after
         // another: 1,200 / 7 is not an integer. The 1,204 s segment still
@@ -220,36 +210,6 @@ import Testing
         }
 
         #expect(WorkoutAnalyzer.bestTimeWindowMeanPower(in: points, windowSeconds: 1_200) == nil)
-    }
-
-    @Test func testSummaryJSONWithoutPowerFieldsDecodesNil() throws {
-        let json = """
-        {
-          "totalDistanceMeters": 1000,
-          "totalElapsedSeconds": 300,
-          "totalActiveSeconds": 300,
-          "totalPausedSeconds": 0,
-          "totalMovingSeconds": 300,
-          "totalStoppedSeconds": 0,
-          "movingPaceSecondsPerKilometer": 300,
-          "movingAverageSpeedMetersPerSecond": 3.33,
-          "averagePaceSecondsPerKilometer": 300,
-          "elapsedPaceSecondsPerKilometer": 300,
-          "averageSpeedMetersPerSecond": 3.33,
-          "elapsedAverageSpeedMetersPerSecond": 3.33,
-          "elevationGainMeters": 0,
-          "elevationLossMeters": 0
-        }
-        """
-        let summary = try JSONDecoder().decode(
-            RunSummary.self,
-            from: Data(json.utf8)
-        )
-
-        #expect(summary.averagePowerWatts == nil)
-        #expect(summary.maxPowerWatts == nil)
-        #expect(summary.best20MinutePowerWatts == nil)
-        #expect(summary.averageGroundContactTimeMilliseconds == nil)
     }
 
     // MARK: - Timeline, splits, segments

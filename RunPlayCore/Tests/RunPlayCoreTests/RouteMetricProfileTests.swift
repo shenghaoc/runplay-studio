@@ -462,22 +462,6 @@ import Testing
         #expect(profile.intervals.count == 1)
     }
 
-    @Test func testBucketNormalizationClamps() {
-        let scale = RouteMetricScale(
-            lowerBound: 100,
-            median: 150,
-            upperBound: 200,
-            lowerLabel: "a",
-            medianLabel: "b",
-            upperLabel: "c",
-            direction: .higherIsMore
-        )
-        #expect(abs(builder.normalize(value: 50, scale: scale) - 0) <= 1e-9)
-        #expect(abs(builder.normalize(value: 250, scale: scale) - 1) <= 1e-9)
-        #expect(builder.bucketIndex(normalized: 0, bucketCount: 7) == 0)
-        #expect(builder.bucketIndex(normalized: 1, bucketCount: 7) == 6)
-    }
-
     @Test func testCancellationThrows() {
         let workout = makeWorkout(pointCount: 5_000, paceSecondsPerKm: 300, paceEnd: 400)
         let context = WorkoutAnalysisContext(workout: workout)

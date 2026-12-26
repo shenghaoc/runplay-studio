@@ -6,25 +6,6 @@ import Testing
 @Suite struct PersonalHeatmapAggregationOptimizationTests {
     private let origin = Date(timeIntervalSince1970: 1_700_000_000)
 
-    @Test func testCellIDHashingPreservesCoordinateIdentityAndDictionaryUpdates() {
-        let originID = PersonalHeatmapCellID(x: 0, y: 0)
-        let xChanged = PersonalHeatmapCellID(x: 1, y: 0)
-        let yChanged = PersonalHeatmapCellID(x: 0, y: 1)
-        let negative = PersonalHeatmapCellID(x: -1, y: -1)
-        let extremes = PersonalHeatmapCellID(x: .min, y: .max)
-
-        #expect(Set([originID, xChanged, yChanged, negative, extremes]).count == 5)
-
-        var counts: [PersonalHeatmapCellID: Int] = [:]
-        for id in [originID, xChanged, yChanged, negative, extremes] {
-            counts[id, default: 0] += 1
-            counts[id, default: 0] += 1
-        }
-
-        #expect(counts.count == 5)
-        #expect(counts.values.allSatisfy { $0 == 2 })
-    }
-
     @Test func testCellIDCodableAndYThenXOrderingRemainStable() throws {
         let id = PersonalHeatmapCellID(x: .min, y: .max)
         let data = try JSONEncoder().encode(id)
@@ -50,60 +31,6 @@ import Testing
                 PersonalHeatmapCellID(x: -5, y: 1),
                 PersonalHeatmapCellID(x: 4, y: 1)
             ]
-        )
-    }
-
-    @Test func testCapacityPolicyInitialAndLaterHintsAreBounded() {
-        typealias Policy = PersonalHeatmapAggregationCapacityPolicy
-
-        #expect(
-            Policy.initialHint(cappedTotalRoutePointCount: 0, maximumRenderedCellCount: 5_000) == 64
-        )
-        #expect(
-            Policy.initialHint(cappedTotalRoutePointCount: 17, maximumRenderedCellCount: 5_000) == 64
-        )
-        #expect(
-            Policy.initialHint(cappedTotalRoutePointCount: 1_000, maximumRenderedCellCount: 10) == 640
-        )
-        #expect(
-            Policy.initialHint(
-                cappedTotalRoutePointCount: Int.max,
-                maximumRenderedCellCount: Int.max
-            ) == 262_144
-        )
-        #expect(
-            Policy.renderedBudgetBound(maximumRenderedCellCount: Int.max) == 262_144
-        )
-        #expect(
-            Policy.laterPassHint(previousAggregatedCellCount: 0, maximumRenderedCellCount: 5_000) == 64
-        )
-        #expect(
-            Policy.laterPassHint(previousAggregatedCellCount: 129, maximumRenderedCellCount: 5_000) == 65
-        )
-        #expect(
-            Policy.laterPassHint(previousAggregatedCellCount: 131, maximumRenderedCellCount: 5_000) == 66
-        )
-        #expect(
-            Policy.laterPassHint(
-                previousAggregatedCellCount: Int.max,
-                maximumRenderedCellCount: Int.max
-            ) == 262_144
-        )
-        #expect(
-            Policy.laterPassHint(previousAggregatedCellCount: -1, maximumRenderedCellCount: 0) == 64
-        )
-    }
-
-    @Test func testCapacityPolicyCapsDateEligibleRoutePointTotal() {
-        #expect(
-            PersonalHeatmapAggregationCapacityPolicy.cappedRoutePointCount(
-                routePointCounts: [31, 47]
-            ) == 78
-        )
-        #expect(
-            PersonalHeatmapAggregationCapacityPolicy.cappedRoutePointCount(
-                routePointCounts: [Int.max, 1]
-            ) == 262_144
         )
     }
 

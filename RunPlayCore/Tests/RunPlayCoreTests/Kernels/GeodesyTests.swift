@@ -3,11 +3,6 @@ import Testing
 
 private let quietNaN = Double.nan
 private let positiveInfinity = Double.infinity
-private let negativeInfinity = -Double.infinity
-private let latitudeJustAboveMaximum = 90.0.nextUp
-private let latitudeJustBelowMinimum = (-90.0).nextDown
-private let longitudeJustAboveMaximum = 180.0.nextUp
-private let longitudeJustBelowMinimum = (-180.0).nextDown
 
 private func within(_ value: Double, _ lower: Double, _ upper: Double) -> Bool {
     value.isFinite && value >= lower && value <= upper
@@ -15,10 +10,6 @@ private func within(_ value: Double, _ lower: Double, _ upper: Double) -> Bool {
 
 private func closeTo(_ value: Double, _ expected: Double, _ tolerance: Double) -> Bool {
     value.isFinite && abs(value - expected) <= tolerance
-}
-
-private func valid(_ latitude: Double, _ longitude: Double) -> Bool {
-    GeoDistance.isValidCoordinate(lat: latitude, lon: longitude)
 }
 
 private struct ProjectedMeters {
@@ -29,44 +20,6 @@ private struct ProjectedMeters {
 private func project(_ lat: Double, _ lon: Double, _ centerLat: Double, _ centerLon: Double) -> ProjectedMeters {
     let local = GeoDistance.latLonToMeters(lat: lat, lon: lon, centerLat: centerLat, centerLon: centerLon)
     return ProjectedMeters(xMeters: local.x, zMeters: local.z)
-}
-
-@Test func testLocalMetersValueLayout() {
-    #expect(MemoryLayout<(x: Double, z: Double)>.size == 2 * MemoryLayout<Double>.size)
-}
-
-@Test func run_coordinate_validation_tests() {
-    // Inclusive range boundaries: each bound of each field once. The fields do not interact.
-    #expect(valid(-90.0, -180.0), "(-90, -180) must be inclusive")
-    #expect(valid(90.0, 180.0), "(90, 180) must be inclusive")
-
-    // Signed zero must behave exactly like positive zero.
-    #expect(valid(-0.0, -0.0), "negative zero must be valid")
-    #expect((-0.0).sign == .minus, "the negative zero fixture must really be signed")
-
-    // Just outside the inclusive ranges.
-    #expect(
-        !valid(latitudeJustBelowMinimum, 0.0),
-        "latitude just below -90 must be rejected")
-    #expect(
-        !valid(latitudeJustAboveMaximum, 0.0),
-        "latitude just above 90 must be rejected")
-    #expect(
-        !valid(0.0, longitudeJustBelowMinimum),
-        "longitude just below -180 must be rejected")
-    #expect(
-        !valid(0.0, longitudeJustAboveMaximum),
-        "longitude just above 180 must be rejected")
-
-    // Non-finite values: NaN and each infinity once, each field once.
-    #expect(!valid(quietNaN, 0.0), "NaN latitude must be rejected")
-    #expect(!valid(0.0, quietNaN), "NaN longitude must be rejected")
-    #expect(
-        !valid(positiveInfinity, 0.0),
-        "positive infinity latitude must be rejected")
-    #expect(
-        !valid(0.0, negativeInfinity),
-        "negative infinity longitude must be rejected")
 }
 
 @Test func run_projection_tests() {

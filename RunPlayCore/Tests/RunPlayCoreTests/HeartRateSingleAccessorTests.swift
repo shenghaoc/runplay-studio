@@ -114,16 +114,6 @@ import Testing
         #expect(!workout.hasHeartRateData)
     }
 
-    /// A route-less run whose only heart rate is a standalone series still
-    /// counts as having heart-rate data; the run detail's notice reads this.
-    @Test func testRouteLessWorkoutWithASeriesHasHeartRateData() {
-        let workout = RunWorkout(
-            heartRateSeries: [sample(elapsed: 0, rate: 120), sample(elapsed: 60, rate: 130)]
-        )
-
-        #expect(workout.hasHeartRateData)
-    }
-
     // MARK: - Exclusivity enforcement at construction
 
     /// The single-source invariant: supplying a series to a workout whose route

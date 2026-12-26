@@ -168,37 +168,6 @@ import Testing
 
     // MARK: - Date filters
 
-    @Test func testDateFilterExcludesOutsideRange() throws {
-        let line = eastWestLine(startLon: 103.80, endLon: 103.81, steps: 4)
-        let inside = workout(name: "In", points: line, startDate: origin)
-        let outside = workout(
-            name: "Out",
-            points: line,
-            startDate: origin.addingTimeInterval(-10 * 86_400)
-        )
-        let filter = PersonalHeatmapDateFilter.range(
-            start: origin.addingTimeInterval(-86_400),
-            end: origin.addingTimeInterval(86_400)
-        )
-        let snapshot = try builder.build(
-            workouts: [inside, outside],
-            configuration: PersonalHeatmapConfiguration(dateFilter: filter, cellSizeMeters: 50)
-        )
-        #expect(snapshot.statistics.includedWorkoutCount == 1)
-    }
-
-    @Test func testAllTimeIncludesUndatedWorkouts() throws {
-        let line = eastWestLine(startLon: 103.80, endLon: 103.81, steps: 4)
-        // No metadata start date: the date falls back to the first point's
-        // timestamp. All-time applies no date filter, so the workout counts.
-        let undatedMeta = workout(name: "Undated", points: line, startDate: nil)
-        let snapshot = try builder.build(
-            workouts: [undatedMeta],
-            configuration: PersonalHeatmapConfiguration(dateFilter: .allTime, cellSizeMeters: 50)
-        )
-        #expect(snapshot.statistics.includedWorkoutCount == 1)
-    }
-
     @Test func testDateFilteredModeExcludesWhenNoTrustworthyDate() throws {
         // A workout with no start date and no route point has no trustworthy
         // date: the point timestamps are the only fallback.

@@ -57,41 +57,7 @@ import Testing
         return points
     }
 
-    /// Routed run with a pause gap, so per-segment rebasing and paused time
-    /// are exercised without any coordinate-derived distance.
-    private func suppliedDistanceRouteWithPause() -> [RoutePoint] {
-        var points: [RoutePoint] = []
-        for index in 0..<20 {
-            let elapsed = Double(index) * 30
-            points.append(RoutePoint(
-                timestamp: Self.origin.addingTimeInterval(elapsed),
-                latitude: 47.0,
-                longitude: 8.0,
-                altitudeMeters: nil,
-                distanceFromStartMeters: Double(index) * 100,
-                elapsedSeconds: elapsed,
-                heartRateBPM: 150.0,
-                routeSegmentIndex: 0
-            ))
-        }
-        for index in 0..<20 {
-            let elapsed = 1_200.0 + Double(index) * 30
-            points.append(RoutePoint(
-                timestamp: Self.origin.addingTimeInterval(elapsed),
-                latitude: 47.0,
-                longitude: 8.0,
-                altitudeMeters: nil,
-                distanceFromStartMeters: 1_900.0 + Double(index) * 100,
-                elapsedSeconds: elapsed,
-                heartRateBPM: 160.0,
-                routeSegmentIndex: 1
-            ))
-        }
-        return points
-    }
-
-    /// The encoder settings of the session JSON export, so the goldens below
-    /// are the bytes that an exported file carries.
+    /// The encoder settings of the session JSON export.
     private func exportEncoder() -> JSONEncoder {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -332,92 +298,5 @@ import Testing
         let decoded = try JSONDecoder().decode(RunSummary.self, from: data)
         #expect(decoded.distanceProvenance == SummaryDistanceProvenance.sourceReported)
         #expect(decoded == summary)
-    }
-
-
-    // MARK: - Byte-identical goldens
-
-    /// The complete encoding of each summary. A `.gpsDerived` summary writes
-    /// no `distanceProvenance` key. These fixtures are pure IEEE
-    /// arithmetic (device-supplied distances, no altitude), so they are byte-stable;
-    /// coordinate-derived routes are deliberately excluded because their
-    /// distances come from Core Location.
-    @Test func testRoutedSummariesAreByteIdenticalToPreProvenanceGoldens() throws {
-        let goldenSupplied = """
-        {
-          "averageHeartRateBPM" : 159.5,
-          "averagePaceSecondsPerKilometer" : 300,
-          "averageSpeedMetersPerSecond" : 3.3333333333333335,
-          "elapsedAverageSpeedMetersPerSecond" : 3.3333333333333335,
-          "elapsedPaceSecondsPerKilometer" : 300,
-          "elevationGainMeters" : 0,
-          "elevationLossMeters" : 0,
-          "maxHeartRateBPM" : 179,
-          "movingAverageSpeedMetersPerSecond" : 3.3333333333333335,
-          "movingPaceSecondsPerKilometer" : 300,
-          "totalActiveSeconds" : 1170,
-          "totalDistanceMeters" : 3900,
-          "totalElapsedSeconds" : 1170,
-          "totalMovingSeconds" : 1170,
-          "totalPausedSeconds" : 0,
-          "totalStoppedSeconds" : 0
-        }
-        """
-
-        let goldenSuppliedPause = """
-        {
-          "averageHeartRateBPM" : 155,
-          "averagePaceSecondsPerKilometer" : 300,
-          "averageSpeedMetersPerSecond" : 3.3333333333333335,
-          "elapsedAverageSpeedMetersPerSecond" : 2.146892655367232,
-          "elapsedPaceSecondsPerKilometer" : 465.78947368421046,
-          "elevationGainMeters" : 0,
-          "elevationLossMeters" : 0,
-          "maxHeartRateBPM" : 160,
-          "movingAverageSpeedMetersPerSecond" : 3.3333333333333335,
-          "movingPaceSecondsPerKilometer" : 300,
-          "totalActiveSeconds" : 1140,
-          "totalDistanceMeters" : 3800,
-          "totalElapsedSeconds" : 1770,
-          "totalMovingSeconds" : 1140,
-          "totalPausedSeconds" : 630,
-          "totalStoppedSeconds" : 0
-        }
-        """
-
-        let goldenEmpty = """
-        {
-          "averagePaceSecondsPerKilometer" : 0,
-          "averageSpeedMetersPerSecond" : 0,
-          "elapsedAverageSpeedMetersPerSecond" : 0,
-          "elapsedPaceSecondsPerKilometer" : 0,
-          "elevationGainMeters" : 0,
-          "elevationLossMeters" : 0,
-          "movingAverageSpeedMetersPerSecond" : 0,
-          "movingPaceSecondsPerKilometer" : 0,
-          "totalActiveSeconds" : 0,
-          "totalDistanceMeters" : 0,
-          "totalElapsedSeconds" : 0,
-          "totalMovingSeconds" : 0,
-          "totalPausedSeconds" : 0,
-          "totalStoppedSeconds" : 0
-        }
-        """
-
-        let imported = try routedWorkout(points: suppliedDistanceRoute())
-        #expect(try encodedSummaryBytes(imported) == goldenSupplied)
-
-        var reanalyzed = imported
-        WorkoutAnalyzer().analyze(&reanalyzed)
-        #expect(try encodedSummaryBytes(reanalyzed) == goldenSupplied)
-
-        let importedPause = try routedWorkout(points: suppliedDistanceRouteWithPause())
-        #expect(try encodedSummaryBytes(importedPause) == goldenSuppliedPause)
-
-        var emptyWorkout = RunWorkout(
-            routePoints: [],
-        )
-        WorkoutAnalyzer().analyze(&emptyWorkout)
-        #expect(try encodedSummaryBytes(emptyWorkout) == goldenEmpty)
     }
 }

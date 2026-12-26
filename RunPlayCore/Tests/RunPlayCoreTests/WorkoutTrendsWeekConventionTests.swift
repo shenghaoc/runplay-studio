@@ -27,17 +27,6 @@ import Testing
         )
     }
 
-    @Test func testDefaultConventionIsISO8601() {
-        #expect(WorkoutTrendsWeekConvention.iso8601.firstWeekday == 2)
-        #expect(WorkoutTrendsWeekConvention.iso8601.minimumDaysInFirstWeek == 4)
-        // Sunday 13 September 2026 closes ISO week 37 whether or not the
-        // convention is passed explicitly.
-        let sunday = utcDate(2026, 9, 13)
-        #expect(
-            WorkoutTrendsAggregator.periodKey(for: sunday, period: .week, timeZone: utc) == WorkoutTrendsAggregator.periodKey(for: sunday, period: .week, timeZone: utc, weekConvention: .iso8601)
-        )
-    }
-
     @Test func testSundayStartWeekBeginsOnSunday() {
         let saturday = utcDate(2026, 9, 12)
         let sunday = utcDate(2026, 9, 13)

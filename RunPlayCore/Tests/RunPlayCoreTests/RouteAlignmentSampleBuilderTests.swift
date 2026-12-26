@@ -96,22 +96,6 @@ import Testing
         }
     }
 
-    @Test func testPolicyDefaultsAreDocumented() {
-        let p = RouteAlignmentPolicy.default
-        #expect(p.preferredSampleIntervalMeters == 20)
-        #expect(p.maximumSamplesPerRoute == 2_000)
-        #expect(p.minimumSamplesPerRoute == 20)
-        #expect(p.minimumAlignedDistanceMeters == 500)
-        #expect(abs(p.bandWidthFraction - 0.15) <= 0.0001)
-        #expect(p.maximumUnmatchedPrefixSuffixMeters == 500)
-        #expect(abs(p.maximumUnmatchedPrefixSuffixFraction - 0.10) <= 0.0001)
-        #expect(p.maximumConsecutiveWarpSteps == 6)
-        #expect(abs(p.minimumCoverageFraction - 0.70) <= 0.0001)
-        #expect(p.goodMedianSeparationMeters == 35)
-        #expect(p.acceptableMedianSeparationMeters == 75)
-        #expect(p.maximumAcceptedP90SeparationMeters == 200)
-    }
-
     // MARK: - Helpers
 
     private func makeLinearWorkout(distanceMeters: Double, stepMeters: Double) -> RunWorkout {

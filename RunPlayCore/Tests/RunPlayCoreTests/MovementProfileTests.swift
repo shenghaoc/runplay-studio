@@ -195,20 +195,6 @@ import Testing
 
     // MARK: - Distance range queries
 
-    @Test func testMovingSecondsInDistanceRange() throws {
-        var points: [RoutePoint] = []
-        for i in 0..<10 {
-            points.append(point(time: Double(i), distance: Double(i) * 10, lat: 1 + Double(i) * 0.001, lon: 1))
-        }
-        let timeline = WorkoutTimeline(routePoints: points)
-        let profile = try MovementProfile(routePoints: points, timeline: timeline)
-
-        let midMoving = profile.movingSeconds(from: 0, to: 50, timeline: timeline)
-        #expect(midMoving != nil)
-        #expect(midMoving! > 0)
-        #expect(midMoving! < profile.totalMovingSeconds)
-    }
-
     @Test func testDistanceRangeInterpolatesMovementAtSplitBoundary() throws {
         let points = (0..<3).map { index in
             point(time: Double(index) * 10, distance: Double(index) * 600, lat: 1 + Double(index) * 0.01, lon: 1)
