@@ -33,7 +33,8 @@ Apple Health export archive.
 
 - **Apple Maps replay** — One route view with a native 2D/3D pitch toggle,
   timeline controls, chart click or drag to seek, and route coloring by pace,
-  heart rate, power, or corrected elevation.
+  heart rate, power, or corrected elevation. Look Around shows Apple's
+  street-level imagery at the replay position when you ask for it.
 - **Synchronized analysis** — Current metrics, distance charts, calculated
   kilometre splits, source-recorded laps, and detected segments stay in sync
   with the replay position.
@@ -85,7 +86,7 @@ folder. See [docs/privacy.md](docs/privacy.md).
   and large cyclic start rotations can be unavailable.
 - Moving and stopped times are conservative GPS estimates. Active time is
   recorded time inside continuous route segments.
-- Apple Maps and video basemaps need a network connection. DEM correction needs
+- Apple Maps, Look Around and video basemaps need a network connection. DEM correction needs
   local Terrarium tiles, described in [docs/dem-tiles.md](docs/dem-tiles.md).
 - Direct HealthKit access is not supported. Use an Apple Health export archive.
 - FIT support covers common running activities; course and workout files are

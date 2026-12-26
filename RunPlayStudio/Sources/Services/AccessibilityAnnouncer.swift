@@ -95,6 +95,10 @@ enum AccessibilityAnnouncementEvent: Equatable, Sendable {
     case videoExportCompleted(name: String)
     case videoExportFailed(message: String)
     case videoExportCancelled
+    case lookAroundReady
+    case lookAroundNoImagery
+    case lookAroundNoNetwork
+    case lookAroundUnavailable
     case heatmapReady(runCount: Int)
     case trendsReady(runCount: Int)
     case recordsReady(runCount: Int)
@@ -120,6 +124,7 @@ enum AccessibilityAnnouncementEvent: Equatable, Sendable {
     var priority: AccessibilityAnnouncementPriority {
         switch self {
         case .importFailed, .exportFailed, .videoPreviewFailed, .videoExportFailed,
+             .lookAroundNoNetwork, .lookAroundUnavailable,
              .openedFilesImported(_, hasFailures: true): .default
         default: .low
         }
@@ -159,6 +164,14 @@ enum AccessibilityAnnouncementEvent: Equatable, Sendable {
             return studioLocalized("Video export failed. \(message)")
         case .videoExportCancelled:
             return studioLocalized("Video export cancelled.")
+        case .lookAroundReady:
+            return studioLocalized("Look Around imagery loaded.")
+        case .lookAroundNoImagery:
+            return studioLocalized("No Look Around imagery here.")
+        case .lookAroundNoNetwork:
+            return studioLocalized("Look Around needs a network connection.")
+        case .lookAroundUnavailable:
+            return studioLocalized("Look Around is unavailable.")
         case .heatmapReady(let runCount):
             return studioLocalized("Heatmap ready. \(runCount) runs included.")
         case .trendsReady(let runCount):

@@ -1,3 +1,4 @@
+import MapKit
 import SwiftUI
 import RunPlayCore
 
@@ -22,6 +23,11 @@ struct OverviewView: View {
     /// Cumulative-distance window emphasized on the route (personal-record
     /// navigation); `nil` draws no overlay.
     var highlightedRangeMeters: ClosedRange<Double>? = nil
+    let announcementPolicy: AccessibilityAnnouncementPolicy
+
+    /// Look Around belongs to this map: it ends when the map goes away or
+    /// shows another run.
+    @State private var lookAround: LookAroundModel<MKLookAroundScene>?
 
     var body: some View {
         if workout.hasRoute {
@@ -30,9 +36,17 @@ struct OverviewView: View {
                 currentPointIndex: currentPointIndex,
                 mapViewModel: mapViewModel,
                 displayMode: displayMode,
-                highlightedRangeMeters: highlightedRangeMeters
+                highlightedRangeMeters: highlightedRangeMeters,
+                lookAround: lookAround
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .onAppear {
+                if lookAround == nil {
+                    lookAround = LookAroundModel(source: .mapKit(), announcementPolicy: announcementPolicy)
+                }
+            }
+            .onDisappear { lookAround?.close() }
+            .onChange(of: workout.id) { _, _ in lookAround?.close() }
         } else {
             // A map with nothing to draw is a blank canvas, not an answer.
             ContentUnavailableView {

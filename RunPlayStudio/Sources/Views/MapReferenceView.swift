@@ -1,3 +1,5 @@
+import CoreLocation
+import MapKit
 import RunPlayCore
 import SwiftUI
 
@@ -17,6 +19,8 @@ struct MapReferenceView: View {
     /// (personal-record navigation). Highlight lines are cached so replay
     /// ticks never re-slice route points.
     var highlightedRangeMeters: ClosedRange<Double>? = nil
+    /// When non-nil, the map has a Look Around button for replay's point.
+    var lookAround: LookAroundModel<MKLookAroundScene>?
 
     @AppStorage("routeColorMode") private var storedColorModeRaw: String = WorkoutRouteColorMode.solid.rawValue
     @Binding private var displayMode: RouteMapDisplayMode
@@ -32,7 +36,8 @@ struct MapReferenceView: View {
         showAnnotations: Bool = true,
         mapViewModel: WorkoutRouteMapViewModel? = nil,
         displayMode: Binding<RouteMapDisplayMode> = .constant(.twoD),
-        highlightedRangeMeters: ClosedRange<Double>? = nil
+        highlightedRangeMeters: ClosedRange<Double>? = nil,
+        lookAround: LookAroundModel<MKLookAroundScene>? = nil
     ) {
         self.routePoints = routePoints
         self.currentPointIndex = currentPointIndex
@@ -40,11 +45,27 @@ struct MapReferenceView: View {
         self.mapViewModel = mapViewModel
         self._displayMode = displayMode
         self.highlightedRangeMeters = highlightedRangeMeters
+        self.lookAround = lookAround
     }
 
     private var currentDistanceMeters: Double? {
         guard let currentPointIndex, routePoints.indices.contains(currentPointIndex) else { return nil }
         return routePoints[currentPointIndex].distanceFromStartMeters
+    }
+
+    private var currentPoint: RoutePoint? {
+        guard let currentPointIndex, routePoints.indices.contains(currentPointIndex) else { return nil }
+        return routePoints[currentPointIndex]
+    }
+
+    /// Called only by the Look Around button: replay never requests a scene.
+    private func lookAroundAtCurrentPoint() {
+        guard let point = currentPoint else { return }
+        let distance = DisplayFormatter.formatDistanceKm(point.distanceFromStartMeters)
+        lookAround?.look(
+            at: CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude),
+            placeLabel: studioLocalized("Look Around at \(distance)")
+        )
     }
 
     private var routeSummary: RouteAccessibilitySummary {
@@ -100,6 +121,12 @@ struct MapReferenceView: View {
         .overlay(alignment: .topLeading) {
             if mapViewModel != nil {
                 routeColorControl
+                    .padding()
+            }
+        }
+        .overlay(alignment: .topTrailing) {
+            if let lookAround, currentPoint != nil {
+                LookAroundControl(model: lookAround) { lookAroundAtCurrentPoint() }
                     .padding()
             }
         }
