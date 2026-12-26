@@ -1,3 +1,4 @@
+import AppIntents
 import SwiftUI
 import RunPlayCore
 
@@ -17,6 +18,11 @@ struct RunPlayStudioApp: App {
         )
         _appState = State(wrappedValue: appState)
         openedFilesDelegate.openFiles = { [imports = appState.imports] in imports.openFiles($0) }
+        // Shortcuts and Spotlight reach the library through the same state.
+        AppDependencyManager.shared.add(dependency: appState)
+        if RunSpotlightIndexer.isEnabled(environment: ProcessInfo.processInfo.environment) {
+            RunSpotlightIndexer.keepInStep(with: appState, index: SpotlightRunIndex())
+        }
         // Shared replay videos outlive their sheet; old ones go here.
         Task.detached(name: "removeStaleVideos", priority: .utility) {
             TemporaryReplayVideo.removeStale(in: FileManager.default.temporaryDirectory)

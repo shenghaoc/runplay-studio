@@ -1124,7 +1124,7 @@ settings and the open Settings pane are saved preferences, also in
 `@AppStorage`, owned by the views that show them.
 
 Startup is library-first. `ContentView` captures the scene-restored values
-before `await appState.start()` and applies them after the library load. An
+before `await appState.startOnce()` and applies them after the library load. An
 absent selected-workout ID keeps the library's normal startup selection. An ID
 that the library no longer holds falls back to no selected workout and clears
 the stored ID. When the library or the workout's data cannot be read, nothing is
@@ -1132,6 +1132,34 @@ selected either, but the stored ID stays for the next launch until another
 workout is selected (`AppState.workoutIDToRemember`). A selection made during
 the restore wins over it. Subsequent selection and tab changes are mirrored back
 to scene storage. Replay pauses when the scene becomes inactive or disappears.
+
+`AppState.startOnce()` is that load. The window calls it, and so do the App
+Intents below, so the library loads once whichever asks first.
+
+#### Shortcuts and Spotlight
+
+`RunPlayStudioApp.init()` registers `AppState` with `AppDependencyManager`.
+`RunEntity` is a library run as an `IndexedEntity`: identifier, name, date and
+distance. `RunEntityQuery` answers Shortcuts from `AppState.libraryRuns()`, with
+text search over the name and the date and distance text. `OpenRunIntent` is an
+`OpenIntent` that calls `AppState.openRunFromOutside(id:)`, which loads the
+library when needed and then takes the same `openWorkout` path as the sidebar.
+A run that is gone, an open sheet or a running import, and an unreadable run
+each give their own `RunIntentError`. A run that an intent asks for at launch
+is not replaced by the restored selection. When the request fails, the
+selection is restored.
+
+`RunSpotlightIndexer` (an actor) keeps the Core Spotlight index in step. An
+`Observations` sequence over `AppState.indexableLibrary` hands it each new
+library as two values that are not copied; the entities are made on the actor.
+Every write is one batch that ends with a client state, a digest of the
+indexed text. The first library after launch is compared with the stored
+state, and a difference replaces the index; later libraries write only the
+runs that changed. A write that fails is followed at once by one write of
+the whole index. `RunSearchIndex` is the seam that tests replace.
+`RunSpotlightIndexer.isEnabled` turns indexing off for a
+`RUNPLAY_LIBRARY_ROOT` library and under XCTest, and demos are not library
+runs ([privacy.md](privacy.md#shortcuts-and-spotlight)).
 
 The library store remains authoritative for library membership, order,
 favourites, tags, route-group assignments, smart collections, and selection
@@ -1784,6 +1812,8 @@ interpolates selected-distance markers without introducing another renderer.
 - **Swift Charts**: the metric, comparison, Trends and Routes charts
 - **MapKit**: one SwiftUI map with a top-down and a pitched view
 - **ImageIO** and **UniformTypeIdentifiers**: PNG files, file import and export
+- **App Intents** and **Core Spotlight**: the Open Run action and the run
+  entries in the system's search index
 
 `Package.swift` declares only `.macOS(.v27)`, and every package target is
 unconditional.

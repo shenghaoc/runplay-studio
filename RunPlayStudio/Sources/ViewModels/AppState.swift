@@ -11,7 +11,10 @@ final class AppState {
     var workouts: [WorkoutSummary] = []
     /// The open workout, with its route.
     var selectedWorkout: RunWorkout? {
-        didSet { unrestoredWorkoutID = nil }
+        didSet {
+            unrestoredWorkoutID = nil
+            skippedRestoreID = nil
+        }
     }
     /// The stored workout that is still opening at launch, or that a read
     /// failure kept from opening, until a workout is selected.
@@ -27,7 +30,10 @@ final class AppState {
     /// Whether the elevation settings' folder picker is on screen.
     var showDEMFolderImporter = false
     var errorMessage: String?
-    var showingError = false
+    var showingError = false {
+        // The alert was dismissed, or it now shows another error.
+        didSet { failedOpeningWorkoutID = nil }
+    }
     var detectedSegments: [SegmentHighlight] = []
     var selectedSegment: SegmentHighlight?
 
@@ -49,6 +55,14 @@ final class AppState {
     var operationState: LibraryOperationState = .idle
     /// True once `start()` has put a library, or the demos, on screen.
     private(set) var hasStarted = false
+    /// The one startup of this process; see `startOnce()`.
+    private var startup: Task<Void, Never>?
+    /// The App Intent requests for a run that are running or have opened their
+    /// run. The selection of the last session is not restored over that run.
+    var outsideOpenRequestCount = 0
+    /// The last session's selection, when a request kept it from being
+    /// restored; until a workout is selected.
+    private var skippedRestoreID: String?
     /// Whether a view presents a sheet of its own; `ContentView` sets it.
     var isViewPresentationActive = false
 
@@ -172,9 +186,11 @@ final class AppState {
     /// directly instead of polling `openingWorkoutID` on a timer.
     @ObservationIgnored
     var openingTask: Task<Void, Never>?
-    /// The workout whose load failed, until another load or selection starts.
+    /// The workout whose failed load the error alert reports. `openWorkout`
+    /// sets it after the alert, because each change of `showingError` clears
+    /// it; another load or selection clears it too.
     @ObservationIgnored
-    private var failedOpeningWorkoutID: UUID?
+    private(set) var failedOpeningWorkoutID: UUID?
     /// Handle for the current selection persistence task. Internal so tests can
     /// await the write they triggered instead of sleeping for it.
     @ObservationIgnored
@@ -335,6 +351,18 @@ final class AppState {
         await storeActor.recoverStaleState()
     }
 
+    /// `start()`, at most once in the life of the process.
+    ///
+    /// The window asks for the library, and so does an App Intent that the
+    /// system runs before the window exists. The load is not cancelled with
+    /// either caller.
+    func startOnce() async {
+        if startup == nil {
+            startup = Task(name: "startApp") { await self.start() }
+        }
+        await startup?.value
+    }
+
     // MARK: - Selection
 
     /// Restore the selected workout recorded by SwiftUI scene storage.
@@ -343,8 +371,14 @@ final class AppState {
     /// workout that is gone, or that cannot be read now, falls back to no
     /// selection; `workoutIDToRemember` keeps the unreadable one. A selection
     /// or workspace change made during the restore wins over it.
+    /// A run that an App Intent asked for wins too, also when it was asked
+    /// for before the restore; a request that fails lets the restore go on.
     func restoreSelectedWorkoutFromStorage(_ rawID: String) async {
         guard !rawID.isEmpty else { return }
+        guard outsideOpenRequestCount == 0 else {
+            skippedRestoreID = rawID
+            return
+        }
         guard let id = UUID(uuidString: rawID) else {
             selectWorkout(nil, persistSelection: false)
             return
@@ -360,6 +394,14 @@ final class AppState {
         let readFailed = failedOpeningWorkoutID == id || libraryLoadFailed
         selectWorkout(nil, persistSelection: false)
         unrestoredWorkoutID = readFailed ? id : nil
+    }
+
+    /// Restore the last session's selection when a request that failed kept
+    /// it from being restored, and nothing has been selected since.
+    func restoreSkippedSelection() async {
+        guard outsideOpenRequestCount == 0, let rawID = skippedRestoreID else { return }
+        skippedRestoreID = nil
+        await restoreSelectedWorkoutFromStorage(rawID)
     }
 
     /// Open a library workout: load it, then select it.

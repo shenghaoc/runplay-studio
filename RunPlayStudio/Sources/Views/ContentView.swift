@@ -353,7 +353,7 @@ struct ContentView: View {
             // live selection or tab.
             let restoredWorkoutID = storedSelectedWorkoutID
             let restoredTab = storedWorkoutDetailTabRaw
-            await appState.start()
+            await appState.startOnce()
             await appState.restoreSelectedWorkoutFromStorage(restoredWorkoutID)
             // Startup may have stored its fallback selection meanwhile.
             storedSelectedWorkoutID = appState.workoutIDToRemember?.uuidString ?? ""
