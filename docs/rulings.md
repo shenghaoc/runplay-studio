@@ -392,11 +392,11 @@ and read-only access to the file. Nothing re-signs the built app with
 `codesign --deep`, which would drop the extensions' entitlements. Users
 download the zip, unzip it, move the app anywhere and complete the one-time
 Gatekeeper step (open once, then System Settings > Privacy & Security > Open
-Anyway). Building from source remains supported in `CONTRIBUTING.md`;
-`scripts/build-app.sh` is the one-command local build.
+Anyway). Building from source remains supported with the `xcodebuild` command in
+`CONTRIBUTING.md`.
 
-**Scope.** `RunPlayStudio/Configuration/*.xcconfig`, `scripts/build-app.sh`,
-`.github/workflows/release.yml`, the README install instructions,
+**Scope.** `RunPlayStudio/Configuration/*.xcconfig`,
+`.github/actions/build-release-app`, `.github/workflows/release.yml`, the README install instructions,
 `CONTRIBUTING.md` build instructions, and any future packaging or release work.
 
 **Reason.** No Developer ID identity exists: the owner will not pay for the
@@ -411,7 +411,7 @@ source is not quarantined.
 [`RunPlayStudioQuickLook.entitlements`](../RunPlayStudio/QuickLookExtension/RunPlayStudioQuickLook.entitlements),
 [`RunPlayStudioThumbnail.xcconfig`](../RunPlayStudio/Configuration/RunPlayStudioThumbnail.xcconfig),
 [`RunPlayStudioThumbnail.entitlements`](../RunPlayStudio/ThumbnailExtension/RunPlayStudioThumbnail.entitlements),
-[`build-app.sh`](../scripts/build-app.sh),
+[`build-release-app`](../.github/actions/build-release-app/action.yml),
 [`release.yml`](../.github/workflows/release.yml),
 [`nightly.yml`, step "Build the app as a user does"](../.github/workflows/nightly.yml).
 
@@ -516,37 +516,35 @@ decoding (`TerrariumTileDirectory`).
 
 ## Complexity limit
 
-**Rule.** Every Swift function, in sources and tests, stays at or below Lizard
-cyclomatic complexity (CCN) 15, checked with:
+**Rule.** Every Swift function, in sources and tests, stays at or below
+cyclomatic complexity 15, counted by SwiftLint's `cyclomatic_complexity` rule.
+The one exception is a `swiftlint:disable:next cyclomatic_complexity` comment on
+the line before the function, with a one-sentence reason: one ordered operation,
+an exhaustive mapping, or mutually exclusive implementations. In the kernels a
+split may only move statements ([literal translation](#literal-translation)).
+SwiftLint is a tool, not a package dependency.
 
-```bash
-uv run --locked --only-group complexity --managed-python python -X utf8 -m lizard RunPlayCore RunPlayStudio -l swift -C 15 -w
-```
+SwiftLint does not count `&&`, `||` and `?:`. It does not check computed
+properties, and so no SwiftUI `body`. Review covers those.
 
-The limit is plain CCN: no `-m` and no nesting limit. Lizard's default limits
-of 1,000 lines and 100 parameters per function stay on as a backstop. The one
-exception is a `#lizard forgives(cyclomatic_complexity)` comment inside the
-function with a one-sentence reason: one ordered operation, an exhaustive
-mapping, or mutually exclusive implementations. It waives only CCN for that
-function. In the kernels a split may only move statements
-([literal translation](#literal-translation)). Lizard is a tool, not a package
-dependency.
+**Scope.** All Swift functions and initializers in `Package.swift`,
+`RunPlayCore`, `RunPlayStudio` and `RunPlayStudioDemoUITests`, tests included;
+the `lint` job on every pull request.
 
-**Scope.** All Swift functions in `RunPlayCore` and `RunPlayStudio`, their
-tests included; the `lint` job on every pull request.
+**Reason.** The number indicates how many test cases a function needs. A split
+helps only when each part can be understood alone. The exception exists because
+there "a split would increase what a reader must hold to follow the function".
+The rejected alternatives are a limit with no exceptions ("some splits would
+serve the metric, not the reader"); an allowed count of warnings or a baseline
+of known violations ("a new violation could replace an old one without
+failing"). At the switch to SwiftLint, a limit of 10 would have needed a split
+or an exception for 34 functions. SwiftLint replaced Lizard so that the
+repository needs no Python. Lizard also counted `&&`, `||` and `?:` and checked
+computed properties.
 
-**Reason.** CCN counts the linearly independent paths through a function.
-That count is the number of test cases that basis-path testing needs, so it
-indicates testing effort. A split helps only when each part can be understood
-alone. The exception exists because there "a split would increase what a reader
-must hold to follow the function". The rejected alternatives are a limit with no exceptions
-("some splits would serve the metric, not the reader"); an allowed count of
-warnings or a baseline of known violations ("a new violation could replace an
-old one without failing").
-
-**Evidence.** [`ci.yml`, `lint` step "Lizard complexity limit"](../.github/workflows/ci.yml),
-[`pyproject.toml`, `complexity` dependency group](../pyproject.toml), `uv.lock`, `uv.toml`,
-`.python-version`, the `#lizard forgives` sites (for example
+**Evidence.** [`.swiftlint.yml`](../.swiftlint.yml),
+[`ci.yml`, `lint` step "Swift complexity limit"](../.github/workflows/ci.yml),
+the `swiftlint:disable:next` sites (for example
 [`RouteAlignmentDtw.swift`](../RunPlayCore/Sources/Kernels/RouteAlignmentDtw.swift)),
 [#329](https://github.com/shenghaoc/runplay-studio/pull/329).
 
@@ -557,7 +555,7 @@ old one without failing").
 the package, the app and both test suites. A new check must read that build. A
 check that needs another build, such as a Release build, runs in the nightly.
 
-**Scope.** `.github/workflows/ci.yml` and every script that it calls.
+**Scope.** `.github/workflows/ci.yml` and every action that it calls.
 
 **Reason.** Owner ruling. The macOS job once compiled the same code three times:
 the package, the app and a Release app. Those builds took 14 of its 16 minutes,
@@ -568,5 +566,4 @@ the nightly, not on the pull request.
 **Evidence.** [`ci.yml`, job `macos`](../.github/workflows/ci.yml),
 [`nightly.yml`, job `release`](../.github/workflows/nightly.yml),
 [`RunPlayStudio.xctestplan`](../RunPlayStudio.xctestplan),
-[`check-localization.sh`, `--skip-build`](../scripts/check-localization.sh),
 [#373](https://github.com/shenghaoc/runplay-studio/pull/373).

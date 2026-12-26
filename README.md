@@ -110,7 +110,7 @@ folder. See [docs/privacy.md](docs/privacy.md).
 
 The window image above was captured from the running app on bundled synthetic
 runs. The summary cards and replay GIF are rendered through the app's own
-exporters. Regenerate them with `./scripts/generate-demo-assets.sh`; see
+exporters. To regenerate them, see
 [docs/demo-assets.md](docs/demo-assets.md). Replay map imagery: Apple Maps.
 
 <p align="center">

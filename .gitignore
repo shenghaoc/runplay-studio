@@ -18,7 +18,7 @@ DerivedData/
 !default.mode1v3
 !default.mode2v3
 !default.perspectivev3
-# scripts/build-app.sh writes the app to build/RunPlayStudio.app.
+# The Release build of CONTRIBUTING.md goes to build/DerivedData.
 build/
 *.hmap
 *.ipa

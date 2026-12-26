@@ -22,14 +22,17 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-macos-build
       - name: Build the Release app
-        run: ./scripts/build-app.sh
+        id: build
+        uses: ./.github/actions/build-release-app
       - name: Zip the portable app
         # The licences of the packages the app links (THIRD_PARTY_NOTICES.md),
         # copied from the exact revisions this build used.
+        env:
+          APP: ${{ steps.build.outputs.app }}
         run: |
           checkouts=build/DerivedData/SourcePackages/checkouts
           mkdir -p build/RunPlayStudio/Licenses
-          ditto build/RunPlayStudio.app build/RunPlayStudio/RunPlayStudio.app
+          ditto "$APP" build/RunPlayStudio/RunPlayStudio.app
           cp "$checkouts/ZIPFoundation/LICENSE" build/RunPlayStudio/Licenses/ZIPFoundation.txt
           cp "$checkouts/fit-swift-sdk/LICENSE.txt" build/RunPlayStudio/Licenses/fit-swift-sdk.txt
           cp "$checkouts/swift-collections/LICENSE.txt" build/RunPlayStudio/Licenses/swift-collections.txt

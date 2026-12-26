@@ -56,24 +56,16 @@ jobs:
               - '!!(RunPlay*)/**/*.md'
               - '!LICENSE'
               - '!.github/ISSUE_TEMPLATE/**'
-              - '!{pyproject.toml,uv.lock,uv.toml,.python-version}'
+              - '!.swiftlint.yml'
 
-  # Free, runner-cheap lint lane: shell script syntax, actionlint over the
-  # workflows and the Lizard complexity limit. Always runs.
+  # Free, runner-cheap lint lane: actionlint over the workflows and the
+  # SwiftLint complexity limit. Always runs.
   lint:
     name: Lint
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      # A syntax slip in a script fails here for free, before a macOS
-      # runner starts.
-      - name: Script syntax
-        run: |
-          bash -n scripts/build-app.sh
-          bash -n scripts/generate-demo-assets.sh
-          bash -n scripts/check-localization.sh
-          python3 -m py_compile scripts/check-localization.py
       # actionlint is third-party tooling: pinned by exact version with the
       # published tarball checksum verified, never a floating tag.
       - name: Install actionlint (pinned)
@@ -87,20 +79,20 @@ jobs:
           tar xzf actionlint.tar.gz actionlint
       - name: Lint GitHub Actions workflows
         run: ./actionlint -color
-      # Lizard is third-party tooling too: setup-uv is pinned by commit, and
-      # it states no uv version, so it reads `required-version` from uv.toml
-      # and installs the newest uv that satisfies it. The cache stays off.
-      # uv then installs the managed Python that .python-version names,
-      # apart from the runner's python3.
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-        with:
-          enable-cache: false
-      # Complexity limit (docs/verification.md#complexity-limit): the command is
-      # stated once there; pyproject.toml and uv.lock name the Lizard
-      # release. `-w` prints only the functions above CCN 15, and any one
-      # of them fails the step.
-      - name: Lizard complexity limit
-        run: uv run --locked --only-group complexity --managed-python python -X utf8 -m lizard RunPlayCore RunPlayStudio -l swift -C 15 -w
+      # SwiftLint is pinned the same way. The static binary needs no Swift
+      # toolchain on the runner. .swiftlint.yml holds the rule and the limit
+      # (docs/verification.md#complexity-limit).
+      - name: Install SwiftLint (pinned)
+        run: |
+          set -euo pipefail
+          VERSION="0.65.1"
+          SHA256="caeed6f4a679c35539ffaf124f6c4ab4a8416917f7d8796279dc52b74026059d"
+          curl -fsSL -o swiftlint.zip \
+            "https://github.com/realm/SwiftLint/releases/download/${VERSION}/swiftlint_linux_amd64.zip"
+          echo "${SHA256}  swiftlint.zip" | sha256sum -c
+          unzip -q swiftlint.zip swiftlint-static
+      - name: Swift complexity limit
+        run: ./swiftlint-static lint --quiet
 
   # The whole macOS check: one build, then everything reads that build
   # (docs/rulings.md#one-build-per-pull-request). Do not add a second build
@@ -183,11 +175,32 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-      # Every String Catalog must list exactly the strings its module's
-      # source uses (no missing, no stale keys), each translated into zh-Hans
-      # and zh-Hant with matching placeholders. It reads the build above.
-      - name: Check String Catalogs
-        run: ./scripts/check-localization.sh --skip-build --derived-data .build/xcode
+      # Every String Catalog must list exactly the strings its module's source
+      # uses. The build above wrote them as .stringsdata files, and
+      # `xcstringstool sync` merges them into a copy of the catalog as Xcode
+      # does. A "<" line of the diff is a stale key, a ">" line a missing one.
+      # failglob: without input files, sync would skip its check and pass.
+      # StringCatalogTranslationTests checks the translations.
+      - name: Check String Catalog keys
+        run: |
+          set -euo pipefail
+          shopt -s failglob
+          objects=.build/xcode/Build/Intermediates.noindex/RunPlayStudio.build/Debug
+          status=0
+          for pair in RunPlayCore-t:RunPlayCore RunPlayStudio:RunPlayStudio \
+            RunPlayStudioQuickLook:RunPlayStudio/QuickLookExtension; do
+            catalog="${pair#*:}/Localization/Localizable.xcstrings"
+            copy="$(mktemp -d)/Localizable.xcstrings"
+            cp "${catalog}" "${copy}"
+            strings=("${objects}/${pair%%:*}.build/Objects-normal/arm64/"*.stringsdata)
+            xcrun xcstringstool sync "${copy}" --stringsdata "${strings[@]}"
+            if ! diff <(jq '.strings | keys[]' "${catalog}") \
+              <(jq '.strings | with_entries(select(.value.extractionState != "stale")) | keys[]' "${copy}"); then
+              echo "::error file=${catalog}::keys differ from the source (docs/localization.md#checking-catalogs)"
+              status=1
+            fi
+          done
+          exit "${status}"
 
   # The single status check branch protection requires. Every verification
   # lane MUST appear in `needs:` below AND in the checks inside the gate

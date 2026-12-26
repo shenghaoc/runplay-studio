@@ -72,9 +72,9 @@ enum DemoAssetCatalog {
 /// The summary card formats its date line with the current locale and time
 /// zone, the replay HUD with the current time zone, MapKit labels follow the
 /// preferred languages, and Swift seeds `Hasher` per process unless told not
-/// to. `scripts/generate-demo-assets.sh` pins all of them; rendering refuses
-/// to start otherwise, so a direct launch cannot quietly produce different
-/// pixels from the script's.
+/// to. The command in docs/demo-assets.md pins all of them; rendering refuses
+/// to start otherwise, so another launch cannot quietly produce different
+/// pixels.
 struct DemoAssetEnvironment {
     static let localeIdentifier = "en_US"
     static let preferredLanguage = "en-US"
@@ -155,7 +155,7 @@ enum DemoAssetError: Error, LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .environmentNotPinned(let problems):
-            return "the process is not pinned for deterministic rendering — run scripts/generate-demo-assets.sh:\n"
+            return "the process is not pinned for deterministic rendering — see docs/demo-assets.md:\n"
                 + problems.map { "  - \($0)" }.joined(separator: "\n")
         case .missingSampleRun(let name):
             return "bundled sample run \(name).json is missing from the resource bundle"

@@ -595,9 +595,8 @@ extension WorkoutRouteGroup {
     /// `String(localized:defaultValue:)` takes literal-only
     /// String.LocalizationValue arguments, so each case names its own key
     /// rather than a key-building helper.
+    // swiftlint:disable:next cyclomatic_complexity - an exhaustive mapping from each compass sector to its abbreviation
     private static func compassAbbreviation(forSector sector: Int, fine: Bool) -> String {
-        // #lizard forgives(cyclomatic_complexity): an exhaustive mapping from
-        // each compass sector to its localized abbreviation.
         switch (fine, sector) {
         case (false, 0), (true, 0): return String(localized: "route_group.compass.north", defaultValue: "N", bundle: .module)
         case (false, 1): return String(localized: "route_group.compass.northeast", defaultValue: "NE", bundle: .module)

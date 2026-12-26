@@ -258,6 +258,7 @@ public struct SegmentDetector {
 
     /// Finalizes one kernel candidate into its segment highlight, its
     /// personal-record window, or both.
+    // swiftlint:disable:next cyclomatic_complexity - an exhaustive mapping from each kernel candidate kind to the highlight and record it finalizes
     private static func finalize(
         _ candidate: SegmentDetectionCandidate,
         context: WorkoutAnalysisContext,
@@ -265,8 +266,6 @@ public struct SegmentDetector {
         segments: inout [SegmentHighlight],
         records: inout [PersonalRecordWindow]
     ) {
-        // #lizard forgives(cyclomatic_complexity): an exhaustive mapping from
-        // each kernel candidate kind to the highlight and record it finalizes.
         switch candidate.kind {
         case .fastest400m:
             if let highlight = finalizePaceCandidate(

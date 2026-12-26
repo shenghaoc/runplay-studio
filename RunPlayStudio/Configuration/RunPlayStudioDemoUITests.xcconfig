@@ -1,7 +1,7 @@
 // RunPlayStudioDemoUITests.xcconfig — the UI test bundle.
 //
 // These tests are run by hand on synthetic runs, not part of RunPlayStudioTests
-// or CI: the screenshot capture of scripts/generate-demo-assets.sh, and the
+// or CI: the screenshot capture of docs/demo-assets.md, and the
 // keyboard and menu checks of docs/accessibility-audit.md.
 
 PRODUCT_NAME = RunPlayStudioDemoUITests

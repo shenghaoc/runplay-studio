@@ -6,7 +6,7 @@ import Testing
 /// Every String Catalog key resolves in every shipped language through the
 /// compiled tables the app actually reads.
 ///
-/// `scripts/check-localization.sh` proves the catalogs are complete; this
+/// `StringCatalogTranslationTests` proves the catalogs are translated; this
 /// proves the build turned them into tables Foundation resolves: each module's
 /// resource bundle has an `.lproj` per language, and looking a key up there
 /// returns the catalog's translation instead of falling back to the key.

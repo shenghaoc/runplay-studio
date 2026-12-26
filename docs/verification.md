@@ -22,18 +22,19 @@ on that tree.
 A pull request runs only the lanes that its changed paths can reach. The
 `changes` job in [.github/workflows/ci.yml](../.github/workflows/ci.yml) selects
 them with [`dorny/paths-filter`](https://github.com/dorny/paths-filter), pinned
-by commit. There are two lanes. `lint` runs on every PR: script syntax,
-actionlint and the Lizard complexity limit. The macOS lane makes
+by commit. There are two lanes. `lint` runs on every PR: actionlint and the
+SwiftLint complexity limit. The macOS lane makes
 [one build](rulings.md#one-build-per-pull-request) of the app and every test
-target, runs both test suites from it, and checks the String Catalogs against
-it. `RunPlayStudioDemoUITests` holds XCUITests run by hand: the screenshot
-capture of `scripts/generate-demo-assets.sh` and the
+target, runs both test suites from it, and
+[checks the String Catalogs](localization.md#checking-catalogs) against it.
+`RunPlayStudioDemoUITests` holds XCUITests run by hand: the
+[README screenshot capture](demo-assets.md#generating-the-media) and the
 [keyboard and menu checks](accessibility-audit.md). It is not part of
 `RunPlayStudioTests`, the `RunPlayStudio` scheme, or CI.
 
 | Changed path | Runs |
 |---|---|
-| `*.md` outside `RunPlay*/**`, `docs/**` (including `docs/assets/**`), `LICENSE`, `.github/ISSUE_TEMPLATE/**`, the Lizard tool files (`pyproject.toml`, `uv.lock`, `uv.toml`, `.python-version`) | lint only |
+| `*.md` outside `RunPlay*/**`, `docs/**` (including `docs/assets/**`), `LICENSE`, `.github/ISSUE_TEMPLATE/**`, `.swiftlint.yml` | lint only |
 | any other path | lint and macOS |
 
 - One path outside the first row is enough to run the macOS lane. A renamed
@@ -73,8 +74,8 @@ warning level.
 
 **User Xcode and CI Xcode.** The deployment target is macOS 27.0
 (`Package.swift` `.macOS(.v27)`, which needs `swift-tools-version:6.4`, and
-`MACOSX_DEPLOYMENT_TARGET` in `Shared.xcconfig`). `scripts/build-app.sh` and
-the README both require Xcode 27.2 or later, which is CI's Xcode.
+`MACOSX_DEPLOYMENT_TARGET` in `Shared.xcconfig`). `CONTRIBUTING.md` requires
+Xcode 27.2 or later, which is CI's Xcode.
 Xcode 27.2 is the oldest Xcode tested with ⌘R; 27.0 and 27.1 were not
 tested.
 
@@ -98,7 +99,6 @@ xcodebuild test-without-building -workspace RunPlayStudio.xcworkspace -scheme Ru
   -destination 'platform=macOS,arch=arm64' -derivedDataPath .build/xcode \
   -disableAutomaticPackageResolution -resultBundlePath .build/xcode-results/tests.xcresult
 xcrun xcresulttool get test-results summary --path .build/xcode-results/tests.xcresult
-./scripts/check-localization.sh --skip-build   # catalogs match source; zh-Hans/zh-Hant complete
 git diff --check
 ```
 
@@ -147,9 +147,9 @@ under `--cache-path` too; it has no `--manifest-cache-path`.
 
 **Three lockfiles pin the dependencies**: the root `Package.resolved` (SwiftPM),
 `RunPlayStudio.xcworkspace/xcshareddata/swiftpm/Package.resolved` (the workspace:
-CI and the String Catalog check) and
+CI) and
 `RunPlayStudio.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`
-(the project: `build-app.sh`, the release and the demo assets). Every pin that
+(the project: the Release app build and the demo assets). Every pin that
 two of them share must be the same revision. The project's file has no
 `swift-numerics`, which only the package's tests use. A dependency bump updates
 all three in the same PR. CI runs `xcodebuild` with
@@ -157,12 +157,15 @@ all three in the same PR. CI runs `xcodebuild` with
 build instead of re-resolving. See the [ruling](rulings.md#zipfoundation-exact-pin).
 
 The nightly workflow (`nightly.yml`) makes the Release builds, which the PR lane
-does not: `scripts/build-app.sh`, the local build that `CONTRIBUTING.md` gives to
-source builders, and every test target in release mode. A break that only a
-Release build shows therefore appears in the nightly, not on the PR. Before you
-merge a change to `scripts/build-app.sh` or the Release settings, run the script
-yourself. A `v*` tag builds the portable release zip through
-`.github/workflows/release.yml`
+does not: the app, with the build command that `CONTRIBUTING.md` gives to source
+builders, and every test target in release mode. A break that only a Release
+build shows therefore appears in the nightly, not on the PR. Before you merge a
+change to the Release settings, run that command yourself. A `v*` tag builds the
+portable release zip through `.github/workflows/release.yml`. Both workflows
+build the app with the composite action
+[`build-release-app`](../.github/actions/build-release-app/action.yml), which also
+checks the app's signature and the sandbox entitlement of both Quick Look
+extensions
 ([ruling](rulings.md#distribution-portable-zip-on-github-releases)).
 
 A change to the app's UI is also checked in the running app. The PR's Results
@@ -172,10 +175,8 @@ procedures.
 
 A change that alters the app window, PNG summary card, or replay GIF should
 refresh the committed README media in the same PR, as
-[docs/demo-assets.md](demo-assets.md) describes. Run
-`./scripts/generate-demo-assets.sh` or the manual Demo Assets workflow, and
-commit the curated files. CI does not compare or enforce them. The media are
-binary, so serialize PRs that change the same asset.
+[docs/demo-assets.md](demo-assets.md) describes. CI does not compare or enforce
+them. The media are binary, so serialize PRs that change the same asset.
 
 ## Reporting
 
@@ -190,52 +191,39 @@ evidence is not a reason to rerun.
 
 ## Complexity limit
 
-Every Swift function, in sources and tests, stays at or below Lizard
-cyclomatic complexity (CCN) 15. Run the check from the repository root:
+Every Swift function, in sources and tests, stays at or below cyclomatic
+complexity 15, counted by SwiftLint's `cyclomatic_complexity` rule.
+[`.swiftlint.yml`](../.swiftlint.yml) holds the rule and the limit. The `lint`
+job in [.github/workflows/ci.yml](../.github/workflows/ci.yml) runs the check on
+every pull request, from a SwiftLint release pinned by version and checksum.
+To run it locally, install [SwiftLint](https://github.com/realm/SwiftLint) and
+run this command from the repository root:
 
 ```bash
-uv run --locked --only-group complexity --managed-python python -X utf8 -m lizard RunPlayCore RunPlayStudio -l swift -C 15 -w
+swiftlint lint --quiet
 ```
 
-`-w` prints only the functions above the limit, one warning line each. The
-command exits non-zero when it prints one. The `lint` job in
-[.github/workflows/ci.yml](../.github/workflows/ci.yml) runs the same command on
-every pull request and fails on any warning. It installs uv with
-`astral-sh/setup-uv`, pinned by commit, which reads the minimum uv from
-`uv.toml`. The limit is plain CCN. There is no `-m` (which counts a whole
-`switch` as one decision) and no nesting limit. Lizard's default limits of
-1,000 lines and 100 parameters per function stay on as a backstop, so a
-function above either one also fails the check. For Swift, Lizard counts each
-`if`, `guard`, `for`, `while`, `case`, `catch`, `&&`, `||` and ternary `?`,
-and each comma between the clauses of an `if`, `guard` or `while` condition.
-A closure is part of the function that contains it, so a SwiftUI `body` counts
-the paths of every closure in it.
+It prints each function above the limit and exits non-zero when it prints one.
+SwiftLint counts each `if`, `guard`, `for`, `while`, `repeat`, `catch` and
+`switch` case. A closure is part of the function that contains it. SwiftLint
+does not count `&&`, `||` and `?:`. It checks functions and initializers only,
+not computed properties, so a SwiftUI `body` is not checked.
 
-Lizard is a tool, not a package dependency: nothing in `Package.swift`
-refers to it. `pyproject.toml` declares it in the `complexity` dependency
-group. `uv.lock` records the release and its hashes. `.python-version` names
-the Python that uv installs. `uv.toml` sets the minimum uv version and lets uv
-use only the Python it manages. The repository's `python3` scripts keep using
-the system Python.
-
-The reasons for the limit, its exception and the rejected alternatives are in
-the [rulings register](rulings.md#complexity-limit).
-
-The one exception is a `#lizard forgives(cyclomatic_complexity)` comment
-inside the function, with a one-sentence reason:
+The one exception is a disable comment on the line before the function, with
+its reason:
 
 ```swift
-// #lizard forgives(cyclomatic_complexity): an exhaustive mapping from each FIT sport to its display name.
+// swiftlint:disable:next cyclomatic_complexity - an exhaustive mapping from each FIT sport to its display name
 ```
 
 The reason is one of these: the function's paths are one ordered operation,
-an exhaustive mapping, or mutually exclusive implementations. The comment
-waives only the function that contains it, and only CCN. The length and
-parameter backstops still apply to it.
+an exhaustive mapping, or mutually exclusive implementations. The reasons for
+the limit and its exception are in the
+[rulings register](rulings.md#complexity-limit).
 
 In the kernels (`RunPlayCore/Sources/Kernels`) a split may only move
 statements: the same operations in the same order, each multiply and add still
 in its own statement, with `@inline(__always)` kept on a measured hot path, and
 every kernel test still passes
 ([literal translation](rulings.md#literal-translation)). Instead, an ordered
-numerical pass may be forgiven as one ordered operation.
+numerical pass may be excepted as one ordered operation.
