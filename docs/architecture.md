@@ -117,6 +117,10 @@ RunPlayStudio/                 # macOS app target of RunPlayStudio.xcodeproj (Sw
 │   ├── Localization/          # Synchronized folder: the extension's String Catalog (no keys yet)
 │   ├── Info.plist             # NSExtension: preview point, data-based, GPX, TCX and FIT
 │   └── RunPlayStudioQuickLook.entitlements   # App Sandbox and read-only file access
+├── ThumbnailExtension/        # The Quick Look thumbnail extension target (RunPlayStudioThumbnail)
+│   ├── Sources/               # Synchronized folder: ThumbnailProvider (no user-facing text)
+│   ├── Info.plist             # NSExtension: thumbnail point, GPX, TCX and FIT
+│   └── RunPlayStudioThumbnail.entitlements   # App Sandbox and read-only file access
 ├── Info.plist                 # The app's Info.plist (version and build from build settings)
 └── Tests/
     └── RunPlayStudioTests/    # Synchronized folder: unit tests, hosted by the app
@@ -126,7 +130,7 @@ RunPlayStudioDemoUITests/      # XCUITests run by hand (not in CI)
 └── Sources/                   # Synchronized folder: window capture, keyboard and menu checks
 
 RunPlayStudio.xcodeproj/       # Committed Xcode project (no generator), JSON format (Xcode 27+)
-├── project.xcproj             # App, Quick Look extension, unit tests, and UI test target; local package at `.`
+├── project.xcproj             # App, Quick Look preview and thumbnail extensions, unit tests, and UI test target; local package at `.`
 ├── project.xcworkspace/xcshareddata/swiftpm/Package.resolved   # Xcode's package pins
 └── xcshareddata/xcschemes/
     ├── RunPlayStudio.xcscheme              # Shared scheme; Test runs RunPlayStudio.xctestplan
@@ -666,6 +670,19 @@ Deleting a run or a tag clears the recorded steps, because a step can name
 that run or tag, and a step that still waits does not run. A step that fails
 leaves the library in a state that the other steps do not describe. The model
 then clears its steps too, and the app shows an error.
+
+## Video export activity and notice
+
+`WorkoutVideoExportViewModel` reaches the system through the
+`VideoExportSystemSupport` seam. `SystemVideoExportSupport` holds a
+`ProcessInfo` activity (user-initiated, idle system sleep disabled) from the
+start of an encode to its end by any path, asks for notification permission
+when an export starts and the user has not yet answered, and posts a local
+notification when an export finishes or fails while the app is not active. The
+notice comes after the encode has released the activity and handed the video to
+the sheet, so a slow notification centre holds neither.
+The view model's default is `NoVideoExportSystemSupport`, so tests ask macOS
+for nothing.
 
 ## PNG Summary Export
 
@@ -1881,7 +1898,7 @@ interpolates selected-distance markers without introducing another renderer.
 
 `RunPlayStudioQuickLook` is an app extension that the app target embeds in
 `Contents/PlugIns`. Finder asks it for the preview of a GPX, TCX or FIT file.
-It is the one sandboxed target: its entitlements are App Sandbox and read-only
+It is a sandboxed target: its entitlements are App Sandbox and read-only
 access to the file, and the app itself has none
 ([ruling](rulings.md#distribution-portable-zip-on-github-releases)).
 
@@ -1907,6 +1924,21 @@ the package tests reach it:
   light and dark colours apply. Every text from the file is escaped, and the
   page's content security policy allows only that picture and inline styles.
 
+### Quick Look thumbnail extension
+
+`RunPlayStudioThumbnail` is a second app extension with the same sandbox. It
+holds one class, `ThumbnailProvider` (a `QLThumbnailProvider`), and no text.
+`WorkoutFileThumbnail` in `RunPlayCore/Sources/QuickLook` does the work:
+`load(fileAt:)` calls `WorkoutFilePreview.load` with a time limit of 5 seconds
+and keeps its `WorkoutFilePreviewRoute`, so the icon and the preview share one
+import and one route drawing. `draw(in:size:)` puts the route on a light
+rounded card. Without a route, or when the file cannot be read, the provider
+gives no reply and Finder keeps the file's normal icon.
+
+macOS 27 sends GPX and TCX files to its own text thumbnail extension, because
+their types conform to `public.text`. The provider declares all three types,
+and macOS asks it for FIT files.
+
 ### Apple frameworks
 
 `RunPlayCore` uses the frameworks that need no UI:
@@ -1930,7 +1962,11 @@ the package tests reach it:
 - **App Intents** and **Core Spotlight**: the Open Run action and the run
   entries in the system's search index
 
-`RunPlayStudioQuickLook` adds **Quick Look UI** (`QLPreviewProvider`).
+- **User Notifications**: the notice when a video export ends in the background
+
+`RunPlayStudioQuickLook` adds **Quick Look UI** (`QLPreviewProvider`), and
+`RunPlayStudioThumbnail` adds **Quick Look Thumbnailing**
+(`QLThumbnailProvider`).
 
 `Package.swift` declares only `.macOS(.v27)`, and every package target is
 unconditional.

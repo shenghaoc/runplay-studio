@@ -63,7 +63,8 @@ import Testing
         let root = Self.repositoryRoot.resolvingSymlinksInPath()
         var violations: [String] = []
         let scanned = try [
-            "RunPlayStudio/Sources", "RunPlayStudio/QuickLookExtension/Sources", "RunPlayCore/Sources/Importers",
+            "RunPlayStudio/Sources", "RunPlayStudio/QuickLookExtension/Sources",
+            "RunPlayStudio/ThumbnailExtension/Sources", "RunPlayCore/Sources/Importers",
         ]
             .flatMap { try Self.swiftFiles(under: root.appendingPathComponent($0)) }
             + Self.formerPlatformFiles.map { root.appendingPathComponent($0).resolvingSymlinksInPath() }

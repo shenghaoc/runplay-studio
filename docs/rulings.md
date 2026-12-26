@@ -386,10 +386,10 @@ its text there. The app is ad-hoc
 signed by the build (`CODE_SIGN_IDENTITY = -`); it is unsigned for distribution
 purposes and is not notarized. There is no `.dmg`, no Apple Developer ID, no
 team and no hardened runtime. The app has no App Sandbox and no entitlements
-file. The Quick Look preview extension inside it has only what macOS requires
-of a preview extension: App Sandbox and read-only access to the previewed
-file. Nothing re-signs the built app with `codesign --deep`, which would drop
-the extension's entitlements. Users
+file. The two Quick Look extensions inside it, for the preview and for the
+thumbnail, have only what macOS requires of such an extension: App Sandbox
+and read-only access to the file. Nothing re-signs the built app with
+`codesign --deep`, which would drop the extensions' entitlements. Users
 download the zip, unzip it, move the app anywhere and complete the one-time
 Gatekeeper step (open once, then System Settings > Privacy & Security > Open
 Anyway). Building from source remains supported in `CONTRIBUTING.md`;
@@ -409,6 +409,8 @@ source is not quarantined.
 [`RunPlayStudio.xcconfig`, `CODE_SIGN_ENTITLEMENTS`](../RunPlayStudio/Configuration/RunPlayStudio.xcconfig),
 [`RunPlayStudioQuickLook.xcconfig`](../RunPlayStudio/Configuration/RunPlayStudioQuickLook.xcconfig),
 [`RunPlayStudioQuickLook.entitlements`](../RunPlayStudio/QuickLookExtension/RunPlayStudioQuickLook.entitlements),
+[`RunPlayStudioThumbnail.xcconfig`](../RunPlayStudio/Configuration/RunPlayStudioThumbnail.xcconfig),
+[`RunPlayStudioThumbnail.entitlements`](../RunPlayStudio/ThumbnailExtension/RunPlayStudioThumbnail.entitlements),
 [`build-app.sh`](../scripts/build-app.sh),
 [`release.yml`](../.github/workflows/release.yml),
 [`nightly.yml`, step "Build the app as a user does"](../.github/workflows/nightly.yml).

@@ -222,7 +222,8 @@ struct ExportView: View {
             workout: workout,
             initialConfiguration: configuration,
             analysisContext: analysisContext,
-            announcementPolicy: announcementPolicy
+            announcementPolicy: announcementPolicy,
+            system: SystemVideoExportSupport()
         )
     }
 

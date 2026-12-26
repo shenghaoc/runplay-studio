@@ -722,6 +722,22 @@
         }
       }
     },
+    "%@: open RunPlay Studio to save or share it." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@：打开 RunPlay Studio 以保存或共享。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@：打開 RunPlay Studio 以儲存或分享。"
+          }
+        }
+      }
+    },
     "%@. %@" : {
       "localizations" : {
         "en" : {
@@ -15640,6 +15656,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "路線回放（MP4）…"
+          }
+        }
+      }
+    },
+    "Route replay export failed" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "路线回放导出失败"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "路線回放匯出失敗"
+          }
+        }
+      }
+    },
+    "Route replay video is ready" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "路线回放视频已就绪"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "路線回放影片已就緒"
           }
         }
       }

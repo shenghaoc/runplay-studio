@@ -1,0 +1,19 @@
+// The Quick Look thumbnail extension inside the app.
+//
+// Its bundle identifier starts with the app's, as macOS requires of an
+// embedded extension. Like the preview extension it is sandboxed: macOS loads
+// a thumbnail extension only with App Sandbox, and the entitlements file asks
+// for nothing more than read access to the file.
+
+PRODUCT_NAME = RunPlayStudioThumbnail
+PRODUCT_MODULE_NAME = RunPlayStudioThumbnail
+PRODUCT_BUNDLE_IDENTIFIER = com.shenghaoc.runplay-studio$(RUNPLAY_BUNDLE_ID_SUFFIX).thumbnail
+RUNPLAY_DISPLAY_NAME = RunPlay Studio
+RUNPLAY_DISPLAY_NAME[config=Debug] = RunPlay Studio (Debug)
+
+GENERATE_INFOPLIST_FILE = NO
+INFOPLIST_FILE = RunPlayStudio/ThumbnailExtension/Info.plist
+INFOPLIST_PREPROCESS = NO
+CODE_SIGN_ENTITLEMENTS = RunPlayStudio/ThumbnailExtension/RunPlayStudioThumbnail.entitlements
+SKIP_INSTALL = YES
+LD_RUNPATH_SEARCH_PATHS = $(inherited) @executable_path/../Frameworks @executable_path/../../../../Frameworks

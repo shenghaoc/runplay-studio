@@ -131,7 +131,23 @@ The bundled demo runs are never indexed. A library that `RUNPLAY_LIBRARY_ROOT`
 names is never indexed, and no test writes to the index. The app sends none of
 this over the network, and it does not register phrases for Siri.
 
-## Quick Look preview in Finder
+## Notice when a video export ends
+
+At the first video export the app asks macOS for permission to show
+notifications. It asks at no other time. A refusal changes nothing else: the
+export runs and the sheet shows the result as before.
+
+With permission, the app posts one local notification when a video export
+finishes or fails while another app is in front. The notification holds the
+run's name and, for a failure, the reason. macOS shows it and keeps it in
+Notification Centre on this Mac. The app uses no push service and sends
+nothing over the network for it. A cancelled export posts nothing.
+
+During a video export the app also tells macOS that user-started work is in
+progress, so App Nap and idle sleep do not stop the export. It withdraws this
+when the export finishes, fails or is cancelled.
+
+## Quick Look preview and thumbnails in Finder
 
 The app holds a Quick Look extension. When the user previews a GPX, TCX or FIT
 file in Finder (space bar), macOS starts the extension and gives it that one
@@ -143,6 +159,11 @@ run's name, date, distance, time and average pace, and the route as a line.
   plain background.
 - It does not open the library, and it stores nothing. A previewed file is
   not imported.
+- A second extension, with the same sandbox and the same read-only access,
+  draws the route line as the icon of a file. macOS decides when to ask for
+  an icon, and it keeps finished icons in its own thumbnail cache. On macOS 27
+  it asks this extension for FIT files; GPX and TCX files are text, and macOS
+  gives them its own text icon. A file without a route keeps its normal icon.
 - Text from the file is shown as text only. The preview page can load nothing
   except its own route picture.
 

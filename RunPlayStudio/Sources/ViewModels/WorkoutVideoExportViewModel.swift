@@ -72,6 +72,7 @@ final class WorkoutVideoExportViewModel: Identifiable {
     private let policy: WorkoutVideoExportPolicy
     private let posterPolicy: WorkoutVideoExportPolicy
     private let temporaryRoot: URL
+    private let system: any VideoExportSystemSupport
 
     private var analysisContext: WorkoutAnalysisContext?
     @ObservationIgnored
@@ -141,7 +142,8 @@ final class WorkoutVideoExportViewModel: Identifiable {
         announcementPolicy: AccessibilityAnnouncementPolicy,
         policy: WorkoutVideoExportPolicy = .production,
         posterPolicy: WorkoutVideoExportPolicy = .poster,
-        temporaryRoot: URL = FileManager.default.temporaryDirectory
+        temporaryRoot: URL = FileManager.default.temporaryDirectory,
+        system: any VideoExportSystemSupport = NoVideoExportSystemSupport()
     ) {
         self.workout = workout
         self.analysisContext = analysisContext
@@ -150,6 +152,7 @@ final class WorkoutVideoExportViewModel: Identifiable {
         self.policy = policy
         self.posterPolicy = posterPolicy
         self.temporaryRoot = temporaryRoot
+        self.system = system
         self.exporter = exporter ?? WorkoutVideoExporter(
             mapPreparer: MapKitWorkoutVideoMapPreparer()
         )
@@ -318,74 +321,87 @@ final class WorkoutVideoExportViewModel: Identifiable {
 
         let config = configuration
         let map = mapPreparation
-        let exporter = self.exporter
-        let policy = self.policy
-        let workout = self.workout
-        let context = analysisContext
         let root = temporaryRoot
-        let folder = TemporaryReplayVideo.newFolder(in: root)
-        let temporaryURL = folder.appendingPathComponent(defaultFilename())
+        let temporaryURL = TemporaryReplayVideo.newFolder(in: root).appendingPathComponent(defaultFilename())
         Task.detached(name: "removeStaleVideos", priority: .utility) {
             TemporaryReplayVideo.removeStale(in: root)
         }
 
-        let task = Task(name: "exportVideo") { [weak self] in
-            guard let self else { return }
-            // Kept only once `encodedVideo` names the finished video.
-            defer {
-                if self.encodedVideoURL != temporaryURL { Self.removeTemporaryFolder(folder) }
-            }
-            do {
-                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                let resolvedContext: WorkoutAnalysisContext
-                if let context {
-                    resolvedContext = context
-                } else {
-                    resolvedContext = await self.resolvedAnalysisContext()
-                }
-                let result = try await exporter.export(
-                    workout: workout,
-                    configuration: config,
-                    destinationURL: temporaryURL,
-                    policy: policy,
-                    mapPreparation: map,
-                    analysisContext: resolvedContext
-                ) { [weak self] progressUpdate in
-                    await MainActor.run {
-                        guard let self,
-                              serial == self.exportSerial,
-                              progressUpdate.phase != .completed,
-                              !self.isCancelling else { return }
-                        self.progress = progressUpdate
-                        self.phase = progressUpdate.phase
-                    }
-                }
+        // The first export is when the user is asked about notifications.
+        system.askForNotificationPermissionOnce()
+        let system = self.system
+        // Held for the whole encode, however it ends.
+        let activity = system.beginExportActivity()
 
-                guard serial == self.exportSerial else { return }
-                self.isExporting = false
-                self.isCancelling = false
-                self.exportTask = nil
-                self.phase = .awaitingDestination
-                self.progress = WorkoutVideoExportProgress(
-                    phase: .awaitingDestination,
-                    completedFrames: result.frameCount,
-                    totalFrames: result.frameCount
-                )
-                self.encodedVideo = TemporaryReplayVideo(url: temporaryURL)
-                self.announcementPolicy.handle(.videoReadyToSaveOrShare)
-            } catch is CancellationError {
-                self.finishCancelledExport(serial: serial)
-            } catch let error as WorkoutVideoExportError where error.isCancellation {
-                self.finishCancelledExport(serial: serial)
-            } catch let error as WorkoutVideoExportError {
-                self.finishFailedExport(error, serial: serial)
-            } catch {
-                self.finishFailedExport(error, serial: serial)
+        let task = Task(name: "exportVideo") { [weak self] in
+            let notice = await self?.encode(config, map: map, to: temporaryURL, serial: serial)
+            // The system can take its time over the notice. By then the encode
+            // is over: the Mac may sleep, and the video belongs to the sheet.
+            system.endExportActivity(activity)
+            if let notice {
+                await self?.postIfInBackground(notice)
             }
         }
 
         exportTask = task
         await task.value
+    }
+
+    /// Encodes, publishes the result, and returns the notice of it. A
+    /// cancelled export has none.
+    private func encode(
+        _ config: WorkoutVideoExportConfiguration,
+        map: WorkoutVideoMapPreparation?,
+        to temporaryURL: URL,
+        serial: Int
+    ) async -> VideoExportNotice? {
+        let folder = temporaryURL.deletingLastPathComponent()
+        // Kept only once `encodedVideo` names the finished video.
+        defer {
+            if encodedVideoURL != temporaryURL { Self.removeTemporaryFolder(folder) }
+        }
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let result = try await exporter.export(
+                workout: workout,
+                configuration: config,
+                destinationURL: temporaryURL,
+                policy: policy,
+                mapPreparation: map,
+                analysisContext: await resolvedAnalysisContext()
+            ) { [weak self] progressUpdate in
+                await MainActor.run {
+                    guard let self,
+                          serial == self.exportSerial,
+                          progressUpdate.phase != .completed,
+                          !self.isCancelling else { return }
+                    self.progress = progressUpdate
+                    self.phase = progressUpdate.phase
+                }
+            }
+
+            guard serial == exportSerial else { return nil }
+            isExporting = false
+            isCancelling = false
+            exportTask = nil
+            phase = .awaitingDestination
+            progress = WorkoutVideoExportProgress(
+                phase: .awaitingDestination,
+                completedFrames: result.frameCount,
+                totalFrames: result.frameCount
+            )
+            encodedVideo = TemporaryReplayVideo(url: temporaryURL)
+            announcementPolicy.handle(.videoReadyToSaveOrShare)
+            return .finished(workoutName: workout.displayName)
+        } catch is CancellationError {
+            finishCancelledExport(serial: serial)
+            return nil
+        } catch let error as WorkoutVideoExportError where error.isCancellation {
+            finishCancelledExport(serial: serial)
+            return nil
+        } catch {
+            return finishFailedExport(error, serial: serial)
+        }
     }
 
     // MARK: - Poster
@@ -580,8 +596,15 @@ final class WorkoutVideoExportViewModel: Identifiable {
         announcementPolicy.handle(.videoExportCancelled)
     }
 
-    private func finishFailedExport(_ error: Error, serial: Int) {
-        guard serial == exportSerial else { return }
+    /// A notice only when the user is in another app: in this app the sheet
+    /// already shows how the export ended.
+    private func postIfInBackground(_ notice: VideoExportNotice) async {
+        guard !system.isAppActive else { return }
+        await system.post(notice)
+    }
+
+    private func finishFailedExport(_ error: Error, serial: Int) -> VideoExportNotice? {
+        guard serial == exportSerial else { return nil }
         isExporting = false
         isCancelling = false
         exportTask = nil
@@ -593,6 +616,7 @@ final class WorkoutVideoExportViewModel: Identifiable {
         }
         isPreviewFailure = false
         announcementPolicy.handle(.videoExportFailed(message: error.localizedDescription))
+        return .failed(workoutName: workout.displayName, message: error.localizedDescription)
     }
 
     private func finishCancelledPreview(serial: Int) {
