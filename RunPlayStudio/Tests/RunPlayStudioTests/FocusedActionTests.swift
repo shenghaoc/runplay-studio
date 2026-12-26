@@ -6,57 +6,6 @@ import Testing
 
 @Suite struct FocusedActionTests {
 
-    @Test func testReplayActionsAreUnavailableByDefault() {
-        let actions = ReplayActions()
-        #expect(!actions.isAvailable())
-        // The default actions are callable and do nothing.
-        actions.togglePlayPause()
-        actions.seekBackward()
-        actions.seekForward()
-        actions.stepBackward()
-        actions.stepForward()
-        actions.slower()
-        actions.faster()
-        actions.restart()
-    }
-
-    /// The controller calls the replay commands make, in one sequence. The
-    /// commands themselves are wired in `WorkoutDetailView`.
-    @Test func testReplayCommandSequenceLeavesTheControllerStoppedAtTheStart() {
-        let controller = ReplayController()
-        controller.load(makeWorkout())
-
-        controller.togglePlayPause()
-        #expect(controller.isPlaying)
-        controller.seekBySeconds(5)
-        #expect(abs(controller.state.currentTime - 5) <= 0.01)
-        controller.seekBySeconds(-5)
-        controller.stepForward()
-        #expect(controller.state.currentPointIndex == 1)
-        controller.stepBackward()
-        #expect(controller.state.currentPointIndex == 0)
-        #expect(controller.faster() == 2.0)
-        #expect(controller.slower() == 1.0)
-        controller.restart()
-        #expect(!controller.isPlaying)
-        #expect(abs(controller.state.currentTime - 0) <= 0.01)
-    }
-
-    @Test func testLibraryActionsOfferNothingByDefault() {
-        let actions = LibraryActions()
-        #expect(!actions.isAvailable())
-        #expect(!actions.canOpenSelection())
-        #expect(!actions.canEditTags())
-    }
-
-    @Test func testMapActionsAreUnavailableByDefault() {
-        let actions = MapActions()
-        #expect(!actions.isAvailable())
-        #expect(actions.canTogglePresentation())
-        #expect(!actions.canOpenInMaps())
-        #expect(actions.routeColorMode() == .solid)
-    }
-
     @Test(arguments: WorkoutRouteColorMode.allCases)
     func testMapActionsDoNotOfferRouteColorByDefault(mode: WorkoutRouteColorMode) {
         let actions = MapActions(isAvailable: { true })

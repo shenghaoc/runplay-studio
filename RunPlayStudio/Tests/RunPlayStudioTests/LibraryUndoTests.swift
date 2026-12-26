@@ -360,12 +360,6 @@ import Testing
         #expect(order == ["undo second", "undo first"])
     }
 
-    @Test func testWithoutAnUndoManagerNothingIsRecorded() async throws {
-        let model = LibraryUndoModel()
-
-        model.record("Edit", undo: { true }, redo: { true })
-        await model.waitForSteps()
-    }
 }
 
 extension LibraryOrganizationModel {

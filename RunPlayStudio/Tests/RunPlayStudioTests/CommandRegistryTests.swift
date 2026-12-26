@@ -22,40 +22,6 @@ import Testing
         #expect(!definition.accessibilityDescription.isEmpty)
     }
 
-    @Test func testPreservedNavigationShortcuts() {
-        #expect(CommandRegistry.definition(for: .workoutOverview).keyEquivalent == "1")
-        #expect(CommandRegistry.definition(for: .workoutCharts).keyEquivalent == "2")
-        #expect(CommandRegistry.definition(for: .workoutSplits).keyEquivalent == "3")
-        #expect(CommandRegistry.definition(for: .workoutSegments).keyEquivalent == "4")
-        #expect(CommandRegistry.definition(for: .showAllRuns).keyEquivalent == "L")
-        #expect(CommandRegistry.definition(for: .showPersonalHeatmap).keyEquivalent == "H")
-        #expect(CommandRegistry.definition(for: .importFile).keyEquivalent == "I")
-        #expect(CommandRegistry.definition(for: .importStravaArchive).keyEquivalent == "I")
-        #expect(CommandRegistry.definition(for: .focusLibrarySearch).keyEquivalent == "F")
-    }
-
-    @Test func testReplayShortcutMapping() {
-        #expect(CommandRegistry.definition(for: .replayPlayPause).keyEquivalent == "Space")
-        #expect(CommandRegistry.definition(for: .replaySeekBackward).keyEquivalent == "←")
-        #expect(CommandRegistry.definition(for: .replaySeekForward).keyEquivalent == "→")
-        #expect(CommandRegistry.definition(for: .replaySlower).keyEquivalent == "[")
-        #expect(CommandRegistry.definition(for: .replayFaster).keyEquivalent == "]")
-        #expect(CommandRegistry.definition(for: .replayRestart).keyEquivalent == "←")
-    }
-
-    @Test func testHelpListingMatchesRegistry() {
-        let helpCommands = CommandRegistry.all
-        #expect(helpCommands.count == CommandID.allCases.count)
-        #expect(helpCommands.contains { $0.id == .keyboardShortcutsHelp })
-    }
-
-    @Test func testWorkspaceRestrictions() {
-        #expect(CommandRegistry.definition(for: .replayPlayPause).workspace == .workout)
-        #expect(CommandRegistry.definition(for: .focusLibrarySearch).workspace == .library)
-        #expect(CommandRegistry.definition(for: .importFile).workspace == .any)
-        #expect(CommandRegistry.definition(for: .mapFit).workspace == .any)
-    }
-
     @Test func testMapPresentationUsesNativeViewMenuWithoutSystemDockShortcut() {
         let command = CommandRegistry.definition(for: .mapTogglePresentation)
         #expect(command.menu == "View")

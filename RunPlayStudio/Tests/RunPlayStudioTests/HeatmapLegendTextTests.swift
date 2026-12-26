@@ -38,22 +38,14 @@ import Testing
 
     // MARK: - Legend sentence
 
-    @Test func testLegendSentenceWithOneDistinctCount() {
-        #expect(
-            HeatmapLegendText.legendAccessibilityLabel(maximumOverlap: 1, locale: english) == "Heatmap legend. Low frequency: 1 run. Color shows how many distinct workouts crossed each cell."
-        )
-    }
-
-    @Test func testLegendSentenceWithTwoDistinctCounts() {
-        #expect(
-            HeatmapLegendText.legendAccessibilityLabel(maximumOverlap: 2, locale: english) == "Heatmap legend. Low frequency: 1 run. High: up to 2 runs. Color shows how many distinct workouts crossed each cell."
-        )
-    }
-
-    @Test func testLegendSentenceWithThreeDistinctCounts() {
-        #expect(
-            HeatmapLegendText.legendAccessibilityLabel(maximumOverlap: 9, locale: english) == "Heatmap legend. Low frequency: 1 run. Medium: 4 runs. High: up to 9 runs. Color shows how many distinct workouts crossed each cell."
-        )
+    /// One, two and three distinct counts in the legend.
+    @Test(arguments: [
+        (1, "Heatmap legend. Low frequency: 1 run. Color shows how many distinct workouts crossed each cell."),
+        (2, "Heatmap legend. Low frequency: 1 run. High: up to 2 runs. Color shows how many distinct workouts crossed each cell."),
+        (9, "Heatmap legend. Low frequency: 1 run. Medium: 4 runs. High: up to 9 runs. Color shows how many distinct workouts crossed each cell."),
+    ])
+    func testLegendSentenceNamesEachDistinctCount(maximumOverlap: Int, expected: String) {
+        #expect(HeatmapLegendText.legendAccessibilityLabel(maximumOverlap: maximumOverlap, locale: english) == expected)
     }
 
     @Test func testLegendSentenceInChinese() {

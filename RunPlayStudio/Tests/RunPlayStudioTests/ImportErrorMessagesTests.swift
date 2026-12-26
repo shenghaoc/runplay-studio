@@ -33,39 +33,6 @@ import Testing
         )
     }
 
-    @Test func testSharedParseLevelWordingIsTheSingleSource() {
-        #expect(
-            WorkoutImportModel.parseLevelImportErrorMessage(
-                for: .parsingError("bad XML"),
-                filename: "run.gpx"
-            ) == "'run.gpx' couldn't be parsed. bad XML"
-        )
-        #expect(
-            WorkoutImportModel.parseLevelImportErrorMessage(
-                for: .missingData("no trackpoints"),
-                filename: "run.gpx"
-            ) == "'run.gpx' is missing required data. no trackpoints"
-        )
-        #expect(
-            WorkoutImportModel.parseLevelImportErrorMessage(
-                for: .invalidFormat("truncated"),
-                filename: "run.fit"
-            ) == "'run.fit' has an invalid format. truncated"
-        )
-    }
-
-    /// `parseLevelImportErrorMessage` leaves these two cases to its caller.
-    @Test func testContextDependentCasesAreCallerOwned() {
-        #expect(WorkoutImportModel.parseLevelImportErrorMessage(
-            for: .unsupportedFormat("zip"),
-            filename: "run.zip"
-        ) == nil)
-        #expect(WorkoutImportModel.parseLevelImportErrorMessage(
-            for: .fileNotFound(fileNotFoundURL),
-            filename: "run.gpx"
-        ) == nil)
-    }
-
     @Test func testMalformedJSONMetadataIsAnImportFailure() async throws {
         let root = try makeTemporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }

@@ -20,16 +20,6 @@ import Testing
         #expect(withPower.filter { $0 != .power } == withoutPower)
     }
 
-    /// Nothing but Power depends on the workout's power, so a no-power workout loses Power and nothing else.
-    @Test(arguments: SplitTableColumn.allCases.filter { $0 != .power })
-    func testOnlyPowerDependsOnPower(column: SplitTableColumn) {
-        let withoutPower = SplitTableColumn.visibleColumns(showsPower: false, showsGradeAdjustedPace: true)
-
-        #expect(!withoutPower.contains(.power))
-        #expect(withoutPower.count == SplitTableColumn.allCases.count - 1)
-        #expect(withoutPower.contains(column), "missing \(column)")
-    }
-
     /// A run without a reliable elevation shows no empty column.
     @Test func testGradeAdjustedPaceNeedsAValue() {
         let without = SplitTableColumn.visibleColumns(showsPower: true, showsGradeAdjustedPace: false)

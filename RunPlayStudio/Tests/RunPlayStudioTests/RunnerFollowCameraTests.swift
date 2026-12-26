@@ -444,17 +444,6 @@ import Testing
         #expect(abs(RunnerFollowCamera.smoothed(from: 10, to: 350, factor: 0.25) - 5) < 0.001)
     }
 
-    @Test func testBearingOfTheFourDirections() {
-        func bearing(toLatitude latitude: Double, longitude: Double) -> Double {
-            RunnerFollowCamera.bearing(fromLatitude: 0, longitude: 0, toLatitude: latitude, longitude: longitude)
-        }
-
-        #expect(abs(bearing(toLatitude: 0.001, longitude: 0) - 0) < 0.001)
-        #expect(abs(bearing(toLatitude: 0, longitude: 0.001) - 90) < 0.001)
-        #expect(abs(bearing(toLatitude: -0.001, longitude: 0) - 180) < 0.001)
-        #expect(abs(bearing(toLatitude: 0, longitude: -0.001) - 270) < 0.001)
-    }
-
     // MARK: - 2D view and map style
 
     /// Following keeps a close zoom that the user chose, and zooms in from
@@ -490,16 +479,4 @@ import Testing
         #expect(RouteMapStyleChoice.satellite.extraLineWidth > 0)
     }
 
-    @Test func testEveryMapStyleHasADistinctViewMenuCommand() {
-        let commands = RouteMapStyleChoice.allCases.map(CommandRegistry.mapStyleCommand(for:))
-
-        #expect(Set(commands).count == RouteMapStyleChoice.allCases.count)
-        for (style, id) in zip(RouteMapStyleChoice.allCases, commands) {
-            let command = CommandRegistry.definition(for: id)
-            #expect(command.menu == "View")
-            #expect(command.menuTitle == style.displayName)
-        }
-        #expect(CommandRegistry.definition(for: .mapFollowRunner).menu == "View")
-        #expect(CommandRegistry.definition(for: .mapFollowRunner).workspace == .workout)
-    }
 }

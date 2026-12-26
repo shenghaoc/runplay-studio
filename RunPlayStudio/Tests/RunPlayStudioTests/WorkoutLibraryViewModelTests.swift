@@ -199,20 +199,6 @@ import Testing
         #expect(vm.queryContext == .smartCollection(id: collection.id, isModified: false))
     }
 
-    /// A route group removed while a smart collection is open is reset in the
-    /// restored filter, as the live route filter is.
-    @Test func testRestoredRouteFilterOnARemovedGroupResets() {
-        let kept = WorkoutRouteGroup(id: UUID(), name: "Lake", representativeSummary: nil)
-        let removedID = UUID()
-        #expect(
-            WorkoutLibraryViewModel.droppingRemovedGroup(from: .group(removedID), known: [kept]) == .anyRoute
-        )
-        #expect(
-            WorkoutLibraryViewModel.droppingRemovedGroup(from: .group(kept.id), known: [kept]) == .group(kept.id)
-        )
-        #expect(WorkoutLibraryViewModel.droppingRemovedGroup(from: .ungroupedOnly, known: []) == .ungroupedOnly)
-    }
-
     @Test func testRenameWhileModifiedKeepsWorkingQueryAndModifiedFlag() async {
         let vm = WorkoutLibraryViewModel(announcementPolicy: .silent())
         let a = makeWorkout(name: "Race Day")

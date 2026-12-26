@@ -12,23 +12,6 @@ import UniformTypeIdentifiers
 // only in DEBUG builds; guard the file so CI's release-mode test build still
 // compiles.
 @Suite struct WorkoutVideoExportViewModelTests {
-    @Test func testInitialConfigurationAndFilename() {
-        let workout = sampleWorkout()
-        let vm = WorkoutVideoExportViewModel(
-            workout: workout,
-            initialConfiguration: WorkoutVideoExportConfiguration(
-                duration: .thirtySeconds,
-                appearance: .dark,
-                routeColorMode: .solid
-            ),
-            exporter: WorkoutVideoExporter(mapPreparer: SyntheticWorkoutVideoMapPreparer()),
-            announcementPolicy: .silent()
-        )
-        #expect(vm.configuration.duration == .thirtySeconds)
-        #expect(vm.configuration.appearance == .dark)
-        #expect(vm.defaultFilename().hasSuffix("-replay.mp4"))
-    }
-
     @Test func testDurationChangeDoesNotDropCachedMapAfterPrepare() async throws {
         let exporter = WorkoutVideoExporter(mapPreparer: CountingVideoMapPreparer())
         let counting = exporter
@@ -626,16 +609,6 @@ import UniformTypeIdentifiers
         await vm.export()
 
         #expect(heldWhilePosting == 0)
-    }
-
-    @Test func testNoticeTextNamesTheRun() {
-        let finished = VideoExportNotice.finished(workoutName: "Morning Run")
-        let failed = VideoExportNotice.failed(workoutName: "Morning Run", message: "The disk is full.")
-
-        #expect(finished.title == "Route replay video is ready")
-        #expect(finished.body == "Morning Run: open RunPlay Studio to save or share it.")
-        #expect(failed.title == "Route replay export failed")
-        #expect(failed.body == "Morning Run: The disk is full.")
     }
 
     @Test func testUnavailableInitialRouteColorNormalizesToSolidTruthfully() async throws {

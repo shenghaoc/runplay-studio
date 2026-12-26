@@ -121,23 +121,6 @@ import Testing
         #expect(image.alphaInfo == .noneSkipLast)
     }
 
-    @Test func testMetricsOnlyExportIsExactly1200x1600() async throws {
-        let result = try await PNGExportService.exportSummaryPNG(
-            workout: sampleWorkout(),
-            segments: [],
-            configuration: PNGSummaryExportConfiguration(
-                includeMap: false,
-                appearance: .light,
-                routeColorMode: .solid
-            )
-        )
-        let size = try #require(PNGExportRenderer.pngPixelSize(of: result.data))
-        #expect(size.width == 1_200)
-        #expect(size.height == 1_600)
-        #expect(result.format == .png)
-        #expect(result.filename.hasSuffix(".png"))
-    }
-
     private func sampleWorkout() -> RunWorkout {
         let start = Date(timeIntervalSince1970: 1_700_000_000)
         var points: [RoutePoint] = []

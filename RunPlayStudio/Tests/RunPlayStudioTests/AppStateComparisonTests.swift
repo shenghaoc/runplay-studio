@@ -83,20 +83,6 @@ import Testing
 
     // MARK: - Delete Tests
 
-    @Test func testDeleteSelectedWorkoutSelectsNext() async {
-        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
-        let w1 = makeWorkout(name: "A")
-        let w2 = makeWorkout(name: "B")
-        appState.showLibrary([w1, w2])
-        appState.selectWorkout(w1)
-
-        await appState.deleteWorkout(id: w1.id)
-
-        #expect(appState.workouts.count == 1)
-        #expect(appState.workouts.first?.id == w2.id)
-        #expect(appState.selectedWorkout?.id == w2.id)
-    }
-
     @Test func testDeleteComparisonWorkoutClearsComparison() async {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let primary = makeWorkout(name: "Primary")

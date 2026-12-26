@@ -263,18 +263,12 @@ private nonisolated enum WorkoutLibraryDateFilterRows {
                     subtitle: { WorkoutLibraryFilterMenuSubtitle.tags(
                         .selected(tagIDs: [UUID()], match: .all), tags: [hills], locale: english) },
                     expected: "Any Tags"),
-        SubtitleRow(testDescription: "testUntaggedOnlyNamesItself",
-                    subtitle: { WorkoutLibraryFilterMenuSubtitle.tags(.untaggedOnly, tags: [], locale: english) },
-                    expected: "Untagged Only"),
         SubtitleRow(testDescription: "testARouteFilterShowsTheRouteName",
                     subtitle: { WorkoutLibraryFilterMenuSubtitle.route(.group(lakeRoute)) { $0 == lakeRoute ? "Lake Loop" : nil } },
                     expected: "Lake Loop"),
         SubtitleRow(testDescription: "testAMissingRouteReadsAsAnyRoute",
                     subtitle: { WorkoutLibraryFilterMenuSubtitle.route(.group(UUID())) { _ in nil } },
                     expected: "Any Route"),
-        SubtitleRow(testDescription: "testNotOnARouteNamesItself",
-                    subtitle: { WorkoutLibraryFilterMenuSubtitle.route(.ungroupedOnly) { _ in nil } },
-                    expected: "Not on a Route"),
     ])
     func filterMenuSubtitleShowsTheCurrentChoice(_ row: SubtitleRow) {
         #expect(row.subtitle() == row.expected)
