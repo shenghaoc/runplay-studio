@@ -80,50 +80,12 @@ struct ReplayControlsView: View {
 
                 Spacer()
 
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: AppDesign.Spacing.xxSmall) {
-                        Text("Speed")
-                            .font(AppDesign.Typography.compactLabel)
-                            .foregroundStyle(.secondary)
-
-                        // The "Speed" text is the visible label, as below.
-                        Picker(selection: speedSelection) {
-                            ForEach(ReplayController.speedOptions, id: \.self) { speed in
-                                Text(ReplayState.formattedSpeed(speed))
-                                    .help(speedHelp(speed))
-                                    .tag(speed)
-                            }
-                        } label: {
-                            EmptyView()
-                        }
-                        .pickerStyle(.segmented)
-                        .fixedSize()
-                        .accessibilityLabel("Replay speed")
-                    }
-
-                    HStack(spacing: AppDesign.Spacing.xxSmall) {
-                        Text("Speed")
-                            .font(AppDesign.Typography.compactLabel)
-                            .foregroundStyle(.secondary)
-
-                        // The "Speed" text beside it is the visible label, so
-                        // the picker has no label view. Omitting it, rather than
-                        // hiding it with `labelsHidden()`, keeps it out of the
-                        // accessibility description ("Speed, Replay speed").
-                        Picker(selection: speedSelection) {
-                            ForEach(ReplayController.speedOptions, id: \.self) { speed in
-                                Text(ReplayState.formattedSpeed(speed))
-                                    .tag(speed)
-                            }
-                        } label: {
-                            EmptyView()
-                        }
-                        .pickerStyle(.menu)
-                        .controlSize(.regular)
-                        .accessibilityLabel("Replay speed")
-                        .accessibilityValue(controller.state.formattedSpeed)
-                    }
-                }
+                // Equatable, so a replay tick does not lay the picker out again.
+                ReplaySpeedPicker(
+                    speed: controller.state.playbackSpeed,
+                    setSpeed: { controller.setSpeed($0) }
+                )
+                .equatable()
 
                 Spacer()
 
@@ -151,11 +113,73 @@ struct ReplayControlsView: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Replay controls")
     }
+}
+
+/// The speed control of the replay: segments, or a menu in a narrow window.
+///
+/// It is equal to another one with the same speed. Replay changes the views
+/// around it 30 times a second, and `ViewThatFits` would measure both pickers
+/// on each of those ticks. With `.equatable()` it measures them only when the
+/// speed changes.
+struct ReplaySpeedPicker: View, Equatable {
+    let speed: Double
+    let setSpeed: (Double) -> Void
+
+    nonisolated static func == (lhs: ReplaySpeedPicker, rhs: ReplaySpeedPicker) -> Bool {
+        lhs.speed == rhs.speed
+    }
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: AppDesign.Spacing.xxSmall) {
+                Text("Speed")
+                    .font(AppDesign.Typography.compactLabel)
+                    .foregroundStyle(.secondary)
+
+                // The "Speed" text is the visible label, as below.
+                Picker(selection: speedSelection) {
+                    ForEach(ReplayController.speedOptions, id: \.self) { speed in
+                        Text(ReplayState.formattedSpeed(speed))
+                            .help(speedHelp(speed))
+                            .tag(speed)
+                    }
+                } label: {
+                    EmptyView()
+                }
+                .pickerStyle(.segmented)
+                .fixedSize()
+                .accessibilityLabel("Replay speed")
+            }
+
+            HStack(spacing: AppDesign.Spacing.xxSmall) {
+                Text("Speed")
+                    .font(AppDesign.Typography.compactLabel)
+                    .foregroundStyle(.secondary)
+
+                // The "Speed" text beside it is the visible label, so
+                // the picker has no label view. Omitting it, rather than
+                // hiding it with `labelsHidden()`, keeps it out of the
+                // accessibility description ("Speed, Replay speed").
+                Picker(selection: speedSelection) {
+                    ForEach(ReplayController.speedOptions, id: \.self) { speed in
+                        Text(ReplayState.formattedSpeed(speed))
+                            .tag(speed)
+                    }
+                } label: {
+                    EmptyView()
+                }
+                .pickerStyle(.menu)
+                .controlSize(.regular)
+                .accessibilityLabel("Replay speed")
+                .accessibilityValue(ReplayState.formattedSpeed(speed))
+            }
+        }
+    }
 
     private var speedSelection: Binding<Double> {
         Binding(
-            get: { controller.state.playbackSpeed },
-            set: { controller.setSpeed($0) }
+            get: { speed },
+            set: { setSpeed($0) }
         )
     }
 

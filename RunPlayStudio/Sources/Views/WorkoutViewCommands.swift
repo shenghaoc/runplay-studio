@@ -53,6 +53,7 @@ struct WorkoutViewCommands: Commands {
     @FocusedValue(\.elevationActions) private var elevationActions
     @FocusedValue(\.libraryActions) private var libraryActions
     @FocusedValue(\.mapActions) private var mapActions
+    @AppStorage(RouteMapStyleChoice.storageKey) private var mapStyleRaw = RouteMapStyleChoice.standard.rawValue
     @FocusedValue(\.exportActions) private var exportActions
     @FocusedValue(\.appPresentationActions) private var presentationActions
     @FocusedValue(\.sheetPresentationActive) private var sheetActive
@@ -301,6 +302,29 @@ struct WorkoutViewCommands: Commands {
             }
             .help(CommandRegistry.definition(for: .mapTogglePresentation).purpose)
             .disabled(!mapAvailable || !(mapActions?.canTogglePresentation() ?? false))
+
+            Toggle(CommandRegistry.definition(for: .mapFollowRunner).menuTitle, isOn: Binding(
+                get: { mapActions?.isFollowingRunner() ?? false },
+                set: { mapActions?.setFollowingRunner($0) }
+            ))
+            .help(CommandRegistry.definition(for: .mapFollowRunner).purpose)
+            .disabled(!mapAvailable || !(mapActions?.canFollowRunner() ?? false))
+
+            Menu {
+                ForEach(RouteMapStyleChoice.allCases, id: \.self) { style in
+                    Toggle(style.displayName, isOn: Binding(
+                        get: { mapStyleRaw == style.rawValue },
+                        set: { isOn in
+                            if isOn { mapStyleRaw = style.rawValue }
+                        }
+                    ))
+                    .help(CommandRegistry.definition(for: CommandRegistry.mapStyleCommand(for: style)).purpose)
+                }
+            } label: {
+                Text(studioLocalized("Map Style"))
+                Text((RouteMapStyleChoice(rawValue: mapStyleRaw) ?? .standard).displayName)
+            }
+            .disabled(!mapAvailable)
 
             Divider()
 

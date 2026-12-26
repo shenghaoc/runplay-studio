@@ -142,6 +142,24 @@ import RunPlayCore
         #expect(controller.state.currentPointIndex == midIndex - 1)
     }
 
+    /// Follow Runner tells a seek from playback by this count.
+    @Test func testOnlySeeksRaiseTheSeekCount() {
+        controller.play()
+        controller.advancePlayback(by: 1)
+        controller.pause()
+        controller.setSpeed(2)
+        #expect(controller.seekCount == 0)
+
+        controller.seekToTime(10)
+        controller.seekToProgress(0.5)
+        controller.seekToDistance(100)
+        controller.seekBySeconds(5)
+        controller.stepForward()
+        controller.stepBackward()
+        controller.stop()
+        #expect(controller.seekCount == 7)
+    }
+
     @Test func testSelectedMetricsAfterSeek() {
         controller.seekToTime(500)
         let metrics = controller.selectedMetrics

@@ -18,6 +18,9 @@ import RunPlayCore
 struct OverviewView: View {
     let workout: RunWorkout
     let currentPointIndex: Int
+    /// `ReplayController.seekCount` and the replay speed, for Follow Runner.
+    var replaySeekCount = 0
+    var playbackSpeed = 1.0
     var mapViewModel: WorkoutRouteMapViewModel?
     var displayMode: Binding<RouteMapDisplayMode> = .constant(.twoD)
     /// Cumulative-distance window emphasized on the route (personal-record
@@ -33,7 +36,10 @@ struct OverviewView: View {
         if workout.hasRoute {
             MapReferenceView(
                 routePoints: workout.routePoints,
+                runID: workout.id,
                 currentPointIndex: currentPointIndex,
+                replaySeekCount: replaySeekCount,
+                playbackSpeed: playbackSpeed,
                 mapViewModel: mapViewModel,
                 displayMode: displayMode,
                 highlightedRangeMeters: highlightedRangeMeters,

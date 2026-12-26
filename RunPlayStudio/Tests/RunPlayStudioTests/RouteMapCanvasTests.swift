@@ -188,6 +188,21 @@ import Testing
         #expect(state.refitsOnResize(positionedByUser: false), "Fit Route shows the route again")
     }
 
+    /// Follow Runner sets the position in code too, so after it is turned off
+    /// only this state knows that the map does not show the whole route.
+    @Test func testAResizeKeepsTheViewThatFollowRunnerLeft() {
+        var state = RouteMapFitState()
+        state.didFit()
+        state.didFollowRunner()
+        #expect(!state.refitsOnResize(positionedByUser: false))
+
+        state.willSetPitch(positionedByUser: false)
+        #expect(!state.refitsOnResize(positionedByUser: false), "a 2D/3D command does not fit the route")
+
+        state.didFit()
+        #expect(state.refitsOnResize(positionedByUser: false), "Fit Route shows the route again")
+    }
+
     @Test func testAFittedMapStillRefitsAfterThe2D3DCommand() {
         var state = RouteMapFitState()
         state.didFit()

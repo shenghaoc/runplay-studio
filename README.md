@@ -33,7 +33,9 @@ Apple Health export archive.
 
 - **Apple Maps replay** — One route view with a native 2D/3D pitch toggle,
   timeline controls, chart click or drag to seek, and route coloring by pace,
-  heart rate, power, or corrected elevation. Look Around shows Apple's
+  heart rate, power, or corrected elevation. Follow Runner keeps the map on
+  the replay position, and in 3D turns it with the direction of travel. The
+  map is a standard map, satellite imagery or both. Look Around shows Apple's
   street-level imagery at the replay position when you ask for it.
 - **Shortcuts and Spotlight** — The Open Run action opens a run of your
   library from Shortcuts. The app lists your runs in the on-device Spotlight

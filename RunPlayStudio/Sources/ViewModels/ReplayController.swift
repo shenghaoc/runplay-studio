@@ -14,6 +14,9 @@ final class ReplayController {
 
     var state = ReplayState()
     var isPlaying = false
+    /// Goes up by one each time the user moves the position. Playback changes
+    /// only `state`, so a view can tell a short seek from a tick.
+    private(set) var seekCount = 0
 
     // MARK: - Engine
 
@@ -84,7 +87,7 @@ final class ReplayController {
     /// Stop playback and reset to beginning.
     func stop() {
         engine.stop()
-        syncFromEngine()
+        syncAfterSeek()
         stopTimer()
     }
 
@@ -100,19 +103,19 @@ final class ReplayController {
     /// Seek to a specific time (0...totalDuration).
     func seekToTime(_ time: Double) {
         engine.seekToTime(time)
-        syncFromEngine()
+        syncAfterSeek()
     }
 
     /// Seek to a fraction of total duration (0...1).
     func seekToProgress(_ progress: Double) {
         engine.seekToProgress(progress)
-        syncFromEngine()
+        syncAfterSeek()
     }
 
     /// Seek to a specific distance.
     func seekToDistance(_ distance: Double) {
         engine.seekToDistance(distance)
-        syncFromEngine()
+        syncAfterSeek()
     }
 
     /// Set playback speed.
@@ -124,7 +127,7 @@ final class ReplayController {
     /// Seek by a signed elapsed-time delta (clamped by the engine).
     func seekBySeconds(_ delta: Double) {
         engine.seekBySeconds(delta)
-        syncFromEngine()
+        syncAfterSeek()
     }
 
     /// Choose the previous slower supported speed.
@@ -151,13 +154,13 @@ final class ReplayController {
     /// Step forward one route point.
     func stepForward() {
         engine.stepForward()
-        syncFromEngine()
+        syncAfterSeek()
     }
 
     /// Step backward one route point.
     func stepBackward() {
         engine.stepBackward()
-        syncFromEngine()
+        syncAfterSeek()
     }
 
     /// Get the current route point.
@@ -199,6 +202,11 @@ final class ReplayController {
     }
 
     // MARK: - Private
+
+    private func syncAfterSeek() {
+        seekCount += 1
+        syncFromEngine()
+    }
 
     private func syncFromEngine() {
         syncFromEngine(notifyState: true, notifyPause: true)
