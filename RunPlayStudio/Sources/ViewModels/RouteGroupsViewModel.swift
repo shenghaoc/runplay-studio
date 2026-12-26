@@ -85,11 +85,10 @@ final class RouteGroupsViewModel {
     /// The workout whose route is in `representativeRoute` or on its way.
     private var representativeRouteID: UUID?
     private(set) var pendingAssignmentCount = 0
-    /// Reversal flags per member workout, computed on the main actor, one
+    /// Reversal flags per member workout, computed off the main actor, one
     /// member at a time, with the coarse direction probe. Closed loops need the
-    /// sequence probe —
-    /// their start and finish coincide, so endpoint proximity cannot
-    /// distinguish direction.
+    /// sequence probe: their start and finish coincide, so endpoint proximity
+    /// cannot distinguish direction.
     private(set) var reversalFlags: [UUID: Bool] = [:]
 
     // Feature-local pass progress. Never a library-wide invalidation token.
@@ -321,7 +320,7 @@ final class RouteGroupsViewModel {
         }
     }
 
-    /// Computes member reversal flags on the main actor, one member at a time.
+    /// Computes member reversal flags off the main actor, one member at a time.
     /// Results publish once for the whole group; the cache key covers
     /// membership and representative identity so pinning a representative
     /// recomputes.
@@ -360,7 +359,7 @@ final class RouteGroupsViewModel {
                     hasUnreadMember = true
                     continue
                 }
-                computed[memberID] = RouteGroupingMatcher.memberRunsOppositeDirection(
+                computed[memberID] = await Self.runsOppositeDirection(
                     member: member,
                     representative: representative
                 )
@@ -375,6 +374,14 @@ final class RouteGroupsViewModel {
                 }
             }
         }
+    }
+
+    /// The direction probe of one member, off the main actor.
+    @concurrent
+    private nonisolated static func runsOppositeDirection(
+        member: RunWorkout, representative: RunWorkout
+    ) async -> Bool {
+        RouteGroupingMatcher.memberRunsOppositeDirection(member: member, representative: representative)
     }
 
     /// Lets the next refresh compute the flags again.

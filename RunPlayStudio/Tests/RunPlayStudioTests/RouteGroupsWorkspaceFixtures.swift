@@ -93,6 +93,17 @@ enum RouteGroupsWorkspaceFixtures {
         return workout(points: squareLoop(sideMeters: sideMeters, date: date), date: date)
     }
 
+    /// The same loop as `loopRepeat`, run the other way round.
+    static func reversedLoopRepeat(sideMeters: Double, index: Int) -> RunWorkout {
+        let date = epoch.addingTimeInterval(Double(index) * 86_400)
+        var points = squareLoop(sideMeters: sideMeters, date: date)
+        for (offset, position) in points.reversed().enumerated() {
+            points[offset].latitude = position.latitude
+            points[offset].longitude = position.longitude
+        }
+        return workout(points: points, date: date)
+    }
+
     // MARK: - Derived-name groups
 
     static var metersPerDegreeLatitude: Double { 111_000 }

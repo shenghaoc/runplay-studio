@@ -95,6 +95,56 @@ import Testing
         #expect(!viewModel.memberRows[0].isReversed)
     }
 
+    @Test func testOnlyTheReversedRunIsMarkedReversed() async throws {
+        let runs = [
+            RouteGroupsWorkspaceFixtures.loopRepeat(sideMeters: 1_250, index: 0),
+            RouteGroupsWorkspaceFixtures.reversedLoopRepeat(sideMeters: 1_250, index: 1),
+            RouteGroupsWorkspaceFixtures.loopRepeat(sideMeters: 1_250, index: 2),
+        ]
+        let details = WorkoutDetailLoader(store: nil)
+        details.keepUnsaved(runs)
+        let viewModel = RouteGroupsViewModel(workoutDetails: details)
+        viewModel.refresh(workouts: runs.summaries, organization: groupedOrganization(for: runs))
+        viewModel.selectedGroupID = try #require(viewModel.rows.first?.id)
+        await viewModel.reversalTask?.value
+
+        #expect(viewModel.reversalFlags == [runs[0].id: false, runs[1].id: true, runs[2].id: false])
+        #expect(viewModel.memberRows.filter(\.isReversed).map(\.id) == [runs[1].id])
+    }
+
+    /// The first group's check has found its reversed run and waits for the
+    /// next one when the user opens the second group.
+    @Test func testSwitchingGroupsDuringTheCheckDropsTheOldFlags() async throws {
+        let old = [
+            RouteGroupsWorkspaceFixtures.loopRepeat(sideMeters: 1_250, index: 0),
+            RouteGroupsWorkspaceFixtures.reversedLoopRepeat(sideMeters: 1_250, index: 1),
+            RouteGroupsWorkspaceFixtures.loopRepeat(sideMeters: 1_250, index: 2),
+        ]
+        let new = [
+            RouteGroupsWorkspaceFixtures.loopRepeat(sideMeters: 600, index: 3),
+            RouteGroupsWorkspaceFixtures.reversedLoopRepeat(sideMeters: 600, index: 4),
+        ]
+        let source = OneHeldWorkoutSource(old + new, held: old[2].id)
+        let viewModel = RouteGroupsViewModel(workoutDetails: WorkoutDetailLoader(store: source))
+        let oldGroup = groupedOrganization(for: old)
+        let newGroup = groupedOrganization(for: new)
+        viewModel.refresh(workouts: (old + new).summaries, organization: WorkoutLibraryOrganizationSnapshot(
+            routeGroups: oldGroup.routeGroups + newGroup.routeGroups,
+            routeGroupAssignments: oldGroup.routeGroupAssignments + newGroup.routeGroupAssignments
+        ))
+
+        viewModel.selectedGroupID = oldGroup.routeGroups[0].id
+        let oldCheck = try #require(viewModel.reversalTask)
+        await source.waitUntilHeld()
+        viewModel.selectedGroupID = newGroup.routeGroups[0].id
+        await viewModel.reversalTask?.value
+        source.release()
+        await oldCheck.value
+
+        #expect(viewModel.reversalFlags == [new[0].id: false, new[1].id: true])
+        #expect(viewModel.memberRows.filter(\.isReversed).map(\.id) == [new[1].id])
+    }
+
     @Test func testViewModelCountsPendingAssignments() {
         let runs = (0..<3).map { RouteGroupsWorkspaceFixtures.loopRepeat(sideMeters: 1_250, index: $0) }
         let viewModel = RouteGroupsViewModel(workoutDetails: WorkoutDetailLoader(store: nil))
@@ -306,5 +356,45 @@ import Testing
     @Test func testRoutesSplitMinimumsStayUsable() {
         #expect(AppDesign.WindowLayout.routeListMinWidth >= 160)
         #expect(AppDesign.WindowLayout.routeDetailMinWidth >= 280)
+    }
+}
+
+/// Saved workouts, one of which is not handed over until `release()`, also
+/// when its reader is cancelled.
+@MainActor
+private final class OneHeldWorkoutSource: WorkoutLoading {
+    private let workouts: [UUID: RunWorkout]
+    private let heldID: UUID
+    private let held = AsyncStream<Void>.makeStream()
+    private var reader: CheckedContinuation<Void, Never>?
+
+    init(_ workouts: [RunWorkout], held: UUID) {
+        self.workouts = Dictionary(uniqueKeysWithValues: workouts.map { ($0.id, $0) })
+        heldID = held
+    }
+
+    func waitUntilHeld() async {
+        var iterator = held.stream.makeAsyncIterator()
+        _ = await iterator.next()
+    }
+
+    func release() {
+        reader?.resume()
+        reader = nil
+    }
+
+    func loadWorkout(id: UUID) async throws -> RunWorkout {
+        if id == heldID {
+            await withCheckedContinuation { continuation in
+                reader = continuation
+                held.continuation.yield()
+            }
+        }
+        guard let workout = workouts[id] else { throw WorkoutLibraryError.workoutMissing(id) }
+        return workout
+    }
+
+    func loadWorkouts(ids: [UUID]) async throws -> [RunWorkout] {
+        throw WorkoutLibraryError.libraryUnreadable("Not used here")
     }
 }
