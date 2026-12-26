@@ -583,6 +583,20 @@ import Testing
         #expect(appState.operationState == .idle)
     }
 
+    @Test func testAFailedScanLeavesNothingOpenOnceItsAlertIsGone() async throws {
+        let archive = try exportArchive("<NotHealthData/>")
+        let appState = makeAppState(cancellingAtExtraction: false)
+
+        appState.imports.beginAppleHealthImport(from: archive)
+        #expect(appState.isModalPresentationActive, "the scan has a sheet")
+        await appState.imports.appleHealthTask?.value
+        #expect(appState.showingError)
+        #expect(appState.isModalPresentationActive)
+
+        appState.closeErrorAlert()
+        #expect(!appState.isModalPresentationActive)
+    }
+
     @Test func testCancelledScanCannotUnlockItsReplacementBeforeItFinishes() async throws {
         let archive = try exportArchive(healthDocument(runningFrom: 0, to: 600))
         let extractionRoot = tempDir.appendingPathComponent("extractions")
@@ -617,9 +631,11 @@ import Testing
         let began = await Task.detached { waitForEntered() }.value
         #expect(began)
         guard began else { return }
+        #expect(appState.isModalPresentationActive, "the scan has a sheet")
 
         appState.imports.cancelAppleHealthImport()
         #expect(cancelled.isCancelled)
+        #expect(!appState.isModalPresentationActive)
         #expect(appState.imports.appleHealthSession == nil)
         // Start again with the same URL while the cancelled task still owns
         // the reader. The second scan cannot finish without a second signal.

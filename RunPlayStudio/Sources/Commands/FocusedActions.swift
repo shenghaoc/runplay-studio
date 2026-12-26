@@ -255,9 +255,9 @@ extension FocusedValues {
         set { self[AppPresentationActionsKey.self] = newValue }
     }
 
-    /// True while this window shows a sheet, alert or file panel, other than the
-    /// Apple Health scan sheet. The menu commands, except Keyboard Shortcuts,
-    /// are then disabled; sheets still use their own cancel and default keys.
+    /// True while this window shows a sheet, alert or file panel. The menu
+    /// commands, except Keyboard Shortcuts, are then disabled; sheets still use
+    /// their own cancel and default keys.
     var sheetPresentationActive: Bool? {
         get { self[SheetPresentationActiveKey.self] }
         set { self[SheetPresentationActiveKey.self] = newValue }
