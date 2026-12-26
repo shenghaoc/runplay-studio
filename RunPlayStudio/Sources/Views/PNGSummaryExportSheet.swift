@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 struct PNGSummaryExportSheet: View {
     @Bindable var viewModel: PNGSummaryExportViewModel
     var onDismiss: () -> Void
-    var onSaved: (String) -> Void
+    var onSaved: (URL) -> Void
     @State private var exportDocument: ExportFileDocument?
     @State private var showingExporter = false
 
@@ -43,7 +43,7 @@ struct PNGSummaryExportSheet: View {
             switch result {
             case .success(let url):
                 viewModel.recordExternalSave(url)
-                onSaved(url.lastPathComponent)
+                onSaved(url)
                 onDismiss()
             case .failure(let error):
                 guard !isUserFilePanelCancellation(error) else { return }

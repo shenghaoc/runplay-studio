@@ -18,7 +18,7 @@ struct ExportView: View {
 
     @State private var exportError: String?
     @State private var showingError = false
-    @State private var exportSuccess: String?
+    @State private var savedFile: URL?
     @State private var showingSuccess = false
     @State private var pngViewModel: PNGSummaryExportViewModel?
     @State private var videoViewModel: WorkoutVideoExportViewModel?
@@ -93,10 +93,13 @@ struct ExportView: View {
         } message: {
             Text(exportError ?? studioLocalized("An unknown error occurred while exporting."))
         }
-        .alert("Export Complete", isPresented: $showingSuccess) {
-            Button("OK") { exportSuccess = nil }
-        } message: {
-            Text(exportSuccess ?? "")
+        .alert("Export Complete", isPresented: $showingSuccess, presenting: savedFile) { file in
+            Button("OK") {}
+            Button("Show in Finder") {
+                NSWorkspace.shared.activateFileViewerSelecting([file])
+            }
+        } message: { file in
+            Text("Saved to \(file.lastPathComponent)")
         }
         .sheet(item: $pngViewModel) { viewModel in
             PNGSummaryExportSheet(
@@ -104,8 +107,8 @@ struct ExportView: View {
                 onDismiss: {
                     pngViewModel = nil
                 },
-                onSaved: { filename in
-                    showSuccess(savedFilename: filename)
+                onSaved: { file in
+                    showSuccess(saved: file)
                 }
             )
         }
@@ -115,8 +118,8 @@ struct ExportView: View {
                 onDismiss: {
                     videoViewModel = nil
                 },
-                onExported: { filename in
-                    showSuccess(savedFilename: filename, announce: false)
+                onExported: { file in
+                    showSuccess(saved: file, announce: false)
                 }
             )
         }
@@ -128,7 +131,7 @@ struct ExportView: View {
         ) { result in
             switch result {
             case .success(let url):
-                showSuccess(savedFilename: url.lastPathComponent)
+                showSuccess(saved: url)
             case .failure(let error):
                 guard !isUserFilePanelCancellation(error) else { return }
                 showError(studioLocalized("Failed to save: \(error.localizedDescription)"))
@@ -285,13 +288,11 @@ struct ExportView: View {
         announcementPolicy.handle(.exportFailed(message: message))
     }
 
-    /// Takes the filename rather than the finished message, so the
-    /// announcement names the file in every language.
-    private func showSuccess(savedFilename filename: String, announce: Bool = true) {
-        exportSuccess = studioLocalized("Saved to \(filename)")
+    private func showSuccess(saved file: URL, announce: Bool = true) {
+        savedFile = file
         showingSuccess = true
         guard announce else { return }
-        announcementPolicy.handle(.exportCompleted(name: filename))
+        announcementPolicy.handle(.exportCompleted(name: file.lastPathComponent))
     }
 }
 

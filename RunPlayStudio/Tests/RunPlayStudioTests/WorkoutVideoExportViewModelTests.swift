@@ -195,12 +195,12 @@ import UniformTypeIdentifiers
         let encoded = try #require(vm.encodedVideoURL)
         #expect(vm.phase == .awaitingDestination)
         #expect(!vm.isExporting)
-        #expect(vm.lastExportedFilename == nil)
+        #expect(vm.savedFile == nil)
         #expect(try Data(contentsOf: encoded).isEmpty == false)
 
         vm.finishSaving(.success(URL(fileURLWithPath: "/Movies/Chosen.mp4")))
         #expect(vm.phase == .completed)
-        #expect(vm.lastExportedFilename == "Chosen.mp4")
+        #expect(vm.savedFile?.lastPathComponent == "Chosen.mp4")
         #expect(vm.encodedVideoURL == nil)
         #expect(!FileManager.default.fileExists(atPath: encoded.deletingLastPathComponent().path))
     }
@@ -241,13 +241,13 @@ import UniformTypeIdentifiers
 
         await vm.export()
         #expect(vm.phase == .awaitingDestination)
-        #expect(vm.lastExportedFilename == nil)
+        #expect(vm.savedFile == nil)
         #expect(!vm.canExport, "the encoded video is waiting to be saved or shared")
         #expect(recorder.messages.contains("Video ready to save or share."))
 
         vm.finishSaving(.success(URL(fileURLWithPath: "/Movies/Retry.mp4")))
         #expect(vm.phase == .completed)
-        #expect(vm.lastExportedFilename == "Retry.mp4")
+        #expect(vm.savedFile?.lastPathComponent == "Retry.mp4")
         #expect(
             recorder.messages.filter { $0.hasPrefix("Video exported ") }.count == 1
         )
@@ -342,7 +342,7 @@ import UniformTypeIdentifiers
         #expect(vm.sharedVideo == nil)
         #expect(!FileManager.default.fileExists(atPath: encoded.deletingLastPathComponent().path))
         #expect(vm.errorMessage == nil)
-        #expect((vm.lastExportedFilename != nil) == (outcome == .saved))
+        #expect((vm.savedFile != nil) == (outcome == .saved))
     }
 
     /// The sheet plays the finished video. However the video ends, the player
@@ -384,7 +384,7 @@ import UniformTypeIdentifiers
         vm.finishSaving(.failure(CocoaError(.fileWriteOutOfSpace)))
 
         #expect(vm.errorMessage != nil)
-        #expect(vm.lastExportedFilename == nil)
+        #expect(vm.savedFile == nil)
         #expect(vm.phase == .awaitingDestination)
         #expect(vm.encodedVideoURL == encoded, "the video can be saved again")
         // "Try Again…" then saves; it does not export.

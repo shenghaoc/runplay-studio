@@ -8,7 +8,7 @@ import UniformTypeIdentifiers
 struct WorkoutVideoExportSheet: View {
     @Bindable var viewModel: WorkoutVideoExportViewModel
     var onDismiss: () -> Void
-    var onExported: (String) -> Void
+    var onExported: (URL) -> Void
     @State private var showingExporter = false
 
     var body: some View {
@@ -34,8 +34,8 @@ struct WorkoutVideoExportSheet: View {
             viewModel.dismissCleanup()
         }
         .onChange(of: viewModel.phase) { _, newPhase in
-            if newPhase == .completed, let name = viewModel.lastExportedFilename {
-                onExported(name)
+            if newPhase == .completed, let file = viewModel.savedFile {
+                onExported(file)
                 onDismiss()
             }
         }
