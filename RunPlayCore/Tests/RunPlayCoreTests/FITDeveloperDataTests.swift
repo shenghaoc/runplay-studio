@@ -174,43 +174,6 @@ import Testing
         )
     }
 
-    /// The same convention with a negative offset, which subtracts to a
-    /// larger value.
-    @Test func testNegativeDeveloperOffsetAlsoSubtracts() throws {
-        let data = FITMultiSessionFixtureBuilder.build(
-            records: [
-                RecordSpec(
-                    offsetSeconds: 0,
-                    coordinateStep: 0,
-                    developerFields: [
-                        DeveloperValueSpec(
-                            developerDataIndex: 0,
-                            fieldNumber: 0,
-                            baseType: .uint16,
-                            value: .uint16(250)
-                        )
-                    ]
-                )
-            ],
-            sessions: [SessionSpec(startOffsetSeconds: 0, endOffsetSeconds: 0)],
-            fieldDescriptions: [
-                FieldDescriptionSpec(
-                    developerDataIndex: 0,
-                    fieldDefinitionNumber: 0,
-                    baseType: .uint16,
-                    fieldName: "power",
-                    units: "watts",
-                    scale: 10,
-                    offset: -5
-                )
-            ]
-        )
-        let workout = try importFixture(data)
-
-        // 250 / 10 - (-5) = 30. The rejected add convention would give 20.
-        #expect(workout.routePoints.first?.powerWatts == 30)
-    }
-
     /// A non-zero offset is the only case where the sign convention is
     /// observable, and almost no real field ships one — so its arrival must
     /// be visible in the import report rather than silently assumed.

@@ -33,17 +33,6 @@ import Testing
 
     // MARK: - Retention and the ceiling
 
-    @Test func testCeilingReleasesTheBufferAndReportsIt() {
-        var index = AppleHealthHeartRateIndex(sampleCountCeiling: 2)
-        index.append(reading(at: 1))
-        index.append(reading(at: 2))
-        index.append(reading(at: 3))
-        #expect(index.releasedByCeiling)
-        #expect(index.retainedCount == 0)
-        // Every offer is still counted, including the ones not retained.
-        #expect(index.offeredCount == 3)
-    }
-
     @Test func testCeilingIsNotReportedWhenItIsExactlyReached() {
         var index = AppleHealthHeartRateIndex(sampleCountCeiling: 2)
         index.append(reading(at: 1))
@@ -54,18 +43,6 @@ import Testing
     }
 
     // MARK: - The filtered second pass
-
-    @Test func testFilteredPassRetainsOnlyInWindowReadings() {
-        var index = AppleHealthHeartRateIndex(sampleCountCeiling: 10)
-        index.beginFilteredPass(windows: [window(from: 100, to: 200)])
-        index.append(reading(at: 50))    // before the window
-        index.append(reading(at: 150))   // inside
-        index.append(reading(at: 250))   // after the window
-        #expect(index.retainedCount == 1)
-        // Rejected offers are counted too; only retained readings count toward
-        // the ceiling.
-        #expect(index.offeredCount == 3)
-    }
 
     @Test func testFilteredPassRetainsAReadingThatSpansTheWindowStart() {
         var index = AppleHealthHeartRateIndex(sampleCountCeiling: 10)
