@@ -481,7 +481,7 @@ well, `onOpenURL` gets the first file and the delegate gets the rest, in order.
 With the delegate alone, it gets every file, but SwiftUI builds the window's
 content again on each opening, which would start the app's launch work again.
 
-**Evidence.** [`OpenedFilesDelegate`](../RunPlayStudio/Sources/OpenedFilesDelegate.swift),
+**Evidence.** [`AppDelegate`](../RunPlayStudio/Sources/AppDelegate.swift),
 [`ContentView`, `onOpenURL`](../RunPlayStudio/Sources/Views/ContentView.swift),
 `OpenedFilesTests`.
 

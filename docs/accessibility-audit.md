@@ -12,7 +12,7 @@ Focused scene values publish action bundles from the active workspace:
 | `ReplayActions` | `WorkoutDetailView` | Replay |
 | `ElevationActions` | `WorkoutDetailView` | Workout → Correct Elevation, Use Recorded Elevation |
 | `LibraryActions` | `WorkoutLibraryView` | Find, Edit Tags |
-| `MapActions` | Map / Heatmap / Comparison map | Fit, 2D/3D; Route Color and Follow Runner (single-workout map only) |
+| `MapActions` | Map / Heatmap / Comparison map | Fit, 2D/3D; Route Color, Follow Runner and Open in Maps (single-workout map only) |
 | `ExportActions` | `ContentView` workout workspace, relayed to `ExportView` | File → Export |
 | `AppPresentationActions` | `ContentView` | Help → Keyboard Shortcuts |
 | `workoutTabSelection` | `WorkoutDetailView` | Workout tabs |
@@ -41,19 +41,25 @@ for when scene focus is cleared after the main window reopens.
   behaviour. Frame step uses local shortcuts on replay buttons.
 - **Escape / Delete**: not global. Escape in the All Runs search field is the
   system search field's own key. Delete deletes only one eligible selected
-  persisted workout from the table context.
+  persisted workout from the table context. In a field of the All Runs
+  inspector it deletes text.
 - **⌘Z / ⇧⌘Z**: the system Undo and Redo items. They take back and repeat a
   change to a run's name, notes, tags or favourite mark. A deletion is not
   undone. While a text field or the search field has focus, they act on its
-  text, as in every Mac app.
+  text, as in every Mac app. The fields of the All Runs inspector have an undo
+  history of their own, so there they never reach a change to a run.
+- **⌃⌘I**: Show or Hide Inspector in the View menu, from SwiftUI's
+  `InspectorCommands`. It is disabled outside All Runs, and it is not in
+  `CommandRegistry` because the system owns it.
 - **⌘E / ⌘⇧E**: bound to Summary Card and Route Replay export. The app has no
   Find panel, so the standard "Use Selection for Find" (⌘E) is not displaced.
 - **⌥⌘0 – ⌥⌘4**: Route Color modes. The Option modifier makes them distinct
   from Fit Map (⌘0) and Workout tabs (⌘1 – ⌘4).
 - **Toggle 2D/3D**: stays keyboard reachable through the native View menu.
   It has no global chord on purpose, because ⌘⌥D belongs to the system Dock.
-- **Follow Runner** and **Map Style**: in the View menu, without a chord. The
-  map has the same two controls, with labels, values and hints for VoiceOver.
+- **Follow Runner**, **Open in Maps** and **Map Style**: in the View menu,
+  without a chord. The map has the same three controls, with labels, hints
+  and, where they have one, values for VoiceOver.
 
 ## Focus management
 
@@ -61,7 +67,15 @@ for when scene focus is cleared after the main window reopens.
   (`.searchable`); Command-F focuses it through `.searchFocused`. The tags of
   the Tags filter are tokens in the field, each with the tag's name as its
   label, and the field suggests the other tags.
-- The metadata editor focuses the name field and uses default/cancel actions.
+- **Edit Details…** selects the run, opens the All Runs inspector and focuses
+  the name field. Return saves the name and gives up the focus. The name and
+  the notes are also saved when the focus leaves the field, another run is
+  selected, the inspector closes or the app quits. A text that is not valid
+  stays in its field with the reason below the notes, and is not saved. A save
+  that fails shows its reason there too, or in an alert that names the run when
+  the inspector no longer shows it. The text is back when the run is selected
+  again, until the app quits. In the notes, Tab types a tab, as in every
+  text view; ⌃Tab and ⌃⇧Tab leave the field.
 - Sheets use `.keyboardShortcut(.defaultAction)` / `.cancelAction` where primary
   and dismiss actions exist.
 - Strava archive and PNG export keep progress as a single status element. They
@@ -69,8 +83,9 @@ for when scene focus is cleared after the main window reopens.
 - Descendant sheet/alert hosts publish
   `CommandBlockingPresentationPreferenceKey`. `ContentView` folds that into
   `sheetPresentationActive`. Background workspace shortcuts therefore disable
-  for metadata, tag, collection, export, help, archive, importer, and error
-  presentations.
+  for tag, collection, export, help, archive, importer, and error
+  presentations. The All Runs inspector is no such presentation and leaves them
+  enabled.
 
 ## Replay keyboard behaviour
 
@@ -163,7 +178,8 @@ Timer ticks never announce.
   view-model label tests).
 - Video export exposes full duration names, appearance and route-colour labels,
   one coherent poster summary, frame-count progress, and explicit completed,
-  failed, cancelling, and cancelled status. The native default and cancel
+  failed, cancelling, and cancelled status. The finished video plays in AVKit's
+  player, whose controls Apple labels. The native default and cancel
   actions remain keyboard reachable.
 
 ## Dynamic announcement policy

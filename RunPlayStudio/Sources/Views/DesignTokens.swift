@@ -111,6 +111,9 @@ enum AppDesign {
         static let minimumContentHeight: CGFloat = 500
         /// Width the navigation sidebar occupies at the minimum window size.
         static let sidebarAllowance: CGFloat = 240
+        /// In a narrower window the All Runs inspector hides the sidebar, so
+        /// the table keeps its date and name columns.
+        static let sidebarAndInspectorWidth: CGFloat = 900
 
         /// Space a workspace's own split panes may divide between them.
         static var workspaceWidthBudget: CGFloat {

@@ -940,9 +940,12 @@ public actor WorkoutLibraryStoreActor {
 
     /// Update only editable name/notes for a library workout.
     ///
-    /// Sequence: normalize metadata → load the listed workout → save it →
-    /// return the updated workout. Does not rerun
+    /// Sequence: load the listed workout → normalize the text that differs →
+    /// save it → return the updated workout. Does not rerun
     /// normalization or analysis.
+    ///
+    /// A text that does not differ is not checked: an imported name over the
+    /// limit must not stop an edit of the notes.
     ///
     /// A `nil` policy saves the text as it is. Undo needs that: an imported
     /// name can be longer than the policy lets a user type.
@@ -957,19 +960,18 @@ public actor WorkoutLibraryStoreActor {
             throw WorkoutLibraryStoreError.workoutNotInLibrary(workoutID)
         }
 
+        var workout = try store.loadWorkout(id: workoutID)
+        let held = workout.metadata
         var name = name
         var notes = notes
         do {
-            if let normalized = try policy?.normalize(name: name, notes: notes) {
-                name = normalized.name
-                notes = normalized.notes
-            }
+            if name != held.name, let policy { name = try policy.normalize(name: name, notes: nil).name }
+            if notes != held.notes, let policy { notes = try policy.normalize(name: nil, notes: notes).notes }
         } catch let error as WorkoutMetadataEditingPolicy.ValidationError {
             throw WorkoutLibraryStoreError.invalidMetadata(error.localizedDescription)
         }
 
-        var workout = try store.loadWorkout(id: workoutID)
-        if workout.metadata.name == name, workout.metadata.notes == notes {
+        if held.name == name, held.notes == notes {
             return workout
         }
 

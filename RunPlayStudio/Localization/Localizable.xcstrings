@@ -1762,6 +1762,40 @@
         }
       }
     },
+    "%lld runs selected" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld run selected"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld runs selected"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已选择 %lld 次跑步"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已選取 %lld 次跑步"
+          }
+        }
+      }
+    },
     "%lld runs were already in your library." : {
       "localizations" : {
         "en" : {
@@ -3012,6 +3046,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Apple 在這次跑步的這個位置附近沒有街景影像。"
+          }
+        }
+      }
+    },
+    "Apple Health export" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple 健康导出文件"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple 健康匯出檔案"
           }
         }
       }
@@ -5186,6 +5236,22 @@
         }
       }
     },
+    "Could not save the details of “%@”: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法保存“%1$@”的详细信息：%2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法儲存「%1$@」的詳細資訊：%2$@"
+          }
+        }
+      }
+    },
     "Could not save the imported sessions." : {
       "localizations" : {
         "zh-Hans" : {
@@ -6324,22 +6390,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "編輯"
-          }
-        }
-      }
-    },
-    "Edit Details" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "编辑详细信息"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "編輯詳細資訊"
           }
         }
       }
@@ -7730,6 +7780,22 @@
         }
       }
     },
+    "File" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文件"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "檔案"
+          }
+        }
+      }
+    },
     "Filter the library" : {
       "localizations" : {
         "zh-Hans" : {
@@ -7866,6 +7932,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "終點"
+          }
+        }
+      }
+    },
+    "Finished Video" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完成的视频"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完成的影片"
+          }
+        }
+      }
+    },
+    "FIT file with several sessions" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "包含多个运动段的 FIT 文件"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "包含多個運動段的 FIT 檔案"
           }
         }
       }
@@ -9804,6 +9902,22 @@
         }
       }
     },
+    "Imported From" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导入自"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "匯入自"
+          }
+        }
+      }
+    },
     "Imported without its route" : {
       "localizations" : {
         "zh-Hans" : {
@@ -10056,6 +10170,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已納入 %1$lld 次跑步，總距離 %2$@，最大重疊 %3$lld 次跑步，網格大小 %4$lld 公尺"
+          }
+        }
+      }
+    },
+    "Inspector" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "检查器"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "檢閱器"
           }
         }
       }
@@ -12996,6 +13126,22 @@
         }
       }
     },
+    "Open in Maps" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在“地图”中打开"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在「地圖」中打開"
+          }
+        }
+      }
+    },
     "Open keyboard shortcuts help" : {
       "localizations" : {
         "zh-Hans" : {
@@ -13156,6 +13302,22 @@
         }
       }
     },
+    "Open the replay position in Apple Maps" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Apple 地图中打开回放位置"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Apple 地圖中打開回放位置"
+          }
+        }
+      }
+    },
     "Open the single selected All Runs row" : {
       "localizations" : {
         "zh-Hans" : {
@@ -13280,6 +13442,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打開該運動並醒目標示紀錄區間"
+          }
+        }
+      }
+    },
+    "Opens the replay position in Apple Maps. This hands the location of that point to Apple Maps." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Apple 地图中打开回放位置。这会将该点的位置交给 Apple 地图。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Apple 地圖中打開回放位置。這會將該點的位置交給 Apple 地圖。"
           }
         }
       }
@@ -14978,6 +15156,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在播放回放。"
+          }
+        }
+      }
+    },
+    "Replay position at %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 处的回放位置"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 處的回放位置"
           }
         }
       }
@@ -16862,6 +17056,22 @@
         }
       }
     },
+    "Select a run to see its details." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择一次跑步以查看其详细信息。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選取一次跑步以檢視其詳細資訊。"
+          }
+        }
+      }
+    },
     "Select All Importable" : {
       "localizations" : {
         "zh-Hans" : {
@@ -17418,6 +17628,22 @@
         }
       }
     },
+    "Show or hide the details of the selected run" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示或隐藏所选跑步的详细信息"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示或隱藏所選跑步的詳細資訊"
+          }
+        }
+      }
+    },
     "Show personal records across the local workout library" : {
       "localizations" : {
         "zh-Hans" : {
@@ -17734,6 +17960,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "顯示運動資料庫中的個人紀錄，範圍可為整個資料庫或篩選出的子集"
+          }
+        }
+      }
+    },
+    "Single file" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "单个文件"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "單一檔案"
           }
         }
       }
@@ -18364,6 +18606,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "停止重新分群並保留先前的路線"
+          }
+        }
+      }
+    },
+    "Strava archive" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strava 存档"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strava 封存檔"
           }
         }
       }
@@ -19543,38 +19801,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "僅限無標籤"
-          }
-        }
-      }
-    },
-    "Up to %lld characters." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最多 %lld 个字符。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最多 %lld 個字元。"
-          }
-        }
-      }
-    },
-    "Up to %lld characters. Leave empty for automatic naming." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最多 %lld 个字符。留空则自动命名。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最多 %lld 個字元。留空則自動命名。"
           }
         }
       }

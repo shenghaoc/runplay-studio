@@ -182,7 +182,7 @@ import UniformTypeIdentifiers
 
     /// The system can hand over files before the app has built its model.
     @Test func testTheDelegateKeepsFilesUntilTheAppTakesThem() {
-        let delegate = OpenedFilesDelegate()
+        let delegate = AppDelegate()
         let urls = ["a.gpx", "b.gpx", "c.gpx"].map { folder.appendingPathComponent($0) }
         var opened: [URL] = []
 

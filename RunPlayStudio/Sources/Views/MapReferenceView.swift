@@ -86,6 +86,12 @@ struct MapReferenceView: View {
         )
     }
 
+    /// Called only by the Open in Maps button and menu command.
+    private func openCurrentPointInMaps() {
+        guard let point = currentPoint else { return }
+        MapsOpener().show(point)
+    }
+
     private func setFollowingRunner(_ isOn: Bool) {
         isFollowingRunner = isOn
         followCamera.reset()
@@ -183,9 +189,16 @@ struct MapReferenceView: View {
             .padding()
         }
         .overlay(alignment: .topTrailing) {
-            if let lookAround, currentPoint != nil {
-                LookAroundControl(model: lookAround) { lookAroundAtCurrentPoint() }
-                    .padding()
+            if currentPoint != nil {
+                // One above the other: beside each other they reach the
+                // controls on the left at the minimum window.
+                VStack(alignment: .trailing, spacing: AppDesign.Spacing.small) {
+                    openInMapsControl
+                    if let lookAround {
+                        LookAroundControl(model: lookAround) { lookAroundAtCurrentPoint() }
+                    }
+                }
+                .padding()
             }
         }
         .overlay(alignment: .bottomLeading) {
@@ -210,6 +223,8 @@ struct MapReferenceView: View {
             canFollowRunner: { currentPoint != nil },
             isFollowingRunner: { isFollowingRunner },
             setFollowingRunner: { setFollowingRunner($0) },
+            canOpenInMaps: { currentPoint != nil },
+            openInMaps: { openCurrentPointInMaps() },
             supportsRouteColor: { mapViewModel != nil },
             routeColorMode: { preferredMode },
             canSelectRouteColor: { $0.isSelectable(in: mapViewModel?.availability) },
@@ -339,6 +354,7 @@ struct MapReferenceView: View {
     /// Icon of the Map Style pull-down, drawn through `DecorativeMenuSymbol`.
     nonisolated static let mapStyleSymbolName = "map"
     nonisolated static let followRunnerSymbolName = "location.north.line"
+    nonisolated static let openInMapsSymbolName = "mappin.and.ellipse"
 
     private var mapStyleControl: some View {
         Menu {
@@ -387,6 +403,22 @@ struct MapReferenceView: View {
         .help(studioLocalized("Keeps the map on the runner during replay. In 3D the map turns with the direction of travel. Moving the map turns this off."))
         .accessibilityLabel(studioLocalized("Follow Runner"))
         .accessibilityHint(studioLocalized("Keeps the map on the runner during replay. In 3D the map turns with the direction of travel. Moving the map turns this off."))
+    }
+
+    private var openInMapsControl: some View {
+        let command = CommandRegistry.definition(for: .mapOpenInMaps)
+        return Button(action: openCurrentPointInMaps) {
+            Label(command.menuTitle, systemImage: Self.openInMapsSymbolName)
+                .font(AppDesign.Typography.compactMetric)
+        }
+        .buttonStyle(.borderless)
+        .padding(.horizontal, AppDesign.Spacing.medium)
+        .padding(.vertical, AppDesign.Spacing.small)
+        .background(.regularMaterial)
+        .clipShape(Capsule())
+        .help(command.purpose)
+        .accessibilityLabel(command.menuTitle)
+        .accessibilityHint(command.purpose)
     }
 
     @ViewBuilder

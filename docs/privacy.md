@@ -6,7 +6,7 @@ RunPlay Studio processes all workout data locally on your Mac. It sends no
 workout files, analysis results or health data to any server, service or API.
 The one thing that leaves your Mac is location: Apple's map services receive the
 area of a route that you show on a map, and one point of it when you ask for
-Look Around. See [MapKit / Apple Maps](#mapkit--apple-maps).
+Look Around or Open in Maps. See [MapKit / Apple Maps](#mapkit--apple-maps).
 
 ## Data Storage
 
@@ -27,8 +27,8 @@ earlier pre-release version. You can delete those yourself.
 
 ## Presentation continuity
 
-The app remembers the selected workout ID and the workout-detail tab in macOS
-scene storage. It remembers sidebar visibility, the map's route color mode, the
+The app remembers the selected workout ID, the workout-detail tab, and whether
+the All Runs inspector is open in macOS scene storage. It remembers sidebar visibility, the map's route color mode, the
 map style, and the split-table column choices in its local preferences. The maximum heart rate
 and zone limits you enter in Settings, and the open Settings pane, are kept
 there too. If the remembered
@@ -70,6 +70,17 @@ Replay does not send requests while it moves the position, and an open panel
 keeps its imagery until you click the button again. When you move inside the
 imagery, Apple's viewer loads the imagery of the places you move to. The app
 stores no Look Around imagery and no record of the points you looked at.
+
+### Open in Maps
+
+**Open in Maps**, on the Overview map and in the View menu, opens the Apple
+Maps app at the replay position. It hands Maps the latitude and longitude of
+that one point, and a name for the place that holds its distance along the
+run, such as "Replay position at 5.20 km". It does not hand over the run's
+name, its route, a time or any other metric.
+
+This happens only when you click **Open in Maps**. What Maps then loads from
+Apple, and what it keeps, is up to Maps and Apple's privacy policy.
 
 ## Video export (MP4)
 

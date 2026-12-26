@@ -90,7 +90,7 @@ import Testing
         let (appState, manager) = try await makeApp([run])
         let organization = appState.libraryOrganization
 
-        #expect(await organization.updateWorkoutMetadata(workoutID: run.id, name: "Race day", notes: nil))
+        try await organization.updateWorkoutMetadata(workoutID: run.id, name: "Race day", notes: nil)
         #expect(manager.undoActionName == "Rename Run")
 
         await undo(manager, in: appState)
@@ -106,9 +106,9 @@ import Testing
         let run = makeWorkout(name: "Morning")
         let (appState, manager) = try await makeApp([run])
 
-        #expect(await appState.libraryOrganization.updateWorkoutMetadata(
+        try await appState.libraryOrganization.updateWorkoutMetadata(
             workoutID: run.id, name: "Morning", notes: "Felt strong"
-        ))
+        )
         #expect(manager.undoActionName == "Edit Run Details")
 
         await undo(manager, in: appState)
@@ -121,7 +121,7 @@ import Testing
         let run = makeWorkout(name: "Morning")
         let (appState, manager) = try await makeApp([run])
 
-        #expect(await appState.libraryOrganization.updateWorkoutMetadata(workoutID: run.id, name: "Morning", notes: nil))
+        try await appState.libraryOrganization.updateWorkoutMetadata(workoutID: run.id, name: "Morning", notes: nil)
         #expect(await appState.libraryOrganization.setFavorite(false, workoutID: run.id))
 
         #expect(!manager.canUndo)
@@ -134,8 +134,10 @@ import Testing
         let run = makeWorkout(name: longName)
         let (appState, manager) = try await makeApp([run])
         let organization = appState.libraryOrganization
-        #expect(await !organization.updateWorkoutMetadata(workoutID: run.id, name: longName + "b", notes: nil))
-        #expect(await organization.updateWorkoutMetadata(workoutID: run.id, name: "Short", notes: nil))
+        await #expect(throws: WorkoutLibraryStoreError.self) {
+            try await organization.updateWorkoutMetadata(workoutID: run.id, name: longName + "b", notes: nil)
+        }
+        try await organization.updateWorkoutMetadata(workoutID: run.id, name: "Short", notes: nil)
 
         await undo(manager, in: appState)
 
@@ -232,12 +234,12 @@ import Testing
         let run = makeWorkout(name: "Morning")
         let (appState, manager) = try await makeApp([run])
         let organization = appState.libraryOrganization
-        #expect(await organization.updateWorkoutMetadata(workoutID: run.id, name: "First", notes: nil))
+        try await organization.updateWorkoutMetadata(workoutID: run.id, name: "First", notes: nil)
 
-        let newer = Task { await organization.updateWorkoutMetadata(workoutID: run.id, name: "Second", notes: nil) }
+        let newer = Task { try await organization.updateWorkoutMetadata(workoutID: run.id, name: "Second", notes: nil) }
         await Task.yield()
         manager.undo()
-        #expect(await newer.value)
+        try await newer.value
         await appState.libraryUndo.waitForSteps()
 
         #expect(appState.workout(id: run.id)?.metadata.name == "Second")
@@ -251,7 +253,7 @@ import Testing
         let kept = makeWorkout(name: "Kept")
         let run = makeWorkout(name: "Morning")
         let (appState, manager) = try await makeApp([kept, run])
-        #expect(await appState.libraryOrganization.updateWorkoutMetadata(workoutID: run.id, name: "Race day", notes: nil))
+        try await appState.libraryOrganization.updateWorkoutMetadata(workoutID: run.id, name: "Race day", notes: nil)
         #expect(await appState.libraryOrganization.setFavorite(true, workoutID: kept.id))
         #expect(manager.canUndo)
 
@@ -363,5 +365,15 @@ import Testing
 
         model.record("Edit", undo: { true }, redo: { true })
         await model.waitForSteps()
+    }
+}
+
+extension LibraryOrganizationModel {
+    /// Sets both texts.
+    func updateWorkoutMetadata(workoutID: UUID, name: String?, notes: String?) async throws {
+        try await updateWorkoutMetadata(workoutID: workoutID) { metadata in
+            metadata.name = name
+            metadata.notes = notes
+        }
     }
 }

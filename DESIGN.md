@@ -152,7 +152,7 @@ The core data atom: label + value + optional icon, colored by semantic metric ty
 
 ### Navigation
 - **Sidebar:** Native `.sidebar` list style. Library destinations and bounded workout rows share one selection. Library lists **All Runs**, **Personal Heatmap**, **Trends**, **Records**, and **Routes**. Workout lists use capped **Favourites** and **Recent** sections (plus **Selected Run** when necessary), not the full library. Each row has one leading symbol, one title line, and one compact metadata line.
-- **All Runs:** The system search field in the window toolbar, with the selected tags as search tokens, compact filter/sort controls, and a `Table` of lightweight columns (favourite, date, name, tags, distance, active pace, elapsed, source, device). A missing value shows an em dash or "Unavailable", not a fake zero.
+- **All Runs:** The system search field in the window toolbar, with the selected tags as search tokens, compact filter/sort controls, and a `Table` of lightweight columns (favourite, date, name, tags, distance, active pace, elapsed, source, device). A missing value shows an em dash or "Unavailable", not a fake zero. A system `.inspector` holds the name, notes, tags and source of the selected run; it starts closed. In a window under 900 pt it hides the sidebar, so the table keeps its date and name columns.
 - **Tab Bar:** Horizontal picker for workout detail tabs (Overview, Charts, Splits, Segments).
 - **Toolbar:** Primary action buttons (Compare, Export) in the toolbar, not inline.
 
@@ -165,7 +165,8 @@ The core data atom: label + value + optional icon, colored by semantic metric ty
   placement, and frame restoration. Only a new window uses the display-aware
   default near 1200×800. The minimum content size is 720×500.
 - **Presentation continuity:** SwiftUI scene and app storage restore only the
-  selected workout, the workout-detail tab, and sidebar visibility.
+  selected workout, the workout-detail tab, the All Runs inspector, and sidebar
+  visibility.
   The library store stays authoritative for library organisation.
 - **Transient state:** The app does not restore the workspace destination,
   queries, filters, comparison, replay position, sheets, alerts, editors, active
@@ -202,7 +203,10 @@ progress caption, on every frame and on the poster.
 An unavailable metric route colour falls back to Solid. A video is thus never
 labelled with a colour mode that it cannot draw. During encoding, the
 configuration controls are disabled and the footer button becomes
-**Cancel Export**. An encode or save failure offers **Try Again…**. A cancelled
+**Cancel Export**. A finished video replaces the poster under the heading
+**Finished Video**, in AVKit's player with Apple's own controls. It does not
+start by itself. Changing an option discards the video and brings the poster
+back. An encode or save failure offers **Try Again…**. A cancelled
 or failed export leaves no partial destination file. The app also deletes its
 `runplay-video-*` temporary file, but it ignores an error from that deletion.
 The temporary file can thus remain when the deletion fails.

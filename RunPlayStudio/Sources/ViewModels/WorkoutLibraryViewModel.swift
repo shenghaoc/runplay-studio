@@ -375,11 +375,6 @@ final class WorkoutLibraryViewModel {
         return false
     }
 
-    /// Persisted library workouts in the current table selection (excludes demos).
-    func persistedSelectedWorkoutIDs(libraryIDs: Set<UUID>) -> Set<UUID> {
-        tableSelection.intersection(libraryIDs)
-    }
-
     func clearSearch() {
         searchText = ""
     }

@@ -416,7 +416,7 @@ struct WorkoutMetadata: Codable {
 }
 ```
 
-Name and notes are user-editable through All Runs / Edit Details. Validation is
+Name and notes are user-editable in the All Runs inspector. Validation is
 centralised in `WorkoutMetadataEditingPolicy` (name ≤ 200 scalars, notes ≤ 5 000
 scalars, trim, empty → nil, reject NUL). Edits do not change activity type,
 dates, device, provenance, or route points.
@@ -475,8 +475,9 @@ write to it, and it can break after a macOS update.
 ### Presentation continuity (Studio-owned)
 
 `ContentView` persists the selected workout ID and workout-detail tab in
-SwiftUI `@SceneStorage`, and sidebar visibility in `@AppStorage`. None of them
-is stored on `RunWorkout`. The scene-stored ID is separate from the library's
+SwiftUI `@SceneStorage`, and sidebar visibility in `@AppStorage`.
+`WorkoutLibraryView` keeps whether its inspector is open in `@SceneStorage`.
+None of them is stored on `RunWorkout`. The scene-stored ID is separate from the library's
 `selectedWorkoutID`, which stays the library's own startup selection: at launch
 the scene value, when present, is applied after it. A scene-stored ID that no
 longer exists in the loaded library resolves to no selection; one that cannot be

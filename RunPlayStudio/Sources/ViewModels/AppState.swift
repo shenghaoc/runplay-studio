@@ -180,6 +180,8 @@ final class AppState {
     let deletion: WorkoutDeletionModel
     /// Undo and redo for library edits: name, notes, tags and favourite.
     let libraryUndo = LibraryUndoModel()
+    /// The name and notes in the All Runs inspector.
+    let detailsEditor: WorkoutDetailsEditor
 
     /// Retained, injectable policy shared by app-owned transition models.
     let announcementPolicy: AccessibilityAnnouncementPolicy
@@ -250,6 +252,7 @@ final class AppState {
             workoutLibrary: workoutLibrary,
             announcementPolicy: announcementPolicy
         )
+        self.detailsEditor = WorkoutDetailsEditor(organization: libraryOrganization)
         self.deletion = WorkoutDeletionModel(store: storeActor)
         self.imports = WorkoutImportModel(
             storeActor: storeActor,

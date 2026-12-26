@@ -492,6 +492,23 @@ import Testing
         #expect(try store.loadWorkout(id: workout.id).metadata.name == longName)
     }
 
+    /// An import can store a name over the limit for typed names.
+    @Test func testAnUnchangedLongNameDoesNotStopAnEditOfTheNotes() async throws {
+        let longName = String(repeating: "a", count: 300)
+        let workout = makeWorkout(name: longName)
+        let actor = WorkoutLibraryStoreActor(store: store)
+        try await actor.addWorkout(workout, select: true)
+
+        _ = try await actor.updateWorkoutMetadata(workoutID: workout.id, name: longName, notes: " Windy ")
+
+        let saved = try store.loadWorkout(id: workout.id).metadata
+        #expect(saved.name == longName)
+        #expect(saved.notes == "Windy")
+        await #expect(throws: WorkoutLibraryStoreError.self) {
+            _ = try await actor.updateWorkoutMetadata(workoutID: workout.id, name: longName + "b", notes: "Windy")
+        }
+    }
+
     /// One run that cannot take its tags stops the change of the others.
     @Test func testSetTagsOfSeveralRunsIsAllOrNothing() async throws {
         let first = makeWorkout(name: "First")

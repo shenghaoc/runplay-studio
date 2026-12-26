@@ -5,7 +5,7 @@ import RunPlayCore
 /// The SwiftUI app. `RunPlayStudioEntryPoint` is the process entry point and
 /// launches it.
 struct RunPlayStudioApp: App {
-    @NSApplicationDelegateAdaptor(OpenedFilesDelegate.self) private var openedFilesDelegate
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var appState: AppState
 
     init() {
@@ -17,7 +17,8 @@ struct RunPlayStudioApp: App {
             accessibilityAnnouncer: AccessibilityAnnouncer()
         )
         _appState = State(wrappedValue: appState)
-        openedFilesDelegate.openFiles = { [imports = appState.imports] in imports.openFiles($0) }
+        appDelegate.openFiles = { [imports = appState.imports] in imports.openFiles($0) }
+        appDelegate.endEditing = appState.detailsEditor.endEditing
         // Shortcuts and Spotlight reach the library through the same state.
         AppDependencyManager.shared.add(dependency: appState)
         if RunSpotlightIndexer.isEnabled(environment: ProcessInfo.processInfo.environment) {
@@ -50,6 +51,7 @@ struct RunPlayStudioApp: App {
         .restorationBehavior(.automatic)
         .commands {
             WorkoutViewCommands()
+            InspectorCommands()
         }
         Settings {
             SettingsView(appState: appState)

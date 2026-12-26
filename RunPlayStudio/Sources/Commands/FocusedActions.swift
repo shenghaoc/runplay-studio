@@ -45,6 +45,9 @@ struct MapActions {
     var canFollowRunner: () -> Bool = { false }
     var isFollowingRunner: () -> Bool = { false }
     var setFollowingRunner: (Bool) -> Void = { _ in }
+    /// True only for a map with a replay position.
+    var canOpenInMaps: () -> Bool = { false }
+    var openInMaps: () -> Void = {}
     /// True only for the single-workout map, which owns metric route coloring.
     var supportsRouteColor: () -> Bool = { false }
     var routeColorMode: () -> WorkoutRouteColorMode = { .solid }

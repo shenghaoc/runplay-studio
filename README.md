@@ -36,7 +36,8 @@ Apple Health export archive.
   heart rate, power, or corrected elevation. Follow Runner keeps the map on
   the replay position, and in 3D turns it with the direction of travel. The
   map is a standard map, satellite imagery or both. Look Around shows Apple's
-  street-level imagery at the replay position when you ask for it.
+  street-level imagery at the replay position when you ask for it. Open in
+  Maps hands the location of that point to Apple Maps and shows it there.
 - **Shortcuts and Spotlight** — The Open Run action opens a run of your
   library from Shortcuts. The app lists your runs in the on-device Spotlight
   index by name, date and distance.
@@ -54,13 +55,15 @@ Apple Health export archive.
   matching, with deltas, an active-pace chart, and a combined 2D/3D map.
 - **Library and records** — Search, filter, sort, tag, favourite, and rename
   runs; save smart collections; see personal records and improvement history.
+  In All Runs, an inspector shows the selected run's source, and you edit its
+  name, notes and tags there while you browse.
   Undo and redo a change of name, notes, tags or favourite from the Edit menu.
 - **Across the library** — Personal Heatmap, Trends, and route grouping show
   where, when, and how often you run.
 - **Elevation** — Correct recorded elevation from Terrarium DEM tiles that you
   supply from a local folder; the app never downloads them.
 - **Exports** — JSON and CSV data, a 1200×1600 PNG summary card, and a
-  deterministic Route Replay MP4.
+  deterministic Route Replay MP4 that you can play before you save it.
 - **Accessible and localised** — English, 简体中文, and 繁體中文 UI, exports,
   and spoken summaries; keyboard shortcuts and VoiceOver support.
 - **Local-only privacy** — No account, telemetry, analytics, or AI service.

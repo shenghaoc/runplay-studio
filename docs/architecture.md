@@ -566,14 +566,16 @@ UI state. `RunPlayCore` does not import it.
 
 | Type | Role |
 |------|------|
-| `AppState` | Central `@MainActor @Observable` coordinator. Owns `workouts`, `selectedWorkout`, `workspaceMode`, `replayController` and library operation state. Holds one model per concern: `comparisonViewModel`, `libraryOrganization`, `imports`, `elevationCorrection`, `navigation`, `libraryLoader`, `deletion`, `personalHeatmap`, `trends`, `personalRecords`, `routeGroupsViewModel` and `workoutLibrary`. |
+| `AppState` | Central `@MainActor @Observable` coordinator. Owns `workouts`, `selectedWorkout`, `workspaceMode`, `replayController` and library operation state. Holds one model per concern: `comparisonViewModel`, `libraryOrganization`, `detailsEditor`, `imports`, `elevationCorrection`, `navigation`, `libraryLoader`, `deletion`, `personalHeatmap`, `trends`, `personalRecords`, `routeGroupsViewModel` and `workoutLibrary`. |
 | `WorkoutDetailLoader` | Reads the full `RunWorkout` of a listed summary from the library. Keeps the runs opened last and the workouts that the library does not hold. |
-| `LibraryOrganizationModel` | Favourites, tags, smart collections, and workout name and notes, with their editor errors. |
+| `LibraryOrganizationModel` | Favourites, tags and smart collections with their editor errors, and the saving of a workout name and notes. |
 | `LibraryUndoModel` | Puts library edits on the window's `UndoManager`; see [Undo of library edits](#undo-of-library-edits). |
 | `WorkoutImportModel` | Every way a workout enters the library: single files, Strava archives, multi-session FIT files and Apple Health exports, with their review sheets. |
 | `AppWorkspaceMode` | Mutually exclusive top-level destinations; the cases are listed in [Workspace navigation](#workspace-navigation). |
 | `WorkoutLibraryViewModel` | All Runs search/filter/sort/tag state, smart-collection query context, multi-select, search documents, cancellable off-main queries, stale-result suppression. |
-| `WorkoutLibraryView` | All Runs table UI (Tags column), the `.searchable` toolbar search field with tag tokens, filters, tag/collection sheets, Modified/Revert/Update chrome, empty states, metadata editor. |
+| `WorkoutLibraryView` | All Runs table UI (Tags column), the `.searchable` toolbar search field with tag tokens, filters, tag/collection sheets, Modified/Revert/Update chrome, empty states, and the system `.inspector`. |
+| `WorkoutDetailsEditor` | The name and notes that the inspector edits; see [All Runs inspector](#all-runs-inspector). |
+| `WorkoutInspectorView` | The inspector of one run: name, notes, tags and source. |
 | `WorkoutTagViews.swift` | Tag chips, single/bulk tag editors, Manage Tags, Save/Manage Smart Collections. |
 | `PersonalHeatmapViewModel` | Dedicated heatmap filters, background aggregation, stale-request suppression, and in-memory cache. |
 | `PersonalHeatmapView` | Heatmap workspace UI: filters, statistics, map areas, legend, empty/loading/error states. |
@@ -648,6 +650,43 @@ Tags filter selects are its tokens: `WorkoutLibraryTagFilter.tokenTags(from:)`
 reads them and `settingTokenTags(_:)` writes them, so the field and the Filters
 menu show one state.
 
+## All Runs inspector
+
+`WorkoutLibraryView` shows the selected run in a system `.inspector`. SwiftUI's
+`InspectorCommands` adds its View menu item. The source details come from
+`WorkoutSummary`; the inspector stores nothing of its own.
+
+There is no Save button. `WorkoutDetailsEditor` holds a `WorkoutDetailsDraft`
+for the run it shows, and `endEditing()` saves the changed texts as one
+`updateWorkoutMetadata` call, thus one undo step. It is called on Return, when
+the focus leaves a field, when another run is selected, when the inspector
+closes or All Runs goes away, and when the app quits. A draft belongs to one
+run for good: another selection gets a new draft, so a late end of editing
+cannot write to the newly selected run. A text that breaks
+`WorkoutMetadataEditingPolicy` is not saved. Between edits the fields follow the
+library, for example after an undo. A field with an unsaved text keeps it.
+
+After a save, the draft follows the saved run itself, because All Runs may not
+be on screen to tell it. The error of a failed save stays with the draft, thus
+the inspector shows it only under its own run. When that run is not in the
+inspector any more, the app's error alert names it.
+
+`AppState` owns the editor, so a quit can reach it. In
+`applicationShouldTerminate`, `AppDelegate` commits a text that the input
+method is still composing, ends the editing and asks the editor for its running
+saves. It answers `.terminateLater` until they have ended, also those of a run
+that is no longer selected, and `.terminateNow` without any. A text that is not
+valid or a save that fails does not stop the quit.
+
+`TextUndoScope` hosts the inspector in an `NSHostingView` with its own
+`UndoManager`. AppKit asks the responder chain for the undo manager, so ⌘Z in a
+field acts on its text and never on the library edits of the next section.
+
+The sidebar, the table and the inspector do not fit in a window under
+`AppDesign.WindowLayout.sidebarAndInspectorWidth`. `ContentView` then hides the
+sidebar once, as its toolbar button does. When the user brings it back, macOS
+widens the window.
+
 ## Undo of library edits
 
 `ContentView` gives the window's `UndoManager` (`@Environment(\.undoManager)`)
@@ -683,6 +722,11 @@ notice comes after the encode has released the activity and handed the video to
 the sheet, so a slow notification centre holds neither.
 The view model's default is `NoVideoExportSystemSupport`, so tests ask macOS
 for nothing.
+
+The view model also owns the `AVPlayer` that the sheet shows in AVKit's
+`VideoPlayer` once a video is finished. `removeEncodedVideo()` is the one place
+where the sheet lets go of a video, on closing, after a save and when an option
+changes. It stops the player and takes its item out before the file goes.
 
 ## PNG Summary Export
 
@@ -1177,6 +1221,9 @@ and full-screen behavior.
 
 - the selected workout ID and the workout-detail tab use `@SceneStorage`;
 - sidebar visibility uses `@AppStorage`.
+
+`WorkoutLibraryView` keeps whether its inspector is open, also in
+`@SceneStorage`.
 
 The route color mode, the map style, the split-table column choices, the heart-rate zone
 settings and the open Settings pane are saved preferences, also in
@@ -1853,6 +1900,13 @@ route lines are 1.5 pt wider and a stretch without metric data is white, not
 gray. Exports do not read this preference: the summary card and the video keep
 their own map.
 
+#### Open in Maps
+
+`MapsOpener` makes an `MKMapItem` for the current replay point, names it by
+its distance along the run, and calls `openInMaps`. The call is a closure, so
+a test checks the item and Maps does not start. The single-workout map's
+button and the View menu command do the same.
+
 #### Follow Runner
 
 The single-workout map has a **Follow Runner** toggle, also in the View menu.
@@ -1958,6 +2012,7 @@ and macOS asks it for FIT files.
 - **SwiftUI** and **Observation**: the UI and its state
 - **Swift Charts**: the metric, comparison, Trends and Routes charts
 - **MapKit**: one SwiftUI map with a top-down and a pitched view
+- **AVKit**: the player for a finished video in the export sheet
 - **ImageIO** and **UniformTypeIdentifiers**: PNG files, file import and export
 - **App Intents** and **Core Spotlight**: the Open Run action and the run
   entries in the system's search index
