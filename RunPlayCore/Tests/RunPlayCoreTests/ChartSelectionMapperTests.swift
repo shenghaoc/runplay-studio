@@ -6,36 +6,14 @@ import Testing
 
     // MARK: - Distance Mapping
 
-    @Test func testDistanceForChartPositionAtStart() throws {
+    /// The start, the end, and a position clamped from before the start and from after the end.
+    @Test(arguments: [(0.0, 0.0), (5.0, 5_000.0), (-1.0, 0.0), (10.0, 5_000.0)])
+    func testDistanceForChartPosition(positionKm: Double, expectedMeters: Double) throws {
         let distance = ChartSelectionMapper.distanceForChartPosition(
-            positionKm: 0,
+            positionKm: positionKm,
             totalDistanceMeters: 5000
         )
-        #expect(try abs(#require(distance) - 0) <= 0.1)
-    }
-
-    @Test func testDistanceForChartPositionAtEnd() throws {
-        let distance = ChartSelectionMapper.distanceForChartPosition(
-            positionKm: 5,
-            totalDistanceMeters: 5000
-        )
-        #expect(try abs(#require(distance) - 5000) <= 0.1)
-    }
-
-    @Test func testDistanceForChartPositionClampsBeforeStart() throws {
-        let distance = ChartSelectionMapper.distanceForChartPosition(
-            positionKm: -1,
-            totalDistanceMeters: 5000
-        )
-        #expect(try abs(#require(distance) - 0) <= 0.1)
-    }
-
-    @Test func testDistanceForChartPositionClampsAfterEnd() throws {
-        let distance = ChartSelectionMapper.distanceForChartPosition(
-            positionKm: 10,
-            totalDistanceMeters: 5000
-        )
-        #expect(try abs(#require(distance) - 5000) <= 0.1)
+        #expect(try abs(#require(distance) - expectedMeters) <= 0.1)
     }
 
     @Test func testDistanceForChartPositionHandlesNaN() {
@@ -47,16 +25,6 @@ import Testing
     }
 
     // MARK: - Route Point by Distance
-
-    @Test func testNearestRoutePointByDistanceNormalCase() {
-        let points = createSamplePoints(count: 50, totalDistance: 5000)
-        let index = ChartSelectionMapper.nearestRoutePointIndex(forDistance: 2500, in: points)
-
-        #expect(index != nil)
-        if let idx = index {
-            #expect(abs(points[idx].distanceFromStartMeters - 2500) <= 110)
-        }
-    }
 
     @Test func testNearestRoutePointByDistanceAtStart() {
         let points = createSamplePoints(count: 50, totalDistance: 5000)

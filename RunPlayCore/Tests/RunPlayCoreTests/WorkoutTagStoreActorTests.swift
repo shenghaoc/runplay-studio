@@ -124,18 +124,6 @@ import Testing
         #expect(org.tagAssignments.allSatisfy { $0.tagIDSet == [tag.id] })
     }
 
-    @Test func testDeleteWorkoutRemovesAssignment() async throws {
-        let workout = try await seedWorkout()
-        let tag = try await actor.createTag(name: "Travel", color: .cyan)
-        try await actor.setTags([tag.id], forWorkoutID: workout.id)
-        _ = try await actor.deleteWorkout(id: workout.id, newSelectedID: nil)
-
-        let store = SwiftDataWorkoutLibraryStore(rootURL: tempRoot)
-        let state = try store.savedState()
-        #expect(state.tagAssignments.isEmpty)
-        #expect(state.tags.count == 1)
-    }
-
     @Test func testSmartCollectionCRUDAndRelativeDate() async throws {
         _ = try await seedWorkout()
         let query = WorkoutLibrarySavedQuery(

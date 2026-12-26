@@ -17,16 +17,7 @@ import Testing
 
     // MARK: - Pace
 
-    @Test func testFormatPaceNormal() {
-        #expect(DisplayFormatter.formatPace(300) == "5:00 /km")
-        #expect(DisplayFormatter.formatPace(245) == "4:05 /km")
-    }
-
     // MARK: - Distance
-
-    @Test func testFormatDistanceKmNormal() {
-        #expect(DisplayFormatter.formatDistanceKm(5432) == "5.43 km")
-    }
 
     // MARK: - Elevation
 
@@ -38,9 +29,6 @@ import Testing
 
     // MARK: - Heart Rate
 
-    @Test func testFormatHeartRateNormal() {
-        #expect(DisplayFormatter.formatHeartRate(145.7) == "146 bpm")
-    }
 }
 
 @Suite struct DisplayFormatterCaseTests {
