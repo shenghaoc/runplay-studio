@@ -245,6 +245,29 @@ private actor FakeRunIndex: RunSearchIndex {
 
     // MARK: - With the app state
 
+    @Test func testALibraryMovedAsideLeavesTheIndex() async throws {
+        let index = FakeRunIndex()
+        await RunSpotlightIndexer(index: index).sync(entities([makeWorkout("Old")]))
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try Data(repeating: 0x5A, count: 8_192).write(to: root.appendingPathComponent("Library.store"))
+        let appState = AppState(
+            storeActor: WorkoutLibraryStoreActor(store: store),
+            accessibilityAnnouncer: RecordingAccessibilityAnnouncer()
+        )
+        let following = RunSpotlightIndexer.keepInStep(with: appState, index: index)
+        defer { following.cancel() }
+
+        await appState.start()
+        // The library can still come back.
+        #expect(appState.indexableLibrary == nil)
+        let folder = try #require(appState.errors.first?.oldLibraryFolder)
+        appState.closeErrorAlert()
+        await appState.startFreshLibrary(movingOldLibraryTo: folder)
+
+        #expect(!appState.workouts.isEmpty)
+        #expect(await index.waitForNames([]))
+    }
+
     @Test func testTheIndexFollowsImportRenameAndDelete() async throws {
         var first = makeWorkout("A")
         let second = makeWorkout("B")

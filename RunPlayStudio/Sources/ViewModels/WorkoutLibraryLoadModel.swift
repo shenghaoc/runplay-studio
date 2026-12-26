@@ -19,6 +19,8 @@ protocol WorkoutLibraryLoadHost: AnyObject {
     @discardableResult
     func syncLibraryIndex() -> WorkoutLibraryOrganizationSnapshot
     func presentError(_ message: String)
+    /// Report a library that could not be loaded, and offer to start fresh.
+    func presentLibraryLoadError(_ message: String)
 }
 
 /// Puts a loaded, imported or reloaded library into memory: the workouts,
@@ -116,7 +118,7 @@ final class WorkoutLibraryLoadModel {
             hasPersistedLibrary = libraryExists
             // Before the demos, which can report an error of their own.
             if let loadErrorMessage {
-                host?.presentError(loadErrorMessage)
+                host?.presentLibraryLoadError(loadErrorMessage)
             }
             loadSampleWorkouts(resetOrganization: false)
         case .workouts(let loaded, let selectedWorkoutID, let favoriteIDs, let organization, let warning):

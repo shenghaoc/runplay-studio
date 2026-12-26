@@ -11,6 +11,9 @@ struct AppError: Identifiable {
     let message: String
     /// The run that could not be read, when the error is about one.
     var unreadableWorkoutID: UUID?
+    /// Where the old library would go, when the alert offers to move it aside
+    /// and start with an empty one.
+    var oldLibraryFolder: URL?
 }
 
 /// Main application state manager.
@@ -133,6 +136,13 @@ final class AppState {
     /// Show an application error alert, after the ones already waiting.
     func presentError(_ message: String) {
         presentError(AppError(message: message))
+    }
+
+    /// Report a library that could not be loaded, and offer to start fresh.
+    func presentLibraryLoadError(_ message: String) {
+        guard let folder = storeActor?.unusedFolderForOldLibrary() else { return presentError(message) }
+        let offer = studioLocalized("“Move Aside and Start Fresh” moves the old library to \(folder.path) and starts an empty one. No run is deleted.")
+        presentError(AppError(message: message + "\n\n" + offer, oldLibraryFolder: folder))
     }
 
     /// A message that is on screen or waiting is not shown again.
@@ -390,7 +400,32 @@ final class AppState {
         await libraryLoader.applyLibraryLoadResult(result)
         announcementPolicy.handle(.libraryLoaded(count: workouts.count))
         // The list is on screen: now delete what an interrupted import left.
-        await storeActor.recoverStaleState()
+        // A library that could not be read stays as it is.
+        if !libraryLoadFailed {
+            await storeActor.recoverStaleState()
+        }
+    }
+
+    /// Replace a library that could not be loaded with an empty one, at the
+    /// user's request. The old library is moved to `folder`; when it can be
+    /// loaded after all, it is used and nothing is moved.
+    func startFreshLibrary(movingOldLibraryTo folder: URL) async {
+        guard let storeActor, libraryLoadFailed, operationState == .idle else { return }
+        operationState = .loadingLibrary
+        defer { operationState = .idle }
+        do {
+            let result = try await storeActor.startFresh(movingOldLibraryTo: folder)
+            let rememberedID = unrestoredWorkoutID
+            await libraryLoader.applyLibraryLoadResult(result)
+            if case .workouts = result, let rememberedID {
+                await restoreSelectedWorkoutFromStorage(rememberedID.uuidString)
+            } else if !libraryLoadFailed {
+                unrestoredWorkoutID = nil
+            }
+            announcementPolicy.handle(.libraryLoaded(count: workouts.count))
+        } catch {
+            presentError(error.localizedDescription)
+        }
     }
 
     /// `start()`, at most once in the life of the process.

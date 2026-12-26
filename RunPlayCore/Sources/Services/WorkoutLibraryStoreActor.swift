@@ -136,6 +136,26 @@ public actor WorkoutLibraryStoreActor {
         )
     }
 
+    // MARK: - Start Fresh
+
+    /// A folder for `startFresh(movingOldLibraryTo:)` that does not exist yet.
+    public nonisolated func unusedFolderForOldLibrary() -> URL {
+        store.unusedFolderForOldLibrary()
+    }
+
+    /// Recover from a library that could not be loaded: load it once more,
+    /// and if that fails too, move its files into the new folder `folder` and
+    /// load the empty library that takes its place. No file is deleted.
+    ///
+    /// - Throws: `WorkoutLibraryError` when the files could not be moved. The
+    ///   library is then where it was.
+    public func startFresh(movingOldLibraryTo folder: URL) throws -> WorkoutLibraryLoadResult {
+        let retried = loadLibrary()
+        guard case .demos(.some, _, libraryExists: false) = retried else { return retried }
+        try store.moveAside(to: folder)
+        return loadLibrary()
+    }
+
     // MARK: - Full Workouts
 
     /// Reads the run outside the actor: opening a workout does not wait for a

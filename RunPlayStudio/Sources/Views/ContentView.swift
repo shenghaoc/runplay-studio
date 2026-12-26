@@ -358,8 +358,14 @@ struct ContentView: View {
                 .interactiveDismissDisabled(session.phase == .importing)
             }
         }
-        .alert("RunPlay Studio", isPresented: $appState.showingError, presenting: appState.errors.first) { _ in
-            Button("Got it") {}
+        .alert("RunPlay Studio", isPresented: $appState.showingError, presenting: appState.errors.first) { error in
+            Button("Got it", role: .cancel) {}
+                .keyboardShortcut(.defaultAction)
+            if let folder = error.oldLibraryFolder {
+                Button("Move Aside and Start Fresh") {
+                    Task { await appState.startFreshLibrary(movingOldLibraryTo: folder) }
+                }
+            }
         } message: { error in
             Text(error.message)
         }

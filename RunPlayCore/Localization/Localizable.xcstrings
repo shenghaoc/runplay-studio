@@ -10330,6 +10330,38 @@
         }
       }
     },
+    "The library could not be moved: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法移动资料库：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法移動資料庫：%@"
+          }
+        }
+      }
+    },
+    "The library is in use. Try again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "资料库正在使用中。请重试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "資料庫正在使用中。請再試一次。"
+          }
+        }
+      }
+    },
     "The recorded barometric altitude is kept wherever it exists." : {
       "localizations" : {
         "zh-Hans" : {

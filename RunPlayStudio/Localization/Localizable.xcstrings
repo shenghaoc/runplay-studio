@@ -140,6 +140,22 @@
         }
       }
     },
+    "“Move Aside and Start Fresh” moves the old library to %@ and starts an empty one. No run is deleted." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“移到一旁并重新开始”会将旧资料库移动到 %@，并新建一个空资料库。不会删除任何跑步。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「移到一旁並重新開始」會將舊資料庫移動到 %@，並新增一個空的資料庫。不會刪除任何跑步。"
+          }
+        }
+      }
+    },
     "(lower is faster)" : {
       "localizations" : {
         "zh-Hans" : {
@@ -11724,6 +11740,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "月"
+          }
+        }
+      }
+    },
+    "Move Aside and Start Fresh" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移到一旁并重新开始"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移到一旁並重新開始"
           }
         }
       }

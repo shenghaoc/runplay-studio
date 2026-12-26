@@ -10,8 +10,9 @@ import Synchronization
 /// failed is dropped, not rolled back: `ModelContext.rollback()` can crash
 /// after a delete.
 ///
-/// The store never deletes or replaces its file. If the file cannot be
-/// opened, every operation throws and the next one tries again.
+/// The store never deletes its file. If the file cannot be opened, every
+/// operation throws and the next one tries again. Only `moveAside(to:)`, which
+/// the user asks for, puts a new library in its place; the old one is kept.
 public final class SwiftDataWorkoutLibraryStore: Sendable {
 
     /// Everything the library shows without opening a run.
@@ -30,6 +31,7 @@ public final class SwiftDataWorkoutLibraryStore: Sendable {
         let data: Data
     }
 
+    private let rootURL: URL
     private let storeURL: URL
     private let openedContainer = Mutex<ModelContainer?>(nil)
     /// Held by each write and each read of a run's data. Core Data traps when
@@ -46,6 +48,7 @@ public final class SwiftDataWorkoutLibraryStore: Sendable {
     }
 
     init(rootURL: URL, beforeSave: (@Sendable () throws -> Void)?) {
+        self.rootURL = rootURL
         storeURL = rootURL.appendingPathComponent("Library.store", isDirectory: false)
         self.beforeSave = beforeSave
     }
@@ -56,10 +59,8 @@ public final class SwiftDataWorkoutLibraryStore: Sendable {
         try openedContainer.withLock { opened in
             if let opened { return opened }
             do {
-                try FileManager.default.createDirectory(
-                    at: storeURL.deletingLastPathComponent(),
-                    withIntermediateDirectories: true
-                )
+                try FileManager.default.createDirectory(at: rootURL, withIntermediateDirectories: true)
+                try undoUnfinishedMove()
                 let schema = Schema([
                     LibraryRecord.self, RunRecord.self, RunPayload.self,
                     TagRecord.self, TagAssignmentRecord.self, SmartCollectionRecord.self,
@@ -109,6 +110,77 @@ public final class SwiftDataWorkoutLibraryStore: Sendable {
             throw error
         } catch {
             throw WorkoutLibraryError.writeFailed(error.localizedDescription)
+        }
+    }
+
+    // MARK: - Starting fresh
+
+    /// A folder for `moveAside(to:)` that does not exist yet, beside the store
+    /// and named after today.
+    func unusedFolderForOldLibrary() -> URL {
+        let day = Date.now.formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day())
+        var folder = rootURL.appendingPathComponent("Old Library \(day)", isDirectory: true)
+        var number = 2
+        while FileManager.default.fileExists(atPath: folder.path) {
+            folder = rootURL.appendingPathComponent("Old Library \(day) (\(number))", isDirectory: true)
+            number += 1
+        }
+        return folder
+    }
+
+    /// Move every file of the store into the new folder `folder`. The next
+    /// operation creates an empty store. If one file cannot be moved, the
+    /// others are put back.
+    ///
+    /// The files are collected in `unfinishedMoveFolder`, which gets its final
+    /// name in one step at the end. So a move that the end of the app
+    /// interrupts can be recognized and undone.
+    func moveAside(to folder: URL) throws {
+        try openedContainer.withLock { opened in
+            // The files are closed when the last reference to the container
+            // goes. An open store would go on writing in the moved files.
+            weak let released = opened
+            autoreleasepool { opened = nil }
+            if let inUse = released {
+                opened = inUse
+                throw WorkoutLibraryError.writeFailed(coreLocalized("The library is in use. Try again."))
+            }
+            do {
+                try undoUnfinishedMove()
+                try FileManager.default.createDirectory(at: unfinishedMoveFolder, withIntermediateDirectories: true)
+                try moveFiles(from: rootURL, to: unfinishedMoveFolder)
+                // Fails when `folder` exists, so an earlier library stays.
+                try FileManager.default.moveItem(at: unfinishedMoveFolder, to: folder)
+            } catch {
+                // What cannot go back now is tried again at the next opening.
+                try? undoUnfinishedMove()
+                throw WorkoutLibraryError.writeFailed(
+                    coreLocalized("The library could not be moved: \(error.localizedDescription)")
+                )
+            }
+        }
+    }
+
+    private var unfinishedMoveFolder: URL {
+        rootURL.appendingPathComponent(".Library_MOVING", isDirectory: true)
+    }
+
+    /// Put back what a move that did not finish has moved. The store must not
+    /// be opened before this: without its log and its external files, it could
+    /// open with runs missing.
+    private func undoUnfinishedMove() throws {
+        guard FileManager.default.fileExists(atPath: unfinishedMoveFolder.path) else { return }
+        try moveFiles(from: unfinishedMoveFolder, to: rootURL)
+        // Removes the folder only when it is empty.
+        unsafe rmdir(unfinishedMoveFolder.path)
+    }
+
+    /// Move the files of the store. Never replaces a file.
+    private func moveFiles(from source: URL, to destination: URL) throws {
+        for name in [".Library_SUPPORT", "Library.store-wal", "Library.store-shm", "Library.store"] {
+            let file = source.appendingPathComponent(name)
+            guard FileManager.default.fileExists(atPath: file.path) else { continue }
+            try FileManager.default.moveItem(at: file, to: destination.appendingPathComponent(name))
         }
     }
 
