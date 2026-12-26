@@ -23,6 +23,7 @@ struct PNGSummaryExportSheet: View {
             }
             .padding(20)
             Divider()
+            statusArea
             footer
         }
         .frame(minWidth: 820, minHeight: 640)
@@ -122,44 +123,27 @@ struct PNGSummaryExportSheet: View {
                         .foregroundStyle(.orange)
                 }
             }
-
-            if let mapFailure = viewModel.mapFailureMessage {
-                Section("Map unavailable") {
-                    Text(mapFailure)
-                        .font(.callout)
-                        .foregroundStyle(.primary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    HStack {
-                        Button("Retry") { viewModel.retry() }
-                        Button("Export Without Map") { viewModel.exportWithoutMap() }
-                    }
-                }
-            }
-
-            if let error = viewModel.errorMessage {
-                Section {
-                    Text(error)
-                        .font(.callout)
-                        .foregroundStyle(.red)
-                }
-            }
-
-            Section {
-                LabeledContent("Status") {
-                    HStack(spacing: 8) {
-                        if viewModel.isGenerating {
-                            ProgressView()
-                                .controlSize(.small)
-                        }
-                        Text(viewModel.phase.displayName)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel("Export status \(viewModel.phase.displayName)")
-            }
         }
         .formStyle(.grouped)
+    }
+
+    private var statusArea: some View {
+        ExportStatusArea {
+            if let mapFailure = viewModel.mapFailureMessage {
+                ExportNotice(title: Text("Map unavailable"), message: mapFailure) {
+                    Button("Retry") { viewModel.retry() }
+                    Button("Export Without Map") { viewModel.exportWithoutMap() }
+                }
+            }
+            if let error = viewModel.errorMessage {
+                ExportNotice(title: Text("Export failed"), message: error) {}
+            }
+            ExportStatusLine(
+                isBusy: viewModel.isGenerating,
+                text: viewModel.phase.displayName,
+                accessibilityLabel: studioLocalized("Export status \(viewModel.phase.displayName)")
+            )
+        }
     }
 
     private var previewPane: some View {

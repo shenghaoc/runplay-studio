@@ -23,6 +23,7 @@ struct WorkoutVideoExportSheet: View {
             }
             .padding(20)
             Divider()
+            statusArea
             footer
         }
         .frame(minWidth: 900, minHeight: 640)
@@ -121,13 +122,17 @@ struct WorkoutVideoExportSheet: View {
                 LabeledContent("Frame rate", value: viewModel.outputFrameRateText)
                 LabeledContent("Audio", value: studioLocalized("None"))
             }
+        }
+        .formStyle(.grouped)
+    }
 
+    private var statusArea: some View {
+        ExportStatusArea {
             if let mapFailure = viewModel.mapFailureMessage {
-                VideoExportMapFailureSection(message: mapFailure, model: viewModel)
+                VideoExportMapFailureNotice(message: mapFailure, model: viewModel)
             }
-
             if let error = viewModel.errorMessage {
-                VideoExportErrorSection(message: error, model: viewModel) {
+                VideoExportErrorNotice(message: error, model: viewModel) {
                     if viewModel.canSave {
                         showingExporter = true
                     } else {
@@ -135,15 +140,13 @@ struct WorkoutVideoExportSheet: View {
                     }
                 }
             }
-
-            VideoExportStatusSection(
-                model: viewModel,
-                statusText: statusText,
-                statusAccessibilityLabel: statusAccessibilityLabel,
-                progressLabel: Text("Encoding video")
+            ExportStatusLine(
+                isBusy: viewModel.isBusy,
+                text: statusText,
+                accessibilityLabel: statusAccessibilityLabel
             )
+            VideoExportProgressBar(model: viewModel)
         }
-        .formStyle(.grouped)
     }
 
     private var previewPane: some View {
