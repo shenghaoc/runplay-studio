@@ -62,7 +62,7 @@ final class WorkoutVideoExportViewModel: Identifiable {
     private(set) var isExporting = false
     private(set) var isCancelling = false
     private(set) var isPreviewFailure = false
-    private(set) var lastExportedFilename: String?
+    private(set) var savedFile: URL?
     /// The finished video in its own temporary folder, while the user saves
     /// or shares it.
     private(set) var encodedVideo: TemporaryReplayVideo?
@@ -247,7 +247,7 @@ final class WorkoutVideoExportViewModel: Identifiable {
         switch result {
         case .success(let url):
             removeEncodedVideo()
-            lastExportedFilename = url.lastPathComponent
+            savedFile = url
             phase = .completed
             progress = WorkoutVideoExportProgress(
                 phase: .completed,

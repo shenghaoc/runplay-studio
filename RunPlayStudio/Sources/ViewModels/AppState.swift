@@ -5,6 +5,17 @@ import SwiftUI
 
 import UniformTypeIdentifiers
 
+/// An error for the application's alert.
+struct AppError: Identifiable {
+    let id = UUID()
+    let message: String
+    /// The run that could not be read, when the error is about one.
+    var unreadableWorkoutID: UUID?
+    /// Where the old library would go, when the alert offers to move it aside
+    /// and start with an empty one.
+    var oldLibraryFolder: URL?
+}
+
 /// Main application state manager.
 @Observable
 final class AppState {
@@ -29,11 +40,22 @@ final class AppState {
     var showAppleHealthImporter = false
     /// Whether the elevation settings' folder picker is on screen.
     var showDEMFolderImporter = false
-    var errorMessage: String?
+    /// The errors that the user has not dismissed, oldest first. The alert
+    /// shows the first one.
+    private(set) var errors: [AppError] = []
+    var errorMessage: String? { errors.first?.message }
+    /// Whether the error alert is on screen. Dismissing it removes its error;
+    /// `ContentView` then calls `showNextError()`.
     var showingError = false {
-        // The alert was dismissed, or it now shows another error.
-        didSet { failedOpeningWorkoutID = nil }
+        didSet {
+            guard oldValue, !showingError else { return }
+            if !errors.isEmpty { errors.removeFirst() }
+            isErrorAlertClosing = true
+        }
     }
+    /// From the dismissal until the alert has gone. An alert that opens in
+    /// this time stays empty.
+    private var isErrorAlertClosing = false
     var detectedSegments: [SegmentHighlight] = []
     var selectedSegment: SegmentHighlight?
 
@@ -111,10 +133,30 @@ final class AppState {
         return organization
     }
 
-    /// Show an application error alert.
+    /// Show an application error alert, after the ones already waiting.
     func presentError(_ message: String) {
-        errorMessage = message
-        showingError = true
+        presentError(AppError(message: message))
+    }
+
+    /// Report a library that could not be loaded, and offer to start fresh.
+    func presentLibraryLoadError(_ message: String) {
+        guard let folder = storeActor?.unusedFolderForOldLibrary() else { return presentError(message) }
+        let offer = studioLocalized("“Move Aside and Start Fresh” moves the old library to \(folder.path) and starts an empty one. No run is deleted.")
+        presentError(AppError(message: message + "\n\n" + offer, oldLibraryFolder: folder))
+    }
+
+    /// A message that is on screen or waiting is not shown again.
+    private func presentError(_ error: AppError) {
+        guard !errors.contains(where: { $0.message == error.message }) else { return }
+        errors.append(error)
+        if !isErrorAlertClosing { showingError = true }
+    }
+
+    /// Show the next waiting error. The view calls this when the last alert
+    /// has closed.
+    func showNextError() {
+        isErrorAlertClosing = false
+        if !showingError, !errors.isEmpty { showingError = true }
     }
 
     /// The in-memory workout with this id, if the collection holds it.
@@ -160,7 +202,7 @@ final class AppState {
             || showArchiveImporter
             || showAppleHealthImporter
             || showSmartCollectionsManager
-            || showingError
+            || !errors.isEmpty
     }
 
     var canImportOpenedFile: Bool {
@@ -190,11 +232,12 @@ final class AppState {
     /// directly instead of polling `openingWorkoutID` on a timer.
     @ObservationIgnored
     var openingTask: Task<Void, Never>?
-    /// The workout whose failed load the error alert reports. `openWorkout`
-    /// sets it after the alert, because each change of `showingError` clears
-    /// it; another load or selection clears it too.
+    /// The workout whose failed load the error alert reports.
+    var failedOpeningWorkoutID: UUID? { errors.first?.unreadableWorkoutID }
+    /// The workout that the last `openWorkout` could not load, until another
+    /// load or selection. Its alert can still wait behind another error.
     @ObservationIgnored
-    private(set) var failedOpeningWorkoutID: UUID?
+    private var lastUnopenedWorkoutID: UUID?
     /// Handle for the current selection persistence task. Internal so tests can
     /// await the write they triggered instead of sleeping for it.
     @ObservationIgnored
@@ -357,7 +400,32 @@ final class AppState {
         await libraryLoader.applyLibraryLoadResult(result)
         announcementPolicy.handle(.libraryLoaded(count: workouts.count))
         // The list is on screen: now delete what an interrupted import left.
-        await storeActor.recoverStaleState()
+        // A library that could not be read stays as it is.
+        if !libraryLoadFailed {
+            await storeActor.recoverStaleState()
+        }
+    }
+
+    /// Replace a library that could not be loaded with an empty one, at the
+    /// user's request. The old library is moved to `folder`; when it can be
+    /// loaded after all, it is used and nothing is moved.
+    func startFreshLibrary(movingOldLibraryTo folder: URL) async {
+        guard let storeActor, libraryLoadFailed, operationState == .idle else { return }
+        operationState = .loadingLibrary
+        defer { operationState = .idle }
+        do {
+            let result = try await storeActor.startFresh(movingOldLibraryTo: folder)
+            let rememberedID = unrestoredWorkoutID
+            await libraryLoader.applyLibraryLoadResult(result)
+            if case .workouts = result, let rememberedID {
+                await restoreSelectedWorkoutFromStorage(rememberedID.uuidString)
+            } else if !libraryLoadFailed {
+                unrestoredWorkoutID = nil
+            }
+            announcementPolicy.handle(.libraryLoaded(count: workouts.count))
+        } catch {
+            presentError(error.localizedDescription)
+        }
     }
 
     /// `start()`, at most once in the life of the process.
@@ -398,9 +466,9 @@ final class AppState {
         if workout(id: id) != nil {
             await openWorkoutAndWait(id: id, persistSelection: false)
             // Restored, or superseded by a newer request.
-            guard failedOpeningWorkoutID == id else { return }
+            guard lastUnopenedWorkoutID == id else { return }
         }
-        let readFailed = failedOpeningWorkoutID == id || libraryLoadFailed
+        let readFailed = lastUnopenedWorkoutID == id || libraryLoadFailed
         selectWorkout(nil, persistSelection: false)
         unrestoredWorkoutID = readFailed ? id : nil
     }
@@ -432,7 +500,7 @@ final class AppState {
             return
         }
         openingTask?.cancel()
-        failedOpeningWorkoutID = nil
+        lastUnopenedWorkoutID = nil
         openingWorkoutID = id
         openingTask = Task(name: "openWorkout") { [weak self] in
             let workout = await self?.loadWorkout(id: id)
@@ -442,7 +510,7 @@ final class AppState {
                 selectWorkout(workout, persistSelection: persistSelection)
                 then?()
             } else {
-                failedOpeningWorkoutID = id
+                lastUnopenedWorkoutID = id
             }
         }
     }
@@ -457,7 +525,7 @@ final class AppState {
     func cancelOpening() {
         openingTask?.cancel()
         openingTask = nil
-        failedOpeningWorkoutID = nil
+        lastUnopenedWorkoutID = nil
         if openingWorkoutID != nil {
             openingWorkoutID = nil
         }
@@ -470,7 +538,10 @@ final class AppState {
             return try await workoutDetails.workout(id: id)
         } catch {
             if !Task.isCancelled {
-                presentError(studioLocalized("The run could not be opened: \(error.localizedDescription)"))
+                presentError(AppError(
+                    message: studioLocalized("The run could not be opened: \(error.localizedDescription)"),
+                    unreadableWorkoutID: id
+                ))
             }
             return nil
         }
@@ -524,8 +595,7 @@ final class AppState {
                 } catch is CancellationError {
                     // A newer selection superseded this one.
                 } catch {
-                    self?.errorMessage = studioLocalized("Selection changed, but could not be saved: \(error.localizedDescription)")
-                    self?.showingError = true
+                    self?.presentError(studioLocalized("Selection changed, but could not be saved: \(error.localizedDescription)"))
                 }
             }
         }

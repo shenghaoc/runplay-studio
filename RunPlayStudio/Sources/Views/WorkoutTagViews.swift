@@ -94,21 +94,29 @@ struct WorkoutTagEditorSheet: View {
     let initialSelected: Set<UUID>
     let title: String
     let onCancel: () -> Void
-    let onSave: (Set<UUID>) -> Void
-    let onCreateTag: () -> Void
+    /// Saves the ticked tags, and closes the sheet when that worked.
+    let onSave: (Set<UUID>) async -> Void
+    /// Creates a tag in the library. Nil when that failed.
+    let onCreateTag: (String, WorkoutTagColor) async -> WorkoutTag?
     let onManageTags: () -> Void
     @Binding var errorMessage: String?
 
     @State private var selected: Set<UUID>
     @State private var search = ""
+    @State private var newTagName = ""
+    @State private var newTagColor: WorkoutTagColor = .default
+    /// True while a tag is created or the ticks are saved. One waits for the
+    /// other: a save must not close the sheet before a new tag is ticked.
+    @State private var isBusy = false
+    @FocusState private var isNamingTag: Bool
 
     init(
         availableTags: [WorkoutTag],
         initialSelected: Set<UUID>,
         title: String = studioLocalized("Edit Tags"),
         onCancel: @escaping () -> Void,
-        onSave: @escaping (Set<UUID>) -> Void,
-        onCreateTag: @escaping () -> Void,
+        onSave: @escaping (Set<UUID>) async -> Void,
+        onCreateTag: @escaping (String, WorkoutTagColor) async -> WorkoutTag?,
         onManageTags: @escaping () -> Void,
         errorMessage: Binding<String?>
     ) {
@@ -123,12 +131,35 @@ struct WorkoutTagEditorSheet: View {
         _selected = State(initialValue: initialSelected)
     }
 
-    private var filteredTags: [WorkoutTag] {
+    private func matchesSearch(_ tag: WorkoutTag) -> Bool {
         let trimmed = search.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return availableTags }
-        let folded = WorkoutOrganizationNameFolding.fold(trimmed)
-        return availableTags.filter {
-            WorkoutOrganizationNameFolding.fold($0.name).contains(folded)
+        return trimmed.isEmpty
+            || WorkoutOrganizationNameFolding.fold(tag.name).contains(WorkoutOrganizationNameFolding.fold(trimmed))
+    }
+
+    private var canCreateTag: Bool {
+        !isBusy && !newTagName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// A new tag is ticked, and the other ticks stay. After a failure the
+    /// name stays, so it can be corrected.
+    private func createTag() {
+        isBusy = true
+        Task {
+            defer { isBusy = false }
+            guard let tag = await onCreateTag(newTagName, newTagColor) else { return }
+            selected.insert(tag.id)
+            newTagName = ""
+            newTagColor = .default
+            if !matchesSearch(tag) { search = "" }
+        }
+    }
+
+    private func save() {
+        isBusy = true
+        Task {
+            await onSave(selected)
+            isBusy = false
         }
     }
 
@@ -146,7 +177,7 @@ struct WorkoutTagEditorSheet: View {
                 .accessibilityLabel("Search tags")
 
             List {
-                ForEach(filteredTags) { tag in
+                ForEach(availableTags.filter(matchesSearch)) { tag in
                     Toggle(isOn: Binding(
                         get: { selected.contains(tag.id) },
                         set: { on in
@@ -165,10 +196,23 @@ struct WorkoutTagEditorSheet: View {
             .frame(minHeight: 220)
 
             HStack {
-                Button("Create Tag…", action: onCreateTag)
-                Button("Manage Tags…", action: onManageTags)
-                Spacer()
+                TextField("New tag name", text: $newTagName)
+                    .textFieldStyle(.roundedBorder)
+                    .accessibilityLabel("New tag name")
+                    .focused($isNamingTag)
+                Picker("Color", selection: $newTagColor) {
+                    ForEach(WorkoutTagColor.allCases, id: \.self) { color in
+                        Text(color.displayName).tag(color)
+                    }
+                }
+                .frame(width: 120)
+                // Return in the name field creates the tag; elsewhere it saves.
+                Button("Create", action: createTag)
+                    .keyboardShortcut(isNamingTag ? .defaultAction : nil)
+                    .disabled(!canCreateTag)
             }
+
+            Button("Manage Tags…", action: onManageTags)
 
             if let errorMessage {
                 Text(errorMessage)
@@ -180,9 +224,9 @@ struct WorkoutTagEditorSheet: View {
                 Spacer()
                 Button("Cancel", role: .cancel, action: onCancel)
                     .keyboardShortcut(.cancelAction)
-                Button("Save") { onSave(selected) }
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(!isChanged)
+                Button("Save", action: save)
+                    .keyboardShortcut(isNamingTag ? nil : .defaultAction)
+                    .disabled(!isChanged || isBusy)
             }
         }
         .padding(AppDesign.Spacing.large)

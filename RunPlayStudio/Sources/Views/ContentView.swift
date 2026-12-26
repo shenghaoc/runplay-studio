@@ -154,8 +154,7 @@ struct ContentView: View {
                 _ = scoped // prevent early deallocation
             }
         case .failure(let error):
-            appState.errorMessage = error.localizedDescription
-            appState.showingError = true
+            appState.presentError(error.localizedDescription)
         }
     }
 
@@ -168,8 +167,7 @@ struct ContentView: View {
                 imports.beginArchiveImport(from: url)
             }
         case .failure(let error):
-            appState.errorMessage = error.localizedDescription
-            appState.showingError = true
+            appState.presentError(error.localizedDescription)
         }
     }
 
@@ -182,8 +180,7 @@ struct ContentView: View {
                 imports.beginAppleHealthImport(from: url)
             }
         case .failure(let error):
-            appState.errorMessage = error.localizedDescription
-            appState.showingError = true
+            appState.presentError(error.localizedDescription)
         }
     }
 
@@ -361,10 +358,20 @@ struct ContentView: View {
                 .interactiveDismissDisabled(session.phase == .importing)
             }
         }
-        .alert("RunPlay Studio", isPresented: $appState.showingError) {
-            Button("Got it") { appState.errorMessage = nil }
-        } message: {
-            Text(appState.errorMessage ?? studioLocalized("Something went wrong. Please try again."))
+        .alert("RunPlay Studio", isPresented: $appState.showingError, presenting: appState.errors.first) { error in
+            Button("Got it", role: .cancel) {}
+                .keyboardShortcut(.defaultAction)
+            if let folder = error.oldLibraryFolder {
+                Button("Move Aside and Start Fresh") {
+                    Task { await appState.startFreshLibrary(movingOldLibraryTo: folder) }
+                }
+            }
+        } message: { error in
+            Text(error.message)
+        }
+        // `showingError` changes too early: the alert is then still closing.
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEndSheetNotification)) { _ in
+            appState.showNextError()
         }
         .task(name: "startApp") {
             // Capture the scene-restored values before startup can change the

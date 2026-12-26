@@ -171,10 +171,13 @@ actor RunSpotlightIndexer {
 
 extension AppState {
     /// The library to index, or nil while there is none to trust: before
-    /// startup ends, without a library store, and after a failed load, when
-    /// the demos are on screen in place of the runs.
+    /// startup ends, without a library store, while a library loads, and after
+    /// a failed load, when the demos are on screen in place of the runs.
+    ///
+    /// A library that nothing was saved to yet has no runs, so the entries of
+    /// a library that was moved aside go.
     var indexableLibrary: LibraryRunsSnapshot? {
-        guard hasStarted, hasPersistedLibrary, !libraryLoadFailed else { return nil }
+        guard hasStarted, storeActor != nil, operationState != .loadingLibrary, !libraryLoadFailed else { return nil }
         return LibraryRunsSnapshot(workouts: workouts, libraryWorkoutIDs: libraryWorkoutIDs)
     }
 }

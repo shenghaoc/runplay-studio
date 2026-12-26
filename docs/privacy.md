@@ -21,7 +21,10 @@ you kept it.
 The app uses no database server, cloud storage, or sync service, and iCloud sync
 is off for the store. All data stays on your filesystem under your control.
 
-The app never deletes or replaces a store that it cannot open.
+The app never deletes a store that it cannot open, and never moves it without
+asking you. If you choose **Move Aside and Start Fresh**, it moves the store into
+a dated folder beside it, such as `Old Library 2026-12-26`, and starts an empty
+one. You can delete that folder yourself.
 
 ## Presentation continuity
 
