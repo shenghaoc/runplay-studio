@@ -7,7 +7,7 @@ import Testing
 @testable import RunPlayCore
 
 @Suite struct WorkoutVideoFrameRendererTests {
-    /// Frames at the video and poster sizes, in both appearances: each panel
+    /// Frames of the video, in both appearances: each panel
     /// is composited unscaled at its place, and nothing covers the footer row,
     /// which carries the Apple Maps credit.
     @Test func testPanelsAreCompositedUnscaledWithTheFooterLast() throws {
@@ -15,8 +15,7 @@ import Testing
                     progress: Double)] = [
             (.production, .light, 0),
             (.production, .dark, 0.5),
-            (.poster, .light, 1),
-            (.poster, .dark, 0.5)
+            (.production, .light, 1)
         ]
         for row in rows {
             let size = CGSize(width: row.policy.width, height: row.policy.height)
@@ -78,7 +77,7 @@ import Testing
     /// The static map is synthetic, so two renders of one frame must match
     /// exactly.
     @Test func testRenderingIsDeterministic() throws {
-        let policy = WorkoutVideoExportPolicy.poster
+        let policy = WorkoutVideoExportPolicy.production
         let size = CGSize(width: policy.width, height: policy.height)
         let map = try blankMap(width: policy.width, height: policy.height)
         let renderer = WorkoutVideoFrameRenderer()

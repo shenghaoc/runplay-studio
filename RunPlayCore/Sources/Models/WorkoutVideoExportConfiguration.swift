@@ -64,16 +64,6 @@ public struct WorkoutVideoExportPolicy: Hashable, Sendable {
     /// Production 1080p30 H.264 policy.
     public static let production = WorkoutVideoExportPolicy()
 
-    /// Half-resolution poster policy (960×540 @ 30 fps geometry; poster uses one frame).
-    public static let poster = WorkoutVideoExportPolicy(
-        width: 960,
-        height: 540,
-        framesPerSecond: 30,
-        averageBitRate: 2_000_000,
-        maximumFrameCount: 1_800,
-        progressUpdateStride: 10
-    )
-
     /// Tiny injectable policy for unit tests (CI-friendly encode).
     public static let unitTest = WorkoutVideoExportPolicy(
         width: 320,

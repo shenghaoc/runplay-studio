@@ -199,7 +199,7 @@ public struct WorkoutVideoExporter: Sendable {
         workout: RunWorkout,
         configuration: WorkoutVideoExportConfiguration,
         mapPreparation: WorkoutVideoMapPreparation,
-        policy: WorkoutVideoExportPolicy = .poster,
+        policy: WorkoutVideoExportPolicy = .production,
         analysisContext: WorkoutAnalysisContext? = nil
     ) async throws -> WorkoutVideoPoster {
         try policy.validate()
