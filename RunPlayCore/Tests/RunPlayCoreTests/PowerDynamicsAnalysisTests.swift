@@ -317,10 +317,10 @@ import Testing
             elevationProfile: ElevationProfile(routePoints: points)
         )
 
-        let availability = try RouteMetricProfileBuilder().availability(
+        let availability = try RouteMetricProfileBuilder().probe(
             routePoints: points,
             context: context
-        )
+        ).availability
 
         #expect(!availability.power)
         #expect(WorkoutRouteColorMode.power.unavailableReason != nil)

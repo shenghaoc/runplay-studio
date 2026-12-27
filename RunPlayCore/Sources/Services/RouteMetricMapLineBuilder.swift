@@ -1,36 +1,11 @@
 import Foundation
 
-/// Diagnostics from metric map-line coalescing.
-public struct RouteMetricMapLineDiagnostics: Hashable, Sendable {
-    public let lineCount: Int
-    public let naturalLineCount: Int
-    public let effectiveMinimumRunDistanceMeters: Double
-    public let usedAdaptiveChunking: Bool
-    public let retainedSegmentCount: Int
-
-    public init(
-        lineCount: Int,
-        naturalLineCount: Int,
-        effectiveMinimumRunDistanceMeters: Double,
-        usedAdaptiveChunking: Bool,
-        retainedSegmentCount: Int
-    ) {
-        self.lineCount = lineCount
-        self.naturalLineCount = naturalLineCount
-        self.effectiveMinimumRunDistanceMeters = effectiveMinimumRunDistanceMeters
-        self.usedAdaptiveChunking = usedAdaptiveChunking
-        self.retainedSegmentCount = retainedSegmentCount
-    }
-}
-
 /// Result of building native metric map lines.
 public struct RouteMetricMapLineBuildResult: Hashable, Sendable {
     public let lines: [RouteMapLine]
-    public let diagnostics: RouteMetricMapLineDiagnostics
 
-    public init(lines: [RouteMapLine], diagnostics: RouteMetricMapLineDiagnostics) {
+    public init(lines: [RouteMapLine]) {
         self.lines = lines
-        self.diagnostics = diagnostics
     }
 }
 
@@ -52,40 +27,16 @@ public struct RouteMetricMapLineBuilder: Sendable {
 
         switch profile.mode {
         case .solid:
-            let lines = RouteMapContent.segmentedRoutes(
-                idPrefix: idPrefix,
-                points: routePoints,
-                style: .primary
-            )
             return RouteMetricMapLineBuildResult(
-                lines: lines,
-                diagnostics: RouteMetricMapLineDiagnostics(
-                    lineCount: lines.count,
-                    naturalLineCount: lines.count,
-                    effectiveMinimumRunDistanceMeters: 0,
-                    usedAdaptiveChunking: false,
-                    retainedSegmentCount: retainedRouteSegmentCount(routePoints)
-                )
+                lines: RouteMapContent.segmentedRoutes(idPrefix: idPrefix, points: routePoints, style: .primary)
             )
         case .pace, .heartRate, .power, .correctedElevation:
             break
         }
 
         guard !profile.intervals.isEmpty, routePoints.count >= 2 else {
-            let lines = RouteMapContent.segmentedRoutes(
-                idPrefix: idPrefix,
-                points: routePoints,
-                style: .primary
-            )
             return RouteMetricMapLineBuildResult(
-                lines: lines,
-                diagnostics: RouteMetricMapLineDiagnostics(
-                    lineCount: lines.count,
-                    naturalLineCount: lines.count,
-                    effectiveMinimumRunDistanceMeters: 0,
-                    usedAdaptiveChunking: false,
-                    retainedSegmentCount: retainedRouteSegmentCount(routePoints)
-                )
+                lines: RouteMapContent.segmentedRoutes(idPrefix: idPrefix, points: routePoints, style: .primary)
             )
         }
 
@@ -110,17 +61,14 @@ public struct RouteMetricMapLineBuilder: Sendable {
             idPrefix: idPrefix,
             isCancelled: isCancelled
         ) + isolatedSegmentLines
-        let naturalCount = naturalRuns.count
 
         var minRun = policy.preferredMinimumColorRunDistanceMeters
         var lines = naturalRuns
-        var usedAdaptive = false
         var attempt = 0
         let maxAttempts = 24
 
         while lines.count > policy.maximumStyledLineCount, attempt < maxAttempts {
             if isCancelled() { throw CancellationError() }
-            usedAdaptive = true
             attempt += 1
             // Grow minimum run distance geometrically until under budget.
             minRun = max(minRun * 1.6, max(minRun + 5, policy.preferredMinimumColorRunDistanceMeters))
@@ -142,7 +90,6 @@ public struct RouteMetricMapLineBuilder: Sendable {
 
         // Last-resort: if still over budget, force large chunks per segment.
         if lines.count > policy.maximumStyledLineCount {
-            usedAdaptive = true
             let forced = totalDistance(routePoints) / Double(max(1, policy.maximumStyledLineCount / 2))
             minRun = max(minRun, forced)
             let chunkedBuckets = try chunkBuckets(
@@ -168,13 +115,11 @@ public struct RouteMetricMapLineBuilder: Sendable {
         // distance gap is present. This may show less colour, but never paints
         // missing data as valid and retains every segment without bridging.
         if lines.count > policy.maximumStyledLineCount {
-            usedAdaptive = true
             let collapsedBuckets = try collapseContinuousSegmentBuckets(
                 intervals: profile.intervals,
                 buckets: buckets,
                 isCancelled: isCancelled
             )
-            minRun = max(minRun, totalDistance(routePoints))
             lines = try coalesceRuns(
                 routePoints: routePoints,
                 intervals: profile.intervals,
@@ -185,17 +130,7 @@ public struct RouteMetricMapLineBuilder: Sendable {
             ) + isolatedSegmentLines
         }
 
-        let segmentCount = retainedRouteSegmentCount(routePoints)
-        return RouteMetricMapLineBuildResult(
-            lines: lines,
-            diagnostics: RouteMetricMapLineDiagnostics(
-                lineCount: lines.count,
-                naturalLineCount: naturalCount,
-                effectiveMinimumRunDistanceMeters: minRun,
-                usedAdaptiveChunking: usedAdaptive,
-                retainedSegmentCount: segmentCount
-            )
-        )
+        return RouteMetricMapLineBuildResult(lines: lines)
     }
 
     // MARK: - Hysteresis
@@ -383,26 +318,6 @@ public struct RouteMetricMapLineBuilder: Sendable {
         }
 
         return lines
-    }
-
-    private func retainedRouteSegmentCount(_ routePoints: [RoutePoint]) -> Int {
-        guard !routePoints.isEmpty else { return 0 }
-        var count = 0
-        var currentSegment = routePoints[0].routeSegmentIndex
-        var currentHasCoordinate = false
-
-        for point in routePoints {
-            if point.routeSegmentIndex != currentSegment {
-                if currentHasCoordinate { count += 1 }
-                currentSegment = point.routeSegmentIndex
-                currentHasCoordinate = false
-            }
-            if RouteMapCoordinate(point) != nil {
-                currentHasCoordinate = true
-            }
-        }
-        if currentHasCoordinate { count += 1 }
-        return count
     }
 
     private func collapseContinuousSegmentBuckets(

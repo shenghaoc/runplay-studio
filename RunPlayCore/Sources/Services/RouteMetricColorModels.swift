@@ -148,29 +148,14 @@ public struct RouteMetricInterval: Hashable, Sendable {
 
 // MARK: - Diagnostics
 
-/// Bounded diagnostics for profile construction (not user-facing copy).
+/// Interval counts of a metric profile.
 public struct RouteMetricDiagnostics: Hashable, Sendable {
-    public let intervalCount: Int
     public let validIntervalCount: Int
     public let noDataIntervalCount: Int
-    public let validCoverageFraction: Double
-    public let bucketCount: Int
-    public let wasCancelled: Bool
 
-    public init(
-        intervalCount: Int,
-        validIntervalCount: Int,
-        noDataIntervalCount: Int,
-        validCoverageFraction: Double,
-        bucketCount: Int,
-        wasCancelled: Bool = false
-    ) {
-        self.intervalCount = intervalCount
+    public init(validIntervalCount: Int, noDataIntervalCount: Int) {
         self.validIntervalCount = validIntervalCount
         self.noDataIntervalCount = noDataIntervalCount
-        self.validCoverageFraction = validCoverageFraction
-        self.bucketCount = bucketCount
-        self.wasCancelled = wasCancelled
     }
 }
 

@@ -37,7 +37,6 @@ import Testing
         #expect(!profile.intervals.isEmpty)
         #expect(profile.scale != nil)
         #expect(profile.validCoverageDistanceMeters > 0)
-        #expect(profile.diagnostics.bucketCount == 7)
 
         let levels = profile.intervals.compactMap { interval -> Int? in
             if case .level(let i) = interval.bucket { return i }
@@ -336,11 +335,11 @@ import Testing
             mode: .correctedElevation,
             policy: strictPolicy
         )
-        let availability = try builder.availability(
+        let availability = try builder.probe(
             routePoints: points,
             context: context,
             policy: strictPolicy
-        )
+        ).availability
 
         #expect(profile.scale == nil)
         #expect(!availability.correctedElevation)
@@ -374,10 +373,10 @@ import Testing
             context: context,
             mode: .correctedElevation
         )
-        let availability = try builder.availability(
+        let availability = try builder.probe(
             routePoints: points,
             context: context
-        )
+        ).availability
 
         #expect(profile.scale == nil)
         #expect(profile.validCoverageDistanceMeters == 0)
@@ -508,7 +507,6 @@ import Testing
         let elapsed = Date().timeIntervalSince(started)
         #expect(profile.intervals.count == 99_999)
         #expect(profile.scale != nil)
-        #expect(profile.diagnostics.bucketCount <= 7)
         // Bound wall time so quadratic regressions fail CI.
         #expect(elapsed < 15.0, "Pace profile for 100k points should finish under 15s")
     }
@@ -517,10 +515,10 @@ import Testing
 
     @Test func testAvailabilityFlags() throws {
         let withHR = makeWorkout(pointCount: 30, paceSecondsPerKm: 300, hrStart: 130, hrEnd: 160)
-        let availability = try builder.availability(
+        let availability = try builder.probe(
             routePoints: withHR.routePoints,
             context: WorkoutAnalysisContext(workout: withHR)
-        )
+        ).availability
         #expect(availability.solid)
         #expect(availability.pace)
         #expect(availability.heartRate)

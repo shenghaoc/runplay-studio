@@ -57,7 +57,6 @@ nonisolated struct WorkoutRouteMapPresentation: Hashable, Sendable {
     let availability: RouteMetricModeAvailability
     let effectiveMode: WorkoutRouteColorMode
     let fallbackReason: String?
-    let lineDiagnostics: RouteMetricMapLineDiagnostics?
 }
 
 /// Builds and caches native metric route map content off the main actor.
@@ -214,8 +213,7 @@ final class WorkoutRouteMapViewModel {
                             profile: nil,
                             availability: .init(pace: false, heartRate: false, correctedElevation: false),
                             effectiveMode: .solid,
-                            fallbackReason: studioLocalized("Unable to build metric route colors."),
-                            lineDiagnostics: nil
+                            fallbackReason: studioLocalized("Unable to build metric route colors.")
                         )
                         self.presentation = solid
                     }
@@ -294,8 +292,7 @@ final class WorkoutRouteMapViewModel {
             profile: effective == .solid ? nil : profile,
             availability: availability,
             effectiveMode: effective,
-            fallbackReason: fallbackReason,
-            lineDiagnostics: lineResult.diagnostics
+            fallbackReason: fallbackReason
         )
     }
 
