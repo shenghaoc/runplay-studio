@@ -58,8 +58,7 @@ public struct OfflineH264VideoAssetEncoder: Sendable {
                 completedFrames: frameCount,
                 totalFrames: frameCount
             ))
-            let attrs = try fileManager.attributesOfItem(atPath: temporaryURL.path)
-            let size = (attrs[.size] as? NSNumber)?.int64Value ?? 0
+            let size = Int64(try temporaryURL.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0)
             try Task.checkCancellation()
             try publish(temporaryURL: temporaryURL, to: destinationURL)
 

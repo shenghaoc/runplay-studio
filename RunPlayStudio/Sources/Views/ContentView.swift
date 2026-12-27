@@ -81,13 +81,12 @@ struct ContentView: View {
            !override.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return URL(fileURLWithPath: override, isDirectory: true)
         }
-        let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
         #if DEBUG
         let folder = "RunPlayStudio-Debug"
         #else
         let folder = "RunPlayStudio"
         #endif
-        return appSupport.appendingPathComponent(folder, isDirectory: true)
+        return URL.applicationSupportDirectory.appendingPathComponent(folder, isDirectory: true)
     }
 
     /// The sidebar, the All Runs table and its inspector do not fit together.

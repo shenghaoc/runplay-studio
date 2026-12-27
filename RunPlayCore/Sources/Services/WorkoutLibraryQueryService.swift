@@ -110,10 +110,8 @@ public struct WorkoutLibraryQueryService: WorkoutLibraryQuerying, Sendable {
             let start = calendar.date(byAdding: .day, value: -90, to: now) ?? now
             return DateBounds(start: start, end: now, endExclusive: false, includeMissingDates: false)
         case .currentCalendarYear:
-            let comps = calendar.dateComponents([.year], from: now)
-            let start = calendar.date(from: DateComponents(year: comps.year, month: 1, day: 1))
-            let end = calendar.date(from: DateComponents(year: (comps.year ?? 0) + 1, month: 1, day: 1))
-            return DateBounds(start: start, end: end, endExclusive: true, includeMissingDates: false)
+            let year = calendar.dateInterval(of: .year, for: now)
+            return DateBounds(start: year?.start, end: year?.end, endExclusive: true, includeMissingDates: false)
         case .custom(let start, let end):
             // Date pickers typically yield start-of-day values. Normalize so the
             // selected end calendar day is fully inclusive. The exclusive end is

@@ -219,39 +219,22 @@ final class TrendsViewModel {
     /// Injectable clock for relative ranges (tests).
     var nowProvider: () -> Date = { Date() }
 
-    /// Period label formatters, display-zone and locale aware.
+    /// A period's label, in the display zone and the user's locale.
     ///
-    /// One set per aggregation, built where the labels are: `DateFormatter` is
-    /// not safe to share across actors, and labels are produced off the main
-    /// actor alongside the chart points.
-    private nonisolated struct PeriodLabelFormatters {
-        let week: DateFormatter
-        let month: DateFormatter
-        let year: DateFormatter
-
-        /// Locale templates, not fixed patterns: the locale orders and
-        /// marks the fields ("14 Mar 2026" in en_GB, "Mar 14, 2026" in
-        /// en_US, "2026年3月14日" in Chinese).
-        init(timeZone: TimeZone) {
-            week = Self.make(timeZone: timeZone, template: "yMMMd")
-            month = Self.make(timeZone: timeZone, template: "yMMM")
-            year = Self.make(timeZone: timeZone, template: "y")
-        }
-
-        private static func make(timeZone: TimeZone, template: String) -> DateFormatter {
-            let formatter = DateFormatter()
-            formatter.locale = .autoupdatingCurrent
-            formatter.timeZone = timeZone
-            formatter.setLocalizedDateFormatFromTemplate(template)
-            return formatter
-        }
-
-        func label(for kind: WorkoutTrendsPeriod, start: Date) -> String {
-            switch kind {
-            case .week: return week.string(from: start)
-            case .month: return month.string(from: start)
-            case .year: return year.string(from: start)
-            }
+    /// The locale orders and marks the fields ("14 Mar 2026" in en_GB,
+    /// "Mar 14, 2026" in en_US, "2026年3月14日" in Chinese), and its calendar
+    /// names them.
+    private nonisolated static func periodLabel(
+        for kind: WorkoutTrendsPeriod,
+        start: Date,
+        timeZone: TimeZone
+    ) -> String {
+        let locale = Locale.autoupdatingCurrent
+        let style = Date.FormatStyle(locale: locale, calendar: locale.calendar, timeZone: timeZone)
+        switch kind {
+        case .week: return start.formatted(style.year().month(.abbreviated).day())
+        case .month: return start.formatted(style.year().month(.abbreviated))
+        case .year: return start.formatted(style.year())
         }
     }
 
@@ -462,7 +445,6 @@ final class TrendsViewModel {
         displayTimeZone: TimeZone,
         weekConvention: WorkoutTrendsWeekConvention
     ) -> [TrendsMetric: [TrendsChartPoint]] {
-        let formatters = PeriodLabelFormatters(timeZone: displayTimeZone)
         var points: [TrendsMetric: [TrendsChartPoint]] = [:]
         for metric in TrendsMetric.allCases {
             points[metric] = []
@@ -475,7 +457,7 @@ final class TrendsViewModel {
                 weekConvention: weekConvention
             )
             let start = bounds.start
-            let label = formatters.label(for: bucket.id.kind, start: start)
+            let label = periodLabel(for: bucket.id.kind, start: start, timeZone: displayTimeZone)
             for metric in TrendsMetric.allCases {
                 let value: Double?
                 let contributing: Int?
@@ -528,7 +510,7 @@ final class TrendsViewModel {
             timeZone: displayTimeZone,
             weekConvention: weekConvention
         ).start
-        return PeriodLabelFormatters(timeZone: displayTimeZone).label(for: key.kind, start: start)
+        return Self.periodLabel(for: key.kind, start: start, timeZone: displayTimeZone)
     }
 
     /// Spoken workspace summary for accessibility.

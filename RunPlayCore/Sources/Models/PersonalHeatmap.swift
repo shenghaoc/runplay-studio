@@ -20,11 +20,8 @@ public enum PersonalHeatmapDateFilter: Hashable, Sendable, Codable {
     }
 
     public static func currentCalendarYear(now: Date, calendar: Calendar) -> PersonalHeatmapDateFilter {
-        let year = calendar.component(.year, from: now)
-        let start = calendar.date(from: DateComponents(year: year, month: 1, day: 1)) ?? now
-        let endOfYear = calendar.date(from: DateComponents(year: year, month: 12, day: 31, hour: 23, minute: 59, second: 59)) ?? now
-        let end = min(now, endOfYear)
-        return .range(start: start, end: end)
+        let start = calendar.dateInterval(of: .year, for: now)?.start ?? now
+        return .range(start: start, end: now)
     }
 }
 

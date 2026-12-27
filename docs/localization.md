@@ -108,11 +108,12 @@ The Quick Look preview extension has its own catalog, which is empty now:
   locale-neutral M:SS plus `perKilometerSuffix()` ("5:30 /公里"). Foundation
   does not model beats and steps per minute, so they come from Core's catalog
   (次/分, 步/分). Values round half away from zero ("10.05 km" shows "10.1 km").
-- **Dates and times:** dates use `DateFormatter` styles or templates, never fixed
-  patterns. The locale therefore orders the fields. The time of day follows the
+- **Dates and times:** dates use `DateFormatter` styles or templates, or a
+  `Date.FormatStyle`, never fixed patterns. The locale therefore orders the fields. The time of day follows the
   locale's and the user's 12/24-hour setting ("14:30" in zh_CN, "下午2:30" in
-  zh_TW unless 24-hour time is on). Trends period labels use the `yMMMd`,
-  `yMMM`, and `y` templates. Persisted or machine names keep fixed ISO-style
+  zh_TW unless 24-hour time is on). Trends period labels are a
+  `Date.FormatStyle` with the year, the abbreviated month and the day, the year
+  and the abbreviated month, or the year alone. Persisted or machine names keep fixed ISO-style
   formats (export file names, FIT session candidate names).
 - **Week start:** weekly Trends buckets follow `WorkoutTrendsWeekConvention`,
   read from the user's calendar — the locale's week data, or the first weekday
