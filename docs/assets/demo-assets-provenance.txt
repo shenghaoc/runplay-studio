@@ -1,2 +1,2 @@
-macos: 27.3 (26C62)
+macos: 27.3.1 (26C91)
 xcode: Xcode 27.3 Build version 27C47
