@@ -169,26 +169,4 @@ extension WorkoutLibraryStoreActor {
             self.failedCount = failedCount
         }
     }
-
-    /// Final totals for one full route-group re-cluster pass.
-    public struct RouteGroupReclusterPassResult: Sendable, Equatable {
-        public let groups: [WorkoutRouteGroup]
-        public let assignments: [WorkoutRouteGroupAssignment]
-        /// Workouts included in the pass.
-        public let workoutCount: Int
-        /// Always zero: a re-cluster that cannot load every workout throws.
-        public let failedCount: Int
-
-        public init(
-            groups: [WorkoutRouteGroup],
-            assignments: [WorkoutRouteGroupAssignment],
-            workoutCount: Int,
-            failedCount: Int
-        ) {
-            self.groups = groups
-            self.assignments = assignments
-            self.workoutCount = workoutCount
-            self.failedCount = failedCount
-        }
-    }
 }

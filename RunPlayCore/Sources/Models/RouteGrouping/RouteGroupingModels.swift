@@ -285,12 +285,12 @@ public struct RouteGroupingRouteFacts: Codable, Hashable, Sendable {
     }
 }
 
-/// Cached identity + facts of a group's effective representative, persisted
-/// with the group and refreshed whenever membership changes. Incremental
-/// assignment matches against these summaries so a new import never loads or
-/// scans the whole library; drift is repaired by a full re-cluster.
+/// Cached identity + facts of a group's representative, persisted with the
+/// group and refreshed whenever membership changes. Incremental assignment
+/// matches against these summaries so a new import never loads or scans the
+/// whole library.
 public struct WorkoutRouteGroupSummary: Codable, Hashable, Sendable {
-    /// The effective (derived, unless pinned) representative workout.
+    /// The representative workout.
     public var workoutID: UUID
     /// Canonical start date used as the representative tiebreak.
     public var startDate: Date?
@@ -316,51 +316,38 @@ public struct WorkoutRouteGroup: Codable, Hashable, Identifiable, Sendable {
     public let id: UUID
 
     /// User-assigned name. `nil` means the group is not user-named and
-    /// displays `derivedName` (or, until that is materialized, a name
-    /// derived on the fly). Clearing a rename never touches `derivedName`,
-    /// so it returns the group to its stable original.
+    /// shows `derivedName`. Clearing a rename never touches `derivedName`,
+    /// so it returns the group to its automatic name.
     public var name: String?
 
-    /// Automatic, collision-aware name materialized once — when the group is
-    /// first persisted — and never recomputed afterwards: a representative change
-    /// (user pin, or the quality rule selecting a reversed member) cannot
-    /// move it, and a full re-cluster carries it to the recomputed group.
-    /// Kept apart from `name` so a derived name never passes for a
-    /// user-assigned one; only derived names are ever collision-suffixed.
-    /// Display is `name ?? derivedName ?? fallback`.
+    /// Automatic name, set once when the group is first saved with a
+    /// representative and never changed afterwards. Kept apart from `name`
+    /// so it never passes for a user-assigned one. See `displayName`.
     public var derivedName: String?
 
-    /// User-pinned representative. When set (and still a member) it overrides
-    /// the derived representative. A full re-cluster clears stale pins but
-    /// preserves one whose workout still clusters into the same group.
-    public var pinnedRepresentativeWorkoutID: UUID?
-
-    /// Cached effective representative identity + stage-1 facts. `nil` when the
-    /// group needed a new representative and no member's snapshot could be
-    /// loaded, or when the representative is not a member any more. An
-    /// assignment pass, a pin, a manual removal from the group, or a re-cluster
-    /// can repair it; a merge into the group or the deletion of another member
-    /// does not.
+    /// Cached representative identity + stage-1 facts. `nil` when the group
+    /// needed a new representative and no member's snapshot could be loaded,
+    /// or when the representative is not a member any more. An assignment
+    /// pass or a manual removal from the group can repair it; a merge into
+    /// the group or the deletion of another member does not.
     public var representativeSummary: WorkoutRouteGroupSummary?
 
     public init(
         id: UUID = UUID(),
         name: String? = nil,
-        pinnedRepresentativeWorkoutID: UUID? = nil,
         representativeSummary: WorkoutRouteGroupSummary? = nil,
         derivedName: String? = nil
     ) {
         self.id = id
         self.name = name
-        self.pinnedRepresentativeWorkoutID = pinnedRepresentativeWorkoutID
         self.representativeSummary = representativeSummary
         self.derivedName = derivedName
     }
 
     /// Descriptive default name derived from the representative's own
     /// geometry — no geocoding, no network. Examples: "5.2 km Loop",
-    /// "10.1 km Route". A derived name starts from it and adds a discriminator
-    /// when groups would otherwise share a name.
+    /// "10.1 km Route". A derived name starts from it and adds a number when
+    /// another group holds the name.
     public static func defaultDisplayName(
         distanceMeters: Double,
         closesLoop: Bool
@@ -398,7 +385,7 @@ public struct WorkoutRouteGroupAssignment: Codable, Hashable, Sendable {
     public let groupID: UUID?
 
     /// The user removed this workout from its route. Only a manual removal
-    /// sets it; a full re-cluster recomputes the record.
+    /// sets it.
     public let removedByUser: Bool
 
     public init(workoutID: UUID, groupID: UUID?, removedByUser: Bool = false) {

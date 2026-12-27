@@ -20,8 +20,6 @@ public enum WorkoutLibraryStoreError: Error, LocalizedError, Equatable {
     case routeGroupNotFound(UUID)
     /// Route group validation or mutation failed.
     case invalidRouteGroup(String)
-    /// A full re-cluster could not read some library workouts.
-    case reclusterUnreadableWorkouts(Int)
 
     public var errorDescription: String? {
         switch self {
@@ -43,8 +41,6 @@ public enum WorkoutLibraryStoreError: Error, LocalizedError, Equatable {
             return coreLocalized("Route group \(id.uuidString) is not in the library")
         case .invalidRouteGroup(let detail):
             return detail
-        case .reclusterUnreadableWorkouts(let count):
-            return coreLocalized("Re-clustering needs every workout; \(count) could not be read.")
         }
     }
 }
@@ -74,9 +70,8 @@ public actor WorkoutLibraryStoreActor {
     /// so a pass that matched a newcomer into a group merged away inside
     /// its window can land it in the merge target on its own write instead
     /// of leaving it to the next pass. Lifetime: `mergeRouteGroups` appends
-    /// only while a pass is in flight, a re-cluster clears it (its groups
-    /// replace everything the entries describe), and it is emptied when the
-    /// last in-flight pass finishes. It is actor-isolated in-memory state,
+    /// only while a pass is in flight, and it is emptied when the last
+    /// in-flight pass finishes. It is actor-isolated in-memory state,
     /// never persisted: every read and write happens inside a synchronous
     /// actor section, so it has no lost-update surface of its own, and a
     /// merge it does not know about still falls back to the backlog marker.
@@ -622,7 +617,7 @@ public actor WorkoutLibraryStoreActor {
     /// workouts unassigned, and the next pass retries them. The write merges
     /// the pass's route-group output into the re-read state, so
     /// changes committed while the pass was suspended survive it: deletes,
-    /// manual decisions (rename, re-pin, merge, deliberate removal), and
+    /// manual decisions (rename, merge, deliberate removal), and
     /// groups written by an overlapping pass win over the pass's staler
     /// computation, and a group another writer removed inside the window is
     /// not resurrected. A workout the pass matched into a group merged away
@@ -683,13 +678,11 @@ public actor WorkoutLibraryStoreActor {
         // route-group output into a re-read snapshot instead. The re-read
         // group list is the base and the pass's groups are upserted by id,
         // so groups only another writer created survive. For a group the
-        // pass saw, the re-read copy's user intent wins — the name, the
-        // stored derived name, and the pin (with the pin's summary, a
-        // consistent pair) come from it —
-        // while the pass's own derived summary is deliberately kept for
-        // unpinned groups whose summary nobody changed in the window: it was
-        // computed over the same membership, and the reconcile step below
-        // repairs it if it points at a non-member. When a writer did change
+        // pass saw, the re-read copy's user intent wins — the name and the
+        // stored derived name come from it — while the pass's own summary
+        // is kept for groups whose summary nobody changed in the window: it
+        // was computed over the same membership, and the reconcile step
+        // below repairs it if it points at a non-member. When a writer did change
         // it, the higher-ranked of the two is kept.
         // A record another writer already committed — a deliberate removal's
         // evaluated-nil marker, a merge's moved members, another pass's
@@ -788,7 +781,7 @@ public actor WorkoutLibraryStoreActor {
     }
 
     /// Recomputes each group's cached representative summary from the
-    /// representative's snapshot, keeping the representative and its pin.
+    /// representative's snapshot, keeping the representative.
     /// Returns whether any summary changed.
     private func refreshRepresentativeSummaries(in state: inout WorkoutLibraryState) -> Bool {
         var changed = false
@@ -809,60 +802,6 @@ public actor WorkoutLibraryStoreActor {
         return changed
     }
 
-    /// Recomputes every route group from scratch in one transactional pass.
-    ///
-    /// Workouts are processed chronologically against effective
-    /// representatives — the same greedy rule as incremental assignment.
-    /// User names and pinned representatives carry over when the referenced
-    /// workout still clusters into a group; deliberate removals are
-    /// recomputed. The groups are replaced in one save only when
-    /// the whole pass completes: a cancelled or failed re-cluster leaves the
-    /// previous groups untouched.
-    public func reclusterRouteGroups(
-        policy: RouteGroupingPolicy = .default,
-        progress: (@Sendable (RouteGroupingPassProgress) -> Void)? = nil
-    ) async throws -> RouteGroupReclusterPassResult {
-        try Task.checkCancellation()
-        var state = try loadOrCreateState()
-
-        var workouts: [RunWorkout] = []
-        var unreadable = 0
-        for workoutID in state.workoutIDs {
-            if Task.isCancelled { throw CancellationError() }
-            do {
-                workouts.append(try store.loadWorkout(id: workoutID))
-            } catch {
-                unreadable += 1
-            }
-        }
-        guard unreadable == 0 else {
-            throw WorkoutLibraryStoreError.reclusterUnreadableWorkouts(unreadable)
-        }
-
-        let service = RouteGroupingService()
-        let result = try service.recluster(
-            workouts: workouts,
-            previousGroups: state.routeGroups,
-            previousAssignments: state.routeGroupAssignments,
-            policy: policy,
-            progress: progress,
-            isCancelled: { Task.isCancelled }
-        )
-
-        state.routeGroups = result.groups
-        state.routeGroupAssignments = result.assignments
-        state.settleRouteGroups()
-        try store.save(state)
-        routeGroupMergeJournal.removeAll()
-
-        return RouteGroupReclusterPassResult(
-            groups: state.routeGroups,
-            assignments: state.routeGroupAssignments,
-            workoutCount: workouts.count,
-            failedCount: 0
-        )
-    }
-
     /// Renames a route group. `nil` returns the group to its derived
     /// default name.
     public func renameRouteGroup(id: UUID, name: String?) throws {
@@ -872,8 +811,8 @@ public actor WorkoutLibraryStoreActor {
     }
 
     /// Merges one route group into another. Members move to the target
-    /// group; the target keeps its own name and pin, and its derived
-    /// representative only changes when the source's outranks it.
+    /// group; the target keeps its own name, and its representative only
+    /// changes when the source's outranks it.
     public func mergeRouteGroups(sourceID: UUID, into targetID: UUID) throws {
         var state = try loadOrCreateState()
         try WorkoutLibraryStateEdits.mergeRouteGroups(sourceID: sourceID, into: targetID, in: &state)
@@ -885,8 +824,7 @@ public actor WorkoutLibraryStoreActor {
 
     /// Removes one workout from its route group. The workout's record keeps
     /// a `nil` group ID — evaluated and deliberately ungrouped — so no later
-    /// incremental pass silently re-adds it (only a full re-cluster
-    /// recomputes removals). An emptied group is removed.
+    /// pass re-adds it. An emptied group is removed.
     public func removeWorkoutFromRouteGroup(workoutID: UUID) throws {
         var state = try loadOrCreateState()
         let changed = WorkoutLibraryStateEdits.removeWorkoutFromRouteGroup(
@@ -896,32 +834,6 @@ public actor WorkoutLibraryStoreActor {
             bestSummary(amongWorkoutIDs: workoutIDs)
         }
         guard changed else { return }
-        try store.save(state)
-    }
-
-    /// Pins one member as the group's representative. The pin overrides the
-    /// derived rule while the pinned workout stays in the group; a merge into
-    /// another group or a re-cluster can drop it.
-    public func pinRouteGroupRepresentative(groupID: UUID, workoutID: UUID) throws {
-        var state = try loadOrCreateState()
-        guard let groupIndex = state.routeGroups.firstIndex(where: { $0.id == groupID }) else {
-            throw WorkoutLibraryStoreError.routeGroupNotFound(groupID)
-        }
-        guard state.routeGroupID(forWorkoutID: workoutID) == groupID else {
-            throw WorkoutLibraryStoreError.invalidRouteGroup(
-                coreLocalized("Only a member of the route can be its representative.")
-            )
-        }
-        guard let workout = try? store.loadWorkout(id: workoutID) else {
-            throw WorkoutLibraryStoreError.workoutNotInLibrary(workoutID)
-        }
-
-        state.routeGroups[groupIndex].pinnedRepresentativeWorkoutID = workoutID
-        state.routeGroups[groupIndex].representativeSummary = WorkoutRouteGroupSummary(
-            workoutID: workoutID,
-            startDate: WorkoutLibraryEntry.canonicalStartDate(for: workout),
-            facts: RouteGroupingRouteFacts(workout: workout)
-        )
         try store.save(state)
     }
 

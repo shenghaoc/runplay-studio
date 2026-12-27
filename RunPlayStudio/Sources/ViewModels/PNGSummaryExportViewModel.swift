@@ -59,7 +59,7 @@ final class PNGSummaryExportViewModel: Identifiable {
         segments: [SegmentHighlight],
         initialConfiguration: PNGSummaryExportConfiguration,
         analysisContext: WorkoutAnalysisContext? = nil,
-        mapSnapshotter: any WorkoutMapSnapshotting = CachingWorkoutMapSnapshotter(),
+        mapSnapshotter: any WorkoutMapSnapshotting = MapKitWorkoutMapSnapshotter(),
         profileBuilder: RouteMetricProfileBuilding = DefaultRouteMetricProfileBuilder(),
         lineBuilder: RouteMetricMapLineBuilding = DefaultRouteMetricMapLineBuilder(),
         announcementPolicy: AccessibilityAnnouncementPolicy

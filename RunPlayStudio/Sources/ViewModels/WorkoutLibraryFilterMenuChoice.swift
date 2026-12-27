@@ -24,8 +24,7 @@ enum WorkoutLibraryDateMenuChoice: CaseIterable {
     case customRange
 
     /// The row that `filter` checks: its preset, or Custom Date Range… for
-    /// any custom range. That includes a smart collection's one-sided range
-    /// and a range with neither bound, which still counts as a filter.
+    /// any custom range, with or without a To date.
     init(checkedBy filter: WorkoutLibraryDateFilter) {
         switch filter {
         case .allTime: self = .allTime

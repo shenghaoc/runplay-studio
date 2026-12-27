@@ -1328,70 +1328,6 @@
         }
       }
     },
-    "%lld runs on %lld routes" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@runs@ on %#@routes@"
-          },
-          "substitutions" : {
-            "routes" : {
-              "argNum" : 2,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg route"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg routes"
-                    }
-                  }
-                }
-              }
-            },
-            "runs" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg run"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg runs"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld 次跑步，分布在 %2$lld 条路线上"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld 次跑步，分布在 %2$lld 條路線上"
-          }
-        }
-      }
-    },
     "%lld runs selected" : {
       "localizations" : {
         "en" : {
@@ -1616,28 +1552,6 @@
         }
       }
     },
-    "%lld/%lld" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld/%2$lld"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld/%2$lld"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld/%2$lld"
-          }
-        }
-      }
-    },
     "%lld+ runs" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1698,22 +1612,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此路線的自訂名稱；留空則使用自動產生的預設名稱"
-          }
-        }
-      }
-    },
-    "A custom range needs a From or To date. Choose Filters ▸ Date ▸ All Time to include every run." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "自定义范围至少需要开始日期或结束日期。若要包含所有跑步，请选取“筛选 ▸ 日期 ▸ 全部时间”。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "自訂範圍至少需要開始日期或結束日期。若要包含所有跑步，請選取「篩選 ▸ 日期 ▸ 全部時間」。"
           }
         }
       }
@@ -4542,22 +4440,6 @@
         }
       }
     },
-    "Could not re-cluster routes; the previous routes are unchanged: %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法重新分组路线；原有路线保持不变：%@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法重新分組路線；原有路線維持不變：%@"
-          }
-        }
-      }
-    },
     "Could not save imported workouts." : {
       "localizations" : {
         "zh-Hans" : {
@@ -5482,22 +5364,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "完成"
-          }
-        }
-      }
-    },
-    "Draw this run's route as the route overlay" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "将此次跑步的路线绘制为路线叠加层"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "將此次跑步的路線繪製為路線疊加層"
           }
         }
       }
@@ -7274,22 +7140,6 @@
         }
       }
     },
-    "Group Routes Now" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "立即分组路线"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "立即分組路線"
-          }
-        }
-      }
-    },
     "Group runs that follow the same route and show pace progression on each" : {
       "localizations" : {
         "zh-Hans" : {
@@ -7334,22 +7184,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "依週、日曆月或日曆年將運動分組。每週從「系統設定」中設定的每週第一天開始。"
-          }
-        }
-      }
-    },
-    "Groups every library run onto routes" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "将资料库中的每次跑步归入路线"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "將資料庫中的每次跑步歸入路線"
           }
         }
       }
@@ -11886,22 +11720,6 @@
         }
       }
     },
-    "Pin as Representative" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "固定为代表"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "釘選為代表"
-          }
-        }
-      }
-    },
     "Play (Space)" : {
       "localizations" : {
         "zh-Hans" : {
@@ -12402,38 +12220,6 @@
         }
       }
     },
-    "Re-cluster routes" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "重新聚类路线"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "重新分群路線"
-          }
-        }
-      }
-    },
-    "Re-cluster Routes" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "重新聚类路线"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "重新分群路線"
-          }
-        }
-      }
-    },
     "Ready to save or share" : {
       "localizations" : {
         "zh-Hans" : {
@@ -12462,38 +12248,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最近"
-          }
-        }
-      }
-    },
-    "Recompute every route group from scratch with progress and cancellation" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "从头重新计算所有路线组，显示进度并可取消"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "從頭重新計算所有路線組，顯示進度並可取消"
-          }
-        }
-      }
-    },
-    "Recomputes every route group from scratch" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "从头重新计算所有路线组"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "從頭重新計算所有路線組"
           }
         }
       }
@@ -13294,22 +13048,6 @@
         }
       }
     },
-    "Reversed" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "反向"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "反向"
-          }
-        }
-      }
-    },
     "Revert" : {
       "localizations" : {
         "zh-Hans" : {
@@ -13682,28 +13420,6 @@
         }
       }
     },
-    "route_group.member.reversed.ax" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "run in the opposite direction"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "反方向跑步"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "反方向跑步"
-          }
-        }
-      }
-    },
     "route_group.row.best.ax" : {
       "localizations" : {
         "en" : {
@@ -13792,28 +13508,6 @@
         }
       }
     },
-    "route_group.unnamed" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Route"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "路线"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "路線"
-          }
-        }
-      }
-    },
     "Routes" : {
       "localizations" : {
         "zh-Hans" : {
@@ -13842,22 +13536,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "跑步"
-          }
-        }
-      }
-    },
-    "Run route grouping across your library to find the routes you repeat." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "对整个资料库进行路线分组，找出你重复跑的路线。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "對整個資料庫進行路線分組，找出你重複跑的路線。"
           }
         }
       }
@@ -15724,22 +15402,6 @@
         }
       }
     },
-    "Stops the re-cluster and keeps the previous routes" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "停止重新聚类并保留之前的路线"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "停止重新分群並保留先前的路線"
-          }
-        }
-      }
-    },
     "Strava archive" : {
       "localizations" : {
         "zh-Hans" : {
@@ -16147,18 +15809,18 @@
         }
       }
     },
-    "This route no longer exists. Re-cluster or pick another route." : {
+    "This route no longer exists. Pick another route." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此路线已不存在。请重新聚类或选择其他路线。"
+            "value" : "此路线已不存在。请选择其他路线。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此路線已不存在。請重新分群或選擇其他路線。"
+            "value" : "此路線已不存在。請選擇其他路線。"
           }
         }
       }

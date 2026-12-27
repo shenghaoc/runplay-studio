@@ -173,9 +173,10 @@ section states what was exercised and what was seen. There is no fixed
 checklist. [docs/manual-testing.md](manual-testing.md) has the build and launch
 procedures.
 
-A change that alters the app window, PNG summary card, or replay GIF should
-refresh the committed README media in the same PR, as
-[docs/demo-assets.md](demo-assets.md) describes. CI does not compare or enforce
+A change that alters the app window should refresh the committed README
+screenshots in the same PR, as [docs/demo-assets.md](demo-assets.md)
+describes. The summary cards and the replay GIF are exported from the app by
+hand. CI does not compare or enforce
 them. The media are binary, so serialize PRs that change the same asset.
 
 ## What to test

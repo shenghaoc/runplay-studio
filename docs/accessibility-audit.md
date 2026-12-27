@@ -108,10 +108,10 @@ Timer ticks never announce.
   “unavailable” wording, not a silent zero.
 - Result count is near the heading (`resultSummary`).
 - A custom date range is edited in a row under the controls, not in the
-  Filters menu, where a `DatePicker` is drawn as a disabled item. Each bound
-  is a "From" or "To" checkbox beside a date picker named "Custom range
-  start" or "Custom range end". The only bound that is on has a disabled
-  checkbox whose help text says why.
+  Filters menu, where a `DatePicker` is drawn as a disabled item. "From" is
+  a date picker named "Custom range start". "To" is a checkbox beside a date
+  picker named "Custom range end"; with the checkbox off the range has no
+  end.
 - Tag chips combine into tag names. Overflow uses the full tag list in the
   combined accessibility label.
 - Mixed bulk-tag state speaks “Mixed”, not colour alone.
@@ -156,9 +156,8 @@ Timer ticks never announce.
 - Heatmap summary: included runs, distance, max overlap, cell sizes, date
   filter, minimum repeats. Cells are not individual VoiceOver elements.
 - The route progression chart carries an `AXChartDescriptor`. Member rows read
-  name, date, pace, "representative" and "run in the opposite direction", so
-  reversal is conveyed in words, not by the badge colour alone. The Routes view
-  and its view model post no announcements.
+  name, date, pace and "representative". The Routes view and its view model
+  post no announcements.
 
 ## Comparison accessibility
 

@@ -173,7 +173,6 @@ final class RouteGroupRecord {
     @Attribute(.unique) var groupID: UUID
     var name: String?
     var derivedName: String?
-    var pinnedRepresentativeWorkoutID: UUID?
     /// `WorkoutRouteGroupSummary` as JSON.
     var representativeSummary: Data?
 
@@ -186,7 +185,6 @@ final class RouteGroupRecord {
         WorkoutRouteGroup(
             id: groupID,
             name: name,
-            pinnedRepresentativeWorkoutID: pinnedRepresentativeWorkoutID,
             representativeSummary: try representativeSummary.map {
                 try JSONDecoder().decode(WorkoutRouteGroupSummary.self, from: $0)
             },
@@ -197,7 +195,6 @@ final class RouteGroupRecord {
     func setValue(_ group: WorkoutRouteGroup) throws {
         name = group.name
         derivedName = group.derivedName
-        pinnedRepresentativeWorkoutID = group.pinnedRepresentativeWorkoutID
         representativeSummary = try group.representativeSummary.map { try JSONEncoder().encode($0) }
     }
 }

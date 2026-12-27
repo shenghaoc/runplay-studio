@@ -190,53 +190,6 @@ import Testing
         }
     }
 
-    // MARK: - Route direction pass
-
-    private func groupedOrganization(for runs: [RunWorkout]) -> WorkoutLibraryOrganizationSnapshot {
-        let group = WorkoutRouteGroup(
-            id: UUID(),
-            name: "Park Loop",
-            representativeSummary: WorkoutRouteGroupSummary(
-                workoutID: runs[0].id,
-                startDate: runs[0].metadata.startDate,
-                facts: RouteGroupingRouteFacts(workout: runs[0])
-            )
-        )
-        let assignments = runs.map {
-            WorkoutRouteGroupAssignment(workoutID: $0.id, groupID: group.id)
-        }
-        return WorkoutLibraryOrganizationSnapshot(
-            routeGroups: [group],
-            routeGroupAssignments: assignments
-        )
-    }
-
-    /// A member that could not be read has no direction yet: the next refresh
-    /// of the same group must read it again. A complete pass is kept.
-    @Test func testDirectionPassWithAnUnreadMemberRunsAgain() async throws {
-        let runs = (0..<3).map { RouteGroupsWorkspaceFixtures.loopRepeat(sideMeters: 1_250, index: $0) }
-        let source = SwitchableWorkoutSource(runs)
-        let viewModel = RouteGroupsViewModel(workoutDetails: WorkoutDetailLoader(store: source))
-        let organization = groupedOrganization(for: runs)
-
-        source.unreadable = [runs[2].id]
-        viewModel.refresh(workouts: runs.summaries, organization: organization)
-        viewModel.selectedGroupID = viewModel.rows[0].id
-        await viewModel.reversalTask?.value
-
-        // The run is readable again.
-        source.unreadable = []
-        viewModel.refresh(workouts: runs.summaries, organization: organization)
-        await viewModel.reversalTask?.value
-        #expect(source.attempts[runs[2].id] == 2)
-
-        // Nothing is missing now, so the same group is not read again.
-        let attempts = source.attempts
-        viewModel.refresh(workouts: runs.summaries, organization: organization)
-        await viewModel.reversalTask?.value
-        #expect(source.attempts == attempts)
-    }
-
     // MARK: - A change that could not be saved
 
     /// A backfill computed new values and the save failed. Opening the run

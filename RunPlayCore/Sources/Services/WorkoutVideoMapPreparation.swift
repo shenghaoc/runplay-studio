@@ -37,7 +37,6 @@ public struct WorkoutVideoMapPreparationRequest: Sendable {
     public let markers: [RouteMapMarker]
     public let routePoints: [RoutePoint]
     public let lineWidth: CGFloat
-    public let cacheKey: WorkoutMapSnapshotCacheKey?
 
     public init(
         size: CGSize,
@@ -45,8 +44,7 @@ public struct WorkoutVideoMapPreparationRequest: Sendable {
         routes: [RouteMapLine],
         markers: [RouteMapMarker],
         routePoints: [RoutePoint],
-        lineWidth: CGFloat = 5,
-        cacheKey: WorkoutMapSnapshotCacheKey? = nil
+        lineWidth: CGFloat = 5
     ) {
         self.size = size
         self.appearance = appearance
@@ -54,7 +52,6 @@ public struct WorkoutVideoMapPreparationRequest: Sendable {
         self.markers = markers
         self.routePoints = routePoints
         self.lineWidth = lineWidth
-        self.cacheKey = cacheKey
     }
 }
 
@@ -190,8 +187,7 @@ public struct MapKitWorkoutVideoMapPreparer: WorkoutVideoMapPreparing, Sendable 
             appearance: request.appearance,
             routes: request.routes,
             markers: request.markers,
-            lineWidth: request.lineWidth,
-            cacheKey: request.cacheKey
+            lineWidth: request.lineWidth
         )
         let options = MapKitWorkoutMapSnapshotter.makeSnapshotOptions(
             request: snapshotRequest,

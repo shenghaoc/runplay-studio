@@ -249,7 +249,7 @@ private nonisolated enum WorkoutLibraryDateFilterRows {
 
     @Test(arguments: [
         SubtitleRow(testDescription: "testTheDateSubtitleNamesTheActiveRange",
-                    subtitle: { WorkoutLibraryFilterMenuSubtitle.date(.custom(start: nil, end: nil)) },
+                    subtitle: { WorkoutLibraryFilterMenuSubtitle.date(.custom(start: .distantPast, end: nil)) },
                     expected: "Custom Date Range"),
         SubtitleRow(testDescription: "testMatchAllTagsListsTheTagsInTagOrderWithAnd",
                     subtitle: { WorkoutLibraryFilterMenuSubtitle.tags(

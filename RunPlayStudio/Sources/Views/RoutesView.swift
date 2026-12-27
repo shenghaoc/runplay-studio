@@ -6,10 +6,8 @@ import SwiftUI
 /// the selected route's progression on the right.
 ///
 /// Rows come from the route-groups organization; the grouping passes run in the
-/// store actor. Selecting a route also checks each run's direction, in
-/// `RouteGroupsViewModel`. All manual controls (rename, merge, remove run, pin
-/// representative) are context-menu actions; the detail also has a Rename
-/// button.
+/// store actor. All manual controls (rename, merge, remove run) are
+/// context-menu actions; the detail also has a Rename button.
 struct RoutesView: View {
     var appState: AppState
     var viewModel: RouteGroupsViewModel
@@ -81,38 +79,6 @@ struct RoutesView: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("Analyzing routes")
             }
-
-            if viewModel.isReclustering {
-                HStack(spacing: AppDesign.Spacing.small) {
-                    ProgressView(value: Double(viewModel.reclusterCompletedCount), total: Double(max(viewModel.reclusterTotalCount, 1)))
-                        .frame(width: 140)
-                    Text("\(viewModel.reclusterCompletedCount)/\(viewModel.reclusterTotalCount)")
-                        .font(AppDesign.Typography.compactLabel)
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                    Button("Cancel") {
-                        viewModel.cancelRouteGroupRecluster()
-                    }
-                    .accessibilityHint("Stops the re-cluster and keeps the previous routes")
-                }
-                .accessibilityElement(children: .contain)
-            } else {
-                Button {
-                    viewModel.reclusterRouteGroups()
-                } label: {
-                    Label("Re-cluster Routes", systemImage: "arrow.triangle.2.circlepath")
-                }
-                .help("Recompute every route group from scratch with progress and cancellation")
-                .accessibilityLabel("Re-cluster routes")
-                .accessibilityHint("Recomputes every route group from scratch")
-                .disabled(!appState.hasPersistedLibrary || appState.workouts.isEmpty || viewModel.isRouteGroupPassRunning)
-            }
-
-            if let summary = viewModel.lastReclusterSummary {
-                Text(summary)
-                    .font(AppDesign.Typography.compactLabel)
-                    .foregroundStyle(.secondary)
-            }
         }
         .padding(AppDesign.Spacing.large)
     }
@@ -127,25 +93,10 @@ struct RoutesView: View {
                 .accessibilityHidden(true)
             Text("No routes yet")
                 .font(AppDesign.Typography.sectionHeadline)
-            Text(
-                appState.hasPersistedLibrary && !appState.workouts.isEmpty
-                    ? "Run route grouping across your library to find the routes you repeat."
-                    : "Import runs first; routes group runs that follow substantially the same path."
-            )
-            .font(AppDesign.Typography.metricLabel)
-            .foregroundStyle(.secondary)
-            .multilineTextAlignment(.center)
-            if appState.hasPersistedLibrary && !appState.workouts.isEmpty {
-                Button {
-                    viewModel.reclusterRouteGroups()
-                } label: {
-                    Label("Group Routes Now", systemImage: "wand.and.stars")
-                        .padding(.horizontal, AppDesign.Spacing.xLarge)
-                }
-                .buttonStyle(.borderedProminent)
-                .accessibilityHint("Groups every library run onto routes")
-                .disabled(viewModel.isRouteGroupPassRunning)
-            }
+            Text("Import runs first; routes group runs that follow substantially the same path.")
+                .font(AppDesign.Typography.metricLabel)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(AppDesign.Spacing.xxLarge)

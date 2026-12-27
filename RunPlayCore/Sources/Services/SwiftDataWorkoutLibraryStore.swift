@@ -225,7 +225,7 @@ public final class SwiftDataWorkoutLibraryStore: Sendable {
         } catch {
             throw WorkoutLibraryError.workoutCorrupted(id, coreLocalized("Cannot decode: \(error.localizedDescription)"))
         }
-        // No load, pass or re-cluster may act on a run that reports another ID.
+        // No load or pass may act on a run that reports another ID.
         guard workout.id == id else {
             throw WorkoutLibraryError.workoutCorrupted(
                 id, coreLocalized("The workout's embedded ID does not match its library entry")

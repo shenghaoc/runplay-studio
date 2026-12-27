@@ -3,8 +3,8 @@ import Synchronization
 import Testing
 @testable import RunPlayCore
 
-/// Pass-orchestration tests: incremental assignment, full re-cluster parity,
-/// representative derivation, and manual-state carry-over.
+/// Pass-orchestration tests: incremental assignment and representative
+/// derivation.
 @Suite struct RouteGroupingServiceTests {    private let service = RouteGroupingService()
 
     private func inMemoryLoader(_ workouts: [RunWorkout]) -> @Sendable (UUID) async throws -> RunWorkout? {
@@ -98,93 +98,6 @@ import Testing
         #expect(result.groups.isEmpty)
     }
 
-    // MARK: - Parity: incremental vs full re-cluster
-
-    @Test func testIncrementalAssignmentMatchesFullReclusterForChronologicalImports() async throws {
-        let routes: [[RunWorkout]] = [
-            (0..<3).map { RouteGroupingFixtures.loopRepeat(sideMeters: 1_250, index: $0) },
-            (3..<5).map {
-                RouteGroupingFixtures.workout(
-                    points: RouteGroupingFixtures.rectangleLoop(
-                        widthMeters: 1_000,
-                        heightMeters: 400,
-                        date: RouteGroupingFixtures.epoch.addingTimeInterval(Double($0) * 86_400)
-                    ),
-                    date: RouteGroupingFixtures.epoch.addingTimeInterval(Double($0) * 86_400)
-                )
-            }
-        ]
-        let all = routes.flatMap { $0 }.sorted { $0.metadata.startDate! < $1.metadata.startDate! }
-
-        // Incremental: one import at a time, chronological.
-        var incrementalGroups: [WorkoutRouteGroup] = []
-        var incrementalRecords: [WorkoutRouteGroupAssignment] = []
-        for run in all {
-            let result = try await service.assign(
-                newWorkouts: [run],
-                existingGroups: incrementalGroups,
-                policy: .default,
-                representativeLoader: inMemoryLoader(all)
-            )
-            incrementalGroups = result.groups
-            incrementalRecords.append(contentsOf: result.assignments)
-        }
-
-        // Full re-cluster over the same library.
-        let reclustered = try service.recluster(workouts: all, policy: .default)
-
-        // Group UUIDs differ between independent passes by design; the
-        // partition into member sets must not.
-        #expect(
-            coMemberships(incrementalRecords) == coMemberships(reclustered.assignments),
-            "chronological incremental assignment must equal a full re-cluster"
-        )
-
-        // The effective representative is a pure function of the member set,
-        // so it must also agree per member.
-        #expect(
-            representativeByWorkout(incrementalRecords, groups: incrementalGroups) == representativeByWorkout(reclustered.assignments, groups: reclustered.groups)
-        )
-    }
-
-    /// Workouts that share a group with each workout (empty set when
-    /// ungrouped) — a partition comparison that ignores group UUIDs.
-    private func coMemberships(
-        _ records: [WorkoutRouteGroupAssignment]
-    ) -> [UUID: Set<UUID>] {
-        var membersByGroup: [UUID: Set<UUID>] = [:]
-        for record in records {
-            guard let groupID = record.groupID else { continue }
-            membersByGroup[groupID, default: []].insert(record.workoutID)
-        }
-        var result: [UUID: Set<UUID>] = [:]
-        for record in records {
-            guard let groupID = record.groupID else {
-                result[record.workoutID] = []
-                continue
-            }
-            result[record.workoutID] = membersByGroup[groupID]?.subtracting([record.workoutID]) ?? []
-        }
-        return result
-    }
-
-    /// Effective representative workout per member workout.
-    private func representativeByWorkout(
-        _ records: [WorkoutRouteGroupAssignment],
-        groups: [WorkoutRouteGroup]
-    ) -> [UUID: UUID] {
-        var result: [UUID: UUID] = [:]
-        for record in records {
-            guard let groupID = record.groupID,
-                  let group = groups.first(where: { $0.id == groupID }),
-                  let representative = group.pinnedRepresentativeWorkoutID
-                      ?? group.representativeSummary?.workoutID
-            else { continue }
-            result[record.workoutID] = representative
-        }
-        return result
-    }
-
     // MARK: - Representative derivation
 
     @Test func testRepresentativePrefersCleanestGPSThenDensestThenEarliest() async throws {
@@ -267,80 +180,20 @@ import Testing
         return copy
     }
 
-    // MARK: - Manual-state carry-over on re-cluster
-
-    @Test func testReclusterCarriesOverNameAndPin() async throws {
-        let runs = (0..<2).map { RouteGroupingFixtures.loopRepeat(sideMeters: 1_250, index: $0) }
-        let initial = try service.recluster(workouts: runs, policy: .default)
-        #expect(initial.groups.count == 1)
-
-        var named = initial.groups[0]
-        named.name = "Morning Loop"
-        named.pinnedRepresentativeWorkoutID = runs[1].id
-
-        let reclustered = try service.recluster(
-            workouts: runs,
-            previousGroups: [named],
-            policy: .default
-        )
-
-        #expect(reclustered.groups.count == 1)
-        #expect(reclustered.groups[0].name == "Morning Loop")
-        #expect(reclustered.groups[0].pinnedRepresentativeWorkoutID == runs[1].id)
-        #expect(reclustered.groups[0].representativeSummary?.workoutID == runs[1].id)
-    }
-
-    @Test func testReclusterKeepsNameAndPinWithThePinnedRunsGroup() async throws {
-        let loopRun = RouteGroupingFixtures.loopRepeat(sideMeters: 1_250, index: 0)
-        let farDate = RouteGroupingFixtures.epoch.addingTimeInterval(86_400)
-        let farPoints = RouteGroupingFixtures.squareLoop(sideMeters: 1_250, date: farDate).map { point in
-            RoutePoint(
-                timestamp: point.timestamp,
-                latitude: point.latitude + 30_000 / RouteGroupingFixtures.metersPerDegreeLatitude,
-                longitude: point.longitude,
-                distanceFromStartMeters: point.distanceFromStartMeters,
-                elapsedSeconds: point.elapsedSeconds,
-                paceSecondsPerKilometer: point.paceSecondsPerKilometer,
-                routeSegmentIndex: point.routeSegmentIndex
-            )
-        }
-        let farRun = RouteGroupingFixtures.workout(points: farPoints, date: farDate)
-
-        let previous = WorkoutRouteGroup(
-            id: UUID(),
-            name: "Renamed",
-            pinnedRepresentativeWorkoutID: loopRun.id
-        )
-
-        let result = try service.recluster(
-            workouts: [loopRun, farRun],
-            previousGroups: [previous],
-            policy: .default
-        )
-
-        // Two distinct routes; the pin referenced a workout that no longer
-        // clusters with the named group's other members (there are none), so
-        // the name follows the pinned run's group.
-        let loopGroup = result.groups.first {
-            result.assignments.first { $0.workoutID == loopRun.id }?.groupID == $0.id
-        }
-        #expect(loopGroup?.name == "Renamed")
-        #expect(loopGroup?.pinnedRepresentativeWorkoutID == loopRun.id)
-        #expect(loopGroup?.representativeSummary?.workoutID == loopRun.id)
-    }
-
     // MARK: - Cancellation
 
-    @Test func testReclusterCancellationLeavesNoPartialOutput() async throws {
+    @Test func testAssignmentCancellationLeavesNoPartialOutput() async throws {
         let runs = (0..<20).map { RouteGroupingFixtures.loopRepeat(sideMeters: 1_250, index: $0) }
 
         // The pass starts, then cancels at its second check.
         let token = CancelAfterFirstCallCheckToken()
-        #expect(throws: CancellationError.self) {
-            _ = try service.recluster(
-                workouts: runs,
+        await #expect(throws: CancellationError.self) {
+            _ = try await service.assign(
+                newWorkouts: runs,
+                existingGroups: [],
                 policy: .default,
-                isCancelled: { token.isCancelled }
+                isCancelled: { token.isCancelled },
+                representativeLoader: inMemoryLoader(runs)
             )
         }
     }

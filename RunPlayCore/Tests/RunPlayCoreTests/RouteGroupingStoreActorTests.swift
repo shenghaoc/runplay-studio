@@ -102,15 +102,14 @@ import Testing
 
 
     /// Stale cached facts must not reject a match: the backfill recomputes
-    /// them first and keeps the pinned representative.
-    @Test func testBackfillRefreshesStaleRepresentativeFactsAndKeepsThePin() async throws {
+    /// them first and keeps the representative.
+    @Test func testBackfillRefreshesStaleRepresentativeFactsAndKeepsTheRepresentative() async throws {
         let runs = loopRuns(sideMeters: 1_250, count: 3, latitude: 37.0)
         try await addAll(runs)
         _ = try await actor.assignRouteGroups(for: runs.map(\.id))
         var state = try store.savedState()
         let group = try #require(state.routeGroups.first)
         let representativeID = try #require(group.representativeSummary?.workoutID)
-        try await actor.pinRouteGroupRepresentative(groupID: group.id, workoutID: representativeID)
         let pending = try #require(runs.first { $0.id != representativeID })
 
         // Stale cached facts fall below the minimum route distance.
@@ -123,46 +122,13 @@ import Testing
         #expect(result.groups.count == 1, "the run joins its route, not a new group")
         state = try store.savedState()
         #expect(state.routeGroupAssignment(forWorkoutID: pending.id)?.groupID == group.id)
-        #expect(state.routeGroups[0].pinnedRepresentativeWorkoutID == representativeID)
         #expect(state.routeGroups[0].representativeSummary?.workoutID == representativeID)
         #expect((state.routeGroups[0].representativeSummary?.facts.totalDistanceMeters ?? 0) > 500)
     }
 
-    // MARK: - Re-cluster
-
-    /// A single unreadable workout aborts the full re-cluster before it
-    /// replaces the library state, so group names and pins remain intact.
-    @Test func testReclusterFailsWithoutPersistingWhenAWorkoutCannotBeRead() async throws {
-        let runs = loopRuns(sideMeters: 1_250, count: 2, latitude: 37.0)
-        try await addAll(runs)
-        _ = try await actor.assignRouteGroups(for: runs.map(\.id))
-        let group = try #require(try store.savedState().routeGroups.first)
-        try await actor.renameRouteGroup(id: group.id, name: "Morning Loop")
-        try await actor.pinRouteGroupRepresentative(groupID: group.id, workoutID: runs[0].id)
-        let before = try store.savedState()
-
-        try store.damageData(of: runs[0].id)
-
-        let error = await #expect(throws: WorkoutLibraryStoreError.self) {
-            _ = try await actor.reclusterRouteGroups()
-        }
-        guard let error, case .reclusterUnreadableWorkouts(let count) = error else {
-            Issue.record("Expected reclusterUnreadableWorkouts, got \(String(describing: error))")
-            return
-        }
-        #expect(count == 1)
-        #expect(error.localizedDescription.contains("1"))
-
-        let after = try store.savedState()
-        #expect(after.routeGroups == before.routeGroups)
-        #expect(after.routeGroupAssignments == before.routeGroupAssignments)
-        #expect(after.routeGroups.first?.name == "Morning Loop")
-        #expect(after.routeGroups.first?.pinnedRepresentativeWorkoutID == runs[0].id)
-    }
-
     // MARK: - Materialized derived names
 
-    @Test func testDerivedNameIsPersistedAtCreationAndSurvivesReclusterAndRename() async throws {
+    @Test func testDerivedNameIsPersistedAtCreationAndSurvivesRename() async throws {
         let runs = loopRuns(sideMeters: 1_250, count: 3, latitude: 37.0)
         try await addAll(runs)
         _ = try await actor.assignRouteGroups(for: runs.map(\.id))
@@ -170,12 +136,8 @@ import Testing
         let derived = try #require(created.derivedName, "a new group is named when first persisted")
         #expect(created.name == nil, "a derived name is never stored as a user name")
 
-        let reclustered = try await actor.reclusterRouteGroups()
-        #expect(reclustered.groups[0].id != created.id)
-        #expect(reclustered.groups[0].derivedName == derived, "re-cluster carries the derived name")
-
-        try await actor.renameRouteGroup(id: reclustered.groups[0].id, name: "Canal Loop")
-        try await actor.renameRouteGroup(id: reclustered.groups[0].id, name: nil)
+        try await actor.renameRouteGroup(id: created.id, name: "Canal Loop")
+        try await actor.renameRouteGroup(id: created.id, name: nil)
         let reset = try #require(try store.savedState().routeGroups.first)
         #expect(reset.name == nil)
         #expect(reset.derivedName == derived, "clearing a rename returns the stable original")
@@ -204,11 +166,9 @@ import Testing
         #expect(after.representativeSummary?.workoutID == joiner.id, "the representative was re-picked")
         var unmaterialized = after
         unmaterialized.derivedName = nil
-        let fresh = WorkoutRouteGroup.derivedDisplayNames(
-            for: [unmaterialized],
-            loopClosureDistanceMeters: WorkoutRouteGroup.defaultLoopClosureDistanceMeters
-        )[after.id]
-        #expect(fresh != stored, "the new representative would derive a different name")
+        var fresh = [unmaterialized]
+        WorkoutRouteGroup.materializeDerivedNames(in: &fresh)
+        #expect(fresh[0].derivedName != stored, "the new representative would derive a different name")
         #expect(after.derivedName == stored, "the stored name does not follow the re-pick")
     }
 
@@ -272,31 +232,6 @@ import Testing
         #expect(group.representativeSummary == nil)
     }
 
-    @Test func testPinRouteGroupRepresentative() async throws {
-        let runs = loopRuns(sideMeters: 1_250, count: 3, latitude: 37.0)
-        try await addAll(runs)
-        _ = try await actor.assignRouteGroups(for: runs.map(\.id))
-        let group = try #require(try store.savedState().routeGroups.first)
-
-        try await actor.pinRouteGroupRepresentative(groupID: group.id, workoutID: runs[2].id)
-
-        let state = try store.savedState()
-        #expect(state.routeGroups[0].pinnedRepresentativeWorkoutID == runs[2].id)
-        #expect(state.routeGroups[0].representativeSummary?.workoutID == runs[2].id)
-
-        // Pinning a non-member is rejected.
-        let error = await #expect(throws: WorkoutLibraryStoreError.self) {
-            try await actor.pinRouteGroupRepresentative(
-                groupID: group.id,
-                workoutID: UUID()
-            )
-        }
-        guard let error, case .invalidRouteGroup = error else {
-            Issue.record("Expected invalidRouteGroup, got \(String(describing: error))")
-            return
-        }
-    }
-
     // MARK: - Deletion
 
     @Test func testDeleteWorkoutRepairsRouteGroup() async throws {
@@ -342,16 +277,14 @@ import Testing
     /// only then is the loader released.
     @Test func testDeleteWorkoutInsideAssignmentWindowSurvivesFinalWrite() async throws {
         let actor = self.actor
-        // Two existing runs form one group; a pinned representative gives
-        // the pass's pre-await state a pin and cached summary to resurrect.
+        // Two existing runs form one group; its representative gives the
+        // pass's pre-await state a cached summary to resurrect.
         let family = loopRuns(sideMeters: 1_250, count: 2, latitude: 37.0)
         try await addAll(family)
         _ = try await actor.assignRouteGroups(for: family.map(\.id))
-        let groupID = try #require(try store.savedState().routeGroups.first?.id)
         let representativeID = try #require(
             try store.savedState().routeGroups.first?.representativeSummary?.workoutID
         )
-        try await actor.pinRouteGroupRepresentative(groupID: groupID, workoutID: representativeID)
 
         // A later run of the same route: the pass loads the group's
         // representative through the seam and joins the group.
@@ -377,10 +310,6 @@ import Testing
             "deleted workout resurrected in routeGroupAssignments"
         )
         for group in state.routeGroups {
-            #expect(
-                group.pinnedRepresentativeWorkoutID != (representativeID as UUID?),
-                "deleted workout resurrected as a pinned representative"
-            )
             #expect(
                 group.representativeSummary?.workoutID != (representativeID as UUID?),
                 "deleted workout resurrected as a representative summary"
@@ -428,36 +357,6 @@ import Testing
             result.groups.first?.name == "Morning Loop",
             "the pass result reports the persisted name"
         )
-    }
-
-    /// A re-pin committed inside the assignment window survives the pass's
-    /// final write, pin and cached summary together.
-    @Test func testPinRouteGroupRepresentativeInsideAssignmentWindowSurvivesFinalWrite() async throws {
-        let actor = self.actor
-        let family = loopRuns(sideMeters: 1_250, count: 3, latitude: 37.0)
-        try await addAll(family)
-        _ = try await actor.assignRouteGroups(for: family.map(\.id))
-        let groupID = try #require(try store.savedState().routeGroups.first?.id)
-        // family[0] is the derived representative; the in-window pin
-        // targets a different member.
-
-        let newcomer = loopRuns(
-            sideMeters: 1_250, count: 1, latitude: 37.0, firstDayOffset: 5
-        )[0]
-        try await actor.addWorkout(newcomer, select: false)
-
-        let (result, _) = try await runAssignmentPass(for: newcomer.id) {
-            try await actor.pinRouteGroupRepresentative(groupID: groupID, workoutID: family[1].id)
-        }
-
-        let state = try store.savedState()
-        #expect(state.routeGroups.count == 1)
-        #expect(
-            state.routeGroups[0].pinnedRepresentativeWorkoutID == family[1].id,
-            "pin committed inside the window is clobbered"
-        )
-        #expect(state.routeGroups[0].representativeSummary?.workoutID == family[1].id)
-        #expect(result.groups.first?.pinnedRepresentativeWorkoutID == family[1].id)
     }
 
     /// A merge committed inside the assignment window survives the pass's
@@ -529,33 +428,6 @@ import Testing
         )
     }
 
-    /// A pin on the merge target outranks any summary: the pin and its
-    /// summary survive both the merge and the pass's final write.
-    @Test func testPinnedRepresentativeWinsOverMergedInRepresentativeInsideAssignmentWindow() async throws {
-        let actor = self.actor
-        let familyA = loopRuns(sideMeters: 1_250, count: 2, latitude: 37.0)
-        let familyB = loopRuns(sideMeters: 1_250, count: 2, latitude: 38.5, stepMeters: 10)
-        try await addAll(familyA + familyB)
-        _ = try await actor.assignRouteGroups(for: (familyA + familyB).map(\.id))
-
-        let before = try store.savedState()
-        let targetID = try #require(before.routeGroupID(forWorkoutID: familyA[0].id))
-        let sourceID = try #require(before.routeGroupID(forWorkoutID: familyB[0].id))
-        try await actor.pinRouteGroupRepresentative(groupID: targetID, workoutID: familyA[1].id)
-
-        let newcomer = loopRuns(sideMeters: 1_250, count: 1, latitude: 37.0, firstDayOffset: 5)[0]
-        try await actor.addWorkout(newcomer, select: false)
-        _ = try await runAssignmentPass(for: newcomer.id) {
-            try await actor.mergeRouteGroups(sourceID: sourceID, into: targetID)
-        }
-
-        let state = try store.savedState()
-        #expect(state.routeGroups.count == 1)
-        #expect(state.routeGroups[0].pinnedRepresentativeWorkoutID == familyA[1].id)
-        #expect(state.routeGroups[0].representativeSummary?.workoutID == familyA[1].id)
-    }
-
-
     /// Two assignment passes can overlap: one fires un-awaited after every
     /// import commit, and both hop off the actor at the matching pass.
     /// Whichever resumes last must not replace the group list with its own
@@ -603,8 +475,7 @@ import Testing
     /// matched into the source lands in the merge target on the pass's own
     /// write — where the user put its siblings — instead of waiting a pass
     /// in the backlog. The merged-away source is not resurrected by
-    /// the pass's pre-await group list, and the target keeps its name and
-    /// pin.
+    /// the pass's pre-await group list, and the target keeps its name.
     @Test func testNewcomerMatchedIntoGroupMergedAwayInsideAssignmentWindowLandsInMergeTarget() async throws {
         let actor = self.actor
         let familyS = loopRuns(sideMeters: 1_250, count: 2, latitude: 37.0)
@@ -617,7 +488,6 @@ import Testing
         let targetID = try #require(stateBefore.routeGroupID(forWorkoutID: familyT[0].id))
         // The target's user intent must ride out both the merge and the pass.
         try await actor.renameRouteGroup(id: targetID, name: "Target Route")
-        try await actor.pinRouteGroupRepresentative(groupID: targetID, workoutID: familyT[1].id)
 
         let newcomer = loopRuns(
             sideMeters: 1_250, count: 1, latitude: 37.0, firstDayOffset: 5
@@ -641,8 +511,6 @@ import Testing
         #expect(record.groupID == targetID, "newcomer did not follow the merge")
         let target = try #require(state.routeGroups.first { $0.id == targetID })
         #expect(target.name == "Target Route")
-        #expect(target.pinnedRepresentativeWorkoutID == familyT[1].id)
-        #expect(target.representativeSummary?.workoutID == familyT[1].id)
         #expect(state.routeGroupMemberIDs(groupID: targetID).count == 5)
         assertEveryAssignmentReferencesAGroup(state)
         #expect(result.groups == state.routeGroups)
@@ -650,7 +518,7 @@ import Testing
 
     /// Chained merges inside one window — the matched group into B, then B
     /// into C — resolve through the journal to the surviving end of the
-    /// chain. An unpinned target adopts the pass's source summary when the
+    /// chain. The target adopts the pass's source summary when the
     /// newcomer outranks the target's representative, the same rule
     /// `mergeRouteGroups` applies, so the representative is right on the
     /// first write too.
@@ -686,7 +554,7 @@ import Testing
         #expect(state.routeGroupMemberIDs(groupID: groupC).count == 7)
         #expect(
             state.routeGroups.first { $0.id == groupC }?.representativeSummary?.workoutID == newcomer.id,
-            "unpinned merge target was not re-ranked against the redirected newcomer"
+            "merge target was not re-ranked against the redirected newcomer"
         )
         assertEveryAssignmentReferencesAGroup(state)
         #expect(result.groups == state.routeGroups)

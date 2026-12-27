@@ -50,6 +50,42 @@ import RunPlayCore
         #expect(controller.state.playbackState == .stopped)
     }
 
+    /// The timer stops while a slider is dragged, and the next tick is late.
+    @Test func testALateTickDoesNotJumpPastTheChosenPosition() {
+        controller.play()
+        controller.seekToTime(10)
+        controller.tick(at: .now + .seconds(5))
+        #expect(controller.state.currentTime == 10.25)
+        controller.stop()
+    }
+
+    /// A tick measured from before the change would move the position.
+    @Test func testATickAfterASeekAddsNoTimeFromBeforeIt() {
+        controller.play()
+        let seekTime = SuspendingClock.now
+        controller.tick(at: seekTime - .seconds(5))
+        controller.seekToTime(10)
+        controller.tick(at: seekTime)
+        #expect(controller.state.currentTime == 10)
+        controller.stop()
+    }
+
+    @Test func testATickAfterASpeedChangeAddsNoTimeFromBeforeIt() {
+        let changes: [(ReplayController) -> Void] = [
+            { $0.setSpeed(8) }, { _ = $0.faster() }, { _ = $0.slower() },
+        ]
+        for change in changes {
+            controller.play()
+            controller.seekToTime(10)
+            let changeTime = SuspendingClock.now
+            controller.tick(at: changeTime - .seconds(5))
+            change(controller)
+            controller.tick(at: changeTime)
+            #expect(controller.state.currentTime == 10)
+        }
+        controller.stop()
+    }
+
     @Test func testSeekingRefreshesAReaderOfOnlyTheSelectedMetrics() async {
         var distances: [Double?] = []
         let recorder = ObservationRecorder()

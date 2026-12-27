@@ -511,80 +511,48 @@ struct WorkoutLibraryView: View {
     /// The From and To row under the controls while a custom date range is
     /// active. A `DatePicker` inside a macOS menu is drawn as a disabled item,
     /// so the range is edited here, in a row like the Personal Heatmap's,
-    /// rather than under Filters ▸ Date. Each bound has a checkbox: a smart
-    /// collection's one-sided range shows its open side unchecked, and the
-    /// side stays open while the other one is edited.
-    private func customDateRangeRow(_ range: WorkoutLibraryCustomDateRange) -> some View {
+    /// rather than under Filters ▸ Date. From is always set. To has a
+    /// checkbox: off, the range has no To date.
+    private func customDateRangeRow(_ range: (start: Date, end: Date?)) -> some View {
         HStack(spacing: AppDesign.Spacing.large) {
-            customDateBoundControls(
-                .start,
-                in: range,
-                title: Text("From"),
-                pickerLabel: Text("Custom range start"),
-                help: Text("Limit the range to runs on or after the From date")
-            )
-            customDateBoundControls(
-                .end,
-                in: range,
-                title: Text("To"),
-                pickerLabel: Text("Custom range end"),
-                help: Text("Limit the range to runs on or before the To date")
-            )
+            HStack(spacing: AppDesign.Spacing.small) {
+                Text("From")
+                // The label names the picker for VoiceOver.
+                DatePicker(
+                    selection: Binding(
+                        get: { range.start },
+                        set: { viewModel.pickCustomDateStart($0) }
+                    ),
+                    in: viewModel.customDateStartChoices,
+                    displayedComponents: .date
+                ) {
+                    Text("Custom range start")
+                }
+                .labelsHidden()
+            }
+            .help("Limit the range to runs on or after the From date")
+            HStack(spacing: AppDesign.Spacing.small) {
+                Toggle("To", isOn: Binding(
+                    get: { range.end != nil },
+                    set: { viewModel.setCustomDateEnd($0 ? viewModel.customDateEnd : nil) }
+                ))
+                .toggleStyle(.checkbox)
+                .help("Limit the range to runs on or before the To date")
+                DatePicker(
+                    selection: Binding(
+                        get: { range.end ?? viewModel.customDateEnd },
+                        set: { viewModel.setCustomDateEnd($0) }
+                    ),
+                    in: viewModel.customDateEndChoices,
+                    displayedComponents: .date
+                ) {
+                    Text("Custom range end")
+                }
+                .labelsHidden()
+                .disabled(range.end == nil)
+            }
             Spacer()
         }
-    }
-
-    private func customDateBoundControls(
-        _ bound: WorkoutLibraryCustomDateRange.Bound,
-        in range: WorkoutLibraryCustomDateRange,
-        title: Text,
-        pickerLabel: Text,
-        help: Text
-    ) -> some View {
-        // The only bound that is on stays on: a custom range keeps a date.
-        let isLocked = range.includes(bound) && !range.canExclude(bound)
-        return HStack(spacing: AppDesign.Spacing.small) {
-            Toggle(isOn: customDateBoundIncluded(bound)) { title }
-                .toggleStyle(.checkbox)
-                .disabled(isLocked)
-                .help(
-                    isLocked
-                        ? Text("A custom range needs a From or To date. Choose Filters ▸ Date ▸ All Time to include every run.")
-                        : help
-                )
-            // The label names the picker for VoiceOver; the checkbox beside
-            // it shows From or To.
-            DatePicker(
-                selection: customDateBoundDate(bound),
-                in: viewModel.customDateSelectableDates(for: bound),
-                displayedComponents: .date
-            ) {
-                pickerLabel
-            }
-            .labelsHidden()
-            .disabled(!range.includes(bound))
-        }
-    }
-
-    /// The checkbox of one bound of the custom range: on while the bound
-    /// limits the range.
-    private func customDateBoundIncluded(_ bound: WorkoutLibraryCustomDateRange.Bound) -> Binding<Bool> {
-        Binding(
-            get: { viewModel.customDateRange?.includes(bound) ?? false },
-            set: { viewModel.setCustomDateBound(bound, isIncluded: $0) }
-        )
-    }
-
-    /// The picker of one bound of the custom range: the bound's date, or its
-    /// remembered date while the bound is off.
-    private func customDateBoundDate(_ bound: WorkoutLibraryCustomDateRange.Bound) -> Binding<Date> {
-        Binding(
-            get: {
-                viewModel.customDateRange?.pickerDate(for: bound)
-                    ?? (bound == .start ? viewModel.customDateStart : viewModel.customDateEnd)
-            },
-            set: { viewModel.pickCustomDate($0, for: bound) }
-        )
     }
 
     @ViewBuilder
@@ -642,12 +610,6 @@ struct WorkoutLibraryView: View {
     /// the full browser.
     @ViewBuilder
     private var routeFilterMenu: some View {
-        // Derived names are set-level: a name is only disambiguated against the
-        // whole sibling set, so derive once over every group and index by id.
-        // Deriving over the `prefix(15)` window instead would name a group
-        // bare here while the Routes workspace shows it with a token, and
-        // deriving per row would re-derive the entire set O(n²) times.
-        let names = derivedRouteGroupNames
         // Run count and date span under each name, from one pass over the
         // library entries — the same membership the filter evaluates.
         let details = RouteGroupMenuDetail.details(for: viewModel.entries)
@@ -670,7 +632,7 @@ struct WorkoutLibraryView: View {
                         get: { viewModel.routeFilter == .group(group.id) },
                         set: { _ in viewModel.routeFilter = .group(group.id) }
                     )) {
-                        Text(Self.routeFilterMenuName(for: group, derivedNames: names))
+                        Text(group.displayName)
                         if let detail = details[group.id] {
                             Text(detail.subtitle())
                         }
@@ -681,8 +643,7 @@ struct WorkoutLibraryView: View {
         } label: {
             Text("Route")
             Text(WorkoutLibraryFilterMenuSubtitle.route(viewModel.routeFilter) { id in
-                viewModel.routeGroups.first { $0.id == id }
-                    .map { Self.routeFilterMenuName(for: $0, derivedNames: names) }
+                viewModel.routeGroups.first { $0.id == id }?.displayName
             })
         }
     }
@@ -694,29 +655,6 @@ struct WorkoutLibraryView: View {
             filter: { viewModel.routeFilter },
             setFilter: { viewModel.routeFilter = $0 }
         )
-    }
-
-    /// Collision-aware derived names for every route group, computed from the
-    /// persisted representative summaries (no snapshot loads on the filter
-    /// path).
-    private var derivedRouteGroupNames: [UUID: String] {
-        WorkoutRouteGroup.derivedDisplayNames(
-            for: viewModel.routeGroups,
-            loopClosureDistanceMeters: WorkoutRouteGroup.defaultLoopClosureDistanceMeters
-        )
-    }
-
-    /// Menu label for one route group: the user name, else its entry in the
-    /// set-level derived names, else the plain fallback.
-    static func routeFilterMenuName(
-        for group: WorkoutRouteGroup,
-        derivedNames: [UUID: String]
-    ) -> String {
-        if let name = group.name, !name.isEmpty {
-            return name
-        }
-        return derivedNames[group.id]
-            ?? String(localized: "route_group.unnamed", defaultValue: "Route", bundle: .main)
     }
 
     // MARK: - Content

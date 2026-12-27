@@ -78,7 +78,7 @@ import Testing
         first.personalRecords = WorkoutPersonalRecords(windows: [])
         let second = makeWorkout(name: "Second")
         let tags = [WorkoutTag(name: "Race", color: .red), WorkoutTag(name: "Easy", color: .green)]
-        let group = WorkoutRouteGroup(name: "Loop", pinnedRepresentativeWorkoutID: first.id)
+        let group = WorkoutRouteGroup(name: "Loop")
         var state = WorkoutLibraryState(
             workoutIDs: [second.id, first.id],
             selectedWorkoutID: first.id,

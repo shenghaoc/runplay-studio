@@ -143,34 +143,6 @@ public struct RouteGroupingMatcher: Sendable {
         return reversed.similarityScore > forward.similarityScore ? reversed : forward
     }
 
-    /// Direction probe for member marking in the Routes detail list: whether
-    /// `member` traverses `representative`'s route in the opposite direction.
-    ///
-    /// Uses the same coarse ordered-sequence probe as matching (no DTW
-    /// solve), so a reversed closed loop — whose start and
-    /// finish coincide — is still detected. The endpoint heuristic is
-    /// deliberately not used: it cannot distinguish direction on a loop.
-    public static func memberRunsOppositeDirection(
-        member: RunWorkout,
-        representative: RunWorkout,
-        policy: RouteGroupingPolicy = .default
-    ) -> Bool {
-        guard let pair = try? RouteAlignmentSampleBuilder().build(
-            primary: representative,
-            comparison: member,
-            policy: policy.alignment,
-            isCancelled: { false }
-        ) else {
-            return false
-        }
-        return ConstrainedDynamicTimeWarpingAligner().detectDirection(
-            primary: pair.primary,
-            comparison: pair.comparison,
-            policy: policy.alignment,
-            isCancelled: { false }
-        ) == .opposite
-    }
-
     // MARK: - Solve + score
 
     private func score(

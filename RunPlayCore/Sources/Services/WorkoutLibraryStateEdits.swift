@@ -315,8 +315,7 @@ enum WorkoutLibraryStateEdits {
             }
         }
         let sourceSummary = state.routeGroups[sourceIndex].representativeSummary
-        if state.routeGroups[targetIndex].pinnedRepresentativeWorkoutID == nil,
-           let sourceSummary,
+        if let sourceSummary,
            let targetSummary = state.routeGroups[targetIndex].representativeSummary,
            sourceSummary.ranksAbove(targetSummary) {
             state.routeGroups[targetIndex].representativeSummary = sourceSummary
@@ -354,9 +353,6 @@ enum WorkoutLibraryStateEdits {
         if remainingMemberIDs.isEmpty {
             state.routeGroups.remove(at: groupIndex)
         } else {
-            if state.routeGroups[groupIndex].pinnedRepresentativeWorkoutID == workoutID {
-                state.routeGroups[groupIndex].pinnedRepresentativeWorkoutID = nil
-            }
             let needsNewRepresentative =
                 state.routeGroups[groupIndex].representativeSummary?.workoutID == workoutID
                 || state.routeGroups[groupIndex].representativeSummary == nil
@@ -370,7 +366,7 @@ enum WorkoutLibraryStateEdits {
     }
 
     /// Drops a deleted workout's route-group record and repairs the group it
-    /// left: representative pin and summary, and removal of an emptied
+    /// left: representative summary, and removal of an emptied
     /// group. `bestSummary` loads the remaining members' snapshots.
     static func removeDeletedWorkoutFromRouteGroup(
         id: UUID,
@@ -389,9 +385,6 @@ enum WorkoutLibraryStateEdits {
         if remainingMemberIDs.isEmpty {
             state.routeGroups.remove(at: groupIndex)
         } else {
-            if state.routeGroups[groupIndex].pinnedRepresentativeWorkoutID == id {
-                state.routeGroups[groupIndex].pinnedRepresentativeWorkoutID = nil
-            }
             if state.routeGroups[groupIndex].representativeSummary?.workoutID == id {
                 state.routeGroups[groupIndex].representativeSummary = bestSummary(
                     remainingMemberIDs,

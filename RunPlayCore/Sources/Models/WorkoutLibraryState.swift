@@ -149,8 +149,8 @@ public struct WorkoutLibraryState: Equatable, Sendable {
 
     /// Settles the route groups after an edit or a pass changed them: drops
     /// the records that name a missing group, so a later pass matches those
-    /// workouts again, removes groups without members, clears a pin or
-    /// summary of a workout that is not a member, and names new groups.
+    /// workouts again, removes groups without members, clears a summary of
+    /// a workout that is not a member, and names new groups.
     mutating func settleRouteGroups() {
         let groupIDs = Set(routeGroups.map(\.id))
         routeGroupAssignments.removeAll { assignment in
@@ -164,10 +164,6 @@ public struct WorkoutLibraryState: Equatable, Sendable {
         routeGroups.removeAll { !groupIDsWithMembers.contains($0.id) }
         for index in routeGroups.indices {
             let groupID = routeGroups[index].id
-            if let pinned = routeGroups[index].pinnedRepresentativeWorkoutID,
-               groupIDByWorkoutID[pinned] != groupID {
-                routeGroups[index].pinnedRepresentativeWorkoutID = nil
-            }
             if let summary = routeGroups[index].representativeSummary,
                groupIDByWorkoutID[summary.workoutID] != groupID {
                 routeGroups[index].representativeSummary = nil

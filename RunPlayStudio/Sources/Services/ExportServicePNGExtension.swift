@@ -51,7 +51,7 @@ struct PNGExportService {
             return result
         }
 
-        let snapshotter = mapSnapshotter ?? CachingWorkoutMapSnapshotter()
+        let snapshotter = mapSnapshotter ?? MapKitWorkoutMapSnapshotter()
         let context = analysisContext ?? WorkoutAnalysisContext(workout: workout)
         let policy = RouteMetricColorPolicy.runningDefault
 
@@ -77,19 +77,12 @@ struct PNGExportService {
         report(.loadingMap)
 
         let appearance = WorkoutMapSnapshotAppearance(configuration.appearance)
-        let cacheKey = WorkoutMapSnapshotCacheKey(
-            workout: workout,
-            routeColorMode: routePrep.effectiveMode,
-            appearance: appearance,
-            size: mapImageSize
-        )
         let request = WorkoutMapSnapshotRequest(
             size: mapImageSize,
             appearance: appearance,
             routes: routePrep.lines,
             markers: routePrep.markers,
-            lineWidth: 5,
-            cacheKey: cacheKey
+            lineWidth: 5
         )
 
         report(.drawingRoute)

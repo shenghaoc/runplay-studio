@@ -5,16 +5,6 @@ import Testing
 
 /// Routes workspace navigation and the Routes view-model derivation.
 @Suite struct RouteGroupsWorkspaceTests {
-    @Test func testTheReclusterSummaryCountsOnlyTheRunsOnARoute() {
-        let route = UUID()
-        let summary = RouteGroupsViewModel.reclusterSummary(groupCount: 1, assignments: [
-            WorkoutRouteGroupAssignment(workoutID: UUID(), groupID: route),
-            WorkoutRouteGroupAssignment(workoutID: UUID(), groupID: route),
-            WorkoutRouteGroupAssignment(workoutID: UUID(), groupID: nil)
-        ])
-        #expect(summary == "2 runs on 1 route")
-    }
-
     @Test(arguments: [(days: 0, marks: 1), (3, 4), (40, 3), (800, 3)])
     func testTheProgressionAxisMarksDistinctDays(days: Int, marks: Int) throws {
         var calendar = Calendar(identifier: .gregorian)
@@ -92,57 +82,6 @@ import Testing
         #expect(
             viewModel.progressionPoints[0].date <= viewModel.progressionPoints[2].date
         )
-        #expect(!viewModel.memberRows[0].isReversed)
-    }
-
-    @Test func testOnlyTheReversedRunIsMarkedReversed() async throws {
-        let runs = [
-            RouteGroupsWorkspaceFixtures.loopRepeat(sideMeters: 1_250, index: 0),
-            RouteGroupsWorkspaceFixtures.reversedLoopRepeat(sideMeters: 1_250, index: 1),
-            RouteGroupsWorkspaceFixtures.loopRepeat(sideMeters: 1_250, index: 2),
-        ]
-        let details = WorkoutDetailLoader(store: nil)
-        details.keepUnsaved(runs)
-        let viewModel = RouteGroupsViewModel(workoutDetails: details)
-        viewModel.refresh(workouts: runs.summaries, organization: groupedOrganization(for: runs))
-        viewModel.selectedGroupID = try #require(viewModel.rows.first?.id)
-        await viewModel.reversalTask?.value
-
-        #expect(viewModel.reversalFlags == [runs[0].id: false, runs[1].id: true, runs[2].id: false])
-        #expect(viewModel.memberRows.filter(\.isReversed).map(\.id) == [runs[1].id])
-    }
-
-    /// The first group's check has found its reversed run and waits for the
-    /// next one when the user opens the second group.
-    @Test func testSwitchingGroupsDuringTheCheckDropsTheOldFlags() async throws {
-        let old = [
-            RouteGroupsWorkspaceFixtures.loopRepeat(sideMeters: 1_250, index: 0),
-            RouteGroupsWorkspaceFixtures.reversedLoopRepeat(sideMeters: 1_250, index: 1),
-            RouteGroupsWorkspaceFixtures.loopRepeat(sideMeters: 1_250, index: 2),
-        ]
-        let new = [
-            RouteGroupsWorkspaceFixtures.loopRepeat(sideMeters: 600, index: 3),
-            RouteGroupsWorkspaceFixtures.reversedLoopRepeat(sideMeters: 600, index: 4),
-        ]
-        let source = OneHeldWorkoutSource(old + new, held: old[2].id)
-        let viewModel = RouteGroupsViewModel(workoutDetails: WorkoutDetailLoader(store: source))
-        let oldGroup = groupedOrganization(for: old)
-        let newGroup = groupedOrganization(for: new)
-        viewModel.refresh(workouts: (old + new).summaries, organization: WorkoutLibraryOrganizationSnapshot(
-            routeGroups: oldGroup.routeGroups + newGroup.routeGroups,
-            routeGroupAssignments: oldGroup.routeGroupAssignments + newGroup.routeGroupAssignments
-        ))
-
-        viewModel.selectedGroupID = oldGroup.routeGroups[0].id
-        let oldCheck = try #require(viewModel.reversalTask)
-        await source.waitUntilHeld()
-        viewModel.selectedGroupID = newGroup.routeGroups[0].id
-        await viewModel.reversalTask?.value
-        source.release()
-        await oldCheck.value
-
-        #expect(viewModel.reversalFlags == [new[0].id: false, new[1].id: true])
-        #expect(viewModel.memberRows.filter(\.isReversed).map(\.id) == [new[1].id])
     }
 
     @Test func testViewModelCountsPendingAssignments() {
@@ -152,35 +91,6 @@ import Testing
         viewModel.refresh(workouts: runs.summaries, organization: .empty)
         #expect(viewModel.pendingAssignmentCount == 3)
         #expect(viewModel.rows.count == 0)
-    }
-
-    /// Re-cluster surfaces the unreadable-workout error with its count and
-    /// never shows the completion summary for that failed pass.
-    @Test func testReclusterFailureShowsErrorWithCountInsteadOfCompletionSummary() async throws {
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("RouteGroupsReclusterErrorTests-\(UUID())")
-        defer { try? FileManager.default.removeItem(at: root) }
-        let store = SwiftDataWorkoutLibraryStore(rootURL: root)
-        let runs = (0..<2).map { RouteGroupsWorkspaceFixtures.loopRepeat(sideMeters: 1_250, index: $0) }
-        try store.save(WorkoutLibraryState(
-            workoutIDs: runs.map(\.id),
-            selectedWorkoutID: runs[0].id
-        ), writing: runs)
-        let appState = AppState(
-            storeActor: WorkoutLibraryStoreActor(store: store),
-            accessibilityAnnouncer: RecordingAccessibilityAnnouncer()
-        )
-        await appState.start()
-        try store.damageData(of: runs[0].id)
-
-        let routes = appState.routeGroupsViewModel
-        routes.reclusterRouteGroups()
-        await routes.routeGroupReclusterTask?.value
-
-        let message = try #require(appState.errorMessage)
-        #expect(message.contains("1"), "error must include the failed workout count: \(message)")
-        #expect(message.localizedCaseInsensitiveContains("could not be read"), Comment(rawValue: message))
-        #expect(routes.lastReclusterSummary == nil, "a failed pass must not report completion")
     }
 
     // MARK: - Derived-name adoption
@@ -198,90 +108,12 @@ import Testing
         #expect(viewModel.rows.first?.displayName == "Route")
     }
 
-    /// All three surfaces read the same set-level derivation, so one group
-    /// must carry one name everywhere. Deriving per row, or over the menus'
-    /// `prefix(15)` window instead of the full set, breaks this.
-    ///
-    /// Core's `RouteGroupingTests` prove that the names are pairwise distinct.
-    @Test func testMenuNamesMatchRowNamesForTheSameGroupSet() {
-        // Twenty-one colliding groups: more than the menus' 15-row cap, so a
-        // window-scoped derivation would name the visible ones differently.
-        let groups = (0..<21).map { index in
-            RouteGroupsWorkspaceFixtures.namingGroup(
-                bearingDegrees: Double(index) * 17,
-                totalDistanceMeters: 5_000,
-                date: RouteGroupsWorkspaceFixtures.epoch.addingTimeInterval(Double(index) * 86_400)
-            )
-        }
-        let viewModel = RouteGroupsViewModel(workoutDetails: WorkoutDetailLoader(store: nil))
-        viewModel.refresh(
-            workouts: [],
-            organization: RouteGroupsWorkspaceFixtures.organization(groups: groups)
-        )
-
-        let rowNames = Dictionary(
-            uniqueKeysWithValues: viewModel.rows.map { ($0.id, $0.displayName) }
-        )
-        #expect(rowNames.count == groups.count, "every group must produce a row")
-
-        let names = WorkoutRouteGroup.derivedDisplayNames(
-            for: groups,
-            loopClosureDistanceMeters: WorkoutRouteGroup.defaultLoopClosureDistanceMeters
-        )
-        for group in groups {
-            let expected = rowNames[group.id]
-            #expect(expected != nil)
-            #expect(
-                WorkoutLibraryView.routeFilterMenuName(for: group, derivedNames: names) == expected,
-                "library filter menu disagrees with the routes list"
-            )
-            #expect(
-                PersonalHeatmapView.heatmapRouteMenuName(for: group, derivedNames: names) == expected,
-                "heatmap picker disagrees with the routes list"
-            )
-        }
-
-        // Collision-awareness is genuinely engaged: the bare base name alone
-        // would be shared by all 21, so most rows must carry a discriminator.
-        let base = WorkoutRouteGroup.defaultDisplayName(distanceMeters: 5_000, closesLoop: true)
-        let disambiguated = rowNames.values.filter { $0 != base }.count
-        #expect(
-            disambiguated > 15,
-            "expected most of the 21 colliding groups to be disambiguated, got \(disambiguated)"
-        )
-    }
-
-    /// The loop-closure threshold has exactly one product copy, in Core, so the
-    /// routes list must name its rows with Core's 100 m: a finish 90 m from the
-    /// start closes a loop, and one 110 m away does not.
-    @Test func testRepresentativeLoopClosureUsesTheCoreThreshold() {
-        #expect(
-            WorkoutRouteGroup.defaultLoopClosureDistanceMeters == 100,
-            "the product loop-closure threshold changed; update this expectation deliberately"
-        )
-        let inside = RouteGroupsWorkspaceFixtures.namingGroup(
-            bearingDegrees: 3, totalDistanceMeters: 5_000, finishNorthMeters: 90
-        )
-        let outside = RouteGroupsWorkspaceFixtures.namingGroup(
-            bearingDegrees: 3, totalDistanceMeters: 5_000, finishNorthMeters: 110
-        )
-        let viewModel = RouteGroupsViewModel(workoutDetails: WorkoutDetailLoader(store: nil))
-        viewModel.refresh(
-            workouts: [],
-            organization: RouteGroupsWorkspaceFixtures.organization(groups: [inside, outside])
-        )
-
-        let names = Dictionary(uniqueKeysWithValues: viewModel.rows.map { ($0.id, $0.displayName) })
-        #expect(names[inside.id] == "5.0 km Loop")
-        #expect(names[outside.id] == "5.0 km Route")
-    }
-
     // MARK: - Heatmap picker follows the assignment pass
 
     /// The Personal Heatmap route picker reads its groups from the heatmap
     /// view model, which learns about organization changes only through
-    /// `applyOrganization`. The post-import assignment pass (and a full
-    /// re-cluster) publish their result through `applyRouteGroupPassResult`,
+    /// `applyOrganization`. The post-import assignment pass publishes its
+    /// result through `applyRouteGroupPassResult`,
     /// so a group created in this session must reach the picker without a
     /// relaunch.
     @Test func testAssignmentPassResultReachesTheHeatmapPicker() {
@@ -332,45 +164,5 @@ import Testing
     @Test func testRoutesSplitMinimumsStayUsable() {
         #expect(AppDesign.WindowLayout.routeListMinWidth >= 160)
         #expect(AppDesign.WindowLayout.routeDetailMinWidth >= 280)
-    }
-}
-
-/// Saved workouts, one of which is not handed over until `release()`, also
-/// when its reader is cancelled.
-@MainActor
-private final class OneHeldWorkoutSource: WorkoutLoading {
-    private let workouts: [UUID: RunWorkout]
-    private let heldID: UUID
-    private let held = AsyncStream<Void>.makeStream()
-    private var reader: CheckedContinuation<Void, Never>?
-
-    init(_ workouts: [RunWorkout], held: UUID) {
-        self.workouts = Dictionary(uniqueKeysWithValues: workouts.map { ($0.id, $0) })
-        heldID = held
-    }
-
-    func waitUntilHeld() async {
-        var iterator = held.stream.makeAsyncIterator()
-        _ = await iterator.next()
-    }
-
-    func release() {
-        reader?.resume()
-        reader = nil
-    }
-
-    func loadWorkout(id: UUID) async throws -> RunWorkout {
-        if id == heldID {
-            await withCheckedContinuation { continuation in
-                reader = continuation
-                held.continuation.yield()
-            }
-        }
-        guard let workout = workouts[id] else { throw WorkoutLibraryError.workoutMissing(id) }
-        return workout
-    }
-
-    func loadWorkouts(ids: [UUID]) async throws -> [RunWorkout] {
-        throw WorkoutLibraryError.libraryUnreadable("Not used here")
     }
 }

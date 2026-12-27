@@ -180,20 +180,13 @@ public struct WorkoutVideoExporter: Sendable {
 
         let size = CGSize(width: policy.width, height: policy.height)
         let appearance = WorkoutMapSnapshotAppearance(configuration.appearance)
-        let cacheKey = WorkoutMapSnapshotCacheKey(
-            workout: workout,
-            routeColorMode: routePrep.effectiveMode,
-            appearance: appearance,
-            size: size
-        )
         let request = WorkoutVideoMapPreparationRequest(
             size: size,
             appearance: appearance,
             routes: routePrep.lines,
             markers: routePrep.markers,
             routePoints: workout.routePoints,
-            lineWidth: 5,
-            cacheKey: cacheKey
+            lineWidth: 5
         )
 
         do {

@@ -24,11 +24,6 @@ struct RouteGroupMemberRow: Identifiable, Hashable {
     let workoutName: String
     let date: Date?
     let paceSecondsPerKilometer: Double?
-    /// The run traverses the representative's route in the opposite
-    /// direction (see `RouteGroupsViewModel.reversalFlags`). A hilly loop
-    /// reversed has a different pace profile, so the detail list marks it
-    /// rather than leaving an unexplained chart outlier.
-    let isReversed: Bool
     let isRepresentative: Bool
 }
 
@@ -62,8 +57,8 @@ protocol RouteGroupsHost: AnyObject {
 
 /// View model for the Routes workspace: the persisted route groups and
 /// assignments, derived route-group rows, the selected group's members and
-/// progression, the route-group passes (incremental assignment, backfill,
-/// re-cluster) and the manual route controls. The library-wide
+/// progression, the route-group passes (incremental assignment, backfill)
+/// and the manual route controls. The library-wide
 /// route-groups revision bumps once per pass.
 @Observable
 final class RouteGroupsViewModel {
@@ -85,20 +80,10 @@ final class RouteGroupsViewModel {
     /// The workout whose route is in `representativeRoute` or on its way.
     private var representativeRouteID: UUID?
     private(set) var pendingAssignmentCount = 0
-    /// Reversal flags per member workout, computed off the main actor, one
-    /// member at a time, with the coarse direction probe. Closed loops need the
-    /// sequence probe: their start and finish coincide, so endpoint proximity
-    /// cannot distinguish direction.
-    private(set) var reversalFlags: [UUID: Bool] = [:]
 
     // Feature-local pass progress. Never a library-wide invalidation token.
     private(set) var isAssigning = false
     private(set) var assignmentCurrentName = ""
-    private(set) var isReclustering = false
-    private(set) var reclusterCompletedCount = 0
-    private(set) var reclusterTotalCount = 0
-    private(set) var reclusterCurrentName = ""
-    private(set) var lastReclusterSummary: String?
 
     /// Persisted route groups, kept in step with the library.
     var routeGroups: [WorkoutRouteGroup] = []
@@ -114,10 +99,6 @@ final class RouteGroupsViewModel {
     /// Handle for the active post-import assignment pass.
     @ObservationIgnored
     private var routeGroupAssignmentTask: Task<Void, Never>?
-    /// Handle for the active full re-cluster pass. Internal so tests can await
-    /// the pass instead of polling its progress flags.
-    @ObservationIgnored
-    var routeGroupReclusterTask: Task<Void, Never>?
     /// Handle for the one-off assignment backfill.
     @ObservationIgnored
     private var routeGroupBackfillTask: Task<Void, Never>?
@@ -127,10 +108,6 @@ final class RouteGroupsViewModel {
     private var groups: [WorkoutRouteGroup] = []
     private var assignments: [WorkoutRouteGroupAssignment] = []
     private var assignmentByWorkout: [UUID: WorkoutRouteGroupAssignment] = [:]
-    /// Cache key guarding the async reversal pass.
-    private var reversalCacheKey: String?
-    @ObservationIgnored
-    var reversalTask: Task<Void, Never>?
 
     init(store: (any WorkoutRouteGroupStoring)? = nil, workoutDetails: WorkoutDetailLoader) {
         self.store = store
@@ -139,9 +116,7 @@ final class RouteGroupsViewModel {
 
     deinit {
         representativeRouteTask?.cancel()
-        reversalTask?.cancel()
         routeGroupAssignmentTask?.cancel()
-        routeGroupReclusterTask?.cancel()
         routeGroupBackfillTask?.cancel()
     }
 
@@ -185,29 +160,19 @@ final class RouteGroupsViewModel {
 
         var built: [RouteGroupRow] = []
         built.reserveCapacity(groups.count)
-        // Derived names are set-level: collisions are only visible against the
-        // sibling set. Derive once for the whole rebuild and index by id —
-        // deriving per row would re-derive the entire set O(n²) times and
-        // produce names that ignore one another.
-        let derivedNames = WorkoutRouteGroup.derivedDisplayNames(
-            for: groups,
-            loopClosureDistanceMeters: WorkoutRouteGroup.defaultLoopClosureDistanceMeters
-        )
         for group in groups {
             let memberIDs = memberIDsByGroup[group.id] ?? []
             let members = memberIDs.compactMap { workoutsByID[$0] }
-            let representativeID = effectiveRepresentativeID(for: group, memberIDs: memberIDs)
+            let representativeID = representativeID(for: group, memberIDs: memberIDs)
             let representative = representativeID.flatMap { workoutsByID[$0] }
             let paces = members.compactMap { entry -> Double? in
                 let pace = entry.summary.averagePaceSecondsPerKilometer
                 return pace.isFinite && pace > 0 ? pace : nil
             }
             let dates = members.compactMap { WorkoutLibraryEntry.canonicalStartDate(for: $0) }
-            let displayName = derivedNames[group.id]
-                ?? String(localized: "route_group.unnamed", defaultValue: "Route", bundle: .main)
             built.append(RouteGroupRow(
                 id: group.id,
-                displayName: displayName,
+                displayName: group.displayName,
                 runCount: members.count,
                 lastRunDate: dates.max(),
                 bestPaceSecondsPerKilometer: vDSP.bounds(paces)?.minimum,
@@ -249,7 +214,7 @@ final class RouteGroupsViewModel {
         let memberIDs = assignments.compactMap { assignment -> UUID? in
             assignment.groupID == groupID ? assignment.workoutID : nil
         }
-        let representativeID = effectiveRepresentativeID(for: group, memberIDs: memberIDs)
+        let representativeID = representativeID(for: group, memberIDs: memberIDs)
 
         var members: [RouteGroupMemberRow] = []
         var progression: [RouteGroupProgressionPoint] = []
@@ -263,7 +228,6 @@ final class RouteGroupsViewModel {
                 workoutName: workout.displayName,
                 date: WorkoutLibraryEntry.canonicalStartDate(for: workout),
                 paceSecondsPerKilometer: validPace,
-                isReversed: reversalFlags[workoutID] ?? false,
                 isRepresentative: workoutID == representativeID
             ))
             if let validPace, let date = WorkoutLibraryEntry.canonicalStartDate(for: workout) {
@@ -295,11 +259,6 @@ final class RouteGroupsViewModel {
         progressionPoints = progression
         representativeWorkoutID = representativeID
         loadRepresentativeRoute(id: representativeID.flatMap { workoutsByID[$0]?.id })
-        refreshReversalFlags(
-            groupID: groupID,
-            representativeID: representativeID,
-            memberIDs: memberIDs.filter { workoutsByID[$0] != nil }
-        )
     }
 
     private func loadRepresentativeRoute(id: UUID?) {
@@ -320,112 +279,12 @@ final class RouteGroupsViewModel {
         }
     }
 
-    /// Computes member reversal flags off the main actor, one member at a time.
-    /// Results publish once for the whole group; the cache key covers
-    /// membership and representative identity so pinning a representative
-    /// recomputes.
-    private func refreshReversalFlags(
-        groupID: UUID,
-        representativeID: UUID?,
-        memberIDs: [UUID]
-    ) {
-        guard let representativeID, workoutsByID[representativeID] != nil else {
-            reversalFlags = [:]
-            return
-        }
-        let key = [
-            groupID.uuidString,
-            representativeID.uuidString,
-            "\(memberIDs.count)"
-        ].joined(separator: "|") + "|" + memberIDs.map { $0.uuidString }.sorted().prefix(64).joined(separator: ",")
-        if key == reversalCacheKey {
-            return
-        }
-        reversalCacheKey = key
-        let flags = reversalFlags
-        reversalTask?.cancel()
-        reversalTask = Task(name: "detectRouteReversals") { [weak self, workoutDetails] in
-            guard let representative = try? await workoutDetails.workoutForOneUse(id: representativeID) else {
-                self?.forgetReversals(key: key)
-                return
-            }
-            var computed: [UUID: Bool] = [:]
-            var hasUnreadMember = false
-            // One route at a time: a group can hold most of the library.
-            for memberID in memberIDs {
-                if Task.isCancelled { return }
-                // An unreadable member is shown without a direction.
-                guard let member = try? await workoutDetails.workoutForOneUse(id: memberID) else {
-                    hasUnreadMember = true
-                    continue
-                }
-                computed[memberID] = await Self.runsOppositeDirection(
-                    member: member,
-                    representative: representative
-                )
-            }
-            await MainActor.run {
-                guard let self, !Task.isCancelled else { return }
-                self.mergeReversalFlags(computed, into: flags, key: key)
-                // The pass is not complete: the next refresh reads the
-                // missing members again.
-                if hasUnreadMember {
-                    self.forgetReversals(key: key)
-                }
-            }
-        }
-    }
-
-    /// The direction probe of one member, off the main actor.
-    @concurrent
-    private nonisolated static func runsOppositeDirection(
-        member: RunWorkout, representative: RunWorkout
-    ) async -> Bool {
-        RouteGroupingMatcher.memberRunsOppositeDirection(member: member, representative: representative)
-    }
-
-    /// Lets the next refresh compute the flags again.
-    private func forgetReversals(key: String) {
-        if key == reversalCacheKey, !Task.isCancelled {
-            reversalCacheKey = nil
-        }
-    }
-
-    private func mergeReversalFlags(
-        _ computed: [UUID: Bool],
-        into previous: [UUID: Bool],
-        key: String
-    ) {
-        guard key == reversalCacheKey else { return }
-        var merged = computed
-        for (id, value) in previous where merged[id] == nil {
-            merged[id] = value
-        }
-        reversalFlags = merged
-        // Re-apply the freshly computed flags onto the member rows.
-        if memberRows.isEmpty { return }
-        memberRows = memberRows.map { row in
-            RouteGroupMemberRow(
-                id: row.id,
-                workoutName: row.workoutName,
-                date: row.date,
-                paceSecondsPerKilometer: row.paceSecondsPerKilometer,
-                isReversed: reversalFlags[row.id] ?? false,
-                isRepresentative: row.isRepresentative
-            )
-        }
-    }
-
-    /// The pinned representative when it is still a member, else the cached
-    /// derived summary, else the first member.
-    private func effectiveRepresentativeID(
+    /// The cached representative when it is still a member, else the first
+    /// member.
+    private func representativeID(
         for group: WorkoutRouteGroup,
         memberIDs: [UUID]
     ) -> UUID? {
-        if let pinned = group.pinnedRepresentativeWorkoutID,
-           memberIDs.contains(pinned) {
-            return pinned
-        }
         if let summary = group.representativeSummary,
            memberIDs.contains(summary.workoutID) {
             return summary.workoutID
@@ -437,7 +296,7 @@ final class RouteGroupsViewModel {
     func representativeWorkout(for groupID: UUID) -> WorkoutSummary? {
         guard let group = groups.first(where: { $0.id == groupID }) else { return nil }
         let memberIDs = assignments.compactMap { $0.groupID == groupID ? $0.workoutID : nil }
-        guard let id = effectiveRepresentativeID(for: group, memberIDs: memberIDs) else {
+        guard let id = representativeID(for: group, memberIDs: memberIDs) else {
             return nil
         }
         return workoutsByID[id]
@@ -456,29 +315,6 @@ final class RouteGroupsViewModel {
     func assignmentFinished() {
         isAssigning = false
         assignmentCurrentName = ""
-    }
-
-    func reclusterStarted(totalCount: Int) {
-        isReclustering = true
-        reclusterCompletedCount = 0
-        reclusterTotalCount = totalCount
-        reclusterCurrentName = ""
-    }
-
-    func reclusterProgress(
-        completedCount: Int,
-        totalCount: Int,
-        currentWorkoutName: String
-    ) {
-        reclusterCompletedCount = completedCount
-        reclusterTotalCount = totalCount
-        reclusterCurrentName = currentWorkoutName
-    }
-
-    func reclusterFinished(summary: String?) {
-        isReclustering = false
-        reclusterCurrentName = ""
-        lastReclusterSummary = summary
     }
 
     // MARK: - Geometry helpers
@@ -589,66 +425,9 @@ extension RouteGroupsViewModel {
         }
     }
 
-    /// Run a full re-cluster with progress and cancellation. A cancelled or
-    /// failed pass leaves the previous groups untouched in the library and
-    /// in memory; the visible list is only replaced on success.
-    func reclusterRouteGroups() {
-        guard routeGroupReclusterTask == nil,
-              let store,
-              let host,
-              host.hasPersistedLibrary,
-              !host.workouts.isEmpty else {
-            return
-        }
-        reclusterStarted(totalCount: host.workouts.count)
-        let progress: @Sendable (RouteGroupingPassProgress) -> Void = { [weak self] update in
-            guard let self else { return }
-            Task { @MainActor in
-                self.reclusterProgress(
-                    completedCount: update.completedCount,
-                    totalCount: update.totalCount,
-                    currentWorkoutName: update.currentWorkoutName
-                )
-            }
-        }
-        routeGroupReclusterTask = Task(name: "reclusterRouteGroups") { [weak self] in
-            do {
-                let result = try await store.reclusterRouteGroups(policy: .default, progress: progress)
-                self?.applyRouteGroupPassResult(
-                    groups: result.groups,
-                    assignments: result.assignments
-                )
-                self?.reclusterFinished(summary: Self.reclusterSummary(
-                    groupCount: result.groups.count,
-                    assignments: result.assignments
-                ))
-                self?.bumpLibraryRevision()
-                self?.refreshRouteGroups()
-            } catch is CancellationError {
-                self?.reclusterFinished(summary: nil)
-            } catch {
-                self?.reclusterFinished(summary: nil)
-                self?.host?.presentError(studioLocalized("Could not re-cluster routes; the previous routes are unchanged: \(error.localizedDescription)"))
-            }
-            self?.routeGroupReclusterTask = nil
-        }
-    }
-
-    /// The runs that are on a route, not every run the pass looked at.
-    static func reclusterSummary(groupCount: Int, assignments: [WorkoutRouteGroupAssignment]) -> String {
-        studioLocalized("\(assignments.count { $0.groupID != nil }) runs on \(groupCount) routes")
-    }
-
     /// Whether a route-group pass is currently running.
     var isRouteGroupPassRunning: Bool {
-        routeGroupAssignmentTask != nil
-            || routeGroupBackfillTask != nil
-            || routeGroupReclusterTask != nil
-    }
-
-    /// Cancel the active full re-cluster. The previous groups stay intact.
-    func cancelRouteGroupRecluster() {
-        routeGroupReclusterTask?.cancel()
+        routeGroupAssignmentTask != nil || routeGroupBackfillTask != nil
     }
 
     /// Apply a pass result to in-memory organization state and rebuild the
@@ -663,8 +442,7 @@ extension RouteGroupsViewModel {
         let organization = host.syncLibraryIndex()
         // The heatmap route picker reads the heatmap view model's own copy
         // of the organization; without this hand-off a group created by the
-        // post-import pass (or a re-cluster) reaches the All Runs filter but
-        // not the picker.
+        // post-import pass reaches the All Runs filter but not the picker.
         host.applyHeatmapOrganization(organization)
     }
 
@@ -712,16 +490,6 @@ extension RouteGroupsViewModel {
         guard let store else { return }
         do {
             try await store.removeWorkoutFromRouteGroup(workoutID: workoutID)
-            await refreshRouteGroupOrganization()
-        } catch {
-            host?.reportOrganizationEditError(error.localizedDescription)
-        }
-    }
-
-    func pinRouteGroupRepresentative(groupID: UUID, workoutID: UUID) async {
-        guard let store else { return }
-        do {
-            try await store.pinRouteGroupRepresentative(groupID: groupID, workoutID: workoutID)
             await refreshRouteGroupOrganization()
         } catch {
             host?.reportOrganizationEditError(error.localizedDescription)

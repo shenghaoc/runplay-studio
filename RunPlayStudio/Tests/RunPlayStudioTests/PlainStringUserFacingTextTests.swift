@@ -49,10 +49,7 @@ import Testing
     ]
 
     /// Whole files whose strings are never shown in the app's UI.
-    private static let exemptFiles: [String: String] = [
-        "RunPlayStudio/Sources/DemoAssets/":
-            "headless README-asset command line: its output goes to a terminal, not a window",
-    ]
+    private static let exemptFiles: [String: String] = [:]
 
     @Test func testStudioAndPlatformHoldNoPlainStringUserFacingText() throws {
         // Resolve symlinks on both sides: a checkout under /tmp is enumerated
