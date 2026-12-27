@@ -136,6 +136,9 @@ public struct WorkoutTimeline: Sendable {
     let elapsedSecondsByPoint: [Double]
     private let activeSecondsByPoint: [Double]
     let distanceMetersByPoint: [Double]
+    /// The route segment of each point. Lookups read it here and not in
+    /// `routePoints`, whose elements are far larger.
+    private let segmentIndexByPoint: [Int]
     /// Standalone heart rate, when that representation owns this workout's
     /// readings instead of the route points.
     ///
@@ -176,6 +179,7 @@ public struct WorkoutTimeline: Sendable {
         self.routePoints = routePoints
         self.elevationProfile = elevationProfile
         self.standaloneHeartRateSamples = standaloneHeartRateSamples
+        segmentIndexByPoint = routePoints.map(\.routeSegmentIndex)
 
         guard let first = routePoints.first else {
             elapsedSecondsByPoint = []
@@ -568,7 +572,7 @@ public struct WorkoutTimeline: Sendable {
             let nextIndex = index + 1
             let pointTime = elapsedSecondsByPoint[index]
             let nextTime = elapsedSecondsByPoint[nextIndex]
-            let sameSegment = routePoints[index].routeSegmentIndex == routePoints[nextIndex].routeSegmentIndex
+            let sameSegment = segmentIndexByPoint[index] == segmentIndexByPoint[nextIndex]
 
             if sameSegment, nextTime > pointTime, clampedTime > pointTime {
                 let intervalActive = Self.safeDifference(
@@ -724,15 +728,17 @@ public struct WorkoutTimeline: Sendable {
             upperBound: totalDistanceMeters
         )
 
+        // The first point at or after the target. The target is at most the
+        // last distance, so there is one. Halving the length keeps the loop
+        // free of branches that depend on the data: segment detection makes
+        // this search for every window.
         var low = 0
-        var high = distanceMetersByPoint.count - 1
-        while low < high {
-            let middle = (low + high) / 2
-            if distanceMetersByPoint[middle] < target {
-                low = middle + 1
-            } else {
-                high = middle
-            }
+        var length = distanceMetersByPoint.count
+        while length > 0 {
+            let half = length >> 1
+            let isBefore = distanceMetersByPoint[low + half] < target
+            low = isBefore ? low + half + 1 : low
+            length = isBefore ? length - half - 1 : half
         }
 
         if distanceMetersByPoint[low] == target {
@@ -742,7 +748,7 @@ public struct WorkoutTimeline: Sendable {
         guard low > 0 else { return .point(0) }
         let before = low - 1
         let after = low
-        guard routePoints[before].routeSegmentIndex == routePoints[after].routeSegmentIndex else {
+        guard segmentIndexByPoint[before] == segmentIndexByPoint[after] else {
             return .point(role == .rangeStart ? after : before)
         }
 
@@ -777,7 +783,7 @@ public struct WorkoutTimeline: Sendable {
         // still include stationary timer time at the end of the workout. The
         // stop/resume rule below applies only when the duplicate run crosses a
         // route-segment boundary.
-        if routePoints[first].routeSegmentIndex == routePoints[last].routeSegmentIndex {
+        if segmentIndexByPoint[first] == segmentIndexByPoint[last] {
             return role == .rangeEnd && last == routePoints.count - 1 ? last : first
         }
 
@@ -825,7 +831,7 @@ public struct WorkoutTimeline: Sendable {
 
         let before = insertion - 1
         let after = insertion
-        let sameSegment = routePoints[before].routeSegmentIndex == routePoints[after].routeSegmentIndex
+        let sameSegment = segmentIndexByPoint[before] == segmentIndexByPoint[after]
         let beforeTime = elapsedSecondsByPoint[before]
         let afterTime = elapsedSecondsByPoint[after]
 
@@ -861,7 +867,7 @@ public struct WorkoutTimeline: Sendable {
         }
         let first = low
 
-        if routePoints[first].routeSegmentIndex == routePoints[last].routeSegmentIndex {
+        if segmentIndexByPoint[first] == segmentIndexByPoint[last] {
             return role == .rangeEnd ? last : first
         }
 
@@ -876,18 +882,18 @@ public struct WorkoutTimeline: Sendable {
     /// last point of the prior segment.
     private func segmentBoundaryIndex(first: Int, last: Int, atRangeStart: Bool) -> Int {
         if atRangeStart {
-            let resumedSegment = routePoints[last].routeSegmentIndex
+            let resumedSegment = segmentIndexByPoint[last]
             var selected = last
             while selected > first,
-                  routePoints[selected - 1].routeSegmentIndex == resumedSegment {
+                  segmentIndexByPoint[selected - 1] == resumedSegment {
                 selected -= 1
             }
             return selected
         }
-        let priorSegment = routePoints[first].routeSegmentIndex
+        let priorSegment = segmentIndexByPoint[first]
         var selected = first
         while selected < last,
-              routePoints[selected + 1].routeSegmentIndex == priorSegment {
+              segmentIndexByPoint[selected + 1] == priorSegment {
             selected += 1
         }
         return selected
@@ -927,29 +933,6 @@ public struct WorkoutTimeline: Sendable {
 
     private static func interpolate(_ first: Double, _ second: Double, _ fraction: Double) -> Double {
         first + ((second - first) * fraction)
-    }
-
-    // MARK: - Segment-detection snapshot
-
-    /// Lightweight copy-on-write snapshot of the timeline arrays consumed by
-    /// the segment-detection kernel.
-    struct WorkoutTimelineSegmentDetectionSnapshot: Sendable {
-        let distancesMeters: [Double]
-        let elapsedSeconds: [Double]
-        let activeSeconds: [Double]
-    }
-
-    /// Returns the exact internal timeline arrays through copy-on-write so
-    /// `SegmentDetector` can build the kernel input without
-    /// recomputing any timeline values.
-    func segmentDetectionSnapshot()
-        -> WorkoutTimelineSegmentDetectionSnapshot
-    {
-        WorkoutTimelineSegmentDetectionSnapshot(
-            distancesMeters: distanceMetersByPoint,
-            elapsedSeconds: elapsedSecondsByPoint,
-            activeSeconds: activeSecondsByPoint
-        )
     }
 }
 

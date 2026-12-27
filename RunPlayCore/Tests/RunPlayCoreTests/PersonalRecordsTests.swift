@@ -90,6 +90,24 @@ import Testing
         }
     }
 
+    /// A route exactly as long as a window gives that window the whole run.
+    @Test func testMarathonLongRouteYieldsTheWholeRunWindow() throws {
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let points = [0.0, 21_097.5, 42_195].map { distance in
+            RoutePoint(
+                timestamp: start.addingTimeInterval(distance * 0.3),
+                latitude: 1 + distance / 100_000,
+                longitude: 1,
+                distanceFromStartMeters: distance,
+                elapsedSeconds: distance * 0.3
+            )
+        }
+        let marathon = try #require(detectRecords(points).windows.first { $0.category == .fastestMarathon })
+        #expect(marathon.startDistanceMeters == 0)
+        #expect(marathon.endDistanceMeters == 42_195)
+        #expect(abs(marathon.paceSecondsPerKilometer - 300) < 1e-9)
+    }
+
     @Test func testRecordWindowSpanningPauseCountsIt() {
         // The only 5 km window spans the 500 s pause at 2 km: 1,250 s of
         // running at 250 s/km make 1,750 s, which is 350 s/km.

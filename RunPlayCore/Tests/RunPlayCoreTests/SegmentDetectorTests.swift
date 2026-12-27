@@ -119,6 +119,65 @@ import Testing
         #expect(abs((slowest.paceSecondsPerKilometer ?? -1) - 600) <= 0.001)
     }
 
+    /// The pace limits apply to the clock of each search: with a pause that
+    /// takes every elapsed pace past the limit, only the slowest window stays.
+    @Test func testPaceLimitsApplyToEachClock() throws {
+        let start = Date()
+        let segments = SegmentDetector.detectSegments(from: RunWorkout(routePoints: [
+            segmentPoint(start: start, time: 0, distance: 0, segment: 0),
+            segmentPoint(start: start, time: 150, distance: 500, segment: 0),
+            segmentPoint(start: start, time: 2_150, distance: 500, segment: 1),
+            segmentPoint(start: start, time: 2_300, distance: 1_000, segment: 1)
+        ]))
+
+        #expect(!segments.contains { $0.type == .fastest1km })
+        let slowest = try #require(segments.first { $0.type == .slowest1km })
+        #expect(abs((slowest.paceSecondsPerKilometer ?? -1) - 300) < 1e-6)
+    }
+
+    /// A 4 km run at 300 s/km whose third kilometre is run at 240 s/km: the
+    /// fastest kilometre is that third kilometre, and the fastest 400 m lies
+    /// inside it.
+    @Test func testFastestKilometreIsFoundWhereItWasRun() throws {
+        let start = Date()
+        var seconds = 0.0
+        let points = (0...40).map { index -> RoutePoint in
+            let distance = Double(index) * 100
+            if index > 0 {
+                seconds += distance > 2_000 && distance <= 3_000 ? 24 : 30
+            }
+            return segmentPoint(start: start, time: seconds, distance: distance, segment: 0)
+        }
+        let segments = SegmentDetector.detectSegments(from: RunWorkout(routePoints: points))
+
+        let kilometre = try #require(segments.first { $0.type == .fastest1km })
+        #expect(kilometre.startDistanceMeters == 2_000)
+        #expect(kilometre.endDistanceMeters == 3_000)
+        #expect(abs((kilometre.paceSecondsPerKilometer ?? -1) - 240) < 1e-9)
+
+        let fourHundred = try #require(segments.first { $0.type == .fastest400m })
+        #expect(fourHundred.startDistanceMeters >= 2_000 && fourHundred.endDistanceMeters <= 3_000)
+        #expect(abs((fourHundred.paceSecondsPerKilometer ?? -1) - 240) < 1e-9)
+
+        let slowest = try #require(segments.first { $0.type == .slowest1km })
+        #expect(abs((slowest.paceSecondsPerKilometer ?? -1) - 300) < 1e-9)
+    }
+
+    /// The pace divides by the distance between the two boundaries as they
+    /// round, not by the nominal window length.
+    @Test func testPaceUsesTheRoundedDistanceBetweenTheBoundaries() throws {
+        let start = Date()
+        let from = 8_388_475.4963460555
+        let to = from + 1_000
+        let segments = SegmentDetector.detectSegments(from: RunWorkout(routePoints: [
+            segmentPoint(start: start, time: 0, distance: from, segment: 0),
+            segmentPoint(start: start, time: 300, distance: to, segment: 0)
+        ]))
+
+        let fastest = try #require(segments.first { $0.type == .fastest1km })
+        #expect(fastest.paceSecondsPerKilometer == (300 / (to - from)) * 1_000)
+    }
+
     // MARK: - Edge Cases
 
     @Test func testSinglePointRouteReturnsNoSegments() {
@@ -370,21 +429,19 @@ import Testing
                 routeSegmentIndex: 0
             )
         }
-        let timeline = WorkoutTimeline(routePoints: points)
-        let elevationProfile = ElevationProfile(routePoints: points)
-        #expect(elevationProfile.hasMeaningfulElevation)
-
-        var configuration = SegmentDetectionConfiguration()
-        configuration.elevation = .init(200, 100)
-        configuration.maximumEvaluations = 1_000
-        let candidates = try SegmentDetector.searchWindows(
-            points: points,
-            timeline: timeline,
-            elevationProfile: elevationProfile,
-            configuration: configuration,
-            cancellationCheckStride: 2_048,
-            isCancelled: { false }
+        let workout = RunWorkout(routePoints: points)
+        let policy = RouteQualityPolicy(
+            elevationHighlightWindowRouteFraction: 1,
+            elevationHighlightMinimumWindowMeters: 200,
+            elevationHighlightMaximumWindowMeters: 200,
+            elevationHighlightMinimumStepMeters: 100
         )
-        #expect(candidates.contains { $0.kind == .biggestClimb || $0.kind == .biggestDescent })
+        let context = WorkoutAnalysisContext(workout: workout, policy: policy)
+        #expect(context.elevationProfile.hasMeaningfulElevation)
+
+        let segments = try SegmentDetector.detectSegmentsAndPersonalRecords(
+            from: workout, context: context, policy: policy, isCancelled: { false }
+        ).segments
+        #expect(segments.contains { $0.type == .biggestClimb || $0.type == .biggestDescent })
     }
 }

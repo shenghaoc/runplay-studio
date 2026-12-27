@@ -62,8 +62,8 @@ public `RunPlayCore` signature. Kernels do no I/O, retain nothing between
 calls, and call nothing back. Their tests live in
 `RunPlayCore/Tests/RunPlayCoreTests/Kernels` and run in `RunPlayCoreTests`.
 The kernels have no golden digests: each kernel's tests assert its observable
-behaviour, such as identical routes aligning on the diagonal, or the fastest
-kilometre being found where it was run.
+behaviour, such as identical routes aligning on the diagonal, or a real hill
+staying in the elevation profile.
 
 **Scope.** `RunPlayCore/Sources/Kernels`, the Core services that call them,
 and their tests.
@@ -93,6 +93,9 @@ The C++ code that the kernels come from was removed in
 - The raw ascent fallback (`rawElevationGainMeters` /
   `rawElevationLossMeters` in `RunSummary`), an extraction-stage linear sum in
   Core.
+- Segment detection. `SegmentDetector` slides each window along
+  `WorkoutTimeline` and reads the climb and descent of a window from
+  `ElevationProfile`.
 - No further kernel is selected. `MovementProfile`,
   `MetricSmoother`, `SplitCalculator`, `RouteAlignmentSampleBuilder` and Core
   post-DTW block/diagnostics work, and `WorkoutLibraryQueryService` stay
@@ -120,6 +123,11 @@ The C++ code that the kernels come from was removed in
   things. One is a retained accumulator, which contradicts the contract that a
   kernel retains nothing between calls. The other is a Core-owned
   open-addressed table plus a rehash boundary.
+- Segment detection: a kernel made the same searches on a copy of the
+  timeline and the elevation profile, and `SegmentDetector` then checked each
+  window against the timeline. Both gave the same highlights and records on
+  the sample runs. Without the copy, the detection of a 100,000-point route
+  took about 12 ms against 14 ms with the kernel (release build, 2026-12-27).
 - Raw ascent fallback: it runs once per analysis and is never on a per-view
   path, so a kernel contract would give no user-visible gain.
 - `MovementProfile`: "the refreshed one-million-point analysis profile measured
@@ -134,9 +142,6 @@ The C++ code that the kernels come from was removed in
   shared in Swift".
 - `RouteAlignmentSampleBuilder`: "remaining alignment cost outside native DTW
   is small on ordinary pairs; DTW path is already native."
-- Combined full-analysis kernel as the first cutover: "SegmentDetector alone
-  already holds most of the analysis wall and is more reviewable as one
-  phase."
 - Geometry stages migrated as one phase because each boundary crossing pays a
   fixed conversion tax. The tax was roughly 0.9 ms of a bridge call on a
   100,000-point fixture, measured against the C++ kernel at the time.
@@ -144,6 +149,7 @@ The C++ code that the kernels come from was removed in
 
 **Evidence.** [`RouteMetricScaleBuckets`](../RunPlayCore/Sources/Services/RouteMetricScaleBuckets.swift),
 [`DistanceWeightedStatistics.weightedQuantiles`](../RunPlayCore/Sources/Services/DistanceWeightedStatistics.swift),
+[`SegmentDetector`](../RunPlayCore/Sources/Services/SegmentDetector.swift),
 [`RunSummary.rawElevationGainMeters`](../RunPlayCore/Sources/Models/RunSummary.swift).
 
 ## Apple frameworks first
