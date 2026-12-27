@@ -123,7 +123,8 @@ enum SegmentDetection {
         init(exact index: Int) { self.init(index, index) }
     }
 
-    /// `std::lower_bound` (or `upper_bound`) over the sorted distances. The
+    /// The first index whose distance is not below `target` or, with `upper`,
+    /// is above it, by binary search over the sorted distances. The
     /// halving form keeps the loop free of data-dependent branches, so the
     /// compiler can select between the two bounds without a mispredicted jump.
     @inline(__always)
@@ -403,9 +404,7 @@ enum SegmentDetection {
                   let b = location(samples, distance: end, start: false, elevation: true)
             else { continue }
 
-            // The C++ code repeats these pure distance lookups for each
-            // cumulative field. Reuse the same locations without changing
-            // boundary selection or arithmetic within any field.
+            // Every cumulative field of the window reads these two locations.
             let startBefore = samples[a.before]
             let startAfter = samples[a.after]
             let endBefore = samples[b.before]

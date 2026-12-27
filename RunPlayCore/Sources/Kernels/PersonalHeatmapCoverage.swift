@@ -1,15 +1,9 @@
 import Darwin
 
-/// The status failures per-workout heatmap coverage can report with a borrowed
-/// input span and a kernel-owned result.
-///
-/// The kernel returns exactly the cells it found, so there is no buffer or
-/// capacity failure. It throws only `invalidConfiguration`; the other two cases
-/// match the C++ status set.
+/// The failure per-workout heatmap coverage can report. The kernel returns
+/// exactly the cells it found, so there is no buffer or capacity failure.
 enum PersonalHeatmapCoverageError: Error, Equatable {
     case invalidConfiguration
-    case invalidInputContract
-    case internalFailure
 }
 
 struct PersonalHeatmapRouteSample: Sendable {
@@ -55,19 +49,10 @@ enum PersonalHeatmapCoverage {
         var effectiveSegment: UInt64
     }
 
-    /// C++ `std::max(a, b)` is `(a < b) ? b : a`; `std::min(a, b)` is `(b < a) ? b : a`.
-    @inline(__always)
-    private static func cppMax(_ a: Double, _ b: Double) -> Double { a < b ? b : a }
-
-    @inline(__always)
-    private static func cppMin(_ a: Double, _ b: Double) -> Double { b < a ? b : a }
-
     private static func project(latitude: Double, longitude: Double) -> (x: Double, y: Double)? {
         guard GeoDistance.isValidCoordinate(lat: latitude, lon: longitude) else { return nil }
 
-        let lat = cppMin(cppMax(latitude, -maximumLatitudeDegrees), maximumLatitudeDegrees)
-        // The coordinate is finite and within ±180, so the finite guard of the
-        // C++ normalizer never returns early.
+        let lat = min(max(latitude, -maximumLatitudeDegrees), maximumLatitudeDegrees)
         var lon = fmod(longitude, 360.0)
         if lon <= -180.0 {
             lon += 360.0
@@ -75,7 +60,6 @@ enum PersonalHeatmapCoverage {
             lon -= 360.0
         }
 
-        // Keep the operation order: (lat * pi) / 180, then radius multiplications.
         let latRad = lat * Double.pi / 180.0
         let lonRad = lon * Double.pi / 180.0
         let radius = GeoDistance.earthRadiusMeters
@@ -87,12 +71,10 @@ enum PersonalHeatmapCoverage {
     }
 
     /// Returns `nil` for a nonfinite input, a nonpositive cell size, or a
-    /// quotient outside `Int64`. A quotient of exactly 2^63 passes the C++ range
-    /// check and then converts out of range, which is undefined behaviour there;
-    /// it needs a cell size below 2.2e-12 m. Swift rejects it instead of trapping.
+    /// quotient outside `Int64`.
     private static func cellIndex(_ projected: Double, _ cellSizeMeters: Double) -> Int64? {
         if !projected.isFinite || !cellSizeMeters.isFinite || cellSizeMeters <= 0.0 { return nil }
-        let clamped = cppMin(cppMax(projected, -halfWorldMeters), halfWorldMeters)
+        let clamped = min(max(projected, -halfWorldMeters), halfWorldMeters)
         let quotient = (clamped / cellSizeMeters).rounded(.down)
         if !quotient.isFinite || quotient < -9_223_372_036_854_775_808.0
             || quotient >= 9_223_372_036_854_775_808.0 {
@@ -101,78 +83,51 @@ enum PersonalHeatmapCoverage {
         return Int64(quotient)
     }
 
-    /// Open-addressing set of cells. Insertion order does not matter: the result
-    /// is sorted by `(y, x)` before it leaves the kernel.
-    private struct CellSet {
-        private struct Slot {
-            var x: Int64 = 0
-            var y: Int64 = 0
-            var used: Bool = false
+    /// The cells a route has visited, with repeats until the next `sortAndDropRepeats`.
+    private struct VisitedCells {
+        private(set) var cells: [PersonalHeatmapCellIndex] = []
+        /// The count at which the repeats are dropped. It bounds the memory of
+        /// a route that crosses the same cells many times: the list never holds
+        /// more than the larger of 65,536 cells and twice the distinct cells.
+        private var limit = minimumLimit
+        private static let minimumLimit = 65_536
+
+        init(capacity: Int) {
+            cells.reserveCapacity(capacity)
         }
 
-        private var slots: [Slot]
-        private var mask: Int
-        private(set) var count = 0
-
-        init(minimumCapacity: Int) {
-            var capacity = 64
-            while capacity < minimumCapacity * 2 { capacity <<= 1 }
-            slots = [Slot](repeating: Slot(), count: capacity)
-            mask = capacity - 1
-        }
-
+        /// Records a visited cell. A route stays in one cell for many points,
+        /// so a repeat of the last cell is dropped here.
         @inline(__always)
-        private static func slot(_ x: Int64, _ y: Int64) -> Int {
-            // Same split-mix combination the C++ hash uses, finished with a
-            // xor-shift so low bits depend on every input bit.
-            let ux = UInt64(bitPattern: x)
-            let uy = UInt64(bitPattern: y)
-            var h = ux ^ (uy &+ 0x9e37_79b9_7f4a_7c15 &+ (ux << 6) &+ (ux >> 2))
-            h = (h ^ (h >> 32)) &* 0xd6e8_feb8_6659_fd93
-            h ^= h >> 32
-            return Int(truncatingIfNeeded: h)
-        }
-
-        mutating func insert(x: Int64, y: Int64) {
-            var index = Self.slot(x, y) & mask
-            while slots[index].used {
-                if slots[index].x == x && slots[index].y == y { return }
-                index = (index + 1) & mask
-            }
-            slots[index] = Slot(x: x, y: y, used: true)
-            count += 1
-            if count * 2 > slots.count { grow() }
-        }
-
-        private mutating func grow() {
-            let old = slots
-            slots = [Slot](repeating: Slot(), count: old.count * 2)
-            mask = slots.count - 1
-            for slot in old where slot.used {
-                var index = Self.slot(slot.x, slot.y) & mask
-                while slots[index].used { index = (index + 1) & mask }
-                slots[index] = slot
+        mutating func visit(x: Int64, y: Int64) {
+            let cell = PersonalHeatmapCellIndex(x: x, y: y)
+            if cells.last == cell { return }
+            cells.append(cell)
+            if cells.count >= limit {
+                sortAndDropRepeats()
+                limit = max(Self.minimumLimit, 2 * cells.count)
             }
         }
 
-        func sortedCells() -> [PersonalHeatmapCellIndex] {
-            var cells: [PersonalHeatmapCellIndex] = []
-            cells.reserveCapacity(count)
-            for slot in slots where slot.used {
-                cells.append(PersonalHeatmapCellIndex(x: slot.x, y: slot.y))
-            }
+        /// Leaves each visited cell once, ascending by `(y, x)`.
+        mutating func sortAndDropRepeats() {
             cells.sort { lhs, rhs in
                 if lhs.y != rhs.y { return lhs.y < rhs.y }
                 return lhs.x < rhs.x
             }
-            return cells
+            var kept = 0
+            for index in cells.indices where kept == 0 || cells[index] != cells[kept - 1] {
+                cells[kept] = cells[index]
+                kept += 1
+            }
+            cells.removeSubrange(kept...)
         }
     }
 
     // swiftlint:disable:next cyclomatic_complexity - one ordered operation; the cell cursor, boundary distances and cell count advance together
     private static func supercoverGridTraversal(
         start: ProjectedSample, end: ProjectedSample, cellSizeMeters: Double,
-        maximumCells: UInt, visited: inout CellSet
+        maximumCells: UInt, visited: inout VisitedCells
     ) {
         if maximumCells < 1 { return }
 
@@ -180,7 +135,7 @@ enum PersonalHeatmapCoverage {
               let startY = cellIndex(start.y, cellSizeMeters) else { return }
 
         if start.x == end.x && start.y == end.y {
-            visited.insert(x: startX, y: startY)
+            visited.visit(x: startX, y: startY)
             return
         }
 
@@ -188,7 +143,7 @@ enum PersonalHeatmapCoverage {
               let endY = cellIndex(end.y, cellSizeMeters) else { return }
 
         if startX == endX && startY == endY {
-            visited.insert(x: startX, y: startY)
+            visited.visit(x: startX, y: startY)
             return
         }
 
@@ -206,13 +161,9 @@ enum PersonalHeatmapCoverage {
 
         // `index` is at most 2^63 - 1024 (the largest double below 2^63), so
         // `index + 1` cannot overflow.
+        // Called only with a step that is not zero.
         func nextBoundary(_ index: Int64, _ step: Int64, _ cellSize: Double) -> Double {
-            if step > 0 {
-                return Double(index + 1) * cellSize
-            } else if step < 0 {
-                return Double(index) * cellSize
-            }
-            return 0.0
+            Double(step > 0 ? index + 1 : index) * cellSize
         }
 
         var tMaxX = 0.0
@@ -233,14 +184,12 @@ enum PersonalHeatmapCoverage {
             if tMaxY < 0.0 { tMaxY = 0.0 }
         }
 
-        // Every cell appended to the interval is inserted into the visited set
-        // when the interval ends, so inserting as they are produced is
-        // equivalent. `lastX`/`lastY` mirror `interval_cells.back()` and `produced`
-        // mirrors `interval_cells.size()`.
+        // `lastX`/`lastY` are the last cell this interval produced, and
+        // `produced` is how many it has produced.
         var lastX = x
         var lastY = y
         var produced: UInt = 1
-        visited.insert(x: x, y: y)
+        visited.visit(x: x, y: y)
 
         var iterations: UInt = 0
         while (x != endX || y != endY) && iterations < maximumCells {
@@ -249,24 +198,24 @@ enum PersonalHeatmapCoverage {
             if tMaxX == tMaxY {
                 tMaxX += tDeltaX
                 tMaxY += tDeltaY
-                if stepX != 0 { x += stepX }
-                if stepY != 0 { y += stepY }
+                x += stepX
+                y += stepY
             } else if tMaxX < tMaxY {
                 tMaxX += tDeltaX
-                if stepX != 0 { x += stepX }
+                x += stepX
             } else {
                 tMaxY += tDeltaY
-                if stepY != 0 { y += stepY }
+                y += stepY
             }
 
-            let nextT = cppMin(tMaxX, tMaxY)
+            let nextT = min(tMaxX, tMaxY)
             if !nextT.isFinite && (x != endX || y != endY) {
                 x = endX
                 y = endY
             }
 
             if lastX != x || lastY != y {
-                visited.insert(x: x, y: y)
+                visited.visit(x: x, y: y)
                 lastX = x
                 lastY = y
                 produced += 1
@@ -274,7 +223,7 @@ enum PersonalHeatmapCoverage {
 
             if tMaxX > 1.0000001 && tMaxY > 1.0000001 {
                 if lastX != endX || lastY != endY {
-                    visited.insert(x: endX, y: endY)
+                    visited.visit(x: endX, y: endY)
                     lastX = endX
                     lastY = endY
                     produced += 1
@@ -284,7 +233,7 @@ enum PersonalHeatmapCoverage {
         }
 
         if (lastX != endX || lastY != endY) && produced < maximumCells {
-            visited.insert(x: endX, y: endY)
+            visited.visit(x: endX, y: endY)
         }
     }
 
@@ -311,11 +260,11 @@ enum PersonalHeatmapCoverage {
         result.validProjectedPointCount = UInt64(projected.count)
         result.effectiveSegmentCount = effectiveSegment
 
-        var visited = CellSet(minimumCapacity: min(projected.count * 2, 4096))
+        var visited = VisitedCells(capacity: min(projected.count * 2, 4096))
 
         for point in projected {
             if let x = cellIndex(point.x, cellSizeMeters), let y = cellIndex(point.y, cellSizeMeters) {
-                visited.insert(x: x, y: y)
+                visited.visit(x: x, y: y)
             }
         }
 
@@ -324,7 +273,8 @@ enum PersonalHeatmapCoverage {
             maximumCellsPerInterval: maximumCellsPerInterval, visited: &visited
         )
 
-        result.cells = visited.sortedCells()
+        visited.sortAndDropRepeats()
+        result.cells = visited.cells
         return result
     }
 
@@ -365,7 +315,7 @@ enum PersonalHeatmapCoverage {
     /// Returns the number of intervals that were too long.
     private static func coverIntervals(
         _ projected: [ProjectedSample], cellSizeMeters: Double, maximumIntervalMeters: Double,
-        maximumCellsPerInterval: UInt, visited: inout CellSet
+        maximumCellsPerInterval: UInt, visited: inout VisitedCells
     ) -> UInt64 {
         var invalidIntervalCount: UInt64 = 0
         if projected.count > 1 {
@@ -376,14 +326,11 @@ enum PersonalHeatmapCoverage {
 
                 let dx = b.x - a.x
                 let dy = b.y - a.y
-                // Two roundings, as in the C++ source; no fused multiply-add.
-                let dxSquared = dx * dx
-                let dySquared = dy * dy
-                let length = (dxSquared + dySquared).squareRoot()
+                let length = (dx * dx + dy * dy).squareRoot()
 
                 if length == 0.0 {
                     if let x = cellIndex(a.x, cellSizeMeters), let y = cellIndex(a.y, cellSizeMeters) {
-                        visited.insert(x: x, y: y)
+                        visited.visit(x: x, y: y)
                     }
                     continue
                 }

@@ -1,12 +1,19 @@
 import Foundation
 
-/// Numeric scale/bucket finalizer for corrected elevation.
+/// Why a scale and its buckets could not be computed.
+enum RouteMetricScaleBucketError: Error, Equatable {
+    /// The values and weights differ in count, or a weight is NaN or negative.
+    case invalidInputContract
+    /// More intervals than `RouteLimits.maxRouteInputSamples`.
+    case resourceLimit
+}
+
+/// The numeric scale of one route metric, and each interval's place on it.
 ///
-/// Pace, heart-rate, and power finalization use the `RouteMetricScaleBuckets` kernel.
-/// Corrected elevation does not, because same-machine production
-/// A/B of the former C++ kernel showed a regression above the 1.05× hard gate
-/// (see docs/rulings.md). This is not an error-driven fallback.
-enum RouteMetricScaleBucketSwiftFinalizer {
+/// Pace, heart rate, power and corrected elevation all use it. The scale is
+/// three distance-weighted quantiles of the interval values; each interval
+/// with a value is then normalized on the scale and given a colour bucket.
+enum RouteMetricScaleBuckets {
     struct NumericScale: Equatable, Sendable {
         let lowerBound: Double
         let median: Double
@@ -62,15 +69,14 @@ enum RouteMetricScaleBucketSwiftFinalizer {
         _ samples: [WeightedSample], validCount: Int, minimumValidIntervalCount: Int,
         lowerQuantile: Double, upperQuantile: Double, minimumScaleSpan: Double
     ) -> NumericScale? {
-        if validCount >= minimumValidIntervalCount,
-           let lower = DistanceWeightedStatistics.weightedQuantile(samples, quantile: lowerQuantile),
-           let median = DistanceWeightedStatistics.weightedQuantile(samples, quantile: 0.5),
-           let upper = DistanceWeightedStatistics.weightedQuantile(samples, quantile: upperQuantile),
-           abs(upper - lower) + 1e-12 >= max(0, minimumScaleSpan) {
-            return NumericScale(lowerBound: lower, median: median, upperBound: upper)
-        } else {
-            return nil
-        }
+        guard validCount >= minimumValidIntervalCount else { return nil }
+        let quantiles = DistanceWeightedStatistics.weightedQuantiles(
+            samples, quantiles: [lowerQuantile, 0.5, upperQuantile]
+        )
+        guard let lower = quantiles[0], let median = quantiles[1], let upper = quantiles[2],
+              abs(upper - lower) + 1e-12 >= max(0, minimumScaleSpan)
+        else { return nil }
+        return NumericScale(lowerBound: lower, median: median, upperBound: upper)
     }
 
     /// Each interval's normalized value and bucket under the scale; an
@@ -111,6 +117,9 @@ enum RouteMetricScaleBucketSwiftFinalizer {
     ) throws -> Result {
         guard metricValues.count == weightsMeters.count else {
             throw RouteMetricScaleBucketError.invalidInputContract
+        }
+        guard metricValues.count <= RouteLimits.maxRouteInputSamples else {
+            throw RouteMetricScaleBucketError.resourceLimit
         }
         let stride = max(1, cancellationCheckStride)
         if isCancelled() { throw CancellationError() }

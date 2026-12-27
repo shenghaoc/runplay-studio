@@ -712,59 +712,28 @@ public struct RouteMetricProfileBuilder: Sendable {
             weightsMeters.append(max(0, raw.endDistanceMeters - raw.startDistanceMeters))
         }
 
-        // Pace, heart rate, and power: one kernel scale/bucket call. Corrected
-        // elevation uses `RouteMetricScaleBucketSwiftFinalizer`, which gives
-        // the reason.
-        let scaleValues: (lower: Double, median: Double, upper: Double)?
-        let assignmentNormalized: [Double?]
-        let assignmentBuckets: [Int?]
-        let validCoverage: Double
-        let validCount: Int
-        let noDataCount: Int
-
-        if mode == .correctedElevation {
-            let swiftResult = try finalizeCorrectedElevationScaleBucketsInSwift(
-                metricValues: smoothedValues,
-                weightsMeters: weightsMeters,
-                lowerQuantile: policy.lowerQuantile,
-                upperQuantile: policy.upperQuantile,
-                minimumScaleSpan: minimumScaleSpan,
-                minimumValidIntervalCount: policy.minimumValidIntervalCount,
-                bucketCount: policy.bucketCount,
-                cancellationCheckStride: policy.cancellationStride,
-                isCancelled: isCancelled
-            )
-            scaleValues = swiftResult.scale.map { ($0.lowerBound, $0.median, $0.upperBound) }
-            assignmentNormalized = swiftResult.assignments.map(\.normalizedValue)
-            assignmentBuckets = swiftResult.assignments.map(\.bucketIndex)
-            validCoverage = swiftResult.validCoverageDistanceMeters
-            validCount = swiftResult.validIntervalCount
-            noDataCount = swiftResult.noDataIntervalCount
-        } else {
-            let numeric = try assignScaleBucketsInKernel(
-                metricValues: smoothedValues,
-                weightsMeters: weightsMeters,
-                minimumScaleSpan: minimumScaleSpan,
-                policy: policy,
-                isCancelled: isCancelled
-            )
-            scaleValues = numeric.hasScale ? (numeric.lowerBound, numeric.median, numeric.upperBound) : nil
-            assignmentNormalized = numeric.samples.map(\.normalizedValue)
-            assignmentBuckets = numeric.samples.map { $0.normalizedValue == nil ? nil : Int($0.bucketIndex) }
-            validCoverage = numeric.validCoverageDistanceMeters
-            validCount = Int(numeric.validIntervalCount)
-            noDataCount = Int(numeric.noDataIntervalCount)
-        }
+        let assigned = try RouteMetricScaleBuckets.assign(
+            metricValues: smoothedValues,
+            weightsMeters: weightsMeters,
+            lowerQuantile: policy.lowerQuantile,
+            upperQuantile: policy.upperQuantile,
+            minimumScaleSpan: minimumScaleSpan,
+            minimumValidIntervalCount: policy.minimumValidIntervalCount,
+            bucketCount: policy.bucketCount,
+            cancellationCheckStride: policy.cancellationStride,
+            isCancelled: isCancelled
+        )
+        let validCoverage = assigned.validCoverageDistanceMeters
 
         let totalDistance = totalRouteDistance(routePoints)
-        let scale = scaleValues.map { value in
+        let scale = assigned.scale.map { value in
             RouteMetricScale(
-                lowerBound: value.lower,
+                lowerBound: value.lowerBound,
                 median: value.median,
-                upperBound: value.upper,
-                lowerLabel: formatLower(value.lower),
+                upperBound: value.upperBound,
+                lowerLabel: formatLower(value.lowerBound),
                 medianLabel: formatMedian(value.median),
-                upperLabel: formatUpper(value.upper),
+                upperLabel: formatUpper(value.upperBound),
                 direction: direction
             )
         }
@@ -776,7 +745,8 @@ public struct RouteMetricProfileBuilder: Sendable {
                 throw CancellationError()
             }
             let value = smoothedValues[index]
-            let bucket = assignmentBuckets[index].map(RouteMetricColorBucket.level) ?? .noData
+            let assignment = assigned.assignments[index]
+            let bucket = assignment.bucketIndex.map(RouteMetricColorBucket.level) ?? .noData
 
             intervals.append(RouteMetricInterval(
                 startPointIndex: raw.startPointIndex,
@@ -785,7 +755,7 @@ public struct RouteMetricProfileBuilder: Sendable {
                 startDistanceMeters: raw.startDistanceMeters,
                 endDistanceMeters: raw.endDistanceMeters,
                 metricValue: value,
-                normalizedValue: assignmentNormalized[index],
+                normalizedValue: assignment.normalizedValue,
                 bucket: bucket
             ))
         }
@@ -802,73 +772,11 @@ public struct RouteMetricProfileBuilder: Sendable {
             totalRouteDistanceMeters: totalDistance,
             diagnostics: RouteMetricDiagnostics(
                 intervalCount: intervals.count,
-                validIntervalCount: validCount,
-                noDataIntervalCount: noDataCount,
+                validIntervalCount: assigned.validIntervalCount,
+                noDataIntervalCount: assigned.noDataIntervalCount,
                 validCoverageFraction: coverageFraction,
                 bucketCount: policy.bucketCount
             )
-        )
-    }
-
-    /// Pace, heart-rate, and power scale and buckets: one `RouteMetricScaleBuckets`
-    /// kernel call, with cancellation checked while the samples are built and
-    /// before and after the call.
-    func assignScaleBucketsInKernel(
-        metricValues: [Double?],
-        weightsMeters: [Double],
-        minimumScaleSpan: Double,
-        policy: RouteMetricColorPolicy,
-        isCancelled: @Sendable () -> Bool
-    ) throws -> RouteMetricScaleBucketResult {
-        guard let minimumValidIntervalCount = UInt64(exactly: policy.minimumValidIntervalCount) else {
-            throw RouteMetricScaleBucketError.invalidPolicy
-        }
-        // Refuse an oversized interval set before the sample buffer is built.
-        guard metricValues.count <= RouteLimits.maxRouteInputSamples else {
-            throw RouteMetricScaleBucketError.resourceLimit
-        }
-        let stride = max(1, policy.cancellationStride)
-        var samples: [RouteMetricScaleBucketSample] = []
-        samples.reserveCapacity(metricValues.count)
-        for (index, metric) in metricValues.enumerated() {
-            if index.isMultiple(of: stride), isCancelled() { throw CancellationError() }
-            samples.append(RouteMetricScaleBucketSample(
-                metricValue: metric, weightMeters: weightsMeters[index]
-            ))
-        }
-        let kernelPolicy = RouteMetricScaleBucketPolicy(
-            lowerQuantile: policy.lowerQuantile, upperQuantile: policy.upperQuantile,
-            minimumScaleSpan: minimumScaleSpan, minimumValidIntervalCount: minimumValidIntervalCount,
-            bucketCount: Int64(policy.bucketCount)
-        )
-        if isCancelled() { throw CancellationError() }
-        let result = try RouteMetricScaleBuckets.assign(samples: samples.span, policy: kernelPolicy)
-        if isCancelled() { throw CancellationError() }
-        return result
-    }
-
-    /// Scale and buckets for corrected elevation only.
-    private func finalizeCorrectedElevationScaleBucketsInSwift(
-        metricValues: [Double?],
-        weightsMeters: [Double],
-        lowerQuantile: Double,
-        upperQuantile: Double,
-        minimumScaleSpan: Double,
-        minimumValidIntervalCount: Int,
-        bucketCount: Int,
-        cancellationCheckStride: Int,
-        isCancelled: @Sendable () -> Bool
-    ) throws -> RouteMetricScaleBucketSwiftFinalizer.Result {
-        try RouteMetricScaleBucketSwiftFinalizer.assign(
-            metricValues: metricValues,
-            weightsMeters: weightsMeters,
-            lowerQuantile: lowerQuantile,
-            upperQuantile: upperQuantile,
-            minimumScaleSpan: minimumScaleSpan,
-            minimumValidIntervalCount: minimumValidIntervalCount,
-            bucketCount: bucketCount,
-            cancellationCheckStride: cancellationCheckStride,
-            isCancelled: isCancelled
         )
     }
 
@@ -927,32 +835,6 @@ public struct RouteMetricProfileBuilder: Sendable {
                 bucketCount: policy.bucketCount
             )
         )
-    }
-
-    /// Normalize raw metric into `0...1`. The same formula serves both directions.
-    ///
-    /// Pace (lowerIsBetter): lower seconds → 0 (fast end of legend).
-    /// Heart rate, power, elevation (higherIsMore): lower → 0, higher → 1.
-    public func normalize(value: Double, scale: RouteMetricScale) -> Double {
-        guard value.isFinite else { return 0.5 }
-        let lower = scale.lowerBound
-        let upper = scale.upperBound
-        let span = upper - lower
-        guard span.isFinite, abs(span) > 1e-12 else { return 0.5 }
-
-        // Both directions store lowerBound as the palette-start (normalized 0)
-        // quantile: fast pace, or low heart rate, power, or elevation.
-        // Nothing here reads `direction`.
-        let clamped = min(max(value, min(lower, upper)), max(lower, upper))
-        let t = (clamped - lower) / span
-        return min(1, max(0, t))
-    }
-
-    public func bucketIndex(normalized: Double, bucketCount: Int) -> Int {
-        let count = max(2, bucketCount)
-        let clamped = min(1, max(0, normalized))
-        if clamped >= 1 { return count - 1 }
-        return min(count - 1, Int(clamped * Double(count)))
     }
 
     // MARK: - Helpers

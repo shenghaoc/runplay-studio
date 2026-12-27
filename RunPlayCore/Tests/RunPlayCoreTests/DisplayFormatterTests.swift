@@ -15,10 +15,6 @@ import Testing
         #expect(DisplayFormatter.formatDuration(3725) == "1:02:05")
     }
 
-    // MARK: - Pace
-
-    // MARK: - Distance
-
     // MARK: - Elevation
 
     @Test func testFormatElevationDeltaNormal() {
@@ -26,9 +22,6 @@ import Testing
         #expect(DisplayFormatter.formatElevationDelta(-30) == "-30 m")
         #expect(DisplayFormatter.formatElevationDelta(nil) == "")
     }
-
-    // MARK: - Heart Rate
-
 }
 
 @Suite struct DisplayFormatterCaseTests {

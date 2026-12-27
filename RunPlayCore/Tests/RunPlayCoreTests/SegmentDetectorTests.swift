@@ -25,8 +25,6 @@ import Testing
         #expect(abs(fastest.durationSeconds - 80) < 1e-6)
     }
 
-    // MARK: - Slowest 1km
-
     // MARK: - Biggest Descent
 
     @Test func testBiggestDescentDetection() {

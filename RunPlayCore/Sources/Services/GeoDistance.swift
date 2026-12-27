@@ -6,7 +6,7 @@ import Synchronization
 /// Distance comes from Core Location, which measures on the WGS-84 ellipsoid.
 /// Route quality calls `distanceMeters(fromLat:lon:toLat:lon:)` directly. The
 /// heatmap's Web Mercator grid uses `earthRadiusMeters`; the local-metre
-/// projection is a literal equirectangular approximation shared by comparison
+/// projection is an equirectangular approximation shared by comparison
 /// projection, route alignment, and route-group naming.
 enum GeoDistance {
 
@@ -58,32 +58,17 @@ enum GeoDistance {
     /// about 100 km. Shared by comparison projection, route alignment and
     /// route-group naming.
     ///
-    /// This is a literal translation of the C++ primitive: the coefficients and
-    /// operation order are the same, including
-    /// `degrees * pi / 180` evaluated left to right. It does not validate,
-    /// clamp, or wrap its inputs and propagates non-finite values.
+    /// It does not validate, clamp, or wrap its inputs and propagates
+    /// non-finite values.
     static func latLonToMeters(
         lat: Double,
         lon: Double,
         centerLat: Double,
         centerLon: Double
     ) -> (x: Double, z: Double) {
-        let centerLatitudeRadians = degreesToRadians(centerLat)
-        let latitudeSecondHarmonic = 559.82 * cos(2.0 * centerLatitudeRadians)
-        let latitudeFourthHarmonic = 1.175 * cos(4.0 * centerLatitudeRadians)
-        let metersPerDegreeLatitudeBase = 111132.92 - latitudeSecondHarmonic
-        let metersPerDegreeLatitude = metersPerDegreeLatitudeBase + latitudeFourthHarmonic
-        let longitudeFirstHarmonic = 111412.84 * cos(centerLatitudeRadians)
-        let longitudeThirdHarmonic = 93.5 * cos(3.0 * centerLatitudeRadians)
-        let metersPerDegreeLongitude = longitudeFirstHarmonic - longitudeThirdHarmonic
-
-        // Preserve raw deltas and propagate non-finite values, as in C++.
-        let xMeters = (lon - centerLon) * metersPerDegreeLongitude
-        let zMeters = (lat - centerLat) * metersPerDegreeLatitude
-        return (xMeters, zMeters)
-    }
-
-    private static func degreesToRadians(_ degrees: Double) -> Double {
-        degrees * .pi / 180.0
+        let phi = centerLat * .pi / 180.0
+        let metersPerDegreeLatitude = 111132.92 - 559.82 * cos(2.0 * phi) + 1.175 * cos(4.0 * phi)
+        let metersPerDegreeLongitude = 111412.84 * cos(phi) - 93.5 * cos(3.0 * phi)
+        return ((lon - centerLon) * metersPerDegreeLongitude, (lat - centerLat) * metersPerDegreeLatitude)
     }
 }

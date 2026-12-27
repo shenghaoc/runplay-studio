@@ -186,7 +186,7 @@ enum RouteQuality {
                 guard segment == 0 else { return false }
                 previousSegment = 0
                 expectedSegment = 0
-                continue // The first point's optional accuracy is not checked, as in the former C++ kernel.
+                continue // The first point's optional accuracy is not checked.
             }
             guard continuesSegments(segment, previous: &previousSegment, expected: &expectedSegment) else {
                 return false
@@ -297,7 +297,7 @@ enum RouteQuality {
         let outboundDistance = distance(measure, candidate, next)
         let bridgeDistance = distance(measure, previous, next)
         let pathDistance = inboundDistance + outboundDistance
-        let distortion = pathDistance / firstOnMaxTie(1, bridgeDistance)
+        let distortion = pathDistance / max(1, bridgeDistance)
         let accuracySupports = poorAccuracySupportsRejection(previous, candidate, next, policy)
         let requiredExcess = policy.minimumSpikeExcess * (accuracySupports ? policy.poorAccuracyMultiplier : 1)
         return pathDistance - bridgeDistance >= requiredExcess && distortion >= policy.minimumSpikeDistortion
@@ -351,7 +351,7 @@ extension RouteQuality {
         for index in (start + 1)..<end where output[index].retained {
             let candidate = duration(samples[previous], samples[index])
             guard candidate.isFinite, candidate > 0 else { return false }
-            longest = firstOnMaxTie(longest, candidate)
+            longest = max(longest, candidate)
             previous = index
         }
         guard longest > 0 else { return false }
@@ -393,7 +393,7 @@ extension RouteQuality {
     ) -> Int {
         var retainedCount: UInt64 = 0
         for index in 0..<output.count where output[index].retained { retainedCount += 1 }
-        // The C++ confirmation count is uint64_t, whose +1 wraps at UINT64_MAX.
+        // A confirmation count of `UInt64.max` wraps to zero, not a trap.
         guard retainedCount >= (policy.confirmationCount &+ 1) else { return 0 }
 
         var count = 0
@@ -485,11 +485,6 @@ extension RouteQuality {
         return true
     }
 
-    // std::max returns the first operand for ties, including opposite-signed zero.
-    private static func firstOnMaxTie(_ first: Double, _ second: Double) -> Double {
-        first < second ? second : first
-    }
-
     private static func normalizeDistances(
         _ samples: borrowing Span<RoutePoint>, _ output: inout MutableSpan<RouteQualityOutput>,
         _ policy: RouteQualityDistancePolicy, _ selection: borrowing Span<Bool>, _ segmentCount: Int,
@@ -518,13 +513,13 @@ extension RouteQuality {
                 } else {
                     let previousDistance = output[previous].normalizedDistance
                     if useSupplied {
-                        let relative = firstOnMaxTie(0, samples[index].distanceFromStartMeters - suppliedBase)
+                        let relative = max(0, samples[index].distanceFromStartMeters - suppliedBase)
                         let candidate = cumulativeDistance + relative
-                        output[index].normalizedDistance = firstOnMaxTie(previousDistance, candidate)
+                        output[index].normalizedDistance = max(previousDistance, candidate)
                     } else {
                         // validateInput already proved both retained coordinates valid.
                         let step = distance(measure, samples[previous], samples[index])
-                        let addition = step.isFinite ? firstOnMaxTie(0, step) : 0
+                        let addition = step.isFinite ? max(0, step) : 0
                         output[index].normalizedDistance = previousDistance + addition
                     }
                 }

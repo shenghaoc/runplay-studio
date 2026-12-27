@@ -102,9 +102,9 @@ enum ElevationProfileKernel {
         return fraction
     }
 
+    /// The working altitudes are finite, so `value` is never NaN.
     private static func positivePart(_ value: Double) -> Double {
-        // C++ std::max(0.0, value) keeps its first argument for NaN and signed zero.
-        value > 0 ? value : 0
+        max(0, value)
     }
 }
 

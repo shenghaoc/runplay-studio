@@ -2543,22 +2543,6 @@
         }
       }
     },
-    "Checked" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已勾选"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已勾選"
-          }
-        }
-      }
-    },
     "Choose destination" : {
       "localizations" : {
         "zh-Hans" : {
@@ -6815,22 +6799,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "缺少運動段邊界"
-          }
-        }
-      }
-    },
-    "Mixed" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "部分勾选"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "部分勾選"
           }
         }
       }
@@ -11314,22 +11282,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "不可用"
-          }
-        }
-      }
-    },
-    "Unchecked" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未勾选"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未勾選"
           }
         }
       }

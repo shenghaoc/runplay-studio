@@ -3,8 +3,6 @@ import Testing
 @testable import RunPlayCore
 import Darwin
 
-/// Most fixtures and expected values come from `DemElevationSamplingTests.cpp`,
-/// the tests of the C++ reference kernel.
 @Suite
 struct DemElevationSamplingTests {
     private typealias Key = DemTileKey

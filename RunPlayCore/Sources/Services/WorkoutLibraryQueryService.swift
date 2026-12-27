@@ -17,12 +17,7 @@ public protocol WorkoutLibraryQuerying: Sendable {
 /// Filtering is linear in entry count; sorting is `O(n log n)`. Route-point
 /// arrays are never accessed — only precomputed entry fields and search documents.
 public struct WorkoutLibraryQueryService: WorkoutLibraryQuerying, Sendable {
-    /// Optional instrumentation hook for tests (counts entry visits).
-    public let onEntryVisit: (@Sendable (WorkoutLibraryEntry) -> Void)?
-
-    public init(onEntryVisit: (@Sendable (WorkoutLibraryEntry) -> Void)? = nil) {
-        self.onEntryVisit = onEntryVisit
-    }
+    public init() {}
 
     public func execute(
         entries: [WorkoutLibraryEntry],
@@ -45,7 +40,6 @@ public struct WorkoutLibraryQueryService: WorkoutLibraryQuerying, Sendable {
             if index % 256 == 0 {
                 try Task.checkCancellation()
             }
-            onEntryVisit?(entry)
 
             guard Self.matchesFilters(
                 entry: entry,

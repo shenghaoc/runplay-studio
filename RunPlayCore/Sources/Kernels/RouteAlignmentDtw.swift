@@ -77,8 +77,7 @@ struct RouteAlignmentDtwPath: Sendable {
     let bestEndCost: Double
 }
 
-/// Literal port of RouteAlignmentDtw.cpp. All floating-point operations stay
-/// in source order, including each term of the point cost and transition cost.
+/// Banded dynamic time warping between two sampled routes, with open ends.
 enum RouteAlignmentDtw {
     private static let unreachable = Double.greatestFiniteMagnitude / 4
     private static let unset = UInt8.max
@@ -116,14 +115,7 @@ enum RouteAlignmentDtw {
     private static func unmatchedDistance(_ distance: Double, _ policy: RouteAlignmentDtwPolicy) -> Double {
         let finite = distance.isFinite ? max(0, distance) : 0
         let fractional = finite * policy.maximumUnmatchedPrefixSuffixFraction
-        return cppMin(policy.maximumUnmatchedPrefixSuffixMeters, fractional)
-    }
-
-    // std::min returns its first argument when neither operand compares less
-    // (including NaN). Swift's generic min does not promise NaN behaviour.
-    @inline(__always)
-    private static func cppMin(_ lhs: Double, _ rhs: Double) -> Double {
-        rhs < lhs ? rhs : lhs
+        return min(policy.maximumUnmatchedPrefixSuffixMeters, fractional)
     }
 
     @inline(__always)
@@ -140,7 +132,7 @@ enum RouteAlignmentDtw {
         let sumOfSquares = dxSquared + dzSquared
         let separation = sumOfSquares.squareRoot()
         let scaledSeparation = separation / spatialScale
-        let spatial = cppMin(policy.maximumSpatialCost, scaledSeparation)
+        let spatial = min(policy.maximumSpatialCost, scaledSeparation)
 
         var headingTerm = 0.0
         if let primaryHeading = primary.headingRadians, let comparisonHeading = comparison.headingRadians {
@@ -254,7 +246,7 @@ enum RouteAlignmentDtw {
 
         let first = rows[0]
         // Only the origin and the open prefix seed row zero. Later cells keep
-        // the same unreachable sentinel (and unset step) as in C++.
+        // the unreachable sentinel and an unset step.
         let firstPrimary = primary[0]
         costs[0] = pointCost(firstPrimary, comparison[0], policy, spatialScale: spatialScale)
         steps[0] = RouteAlignmentDtwStep.diagonal.rawValue
@@ -280,8 +272,9 @@ enum RouteAlignmentDtw {
             warpRuns[row.offset] = UInt8(clamping: Int(warpRuns[previous]) + 1)
         }
 
-        // The same ascending row/column visits, priority, and strict less-than
-        // replacements as the C++ loop. Row offsets are loaded once per row.
+        // Rows and columns are visited in ascending order, and a transition
+        // replaces the best one only when it costs strictly less. Row offsets
+        // are loaded once per row.
         for i in 1..<n {
             let row = rows[i]
             let above = rows[i - 1]
@@ -345,8 +338,8 @@ enum RouteAlignmentDtw {
             let row = rows[i]
             let start = max(comparisonFrom, row.start)
             guard start <= row.end else { continue }
-            // Skip columns the original packed-index check would reject,
-            // preserving both the candidates and their tie order.
+            // Only the columns inside the row's band can end the path. The
+            // first of equal costs wins.
             for j in start...row.end {
                 let candidate = costs[row.offset + (j - row.start)]
                 if candidate < endCost {
@@ -369,9 +362,9 @@ enum RouteAlignmentDtw {
     ) throws(RouteAlignmentDtwError) -> [RouteAlignmentDtwCell] {
         var i = primary
         var j = comparison
-        // The C++ guard is pathBound + 7. Each step strictly reduces i + j,
-        // so a correct path reaches the origin (or an unset cell) before
-        // pathBound; never append beyond that proven upper bound.
+        // Each step strictly reduces i + j, so a correct path reaches the
+        // origin (or an unset cell) before pathBound; never append beyond
+        // that proven upper bound.
         var invalidStep = false
         var result: [RouteAlignmentDtwCell] = []
         result.reserveCapacity(pathBound)
@@ -395,8 +388,8 @@ enum RouteAlignmentDtw {
                 if j == 0 { invalidStep = true } else { j -= 1 }
             }
             if invalidStep { break }
-            // The origin is always seeded with the diagonal step; the
-            // next iteration emits exactly the cell C++ appends here.
+            // The origin is always seeded with the diagonal step, so the
+            // next iteration appends it and stops.
         }
         guard !invalidStep else { throw .internalFailure }
         guard !result.isEmpty else { throw .noPath }

@@ -75,15 +75,11 @@ public struct ExportSummaryCardModel: Sendable {
         return formatter
     }
 
-    /// Footer note for a card that embeds Apple Maps imagery, in the app's language.
-    public static var mapInclusivePrivacyNote: String {
-        mapInclusivePrivacyNote(locale: nil)
-    }
-
     static func metricsOnlyPrivacyNote(locale: Locale?) -> String {
         coreLocalized("Generated locally by RunPlay Studio • No cloud upload • No account required", locale: locale)
     }
 
+    /// Footer note for a card that embeds Apple Maps imagery.
     static func mapInclusivePrivacyNote(locale: Locale?) -> String {
         coreLocalized("Generated locally by RunPlay Studio • Map imagery via Apple Maps • No account required", locale: locale)
     }

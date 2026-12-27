@@ -153,10 +153,9 @@ private struct DemPixelFootprint {
 
 /// Distinct tiles holding the pixels of one footprint: at most four.
 ///
-/// The C++ source walks the corners row by row and drops a key it has already
-/// seen. The result is the distinct row tiles crossed with the distinct column
-/// tiles, in row-major first-occurrence order, which is what this stores: one
-/// tile index per distinct column and row instead of one comparison per corner.
+/// They are the distinct row tiles crossed with the distinct column tiles, in
+/// row-major first-occurrence order. This stores one tile index per distinct
+/// column and row.
 private struct DemFootprintTiles: Equatable {
     var column0: UInt32 = 0, column1: UInt32 = 0
     var row0: UInt32 = 0, row1: UInt32 = 0
@@ -177,17 +176,6 @@ private func demWrapColumn(_ column: Int64, _ world: Int64) -> Int64 {
     column < 0 ? column + world : (column >= world ? column - world : column)
 }
 
-/// C++ `std::clamp(v, lo, hi)` is `(v < lo) ? lo : (hi < v) ? hi : v`.
-@inline(__always)
-private func demClamp(_ value: Double, _ low: Double, _ high: Double) -> Double {
-    value < low ? low : (high < value ? high : value)
-}
-
-@inline(__always)
-private func demClamp(_ value: Int64, _ low: Int64, _ high: Int64) -> Int64 {
-    value < low ? low : (high < value ? high : value)
-}
-
 @inline(__always)
 private func demKeyLess(_ lhs: DemTileKey, _ rhs: DemTileKey) -> Bool {
     lhs.y != rhs.y ? lhs.y < rhs.y : lhs.x < rhs.x
@@ -195,7 +183,7 @@ private func demKeyLess(_ lhs: DemTileKey, _ rhs: DemTileKey) -> Bool {
 
 /// Pixel-to-tile arithmetic for one pass. Pixels are non-negative, so for a
 /// power-of-two tile size a shift and a mask give exactly the quotient and
-/// remainder of the division the C++ source performs.
+/// remainder of a division by it.
 private struct DemTileGrid {
     let size: Int64
     let world: Int64
@@ -219,10 +207,6 @@ private struct DemTileGrid {
 /// sample reads. Pixel (i, j) holds the height at its centre, so the sample
 /// position is offset by half a pixel before flooring. Planning and sampling both
 /// call this, so every tile a sample reads is a tile the planner lists.
-///
-/// Statements are split so no single expression holds both a multiply and an add,
-/// as in the C++ reference, where the default `-ffp-contract=on` could otherwise
-/// fuse them. Swift performs them as two rounded operations.
 @inline(__always)
 private func demPixelFootprint(
     _ latitudeDegrees: Double, _ longitudeDegrees: Double, _ grid: DemTileGrid
@@ -256,7 +240,7 @@ private func demPixelFootprint(
     let latitudeRadians = latitudeDegrees * Double.pi / 180.0
     let mercator = asinh(tan(latitudeRadians))
     let mercatorFraction = mercator / (2.0 * Double.pi)
-    let yFraction = demClamp(0.5 - mercatorFraction, 0.0, 1.0)
+    let yFraction = min(max(0.5 - mercatorFraction, 0.0), 1.0)
     let globalY = yFraction * worldPixels
     let rowPosition = globalY - 0.5
     let rowFloor = rowPosition.rounded(.down)
@@ -272,9 +256,9 @@ private func demPixelFootprint(
     }
 
     let lastRow = world - 1
-    footprint.row0 = demClamp(firstRow, 0, lastRow)
+    footprint.row0 = min(max(firstRow, 0), lastRow)
     footprint.rowCount = 1
-    let secondRow = demClamp(firstRow + 1, 0, lastRow)
+    let secondRow = min(max(firstRow + 1, 0), lastRow)
     if rowFraction > 0.0 && secondRow != footprint.row0 {
         footprint.row1 = secondRow
         footprint.rowCount = 2

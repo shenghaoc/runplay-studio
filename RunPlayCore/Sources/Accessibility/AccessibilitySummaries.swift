@@ -430,23 +430,6 @@ public struct ChartAccessibilityModel: Equatable, Sendable {
     }
 }
 
-// MARK: - Tag mixed-state description
-
-/// Accessibility wording for bulk-tag checkbox states.
-public enum TagSelectionAccessibilityState: String, Sendable, Equatable {
-    case unchecked
-    case checked
-    case mixed
-
-    public var spokenValue: String {
-        switch self {
-        case .unchecked: return coreLocalized("Unchecked")
-        case .checked: return coreLocalized("Checked")
-        case .mixed: return coreLocalized("Mixed")
-        }
-    }
-}
-
 // MARK: - Trends summaries
 
 /// Spoken overview of one Trends aggregation.
