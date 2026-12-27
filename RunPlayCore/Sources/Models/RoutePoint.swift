@@ -1,7 +1,7 @@
 import Foundation
 
 /// A single GPS point along a running route with optional biometric data.
-public struct RoutePoint: Identifiable, Hashable, Sendable {
+public struct RoutePoint: Identifiable, Codable, Hashable, Sendable {
     public let id: UUID
     public var timestamp: Date
     public var latitude: Double
@@ -86,77 +86,5 @@ public struct RoutePoint: Identifiable, Hashable, Sendable {
         self.stepLengthMeters = stepLengthMeters
         self.horizontalAccuracy = horizontalAccuracy
         self.routeSegmentIndex = routeSegmentIndex
-    }
-}
-
-// MARK: - Codable
-
-extension RoutePoint: Codable {
-    private enum CodingKeys: String, CodingKey {
-        case id, timestamp, latitude, longitude, altitudeMeters, demAltitudeMeters
-        case distanceFromStartMeters, elapsedSeconds, speedMetersPerSecond
-        case paceSecondsPerKilometer, heartRateBPM, cadence
-        case powerWatts, groundContactTimeMilliseconds
-        case verticalOscillationMillimeters, verticalRatioPercent
-        case stanceTimeBalancePercent, stepLengthMeters, horizontalAccuracy
-        case routeSegmentIndex
-    }
-
-    public init(from decoder: any Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        id = try container.decode(UUID.self, forKey: .id)
-        timestamp = try container.decode(Date.self, forKey: .timestamp)
-        latitude = try container.decode(Double.self, forKey: .latitude)
-        longitude = try container.decode(Double.self, forKey: .longitude)
-        altitudeMeters = try container.decodeIfPresent(Double.self, forKey: .altitudeMeters)
-        demAltitudeMeters = try container.decodeIfPresent(Double.self, forKey: .demAltitudeMeters)
-        distanceFromStartMeters = try container.decode(Double.self, forKey: .distanceFromStartMeters)
-        elapsedSeconds = try container.decode(Double.self, forKey: .elapsedSeconds)
-        speedMetersPerSecond = try container.decodeIfPresent(Double.self, forKey: .speedMetersPerSecond)
-        paceSecondsPerKilometer = try container.decodeIfPresent(Double.self, forKey: .paceSecondsPerKilometer)
-        heartRateBPM = try container.decodeIfPresent(Double.self, forKey: .heartRateBPM)
-        cadence = try container.decodeIfPresent(Double.self, forKey: .cadence)
-        powerWatts = try container.decodeIfPresent(Double.self, forKey: .powerWatts)
-        groundContactTimeMilliseconds = try container.decodeIfPresent(
-            Double.self, forKey: .groundContactTimeMilliseconds)
-        verticalOscillationMillimeters = try container.decodeIfPresent(
-            Double.self, forKey: .verticalOscillationMillimeters)
-        verticalRatioPercent = try container.decodeIfPresent(
-            Double.self, forKey: .verticalRatioPercent)
-        stanceTimeBalancePercent = try container.decodeIfPresent(
-            Double.self, forKey: .stanceTimeBalancePercent)
-        stepLengthMeters = try container.decodeIfPresent(
-            Double.self, forKey: .stepLengthMeters)
-        horizontalAccuracy = try container.decodeIfPresent(Double.self, forKey: .horizontalAccuracy)
-        routeSegmentIndex = try container.decode(Int.self, forKey: .routeSegmentIndex)
-    }
-
-    /// Every optional is written with `encodeIfPresent`, so an absent value
-    /// omits its key.
-    public func encode(to encoder: any Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(id, forKey: .id)
-        try container.encode(timestamp, forKey: .timestamp)
-        try container.encode(latitude, forKey: .latitude)
-        try container.encode(longitude, forKey: .longitude)
-        try container.encodeIfPresent(altitudeMeters, forKey: .altitudeMeters)
-        try container.encodeIfPresent(demAltitudeMeters, forKey: .demAltitudeMeters)
-        try container.encode(distanceFromStartMeters, forKey: .distanceFromStartMeters)
-        try container.encode(elapsedSeconds, forKey: .elapsedSeconds)
-        try container.encodeIfPresent(speedMetersPerSecond, forKey: .speedMetersPerSecond)
-        try container.encodeIfPresent(paceSecondsPerKilometer, forKey: .paceSecondsPerKilometer)
-        try container.encodeIfPresent(heartRateBPM, forKey: .heartRateBPM)
-        try container.encodeIfPresent(cadence, forKey: .cadence)
-        try container.encodeIfPresent(powerWatts, forKey: .powerWatts)
-        try container.encodeIfPresent(
-            groundContactTimeMilliseconds, forKey: .groundContactTimeMilliseconds)
-        try container.encodeIfPresent(
-            verticalOscillationMillimeters, forKey: .verticalOscillationMillimeters)
-        try container.encodeIfPresent(verticalRatioPercent, forKey: .verticalRatioPercent)
-        try container.encodeIfPresent(
-            stanceTimeBalancePercent, forKey: .stanceTimeBalancePercent)
-        try container.encodeIfPresent(stepLengthMeters, forKey: .stepLengthMeters)
-        try container.encodeIfPresent(horizontalAccuracy, forKey: .horizontalAccuracy)
-        try container.encode(routeSegmentIndex, forKey: .routeSegmentIndex)
     }
 }

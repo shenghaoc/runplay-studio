@@ -332,33 +332,6 @@ import UniformTypeIdentifiers
         #expect(vm.phase == .ready)
     }
 
-    @Test func testSaveReusesReadyPreview() async throws {
-        let workout = sampleRouteWorkout()
-        let vm = PNGSummaryExportViewModel(
-            workout: workout,
-            segments: [],
-            initialConfiguration: PNGSummaryExportConfiguration(
-                includeMap: false,
-                appearance: .light,
-                routeColorMode: .solid
-            ),
-            mapSnapshotter: BlankMapSnapshotter(),
-            announcementPolicy: .silent()
-        )
-        vm.onAppear()
-        await waitForReady(vm)
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("runplay-png-export-test-\(UUID().uuidString).png")
-        defer { try? FileManager.default.removeItem(at: url) }
-        try await vm.save(to: url)
-        let data = try Data(contentsOf: url)
-        #expect(Array(data.prefix(8)) == [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
-        let size = try #require(PNGExportRenderer.pngPixelSize(of: data))
-        #expect(size.width == 1_200)
-        #expect(size.height == 1_600)
-        #expect(vm.phase == .ready)
-    }
-
     @Test func testPreviewAccessibilityLabelIncludesKeyOptions() async {
         let workout = sampleRouteWorkout()
         let vm = PNGSummaryExportViewModel(

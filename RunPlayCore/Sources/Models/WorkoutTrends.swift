@@ -121,24 +121,6 @@ public struct WorkoutTrendsSummaryRow: Identifiable, Hashable, Sendable {
     /// the persisted raw adjacent-delta ascent; `nil` when neither exists.
     public let ascentMeters: Double?
 
-    public init(
-        id: UUID,
-        startDate: Date,
-        recordedUTCOffsetSeconds: Int?,
-        distanceMeters: Double,
-        activeSeconds: Double,
-        averageHeartRateBPM: Double?,
-        ascentMeters: Double?
-    ) {
-        self.id = id
-        self.startDate = startDate
-        self.recordedUTCOffsetSeconds = recordedUTCOffsetSeconds
-        self.distanceMeters = distanceMeters
-        self.activeSeconds = activeSeconds
-        self.averageHeartRateBPM = averageHeartRateBPM
-        self.ascentMeters = ascentMeters
-    }
-
     /// Builds a row from a stored snapshot. Returns `nil` for undated workouts.
     public static func make(from workout: WorkoutSummary) -> WorkoutTrendsSummaryRow? {
         guard let startDate = WorkoutLibraryEntry.canonicalStartDate(for: workout) else {
@@ -200,28 +182,6 @@ public struct WorkoutTrendsPeriodBucket: Identifiable, Hashable, Sendable {
     public let totalAscentMeters: Double?
     /// Runs contributing to `totalAscentMeters` (out of `runCount`).
     public let ascentContributingRuns: Int
-
-    public init(
-        id: WorkoutTrendsPeriodKey,
-        runCount: Int,
-        totalDistanceMeters: Double,
-        totalActiveSeconds: Double,
-        meanActivePaceSecondsPerKilometer: Double?,
-        meanHeartRateBPM: Double?,
-        heartRateContributingRuns: Int,
-        totalAscentMeters: Double?,
-        ascentContributingRuns: Int
-    ) {
-        self.id = id
-        self.runCount = runCount
-        self.totalDistanceMeters = totalDistanceMeters
-        self.totalActiveSeconds = totalActiveSeconds
-        self.meanActivePaceSecondsPerKilometer = meanActivePaceSecondsPerKilometer
-        self.meanHeartRateBPM = meanHeartRateBPM
-        self.heartRateContributingRuns = heartRateContributingRuns
-        self.totalAscentMeters = totalAscentMeters
-        self.ascentContributingRuns = ascentContributingRuns
-    }
 }
 
 /// The complete Trends result for one period, range, and row set.

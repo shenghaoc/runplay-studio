@@ -170,7 +170,6 @@ final class AppState {
     }
 
     let replayController = ReplayController()
-    let comparisonService = WorkoutComparisonService()
     let personalHeatmap: PersonalHeatmapViewModel
     let trends: TrendsViewModel
     let personalRecords: PersonalRecordsViewModel
@@ -258,7 +257,7 @@ final class AppState {
         archiveService: StravaArchiveService? = nil,
         fitSessionService: FITSessionImportService? = nil,
         appleHealthArchiveService: AppleHealthArchiveService? = nil,
-        demSettingsStore: (any DEMTileSettingsStoring)? = nil,
+        demSettingsStore: FileDEMTileSettingsStore? = nil,
         elevationStore: (any WorkoutElevationCorrecting)? = nil,
         accessibilityAnnouncer: any AccessibilityAnnouncing
     ) {
@@ -742,7 +741,7 @@ final class AppState {
     }
 }
 
-extension AppState: ComparisonWorkspaceHost {
+extension AppState {
     var isComparisonWorkspaceActive: Bool {
         workspaceMode == .comparison
     }
@@ -760,11 +759,7 @@ extension AppState: ComparisonWorkspaceHost {
     }
 }
 
-extension AppState: WorkspaceNavigationHost {}
-
-extension AppState: WorkoutLibraryLoadHost {}
-
-extension AppState: RouteGroupsHost {
+extension AppState {
     func applyHeatmapOrganization(_ organization: WorkoutLibraryOrganizationSnapshot) {
         personalHeatmap.applyOrganization(organization)
     }
@@ -791,7 +786,7 @@ extension AppState: RouteGroupsHost {
     }
 }
 
-extension AppState: LibraryOrganizationHost {
+extension AppState {
     func applyEditedWorkout(_ workout: RunWorkout) {
         replaceInMemoryWorkout(workout, isSaved: true)
         if selectedWorkout?.id == workout.id {
@@ -804,7 +799,7 @@ extension AppState: LibraryOrganizationHost {
     }
 }
 
-extension AppState: PersonalRecordsHost {
+extension AppState {
     var isPersonalRecordsWorkspaceActive: Bool {
         workspaceMode == .personalRecords
     }
@@ -834,7 +829,7 @@ extension AppState: PersonalRecordsHost {
     }
 }
 
-extension AppState: ElevationCorrectionHost {
+extension AppState {
     func canEditLibraryMetadata(_ workout: RunWorkout) -> Bool {
         libraryOrganization.canEditLibraryMetadata(workout)
     }
@@ -847,8 +842,8 @@ extension AppState: ElevationCorrectionHost {
     /// — to everything that shows elevation: the library and its entries, the
     /// selected and comparison runs (keeping the replay position), cached
     /// analysis contexts, and the biggest-ascent record behind the Overview
-    /// badges. Trends and Records refresh now only while on screen; their
-    /// caches key on each run's ascent, so they recompute when next opened.
+    /// badges. Trends and Records refresh now only while on screen; they
+    /// recompute when next opened.
     func applyElevationChanges(_ changed: [RunWorkout]) {
         guard !changed.isEmpty else { return }
         for workout in changed {
@@ -901,15 +896,7 @@ extension AppState: ElevationCorrectionHost {
     }
 }
 
-extension AppState: WorkoutImportHost {
-    func showWorkoutLibrary(restoreManualQuery: Bool) {
-        navigation.showWorkoutLibrary(restoreManualQuery: restoreManualQuery)
-    }
-
-    func showPersonalHeatmap() {
-        navigation.showPersonalHeatmap()
-    }
-
+extension AppState {
     func adoptCommittedImport(_ workout: RunWorkout) {
         libraryLoader.adoptCommittedImport(workout)
     }

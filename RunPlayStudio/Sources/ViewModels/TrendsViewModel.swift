@@ -126,32 +126,6 @@ struct TrendsRefreshInputs: Sendable {
     )
 }
 
-/// Strongly typed cache key so library or scope changes invalidate.
-private struct TrendsRequestKey: Hashable {
-    struct WorkoutRevision: Hashable {
-        let id: UUID
-        let startDate: Date?
-        let recordedUTCOffsetSeconds: Int?
-        /// A DEM correction changes ascent and descent; the summary totals
-        /// themselves key the cache.
-        let elevationGainMeters: Double
-        let elevationLossMeters: Double
-    }
-
-    let workouts: [WorkoutRevision]
-    /// Query-surface revisions that can change scope resolution without
-    /// changing any workout snapshot.
-    let entriesDigest: String
-    let smartCollectionIDs: [UUID]
-    let currentQuery: WorkoutLibraryQuery?
-    let period: WorkoutTrendsPeriod
-    let range: WorkoutTrendsRange
-    let scopeKind: String
-    let scopeCollectionID: UUID?
-    /// Hour-floored so relative range anchors stay stable within a session hour.
-    let now: Date
-}
-
 /// One finished aggregation plus everything the view needs to render it.
 ///
 /// Chart points and period labels are built once here, off the main actor,
@@ -161,8 +135,7 @@ private struct TrendsRequestKey: Hashable {
 private struct TrendsResult: Sendable {
     let aggregation: WorkoutTrendsAggregation
     let undatedRunCount: Int
-    /// The empty state this result implies, or `nil` when it has runs. Cached
-    /// with the aggregation so a cache hit restores the same explanation.
+    /// The empty state this result implies, or `nil` when it has runs.
     let emptyReason: TrendsEmptyReason?
     let chartPoints: [TrendsMetric: [TrendsChartPoint]]
 
@@ -207,8 +180,6 @@ final class TrendsViewModel {
     private let announcementPolicy: AccessibilityAnnouncementPolicy
     @ObservationIgnored
     var computeTask: Task<Void, Never>?
-    private var lastKey: TrendsRequestKey?
-    private var cache: [TrendsRequestKey: TrendsResult] = [:]
     private var lastInputs: TrendsRefreshInputs = .empty
     /// Chart points, period labels, and key membership for the applied
     /// result. Plain stored state, so reading it from a view body does
@@ -219,39 +190,22 @@ final class TrendsViewModel {
     /// Injectable clock for relative ranges (tests).
     var nowProvider: () -> Date = { Date() }
 
-    /// Period label formatters, display-zone and locale aware.
+    /// A period's label, in the display zone and the user's locale.
     ///
-    /// One set per aggregation, built where the labels are: `DateFormatter` is
-    /// not safe to share across actors, and labels are produced off the main
-    /// actor alongside the chart points.
-    private nonisolated struct PeriodLabelFormatters {
-        let week: DateFormatter
-        let month: DateFormatter
-        let year: DateFormatter
-
-        /// Locale templates, not fixed patterns: the locale orders and
-        /// marks the fields ("14 Mar 2026" in en_GB, "Mar 14, 2026" in
-        /// en_US, "2026年3月14日" in Chinese).
-        init(timeZone: TimeZone) {
-            week = Self.make(timeZone: timeZone, template: "yMMMd")
-            month = Self.make(timeZone: timeZone, template: "yMMM")
-            year = Self.make(timeZone: timeZone, template: "y")
-        }
-
-        private static func make(timeZone: TimeZone, template: String) -> DateFormatter {
-            let formatter = DateFormatter()
-            formatter.locale = .autoupdatingCurrent
-            formatter.timeZone = timeZone
-            formatter.setLocalizedDateFormatFromTemplate(template)
-            return formatter
-        }
-
-        func label(for kind: WorkoutTrendsPeriod, start: Date) -> String {
-            switch kind {
-            case .week: return week.string(from: start)
-            case .month: return month.string(from: start)
-            case .year: return year.string(from: start)
-            }
+    /// The locale orders and marks the fields ("14 Mar 2026" in en_GB,
+    /// "Mar 14, 2026" in en_US, "2026年3月14日" in Chinese), and its calendar
+    /// names them.
+    private nonisolated static func periodLabel(
+        for kind: WorkoutTrendsPeriod,
+        start: Date,
+        timeZone: TimeZone
+    ) -> String {
+        let locale = Locale.autoupdatingCurrent
+        let style = Date.FormatStyle(locale: locale, calendar: locale.calendar, timeZone: timeZone)
+        switch kind {
+        case .week: return start.formatted(style.year().month(.abbreviated).day())
+        case .month: return start.formatted(style.year().month(.abbreviated))
+        case .year: return start.formatted(style.year())
         }
     }
 
@@ -307,37 +261,7 @@ final class TrendsViewModel {
     func refresh(inputs: TrendsRefreshInputs) {
         lastInputs = inputs
         let now = nowProvider()
-        let key = TrendsRequestKey(
-            workouts: inputs.workouts.map {
-                TrendsRequestKey.WorkoutRevision(
-                    id: $0.id,
-                    startDate: WorkoutLibraryEntry.canonicalStartDate(for: $0),
-                    recordedUTCOffsetSeconds: $0.metadata.recordedUTCOffsetSeconds,
-                    elevationGainMeters: $0.summary.elevationGainMeters,
-                    elevationLossMeters: $0.summary.elevationLossMeters
-                )
-            },
-            entriesDigest: Self.entriesDigest(inputs.entries),
-            smartCollectionIDs: inputs.smartCollections.map(\.id),
-            currentQuery: inputs.currentQuery,
-            period: period,
-            range: range,
-            scopeKind: scope.sessionKindRawValue,
-            scopeCollectionID: {
-                if case .smartCollection(let id) = self.scope { return id }
-                return nil
-            }(),
-            now: cacheNow(for: range, now: now)
-        )
-
-        lastKey = key
         computeTask?.cancel()
-        computeTask = nil
-
-        if let cached = cache[key] {
-            apply(result: cached, inputs: inputs)
-            return
-        }
 
         let scope = self.scope
         let period = self.period
@@ -364,17 +288,12 @@ final class TrendsViewModel {
                     calendar: calendar,
                     queryService: queryService
                 )
-                guard let self, self.lastKey == key, !Task.isCancelled else { return }
-                self.store(result: result, for: key)
+                guard let self, !Task.isCancelled else { return }
                 self.apply(result: result, inputs: inputs)
-            } catch is CancellationError {
-                guard let self, self.lastKey == key else { return }
-                self.isComputing = false
-                if self.loadState == .loading {
-                    self.loadState = self.aggregation == nil ? .idle : .ready
-                }
             } catch {
-                guard let self, self.lastKey == key else { return }
+                // A cancelled task was stopped by `cancel()` or replaced by a
+                // newer refresh, and each of those has set the state.
+                guard let self, !Task.isCancelled else { return }
                 self.isComputing = false
                 self.loadState = .failed(error.localizedDescription)
             }
@@ -462,7 +381,6 @@ final class TrendsViewModel {
         displayTimeZone: TimeZone,
         weekConvention: WorkoutTrendsWeekConvention
     ) -> [TrendsMetric: [TrendsChartPoint]] {
-        let formatters = PeriodLabelFormatters(timeZone: displayTimeZone)
         var points: [TrendsMetric: [TrendsChartPoint]] = [:]
         for metric in TrendsMetric.allCases {
             points[metric] = []
@@ -475,7 +393,7 @@ final class TrendsViewModel {
                 weekConvention: weekConvention
             )
             let start = bounds.start
-            let label = formatters.label(for: bucket.id.kind, start: start)
+            let label = periodLabel(for: bucket.id.kind, start: start, timeZone: displayTimeZone)
             for metric in TrendsMetric.allCases {
                 let value: Double?
                 let contributing: Int?
@@ -528,7 +446,7 @@ final class TrendsViewModel {
             timeZone: displayTimeZone,
             weekConvention: weekConvention
         ).start
-        return PeriodLabelFormatters(timeZone: displayTimeZone).label(for: key.kind, start: start)
+        return Self.periodLabel(for: key.kind, start: start, timeZone: displayTimeZone)
     }
 
     /// Spoken workspace summary for accessibility.
@@ -568,17 +486,7 @@ final class TrendsViewModel {
 
     // MARK: - Private
 
-    private func store(result: TrendsResult, for key: TrendsRequestKey) {
-        cache[key] = result
-        if cache.count > 12 {
-            cache.removeAll(keepingCapacity: true)
-            cache[key] = result
-        }
-    }
-
-    /// Publishes one result. A cached result restores exactly the same state a
-    /// fresh computation would, empty-state explanation and undated count
-    /// included.
+    /// Publishes one result.
     private func apply(result: TrendsResult, inputs: TrendsRefreshInputs) {
         aggregation = result.aggregation
         undatedRunCount = result.undatedRunCount
@@ -599,27 +507,5 @@ final class TrendsViewModel {
         if result.aggregation.includedRunCount > 0 {
             announcementPolicy.handle(.trendsReady(runCount: result.aggregation.includedRunCount))
         }
-    }
-
-    private static func entriesDigest(_ entries: [WorkoutLibraryEntry]) -> String {
-        var digest = ""
-        digest.reserveCapacity(entries.count * 24)
-        for entry in entries {
-            digest += entry.id.uuidString
-            digest += "|"
-            digest += entry.nameNotesRevision
-            digest += "|"
-            digest += entry.tagRevision
-            digest += ";"
-        }
-        return digest
-    }
-
-    /// Cache-key clock: month-count ranges anchor on `now`, so they stabilize
-    /// within the hour; all time uses one stable sentinel.
-    private func cacheNow(for range: WorkoutTrendsRange, now: Date) -> Date {
-        guard range.monthCount != nil else { return .distantPast }
-        let components = calendar.dateComponents([.year, .month, .day, .hour], from: now)
-        return calendar.date(from: components) ?? Date(timeIntervalSince1970: floor(now.timeIntervalSince1970))
     }
 }

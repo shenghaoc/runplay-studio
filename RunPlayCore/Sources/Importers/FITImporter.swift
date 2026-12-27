@@ -6,8 +6,6 @@ import Foundation
 /// Decodes the file with `FITParser`, selects the running session, and extracts
 /// route points with timer-event-based segmentation.
 public struct FITImporter: WorkoutImporting {
-
-    public init() {}
     public var supportedExtensions: [String] { ["fit"] }
 
     public func importWorkout(from url: URL) throws -> RunWorkout {

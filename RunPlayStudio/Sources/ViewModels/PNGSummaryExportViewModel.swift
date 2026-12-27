@@ -30,7 +30,6 @@ final class PNGSummaryExportViewModel: Identifiable {
     )
     private(set) var hasUsableRoute: Bool = false
     private(set) var isGenerating = false
-    private(set) var lastSavedFilename: String?
 
     private let workout: RunWorkout
     private let segments: [SegmentHighlight]
@@ -114,29 +113,6 @@ final class PNGSummaryExportViewModel: Identifiable {
 
     /// Record a save performed by SwiftUI's file exporter.
     func recordExternalSave(_ url: URL) {
-        lastSavedFilename = url.lastPathComponent
-        phase = .ready
-    }
-
-    /// Save using the last ready preview when configuration is unchanged.
-    func save(to url: URL) async throws {
-        let data: Data
-        if let previewData, readyConfiguration == configuration {
-            data = previewData
-        } else {
-            phase = .saving
-            let result = try await generateExportResult()
-            data = result.data
-            previewData = result.data
-            previewImage = Self.previewImage(from: result.data)
-            readyConfiguration = configuration
-        }
-
-        phase = .saving
-        try await Task.detached(priority: .userInitiated) {
-            try data.write(to: url, options: .atomic)
-        }.value
-        lastSavedFilename = url.lastPathComponent
         phase = .ready
     }
 
@@ -276,10 +252,5 @@ final class PNGSummaryExportViewModel: Identifiable {
 
     func isModeAvailable(_ mode: WorkoutRouteColorMode) -> Bool {
         availability.isAvailable(mode)
-    }
-
-    func unavailableReason(for mode: WorkoutRouteColorMode) -> String? {
-        guard !isModeAvailable(mode) else { return nil }
-        return mode.unavailableReason
     }
 }

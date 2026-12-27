@@ -65,11 +65,6 @@ import Testing
         return encoder
     }
 
-    private func encodedSummaryBytes(_ workout: RunWorkout) throws -> String {
-        let data = try exportEncoder().encode(workout.summary)
-        return String(decoding: data, as: UTF8.self)
-    }
-
     private func routedWorkout(
         points: [RoutePoint],
         source: WorkoutSource = .json,
@@ -269,20 +264,6 @@ import Testing
     }
 
     // MARK: - Codable contract
-
-    /// `.gpsDerived` is omitted from the encoding and absent keys decode back
-    /// to it, which keeps the encoding of other runs unchanged.
-    @Test func testGPSDerivedProvenanceIsOmittedFromEncoding() throws {
-        let routed = try routedWorkout(points: suppliedDistanceRoute())
-        #expect(routed.summary.distanceProvenance == .gpsDerived)
-
-        let bytes = try encodedSummaryBytes(routed)
-        #expect(!bytes.contains("distanceProvenance"))
-
-        let decoded = try JSONDecoder().decode(RunSummary.self, from: Data(bytes.utf8))
-        #expect(decoded.distanceProvenance == .gpsDerived)
-        #expect(decoded == routed.summary)
-    }
 
     @Test func testSourceReportedProvenanceRoundTrips() throws {
         let summary = RunSummary(

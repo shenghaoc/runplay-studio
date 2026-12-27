@@ -38,8 +38,6 @@ enum FITError: Error, LocalizedError, Sendable {
 /// that uses them is refused.
 public struct FITParser {
 
-    public init() {}
-
     /// Bytes 8..<12 of every FIT file. The FIT specification spells this
     /// ".FIT" — period first — not "FIT " with a trailing space.
     static let fitDataType: [UInt8] = [0x2E, 0x46, 0x49, 0x54] // ".FIT"

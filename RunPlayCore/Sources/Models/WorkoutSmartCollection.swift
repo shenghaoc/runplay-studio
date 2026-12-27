@@ -47,28 +47,6 @@ public struct WorkoutLibrarySavedQuery: Codable, Hashable, Sendable {
             sort: sort
         )
     }
-
-    private enum CodingKeys: String, CodingKey {
-        case searchText
-        case filter
-        case sort
-    }
-
-    public init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        searchText = try container.decode(String.self, forKey: .searchText)
-        filter = try container.decode(WorkoutLibraryFilter.self, forKey: .filter)
-        // Unknown future sort strings fall back to dateNewest.
-        let raw = try container.decode(String.self, forKey: .sort)
-        sort = WorkoutLibrarySort(rawValue: raw) ?? .dateNewest
-    }
-
-    public func encode(to encoder: Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(searchText, forKey: .searchText)
-        try container.encode(filter, forKey: .filter)
-        try container.encode(sort.rawValue, forKey: .sort)
-    }
 }
 
 // MARK: - Smart collection
@@ -87,26 +65,6 @@ public struct WorkoutSmartCollection: Identifiable, Codable, Hashable, Sendable 
         self.id = id
         self.name = name
         self.query = query
-    }
-
-    private enum CodingKeys: String, CodingKey {
-        case id
-        case name
-        case query
-    }
-
-    public init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        id = try container.decode(UUID.self, forKey: .id)
-        name = try container.decode(String.self, forKey: .name)
-        query = try container.decode(WorkoutLibrarySavedQuery.self, forKey: .query)
-    }
-
-    public func encode(to encoder: Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(id, forKey: .id)
-        try container.encode(name, forKey: .name)
-        try container.encode(query, forKey: .query)
     }
 }
 
@@ -132,8 +90,6 @@ public struct WorkoutSmartCollectionPolicy: Hashable, Sendable {
         case duplicateName(String)
         case collectionLimitReached(limit: Int)
         case searchTextTooLong(limit: Int)
-        case unknownCollection(UUID)
-        case duplicateCollectionID(UUID)
 
         public var errorDescription: String? {
             switch self {
@@ -151,47 +107,23 @@ public struct WorkoutSmartCollectionPolicy: Hashable, Sendable {
                 return coreLocalized("A library can have at most \(limit) smart collections.")
             case .searchTextTooLong(let limit):
                 return coreLocalized("Search text must be at most \(limit) characters.")
-            case .unknownCollection(let id):
-                return coreLocalized("Unknown smart collection \(id.uuidString).")
-            case .duplicateCollectionID(let id):
-                return coreLocalized("Duplicate smart collection ID \(id.uuidString).")
             }
         }
     }
 
-    public struct NormalizedName: Hashable, Sendable {
-        public let display: String
-        public let folded: String
-
-        public init(display: String, folded: String) {
-            self.display = display
-            self.folded = folded
-        }
-    }
-
-    public func normalizeName(_ raw: String) throws -> NormalizedName {
-        let trimmed = try WorkoutOrganizationNameFolding.trimmedName(
-            raw,
-            maxNameScalars: maxNameScalars,
-            failingWith: ValidationError.self
-        )
-        return NormalizedName(
-            display: trimmed,
-            folded: WorkoutOrganizationNameFolding.fold(trimmed)
-        )
-    }
-
-    public func validateUniqueName(
-        _ normalized: NormalizedName,
+    /// Validate a collection name against the name rules and the names of
+    /// the other collections (all but `excludingID`). Returns the trimmed name.
+    public func validatedName(
+        _ raw: String,
         existing: [WorkoutSmartCollection],
         excludingID: UUID? = nil
-    ) throws {
-        for collection in existing {
-            if collection.id == excludingID { continue }
-            if WorkoutOrganizationNameFolding.fold(collection.name) == normalized.folded {
-                throw ValidationError.duplicateName(collection.name)
-            }
-        }
+    ) throws -> String {
+        try WorkoutOrganizationNameFolding.validatedName(
+            raw,
+            maxNameScalars: maxNameScalars,
+            otherNames: existing.filter { $0.id != excludingID }.map(\.name),
+            failingWith: ValidationError.self
+        )
     }
 
     public func validateCanCreate(existingCount: Int) throws {

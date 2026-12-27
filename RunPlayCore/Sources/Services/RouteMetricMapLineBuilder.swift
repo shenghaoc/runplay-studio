@@ -3,10 +3,6 @@ import Foundation
 /// Result of building native metric map lines.
 public struct RouteMetricMapLineBuildResult: Hashable, Sendable {
     public let lines: [RouteMapLine]
-
-    public init(lines: [RouteMapLine]) {
-        self.lines = lines
-    }
 }
 
 /// Builds bounded `RouteMapLine` sequences from a `RouteMetricProfile`.

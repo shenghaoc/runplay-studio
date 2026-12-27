@@ -42,22 +42,6 @@ public struct DEMTileFolder: Hashable, Sendable {
     /// Tile width and height in pixels at `zoom`.
     public var tileSize: Int
 
-    public init(
-        id: UUID = UUID(),
-        displayName: String,
-        bookmark: Data,
-        availableZooms: [Int],
-        zoom: Int,
-        tileSize: Int
-    ) {
-        self.id = id
-        self.displayName = displayName
-        self.bookmark = bookmark
-        self.availableZooms = availableZooms
-        self.zoom = zoom
-        self.tileSize = tileSize
-    }
-
     public var tileSet: DEMTileSetIdentity {
         DEMTileSetIdentity(folderID: id, zoom: zoom, tileSize: tileSize)
     }

@@ -52,12 +52,6 @@ final class AccessibilityAnnouncer: AccessibilityAnnouncing {
         announcement.accessibilitySpeechAnnouncementPriority = priority
         return announcement
     }
-
-    /// Test helper: clear suppression state.
-    func reset() {
-        lastAnnouncement = nil
-        lastAnnouncementDate = nil
-    }
 }
 
 /// Records announcements without speaking them (unit tests).

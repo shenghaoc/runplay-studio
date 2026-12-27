@@ -72,10 +72,13 @@ The Quick Look preview extension has its own catalog, which is empty now:
   on its line.
 - Size layouts to the translated text, not to a width picked for English. A
   `Table` keeps the column widths it is given at first layout. For example, a
-  column that fitted "Sep 28" clipped "2026年6月25日 下午3:49". Measure the headers
-  and values that the column will draw (`TextMeasure`; `SplitTableColumnWidths`
-  for the Splits table, `WorkoutLibraryView.dateColumnWidth` for All Runs,
-  `SplitComparisonTableView.columnWidths` for the Compare tables). Alternatively,
+  column that fitted "Sep 28" clipped "2026年6月25日 下午3:49". Give a column
+  one fixed width that fits its header and its widest value in all three
+  languages (`WorkoutLibraryView.dateColumnWidth` for All Runs, the widths of
+  `ComparisonTableView` for the Compare tables), and pin it with a test. The
+  Splits table is the exception: no one set of widths fits its English headers
+  and its Chinese values in the default window, so it measures the headers and
+  values it will draw (`TextMeasure`, `SplitTableColumnWidths`). Alternatively,
   let a control take its ideal size (`.fixedSize()` on the Trends pickers). Let
   the replay dock stack when its metric tiles need the room.
 
@@ -108,11 +111,12 @@ The Quick Look preview extension has its own catalog, which is empty now:
   locale-neutral M:SS plus `perKilometerSuffix()` ("5:30 /公里"). Foundation
   does not model beats and steps per minute, so they come from Core's catalog
   (次/分, 步/分). Values round half away from zero ("10.05 km" shows "10.1 km").
-- **Dates and times:** dates use `DateFormatter` styles or templates, never fixed
-  patterns. The locale therefore orders the fields. The time of day follows the
+- **Dates and times:** dates use `DateFormatter` styles or templates, or a
+  `Date.FormatStyle`, never fixed patterns. The locale therefore orders the fields. The time of day follows the
   locale's and the user's 12/24-hour setting ("14:30" in zh_CN, "下午2:30" in
-  zh_TW unless 24-hour time is on). Trends period labels use the `yMMMd`,
-  `yMMM`, and `y` templates. Persisted or machine names keep fixed ISO-style
+  zh_TW unless 24-hour time is on). Trends period labels are a
+  `Date.FormatStyle` with the year, the abbreviated month and the day, the year
+  and the abbreviated month, or the year alone. Persisted or machine names keep fixed ISO-style
   formats (export file names, FIT session candidate names).
 - **Week start:** weekly Trends buckets follow `WorkoutTrendsWeekConvention`,
   read from the user's calendar — the locale's week data, or the first weekday
@@ -207,7 +211,8 @@ leaves a clean checkout clean.
   own scanner, so it cannot pass by matching nothing.
 - `HealthAndLayoutLocalizationTests`: the import report sentences and their
   plural forms, the elevation axis unit, and the
-  Splits table and All Runs Date column fitting every language.
+  Splits table, the Compare tables and the All Runs Date column fitting every
+  language.
 - `VideoHUDLocalizationTests`, `LocalizedDisplayFormatterTests`,
   `SegmentHighlightLocalizationTests`, `WorkoutTrendsWeekConventionTests`.
 

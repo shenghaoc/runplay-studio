@@ -15,16 +15,15 @@ enum WorkoutLibraryStateEdits {
         policy: WorkoutTagPolicy,
         in state: inout WorkoutLibraryState
     ) throws -> WorkoutTag {
-        let normalized: WorkoutTagPolicy.NormalizedName
+        let validName: String
         do {
             try policy.validateCanCreate(existingCount: state.tags.count)
-            normalized = try policy.normalizeName(name)
-            try policy.validateUniqueName(normalized, existing: state.tags)
+            validName = try policy.validatedName(name, existing: state.tags)
         } catch let error as WorkoutTagPolicy.ValidationError {
             throw WorkoutLibraryStoreError.invalidTag(error.localizedDescription)
         }
 
-        let tag = WorkoutTag(name: normalized.display, color: color)
+        let tag = WorkoutTag(name: validName, color: color)
         state.tags.append(tag)
         return tag
     }
@@ -41,19 +40,18 @@ enum WorkoutLibraryStateEdits {
             throw WorkoutLibraryStoreError.tagNotFound(id)
         }
 
-        let normalized: WorkoutTagPolicy.NormalizedName
+        let validName: String
         do {
-            normalized = try policy.normalizeName(name)
-            try policy.validateUniqueName(normalized, existing: state.tags, excludingID: id)
+            validName = try policy.validatedName(name, existing: state.tags, excludingID: id)
         } catch let error as WorkoutTagPolicy.ValidationError {
             throw WorkoutLibraryStoreError.invalidTag(error.localizedDescription)
         }
 
         var tag = state.tags[index]
-        if tag.name == normalized.display, tag.color == color {
+        if tag.name == validName, tag.color == color {
             return (tag, false)
         }
-        tag.name = normalized.display
+        tag.name = validName
         tag.color = color
         state.tags[index] = tag
         return (tag, true)
@@ -94,11 +92,8 @@ enum WorkoutLibraryStateEdits {
         }
 
         let validTagIDs = Set(state.tags.map(\.id))
-        guard tagIDs.isSubset(of: validTagIDs) else {
-            if let missing = tagIDs.first(where: { !validTagIDs.contains($0) }) {
-                throw WorkoutLibraryStoreError.tagNotFound(missing)
-            }
-            throw WorkoutLibraryStoreError.invalidTag(coreLocalized("Unknown tag in assignment."))
+        if let missing = tagIDs.first(where: { !validTagIDs.contains($0) }) {
+            throw WorkoutLibraryStoreError.tagNotFound(missing)
         }
         do {
             try policy.validateAssignmentCount(tagIDs.count)
@@ -126,20 +121,14 @@ enum WorkoutLibraryStateEdits {
         in state: inout WorkoutLibraryState
     ) throws -> Bool {
         let libraryIDs = Set(state.workoutIDs)
-        guard workoutIDs.isSubset(of: libraryIDs) else {
-            if let missing = workoutIDs.first(where: { !libraryIDs.contains($0) }) {
-                throw WorkoutLibraryStoreError.workoutNotInLibrary(missing)
-            }
-            throw WorkoutLibraryStoreError.invalidTag(coreLocalized("Unknown workout in bulk tag update."))
+        if let missing = workoutIDs.first(where: { !libraryIDs.contains($0) }) {
+            throw WorkoutLibraryStoreError.workoutNotInLibrary(missing)
         }
 
         let validTagIDs = Set(state.tags.map(\.id))
         let referenced = addTagIDs.union(removeTagIDs)
-        guard referenced.isSubset(of: validTagIDs) else {
-            if let missing = referenced.first(where: { !validTagIDs.contains($0) }) {
-                throw WorkoutLibraryStoreError.tagNotFound(missing)
-            }
-            throw WorkoutLibraryStoreError.invalidTag(coreLocalized("Unknown tag in bulk update."))
+        if let missing = referenced.first(where: { !validTagIDs.contains($0) }) {
+            throw WorkoutLibraryStoreError.tagNotFound(missing)
         }
 
         var changed = false
@@ -169,11 +158,10 @@ enum WorkoutLibraryStateEdits {
         policy: WorkoutSmartCollectionPolicy,
         in state: inout WorkoutLibraryState
     ) throws -> WorkoutSmartCollection {
-        let normalized: WorkoutSmartCollectionPolicy.NormalizedName
+        let validName: String
         do {
             try policy.validateCanCreate(existingCount: state.smartCollections.count)
-            normalized = try policy.normalizeName(name)
-            try policy.validateUniqueName(normalized, existing: state.smartCollections)
+            validName = try policy.validatedName(name, existing: state.smartCollections)
             try policy.validateSavedQuery(query)
         } catch let error as WorkoutSmartCollectionPolicy.ValidationError {
             throw WorkoutLibraryStoreError.invalidSmartCollection(error.localizedDescription)
@@ -185,7 +173,7 @@ enum WorkoutLibraryStateEdits {
             validTagIDs: Set(state.tags.map(\.id))
         )
 
-        let collection = WorkoutSmartCollection(name: normalized.display, query: sanitizedQuery)
+        let collection = WorkoutSmartCollection(name: validName, query: sanitizedQuery)
         state.smartCollections.append(collection)
         return collection
     }
@@ -202,14 +190,9 @@ enum WorkoutLibraryStateEdits {
             throw WorkoutLibraryStoreError.smartCollectionNotFound(id)
         }
 
-        let normalized: WorkoutSmartCollectionPolicy.NormalizedName
+        let validName: String
         do {
-            normalized = try policy.normalizeName(name)
-            try policy.validateUniqueName(
-                normalized,
-                existing: state.smartCollections,
-                excludingID: id
-            )
+            validName = try policy.validatedName(name, existing: state.smartCollections, excludingID: id)
             try policy.validateSavedQuery(query)
         } catch let error as WorkoutSmartCollectionPolicy.ValidationError {
             throw WorkoutLibraryStoreError.invalidSmartCollection(error.localizedDescription)
@@ -222,10 +205,10 @@ enum WorkoutLibraryStateEdits {
         )
 
         var collection = state.smartCollections[index]
-        if collection.name == normalized.display, collection.query == sanitizedQuery {
+        if collection.name == validName, collection.query == sanitizedQuery {
             return (collection, false)
         }
-        collection.name = normalized.display
+        collection.name = validName
         collection.query = sanitizedQuery
         state.smartCollections[index] = collection
         return (collection, true)

@@ -87,13 +87,6 @@ public struct RouteMapMarker: Identifiable, Hashable, Sendable {
     public let title: String
     public let coordinate: RouteMapCoordinate
     public let style: RouteMapMarkerStyle
-
-    public init(id: String, title: String, coordinate: RouteMapCoordinate, style: RouteMapMarkerStyle) {
-        self.id = id
-        self.title = title
-        self.coordinate = coordinate
-        self.style = style
-    }
 }
 
 /// A filled map area (heatmap cell polygon) for MapKit presentation.
@@ -123,11 +116,6 @@ public struct RouteMapArea: Identifiable, Hashable, Sendable {
 public struct RouteMapCameraPlan {
     public let center: CLLocationCoordinate2D
     public let distance: CLLocationDistance
-
-    public init(center: CLLocationCoordinate2D, distance: CLLocationDistance) {
-        self.center = center
-        self.distance = distance
-    }
 }
 
 /// Helpers for building map content from route data.

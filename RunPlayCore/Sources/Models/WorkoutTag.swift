@@ -40,9 +40,9 @@ public struct WorkoutTag: Identifiable, Codable, Hashable, Sendable {
 // MARK: - Assignment
 
 /// Tag IDs assigned to one workout. Empty assignments are omitted from persistence.
-public struct WorkoutTagAssignment: Codable, Hashable, Sendable {
+public struct WorkoutTagAssignment: Hashable, Sendable {
     public let workoutID: UUID
-    /// Ordered unique tag IDs (deterministic encode order: UUID string ascending).
+    /// Ordered unique tag IDs (UUID string ascending).
     public var tagIDs: [UUID]
 
     public init(workoutID: UUID, tagIDs: [UUID]) {
@@ -59,41 +59,11 @@ public struct WorkoutTagAssignment: Codable, Hashable, Sendable {
 
     public var isEmpty: Bool { tagIDs.isEmpty }
 
-    private enum CodingKeys: String, CodingKey {
-        case workoutID
-        case tagIDs
-    }
-
-    public init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        workoutID = try container.decode(UUID.self, forKey: .workoutID)
-        let raw = try Self.decodeCappedTagIDs(from: container)
-        tagIDs = Self.normalizedTagIDs(raw)
-    }
-
-    public func encode(to encoder: Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(workoutID, forKey: .workoutID)
-        try container.encode(Self.normalizedTagIDs(tagIDs), forKey: .tagIDs)
-    }
-
-    /// Collapse duplicates and sort for stable encoding.
+    /// Collapse duplicates and sort.
     public static func normalizedTagIDs(_ ids: [UUID]) -> [UUID] {
         Array(Set(ids)).sorted {
             $0.uuidString.localizedStandardCompare($1.uuidString) == .orderedAscending
         }
-    }
-
-    private static func decodeCappedTagIDs(
-        from container: KeyedDecodingContainer<CodingKeys>
-    ) throws -> [UUID] {
-        var ids: [UUID] = []
-        ids.reserveCapacity(WorkoutTagPolicy.default.maxTagsPerWorkout)
-        var unkeyed = try container.nestedUnkeyedContainer(forKey: .tagIDs)
-        while !unkeyed.isAtEnd, ids.count < WorkoutTagPolicy.default.maxTagsPerWorkout {
-            ids.append(try unkeyed.decode(UUID.self))
-        }
-        return ids
     }
 }
 
@@ -109,14 +79,15 @@ public enum WorkoutOrganizationNameFolding: Sendable {
             )
     }
 
-    /// The name rule tags and smart collections share. A raw name must hold
-    /// no NUL and no line break, must not be blank once trimmed, and must have
-    /// at most `maxNameScalars` Unicode scalars once trimmed. The first rule
-    /// broken, in that order, throws its `Failure` case. Returns the trimmed
-    /// name.
-    static func trimmedName<Failure: WorkoutOrganizationNameValidationError>(
+    /// The name rules tags and smart collections share. A raw name must hold
+    /// no NUL and no line break, must not be blank once trimmed, must have at
+    /// most `maxNameScalars` Unicode scalars once trimmed, and must not fold
+    /// to the same text as one of `otherNames`. The first rule broken, in
+    /// that order, throws its `Failure` case. Returns the trimmed name.
+    static func validatedName<Failure: WorkoutOrganizationNameValidationError>(
         _ raw: String,
         maxNameScalars: Int,
+        otherNames: [String],
         failingWith _: Failure.Type
     ) throws -> String {
         if raw.unicodeScalars.contains(UnicodeScalar(0)) {
@@ -133,6 +104,10 @@ public enum WorkoutOrganizationNameFolding: Sendable {
         if trimmed.unicodeScalars.count > maxNameScalars {
             throw Failure.nameTooLong(limit: maxNameScalars)
         }
+        let folded = fold(trimmed)
+        if let duplicate = otherNames.first(where: { fold($0) == folded }) {
+            throw Failure.duplicateName(duplicate)
+        }
         return trimmed
     }
 }
@@ -143,6 +118,7 @@ protocol WorkoutOrganizationNameValidationError: Error {
     static var containsNUL: Self { get }
     static var containsLineBreak: Self { get }
     static func nameTooLong(limit: Int) -> Self
+    static func duplicateName(_ existing: String) -> Self
 }
 
 extension WorkoutTagPolicy.ValidationError: WorkoutOrganizationNameValidationError {}
@@ -182,9 +158,6 @@ public struct WorkoutTagPolicy: Hashable, Sendable {
         case duplicateName(String)
         case tagLimitReached(limit: Int)
         case tagsPerWorkoutLimit(limit: Int)
-        case unknownTag(UUID)
-        case unknownWorkout(UUID)
-        case duplicateTagID(UUID)
 
         public var errorDescription: String? {
             switch self {
@@ -202,53 +175,23 @@ public struct WorkoutTagPolicy: Hashable, Sendable {
                 return coreLocalized("A library can have at most \(limit) tags.")
             case .tagsPerWorkoutLimit(let limit):
                 return coreLocalized("A workout can have at most \(limit) tags.")
-            case .unknownTag(let id):
-                return coreLocalized("Unknown tag \(id.uuidString).")
-            case .unknownWorkout(let id):
-                return coreLocalized("Unknown workout \(id.uuidString).")
-            case .duplicateTagID(let id):
-                return coreLocalized("Duplicate tag ID \(id.uuidString).")
             }
         }
     }
 
-    public struct NormalizedName: Hashable, Sendable {
-        /// Display casing preserved after trimming.
-        public let display: String
-        /// Folded form used for uniqueness comparison.
-        public let folded: String
-
-        public init(display: String, folded: String) {
-            self.display = display
-            self.folded = folded
-        }
-    }
-
-    /// Validate and normalize a tag name without uniqueness checks.
-    public func normalizeName(_ raw: String) throws -> NormalizedName {
-        let trimmed = try WorkoutOrganizationNameFolding.trimmedName(
-            raw,
-            maxNameScalars: maxNameScalars,
-            failingWith: ValidationError.self
-        )
-        return NormalizedName(
-            display: trimmed,
-            folded: WorkoutOrganizationNameFolding.fold(trimmed)
-        )
-    }
-
-    /// Validate name uniqueness against existing tags (excluding `excludingID`).
-    public func validateUniqueName(
-        _ normalized: NormalizedName,
+    /// Validate a tag name against the name rules and the names of the
+    /// other tags (all but `excludingID`). Returns the trimmed name.
+    public func validatedName(
+        _ raw: String,
         existing: [WorkoutTag],
         excludingID: UUID? = nil
-    ) throws {
-        for tag in existing {
-            if tag.id == excludingID { continue }
-            if WorkoutOrganizationNameFolding.fold(tag.name) == normalized.folded {
-                throw ValidationError.duplicateName(tag.name)
-            }
-        }
+    ) throws -> String {
+        try WorkoutOrganizationNameFolding.validatedName(
+            raw,
+            maxNameScalars: maxNameScalars,
+            otherNames: existing.filter { $0.id != excludingID }.map(\.name),
+            failingWith: ValidationError.self
+        )
     }
 
     public func validateCanCreate(existingCount: Int) throws {

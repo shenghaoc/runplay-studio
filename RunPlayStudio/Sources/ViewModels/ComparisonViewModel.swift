@@ -45,7 +45,6 @@ final class ComparisonViewModel {
     private(set) var routeAlignmentSnapshot: RouteAlignmentSnapshot?
     private(set) var alignedChartPoints: [AlignedComparisonMetricPoint] = []
     var selectedAlignedProgressMeters: Double = 0
-    private(set) var lastAnnouncement: String?
 
     /// The workout compared with the host's selected workout.
     var comparisonWorkout: RunWorkout?
@@ -59,7 +58,7 @@ final class ComparisonViewModel {
     /// Supplies the primary workout, the library and cached analysis contexts.
     /// Weak: the host owns this model.
     @ObservationIgnored
-    weak var host: (any ComparisonWorkspaceHost)?
+    weak var host: AppState?
     let comparisonService = WorkoutComparisonService()
 
     private let aligner: any RouteComparisonAligning
@@ -146,10 +145,8 @@ final class ComparisonViewModel {
                     : .idle
             }
             announcementPolicy.handle(.usingDistanceAlignment)
-            lastAnnouncement = AccessibilityAnnouncementEvent.usingDistanceAlignment.message
         case .routeAware:
             announcementPolicy.handle(.usingRouteAwareAlignment)
-            lastAnnouncement = AccessibilityAnnouncementEvent.usingRouteAwareAlignment.message
             if let pair, let primaryContext, let comparisonContext {
                 ensureRouteAlignment(
                     pair: pair,
@@ -257,7 +254,6 @@ final class ComparisonViewModel {
                     if Task.isCancelled { return }
                     self.routeAlignmentLoadState = .failed(studioLocalized("Route alignment could not be completed."))
                     self.announcementPolicy.handle(.routeAlignmentUnavailable)
-                    self.lastAnnouncement = AccessibilityAnnouncementEvent.routeAlignmentUnavailable.message
                 }
                 return
             }
@@ -342,13 +338,11 @@ final class ComparisonViewModel {
             )
             clampAlignedProgress()
             announcementPolicy.handle(.routeAlignmentReady)
-            lastAnnouncement = AccessibilityAnnouncementEvent.routeAlignmentReady.message
         case .unavailable(let reason):
             if reason == .cancelled { return }
             routeAlignmentLoadState = .unavailable(reason)
             alignedChartPoints = []
             announcementPolicy.handle(.routeAlignmentUnavailable)
-            lastAnnouncement = AccessibilityAnnouncementEvent.routeAlignmentUnavailable.message
         }
     }
 

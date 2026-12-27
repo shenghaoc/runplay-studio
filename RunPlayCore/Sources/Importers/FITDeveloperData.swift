@@ -21,8 +21,6 @@ public struct FITFieldDescriptionMessage: Sendable, Equatable {
     public var accumulate: String?             // field 10
     public var baseUnitID: UInt16?             // field 13, fit_base_unit enum
 
-    public init() {}
-
     public var baseType: FITBaseType? {
         baseTypeID.flatMap(FITBaseType.init(rawValue:))
     }
@@ -81,8 +79,6 @@ public struct FITDeveloperDataIDMessage: Sendable, Equatable {
     public var manufacturerID: UInt16?    // field 2
     public var developerDataIndex: UInt8? // field 3
     public var applicationVersion: UInt32? // field 4
-
-    public init() {}
 }
 
 // MARK: - Captured Record Values
@@ -91,11 +87,6 @@ public struct FITDeveloperDataIDMessage: Sendable, Equatable {
 public struct FITDeveloperFieldScaling: Sendable, Equatable {
     public let scale: UInt8?
     public let offset: Int8?
-
-    public init(scale: UInt8?, offset: Int8?) {
-        self.scale = scale
-        self.offset = offset
-    }
 
     /// A missing or zero scale is treated as 1 so a corrupt description
     /// cannot produce a division by zero.
@@ -126,16 +117,6 @@ public struct FITRecordDeveloperFieldValue: Sendable, Equatable {
     /// Nil when the value was not captured from the SDK; the resolver then
     /// uses the field's description from the file-wide table.
     public let boundScaling: FITDeveloperFieldScaling?
-
-    public init(
-        developerDataIndex: UInt8, fieldNumber: UInt8, rawValue: Double?,
-        boundScaling: FITDeveloperFieldScaling? = nil
-    ) {
-        self.developerDataIndex = developerDataIndex
-        self.fieldNumber = fieldNumber
-        self.rawValue = rawValue
-        self.boundScaling = boundScaling
-    }
 }
 
 // MARK: - Recognition Registry

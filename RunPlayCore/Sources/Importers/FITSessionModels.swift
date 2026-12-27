@@ -57,30 +57,6 @@ public struct FITSessionDescriptor: Identifiable, Hashable, Sendable {
     public let providerActivityID: String
     /// Concise, user-facing name. Contains no fingerprints or FIT internals.
     public let displayName: String
-
-    public init(
-        sourceIndex: Int,
-        startDate: Date? = nil,
-        sport: FITSessionSportClassification,
-        sportDescription: String,
-        gpsRecordCount: Int = 0,
-        recordedLapCount: Int = 0,
-        status: FITSessionCandidateStatus,
-        statusDetail: String? = nil,
-        providerActivityID: String,
-        displayName: String
-    ) {
-        self.sourceIndex = sourceIndex
-        self.startDate = startDate
-        self.sport = sport
-        self.sportDescription = sportDescription
-        self.gpsRecordCount = gpsRecordCount
-        self.recordedLapCount = recordedLapCount
-        self.status = status
-        self.statusDetail = statusDetail
-        self.providerActivityID = providerActivityID
-        self.displayName = displayName
-    }
 }
 
 // MARK: - Scan result

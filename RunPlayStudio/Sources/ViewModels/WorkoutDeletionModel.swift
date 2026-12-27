@@ -14,9 +14,9 @@ final class WorkoutDeletionModel {
         case failed(String)
     }
 
-    private let store: (any WorkoutLibraryDeleting)?
+    private let store: WorkoutLibraryStoreActor?
 
-    init(store: (any WorkoutLibraryDeleting)?) {
+    init(store: WorkoutLibraryStoreActor?) {
         self.store = store
     }
 

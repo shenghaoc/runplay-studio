@@ -1530,28 +1530,6 @@
         }
       }
     },
-    "%lld:%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld:%2$@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld:%2$@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld:%2$@"
-          }
-        }
-      }
-    },
     "%lld+ runs" : {
       "localizations" : {
         "zh-Hans" : {
@@ -10508,22 +10486,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此檔案中沒有記錄圈。計算得出的距離分段仍可使用。"
-          }
-        }
-      }
-    },
-    "No recorded laps to compare" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "没有可对比的记录圈"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "沒有可比較的記錄圈"
           }
         }
       }

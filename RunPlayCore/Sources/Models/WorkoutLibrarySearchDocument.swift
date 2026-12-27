@@ -9,11 +9,6 @@ public struct WorkoutLibrarySearchDocument: Hashable, Sendable {
     /// Single folded haystack used for term and phrase matching.
     public let normalizedText: String
 
-    public init(workoutID: UUID, normalizedText: String) {
-        self.workoutID = workoutID
-        self.normalizedText = normalizedText
-    }
-
     /// Build a document from a lightweight library entry.
     public static func make(
         from entry: WorkoutLibraryEntry,
@@ -121,10 +116,6 @@ public struct WorkoutLibrarySearchTerms: Hashable, Sendable {
     public var isEmpty: Bool { terms.isEmpty }
 
     public static let empty = WorkoutLibrarySearchTerms(terms: [])
-
-    public init(terms: [String]) {
-        self.terms = terms
-    }
 
     /// Parse user search text into normalized AND terms.
     ///

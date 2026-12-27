@@ -1,8 +1,4 @@
-#if os(macOS)
 import AppKit
-#else
-import UIKit
-#endif
 import Foundation
 import MapKit
 import Synchronization
@@ -59,18 +55,12 @@ public struct MapKitWorkoutMapSnapshotter: WorkoutMapSnapshotting, Sendable {
         // these exact pixel dimensions before compositing overlays.
         options.size = CGSize(width: request.size.width, height: request.size.height)
         options.preferredConfiguration = MKStandardMapConfiguration(elevationStyle: .flat)
-        #if os(macOS)
         // `appearance` is the only light or dark setting that
         // `MKMapSnapshotter.Options` has on macOS: `traitCollection` is
         // unavailable there, and `MKStandardMapConfiguration` has none.
         options.appearance = NSAppearance(
             named: request.appearance == .dark ? .darkAqua : .aqua
         )
-        #else
-        options.traitCollection = UITraitCollection(
-            userInterfaceStyle: request.appearance == .dark ? .dark : .light
-        )
-        #endif
 
         // Explicit top-down camera — never export pitched 3D.
         let center = MKMapPoint(x: mapRect.midX, y: mapRect.midY).coordinate
@@ -196,7 +186,6 @@ final class MapKitSnapshotterSession<Output: Sendable>: Sendable {
 /// valid on the snapshot queue.
 private extension MKMapSnapshotter.Snapshot {
     func takeCGImage() -> CGImage? {
-        #if os(macOS)
         // On macOS the snapshot's only image property is an `NSImage`.
         var proposedRect = CGRect(origin: .zero, size: image.size)
         return unsafe image.cgImage(
@@ -204,9 +193,6 @@ private extension MKMapSnapshotter.Snapshot {
             context: nil,
             hints: nil
         )
-        #else
-        return image.cgImage
-        #endif
     }
 }
 

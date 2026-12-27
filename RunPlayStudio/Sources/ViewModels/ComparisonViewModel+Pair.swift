@@ -1,23 +1,6 @@
 import Foundation
 import RunPlayCore
 
-/// What the comparison workspace needs from the application state.
-protocol ComparisonWorkspaceHost: AnyObject {
-    /// The primary workout of the pair.
-    var selectedWorkout: RunWorkout? { get }
-    var workouts: [WorkoutSummary] { get }
-    var isComparisonWorkspaceActive: Bool { get }
-    /// Cancel the background work of the workspace being left.
-    func cancelActiveWorkspaceWork()
-    /// Show the comparison workspace, or the selected workout.
-    func showComparisonWorkspace(_ shown: Bool)
-    /// The workout when it is in memory already.
-    func workoutInMemory(id: UUID) -> RunWorkout?
-    /// The workout with its route; a failure is reported.
-    func loadWorkout(id: UUID) async -> RunWorkout?
-    func analysisContext(for workout: RunWorkout) -> WorkoutAnalysisContext
-}
-
 /// The comparison pair and the values derived from it.
 extension ComparisonViewModel {
     /// Forget the comparison run, its message, distance and alignment.

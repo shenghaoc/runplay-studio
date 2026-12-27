@@ -16,7 +16,6 @@ import Foundation
 /// Recorded speed (m/s) comes only from the `Speed` of a trackpoint's `TPX`
 /// element (Garmin ActivityExtension v2).
 public struct TCXImporter: WorkoutImporting {
-    public init() {}
     public var supportedExtensions: [String] { ["tcx"] }
 
     public func importWorkout(from url: URL) throws -> RunWorkout {

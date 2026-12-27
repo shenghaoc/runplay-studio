@@ -110,10 +110,8 @@ public struct WorkoutLibraryQueryService: WorkoutLibraryQuerying, Sendable {
             let start = calendar.date(byAdding: .day, value: -90, to: now) ?? now
             return DateBounds(start: start, end: now, endExclusive: false, includeMissingDates: false)
         case .currentCalendarYear:
-            let comps = calendar.dateComponents([.year], from: now)
-            let start = calendar.date(from: DateComponents(year: comps.year, month: 1, day: 1))
-            let end = calendar.date(from: DateComponents(year: (comps.year ?? 0) + 1, month: 1, day: 1))
-            return DateBounds(start: start, end: end, endExclusive: true, includeMissingDates: false)
+            let year = calendar.dateInterval(of: .year, for: now)
+            return DateBounds(start: year?.start, end: year?.end, endExclusive: true, includeMissingDates: false)
         case .custom(let start, let end):
             // Date pickers typically yield start-of-day values. Normalize so the
             // selected end calendar day is fully inclusive. The exclusive end is
@@ -258,15 +256,12 @@ public struct WorkoutLibraryQueryService: WorkoutLibraryQuerying, Sendable {
     ) -> Bool {
         switch sort {
         case .libraryOrder:
-            if lhs.libraryIndex != rhs.libraryIndex {
-                return lhs.libraryIndex < rhs.libraryIndex
-            }
-            return lhs.id.uuidString < rhs.id.uuidString
+            return tieBreak(lhs, rhs)
 
         case .dateNewest:
-            return compareOptionalDate(lhs.startDate, rhs.startDate, ascending: false, lhs: lhs, rhs: rhs)
+            return compare(lhs, rhs, ascending: false) { $0.startDate }
         case .dateOldest:
-            return compareOptionalDate(lhs.startDate, rhs.startDate, ascending: true, lhs: lhs, rhs: rhs)
+            return compare(lhs, rhs, ascending: true) { $0.startDate }
 
         case .nameAZ:
             return compareName(lhs, rhs, ascending: true)
@@ -274,61 +269,38 @@ public struct WorkoutLibraryQueryService: WorkoutLibraryQuerying, Sendable {
             return compareName(lhs, rhs, ascending: false)
 
         case .distanceLongest:
-            return compareFinite(
-                lhs.totalDistanceMeters,
-                rhs.totalDistanceMeters,
-                ascending: false,
-                lhs: lhs,
-                rhs: rhs
-            )
+            return compare(lhs, rhs, ascending: false) { finite($0.totalDistanceMeters) }
         case .distanceShortest:
-            return compareFinite(
-                lhs.totalDistanceMeters,
-                rhs.totalDistanceMeters,
-                ascending: true,
-                lhs: lhs,
-                rhs: rhs
-            )
+            return compare(lhs, rhs, ascending: true) { finite($0.totalDistanceMeters) }
 
         case .paceFastest:
-            return comparePace(lhs, rhs, ascending: true)
+            return compare(lhs, rhs, ascending: true, by: validPace)
         case .paceSlowest:
-            return comparePace(lhs, rhs, ascending: false)
+            return compare(lhs, rhs, ascending: false, by: validPace)
 
         case .elapsedLongest:
-            return compareFinite(
-                lhs.totalElapsedSeconds,
-                rhs.totalElapsedSeconds,
-                ascending: false,
-                lhs: lhs,
-                rhs: rhs
-            )
+            return compare(lhs, rhs, ascending: false) { finite($0.totalElapsedSeconds) }
         case .elapsedShortest:
-            return compareFinite(
-                lhs.totalElapsedSeconds,
-                rhs.totalElapsedSeconds,
-                ascending: true,
-                lhs: lhs,
-                rhs: rhs
-            )
+            return compare(lhs, rhs, ascending: true) { finite($0.totalElapsedSeconds) }
         }
     }
 
-    private static func compareOptionalDate(
-        _ a: Date?,
-        _ b: Date?,
+    /// Orders two entries by a key. An entry without a key sorts after every
+    /// entry with one, in both directions. Equal keys, and two entries
+    /// without a key, fall back to `tieBreak`.
+    private static func compare<Key: Comparable>(
+        _ lhs: WorkoutLibraryEntry,
+        _ rhs: WorkoutLibraryEntry,
         ascending: Bool,
-        lhs: WorkoutLibraryEntry,
-        rhs: WorkoutLibraryEntry
+        by key: (WorkoutLibraryEntry) -> Key?
     ) -> Bool {
-        switch (a, b) {
+        switch (key(lhs), key(rhs)) {
         case let (l?, r?):
             if l != r {
                 return ascending ? l < r : l > r
             }
             return tieBreak(lhs, rhs)
         case (_?, nil):
-            // Missing dates sort after valid dates.
             return true
         case (nil, _?):
             return false
@@ -354,56 +326,15 @@ public struct WorkoutLibraryQueryService: WorkoutLibraryQuerying, Sendable {
         return tieBreak(lhs, rhs)
     }
 
-    private static func comparePace(
-        _ lhs: WorkoutLibraryEntry,
-        _ rhs: WorkoutLibraryEntry,
-        ascending: Bool
-    ) -> Bool {
-        let leftValid = isValidPace(lhs.activePaceSecondsPerKilometer)
-        let rightValid = isValidPace(rhs.activePaceSecondsPerKilometer)
-        switch (leftValid, rightValid) {
-        case (true, true):
-            if lhs.activePaceSecondsPerKilometer != rhs.activePaceSecondsPerKilometer {
-                return ascending
-                    ? lhs.activePaceSecondsPerKilometer < rhs.activePaceSecondsPerKilometer
-                    : lhs.activePaceSecondsPerKilometer > rhs.activePaceSecondsPerKilometer
-            }
-            return tieBreak(lhs, rhs)
-        case (true, false):
-            return true
-        case (false, true):
-            return false
-        case (false, false):
-            return tieBreak(lhs, rhs)
-        }
+    /// The sort key of a distance or a duration: nil when it is not finite.
+    private static func finite(_ value: Double) -> Double? {
+        value.isFinite ? value : nil
     }
 
-    private static func isValidPace(_ value: Double) -> Bool {
-        value.isFinite && value > 0
-    }
-
-    private static func compareFinite(
-        _ a: Double,
-        _ b: Double,
-        ascending: Bool,
-        lhs: WorkoutLibraryEntry,
-        rhs: WorkoutLibraryEntry
-    ) -> Bool {
-        let leftValid = a.isFinite
-        let rightValid = b.isFinite
-        switch (leftValid, rightValid) {
-        case (true, true):
-            if a != b {
-                return ascending ? a < b : a > b
-            }
-            return tieBreak(lhs, rhs)
-        case (true, false):
-            return true
-        case (false, true):
-            return false
-        case (false, false):
-            return tieBreak(lhs, rhs)
-        }
+    /// The sort key of the active pace: nil unless it is finite and above zero.
+    private static func validPace(_ entry: WorkoutLibraryEntry) -> Double? {
+        let pace = entry.activePaceSecondsPerKilometer
+        return pace.isFinite && pace > 0 ? pace : nil
     }
 
     private static func tieBreak(_ lhs: WorkoutLibraryEntry, _ rhs: WorkoutLibraryEntry) -> Bool {

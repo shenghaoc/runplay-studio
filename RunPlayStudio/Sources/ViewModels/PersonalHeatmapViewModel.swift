@@ -543,13 +543,12 @@ final class PersonalHeatmapViewModel {
 
     /// Cache-key clock: relative presets stabilize within the hour. Absolute
     /// modes do not depend on the clock, so they use one stable sentinel.
-    private func cacheNow(for preset: PersonalHeatmapDatePreset, now: Date) -> Date {
+    func cacheNow(for preset: PersonalHeatmapDatePreset, now: Date) -> Date {
         switch preset {
         case .allTime, .custom:
             return .distantPast
         case .last30Days, .last90Days, .currentYear:
-            let components = calendar.dateComponents([.year, .month, .day, .hour], from: now)
-            return calendar.date(from: components) ?? Date(timeIntervalSince1970: floor(now.timeIntervalSince1970))
+            return calendar.dateInterval(of: .hour, for: now)?.start ?? now
         }
     }
 }

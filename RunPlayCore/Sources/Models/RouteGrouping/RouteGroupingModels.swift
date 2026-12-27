@@ -485,10 +485,4 @@ public struct RouteGroupingPassProgress: Hashable, Sendable {
     public let completedCount: Int
     public let totalCount: Int
     public let currentWorkoutName: String
-
-    public init(completedCount: Int, totalCount: Int, currentWorkoutName: String) {
-        self.completedCount = completedCount
-        self.totalCount = totalCount
-        self.currentWorkoutName = currentWorkoutName
-    }
 }

@@ -129,56 +129,6 @@ public struct RunSplit: Identifiable, Codable, Hashable, Sendable {
         DisplayFormatter.formatPaceShort(movingPaceSecondsPerKilometer)
     }
 
-    // MARK: - Codable
-
-    private enum CodingKeys: String, CodingKey {
-        case id, splitIndex, distanceMeters, elapsedSeconds, activeSeconds
-        case movingSeconds, stoppedSeconds, movingPaceSecondsPerKilometer
-        case paceSecondsPerKilometer, elapsedPaceSecondsPerKilometer
-        case averageHeartRateBPM, averagePowerWatts, elevationGainMeters
-        case startDistanceMeters, endDistanceMeters
-    }
-
-    public init(from decoder: any Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.init(
-            id: try container.decode(UUID.self, forKey: .id),
-            splitIndex: try container.decode(Int.self, forKey: .splitIndex),
-            distanceMeters: try container.decode(Double.self, forKey: .distanceMeters),
-            elapsedSeconds: try container.decode(Double.self, forKey: .elapsedSeconds),
-            activeSeconds: try container.decode(Double.self, forKey: .activeSeconds),
-            movingSeconds: try container.decode(Double.self, forKey: .movingSeconds),
-            stoppedSeconds: try container.decode(Double.self, forKey: .stoppedSeconds),
-            movingPaceSecondsPerKilometer: try container.decode(Double.self, forKey: .movingPaceSecondsPerKilometer),
-            paceSecondsPerKilometer: try container.decode(Double.self, forKey: .paceSecondsPerKilometer),
-            elapsedPaceSecondsPerKilometer: try container.decode(Double.self, forKey: .elapsedPaceSecondsPerKilometer),
-            averageHeartRateBPM: try container.decodeIfPresent(Double.self, forKey: .averageHeartRateBPM),
-            averagePowerWatts: try container.decodeIfPresent(Double.self, forKey: .averagePowerWatts),
-            elevationGainMeters: try container.decodeIfPresent(Double.self, forKey: .elevationGainMeters),
-            startDistanceMeters: try container.decode(Double.self, forKey: .startDistanceMeters),
-            endDistanceMeters: try container.decode(Double.self, forKey: .endDistanceMeters)
-        )
-    }
-
-    public func encode(to encoder: any Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(id, forKey: .id)
-        try container.encode(splitIndex, forKey: .splitIndex)
-        try container.encode(distanceMeters, forKey: .distanceMeters)
-        try container.encode(elapsedSeconds, forKey: .elapsedSeconds)
-        try container.encode(activeSeconds, forKey: .activeSeconds)
-        try container.encode(movingSeconds, forKey: .movingSeconds)
-        try container.encode(stoppedSeconds, forKey: .stoppedSeconds)
-        try container.encode(movingPaceSecondsPerKilometer, forKey: .movingPaceSecondsPerKilometer)
-        try container.encode(paceSecondsPerKilometer, forKey: .paceSecondsPerKilometer)
-        try container.encode(elapsedPaceSecondsPerKilometer, forKey: .elapsedPaceSecondsPerKilometer)
-        try container.encodeIfPresent(averageHeartRateBPM, forKey: .averageHeartRateBPM)
-        try container.encodeIfPresent(averagePowerWatts, forKey: .averagePowerWatts)
-        try container.encodeIfPresent(elevationGainMeters, forKey: .elevationGainMeters)
-        try container.encode(startDistanceMeters, forKey: .startDistanceMeters)
-        try container.encode(endDistanceMeters, forKey: .endDistanceMeters)
-    }
-
     private static func nonNegativeFinite(_ value: Double) -> Double {
         value.isFinite ? max(0, value) : 0
     }

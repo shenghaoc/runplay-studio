@@ -3,8 +3,6 @@ import Foundation
 
 /// Factory for creating workout importers based on file extension.
 public struct WorkoutImporterFactory {
-
-    public init() {}
     private static let importers: [WorkoutImporting] = [
         JSONWorkoutImporter(),
         GPXImporter(),

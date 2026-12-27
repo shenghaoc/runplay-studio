@@ -63,10 +63,6 @@ enum AppDesign {
                 return Color(hex: stops[clamped])
             }
         }
-
-        static func stops(for mode: WorkoutRouteColorMode) -> [Color] {
-            RouteMetricPalette.hexStops(for: mode).map { Color(hex: $0) }
-        }
     }
 
     // MARK: - Semantic Helpers

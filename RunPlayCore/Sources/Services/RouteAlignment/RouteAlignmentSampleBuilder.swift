@@ -38,24 +38,6 @@ public struct RouteAlignmentSamplePair: Hashable, Sendable {
     public let effectiveSampleIntervalMeters: Double
     public let centerLatitude: Double
     public let centerLongitude: Double
-
-    public init(
-        primary: [RouteAlignmentSample],
-        comparison: [RouteAlignmentSample],
-        primaryRouteDistanceMeters: Double,
-        comparisonRouteDistanceMeters: Double,
-        effectiveSampleIntervalMeters: Double,
-        centerLatitude: Double,
-        centerLongitude: Double
-    ) {
-        self.primary = primary
-        self.comparison = comparison
-        self.primaryRouteDistanceMeters = primaryRouteDistanceMeters
-        self.comparisonRouteDistanceMeters = comparisonRouteDistanceMeters
-        self.effectiveSampleIntervalMeters = effectiveSampleIntervalMeters
-        self.centerLatitude = centerLatitude
-        self.centerLongitude = centerLongitude
-    }
 }
 
 /// Errors raised while constructing alignment samples.

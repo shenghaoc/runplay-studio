@@ -1,13 +1,5 @@
 import Foundation
 
-/// Loads and saves the DEM tile settings: the two operations the app uses.
-public protocol DEMTileSettingsStoring: Sendable {
-    /// The saved settings, or the default settings when none can be read.
-    func loadOrDefault() -> DEMTileSettings
-    /// Persist the settings.
-    func save(_ settings: DEMTileSettings) throws
-}
-
 /// File-backed persistence for the DEM tile settings.
 ///
 /// Layout on disk: `<library-root>/dem-tiles.json`, beside the library
@@ -15,7 +7,7 @@ public protocol DEMTileSettingsStoring: Sendable {
 /// default settings (no folder), so damaged settings never block the library
 /// or an import. The store holds only its URL; each operation uses the
 /// thread-safe default `FileManager`, so its `Sendable` conformance is checked.
-public struct FileDEMTileSettingsStore: DEMTileSettingsStoring {
+public struct FileDEMTileSettingsStore: Sendable {
     public enum LoadOutcome: Equatable, Sendable {
         case loaded(DEMTileSettings)
         /// No settings file exists yet.
@@ -43,6 +35,7 @@ public struct FileDEMTileSettingsStore: DEMTileSettingsStoring {
         return .loaded(settings)
     }
 
+    /// The saved settings, or the default settings when none can be read.
     public func loadOrDefault() -> DEMTileSettings {
         if case .loaded(let settings) = load() {
             return settings

@@ -42,16 +42,6 @@ public struct WorkoutVideoPoster: @unchecked Sendable {
     public let image: CGImage
     public let sample: WorkoutVideoFrameSample
     public let effectiveRouteColorMode: WorkoutRouteColorMode
-
-    public init(
-        image: CGImage,
-        sample: WorkoutVideoFrameSample,
-        effectiveRouteColorMode: WorkoutRouteColorMode
-    ) {
-        self.image = image
-        self.sample = sample
-        self.effectiveRouteColorMode = effectiveRouteColorMode
-    }
 }
 
 // MARK: - Implementation

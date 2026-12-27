@@ -495,7 +495,9 @@ private struct TrendsChartPanel: View {
                     .font(AppDesign.Typography.sectionHeadline)
                 Spacer()
             }
-            if points.contains(where: { $0.value != nil }) {
+            if metric == .pace, let domain = paceDomain {
+                chart.chartYScale(domain: domain)
+            } else if points.contains(where: { $0.value != nil }) {
                 chart
             } else {
                 Text(noDataMessage)
@@ -508,6 +510,14 @@ private struct TrendsChartPanel: View {
         .padding(AppDesign.Spacing.large)
         .background(AppDesign.panelBackground)
         .accessibilityElement(children: .contain)
+    }
+
+    /// The pace axis starts near the data, not at zero. The margin keeps the
+    /// axis when there is one period, or when every period has the same pace.
+    private var paceDomain: ClosedRange<Double>? {
+        let paces = points.compactMap(\.value)
+        guard let fastest = paces.min(), let slowest = paces.max() else { return nil }
+        return (fastest - 15)...(slowest + 15)
     }
 
     /// One complete sentence per metric rather than a unit word spliced into
@@ -647,9 +657,7 @@ extension TrendsMetric {
         case .distance, .heartRate, .ascent:
             return AxisTickLabel.number(value, locale: locale)
         case .pace:
-            let mins = Int(value) / 60
-            let secs = Int(value) % 60
-            return String(format: "%d:%02d", mins, secs)
+            return DisplayFormatter.formatPaceShort(value)
         }
     }
 }

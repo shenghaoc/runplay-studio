@@ -14,22 +14,6 @@ public struct PersonalRecordEffort: Hashable, Sendable, Identifiable {
     /// categories.
     public let window: PersonalRecordWindow?
 
-    public init(
-        workoutID: UUID,
-        workoutName: String,
-        date: Date,
-        value: Double,
-        averageHeartRateBPM: Double?,
-        window: PersonalRecordWindow?
-    ) {
-        self.workoutID = workoutID
-        self.workoutName = workoutName
-        self.date = date
-        self.value = value
-        self.averageHeartRateBPM = averageHeartRateBPM
-        self.window = window
-    }
-
     /// The record as the user reads it: the time of a fixed-distance window,
     /// the climb of an ascent, or the distance of a run.
     public func valueText(for category: PersonalRecordCategory, locale: Locale? = nil) -> String {
@@ -55,16 +39,6 @@ public struct PersonalRecordRow: Hashable, Sendable, Identifiable {
     /// oldest → newest, capped at the most recent `historyLimit` events.
     /// Equal-valued efforts never replace the earlier holder.
     public let history: [PersonalRecordEffort]
-
-    public init(
-        category: PersonalRecordCategory,
-        best: PersonalRecordEffort?,
-        history: [PersonalRecordEffort]
-    ) {
-        self.category = category
-        self.best = best
-        self.history = history
-    }
 }
 
 /// Derived, library-level personal-records table. Never persisted: it
@@ -76,16 +50,6 @@ public struct PersonalRecordsSnapshot: Hashable, Sendable {
     /// Workouts in scope whose records are not computed yet — the remaining
     /// backfill work.
     public let pendingBackfillWorkoutCount: Int
-
-    public init(
-        rows: [PersonalRecordRow],
-        includedWorkoutCount: Int,
-        pendingBackfillWorkoutCount: Int
-    ) {
-        self.rows = rows
-        self.includedWorkoutCount = includedWorkoutCount
-        self.pendingBackfillWorkoutCount = pendingBackfillWorkoutCount
-    }
 
     /// Current standing best per category, whole-library semantics for
     /// workout Overview badges: a run whose record was later beaten holds

@@ -119,35 +119,36 @@ private nonisolated enum HealthTranslationRows {
         )
     }
 
-    /// The Compare split tables sit in a column beside the map that is at least
-    /// 380 pt wide, which leaves a 356 pt table. A delta such as
-    /// "-0:38 /km faster" or "-0:38 /公里 快" is wider than that allows, so the
-    /// column widens to the measured tables, and stays a modest share of the pane.
-    @Test func testCompareSplitTablesFitTheirPaneInEveryLanguage() {
+    /// The Compare tables have fixed columns. They fit each language's headers
+    /// and its widest values, and the tables stay a modest share of the pane.
+    @Test func testCompareTableColumnsFitEveryLanguage() {
+        let headerFont = SplitTableColumnWidths.headerFont
+        let cellFont = SplitTableColumnWidths.cellFont
+        func header(_ key: String.LocalizationValue, _ locale: Locale) -> CGFloat {
+            TextMeasure.width(of: studioLocalized(key, locale: locale), font: headerFont)
+                + SplitTableColumnWidths.headerPadding
+        }
+        func cell(_ text: String) -> CGFloat {
+            TextMeasure.width(of: text, font: cellFont) + SplitTableColumnWidths.cellPadding
+        }
+        #expect(ComparisonTableView.tableWidth <= 440)
         for locale in [english, simplified, traditional] {
-            let delta = DisplayFormatter.formatSignedDurationDelta(
-                -37.5, suffix: DisplayFormatter.perKilometerSuffix(locale: locale), locale: locale
-            )
-            let widths = SplitComparisonTableView.columnWidths(
-                indexCells: ["1", "5", "12"],
-                selectedCells: ["4:26", "12:40"],
-                comparisonCells: ["4:26", "12:40"],
-                deltaCells: [delta, "0:00 /km"],
-                locale: locale
-            )
-            #expect(
-                widths.tableWidth <= 440,
-                "\(locale.identifier): the Compare split table needs \(widths.tableWidth) pt for \"\(delta)\""
-            )
-            #expect(
-                widths.delta >= TextMeasure.width(of: delta, font: SplitTableColumnWidths.cellFont) + 20,
-                "\(locale.identifier): the delta column is narrower than \"\(delta)\""
-            )
-            let header = TextMeasure.width(
-                of: studioLocalized("Primary", locale: locale),
-                font: SplitTableColumnWidths.headerFont
-            )
-            #expect(widths.selected >= header + SplitTableColumnWidths.headerPadding)
+            let name = locale.identifier
+            let pace = DisplayFormatter.formatPace(3_599, locale: locale)
+            #expect(ComparisonTableView.indexWidth >= max(header("km", locale), header("Lap", locale), cell("999")), "\(name)")
+            #expect(ComparisonTableView.selectedWidth >= max(header("Primary", locale), cell(pace)), "\(name)")
+            #expect(ComparisonTableView.comparisonWidth >= max(header("Comparison", locale), cell(pace)), "\(name)")
+            #expect(ComparisonTableView.deltaWidth >= header("Δ Active", locale), "\(name)")
+            for seconds in [3_599.0, -3_599, 0] {
+                let delta = DisplayFormatter.formatSignedDurationDelta(
+                    seconds, suffix: DisplayFormatter.perKilometerSuffix(locale: locale), locale: locale
+                )
+                // 20 pt for the winner icon and its spacing.
+                #expect(
+                    ComparisonTableView.deltaWidth >= cell(delta) + 20,
+                    "\(name): the delta column is narrower than \"\(delta)\""
+                )
+            }
         }
     }
 
@@ -156,16 +157,16 @@ private nonisolated enum HealthTranslationRows {
     @Test func testAllRunsDateColumnFitsTheLongestDateInEveryLanguage() throws {
         let calendar = Calendar.current
         let font = SplitTableColumnWidths.cellFont
+        let width = WorkoutLibraryView.dateColumnWidth
         for locale in [english, simplified, traditional] {
             let style = Date.FormatStyle(date: .abbreviated, time: .shortened).locale(locale)
-            let width = WorkoutLibraryView.dateColumnWidth(locale: locale)
-            for (month, day, hour) in [(12, 28, 22), (6, 25, 15), (9, 30, 10)] {
+            for (month, day, hour) in [(12, 28, 22), (6, 25, 15), (9, 30, 10), (5, 10, 10), (10, 10, 10)] {
                 let date = try #require(calendar.date(from: DateComponents(
-                    year: 2026, month: month, day: day, hour: hour, minute: 49
+                    year: 2026, month: month, day: day, hour: hour, minute: 28
                 )))
                 let text = date.formatted(style)
                 #expect(
-                    width >= TextMeasure.width(of: text, font: font),
+                    width >= TextMeasure.width(of: text, font: font) + SplitTableColumnWidths.cellPadding,
                     "\(locale.identifier): the Date column is \(width) pt for \"\(text)\""
                 )
             }

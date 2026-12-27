@@ -139,7 +139,7 @@ public enum WorkoutLibraryTagMatchMode: String, Codable, Hashable, Sendable {
 }
 
 /// Tag restriction combined with other library filters via AND.
-public enum WorkoutLibraryTagFilter: Hashable, Sendable {
+public enum WorkoutLibraryTagFilter: Hashable, Sendable, Codable {
     /// No tag restriction.
     case anyTags
     /// Workouts with zero assigned tags.
@@ -167,77 +167,10 @@ public enum WorkoutLibraryTagFilter: Hashable, Sendable {
     }
 }
 
-extension WorkoutLibraryTagFilter: Codable {
-    private enum CodingKeys: String, CodingKey {
-        case type
-        case tagIDs
-        case match
-    }
-
-    private enum FilterType: String, Codable {
-        case anyTags
-        case untaggedOnly
-        case selected
-    }
-
-    public init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        let rawType = try container.decode(String.self, forKey: .type)
-        switch FilterType(rawValue: rawType) {
-        case .untaggedOnly:
-            self = .untaggedOnly
-        case .selected:
-            let ids = try Self.decodeCappedTagIDs(from: container)
-            let matchRaw = try container.decode(String.self, forKey: .match)
-            let match = WorkoutLibraryTagMatchMode(rawValue: matchRaw) ?? .any
-            if ids.isEmpty {
-                self = .anyTags
-            } else {
-                self = .selected(tagIDs: Set(ids), match: match)
-            }
-        case .anyTags, .none:
-            self = .anyTags
-        }
-    }
-
-    private static func decodeCappedTagIDs(
-        from container: KeyedDecodingContainer<CodingKeys>
-    ) throws -> [UUID] {
-        var ids: [UUID] = []
-        ids.reserveCapacity(WorkoutTagPolicy.default.maxTags)
-        var unkeyed = try container.nestedUnkeyedContainer(forKey: .tagIDs)
-        while !unkeyed.isAtEnd, ids.count < WorkoutTagPolicy.default.maxTags {
-            ids.append(try unkeyed.decode(UUID.self))
-        }
-        return ids
-    }
-
-    public func encode(to encoder: Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        switch self {
-        case .anyTags:
-            try container.encode(FilterType.anyTags.rawValue, forKey: .type)
-        case .untaggedOnly:
-            try container.encode(FilterType.untaggedOnly.rawValue, forKey: .type)
-        case .selected(let tagIDs, let match):
-            if tagIDs.isEmpty {
-                try container.encode(FilterType.anyTags.rawValue, forKey: .type)
-            } else {
-                try container.encode(FilterType.selected.rawValue, forKey: .type)
-                let ordered = tagIDs.sorted {
-                    $0.uuidString.localizedStandardCompare($1.uuidString) == .orderedAscending
-                }
-                try container.encode(ordered, forKey: .tagIDs)
-                try container.encode(match.rawValue, forKey: .match)
-            }
-        }
-    }
-}
-
 // MARK: - Route filter
 
 /// Route-group restriction combined with other library filters via AND.
-public enum WorkoutLibraryRouteFilter: Hashable, Sendable {
+public enum WorkoutLibraryRouteFilter: Hashable, Sendable, Codable {
     /// No route restriction.
     case anyRoute
     /// Workouts not currently on any route (pending assignment or
@@ -259,45 +192,6 @@ public enum WorkoutLibraryRouteFilter: Hashable, Sendable {
 
     public var activeFilterCount: Int {
         isActive ? 1 : 0
-    }
-}
-
-extension WorkoutLibraryRouteFilter: Codable {
-    private enum CodingKeys: String, CodingKey {
-        case type
-        case groupID
-    }
-
-    private enum FilterType: String, Codable {
-        case anyRoute
-        case ungroupedOnly
-        case group
-    }
-
-    public init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        let rawType = try container.decode(String.self, forKey: .type)
-        switch FilterType(rawValue: rawType) {
-        case .ungroupedOnly:
-            self = .ungroupedOnly
-        case .group:
-            self = .group(try container.decode(UUID.self, forKey: .groupID))
-        case .anyRoute, .none:
-            self = .anyRoute
-        }
-    }
-
-    public func encode(to encoder: Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        switch self {
-        case .anyRoute:
-            try container.encode(FilterType.anyRoute.rawValue, forKey: .type)
-        case .ungroupedOnly:
-            try container.encode(FilterType.ungroupedOnly.rawValue, forKey: .type)
-        case .group(let groupID):
-            try container.encode(FilterType.group.rawValue, forKey: .type)
-            try container.encode(groupID, forKey: .groupID)
-        }
     }
 }
 
@@ -347,25 +241,6 @@ public struct WorkoutLibraryFilter: Hashable, Sendable, Codable {
         count += tags.activeFilterCount
         count += route.activeFilterCount
         return count
-    }
-
-    private enum CodingKeys: String, CodingKey {
-        case favorite
-        case date
-        case source
-        case data
-        case tags
-        case route
-    }
-
-    public func encode(to encoder: Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(favorite, forKey: .favorite)
-        try container.encode(date, forKey: .date)
-        try container.encode(source, forKey: .source)
-        try container.encode(data, forKey: .data)
-        try container.encode(tags, forKey: .tags)
-        try container.encode(route, forKey: .route)
     }
 }
 

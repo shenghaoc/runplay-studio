@@ -354,43 +354,6 @@ import Testing
         #expect(loaded.recordedLapDiagnostics == workout.recordedLapDiagnostics)
     }
 
-    @Test func testMalformedStoredLapIsSkippedWithoutLosingValidWorkout() throws {
-        var workout = makeWorkout(name: "Partially Corrupt Laps")
-        workout.recordedLaps = [RecordedLap(
-            lapIndex: 1,
-            source: .fit,
-            trigger: .manual,
-            startElapsedSeconds: 0,
-            endElapsedSeconds: 360,
-            startDistanceMeters: 0,
-            endDistanceMeters: 1_000,
-            elapsedSeconds: 360,
-            activeSeconds: 360,
-            movingSeconds: 360
-        )]
-        workout.recordedLapDiagnostics = RecordedLapDiagnostics(
-            sourceLapCount: 1,
-            importedLapCount: 1,
-            triggersAvailable: true
-        )
-        try save(workout)
-        try store.editJSON(of: workout.id) { json in
-            var laps = try #require(json["recordedLaps"] as? [[String: Any]])
-            laps.append(["lapIndex": "not-an-integer"])
-            json["recordedLaps"] = laps
-        }
-
-        let loaded = try store.loadWorkout(id: workout.id)
-
-        #expect(loaded.routePoints.count == workout.routePoints.count)
-        #expect(loaded.recordedLaps.count == 1)
-        #expect(loaded.recordedLapDiagnostics.sourceLapCount == 2)
-        #expect(loaded.recordedLapDiagnostics.importedLapCount == 1)
-        #expect(loaded.recordedLapDiagnostics.malformedLapCount == 1)
-        #expect(loaded.analysisWarnings.contains(.recordedLapsMalformedSkipped))
-    }
-
-
     @Test func testUnreadableRunDataIsReportedCorrupted() throws {
         let valid = makeWorkout(name: "Valid")
         let garbage = makeWorkout()

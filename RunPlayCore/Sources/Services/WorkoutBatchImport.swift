@@ -40,11 +40,6 @@ public struct WorkoutBatchImportReport: Hashable, Sendable {
     public struct Failure: Hashable, Sendable {
         public var name: String
         public var reason: String
-
-        public init(name: String, reason: String) {
-            self.name = name
-            self.reason = reason
-        }
     }
 
     /// The runs now in the library. Empty unless the commit succeeded.

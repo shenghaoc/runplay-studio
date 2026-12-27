@@ -616,4 +616,36 @@ private nonisolated struct HeldHeatmapBuilder: PersonalHeatmapBuilding {
         )
     }
 
+    // MARK: - Hourly cache key
+
+    private func hourlyKey(_ instant: Date, zone: String) throws -> Date {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: zone))
+        let vm = PersonalHeatmapViewModel(
+            workoutDetails: WorkoutDetailLoader(store: nil), calendar: calendar, announcementPolicy: .silent()
+        )
+        return vm.cacheNow(for: .last30Days, now: instant)
+    }
+
+    /// 1:30 AM comes twice on the day daylight saving ends. The two instants
+    /// are an hour apart, so they must not share a key.
+    @Test func testTheTwoHalfPastOnesWhenDaylightSavingEndsHaveDifferentKeys() throws {
+        // 2026-11-01 05:30 UTC is 1:30 AM EDT; 06:30 UTC is 1:30 AM EST.
+        let first = try #require(ISO8601DateFormatter().date(from: "2026-11-01T05:30:00Z"))
+        let second = first.addingTimeInterval(3600)
+        let firstKey = try hourlyKey(first, zone: "America/New_York")
+        let secondKey = try hourlyKey(second, zone: "America/New_York")
+        #expect(firstKey == first.addingTimeInterval(-1800))
+        #expect(secondKey == second.addingTimeInterval(-1800))
+        #expect(firstKey != secondKey)
+    }
+
+    /// The key is the start of the local clock hour, which is not a UTC hour
+    /// in a zone with a half-hour offset.
+    @Test func testTheKeyIsTheLocalClockHourInAHalfHourZone() throws {
+        // 10:10 UTC is 15:40 in Kolkata; its hour starts at 15:00, 09:30 UTC.
+        let instant = try #require(ISO8601DateFormatter().date(from: "2026-06-01T10:10:00Z"))
+        let expected = try #require(ISO8601DateFormatter().date(from: "2026-06-01T09:30:00Z"))
+        #expect(try hourlyKey(instant, zone: "Asia/Kolkata") == expected)
+    }
 }

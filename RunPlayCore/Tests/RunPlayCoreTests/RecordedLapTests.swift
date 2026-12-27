@@ -163,45 +163,6 @@ import Testing
         #expect(lap.reportedMetrics == nil)
     }
 
-    @Test func testDecodedWorkoutReappliesRecordedLapInvariants() throws {
-        var workout = RunWorkout(
-            recordedLaps: [RecordedLap(
-                lapIndex: 1,
-                startElapsedSeconds: 10,
-                endElapsedSeconds: 20,
-                startDistanceMeters: 100,
-                endDistanceMeters: 200,
-                elapsedSeconds: 10,
-                activeSeconds: 8,
-                movingSeconds: 7,
-                averageHeartRateBPM: 150,
-                averageCadence: 180,
-                elevationGainMeters: 5,
-                reportedMetrics: RecordedLapReportedMetrics(distanceMeters: 1_000)
-            )]
-        )
-        workout.recordedLaps[0].activeSeconds = 30
-        workout.recordedLaps[0].movingSeconds = 40
-        workout.recordedLaps[0].lapIndex = 0
-        workout.recordedLaps[0].averageHeartRateBPM = -1
-        workout.recordedLaps[0].averageCadence = -1
-        workout.recordedLaps[0].elevationGainMeters = -1
-        workout.recordedLaps[0].reportedMetrics?.distanceMeters = -1_000
-        workout.recordedLaps[0].reportedMetrics?.averageHeartRateBPM = 999
-
-        let encoded = try JSONEncoder().encode(workout)
-        let decoded = try JSONDecoder().decode(RunWorkout.self, from: encoded)
-        let sanitized = try #require(decoded.recordedLaps.first)
-
-        #expect(abs(sanitized.activeSeconds - 10) <= 0.001)
-        #expect(abs(sanitized.movingSeconds - 10) <= 0.001)
-        #expect(sanitized.lapIndex == 1)
-        #expect(sanitized.averageHeartRateBPM == nil)
-        #expect(sanitized.averageCadence == nil)
-        #expect(sanitized.elevationGainMeters == nil)
-        #expect(sanitized.reportedMetrics == nil)
-    }
-
     @Test func testReanalysisClearsStaleDiagnosticsWhenLapsAreAbsent() {
         var workout = RunWorkout()
         workout.recordedLapDiagnostics = RecordedLapDiagnostics(

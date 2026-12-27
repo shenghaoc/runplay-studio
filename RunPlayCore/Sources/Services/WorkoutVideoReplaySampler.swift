@@ -27,50 +27,6 @@ public struct WorkoutVideoFrameSample: Hashable, Sendable {
     public let splitIndex: Int?
     public let recordedLapIndex: Int?
 
-    public init(
-        frameIndex: Int,
-        frameCount: Int,
-        sourceElapsedSeconds: Double,
-        sourceTotalElapsedSeconds: Double,
-        progress: Double,
-        routePointIndex: Int,
-        routePointID: UUID?,
-        routeSegmentIndex: Int,
-        elapsedSeconds: Double,
-        activeSeconds: Double?,
-        movingSeconds: Double?,
-        stoppedSeconds: Double?,
-        distanceMeters: Double,
-        activePaceSecondsPerKilometer: Double?,
-        heartRateBPM: Double?,
-        correctedElevationMeters: Double?,
-        movementState: MovementState?,
-        isInRecordingGap: Bool,
-        splitIndex: Int?,
-        recordedLapIndex: Int?
-    ) {
-        self.frameIndex = frameIndex
-        self.frameCount = frameCount
-        self.sourceElapsedSeconds = sourceElapsedSeconds
-        self.sourceTotalElapsedSeconds = sourceTotalElapsedSeconds
-        self.progress = progress
-        self.routePointIndex = routePointIndex
-        self.routePointID = routePointID
-        self.routeSegmentIndex = routeSegmentIndex
-        self.elapsedSeconds = elapsedSeconds
-        self.activeSeconds = activeSeconds
-        self.movingSeconds = movingSeconds
-        self.stoppedSeconds = stoppedSeconds
-        self.distanceMeters = distanceMeters
-        self.activePaceSecondsPerKilometer = activePaceSecondsPerKilometer
-        self.heartRateBPM = heartRateBPM
-        self.correctedElevationMeters = correctedElevationMeters
-        self.movementState = movementState
-        self.isInRecordingGap = isInRecordingGap
-        self.splitIndex = splitIndex
-        self.recordedLapIndex = recordedLapIndex
-    }
-
     /// Concise state label for the video HUD. Uncertain counts as moving, as it
     /// does in the moving time.
     public var stateLabel: String? {
@@ -178,11 +134,6 @@ public enum WorkoutVideoExportEligibility: Sendable {
     public struct Assessment: Equatable, Sendable {
         public let canExport: Bool
         public let unavailableHelp: String?
-
-        public init(canExport: Bool, unavailableHelp: String?) {
-            self.canExport = canExport
-            self.unavailableHelp = unavailableHelp
-        }
     }
 
     /// True when the workout has at least one coordinate usable for a route map.
