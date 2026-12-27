@@ -529,29 +529,4 @@ public struct ElevationProfile: Sendable {
     private static func interpolate(_ first: Double, _ second: Double, _ fraction: Double) -> Double {
         first + ((second - first) * fraction)
     }
-
-    // MARK: - Segment-detection snapshot
-
-    /// Lightweight copy-on-write snapshot of elevation arrays consumed by
-    /// the `SegmentDetection` kernel.
-    struct ElevationSegmentDetectionSnapshot: Sendable {
-        let cumulativeAscentMeters: [Double]
-        let cumulativeDescentMeters: [Double]
-        let reliableIntervalCounts: [Double]
-        let reliableRunIdentifiers: [Int?]
-    }
-
-    /// Returns the exact internal elevation arrays through copy-on-write so
-    /// segment detection can build its compact kernel input without
-    /// recomputing any elevation values.
-    func segmentDetectionSnapshot()
-        -> ElevationSegmentDetectionSnapshot
-    {
-        ElevationSegmentDetectionSnapshot(
-            cumulativeAscentMeters: cumulativeAscent,
-            cumulativeDescentMeters: cumulativeDescent,
-            reliableIntervalCounts: reliableIntervalCounts,
-            reliableRunIdentifiers: reliableRunIdentifiers
-        )
-    }
 }

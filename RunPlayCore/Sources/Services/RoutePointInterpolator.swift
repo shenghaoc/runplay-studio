@@ -79,23 +79,6 @@ public enum RoutePointInterpolator {
         return points[low].distanceFromStartMeters >= distance ? low : nil
     }
 
-    /// Find the index of the last point at or before the given distance.
-    /// Uses binary search for O(log n) performance on sorted route arrays.
-    public static func lastIndex(atOrBefore distance: Double, in points: [RoutePoint]) -> Int? {
-        guard !points.isEmpty else { return nil }
-        var low = 0
-        var high = points.count - 1
-        while low < high {
-            let mid = (low + high + 1) / 2 // Round up to avoid infinite loop
-            if points[mid].distanceFromStartMeters <= distance {
-                low = mid
-            } else {
-                high = mid - 1
-            }
-        }
-        return points[low].distanceFromStartMeters <= distance ? low : nil
-    }
-
     private static func interpolate(from before: RoutePoint, to after: RoutePoint, fraction: Double, distance: Double) -> RoutePoint {
         RoutePoint(
             timestamp: before.timestamp.addingTimeInterval(fraction * after.timestamp.timeIntervalSince(before.timestamp)),
