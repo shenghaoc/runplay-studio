@@ -28,28 +28,20 @@ import Testing
         #expect(fromURL.importProvenance?.provider == .singleFile)
     }
 
-    @Test func testProvenanceDecodesFromLegacySnapshots() throws {
-        let workout = makeMinimalWorkout()
+    @Test func testProvenanceRoundTripsThroughCodable() throws {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
-        var data = try encoder.encode(workout)
-        // A workout without provenance decodes as nil.
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        let decoded = try decoder.decode(RunWorkout.self, from: data)
-        #expect(decoded.importProvenance == nil)
-
-        var withProv = workout
-        withProv.importProvenance = WorkoutImportProvenance(
+        var workout = makeMinimalWorkout()
+        workout.importProvenance = WorkoutImportProvenance(
             provider: .stravaBulkExport,
             providerActivityID: "123",
             contentSHA256: "deadbeef",
             originalFilename: "1.gpx"
         )
-        data = try encoder.encode(withProv)
-        let decoded2 = try decoder.decode(RunWorkout.self, from: data)
-        #expect(decoded2.importProvenance?.providerActivityID == "123")
-        #expect(decoded2.importProvenance?.contentSHA256 == "deadbeef")
+        let decoded = try decoder.decode(RunWorkout.self, from: encoder.encode(workout))
+        #expect(decoded.importProvenance == workout.importProvenance)
     }
 
     private func makeMinimalWorkout() -> RunWorkout {

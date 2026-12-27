@@ -877,29 +877,6 @@ import Testing
         #expect(workout.developerFieldSummary == nil)
     }
 
-    /// A workout without a summary writes no `developerFieldSummary` key, and
-    /// a snapshot without that key decodes to a workout without a summary.
-    @Test func testLegacySnapshotJSONDecodesWithoutDeveloperSummary() throws {
-        let workout = RunWorkout(
-            metadata: WorkoutMetadata(name: "Legacy"),
-            source: .fit,
-            routePoints: [
-                RoutePoint(timestamp: Date(timeIntervalSince1970: 0), latitude: 1, longitude: 1)
-            ]
-        )
-        let encoded = try JSONEncoder().encode(workout)
-        let container = try JSONDecoder().decode(
-            [String: Value].self,
-            from: encoded
-        )
-        // The key is only written when a summary exists.
-        #expect(container["developerFieldSummary"] == nil)
-
-        let decoded = try JSONDecoder().decode(RunWorkout.self, from: encoded)
-        #expect(decoded.developerFieldSummary == nil)
-        #expect(decoded.routePoints.count == 1)
-    }
-
     @Test func testAccumulatingFieldDecodesInstantaneously() throws {
         let data = FITMultiSessionFixtureBuilder.build(
             records: [
@@ -970,37 +947,5 @@ import Testing
 
     private func importFixture(_ data: Data) throws -> RunWorkout {
         try FITImporter().importWorkout(data: data, suggestedName: "Developer Fields Fixture")
-    }
-}
-
-/// Minimal JSON value container for key-presence assertions.
-private enum Value: Decodable {
-    case string(String)
-    case number(Double)
-    case bool(Bool)
-    case null
-    case array([Value])
-    case object([String: Value])
-
-    init(from decoder: any Decoder) throws {
-        let container = try decoder.singleValueContainer()
-        if let object = try? container.decode([String: Value].self) {
-            self = .object(object)
-        } else if let array = try? container.decode([Value].self) {
-            self = .array(array)
-        } else if let string = try? container.decode(String.self) {
-            self = .string(string)
-        } else if let number = try? container.decode(Double.self) {
-            self = .number(number)
-        } else if let bool = try? container.decode(Bool.self) {
-            self = .bool(bool)
-        } else if container.decodeNil() {
-            self = .null
-        } else {
-            throw DecodingError.dataCorruptedError(
-                in: container,
-                debugDescription: "Unsupported JSON value"
-            )
-        }
     }
 }

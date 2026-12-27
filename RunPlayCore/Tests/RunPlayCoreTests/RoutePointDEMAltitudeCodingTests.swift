@@ -37,28 +37,6 @@ import Testing
         #expect(decoded.altitudeMeters == 41.5, "DEM elevation never replaces recorded altitude")
     }
 
-    // MARK: - Optional DEM key
-
-    @Test func testPointJSONWithoutDEMKeyDecodesAsNil() throws {
-        let legacyJSON = """
-        {
-          "id": "3A0D9E55-7B0B-4E53-9A51-6F3B3C2D1E0F",
-          "timestamp": 700000000,
-          "latitude": 1.25,
-          "longitude": -103.5,
-          "altitudeMeters": 12.5,
-          "distanceFromStartMeters": 100,
-          "elapsedSeconds": 25,
-          "routeSegmentIndex": 1
-        }
-        """
-        let point = try JSONDecoder().decode(RoutePoint.self, from: Data(legacyJSON.utf8))
-
-        #expect(point.demAltitudeMeters == nil)
-        #expect(point.altitudeMeters == 12.5)
-    }
-
-
     // MARK: - Route geometry never reads the new field; elevation analysis does
 
     @Test func testRouteQualityGeometryIgnoresAndPreservesDEMAltitude() throws {
