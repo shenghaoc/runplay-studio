@@ -81,9 +81,9 @@ The C++ code that the kernels come from was removed in
 
 **Rule.** These computations stay in Core's services and are not kernels:
 
-- Corrected-elevation scale/bucket finalization
-  (`RouteMetricScaleBucketSwiftFinalizer`, which makes no kernel call). The
-  route-metric mode selects it; it is not a fallback after an error.
+- The route colour scale and its buckets (`RouteMetricScaleBuckets`), for
+  pace, heart rate, power and corrected elevation. One implementation serves
+  the four modes.
 - Cross-workout personal heatmap aggregation. For each workout the kernel
   returns exactly the cells it found. Core increments the counts
   dictionary directly from that array.
@@ -99,8 +99,10 @@ The C++ code that the kernels come from was removed in
 
 **Reason.**
 
-- Corrected elevation: a same-machine production A/B of the former C++ kernel
-  showed a regression above the 1.05× hard gate.
+- Route colour scale: a kernel copy of it existed for pace, heart rate and
+  power. It gave the same scale and buckets, so the copy was removed. The
+  scale sorts its samples once for its three quantiles; with that, a
+  one-million-point pace profile is not slower than it was with the kernel.
 - Heatmap aggregation: these results come from profiling while the kernel
   was C++23. The per-workout coverage kernel dominated every
   production-reachable configuration. Cross-workout counting was the largest
@@ -137,8 +139,8 @@ The C++ code that the kernels come from was removed in
   100,000-point fixture, measured against the C++ kernel at the time.
   Migrating the stages together pays it once.
 
-**Evidence.** [`RouteMetricScaleBucketSwiftFinalizer`](../RunPlayCore/Sources/Services/RouteMetricScaleBucketSwiftFinalizer.swift),
-[`RouteMetricProfileBuilder`, scale and bucket finalization by mode](../RunPlayCore/Sources/Services/RouteMetricProfileBuilder.swift),
+**Evidence.** [`RouteMetricScaleBuckets`](../RunPlayCore/Sources/Services/RouteMetricScaleBuckets.swift),
+[`DistanceWeightedStatistics.weightedQuantiles`](../RunPlayCore/Sources/Services/DistanceWeightedStatistics.swift),
 [`RunSummary.rawElevationGainMeters`](../RunPlayCore/Sources/Models/RunSummary.swift).
 
 ## Literal translation

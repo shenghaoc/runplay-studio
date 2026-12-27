@@ -26,9 +26,14 @@ public enum DistanceWeightedStatistics: Sendable {
         _ samples: [WeightedSample],
         quantile: Double
     ) -> Double? {
-        // NaN/inf must not propagate through min/max clamping into the CDF target.
-        guard quantile.isFinite else { return nil }
-        let q = min(1.0, max(0.0, quantile))
+        weightedQuantiles(samples, quantiles: [quantile])[0]
+    }
+
+    /// `weightedQuantile` for several quantiles, with one sort of the samples.
+    public static func weightedQuantiles(
+        _ samples: [WeightedSample],
+        quantiles: [Double]
+    ) -> [Double?] {
         var finite: [WeightedSample] = []
         finite.reserveCapacity(samples.count)
 
@@ -40,8 +45,7 @@ public enum DistanceWeightedStatistics: Sendable {
             finite.append(sample)
         }
 
-        guard !finite.isEmpty else { return nil }
-        if finite.count == 1 { return finite[0].value }
+        guard !finite.isEmpty else { return quantiles.map { _ in nil } }
 
         finite.sort { lhs, rhs in
             if lhs.value != rhs.value { return lhs.value < rhs.value }
@@ -55,11 +59,17 @@ public enum DistanceWeightedStatistics: Sendable {
         let weights = finite.map(\.weight)
         let maximumWeight = vDSP.maximum(weights)
         let cumulative = vDSP.prefixSums(weights.map { $0 / maximumWeight }).dropFirst()
-        let target = q * (cumulative.last ?? 0)
-        for (sample, weightSoFar) in zip(finite, cumulative) where weightSoFar + 1e-12 >= target {
-            return sample.value
+        let total = cumulative.last ?? 0
+
+        return quantiles.map { quantile in
+            // NaN/inf must not propagate through min/max clamping into the CDF target.
+            guard quantile.isFinite else { return nil }
+            let target = min(1.0, max(0.0, quantile)) * total
+            for (sample, weightSoFar) in zip(finite, cumulative) where weightSoFar + 1e-12 >= target {
+                return sample.value
+            }
+            return finite.last?.value
         }
-        return finite.last?.value
     }
 
     public static func weightedMedian(_ samples: [WeightedSample]) -> Double? {

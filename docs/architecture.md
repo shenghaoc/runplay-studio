@@ -206,7 +206,6 @@ an `internal` `enum` that one or two Core services call.
 | `ElevationProfileKernel` | `ElevationProfile` |
 | `SegmentDetection` | `SegmentDetector` |
 | `RouteAlignmentDtw` | `ConstrainedDynamicTimeWarpingAligner`, `RouteGroupingMatcher` |
-| `RouteMetricScaleBuckets` | `RouteMetricProfileBuilder` |
 | `PersonalHeatmapCoverage` | `PersonalHeatmapBuilder` |
 | `DemTilePlanning`, `DemElevationSampling` | `DEMElevationCorrector` |
 
