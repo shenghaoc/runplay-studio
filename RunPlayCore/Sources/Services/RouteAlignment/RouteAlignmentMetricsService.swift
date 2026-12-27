@@ -168,7 +168,6 @@ public struct RouteAlignmentMetricsService: Sendable {
                             comparisonDistanceMeters: position.comparisonDistanceMeters,
                             primaryPace: primaryPace,
                             comparisonPace: comparisonPace,
-                            paceDelta: optionalDifference(primaryPace, comparisonPace),
                             spatialSeparationMeters: position.spatialSeparationMeters,
                             blockIndex: block.id
                         )

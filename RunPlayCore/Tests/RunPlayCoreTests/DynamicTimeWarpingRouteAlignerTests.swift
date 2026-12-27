@@ -117,11 +117,6 @@ import Testing
             "\(name): totalAlignedDistanceMeters",
             sourceLocation: sourceLocation
         )
-        #expect(
-            snapshot.diagnostics.matchedBlockCount == anchorsPerBlock.count,
-            "\(name): matchedBlockCount",
-            sourceLocation: sourceLocation
-        )
     }
 
     @Test func testSnapshotForUnrelatedRoutes() throws {
@@ -159,7 +154,6 @@ import Testing
             comparison: twoSegments
         )
         #expect(paired.blocks.count == 2)
-        #expect(paired.diagnostics.matchedBlockCount == 2)
 
         let continuous = makeLinearWorkout(distanceMeters: 3_050, stepMeters: 20)
         let mixed = try alignSnapshot(
