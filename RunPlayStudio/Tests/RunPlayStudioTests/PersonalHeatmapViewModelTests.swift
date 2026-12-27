@@ -140,14 +140,7 @@ private nonisolated final class ControllableHeatmapBuilder: PersonalHeatmapBuild
                 excludedUndatedWorkoutCount: 0,
                 excludedNoRouteWorkoutCount: routes.candidateCount - withRoute
             ),
-            diagnostics: .empty,
-            configuration: configuration,
-            bounds: PersonalHeatmapBounds(
-                minLatitude: bounds.minLatitude,
-                maxLatitude: bounds.maxLatitude,
-                minLongitude: bounds.minLongitude,
-                maxLongitude: bounds.maxLongitude
-            )
+            configuration: configuration
         )
     }
 

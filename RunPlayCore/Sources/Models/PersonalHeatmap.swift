@@ -96,29 +96,6 @@ public struct PersonalHeatmapConfiguration: Hashable, Sendable, Codable {
         self.maximumRenderedCellCount = maximumRenderedCellCount
         self.maximumIntervalMeters = maximumIntervalMeters
     }
-
-    /// Validated copy used when configuration may come from untrusted UI state.
-    public static func validated(
-        dateFilter: PersonalHeatmapDateFilter,
-        cellSizeMeters: Double,
-        minimumWorkoutCount: Int,
-        maximumRenderedCellCount: Int = PersonalHeatmapConfiguration.defaultMaximumRenderedCellCount,
-        maximumIntervalMeters: Double = 50_000
-    ) -> PersonalHeatmapConfiguration? {
-        guard cellSizeMeters.isFinite, cellSizeMeters > 0,
-              minimumWorkoutCount >= 1,
-              maximumRenderedCellCount >= 1,
-              maximumIntervalMeters.isFinite, maximumIntervalMeters > 0 else {
-            return nil
-        }
-        return PersonalHeatmapConfiguration(
-            dateFilter: dateFilter,
-            cellSizeMeters: cellSizeMeters,
-            minimumWorkoutCount: minimumWorkoutCount,
-            maximumRenderedCellCount: maximumRenderedCellCount,
-            maximumIntervalMeters: maximumIntervalMeters
-        )
-    }
 }
 
 // MARK: - Cell identity and geometry
@@ -208,22 +185,7 @@ public struct PersonalHeatmapCell: Identifiable, Hashable, Sendable, Codable {
     }
 }
 
-/// Overall geographic bounds of the rendered heatmap.
-public struct PersonalHeatmapBounds: Hashable, Sendable, Codable {
-    public let minLatitude: Double
-    public let maxLatitude: Double
-    public let minLongitude: Double
-    public let maxLongitude: Double
-
-    public init(minLatitude: Double, maxLatitude: Double, minLongitude: Double, maxLongitude: Double) {
-        self.minLatitude = minLatitude
-        self.maxLatitude = maxLatitude
-        self.minLongitude = minLongitude
-        self.maxLongitude = maxLongitude
-    }
-}
-
-// MARK: - Statistics and diagnostics
+// MARK: - Statistics
 
 /// User-facing statistics for a completed heatmap build.
 public struct PersonalHeatmapStatistics: Hashable, Sendable, Codable {
@@ -263,68 +225,6 @@ public struct PersonalHeatmapStatistics: Hashable, Sendable, Codable {
         self.excludedUndatedWorkoutCount = excludedUndatedWorkoutCount
         self.excludedNoRouteWorkoutCount = excludedNoRouteWorkoutCount
     }
-
-    public static let empty = PersonalHeatmapStatistics(
-        includedWorkoutCount: 0,
-        totalDistanceMeters: 0,
-        maximumOverlap: 0,
-        requestedCellSizeMeters: PersonalHeatmapResolution.standard.cellSizeMeters,
-        effectiveCellSizeMeters: PersonalHeatmapResolution.standard.cellSizeMeters,
-        resolutionWasAdjusted: false,
-        excludedUndatedWorkoutCount: 0,
-        excludedNoRouteWorkoutCount: 0
-    )
-}
-
-/// Detailed diagnostics for tests and optional debug UI. Not shown in the normal UI.
-public struct PersonalHeatmapDiagnostics: Hashable, Sendable, Codable {
-    public let totalCandidateWorkouts: Int
-    public let includedWorkouts: Int
-    public let excludedUndatedWorkouts: Int
-    public let excludedNoRouteWorkouts: Int
-    public let invalidRouteIntervalsSkipped: Int
-    public let adaptiveResolutionRetries: Int
-    public let requestedCellSizeMeters: Double
-    public let effectiveCellSizeMeters: Double
-    public let aggregatedCellCount: Int
-    public let renderedCellCount: Int
-
-    public init(
-        totalCandidateWorkouts: Int,
-        includedWorkouts: Int,
-        excludedUndatedWorkouts: Int,
-        excludedNoRouteWorkouts: Int,
-        invalidRouteIntervalsSkipped: Int,
-        adaptiveResolutionRetries: Int,
-        requestedCellSizeMeters: Double,
-        effectiveCellSizeMeters: Double,
-        aggregatedCellCount: Int,
-        renderedCellCount: Int
-    ) {
-        self.totalCandidateWorkouts = totalCandidateWorkouts
-        self.includedWorkouts = includedWorkouts
-        self.excludedUndatedWorkouts = excludedUndatedWorkouts
-        self.excludedNoRouteWorkouts = excludedNoRouteWorkouts
-        self.invalidRouteIntervalsSkipped = invalidRouteIntervalsSkipped
-        self.adaptiveResolutionRetries = adaptiveResolutionRetries
-        self.requestedCellSizeMeters = requestedCellSizeMeters
-        self.effectiveCellSizeMeters = effectiveCellSizeMeters
-        self.aggregatedCellCount = aggregatedCellCount
-        self.renderedCellCount = renderedCellCount
-    }
-
-    public static let empty = PersonalHeatmapDiagnostics(
-        totalCandidateWorkouts: 0,
-        includedWorkouts: 0,
-        excludedUndatedWorkouts: 0,
-        excludedNoRouteWorkouts: 0,
-        invalidRouteIntervalsSkipped: 0,
-        adaptiveResolutionRetries: 0,
-        requestedCellSizeMeters: PersonalHeatmapResolution.standard.cellSizeMeters,
-        effectiveCellSizeMeters: PersonalHeatmapResolution.standard.cellSizeMeters,
-        aggregatedCellCount: 0,
-        renderedCellCount: 0
-    )
 }
 
 // MARK: - Snapshot
@@ -334,24 +234,18 @@ public struct PersonalHeatmapSnapshot: Hashable, Sendable, Codable {
     /// Rendered cells after minimum-repeat filtering, sorted by cell ID.
     public let cells: [PersonalHeatmapCell]
     public let statistics: PersonalHeatmapStatistics
-    public let diagnostics: PersonalHeatmapDiagnostics
     /// Configuration that produced this snapshot, with the effective cell size,
     /// which may differ from the requested one.
     public let configuration: PersonalHeatmapConfiguration
-    public let bounds: PersonalHeatmapBounds?
 
     public init(
         cells: [PersonalHeatmapCell],
         statistics: PersonalHeatmapStatistics,
-        diagnostics: PersonalHeatmapDiagnostics,
-        configuration: PersonalHeatmapConfiguration,
-        bounds: PersonalHeatmapBounds?
+        configuration: PersonalHeatmapConfiguration
     ) {
         self.cells = cells
         self.statistics = statistics
-        self.diagnostics = diagnostics
         self.configuration = configuration
-        self.bounds = bounds
     }
 
     public static func empty(configuration: PersonalHeatmapConfiguration) -> PersonalHeatmapSnapshot {
@@ -367,20 +261,7 @@ public struct PersonalHeatmapSnapshot: Hashable, Sendable, Codable {
                 excludedUndatedWorkoutCount: 0,
                 excludedNoRouteWorkoutCount: 0
             ),
-            diagnostics: PersonalHeatmapDiagnostics(
-                totalCandidateWorkouts: 0,
-                includedWorkouts: 0,
-                excludedUndatedWorkouts: 0,
-                excludedNoRouteWorkouts: 0,
-                invalidRouteIntervalsSkipped: 0,
-                adaptiveResolutionRetries: 0,
-                requestedCellSizeMeters: configuration.cellSizeMeters,
-                effectiveCellSizeMeters: configuration.cellSizeMeters,
-                aggregatedCellCount: 0,
-                renderedCellCount: 0
-            ),
-            configuration: configuration,
-            bounds: nil
+            configuration: configuration
         )
     }
 }

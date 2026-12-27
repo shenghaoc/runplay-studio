@@ -34,7 +34,7 @@ import Testing
         )
     }
 
-    @Test func testReservationPolicyDoesNotChangeCompleteSnapshot() throws {
+    @Test func testCoarseningToACellBudgetOfOneGivesOneCell() throws {
         let workouts = (0..<8).map { workoutIndex in
             workout(
                 name: "W\(workoutIndex)",
@@ -57,8 +57,6 @@ import Testing
             workouts: workouts,
             configuration: configuration
         )
-        #expect(actual.diagnostics.adaptiveResolutionRetries > 0)
-
         // The complete snapshot, field by field. The expected values were
         // taken from the production builder.
         let expectedBounds = (
@@ -85,28 +83,11 @@ import Testing
         #expect(actual.statistics.excludedUndatedWorkoutCount == 0)
         #expect(actual.statistics.excludedNoRouteWorkoutCount == 0)
 
-        #expect(actual.diagnostics.totalCandidateWorkouts == 8)
-        #expect(actual.diagnostics.includedWorkouts == 8)
-        #expect(actual.diagnostics.excludedUndatedWorkouts == 0)
-        #expect(actual.diagnostics.excludedNoRouteWorkouts == 0)
-        #expect(actual.diagnostics.invalidRouteIntervalsSkipped == 0)
-        #expect(actual.diagnostics.adaptiveResolutionRetries == 6)
-        #expect(actual.diagnostics.requestedCellSizeMeters == 10)
-        #expect(actual.diagnostics.effectiveCellSizeMeters == 640)
-        #expect(actual.diagnostics.aggregatedCellCount == 1)
-        #expect(actual.diagnostics.renderedCellCount == 1)
-
         #expect(actual.configuration.dateFilter == .allTime)
         #expect(actual.configuration.cellSizeMeters == 640)
         #expect(actual.configuration.minimumWorkoutCount == 1)
         #expect(actual.configuration.maximumRenderedCellCount == 1)
         #expect(actual.configuration.maximumIntervalMeters == 50_000)
-
-        let bounds = try #require(actual.bounds)
-        #expect(bounds.minLatitude == expectedBounds.minLatitude)
-        #expect(bounds.maxLatitude == expectedBounds.maxLatitude)
-        #expect(bounds.minLongitude == expectedBounds.minLongitude)
-        #expect(bounds.maxLongitude == expectedBounds.maxLongitude)
     }
 
     /// Checks 1-6 come before the workout's cells are counted (build entry,

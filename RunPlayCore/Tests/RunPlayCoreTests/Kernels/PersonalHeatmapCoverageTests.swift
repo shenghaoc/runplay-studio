@@ -7,7 +7,7 @@ struct PersonalHeatmapCoverageTests {
 
     private static func compute(
         _ samples: [Sample], _ cell: Double = 10.0, _ interval: Double = 500.0, _ maximumCells: UInt = 10_000
-    ) throws(PersonalHeatmapCoverageError) -> PersonalHeatmapCoverageResult {
+    ) throws(PersonalHeatmapCoverageError) -> [PersonalHeatmapCellID] {
         try PersonalHeatmapCoverage.compute(
             samples: samples.span, cellSizeMeters: cell, maximumIntervalMeters: interval,
             maximumCellsPerInterval: maximumCells
@@ -15,11 +15,7 @@ struct PersonalHeatmapCoverageTests {
     }
 
     @Test func test_empty_and_boundary_errors() throws {
-        let empty = try Self.compute([])
-        #expect(empty.validProjectedPointCount == 0, "empty valid count")
-        #expect(empty.effectiveSegmentCount == 0, "empty segment count")
-        #expect(empty.invalidIntervalCount == 0, "empty invalid intervals")
-        #expect(empty.cells.isEmpty, "empty required count")
+        #expect(try Self.compute([]).isEmpty, "an empty route gives no cells")
 
         let sample = Sample(latitude: 37.7749, longitude: -122.4194, routeSegmentIndex: 0)
         #expect(throws: PersonalHeatmapCoverageError.invalidConfiguration, "zero cell size") {
@@ -38,12 +34,11 @@ struct PersonalHeatmapCoverageTests {
 
         // One sample needs exactly one cell.
         let result = try Self.compute([sample])
-        #expect(result.cells.count == 1, "required cell count is 1")
+        #expect(result.count == 1, "required cell count is 1")
 
         // A route with no valid coordinate leaves the cell set empty.
         let unprojected = try Self.compute([Sample(latitude: 100.0, longitude: 0.0, routeSegmentIndex: 0)])
-        #expect(unprojected.validProjectedPointCount == 0, "no projected point")
-        #expect(unprojected.cells.isEmpty, "an empty cell set gives no cells")
+        #expect(unprojected.isEmpty, "no projected point gives no cells")
     }
 
     @Test func test_projection_and_cell_indexing() throws {
@@ -56,8 +51,9 @@ struct PersonalHeatmapCoverageTests {
             // One invalid coordinate: the kernel only dispatches on `GeoDistance.isValidCoordinate`.
             Sample(latitude: 100.0, longitude: 0.0, routeSegmentIndex: 0),            // invalid lat (> 90) -> skipped
         ]
+        // The points are farther apart than the interval limit, so each valid one gives its own cell.
         let result = try Self.compute(samples, 10.0, 50000.0)
-        #expect(result.validProjectedPointCount == 5, "5 valid projected points")
+        #expect(result.count == 5, "5 valid projected points")
     }
 
     @Test func test_segments_and_invalid_gaps() throws {
@@ -69,9 +65,10 @@ struct PersonalHeatmapCoverageTests {
             Sample(latitude: 0.003, longitude: 0.003, routeSegmentIndex: 1),  // segment change from 0 to 1
             Sample(latitude: 0.004, longitude: 0.004, routeSegmentIndex: -5), // segment change from 1 to -5
         ]
-        let result = try Self.compute(samples)
-        #expect(result.validProjectedPointCount == 5, "5 valid points")
-        #expect(result.effectiveSegmentCount == 4, "4 effective segments")
+        // Four effective segments: no interval crosses the invalid coordinate or a segment change.
+        let parts = try [Array(samples[0...1]), [samples[3]], [samples[4]], [samples[5]]].map { try Self.compute($0) }
+        #expect(parts[0].count > 2, "the first two points are joined")
+        #expect(try Self.compute(samples) == parts.joined().sorted())
     }
 
     @Test func test_coverage_traversal_and_sorting() throws {
@@ -82,10 +79,10 @@ struct PersonalHeatmapCoverageTests {
             Sample(latitude: 0.0, longitude: 0.0, routeSegmentIndex: 0),  // loop back to start
         ]
         let result = try Self.compute(samples)
-        #expect(!result.cells.isEmpty)
-        for index in 1..<result.cells.count {
-            let previous = result.cells[index - 1]
-            let current = result.cells[index]
+        #expect(!result.isEmpty)
+        for index in 1..<result.count {
+            let previous = result[index - 1]
+            let current = result[index]
             #expect(previous.y < current.y || (previous.y == current.y && previous.x < current.x),
                     "output cells sorted by y then x")
             #expect(!(previous.x == current.x && previous.y == current.y), "output cells are unique")
@@ -98,8 +95,7 @@ struct PersonalHeatmapCoverageTests {
             Sample(latitude: 1.0, longitude: 1.0, routeSegmentIndex: 0),  // ~150 km jump > 500 m max interval
         ]
         let result = try Self.compute(samples)
-        #expect(result.invalidIntervalCount == 1, "1 invalid interval count")
-        #expect(result.cells.count == 2, "2 point cells retained")
+        #expect(result.count == 2, "only the 2 point cells: the interval is not covered")
     }
 
     /// Each interval runs due east from the origin, inside the 500 m interval limit, and
@@ -116,10 +112,9 @@ struct PersonalHeatmapCoverageTests {
                 Sample(latitude: 0.0, longitude: row.longitude, routeSegmentIndex: 0),
             ]
             let result = try Self.compute(samples)
-            #expect(result.invalidIntervalCount == 0, row.label)
-            #expect(result.cells.count == row.cells, row.label)
-            for (offset, cell) in result.cells.enumerated() {
-                #expect(cell.x == Int64(offset) && cell.y == result.cells[0].y, row.label)
+            #expect(result.count == row.cells, row.label)
+            for (offset, cell) in result.enumerated() {
+                #expect(cell.x == Int64(offset) && cell.y == result[0].y, row.label)
             }
         }
     }
@@ -131,8 +126,7 @@ struct PersonalHeatmapCoverageTests {
         let once = try Self.compute([Sample(), far], 50.0, 50_000.0)
         let repeated = try Self.compute((0...400).map { $0 % 2 == 0 ? Sample() : far }, 50.0, 50_000.0)
 
-        #expect(once.cells.count == 779)
-        #expect(repeated.cells == once.cells)
-        #expect(repeated.invalidIntervalCount == 0)
+        #expect(once.count == 779)
+        #expect(repeated == once)
     }
 }

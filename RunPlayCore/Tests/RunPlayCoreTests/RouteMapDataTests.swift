@@ -16,10 +16,8 @@ import Testing
         )
         let snapshot = PersonalHeatmapSnapshot(
             cells: [cell],
-            statistics: .empty,
-            diagnostics: .empty,
-            configuration: PersonalHeatmapConfiguration(),
-            bounds: nil
+            statistics: PersonalHeatmapSnapshot.empty(configuration: PersonalHeatmapConfiguration()).statistics,
+            configuration: PersonalHeatmapConfiguration()
         )
 
         let areas = RouteMapContent.areas(from: snapshot)

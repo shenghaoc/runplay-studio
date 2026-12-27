@@ -18,26 +18,6 @@ struct PersonalHeatmapRouteSample: Sendable {
     }
 }
 
-struct PersonalHeatmapCellIndex: Sendable, Equatable {
-    var x: Int64
-    var y: Int64
-
-    init(x: Int64 = 0, y: Int64 = 0) {
-        self.x = x
-        self.y = y
-    }
-}
-
-struct PersonalHeatmapCoverageResult: Sendable {
-    var validProjectedPointCount: UInt64 = 0
-    var effectiveSegmentCount: UInt64 = 0
-    var invalidIntervalCount: UInt64 = 0
-    /// De-duplicated cells, strictly ascending by `(y, x)`.
-    var cells: [PersonalHeatmapCellIndex] = []
-
-    init() {}
-}
-
 enum PersonalHeatmapCoverage {
     static let maximumLatitudeDegrees = 85.05112878
 
@@ -85,7 +65,7 @@ enum PersonalHeatmapCoverage {
 
     /// The cells a route has visited, with repeats until the next `sortAndDropRepeats`.
     private struct VisitedCells {
-        private(set) var cells: [PersonalHeatmapCellIndex] = []
+        private(set) var cells: [PersonalHeatmapCellID] = []
         /// The count at which the repeats are dropped. It bounds the memory of
         /// a route that crosses the same cells many times: the list never holds
         /// more than the larger of 65,536 cells and twice the distinct cells.
@@ -100,7 +80,7 @@ enum PersonalHeatmapCoverage {
         /// so a repeat of the last cell is dropped here.
         @inline(__always)
         mutating func visit(x: Int64, y: Int64) {
-            let cell = PersonalHeatmapCellIndex(x: x, y: y)
+            let cell = PersonalHeatmapCellID(x: x, y: y)
             if cells.last == cell { return }
             cells.append(cell)
             if cells.count >= limit {
@@ -111,10 +91,7 @@ enum PersonalHeatmapCoverage {
 
         /// Leaves each visited cell once, ascending by `(y, x)`.
         mutating func sortAndDropRepeats() {
-            cells.sort { lhs, rhs in
-                if lhs.y != rhs.y { return lhs.y < rhs.y }
-                return lhs.x < rhs.x
-            }
+            cells.sort()
             var kept = 0
             for index in cells.indices where kept == 0 || cells[index] != cells[kept - 1] {
                 cells[kept] = cells[index]
@@ -239,26 +216,22 @@ enum PersonalHeatmapCoverage {
 
     /// Per-workout coverage: Web Mercator projection, grid-cell quantization,
     /// effective-segment gap breaking, supercover traversal, de-duplication and
-    /// deterministic ordering, in one bulk call.
+    /// deterministic ordering, in one bulk call. Returns the de-duplicated
+    /// cells, strictly ascending by `(y, x)`.
     static func compute(
         samples: Span<PersonalHeatmapRouteSample>,
         cellSizeMeters: Double,
         maximumIntervalMeters: Double,
         maximumCellsPerInterval: UInt
-    ) throws(PersonalHeatmapCoverageError) -> PersonalHeatmapCoverageResult {
+    ) throws(PersonalHeatmapCoverageError) -> [PersonalHeatmapCellID] {
         if !cellSizeMeters.isFinite || cellSizeMeters <= 0.0
             || !maximumIntervalMeters.isFinite || maximumIntervalMeters <= 0.0
             || maximumCellsPerInterval < 1 {
             throw .invalidConfiguration
         }
-        var result = PersonalHeatmapCoverageResult()
-        let sampleCount = samples.count
-        if sampleCount == 0 { return result }
+        if samples.count == 0 { return [] }
 
-        let (projected, effectiveSegment) = projectSamples(samples)
-
-        result.validProjectedPointCount = UInt64(projected.count)
-        result.effectiveSegmentCount = effectiveSegment
+        let projected = projectSamples(samples)
 
         var visited = VisitedCells(capacity: min(projected.count * 2, 4096))
 
@@ -268,23 +241,19 @@ enum PersonalHeatmapCoverage {
             }
         }
 
-        result.invalidIntervalCount = coverIntervals(
+        coverIntervals(
             projected, cellSizeMeters: cellSizeMeters, maximumIntervalMeters: maximumIntervalMeters,
             maximumCellsPerInterval: maximumCellsPerInterval, visited: &visited
         )
 
         visited.sortAndDropRepeats()
-        result.cells = visited.cells
-        return result
+        return visited.cells
     }
 
     /// Projects every valid coordinate and numbers its effective segment: a
     /// new segment starts at the first point, after an unprojectable point, and
-    /// where the source segment changes. Returns the points and the last
-    /// effective segment number.
-    private static func projectSamples(
-        _ samples: Span<PersonalHeatmapRouteSample>
-    ) -> (projected: [ProjectedSample], effectiveSegment: UInt64) {
+    /// where the source segment changes.
+    private static func projectSamples(_ samples: Span<PersonalHeatmapRouteSample>) -> [ProjectedSample] {
         let sampleCount = samples.count
         var projected: [ProjectedSample] = []
         projected.reserveCapacity(sampleCount)
@@ -306,18 +275,16 @@ enum PersonalHeatmapCoverage {
             previousSourceSegment = sample.routeSegmentIndex
             requiresNewSegment = false
         }
-        return (projected, effectiveSegment)
+        return projected
     }
 
     /// Covers each interval between consecutive points of one effective segment:
     /// a zero-length interval covers its point's cell, an interval longer than
     /// `maximumIntervalMeters` covers nothing, and any other interval is traversed.
-    /// Returns the number of intervals that were too long.
     private static func coverIntervals(
         _ projected: [ProjectedSample], cellSizeMeters: Double, maximumIntervalMeters: Double,
         maximumCellsPerInterval: UInt, visited: inout VisitedCells
-    ) -> UInt64 {
-        var invalidIntervalCount: UInt64 = 0
+    ) {
         if projected.count > 1 {
             for index in 0..<(projected.count - 1) {
                 let a = projected[index]
@@ -334,16 +301,12 @@ enum PersonalHeatmapCoverage {
                     }
                     continue
                 }
-                if length > maximumIntervalMeters {
-                    invalidIntervalCount += 1
-                    continue
-                }
+                if length > maximumIntervalMeters { continue }
                 supercoverGridTraversal(
                     start: a, end: b, cellSizeMeters: cellSizeMeters,
                     maximumCells: maximumCellsPerInterval, visited: &visited
                 )
             }
         }
-        return invalidIntervalCount
     }
 }
