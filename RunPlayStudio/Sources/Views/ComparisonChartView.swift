@@ -90,6 +90,7 @@ struct ComparisonChartView: View {
             comparisonName: AppDesign.comparisonOrange
         ])
         .chartXAxis { distanceAxis }
+        .chartYScale(domain: .automatic(includesZero: false))
         .chartYAxis { paceAxis }
         .chartLegend(position: .bottom) { legend }
     }
@@ -130,6 +131,7 @@ struct ComparisonChartView: View {
                     .foregroundStyle(.quaternary)
             }
         }
+        .chartYScale(domain: .automatic(includesZero: false))
         .chartYAxis { paceAxis }
         .chartLegend(position: .bottom) { legend }
     }
@@ -150,9 +152,7 @@ struct ComparisonChartView: View {
         AxisMarks(values: .automatic(desiredCount: 5)) { value in
             AxisValueLabel {
                 if let pace = value.as(Double.self) {
-                    let mins = Int(pace) / 60
-                    let secs = Int(pace) % 60
-                    Text("\(mins):\(String(format: "%02d", secs))")
+                    Text(DisplayFormatter.formatPaceShort(pace))
                 }
             }
             AxisGridLine()
