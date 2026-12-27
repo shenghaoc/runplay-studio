@@ -221,16 +221,6 @@ final class LibraryOrganizationModel {
         }
     }
 
-    @discardableResult
-    func setTags(_ tagIDs: Set<UUID>, forWorkoutID workoutID: UUID) async -> Bool {
-        await undo.inOrder { [self] in
-            let earlier = tagSets(of: [workoutID])
-            guard await saveTags(tagIDs, forWorkoutID: workoutID) else { return false }
-            recordTagEdit(from: earlier, to: [workoutID: tagIDs])
-            return true
-        }
-    }
-
     private func tagSets(of workoutIDs: some Sequence<UUID>) -> [UUID: Set<UUID>] {
         var tagSets: [UUID: Set<UUID>] = [:]
         for id in workoutIDs {
@@ -261,25 +251,8 @@ final class LibraryOrganizationModel {
         }
     }
 
-    private func saveTags(_ tagIDs: Set<UUID>, forWorkoutID workoutID: UUID) async -> Bool {
-        organizationEditError = nil
-        guard let store, let host, host.hasPersistedLibrary, host.libraryWorkoutIDs.contains(workoutID) else {
-            organizationEditError = studioLocalized("Tags apply to imported library workouts, not bundled demos.")
-            return false
-        }
-        do {
-            try await store.setTags(tagIDs, forWorkoutID: workoutID, policy: .default)
-            workoutLibrary.applyWorkoutTagChange(workoutID: workoutID, tagIDs: tagIDs)
-            announcementPolicy.handle(.tagUpdateCompleted)
-            return true
-        } catch {
-            organizationEditError = error.localizedDescription
-            return false
-        }
-    }
-
-    /// One edit of several runs is one step for Undo: it gives every run
-    /// the tags it had before.
+    /// One edit of one run or of several is one step for Undo: it gives
+    /// every run the tags it had before.
     @discardableResult
     func updateTags(
         workoutIDs: Set<UUID>,

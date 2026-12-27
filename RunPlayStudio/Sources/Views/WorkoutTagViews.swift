@@ -69,6 +69,7 @@ struct WorkoutTagChipRow: View {
                 .foregroundStyle(.secondary)
                 .accessibilityLabel("No tags")
         } else {
+            let names = tags.map(\.name).formatted(.list(type: .and))
             HStack(spacing: 4) {
                 ForEach(tags.prefix(limit)) { tag in
                     WorkoutTagChip(name: tag.name, color: tag.color)
@@ -80,28 +81,40 @@ struct WorkoutTagChipRow: View {
                         .accessibilityLabel("\(tags.count - limit) more tags")
                 }
             }
-            .help(tags.map(\.name).joined(separator: ", "))
+            .help(names)
             .accessibilityElement(children: .combine)
-            .accessibilityLabel(tags.map(\.name).joined(separator: ", "))
+            .accessibilityLabel(names)
         }
     }
 }
 
-// MARK: - Single tag editor
+// MARK: - Tag editor
 
+/// Whether a tag is on all, none or some of the edited runs. One run is never
+/// mixed.
+enum TagAssignmentState: Equatable {
+    case allApplied
+    case noneApplied
+    case mixed
+}
+
+/// Edits the tags of one run or of several runs at once.
 struct WorkoutTagEditorSheet: View {
     let availableTags: [WorkoutTag]
-    let initialSelected: Set<UUID>
-    let title: String
+    let workoutCount: Int
+    /// Initial state per tag ID.
+    let initialStates: [UUID: TagAssignmentState]
     let onCancel: () -> Void
-    /// Saves the ticked tags, and closes the sheet when that worked.
-    let onSave: (Set<UUID>) async -> Void
+    /// Saves the tags to add to every run and the tags to remove from every
+    /// run, and closes the sheet when that worked. A tag whose state did not
+    /// change is in neither.
+    let onSave: (_ add: Set<UUID>, _ remove: Set<UUID>) async -> Void
     /// Creates a tag in the library. Nil when that failed.
     let onCreateTag: (String, WorkoutTagColor) async -> WorkoutTag?
     let onManageTags: () -> Void
     @Binding var errorMessage: String?
 
-    @State private var selected: Set<UUID>
+    @State private var states: [UUID: TagAssignmentState]
     @State private var search = ""
     @State private var newTagName = ""
     @State private var newTagColor: WorkoutTagColor = .default
@@ -112,23 +125,23 @@ struct WorkoutTagEditorSheet: View {
 
     init(
         availableTags: [WorkoutTag],
-        initialSelected: Set<UUID>,
-        title: String = studioLocalized("Edit Tags"),
+        workoutCount: Int,
+        initialStates: [UUID: TagAssignmentState],
         onCancel: @escaping () -> Void,
-        onSave: @escaping (Set<UUID>) async -> Void,
+        onSave: @escaping (_ add: Set<UUID>, _ remove: Set<UUID>) async -> Void,
         onCreateTag: @escaping (String, WorkoutTagColor) async -> WorkoutTag?,
         onManageTags: @escaping () -> Void,
         errorMessage: Binding<String?>
     ) {
         self.availableTags = availableTags
-        self.initialSelected = initialSelected
-        self.title = title
+        self.workoutCount = workoutCount
+        self.initialStates = initialStates
         self.onCancel = onCancel
         self.onSave = onSave
         self.onCreateTag = onCreateTag
         self.onManageTags = onManageTags
         self._errorMessage = errorMessage
-        _selected = State(initialValue: initialSelected)
+        _states = State(initialValue: initialStates)
     }
 
     private func matchesSearch(_ tag: WorkoutTag) -> Bool {
@@ -148,29 +161,62 @@ struct WorkoutTagEditorSheet: View {
         Task {
             defer { isBusy = false }
             guard let tag = await onCreateTag(newTagName, newTagColor) else { return }
-            selected.insert(tag.id)
+            states[tag.id] = .allApplied
             newTagName = ""
             newTagColor = .default
             if !matchesSearch(tag) { search = "" }
         }
     }
 
+    /// The tags whose state changed: the ticked ones to add, the others to remove.
+    private var changes: (add: Set<UUID>, remove: Set<UUID>) {
+        var add = Set<UUID>()
+        var remove = Set<UUID>()
+        for tag in availableTags {
+            let final = states[tag.id] ?? .noneApplied
+            if final == initialStates[tag.id] ?? .noneApplied { continue }
+            switch final {
+            case .allApplied:
+                add.insert(tag.id)
+            case .noneApplied:
+                remove.insert(tag.id)
+            case .mixed:
+                break
+            }
+        }
+        return (add, remove)
+    }
+
     private func save() {
+        let changes = changes
         isBusy = true
         Task {
-            await onSave(selected)
+            await onSave(changes.add, changes.remove)
             isBusy = false
         }
     }
 
     private var isChanged: Bool {
-        selected != initialSelected
+        let changes = changes
+        return !changes.add.isEmpty || !changes.remove.isEmpty
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: AppDesign.Spacing.medium) {
-            Text(title)
-                .font(.title2.weight(.semibold))
+            Group {
+                if workoutCount == 1 {
+                    Text("Edit Tags")
+                } else {
+                    Text("Edit Tags for \(workoutCount) Runs")
+                }
+            }
+            .font(.title2.weight(.semibold))
+
+            if workoutCount > 1 {
+                Text("Mixed tags are applied to all selected runs when activated.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
 
             TextField("Search tags", text: $search)
                 .textFieldStyle(.roundedBorder)
@@ -178,12 +224,8 @@ struct WorkoutTagEditorSheet: View {
 
             List {
                 ForEach(availableTags.filter(matchesSearch)) { tag in
-                    Toggle(isOn: Binding(
-                        get: { selected.contains(tag.id) },
-                        set: { on in
-                            if on { selected.insert(tag.id) } else { selected.remove(tag.id) }
-                        }
-                    )) {
+                    // A native checkbox draws and announces the mixed state.
+                    Toggle(sources: checkboxSources(for: tag.id), isOn: \.self) {
                         HStack {
                             WorkoutTagChip(name: tag.name, color: tag.color, isCompact: false)
                             Spacer()
@@ -191,6 +233,9 @@ struct WorkoutTagEditorSheet: View {
                     }
                     .toggleStyle(.checkbox)
                     .accessibilityLabel("\(tag.name) tag")
+                    .accessibilityHint(
+                        workoutCount > 1 ? Text("Activate to change assignment for all selected runs") : Text(verbatim: "")
+                    )
                 }
             }
             .frame(minHeight: 220)
@@ -232,90 +277,6 @@ struct WorkoutTagEditorSheet: View {
         .padding(AppDesign.Spacing.large)
         .frame(minWidth: 420, minHeight: 420)
     }
-}
-
-// MARK: - Bulk tag editor (tri-state)
-
-enum BulkTagState: Equatable {
-    case allApplied
-    case noneApplied
-    case mixed
-}
-
-struct BulkWorkoutTagEditorSheet: View {
-    let availableTags: [WorkoutTag]
-    let workoutCount: Int
-    /// Initial state per tag ID.
-    let initialStates: [UUID: BulkTagState]
-    let onCancel: () -> Void
-    /// The tags to add to every run and the tags to remove from every run. A tag
-    /// whose state did not change is in neither.
-    let onSave: (_ add: Set<UUID>, _ remove: Set<UUID>) -> Void
-    @Binding var errorMessage: String?
-
-    @State private var states: [UUID: BulkTagState]
-
-    init(
-        availableTags: [WorkoutTag],
-        workoutCount: Int,
-        initialStates: [UUID: BulkTagState],
-        onCancel: @escaping () -> Void,
-        onSave: @escaping (_ add: Set<UUID>, _ remove: Set<UUID>) -> Void,
-        errorMessage: Binding<String?>
-    ) {
-        self.availableTags = availableTags
-        self.workoutCount = workoutCount
-        self.initialStates = initialStates
-        self.onCancel = onCancel
-        self.onSave = onSave
-        self._errorMessage = errorMessage
-        _states = State(initialValue: initialStates)
-    }
-
-    private var isChanged: Bool {
-        states != initialStates
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: AppDesign.Spacing.medium) {
-            Text("Edit Tags for \(workoutCount) Runs")
-                .font(.title2.weight(.semibold))
-
-            Text("Mixed tags are applied to all selected runs when activated.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-
-            List {
-                ForEach(availableTags) { tag in
-                    // A native checkbox draws and announces the mixed state.
-                    Toggle(sources: checkboxSources(for: tag.id), isOn: \.self) {
-                        WorkoutTagChip(name: tag.name, color: tag.color, isCompact: false)
-                    }
-                    .toggleStyle(.checkbox)
-                    .accessibilityLabel(tag.name)
-                    .accessibilityHint("Activate to change assignment for all selected runs")
-                }
-            }
-            .frame(minHeight: 240)
-
-            if let errorMessage {
-                Text(errorMessage)
-                    .foregroundStyle(.red)
-                    .font(.callout)
-            }
-
-            HStack {
-                Spacer()
-                Button("Cancel", role: .cancel, action: onCancel)
-                    .keyboardShortcut(.cancelAction)
-                Button("Save") { commit() }
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(!isChanged)
-            }
-        }
-        .padding(AppDesign.Spacing.large)
-        .frame(minWidth: 440, minHeight: 420)
-    }
 
     /// Two bindings whose agreement is the tag's state: both on for all
     /// runs, both off for none, one of each for mixed. `Toggle(sources:)`
@@ -329,25 +290,6 @@ struct BulkWorkoutTagEditorSheet: View {
             Binding(get: { state != .noneApplied }, set: set),
             Binding(get: { state == .allApplied }, set: set),
         ]
-    }
-
-    private func commit() {
-        var add = Set<UUID>()
-        var remove = Set<UUID>()
-        for tag in availableTags {
-            let initial = initialStates[tag.id] ?? .noneApplied
-            let final = states[tag.id] ?? .noneApplied
-            if final == initial { continue }
-            switch final {
-            case .allApplied:
-                add.insert(tag.id)
-            case .noneApplied:
-                remove.insert(tag.id)
-            case .mixed:
-                break
-            }
-        }
-        onSave(add, remove)
     }
 }
 

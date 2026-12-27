@@ -944,61 +944,37 @@ struct WorkoutLibraryView: View {
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
-    // MARK: - Tag editor sheets
+    // MARK: - Tag editor sheet
 
     @ViewBuilder
     private var tagEditorSheet: some View {
         if let ids = tagEditorWorkoutIDs {
-            if ids.count == 1, let id = ids.first {
-                WorkoutTagEditorSheet(
-                    availableTags: organization.tags,
-                    initialSelected: viewModel.entry(for: id)?.tagIDs ?? [],
-                    title: studioLocalized("Edit Tags"),
-                    onCancel: { tagEditorWorkoutIDs = nil },
-                    onSave: { selected in
-                        let ok = await organization.setTags(selected, forWorkoutID: id)
-                        if ok { tagEditorWorkoutIDs = nil }
-                    },
-                    onCreateTag: { name, color in
-                        await organization.createTag(name: name, color: color)
-                    },
-                    onManageTags: {
-                        tagEditorWorkoutIDs = nil
-                        showManageTags = true
-                    },
-                    errorMessage: Binding(
-                        get: { organization.organizationEditError },
-                        set: { organization.organizationEditError = $0 }
-                    )
+            WorkoutTagEditorSheet(
+                availableTags: organization.tags,
+                workoutCount: ids.count,
+                initialStates: tagStates(for: ids),
+                onCancel: { tagEditorWorkoutIDs = nil },
+                onSave: { add, remove in
+                    let ok = await organization.updateTags(workoutIDs: ids, addTagIDs: add, removeTagIDs: remove)
+                    if ok { tagEditorWorkoutIDs = nil }
+                },
+                onCreateTag: { name, color in
+                    await organization.createTag(name: name, color: color)
+                },
+                onManageTags: {
+                    tagEditorWorkoutIDs = nil
+                    showManageTags = true
+                },
+                errorMessage: Binding(
+                    get: { organization.organizationEditError },
+                    set: { organization.organizationEditError = $0 }
                 )
-            } else {
-                let states = bulkStates(for: ids)
-                BulkWorkoutTagEditorSheet(
-                    availableTags: organization.tags,
-                    workoutCount: ids.count,
-                    initialStates: states,
-                    onCancel: { tagEditorWorkoutIDs = nil },
-                    onSave: { add, remove in
-                        Task {
-                            let ok = await organization.updateTags(
-                                workoutIDs: ids,
-                                addTagIDs: add,
-                                removeTagIDs: remove
-                            )
-                            if ok { tagEditorWorkoutIDs = nil }
-                        }
-                    },
-                    errorMessage: Binding(
-                        get: { organization.organizationEditError },
-                        set: { organization.organizationEditError = $0 }
-                    )
-                )
-            }
+            )
         }
     }
 
-    private func bulkStates(for workoutIDs: Set<UUID>) -> [UUID: BulkTagState] {
-        var result: [UUID: BulkTagState] = [:]
+    private func tagStates(for workoutIDs: Set<UUID>) -> [UUID: TagAssignmentState] {
+        var result: [UUID: TagAssignmentState] = [:]
         for tag in organization.tags {
             var applied = 0
             for id in workoutIDs {

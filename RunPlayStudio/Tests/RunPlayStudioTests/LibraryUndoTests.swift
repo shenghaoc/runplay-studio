@@ -172,7 +172,7 @@ import Testing
         let organization = appState.libraryOrganization
         let race = try #require(await organization.createTag(name: "Race", color: .red))
 
-        #expect(await organization.setTags([race.id], forWorkoutID: run.id))
+        #expect(await organization.updateTags(workoutIDs: [run.id], addTagIDs: [race.id], removeTagIDs: []))
         await undo(manager, in: appState)
         #expect(appState.workoutLibrary.entry(for: run.id)?.tagIDs == [])
 
@@ -189,7 +189,7 @@ import Testing
         let organization = appState.libraryOrganization
         let race = try #require(await organization.createTag(name: "Race", color: .red))
         let hills = try #require(await organization.createTag(name: "Hills", color: .green))
-        #expect(await organization.setTags([hills.id], forWorkoutID: second.id))
+        #expect(await organization.updateTags(workoutIDs: [second.id], addTagIDs: [hills.id], removeTagIDs: []))
         appState.libraryUndo.forgetAll()
 
         #expect(await organization.updateTags(
@@ -217,8 +217,10 @@ import Testing
         let race = try #require(await organization.createTag(name: "Race", color: .red))
         let hills = try #require(await organization.createTag(name: "Hills", color: .green))
 
-        let first = Task { await organization.setTags([race.id], forWorkoutID: run.id) }
-        let second = Task { await organization.setTags([hills.id], forWorkoutID: run.id) }
+        let first = Task { await organization.updateTags(workoutIDs: [run.id], addTagIDs: [race.id], removeTagIDs: []) }
+        let second = Task {
+            await organization.updateTags(workoutIDs: [run.id], addTagIDs: [hills.id], removeTagIDs: [race.id])
+        }
         #expect(await first.value)
         #expect(await second.value)
 
@@ -287,7 +289,7 @@ import Testing
         let (appState, manager) = try await makeApp([run])
         let organization = appState.libraryOrganization
         let race = try #require(await organization.createTag(name: "Race", color: .red))
-        #expect(await organization.setTags([race.id], forWorkoutID: run.id))
+        #expect(await organization.updateTags(workoutIDs: [run.id], addTagIDs: [race.id], removeTagIDs: []))
         #expect(manager.canUndo)
 
         #expect(await organization.deleteTag(id: race.id))
