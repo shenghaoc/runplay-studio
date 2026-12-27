@@ -269,60 +269,47 @@ struct ComparisonMapView: View {
     }
 
     private var distanceSliderBar: some View {
-        VStack(spacing: AppDesign.Spacing.small) {
-            HStack {
-                Text("Distance Along Route")
-                    .font(AppDesign.Typography.compactLabel)
-                    .foregroundStyle(.tertiary)
-                Spacer()
-                Text(comparison.comparisonDistanceMetrics.selectedDistanceFormatted)
+        let metrics = comparison.comparisonDistanceMetrics
+        let end = DisplayFormatter.formatDistanceKm(commonDistance)
+        return sliderBar(
+            title: Text("Distance Along Route"),
+            position: $comparison.selectedComparisonDistanceMeters,
+            spokenPosition: comparison.clampedComparisonDistanceMeters,
+            total: commonDistance,
+            text: SliderBarText(
+                startHelp: Text("Jump to start (0 km)"),
+                startLabel: Text("Jump to start"),
+                sliderLabel: Text("Distance along route"),
+                endHelp: Text("Jump to end (\(end))"),
+                endLabel: Text("Jump to end"),
+                endValue: end
+            ),
+            readout: {
+                Text(metrics.selectedDistanceFormatted)
                     .font(AppDesign.Typography.compactMetric.monospacedDigit())
                 if commonDistance > 0 {
-                    Text(verbatim: "/ \(DisplayFormatter.formatDistanceKm(commonDistance))")
+                    Text(verbatim: "/ \(end)")
                         .font(AppDesign.Typography.compactLabel)
                         .foregroundStyle(.tertiary)
                 }
-            }
-
-            HStack(spacing: AppDesign.Spacing.small) {
-                Button {
-                    comparison.selectedComparisonDistanceMeters = 0
-                } label: {
-                    Image(systemName: "backward.end.fill")
-                }
-                .buttonStyle(.borderless)
-                .controlSize(.large)
-                .help("Jump to start (0 km)")
-                .accessibilityLabel("Jump to start")
-                .disabled(commonDistance <= 0)
-
-                Slider(
-                    value: $comparison.selectedComparisonDistanceMeters,
-                    in: 0...max(commonDistance, 1),
-                    step: max(commonDistance / 500, 1)
-                )
-                .tint(AppDesign.comparisonOrange)
-                .accessibilityLabel("Distance along route")
-                .accessibilityValue(DisplayFormatter.formatDistanceKm(comparison.clampedComparisonDistanceMeters))
-                .disabled(commonDistance <= 0)
-
-                Button {
-                    comparison.selectedComparisonDistanceMeters = commonDistance
-                } label: {
-                    Image(systemName: "forward.end.fill")
-                }
-                .buttonStyle(.borderless)
-                .controlSize(.large)
-                .help("Jump to end (\(DisplayFormatter.formatDistanceKm(commonDistance)))")
-                .accessibilityLabel("Jump to end")
-                .accessibilityValue(DisplayFormatter.formatDistanceKm(commonDistance))
-                .disabled(commonDistance <= 0)
-            }
-
-            comparisonDistanceMetricsRow
-        }
-        .padding(AppDesign.Spacing.medium)
-        .panelBackground()
+            },
+            detail: { EmptyView() },
+            metrics: metricsGrid(
+                [
+                    (studioLocalized("Elapsed"), metrics.primaryElapsedFormatted, metrics.comparisonElapsedFormatted,
+                     metrics.elapsedTimeDeltaFormatted, metrics.elapsedTimeDeltaSeconds),
+                    (studioLocalized("Active"), metrics.primaryActiveFormatted, metrics.comparisonActiveFormatted,
+                     metrics.activeTimeDeltaFormatted, metrics.activeTimeDeltaSeconds),
+                    (studioLocalized("Moving (est.)"), metrics.primaryMovingFormatted, metrics.comparisonMovingFormatted,
+                     metrics.movingTimeDeltaFormatted, metrics.movingTimeDeltaSeconds),
+                    (studioLocalized("Stopped (est.)"), metrics.primaryStoppedFormatted, metrics.comparisonStoppedFormatted,
+                     metrics.stoppedTimeDeltaFormatted, metrics.stoppedTimeDeltaSeconds),
+                    (studioLocalized("Active Pace"), metrics.primaryPaceFormatted, metrics.comparisonPaceFormatted,
+                     metrics.paceDeltaFormatted, metrics.paceDeltaSecondsPerKm),
+                ],
+                help: Text("Elapsed includes pauses. Active excludes recording gaps. Moving and stopped time are estimates.")
+            )
+        )
     }
 
     private var matchedRouteSliderBar: some View {
@@ -331,120 +318,134 @@ struct ComparisonMapView: View {
         let metrics = alignedMetrics
         let primaryDistance = DisplayFormatter.formatDistanceKm(metrics.primaryDistanceMeters)
         let comparisonDistance = DisplayFormatter.formatDistanceKm(metrics.comparisonDistanceMeters)
-        return VStack(spacing: AppDesign.Spacing.small) {
-            HStack {
-                Text("Matched Route Progress")
-                    .font(AppDesign.Typography.compactLabel)
-                    .foregroundStyle(.tertiary)
-                Spacer()
+        return sliderBar(
+            title: Text("Matched Route Progress"),
+            position: Binding(
+                get: { comparison.clampedAlignedProgressMeters },
+                set: { comparison.setAlignedProgressFromUser($0) }
+            ),
+            spokenPosition: progress,
+            total: total,
+            text: SliderBarText(
+                startHelp: Text("Jump to start of matched route"),
+                startLabel: Text("Jump to start of matched route"),
+                sliderLabel: Text("Matched route progress"),
+                endHelp: Text("Jump to end of matched route"),
+                endLabel: Text("Jump to end of matched route"),
+                endValue: nil
+            ),
+            readout: {
                 Text(verbatim: "\(DisplayFormatter.formatDecimal(progress / 1000, fractionDigits: 2)) / \(DisplayFormatter.formatDistanceKm(total))")
                     .font(AppDesign.Typography.compactMetric.monospacedDigit())
-            }
-
-            Text("Primary run \(primaryDistance) ↔ Comparison run \(comparisonDistance)")
-            .font(AppDesign.Typography.compactLabel)
-            .foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            Text("Matched positions are \(metrics.spatialSeparationFormatted)")
+            },
+            detail: {
+                Group {
+                    Text("Primary run \(primaryDistance) ↔ Comparison run \(comparisonDistance)")
+                    Text("Matched positions are \(metrics.spatialSeparationFormatted)")
+                }
                 .font(AppDesign.Typography.compactLabel)
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
+            },
+            metrics: metricsGrid(
+                [
+                    (studioLocalized("Elapsed"), metrics.primaryElapsedFormatted, metrics.comparisonElapsedFormatted,
+                     metrics.elapsedDeltaFormatted, metrics.elapsedDeltaSeconds),
+                    (studioLocalized("Active"), metrics.primaryActiveFormatted, metrics.comparisonActiveFormatted,
+                     metrics.activeDeltaFormatted, metrics.activeDeltaSeconds),
+                    (studioLocalized("Moving (est.)"), metrics.primaryMovingFormatted, metrics.comparisonMovingFormatted,
+                     metrics.movingDeltaFormatted, metrics.movingDeltaSeconds),
+                    (studioLocalized("Stopped (est.)"), metrics.primaryStoppedFormatted, metrics.comparisonStoppedFormatted,
+                     metrics.stoppedDeltaFormatted, metrics.stoppedDeltaSeconds),
+                    (studioLocalized("Active Pace"), metrics.primaryPaceFormatted, metrics.comparisonPaceFormatted,
+                     metrics.paceDeltaFormatted, metrics.activePaceDeltaSecondsPerKm),
+                ],
+                help: Text("Matched-section clocks begin at the current alignment block start. Unmatched prefixes are excluded.")
+            )
+        )
+    }
+
+    /// The words that differ between the distance bar and the matched-route bar.
+    private struct SliderBarText {
+        let startHelp: Text
+        let startLabel: Text
+        let sliderLabel: Text
+        let endHelp: Text
+        let endLabel: Text
+        /// Spoken with the end button; the matched-route bar has none.
+        let endValue: String?
+    }
+
+    /// The bar under the map: a title and readout, a slider from 0 to `total`
+    /// between its two jump buttons, and the metrics at the slider's position.
+    private func sliderBar(
+        title: Text,
+        position: Binding<Double>,
+        spokenPosition: Double,
+        total: Double,
+        text: SliderBarText,
+        @ViewBuilder readout: () -> some View,
+        @ViewBuilder detail: () -> some View,
+        metrics: some View
+    ) -> some View {
+        VStack(spacing: AppDesign.Spacing.small) {
+            HStack {
+                title
+                    .font(AppDesign.Typography.compactLabel)
+                    .foregroundStyle(.tertiary)
+                Spacer()
+                readout()
+            }
+
+            detail()
 
             HStack(spacing: AppDesign.Spacing.small) {
                 Button {
-                    comparison.selectedAlignedProgressMeters = 0
+                    position.wrappedValue = 0
                 } label: {
                     Image(systemName: "backward.end.fill")
                 }
                 .buttonStyle(.borderless)
                 .controlSize(.large)
-                .help("Jump to start of matched route")
-                .accessibilityLabel("Jump to start of matched route")
+                .help(text.startHelp)
+                .accessibilityLabel(text.startLabel)
                 .disabled(total <= 0)
 
-                Slider(
-                    value: Binding(
-                        get: { comparison.clampedAlignedProgressMeters },
-                        set: { comparison.setAlignedProgressFromUser($0) }
-                    ),
-                    in: 0...max(total, 1),
-                    step: max(total / 500, 1)
-                )
-                .tint(AppDesign.comparisonOrange)
-                .accessibilityLabel("Matched route progress")
-                .accessibilityValue(DisplayFormatter.formatDistanceKm(progress))
-                .disabled(total <= 0)
+                Slider(value: position, in: 0...max(total, 1), step: max(total / 500, 1))
+                    .tint(AppDesign.comparisonOrange)
+                    .accessibilityLabel(text.sliderLabel)
+                    .accessibilityValue(DisplayFormatter.formatDistanceKm(spokenPosition))
+                    .disabled(total <= 0)
 
-                Button {
-                    comparison.selectedAlignedProgressMeters = total
+                let endButton = Button {
+                    position.wrappedValue = total
                 } label: {
                     Image(systemName: "forward.end.fill")
                 }
                 .buttonStyle(.borderless)
                 .controlSize(.large)
-                .help("Jump to end of matched route")
-                .accessibilityLabel("Jump to end of matched route")
+                .help(text.endHelp)
+                .accessibilityLabel(text.endLabel)
                 .disabled(total <= 0)
+                if let endValue = text.endValue {
+                    endButton.accessibilityValue(endValue)
+                } else {
+                    endButton
+                }
             }
 
-            alignedMetricsRow(metrics)
+            metrics
         }
         .padding(AppDesign.Spacing.medium)
         .panelBackground()
     }
 
-    private var comparisonDistanceMetricsRow: some View {
-        let metrics = comparison.comparisonDistanceMetrics
-        return Grid(horizontalSpacing: AppDesign.Spacing.large, verticalSpacing: AppDesign.Spacing.xSmall) {
-            GridRow {
-                Text("")
-                Text(studioLocalized("Primary"))
-                Text("Comparison")
-                Text("Delta")
-            }
-            .font(AppDesign.Typography.compactLabel)
-            .foregroundStyle(.tertiary)
+    /// One row of the metrics grid; `deltaValue` picks the delta's colour.
+    private typealias MetricRow = (
+        label: String, primary: String, comparison: String, delta: String, deltaValue: Double?
+    )
 
-            GridRow {
-                metricLabel(studioLocalized("Elapsed"))
-                metricValue(metrics.primaryElapsedFormatted, color: AppDesign.primaryBlue)
-                metricValue(metrics.comparisonElapsedFormatted, color: AppDesign.comparisonOrange)
-                metricValue(metrics.elapsedTimeDeltaFormatted, color: deltaColor(metrics.elapsedTimeDeltaSeconds))
-            }
-
-            GridRow {
-                metricLabel(studioLocalized("Active"))
-                metricValue(metrics.primaryActiveFormatted, color: AppDesign.primaryBlue)
-                metricValue(metrics.comparisonActiveFormatted, color: AppDesign.comparisonOrange)
-                metricValue(metrics.activeTimeDeltaFormatted, color: deltaColor(metrics.activeTimeDeltaSeconds))
-            }
-
-            GridRow {
-                metricLabel(studioLocalized("Moving (est.)"))
-                metricValue(metrics.primaryMovingFormatted, color: AppDesign.primaryBlue)
-                metricValue(metrics.comparisonMovingFormatted, color: AppDesign.comparisonOrange)
-                metricValue(metrics.movingTimeDeltaFormatted, color: deltaColor(metrics.movingTimeDeltaSeconds))
-            }
-
-            GridRow {
-                metricLabel(studioLocalized("Stopped (est.)"))
-                metricValue(metrics.primaryStoppedFormatted, color: AppDesign.primaryBlue)
-                metricValue(metrics.comparisonStoppedFormatted, color: AppDesign.comparisonOrange)
-                metricValue(metrics.stoppedTimeDeltaFormatted, color: deltaColor(metrics.stoppedTimeDeltaSeconds))
-            }
-
-            GridRow {
-                metricLabel(studioLocalized("Active Pace"))
-                metricValue(metrics.primaryPaceFormatted, color: AppDesign.primaryBlue)
-                metricValue(metrics.comparisonPaceFormatted, color: AppDesign.comparisonOrange)
-                metricValue(metrics.paceDeltaFormatted, color: deltaColor(metrics.paceDeltaSecondsPerKm))
-            }
-        }
-        .help("Elapsed includes pauses. Active excludes recording gaps. Moving and stopped time are estimates.")
-    }
-
-    private func alignedMetricsRow(_ metrics: ComparisonAlignedMetrics) -> some View {
+    private func metricsGrid(_ rows: [MetricRow], help: Text) -> some View {
         Grid(horizontalSpacing: AppDesign.Spacing.large, verticalSpacing: AppDesign.Spacing.xSmall) {
             GridRow {
                 Text("")
@@ -455,42 +456,16 @@ struct ComparisonMapView: View {
             .font(AppDesign.Typography.compactLabel)
             .foregroundStyle(.tertiary)
 
-            GridRow {
-                metricLabel(studioLocalized("Elapsed"))
-                metricValue(metrics.primaryElapsedFormatted, color: AppDesign.primaryBlue)
-                metricValue(metrics.comparisonElapsedFormatted, color: AppDesign.comparisonOrange)
-                metricValue(metrics.elapsedDeltaFormatted, color: deltaColor(metrics.elapsedDeltaSeconds))
-            }
-
-            GridRow {
-                metricLabel(studioLocalized("Active"))
-                metricValue(metrics.primaryActiveFormatted, color: AppDesign.primaryBlue)
-                metricValue(metrics.comparisonActiveFormatted, color: AppDesign.comparisonOrange)
-                metricValue(metrics.activeDeltaFormatted, color: deltaColor(metrics.activeDeltaSeconds))
-            }
-
-            GridRow {
-                metricLabel(studioLocalized("Moving (est.)"))
-                metricValue(metrics.primaryMovingFormatted, color: AppDesign.primaryBlue)
-                metricValue(metrics.comparisonMovingFormatted, color: AppDesign.comparisonOrange)
-                metricValue(metrics.movingDeltaFormatted, color: deltaColor(metrics.movingDeltaSeconds))
-            }
-
-            GridRow {
-                metricLabel(studioLocalized("Stopped (est.)"))
-                metricValue(metrics.primaryStoppedFormatted, color: AppDesign.primaryBlue)
-                metricValue(metrics.comparisonStoppedFormatted, color: AppDesign.comparisonOrange)
-                metricValue(metrics.stoppedDeltaFormatted, color: deltaColor(metrics.stoppedDeltaSeconds))
-            }
-
-            GridRow {
-                metricLabel(studioLocalized("Active Pace"))
-                metricValue(metrics.primaryPaceFormatted, color: AppDesign.primaryBlue)
-                metricValue(metrics.comparisonPaceFormatted, color: AppDesign.comparisonOrange)
-                metricValue(metrics.paceDeltaFormatted, color: deltaColor(metrics.activePaceDeltaSecondsPerKm))
+            ForEach(rows, id: \.label) { row in
+                GridRow {
+                    metricLabel(row.label)
+                    metricValue(row.primary, color: AppDesign.primaryBlue)
+                    metricValue(row.comparison, color: AppDesign.comparisonOrange)
+                    metricValue(row.delta, color: AppDesign.deltaColor(row.deltaValue))
+                }
             }
         }
-        .help("Matched-section clocks begin at the current alignment block start. Unmatched prefixes are excluded.")
+        .help(help)
     }
 
     private func metricLabel(_ label: String) -> some View {
@@ -505,9 +480,5 @@ struct ComparisonMapView: View {
             .font(AppDesign.Typography.compactMetric.monospacedDigit())
             .foregroundStyle(color)
             .frame(maxWidth: .infinity, alignment: .trailing)
-    }
-
-    private func deltaColor(_ delta: Double?) -> Color {
-        AppDesign.deltaColor(delta)
     }
 }

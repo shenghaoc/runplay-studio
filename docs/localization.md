@@ -72,10 +72,13 @@ The Quick Look preview extension has its own catalog, which is empty now:
   on its line.
 - Size layouts to the translated text, not to a width picked for English. A
   `Table` keeps the column widths it is given at first layout. For example, a
-  column that fitted "Sep 28" clipped "2026年6月25日 下午3:49". Measure the headers
-  and values that the column will draw (`TextMeasure`; `SplitTableColumnWidths`
-  for the Splits table, `WorkoutLibraryView.dateColumnWidth` for All Runs,
-  `SplitComparisonTableView.columnWidths` for the Compare tables). Alternatively,
+  column that fitted "Sep 28" clipped "2026年6月25日 下午3:49". Give a column
+  one fixed width that fits its header and its widest value in all three
+  languages (`WorkoutLibraryView.dateColumnWidth` for All Runs, the widths of
+  `ComparisonTableView` for the Compare tables), and pin it with a test. The
+  Splits table is the exception: no one set of widths fits its English headers
+  and its Chinese values in the default window, so it measures the headers and
+  values it will draw (`TextMeasure`, `SplitTableColumnWidths`). Alternatively,
   let a control take its ideal size (`.fixedSize()` on the Trends pickers). Let
   the replay dock stack when its metric tiles need the room.
 
@@ -208,7 +211,8 @@ leaves a clean checkout clean.
   own scanner, so it cannot pass by matching nothing.
 - `HealthAndLayoutLocalizationTests`: the import report sentences and their
   plural forms, the elevation axis unit, and the
-  Splits table and All Runs Date column fitting every language.
+  Splits table, the Compare tables and the All Runs Date column fitting every
+  language.
 - `VideoHUDLocalizationTests`, `LocalizedDisplayFormatterTests`,
   `SegmentHighlightLocalizationTests`, `WorkoutTrendsWeekConventionTests`.
 

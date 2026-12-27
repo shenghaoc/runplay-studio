@@ -256,136 +256,143 @@ struct ComparisonChartEmptyView: View {
     }
 }
 
-// MARK: - Split Comparison Table
+// MARK: - Comparison Table
 
-struct SplitComparisonTableView: View {
-    let splits: [SplitComparison]
-    var isRouteAwareMode: Bool = false
+/// One row of a comparison table: a kilometre split or a recorded lap.
+struct ComparisonTableRow: Identifiable {
+    let id: UUID
+    let index: Int
+    let primary: String?
+    let comparison: String?
+    let delta: String
+    let deltaSecondsPerKm: Double?
+    /// Drawn as an icon beside the delta and spoken with it. Recorded laps show none.
+    let winner: RunPlayCore.ComparisonResult?
+
+    init(_ split: SplitComparison) {
+        id = split.id
+        index = split.splitIndex
+        primary = split.primarySplit?.formattedPace
+        comparison = split.comparisonSplit?.formattedPace
+        delta = split.formattedPaceDelta
+        deltaSecondsPerKm = split.paceDeltaSecondsPerKm
+        winner = split.winner
+    }
+
+    init(_ lap: RecordedLapComparison) {
+        id = lap.id
+        index = lap.lapIndex
+        primary = lap.primaryLap?.formattedActivePace
+        comparison = lap.comparisonLap?.formattedActivePace
+        delta = lap.formattedActivePaceDelta
+        deltaSecondsPerKm = lap.activePaceDeltaSecondsPerKm
+        winner = nil
+    }
+}
+
+/// The table of kilometre splits or of recorded laps in the comparison
+/// workspace. Neither is route-aligned: splits are cumulative-distance splits,
+/// and laps pair by ordinal.
+struct ComparisonTableView: View {
+    let title: Text
+    let help: Text
+    var caveat: String?
+    let indexHeader: Text
+    let deltaHeader: Text
+    let rows: [ComparisonTableRow]
 
     var body: some View {
         VStack(alignment: .leading, spacing: AppDesign.Spacing.small) {
-            Text(isRouteAwareMode ? "Distance Splits (not route-aligned)" : "Split Active Pace (min/km)")
+            title
                 .font(AppDesign.Typography.sectionHeadline)
                 .foregroundStyle(.secondary)
-                .help(
-                    isRouteAwareMode
-                        ? "Kilometre splits remain ordinary cumulative-distance splits. They are not DTW aligned."
-                        : "Split comparison uses active time and excludes recording gaps."
-                )
+                .help(help)
 
-            if splits.isEmpty {
+            if let caveat {
+                Text(caveat)
+                    .font(AppDesign.Typography.secondary)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            if rows.isEmpty {
+                // Only the split table is shown without rows.
                 Text("No splits to compare")
                     .font(AppDesign.Typography.secondary)
                     .foregroundStyle(.tertiary)
                     .frame(maxWidth: .infinity, minHeight: 60)
             } else {
-                // Sized to the headers and values in the active language: widths
-                // picked for English would cut the last column in the pane beside the map.
-                let widths = Self.columnWidths(for: splits)
-                Table(splits) {
-                    TableColumn("km") { split in
-                        Text("\(split.splitIndex)")
+                Table(rows) {
+                    TableColumn(indexHeader) { row in
+                        Text("\(row.index)")
                             .monospacedDigit()
                     }
-                    .width(min: widths.index, ideal: widths.index)
+                    .width(min: Self.indexWidth, ideal: Self.indexWidth)
 
-                    TableColumn(studioLocalized("Primary")) { split in
-                        if let s = split.primarySplit {
-                            Text(s.formattedPace)
-                                .monospacedDigit()
-                                .foregroundStyle(AppDesign.primaryBlue)
-                        } else {
-                            Text("—")
-                                .foregroundStyle(.quaternary)
-                        }
+                    TableColumn(studioLocalized("Primary")) { row in
+                        paceCell(row.primary, color: AppDesign.primaryBlue)
                     }
-                    .width(min: widths.selected, ideal: widths.selected)
+                    .width(min: Self.selectedWidth, ideal: Self.selectedWidth)
 
-                    TableColumn("Comparison") { split in
-                        if let s = split.comparisonSplit {
-                            Text(s.formattedPace)
-                                .monospacedDigit()
-                                .foregroundStyle(AppDesign.comparisonOrange)
-                        } else {
-                            Text("—")
-                                .foregroundStyle(.quaternary)
-                        }
+                    TableColumn("Comparison") { row in
+                        paceCell(row.comparison, color: AppDesign.comparisonOrange)
                     }
-                    .width(min: widths.comparison, ideal: widths.comparison)
+                    .width(min: Self.comparisonWidth, ideal: Self.comparisonWidth)
 
-                    TableColumn("Δ") { split in
-                        HStack(spacing: AppDesign.Spacing.xxSmall) {
-                            Image(systemName: winnerIcon(for: split.winner))
-                                .font(AppDesign.Typography.compactLabel)
-                                .accessibilityHidden(true)
-                            Text(split.formattedPaceDelta)
-                                .monospacedDigit()
-                        }
-                        .foregroundStyle(deltaColor(split.paceDeltaSecondsPerKm))
-                        .accessibilityElement(children: .combine)
-                        .accessibilityLabel(
-                            "Active pace difference \(split.formattedPaceDelta); \(split.winner.label)"
-                        )
+                    TableColumn(deltaHeader) { row in
+                        deltaCell(row)
+                            .foregroundStyle(AppDesign.deltaColor(row.deltaSecondsPerKm, threshold: 5))
                     }
-                    .width(min: widths.delta, ideal: widths.delta)
+                    .width(min: Self.deltaWidth, ideal: Self.deltaWidth)
                 }
-                // The same minimum as the recorded-lap table. Without one, the
-                // table below the map kept its header and lost its rows.
+                // Without a minimum, the table below the map kept its header
+                // and lost its rows.
                 .frame(minHeight: 120)
             }
         }
     }
 
-    /// The four columns' widths for these splits. The delta column also holds
-    /// the winner icon and its spacing.
-    struct ColumnWidths: Equatable {
-        let index: CGFloat
-        let selected: CGFloat
-        let comparison: CGFloat
-        let delta: CGFloat
-
-        /// Width an inset-style table needs at these widths (17 pt between
-        /// columns, 16 pt at each edge).
-        var tableWidth: CGFloat { index + selected + comparison + delta + 17 * 3 + 32 }
+    @ViewBuilder
+    private func paceCell(_ pace: String?, color: Color) -> some View {
+        if let pace {
+            Text(pace)
+                .monospacedDigit()
+                .foregroundStyle(color)
+        } else {
+            Text("—")
+                .foregroundStyle(.quaternary)
+        }
     }
 
-    static func columnWidths(for splits: [SplitComparison], locale: Locale? = nil) -> ColumnWidths {
-        columnWidths(
-            indexCells: splits.map { "\($0.splitIndex)" },
-            selectedCells: splits.compactMap { $0.primarySplit?.formattedPace },
-            comparisonCells: splits.compactMap { $0.comparisonSplit?.formattedPace },
-            deltaCells: splits.map {
-                DisplayFormatter.formatSignedDurationDelta(
-                    $0.paceDeltaSecondsPerKm,
-                    suffix: DisplayFormatter.perKilometerSuffix(locale: locale),
-                    locale: locale
-                )
-            },
-            locale: locale
-        )
+    @ViewBuilder
+    private func deltaCell(_ row: ComparisonTableRow) -> some View {
+        if let winner = row.winner {
+            HStack(spacing: AppDesign.Spacing.xxSmall) {
+                Image(systemName: winnerIcon(for: winner))
+                    .font(AppDesign.Typography.compactLabel)
+                    .accessibilityHidden(true)
+                Text(row.delta)
+                    .monospacedDigit()
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("Active pace difference \(row.delta); \(winner.label)")
+        } else {
+            Text(row.delta)
+                .monospacedDigit()
+        }
     }
 
-    /// The same measurement from the cell texts, so a test can supply a
-    /// language's strings.
-    static func columnWidths(
-        indexCells: [String], selectedCells: [String], comparisonCells: [String], deltaCells: [String],
-        locale: Locale? = nil
-    ) -> ColumnWidths {
-        ColumnWidths(
-            index: TextMeasure.columnWidth(header: studioLocalized("km", locale: locale), cells: indexCells),
-            selected: TextMeasure.columnWidth(
-                header: studioLocalized("Primary", locale: locale), cells: selectedCells
-            ),
-            comparison: TextMeasure.columnWidth(
-                header: studioLocalized("Comparison", locale: locale), cells: comparisonCells
-            ),
-            delta: TextMeasure.columnWidth(header: "Δ", cells: deltaCells, accessory: 20)
-        )
-    }
+    // Fixed widths that fit the headers and the widest values in English,
+    // Simplified Chinese and Traditional Chinese: a three-digit index,
+    // "59:59 /公里", and "+59:59 /km slower" beside the winner icon.
+    static let indexWidth: CGFloat = 36
+    static let selectedWidth: CGFloat = 80
+    static let comparisonWidth: CGFloat = 82
+    static let deltaWidth: CGFloat = 140
 
-    private func deltaColor(_ delta: Double?) -> Color {
-        AppDesign.deltaColor(delta, threshold: 5)
-    }
+    /// Width the inset-style table needs (17 pt between columns, 16 pt at
+    /// each edge).
+    static let tableWidth = indexWidth + selectedWidth + comparisonWidth + deltaWidth + 17 * 3 + 32
 
     private func winnerIcon(for result: RunPlayCore.ComparisonResult) -> String {
         switch result {
@@ -394,108 +401,5 @@ struct SplitComparisonTableView: View {
         case .tie: return "equal.circle.fill"
         case .unavailable: return "questionmark.circle"
         }
-    }
-
-}
-
-/// Ordinal recorded-lap comparison. Does not claim route alignment.
-struct RecordedLapComparisonTableView: View {
-    let comparisons: [RecordedLapComparison]
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: AppDesign.Spacing.small) {
-            Text("Recorded Laps (ordinal)")
-                .font(AppDesign.Typography.sectionHeadline)
-                .foregroundStyle(.secondary)
-                .help("Pairs lap 1 with lap 1 only. Not route-aligned, even in Route-Aware mode.")
-
-            if let caveatText {
-                Text(caveatText)
-                    .font(AppDesign.Typography.secondary)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            if comparisons.isEmpty {
-                Text("No recorded laps to compare")
-                    .font(AppDesign.Typography.secondary)
-                    .foregroundStyle(.tertiary)
-            } else {
-                let widths = Self.columnWidths(for: comparisons)
-                Table(comparisons) {
-                    TableColumn("Lap") { row in
-                        Text("\(row.lapIndex)")
-                            .monospacedDigit()
-                    }
-                    .width(min: widths.lap, ideal: widths.lap)
-
-                    TableColumn(studioLocalized("Primary")) { row in
-                        if let lap = row.primaryLap {
-                            Text(lap.formattedActivePace)
-                                .monospacedDigit()
-                                .foregroundStyle(AppDesign.primaryBlue)
-                        } else {
-                            Text("—")
-                                .foregroundStyle(.quaternary)
-                        }
-                    }
-                    .width(min: widths.selected, ideal: widths.selected)
-
-                    TableColumn("Comparison") { row in
-                        if let lap = row.comparisonLap {
-                            Text(lap.formattedActivePace)
-                                .monospacedDigit()
-                                .foregroundStyle(AppDesign.comparisonOrange)
-                        } else {
-                            Text("—")
-                                .foregroundStyle(.quaternary)
-                        }
-                    }
-                    .width(min: widths.comparison, ideal: widths.comparison)
-
-                    TableColumn("Δ Active") { row in
-                        Text(row.formattedActivePaceDelta)
-                            .monospacedDigit()
-                            .foregroundStyle(AppDesign.deltaColor(row.activePaceDeltaSecondsPerKm, threshold: 5))
-                    }
-                    .width(min: widths.delta, ideal: widths.delta)
-                }
-                .frame(minHeight: 120)
-            }
-        }
-    }
-
-    struct ColumnWidths: Equatable {
-        let lap: CGFloat
-        let selected: CGFloat
-        let comparison: CGFloat
-        let delta: CGFloat
-
-        var tableWidth: CGFloat { lap + selected + comparison + delta + 17 * 3 + 32 }
-    }
-
-    static func columnWidths(for comparisons: [RecordedLapComparison], locale: Locale? = nil) -> ColumnWidths {
-        ColumnWidths(
-            lap: TextMeasure.columnWidth(
-                header: studioLocalized("Lap", locale: locale), cells: comparisons.map { "\($0.lapIndex)" }
-            ),
-            selected: TextMeasure.columnWidth(
-                header: studioLocalized("Primary", locale: locale),
-                cells: comparisons.compactMap { $0.primaryLap?.formattedActivePace }
-            ),
-            comparison: TextMeasure.columnWidth(
-                header: studioLocalized("Comparison", locale: locale),
-                cells: comparisons.compactMap { $0.comparisonLap?.formattedActivePace }
-            ),
-            delta: TextMeasure.columnWidth(
-                header: studioLocalized("Δ Active", locale: locale),
-                cells: comparisons.map(\.formattedActivePaceDelta)
-            )
-        )
-    }
-
-    private var caveatText: String? {
-        let caveats = Array(Set(comparisons.flatMap(\.caveats))).sorted()
-        return caveats.isEmpty ? nil : caveats.joined(separator: " • ")
     }
 }

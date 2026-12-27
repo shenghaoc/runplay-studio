@@ -817,7 +817,7 @@ struct WorkoutLibraryView: View {
                     .font(.body.monospacedDigit())
                     .accessibilityLabel(Self.formatDate(entry.startDate))
             }
-            .width(min: 100, ideal: Self.dateColumnWidth())
+            .width(min: 100, ideal: Self.dateColumnWidth)
 
             TableColumn("Name") { entry in
                 Text(entry.displayName)
@@ -1026,21 +1026,9 @@ struct WorkoutLibraryView: View {
         return date.formatted(date: .abbreviated, time: .shortened)
     }
 
-    /// Wide enough for the longest date `locale` writes. The widest month and
-    /// day numerals, with a morning and an evening time, are formatted the way
-    /// the cells format a date and measured, so "2026年6月25日 下午3:49" is not
-    /// cut to "2026年6月25日 1…". Cells always use the app's language; `locale`
-    /// is a parameter so a test can size the column for each language.
-    static func dateColumnWidth(locale: Locale = .autoupdatingCurrent) -> CGFloat {
-        let calendar = Calendar.current
-        let samples = [10, 22].compactMap { hour in
-            calendar.date(from: DateComponents(year: 2026, month: 12, day: 28, hour: hour, minute: 28))
-        }
-        let style = Date.FormatStyle(date: .abbreviated, time: .shortened).locale(locale)
-        let font = TextMeasure.monospacedDigitSystemFont
-        let text = TextMeasure.widest(of: samples.map { $0.formatted(style) }, font: font)
-        return max(130, text + 12)
-    }
+    /// Wide enough for the longest date in English, Simplified Chinese and
+    /// Traditional Chinese: "2026年10月10日 上午10:28" is not cut.
+    static let dateColumnWidth: CGFloat = 190
 
     private static func formatDistance(_ meters: Double) -> String {
         guard meters.isFinite, meters > 0 else { return missing }

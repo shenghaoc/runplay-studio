@@ -81,19 +81,37 @@ struct CompareView: View {
     }
 
     private var splitTables: some View {
-        VStack(spacing: AppDesign.Spacing.large) {
-            SplitComparisonTableView(
-                splits: comparison.splitComparisons,
-                isRouteAwareMode: comparison.alignmentMode == .routeAware
+        let routeAware = comparison.alignmentMode == .routeAware
+        let laps = comparison.recordedLapComparisons
+        let caveats = Array(Set(laps.flatMap(\.caveats))).sorted()
+        return VStack(spacing: AppDesign.Spacing.large) {
+            ComparisonTableView(
+                title: Text(routeAware ? "Distance Splits (not route-aligned)" : "Split Active Pace (min/km)"),
+                help: Text(
+                    routeAware
+                        ? "Kilometre splits remain ordinary cumulative-distance splits. They are not DTW aligned."
+                        : "Split comparison uses active time and excludes recording gaps."
+                ),
+                indexHeader: Text("km"),
+                deltaHeader: Text("Δ"),
+                rows: comparison.splitComparisons.map(ComparisonTableRow.init)
             )
-            if !comparison.recordedLapComparisons.isEmpty {
-                RecordedLapComparisonTableView(comparisons: comparison.recordedLapComparisons)
+            if !laps.isEmpty {
+                ComparisonTableView(
+                    title: Text("Recorded Laps (ordinal)"),
+                    help: Text("Pairs lap 1 with lap 1 only. Not route-aligned, even in Route-Aware mode."),
+                    caveat: caveats.isEmpty ? nil : caveats.joined(separator: " • "),
+                    indexHeader: Text("Lap"),
+                    deltaHeader: Text("Δ Active"),
+                    rows: laps.map(ComparisonTableRow.init)
+                )
             }
         }
         .padding(AppDesign.Spacing.large)
+        // Wide enough for the tables' fixed columns in every language.
         .frame(
-            minWidth: splitTablesColumnWidth.minimum,
-            maxWidth: splitTablesColumnWidth.maximum,
+            minWidth: ComparisonTableView.tableWidth + 2 * AppDesign.Spacing.large,
+            maxWidth: 480,
             minHeight: 240,
             maxHeight: .infinity
         )
@@ -284,20 +302,6 @@ struct CompareView: View {
 
     private var comparisonActions: some View {
         clearButton
-    }
-
-    /// The column beside the map is 380...480 pt, widened to the split tables'
-    /// measured width in the active language: "0:00 /公里 持平" is longer than
-    /// "0:00 /km", and a column sized for English would cut the Δ column.
-    private var splitTablesColumnWidth: (minimum: CGFloat, maximum: CGFloat) {
-        let tables = max(
-            SplitComparisonTableView.columnWidths(for: comparison.splitComparisons).tableWidth,
-            comparison.recordedLapComparisons.isEmpty
-                ? 0
-                : RecordedLapComparisonTableView.columnWidths(for: comparison.recordedLapComparisons).tableWidth
-        )
-        let minimum = max(380, tables + 2 * AppDesign.Spacing.large)
-        return (minimum, max(480, minimum))
     }
 
     private func workoutLabel(_ role: String, name: String) -> some View {
