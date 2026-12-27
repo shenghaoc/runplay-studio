@@ -6,7 +6,9 @@ import Observation
 /// Controls playback of a running workout replay.
 ///
 /// Thin Timer wrapper around `PlaybackEngine` (RunPlayCore).
-/// Timer-driven playback updates current position at 30fps.
+/// A timer ticks 30 times a second, and each tick advances playback by the
+/// time since the tick before it, so a slightly late tick does not slow the
+/// replay.
 @Observable
 final class ReplayController {
 
@@ -27,6 +29,8 @@ final class ReplayController {
     @ObservationIgnored
     private var timer: Timer?
     private let updateInterval: TimeInterval = 1.0 / 30.0 // 30fps
+    @ObservationIgnored
+    private var lastTick = SuspendingClock.now
 
     // MARK: - Configuration
 
@@ -121,7 +125,7 @@ final class ReplayController {
     /// Set playback speed.
     func setSpeed(_ speed: Double) {
         engine.setSpeed(speed)
-        syncFromEngine()
+        syncAfterSpeedChange()
     }
 
     /// Seek by a signed elapsed-time delta (clamped by the engine).
@@ -134,7 +138,7 @@ final class ReplayController {
     @discardableResult
     func slower() -> Double {
         let speed = engine.slower()
-        syncFromEngine()
+        syncAfterSpeedChange()
         return speed
     }
 
@@ -142,7 +146,7 @@ final class ReplayController {
     @discardableResult
     func faster() -> Double {
         let speed = engine.faster()
-        syncFromEngine()
+        syncAfterSpeedChange()
         return speed
     }
 
@@ -189,10 +193,8 @@ final class ReplayController {
         timer != nil
     }
 
-    /// Advance playback by a custom time interval.
-    ///
-    /// Extracted from the timer path so tests can exercise the tick logic
-    /// deterministically without waiting for real `Timer` fires.
+    /// Advance playback by a time interval. The timer gives the measured time
+    /// since its last tick; tests give an interval of their own.
     func advancePlayback(by interval: TimeInterval) {
         engine.advancePlayback(by: interval)
         syncFromEngine()
@@ -201,10 +203,26 @@ final class ReplayController {
         }
     }
 
+    /// Advance playback by the time since the last tick, at most a quarter of a
+    /// second. The timer does not fire while a slider is dragged or a menu is
+    /// open, and playback must not jump past the chosen position afterwards.
+    func tick(at now: SuspendingClock.Instant) {
+        advancePlayback(by: min((now - lastTick) / .seconds(1), 0.25))
+        lastTick = now
+    }
+
     // MARK: - Private
 
     private func syncAfterSeek() {
         seekCount += 1
+        // The next tick must not add time from before the seek.
+        lastTick = .now
+        syncFromEngine()
+    }
+
+    private func syncAfterSpeedChange() {
+        // The next tick must not play time from before the change at the new speed.
+        lastTick = .now
         syncFromEngine()
     }
 
@@ -226,10 +244,11 @@ final class ReplayController {
 
     private func startTimer() {
         stopTimer()
-        let interval = updateInterval
-        timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
+        lastTick = .now
+        timer = Timer.scheduledTimer(withTimeInterval: updateInterval, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in
-                self?.advancePlayback(by: interval)
+                guard let self, timer != nil else { return }
+                tick(at: .now)
             }
         }
     }
