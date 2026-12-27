@@ -11,7 +11,7 @@ Look Around or Open in Maps. See [MapKit / Apple Maps](#mapkit--apple-maps).
 ## Data Storage
 
 The app stores imported workouts locally in its
-`Application Support/RunPlayStudio/` directory, in a SwiftData store:
+`Application Support/RunPlayStudio/Library/` directory, in a SwiftData store:
 `Library.store`, the `-wal` and `-shm` files beside it, and the hidden
 `.Library_SUPPORT` folder for large run data.
 The original imported file is never modified. When you delete a workout in the
@@ -22,9 +22,9 @@ The app uses no database server, cloud storage, or sync service, and iCloud sync
 is off for the store. All data stays on your filesystem under your control.
 
 The app never deletes a store that it cannot open, and never moves it without
-asking you. If you choose **Move Aside and Start Fresh**, it moves the store into
-a dated folder beside it, such as `Old Library 2026-12-26`, and starts an empty
-one. You can delete that folder yourself.
+asking you. If you choose **Move Aside and Start Fresh**, it moves the `Library`
+folder to a dated one beside it, such as `Old Library 2026-12-26`, and starts an
+empty one. You can delete that folder yourself.
 
 ## Presentation continuity
 

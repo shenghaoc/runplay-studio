@@ -325,8 +325,9 @@ import Testing
     /// The file is reported and left as it is, and a later write cannot
     /// replace it with an empty library either.
     @Test func testUnopenableLibraryIsReportedAndLeftAlone() async throws {
-        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
-        let url = tempDir.appendingPathComponent("Library.store")
+        let folder = tempDir.appendingPathComponent("Library")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appendingPathComponent("Library.store")
         let garbage = Data(repeating: 0x5A, count: 8_192)
         try garbage.write(to: url)
 
@@ -344,7 +345,7 @@ import Testing
         await actor.recoverStaleState()
 
         #expect(try Data(contentsOf: url) == garbage)
-        #expect(try FileManager.default.contentsOfDirectory(atPath: tempDir.path) == ["Library.store"])
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == ["Library.store"])
     }
 
     // MARK: - Store Operations Serialize

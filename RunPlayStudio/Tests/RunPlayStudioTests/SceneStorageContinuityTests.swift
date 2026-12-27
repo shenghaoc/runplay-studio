@@ -130,8 +130,9 @@ import Testing
 
     @Test func testUnreadableLibraryKeepsTheStoredID() async throws {
         let first = makeWorkout("First")
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        try Data(repeating: 0x5A, count: 8_192).write(to: root.appendingPathComponent("Library.store"))
+        let folder = root.appendingPathComponent("Library")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data(repeating: 0x5A, count: 8_192).write(to: folder.appendingPathComponent("Library.store"))
         let appState = AppState(
             storeActor: WorkoutLibraryStoreActor(store: SwiftDataWorkoutLibraryStore(rootURL: root)),
             accessibilityAnnouncer: RecordingAccessibilityAnnouncer()

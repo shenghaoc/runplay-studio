@@ -1,3 +1,4 @@
+import Accelerate
 import CoreGraphics
 import Foundation
 import ImageIO
@@ -10,7 +11,7 @@ import Synchronization
 /// as `(R × 256 + G + B / 256) − 32768`, exact in single precision. Only 8-bit
 /// RGB or RGBA PNGs of exactly the tile set's size decode; a present tile in
 /// any other form is unreadable, and a pixel that is not fully opaque has no
-/// height. The pixel bytes are read as stored, never drawn, so no colour
+/// height. The pixels are read in the image's own colour space, so no colour
 /// management or gamma touches them. Files are local; nothing is downloaded.
 public final class TerrariumTileDirectory: DEMTileSource {
     /// A tile file larger than this is unreadable. Terrarium tiles are well
@@ -143,9 +144,7 @@ public final class TerrariumTileDirectory: DEMTileSource {
         return decodeTerrarium(data, tileSize: tileSize)
     }
 
-    /// The single PNG image of a tile of the expected size, 8-bit RGB, and
-    /// its pixel layout.
-    private static func tileImage(_ data: Data, tileSize: Int) -> (image: CGImage, layout: PixelLayout)? {
+    static func decodeTerrarium(_ data: Data, tileSize: Int) -> [Float]? {
         let options = [kCGImageSourceShouldCache: false] as CFDictionary
         guard let source = CGImageSourceCreateWithData(data as CFData, options),
               (CGImageSourceGetType(source) as String?) == "public.png",
@@ -154,79 +153,26 @@ public final class TerrariumTileDirectory: DEMTileSource {
               image.width == tileSize,
               image.height == tileSize,
               image.bitsPerComponent == 8,
-              image.colorSpace?.model == .rgb,
-              let layout = PixelLayout(image)
-        else {
-            return nil
-        }
-        return (image, layout)
-    }
-
-    static func decodeTerrarium(_ data: Data, tileSize: Int) -> [Float]? {
-        guard let tile = tileImage(data, tileSize: tileSize) else { return nil }
-        let image = tile.image
-        let layout = tile.layout
-        guard let pixelData = image.dataProvider?.data as Data?,
-              image.bytesPerRow >= tileSize * layout.bytesPerPixel,
-              pixelData.count >= image.bytesPerRow * tileSize
+              let colorSpace = image.colorSpace,
+              colorSpace.model == .rgb,
+              var format = unsafe vImage_CGImageFormat(
+                  bitsPerComponent: 8, bitsPerPixel: 32, colorSpace: colorSpace,
+                  bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.last.rawValue)
+              ),
+              let pixels = try? unsafe vImage.PixelBuffer(
+                  cgImage: image, cgImageFormat: &format, pixelFormat: vImage.Interleaved8x4.self
+              )
         else {
             return nil
         }
 
-        let bytes = pixelData.span
-        var heights: [Float] = []
-        heights.reserveCapacity(tileSize * tileSize)
-        for row in 0..<tileSize {
-            let rowStart = row * image.bytesPerRow
-            for column in 0..<tileSize {
-                let pixel = rowStart + column * layout.bytesPerPixel
-                if let alpha = layout.alpha, bytes[pixel + alpha] != 255 {
-                    heights.append(.nan)
-                    continue
-                }
-                // Every step is exact in Float: at most 16 integer and 8
-                // fractional bits.
-                let whole = Float(bytes[pixel + layout.red]) * 256 + Float(bytes[pixel + layout.green])
-                let height = whole + Float(bytes[pixel + layout.blue]) / 256 - 32_768
-                heights.append(height)
-            }
-        }
-        return heights
-    }
-
-    /// Where red, green, blue and alpha sit in one decoded pixel.
-    struct PixelLayout: Equatable {
-        let bytesPerPixel: Int
-        let red: Int
-        let green: Int
-        let blue: Int
-        let alpha: Int?
-
-        init?(_ image: CGImage) {
-            self.init(
-                bitsPerPixel: image.bitsPerPixel,
-                alphaInfo: image.alphaInfo,
-                byteOrder: image.byteOrderInfo
-            )
-        }
-
-        init?(bitsPerPixel: Int, alphaInfo: CGImageAlphaInfo, byteOrder: CGImageByteOrderInfo) {
-            let little = byteOrder == .order32Little
-            guard byteOrder == .orderDefault || byteOrder == .order32Big || little else { return nil }
-            switch (bitsPerPixel, alphaInfo) {
-            case (24, .none) where !little:
-                (bytesPerPixel, red, green, blue, alpha) = (3, 0, 1, 2, nil)
-            case (32, .noneSkipLast):
-                (bytesPerPixel, red, green, blue, alpha) = little ? (4, 3, 2, 1, nil) : (4, 0, 1, 2, nil)
-            case (32, .last), (32, .premultipliedLast):
-                (bytesPerPixel, red, green, blue, alpha) = little ? (4, 3, 2, 1, 0) : (4, 0, 1, 2, 3)
-            case (32, .noneSkipFirst):
-                (bytesPerPixel, red, green, blue, alpha) = little ? (4, 2, 1, 0, nil) : (4, 1, 2, 3, nil)
-            case (32, .first), (32, .premultipliedFirst):
-                (bytesPerPixel, red, green, blue, alpha) = little ? (4, 2, 1, 0, 3) : (4, 1, 2, 3, 0)
-            default:
-                return nil
-            }
+        let bytes = pixels.array
+        return stride(from: 0, to: bytes.count, by: 4).map { pixel in
+            guard bytes[pixel + 3] == 255 else { return .nan }
+            // Every step is exact in Float: at most 16 integer and 8
+            // fractional bits.
+            let whole = Float(bytes[pixel]) * 256 + Float(bytes[pixel + 1])
+            return whole + Float(bytes[pixel + 2]) / 256 - 32_768
         }
     }
 }

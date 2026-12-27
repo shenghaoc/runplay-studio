@@ -1739,22 +1739,6 @@
         }
       }
     },
-    "Basemap target size is invalid" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "底图目标尺寸无效"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "底圖目標尺寸無效"
-          }
-        }
-      }
-    },
     "Basketball" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2435,22 +2419,6 @@
         }
       }
     },
-    "Could not finalize normalized basemap" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法完成标准化底图"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法完成標準化底圖"
-          }
-        }
-      }
-    },
     "Could not finalize the video." : {
       "localizations" : {
         "zh-Hans" : {
@@ -2463,22 +2431,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法完成影片寫入。"
-          }
-        }
-      }
-    },
-    "Could not normalize basemap pixels" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法标准化底图像素"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法標準化底圖像素"
           }
         }
       }

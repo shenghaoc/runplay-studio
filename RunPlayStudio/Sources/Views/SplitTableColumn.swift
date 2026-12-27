@@ -1,4 +1,4 @@
-import CoreText
+import AppKit
 import Foundation
 import RunPlayCore
 import SwiftUI
@@ -92,8 +92,8 @@ struct SplitTableColumnWidths: Equatable {
     static let headerPadding: CGFloat = 8
     static let cellPadding: CGFloat = 6
 
-    static var headerFont: CTFont { TextMeasure.systemFont }
-    static var cellFont: CTFont { TextMeasure.monospacedDigitSystemFont }
+    static let headerFont = NSFont.systemFont(ofSize: 13)
+    static let cellFont = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .regular)
 
     /// The title a column shows, resolved the way the table resolves it.
     static func title(of column: SplitTableColumn, locale: Locale? = nil) -> String {

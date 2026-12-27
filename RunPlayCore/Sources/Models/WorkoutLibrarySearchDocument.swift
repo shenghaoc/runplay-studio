@@ -122,63 +122,19 @@ public struct WorkoutLibrarySearchTerms: Hashable, Sendable {
     /// - Trims surrounding whitespace
     /// - Splits on whitespace outside quotes
     /// - Preserves quoted phrases
+    /// - Treats the text after an unclosed quote as a phrase
     /// - Empty / whitespace-only → matches everything
     public static func parse(_ raw: String) -> WorkoutLibrarySearchTerms {
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return .empty }
-
-        var terms: [String] = []
-        var current = ""
-        var inQuotes = false
-
-        for scalar in trimmed.unicodeScalars {
-            let ch = Character(scalar)
-            if ch == "\"" {
-                if inQuotes {
-                    let phrase = WorkoutLibrarySearchDocument.normalize(
-                        String(current).trimmingCharacters(in: .whitespacesAndNewlines)
-                    )
-                    if !phrase.isEmpty {
-                        terms.append(phrase)
-                    }
-                    current = ""
-                    inQuotes = false
-                } else {
-                    let outside = WorkoutLibrarySearchDocument.normalize(
-                        String(current).trimmingCharacters(in: .whitespacesAndNewlines)
-                    )
-                    if !outside.isEmpty {
-                        // Unquoted text may still contain spaces, so split it.
-                        terms.append(contentsOf: Self.splitUnquoted(outside))
-                    }
-                    current = ""
-                    inQuotes = true
-                }
-                continue
+        // The parts between quote marks alternate between outside and inside.
+        let terms = raw.unicodeScalars.split(separator: "\"", omittingEmptySubsequences: false)
+            .enumerated()
+            .flatMap { index, part in
+                let text = WorkoutLibrarySearchDocument.normalize(
+                    String(part).trimmingCharacters(in: .whitespacesAndNewlines)
+                )
+                return index.isMultiple(of: 2) ? text.split(whereSeparator: \.isWhitespace).map(String.init) : [text]
             }
-            current.append(ch)
-        }
-
-        let tail = WorkoutLibrarySearchDocument.normalize(
-            String(current).trimmingCharacters(in: .whitespacesAndNewlines)
-        )
-        if !tail.isEmpty {
-            if inQuotes {
-                // Unclosed quote: treat remainder as a phrase.
-                terms.append(tail)
-            } else {
-                terms.append(contentsOf: Self.splitUnquoted(tail))
-            }
-        }
-
         return WorkoutLibrarySearchTerms(terms: terms.filter { !$0.isEmpty })
-    }
-
-    private static func splitUnquoted(_ text: String) -> [String] {
-        text
-            .split(whereSeparator: { $0.isWhitespace })
-            .map(String.init)
-            .filter { !$0.isEmpty }
     }
 
     /// Whether every term appears somewhere in the document haystack.

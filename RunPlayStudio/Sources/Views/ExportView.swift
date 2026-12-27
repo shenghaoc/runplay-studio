@@ -133,7 +133,6 @@ struct ExportView: View {
             case .success(let url):
                 showSuccess(saved: url)
             case .failure(let error):
-                guard !isUserFilePanelCancellation(error) else { return }
                 showError(studioLocalized("Failed to save: \(error.localizedDescription)"))
             }
         }

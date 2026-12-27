@@ -48,36 +48,8 @@ public struct WorkoutVideoFrameRenderer: Sendable {
         into pixelBuffer: CVPixelBuffer,
         mapSize: CGSize
     ) throws {
-        let width = CVPixelBufferGetWidth(pixelBuffer)
-        let height = CVPixelBufferGetHeight(pixelBuffer)
-        guard width > 0, height > 0 else {
-            throw WorkoutVideoExportError.frameRenderingFailed("Pixel buffer has zero size")
-        }
-
         try VideoFrameBitmap.draw(into: pixelBuffer) { context, bounds in
-            let palette = VideoHUDPalette(appearance: frame.appearance)
-
-            // Opaque fill first so incomplete draws never leave transparent frames.
-            context.setFillColor(palette.background)
-            context.fill(bounds)
-            context.draw(staticMap, in: bounds)
-
-            // Moving marker in map pixel space scaled to frame.
-            if let marker = frame.markerPixel {
-                let scaleX = CGFloat(width) / max(mapSize.width, 1)
-                let scaleY = CGFloat(height) / max(mapSize.height, 1)
-                let scaled = CGPoint(x: marker.x * scaleX, y: marker.y * scaleY)
-                drawMarker(at: scaled, in: context, appearance: frame.appearance)
-            }
-
-            let margin = Self.margin
-            // Bottom-left origin: the header hangs from the top margin, the
-            // metrics panel sits above the progress bar, the footer below it.
-            Self.draw(panels.header, at: CGPoint(x: margin, y: bounds.height - margin - CGFloat(panels.header.height)), in: context)
-            Self.draw(panels.metrics, at: CGPoint(x: margin, y: margin + 52), in: context)
-            drawProgress(frame.progress, in: context, bounds: bounds, palette: palette)
-            // Last, so nothing covers the Apple Maps credit.
-            Self.draw(panels.footer, at: CGPoint(x: margin, y: margin - 6), in: context)
+            draw(frame, staticMap: staticMap, panels: panels, mapSize: mapSize, in: context, bounds: bounds)
         }
     }
 
@@ -90,12 +62,41 @@ public struct WorkoutVideoFrameRenderer: Sendable {
         height: Int,
         mapSize: CGSize
     ) throws -> CGImage {
-        let buffer = try VideoFrameBitmap.makePixelBuffer(width: width, height: height)
-        try render(frame: frame, staticMap: staticMap, panels: panels, into: buffer, mapSize: mapSize)
-        return try VideoFrameBitmap.makeImage(from: buffer)
+        try VideoFrameBitmap.makeImage(width: width, height: height) { context, bounds in
+            draw(frame, staticMap: staticMap, panels: panels, mapSize: mapSize, in: context, bounds: bounds)
+        }
     }
 
     // MARK: - Drawing
+
+    private func draw(
+        _ frame: WorkoutVideoFrameModel, staticMap: CGImage, panels: WorkoutVideoPanels, mapSize: CGSize,
+        in context: CGContext, bounds: CGRect
+    ) {
+        let palette = VideoHUDPalette(appearance: frame.appearance)
+
+        // Opaque fill first so incomplete draws never leave transparent frames.
+        context.setFillColor(palette.background)
+        context.fill(bounds)
+        context.draw(staticMap, in: bounds)
+
+        // Moving marker in map pixel space scaled to frame.
+        if let marker = frame.markerPixel {
+            let scaleX = bounds.width / max(mapSize.width, 1)
+            let scaleY = bounds.height / max(mapSize.height, 1)
+            let scaled = CGPoint(x: marker.x * scaleX, y: marker.y * scaleY)
+            drawMarker(at: scaled, in: context, appearance: frame.appearance)
+        }
+
+        let margin = Self.margin
+        // Bottom-left origin: the header hangs from the top margin, the
+        // metrics panel sits above the progress bar, the footer below it.
+        Self.draw(panels.header, at: CGPoint(x: margin, y: bounds.height - margin - CGFloat(panels.header.height)), in: context)
+        Self.draw(panels.metrics, at: CGPoint(x: margin, y: margin + 52), in: context)
+        drawProgress(frame.progress, in: context, bounds: bounds, palette: palette)
+        // Last, so nothing covers the Apple Maps credit.
+        Self.draw(panels.footer, at: CGPoint(x: margin, y: margin - 6), in: context)
+    }
 
     /// Composites `image` unscaled, its bottom-left corner at `origin`.
     private static func draw(_ image: CGImage, at origin: CGPoint, in context: CGContext) {

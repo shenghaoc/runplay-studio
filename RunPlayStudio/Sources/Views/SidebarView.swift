@@ -60,7 +60,7 @@ struct SidebarView: View {
     @ViewBuilder
     private var smartCollectionsSection: some View {
         if !smartCollections.isEmpty {
-            Section {
+            Section("Smart Collections") {
                 ForEach(visibleCollections) { collection in
                     Label(collection.name, systemImage: "rectangle.stack")
                         .tag(SidebarSelection.smartCollection(collection.id))
@@ -75,11 +75,6 @@ struct SidebarView: View {
                     }
                     .accessibilityLabel("Show all smart collections")
                 }
-            } header: {
-                Text("Smart Collections")
-                    .font(AppDesign.Typography.compactLabel)
-                    .textCase(.uppercase)
-                    .foregroundStyle(.tertiary)
             }
         }
     }
@@ -110,24 +105,12 @@ struct SidebarView: View {
 
     var body: some View {
         List(selection: $selection) {
-            Section {
-                Label {
-                    HStack {
-                        Text("All Runs")
-                        Spacer()
-                        if libraryCount > 0 {
-                            Text("\(libraryCount)")
-                                .font(AppDesign.Typography.compactLabel)
-                                .foregroundStyle(.secondary)
-                                .monospacedDigit()
-                        }
-                    }
-                } icon: {
-                    Image(systemName: "list.bullet")
-                }
-                .tag(SidebarSelection.allRuns)
-                .help("Browse, search, and organise your full local library")
-                .accessibilityLabel("All Runs, \(libraryCount) runs")
+            Section("Library") {
+                Label("All Runs", systemImage: "list.bullet")
+                    .badge(libraryCount)
+                    .tag(SidebarSelection.allRuns)
+                    .help("Browse, search, and organise your full local library")
+                    .accessibilityLabel("All Runs, \(libraryCount) runs")
 
                 Label("Personal Heatmap", systemImage: "square.grid.3x3.fill")
                     .tag(SidebarSelection.personalHeatmap)
@@ -152,11 +135,6 @@ struct SidebarView: View {
                     .help("Group runs that follow the same route and show progression on each (⌘⇧G)")
                     .accessibilityLabel("Routes")
                     .accessibilityHint("Groups runs that follow substantially the same route and shows pace progression on each route")
-            } header: {
-                Text("Library")
-                    .font(AppDesign.Typography.compactLabel)
-                    .textCase(.uppercase)
-                    .foregroundStyle(.tertiary)
             }
 
             smartCollectionsSection
@@ -164,17 +142,10 @@ struct SidebarView: View {
             let bounded = sections
 
             if !bounded.favorites.isEmpty {
-                Section {
+                Section("Favourites") {
                     ForEach(bounded.favorites) { workout in
                         WorkoutRow(workout: workout, showsFavorite: true, isSelected: selection == .workout(workout.id))
                             .tag(SidebarSelection.workout(workout.id))
-                            .contextMenu {
-                                Button(role: .destructive) {
-                                    workoutToDelete = workout
-                                } label: {
-                                    Label("Delete Run", systemImage: "trash")
-                                }
-                            }
                     }
                     if WorkoutLibrarySidebarPolicy.hasMoreFavorites(favoriteCount: totalFavoriteCount) {
                         Button {
@@ -184,55 +155,31 @@ struct SidebarView: View {
                         }
                         .accessibilityLabel("Show all favourites in All Runs")
                     }
-                } header: {
-                    Text("Favourites")
-                        .font(AppDesign.Typography.compactLabel)
-                        .textCase(.uppercase)
-                        .foregroundStyle(.tertiary)
                 }
             }
 
             if !bounded.recent.isEmpty {
-                Section {
+                Section("Recent") {
                     ForEach(bounded.recent) { workout in
                         WorkoutRow(workout: workout, isSelected: selection == .workout(workout.id))
                             .tag(SidebarSelection.workout(workout.id))
-                            .contextMenu {
-                                Button(role: .destructive) {
-                                    workoutToDelete = workout
-                                } label: {
-                                    Label("Delete Run", systemImage: "trash")
-                                }
-                            }
                     }
-                } header: {
-                    Text("Recent")
-                        .font(AppDesign.Typography.compactLabel)
-                        .textCase(.uppercase)
-                        .foregroundStyle(.tertiary)
                 }
             }
 
             if let selected = bounded.selectedOverflow {
-                Section {
+                Section("Selected Run") {
                     WorkoutRow(workout: selected, isSelected: selection == .workout(selected.id))
                         .tag(SidebarSelection.workout(selected.id))
-                        .contextMenu {
-                            Button(role: .destructive) {
-                                workoutToDelete = selected
-                            } label: {
-                                Label("Delete Run", systemImage: "trash")
-                            }
-                        }
-                } header: {
-                    Text("Selected Run")
-                        .font(AppDesign.Typography.compactLabel)
-                        .textCase(.uppercase)
-                        .foregroundStyle(.tertiary)
                 }
             }
         }
         .listStyle(.sidebar)
+        .contextMenu(forSelectionType: SidebarSelection.self) { items in
+            if case .workout(let id) = items.first, let workout = workoutWithID(id) {
+                Button("Delete Run", systemImage: "trash", role: .destructive) { workoutToDelete = workout }
+            }
+        }
         .navigationSplitViewColumnWidth(min: 220, ideal: 248, max: 320)
         .playsReplayWithSpace()
         .onDeleteCommand {

@@ -248,8 +248,9 @@ private actor FakeRunIndex: RunSearchIndex {
     @Test func testALibraryMovedAsideLeavesTheIndex() async throws {
         let index = FakeRunIndex()
         await RunSpotlightIndexer(index: index).sync(entities([makeWorkout("Old")]))
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        try Data(repeating: 0x5A, count: 8_192).write(to: root.appendingPathComponent("Library.store"))
+        let storeFolder = root.appendingPathComponent("Library")
+        try FileManager.default.createDirectory(at: storeFolder, withIntermediateDirectories: true)
+        try Data(repeating: 0x5A, count: 8_192).write(to: storeFolder.appendingPathComponent("Library.store"))
         let appState = AppState(
             storeActor: WorkoutLibraryStoreActor(store: store),
             accessibilityAnnouncer: RecordingAccessibilityAnnouncer()

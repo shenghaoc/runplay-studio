@@ -191,7 +191,7 @@ import Testing
     /// The filtered pass keeps exactly the readings a scan over every window
     /// keeps. One labelled reading per boundary of the merged windows: a
     /// one-second gap between two windows, two windows that touch, a window
-    /// nested in another, and a reversed window.
+    /// nested in another, and a window before 1970.
     @Test func testFilteredPassKeepsWhatAScanOverEveryWindowKeeps() {
         let windows = [
             window(from: 1_000, to: 1_050),
@@ -200,9 +200,12 @@ import Testing
             window(from: 1_250, to: 1_290),
             window(from: 1_400, to: 1_500),
             window(from: 1_420, to: 1_440),
-            window(from: 2_300, to: 2_000),
+            window(from: -2_300, to: -2_000),
         ]
         let rows: [(label: String, reading: AppleHealthHeartRateReading, kept: Bool)] = [
+            ("before every window", reading(at: -2_400, duration: 99), false),
+            ("spans the start of the window before 1970", reading(at: -2_350, duration: 50), true),
+            ("one second after the window before 1970", reading(at: -1_999), false),
             ("one second before the first window", reading(at: 999), false),
             ("spans the end of the first window", reading(at: 1_045, duration: 10, bpm: 130), true),
             ("closed end of the first window", reading(at: 1_050), true),
@@ -214,8 +217,6 @@ import Testing
             ("one second before the outer window", reading(at: 1_399), false),
             ("inside the outer window, after the nested one", reading(at: 1_470), true),
             ("one second after the outer window", reading(at: 1_501), false),
-            ("spans the whole reversed window", reading(at: 1_900, duration: 500), true),
-            ("between the reversed window's bounds", reading(at: 2_100), false),
         ]
 
         var index = AppleHealthHeartRateIndex(sampleCountCeiling: 100)

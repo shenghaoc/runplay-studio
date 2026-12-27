@@ -47,7 +47,6 @@ struct PNGSummaryExportSheet: View {
                 onSaved(url)
                 onDismiss()
             case .failure(let error):
-                guard !isUserFilePanelCancellation(error) else { return }
                 viewModel.reportSaveFailure(
                     studioLocalized("Failed to save: \(error.localizedDescription)")
                 )

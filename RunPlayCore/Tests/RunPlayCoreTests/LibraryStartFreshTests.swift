@@ -11,7 +11,9 @@ import Testing
 
     init() throws {
         root = FileManager.default.temporaryDirectory.appendingPathComponent("LibraryStartFreshTests-\(UUID())")
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: root.appendingPathComponent("Library"), withIntermediateDirectories: true
+        )
         store = SwiftDataWorkoutLibraryStore(rootURL: root)
     }
 
@@ -42,10 +44,10 @@ import Testing
     }
 
     @Test func testAnUnopenableLibraryIsMovedAndANewOneSaves() async throws {
-        try write(garbage, to: "Library.store")
-        try write(Data("log".utf8), to: "Library.store-wal")
+        try write(garbage, to: "Library/Library.store")
+        try write(Data("log".utf8), to: "Library/Library.store-wal")
         try write(Data("settings".utf8), to: "elevation-settings.json")
-        let support = root.appendingPathComponent(".Library_SUPPORT/_EXTERNAL_DATA")
+        let support = root.appendingPathComponent("Library/.Library_SUPPORT/_EXTERNAL_DATA")
         try FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
         try Data("run".utf8).write(to: support.appendingPathComponent("A"))
         let actor = WorkoutLibraryStoreActor(store: store)
@@ -64,15 +66,15 @@ import Testing
 
     @Test func testASecondMoveGetsItsOwnFolder() async throws {
         let actor = WorkoutLibraryStoreActor(store: store)
-        try write(garbage, to: "Library.store")
+        try write(garbage, to: "Library/Library.store")
         let first = actor.unusedFolderForOldLibrary()
         _ = try await actor.startFresh(movingOldLibraryTo: first)
 
-        for name in try contents(of: root) where name.hasPrefix("Library.store") {
-            try FileManager.default.removeItem(at: root.appendingPathComponent(name))
+        for name in try contents(of: root.appendingPathComponent("Library")) {
+            try FileManager.default.removeItem(at: root.appendingPathComponent("Library/\(name)"))
         }
         let other = Data(repeating: 0x21, count: 8_192)
-        try write(other, to: "Library.store")
+        try write(other, to: "Library/Library.store")
         let reopened = WorkoutLibraryStoreActor(store: SwiftDataWorkoutLibraryStore(rootURL: root))
         let second = reopened.unusedFolderForOldLibrary()
         #expect(second != first)
@@ -84,60 +86,16 @@ import Testing
         #expect(try Data(contentsOf: second.appendingPathComponent("Library.store")) == other)
     }
 
-    @Test func testAFailedMovePutsEverythingBack() async throws {
-        try write(garbage, to: "Library.store")
-        try write(Data("log".utf8), to: "Library.store-wal")
+    @Test func testAFailedMoveChangesNothing() async throws {
+        try write(garbage, to: "Library/Library.store")
+        try write(Data("log".utf8), to: "Library/Library.store-wal")
         let before = try snapshot()
-        // A locked file cannot be moved. The log is moved before the store.
-        let path = root.appendingPathComponent("Library.store").path
+        // A locked folder cannot be moved.
+        let path = root.appendingPathComponent("Library").path
         try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: path)
         defer { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: path) }
         let actor = WorkoutLibraryStoreActor(store: store)
 
-        await #expect(throws: WorkoutLibraryError.self) {
-            _ = try await actor.startFresh(movingOldLibraryTo: actor.unusedFolderForOldLibrary())
-        }
-
-        #expect(try snapshot() == before)
-    }
-
-    /// The app ended after some, or all, of the files were moved and before
-    /// the folder had its final name.
-    @Test(arguments: [
-        ["Library.store-wal", "Library.store-shm"],
-        ["Library.store-wal", "Library.store-shm", "Library.store"],
-    ])
-    func testAnInterruptedMoveIsUndoneBeforeTheStoreIsOpened(movedFiles: [String]) async throws {
-        let workout = RunWorkout(source: .gpx)
-        // In a process of its own, whose end closes the files.
-        await #expect(processExitsWith: .success) { [root = root as URL, workout = workout as RunWorkout] in
-            try SwiftDataWorkoutLibraryStore(rootURL: root)
-                .save(WorkoutLibraryState(workoutIDs: [workout.id]), writing: [workout])
-        }
-        let unfinished = root.appendingPathComponent(".Library_MOVING")
-        try FileManager.default.createDirectory(at: unfinished, withIntermediateDirectories: false)
-        for name in movedFiles {
-            try FileManager.default.moveItem(
-                at: root.appendingPathComponent(name), to: unfinished.appendingPathComponent(name)
-            )
-        }
-
-        #expect(try store.savedState().workoutIDs == [workout.id])
-        #expect(try store.loadWorkout(id: workout.id).id == workout.id)
-        #expect(!FileManager.default.fileExists(atPath: unfinished.path))
-    }
-
-    /// A file that cannot go back blocks the store, and nothing is replaced.
-    @Test func testAnInterruptedMoveThatCannotBeUndoneBlocksTheLibrary() async throws {
-        try write(garbage, to: "Library.store")
-        try write(Data("new log".utf8), to: "Library.store-wal")
-        let unfinished = root.appendingPathComponent(".Library_MOVING")
-        try FileManager.default.createDirectory(at: unfinished, withIntermediateDirectories: false)
-        try write(Data("old log".utf8), to: ".Library_MOVING/Library.store-wal")
-        let before = try snapshot()
-
-        #expect(throws: WorkoutLibraryError.self) { try store.loadLibrary() }
-        let actor = WorkoutLibraryStoreActor(store: store)
         await #expect(throws: WorkoutLibraryError.self) {
             _ = try await actor.startFresh(movingOldLibraryTo: actor.unusedFolderForOldLibrary())
         }
@@ -187,7 +145,11 @@ import Testing
             try await actor.addWorkout(added, select: true)
 
             #expect(try store.savedState().workoutIDs == [added.id])
-            #expect(try SwiftDataWorkoutLibraryStore(rootURL: folder).loadWorkout(id: workout.id).id == workout.id)
+            // The old library opens again from the place of the store's folder.
+            let other = root.appendingPathComponent("Other")
+            try FileManager.default.createDirectory(at: other, withIntermediateDirectories: false)
+            try FileManager.default.moveItem(at: folder, to: other.appendingPathComponent("Library"))
+            #expect(try SwiftDataWorkoutLibraryStore(rootURL: other).loadWorkout(id: workout.id).id == workout.id)
         }
     }
 

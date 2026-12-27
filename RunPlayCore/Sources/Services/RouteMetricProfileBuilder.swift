@@ -247,20 +247,6 @@ public struct RouteMetricProfileBuilder: Sendable {
         return abs(endElapsed - startElapsed)
     }
 
-    /// Shared no-scale placeholder used when a probe cannot produce a power
-    /// profile; keeps direct `RouteMetricProfileProbe` construction simple.
-    public static let emptyPowerProfile = RouteMetricProfile(
-        mode: .power,
-        intervals: [],
-        scale: nil,
-        validCoverageDistanceMeters: 0,
-        totalRouteDistanceMeters: 0,
-        diagnostics: RouteMetricDiagnostics(
-            validIntervalCount: 0,
-            noDataIntervalCount: 0
-        )
-    )
-
     /// The corrected altitude of a route point, by index and point. Every
     /// altitude is nil without meaningful elevation.
     private func correctedAltitudeLookup(in elevation: ElevationProfile) -> (Int, RoutePoint) -> Double? {

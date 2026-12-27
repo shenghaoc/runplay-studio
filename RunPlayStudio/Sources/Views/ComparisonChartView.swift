@@ -67,9 +67,10 @@ struct ComparisonChartView: View {
                 if let primaryPace = point.primaryPace, primaryPace.isFinite {
                     LineMark(
                         x: .value("Distance (km)", point.distanceKm),
-                        y: .value("min/km", primaryPace)
+                        y: .value("min/km", primaryPace),
+                        series: .value("Series", "P")
                     )
-                    .foregroundStyle(by: .value("Run", primaryName))
+                    .foregroundStyle(AppDesign.primaryBlue)
                     .interpolationMethod(.catmullRom)
                     .lineStyle(StrokeStyle(lineWidth: 2))
                 }
@@ -77,18 +78,15 @@ struct ComparisonChartView: View {
                 if let comparisonPace = point.comparisonPace, comparisonPace.isFinite {
                     LineMark(
                         x: .value("Distance (km)", point.distanceKm),
-                        y: .value("min/km", comparisonPace)
+                        y: .value("min/km", comparisonPace),
+                        series: .value("Series", "C")
                     )
-                    .foregroundStyle(by: .value("Run", comparisonName))
+                    .foregroundStyle(AppDesign.comparisonOrange)
                     .interpolationMethod(.catmullRom)
                     .lineStyle(StrokeStyle(lineWidth: 2))
                 }
             }
         }
-        .chartForegroundStyleScale([
-            primaryName: AppDesign.primaryBlue,
-            comparisonName: AppDesign.comparisonOrange
-        ])
         .chartXAxis { distanceAxis }
         .chartYScale(domain: .automatic(includesZero: false))
         .chartYAxis { paceAxis }

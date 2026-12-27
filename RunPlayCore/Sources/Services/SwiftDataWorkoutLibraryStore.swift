@@ -2,8 +2,8 @@ import Foundation
 import SwiftData
 import Synchronization
 
-/// The workout library in a SwiftData store, `Library.store` in the library
-/// folder.
+/// The workout library in a SwiftData store, `Library/Library.store` in the
+/// app's folder. The `Library` folder holds the store's files and nothing else.
 ///
 /// Every operation has its own `ModelContext`, and a write ends in one
 /// `save()`, so it is applied in full or not at all. A context whose save
@@ -20,8 +20,8 @@ public final class SwiftDataWorkoutLibraryStore: Sendable {
         var state: WorkoutLibraryState
         /// In library order.
         var summaries: [WorkoutSummary]
-        /// Runs whose structured summary values could not be decoded. They
-        /// are listed without those values.
+        /// Runs whose summary could not be decoded. They are listed with an
+        /// empty one.
         var damagedRunIDs: [UUID]
     }
 
@@ -32,7 +32,7 @@ public final class SwiftDataWorkoutLibraryStore: Sendable {
     }
 
     private let rootURL: URL
-    private let storeURL: URL
+    private let storeFolder: URL
     private let openedContainer = Mutex<ModelContainer?>(nil)
     /// Held by each write and each read of a run's data. Core Data traps when
     /// a fetch reads an `.externalStorage` file that a save replaces. A read
@@ -49,7 +49,7 @@ public final class SwiftDataWorkoutLibraryStore: Sendable {
 
     init(rootURL: URL, beforeSave: (@Sendable () throws -> Void)?) {
         self.rootURL = rootURL
-        storeURL = rootURL.appendingPathComponent("Library.store", isDirectory: false)
+        storeFolder = rootURL.appendingPathComponent("Library", isDirectory: true)
         self.beforeSave = beforeSave
     }
 
@@ -58,9 +58,9 @@ public final class SwiftDataWorkoutLibraryStore: Sendable {
     private func container() throws -> ModelContainer {
         try openedContainer.withLock { opened in
             if let opened { return opened }
+            let storeURL = storeFolder.appendingPathComponent("Library.store", isDirectory: false)
             do {
-                try FileManager.default.createDirectory(at: rootURL, withIntermediateDirectories: true)
-                try undoUnfinishedMove()
+                try FileManager.default.createDirectory(at: storeFolder, withIntermediateDirectories: true)
                 let schema = Schema([
                     LibraryRecord.self, RunRecord.self, RunPayload.self,
                     TagRecord.self, TagAssignmentRecord.self, SmartCollectionRecord.self,
@@ -115,8 +115,8 @@ public final class SwiftDataWorkoutLibraryStore: Sendable {
 
     // MARK: - Starting fresh
 
-    /// A folder for `moveAside(to:)` that does not exist yet, beside the store
-    /// and named after today.
+    /// A folder for `moveAside(to:)` that does not exist yet, beside the
+    /// store's folder and named after today.
     func unusedFolderForOldLibrary() -> URL {
         let day = Date.now.formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day())
         var folder = rootURL.appendingPathComponent("Old Library \(day)", isDirectory: true)
@@ -128,13 +128,8 @@ public final class SwiftDataWorkoutLibraryStore: Sendable {
         return folder
     }
 
-    /// Move every file of the store into the new folder `folder`. The next
-    /// operation creates an empty store. If one file cannot be moved, the
-    /// others are put back.
-    ///
-    /// The files are collected in `unfinishedMoveFolder`, which gets its final
-    /// name in one step at the end. So a move that the end of the app
-    /// interrupts can be recognized and undone.
+    /// Move the folder of the store to `folder`, in one step. The next
+    /// operation creates an empty store.
     func moveAside(to folder: URL) throws {
         try openedContainer.withLock { opened in
             // The files are closed when the last reference to the container
@@ -146,41 +141,13 @@ public final class SwiftDataWorkoutLibraryStore: Sendable {
                 throw WorkoutLibraryError.writeFailed(coreLocalized("The library is in use. Try again."))
             }
             do {
-                try undoUnfinishedMove()
-                try FileManager.default.createDirectory(at: unfinishedMoveFolder, withIntermediateDirectories: true)
-                try moveFiles(from: rootURL, to: unfinishedMoveFolder)
                 // Fails when `folder` exists, so an earlier library stays.
-                try FileManager.default.moveItem(at: unfinishedMoveFolder, to: folder)
+                try FileManager.default.moveItem(at: storeFolder, to: folder)
             } catch {
-                // What cannot go back now is tried again at the next opening.
-                try? undoUnfinishedMove()
                 throw WorkoutLibraryError.writeFailed(
                     coreLocalized("The library could not be moved: \(error.localizedDescription)")
                 )
             }
-        }
-    }
-
-    private var unfinishedMoveFolder: URL {
-        rootURL.appendingPathComponent(".Library_MOVING", isDirectory: true)
-    }
-
-    /// Put back what a move that did not finish has moved. The store must not
-    /// be opened before this: without its log and its external files, it could
-    /// open with runs missing.
-    private func undoUnfinishedMove() throws {
-        guard FileManager.default.fileExists(atPath: unfinishedMoveFolder.path) else { return }
-        try moveFiles(from: unfinishedMoveFolder, to: rootURL)
-        // Removes the folder only when it is empty.
-        unsafe rmdir(unfinishedMoveFolder.path)
-    }
-
-    /// Move the files of the store. Never replaces a file.
-    private func moveFiles(from source: URL, to destination: URL) throws {
-        for name in [".Library_SUPPORT", "Library.store-wal", "Library.store-shm", "Library.store"] {
-            let file = source.appendingPathComponent(name)
-            guard FileManager.default.fileExists(atPath: file.path) else { continue }
-            try FileManager.default.moveItem(at: file, to: destination.appendingPathComponent(name))
         }
     }
 
@@ -194,10 +161,14 @@ public final class SwiftDataWorkoutLibraryStore: Sendable {
             guard let state = try Self.state(runs: records, in: context) else { return nil }
             var library = Library(state: state, summaries: [], damagedRunIDs: [])
             library.summaries.reserveCapacity(records.count)
+            let decoder = JSONDecoder()
             for record in records {
-                let (summary, isDamaged) = record.summary()
-                library.summaries.append(summary)
-                if isDamaged { library.damagedRunIDs.append(summary.id) }
+                if let summary = record.summary(decoder: decoder) {
+                    library.summaries.append(summary)
+                } else {
+                    library.summaries.append(WorkoutSummary(RunWorkout(id: record.workoutID, source: .unknown)))
+                    library.damagedRunIDs.append(record.workoutID)
+                }
             }
             return library
         }
@@ -333,7 +304,7 @@ public final class SwiftDataWorkoutLibraryStore: Sendable {
             guard let row = try Self.runRow(id: workout.id, in: context) else {
                 throw WorkoutLibraryError.workoutMissing(workout.id)
             }
-            try row.update(from: WorkoutSummary(workout))
+            try row.setSummary(WorkoutSummary(workout))
             try Self.writePayloads([payload], in: context)
         }
     }
@@ -405,14 +376,14 @@ public final class SwiftDataWorkoutLibraryStore: Sendable {
                 // Positions only have to rise, so removing or appending runs
                 // leaves the other rows as they are.
                 if row.position <= previousPosition { row.position = previousPosition + 1 }
+                if let summary = summariesByID[id] { try row.setSummary(summary) }
             } else {
-                guard summariesByID[id] != nil else { throw WorkoutLibraryError.workoutMissing(id) }
-                row = RunRecord(workoutID: id, position: previousPosition + 1)
+                guard let summary = summariesByID[id] else { throw WorkoutLibraryError.workoutMissing(id) }
+                row = try RunRecord(summary, position: previousPosition + 1)
                 context.insert(row)
                 newIDs.append(id)
             }
             previousPosition = row.position
-            if let summary = summariesByID[id] { try row.update(from: summary) }
             let isFavorite = state.favoriteWorkoutIDs.contains(id)
             if row.isFavorite != isFavorite { row.isFavorite = isFavorite }
         }

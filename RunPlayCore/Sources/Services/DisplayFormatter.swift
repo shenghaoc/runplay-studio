@@ -111,7 +111,7 @@ public enum DisplayFormatter {
         guard let value = meters, value.isFinite, value >= 0 else {
             return placeholder(UnitLength.kilometers, fallback: "--- km", locale: locale)
         }
-        return measurement(value / 1000.0, UnitLength.kilometers, fractionDigits: 2, fallbackFormat: "%.2f km", locale: locale)
+        return measurement(value / 1000.0, UnitLength.kilometers, fractionDigits: 2, locale: locale)
     }
 
     /// Format distance in meters as km with `fractionDigits` decimals, signed
@@ -157,9 +157,9 @@ public enum DisplayFormatter {
     public static func formatDistance(_ meters: Double?, locale: Locale? = nil) -> String {
         guard let value = meters, value.isFinite, value >= 0 else { return "---" }
         if value >= 1000 {
-            return measurement(value / 1000, UnitLength.kilometers, fractionDigits: 1, fallbackFormat: "%.1f km", locale: locale)
+            return measurement(value / 1000, UnitLength.kilometers, fractionDigits: 1, locale: locale)
         }
-        return measurement(value, UnitLength.meters, fractionDigits: 0, fallbackFormat: "%.0f m", locale: locale)
+        return measurement(value, UnitLength.meters, fractionDigits: 0, locale: locale)
     }
 
     // MARK: - Elevation
@@ -169,7 +169,7 @@ public enum DisplayFormatter {
         guard let value = meters, value.isFinite else {
             return placeholder(UnitLength.meters, fallback: "--- m", locale: locale)
         }
-        return measurement(value, UnitLength.meters, fractionDigits: 0, fallbackFormat: "%.0f m", locale: locale)
+        return measurement(value, UnitLength.meters, fractionDigits: 0, locale: locale)
     }
 
     /// Format elevation delta with +/- sign.
@@ -205,7 +205,7 @@ public enum DisplayFormatter {
         guard let value = mps, value.isFinite, value >= 0 else {
             return placeholder(UnitSpeed.metersPerSecond, fallback: "--- m/s", locale: locale)
         }
-        return measurement(value, UnitSpeed.metersPerSecond, fractionDigits: 1, fallbackFormat: "%.1f m/s", locale: locale)
+        return measurement(value, UnitSpeed.metersPerSecond, fractionDigits: 1, locale: locale)
     }
 
     // MARK: - Cadence
@@ -223,7 +223,7 @@ public enum DisplayFormatter {
         guard let value = watts, value.isFinite, value >= 0 else {
             return placeholder(UnitPower.watts, fallback: "--- W", locale: locale)
         }
-        return measurement(value, UnitPower.watts, fractionDigits: 0, fallbackFormat: "%.0f W", locale: locale)
+        return measurement(value, UnitPower.watts, fractionDigits: 0, locale: locale)
     }
 
     // MARK: - Running dynamics
@@ -233,7 +233,7 @@ public enum DisplayFormatter {
         guard let value = milliseconds, value.isFinite, value >= 0 else {
             return placeholder(UnitDuration.milliseconds, fallback: "--- ms", locale: locale)
         }
-        return measurement(value, UnitDuration.milliseconds, fractionDigits: 0, fallbackFormat: "%.0f ms", locale: locale)
+        return measurement(value, UnitDuration.milliseconds, fractionDigits: 0, locale: locale)
     }
 
     /// Format vertical oscillation in millimeters.
@@ -241,7 +241,7 @@ public enum DisplayFormatter {
         guard let value = millimeters, value.isFinite, value >= 0 else {
             return placeholder(UnitLength.millimeters, fallback: "--- mm", locale: locale)
         }
-        return measurement(value, UnitLength.millimeters, fractionDigits: 1, fallbackFormat: "%.1f mm", locale: locale)
+        return measurement(value, UnitLength.millimeters, fractionDigits: 1, locale: locale)
     }
 
     /// Format vertical ratio in percent.
@@ -259,7 +259,7 @@ public enum DisplayFormatter {
         guard let value = meters, value.isFinite, value >= 0 else {
             return placeholder(UnitLength.meters, fallback: "--- m", locale: locale)
         }
-        return measurement(value, UnitLength.meters, fractionDigits: 2, fallbackFormat: "%.2f m", locale: locale)
+        return measurement(value, UnitLength.meters, fractionDigits: 2, locale: locale)
     }
 
     // MARK: - Numbers
@@ -340,7 +340,6 @@ public enum DisplayFormatter {
         _ unit: UnitType,
         fractionDigits: Int,
         signed: Bool = false,
-        fallbackFormat: String = "",
         locale: Locale?
     ) -> String {
         var number = FloatingPointFormatStyle<Double>.number

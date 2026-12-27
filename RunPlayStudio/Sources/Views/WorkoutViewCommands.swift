@@ -5,15 +5,8 @@ extension Notification.Name {
     static let runPlayWorkspaceCommand = Notification.Name("runplay.workspace-command")
 }
 
-private struct WorkoutTabSelectionKey: FocusedValueKey {
-    typealias Value = Binding<WorkoutDetailView.ViewTab>
-}
-
 extension FocusedValues {
-    var workoutTabSelection: Binding<WorkoutDetailView.ViewTab>? {
-        get { self[WorkoutTabSelectionKey.self] }
-        set { self[WorkoutTabSelectionKey.self] = newValue }
-    }
+    @Entry var workoutTabSelection: Binding<WorkoutDetailView.ViewTab>?
 }
 
 /// Actions for top-level workspace navigation from the menu bar.
@@ -28,15 +21,8 @@ struct AppWorkspaceActions {
     var importAppleHealthExport: () -> Void = {}
 }
 
-private struct AppWorkspaceActionsKey: FocusedValueKey {
-    typealias Value = AppWorkspaceActions
-}
-
 extension FocusedValues {
-    var appWorkspaceActions: AppWorkspaceActions? {
-        get { self[AppWorkspaceActionsKey.self] }
-        set { self[AppWorkspaceActionsKey.self] = newValue }
-    }
+    @Entry var appWorkspaceActions: AppWorkspaceActions?
 }
 
 /// Window-wide navigation and replay commands exposed through the native menu bar.

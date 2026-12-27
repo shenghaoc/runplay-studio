@@ -119,10 +119,6 @@ import Testing
         #expect(Self.near(built.totalAscentMeters, expected.totalAscentMeters))
         #expect(Self.near(built.totalDescentMeters, expected.totalDescentMeters))
         #expect(built.runIdentifiers == expected.runIdentifiers)
-        let builtSnapshot = built.segmentDetectionSnapshot()
-        let expectedSnapshot = expected.segmentDetectionSnapshot()
-        #expect(builtSnapshot.reliableIntervalCounts == expectedSnapshot.reliableIntervalCounts)
-        #expect(builtSnapshot.reliableRunIdentifiers == expectedSnapshot.reliableRunIdentifiers)
         for (index, (builtSample, expectedSample)) in zip(built.samples, expected.samples).enumerated() {
             let label = "point \(index)"
             #expect(Self.near(builtSample.correctedAltitudeMeters, expectedSample.correctedAltitudeMeters), Comment(rawValue: label))

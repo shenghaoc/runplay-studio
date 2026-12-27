@@ -185,10 +185,7 @@ public struct MapKitWorkoutVideoMapPreparer: WorkoutVideoMapPreparing, Sendable 
         let holder = MapKitSnapshotterSession<WorkoutVideoMapPreparation>(
             snapshotter: MKMapSnapshotter(options: options)
         ) { snapshot, isCancelled in
-            let basemap = try WorkoutMapSnapshotImageNormalizer.normalizedCGImage(
-                from: snapshot,
-                targetSize: request.size
-            )
+            let basemap = try snapshot.takeCGImage()
             let converter = ImmediateCoordinateConverter(snapshot: snapshot)
 
             var pixels: [WorkoutVideoRoutePixel?] = []
@@ -211,6 +208,7 @@ public struct MapKitWorkoutVideoMapPreparer: WorkoutVideoMapPreparing, Sendable 
 
             let composed = try MapSnapshotOverlayComposer.compose(
                 basemap: basemap,
+                size: request.size,
                 routes: request.routes,
                 markers: request.markers,
                 converter: converter,

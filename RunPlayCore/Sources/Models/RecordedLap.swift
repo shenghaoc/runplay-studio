@@ -95,59 +95,6 @@ public enum RecordedLapTrigger: Hashable, Sendable, Codable {
         default: return .unknownTCX(trimmed)
         }
     }
-
-    private enum CodingKeys: String, CodingKey {
-        case kind, fitCode, tcxText
-    }
-
-    private enum Kind: String, Codable {
-        case manual, distance, time, position, sessionEnd, fitnessEquipment
-        case unknownFIT, unknownTCX, unavailable
-    }
-
-    public init(from decoder: any Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        let kind = try container.decode(Kind.self, forKey: .kind)
-        switch kind {
-        case .manual: self = .manual
-        case .distance: self = .distance
-        case .time: self = .time
-        case .position: self = .position
-        case .sessionEnd: self = .sessionEnd
-        case .fitnessEquipment: self = .fitnessEquipment
-        case .unknownFIT:
-            self = .unknownFIT(try container.decode(UInt8.self, forKey: .fitCode))
-        case .unknownTCX:
-            self = .unknownTCX(try container.decode(String.self, forKey: .tcxText))
-        case .unavailable: self = .unavailable
-        }
-    }
-
-    public func encode(to encoder: any Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        switch self {
-        case .manual:
-            try container.encode(Kind.manual, forKey: .kind)
-        case .distance:
-            try container.encode(Kind.distance, forKey: .kind)
-        case .time:
-            try container.encode(Kind.time, forKey: .kind)
-        case .position:
-            try container.encode(Kind.position, forKey: .kind)
-        case .sessionEnd:
-            try container.encode(Kind.sessionEnd, forKey: .kind)
-        case .fitnessEquipment:
-            try container.encode(Kind.fitnessEquipment, forKey: .kind)
-        case .unknownFIT(let code):
-            try container.encode(Kind.unknownFIT, forKey: .kind)
-            try container.encode(code, forKey: .fitCode)
-        case .unknownTCX(let text):
-            try container.encode(Kind.unknownTCX, forKey: .kind)
-            try container.encode(text, forKey: .tcxText)
-        case .unavailable:
-            try container.encode(Kind.unavailable, forKey: .kind)
-        }
-    }
 }
 
 // MARK: - Source-reported metrics

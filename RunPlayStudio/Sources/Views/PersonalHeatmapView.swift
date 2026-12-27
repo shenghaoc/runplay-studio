@@ -446,13 +446,11 @@ struct PersonalHeatmapView: View {
         case .empty(let reason):
             emptyState(reason)
         case .failed(let message):
-            VStack(spacing: AppDesign.Spacing.large) {
+            ContentUnavailableView {
                 Text("Couldn’t build heatmap")
-                    .font(AppDesign.Typography.heading3)
+            } description: {
                 Text(message)
-                    .font(AppDesign.Typography.body)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
+            } actions: {
                 Button("Retry") {
                     viewModel.retry(workouts: appState.workouts)
                 }
@@ -460,9 +458,7 @@ struct PersonalHeatmapView: View {
                 .help("Retry building the heatmap")
                 .accessibilityLabel("Retry building heatmap")
             }
-            .padding(AppDesign.Spacing.xxLarge)
-            .background(.regularMaterial)
-            .clipShape(RoundedRectangle(cornerRadius: AppDesign.Radius.large))
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: AppDesign.Radius.large))
         default:
             EmptyView()
         }
@@ -470,12 +466,15 @@ struct PersonalHeatmapView: View {
 
     @ViewBuilder
     private func emptyState(_ reason: PersonalHeatmapEmptyReason) -> some View {
-        VStack(spacing: AppDesign.Spacing.large) {
+        ContentUnavailableView {
+            switch reason {
+            case .noGPSWorkouts: Text("Import GPS workouts to build your personal heatmap.")
+            case .filterExcludedAll: Text("No workouts match this date range.")
+            case .noCells: Text("No heatmap cells for the current filters.")
+            }
+        } actions: {
             switch reason {
             case .noGPSWorkouts:
-                Text("Import GPS workouts to build your personal heatmap.")
-                    .font(AppDesign.Typography.heading3)
-                    .multilineTextAlignment(.center)
                 Button("Import") {
                     appState.showImporter = true
                 }
@@ -483,8 +482,6 @@ struct PersonalHeatmapView: View {
                 .help("Import a GPX, TCX, FIT, or JSON workout file")
                 .accessibilityLabel("Import workout file")
             case .filterExcludedAll:
-                Text("No workouts match this date range.")
-                    .font(AppDesign.Typography.heading3)
                 HStack {
                     Button("All Time") {
                         viewModel.datePreset = .allTime
@@ -500,8 +497,6 @@ struct PersonalHeatmapView: View {
                     .accessibilityLabel("Reset all personal heatmap filters")
                 }
             case .noCells:
-                Text("No heatmap cells for the current filters.")
-                    .font(AppDesign.Typography.heading3)
                 Button("Reset Filters") {
                     viewModel.resetFilters(workouts: appState.workouts)
                 }
@@ -509,9 +504,7 @@ struct PersonalHeatmapView: View {
                 .accessibilityLabel("Reset all personal heatmap filters")
             }
         }
-        .padding(AppDesign.Spacing.xxLarge)
-        .background(.regularMaterial)
-        .clipShape(RoundedRectangle(cornerRadius: AppDesign.Radius.large))
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: AppDesign.Radius.large))
         .accessibilityElement(children: .combine)
     }
 

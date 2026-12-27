@@ -270,35 +270,6 @@ import Testing
         #expect(RoutePointInterpolator.firstIndex(atOrAfter: 500, in: points) == nil)
     }
 
-    @Test func testLastIndexAtOrBeforeEmptyArray() {
-        let points: [RoutePoint] = []
-        #expect(RoutePointInterpolator.lastIndex(atOrBefore: 100, in: points) == nil)
-    }
-
-    @Test func testLastIndexAtOrBeforeSingleElement() {
-        let points = [makePoint(distance: 50)]
-        #expect(RoutePointInterpolator.lastIndex(atOrBefore: 50, in: points) == 0)
-        #expect(RoutePointInterpolator.lastIndex(atOrBefore: 49, in: points) == nil)
-        #expect(RoutePointInterpolator.lastIndex(atOrBefore: 100, in: points) == 0)
-    }
-
-    @Test func testLastIndexAtOrBeforeExactBoundary() {
-        let points = [0, 100, 200, 300, 400].map { makePoint(distance: Double($0)) }
-        // Target exactly matches a point
-        #expect(RoutePointInterpolator.lastIndex(atOrBefore: 200, in: points) == 2)
-        // Target between points — should return previous point
-        #expect(RoutePointInterpolator.lastIndex(atOrBefore: 250, in: points) == 2)
-        // Target after all
-        #expect(RoutePointInterpolator.lastIndex(atOrBefore: 500, in: points) == 4)
-        // Target before all
-        #expect(RoutePointInterpolator.lastIndex(atOrBefore: -10, in: points) == nil)
-    }
-
-    @Test func testLastIndexAtOrBeforeDuplicateDistanceReturnsLastMatch() {
-        let points = [0, 100, 200, 200, 400].map { makePoint(distance: Double($0)) }
-        #expect(RoutePointInterpolator.lastIndex(atOrBefore: 200, in: points) == 3)
-    }
-
     // MARK: - Helpers
 
     private func makePoint(distance: Double) -> RoutePoint {

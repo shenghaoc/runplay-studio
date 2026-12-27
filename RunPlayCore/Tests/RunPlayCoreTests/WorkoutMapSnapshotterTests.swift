@@ -90,16 +90,19 @@ import Testing
         }
     }
 
-    @Test func testRetinaBackedBasemapNormalizesToRequestedPixelSize() throws {
-        let backingImage = try makeImage(width: 400, height: 200)
+    @Test func testRetinaBackedBasemapIsScaledToTheRequestedPixelSize() throws {
+        let size = CGSize(width: 200, height: 100)
 
-        let normalized = try WorkoutMapSnapshotImageNormalizer.normalizedCGImage(
-            from: backingImage,
-            targetSize: CGSize(width: 200, height: 100)
-        )
+        let image = try MapSnapshotOverlayComposer.compose(
+            basemap: makeImage(width: 400, height: 200),
+            size: size,
+            routes: [],
+            markers: [],
+            converter: LinearMapCoordinateConverter(routes: [], size: size)
+        ).cgImage
 
-        #expect(normalized.width == 200)
-        #expect(normalized.height == 100)
+        #expect(image.width == 200)
+        #expect(image.height == 100)
     }
 
     private func makeImage(width: Int, height: Int) throws -> CGImage {
