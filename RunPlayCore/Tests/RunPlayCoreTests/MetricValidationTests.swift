@@ -29,4 +29,10 @@ import Testing
     func heartRateValidationRange(_ name: String, _ bpm: Double, _ isValid: Bool) {
         #expect(MetricValidation.isValidHeartRate(bpm) == isValid)
     }
+
+    @Test(arguments: [(0, true), (120, true), (200, true), (200.1, false), (-0.1, false), (.nan, false)]
+        as [(Double, Bool)])
+    func verticalOscillationValidationRange(_ millimeters: Double, _ isValid: Bool) {
+        #expect(MetricValidation.isValidVerticalOscillation(millimeters) == isValid)
+    }
 }

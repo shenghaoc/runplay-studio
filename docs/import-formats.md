@@ -80,7 +80,9 @@ the second at which another ends, the shared record belongs to the later one.
 developer fields that apps such as Stryd add. If both give a value for the same
 point, the developer field wins and the report says so. Developer fields are
 recognized by name. The known names come from vendor documentation and have not
-been checked against a file from a real device. For a field that is not
+been checked against a file from a real device. Vertical oscillation, ground
+contact time and step length are converted from the unit that the file names. If
+the app does not know that unit, it uses the watch's own value. For a field that is not
 recognized, the run keeps the name and statistics, for at most 16 fields.
 
 A field that is described after the message that uses it is lost, because the SDK
