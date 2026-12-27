@@ -86,7 +86,7 @@ Apple, and what it keeps, is up to Maps and Apple's privacy policy.
 ## Video export (MP4)
 
 Route Replay (MP4) export is offline and local-only. The exporter renders
-frames with Core Graphics into an AVFoundation H.264 MP4 in the app's temporary
+frames with Core Graphics and SwiftUI into an AVFoundation H.264 MP4 in the app's temporary
 folder. When the video is finished, you can save it to a destination you
 choose, share it, or both. The app removes the temporary file at once when the
 export fails or is cancelled. For a finished video, it removes the file when

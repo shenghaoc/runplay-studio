@@ -1,18 +1,50 @@
 import CoreGraphics
-import CoreText
 import CoreVideo
 import Foundation
+
+/// The text of one Route Replay frame, as images in output pixels.
+///
+/// RunPlayCore has no UI, so the app draws the text with SwiftUI and Core
+/// composites the images over the map. `CGImage` is immutable; the unchecked
+/// conformance only bridges the SDK's missing Sendable annotation.
+public struct WorkoutVideoPanels: @unchecked Sendable {
+    /// Title and date, for the top-left corner.
+    public let header: CGImage
+    /// The label and value rows, above the progress bar.
+    public let metrics: CGImage
+    /// The progress caption and the Apple Maps credit, in one row as wide as
+    /// the progress bar. The basemap is an `MKMapSnapshotter` image, which on
+    /// macOS carries no Apple Maps logo or legal text, so every frame and
+    /// poster needs this credit.
+    public let footer: CGImage
+
+    public init(header: CGImage, metrics: CGImage, footer: CGImage) {
+        self.header = header
+        self.metrics = metrics
+        self.footer = footer
+    }
+}
+
+/// Draws the text panels of a frame of `frameSize` output pixels.
+public protocol WorkoutVideoPanelRendering: Sendable {
+    func panels(for frame: WorkoutVideoFrameModel, frameSize: CGSize) async throws -> WorkoutVideoPanels
+}
 
 /// Core Graphics renderer for one offline video frame into a BGRA pixel buffer.
 ///
 /// Not main-actor isolated. Does not call MapKit, SwiftUI, or live view state.
 public struct WorkoutVideoFrameRenderer: Sendable {
+    /// The HUD's outer margin, in output pixels.
+    public static let margin: CGFloat = 28
+
     public init() {}
 
-    /// Draw `frame` into a BGRA `pixelBuffer` using `staticMap` as background.
+    /// Draw `frame` into a BGRA `pixelBuffer`: `staticMap`, the marker, the
+    /// progress bar and `panels`.
     public func render(
         frame: WorkoutVideoFrameModel,
         staticMap: CGImage,
+        panels: WorkoutVideoPanels,
         into pixelBuffer: CVPixelBuffer,
         mapSize: CGSize
     ) throws {
@@ -21,42 +53,31 @@ public struct WorkoutVideoFrameRenderer: Sendable {
         guard width > 0, height > 0 else {
             throw WorkoutVideoExportError.frameRenderingFailed("Pixel buffer has zero size")
         }
-        let attribution = try VideoMapAttribution.badge(for: frame.appearance, locale: frame.locale)
 
         try VideoFrameBitmap.draw(into: pixelBuffer) { context, bounds in
-            let palette = Palette(appearance: frame.appearance)
+            let palette = VideoHUDPalette(appearance: frame.appearance)
 
             // Opaque fill first so incomplete draws never leave transparent frames.
             context.setFillColor(palette.background)
             context.fill(bounds)
-
-            VideoHUDDrawing.drawMap(staticMap, in: context, bounds: bounds)
+            context.draw(staticMap, in: bounds)
 
             // Moving marker in map pixel space scaled to frame.
             if let marker = frame.markerPixel {
                 let scaleX = CGFloat(width) / max(mapSize.width, 1)
                 let scaleY = CGFloat(height) / max(mapSize.height, 1)
                 let scaled = CGPoint(x: marker.x * scaleX, y: marker.y * scaleY)
-                drawMarker(at: scaled, in: context, palette: palette)
+                drawMarker(at: scaled, in: context, appearance: frame.appearance)
             }
 
-            drawHeader(frame: frame, in: context, bounds: bounds, palette: palette)
-            drawMetricsPanel(frame: frame, in: context, bounds: bounds, palette: palette)
-            let attributionFrame = VideoMapAttribution.frame(for: attribution, in: bounds)
-            VideoHUDDrawing.drawProgress(
-                frame.progress,
-                caption: frame.progressCaption,
-                locale: frame.locale,
-                in: context,
-                bounds: bounds,
-                palette: palette.hud,
-                captionMaxWidth: VideoMapAttribution.captionMaxWidth(
-                    besideBadgeFrame: attributionFrame,
-                    in: bounds
-                )
-            )
+            let margin = Self.margin
+            // Bottom-left origin: the header hangs from the top margin, the
+            // metrics panel sits above the progress bar, the footer below it.
+            Self.draw(panels.header, at: CGPoint(x: margin, y: bounds.height - margin - CGFloat(panels.header.height)), in: context)
+            Self.draw(panels.metrics, at: CGPoint(x: margin, y: margin + 52), in: context)
+            drawProgress(frame.progress, in: context, bounds: bounds, palette: palette)
             // Last, so nothing covers the Apple Maps credit.
-            context.draw(attribution, in: attributionFrame)
+            Self.draw(panels.footer, at: CGPoint(x: margin, y: margin - 6), in: context)
         }
     }
 
@@ -64,18 +85,24 @@ public struct WorkoutVideoFrameRenderer: Sendable {
     public func renderImage(
         frame: WorkoutVideoFrameModel,
         staticMap: CGImage,
+        panels: WorkoutVideoPanels,
         width: Int,
         height: Int,
         mapSize: CGSize
     ) throws -> CGImage {
         let buffer = try VideoFrameBitmap.makePixelBuffer(width: width, height: height)
-        try render(frame: frame, staticMap: staticMap, into: buffer, mapSize: mapSize)
+        try render(frame: frame, staticMap: staticMap, panels: panels, into: buffer, mapSize: mapSize)
         return try VideoFrameBitmap.makeImage(from: buffer)
     }
 
     // MARK: - Drawing
 
-    private func drawMarker(at point: CGPoint, in context: CGContext, palette: Palette) {
+    /// Composites `image` unscaled, its bottom-left corner at `origin`.
+    private static func draw(_ image: CGImage, at origin: CGPoint, in context: CGContext) {
+        context.draw(image, in: CGRect(x: origin.x, y: origin.y, width: CGFloat(image.width), height: CGFloat(image.height)))
+    }
+
+    private func drawMarker(at point: CGPoint, in context: CGContext, appearance: PNGSummaryExportAppearance) {
         let radius: CGFloat = 12
         let rect = CGRect(
             x: point.x - radius,
@@ -83,161 +110,36 @@ public struct WorkoutVideoFrameRenderer: Sendable {
             width: radius * 2,
             height: radius * 2
         )
-        context.saveGState()
-        context.setFillColor(palette.markerFill)
+        context.setFillColor(CGColor(red: 1.0, green: 0.84, blue: 0.04, alpha: 1))
         context.fillEllipse(in: rect)
-        context.setStrokeColor(palette.markerBorder)
+        context.setStrokeColor(CGColor(gray: appearance == .light ? 0 : 1, alpha: 1))
         context.setLineWidth(3)
         context.strokeEllipse(in: rect)
-        context.restoreGState()
     }
 
-    private func drawHeader(
-        frame: WorkoutVideoFrameModel,
-        in context: CGContext,
-        bounds: CGRect,
-        palette: Palette
+    /// The progress bar along the bottom margin, above the footer row.
+    private func drawProgress(
+        _ progressValue: Double, in context: CGContext, bounds: CGRect, palette: VideoHUDPalette
     ) {
-        let margin: CGFloat = 28
-        let panelWidth = min(bounds.width * 0.55, 720)
-        let panelHeight: CGFloat = 78
-        // Top of frame in bottom-left coordinates.
-        let panelY = bounds.height - margin - panelHeight
-        let panelRect = CGRect(x: margin, y: panelY, width: panelWidth, height: panelHeight)
-        VideoHUDDrawing.fillRoundedPanel(panelRect, in: context, color: palette.panelBackground, radius: 12)
+        let margin = Self.margin
+        let barHeight: CGFloat = 10
+        let track = CGRect(x: margin, y: margin + 28, width: bounds.width - margin * 2, height: barHeight)
+        Self.fillCapsule(track, color: palette.progressTrack, in: context)
 
-        let titleFont = VideoHUDText.systemFont(ofSize: 22, weight: .semibold)
-        let dateFont = VideoHUDText.systemFont(ofSize: 15, weight: .regular)
-        let language = VideoHUDText.languageTag(for: frame.locale)
-        VideoHUDText.draw(
-            frame.workoutTitle,
-            font: titleFont,
-            color: palette.primaryText,
-            language: language,
-            at: CGPoint(x: panelRect.minX + 16, y: panelRect.maxY - 36),
-            maxWidth: panelRect.width - 32,
-            in: context
-        )
-        VideoHUDText.draw(
-            frame.workoutDateText,
-            font: dateFont,
-            color: palette.secondaryText,
-            language: language,
-            at: CGPoint(x: panelRect.minX + 16, y: panelRect.minY + 16),
-            maxWidth: panelRect.width - 32,
-            in: context
-        )
-    }
-
-    /// The metrics panel's label/value rows in the frame's language.
-    static func metricRows(for frame: WorkoutVideoFrameModel) -> [(label: String, value: String)] {
-        let locale = frame.locale
-        var rows: [(label: String, value: String)] = [
-            (coreLocalized("Elapsed", locale: locale), frame.formattedElapsed),
-            (coreLocalized("Active", locale: locale), frame.formattedActive),
-            (coreLocalized("Distance", locale: locale), frame.formattedDistance),
-            (coreLocalized("Active Pace", locale: locale), frame.formattedPace),
-            (coreLocalized("Heart Rate", locale: locale), frame.formattedHeartRate),
-            (coreLocalized("Elevation", locale: locale), frame.formattedElevation),
-        ]
-        if let state = frame.stateLabel {
-            rows.append((coreLocalized("State", locale: locale), state))
-        }
-        rows.append((coreLocalized("Route Color", locale: locale), frame.routeColorMode.localizedName(locale: locale)))
-        return rows
-    }
-
-    /// Column layout of the metrics panel: values start after the widest
-    /// label (never left of 140 pt) and the panel widens for a
-    /// long value, within the frame.
-    static func metricColumns(
-        for rows: [(label: String, value: String)],
-        language: String,
-        frameWidth: CGFloat
-    ) -> VideoHUDText.RowColumns {
-        VideoHUDText.rowColumns(
-            labels: rows.map(\.label),
-            values: rows.map(\.value),
-            labelFont: metricLabelFont,
-            valueFont: metricValueFont,
-            language: language,
-            inset: 14,
-            gap: 16,
-            minimumValueOffset: 140,
-            minimumPanelWidth: 320,
-            maximumPanelWidth: max(320, frameWidth * 0.45)
-        )
-    }
-
-    private static var metricLabelFont: CTFont { VideoHUDText.systemFont(ofSize: 13, weight: .medium) }
-    private static var metricValueFont: CTFont { VideoHUDText.systemFont(ofSize: 14, weight: .semibold, monospacedDigits: true) }
-
-    private func drawMetricsPanel(
-        frame: WorkoutVideoFrameModel,
-        in context: CGContext,
-        bounds: CGRect,
-        palette: Palette
-    ) {
-        let margin: CGFloat = 28
-        let language = VideoHUDText.languageTag(for: frame.locale)
-        let rows = Self.metricRows(for: frame)
-        let columns = Self.metricColumns(for: rows, language: language, frameWidth: bounds.width)
-
-        let rowHeight: CGFloat = 26
-        let panelHeight = CGFloat(rows.count) * rowHeight + 28
-        let panelRect = CGRect(
-            x: margin,
-            y: margin + 52,
-            width: columns.panelWidth,
-            height: panelHeight
-        )
-        VideoHUDDrawing.fillRoundedPanel(panelRect, in: context, color: palette.panelBackground, radius: 12)
-
-        var y = panelRect.maxY - 22
-        for (label, value) in rows {
-            VideoHUDText.draw(
-                label,
-                font: Self.metricLabelFont,
-                color: palette.secondaryText,
-                language: language,
-                at: CGPoint(x: panelRect.minX + columns.inset, y: y - 4),
-                maxWidth: columns.valueOffset - columns.inset - 8,
-                in: context
+        let progress = CGFloat(min(1, max(0, progressValue)))
+        if progress > 0 {
+            let fill = CGRect(
+                x: track.minX, y: track.minY, width: max(barHeight, track.width * progress), height: barHeight
             )
-            VideoHUDText.draw(
-                value,
-                font: Self.metricValueFont,
-                color: palette.primaryText,
-                language: language,
-                at: CGPoint(x: panelRect.minX + columns.valueOffset, y: y - 4),
-                maxWidth: columns.valueWidth,
-                in: context
-            )
-            y -= rowHeight
+            Self.fillCapsule(fill, color: palette.progressFill, in: context)
         }
     }
 
-    // MARK: - Palette
-
-    @dynamicMemberLookup
-    private struct Palette {
-        let hud: VideoHUDPalette
-        let markerFill: CGColor
-        let markerBorder: CGColor
-
-        init(appearance: PNGSummaryExportAppearance) {
-            hud = VideoHUDPalette(appearance: appearance)
-            markerFill = CGColor(red: 1.0, green: 0.84, blue: 0.04, alpha: 1)
-            switch appearance {
-            case .light:
-                markerBorder = CGColor(gray: 0, alpha: 1)
-            case .dark:
-                markerBorder = CGColor(gray: 1, alpha: 1)
-            }
-        }
-
-        subscript<Value>(dynamicMember keyPath: KeyPath<VideoHUDPalette, Value>) -> Value {
-            hud[keyPath: keyPath]
-        }
+    private static func fillCapsule(_ rect: CGRect, color: CGColor, in context: CGContext) {
+        let path = CGMutablePath()
+        path.addRoundedRect(in: rect, cornerWidth: rect.height / 2, cornerHeight: rect.height / 2)
+        context.addPath(path)
+        context.setFillColor(color)
+        context.fillPath()
     }
 }

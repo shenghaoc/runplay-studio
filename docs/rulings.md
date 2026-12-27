@@ -444,7 +444,7 @@ commands, user-facing documentation.
 **Evidence.** [`RunPlayStudio.xcconfig`, `CODE_SIGN_ENTITLEMENTS`](../RunPlayStudio/Configuration/RunPlayStudio.xcconfig),
 [`Shared.xcconfig`, signing settings](../RunPlayStudio/Configuration/Shared.xcconfig),
 [`AppleHealthArchiveService`](../RunPlayCore/Sources/Services/AppleHealthArchiveService.swift),
-[`CommandRegistry`, "Import Apple Health Export…"](../RunPlayStudio/Sources/Commands/CommandRegistry.swift),
+[`WorkoutViewCommands`, "Import Apple Health Export…"](../RunPlayStudio/Sources/Views/WorkoutViewCommands.swift),
 no `import HealthKit` anywhere in the sources, Apple's
 [HealthKit Entitlement](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.developer.healthkit),
 [Configuring HealthKit access](https://developer.apple.com/documentation/xcode/configuring-healthkit-access),

@@ -28,8 +28,8 @@ struct MapReferenceView: View {
     /// When non-nil, the map has a Look Around button for replay's point.
     var lookAround: LookAroundModel<MKLookAroundScene>?
 
-    @AppStorage("routeColorMode") private var storedColorModeRaw: String = WorkoutRouteColorMode.solid.rawValue
-    @AppStorage(RouteMapStyleChoice.storageKey) private var storedMapStyleRaw = RouteMapStyleChoice.standard.rawValue
+    @AppStorage("routeColorMode") private var preferredMode = WorkoutRouteColorMode.solid
+    @AppStorage(RouteMapStyleChoice.storageKey) private var mapStyle = RouteMapStyleChoice.standard
     /// Follow Runner. It ends when the user moves the map, fits the route or
     /// opens another run, and starts again only from its control.
     @State private var isFollowingRunner = false
@@ -114,10 +114,6 @@ struct MapReferenceView: View {
         }
     }
 
-    private var mapStyle: RouteMapStyleChoice {
-        RouteMapStyleChoice(rawValue: storedMapStyleRaw) ?? .standard
-    }
-
     private var routeSummary: RouteAccessibilitySummary {
         let presentation = mapViewModel?.presentation
         let modeName = presentation?.effectiveMode.displayName ?? preferredMode.displayName
@@ -128,10 +124,6 @@ struct MapReferenceView: View {
             colorModeName: modeName,
             coverageFraction: coverage
         )
-    }
-
-    private var preferredMode: WorkoutRouteColorMode {
-        WorkoutRouteColorMode(rawValue: storedColorModeRaw) ?? .solid
     }
 
     private var routes: [RouteMapLine] {
@@ -234,7 +226,7 @@ struct MapReferenceView: View {
             syncPreferredMode()
             syncHighlightLines()
         }
-        .onChange(of: storedColorModeRaw) { _, _ in
+        .onChange(of: preferredMode) { _, _ in
             syncPreferredMode()
         }
         .onChange(of: highlightedRangeMeters) { _, _ in
@@ -362,7 +354,7 @@ struct MapReferenceView: View {
                 Toggle(style.displayName, isOn: Binding(
                     get: { mapStyle == style },
                     set: { isOn in
-                        if isOn { storedMapStyleRaw = style.rawValue }
+                        if isOn { mapStyle = style }
                     }
                 ))
             }
@@ -406,9 +398,8 @@ struct MapReferenceView: View {
     }
 
     private var openInMapsControl: some View {
-        let command = CommandRegistry.definition(for: .mapOpenInMaps)
-        return Button(action: openCurrentPointInMaps) {
-            Label(command.menuTitle, systemImage: Self.openInMapsSymbolName)
+        Button(action: openCurrentPointInMaps) {
+            Label("Open in Maps", systemImage: Self.openInMapsSymbolName)
                 .font(AppDesign.Typography.compactMetric)
         }
         .buttonStyle(.borderless)
@@ -416,9 +407,9 @@ struct MapReferenceView: View {
         .padding(.vertical, AppDesign.Spacing.small)
         .background(.regularMaterial)
         .clipShape(Capsule())
-        .help(command.purpose)
-        .accessibilityLabel(command.menuTitle)
-        .accessibilityHint(command.purpose)
+        .help("Opens the replay position in Apple Maps. This hands the location of that point to Apple Maps.")
+        .accessibilityLabel("Open in Maps")
+        .accessibilityHint("Opens the replay position in Apple Maps. This hands the location of that point to Apple Maps.")
     }
 
     @ViewBuilder
@@ -451,7 +442,7 @@ struct MapReferenceView: View {
     }
 
     private func selectRouteColor(_ mode: WorkoutRouteColorMode) {
-        storedColorModeRaw = mode.rawValue
+        preferredMode = mode
         mapViewModel?.preferredMode = mode
     }
 

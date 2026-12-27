@@ -13,7 +13,7 @@ struct ExportView: View {
     /// Delivers File → Export menu-bar requests; nil keeps the toolbar menu only.
     var commandRelay: ExportCommandRelay? = nil
 
-    @AppStorage("routeColorMode") private var storedRouteColorMode: String = WorkoutRouteColorMode.solid.rawValue
+    @AppStorage("routeColorMode") private var routeMode = WorkoutRouteColorMode.solid
     @Environment(\.colorScheme) private var colorScheme
 
     @State private var exportError: String?
@@ -196,7 +196,6 @@ struct ExportView: View {
     }
 
     private func openPNGSheet() {
-        let routeMode = WorkoutRouteColorMode(rawValue: storedRouteColorMode) ?? .solid
         let appearance: PNGSummaryExportAppearance = colorScheme == .dark ? .dark : .light
         let includeMap = PNGExportService.hasUsableRoute(workout)
         let configuration = PNGSummaryExportConfiguration(
@@ -214,7 +213,6 @@ struct ExportView: View {
 
     private func openVideoSheet() {
         guard canExportVideo else { return }
-        let routeMode = WorkoutRouteColorMode(rawValue: storedRouteColorMode) ?? .solid
         let appearance: PNGSummaryExportAppearance = colorScheme == .dark ? .dark : .light
         let configuration = WorkoutVideoExportConfiguration(
             duration: .thirtySeconds,

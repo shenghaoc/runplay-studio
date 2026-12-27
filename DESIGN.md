@@ -200,6 +200,10 @@ into the selected video length. Timing does not depend on machine speed or live
 replay.
 A **Map imagery via Apple Maps** badge sits bottom right, level with the
 progress caption, on every frame and on the poster.
+The header, the metrics panel, and the footer row are SwiftUI views
+(`VideoPanelRenderer`). The caption and the badge are one image, the footer
+row. A panel is drawn again only when its content, size or style changes. The
+marker and the progress bar are drawn for each frame.
 An unavailable metric route colour falls back to Solid. A video is thus never
 labelled with a colour mode that it cannot draw. During encoding, the
 configuration controls are disabled and the footer button becomes
@@ -241,7 +245,7 @@ shows no error alert.
 - **Do** resolve export Light/Dark colors explicitly, so that the system appearance at render time does not change the PNG output.
 - **Do** prefer native SwiftUI components and SF Symbols over custom-drawn equivalents.
 - **Do** use the system text styles, not fixed point sizes, in the app's views. Only the fixed-size export card sets sizes itself.
-- **Do** route menu commands through focused action bundles, and list each shortcut in `CommandRegistry`, which Help → Keyboard Shortcuts shows.
+- **Do** route menu commands through focused action bundles, and write each title, shortcut and help text at its button in `WorkoutViewCommands`. The menu bar is the list of shortcuts.
 - **Do not** announce replay ticks or continuous progress; announce only deliberate state changes.
 - **Do** provide chart descriptors, map summaries, and non-colour identity for comparison (P/C text) when Differentiate Without Colour is enabled.
 

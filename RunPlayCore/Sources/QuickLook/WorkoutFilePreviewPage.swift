@@ -38,7 +38,7 @@ public struct WorkoutFilePreviewPage: Sendable, Equatable {
             let label = Self.escaped(coreLocalized("Route of this run", locale: locale))
             body += "<div class=\"route\"><img src=\"cid:\(Self.routeImageName)\" alt=\"\(label)\"></div>\n"
         }
-        let language = Self.escaped(VideoHUDText.languageTag(for: locale))
+        let language = Self.escaped((locale ?? .current).language.maximalIdentifier)
         html = """
             <!DOCTYPE html>
             <html lang="\(language)">

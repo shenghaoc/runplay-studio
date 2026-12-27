@@ -190,7 +190,6 @@ public enum WorkoutVideoExportError: Error, LocalizedError, Sendable, Equatable 
     case frameRenderingFailed(String)
     case frameAppendFailed(Int, String)
     case finalizationFailed(String)
-    case validationFailed(String)
     case destinationWriteFailed(String)
     case cancelled
 
@@ -220,8 +219,6 @@ public enum WorkoutVideoExportError: Error, LocalizedError, Sendable, Equatable 
                 : coreLocalized("Could not write a video frame.")
         case .finalizationFailed:
             return coreLocalized("Could not finalize the video.")
-        case .validationFailed(let detail):
-            return coreLocalized("Exported video failed validation: \(detail)")
         case .destinationWriteFailed:
             return coreLocalized("Could not save the video. Check that the destination is writable and has enough free space.")
         case .cancelled:

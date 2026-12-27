@@ -9,7 +9,7 @@ protocol WorkspaceNavigationHost: AnyObject {
     var openingWorkoutID: UUID? { get }
     var workspaceMode: AppWorkspaceMode { get set }
     var highlightedWorkoutRange: HighlightedWorkoutRange? { get set }
-    var workoutDetailTabRaw: String { get set }
+    var workoutDetailTab: WorkoutDetailView.ViewTab { get set }
     func workout(id: UUID) -> WorkoutSummary?
     /// Load a workout and select it, then run `then`.
     func openWorkout(id: UUID, persistSelection: Bool, then: (() -> Void)?)
@@ -301,7 +301,7 @@ final class WorkspaceNavigationModel {
                     endDistanceMeters: $0.endDistanceMeters
                 )
             }
-            host?.workoutDetailTabRaw = "Overview"
+            host?.workoutDetailTab = .overview
             if let window = effort.window {
                 replayController.seekToDistance(window.startDistanceMeters)
             }

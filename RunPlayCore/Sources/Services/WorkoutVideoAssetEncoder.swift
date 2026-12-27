@@ -12,10 +12,12 @@ private struct WorkoutVideoFrameProvider: OfflineVideoFrameProviding {
     let dateText: String
     let configuration: WorkoutVideoExportConfiguration
     let frameRenderer: WorkoutVideoFrameRenderer
+    let panelRenderer: any WorkoutVideoPanelRendering
+    let frameSize: CGSize
 
     var frameCount: Int { plan.frameCount }
 
-    func renderFrame(at frameIndex: Int, into pixelBuffer: CVPixelBuffer) throws {
+    func frameDrawing(at frameIndex: Int) async throws -> @Sendable (CVPixelBuffer) throws -> Void {
         let sample = sampler.sample(frameIndex: frameIndex, plan: plan)
         let model = WorkoutVideoFrameModel.make(
             sample: sample,
@@ -25,27 +27,34 @@ private struct WorkoutVideoFrameProvider: OfflineVideoFrameProviding {
             appearance: configuration.appearance,
             routeColorMode: map.effectiveRouteColorMode
         )
-        try frameRenderer.render(
-            frame: model,
-            staticMap: map.staticMapImage,
-            into: pixelBuffer,
-            mapSize: mapSize
-        )
+        let panels = try await panelRenderer.panels(for: model, frameSize: frameSize)
+        return { [frameRenderer, map, mapSize] pixelBuffer in
+            try frameRenderer.render(
+                frame: model,
+                staticMap: map.staticMapImage,
+                panels: panels,
+                into: pixelBuffer,
+                mapSize: mapSize
+            )
+        }
     }
 }
 
 /// Owns single-workout sampling/frame-model construction and delegates H.264
-/// writing, temporary-file transaction, and validation to
+/// writing and the temporary-file transaction to
 /// `OfflineH264VideoAssetEncoder`.
 struct WorkoutVideoAssetEncoder: Sendable {
     let frameRenderer: WorkoutVideoFrameRenderer
+    let panelRenderer: any WorkoutVideoPanelRendering
     private let writer: OfflineH264VideoAssetEncoder
 
     init(
         frameRenderer: WorkoutVideoFrameRenderer,
+        panelRenderer: any WorkoutVideoPanelRendering,
         writer: OfflineH264VideoAssetEncoder = OfflineH264VideoAssetEncoder()
     ) {
         self.frameRenderer = frameRenderer
+        self.panelRenderer = panelRenderer
         self.writer = writer
     }
 
@@ -68,7 +77,9 @@ struct WorkoutVideoAssetEncoder: Sendable {
             title: title,
             dateText: dateText,
             configuration: configuration,
-            frameRenderer: frameRenderer
+            frameRenderer: frameRenderer,
+            panelRenderer: panelRenderer,
+            frameSize: CGSize(width: policy.width, height: policy.height)
         )
         return try await writer.export(
             frameCount: plan.frameCount,

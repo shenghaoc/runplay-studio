@@ -56,7 +56,7 @@ struct ContentView: View {
     private let imports: WorkoutImportModel
     /// The selected workout and workout-detail tab are per-window scene state.
     @SceneStorage("runplay.selectedWorkoutID") private var storedSelectedWorkoutID = ""
-    @SceneStorage("runplay.workoutDetailTab") private var storedWorkoutDetailTabRaw = "Overview"
+    @SceneStorage("runplay.workoutDetailTab") private var storedWorkoutDetailTab = WorkoutDetailView.ViewTab.overview
     @Environment(\.scenePhase) private var scenePhase
     /// The window's undo manager, which Edit > Undo and Redo use.
     @Environment(\.undoManager) private var undoManager
@@ -66,7 +66,6 @@ struct ContentView: View {
     @SceneStorage(WorkoutLibraryView.inspectorStorageKey) private var showsLibraryInspector = false
     @State private var isWindowNarrow = false
     @State private var sidebarSelection: SidebarSelection?
-    @State private var showKeyboardShortcuts = false
     @State private var descendantPresentationActive = false
     @State private var exportCommandRelay = ExportCommandRelay()
     /// The visible map's actions, for the Fit Map toolbar item.
@@ -81,7 +80,6 @@ struct ContentView: View {
 
     private var isSheetPresented: Bool {
         appState.isModalPresentationActive
-            || showKeyboardShortcuts
             || descendantPresentationActive
     }
 
@@ -377,13 +375,12 @@ struct ContentView: View {
             // Capture the scene-restored values before startup can change the
             // live selection or tab.
             let restoredWorkoutID = storedSelectedWorkoutID
-            let restoredTab = storedWorkoutDetailTabRaw
+            let restoredTab = storedWorkoutDetailTab
             await appState.startOnce()
             await appState.restoreSelectedWorkoutFromStorage(restoredWorkoutID)
             // Startup may have stored its fallback selection meanwhile.
             storedSelectedWorkoutID = appState.workoutIDToRemember?.uuidString ?? ""
-            appState.workoutDetailTabRaw = WorkoutDetailView.ViewTab(rawValue: restoredTab)?.rawValue
-                ?? WorkoutDetailView.ViewTab.overview.rawValue
+            appState.workoutDetailTab = restoredTab
         }
         .onChange(of: appState.workoutIDToRemember) { _, id in
             let value = id?.uuidString ?? ""
@@ -391,9 +388,9 @@ struct ContentView: View {
                 storedSelectedWorkoutID = value
             }
         }
-        .onChange(of: appState.workoutDetailTabRaw) { _, raw in
-            if storedWorkoutDetailTabRaw != raw {
-                storedWorkoutDetailTabRaw = raw
+        .onChange(of: appState.workoutDetailTab) { _, tab in
+            if storedWorkoutDetailTab != tab {
+                storedWorkoutDetailTab = tab
             }
         }
         .disabled(isWindowDisabled)
@@ -414,17 +411,11 @@ struct ContentView: View {
             importStravaArchive: { appState.showArchiveImporter = true },
             importAppleHealthExport: { appState.showAppleHealthImporter = true }
         ))
-        .focusedSceneValue(\.appPresentationActions, AppPresentationActions(
-            showKeyboardShortcuts: { showKeyboardShortcuts = true }
-        ))
         .focusedSceneValue(\.sheetPresentationActive, isSheetPresented)
-        .sheet(isPresented: $showKeyboardShortcuts) {
-            KeyboardShortcutsHelpView()
-        }
         .onPreferenceChange(CommandBlockingPresentationPreferenceKey.self) {
             descendantPresentationActive = $0
         }
-        .onChange(of: showKeyboardShortcuts || descendantPresentationActive, initial: true) { _, isActive in
+        .onChange(of: descendantPresentationActive, initial: true) { _, isActive in
             appState.isViewPresentationActive = isActive
         }
         .onReceive(NotificationCenter.default.publisher(for: .runPlayWorkspaceCommand)) { notification in
@@ -453,17 +444,12 @@ struct ContentView: View {
     private var fitMapToolbarItem: some ToolbarContent {
         ToolbarItem(placement: .primaryAction) {
             if let mapActions {
-                let definition = CommandRegistry.definition(for: .mapFit)
                 Button {
                     mapActions.fit()
                 } label: {
-                    Label {
-                        Text(definition.menuTitle)
-                    } icon: {
-                        Image(systemName: "viewfinder")
-                    }
+                    Label("Fit Map", systemImage: "viewfinder")
                 }
-                .help(definition.purpose)
+                .help("Fit the visible route, comparison routes, or heatmap")
                 .disabled(!mapActions.isAvailable())
             }
         }

@@ -128,7 +128,7 @@ import Testing
         #expect(appState.highlightedWorkoutRange?.workoutID == workout.id)
         #expect(appState.highlightedWorkoutRange?.startDistanceMeters == 2_000)
         #expect(appState.highlightedWorkoutRange?.endDistanceMeters == 7_000)
-        #expect(appState.workoutDetailTabRaw == "Overview")
+        #expect(appState.workoutDetailTab == .overview)
         // Sought to the window start, 2 km into the run; a freshly loaded
         // replay sits at distance 0.
         #expect(abs(appState.replayController.state.currentDistance - 2_000) <= 1e-6)

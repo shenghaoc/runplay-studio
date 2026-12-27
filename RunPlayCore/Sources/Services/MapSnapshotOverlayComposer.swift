@@ -140,7 +140,9 @@ public enum MapSnapshotOverlayComposer: Sendable {
             context.strokeEllipse(in: rect)
 
             // Core Text uses the same bottom-left coordinate system here.
-            let font = VideoHUDText.systemFont(ofSize: 11, weight: .bold)
+            // The bold system font; Core Text returns nil only if it has no UI font.
+            let font = CTFontCreateUIFontForLanguage(.emphasizedSystem, 11, nil)
+                ?? CTFontCreateWithName("Helvetica-Bold" as CFString, 11, nil)
             let attrs: [NSAttributedString.Key: Any] = [
                 NSAttributedString.Key(kCTFontAttributeName as String): font,
                 NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGColor(gray: 1, alpha: 1),

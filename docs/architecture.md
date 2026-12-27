@@ -17,7 +17,11 @@ RunPlayStudio  →  RunPlayCore  →  ZIPFoundation, Garmin FIT SDK
 
 - **`RunPlayCore`** is the library target of [`Package.swift`](../Package.swift).
   It holds everything that needs no UI, including map snapshots and video
-  rendering. It contains no SwiftUI, views, windows, panels or menus.
+  rendering. It contains no SwiftUI, views, windows, panels or menus. The
+  text panels of a video frame are SwiftUI views, so Studio draws them
+  (`VideoPanelRenderer`, through `ImageRenderer`) and passes the images to
+  Core's video exporter as a `WorkoutVideoPanelRendering`. Core composites
+  them over the map and draws the marker and the progress bar.
 - **`RunPlayStudio`** is the app target of `RunPlayStudio.xcodeproj`. It holds
   the SwiftUI views, the UI state and the system integration. It is outside the
   package, so a Core member that it uses must be `public`, not `package`.
@@ -33,7 +37,7 @@ RunPlayStudio  →  RunPlayCore  →  ZIPFoundation, Garmin FIT SDK
 | `RunPlayCore/TestSupport` | FIT fixtures and image snapshots, for tests only |
 | `RunPlayStudio/Sources/ViewModels` | `AppState` and one model for each concern |
 | `RunPlayStudio/Sources/Views` | SwiftUI views and Swift Charts |
-| `RunPlayStudio/Sources/Commands` | Menu commands and shortcuts (`CommandRegistry`) |
+| `RunPlayStudio/Sources/Commands` | Focused action bundles for the menu commands |
 | `RunPlayStudio/Sources/Intents` | The Open Run action and the Spotlight entries |
 | `RunPlayStudio/Sources/DemoAssets` | The [README media](demo-assets.md) renderer, in debug builds only |
 | `RunPlayStudio/QuickLookExtension`, `ThumbnailExtension` | The sandboxed Finder extensions |

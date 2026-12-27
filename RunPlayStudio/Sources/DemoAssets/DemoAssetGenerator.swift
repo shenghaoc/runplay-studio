@@ -277,7 +277,7 @@ struct DemoAssetGenerator {
 
     @discardableResult
     func renderRouteReplays() async throws -> [URL] {
-        let exporter = WorkoutVideoExporter()
+        let exporter = WorkoutVideoExporter(panelRenderer: VideoPanelRenderer())
         let workout = runs.primary
         let context = WorkoutAnalysisContext(workout: workout)
         var written: [URL] = []

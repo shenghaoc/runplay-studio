@@ -39,8 +39,6 @@ import Testing
         "RunPlayCore/Sources/Services/RouteMetricPalette.swift",
         "RunPlayCore/Sources/Services/TerrariumTileDirectory.swift",
         "RunPlayCore/Sources/Services/VideoFrameBitmap.swift",
-        "RunPlayCore/Sources/Services/VideoHUDText.swift",
-        "RunPlayCore/Sources/Services/VideoMapAttribution.swift",
         "RunPlayCore/Sources/Services/WorkoutArchiveService.swift",
         "RunPlayCore/Sources/Services/WorkoutMapSnapshotModels.swift",
         "RunPlayCore/Sources/Services/WorkoutMapSnapshotter.swift",
@@ -115,7 +113,6 @@ import Testing
         let e = view.help("Check every workout that carries no duplicate flag")
         let f = view.accessibilityLabel(isOn ? "Pause replay" : "Play replay")
         let g = String(localized: "Elevation", defaultValue: "Elevation", bundle: .module, comment: "Header metric")
-        let h = CommandDefinition(id: .x, menuTitle: "Import File…", menu: "File", purpose: "Import a file", accessibilityDescription: "Import a single workout file")
         let i = ContentUnavailableView("Preview unavailable", systemImage: "x")
         let j = Chart { LineMark(x: .value("Time (min)", 1), y: .value("Heart Rate", 2)) }
         """
@@ -188,7 +185,7 @@ enum PlainStringScanner {
 
     /// Argument labels whose literal is localised.
     private static let localisingLabels = [
-        "menuTitle:", "purpose:", "accessibilityDescription:", "comment:", "defaultValue:", "localized:",
+        "comment:", "defaultValue:", "localized:",
     ]
 
     /// Argument labels whose literal is an identifier or key.

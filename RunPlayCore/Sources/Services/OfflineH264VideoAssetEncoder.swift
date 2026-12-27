@@ -4,26 +4,24 @@ import CoreVideo
 import Foundation
 
 /// Renders frames on demand into a caller-owned BGRA pixel buffer.
-///
-/// Implementations must not retain frames or pixel buffers, must not hop to
-/// the main actor for rendering, and must not escape locked pixel-buffer memory.
 public protocol OfflineVideoFrameProviding: Sendable {
     var frameCount: Int { get }
 
-    func renderFrame(
-        at frameIndex: Int,
-        into pixelBuffer: CVPixelBuffer
-    ) throws
+    /// The drawing of frame `frameIndex`. Work that suspends, such as text
+    /// drawn on the main actor, belongs here. The returned drawing must not
+    /// retain the pixel buffer or escape its locked memory.
+    func frameDrawing(at frameIndex: Int) async throws -> @Sendable (CVPixelBuffer) throws -> Void
 }
 
-/// Low-level H.264 MP4 writer with temporary-file transaction and exact media
-/// validation. Domain-agnostic: knows nothing about workouts, routes, or maps.
+/// Low-level H.264 MP4 writer with a temporary-file transaction. The file is
+/// good when `AVAssetWriter` finishes with status `completed`.
+/// Domain-agnostic: knows nothing about workouts, routes, or maps.
 public struct OfflineH264VideoAssetEncoder: Sendable {
     public init() {}
 
     private var fileManager: FileManager { .default }
 
-    /// Encode frames from `provider` into a validated file-backed MP4.
+    /// Encode frames from `provider` into a file-backed MP4.
     public func export(
         frameCount: Int,
         policy: WorkoutVideoExportPolicy,
@@ -60,14 +58,6 @@ public struct OfflineH264VideoAssetEncoder: Sendable {
                 completedFrames: frameCount,
                 totalFrames: frameCount
             ))
-            try await validateOutput(
-                url: temporaryURL,
-                policy: policy,
-                frameCount: frameCount,
-                expectedOutputDurationSeconds: expectedOutputDurationSeconds
-            )
-
-            try Task.checkCancellation()
             let attrs = try fileManager.attributesOfItem(atPath: temporaryURL.path)
             let size = (attrs[.size] as? NSNumber)?.int64Value ?? 0
             try Task.checkCancellation()
@@ -186,9 +176,7 @@ public struct OfflineH264VideoAssetEncoder: Sendable {
             try Task.checkCancellation()
 
             let buffer = try Self.makePixelBuffer(pool: pool, sourceAttributes: sourceAttributes)
-            try buffer.withUnsafeBuffer { pixelBuffer in
-                try Self.render(frameAt: frameIndex, into: pixelBuffer, provider: provider)
-            }
+            try await Self.render(frameAt: frameIndex, into: buffer, provider: provider)
             try Task.checkCancellation()
 
             let time = CMTime(value: CMTimeValue(frameIndex), timescale: timescale)
@@ -238,10 +226,11 @@ public struct OfflineH264VideoAssetEncoder: Sendable {
     /// Renders one frame; a provider error that is not an export error
     /// becomes a frame-rendering failure.
     private static func render(
-        frameAt frameIndex: Int, into buffer: CVPixelBuffer, provider: any OfflineVideoFrameProviding
-    ) throws {
+        frameAt frameIndex: Int, into buffer: borrowing CVMutablePixelBuffer, provider: any OfflineVideoFrameProviding
+    ) async throws {
         do {
-            try provider.renderFrame(at: frameIndex, into: buffer)
+            let draw = try await provider.frameDrawing(at: frameIndex)
+            try buffer.withUnsafeBuffer { try draw($0) }
         } catch let error as WorkoutVideoExportError {
             throw error
         } catch {
@@ -293,216 +282,6 @@ public struct OfflineH264VideoAssetEncoder: Sendable {
             throw WorkoutVideoExportError.frameAppendFailed(frameIndex, error.localizedDescription)
         }
         try Task.checkCancellation()
-    }
-
-    // MARK: - Validation
-
-    private func validateOutput(
-        url: URL,
-        policy: WorkoutVideoExportPolicy,
-        frameCount: Int,
-        expectedOutputDurationSeconds: Double
-    ) async throws {
-        try Task.checkCancellation()
-        guard fileManager.fileExists(atPath: url.path) else {
-            throw WorkoutVideoExportError.validationFailed(
-                coreLocalized("Temporary output file is missing")
-            )
-        }
-        let attrs = try fileManager.attributesOfItem(atPath: url.path)
-        let size = (attrs[.size] as? NSNumber)?.int64Value ?? 0
-        guard size > 0 else {
-            throw WorkoutVideoExportError.validationFailed(
-                coreLocalized("Temporary output file is empty")
-            )
-        }
-
-        let asset = AVURLAsset(url: url)
-        let videoTracks = try await asset.loadTracks(withMediaType: .video)
-        try Task.checkCancellation()
-        guard videoTracks.count == 1 else {
-            throw WorkoutVideoExportError.validationFailed(
-                coreLocalized("Expected exactly one video track, found \(videoTracks.count)")
-            )
-        }
-        let audioTracks = try await asset.loadTracks(withMediaType: .audio)
-        guard audioTracks.isEmpty else {
-            throw WorkoutVideoExportError.validationFailed(
-                coreLocalized("Output must not contain an audio track")
-            )
-        }
-
-        let duration = try await asset.load(.duration)
-        try Task.checkCancellation()
-        guard duration.isNumeric, !duration.isIndefinite else {
-            throw WorkoutVideoExportError.validationFailed(
-                coreLocalized("Output duration is not finite")
-            )
-        }
-        let durationSeconds = CMTimeGetSeconds(duration)
-        let expected = expectedOutputDurationSeconds
-        let tolerance = 1.0 / Double(policy.framesPerSecond) + 0.01
-        guard abs(durationSeconds - expected) <= tolerance else {
-            let actualText = durationSeconds.fixedPointText(fractionDigits: 3)
-            let expectedText = expected.fixedPointText(fractionDigits: 3)
-            throw WorkoutVideoExportError.validationFailed(
-                coreLocalized("Duration \(actualText)s outside expected range around \(expectedText)s")
-            )
-        }
-
-        let track = videoTracks[0]
-        try await validateVideoFormat(of: track, policy: policy)
-
-        try await validateFrameSamples(
-            asset: asset,
-            track: track,
-            frameCount: frameCount,
-            policy: policy
-        )
-    }
-
-    /// The track has the policy's dimensions, an H.264 format at the
-    /// policy's frame rate, and colour primaries, transfer function and
-    /// matrix metadata.
-    private func validateVideoFormat(of track: AVAssetTrack, policy: WorkoutVideoExportPolicy) async throws {
-        let naturalSize = try await track.load(.naturalSize)
-        let preferredTransform = try await track.load(.preferredTransform)
-        try Task.checkCancellation()
-        let transformed = naturalSize.applying(preferredTransform)
-        let width = Int(abs(transformed.width).rounded())
-        let height = Int(abs(transformed.height).rounded())
-        guard width == policy.width, height == policy.height else {
-            throw WorkoutVideoExportError.validationFailed(
-                coreLocalized("Dimensions \(width)×\(height) do not match \(policy.width)×\(policy.height)")
-            )
-        }
-
-        let formatDescriptions = try await track.load(.formatDescriptions)
-        guard let format = formatDescriptions.first else {
-            throw WorkoutVideoExportError.validationFailed(
-                coreLocalized("Video track has no format description")
-            )
-        }
-        guard CMFormatDescriptionGetMediaSubType(format) == kCMVideoCodecType_H264 else {
-            throw WorkoutVideoExportError.validationFailed(
-                coreLocalized("Video track is not H.264")
-            )
-        }
-        let nominalFrameRate = try await track.load(.nominalFrameRate)
-        guard abs(Double(nominalFrameRate) - Double(policy.framesPerSecond)) <= 0.01 else {
-            let frameRateText = "\(nominalFrameRate)"
-            throw WorkoutVideoExportError.validationFailed(
-                coreLocalized("Frame rate \(frameRateText) does not match \(policy.framesPerSecond) fps")
-            )
-        }
-        guard CMFormatDescriptionGetExtension(
-            format,
-            extensionKey: kCMFormatDescriptionExtension_ColorPrimaries
-        ) != nil,
-        CMFormatDescriptionGetExtension(
-            format,
-            extensionKey: kCMFormatDescriptionExtension_TransferFunction
-        ) != nil,
-        CMFormatDescriptionGetExtension(
-            format,
-            extensionKey: kCMFormatDescriptionExtension_YCbCrMatrix
-        ) != nil else {
-            throw WorkoutVideoExportError.validationFailed(
-                coreLocalized("Video track is missing required color metadata")
-            )
-        }
-    }
-
-    private func validateFrameSamples(
-        asset: AVURLAsset,
-        track: AVAssetTrack,
-        frameCount: Int,
-        policy: WorkoutVideoExportPolicy
-    ) async throws {
-        let reader = try AVAssetReader(asset: asset)
-        let output = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
-        guard reader.canAdd(output) else {
-            throw WorkoutVideoExportError.validationFailed(
-                coreLocalized("Could not inspect encoded video samples")
-            )
-        }
-        // The provider adds the output to the reader.
-        let samples = reader.outputProvider(for: output)
-        do {
-            try reader.start()
-        } catch {
-            throw WorkoutVideoExportError.validationFailed(
-                coreLocalized("Could not read encoded video samples")
-            )
-        }
-
-        var samplesRead = 0
-        while let sample = try await nextSample(from: samples, reader: reader) {
-            guard sample.withUnsafeSampleBuffer({ CMSampleBufferIsValid($0) }) else {
-                reader.cancelReading()
-                throw WorkoutVideoExportError.validationFailed(
-                    coreLocalized("Video contains an invalid encoded sample")
-                )
-            }
-            samplesRead += sample.sampleCount
-            if samplesRead % max(1, policy.framesPerSecond) == 0 {
-                try Task.checkCancellation()
-            }
-        }
-        guard reader.status == .completed else {
-            throw WorkoutVideoExportError.validationFailed(
-                coreLocalized("Could not finish reading encoded video samples")
-            )
-        }
-        guard samplesRead == frameCount else {
-            throw WorkoutVideoExportError.validationFailed(
-                coreLocalized("Frame count \(samplesRead) does not match \(frameCount)")
-            )
-        }
-
-        let generator = AVAssetImageGenerator(asset: asset)
-        generator.appliesPreferredTrackTransform = true
-        generator.requestedTimeToleranceBefore = .zero
-        generator.requestedTimeToleranceAfter = .zero
-        // AVAssetImageGenerator is non-Sendable and the cancellation handler runs concurrently
-        // with image(at:); there is no safe form (AVFoundation's own export(to:as:) does the same).
-        nonisolated(unsafe) let cancellationGenerator = generator
-        let finalFrameTime = Double(frameCount - 1) / Double(policy.framesPerSecond)
-        let sampleTimes = [
-            CMTime.zero,
-            CMTime(
-                seconds: finalFrameTime / 2,
-                preferredTimescale: CMTimeScale(policy.framesPerSecond * 1_000)
-            ),
-            CMTime(
-                seconds: finalFrameTime,
-                preferredTimescale: CMTimeScale(policy.framesPerSecond * 1_000)
-            ),
-        ]
-        for time in sampleTimes {
-            try Task.checkCancellation()
-            _ = try await withTaskCancellationHandler {
-                try await generator.image(at: time)
-            } onCancel: {
-                unsafe cancellationGenerator.cancelAllCGImageGeneration()
-            }
-        }
-    }
-
-    /// The next encoded sample, or nil at the end of the track. A read
-    /// failure is a validation failure.
-    private func nextSample(
-        from samples: AVAssetReaderOutput.Provider<CMReadySampleBuffer<CMSampleBuffer.DynamicContent>>,
-        reader: AVAssetReader
-    ) async throws -> CMReadySampleBuffer<CMSampleBuffer.DynamicContent>? {
-        do {
-            return try await samples.next()
-        } catch {
-            reader.cancelReading()
-            throw WorkoutVideoExportError.validationFailed(
-                coreLocalized("Could not finish reading encoded video samples")
-            )
-        }
     }
 
     // MARK: - File transaction
