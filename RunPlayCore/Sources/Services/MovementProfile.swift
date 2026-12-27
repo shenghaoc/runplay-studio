@@ -76,7 +76,7 @@ public struct MovementProfile: Sendable {
     /// preserves the timeline's duplicate-distance policy and proportionally
     /// includes a partial continuous interval.
     public func movingSeconds(
-        at sample: WorkoutTimeline.DistanceSample,
+        at sample: WorkoutTimeline.Sample,
         boundary: WorkoutDistanceBoundaryRole,
         timeline: WorkoutTimeline
     ) -> Double? {
@@ -92,7 +92,7 @@ public struct MovementProfile: Sendable {
     /// preserves the timeline's duplicate-distance policy and proportionally
     /// includes a partial continuous interval.
     public func stoppedSeconds(
-        at sample: WorkoutTimeline.DistanceSample,
+        at sample: WorkoutTimeline.Sample,
         boundary: WorkoutDistanceBoundaryRole,
         timeline: WorkoutTimeline
     ) -> Double? {
@@ -106,7 +106,7 @@ public struct MovementProfile: Sendable {
 
     private func interpolatedCumulative(
         _ cumulative: [Double],
-        at sample: WorkoutTimeline.DistanceSample,
+        at sample: WorkoutTimeline.Sample,
         boundary: WorkoutDistanceBoundaryRole,
         timeline: WorkoutTimeline
     ) -> Double? {
@@ -156,7 +156,7 @@ public struct MovementProfile: Sendable {
 
     /// Cumulative moving time at an elapsed-time sample.
     public func movingSeconds(
-        atElapsed sample: WorkoutTimeline.ElapsedSample,
+        atElapsed sample: WorkoutTimeline.Sample,
         timeline: WorkoutTimeline
     ) -> Double? {
         interpolatedCumulative(movingSecondsByPoint, atElapsed: sample, timeline: timeline)
@@ -164,7 +164,7 @@ public struct MovementProfile: Sendable {
 
     private func interpolatedCumulative(
         _ cumulative: [Double],
-        atElapsed sample: WorkoutTimeline.ElapsedSample,
+        atElapsed sample: WorkoutTimeline.Sample,
         timeline: WorkoutTimeline
     ) -> Double? {
         guard cumulative.indices.contains(sample.pointIndex) else { return nil }
@@ -217,7 +217,7 @@ public struct MovementProfile: Sendable {
     /// sample's point. Nil when neither pair has increasing active time that
     /// contains the sample.
     private static func interpolationInterval(
-        around sample: WorkoutTimeline.ElapsedSample,
+        around sample: WorkoutTimeline.Sample,
         pointCount: Int,
         timeline: WorkoutTimeline
     ) -> (before: Int, after: Int)? {

@@ -129,7 +129,7 @@ public struct SegmentDetector {
     private struct Window {
         let startDistance: Double
         let endDistance: Double
-        let range: WorkoutTimeline.DistanceRange
+        let range: WorkoutTimeline.SampleRange
         /// The window's time on the clock its pace uses.
         var seconds = 0.0
         var pace = 0.0

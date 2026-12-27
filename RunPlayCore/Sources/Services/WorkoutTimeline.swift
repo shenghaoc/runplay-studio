@@ -1,25 +1,19 @@
 import Foundation
 
-/// The role a cumulative-distance boundary plays in a forward range.
+/// The role a boundary plays in a forward range, by distance or by elapsed
+/// time.
 ///
 /// A pause can produce two route points at the same cumulative distance: the
 /// final point before the pause and the first point after recording resumes.
 /// Range starts select the resumed point; range ends select the pre-pause
 /// endpoint. This keeps a pause exactly on a split boundary between the two
 /// splits instead of assigning it to either one.
-public enum WorkoutDistanceBoundaryRole: Sendable {
-    case rangeStart
-    case rangeEnd
-}
-
-/// The role an elapsed-time boundary plays in a forward time range.
 ///
-/// Duplicate timestamps and recording gaps use the same partition rule as
-/// distance boundaries: a range start owns the resume side; a range end owns
-/// the hold side. Exact-boundary ownership for consecutive ranges is half-open
-/// on the end (`[start, end)`), except the final sample of the workout which a
-/// range end may include.
-public enum WorkoutTimeBoundaryRole: Sendable {
+/// Duplicate timestamps and recording gaps follow the same rule on the
+/// elapsed clock: a range start owns the resume side and a range end owns the
+/// hold side. Consecutive ranges are half-open on the end (`[start, end)`),
+/// except that a range end may include the final sample of the workout.
+public enum WorkoutDistanceBoundaryRole: Sendable {
     case rangeStart
     case rangeEnd
 }
@@ -34,24 +28,39 @@ public enum WorkoutTimeBoundaryRole: Sendable {
 /// inside the same route segment. The original route points are never mutated.
 public struct WorkoutTimeline: Sendable {
 
-    /// Time values at a cumulative route distance.
-    public struct DistanceSample: Sendable {
-        public let distanceMeters: Double
+    /// The clocks and the distance at one boundary of a range, by distance
+    /// or by elapsed time.
+    public struct Sample: Sendable {
         public let elapsedSeconds: Double
         public let activeSeconds: Double
+        public let distanceMeters: Double
         /// Deterministic real point selected for range metrics and seeking.
         public let pointIndex: Int
         public let isInterpolated: Bool
+        /// True only for an elapsed-time boundary inside a recording gap.
+        public let isInRecordingGap: Bool
     }
 
-    /// Aggregated clocks and source points for a forward distance range.
-    public struct DistanceRange: Sendable {
-        public let start: DistanceSample
-        public let end: DistanceSample
+    /// Aggregated clocks and source points for a forward range, by distance
+    /// or by elapsed time.
+    public struct SampleRange: Sendable {
+        public let start: Sample
+        public let end: Sample
         public let elapsedSeconds: Double
         public let activeSeconds: Double
         public let pausedSeconds: Double
         public let sourcePointRange: Range<Int>
+
+        fileprivate init(start: Sample, end: Sample) {
+            self.start = start
+            self.end = end
+            elapsedSeconds = WorkoutTimeline.safeDifference(end.elapsedSeconds, start.elapsedSeconds)
+            activeSeconds = min(
+                WorkoutTimeline.safeDifference(end.activeSeconds, start.activeSeconds), elapsedSeconds
+            )
+            pausedSeconds = WorkoutTimeline.safeDifference(elapsedSeconds, activeSeconds)
+            sourcePointRange = min(start.pointIndex, end.pointIndex)..<(max(start.pointIndex, end.pointIndex) + 1)
+        }
     }
 
     /// The route state displayed at an elapsed replay time.
@@ -61,27 +70,6 @@ public struct WorkoutTimeline: Sendable {
         public let activeSeconds: Double
         public let distanceMeters: Double
         public let isInRecordingGap: Bool
-    }
-
-    /// Time values at an elapsed-clock boundary.
-    public struct ElapsedSample: Sendable {
-        public let elapsedSeconds: Double
-        public let activeSeconds: Double
-        public let distanceMeters: Double
-        /// Deterministic real point selected for range metrics and seeking.
-        public let pointIndex: Int
-        public let isInterpolated: Bool
-        public let isInRecordingGap: Bool
-    }
-
-    /// Aggregated clocks and source points for a forward elapsed-time range.
-    public struct TimeRange: Sendable {
-        public let start: ElapsedSample
-        public let end: ElapsedSample
-        public let elapsedSeconds: Double
-        public let activeSeconds: Double
-        public let pausedSeconds: Double
-        public let sourcePointRange: Range<Int>
     }
 
     private enum DistanceLocation {
@@ -345,7 +333,7 @@ public struct WorkoutTimeline: Sendable {
     public func distanceSample(
         at distance: Double,
         boundary role: WorkoutDistanceBoundaryRole
-    ) -> DistanceSample? {
+    ) -> Sample? {
         guard let location = distanceLocation(at: distance, boundary: role) else {
             return nil
         }
@@ -358,18 +346,18 @@ public struct WorkoutTimeline: Sendable {
 
         switch location {
         case .point(let index):
-            return DistanceSample(
-                distanceMeters: distanceMetersByPoint[index],
+            return Sample(
                 elapsedSeconds: elapsedSecondsByPoint[index],
                 activeSeconds: activeSecondsByPoint[index],
+                distanceMeters: distanceMetersByPoint[index],
                 pointIndex: index,
-                isInterpolated: false
+                isInterpolated: false,
+                isInRecordingGap: false
             )
 
         case .interval(let before, let after, let fraction):
             let selectedIndex = role == .rangeStart ? after : before
-            return DistanceSample(
-                distanceMeters: clampedDistance,
+            return Sample(
                 elapsedSeconds: Self.interpolate(
                     elapsedSecondsByPoint[before],
                     elapsedSecondsByPoint[after],
@@ -380,15 +368,17 @@ public struct WorkoutTimeline: Sendable {
                     activeSecondsByPoint[after],
                     fraction
                 ),
+                distanceMeters: clampedDistance,
                 pointIndex: selectedIndex,
-                isInterpolated: true
+                isInterpolated: true,
+                isInRecordingGap: false
             )
         }
     }
 
     /// Build a forward distance range using the documented duplicate-boundary
     /// rule. Only the final workout remainder should be a partial split.
-    public func distanceRange(from startDistance: Double, to endDistance: Double) -> DistanceRange? {
+    public func distanceRange(from startDistance: Double, to endDistance: Double) -> SampleRange? {
         guard startDistance.isFinite,
               endDistance.isFinite,
               startDistance <= endDistance,
@@ -398,15 +388,7 @@ public struct WorkoutTimeline: Sendable {
             return nil
         }
 
-        let span = Self.rangeSpan(from: start, to: end)
-        return DistanceRange(
-            start: start,
-            end: end,
-            elapsedSeconds: span.elapsedSeconds,
-            activeSeconds: span.activeSeconds,
-            pausedSeconds: span.pausedSeconds,
-            sourcePointRange: span.sourcePointRange
-        )
+        return SampleRange(start: start, end: end)
     }
 
     /// Time-weighted average of the valid heart-rate readings inside a range,
@@ -631,15 +613,15 @@ public struct WorkoutTimeline: Sendable {
     /// the first sample for range starts and the last for range ends.
     public func elapsedSample(
         at elapsed: Double,
-        boundary role: WorkoutTimeBoundaryRole
-    ) -> ElapsedSample? {
+        boundary role: WorkoutDistanceBoundaryRole
+    ) -> Sample? {
         guard !routePoints.isEmpty, elapsed.isFinite else { return nil }
 
         let clampedElapsed = Self.clamp(elapsed, lowerBound: 0, upperBound: totalElapsedSeconds)
 
         switch elapsedLocation(at: clampedElapsed, boundary: role) {
         case .point(let index):
-            return ElapsedSample(
+            return Sample(
                 elapsedSeconds: elapsedSecondsByPoint[index],
                 activeSeconds: activeSecondsByPoint[index],
                 distanceMeters: distanceMetersByPoint[index],
@@ -650,7 +632,7 @@ public struct WorkoutTimeline: Sendable {
 
         case .interval(let before, let after, let fraction):
             let selectedIndex = role == .rangeStart ? after : before
-            return ElapsedSample(
+            return Sample(
                 elapsedSeconds: clampedElapsed,
                 activeSeconds: Self.interpolate(
                     activeSecondsByPoint[before],
@@ -676,7 +658,7 @@ public struct WorkoutTimeline: Sendable {
             } else {
                 active = activeSecondsByPoint[before]
             }
-            return ElapsedSample(
+            return Sample(
                 elapsedSeconds: clampedElapsed,
                 activeSeconds: active,
                 distanceMeters: distanceMetersByPoint[selectedIndex],
@@ -692,7 +674,7 @@ public struct WorkoutTimeline: Sendable {
     /// At an exact shared boundary, the prior range owns time up to but not
     /// including the next range's start. Distance is cumulative route distance
     /// at each boundary and never bridges a recording gap.
-    public func timeRange(from startElapsed: Double, to endElapsed: Double) -> TimeRange? {
+    public func timeRange(from startElapsed: Double, to endElapsed: Double) -> SampleRange? {
         guard startElapsed.isFinite,
               endElapsed.isFinite,
               startElapsed <= endElapsed,
@@ -702,15 +684,7 @@ public struct WorkoutTimeline: Sendable {
             return nil
         }
 
-        let span = Self.rangeSpan(from: start, to: end)
-        return TimeRange(
-            start: start,
-            end: end,
-            elapsedSeconds: span.elapsedSeconds,
-            activeSeconds: span.activeSeconds,
-            pausedSeconds: span.pausedSeconds,
-            sourcePointRange: span.sourcePointRange
-        )
+        return SampleRange(start: start, end: end)
     }
 
     // MARK: - Distance lookup
@@ -794,7 +768,7 @@ public struct WorkoutTimeline: Sendable {
 
     private func elapsedLocation(
         at elapsed: Double,
-        boundary role: WorkoutTimeBoundaryRole
+        boundary role: WorkoutDistanceBoundaryRole
     ) -> ElapsedLocation {
         guard !routePoints.isEmpty else { return .point(0) }
         guard routePoints.count > 1 else { return .point(0) }
@@ -850,7 +824,7 @@ public struct WorkoutTimeline: Sendable {
     private func exactElapsedBoundaryIndex(
         atLastMatchingIndex last: Int,
         elapsed: Double,
-        role: WorkoutTimeBoundaryRole
+        role: WorkoutDistanceBoundaryRole
     ) -> Int {
         // The caller already found the last equal value with an upper-bound
         // search. Find the first equal value in O(log n) as well so many laps
@@ -899,28 +873,13 @@ public struct WorkoutTimeline: Sendable {
         return selected
     }
 
-    /// The clocks and source points between two range boundaries: elapsed
-    /// time, active time capped at elapsed time, the paused remainder, and
-    /// every source point from the lower boundary point to the upper one.
-    private static func rangeSpan<Boundary: WorkoutTimelineRangeBoundary>(
-        from start: Boundary,
-        to end: Boundary
-    ) -> (elapsedSeconds: Double, activeSeconds: Double, pausedSeconds: Double, sourcePointRange: Range<Int>) {
-        let elapsed = safeDifference(end.elapsedSeconds, start.elapsedSeconds)
-        let active = min(safeDifference(end.activeSeconds, start.activeSeconds), elapsed)
-        let paused = safeDifference(elapsed, active)
-        let lower = min(start.pointIndex, end.pointIndex)
-        let upper = max(start.pointIndex, end.pointIndex)
-        return (elapsed, active, paused, lower..<(upper + 1))
-    }
-
     // MARK: - Numeric safety
 
     private static func nonNegativeFinite(_ value: Double) -> Double {
         value.isFinite ? max(0, value) : 0
     }
 
-    private static func safeDifference(_ later: Double, _ earlier: Double) -> Double {
+    fileprivate static func safeDifference(_ later: Double, _ earlier: Double) -> Double {
         guard later.isFinite, earlier.isFinite else { return 0 }
         return max(0, later - earlier)
     }
@@ -935,14 +894,3 @@ public struct WorkoutTimeline: Sendable {
         first + ((second - first) * fraction)
     }
 }
-
-/// A range boundary sample: both distance and elapsed-time ranges measure
-/// their clocks and source points between two of these.
-private protocol WorkoutTimelineRangeBoundary {
-    var elapsedSeconds: Double { get }
-    var activeSeconds: Double { get }
-    var pointIndex: Int { get }
-}
-
-extension WorkoutTimeline.DistanceSample: WorkoutTimelineRangeBoundary {}
-extension WorkoutTimeline.ElapsedSample: WorkoutTimelineRangeBoundary {}

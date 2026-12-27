@@ -218,7 +218,7 @@ import Testing
         }
         let timeline = WorkoutTimeline(routePoints: points)
         let profile = try MovementProfile(routePoints: points, timeline: timeline)
-        let sample = WorkoutTimeline.ElapsedSample(
+        let sample = WorkoutTimeline.Sample(
             elapsedSeconds: 5,
             activeSeconds: -5,
             distanceMeters: 50,
