@@ -113,8 +113,8 @@ final class AppState {
 
     /// Presentation state for the open workout. `ContentView` mirrors the
     /// detail tab to scene storage; the map display mode is transient.
-    var workoutDetailTabRaw = "Overview"
-    var workoutMapDisplayModeRaw = "2D"
+    var workoutDetailTab = WorkoutDetailView.ViewTab.overview
+    var workoutMapDisplayMode = RouteMapDisplayMode.twoD
 
     /// Owns the comparison run, alignment mode, Route-Aware DTW load
     /// state, cache, and mapping.

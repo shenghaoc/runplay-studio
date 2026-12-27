@@ -50,29 +50,7 @@ struct WorkoutDetailView: View {
         }
     }
 
-    private var selectedTab: ViewTab {
-        ViewTab(rawValue: appState.workoutDetailTabRaw) ?? .overview
-    }
-
-    private var selectedTabBinding: Binding<ViewTab> {
-        Binding(
-            get: { ViewTab(rawValue: appState.workoutDetailTabRaw) ?? .overview },
-            set: {
-                appState.workoutDetailTabRaw = $0.rawValue
-            }
-        )
-    }
-
-    private var mapDisplayModeBinding: Binding<RouteMapDisplayMode> {
-        Binding(
-            get: {
-                RouteMapDisplayMode(rawValue: appState.workoutMapDisplayModeRaw) ?? .twoD
-            },
-            set: {
-                appState.workoutMapDisplayModeRaw = $0.rawValue
-            }
-        )
-    }
+    private var selectedTab: ViewTab { appState.workoutDetailTab }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -99,7 +77,7 @@ struct WorkoutDetailView: View {
             Divider()
 
             VStack(spacing: AppDesign.Spacing.large) {
-                TabBarView(selectedTab: selectedTabBinding)
+                TabBarView(selectedTab: $appState.workoutDetailTab)
                 mainContentArea
                     .layoutPriority(1)
                 replayDock
@@ -108,7 +86,7 @@ struct WorkoutDetailView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(AppDesign.workspaceBackground, ignoresSafeAreaEdges: .all)
-        .focusedSceneValue(\.workoutTabSelection, selectedTabBinding)
+        .focusedSceneValue(\.workoutTabSelection, $appState.workoutDetailTab)
         .focusedSceneValue(\.elevationActions, elevationActions)
         .focusedSceneValue(\.replayActions, ReplayActions(
             isAvailable: { replayController.hasPlayableTimeline },
@@ -312,7 +290,7 @@ struct WorkoutDetailView: View {
                 replaySeekCount: replayController.seekCount,
                 playbackSpeed: replayController.state.playbackSpeed,
                 mapViewModel: routeMapViewModel,
-                displayMode: mapDisplayModeBinding,
+                displayMode: $appState.workoutMapDisplayMode,
                 highlightedRangeMeters: highlightedRangeMeters,
                 announcementPolicy: appState.announcementPolicy
             )

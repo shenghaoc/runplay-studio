@@ -52,7 +52,7 @@ struct WorkoutViewCommands: Commands {
     @FocusedValue(\.elevationActions) private var elevationActions
     @FocusedValue(\.libraryActions) private var libraryActions
     @FocusedValue(\.mapActions) private var mapActions
-    @AppStorage(RouteMapStyleChoice.storageKey) private var mapStyleRaw = RouteMapStyleChoice.standard.rawValue
+    @AppStorage(RouteMapStyleChoice.storageKey) private var mapStyle = RouteMapStyleChoice.standard
     @FocusedValue(\.exportActions) private var exportActions
     @FocusedValue(\.sheetPresentationActive) private var sheetActive
 
@@ -336,23 +336,23 @@ struct WorkoutViewCommands: Commands {
 
             Menu {
                 Toggle(RouteMapStyleChoice.standard.displayName, isOn: Binding(
-                    get: { mapStyleRaw == RouteMapStyleChoice.standard.rawValue },
-                    set: { if $0 { mapStyleRaw = RouteMapStyleChoice.standard.rawValue } }
+                    get: { mapStyle == .standard },
+                    set: { if $0 { mapStyle = .standard } }
                 ))
                 .help("Show route maps as a standard map")
                 Toggle(RouteMapStyleChoice.satellite.displayName, isOn: Binding(
-                    get: { mapStyleRaw == RouteMapStyleChoice.satellite.rawValue },
-                    set: { if $0 { mapStyleRaw = RouteMapStyleChoice.satellite.rawValue } }
+                    get: { mapStyle == .satellite },
+                    set: { if $0 { mapStyle = .satellite } }
                 ))
                 .help("Show route maps as satellite imagery")
                 Toggle(RouteMapStyleChoice.hybrid.displayName, isOn: Binding(
-                    get: { mapStyleRaw == RouteMapStyleChoice.hybrid.rawValue },
-                    set: { if $0 { mapStyleRaw = RouteMapStyleChoice.hybrid.rawValue } }
+                    get: { mapStyle == .hybrid },
+                    set: { if $0 { mapStyle = .hybrid } }
                 ))
                 .help("Show route maps as satellite imagery with roads and labels")
             } label: {
                 Text(studioLocalized("Map Style"))
-                Text((RouteMapStyleChoice(rawValue: mapStyleRaw) ?? .standard).displayName)
+                Text(mapStyle.displayName)
             }
             .disabled(!mapAvailable)
 

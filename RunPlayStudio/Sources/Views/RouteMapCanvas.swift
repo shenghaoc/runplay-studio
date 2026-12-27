@@ -100,7 +100,7 @@ struct RouteMapCanvas: View {
     let onUserCameraChange: () -> Void
 
     /// The imagery under the routes: one saved choice for every route map.
-    @AppStorage(RouteMapStyleChoice.storageKey) private var storedStyleRaw = RouteMapStyleChoice.standard.rawValue
+    @AppStorage(RouteMapStyleChoice.storageKey) private var style = RouteMapStyleChoice.standard
     @State private var position: MapCameraPosition = .automatic
     @State private var currentCamera: MapCamera?
     @State private var visibleRegion: MKCoordinateRegion?
@@ -139,10 +139,6 @@ struct RouteMapCanvas: View {
         self.animateCamera = animateCamera
         self.followTarget = followTarget
         self.onUserCameraChange = onUserCameraChange
-    }
-
-    private var style: RouteMapStyleChoice {
-        RouteMapStyleChoice(rawValue: storedStyleRaw) ?? .standard
     }
 
     /// The gray of a stretch without data disappears on photographs, so it

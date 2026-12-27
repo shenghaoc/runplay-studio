@@ -56,7 +56,7 @@ struct ContentView: View {
     private let imports: WorkoutImportModel
     /// The selected workout and workout-detail tab are per-window scene state.
     @SceneStorage("runplay.selectedWorkoutID") private var storedSelectedWorkoutID = ""
-    @SceneStorage("runplay.workoutDetailTab") private var storedWorkoutDetailTabRaw = "Overview"
+    @SceneStorage("runplay.workoutDetailTab") private var storedWorkoutDetailTab = WorkoutDetailView.ViewTab.overview
     @Environment(\.scenePhase) private var scenePhase
     /// The window's undo manager, which Edit > Undo and Redo use.
     @Environment(\.undoManager) private var undoManager
@@ -375,13 +375,12 @@ struct ContentView: View {
             // Capture the scene-restored values before startup can change the
             // live selection or tab.
             let restoredWorkoutID = storedSelectedWorkoutID
-            let restoredTab = storedWorkoutDetailTabRaw
+            let restoredTab = storedWorkoutDetailTab
             await appState.startOnce()
             await appState.restoreSelectedWorkoutFromStorage(restoredWorkoutID)
             // Startup may have stored its fallback selection meanwhile.
             storedSelectedWorkoutID = appState.workoutIDToRemember?.uuidString ?? ""
-            appState.workoutDetailTabRaw = WorkoutDetailView.ViewTab(rawValue: restoredTab)?.rawValue
-                ?? WorkoutDetailView.ViewTab.overview.rawValue
+            appState.workoutDetailTab = restoredTab
         }
         .onChange(of: appState.workoutIDToRemember) { _, id in
             let value = id?.uuidString ?? ""
@@ -389,9 +388,9 @@ struct ContentView: View {
                 storedSelectedWorkoutID = value
             }
         }
-        .onChange(of: appState.workoutDetailTabRaw) { _, raw in
-            if storedWorkoutDetailTabRaw != raw {
-                storedWorkoutDetailTabRaw = raw
+        .onChange(of: appState.workoutDetailTab) { _, tab in
+            if storedWorkoutDetailTab != tab {
+                storedWorkoutDetailTab = tab
             }
         }
         .disabled(isWindowDisabled)
