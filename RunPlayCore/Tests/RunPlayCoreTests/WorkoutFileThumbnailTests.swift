@@ -70,11 +70,15 @@ import Testing
 
     @Test func testAFileThatTakesTooLongHasNoThumbnail() async {
         let run = Self.workout(pointCount: 11)
+        let release = DispatchSemaphore(value: 0)
 
+        // The import ends only after the load has given up. The limit is for a
+        // load that never does.
         let thumbnail = await WorkoutFileThumbnail.load(fileAt: Self.fileURL, timeLimit: .milliseconds(20)) { _ in
-            Thread.sleep(forTimeInterval: 0.5)
+            _ = release.wait(timeout: .now() + 60)
             return run
         }
+        release.signal()
 
         #expect(thumbnail == nil)
     }
