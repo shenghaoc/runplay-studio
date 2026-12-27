@@ -17,18 +17,18 @@ import Testing
         numberOfLaps: UInt16? = nil
     ) -> FITSessionMessage {
         var message = FITSessionMessage()
-        message.startTime = start ?? UInt32.max
-        message.timestamp = end ?? UInt32.max
-        message.totalElapsedTime = elapsedSeconds.map { $0 * 1_000 } ?? UInt32.max
+        message.startTime = start
+        message.timestamp = end
+        message.totalElapsedTime = elapsedSeconds.map { $0 * 1_000 }
         message.sport = sport?.rawValue
-        message.firstLapIndex = firstLapIndex ?? UInt16.max
-        message.numberOfLaps = numberOfLaps ?? UInt16.max
+        message.firstLapIndex = firstLapIndex
+        message.numberOfLaps = numberOfLaps
         return message
     }
 
     private func record(_ timestamp: UInt32?) -> FITRecordMessage {
         var message = FITRecordMessage()
-        message.timestamp = timestamp ?? UInt32.max
+        message.timestamp = timestamp
         return message
     }
 
@@ -38,9 +38,9 @@ import Testing
         end: UInt32?
     ) -> FITLapMessage {
         var message = FITLapMessage()
-        message.messageIndex = messageIndex ?? UInt16.max
-        message.startTime = start ?? UInt32.max
-        message.timestamp = end ?? UInt32.max
+        message.messageIndex = messageIndex
+        message.startTime = start
+        message.timestamp = end
         return message
     }
 
@@ -100,7 +100,7 @@ import Testing
 
     // MARK: - Shared boundary
 
-    @Test func testSharedBoundaryRecordBelongsToLaterSession() {
+    @Test func testSharedBoundaryRecordBelongsToLaterSession() throws {
         let sessions = [
             session(start: 100, end: 200),
             session(start: 200, end: 300)
@@ -108,18 +108,18 @@ import Testing
         let prepared = FITSessionAttribution.prepare(sessions: sessions)
         #expect(prepared.ambiguousIndexes.isEmpty, "Touching ranges are not overlapping")
 
-        let owners = FITSessionAttribution.attributeOwners(
+        let owners = try FITSessionAttribution.attributeOwners(
             timestamps: [150, 200, 250],
             orderedRanges: prepared.orderedRanges
         )
         #expect(owners == [0, 1, 1])
     }
 
-    @Test func testZeroLengthSessionDoesNotDemoteItself() {
+    @Test func testZeroLengthSessionDoesNotDemoteItself() throws {
         let prepared = FITSessionAttribution.prepare(sessions: [
             session(start: 100, end: 100)
         ])
-        let owners = FITSessionAttribution.attributeOwners(
+        let owners = try FITSessionAttribution.attributeOwners(
             timestamps: [100],
             orderedRanges: prepared.orderedRanges
         )
@@ -128,7 +128,7 @@ import Testing
 
     // MARK: - Overlap
 
-    @Test func testMaterialOverlapMarksBothSessionsAmbiguous() {
+    @Test func testMaterialOverlapMarksBothSessionsAmbiguous() throws {
         let prepared = FITSessionAttribution.prepare(sessions: [
             session(start: 100, end: 300),
             session(start: 200, end: 400)
@@ -136,7 +136,7 @@ import Testing
         #expect(prepared.ambiguousIndexes == [0, 1])
         #expect(prepared.orderedRanges.isEmpty)
 
-        let owners = FITSessionAttribution.attributeOwners(
+        let owners = try FITSessionAttribution.attributeOwners(
             timestamps: [250],
             orderedRanges: prepared.orderedRanges
         )
@@ -160,57 +160,57 @@ import Testing
 
     /// Timestamps 200 and 300 are the two range ends that no other session
     /// shares: an inclusive end keeps its boundary record.
-    @Test func testRecordsSplitBetweenSequentialSessions() {
+    @Test func testRecordsSplitBetweenSequentialSessions() throws {
         let prepared = FITSessionAttribution.prepare(sessions: [
             session(start: 100, end: 200),
             session(start: 300, end: 400)
         ])
         let records = [100, 150, 200, 250, 300, 400].map { record(UInt32($0)) }
-        let owners = FITSessionAttribution.attributeOwners(
-            timestamps: FITSessionAttribution.recordTimestamps(records),
+        let owners = try FITSessionAttribution.attributeOwners(
+            timestamps: records.map(\.timestamp),
             orderedRanges: prepared.orderedRanges
         )
         #expect(owners == [0, 0, 0, -1, 1, 1])
 
-        let buckets = FITSessionAttribution.buckets(owners: owners, sessionCount: 2)
+        let buckets = try FITSessionAttribution.buckets(owners: owners, sessionCount: 2)
         #expect(buckets[0] == [0, 1, 2])
         #expect(buckets[1] == [4, 5])
     }
 
-    @Test func testUntimestampedRecordsAreExcluded() {
+    @Test func testUntimestampedRecordsAreExcluded() throws {
         let prepared = FITSessionAttribution.prepare(sessions: [
             session(start: 100, end: 200),
             session(start: 300, end: 400)
         ])
         let records = [record(120), record(nil), record(320)]
-        let owners = FITSessionAttribution.attributeOwners(
-            timestamps: FITSessionAttribution.recordTimestamps(records),
+        let owners = try FITSessionAttribution.attributeOwners(
+            timestamps: records.map(\.timestamp),
             orderedRanges: prepared.orderedRanges
         )
         #expect(owners == [0, FITSessionAttribution.unattributed, 1])
     }
 
-    @Test func testNonChronologicalSourceOrderStillAttributesCorrectlyAndPreservesOrder() {
+    @Test func testNonChronologicalSourceOrderStillAttributesCorrectlyAndPreservesOrder() throws {
         let prepared = FITSessionAttribution.prepare(sessions: [
             session(start: 100, end: 200),
             session(start: 300, end: 400)
         ])
         // Deliberately out of order in the container.
         let timestamps: [UInt32?] = [350, 100, 400, 150, 300]
-        let owners = FITSessionAttribution.attributeOwners(
+        let owners = try FITSessionAttribution.attributeOwners(
             timestamps: timestamps,
             orderedRanges: prepared.orderedRanges
         )
         #expect(owners == [1, 0, 1, 0, 1])
 
-        let buckets = FITSessionAttribution.buckets(owners: owners, sessionCount: 2)
+        let buckets = try FITSessionAttribution.buckets(owners: owners, sessionCount: 2)
         #expect(buckets[0] == [1, 3], "Buckets must stay in source order")
         #expect(buckets[1] == [0, 2, 4])
     }
 
     // MARK: - Event attribution
 
-    @Test func testEventsScopedToOwningSession() {
+    @Test func testEventsScopedToOwningSession() throws {
         let prepared = FITSessionAttribution.prepare(sessions: [
             session(start: 100, end: 200),
             session(start: 300, end: 400)
@@ -221,7 +221,6 @@ import Testing
         pauseInFirst.eventType = 1
 
         var untimestamped = FITEventMessage()
-        untimestamped.timestamp = UInt32.max
         untimestamped.event = 0
         untimestamped.eventType = 0
 
@@ -230,10 +229,8 @@ import Testing
         startInSecond.event = 0
         startInSecond.eventType = 0
 
-        let owners = FITSessionAttribution.attributeOwners(
-            timestamps: FITSessionAttribution.eventTimestamps(
-                [pauseInFirst, untimestamped, startInSecond]
-            ),
+        let owners = try FITSessionAttribution.attributeOwners(
+            timestamps: [pauseInFirst, untimestamped, startInSecond].map(\.timestamp),
             orderedRanges: prepared.orderedRanges
         )
         #expect(owners == [0, FITSessionAttribution.unattributed, 1])
@@ -241,7 +238,7 @@ import Testing
 
     // MARK: - Lap attribution
 
-    @Test func testLapsAssociatedByFirstLapIndexAndCount() {
+    @Test func testLapsAssociatedByFirstLapIndexAndCount() throws {
         let sessions = [
             session(start: 100, end: 200, firstLapIndex: 0, numberOfLaps: 2),
             session(start: 300, end: 400, firstLapIndex: 2, numberOfLaps: 1)
@@ -252,7 +249,7 @@ import Testing
             lap(messageIndex: 2, start: 300, end: 400)
         ]
         let prepared = FITSessionAttribution.prepare(sessions: sessions)
-        let result = FITSessionAttribution.attributeLaps(
+        let result = try FITSessionAttribution.attributeLaps(
             laps: laps,
             sessions: sessions,
             prepared: prepared
@@ -261,12 +258,12 @@ import Testing
         #expect(result[1] == [2])
     }
 
-    @Test func testLapMessageIndexUsesLowerTwelveBits() {
+    @Test func testLapMessageIndexUsesLowerTwelveBits() throws {
         // Bit 15 is the FIT `selected` flag; it must not shift the ordinal.
         let sessions = [session(start: 100, end: 200, firstLapIndex: 0, numberOfLaps: 1)]
         let laps = [lap(messageIndex: 0x8000, start: 100, end: 200)]
         let prepared = FITSessionAttribution.prepare(sessions: sessions)
-        let result = FITSessionAttribution.attributeLaps(
+        let result = try FITSessionAttribution.attributeLaps(
             laps: laps,
             sessions: sessions,
             prepared: prepared
@@ -274,7 +271,7 @@ import Testing
         #expect(result[0] == [0])
     }
 
-    @Test func testLapTimestampFallbackWhenIndexMetadataAbsent() {
+    @Test func testLapTimestampFallbackWhenIndexMetadataAbsent() throws {
         let sessions = [
             session(start: 100, end: 200),
             session(start: 300, end: 400)
@@ -284,7 +281,7 @@ import Testing
             lap(messageIndex: nil, start: 320, end: 380)
         ]
         let prepared = FITSessionAttribution.prepare(sessions: sessions)
-        let result = FITSessionAttribution.attributeLaps(
+        let result = try FITSessionAttribution.attributeLaps(
             laps: laps,
             sessions: sessions,
             prepared: prepared
@@ -293,14 +290,14 @@ import Testing
         #expect(result[1] == [1])
     }
 
-    @Test func testUnattributableLapIsExcluded() {
+    @Test func testUnattributableLapIsExcluded() throws {
         let sessions = [
             session(start: 100, end: 200),
             session(start: 300, end: 400)
         ]
         let laps = [lap(messageIndex: nil, start: nil, end: nil)]
         let prepared = FITSessionAttribution.prepare(sessions: sessions)
-        let result = FITSessionAttribution.attributeLaps(
+        let result = try FITSessionAttribution.attributeLaps(
             laps: laps,
             sessions: sessions,
             prepared: prepared
@@ -308,7 +305,7 @@ import Testing
         #expect(result.allSatisfy { $0.isEmpty })
     }
 
-    @Test func testConflictingIndexClaimsFallBackToTimestamps() {
+    @Test func testConflictingIndexClaimsFallBackToTimestamps() throws {
         // Both sessions claim lap ordinal 0. Neither may own it by index.
         let sessions = [
             session(start: 100, end: 200, firstLapIndex: 0, numberOfLaps: 1),
@@ -316,7 +313,7 @@ import Testing
         ]
         let laps = [lap(messageIndex: 0, start: 320, end: 380)]
         let prepared = FITSessionAttribution.prepare(sessions: sessions)
-        let result = FITSessionAttribution.attributeLaps(
+        let result = try FITSessionAttribution.attributeLaps(
             laps: laps,
             sessions: sessions,
             prepared: prepared
@@ -325,7 +322,7 @@ import Testing
         #expect(result[1] == [0], "Timestamp fallback resolves the conflicted lap")
     }
 
-    @Test func testNoLapAppearsInTwoSessions() {
+    @Test func testNoLapAppearsInTwoSessions() throws {
         let sessions = [
             session(start: 100, end: 200, firstLapIndex: 0, numberOfLaps: 1),
             session(start: 300, end: 400)
@@ -333,7 +330,7 @@ import Testing
         // The indexed lap also falls inside session 1's timestamp range.
         let laps = [lap(messageIndex: 0, start: 350, end: 380)]
         let prepared = FITSessionAttribution.prepare(sessions: sessions)
-        let result = FITSessionAttribution.attributeLaps(
+        let result = try FITSessionAttribution.attributeLaps(
             laps: laps,
             sessions: sessions,
             prepared: prepared
@@ -343,14 +340,14 @@ import Testing
         #expect(result[0] == [0], "Index metadata wins over timestamp range")
     }
 
-    @Test func testSessionDeclaringZeroLapsAbsorbsNoStrayLaps() {
+    @Test func testSessionDeclaringZeroLapsAbsorbsNoStrayLaps() throws {
         let sessions = [
             session(start: 100, end: 200, firstLapIndex: 0, numberOfLaps: 0),
             session(start: 300, end: 400)
         ]
         let laps = [lap(messageIndex: nil, start: 120, end: 180)]
         let prepared = FITSessionAttribution.prepare(sessions: sessions)
-        let result = FITSessionAttribution.attributeLaps(
+        let result = try FITSessionAttribution.attributeLaps(
             laps: laps,
             sessions: sessions,
             prepared: prepared
@@ -368,10 +365,10 @@ import Testing
         ]
         let records = (0..<10_000).map { record(UInt32($0)) }
         let decodedFile = FITDecodedFile(sessions: sessions, records: records)
-        // Entry + boundary preparation consume two probes, timestamp extraction
-        // consumes ten more at a 1,000-record stride, and the owner walk checks
-        // once before its first chronological-order probe. Cancel on that next
-        // probe to prove the attribution walk itself remains interruptible.
+        // Entry and boundary preparation take two checks, the owner walk takes
+        // one at its start, and the chronological-order pass takes ten at a
+        // 1,000-record stride. Cancel on the next check to prove the
+        // attribution walk itself remains interruptible.
         let probe = AttributionCancellationProbe(cancelOnCheck: 14)
 
         let error = #expect(throws: (any Error).self) {

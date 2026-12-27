@@ -847,9 +847,8 @@ import Testing
         // "other" names no unit, so it must not invent a placeholder string.
         #expect(description(units: nil, baseUnitID: 0).resolvedUnit == nil)
 
-        // Absent and invalid resolve to nothing.
+        // Absent resolves to nothing.
         #expect(description(units: nil, baseUnitID: nil).resolvedUnit == nil)
-        #expect(description(units: nil, baseUnitID: 0xFFFF).resolvedUnit == nil)
 
         // An id outside the enum stays visible rather than being dropped, so
         // a future profile addition surfaces instead of vanishing.

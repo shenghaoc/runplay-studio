@@ -604,7 +604,7 @@ import ZIPFoundation
         ])
 
         let result = try await scan(zip)
-        #expect(result.report.unmatchedRouteReferenceCount == 1)
+        #expect(result.candidates.count(where: \.namesMissingRouteFile) == 1)
 
         let (store, storeActor, _) = makeStore(named: "lib-missing-route")
         let report = try await makeService().importNewRuns(of: result, archiveAt: zip, storeActor: storeActor)
@@ -661,8 +661,8 @@ import ZIPFoundation
         ])
 
         let result = try await scan(zip)
-        #expect(result.report.droppedWorkoutCount == 1)
-        #expect(result.report.unmatchedRouteReferenceCount == 1)
+        #expect(result.droppedWorkoutCount == 1)
+        #expect(result.candidates.count(where: \.namesMissingRouteFile) == 1)
         #expect(result.counts == WorkoutBatchScanCounts(newCount: 1, unreadableCount: 1))
 
         let (_, storeActor, _) = makeStore(named: "lib-losses")

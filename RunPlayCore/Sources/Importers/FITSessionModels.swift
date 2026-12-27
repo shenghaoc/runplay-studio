@@ -5,7 +5,7 @@ import Foundation
 /// Structured reason a discovered FIT session is or is not importable.
 ///
 /// Free-form strings are never the only representation: `statusDetail` adds
-/// context, but selection, reporting, and tests key off this enum.
+/// context, but the counts, the import and tests key off this enum.
 public enum FITSessionCandidateStatus: String, Codable, Hashable, Sendable, CaseIterable {
     case ready
     case duplicate
@@ -16,11 +16,7 @@ public enum FITSessionCandidateStatus: String, Codable, Hashable, Sendable, Case
     case exceedsResourceLimit
     case parseFailed
 
-    /// Only `.ready` is ever selected by default.
-    public var isImportableByDefault: Bool {
-        self == .ready
-    }
-
+    /// Why a session that is not ready fails, when it has no detail.
     public var userFacingSummary: String {
         switch self {
         case .ready: return coreLocalized("Ready")
@@ -40,7 +36,7 @@ public enum FITSessionCandidateStatus: String, Codable, Hashable, Sendable, Case
 /// One session discovered inside a FIT container.
 ///
 /// Deliberately lightweight: it never retains records, route points, decoded
-/// message containers, or UI types, so the review sheet can stay open without
+/// message containers, or UI types, so the import screen can stay open without
 /// pinning a parsed FIT file in memory.
 public struct FITSessionDescriptor: Identifiable, Hashable, Sendable {
     /// Stable identity, equal to `providerActivityID`.
@@ -49,20 +45,14 @@ public struct FITSessionDescriptor: Identifiable, Hashable, Sendable {
     /// Zero-based ordinal in FIT source order. Display order follows this.
     public let sourceIndex: Int
     public let startDate: Date?
-    public let endDate: Date?
     public let sport: FITSessionSportClassification
     /// Human-readable sport name, e.g. "Running".
     public let sportDescription: String
-    public let subSportDescription: String?
-    public let elapsedSeconds: Double?
-    public let timerSeconds: Double?
-    public let reportedDistanceMeters: Double?
     /// Records attributed to this session that carry usable GPS coordinates.
     public let gpsRecordCount: Int
     public let recordedLapCount: Int
     public let status: FITSessionCandidateStatus
     public let statusDetail: String?
-    public let isSelectedByDefault: Bool
     /// Versioned content-derived identity — never a bare array index.
     public let providerActivityID: String
     /// Concise, user-facing name. Contains no fingerprints or FIT internals.
@@ -71,41 +61,26 @@ public struct FITSessionDescriptor: Identifiable, Hashable, Sendable {
     public init(
         sourceIndex: Int,
         startDate: Date? = nil,
-        endDate: Date? = nil,
         sport: FITSessionSportClassification,
         sportDescription: String,
-        subSportDescription: String? = nil,
-        elapsedSeconds: Double? = nil,
-        timerSeconds: Double? = nil,
-        reportedDistanceMeters: Double? = nil,
         gpsRecordCount: Int = 0,
         recordedLapCount: Int = 0,
         status: FITSessionCandidateStatus,
         statusDetail: String? = nil,
-        isSelectedByDefault: Bool = false,
         providerActivityID: String,
         displayName: String
     ) {
         self.sourceIndex = sourceIndex
         self.startDate = startDate
-        self.endDate = endDate
         self.sport = sport
         self.sportDescription = sportDescription
-        self.subSportDescription = subSportDescription
-        self.elapsedSeconds = elapsedSeconds
-        self.timerSeconds = timerSeconds
-        self.reportedDistanceMeters = reportedDistanceMeters
         self.gpsRecordCount = gpsRecordCount
         self.recordedLapCount = recordedLapCount
         self.status = status
         self.statusDetail = statusDetail
-        self.isSelectedByDefault = isSelectedByDefault
         self.providerActivityID = providerActivityID
         self.displayName = displayName
     }
-
-    /// One-based ordinal for user-facing text.
-    public var displayOrdinal: Int { sourceIndex + 1 }
 }
 
 // MARK: - Scan result
@@ -114,36 +89,26 @@ public struct FITSessionDescriptor: Identifiable, Hashable, Sendable {
 public enum FITSessionScanRouting: String, Codable, Hashable, Sendable {
     /// Zero or one session message: use the single-workout path.
     case direct
-    /// Two or more session messages: present the review sheet.
+    /// Two or more session messages: present the import screen.
     case review
 }
 
-/// Result of scanning a FIT container before user selection.
+/// Result of scanning a FIT container before the import.
 public struct FITSessionScanResult: Hashable, Sendable {
     public var routing: FITSessionScanRouting
-    public var fileName: String
     /// Lowercase hex SHA-256 of the whole original container.
     public var containerSHA256: String
-    /// Session messages present in the container.
-    public var totalSessionMessageCount: Int
     /// Descriptors in FIT source order.
     public var candidates: [FITSessionDescriptor]
-    public var warnings: [String]
 
     public init(
         routing: FITSessionScanRouting = .direct,
-        fileName: String = "",
         containerSHA256: String = "",
-        totalSessionMessageCount: Int = 0,
-        candidates: [FITSessionDescriptor] = [],
-        warnings: [String] = []
+        candidates: [FITSessionDescriptor] = []
     ) {
         self.routing = routing
-        self.fileName = fileName
         self.containerSHA256 = containerSHA256
-        self.totalSessionMessageCount = totalSessionMessageCount
         self.candidates = candidates
-        self.warnings = warnings
     }
 
     /// The sessions an import adds, in FIT source order.

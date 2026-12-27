@@ -47,7 +47,7 @@ public enum WorkoutResourceLimitError: Error, LocalizedError, Sendable, Equatabl
     public var errorDescription: String? {
         switch self {
         case .routePointLimitExceeded(let count, let limit):
-            let formattedLimit = Self.formatted(limit)
+            let formattedLimit = limit.formatted()
             if count > limit {
                 return coreLocalized("This workout has more than \(formattedLimit) route points, which is the maximum RunPlay Studio supports. It was not imported. Split the recording into shorter workouts and import them separately.")
             }
@@ -56,13 +56,6 @@ public enum WorkoutResourceLimitError: Error, LocalizedError, Sendable, Equatabl
             let megabytes = limitBytes / (1024 * 1024)
             return coreLocalized("This file is larger than \(megabytes) MB, which is the maximum RunPlay Studio reads. It was not imported.")
         }
-    }
-
-    private static func formatted(_ value: Int) -> String {
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .decimal
-        formatter.locale = Locale.current
-        return formatter.string(from: NSNumber(value: value)) ?? String(value)
     }
 }
 

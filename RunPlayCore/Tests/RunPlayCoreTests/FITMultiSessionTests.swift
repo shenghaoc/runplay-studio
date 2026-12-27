@@ -51,14 +51,12 @@ import Testing
     @Test func testLegacyFileWithNoSessionsRoutesDirect() async throws {
         let result = try await scan(FITMultiSessionFixtureBuilder.legacyNoSessions())
         #expect(result.routing == .direct)
-        #expect(result.totalSessionMessageCount == 0)
         #expect(result.candidates.isEmpty, "A legacy file must not open a review sheet")
     }
 
     @Test func testSingleSessionFileRoutesDirect() async throws {
         let result = try await scan(FITMultiSessionFixtureBuilder.singleRunningSession())
         #expect(result.routing == .direct)
-        #expect(result.totalSessionMessageCount == 1)
         #expect(result.candidates.isEmpty)
     }
 
@@ -100,9 +98,8 @@ import Testing
         let result = try await scan(FITMultiSessionFixtureBuilder.runningPlus(sport: .cycling))
         #expect(result.candidates.count == 2)
         #expect(result.candidates[0].status == .ready)
-        #expect(result.candidates[0].isSelectedByDefault)
         #expect(result.candidates[1].status == .unsupportedSport)
-        #expect(!result.candidates[1].isSelectedByDefault)
+        #expect(result.newRuns.map(\.sourceIndex) == [0])
         #expect(result.candidates[1].sportDescription == "Cycling")
         #expect(result.candidates[1].statusDetail == "Cycling sessions are not supported.")
     }
@@ -180,7 +177,7 @@ import Testing
         )
         let result = try await scan(data)
         #expect(result.candidates[1].status == .invalidBoundaries)
-        #expect(!result.candidates[1].isSelectedByDefault)
+        #expect(!result.newRuns.contains { $0.sourceIndex == 1 })
     }
 
     @Test func testOverlappingSessionsAreAmbiguousAndNotSelected() async throws {
@@ -197,7 +194,6 @@ import Testing
         #expect(result.candidates[0].status == .ambiguousAttribution)
         #expect(result.candidates[1].status == .ambiguousAttribution)
         #expect(result.newRuns.isEmpty)
-        #expect(!result.warnings.isEmpty)
     }
 
     @Test func testSharedBoundaryRecordIsNotCountedTwice() async throws {

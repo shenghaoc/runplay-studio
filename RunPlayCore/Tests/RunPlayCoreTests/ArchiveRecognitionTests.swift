@@ -28,7 +28,9 @@ import ZIPFoundation
         (path: "apple_health_export/导出.xml", text: "<HealthData/>", health: true, strava: false),
         (path: "apple_health_export/other.xml", text: "<gpx/>", health: false, strava: false),
         (path: "export_1/activities.csv", text: "Activity ID", health: false, strava: true),
+        (path: "a/b/c/Activities.CSV", text: "Activity ID", health: false, strava: true),
         (path: "photos/readme.txt", text: "x", health: false, strava: false),
+        (path: "photos/activities.csv", text: "Activity ID", health: false, strava: false),
     ])
     func testArchiveIsRecognizedByItsEntries(
         path: String, text: String, health: Bool, strava: Bool
@@ -36,6 +38,16 @@ import ZIPFoundation
         try write([(path, text)])
         #expect(try await AppleHealthArchiveService().containsHealthExport(archiveAt: url) == health)
         #expect(try await StravaArchiveService().containsActivityTable(archiveAt: url) == strava)
+    }
+
+    @Test func testAnArchiveWithTooManyEntriesIsRefusedEvenWithATable() async throws {
+        try write([("activities.csv", "Activity ID"), ("a.txt", "a"), ("b.txt", "b")])
+        var policy = WorkoutArchiveSecurityPolicy.default
+        policy.maxEntryCount = 2
+        let service = StravaArchiveService(policy: policy)
+        await #expect(throws: WorkoutArchiveError.tooManyEntries) {
+            try await service.containsActivityTable(archiveAt: self.url)
+        }
     }
 
     @Test func testAFileThatIsNoArchiveThrows() async throws {

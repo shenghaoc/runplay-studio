@@ -5,7 +5,6 @@ import ZIPFoundation
 enum WorkoutArchiveError: Error, LocalizedError, Equatable, Sendable {
     case archiveTooLarge
     case cannotOpenArchive(String)
-    case notSupportedExport
     case tooManyEntries
     case cancelled
 
@@ -15,8 +14,6 @@ enum WorkoutArchiveError: Error, LocalizedError, Equatable, Sendable {
             return coreLocalized("This archive exceeds the maximum supported size.")
         case .cannotOpenArchive(let detail):
             return coreLocalized("Could not open the archive. \(detail)")
-        case .notSupportedExport:
-            return coreLocalized("This ZIP does not appear to be a supported Strava bulk export.")
         case .tooManyEntries:
             return coreLocalized("This archive has too many entries to process safely.")
         case .cancelled:
@@ -48,7 +45,13 @@ public actor StravaArchiveService {
     /// Whether the archive holds an activities.csv, the table of a Strava bulk
     /// export. Reads the entry list only. Throws when the file is no archive.
     public func containsActivityTable(archiveAt url: URL) async throws -> Bool {
-        try entryInventory(of: openArchive(at: url)).activitiesCSVPath != nil
+        // No index: a ZIP of any kind comes here, and an index of deep folders
+        // is much larger than the entry list.
+        var isFound = false
+        try forEachFile(in: openArchive(at: url)) { path, _ in
+            if (path as NSString).lastPathComponent.lowercased() == "activities.csv" { isFound = true }
+        }
+        return isFound
     }
 
     public func scanArchive(
@@ -58,78 +61,28 @@ public actor StravaArchiveService {
         try Task.checkCancellation()
 
         let archive = try openArchive(at: url)
-
-        let inventory = try entryInventory(of: archive)
-        let entryPaths = inventory.entryPaths
-        let entrySizes = inventory.entrySizes
-        let entryCount = inventory.entryCount
-        let ignored = inventory.ignoredCount
-        let unsafeCount = inventory.unsafeCount
-
-        let entryIndex = try makeEntryIndex(for: archive)
-        let (metadataTable, metadataFound) = try stravaMetadata(
-            at: inventory.activitiesCSVPath, entrySizes: entrySizes, archive: archive, entryIndex: entryIndex
-        )
+        let index = try entryIndex(of: archive)
 
         // An activities.csv with rows, and either a row that names an entry of
         // the archive or any supported activity file.
-        let activityFiles = entryPaths.filter {
-            WorkoutArchiveActivityFormat.detect(fromPath: $0) != .unsupported
-        }
-        let recognized = metadataFound
-            && !metadataTable.rows.isEmpty
-            && (Self.hasMappedRows(metadataTable, entryPaths: entryPaths) || !activityFiles.isEmpty)
-
-        let estimatedTotalSourceBytes = activityFiles.reduce(Int64.zero) { partial, path in
-            let size = entrySizes[path]?.uncompressed ?? entrySizes[path]?.compressed ?? 0
-            let (sum, overflow) = partial.addingReportingOverflow(size)
-            return overflow ? .max : sum
-        }
-        var diagnostics = WorkoutArchiveScanDiagnostics(
-            archiveName: url.lastPathComponent,
-            entryCount: entryCount,
-            ignoredEntryCount: ignored,
-            unsafeEntryCount: unsafeCount,
-            metadataCSVFound: metadataFound,
-            metadataFilenameColumnPresent: metadataTable.hasFilenameColumn,
-            estimatedTotalSourceBytes: estimatedTotalSourceBytes
-        )
-
-        if !recognized {
-            return WorkoutArchiveScanResult(
-                candidates: [],
-                diagnostics: diagnostics,
-                isRecognizedStravaExport: false,
-                rejectionMessage: coreLocalized("This ZIP does not appear to be a supported Strava bulk export.")
-            )
-        }
-
-        var built = WorkoutArchiveCandidateBuilder.buildCandidates(
-            metadataRows: metadataTable.rows,
-            entryPaths: entryPaths,
-            entrySizes: entrySizes,
-            existingWorkouts: existingWorkouts,
-            hasFilenameColumn: metadataTable.hasFilenameColumn,
-            policy: policy
-        )
-        let totalLimitRejected = enforceTotalCandidateLimit(on: &built.candidates)
-        diagnostics.warnings.append(contentsOf: built.diagnosticsExtras)
-        if totalLimitRejected > 0 {
-            diagnostics.warnings.append(
-                coreLocalized("\(totalLimitRejected) candidates exceed the total archive import size limit.")
-            )
-        }
-        if !metadataTable.hasFilenameColumn {
-            diagnostics.warnings.append(
-                coreLocalized("Filename column missing; metadata matching and deduplication are less complete.")
-            )
+        guard let rows = try stravaMetadataRows(in: archive, index: index), !rows.isEmpty,
+              Self.hasMappedRows(rows, index: index)
+                || index.byLowercased.keys.contains(where: {
+                    WorkoutArchiveActivityFormat.detect(fromPath: $0) != .unsupported
+                })
+        else {
+            return WorkoutArchiveScanResult()
         }
 
         return WorkoutArchiveScanResult(
-            candidates: built.candidates,
-            diagnostics: diagnostics,
-            isRecognizedStravaExport: true,
-            rejectionMessage: nil
+            candidates: WorkoutArchiveCandidateBuilder.buildCandidates(
+                metadataRows: rows,
+                pathIndex: index,
+                sizes: { (Int64($0.compressedSize), Int64($0.uncompressedSize)) },
+                existingWorkouts: existingWorkouts,
+                policy: policy
+            ),
+            isRecognizedStravaExport: true
         )
     }
 
@@ -142,9 +95,8 @@ public actor StravaArchiveService {
             )
         }
 
-        let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
-        let fileSize = (attributes[.size] as? NSNumber)?.int64Value ?? 0
-        if fileSize > policy.maxArchiveFileBytes {
+        let fileSize = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+        if Int64(fileSize) > policy.maxArchiveFileBytes {
             throw WorkoutArchiveError.archiveTooLarge
         }
 
@@ -155,134 +107,105 @@ public actor StravaArchiveService {
         }
     }
 
-    /// The regular, safe, non-ignored entries of an archive with their
-    /// sizes, the ignored and unsafe entry counts, and the shallowest
-    /// activities.csv.
-    private struct EntryInventory {
-        var entryPaths: [String] = []
-        var entrySizes: [String: (compressed: Int64?, uncompressed: Int64?)] = [:]
-        var ignoredCount = 0
-        var unsafeCount = 0
-        var entryCount = 0
-        var activitiesCSVPath: String?
+    /// The entries of an opened archive by path, from one pass over it.
+    private typealias EntryIndex = WorkoutArchivePathValidator.PathIndex<Entry>
+
+    private func entryIndex(of archive: Archive) throws -> EntryIndex {
+        var entries: [(path: String, value: Entry)] = []
+        // A repeated path stays in the index, which marks it ambiguous
+        // rather than resolving it to an arbitrary entry.
+        try forEachFile(in: archive) { entries.append(($0, $1)) }
+        return EntryIndex(entries: entries)
     }
 
-    private func entryInventory(of archive: Archive) throws -> EntryInventory {
-        var inventory = EntryInventory()
-        var seenNormalizedPaths = Set<String>()
-
+    /// Visits the regular files of an archive that have a safe path, with that
+    /// path. Junk, media and nested archives are left out. Each visited entry
+    /// has declared sizes within `Int64`.
+    private func forEachFile(in archive: Archive, _ visit: (String, Entry) -> Void) throws {
+        var entryCount = 0
         for entry in archive {
-            inventory.entryCount += 1
-            if inventory.entryCount > policy.maxEntryCount {
+            entryCount += 1
+            if entryCount > policy.maxEntryCount {
                 throw WorkoutArchiveError.tooManyEntries
             }
-            if inventory.entryCount % policy.cancellationCheckStride == 0 {
+            if entryCount % policy.cancellationCheckStride == 0 {
                 try Task.checkCancellation()
             }
-
-            if entry.type == .directory {
-                inventory.ignoredCount += 1
+            // Directories, symlinks and special types are never read.
+            guard entry.type == .file,
+                  case .valid(let normalized) = WorkoutArchivePathValidator.validate(
+                    entry.path,
+                    maxLength: policy.maxPathLength
+                  ),
+                  !WorkoutArchivePathValidator.shouldIgnore(normalized),
+                  // Nested zip is never extracted.
+                  !normalized.lowercased().hasSuffix(".zip")
+            else {
                 continue
             }
-            // Reject symlinks and special types.
-            if entry.type != .file {
-                inventory.unsafeCount += 1
-                continue
+            guard entry.compressedSize <= UInt64(Int64.max) else {
+                throw WorkoutArchiveError.cannotOpenArchive(
+                    coreLocalized("Entry compressed size exceeds the supported limit")
+                )
             }
-
-            let pathResult = WorkoutArchivePathValidator.validate(
-                entry.path,
-                maxLength: policy.maxPathLength
-            )
-            guard case .valid(let normalized) = pathResult else {
-                inventory.unsafeCount += 1
-                continue
+            guard entry.uncompressedSize <= UInt64(Int64.max) else {
+                throw WorkoutArchiveError.cannotOpenArchive(
+                    coreLocalized("Entry uncompressed size exceeds the supported limit")
+                )
             }
-
-            if WorkoutArchivePathValidator.shouldIgnore(normalized) {
-                inventory.ignoredCount += 1
-                continue
-            }
-
-            // Nested zip is never extracted.
-            if normalized.lowercased().hasSuffix(".zip") {
-                inventory.ignoredCount += 1
-                continue
-            }
-
-            if !seenNormalizedPaths.insert(normalized).inserted {
-                // Keep both paths in the inventory so candidate matching marks
-                // the entry ambiguous rather than importing an arbitrary one.
-                inventory.unsafeCount += 1
-            }
-
-            let compressed = try checkedEntrySize(entry.compressedSize, label: .compressed)
-            let uncompressed = try checkedEntrySize(entry.uncompressedSize, label: .uncompressed)
-            inventory.entryPaths.append(normalized)
-            inventory.entrySizes[normalized] = (compressed, uncompressed)
-
-            // Locate activities.csv (any depth, optional root folder).
-            let last = (normalized as NSString).lastPathComponent.lowercased()
-            if last == "activities.csv" {
-                // Prefer shallowest path if multiple.
-                if inventory.activitiesCSVPath == nil
-                    || normalized.split(separator: "/").count
-                    < (inventory.activitiesCSVPath?.split(separator: "/").count ?? Int.max) {
-                    inventory.activitiesCSVPath = normalized
-                }
-            }
+            visit(normalized, entry)
         }
-        return inventory
     }
 
-    /// The parsed activities.csv and whether it parsed. An oversized CSV is
-    /// refused; a malformed one is reported as not found.
-    private func stravaMetadata(
-        at activitiesCSVPath: String?,
-        entrySizes: [String: (compressed: Int64?, uncompressed: Int64?)],
-        archive: Archive,
-        entryIndex: ArchiveEntryIndex
-    ) throws -> (table: StravaActivityMetadataTable, found: Bool) {
-        var metadataTable = StravaActivityMetadataTable()
-        var metadataFound = false
-        if let csvPath = activitiesCSVPath {
-            let sizes = entrySizes[csvPath]
-            if let uncompressed = sizes?.uncompressed, uncompressed > policy.maxMetadataCSVBytes {
+    /// The shallowest activities.csv of an archive, at any depth; the first
+    /// in archive order among equals.
+    private static func activitiesCSVPath(in index: EntryIndex) -> String? {
+        index.byLowercasedLastComponent["activities.csv"]?.min {
+            $0.split(separator: "/").count < $1.split(separator: "/").count
+        }
+    }
+
+    /// The rows of the archive's activities.csv, or nil when the archive has
+    /// none or it cannot be read or parsed. An oversized CSV is refused.
+    private func stravaMetadataRows(
+        in archive: Archive,
+        index: EntryIndex
+    ) throws -> [StravaActivityMetadataRow]? {
+        guard let csvPath = Self.activitiesCSVPath(in: index) else { return nil }
+        if let entry = index.value(at: csvPath) {
+            if Int64(entry.uncompressedSize) > policy.maxMetadataCSVBytes {
                 throw WorkoutArchiveError.cannotOpenArchive(
                     coreLocalized("activities.csv exceeds size limit.")
                 )
             }
-            if let compressed = sizes?.compressed, compressed > policy.maxMetadataCSVBytes {
+            if Int64(entry.compressedSize) > policy.maxMetadataCSVBytes {
                 throw WorkoutArchiveError.cannotOpenArchive(
                     coreLocalized("activities.csv compressed size exceeds limit.")
                 )
             }
-            do {
-                let data = try readEntry(
-                    path: csvPath,
-                    archive: archive,
-                    entryIndex: entryIndex,
-                    maxUncompressed: Int(policy.maxMetadataCSVBytes)
-                )
-                metadataTable = try csvParser.parseStravaActivitiesCSV(from: data)
-                metadataFound = true
-            } catch is CancellationError {
-                throw WorkoutArchiveError.cancelled
-            } catch WorkoutArchiveCSVError.cancelled {
-                throw WorkoutArchiveError.cancelled
-            } catch {
-                metadataFound = false
-            }
         }
-        return (metadataTable, metadataFound)
+        do {
+            let data = try readEntry(
+                path: csvPath,
+                archive: archive,
+                index: index,
+                maxUncompressed: Int(policy.maxMetadataCSVBytes)
+            )
+            return try csvParser.parseStravaActivitiesCSV(from: data).rows
+        } catch is CancellationError {
+            throw WorkoutArchiveError.cancelled
+        } catch WorkoutArchiveCSVError.cancelled {
+            throw WorkoutArchiveError.cancelled
+        } catch {
+            return nil
+        }
     }
 
     /// Whether any metadata row names a file the archive holds.
-    private static func hasMappedRows(_ metadataTable: StravaActivityMetadataTable, entryPaths: [String]) -> Bool {
-        let pathIndex = WorkoutArchivePathValidator.PathIndex(entries: entryPaths)
-        return metadataTable.rows.contains { row in
+    private static func hasMappedRows(_ rows: [StravaActivityMetadataRow], index: EntryIndex) -> Bool {
+        rows.contains { row in
             guard let filename = row.filename, !filename.isEmpty else { return false }
-            switch WorkoutArchivePathValidator.matchPath(filename, index: pathIndex) {
+            switch WorkoutArchivePathValidator.matchPath(filename, index: index) {
             case .exact, .caseInsensitive: return true
             default: return false
             }
@@ -307,8 +230,7 @@ public actor StravaArchiveService {
         try Task.checkCancellation()
         let candidates = scan.newRuns
         let archive = try openArchive(at: archiveURL)
-        let entryIndex = try makeEntryIndex(for: archive)
-        try validateSelectedCandidateLimit(candidates, entryIndex: entryIndex)
+        let index = try entryIndex(of: archive)
 
         var batchHashes = Set<String>()
         return try await WorkoutBatchImport.run(
@@ -318,11 +240,11 @@ public actor StravaArchiveService {
             into: storeActor,
             elevationCorrection: elevationCorrection,
             progress: progress,
-            read: { index in
+            read: { position in
                 try self.readActivity(
-                    of: candidates[index],
+                    of: candidates[position],
                     from: archive,
-                    entryIndex: entryIndex,
+                    index: index,
                     existingWorkouts: existingWorkouts,
                     batchHashes: &batchHashes
                 )
@@ -355,7 +277,7 @@ public actor StravaArchiveService {
     private func readActivity(
         of candidate: WorkoutArchiveCandidate,
         from archive: Archive,
-        entryIndex: ArchiveEntryIndex,
+        index: EntryIndex,
         existingWorkouts: [WorkoutSummary],
         batchHashes: inout Set<String>
     ) throws -> WorkoutBatchRead<ActivityRead> {
@@ -364,7 +286,7 @@ public actor StravaArchiveService {
             let rawBytes = try readEntry(
                 path: candidate.archiveRelativePath,
                 archive: archive,
-                entryIndex: entryIndex,
+                index: index,
                 maxUncompressed: Int(policy.maxUncompressedEntryBytes)
             )
             activityBytes = candidate.format.isGzipWrapped ? try gzipDecoder.decode(rawBytes) : rawBytes
@@ -375,13 +297,12 @@ public actor StravaArchiveService {
         }
 
         let hash = ContentHasher.sha256Hex(of: activityBytes)
-        let refined = WorkoutArchiveCandidateBuilder.refineStatus(
-            for: candidate,
+        if WorkoutArchiveCandidateBuilder.isAlreadyHeld(
+            candidate,
             contentSHA256: hash,
             existingWorkouts: existingWorkouts,
             seenHashesInBatch: &batchHashes
-        )
-        if refined.0 == .duplicate || refined.0 == .providerConflict {
+        ) {
             return .item(.skipped)
         }
         return .parse(ActivityRead(candidate: candidate, bytes: activityBytes, hash: hash))
@@ -440,151 +361,21 @@ public actor StravaArchiveService {
 
     // MARK: - Helpers
 
-    /// One-pass index of archive entries for O(1) path lookups during import.
-    private struct ArchiveEntryIndex {
-        let byNormalizedPath: [String: Entry]
-        let ambiguousNormalizedPaths: Set<String>
-        let byLowercasedPath: [String: [Entry]]
-
-        init(archive: Archive, policy: WorkoutArchiveSecurityPolicy) throws {
-            var byNormalized: [String: Entry] = [:]
-            var ambiguousNormalized = Set<String>()
-            var byLower: [String: [Entry]] = [:]
-            var entryCount = 0
-            for entry in archive {
-                entryCount += 1
-                if entryCount > policy.maxEntryCount {
-                    throw WorkoutArchiveError.tooManyEntries
-                }
-                if entryCount % policy.cancellationCheckStride == 0 {
-                    try Task.checkCancellation()
-                }
-                guard entry.type == .file else { continue }
-                guard case .valid(let normalized) = WorkoutArchivePathValidator.validate(
-                    entry.path,
-                    maxLength: policy.maxPathLength
-                ) else {
-                    continue
-                }
-                // A duplicate exact path is ambiguous; never let a later import
-                // resolve it to whichever member happened to be indexed first.
-                if byNormalized[normalized] != nil {
-                    ambiguousNormalized.insert(normalized)
-                    byNormalized.removeValue(forKey: normalized)
-                } else if !ambiguousNormalized.contains(normalized) {
-                    byNormalized[normalized] = entry
-                }
-                byLower[normalized.lowercased(), default: []].append(entry)
-            }
-            self.byNormalizedPath = byNormalized
-            self.ambiguousNormalizedPaths = ambiguousNormalized
-            self.byLowercasedPath = byLower
-        }
-
-        func entry(for path: String) -> Entry? {
-            if ambiguousNormalizedPaths.contains(path) {
-                return nil
-            }
-            if let exact = byNormalizedPath[path] {
-                return exact
-            }
-            let matches = byLowercasedPath[path.lowercased()] ?? []
-            return matches.count == 1 ? matches[0] : nil
-        }
-    }
-
-    private func makeEntryIndex(for archive: Archive) throws -> ArchiveEntryIndex {
-        try ArchiveEntryIndex(archive: archive, policy: policy)
-    }
-
-    /// Which declared size of an archive entry `checkedEntrySize` checks.
-    private enum EntrySizeKind {
-        case compressed
-        case uncompressed
-    }
-
-    private func checkedEntrySize(_ size: UInt64, label: EntrySizeKind) throws -> Int64 {
-        guard size <= UInt64(Int64.max) else {
-            switch label {
-            case .compressed:
-                throw WorkoutArchiveError.cannotOpenArchive(
-                    coreLocalized("Entry compressed size exceeds the supported limit")
-                )
-            case .uncompressed:
-                throw WorkoutArchiveError.cannotOpenArchive(
-                    coreLocalized("Entry uncompressed size exceeds the supported limit")
-                )
-            }
-        }
-        return Int64(size)
-    }
-
-    /// Mark default-importable scan candidates that would exceed the cumulative
-    /// extraction budget. The same budget is revalidated on the reopened archive
-    /// immediately before import.
-    private func enforceTotalCandidateLimit(on candidates: inout [WorkoutArchiveCandidate]) -> Int {
-        var total = Int64.zero
-        var rejected = 0
-        for index in candidates.indices where candidates[index].status.isImportableByDefault {
-            let candidateSize = candidates[index].declaredUncompressedBytes
-                ?? candidates[index].compressedBytes
-                ?? 0
-            guard candidateSize >= 0,
-                  policy.maxTotalCandidateUncompressedBytes >= total,
-                  candidateSize <= policy.maxTotalCandidateUncompressedBytes - total
-            else {
-                candidates[index].status = .exceedsResourceLimit
-                candidates[index].statusDetail = coreLocalized("Total selected candidate size exceeds limit")
-                candidates[index].isSelectedByDefault = false
-                rejected += 1
-                continue
-            }
-            total += candidateSize
-        }
-        return rejected
-    }
-
-    private func validateSelectedCandidateLimit(
-        _ candidates: [WorkoutArchiveCandidate],
-        entryIndex: ArchiveEntryIndex
-    ) throws {
-        var total = Int64.zero
-        for candidate in candidates {
-            guard candidate.format != .unsupported,
-                  !candidate.archiveRelativePath.isEmpty,
-                  let entry = entryIndex.entry(for: candidate.archiveRelativePath)
-            else {
-                continue
-            }
-            let uncompressed = try checkedEntrySize(entry.uncompressedSize, label: .uncompressed)
-            guard uncompressed <= policy.maxUncompressedEntryBytes,
-                  policy.maxTotalCandidateUncompressedBytes >= total,
-                  uncompressed <= policy.maxTotalCandidateUncompressedBytes - total
-            else {
-                throw WorkoutArchiveError.cannotOpenArchive(
-                    coreLocalized("Selected archive entries exceed the total size limit")
-                )
-            }
-            total += uncompressed
-        }
-    }
-
+    /// The bytes of the entry at a path, within the per-entry limits: the
+    /// declared sizes, the compression ratio, the bytes actually extracted
+    /// and the checksum.
     private func readEntry(
         path: String,
         archive: Archive,
-        entryIndex: ArchiveEntryIndex,
+        index: EntryIndex,
         maxUncompressed: Int
     ) throws -> Data {
-        guard let entry = entryIndex.entry(for: path) else {
+        guard let entry = index.value(at: path) else {
             throw WorkoutArchiveError.cannotOpenArchive(coreLocalized("Entry not found: \(path)"))
         }
 
-        guard entry.type == .file else {
-            throw WorkoutArchiveError.cannotOpenArchive(coreLocalized("Unsupported entry type"))
-        }
-
-        let compressed = try checkedEntrySize(entry.compressedSize, label: .compressed)
-        let uncompressed = try checkedEntrySize(entry.uncompressedSize, label: .uncompressed)
+        let compressed = Int64(entry.compressedSize)
+        let uncompressed = Int64(entry.uncompressedSize)
         if compressed > policy.maxCompressedEntryBytes {
             throw WorkoutArchiveError.cannotOpenArchive(
                 coreLocalized("Entry exceeds compressed size limit")

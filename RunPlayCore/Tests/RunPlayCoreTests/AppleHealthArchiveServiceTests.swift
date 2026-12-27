@@ -175,15 +175,9 @@ import ZIPFoundation
 
         let result = try await makeService().scan(archiveAt: url)
 
-        #expect(result.exportXMLEntryPath == Self.exportPath)
-        #expect(!result.usedCaseInsensitiveXMLLookup)
-        #expect(result.report.entryCount == 2)
-        #expect(result.report.routeEntryCount == 1)
-        #expect(result.report.unmatchedRouteReferenceCount == 0)
-        #expect(result.report.droppedWorkoutCount == 0)
-        #expect(result.report.uncompressedXMLBytes > 0)
+        #expect(result.candidates.count(where: \.namesMissingRouteFile) == 0)
+        #expect(result.droppedWorkoutCount == 0)
 
-        #expect(result.scan.workouts.count == 1)
         #expect(result.candidates.count == 1)
         let candidate = try #require(result.candidates.first)
         #expect(candidate.routeArchivePath == Self.routePath)
@@ -209,7 +203,6 @@ import ZIPFoundation
         #expect(candidate.routeArchivePath == nil)
         #expect(!candidate.hasRoute)
         #expect(candidate.distanceProvenance == .sourceReported)
-        #expect(result.report.routeEntryCount == 0)
         #expect(candidate.heartRate.map(\.beatsPerMinute) == [152])
     }
 
@@ -246,12 +239,10 @@ import ZIPFoundation
 
         // A referenced route the archive does not hold is counted, not
         // resolved away; the one it holds is counted as an entry.
-        #expect(result.report.routeEntryCount == 1)
-        #expect(result.report.unmatchedRouteReferenceCount == 1)
+        #expect(result.candidates.count(where: \.namesMissingRouteFile) == 1)
     }
 
-    /// The scan report carries both loss counts together.
-    @Test func testReportCarriesDroppedWorkoutsAlongsideUnmatchedRoutes() async throws {
+    @Test func testScanCountsDroppedWorkoutsAlongsideUnmatchedRoutes() async throws {
         let unreadable = "<Workout workoutActivityType=\"HKWorkoutActivityTypeRunning\" "
             + "startDate=\"not-a-date\" endDate=\"also-not-a-date\"/>"
         let url = try writeZip(named: "export.zip", entries: [
@@ -262,14 +253,12 @@ import ZIPFoundation
 
         let result = try await makeService().scan(archiveAt: url)
 
-        #expect(result.report.droppedWorkoutCount == 1)
-        #expect(result.report.unmatchedRouteReferenceCount == 1)
-        #expect(result.report.candidateCount == 1)
-        // The dropped workout is not one the scan built.
-        #expect(result.report.workoutCount == 1)
+        #expect(result.droppedWorkoutCount == 1)
+        #expect(result.candidates.count(where: \.namesMissingRouteFile) == 1)
+        #expect(result.candidates.count == 1)
     }
 
-    @Test func testScanReportsExcludedActivityTypesAndKeepsParserWorkouts() async throws {
+    @Test func testScanOffersOnlyTheRunsAmongOtherActivities() async throws {
         let run = runningWorkout()
         let cycling = run.replacingOccurrences(of: "HKWorkoutActivityTypeRunning", with: "HKWorkoutActivityTypeCycling")
         let walking = run.replacingOccurrences(of: "HKWorkoutActivityTypeRunning", with: "HKWorkoutActivityTypeWalking")
@@ -277,18 +266,10 @@ import ZIPFoundation
             (Self.exportPath, healthDocument(workouts: cycling + run + cycling + walking)),
         ])
         let result = try await makeService().scan(archiveAt: url)
-        #expect(result.scan.workouts.count == 4)
         #expect(result.candidates.count == 1)
         #expect(result.candidates[0].sourceIndex == 1)
         #expect(result.candidates[0].status == .ready)
-        #expect(
-            result.report.excludedWorkoutsByActivityType == [
-            "HKWorkoutActivityTypeCycling": 2, "HKWorkoutActivityTypeWalking": 1,
-        ]
-        )
-        #expect(result.report.excludedWorkoutCount == 3)
-        #expect(result.report.workoutCount == result.report.candidateCount + result.report.excludedWorkoutCount)
-        #expect(result.report.droppedWorkoutCount == 0)
+        #expect(result.droppedWorkoutCount == 0)
     }
 
     /// Overlapping workouts are flagged on the candidates the scan returns.
@@ -302,8 +283,6 @@ import ZIPFoundation
         let result = try await makeService().scan(archiveAt: url)
 
         #expect(result.candidates.map(\.status) == [.possibleDuplicate, .possibleDuplicate])
-        #expect(result.candidates.allSatisfy { !$0.isSelectedByDefault })
-        #expect(result.report.duplicateCandidateCount == 2)
     }
 
     /// Whole seconds since the epoch for a UTC instant, computed independently of
@@ -353,7 +332,7 @@ import ZIPFoundation
         }
     }
 
-    @Test func testDocumentFoundByCaseInsensitiveMatchIsReported() async throws {
+    @Test func testDocumentFoundByCaseInsensitiveMatchIsRead() async throws {
         let upper = "apple_health_export/EXPORT.XML"
         let url = try writeZip(named: "export.zip", entries: [
             (upper, healthDocument(workouts: runningWorkout())),
@@ -361,8 +340,7 @@ import ZIPFoundation
 
         let result = try await makeService().scan(archiveAt: url)
 
-        #expect(result.exportXMLEntryPath == upper)
-        #expect(result.usedCaseInsensitiveXMLLookup)
+        #expect(result.candidates.count == 1)
     }
 
     /// A locale-translated document name is still found: it is the one `.xml`
@@ -376,7 +354,6 @@ import ZIPFoundation
 
         let result = try await makeService().scan(archiveAt: url)
 
-        #expect(result.exportXMLEntryPath == translated)
         #expect(result.candidates.count == 1)
     }
 
@@ -418,8 +395,7 @@ import ZIPFoundation
         }
     }
 
-    /// Entries the reader ignores still count toward the archive total.
-    @Test func testIgnoredEntriesAreCountedButNotListed() async throws {
+    @Test func testIgnoredEntriesDoNotStopAScan() async throws {
         let url = try writeZip(named: "export.zip", entries: [
             (Self.exportPath, healthDocument(workouts: runningWorkout())),
             ("apple_health_export/.DS_Store", Data(repeating: 0, count: 32)),
@@ -428,7 +404,6 @@ import ZIPFoundation
 
         let result = try await makeService().scan(archiveAt: url)
 
-        #expect(result.report.entryCount == 3)
         #expect(result.candidates.count == 1)
     }
 
@@ -461,8 +436,7 @@ import ZIPFoundation
             sourcePayloadByteLimit: 8
         )
         let result = try await service.scan(archiveAt: url)
-        #expect(result.candidateCount == 1)
-        #expect(result.report.uncompressedXMLBytes == Int64(document.count))
+        #expect(result.candidates.count == 1)
         #expect(extractionFileNames().isEmpty)
     }
 
@@ -555,28 +529,31 @@ import ZIPFoundation
         #expect(extractionFileNames().isEmpty, "a failed parse must leave no extraction file")
     }
 
-    /// The descriptor retains the real size: Entry.uncompressedSize therefore
-    /// cannot detect this mismatch. The service must consult the central directory.
-    @Test func testUnderstatedCentralDirectorySizeAbortsAndRemovesExtraction() async throws {
+    /// The archive declares one byte less than the document inflates to, in
+    /// its data descriptor and its central directory. The write guard stops
+    /// the extraction at the declared size.
+    @Test func testUnderstatedDeclaredSizeAbortsAndRemovesExtraction() async throws {
         let document = healthDocument(records: "<!-- " + String(repeating: "x", count: 200_000) + " -->")
         let url = try writeArchive(
             named: "understated.zip", entries: [(Self.exportPath, .file, document)], compression: .deflate
         )
         var bytes = try Data(contentsOf: url)
         let central = try #require(bytes.range(of: Data([0x50, 0x4b, 0x01, 0x02]))).lowerBound
+        let declared = UInt32(document.count - 1)
+        for index in 0..<4 {
+            bytes[central + 24 + index] = UInt8(truncatingIfNeeded: declared >> (index * 8))
+        }
         let descriptor = Data([0x50, 0x4b, 0x07, 0x08]) + bytes.subdata(in: (central + 16)..<(central + 28))
         bytes[6] |= 8 // Local header: use a data descriptor.
         bytes.insert(contentsOf: descriptor, at: central)
         let newCentral = central + descriptor.count
         bytes[newCentral + 8] |= 8
-        let declared = UInt32(document.count - 1)
         for index in 0..<4 {
-            bytes[newCentral + 24 + index] = UInt8(truncatingIfNeeded: declared >> (index * 8))
             bytes[bytes.count - 22 + 16 + index] = UInt8(truncatingIfNeeded: UInt32(newCentral) >> (index * 8))
         }
         try bytes.write(to: url)
         let archive = try Archive(url: url, accessMode: .read)
-        #expect(try #require(archive.first { _ in true }).uncompressedSize == UInt64(document.count))
+        #expect(try #require(archive.first { _ in true }).uncompressedSize == UInt64(declared))
         let probe = ExtractionProbe(directory: extractionRoot)
         await assertThrows(.entryExceedsDeclaredSize(path: Self.exportPath, declaredBytes: UInt64(declared))) {
             _ = try await self.makeService().scan(archiveAt: url, isCancelled: probe.predicate)
@@ -821,8 +798,7 @@ import ZIPFoundation
         ])
 
         let result = try await makeService().scan(archiveAt: url)
-        #expect(result.report.routeEntryCount == 0)
-        #expect(result.report.unmatchedRouteReferenceCount == 1)
+        #expect(result.candidates.count(where: \.namesMissingRouteFile) == 1)
 
         await assertThrows(.routeEntryIsSymlink(path: linkPath)) {
             _ = try await makeService().routeGPXData(
@@ -846,9 +822,7 @@ import ZIPFoundation
 
         let result = try await makeService().scan(archiveAt: url)
 
-        #expect(result.usedCaseInsensitiveXMLLookup)
-        #expect(result.report.routeEntryCount == 1)
-        #expect(result.report.unmatchedRouteReferenceCount == 0)
+        #expect(result.candidates.count(where: \.namesMissingRouteFile) == 0)
         let path = try #require(result.candidates.first?.routeArchivePath)
         let data = try await makeService().routeGPXData(forArchivePath: path, archiveAt: url)
         #expect(data == gpx)
@@ -869,7 +843,7 @@ import ZIPFoundation
 
         let result = try await makeService().scan(archiveAt: url)
 
-        #expect(result.report.unmatchedRouteReferenceCount == 1)
+        #expect(result.candidates.count(where: \.namesMissingRouteFile) == 1)
         await assertThrows(.ambiguousRouteEntry(path: Self.routePath, matchCount: 2)) {
             _ = try await makeService().routeGPXData(forArchivePath: Self.routePath, archiveAt: url)
         }
@@ -904,8 +878,7 @@ import ZIPFoundation
 
         let result = try await makeService().scan(archiveAt: url)
 
-        #expect(result.report.routeEntryCount == 0)
-        #expect(result.report.unmatchedRouteReferenceCount == 1)
+        #expect(result.candidates.count(where: \.namesMissingRouteFile) == 1)
         await assertThrows(.routeEntryIsSymlink(path: Self.routePath)) {
             _ = try await makeService().routeGPXData(forArchivePath: Self.routePath, archiveAt: url)
         }
@@ -955,10 +928,8 @@ import ZIPFoundation
             zip64.candidates.map { $0.heartRate.map(\.beatsPerMinute) } == plain.candidates.map { $0.heartRate.map(\.beatsPerMinute) }
         )
         #expect(zip64.candidates.map(\.distanceProvenance) == plain.candidates.map(\.distanceProvenance))
-        #expect(zip64.report.workoutCount == plain.report.workoutCount)
-        #expect(zip64.report.droppedWorkoutCount == plain.report.droppedWorkoutCount)
-        #expect(zip64.report.routeEntryCount == plain.report.routeEntryCount)
-        #expect(zip64.report.unmatchedRouteReferenceCount == plain.report.unmatchedRouteReferenceCount)
+        #expect(zip64.droppedWorkoutCount == plain.droppedWorkoutCount)
+        #expect(zip64.candidates.count(where: \.namesMissingRouteFile) == plain.candidates.count(where: \.namesMissingRouteFile))
     }
 
     /// Pins a ZIPFoundation 0.9.20 defect, and the refusal it forces on us.

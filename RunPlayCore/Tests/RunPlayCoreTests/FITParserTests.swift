@@ -331,7 +331,8 @@ import Testing
 
     // MARK: - Multi-Message Type Tests
 
-    @Test func testFileIDMessageIsParsed() throws {
+    /// The importer reads nothing from `file_id`; the file still decodes.
+    @Test func testMessageTypeTheImporterDoesNotReadIsSkipped() throws {
         let fileID = Self.configured(FileIdMesg()) { message in
             try message.setType(.activity)
             try message.setFieldValue(
@@ -349,10 +350,7 @@ import Testing
         let data = Self.encode([fileID, record])
         let decoded = try FITParser.parse(data: data)
 
-        #expect(decoded.fileID != nil)
-        #expect(decoded.fileID?.type == 4)
-        #expect(decoded.fileID?.manufacturer == 1)
-        #expect(decoded.fileID?.timeCreated == 1_000_000)
+        #expect(decoded.records.count == 1)
     }
 
     @Test func testSessionMessageIsParsed() throws {
@@ -400,36 +398,6 @@ import Testing
         #expect(decoded.events[0].timerEventType == .start)
     }
 
-    @Test func testActivityMessageAndSourceOrderAreRetained() throws {
-        let activity = Self.configured(ActivityMesg()) { message in
-            try message.setTimestamp(DateTime(timestamp: 1_000_100))
-            try message.setTotalTimerTime(60)
-            try message.setNumSessions(1)
-            try message.setFieldValue(
-                fieldNum: ActivityMesg.typeFieldNum,
-                value: UInt8(0)
-            )
-        }
-        let record = Self.recordMessage(
-            timestamp: 1_000_000,
-            latDegrees: 37.7749,
-            lonDegrees: -122.4194,
-            distanceMeters: 0
-        )
-        let decoded = try FITParser.parse(data: Self.encode([activity, record]))
-
-        #expect(decoded.activities.count == 1)
-        #expect(decoded.activities[0].timestamp == 1_000_100)
-        #expect(decoded.activities[0].totalTimerTime == 60_000)
-        #expect(decoded.activities[0].numSessions == 1)
-        #expect(decoded.orderedMessages.count == 2)
-        guard case .activity = decoded.orderedMessages[0],
-              case .record = decoded.orderedMessages[1]
-        else {
-            Issue.record("Expected activity then record source order"); return
-        }
-    }
-
     @Test func testDeviceInfoMessageIsParsed() throws {
         let deviceInfo = Self.configured(DeviceInfoMesg()) { message in
             try message.setTimestamp(DateTime(timestamp: 1_000_000))
@@ -454,13 +422,7 @@ import Testing
         let decoded = try FITParser.parse(data: Self.encode([deviceInfo, record]))
 
         #expect(decoded.deviceInfo.count == 1)
-        #expect(decoded.deviceInfo[0].deviceIndex == 0)
         #expect(decoded.deviceInfo[0].deviceType == 1)
-        #expect(decoded.deviceInfo[0].manufacturer == 1)
-        #expect(decoded.deviceInfo[0].serialNumber == 123_456)
-        #expect(decoded.deviceInfo[0].product == 3_111)
-        #expect(decoded.deviceInfo[0].softwareVersion == 123)
-        #expect(decoded.deviceInfo[0].hardwareVersion == 7)
         #expect(decoded.deviceInfo[0].productName == "Forerunner")
     }
 
@@ -486,7 +448,6 @@ import Testing
         let decoded = try FITParser.parse(data: Self.encode([local, invalid, record]))
 
         #expect(decoded.deviceInfo.count == 2)
-        #expect(decoded.deviceInfo[0].deviceIndex == 1)
         #expect(decoded.deviceInfo[0].deviceType == 4)
         #expect(decoded.deviceInfo[0].sourceType == 5)
         #expect(decoded.deviceInfo[1].deviceType == nil, "0xFF is the uint8 invalid value")
@@ -522,16 +483,14 @@ import Testing
         #expect(points[0].speedMetersPerSecond == nil)
     }
 
-    @Test func testInvalidEnhancedMetricFallsBackToLegacyValue() throws {
+    @Test func testAbsentEnhancedMetricFallsBackToLegacyValue() throws {
         var record = Self.record(
             timestamp: 1_000,
             latDegrees: 37.7749,
             lonDegrees: -122.4194,
             distanceMeters: 0
         )
-        record.enhancedAltitude = FITParser.invalidUint32
         record.altitude = 2_550 // 10m
-        record.enhancedSpeed = FITParser.invalidUint32
         record.speed = 3_500 // 3.5m/s
 
         let points = try FITDecoder.decode(decodedFile: FITDecodedFile(records: [record]))

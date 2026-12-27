@@ -56,7 +56,7 @@ enum FITSportPolicy {
     /// are the FIT profile `sub_sport` enum (`FIT_SUB_SPORT_*` in Garmin's
     /// SDKs), named in the comment on each case.
     public static func subSportDescription(subSport rawSubSport: UInt8?) -> String? {
-        guard let rawSubSport, rawSubSport != FITParser.invalidUint8, rawSubSport != 0 else {
+        guard let rawSubSport, rawSubSport != 0 else {
             return nil
         }
         switch rawSubSport {

@@ -54,86 +54,67 @@ public enum WorkoutArchiveMetadataApplier {
     }
 }
 
-/// Builds candidates from metadata rows and archive entry inventory.
+/// Builds candidates from metadata rows and the index of an archive.
 public enum WorkoutArchiveCandidateBuilder {
 
-    /// Status detail for a provider activity ID that repeats within one
-    /// archive, in the app's language. Importers that must recognise this
-    /// duplicate compare against it rather than against English text.
-    public static var duplicateProviderActivityIDWithinArchiveDetail: String {
-        coreLocalized("Duplicate provider activity ID within archive")
-    }
+    /// The declared sizes of one archive entry, in bytes.
+    public typealias EntrySizes = (compressed: Int64, uncompressed: Int64)
 
-    public static func buildCandidates(
+    /// One candidate per metadata row, in row order, up to the candidate
+    /// limit. `sizes` gives the declared sizes of an indexed entry.
+    public static func buildCandidates<Entry>(
         metadataRows: [StravaActivityMetadataRow],
-        entryPaths: [String],
-        entrySizes: [String: (compressed: Int64?, uncompressed: Int64?)],
+        pathIndex: WorkoutArchivePathValidator.PathIndex<Entry>,
+        sizes: (Entry) -> EntrySizes,
         existingWorkouts: [WorkoutSummary],
-        hasFilenameColumn: Bool,
         policy: WorkoutArchiveSecurityPolicy = .default
-    ) -> (candidates: [WorkoutArchiveCandidate], diagnosticsExtras: [String]) {
-        var warnings: [String] = []
-        let existingByProviderID = indexProviderIDs(existingWorkouts)
-        let pathIndex = WorkoutArchivePathValidator.PathIndex(entries: entryPaths)
+    ) -> [WorkoutArchiveCandidate] {
+        let existingProviderIDs = Set(existingWorkouts.compactMap { $0.importProvenance?.providerActivityID })
 
-        var usedPaths = Set<String>()
         var seenProviderIDs = Set<String>()
+        var readyBytes = Int64.zero
         var candidates: [WorkoutArchiveCandidate] = []
-        var order = 0
 
-        if !metadataRows.isEmpty {
-            for row in metadataRows {
-                if candidates.count >= policy.maxCandidateActivityCount {
-                    warnings.append(coreLocalized("Candidate activity limit reached; remaining rows skipped."))
-                    break
-                }
-
-                var state = pathState(
-                    for: row, pathIndex: pathIndex, entrySizes: entrySizes,
-                    hasFilenameColumn: hasFilenameColumn, usedPaths: &usedPaths
-                )
-                applyActivityTypeCheck(row, to: &state)
-                applyFormatCheck(to: &state)
-                if state.status != .unsupportedActivityType {
-                    applyDuplicateCheck(
-                        row, seenProviderIDs: &seenProviderIDs, existingByProviderID: existingByProviderID, to: &state
-                    )
-                }
-                applySizeLimits(policy, to: &state)
-
-                let selected = state.status.isImportableByDefault
-                    && StravaActivityTypePolicy.isSelectedByDefault(row.activityType)
-
-                // A provider ID is metadata, not a row identity: exports can
-                // contain duplicate provider IDs and SwiftUI still needs stable,
-                // distinct rows for each candidate.
-                let id = "row:\(row.rowIndex):\(state.archivePath)"
-
-                candidates.append(WorkoutArchiveCandidate(
-                    id: id,
-                    archiveRelativePath: state.archivePath,
-                    providerActivityID: row.activityID,
-                    activityName: row.activityName,
-                    activityType: row.activityType,
-                    activityDate: row.activityDate,
-                    format: state.format,
-                    compressedBytes: state.compressed,
-                    declaredUncompressedBytes: state.uncompressed,
-                    status: state.status,
-                    statusDetail: state.detail,
-                    isSelectedByDefault: selected,
-                    archiveOrder: order
-                ))
-                order += 1
+        for row in metadataRows {
+            if candidates.count >= policy.maxCandidateActivityCount {
+                break
             }
-        } else {
-            // No metadata CSV: fall back to activity files only (weaker recognition).
-            candidates = fileOnlyCandidates(
-                entryPaths: entryPaths, entrySizes: entrySizes, policy: policy, usedPaths: &usedPaths
-            )
-        }
 
-        return (candidates, warnings)
+            var state = pathState(for: row, pathIndex: pathIndex, sizes: sizes)
+            switch StravaActivityTypePolicy.classify(row.activityType) {
+            case .unsupported, .unknown:
+                // Whatever its file is like, an activity that is not a run is
+                // in none of the counts.
+                state.status = .unsupportedActivityType
+            case .running, .walkOrHike:
+                if state.status == .ready, state.format == .unsupported {
+                    state.status = .unsupportedFormat
+                }
+                // A provider activity ID seen earlier in this archive, or
+                // already imported, makes the row a duplicate. The import tells
+                // a duplicate from a conflict by the content hash.
+                if let pid = row.activityID, !pid.isEmpty,
+                   !seenProviderIDs.insert(pid).inserted || existingProviderIDs.contains(pid) {
+                    state.status = .duplicate
+                }
+            }
+            applySizeLimits(policy, readyBytes: &readyBytes, to: &state)
+
+            candidates.append(WorkoutArchiveCandidate(
+                // A provider ID is metadata, not a row identity: exports can
+                // contain duplicate provider IDs.
+                id: "row:\(row.rowIndex):\(state.archivePath)",
+                archiveRelativePath: state.archivePath,
+                providerActivityID: row.activityID,
+                activityName: row.activityName,
+                activityType: row.activityType,
+                activityDate: row.activityDate,
+                format: state.format,
+                status: state.status,
+                archiveOrder: candidates.count
+            ))
+        }
+        return candidates
     }
 
     /// One metadata row's candidate as its checks resolve it.
@@ -141,209 +122,80 @@ public enum WorkoutArchiveCandidateBuilder {
         var archivePath = ""
         var format: WorkoutArchiveActivityFormat = .unsupported
         var status: WorkoutArchiveCandidateStatus = .ready
-        var detail: String?
-        var compressed: Int64?
-        var uncompressed: Int64?
+        var sizes: EntrySizes?
     }
 
     /// The row's archive path, format and sizes from its filename match. An
     /// ambiguous match is unsafe; a filename not in the archive, or no
     /// filename, is a missing activity file.
-    private static func pathState(
+    private static func pathState<Entry>(
         for row: StravaActivityMetadataRow,
-        pathIndex: WorkoutArchivePathValidator.PathIndex,
-        entrySizes: [String: (compressed: Int64?, uncompressed: Int64?)],
-        hasFilenameColumn: Bool,
-        usedPaths: inout Set<String>
+        pathIndex: WorkoutArchivePathValidator.PathIndex<Entry>,
+        sizes: (Entry) -> EntrySizes
     ) -> RowState {
-        let pathMatch: WorkoutArchivePathValidator.PathMatchResult
-        if let filename = row.filename, !filename.isEmpty {
-            pathMatch = WorkoutArchivePathValidator.matchPath(filename, index: pathIndex)
-        } else {
-            pathMatch = .none
-        }
-
         var state = RowState()
-        switch pathMatch {
+        guard let filename = row.filename, !filename.isEmpty else {
+            state.status = .missingActivityFile
+            return state
+        }
+        switch WorkoutArchivePathValidator.matchPath(filename, index: pathIndex) {
         case .exact(let path), .caseInsensitive(let path):
             state.archivePath = path
             state.format = WorkoutArchiveActivityFormat.detect(fromPath: path)
-            let sizes = entrySizes[path]
-            state.compressed = sizes?.compressed
-            state.uncompressed = sizes?.uncompressed
-            usedPaths.insert(path)
+            state.sizes = pathIndex.exact[path].map(sizes)
         case .ambiguous:
-            state.archivePath = row.filename ?? ""
+            state.archivePath = filename
             state.status = .unsafeArchiveEntry
-            state.detail = coreLocalized("Ambiguous path match for activity file")
         case .none:
-            if let filename = row.filename, !filename.isEmpty {
-                state.archivePath = filename
-                state.format = WorkoutArchiveActivityFormat.detect(fromPath: filename)
-                state.status = .missingActivityFile
-                state.detail = coreLocalized("Activity file not found in archive")
-            } else {
-                state.archivePath = ""
-                state.status = .missingActivityFile
-                state.detail = hasFilenameColumn
-                    ? coreLocalized("No filename for activity")
-                    : coreLocalized("No filename column; activity file not mapped")
-            }
+            state.archivePath = filename
+            state.format = WorkoutArchiveActivityFormat.detect(fromPath: filename)
+            state.status = .missingActivityFile
         }
         return state
     }
 
-    /// A ready row with an unsupported file format becomes unsupported.
-    private static func applyFormatCheck(to state: inout RowState) {
-        if state.status == .ready {
-            if state.format == .unsupported {
-                state.status = .unsupportedFormat
-                state.detail = coreLocalized("Unsupported activity file format")
-            }
-        }
-    }
-
-    /// A row whose activity type is not running, walking or hiking becomes an
-    /// unsupported activity type, whatever its file is like, so that it is in
-    /// none of the counts.
-    private static func applyActivityTypeCheck(_ row: StravaActivityMetadataRow, to state: inout RowState) {
-        switch StravaActivityTypePolicy.classify(row.activityType) {
-        case .running, .walkOrHike:
-            break
-        case .unsupported:
-            state.status = .unsupportedActivityType
-            if let activityType = row.activityType {
-                state.detail = coreLocalized("Activity type “\(activityType)” is not a running activity")
-            } else {
-                state.detail = coreLocalized("Activity type “unknown” is not a running activity")
-            }
-        case .unknown:
-            state.status = .unsupportedActivityType
-            state.detail = coreLocalized("Unknown activity type “\(row.activityType ?? "")”")
-        }
-    }
-
-    /// A provider activity ID seen earlier in this archive, or already
-    /// imported, makes the row a duplicate.
-    private static func applyDuplicateCheck(
-        _ row: StravaActivityMetadataRow,
-        seenProviderIDs: inout Set<String>,
-        existingByProviderID: [String: WorkoutSummary],
-        to state: inout RowState
+    /// Size limits: a ready row whose compressed size, declared uncompressed
+    /// size or compression ratio exceeds the policy exceeds the resource
+    /// limit. So does a ready row that takes the declared sizes of the ready
+    /// rows before it past the total for one archive.
+    private static func applySizeLimits(
+        _ policy: WorkoutArchiveSecurityPolicy, readyBytes: inout Int64, to state: inout RowState
     ) {
-        if let pid = row.activityID, !pid.isEmpty {
-            if !seenProviderIDs.insert(pid).inserted {
-                state.status = .duplicate
-                state.detail = duplicateProviderActivityIDWithinArchiveDetail
-            } else if existingByProviderID[pid] != nil {
-                // Scan-time: treat matching provider IDs as duplicates.
-                // Import-time refineStatus distinguishes providerConflict via content hash.
-                state.status = .duplicate
-                state.detail = coreLocalized("Already imported (provider activity ID)")
-            }
+        guard state.status == .ready, let sizes = state.sizes else { return }
+        let ratioExceeded = sizes.compressed > 0 && sizes.uncompressed > 0
+            && Double(sizes.uncompressed) / Double(sizes.compressed) > policy.maxCompressionRatio
+        guard sizes.compressed <= policy.maxCompressedEntryBytes,
+              sizes.uncompressed <= policy.maxUncompressedEntryBytes,
+              !ratioExceeded,
+              policy.maxTotalCandidateUncompressedBytes >= readyBytes,
+              sizes.uncompressed <= policy.maxTotalCandidateUncompressedBytes - readyBytes
+        else {
+            state.status = .exceedsResourceLimit
+            return
         }
+        readyBytes += sizes.uncompressed
     }
 
-    /// Size limits: a ready or possibly duplicate row whose compressed size,
-    /// declared uncompressed size, or compression ratio exceeds the policy
-    /// exceeds the resource limit.
-    private static func applySizeLimits(_ policy: WorkoutArchiveSecurityPolicy, to state: inout RowState) {
-        if state.status == .ready || state.status == .possibleDuplicate {
-            if let c = state.compressed, c > policy.maxCompressedEntryBytes {
-                state.status = .exceedsResourceLimit
-                state.detail = coreLocalized("Compressed entry exceeds size limit")
-            }
-            if let u = state.uncompressed, u > policy.maxUncompressedEntryBytes {
-                state.status = .exceedsResourceLimit
-                state.detail = coreLocalized("Declared uncompressed size exceeds limit")
-            }
-            if let c = state.compressed, c > 0, let u = state.uncompressed, u > 0 {
-                let ratio = Double(u) / Double(c)
-                if ratio > policy.maxCompressionRatio {
-                    state.status = .exceedsResourceLimit
-                    state.detail = coreLocalized("Implausible compression ratio")
-                }
-            }
-        }
-    }
-
-    /// Without a metadata CSV, every supported activity file is a ready
-    /// candidate, in path order, up to the candidate limit.
-    private static func fileOnlyCandidates(
-        entryPaths: [String],
-        entrySizes: [String: (compressed: Int64?, uncompressed: Int64?)],
-        policy: WorkoutArchiveSecurityPolicy,
-        usedPaths: inout Set<String>
-    ) -> [WorkoutArchiveCandidate] {
-        var candidates: [WorkoutArchiveCandidate] = []
-        var order = 0
-        for path in entryPaths.sorted() {
-            let format = WorkoutArchiveActivityFormat.detect(fromPath: path)
-            guard format != .unsupported else { continue }
-            if candidates.count >= policy.maxCandidateActivityCount { break }
-            let sizes = entrySizes[path]
-            candidates.append(WorkoutArchiveCandidate(
-                id: "path:\(path)",
-                archiveRelativePath: path,
-                format: format,
-                compressedBytes: sizes?.compressed,
-                declaredUncompressedBytes: sizes?.uncompressed,
-                status: .ready,
-                isSelectedByDefault: true,
-                archiveOrder: order
-            ))
-            order += 1
-            usedPaths.insert(path)
-        }
-        return candidates
-    }
-
-    private static func indexProviderIDs(_ workouts: [WorkoutSummary]) -> [String: WorkoutSummary] {
-        var map: [String: WorkoutSummary] = [:]
-        for workout in workouts {
-            guard let prov = workout.importProvenance,
-                  prov.provider == .stravaBulkExport || prov.provider == .singleFile,
-                  let pid = prov.providerActivityID,
-                  !pid.isEmpty else { continue }
-            // Prefer strava bulk provenance for matching.
-            if map[pid] == nil || prov.provider == .stravaBulkExport {
-                map[pid] = workout
-            }
-        }
-        // Also match any provider activity ID regardless of provider enum.
-        for workout in workouts {
-            if let pid = workout.importProvenance?.providerActivityID, !pid.isEmpty, map[pid] == nil {
-                map[pid] = workout
-            }
-        }
-        return map
-    }
-
-    /// Re-evaluate duplicate / provider conflict once content hash is known.
-    public static func refineStatus(
-        for candidate: WorkoutArchiveCandidate,
+    /// Whether the library or an earlier candidate of this import holds the
+    /// candidate's content, or the library holds its provider activity ID.
+    /// Known once the content hash is.
+    static func isAlreadyHeld(
+        _ candidate: WorkoutArchiveCandidate,
         contentSHA256: String,
         existingWorkouts: [WorkoutSummary],
         seenHashesInBatch: inout Set<String>
-    ) -> (WorkoutArchiveCandidateStatus, String?) {
+    ) -> Bool {
         let hash = contentSHA256.lowercased()
         if !seenHashesInBatch.insert(hash).inserted {
-            return (.duplicate, coreLocalized("Duplicate content within this import batch"))
+            return true
         }
-        for workout in existingWorkouts {
-            let prov = workout.importProvenance
-            if let existingHash = prov?.contentSHA256?.lowercased(), existingHash == hash {
-                return (.duplicate, coreLocalized("Already imported (identical file content)"))
+        return existingWorkouts.contains { workout in
+            let provenance = workout.importProvenance
+            if provenance?.contentSHA256?.lowercased() == hash {
+                return true
             }
-            if let pid = candidate.providerActivityID,
-               let existingPID = prov?.providerActivityID,
-               existingPID == pid {
-                if let existingHash = prov?.contentSHA256?.lowercased(), existingHash != hash {
-                    return (.providerConflict, coreLocalized("Same activity ID with different content; delete the existing workout first"))
-                }
-                return (.duplicate, coreLocalized("Already imported (provider activity ID)"))
-            }
+            guard let pid = candidate.providerActivityID else { return false }
+            return provenance?.providerActivityID == pid
         }
-        return (candidate.status, candidate.statusDetail)
     }
 }

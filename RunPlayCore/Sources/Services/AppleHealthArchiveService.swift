@@ -66,10 +66,7 @@ public enum AppleHealthArchiveError: Error, LocalizedError, Equatable, Sendable 
     /// An entry's uncompressed content exceeded the byte cap.
     case entryTooLarge(path: String, limitBytes: Int64)
 
-    /// The central-directory metadata is missing, inconsistent, or unsupported.
-    case invalidCentralDirectory
-
-    /// Decompression would write more bytes than the central directory declares.
+    /// Decompression would write more bytes than the archive declares.
     case entryExceedsDeclaredSize(path: String, declaredBytes: UInt64)
 
     /// The requested entry is not a readable route file in this archive.
@@ -128,8 +125,6 @@ public enum AppleHealthArchiveError: Error, LocalizedError, Equatable, Sendable 
             return coreLocalized("The file \(path) is not an Apple Health export document.")
         case .entryTooLarge(let path, let limitBytes):
             return coreLocalized("\(path) is larger than the \(Self.formatted(limitBytes)) limit.")
-        case .invalidCentralDirectory:
-            return coreLocalized("This archive has an unreadable central directory.")
         case .entryExceedsDeclaredSize:
             return coreLocalized(
                 "The export document expands beyond the size declared by its archive. It was not imported."
@@ -172,129 +167,32 @@ public enum AppleHealthArchiveError: Error, LocalizedError, Equatable, Sendable 
     }
 
     private static func formatted(_ bytes: Int64) -> String {
-        let formatter = ByteCountFormatter()
-        formatter.countStyle = .file
-        return formatter.string(fromByteCount: bytes)
-    }
-}
-
-// MARK: - Report
-
-/// The counts one read of `export.zip` produced, as a report presents them.
-///
-/// The two loss counts sit together deliberately. A dropped workout (one the
-/// streaming scan could not build) and a route reference that named an absent
-/// entry are the only ways an import can quietly come up short, so a caller that
-/// shows one should be able to show the other without reaching into `scan`.
-public struct AppleHealthArchiveReport: Hashable, Sendable {
-
-    /// Workouts the scan built from the export document, of every activity type.
-    ///
-    /// A workout element the scan could not build is not among them: a run is
-    /// counted in `droppedWorkoutCount`, another activity nowhere.
-    public var workoutCount: Int
-
-    /// Candidates built from those workouts, before any selection.
-    public var candidateCount: Int
-
-    /// Candidates flagged as an exact or possible duplicate of another window.
-    public var duplicateCandidateCount: Int
-
-    /// Parsed non-running workouts deliberately excluded from candidates.
-    public var excludedWorkoutsByActivityType: [String: Int]
-    public var excludedWorkoutCount: Int { excludedWorkoutsByActivityType.values.reduce(0, +) }
-
-    /// Runs whose dates the scan could not read.
-    public var droppedWorkoutCount: Int
-
-    /// Workouts naming a route the archive does not contain.
-    ///
-    /// Counted rather than resolved silently: a workout whose route is missing is
-    /// still importable as a route-less run, but the user is entitled to know
-    /// that its route was referenced and absent. Each such candidate also says
-    /// so itself, through `namesMissingRouteFile`.
-    public var unmatchedRouteReferenceCount: Int
-
-    /// Archive entries under the export's `workout-routes` directory.
-    public var routeEntryCount: Int
-
-    /// Entries the archive holds, including ones this reader ignores.
-    public var entryCount: Int
-
-    /// Uncompressed bytes of the document, as written to disk before parsing.
-    public var uncompressedXMLBytes: Int64
-
-    public init(
-        workoutCount: Int,
-        candidateCount: Int,
-        duplicateCandidateCount: Int,
-        droppedWorkoutCount: Int,
-        unmatchedRouteReferenceCount: Int,
-        routeEntryCount: Int,
-        entryCount: Int,
-        uncompressedXMLBytes: Int64,
-        excludedWorkoutsByActivityType: [String: Int] = [:]
-    ) {
-        self.workoutCount = workoutCount
-        self.candidateCount = candidateCount
-        self.duplicateCandidateCount = duplicateCandidateCount
-        self.droppedWorkoutCount = droppedWorkoutCount
-        self.unmatchedRouteReferenceCount = unmatchedRouteReferenceCount
-        self.routeEntryCount = routeEntryCount
-        self.entryCount = entryCount
-        self.uncompressedXMLBytes = uncompressedXMLBytes
-        self.excludedWorkoutsByActivityType = excludedWorkoutsByActivityType
+        bytes.formatted(.byteCount(style: .file))
     }
 }
 
 // MARK: - Result
 
-/// Everything one read of `export.zip` produced.
+/// What one read of `export.zip` produced.
 public struct AppleHealthArchiveScanResult: Sendable {
-
-    /// The streaming scan of the export document.
-    public var scan: AppleHealthExportScan
 
     /// Candidates built from the scan, with duplicates already flagged.
     public var candidates: [AppleHealthWorkoutCandidate]
 
-    /// Normalized archive path of the document that was read.
-    public var exportXMLEntryPath: String
+    /// Runs whose dates the scan could not read.
+    public var droppedWorkoutCount: Int
 
-    /// True when the document was found only by a fallback lookup.
-    public var usedCaseInsensitiveXMLLookup: Bool
-
-    /// Counts a review screen or report shows.
-    public var report: AppleHealthArchiveReport
-
-    public init(
-        scan: AppleHealthExportScan,
-        candidates: [AppleHealthWorkoutCandidate],
-        exportXMLEntryPath: String,
-        usedCaseInsensitiveXMLLookup: Bool,
-        report: AppleHealthArchiveReport
-    ) {
-        self.scan = scan
+    public init(candidates: [AppleHealthWorkoutCandidate], droppedWorkoutCount: Int) {
         self.candidates = candidates
-        self.exportXMLEntryPath = exportXMLEntryPath
-        self.usedCaseInsensitiveXMLLookup = usedCaseInsensitiveXMLLookup
-        self.report = report
+        self.droppedWorkoutCount = droppedWorkoutCount
     }
-
-    /// Workouts the scan built from the export document. See the report's
-    /// `workoutCount` for what it leaves out.
-    public var workoutCount: Int { report.workoutCount }
-
-    /// Candidates built from those workouts.
-    public var candidateCount: Int { report.candidateCount }
 }
 
 // MARK: - Service
 
 /// Reads an Apple Health `export.zip` into a scan and its candidates.
 ///
-/// This is the only type that reads entries from an Apple Health export's ZIP;
-/// `HealthArchiveCentralDirectory` reads the document's declared size for it. The
+/// This is the only type that reads an Apple Health export's ZIP. The
 /// parser gets the XML as a stream, and the import service asks this service for
 /// route files.
 ///
@@ -400,22 +298,15 @@ public actor AppleHealthArchiveService {
 
         let document = try locateExportXML(in: listing, archive: archive)
 
-        let declaredXMLBytes = try HealthArchiveCentralDirectory.uncompressedSize(
-            at: archiveURL,
-            entryPath: document.entry.path,
-            maximumEntries: policy.maxEntryCount
-        )
         let temporaryURL = try extractToTemporaryFile(
             document.entry,
             path: document.path,
             from: archive,
-            declaredBytes: declaredXMLBytes,
             isCancelled: isCancelled
         )
         defer { try? FileManager.default.removeItem(at: temporaryURL) }
 
         guard !isCancelled() else { throw CancellationError() }
-        let uncompressedBytes = fileSize(of: temporaryURL)
 
         // A file URL can be opened again, so the parser's ceiling fallback can
         // run its second pass without this service touching the archive twice.
@@ -431,43 +322,25 @@ public actor AppleHealthArchiveService {
             isCancelled: isCancelled
         )
 
-        let built = AppleHealthWorkoutCandidateBuilder.build(
+        var candidates = AppleHealthWorkoutCandidateBuilder.candidates(
             from: scan,
             existingLibraryRuns: existingLibraryRuns
         )
         // Checked on the built candidates, where the running filter lives,
         // rather than by restating that filter here. Flagging duplicates is a
         // lookup per candidate, so building them first costs little.
-        guard built.candidates.count <= policy.maxCandidateActivityCount else {
+        guard candidates.count <= policy.maxCandidateActivityCount else {
             throw AppleHealthArchiveError.tooManyCandidates(limit: policy.maxCandidateActivityCount)
         }
-        // Each candidate says whether its named route file is here, so the
-        // review shows a run without a map before the import, not after it.
-        var candidates = built.candidates
+        // Each candidate says whether its named route file is here.
         for index in candidates.indices {
             guard let path = candidates[index].routeArchivePath else { continue }
             candidates[index].isRouteFileMissing = !resolvesToRouteFile(path, in: listing)
         }
-        let unmatched = candidates.count(where: \.namesMissingRouteFile)
-
-        let report = AppleHealthArchiveReport(
-            workoutCount: scan.workouts.count,
-            candidateCount: candidates.count,
-            duplicateCandidateCount: candidates.count { $0.status != .ready },
-            droppedWorkoutCount: scan.droppedWorkoutCount,
-            unmatchedRouteReferenceCount: unmatched,
-            routeEntryCount: listing.routePathsLowercased.count,
-            entryCount: listing.entryCount,
-            uncompressedXMLBytes: uncompressedBytes,
-            excludedWorkoutsByActivityType: built.excludedWorkoutsByActivityType
-        )
 
         return AppleHealthArchiveScanResult(
-            scan: scan,
             candidates: candidates,
-            exportXMLEntryPath: document.path,
-            usedCaseInsensitiveXMLLookup: document.caseInsensitive,
-            report: report
+            droppedWorkoutCount: scan.droppedWorkoutCount
         )
     }
 
@@ -594,17 +467,12 @@ public actor AppleHealthArchiveService {
         var paths: [String]
         /// Normalized paths keyed by their lowercased form.
         var pathsByLowercased: [String: [String]]
-        /// Every entry the archive holds, ignored ones included.
-        var entryCount: Int
-        /// Lowercased normalized paths under the export's route directory.
-        var routePathsLowercased: Set<String>
     }
 
     private func listEntries(in archive: Archive) throws -> EntryListing {
         var byPath: [String: Entry] = [:]
         var paths: [String] = []
         var pathsByLowercased: [String: [String]] = [:]
-        var routePaths: Set<String> = []
         var count = 0
 
         for entry in archive {
@@ -629,22 +497,9 @@ public actor AppleHealthArchiveService {
             byPath[normalized] = entry
             paths.append(normalized)
             pathsByLowercased[normalized.lowercased(), default: []].append(normalized)
-            // Only regular files count as available routes. A symlink is a
-            // refusal in `routeGPXData`, so it must not make a workout's route
-            // reference look satisfied here. Only the entry that won its path
-            // counts: a later duplicate is never the one `routeGPXData` reads.
-            if Self.isRoutePath(normalized), entry.type == .file {
-                routePaths.insert(normalized.lowercased())
-            }
         }
 
-        return EntryListing(
-            byPath: byPath,
-            paths: paths,
-            pathsByLowercased: pathsByLowercased,
-            entryCount: count,
-            routePathsLowercased: routePaths
-        )
+        return EntryListing(byPath: byPath, paths: paths, pathsByLowercased: pathsByLowercased)
     }
 
     /// The entry a normalized path names: the exact path when it is listed,
@@ -666,7 +521,8 @@ public actor AppleHealthArchiveService {
 
     /// Whether `routeGPXData` would find a route file for a workout's reference:
     /// a path under the route directory that names, exactly or unambiguously
-    /// ignoring case, a regular file.
+    /// ignoring case, a regular file. A symlink is a refusal in `routeGPXData`,
+    /// so it does not satisfy a reference here.
     private func resolvesToRouteFile(_ path: String, in listing: EntryListing) -> Bool {
         guard Self.isRoutePath(path), let entry = try? entry(matching: path, in: listing) else {
             return false
@@ -688,17 +544,17 @@ public actor AppleHealthArchiveService {
     private func locateExportXML(
         in listing: EntryListing,
         archive: Archive
-    ) throws -> (path: String, entry: Entry, caseInsensitive: Bool) {
+    ) throws -> (path: String, entry: Entry) {
         let expectedPath = "\(AppleHealthExportParser.archiveRoot)/export.xml"
 
         if let entry = listing.byPath[expectedPath] {
-            return (expectedPath, entry, false)
+            return (expectedPath, entry)
         }
 
         let loweredExpected = expectedPath.lowercased()
         if let path = listing.paths.first(where: { $0.lowercased() == loweredExpected }),
            let entry = listing.byPath[path] {
-            return (path, entry, true)
+            return (path, entry)
         }
 
         // Apple translates the document's filename for some locales, so one `.xml`
@@ -726,7 +582,7 @@ public actor AppleHealthArchiveService {
         guard try isHealthDataDocument(entry, in: archive) else {
             throw AppleHealthArchiveError.documentIsNotAHealthExport(path: path)
         }
-        return (path, entry, true)
+        return (path, entry)
     }
 
     /// Whether the entry's first element is `HealthData`.
@@ -804,19 +660,17 @@ public actor AppleHealthArchiveService {
         _ entry: Entry,
         path: String,
         from archive: Archive,
-        declaredBytes: UInt64,
         isCancelled: @Sendable () -> Bool
     ) throws -> URL {
-        // Entry.uncompressedSize can prefer the data descriptor; the central
-        // directory is the authority for this precheck and the write guard.
-        guard let requiredBytes = Int64(exactly: declaredBytes) else {
-            throw AppleHealthArchiveError.invalidCentralDirectory
-        }
+        // The size the archive declares for the entry: its data descriptor's
+        // when it has one, otherwise the central directory's. The free-space
+        // check and the write guard both use it.
+        let declaredBytes = entry.uncompressedSize
         let directory = try prepareExtractionDirectory()
         sweepStaleExtractions(in: directory)
-        if let available = availableCapacity(directory), requiredBytes > available {
+        if let available = availableCapacity(directory), declaredBytes > UInt64(max(0, available)) {
             throw AppleHealthArchiveError.insufficientFreeSpace(
-                requiredBytes: requiredBytes,
+                requiredBytes: Int64(clamping: declaredBytes),
                 availableBytes: available
             )
         }
@@ -931,9 +785,7 @@ public actor AppleHealthArchiveService {
     /// Internal rather than private so a test can assert the location is the
     /// app's own directory and not a shared temporary path.
     static func defaultExtractionDirectory() -> URL {
-        let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
-            ?? FileManager.default.temporaryDirectory
-        return base
+        URL.cachesDirectory
             .appendingPathComponent("RunPlayStudio", isDirectory: true)
             .appendingPathComponent("AppleHealthExtractions", isDirectory: true)
     }
@@ -956,10 +808,5 @@ public actor AppleHealthArchiveService {
         // usage while the ordinary capacity still reports usable disk space.
         if let important = values.important, important > 0 { return important }
         return values.plain
-    }
-
-    private func fileSize(of url: URL) -> Int64 {
-        let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
-        return Int64(size)
     }
 }

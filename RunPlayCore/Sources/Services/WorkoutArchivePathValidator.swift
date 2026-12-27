@@ -131,13 +131,13 @@ public enum WorkoutArchivePathValidator {
         _ target: String,
         in entries: [String]
     ) -> PathMatchResult {
-        matchPath(target, index: PathIndex(entries: entries))
+        matchPath(target, index: PathIndex(entries: entries.map { (path: $0, value: ()) }))
     }
 
-    /// Match using a precomputed index (O(1) lookups for bulk candidate building).
-    public static func matchPath(
+    /// Match using the index of an archive, built once for all metadata rows.
+    public static func matchPath<Value>(
         _ target: String,
-        index: PathIndex
+        index: PathIndex<Value>
     ) -> PathMatchResult {
         let validation = validate(target)
         guard case .valid(let normalizedTarget) = validation else {
@@ -147,7 +147,7 @@ public enum WorkoutArchivePathValidator {
         if index.ambiguousExact.contains(normalizedTarget) {
             return .ambiguous
         }
-        if index.exact.contains(normalizedTarget) {
+        if index.exact[normalizedTarget] != nil {
             return .exact(normalizedTarget)
         }
 
@@ -156,7 +156,7 @@ public enum WorkoutArchivePathValidator {
         if let paths = index.bySuffix[normalizedTarget], paths.count == 1, let only = paths.first {
             return .exact(only)
         }
-        if let paths = index.byLastComponent[targetLast], paths.count == 1, let only = paths.first {
+        if let paths = index.bySuffix[targetLast], paths.count == 1, let only = paths.first {
             return .exact(only)
         }
         // Ambiguous exact basenames fall through to case-insensitive resolution.
@@ -195,52 +195,50 @@ public enum WorkoutArchivePathValidator {
         case none
     }
 
-    /// Precomputed lookup tables for O(1) path matching across many metadata rows.
-    public struct PathIndex: Sendable {
-        public let exact: Set<String>
+    /// The entries of one archive by path: the one lookup for metadata
+    /// matching and for reading an entry. `Value` is what the archive holds
+    /// at a path.
+    public struct PathIndex<Value> {
+        /// The value at each normalized path that one entry has.
+        public private(set) var exact: [String: Value] = [:]
         /// Exact normalized paths with multiple entries. These must never resolve
         /// to an arbitrary archive member.
-        public let ambiguousExact: Set<String>
-        public let byLowercased: [String: [String]]
-        public let byLastComponent: [String: [String]]
-        public let byLowercasedLastComponent: [String: [String]]
+        public private(set) var ambiguousExact = Set<String>()
+        public private(set) var byLowercased: [String: [String]] = [:]
+        public private(set) var byLowercasedLastComponent: [String: [String]] = [:]
         /// Paths keyed by every suffix path component chain (`a/b/c`, `b/c`, `c`).
-        public let bySuffix: [String: [String]]
+        public private(set) var bySuffix: [String: [String]] = [:]
 
-        public init(entries: [String]) {
-            var exact = Set<String>()
-            var ambiguousExact = Set<String>()
-            var byLowercased: [String: [String]] = [:]
-            var byLastComponent: [String: [String]] = [:]
-            var byLowercasedLastComponent: [String: [String]] = [:]
-            var bySuffix: [String: [String]] = [:]
-
+        public init(entries: [(path: String, value: Value)]) {
             exact.reserveCapacity(entries.count)
-            for path in entries {
-                if !exact.insert(path).inserted {
+            for (path, value) in entries {
+                if ambiguousExact.contains(path) {
+                    // A third entry at a repeated path changes nothing.
+                } else if exact.updateValue(value, forKey: path) != nil {
+                    exact[path] = nil
                     ambiguousExact.insert(path)
                 }
                 byLowercased[path.lowercased(), default: []].append(path)
-                let last = (path as NSString).lastPathComponent
-                byLastComponent[last, default: []].append(path)
-                byLowercasedLastComponent[last.lowercased(), default: []].append(path)
-
                 // Register all suffix forms so `activities/1.gpx` matches `export/activities/1.gpx`.
                 let parts = path.split(separator: "/", omittingEmptySubsequences: true).map(String.init)
-                if !parts.isEmpty {
-                    for start in parts.indices {
-                        let suffix = parts[start...].joined(separator: "/")
-                        bySuffix[suffix, default: []].append(path)
-                    }
+                for start in parts.indices {
+                    bySuffix[parts[start...].joined(separator: "/"), default: []].append(path)
+                }
+                if let last = parts.last {
+                    byLowercasedLastComponent[last.lowercased(), default: []].append(path)
                 }
             }
+        }
 
-            self.exact = exact
-            self.ambiguousExact = ambiguousExact
-            self.byLowercased = byLowercased
-            self.byLastComponent = byLastComponent
-            self.byLowercasedLastComponent = byLowercasedLastComponent
-            self.bySuffix = bySuffix
+        /// The value at a path: the entry with exactly this path, or the one
+        /// entry whose path differs only in letter case. A repeated path has
+        /// no value.
+        public func value(at path: String) -> Value? {
+            if let value = exact[path] {
+                return value
+            }
+            guard let matches = byLowercased[path.lowercased()], matches.count == 1 else { return nil }
+            return exact[matches[0]]
         }
     }
 }

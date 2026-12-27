@@ -81,10 +81,9 @@ import ZIPFoundation
         let service = StravaArchiveService()
         let result = try await service.scanArchive(at: zip, existingWorkouts: [])
         #expect(!result.isRecognizedStravaExport)
-        #expect(result.rejectionMessage != nil)
     }
 
-    @Test func testUnsupportedCyclingUnselected() async throws {
+    @Test func testUnsupportedCyclingIsNotANewRun() async throws {
         let gpx = makeGPX(name: "Ride")
         let csv = activitiesCSV(rows: [
             (id: "1", name: "Ride", type: "Ride", file: "activities/1.gpx"),
@@ -100,9 +99,8 @@ import ZIPFoundation
         let ride = result.candidates.first { $0.providerActivityID == "1" }
         let run = result.candidates.first { $0.providerActivityID == "2" }
         #expect(ride?.status == .unsupportedActivityType)
-        #expect(!(ride?.isSelectedByDefault ?? true))
         #expect(run?.status == .ready)
-        #expect(run?.isSelectedByDefault ?? false)
+        #expect(result.newRuns.map(\.providerActivityID) == ["2"])
     }
 
     @Test func testActivitiesThatAreNotRunsAreInNoCount() async throws {
@@ -135,11 +133,9 @@ import ZIPFoundation
 
         let result = try await StravaArchiveService().scanArchive(at: zip, existingWorkouts: [])
 
-        // The traversal entry is counted as unsafe and never listed; the
-        // safe activity beside it is still offered.
+        // The traversal entry is never listed; the safe activity beside it
+        // is still offered.
         #expect(result.isRecognizedStravaExport)
-        #expect(result.diagnostics.entryCount == 3)
-        #expect(result.diagnostics.unsafeEntryCount == 1)
         #expect(result.candidates.count == 1)
         #expect(result.candidates.first?.status == .ready)
         #expect(!(result.candidates.contains { $0.archiveRelativePath.contains("evil") }))
@@ -159,7 +155,7 @@ import ZIPFoundation
         let service = StravaArchiveService()
         let result = try await service.scanArchive(at: zip, existingWorkouts: [])
         #expect(result.isRecognizedStravaExport)
-        #expect(result.diagnostics.ignoredEntryCount > 0)
+        #expect(result.candidates.map(\.archiveRelativePath) == ["export/activities/1.gpx"])
     }
 
     @Test func testDuplicateExactArchivePathIsSurfacedAsUnsafe() async throws {
@@ -175,10 +171,9 @@ import ZIPFoundation
         let result = try await StravaArchiveService().scanArchive(at: zip, existingWorkouts: [])
         #expect(result.isRecognizedStravaExport)
         #expect(result.candidates.first?.status == .unsafeArchiveEntry)
-        #expect(result.diagnostics.unsafeEntryCount > 0)
     }
 
-    @Test func testScanAndImportEnforceTotalCandidateSizeLimit() async throws {
+    @Test func testScanEnforcesTotalCandidateSizeLimit() async throws {
         let gpx = makeGPX(name: "Limited")
         let csv = activitiesCSV(rows: [
             (id: "1", name: "Limited", type: "Run", file: "activities/1.gpx")
@@ -195,20 +190,6 @@ import ZIPFoundation
         let scan = try await service.scanArchive(at: zip, existingWorkouts: [])
         #expect(scan.candidates.first?.status == .exceedsResourceLimit)
         #expect(scan.newRuns.isEmpty)
-
-        // The import applies the limit to a scan that did not.
-        let unlimitedScan = try await StravaArchiveService().scanArchive(at: zip, existingWorkouts: [])
-        #expect(unlimitedScan.newRuns.count == 1)
-        let store = SwiftDataWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("size-limit-lib"))
-        let error = await #expect(throws: WorkoutArchiveError.self) {
-            _ = try await service.importNewRuns(
-                of: unlimitedScan,
-                from: zip,
-                existingWorkouts: [],
-                storeActor: WorkoutLibraryStoreActor(store: store)
-            )
-        }
-        #expect(error?.localizedDescription.contains("total size limit") == true)
     }
 
     // MARK: - Import end-to-end
