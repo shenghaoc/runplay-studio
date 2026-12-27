@@ -51,25 +51,6 @@ public struct FITImporter: WorkoutImporting {
 
     // MARK: - Canonical session builder
 
-    /// Build one workout from an explicitly chosen FIT session.
-    ///
-    /// Convenience entry point that builds the message index itself. When
-    /// importing several sessions from one container, build the index once and
-    /// call `buildSession(index:...)` instead.
-    public func importSession(
-        from decodedFile: FITDecodedFile,
-        sessionIndex: Int,
-        suggestedName: String,
-        provenance: WorkoutImportProvenance?
-    ) throws -> RunWorkout {
-        try buildSession(
-            index: try FITSessionMessageIndex.build(decodedFile: decodedFile),
-            sessionIndex: sessionIndex,
-            suggestedName: suggestedName,
-            provenance: provenance
-        )
-    }
-
     /// The single implementation of FIT workout construction.
     ///
     /// Owns session-scoped record decoding, timer-event segmentation, metadata,

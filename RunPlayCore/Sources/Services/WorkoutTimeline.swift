@@ -155,6 +155,7 @@ public struct WorkoutTimeline: Sendable {
     public init(workout: RunWorkout) {
         self.init(
             routePoints: workout.routePoints,
+            elevationProfile: ElevationProfile(routePoints: workout.routePoints),
             standaloneHeartRateSamples: workout.heartRateSourceSeries
         )
     }
@@ -162,25 +163,7 @@ public struct WorkoutTimeline: Sendable {
     public init(routePoints: [RoutePoint]) {
         self.init(
             routePoints: routePoints,
-            elevationProfile: ElevationProfile(routePoints: routePoints)
-        )
-    }
-
-    public init(
-        routePoints: [RoutePoint],
-        standaloneHeartRateSamples: [HeartRateSample]?
-    ) {
-        self.init(
-            routePoints: routePoints,
             elevationProfile: ElevationProfile(routePoints: routePoints),
-            standaloneHeartRateSamples: standaloneHeartRateSamples
-        )
-    }
-
-    public init(routePoints: [RoutePoint], elevationProfile: ElevationProfile) {
-        self.init(
-            routePoints: routePoints,
-            elevationProfile: elevationProfile,
             standaloneHeartRateSamples: nil
         )
     }
@@ -563,12 +546,6 @@ public struct WorkoutTimeline: Sendable {
         return mean.mean
     }
 
-    /// Cumulative positive elevation change inside a distance range, never
-    /// connecting the endpoint of one route segment to the next segment.
-    public func elevationGain(from startDistance: Double, to endDistance: Double) -> Double? {
-        elevationProfile.ascent(from: startDistance, to: endDistance)
-    }
-
     /// Signed elevation change accumulated only across continuous intervals.
     public func signedElevationChange(from startDistance: Double, to endDistance: Double) -> Double? {
         elevationProfile.signedChange(from: startDistance, to: endDistance)
@@ -637,10 +614,6 @@ public struct WorkoutTimeline: Sendable {
             }
         }
         return max(0, low - 1)
-    }
-
-    public func isInRecordingGap(atElapsedTime time: Double) -> Bool {
-        replaySample(atElapsedTime: time)?.isInRecordingGap ?? false
     }
 
     // MARK: - Elapsed-time boundary sampling

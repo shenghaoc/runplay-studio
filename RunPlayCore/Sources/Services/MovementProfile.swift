@@ -34,12 +34,6 @@ public struct MovementProfile: Sendable {
 
     // MARK: - Public queries
 
-    /// Movement state for the interval starting at a point index.
-    public func state(atPointIndex index: Int) -> MovementState? {
-        guard states.indices.contains(index) else { return nil }
-        return states[index]
-    }
-
     /// Cumulative moving seconds at a point index.
     public func movingSeconds(atPointIndex index: Int) -> Double? {
         guard movingSecondsByPoint.indices.contains(index) else { return nil }
@@ -160,35 +154,12 @@ public struct MovementProfile: Sendable {
         return max(0, endMoving - startMoving)
     }
 
-    /// Stopped time within an elapsed-time range.
-    public func stoppedSeconds(
-        fromElapsed startElapsed: Double,
-        toElapsed endElapsed: Double,
-        timeline: WorkoutTimeline
-    ) -> Double? {
-        guard let range = timeline.timeRange(from: startElapsed, to: endElapsed),
-              let startStopped = stoppedSeconds(atElapsed: range.start, timeline: timeline),
-              let endStopped = stoppedSeconds(atElapsed: range.end, timeline: timeline)
-        else {
-            return nil
-        }
-        return max(0, endStopped - startStopped)
-    }
-
     /// Cumulative moving time at an elapsed-time sample.
     public func movingSeconds(
         atElapsed sample: WorkoutTimeline.ElapsedSample,
         timeline: WorkoutTimeline
     ) -> Double? {
         interpolatedCumulative(movingSecondsByPoint, atElapsed: sample, timeline: timeline)
-    }
-
-    /// Cumulative stopped time at an elapsed-time sample.
-    public func stoppedSeconds(
-        atElapsed sample: WorkoutTimeline.ElapsedSample,
-        timeline: WorkoutTimeline
-    ) -> Double? {
-        interpolatedCumulative(stoppedSecondsByPoint, atElapsed: sample, timeline: timeline)
     }
 
     private func interpolatedCumulative(

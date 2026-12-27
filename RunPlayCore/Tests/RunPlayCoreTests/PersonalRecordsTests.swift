@@ -57,10 +57,13 @@ import Testing
             routePoints: points,
             elevationProfile: ElevationProfile(routePoints: points)
         )
-        return SegmentDetector.detectPersonalRecords(
+        let detection = try? SegmentDetector.detectSegmentsAndPersonalRecords(
             from: RunWorkout(routePoints: points),
-            context: context
+            context: context,
+            policy: .runningDefault,
+            isCancelled: { false }
         )
+        return WorkoutPersonalRecords(windows: detection?.records ?? [])
     }
 
     // MARK: - Detection

@@ -266,8 +266,7 @@ import Testing
                 point(index: 10, seconds: 40, power: 200),
                 point(index: 20, seconds: 80, power: 300),
                 point(index: 30, seconds: 120, power: 9_999)
-            ],
-            elevationProfile: ElevationProfile(routePoints: [])
+            ]
         )
 
         let average = try #require(timeline.averagePower(from: 0, to: 200))

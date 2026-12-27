@@ -497,46 +497,6 @@ import Testing
         ))
     }
 
-    /// When full processing fails, the uncancellable fallback keeps the
-    /// retained points' distances consistent with its coordinate-derived
-    /// source: recompute from the same Core Location distance and keep the
-    /// cumulative value across segment boundaries.
-    @Test func testUncancellableFallbackRecomputesCoordinateDistances() {
-        var points = [
-            point(northMeters: 0, time: 0, suppliedDistance: 900),
-            point(northMeters: 30, time: 10, suppliedDistance: 400),
-            point(northMeters: 75, time: 20, suppliedDistance: 4, segment: 1),
-            point(northMeters: 110, time: 30, suppliedDistance: 12, segment: 1)
-        ]
-        // A non-finite timestamp makes the full processing path throw, so
-        // processUncancellable has to use its fallback.
-        points[1].timestamp = Date(timeIntervalSince1970: .nan)
-        #expect(throws: (any Error).self) {
-            try processor.process(points, sortByTimestamp: false)
-        }
-
-        let result = processor.processUncancellable(points, sortByTimestamp: false)
-        let firstStep = GeoDistance.distanceMeters(
-            fromLat: points[0].latitude, lon: points[0].longitude,
-            toLat: points[1].latitude, lon: points[1].longitude
-        )
-        let secondStep = GeoDistance.distanceMeters(
-            fromLat: points[2].latitude, lon: points[2].longitude,
-            toLat: points[3].latitude, lon: points[3].longitude
-        )
-
-        #expect(result.distanceSource == .coordinateDerived)
-        #expect(result.routePoints.map(\.id) == points.map(\.id))
-        #expect(abs(result.routePoints[0].distanceFromStartMeters - 0) <= 1e-6)
-        // The fallback's calls and the two above can differ: Core Location
-        // reuses a scale from the call before each one.
-        #expect(GeoDistance.isWithinPreviousCallTolerance(result.routePoints[1].distanceFromStartMeters, of: firstStep))
-        #expect(GeoDistance.isWithinPreviousCallTolerance(result.routePoints[2].distanceFromStartMeters, of: firstStep))
-        #expect(GeoDistance.isWithinPreviousCallTolerance(
-            result.routePoints[3].distanceFromStartMeters, of: firstStep + secondStep
-        ))
-    }
-
     /// Points that share one timestamp and carry a negative elapsed time, as
     /// a JSON workout can supply them, give neither source of elapsed time.
     /// The elapsed time is then each point's position.

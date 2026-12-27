@@ -179,12 +179,12 @@ import Testing
         )
         let context = WorkoutAnalysisContext(workout: workout, policy: policy)
 
-        let segments = try SegmentDetector.detectSegments(
+        let segments = try SegmentDetector.detectSegmentsAndPersonalRecords(
             from: workout,
             context: context,
             policy: policy,
             isCancelled: { false }
-        )
+        ).segments
 
         #expect(segments.first { $0.type == .biggestClimb } != nil)
     }

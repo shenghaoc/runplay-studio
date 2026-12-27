@@ -14,66 +14,14 @@ import Foundation
 /// highlights and records from them.
 public struct SegmentDetector {
 
+    /// The segment highlights of a workout, with the default policy.
     public static func detectSegments(from workout: RunWorkout) -> [SegmentHighlight] {
-        detectSegments(from: workout, context: WorkoutAnalysisContext(workout: workout))
-    }
-
-    public static func detectSegments(
-        from workout: RunWorkout,
-        timeline: WorkoutTimeline
-    ) -> [SegmentHighlight] {
-        detectSegments(
-            from: workout,
-            context: WorkoutAnalysisContext(
-                timeline: timeline,
-                elevationProfile: ElevationProfile(routePoints: workout.routePoints)
-            )
-        )
-    }
-
-    public static func detectSegments(
-        from workout: RunWorkout,
-        context: WorkoutAnalysisContext
-    ) -> [SegmentHighlight] {
         (try? detectSegmentsAndPersonalRecords(
             from: workout,
-            context: context,
+            context: WorkoutAnalysisContext(workout: workout),
             policy: .runningDefault,
             isCancelled: { false }
         ))?.segments ?? []
-    }
-
-    /// Computes the best fixed-distance personal-record windows for one
-    /// workout. Convenience for callers (such as the library backfill) that
-    /// only need records; it shares the same single kernel call per pass.
-    public static func detectPersonalRecords(
-        from workout: RunWorkout,
-        context: WorkoutAnalysisContext
-    ) -> WorkoutPersonalRecords {
-        let records = (try? detectSegmentsAndPersonalRecords(
-            from: workout,
-            context: context,
-            policy: .runningDefault,
-            isCancelled: { false }
-        ))?.records ?? []
-        return WorkoutPersonalRecords(windows: records)
-    }
-
-    /// Segment-only throwing entry for tests.
-    /// Delegates to the combined pass, so a call remains exactly one kernel
-    /// detection invocation.
-    static func detectSegments(
-        from workout: RunWorkout,
-        context: WorkoutAnalysisContext,
-        policy: RouteQualityPolicy,
-        isCancelled: @Sendable () -> Bool
-    ) throws -> [SegmentHighlight] {
-        try detectSegmentsAndPersonalRecords(
-            from: workout,
-            context: context,
-            policy: policy,
-            isCancelled: isCancelled
-        ).segments
     }
 
     /// Result of one detection pass: the five segment highlights and the

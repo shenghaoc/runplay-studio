@@ -126,9 +126,6 @@ import Testing
         #expect(
             abs((timeline.signedElevationChange(from: 250, to: 750) ?? -1) - 10) <= 0.001
         )
-        #expect(
-            abs((timeline.elevationGain(from: 250, to: 750) ?? -1) - 10) <= 0.001
-        )
     }
 
     @Test func testDuplicateDistanceBoundaryUsesStopForEndAndResumeForStart() throws {

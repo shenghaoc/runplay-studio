@@ -212,58 +212,6 @@ public struct RouteQualityProcessor: Sendable {
         }
     }
 
-    /// For synchronous callers that do not own a task. If `process` throws, the
-    /// valid points come back in source order with distances from their
-    /// coordinates.
-    public func processUncancellable(
-        _ sourcePoints: [RoutePoint],
-        distancePolicy: RouteDistancePolicy = .computeFromCoordinates,
-        sortByTimestamp: Bool = true,
-        sourceInvalidCoordinatePointCount: Int = 0
-    ) -> RouteQualityResult {
-        if let result = try? process(
-            sourcePoints,
-            distancePolicy: distancePolicy,
-            sortByTimestamp: sortByTimestamp,
-            sourceInvalidCoordinatePointCount: sourceInvalidCoordinatePointCount,
-            isCancelled: { false }
-        ) {
-            return result
-        }
-        var fallback: [RoutePoint] = []
-        fallback.reserveCapacity(sourcePoints.count)
-        var cumulativeDistance = 0.0
-        var previousPoint: RoutePoint?
-        for source in sourcePoints where GeoDistance.isValidCoordinate(
-            lat: source.latitude, lon: source.longitude
-        ) {
-            var point = source
-            if let previousPoint, previousPoint.routeSegmentIndex == point.routeSegmentIndex {
-                let step = GeoDistance.distanceMeters(
-                    fromLat: previousPoint.latitude,
-                    lon: previousPoint.longitude,
-                    toLat: point.latitude,
-                    lon: point.longitude
-                )
-                cumulativeDistance += step.isFinite ? max(0, step) : 0
-            }
-            point.distanceFromStartMeters = cumulativeDistance
-            fallback.append(point)
-            previousPoint = point
-        }
-        return RouteQualityResult(
-            routePoints: fallback,
-            elevationProfile: ElevationProfile(routePoints: fallback, policy: policy),
-            diagnostics: RouteQualityDiagnostics(
-                invalidCoordinatePointCount: sourceInvalidCoordinatePointCount
-                    + sourcePoints.count - fallback.count
-            ),
-            distanceSource: .coordinateDerived,
-            distanceProvenance: RouteDistanceProvenance(),
-            analysisWarnings: []
-        )
-    }
-
     // MARK: - Stage 1: basic validation
 
     private func basicFieldValidation(
@@ -390,22 +338,6 @@ public struct RouteQualityProcessor: Sendable {
     }
 
     // MARK: - Series validation
-
-    private static func suppliedDistanceSeriesIsValid(_ points: [RoutePoint]) -> Bool {
-        guard !points.isEmpty else { return false }
-        var previous = -Double.infinity
-        var previousSegment: Int?
-        for point in points {
-            if point.routeSegmentIndex != previousSegment {
-                previous = -Double.infinity
-                previousSegment = point.routeSegmentIndex
-            }
-            let distance = point.distanceFromStartMeters
-            guard distance.isFinite, distance >= 0, distance >= previous else { return false }
-            previous = distance
-        }
-        return true
-    }
 
     private static func elapsedSeriesIsValid(_ points: [RoutePoint]) -> Bool {
         guard !points.isEmpty else { return false }

@@ -159,18 +159,22 @@ import Testing
 
     /// Distance-window personal records are derived from route geometry, so a
     /// route-less run produces no windows.
-    @Test func testDistanceWindowRecordsExcludeRouteLessRun() {
-        let records = SegmentDetector.detectPersonalRecords(
+    @Test func testDistanceWindowRecordsExcludeRouteLessRun() throws {
+        let records = try SegmentDetector.detectSegmentsAndPersonalRecords(
             from: routeLessWorkout(),
-            context: WorkoutAnalysisContext(workout: routeLessWorkout())
-        )
-        #expect(records.windows.isEmpty)
+            context: WorkoutAnalysisContext(workout: routeLessWorkout()),
+            policy: .runningDefault,
+            isCancelled: { false }
+        ).records
+        #expect(records.isEmpty)
 
-        let routedRecords = SegmentDetector.detectPersonalRecords(
+        let routedRecords = try SegmentDetector.detectSegmentsAndPersonalRecords(
             from: routedWorkout(),
-            context: WorkoutAnalysisContext(workout: routedWorkout())
-        )
-        #expect(!routedRecords.windows.isEmpty)
+            context: WorkoutAnalysisContext(workout: routedWorkout()),
+            policy: .runningDefault,
+            isCancelled: { false }
+        ).records
+        #expect(!routedRecords.isEmpty)
     }
 
     /// Comparison is distance-domain, so a route-less workout yields no metric
