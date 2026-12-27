@@ -21,13 +21,10 @@ public struct MapKitWorkoutMapSnapshotter: WorkoutMapSnapshotting, Sendable {
         let holder = MapKitSnapshotterSession<WorkoutMapSnapshotResult>(
             snapshotter: MKMapSnapshotter(options: options)
         ) { snapshot, isCancelled in
-            let basemap = try WorkoutMapSnapshotImageNormalizer.normalizedCGImage(
-                from: snapshot,
-                targetSize: request.size
-            )
             let converter = ImmediateCoordinateConverter(snapshot: snapshot)
             return try MapSnapshotOverlayComposer.compose(
-                basemap: basemap,
+                basemap: snapshot.takeCGImage(),
+                size: request.size,
                 routes: request.routes,
                 markers: request.markers,
                 converter: converter,
@@ -51,8 +48,8 @@ public struct MapKitWorkoutMapSnapshotter: WorkoutMapSnapshotting, Sendable {
         mapRect: MKMapRect
     ) -> MKMapSnapshotter.Options {
         let options = MKMapSnapshotter.Options()
-        // Request the fixed canvas here, then normalize the returned image to
-        // these exact pixel dimensions before compositing overlays.
+        // The returned image can have more pixels than this. The overlay
+        // composer scales it to these exact pixel dimensions.
         options.size = CGSize(width: request.size.width, height: request.size.height)
         options.preferredConfiguration = MKStandardMapConfiguration(elevationStyle: .flat)
         // `appearance` is the only light or dark setting that
@@ -184,79 +181,16 @@ final class MapKitSnapshotterSession<Output: Sendable>: Sendable {
 
 /// Take the snapshot's CGImage immediately while the live snapshot is still
 /// valid on the snapshot queue.
-private extension MKMapSnapshotter.Snapshot {
-    func takeCGImage() -> CGImage? {
+extension MKMapSnapshotter.Snapshot {
+    func takeCGImage() throws -> CGImage {
         // On macOS the snapshot's only image property is an `NSImage`.
         var proposedRect = CGRect(origin: .zero, size: image.size)
-        return unsafe image.cgImage(
-            forProposedRect: &proposedRect,
-            context: nil,
-            hints: nil
-        )
-    }
-}
-
-/// Converts MapKit's snapshot into the exact one-pixel-per-point canvas used
-/// by snapshot coordinate conversion. The snapshot's CGImage is taken
-/// immediately on the snapshot queue rather than carrying a platform image around.
-enum WorkoutMapSnapshotImageNormalizer {
-    static func normalizedCGImage(
-        from snapshot: MKMapSnapshotter.Snapshot,
-        targetSize: CGSize
-    ) throws -> CGImage {
-        guard let source = snapshot.takeCGImage() else {
+        guard let image = unsafe image.cgImage(forProposedRect: &proposedRect, context: nil, hints: nil) else {
             throw WorkoutMapSnapshotError.compositionFailed(
                 coreLocalized("Could not obtain basemap CGImage")
             )
         }
-        return try normalizedCGImage(from: source, targetSize: targetSize)
-    }
-
-    static func normalizedCGImage(from source: CGImage, targetSize: CGSize) throws -> CGImage {
-        guard targetSize.width.isFinite, targetSize.height.isFinite,
-              targetSize.width > 0, targetSize.height > 0,
-              targetSize.width <= CGFloat(Int.max), targetSize.height <= CGFloat(Int.max) else {
-            throw WorkoutMapSnapshotError.compositionFailed(
-                coreLocalized("Basemap target size is invalid")
-            )
-        }
-
-        let width = Int(targetSize.width.rounded())
-        let height = Int(targetSize.height.rounded())
-        guard width > 0, height > 0 else {
-            throw WorkoutMapSnapshotError.compositionFailed(
-                coreLocalized("Basemap target size is invalid")
-            )
-        }
-
-        if source.width == width, source.height == height {
-            return source
-        }
-
-        // CGContext's bitmap initializer takes a raw data pointer; nil lets CoreGraphics own the buffer.
-        guard let colorSpace = CGColorSpace(name: CGColorSpace.sRGB),
-              let context = unsafe CGContext(
-            data: nil,
-            width: width,
-            height: height,
-            bitsPerComponent: 8,
-            bytesPerRow: 0,
-            space: colorSpace,
-            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        ) else {
-            throw WorkoutMapSnapshotError.compositionFailed(
-                coreLocalized("Could not normalize basemap pixels")
-            )
-        }
-
-        context.interpolationQuality = .high
-        context.draw(source, in: CGRect(x: 0, y: 0, width: width, height: height))
-        guard let normalized = context.makeImage() else {
-            throw WorkoutMapSnapshotError.compositionFailed(
-                coreLocalized("Could not finalize normalized basemap")
-            )
-        }
-        return normalized
+        return image
     }
 }
 

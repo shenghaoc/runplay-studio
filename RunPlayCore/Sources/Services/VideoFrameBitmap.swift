@@ -8,32 +8,6 @@ import Foundation
 /// first, sRGB. The renderer, the encoder and the poster image must all agree
 /// on it, so it is written once here.
 enum VideoFrameBitmap {
-    /// Allocates a BGRA pixel buffer for a poster or test image.
-    static func makePixelBuffer(width: Int, height: Int) throws -> CVPixelBuffer {
-        guard width > 0, height > 0 else {
-            throw WorkoutVideoExportError.frameRenderingFailed("Invalid image size")
-        }
-        var pixelBuffer: CVPixelBuffer?
-        let attrs: [CFString: Any] = [
-            kCVPixelBufferCGImageCompatibilityKey: true,
-            kCVPixelBufferCGBitmapContextCompatibilityKey: true,
-            kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary,
-        ]
-        // CoreVideo returns the new buffer through a C out-parameter.
-        let status = unsafe CVPixelBufferCreate(
-            kCFAllocatorDefault,
-            width,
-            height,
-            kCVPixelFormatType_32BGRA,
-            attrs as CFDictionary,
-            &pixelBuffer
-        )
-        guard status == kCVReturnSuccess, let buffer = pixelBuffer else {
-            throw WorkoutVideoExportError.pixelBufferAllocationFailed
-        }
-        return buffer
-    }
-
     /// Locks `pixelBuffer` for writing, wraps it in an antialiased context and
     /// calls `draw` with the context and the frame bounds. The buffer stays
     /// locked until `draw` returns.
@@ -53,52 +27,36 @@ enum VideoFrameBitmap {
         guard let baseAddress = unsafe CVPixelBufferGetBaseAddress(pixelBuffer) else {
             throw WorkoutVideoExportError.frameRenderingFailed("Pixel buffer has no base address")
         }
-        guard let context = try unsafe context(
+        let context = try unsafe context(
             data: baseAddress,
             width: width,
             height: height,
             bytesPerRow: CVPixelBufferGetBytesPerRow(pixelBuffer)
-        ) else {
-            throw WorkoutVideoExportError.frameRenderingFailed("Could not create graphics context")
-        }
-
-        context.setShouldAntialias(true)
-        context.setAllowsAntialiasing(true)
-        context.interpolationQuality = .high
+        )
         try draw(context, CGRect(x: 0, y: 0, width: width, height: height))
     }
 
-    /// Copies a rendered pixel buffer into a `CGImage`.
-    static func makeImage(from pixelBuffer: CVPixelBuffer) throws -> CGImage {
-        let width = CVPixelBufferGetWidth(pixelBuffer)
-        let height = CVPixelBufferGetHeight(pixelBuffer)
-        let lock = CVPixelBufferLockBaseAddress(pixelBuffer, .readOnly)
-        guard lock == kCVReturnSuccess else {
-            throw WorkoutVideoExportError.frameRenderingFailed("Could not lock buffer for image")
-        }
-        defer { CVPixelBufferUnlockBaseAddress(pixelBuffer, .readOnly) }
-
-        // CoreGraphics reads the locked CVPixelBuffer's raw memory into the image.
-        guard let base = unsafe CVPixelBufferGetBaseAddress(pixelBuffer) else {
-            throw WorkoutVideoExportError.frameRenderingFailed("Missing base address")
-        }
-        guard let context = try unsafe context(
-            data: base,
-            width: width,
-            height: height,
-            bytesPerRow: CVPixelBufferGetBytesPerRow(pixelBuffer)
-        ), let image = context.makeImage() else {
-            throw WorkoutVideoExportError.frameRenderingFailed("Could not create CGImage from buffer")
+    /// A new image that `draw` fills, for a poster.
+    static func makeImage(
+        width: Int,
+        height: Int,
+        _ draw: (CGContext, CGRect) throws -> Void
+    ) throws -> CGImage {
+        let context = try unsafe context(data: nil, width: width, height: height, bytesPerRow: 0)
+        try draw(context, CGRect(x: 0, y: 0, width: width, height: height))
+        guard let image = context.makeImage() else {
+            throw WorkoutVideoExportError.frameRenderingFailed("Could not create an image")
         }
         return image
     }
 
+    /// An antialiased context over `data`, or over its own memory for nil.
     private static func context(
-        data: UnsafeMutableRawPointer,
+        data: UnsafeMutableRawPointer?,
         width: Int,
         height: Int,
         bytesPerRow: Int
-    ) throws -> CGContext? {
+    ) throws -> CGContext {
         guard let colorSpace = CGColorSpace(name: CGColorSpace.sRGB) else {
             throw WorkoutVideoExportError.frameRenderingFailed(
                 "Could not create the sRGB color space"
@@ -107,7 +65,7 @@ enum VideoFrameBitmap {
         let bitmapInfo = CGBitmapInfo.byteOrder32Little.rawValue
             | CGImageAlphaInfo.premultipliedFirst.rawValue
         // A bitmap context over caller-owned memory takes a raw pointer.
-        return unsafe CGContext(
+        guard let context = unsafe CGContext(
             data: data,
             width: width,
             height: height,
@@ -115,7 +73,13 @@ enum VideoFrameBitmap {
             bytesPerRow: bytesPerRow,
             space: colorSpace,
             bitmapInfo: bitmapInfo
-        )
+        ) else {
+            throw WorkoutVideoExportError.frameRenderingFailed("Could not create graphics context")
+        }
+        context.setShouldAntialias(true)
+        context.setAllowsAntialiasing(true)
+        context.interpolationQuality = .high
+        return context
     }
 }
 

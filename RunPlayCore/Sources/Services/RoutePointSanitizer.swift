@@ -1,3 +1,4 @@
+import Accelerate
 import Foundation
 
 /// Distance strategy used when normalizing imported route points.
@@ -14,76 +15,25 @@ public enum RouteDistancePolicy: Sendable {
 }
 
 package enum RouteTimestampResolver {
-
-    /// Keeps each known timestamp and spaces the unknown ones evenly between
-    /// each pair of consecutive known timestamps.
-    private static func interpolateBetweenKnown(
-        _ timestamps: [Date?], knownIndices: [Int], into resolved: inout [Date]
-    ) {
-        for pairIndex in 0..<(knownIndices.count - 1) {
-            let previousIndex = knownIndices[pairIndex]
-            let nextIndex = knownIndices[pairIndex + 1]
-            guard let previousTimestamp = timestamps[previousIndex],
-                  let nextTimestamp = timestamps[nextIndex]
-            else {
-                continue
-            }
-            resolved[previousIndex] = previousTimestamp
-            let totalSteps = max(1, nextIndex - previousIndex)
-            let interval = nextTimestamp.timeIntervalSince(previousTimestamp) / Double(totalSteps)
-            if nextIndex > previousIndex + 1 {
-                for index in (previousIndex + 1)..<nextIndex {
-                    resolved[index] = previousTimestamp.addingTimeInterval(
-                        interval * Double(index - previousIndex)
-                    )
-                }
-            }
-            resolved[nextIndex] = nextTimestamp
-        }
-    }
-
+    /// Keeps each known timestamp, spaces the unknown ones between two known
+    /// ones evenly, and puts those before the first and after the last one
+    /// second apart. Returns nil when no timestamp is known.
     package static func resolve(_ timestamps: [Date?]) -> [Date]? {
-        guard !timestamps.isEmpty else {
-            return nil
-        }
+        var indices = timestamps.indices.filter { timestamps[$0] != nil }
+        guard let first = indices.first, let last = indices.last, let start = timestamps[first] else { return nil }
+        // The interpolation below needs two values.
+        guard timestamps.count > 1 else { return [start] }
 
-        var knownIndices: [Int] = []
-        knownIndices.reserveCapacity(timestamps.count)
-        for index in timestamps.indices where timestamps[index] != nil {
-            knownIndices.append(index)
+        var seconds = indices.compactMap { timestamps[$0]?.timeIntervalSince(start) }
+        if first > 0 {
+            indices.insert(0, at: 0)
+            seconds.insert(-Double(first), at: 0)
         }
-        guard let firstKnownIndex = knownIndices.first,
-              let firstKnownTimestamp = timestamps[firstKnownIndex]
-        else {
-            return nil
+        if last + 1 < timestamps.count, let end = seconds.last {
+            indices.append(timestamps.count - 1)
+            seconds.append(end + Double(timestamps.count - 1 - last))
         }
-
-        var resolved = Array(repeating: firstKnownTimestamp, count: timestamps.count)
-
-        if firstKnownIndex > 0 {
-            for index in 0..<firstKnownIndex {
-                resolved[index] = firstKnownTimestamp.addingTimeInterval(
-                    -Double(firstKnownIndex - index)
-                )
-            }
-        }
-
-        interpolateBetweenKnown(timestamps, knownIndices: knownIndices, into: &resolved)
-
-        guard let lastKnownIndex = knownIndices.last,
-              let lastKnownTimestamp = timestamps[lastKnownIndex]
-        else {
-            return nil
-        }
-        resolved[lastKnownIndex] = lastKnownTimestamp
-        if lastKnownIndex + 1 < timestamps.count {
-            for index in (lastKnownIndex + 1)..<timestamps.count {
-                resolved[index] = lastKnownTimestamp.addingTimeInterval(
-                    Double(index - lastKnownIndex)
-                )
-            }
-        }
-
-        return resolved
+        let resolved: [Double] = vDSP.linearInterpolate(values: seconds, atIndices: indices.map(Double.init))
+        return zip(timestamps, resolved).map { known, seconds in known ?? start.addingTimeInterval(seconds) }
     }
 }

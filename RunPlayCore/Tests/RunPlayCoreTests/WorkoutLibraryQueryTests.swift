@@ -428,6 +428,16 @@ import Testing
         #expect(terms.terms == ["morning", "marina bay", "park"])
     }
 
+    @Test func testAnUnclosedQuoteIsAPhraseToTheEnd() {
+        #expect(WorkoutLibrarySearchTerms.parse("morning \"Marina Bay park ").terms == ["morning", "marina bay park"])
+        #expect(WorkoutLibrarySearchTerms.parse("morning \"").terms == ["morning"])
+    }
+
+    @Test func testTextJoinedToAQuoteIsItsOwnTerm() {
+        #expect(WorkoutLibrarySearchTerms.parse("easy\"Marina Bay\"park run").terms == ["easy", "marina bay", "park", "run"])
+        #expect(WorkoutLibrarySearchTerms.parse("\"a b\"\"c d\" \"\"").terms == ["a b", "c d"])
+    }
+
     // MARK: - Sidebar policy
 
     @Test func testSidebarBoundsNoDuplicatesAndSelectedOverflow() {

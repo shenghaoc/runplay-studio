@@ -12,9 +12,11 @@ public enum MapSnapshotOverlayComposer: Sendable {
     public static let markerRadius: CGFloat = 10
     public static let markerBorderWidth: CGFloat = 2.5
 
-    /// Draw routes and markers into a new image of the basemap’s pixel size.
+    /// Draw routes and markers into a new image. The basemap is scaled to `size`, in
+    /// pixels; without one the image has the basemap’s own size.
     public static func compose(
         basemap: CGImage,
+        size: CGSize? = nil,
         routes: [RouteMapLine],
         markers: [RouteMapMarker],
         converter: any MapCoordinateConverting,
@@ -23,8 +25,8 @@ public enum MapSnapshotOverlayComposer: Sendable {
     ) throws -> WorkoutMapSnapshotResult {
         if isCancelled() { throw WorkoutMapSnapshotError.cancelled }
 
-        let width = basemap.width
-        let height = basemap.height
+        let width = size.map { Int($0.width.rounded()) } ?? basemap.width
+        let height = size.map { Int($0.height.rounded()) } ?? basemap.height
         guard width > 0, height > 0 else {
             throw WorkoutMapSnapshotError.compositionFailed(coreLocalized("Basemap has zero size"))
         }

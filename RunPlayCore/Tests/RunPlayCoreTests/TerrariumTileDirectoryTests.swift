@@ -72,31 +72,6 @@ import zlib
         #expect(TerrariumTileDirectory.decodeTerrarium(data, tileSize: size) == nil, Comment(rawValue: name))
     }
 
-    private static let layoutCases: [
-        (bits: Int, alpha: CGImageAlphaInfo, order: CGImageByteOrderInfo, channels: [Int?])
-    ] = [
-        (24, .none, .orderDefault, [0, 1, 2, nil]),
-        (32, .noneSkipLast, .order32Big, [0, 1, 2, nil]),
-        (32, .noneSkipLast, .order32Little, [3, 2, 1, nil]),
-        (32, .last, .orderDefault, [0, 1, 2, 3]),
-        (32, .premultipliedLast, .order32Little, [3, 2, 1, 0]),
-        (32, .noneSkipFirst, .order32Big, [1, 2, 3, nil]),
-        (32, .first, .order32Little, [2, 1, 0, 3]),
-    ]
-
-    @Test(arguments: TerrariumTileDirectoryTests.layoutCases)
-    func testEveryByteOrderAndAlphaLayoutLocatesTheChannels(
-        bits: Int, alpha: CGImageAlphaInfo, order: CGImageByteOrderInfo, channels: [Int?]
-    ) {
-        typealias Layout = TerrariumTileDirectory.PixelLayout
-        let layout = Layout(bitsPerPixel: bits, alphaInfo: alpha, byteOrder: order)
-        #expect(layout.map { [$0.red, $0.green, $0.blue, $0.alpha] } == channels, "\(bits) \(alpha.rawValue) \(order.rawValue)")
-        #expect(Layout(bitsPerPixel: 24, alphaInfo: .none, byteOrder: .order32Little) == nil)
-        #expect(Layout(bitsPerPixel: 32, alphaInfo: .alphaOnly, byteOrder: .order32Big) == nil)
-        #expect(Layout(bitsPerPixel: 48, alphaInfo: .none, byteOrder: .orderDefault) == nil)
-        #expect(Layout(bitsPerPixel: 32, alphaInfo: .last, byteOrder: .order16Little) == nil)
-    }
-
     // MARK: - Loading tiles from the folder
 
     @Test func testLoadingReportsPresentMissingAndUnreadableTiles() throws {

@@ -178,6 +178,27 @@ import Testing
         #expect(resolved[pointCount - 1] == start.addingTimeInterval(Double(pointCount - 1)))
     }
 
+    @Test func testARouteOfOnePointKeepsItsTime() {
+        let start = Date(timeIntervalSince1970: 1_700_000_000.123)
+        #expect(RouteTimestampResolver.resolve([start]) == [start])
+        #expect(RouteTimestampResolver.resolve([nil, start]) == [start.addingTimeInterval(-1), start])
+    }
+
+    /// Known times keep their exact value, also with fractions of a second.
+    @Test func testAGapInTheMiddleIsFilledEvenly() {
+        let first = Date(timeIntervalSince1970: 1_700_000_000.123)
+        let second = Date(timeIntervalSince1970: 1_700_000_008.123)
+        let resolved = RouteTimestampResolver.resolve([nil, first, nil, nil, nil, second, nil])
+
+        #expect(resolved == [
+            first.addingTimeInterval(-1), first,
+            first.addingTimeInterval(2), first.addingTimeInterval(4), first.addingTimeInterval(6),
+            second, second.addingTimeInterval(1),
+        ])
+        #expect(RouteTimestampResolver.resolve([nil, nil]) == nil)
+        #expect(RouteTimestampResolver.resolve([]) == nil)
+    }
+
     private func point(
         _ timestamp: Date,
         lat: Double,

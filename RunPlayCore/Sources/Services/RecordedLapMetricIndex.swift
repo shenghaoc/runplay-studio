@@ -1,16 +1,15 @@
-import Foundation
+import Accelerate
 
 /// Route metric aggregates shared by every recorded-lap query.
 ///
 /// `TimeWeightedMeanIndex` provides O(1) range averages by the same rule as the
-/// summary and the splits. The segment tree provides O(log n)
-/// maximum-heart-rate queries without rescanning route points for each lap.
+/// summary and the splits.
 struct RecordedLapMetricIndex: Sendable {
     private let pointCount: Int
     private let heartRates: TimeWeightedMeanIndex
     private let cadences: TimeWeightedMeanIndex
-    private let maximumHeartRateTree: [Double]
-    private let maximumHeartRateLeafOffset: Int
+    /// The valid heart rate of each point, or minus infinity. Never NaN.
+    private let heartRateValues: [Double]
 
     init(
         timeline: WorkoutTimeline,
@@ -23,15 +22,10 @@ struct RecordedLapMetricIndex: Sendable {
         pointCount = routePoints.count
         let checkStride = max(1, cancellationCheckStride)
 
-        var leafOffset = 1
-        while leafOffset < routePoints.count {
-            leafOffset *= 2
-        }
-        maximumHeartRateLeafOffset = leafOffset
-
         var heartRates = TimeWeightedMeanIndex(capacity: routePoints.count)
         var cadences = TimeWeightedMeanIndex(capacity: routePoints.count)
-        var maximumTree = Array(repeating: -Double.infinity, count: leafOffset * 2)
+        var heartRateValues: [Double] = []
+        heartRateValues.reserveCapacity(routePoints.count)
 
         for index in routePoints.indices {
             if index % checkStride == 0, isCancelled() {
@@ -47,28 +41,18 @@ struct RecordedLapMetricIndex: Sendable {
             cadences.append(
                 cadence, clock: activeSeconds[index], elapsed: elapsedSeconds[index], segment: point.routeSegmentIndex
             )
-            if let heartRate {
-                maximumTree[leafOffset + index] = heartRate
-            }
-        }
-
-        if leafOffset > 1 {
-            for node in stride(from: leafOffset - 1, through: 1, by: -1) {
-                if node % checkStride == 0, isCancelled() {
-                    throw CancellationError()
-                }
-                maximumTree[node] = max(maximumTree[node * 2], maximumTree[node * 2 + 1])
-            }
+            heartRateValues.append(heartRate ?? -.infinity)
         }
 
         self.heartRates = heartRates
         self.cadences = cadences
-        maximumHeartRateTree = maximumTree
+        self.heartRateValues = heartRateValues
     }
 
     func heartRateStatistics(in sourceRange: Range<Int>) -> (average: Double?, maximum: Double?) {
         let range = clamped(sourceRange)
-        return (heartRates.mean(in: range), maximumHeartRate(in: range))
+        let maximum = range.isEmpty ? -.infinity : vDSP.maximum(heartRateValues[range])
+        return (heartRates.mean(in: range), maximum.isFinite ? maximum : nil)
     }
 
     func averageCadence(in sourceRange: Range<Int>) -> Double? {
@@ -79,26 +63,5 @@ struct RecordedLapMetricIndex: Sendable {
         let lower = min(max(0, range.lowerBound), pointCount)
         let upper = min(max(lower, range.upperBound), pointCount)
         return lower..<upper
-    }
-
-    private func maximumHeartRate(in range: Range<Int>) -> Double? {
-        var lower = range.lowerBound + maximumHeartRateLeafOffset
-        var upper = range.upperBound + maximumHeartRateLeafOffset
-        var maximum = -Double.infinity
-
-        while lower < upper {
-            if !lower.isMultiple(of: 2) {
-                maximum = max(maximum, maximumHeartRateTree[lower])
-                lower += 1
-            }
-            if !upper.isMultiple(of: 2) {
-                upper -= 1
-                maximum = max(maximum, maximumHeartRateTree[upper])
-            }
-            lower /= 2
-            upper /= 2
-        }
-
-        return maximum.isFinite ? maximum : nil
     }
 }
