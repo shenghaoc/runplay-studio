@@ -59,7 +59,7 @@ final class ComparisonViewModel {
     /// Supplies the primary workout, the library and cached analysis contexts.
     /// Weak: the host owns this model.
     @ObservationIgnored
-    weak var host: (any ComparisonWorkspaceHost)?
+    weak var host: AppState?
     let comparisonService = WorkoutComparisonService()
 
     private let aligner: any RouteComparisonAligning

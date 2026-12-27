@@ -28,23 +28,6 @@ struct SingleRunElevationStatus: Equatable {
     let message: String
 }
 
-/// What the elevation model needs from the application state.
-protocol ElevationCorrectionHost: AnyObject {
-    var workouts: [WorkoutSummary] { get }
-    var hasPersistedLibrary: Bool { get }
-    var libraryWorkoutIDs: Set<UUID> { get }
-    func canEditLibraryMetadata(_ workout: RunWorkout) -> Bool
-    /// Replace one in-memory workout without rebuilding the library index.
-    /// `isSaved` is false when the workout is newer than the library's copy.
-    func replaceInMemoryWorkout(_ workout: RunWorkout, isSaved: Bool)
-    func forgetAnalysisContext(for workoutID: UUID)
-    /// Apply runs whose elevation changed to everything that shows elevation.
-    func applyElevationChanges(_ changed: [RunWorkout])
-    /// Show the runs a library pass corrected, each already replaced in memory.
-    func finishElevationPass(correctedIDs: Set<UUID>) async
-    func presentError(_ message: String)
-}
-
 /// DEM elevation correction: the tile folder, correcting new imports, the
 /// manual library pass, and one-run corrections.
 @Observable
@@ -66,14 +49,14 @@ final class ElevationCorrectionModel {
     var demCorrectionTask: Task<Void, Never>?
 
     @ObservationIgnored
-    weak var host: (any ElevationCorrectionHost)?
+    weak var host: AppState?
     private let store: (any WorkoutElevationCorrecting)?
-    private let demSettingsStore: (any DEMTileSettingsStoring)?
+    private let demSettingsStore: FileDEMTileSettingsStore?
     private let announcementPolicy: AccessibilityAnnouncementPolicy
 
     init(
         store: (any WorkoutElevationCorrecting)?,
-        settingsStore: (any DEMTileSettingsStoring)?,
+        settingsStore: FileDEMTileSettingsStore?,
         announcementPolicy: AccessibilityAnnouncementPolicy
     ) {
         self.store = store

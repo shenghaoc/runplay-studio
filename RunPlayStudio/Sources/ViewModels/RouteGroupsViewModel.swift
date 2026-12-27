@@ -35,26 +35,6 @@ struct RouteGroupProgressionPoint: Identifiable, Hashable {
     let paceSecondsPerKilometer: Double
 }
 
-/// What the Routes workspace needs from the application state.
-protocol RouteGroupsHost: AnyObject {
-    var workouts: [WorkoutSummary] { get }
-    var hasPersistedLibrary: Bool { get }
-    func currentOrganizationSnapshot() -> WorkoutLibraryOrganizationSnapshot
-    /// Rebuild the library index; returns the organization it applied.
-    func syncLibraryIndex() -> WorkoutLibraryOrganizationSnapshot
-    func applyHeatmapOrganization(_ organization: WorkoutLibraryOrganizationSnapshot)
-    /// Adopt collections rewritten by a route-group mutation before the
-    /// organization snapshot is handed to the library and heatmap views.
-    func adoptSmartCollections(_ collections: [WorkoutSmartCollection])
-    /// Record a completed merge so live filters and restored queries follow
-    /// the source group to its surviving target.
-    func adoptRouteGroupMerge(sourceID: UUID, into targetID: UUID)
-    /// Hand the current organization to the library and heatmap views.
-    func scheduleOrganizationRefresh()
-    func presentError(_ message: String)
-    func reportOrganizationEditError(_ message: String)
-}
-
 /// View model for the Routes workspace: the persisted route groups and
 /// assignments, derived route-group rows, the selected group's members and
 /// progression, the route-group passes (incremental assignment, backfill)
@@ -93,7 +73,7 @@ final class RouteGroupsViewModel {
     private(set) var libraryRevision = 0
 
     @ObservationIgnored
-    weak var host: (any RouteGroupsHost)?
+    weak var host: AppState?
     private let store: (any WorkoutRouteGroupStoring)?
     private let workoutDetails: WorkoutDetailLoader
     /// Handle for the active post-import assignment pass.

@@ -1,32 +1,13 @@
 import Foundation
 import RunPlayCore
 
-/// What workspace navigation needs from the application state.
-protocol WorkspaceNavigationHost: AnyObject {
-    var workouts: [WorkoutSummary] { get }
-    var selectedWorkout: RunWorkout? { get }
-    /// The workout being loaded to become the selection.
-    var openingWorkoutID: UUID? { get }
-    var workspaceMode: AppWorkspaceMode { get set }
-    var highlightedWorkoutRange: HighlightedWorkoutRange? { get set }
-    var workoutDetailTab: WorkoutDetailView.ViewTab { get set }
-    func workout(id: UUID) -> WorkoutSummary?
-    /// Load a workout and select it, then run `then`.
-    func openWorkout(id: UUID, persistSelection: Bool, then: (() -> Void)?)
-    func cancelOpening()
-    /// The workout with its route; a failure is reported.
-    func loadWorkout(id: UUID) async -> RunWorkout?
-    @discardableResult
-    func syncLibraryIndex() -> WorkoutLibraryOrganizationSnapshot
-}
-
 /// Moves between the workout, comparison and library-level workspaces.
 ///
 /// Each transition cancels the work the workspace being left owns, and
 /// opening a workspace starts the work it needs. The workspace mode itself
 /// stays published by the application state.
 final class WorkspaceNavigationModel {
-    weak var host: (any WorkspaceNavigationHost)?
+    weak var host: AppState?
 
     private let comparisonViewModel: ComparisonViewModel
     private let personalHeatmap: PersonalHeatmapViewModel

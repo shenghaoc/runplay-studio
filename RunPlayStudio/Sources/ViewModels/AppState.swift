@@ -258,7 +258,7 @@ final class AppState {
         archiveService: StravaArchiveService? = nil,
         fitSessionService: FITSessionImportService? = nil,
         appleHealthArchiveService: AppleHealthArchiveService? = nil,
-        demSettingsStore: (any DEMTileSettingsStoring)? = nil,
+        demSettingsStore: FileDEMTileSettingsStore? = nil,
         elevationStore: (any WorkoutElevationCorrecting)? = nil,
         accessibilityAnnouncer: any AccessibilityAnnouncing
     ) {
@@ -742,7 +742,7 @@ final class AppState {
     }
 }
 
-extension AppState: ComparisonWorkspaceHost {
+extension AppState {
     var isComparisonWorkspaceActive: Bool {
         workspaceMode == .comparison
     }
@@ -760,11 +760,7 @@ extension AppState: ComparisonWorkspaceHost {
     }
 }
 
-extension AppState: WorkspaceNavigationHost {}
-
-extension AppState: WorkoutLibraryLoadHost {}
-
-extension AppState: RouteGroupsHost {
+extension AppState {
     func applyHeatmapOrganization(_ organization: WorkoutLibraryOrganizationSnapshot) {
         personalHeatmap.applyOrganization(organization)
     }
@@ -791,7 +787,7 @@ extension AppState: RouteGroupsHost {
     }
 }
 
-extension AppState: LibraryOrganizationHost {
+extension AppState {
     func applyEditedWorkout(_ workout: RunWorkout) {
         replaceInMemoryWorkout(workout, isSaved: true)
         if selectedWorkout?.id == workout.id {
@@ -804,7 +800,7 @@ extension AppState: LibraryOrganizationHost {
     }
 }
 
-extension AppState: PersonalRecordsHost {
+extension AppState {
     var isPersonalRecordsWorkspaceActive: Bool {
         workspaceMode == .personalRecords
     }
@@ -834,7 +830,7 @@ extension AppState: PersonalRecordsHost {
     }
 }
 
-extension AppState: ElevationCorrectionHost {
+extension AppState {
     func canEditLibraryMetadata(_ workout: RunWorkout) -> Bool {
         libraryOrganization.canEditLibraryMetadata(workout)
     }
@@ -901,7 +897,7 @@ extension AppState: ElevationCorrectionHost {
     }
 }
 
-extension AppState: WorkoutImportHost {
+extension AppState {
     func showWorkoutLibrary(restoreManualQuery: Bool) {
         navigation.showWorkoutLibrary(restoreManualQuery: restoreManualQuery)
     }

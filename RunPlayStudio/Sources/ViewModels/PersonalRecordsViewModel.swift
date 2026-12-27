@@ -96,8 +96,8 @@ final class PersonalRecordsViewModel {
     var nowProvider: () -> Date = { Date() }
 
     @ObservationIgnored
-    weak var host: (any PersonalRecordsHost)?
-    private let backfillStore: (any PersonalRecordsBackfilling)?
+    weak var host: AppState?
+    private let backfillStore: WorkoutLibraryStoreActor?
     /// Handle for the active one-off records backfill.
     @ObservationIgnored
     private var personalRecordsBackfillTask: Task<Void, Never>?
@@ -108,7 +108,7 @@ final class PersonalRecordsViewModel {
     init(
         queryService: any WorkoutLibraryQuerying = WorkoutLibraryQueryService(),
         calendar: Calendar = .current,
-        backfillStore: (any PersonalRecordsBackfilling)? = nil,
+        backfillStore: WorkoutLibraryStoreActor? = nil,
         announcementPolicy: AccessibilityAnnouncementPolicy
     ) {
         self.queryService = queryService
@@ -376,20 +376,6 @@ final class PersonalRecordsViewModel {
         }
         return digest
     }
-}
-
-/// What the Personal Records workspace needs from the application state.
-protocol PersonalRecordsHost: AnyObject {
-    var workouts: [WorkoutSummary] { get }
-    var hasPersistedLibrary: Bool { get }
-    var isPersonalRecordsWorkspaceActive: Bool { get }
-    /// The smart collection All Runs shows, if any.
-    var activeLibrarySmartCollectionID: UUID? { get }
-    func personalRecordsRefreshInputs() -> PersonalRecordsRefreshInputs
-    /// Replace one in-memory workout without rebuilding the library index.
-    /// `isSaved` is false when the workout is newer than the library's copy.
-    func replaceInMemoryWorkout(_ workout: RunWorkout, isSaved: Bool)
-    func bumpPersonalRecordsLibraryRevision()
 }
 
 // MARK: - Workspace opening, refresh and library backfill

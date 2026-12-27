@@ -2,16 +2,6 @@ import Foundation
 import Observation
 import RunPlayCore
 
-/// What the library-organization model needs from the application state.
-protocol LibraryOrganizationHost: AnyObject {
-    var hasPersistedLibrary: Bool { get }
-    var libraryWorkoutIDs: Set<UUID> { get }
-    func workout(id: UUID) -> WorkoutSummary?
-    /// Put an edited workout everywhere the application holds a copy.
-    func applyEditedWorkout(_ workout: RunWorkout)
-    func presentError(_ message: String)
-}
-
 /// Owns the library organization: favourites, tags, smart collections and
 /// workout details (name and notes), and the errors of the tag and collection
 /// editors.
@@ -30,18 +20,18 @@ final class LibraryOrganizationModel {
     var organizationEditError: String?
 
     @ObservationIgnored
-    weak var host: (any LibraryOrganizationHost)?
+    weak var host: AppState?
     /// Records the favourite, tag, name and notes edits for Undo, and runs
     /// them one after another. The steps it records return false when the
     /// library no longer holds what they would change back.
     @ObservationIgnored
     var undo = LibraryUndoModel()
-    private let store: (any WorkoutLibraryOrganizationStoring)?
+    private let store: WorkoutLibraryStoreActor?
     private let workoutLibrary: WorkoutLibraryViewModel
     private let announcementPolicy: AccessibilityAnnouncementPolicy
 
     init(
-        store: (any WorkoutLibraryOrganizationStoring)?,
+        store: WorkoutLibraryStoreActor?,
         workoutLibrary: WorkoutLibraryViewModel,
         announcementPolicy: AccessibilityAnnouncementPolicy
     ) {

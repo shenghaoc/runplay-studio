@@ -1,33 +1,11 @@
 import Foundation
 import RunPlayCore
 
-/// What library loading needs from the application state.
-protocol WorkoutLibraryLoadHost: AnyObject {
-    var workouts: [WorkoutSummary] { get set }
-    var libraryWorkoutIDs: Set<UUID> { get set }
-    var hasPersistedLibrary: Bool { get set }
-    /// Set when a library read failed and demos are shown instead; cleared
-    /// as soon as a real library loads.
-    var libraryLoadFailed: Bool { get set }
-    var detectedSegments: [SegmentHighlight] { get set }
-    var workspaceMode: AppWorkspaceMode { get }
-    func workoutIndex(id: UUID) -> Int?
-    func selectWorkout(_ workout: RunWorkout?, persistSelection: Bool)
-    /// Load a workout and select it; returns when that is done.
-    func openWorkoutAndWait(id: UUID, persistSelection: Bool) async
-    func bumpPersonalRecordsLibraryRevision()
-    @discardableResult
-    func syncLibraryIndex() -> WorkoutLibraryOrganizationSnapshot
-    func presentError(_ message: String)
-    /// Report a library that could not be loaded, and offer to start fresh.
-    func presentLibraryLoadError(_ message: String)
-}
-
 /// Puts a loaded, imported or reloaded library into memory: the workouts,
 /// their organization, the library index and the selection, or the bundled
 /// demos when the library is empty or cannot be read.
 final class WorkoutLibraryLoadModel {
-    weak var host: (any WorkoutLibraryLoadHost)?
+    weak var host: AppState?
 
     /// The store actor for persistence. Nil only in tests without persistence.
     private let storeActor: WorkoutLibraryStoreActor?

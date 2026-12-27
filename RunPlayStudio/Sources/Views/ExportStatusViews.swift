@@ -1,22 +1,6 @@
 import RunPlayCore
 import SwiftUI
 
-/// The export state that the video export sheet shows.
-protocol VideoExportStatusModel: AnyObject {
-    var isPreviewFailure: Bool { get }
-    var canRetryPreview: Bool { get }
-    var canExport: Bool { get }
-    /// A finished video is still there, so a failed save can be tried again.
-    var canSave: Bool { get }
-    var isExporting: Bool { get }
-    var isBusy: Bool { get }
-    var progress: WorkoutVideoExportProgress { get }
-    func retryMap()
-    func retryPreview()
-}
-
-extension WorkoutVideoExportViewModel: VideoExportStatusModel {}
-
 /// The segmented control that sets the length of an exported video.
 struct VideoLengthPicker: View {
     @Binding var duration: WorkoutVideoDuration
@@ -96,9 +80,9 @@ struct ExportStatusLine: View {
 }
 
 /// Why the export map could not be prepared, with a retry.
-struct VideoExportMapFailureNotice<Model: VideoExportStatusModel>: View {
+struct VideoExportMapFailureNotice: View {
     let message: String
-    let model: Model
+    let model: WorkoutVideoExportViewModel
 
     var body: some View {
         ExportNotice(title: Text("Map unavailable"), message: message) {
@@ -111,9 +95,9 @@ struct VideoExportMapFailureNotice<Model: VideoExportStatusModel>: View {
 }
 
 /// A failed preview, export or save, with the matching retry.
-struct VideoExportErrorNotice<Model: VideoExportStatusModel>: View {
+struct VideoExportErrorNotice: View {
     let message: String
-    let model: Model
+    let model: WorkoutVideoExportViewModel
     /// Saves the finished video again, or exports again when there is none.
     let tryAgain: () -> Void
 
@@ -138,8 +122,8 @@ struct VideoExportErrorNotice<Model: VideoExportStatusModel>: View {
 }
 
 /// The frame progress, while a video is encoded.
-struct VideoExportProgressBar<Model: VideoExportStatusModel>: View {
-    let model: Model
+struct VideoExportProgressBar: View {
+    let model: WorkoutVideoExportViewModel
 
     var body: some View {
         if model.isExporting, model.progress.totalFrames > 0 {
