@@ -21,7 +21,7 @@ public enum MetricValidation {
     public static let validGroundContactTimeRange: ClosedRange<Double> = 0...1_000
 
     /// Valid vertical oscillation range in millimeters.
-    public static let validVerticalOscillationRange: ClosedRange<Double> = 0...100
+    public static let validVerticalOscillationRange: ClosedRange<Double> = 0...200
 
     /// Valid vertical ratio range in percent.
     public static let validVerticalRatioRange: ClosedRange<Double> = 0...100
