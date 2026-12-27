@@ -167,9 +167,7 @@ public enum AppleHealthArchiveError: Error, LocalizedError, Equatable, Sendable 
     }
 
     private static func formatted(_ bytes: Int64) -> String {
-        let formatter = ByteCountFormatter()
-        formatter.countStyle = .file
-        return formatter.string(fromByteCount: bytes)
+        bytes.formatted(.byteCount(style: .file))
     }
 }
 
@@ -787,9 +785,7 @@ public actor AppleHealthArchiveService {
     /// Internal rather than private so a test can assert the location is the
     /// app's own directory and not a shared temporary path.
     static func defaultExtractionDirectory() -> URL {
-        let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
-            ?? FileManager.default.temporaryDirectory
-        return base
+        URL.cachesDirectory
             .appendingPathComponent("RunPlayStudio", isDirectory: true)
             .appendingPathComponent("AppleHealthExtractions", isDirectory: true)
     }

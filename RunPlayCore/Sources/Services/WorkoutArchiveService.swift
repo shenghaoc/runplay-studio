@@ -95,9 +95,8 @@ public actor StravaArchiveService {
             )
         }
 
-        let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
-        let fileSize = (attributes[.size] as? NSNumber)?.int64Value ?? 0
-        if fileSize > policy.maxArchiveFileBytes {
+        let fileSize = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+        if Int64(fileSize) > policy.maxArchiveFileBytes {
             throw WorkoutArchiveError.archiveTooLarge
         }
 
