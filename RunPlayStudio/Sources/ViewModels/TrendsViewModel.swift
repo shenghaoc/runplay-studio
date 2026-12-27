@@ -126,32 +126,6 @@ struct TrendsRefreshInputs: Sendable {
     )
 }
 
-/// Strongly typed cache key so library or scope changes invalidate.
-private struct TrendsRequestKey: Hashable {
-    struct WorkoutRevision: Hashable {
-        let id: UUID
-        let startDate: Date?
-        let recordedUTCOffsetSeconds: Int?
-        /// A DEM correction changes ascent and descent; the summary totals
-        /// themselves key the cache.
-        let elevationGainMeters: Double
-        let elevationLossMeters: Double
-    }
-
-    let workouts: [WorkoutRevision]
-    /// Query-surface revisions that can change scope resolution without
-    /// changing any workout snapshot.
-    let entriesDigest: String
-    let smartCollectionIDs: [UUID]
-    let currentQuery: WorkoutLibraryQuery?
-    let period: WorkoutTrendsPeriod
-    let range: WorkoutTrendsRange
-    let scopeKind: String
-    let scopeCollectionID: UUID?
-    /// Hour-floored so relative range anchors stay stable within a session hour.
-    let now: Date
-}
-
 /// One finished aggregation plus everything the view needs to render it.
 ///
 /// Chart points and period labels are built once here, off the main actor,
@@ -161,8 +135,7 @@ private struct TrendsRequestKey: Hashable {
 private struct TrendsResult: Sendable {
     let aggregation: WorkoutTrendsAggregation
     let undatedRunCount: Int
-    /// The empty state this result implies, or `nil` when it has runs. Cached
-    /// with the aggregation so a cache hit restores the same explanation.
+    /// The empty state this result implies, or `nil` when it has runs.
     let emptyReason: TrendsEmptyReason?
     let chartPoints: [TrendsMetric: [TrendsChartPoint]]
 
@@ -207,8 +180,6 @@ final class TrendsViewModel {
     private let announcementPolicy: AccessibilityAnnouncementPolicy
     @ObservationIgnored
     var computeTask: Task<Void, Never>?
-    private var lastKey: TrendsRequestKey?
-    private var cache: [TrendsRequestKey: TrendsResult] = [:]
     private var lastInputs: TrendsRefreshInputs = .empty
     /// Chart points, period labels, and key membership for the applied
     /// result. Plain stored state, so reading it from a view body does
@@ -290,37 +261,7 @@ final class TrendsViewModel {
     func refresh(inputs: TrendsRefreshInputs) {
         lastInputs = inputs
         let now = nowProvider()
-        let key = TrendsRequestKey(
-            workouts: inputs.workouts.map {
-                TrendsRequestKey.WorkoutRevision(
-                    id: $0.id,
-                    startDate: WorkoutLibraryEntry.canonicalStartDate(for: $0),
-                    recordedUTCOffsetSeconds: $0.metadata.recordedUTCOffsetSeconds,
-                    elevationGainMeters: $0.summary.elevationGainMeters,
-                    elevationLossMeters: $0.summary.elevationLossMeters
-                )
-            },
-            entriesDigest: Self.entriesDigest(inputs.entries),
-            smartCollectionIDs: inputs.smartCollections.map(\.id),
-            currentQuery: inputs.currentQuery,
-            period: period,
-            range: range,
-            scopeKind: scope.sessionKindRawValue,
-            scopeCollectionID: {
-                if case .smartCollection(let id) = self.scope { return id }
-                return nil
-            }(),
-            now: cacheNow(for: range, now: now)
-        )
-
-        lastKey = key
         computeTask?.cancel()
-        computeTask = nil
-
-        if let cached = cache[key] {
-            apply(result: cached, inputs: inputs)
-            return
-        }
 
         let scope = self.scope
         let period = self.period
@@ -347,17 +288,12 @@ final class TrendsViewModel {
                     calendar: calendar,
                     queryService: queryService
                 )
-                guard let self, self.lastKey == key, !Task.isCancelled else { return }
-                self.store(result: result, for: key)
+                guard let self, !Task.isCancelled else { return }
                 self.apply(result: result, inputs: inputs)
-            } catch is CancellationError {
-                guard let self, self.lastKey == key else { return }
-                self.isComputing = false
-                if self.loadState == .loading {
-                    self.loadState = self.aggregation == nil ? .idle : .ready
-                }
             } catch {
-                guard let self, self.lastKey == key else { return }
+                // A cancelled task was stopped by `cancel()` or replaced by a
+                // newer refresh, and each of those has set the state.
+                guard let self, !Task.isCancelled else { return }
                 self.isComputing = false
                 self.loadState = .failed(error.localizedDescription)
             }
@@ -550,17 +486,7 @@ final class TrendsViewModel {
 
     // MARK: - Private
 
-    private func store(result: TrendsResult, for key: TrendsRequestKey) {
-        cache[key] = result
-        if cache.count > 12 {
-            cache.removeAll(keepingCapacity: true)
-            cache[key] = result
-        }
-    }
-
-    /// Publishes one result. A cached result restores exactly the same state a
-    /// fresh computation would, empty-state explanation and undated count
-    /// included.
+    /// Publishes one result.
     private func apply(result: TrendsResult, inputs: TrendsRefreshInputs) {
         aggregation = result.aggregation
         undatedRunCount = result.undatedRunCount
@@ -581,27 +507,5 @@ final class TrendsViewModel {
         if result.aggregation.includedRunCount > 0 {
             announcementPolicy.handle(.trendsReady(runCount: result.aggregation.includedRunCount))
         }
-    }
-
-    private static func entriesDigest(_ entries: [WorkoutLibraryEntry]) -> String {
-        var digest = ""
-        digest.reserveCapacity(entries.count * 24)
-        for entry in entries {
-            digest += entry.id.uuidString
-            digest += "|"
-            digest += entry.nameNotesRevision
-            digest += "|"
-            digest += entry.tagRevision
-            digest += ";"
-        }
-        return digest
-    }
-
-    /// Cache-key clock: month-count ranges anchor on `now`, so they stabilize
-    /// within the hour; all time uses one stable sentinel.
-    private func cacheNow(for range: WorkoutTrendsRange, now: Date) -> Date {
-        guard range.monthCount != nil else { return .distantPast }
-        let components = calendar.dateComponents([.year, .month, .day, .hour], from: now)
-        return calendar.date(from: components) ?? Date(timeIntervalSince1970: floor(now.timeIntervalSince1970))
     }
 }

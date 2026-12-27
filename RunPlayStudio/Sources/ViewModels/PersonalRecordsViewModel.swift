@@ -45,27 +45,6 @@ struct PersonalRecordsRefreshInputs: Sendable {
     )
 }
 
-/// Strongly typed cache key so library or scope changes invalidate.
-private struct PersonalRecordsRequestKey: Hashable {
-    struct WorkoutRevision: Hashable {
-        let id: UUID
-        let startDate: Date?
-        /// Identifies the stored record windows: whether they were computed,
-        /// and each category's bounds and pace.
-        let recordWindowsDigest: String
-        /// The biggest-ascent input, which a DEM correction changes without
-        /// touching any record window.
-        let ascentMeters: Double?
-    }
-
-    let workouts: [WorkoutRevision]
-    let entriesDigest: String
-    let smartCollectionIDs: [UUID]
-    let currentQuery: WorkoutLibraryQuery?
-    let scopeKind: String
-    let scopeCollectionID: UUID?
-}
-
 /// Dedicated view model for the Personal Records workspace.
 ///
 /// Owns the scope selection and a cancellable, stale-suppressed aggregation
@@ -89,8 +68,6 @@ final class PersonalRecordsViewModel {
     private let announcementPolicy: AccessibilityAnnouncementPolicy
     @ObservationIgnored
     var computeTask: Task<Void, Never>?
-    private var lastKey: PersonalRecordsRequestKey?
-    private var cache: [PersonalRecordsRequestKey: PersonalRecordsSnapshot] = [:]
     private var lastInputs: PersonalRecordsRefreshInputs = .empty
     /// Injectable clock for relative date filters in scope resolution (tests).
     var nowProvider: () -> Date = { Date() }
@@ -174,52 +151,11 @@ final class PersonalRecordsViewModel {
 
     // MARK: - Refresh
 
-    /// The cache key: each workout's record-relevant revision, the library
-    /// entries, the smart collections, the query and the scope.
-    private func requestKey(for inputs: PersonalRecordsRefreshInputs) -> PersonalRecordsRequestKey {
-        PersonalRecordsRequestKey(
-            workouts: inputs.workouts.map {
-                PersonalRecordsRequestKey.WorkoutRevision(
-                    id: $0.id,
-                    startDate: WorkoutLibraryEntry.canonicalStartDate(for: $0),
-                    recordWindowsDigest: Self.recordWindowsDigest($0.personalRecords),
-                    ascentMeters: Self.ascentRevision($0)
-                )
-            },
-            entriesDigest: Self.entriesDigest(inputs.entries),
-            smartCollectionIDs: inputs.smartCollections.map(\.id),
-            currentQuery: inputs.currentQuery,
-            scopeKind: scope.sessionKindRawValue,
-            scopeCollectionID: {
-                if case .smartCollection(let id) = self.scope { return id }
-                return nil
-            }()
-        )
-    }
-
-    /// Ends a cancelled computation of the current request.
-    private func finishCancelledCompute(key: PersonalRecordsRequestKey) {
-        guard lastKey == key else { return }
-        isComputing = false
-        if loadState == .loading {
-            loadState = snapshot == nil ? .idle : .ready
-        }
-    }
-
     /// Recompute when the library, All Runs state, scope, or backfill output
     /// changes.
     func refresh(inputs: PersonalRecordsRefreshInputs) {
         lastInputs = inputs
-        let key = requestKey(for: inputs)
-
-        lastKey = key
         computeTask?.cancel()
-        computeTask = nil
-
-        if let cached = cache[key] {
-            apply(snapshot: cached, inputs: inputs)
-            return
-        }
 
         let scope = self.scope
         let calendar = self.calendar
@@ -231,44 +167,34 @@ final class PersonalRecordsViewModel {
 
         computeTask = Task(name: "computePersonalRecords") { [weak self] in
             do {
-                let result = try await Self.computeResult(
+                let snapshot = try await Self.computeSnapshot(
                     inputs: inputs,
                     scope: scope,
                     now: now,
                     calendar: calendar,
                     queryService: queryService
                 )
-                guard let self, self.lastKey == key, !Task.isCancelled else { return }
-                self.cache[result.key] = result.snapshot
-                if self.cache.count > 12 {
-                    self.cache.removeAll(keepingCapacity: true)
-                    self.cache[result.key] = result.snapshot
-                }
-                self.apply(snapshot: result.snapshot, inputs: inputs)
-            } catch is CancellationError {
-                self?.finishCancelledCompute(key: key)
+                guard let self, !Task.isCancelled else { return }
+                self.apply(snapshot: snapshot, inputs: inputs)
             } catch {
-                guard let self, self.lastKey == key else { return }
+                // A cancelled task was stopped by `cancel()` or replaced by a
+                // newer refresh, and each of those has set the state.
+                guard let self, !Task.isCancelled else { return }
                 self.isComputing = false
                 self.loadState = .failed(error.localizedDescription)
             }
         }
     }
 
-    private struct ComputedResult {
-        let key: PersonalRecordsRequestKey
-        let snapshot: PersonalRecordsSnapshot
-    }
-
     /// Scope resolution and aggregation, off the main actor.
     @concurrent
-    private nonisolated static func computeResult(
+    private nonisolated static func computeSnapshot(
         inputs: PersonalRecordsRefreshInputs,
         scope: WorkoutTrendsScope,
         now: Date,
         calendar: Calendar,
         queryService: any WorkoutLibraryQuerying
-    ) async throws -> ComputedResult {
+    ) async throws -> PersonalRecordsSnapshot {
         try Task.checkCancellation()
         let resolution = try await WorkoutTrendsScopeResolver.resolve(
             scope: scope,
@@ -288,27 +214,7 @@ final class PersonalRecordsViewModel {
         } else {
             workouts = inputs.workouts
         }
-        return ComputedResult(
-            key: PersonalRecordsRequestKey(
-                workouts: inputs.workouts.map {
-                    PersonalRecordsRequestKey.WorkoutRevision(
-                        id: $0.id,
-                        startDate: WorkoutLibraryEntry.canonicalStartDate(for: $0),
-                        recordWindowsDigest: recordWindowsDigest($0.personalRecords),
-                        ascentMeters: ascentRevision($0)
-                    )
-                },
-                entriesDigest: entriesDigest(inputs.entries),
-                smartCollectionIDs: inputs.smartCollections.map(\.id),
-                currentQuery: inputs.currentQuery,
-                scopeKind: scope.sessionKindRawValue,
-                scopeCollectionID: {
-                    if case .smartCollection(let id) = scope { return id }
-                    return nil
-                }()
-            ),
-            snapshot: PersonalRecordsAggregator.aggregate(workouts: workouts)
-        )
+        return PersonalRecordsAggregator.aggregate(workouts: workouts)
     }
 
     private func apply(snapshot: PersonalRecordsSnapshot, inputs: PersonalRecordsRefreshInputs) {
@@ -335,47 +241,6 @@ final class PersonalRecordsViewModel {
         )
     }
 
-    // MARK: - Digests
-
-    /// The ascent `PersonalRecordsAggregator` ranks for this run.
-    private nonisolated static func ascentRevision(_ workout: WorkoutSummary) -> Double? {
-        workout.hasCorrectedElevationTotals
-            ? workout.summary.elevationGainMeters
-            : workout.summary.rawElevationGainMeters
-    }
-
-    private nonisolated static func recordWindowsDigest(
-        _ records: WorkoutPersonalRecords?
-    ) -> String {
-        guard let records else { return "nil" }
-        var digest = ""
-        digest.reserveCapacity(records.windows.count * 24)
-        for window in records.windows {
-            digest += window.category.rawValue
-            digest += ":"
-            digest += window.startDistanceMeters.description
-            digest += "-"
-            digest += window.endDistanceMeters.description
-            digest += "@"
-            digest += window.paceSecondsPerKilometer.description
-            digest += ";"
-        }
-        return digest
-    }
-
-    private nonisolated static func entriesDigest(_ entries: [WorkoutLibraryEntry]) -> String {
-        var digest = ""
-        digest.reserveCapacity(entries.count * 24)
-        for entry in entries {
-            digest += entry.id.uuidString
-            digest += "|"
-            digest += entry.nameNotesRevision
-            digest += "|"
-            digest += entry.tagRevision
-            digest += ";"
-        }
-        return digest
-    }
 }
 
 // MARK: - Workspace opening, refresh and library backfill

@@ -842,8 +842,8 @@ extension AppState {
     /// — to everything that shows elevation: the library and its entries, the
     /// selected and comparison runs (keeping the replay position), cached
     /// analysis contexts, and the biggest-ascent record behind the Overview
-    /// badges. Trends and Records refresh now only while on screen; their
-    /// caches key on each run's ascent, so they recompute when next opened.
+    /// badges. Trends and Records refresh now only while on screen; they
+    /// recompute when next opened.
     func applyElevationChanges(_ changed: [RunWorkout]) {
         guard !changed.isEmpty else { return }
         for workout in changed {

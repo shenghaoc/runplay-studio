@@ -336,9 +336,9 @@ import Testing
         #expect(viewModel.loadState == .empty(.noWorkouts))
     }
 
-    // MARK: - Empty-state caching and cancellation
+    // MARK: - Empty state and cancellation
 
-    @Test func testCachedResultRestoresScopeExcludedEmptyState() async throws {
+    @Test func testScopeThatMatchesNothingShowsItsEmptyState() async throws {
         let viewModel = TrendsViewModel(
             calendar: Calendar(identifier: .iso8601),
             timeZone: utc,
@@ -365,16 +365,6 @@ import Testing
         viewModel.refresh(inputs: inputs)
         let first = await waitForTrendsReady(viewModel)
         #expect(first)
-        #expect(viewModel.loadState == .empty(.scopeExcludedAll))
-
-        // Switch period and back: the second pass is served from the cache and
-        // must restore the same explanation, not a bare "ready" blank chart.
-        viewModel.period = .week
-        viewModel.refresh(inputs: inputs)
-        let second = await waitForTrendsReady(viewModel)
-        #expect(second)
-        viewModel.period = .month
-        viewModel.refresh(inputs: inputs)
         #expect(viewModel.loadState == .empty(.scopeExcludedAll))
     }
 
