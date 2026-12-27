@@ -40,7 +40,9 @@ public enum WorkoutLibraryDateFilter: Hashable, Sendable, Codable {
     case last30Days
     case last90Days
     case currentCalendarYear
-    case custom(start: Date?, end: Date?)
+    /// From the start of the `start` day to the end of the `end` day, or with
+    /// no end.
+    case custom(start: Date, end: Date?)
 
     public var displayName: String {
         switch self {

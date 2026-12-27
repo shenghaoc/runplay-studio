@@ -506,47 +506,55 @@ final class WorkoutLibraryViewModel {
 
     // MARK: - Custom date range row
 
-    /// The custom range that the From and To row under the All Runs controls
-    /// edits, or nil while the date filter is a preset.
-    var customDateRange: WorkoutLibraryCustomDateRange? {
-        WorkoutLibraryCustomDateRange(
-            filter: dateFilter,
-            rememberedStart: customDateStart,
-            rememberedEnd: customDateEnd,
-            calendar: calendar
-        )
+    /// The From and To dates that the row under the All Runs controls edits,
+    /// or nil while the date filter is a preset. `end` is nil while the range
+    /// has no To date.
+    var customDateRange: (start: Date, end: Date?)? {
+        guard case .custom(let start, let end) = dateFilter else { return nil }
+        return (start, end)
     }
 
-    /// The dates the row's picker for `bound` offers.
-    func customDateSelectableDates(
-        for bound: WorkoutLibraryCustomDateRange.Bound
-    ) -> ClosedRange<Date> {
-        customDateRange?.selectableDates(for: bound) ?? Date.distantPast...Date.distantFuture
+    /// The dates the From picker offers: none after the To day. The query
+    /// compares calendar days, so a range may start and end on the same day.
+    var customDateStartChoices: ClosedRange<Date> {
+        guard let end = customDateRange?.end,
+              let day = calendar.dateInterval(of: .day, for: end) else {
+            return Date.distantPast...Date.distantFuture
+        }
+        // The day's own interval is right across a daylight-saving change,
+        // including on a day that starts at 01:00.
+        return Date.distantPast...max(Date.distantPast, day.end.addingTimeInterval(-1))
     }
 
-    /// Pick the date of one bound of the custom range. The other bound is
-    /// unchanged, so a smart collection's open side stays open.
-    func pickCustomDate(_ date: Date, for bound: WorkoutLibraryCustomDateRange.Bound) {
-        editCustomDateRange { $0.pick(date, for: bound) }
+    /// The dates the To picker offers: none before the From day.
+    var customDateEndChoices: ClosedRange<Date> {
+        guard let start = customDateRange?.start else { return Date.distantPast...Date.distantFuture }
+        return min(calendar.startOfDay(for: start), Date.distantFuture)...Date.distantFuture
     }
 
-    /// Turn one bound of the custom range on or off.
-    func setCustomDateBound(_ bound: WorkoutLibraryCustomDateRange.Bound, isIncluded: Bool) {
-        editCustomDateRange { $0.setIncluded(isIncluded, for: bound) }
-    }
-
-    /// Apply one edit of the custom range as a single query mutation, which
-    /// marks an unmodified smart collection Modified. An edit that changes
-    /// nothing, such as picking the date already shown, writes nothing.
-    private func editCustomDateRange(_ edit: (inout WorkoutLibraryCustomDateRange) -> Void) {
-        guard var range = customDateRange else { return }
-        let unedited = range
-        edit(&range)
-        guard range != unedited else { return }
+    /// Pick the From date of the custom range. A date after the To day
+    /// becomes the last second of that day.
+    func pickCustomDateStart(_ date: Date) {
+        guard let range = customDateRange else { return }
+        let start = min(date, customDateStartChoices.upperBound)
+        guard start != range.start else { return }
         updateQueryState {
-            dateFilter = range.filter
-            customDateStart = range.rememberedStart
-            customDateEnd = range.rememberedEnd
+            customDateStart = start
+            customDateEnd = max(customDateEnd, calendar.startOfDay(for: start))
+            dateFilter = .custom(start: start, end: range.end)
+        }
+    }
+
+    /// Pick the To date of the custom range, or nil for a range with no To
+    /// date. A date before the From day becomes the start of that day.
+    func setCustomDateEnd(_ date: Date?) {
+        guard let range = customDateRange else { return }
+        let end = date.map { max($0, customDateEndChoices.lowerBound) }
+        guard end != range.end else { return }
+        updateQueryState {
+            // With To off, its picker keeps the date the range had.
+            customDateEnd = end ?? range.end ?? customDateEnd
+            dateFilter = .custom(start: range.start, end: end)
         }
     }
 
@@ -707,21 +715,15 @@ final class WorkoutLibraryViewModel {
     }
 
     /// The custom dates to remember for `filter`: a custom range's own
-    /// bounds, with the remembered date for an open side, in an order that
-    /// never ends on a day before it starts. For a preset, the current
-    /// remembered dates.
+    /// dates, and for a range with no To date the remembered one, not before
+    /// the From day. For a preset, the current remembered dates.
     private func rememberedCustomDates(
         for filter: WorkoutLibraryDateFilter
     ) -> (start: Date, end: Date) {
-        guard let range = WorkoutLibraryCustomDateRange(
-            filter: filter,
-            rememberedStart: customDateStart,
-            rememberedEnd: customDateEnd,
-            calendar: calendar
-        ) else {
+        guard case .custom(let start, let end) = filter else {
             return (customDateStart, customDateEnd)
         }
-        return (range.rememberedStart, range.rememberedEnd)
+        return (start, end ?? max(customDateEnd, calendar.startOfDay(for: start)))
     }
 
     private func applySavedQuery(

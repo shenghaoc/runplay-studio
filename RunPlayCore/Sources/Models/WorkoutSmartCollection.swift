@@ -253,13 +253,8 @@ public enum WorkoutSmartCollectionQuerySummary: Sendable {
         switch date {
         case .allTime:
             return nil
-        case .last30Days, .last90Days, .currentCalendarYear:
+        case .last30Days, .last90Days, .currentCalendarYear, .custom:
             return date.displayName
-        case .custom(let start, let end):
-            if start != nil || end != nil {
-                return coreLocalized("Custom Date Range")
-            }
-            return nil
         }
     }
 
