@@ -56,7 +56,7 @@ public struct WorkoutVideoPoster: @unchecked Sendable {
 
 // MARK: - Implementation
 
-/// AVFoundation H.264 exporter with temporary-file transaction and validation.
+/// AVFoundation H.264 exporter with a temporary-file transaction.
 public struct WorkoutVideoExporter: Sendable {
     private let mapPreparer: any WorkoutVideoMapPreparing
     private let profileBuilder: RouteMetricProfileBuilder

@@ -35,7 +35,7 @@ private struct WorkoutVideoFrameProvider: OfflineVideoFrameProviding {
 }
 
 /// Owns single-workout sampling/frame-model construction and delegates H.264
-/// writing, temporary-file transaction, and validation to
+/// writing and the temporary-file transaction to
 /// `OfflineH264VideoAssetEncoder`.
 struct WorkoutVideoAssetEncoder: Sendable {
     let frameRenderer: WorkoutVideoFrameRenderer

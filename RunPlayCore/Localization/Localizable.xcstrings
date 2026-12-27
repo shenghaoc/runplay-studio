@@ -2991,38 +2991,6 @@
         }
       }
     },
-    "Could not finish reading encoded video samples" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法完成读取已编码的视频样本"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法完成讀取已編碼的影片樣本"
-          }
-        }
-      }
-    },
-    "Could not inspect encoded video samples" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法检查已编码的视频样本"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法檢查已編碼的影片樣本"
-          }
-        }
-      }
-    },
     "Could not normalize basemap pixels" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3099,22 +3067,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法為此路線規劃有效的地圖區域。"
-          }
-        }
-      }
-    },
-    "Could not read encoded video samples" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法读取已编码的视频样本"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法讀取已編碼的影片樣本"
           }
         }
       }
@@ -3835,28 +3787,6 @@
         }
       }
     },
-    "Dimensions %lld×%lld do not match %lld×%lld" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dimensions %1$lld×%2$lld do not match %3$lld×%4$lld"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "尺寸 %1$lld×%2$lld 与 %3$lld×%4$lld 不符"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "尺寸 %1$lld×%2$lld 與 %3$lld×%4$lld 不符"
-          }
-        }
-      }
-    },
     "Disc golf" : {
       "localizations" : {
         "zh-Hans" : {
@@ -4077,28 +4007,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "標籤 ID %@ 重複。"
-          }
-        }
-      }
-    },
-    "Duration %@s outside expected range around %@s" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Duration %1$@s outside expected range around %2$@s"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "时长 %1$@ 秒超出预期范围（约 %2$@ 秒）"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "時長 %1$@ 秒超出預期範圍（約 %2$@ 秒）"
           }
         }
       }
@@ -4499,38 +4407,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "優秀"
-          }
-        }
-      }
-    },
-    "Expected exactly one video track, found %lld" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "应只有一条视频轨道，但找到 %lld 条"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "應只有一個影片軌道，但找到 %lld 個"
-          }
-        }
-      }
-    },
-    "Exported video failed validation: %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "导出的视频未通过验证：%@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "匯出的影片未通過驗證：%@"
           }
         }
       }
@@ -5075,28 +4951,6 @@
         }
       }
     },
-    "Frame count %lld does not match %lld" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Frame count %1$lld does not match %2$lld"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "帧数 %1$lld 与 %2$lld 不符"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "影格數 %1$lld 與 %2$lld 不符"
-          }
-        }
-      }
-    },
     "Frame count %lld exceeds maximum %lld" : {
       "localizations" : {
         "en" : {
@@ -5153,28 +5007,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "影格提供者的影格數 %1$lld 與計畫的 %2$lld 不符"
-          }
-        }
-      }
-    },
-    "Frame rate %@ does not match %lld fps" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Frame rate %1$@ does not match %2$lld fps"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "帧率 %1$@ 与 %2$lld fps 不符"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "影格速率 %1$@ 與 %2$lld fps 不符"
           }
         }
       }
@@ -7785,38 +7617,6 @@
         }
       }
     },
-    "Output duration is not finite" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "输出时长不是有限值"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "輸出時長不是有限值"
-          }
-        }
-      }
-    },
-    "Output must not contain an audio track" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "输出不得包含音轨"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "輸出不得包含音軌"
-          }
-        }
-      }
-    },
     "Overlaps a run already in your library" : {
       "localizations" : {
         "zh-Hans" : {
@@ -10116,38 +9916,6 @@
         }
       }
     },
-    "Temporary output file is empty" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "临时输出文件为空"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "暫存輸出檔案為空"
-          }
-        }
-      }
-    },
-    "Temporary output file is missing" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "临时输出文件缺失"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "暫存輸出檔案遺失"
-          }
-        }
-      }
-    },
     "Tennis" : {
       "localizations" : {
         "zh-Hans" : {
@@ -11766,22 +11534,6 @@
         }
       }
     },
-    "Video contains an invalid encoded sample" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "视频包含无效的编码样本"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "影片包含無效的編碼樣本"
-          }
-        }
-      }
-    },
     "Video dimensions must be positive" : {
       "localizations" : {
         "zh-Hans" : {
@@ -11842,54 +11594,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "影片至少需要兩個影格"
-          }
-        }
-      }
-    },
-    "Video track has no format description" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "视频轨道没有格式描述"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "影片軌道沒有格式描述"
-          }
-        }
-      }
-    },
-    "Video track is missing required color metadata" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "视频轨道缺少必需的颜色元数据"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "影片軌道缺少必要的色彩中繼資料"
-          }
-        }
-      }
-    },
-    "Video track is not H.264" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "视频轨道不是 H.264"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "影片軌道不是 H.264"
           }
         }
       }
