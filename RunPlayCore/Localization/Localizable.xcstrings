@@ -1,22 +1,6 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "\"%@\" declares accumulation; values were decoded as instantaneous samples." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@”声明为累积值；其数值已按瞬时采样解码。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「%@」宣告為累積值；其數值已按瞬時取樣解碼。"
-          }
-        }
-      }
-    },
     "%@ (%lld m cells)" : {
       "localizations" : {
         "en" : {
@@ -437,50 +421,6 @@
         }
       }
     },
-    "%lld additional developer fields not retained (cap %lld)." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@fields@ not retained (cap %2$lld)."
-          },
-          "substitutions" : {
-            "fields" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg additional developer field"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg additional developer fields"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "另有 %lld 个开发者字段未保留（上限 %lld 个）。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "另有 %lld 個開發者欄位未保留（上限 %lld 個）。"
-          }
-        }
-      }
-    },
     "%lld beats per minute" : {
       "localizations" : {
         "zh-Hans" : {
@@ -509,108 +449,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld 次已校正"
-          }
-        }
-      }
-    },
-    "%lld developer field values dropped: retention limit reached." : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld developer field value dropped: retention limit reached."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld developer field values dropped: retention limit reached."
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已丢弃 %lld 个开发者字段值：已达到保留上限。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已捨棄 %lld 個開發者欄位值：已達保留上限。"
-          }
-        }
-      }
-    },
-    "%lld developer field values skipped: invalid or non-numeric." : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld developer field value skipped: invalid or non-numeric."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld developer field values skipped: invalid or non-numeric."
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已跳过 %lld 个开发者字段值：无效或非数值。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已略過 %lld 個開發者欄位值：無效或非數值。"
-          }
-        }
-      }
-    },
-    "%lld developer field values skipped: no field_description message defined them." : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld developer field value skipped: no field_description message defined it."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld developer field values skipped: no field_description message defined them."
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已跳过 %lld 个开发者字段值：没有 field_description 消息定义这些值。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已略過 %lld 個開發者欄位值：沒有 field_description 訊息定義這些值。"
           }
         }
       }
@@ -711,40 +549,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld 段互不相連的路線。"
-          }
-        }
-      }
-    },
-    "%lld field_description messages dropped: description table limit reached." : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld field_description message dropped: description table limit reached."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld field_description messages dropped: description table limit reached."
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已丢弃 %lld 条 field_description 消息：已达到描述表上限。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已捨棄 %lld 則 field_description 訊息：已達描述表上限。"
           }
         }
       }
@@ -933,40 +737,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld 個資料點"
-          }
-        }
-      }
-    },
-    "%lld power values ignored: more than one developer source supplied power; the first was kept." : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld power value ignored: more than one developer source supplied power; the first was kept."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld power values ignored: more than one developer source supplied power; the first was kept."
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已忽略 %lld 个功率值：多个开发者数据源提供了功率；已保留第一个。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已忽略 %lld 個功率值：多個開發者資料來源提供了功率；已保留第一個。"
           }
         }
       }

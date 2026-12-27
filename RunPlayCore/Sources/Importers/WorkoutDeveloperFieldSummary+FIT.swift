@@ -19,14 +19,7 @@ extension WorkoutDeveloperFieldSummary {
         }
 
         let orderedStats = orderedForRetention(report.fieldStats)
-        var notes: [String] = []
-        let fields = retainedFields(
-            orderedStats, pointCount: max(1, report.totalPointCount), notes: &notes
-        )
-        if let note = nonDefaultScaleOrOffsetNote(orderedStats) {
-            notes.append(note)
-        }
-        notes.append(contentsOf: skippedValueNotes(report))
+        let fields = retainedFields(orderedStats, pointCount: max(1, report.totalPointCount))
 
         return WorkoutDeveloperFieldSummary(
             sources: sources,
@@ -38,7 +31,7 @@ extension WorkoutDeveloperFieldSummary {
             dynamicsSourceIsNativeRecordField:
                 report.nativeRecordDynamicsPointCount > 0
                 && report.developerDynamicsPointCount == 0,
-            notes: notes
+            notes: nonDefaultScaleOrOffsetNote(orderedStats).map { [$0] } ?? []
         )
     }
 
@@ -60,29 +53,18 @@ extension WorkoutDeveloperFieldSummary {
         }
     }
 
-    /// The retained fields up to the retention cap, noting the fields beyond
-    /// it and each field that declares accumulation.
+    /// The retained fields up to the retention cap.
     private static func retainedFields(
-        _ orderedStats: [FITDeveloperFieldReport.FieldStat], pointCount: Int, notes: inout [String]
+        _ orderedStats: [FITDeveloperFieldReport.FieldStat], pointCount: Int
     ) -> [Field] {
-        var fields: [Field] = []
-        fields.reserveCapacity(min(orderedStats.count, maximumRetainedFieldCount))
-
-        for stat in orderedStats {
-            guard fields.count < maximumRetainedFieldCount else {
-                let omitted = orderedStats.count - fields.count
-                notes.append(
-                    coreLocalized("\(omitted) additional developer fields not retained (cap \(maximumRetainedFieldCount)).")
-                )
-                break
-            }
+        orderedStats.prefix(maximumRetainedFieldCount).map { stat in
             let status: FieldStatus
             switch stat.metric?.routePointKey {
             case .some: status = .mapped
             case .none where stat.metric != nil: status = .recognizedRetained
             case .none: status = .retained
             }
-            fields.append(Field(
+            return Field(
                 fieldName: stat.fieldName,
                 unit: stat.unit,
                 baseType: stat.baseTypeName,
@@ -96,14 +78,8 @@ extension WorkoutDeveloperFieldSummary {
                 minimum: stat.minimum,
                 maximum: stat.maximum,
                 mean: stat.mean
-            ))
-            if stat.declaresAccumulation {
-                notes.append(
-                    coreLocalized("\"\(stat.fieldName)\" declares accumulation; values were decoded as instantaneous samples.")
-                )
-            }
+            )
         }
-        return fields
     }
 
     /// A non-default developer scale or offset is rare in the wild
@@ -126,37 +102,5 @@ extension WorkoutDeveloperFieldSummary {
         return remainder > 0
             ? coreLocalized("\(count) developer fields declare a non-default scale or offset (\(list) and \(remainder) more); decoded as raw / scale - offset, matching the Garmin Swift SDK.")
             : coreLocalized("\(count) developer fields declare a non-default scale or offset (\(list)); decoded as raw / scale - offset, matching the Garmin Swift SDK.")
-    }
-
-    /// The notes for developer values and descriptions that were skipped or
-    /// dropped.
-    private static func skippedValueNotes(_ report: FITDeveloperFieldReport) -> [String] {
-        var notes: [String] = []
-        if report.missingDescriptionValueCount > 0 {
-            notes.append(
-                coreLocalized("\(report.missingDescriptionValueCount) developer field values skipped: no field_description message defined them.")
-            )
-        }
-        if report.invalidValueCount > 0 {
-            notes.append(
-                coreLocalized("\(report.invalidValueCount) developer field values skipped: invalid or non-numeric.")
-            )
-        }
-        if report.conflictingPowerValueCount > 0 {
-            notes.append(
-                coreLocalized("\(report.conflictingPowerValueCount) power values ignored: more than one developer source supplied power; the first was kept.")
-            )
-        }
-        if report.droppedValueCount > 0 {
-            notes.append(
-                coreLocalized("\(report.droppedValueCount) developer field values dropped: retention limit reached.")
-            )
-        }
-        if report.droppedDescriptionCount > 0 {
-            notes.append(
-                coreLocalized("\(report.droppedDescriptionCount) field_description messages dropped: description table limit reached.")
-            )
-        }
-        return notes
     }
 }

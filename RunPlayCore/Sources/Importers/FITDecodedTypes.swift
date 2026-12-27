@@ -14,12 +14,6 @@ public struct FITDecodedFile: Sendable {
     public var fieldDescriptions: [FITFieldDescriptionMessage]
     /// Developer data identities (global message 207) in source order.
     public var developerDataIDs: [FITDeveloperDataIDMessage]
-    /// Developer field values dropped because the file's retention budget was
-    /// exhausted.
-    public var droppedDeveloperFieldValueCount: Int
-    /// Field description messages dropped because the description table
-    /// reached its bounded capacity.
-    public var droppedFieldDescriptionCount: Int
 
     public init(
         deviceInfo: [FITDeviceInfoMessage] = [],
@@ -28,9 +22,7 @@ public struct FITDecodedFile: Sendable {
         events: [FITEventMessage] = [],
         records: [FITRecordMessage] = [],
         fieldDescriptions: [FITFieldDescriptionMessage] = [],
-        developerDataIDs: [FITDeveloperDataIDMessage] = [],
-        droppedDeveloperFieldValueCount: Int = 0,
-        droppedFieldDescriptionCount: Int = 0
+        developerDataIDs: [FITDeveloperDataIDMessage] = []
     ) {
         self.deviceInfo = deviceInfo
         self.sessions = sessions
@@ -39,8 +31,6 @@ public struct FITDecodedFile: Sendable {
         self.records = records
         self.fieldDescriptions = fieldDescriptions
         self.developerDataIDs = developerDataIDs
-        self.droppedDeveloperFieldValueCount = droppedDeveloperFieldValueCount
-        self.droppedFieldDescriptionCount = droppedFieldDescriptionCount
     }
 }
 

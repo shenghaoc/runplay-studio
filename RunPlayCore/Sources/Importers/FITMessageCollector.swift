@@ -9,7 +9,6 @@ import Foundation
 /// `Decoder.read()`.
 final class FITMessageCollector: MesgListener, MesgDefinitionListener {
     private(set) var decodedFile = FITDecodedFile()
-    private(set) var droppedDeveloperFieldValueCount = 0
 
     private let isCancelled: () -> Bool
     private let maximumDecodedMessageCount: Int
@@ -71,7 +70,6 @@ final class FITMessageCollector: MesgListener, MesgDefinitionListener {
             decodedFile.deviceInfo.append(deviceInfo)
         case MesgNum.fieldDescription.rawValue:
             guard decodedFile.fieldDescriptions.count < FITParser.maxFieldDescriptions else {
-                decodedFile.droppedFieldDescriptionCount += 1
                 return
             }
             let description = Self.fieldDescription(mesg)
@@ -111,8 +109,7 @@ final class FITMessageCollector: MesgListener, MesgDefinitionListener {
         var values: [FITRecordDeveloperFieldValue] = []
         for field in mesg.developerFields {
             guard retainedDeveloperFieldValueCount < FITParser.maxRetainedDeveloperFieldValues else {
-                droppedDeveloperFieldValueCount += 1
-                continue
+                break
             }
             retainedDeveloperFieldValueCount += 1
             let definition = field.developerFieldDefinition
@@ -194,7 +191,6 @@ final class FITMessageCollector: MesgListener, MesgDefinitionListener {
         message.scale = mesg.fitRaw(FieldDescriptionMesg.scaleFieldNum)
         message.offset = mesg.fitRaw(FieldDescriptionMesg.offsetFieldNum)
         message.units = mesg.fitRaw(FieldDescriptionMesg.unitsFieldNum)
-        message.accumulate = mesg.fitRaw(FieldDescriptionMesg.accumulateFieldNum)
         message.baseUnitID = mesg.fitRaw(FieldDescriptionMesg.fitBaseUnitIdFieldNum)
         return message
     }
