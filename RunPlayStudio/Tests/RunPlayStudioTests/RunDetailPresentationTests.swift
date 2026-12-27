@@ -47,20 +47,6 @@ import RunPlayCore
         #expect(!label.contains("Apple Health"), "a label never names a source the run did not come from")
     }
 
-    @Test func testDistanceHelpOnlyClaimsARouteWhenThereIsOne() {
-        #expect(
-            DistanceProvenancePresentation.distanceHelp(for: Fixtures.workout(
-                source: .fit,
-                routePoints: Fixtures.routePoints(count: 4)
-            )) == "Total recorded route distance."
-        )
-
-        let help = DistanceProvenancePresentation.distanceHelp(for: Fixtures.workout(source: .healthKit))
-        #expect(help.contains("Apple Health"), Comment(rawValue: help))
-        #expect(help.contains("did not measure"), Comment(rawValue: help))
-        #expect(!help.contains("route distance"), Comment(rawValue: help))
-    }
-
     /// A run imported with a duration and no distance is source-reported for
     /// its time alone. Its zero is not a distance Apple Health reported, so
     /// neither the label nor the help says one was.
@@ -86,12 +72,6 @@ import RunPlayCore
     }
 
     // MARK: - Splits
-
-    @Test func testSplitsSaySoPlainlyWhenThereIsNoRoute() {
-        #expect(SplitsPresentation.needsRouteMessage.contains("GPS route"))
-        #expect(SplitsPresentation.distanceSplitsContent(hasRoute: false) == .needsRoute)
-        #expect(SplitsPresentation.distanceSplitsContent(hasRoute: true) == .table)
-    }
 
     @Test func testNoSplitsMessageEverPromisesSplitsAreAvailable() {
         #expect(!SplitsPresentation.needsRouteMessage.contains("still available"))
@@ -124,21 +104,6 @@ import RunPlayCore
             #expect(message.contains("No GPS route"), Comment(rawValue: message))
             #expect(message.contains("splits"), Comment(rawValue: message))
         }
-    }
-
-    @Test func testTheOverviewSaysSoInsteadOfShowingABlankMap() {
-        #expect(RouteLessNoticePresentation.mapTitle == "No GPS route")
-
-        let withHeartRate = RouteLessNoticePresentation.mapDetail(hasHeartRate: true)
-        let without = RouteLessNoticePresentation.mapDetail(hasHeartRate: false)
-
-        #expect(withHeartRate.contains("no map or replay"), Comment(rawValue: withHeartRate))
-        #expect(withHeartRate.contains("heart rate is on the Charts tab"), Comment(rawValue: withHeartRate))
-        #expect(without.contains("no map or replay"), Comment(rawValue: without))
-        #expect(
-            !without.localizedCaseInsensitiveContains("heart rate"),
-            "a run with no heart rate is never pointed at a chart that has none"
-        )
     }
 
     // MARK: - Analyzed runs, with and without heart rate

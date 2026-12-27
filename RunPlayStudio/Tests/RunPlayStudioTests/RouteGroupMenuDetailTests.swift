@@ -75,12 +75,4 @@ import Testing
         #expect(subtitle(RouteGroupMenuDetail(runCount: 4)) == "4 runs")
     }
 
-    @Test func testSpanningYearsNamesBothYears() {
-        let text = subtitle(RouteGroupMenuDetail(
-            runCount: 12,
-            firstRunDate: date(2025, 11, 5),
-            lastRunDate: date(2026, 2, 1)
-        ))
-        #expect(text.contains("2025") && text.contains("2026"), "got \(text)")
-    }
 }

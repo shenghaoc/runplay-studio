@@ -64,60 +64,6 @@ import Testing
         #expect(CTLineGetGlyphCount(short) == 2)
     }
 
-    @Test func testRowColumnsStartValuesAfterTheWidestLabel() {
-        let labelFont = VideoHUDText.systemFont(ofSize: 13, weight: .medium)
-        let valueFont = VideoHUDText.systemFont(ofSize: 14, weight: .semibold, monospacedDigits: true)
-        let longLabel = "Corrected elevation above sea level"
-        let columns = VideoHUDText.rowColumns(
-            labels: ["Elapsed", longLabel],
-            values: ["1:02:03"],
-            labelFont: labelFont,
-            valueFont: valueFont,
-            language: "en-Latn-US",
-            inset: 14,
-            gap: 16,
-            minimumValueOffset: 140,
-            minimumPanelWidth: 320,
-            maximumPanelWidth: 900
-        )
-        let labelWidth = VideoHUDText.width(longLabel, font: labelFont, language: "en-Latn-US")
-        #expect(columns.valueOffset >= 14 + labelWidth + 16)
-        #expect(
-            columns.valueWidth >= VideoHUDText.width("1:02:03", font: valueFont, language: "en-Latn-US")
-        )
-
-        // Short labels keep the minimum value offset and panel width.
-        let compact = VideoHUDText.rowColumns(
-            labels: ["距离", "心率"],
-            values: ["5.00公里"],
-            labelFont: labelFont,
-            valueFont: valueFont,
-            language: "zh-Hans-CN",
-            inset: 14,
-            gap: 16,
-            minimumValueOffset: 140,
-            minimumPanelWidth: 320,
-            maximumPanelWidth: 900
-        )
-        #expect(compact.valueOffset == 140)
-        #expect(compact.panelWidth == 320)
-
-        // A label may take at most half the panel.
-        let clamped = VideoHUDText.rowColumns(
-            labels: [String(repeating: "很长的标签", count: 20)],
-            values: ["1"],
-            labelFont: labelFont,
-            valueFont: valueFont,
-            language: "zh-Hans-CN",
-            inset: 14,
-            gap: 16,
-            minimumValueOffset: 140,
-            minimumPanelWidth: 320,
-            maximumPanelWidth: 600
-        )
-        #expect(clamped.valueOffset == 300)
-    }
-
     // MARK: - Localized HUD text
 
     @Test func testMetricRowsAreTranslated() {

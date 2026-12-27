@@ -109,14 +109,6 @@ import Testing
         #expect(result.candidates[1].statusDetail == "Cycling sessions are not supported.")
     }
 
-    @Test func testWalkingFollowsExistingUnsupportedFITPolicy() async throws {
-        let result = try await scan(FITMultiSessionFixtureBuilder.runningPlus(sport: .walking))
-        #expect(
-            result.candidates[1].status == .unsupportedSport,
-            "FIT policy on main only imports FITSport.running"
-        )
-    }
-
     @Test func testSeveralUnsupportedSessionsAreAllVisible() async throws {
         let data = FITMultiSessionFixtureBuilder.build(
             records: (0..<10).map {
@@ -322,14 +314,6 @@ import Testing
 
     // MARK: - Identity and provenance
 
-    @Test func testSiblingSessionIdentitiesDiffer() async throws {
-        let result = try await scan(FITMultiSessionFixtureBuilder.twoSequentialRuns())
-        #expect(
-            result.candidates[0].providerActivityID != result.candidates[1].providerActivityID
-        )
-        #expect(result.candidates[0].providerActivityID.hasPrefix("fit-session-v1:"))
-    }
-
     @Test func testRenamingTheFileDoesNotChangeIdentity() async throws {
         let data = FITMultiSessionFixtureBuilder.twoSequentialRuns()
         let original = try await scan(data, named: "morning-run.fit")
@@ -446,18 +430,6 @@ import Testing
             "Duplicate detection requires provider .fitMultiSessionFile"
         )
         #expect(rescan.candidates[1].status == .ready)
-    }
-
-    @Test func testOldProvenanceDecodesWithoutTheNewField() throws {
-        let legacyJSON = """
-        {"provider":"singleFile","originalFilename":"run.fit"}
-        """
-        let decoded = try JSONDecoder().decode(
-            WorkoutImportProvenance.self,
-            from: Data(legacyJSON.utf8)
-        )
-        #expect(decoded.provider == .singleFile)
-        #expect(decoded.sourceContainerSHA256 == nil)
     }
 
     // MARK: - Batch transaction

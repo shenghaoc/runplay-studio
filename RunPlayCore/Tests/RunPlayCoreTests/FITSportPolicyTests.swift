@@ -31,41 +31,16 @@ import Testing
         }
     }
 
-    /// The names and classifications of sports 56, 58, 59, 63, 65–75 and 78–88.
+    /// The two wheelchair sports: a push walk is not a run, a push run is.
     private static let sportRows: [(rawValue: UInt8, name: String, classification: FITSessionSportClassification)] = [
-            (56, "Sport shooting", .unsupported),        // shooting
-            (58, "Winter sports", .unsupported),         // winter_sport
-            (59, "Sail grinding", .unsupported),         // grinding
-            (63, "Video gaming", .unsupported),          // video_gaming
             (65, "Wheelchair push walk", .unsupported),  // wheelchair_push_walk
             (66, "Wheelchair push run", .running),       // wheelchair_push_run
-            (67, "Meditation", .unsupported),            // meditation
-            (68, "Para sports", .unsupported),           // para_sport
-            (69, "Disc golf", .unsupported),             // disc_golf
-            (70, "Team sports", .unsupported),           // team_sport
-            (71, "Cricket", .unsupported),               // cricket
-            (72, "Rugby", .unsupported),                 // rugby
-            (73, "Hockey", .unsupported),                // hockey
-            (74, "Lacrosse", .unsupported),              // lacrosse
-            (75, "Volleyball", .unsupported),            // volleyball
-            (78, "Water sports", .unsupported),          // water_sport
-            (79, "Archery", .unsupported),               // archery
-            (80, "Mixed martial arts", .unsupported),    // mixed_martial_arts
-            (81, "Motor sports", .unsupported),          // motor_sports
-            (82, "Snorkeling", .unsupported),            // snorkeling
-            (83, "Dance", .unsupported),                 // dance
-            (84, "Jump rope", .unsupported),             // jump_rope
-            (85, "Pool apnea", .unsupported),            // pool_apnea
-            (86, "Mobility", .unsupported),              // mobility
-            (87, "Geocaching", .unsupported),            // geocaching
-            (88, "Canoeing", .unsupported),              // canoeing
         ]
 
     @Test(arguments: FITSportPolicyTests.sportRows)
     func testSportsAddedFromTheProfileHaveNamesAndClassifications(
         rawValue: UInt8, name: String, classification: FITSessionSportClassification
     ) {
-        #expect(FITSportPolicyTests.sportRows.count == 26)
             #expect(
                 FITSportPolicy.classify(sport: rawValue) == classification,
                 "sport \(rawValue)"

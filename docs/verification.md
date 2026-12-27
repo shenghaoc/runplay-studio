@@ -178,6 +178,16 @@ refresh the committed README media in the same PR, as
 [docs/demo-assets.md](demo-assets.md) describes. CI does not compare or enforce
 them. The media are binary, so serialize PRs that change the same asset.
 
+## What to test
+
+- Per function: one test for each kind of input and one for each boundary (empty, first, last, limit). Combine only inputs that affect each other.
+- Test a rule once, in the lowest module that owns it. Above it, keep a few tests that the parts work together.
+- Test what the code promises, not how it works inside. Do not test a default or raw value that nothing stores, or what the compiler checks.
+- When a rewrite is done, delete the tests that compare the new code with the old.
+- Layout, menu and wording: test that every text is translated, and a bug that happened. Little else.
+- Always keep the test of a bug that happened, and the tests of damaged files, saving and loading runs, cancellation, distance, pace and records.
+- Prefer one parameterized test to several near-identical ones. Delete a helper, fixture or snapshot when its last user goes.
+
 ## Reporting
 
 A report gives the final results and the commands that reproduce them. Raw

@@ -130,20 +130,6 @@ import Testing
 
     // MARK: - Re-cluster
 
-    @Test func testReclusterReplacesGroupsAtomicallyAndCarriesNames() async throws {
-        let runs = loopRuns(sideMeters: 1_250, count: 3, latitude: 37.0)
-        try await addAll(runs)
-        _ = try await actor.assignRouteGroups(for: runs.map(\.id))
-        let oldGroup = try #require(try store.savedState().routeGroups.first)
-
-        try await actor.renameRouteGroup(id: oldGroup.id, name: "Named Loop")
-        let result = try await actor.reclusterRouteGroups()
-
-        #expect(result.groups.count == 1)
-        #expect(result.groups[0].name == "Named Loop", "user names survive re-cluster")
-        #expect(result.workoutCount == 3)
-    }
-
     /// A single unreadable workout aborts the full re-cluster before it
     /// replaces the library state, so group names and pins remain intact.
     @Test func testReclusterFailsWithoutPersistingWhenAWorkoutCannotBeRead() async throws {
@@ -241,26 +227,6 @@ import Testing
         try await actor.renameRouteGroup(id: group.id, name: "   ")
         state = try store.savedState()
         #expect(state.routeGroups[0].name == nil, "blank returns to the derived default")
-    }
-
-    @Test func testMergeRouteGroupsMovesMembers() async throws {
-        let familyA = loopRuns(sideMeters: 1_250, count: 2, latitude: 37.0)
-        let familyB = loopRuns(sideMeters: 1_250, count: 2, latitude: 38.5)
-        try await addAll(familyA + familyB)
-        _ = try await actor.assignRouteGroups(for: (familyA + familyB).map(\.id))
-
-        let stateBefore = try store.savedState()
-        #expect(stateBefore.routeGroups.count == 2)
-        let source = stateBefore.routeGroups[0]
-        let target = stateBefore.routeGroups[1]
-
-        try await actor.mergeRouteGroups(sourceID: source.id, into: target.id)
-
-        let state = try store.savedState()
-        #expect(state.routeGroups.count == 1)
-        #expect(state.routeGroups[0].id == target.id)
-        #expect(state.routeGroupMemberIDs(groupID: target.id).count == 4)
-        #expect(!(state.routeGroupAssignments.contains { $0.groupID == source.id }))
     }
 
     @Test func testRemoveWorkoutFromRouteGroupLeavesNilMarkerAndDropsEmptyGroup() async throws {

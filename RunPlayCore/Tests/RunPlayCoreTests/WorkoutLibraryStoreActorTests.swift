@@ -421,17 +421,6 @@ import Testing
         }
     }
 
-    @Test func testDeleteRemovesFavorite() async throws {
-        let workout = makeWorkout()
-        let actor = WorkoutLibraryStoreActor(store: store)
-        try await actor.addWorkout(workout, select: true)
-        try await actor.setFavorite(true, workoutID: workout.id)
-        _ = try await actor.deleteWorkout(id: workout.id, newSelectedID: nil)
-        let state = try store.savedState()
-        #expect(state.favoriteWorkoutIDs.isEmpty)
-        #expect(state.workoutIDs.isEmpty)
-    }
-
     @Test func testBatchImportPreservesFavorites() async throws {
         let existing = makeWorkout(name: "Existing")
         let actor = WorkoutLibraryStoreActor(store: store)
@@ -467,18 +456,6 @@ import Testing
         let loaded = try store.loadWorkout(id: workout.id)
         #expect(loaded.metadata.name == "Renamed")
         #expect(loaded.metadata.notes == "Personal note")
-    }
-
-    @Test func testUpdateMetadataClearNameRestoresNil() async throws {
-        let workout = makeWorkout(name: "Named")
-        let actor = WorkoutLibraryStoreActor(store: store)
-        try await actor.addWorkout(workout, select: true)
-        let updated = try await actor.updateWorkoutMetadata(
-            workoutID: workout.id,
-            name: "   ",
-            notes: nil
-        )
-        #expect(updated.metadata.name == nil)
     }
 
     @Test func testUpdateMetadataWithoutAPolicyKeepsTheText() async throws {

@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 import Testing
 @testable import RunPlayCore
 
@@ -388,89 +387,6 @@ import Testing
     }
 
     // MARK: - Performance / large library
-
-    @Test func testTenThousandEntriesQueryWithoutRouteAccess() async throws {
-        var entries: [WorkoutLibraryEntry] = []
-        entries.reserveCapacity(10_000)
-        let sources: [WorkoutSource] = [.gpx, .tcx, .fit, .json]
-        for i in 0..<10_000 {
-            let name: String
-            if i % 7 == 0 {
-                name = "Long name \(String(repeating: "x", count: 80)) \(i)"
-            } else {
-                name = "Run \(i)"
-            }
-            let notes: String? = (i % 11 == 0) ? String(repeating: "note ", count: 40) : nil
-            let start: Date? = (i % 13 == 0)
-                ? nil
-                : Date(timeIntervalSince1970: Double(1_700_000_000 + i * 3600))
-            let pace: Double = (i % 17 == 0) ? 0 : Double(240 + (i % 120))
-            entries.append(makeEntry(
-                index: i,
-                favorite: i % 50 == 0,
-                name: name,
-                notes: notes,
-                source: sources[i % 4],
-                start: start,
-                distance: Double(1_000 + (i % 100) * 100),
-                pace: pace,
-                hasHR: i % 5 == 0,
-                hasElev: i % 6 == 0,
-                hasLaps: i % 9 == 0
-            ))
-        }
-
-        final class VisitCounter: Sendable {
-            private let counter = Mutex(0)
-            private(set) var count: Int {
-                get { counter.withLock { $0 } }
-                set { counter.withLock { $0 = newValue } }
-            }
-            func inc() {
-                counter.withLock { $0 += 1 }
-            }
-        }
-        let visits = VisitCounter()
-        let service = WorkoutLibraryQueryService { _ in
-            visits.inc()
-        }
-        let docs = Dictionary(uniqueKeysWithValues: entries.map {
-            ($0.id, WorkoutLibrarySearchDocument.make(from: $0, calendar: calendar))
-        })
-
-        let result = try await service.execute(
-            entries: entries,
-            documents: docs,
-            query: query(
-                text: "run",
-                filter: WorkoutLibraryFilter(
-                    favorite: .all,
-                    date: .allTime,
-                    source: .gpx,
-                    data: WorkoutLibraryDataFilters(requiresHeartRate: true)
-                ),
-                sort: .dateNewest
-            )
-        )
-
-        #expect(visits.count == 10_000)
-        #expect(result.totalCount == 10_000)
-        #expect(result.filteredCount < result.totalCount)
-        // Deterministic re-run.
-        let result2 = try await service.execute(
-            entries: entries,
-            documents: docs,
-            query: query(
-                text: "run",
-                filter: WorkoutLibraryFilter(
-                    source: .gpx,
-                    data: WorkoutLibraryDataFilters(requiresHeartRate: true)
-                ),
-                sort: .dateNewest
-            )
-        )
-        #expect(result.matchingIDs == result2.matchingIDs)
-    }
 
     @Test func testQueryCancellation() async {
         let entries = (0..<3).map { makeEntry(index: $0) }

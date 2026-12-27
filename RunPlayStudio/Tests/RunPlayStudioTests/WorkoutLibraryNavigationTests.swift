@@ -43,20 +43,6 @@ import Testing
         #expect(appState.selectedWorkout?.id == b.id)
     }
 
-    @Test func testEnteringComparisonExitsAllRuns() {
-        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
-        let a = makeWorkout(name: "A")
-        let b = makeWorkout(name: "B")
-        appState.showLibrary([a, b])
-        appState.selectWorkout(a)
-        appState.navigation.showWorkoutLibrary()
-
-        appState.comparisonViewModel.setComparison(b)
-
-        #expect(appState.workspaceMode == .comparison)
-        #expect(appState.workspaceMode != .workoutLibrary)
-    }
-
     @Test func testDeletionWhileAllRunsVisibleKeepsAllRuns() async {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let a = makeWorkout(name: "A")

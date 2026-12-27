@@ -224,31 +224,6 @@ import Testing
 
     // MARK: - Timestamp Parsing
 
-    @Test func testGPXFractionalTimestampParses() throws {
-        let gpx = """
-        <?xml version="1.0" encoding="UTF-8"?>
-        <gpx xmlns="http://www.topografix.com/GPX/1/1" version="1.1">
-          <trk>
-            <trkseg>
-              <trkpt lat="1.2966" lon="103.7764">
-                <time>2026-07-05T07:00:00.500Z</time>
-              </trkpt>
-              <trkpt lat="1.2970" lon="103.7770">
-                <time>2026-07-05T07:05:00.123Z</time>
-              </trkpt>
-            </trkseg>
-          </trk>
-        </gpx>
-        """
-
-        let data = Data(gpx.utf8)
-        let tempURL = try writeTempFile(data: data, extension: "gpx")
-        let workout = try GPXImporter().importWorkout(from: tempURL)
-
-        #expect(workout.routePoints.count == 2)
-        #expect(abs(workout.summary.totalElapsedSeconds - 299.623) <= 0.01)
-    }
-
     @Test func testGPXInvalidTimestampRejectsFile() throws {
         let gpx = """
         <?xml version="1.0" encoding="UTF-8"?>

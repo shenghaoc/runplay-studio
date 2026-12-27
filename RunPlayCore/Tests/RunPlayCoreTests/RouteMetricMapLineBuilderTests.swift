@@ -25,29 +25,6 @@ import Testing
         }
     }
 
-    @Test func testAdjacentEqualBucketsCoalesce() throws {
-        let points = makeConstantPacePoints(count: 30)
-        let workout = RunWorkout(routePoints: points)
-        let context = WorkoutAnalysisContext(workout: workout)
-        let profile = try profileBuilder.build(workout: workout, context: context, mode: .pace)
-        let result = try lineBuilder.build(
-            routePoints: points,
-            profile: profile,
-            idPrefix: "route"
-        )
-        // Constant pace → few lines, far fewer than interval count.
-        #expect(result.lines.count < profile.intervals.count)
-        #expect(result.lines.count > 0)
-        for line in result.lines {
-            #expect(line.coordinates.count >= 2)
-            if case .metric(let mode, _) = line.style {
-                #expect(mode == .pace)
-            } else {
-                Issue.record("Expected metric style")
-            }
-        }
-    }
-
     @Test func testAdjacentDifferentBucketsShareBoundaryCoordinate() throws {
         // Nine contiguous intervals in one segment: 0...4 in the lowest
         // bucket, 5...8 in the highest. Runs longer than one interval are
@@ -77,33 +54,6 @@ import Testing
         #expect(result.lines[0].coordinates.count == 6)
         #expect(result.lines[1].coordinates.count == 5)
         #expect(!result.diagnostics.usedAdaptiveChunking)
-    }
-
-    @Test func testNoCrossSegmentLine() throws {
-        var points = makeConstantPacePoints(count: 10)
-        // Second segment
-        let start = points.last!.timestamp.addingTimeInterval(600)
-        for i in 0..<10 {
-            points.append(RoutePoint(
-                timestamp: start.addingTimeInterval(Double(i) * 30),
-                latitude: 37.80 + Double(i) * 0.0001,
-                longitude: -122.40,
-                distanceFromStartMeters: 450 + Double(i) * 50,
-                elapsedSeconds: points.last!.elapsedSeconds + 600 + Double(i) * 30,
-                heartRateBPM: 140,
-                routeSegmentIndex: 1
-            ))
-        }
-        let workout = RunWorkout(routePoints: points)
-        let context = WorkoutAnalysisContext(workout: workout)
-        let profile = try profileBuilder.build(workout: workout, context: context, mode: .pace)
-        let result = try lineBuilder.build(routePoints: points, profile: profile, idPrefix: "r")
-
-        // Every line's coordinates come from a single segment (validated by builder).
-        #expect(result.diagnostics.retainedSegmentCount >= 2)
-        for line in result.lines {
-            #expect(line.coordinates.count >= 2)
-        }
     }
 
     @Test func testMetricRoutePreservesTrailingSinglePointSegmentForMapFitting() throws {
@@ -227,21 +177,6 @@ import Testing
         }
     }
 
-    @Test func testLineCountUnderBudget() throws {
-        let points = makeGradientPacePoints(count: 5_000)
-        let workout = RunWorkout(routePoints: points)
-        let context = WorkoutAnalysisContext(workout: workout)
-        let profile = try profileBuilder.build(workout: workout, context: context, mode: .pace)
-        let policy = RouteMetricColorPolicy(maximumStyledLineCount: 200)
-        let result = try lineBuilder.build(
-            routePoints: points,
-            profile: profile,
-            idPrefix: "r",
-            policy: policy
-        )
-        #expect(result.lines.count <= policy.maximumStyledLineCount)
-    }
-
     @Test func testAlternatingNoDataStillRespectsLineBudget() throws {
         let points = makeConstantPacePoints(count: 240)
         let profile = makeProfile(points: points, mode: .heartRate) { index in
@@ -303,17 +238,6 @@ import Testing
         #expect(result.lines.count <= policy.maximumStyledLineCount)
         #expect(result.diagnostics.retainedSegmentCount == 2)
         #expect(result.diagnostics.usedAdaptiveChunking || result.lines.count <= 30)
-    }
-
-    @Test func testDeterministicIDs() throws {
-        let points = makeGradientPacePoints(count: 40)
-        let workout = RunWorkout(routePoints: points)
-        let context = WorkoutAnalysisContext(workout: workout)
-        let profile = try profileBuilder.build(workout: workout, context: context, mode: .pace)
-        let a = try lineBuilder.build(routePoints: points, profile: profile, idPrefix: "r")
-        let b = try lineBuilder.build(routePoints: points, profile: profile, idPrefix: "r")
-        #expect(a.lines.map(\.id) == b.lines.map(\.id))
-        #expect(a.lines.map(\.style) == b.lines.map(\.style))
     }
 
     @Test func testCancellation() throws {

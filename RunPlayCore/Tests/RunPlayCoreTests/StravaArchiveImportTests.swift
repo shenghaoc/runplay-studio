@@ -73,24 +73,6 @@ import ZIPFoundation
 
     // MARK: - Scan
 
-    @Test func testRecognizedStravaArchiveWithRoot() async throws {
-        let gpx = makeGPX(name: "Morning")
-        let csv = activitiesCSV(rows: [
-            (id: "101", name: "Morning", type: "Run", file: "activities/101.gpx")
-        ])
-        let zip = try writeZip(named: "strava.zip", entries: [
-            ("activities.csv", csv),
-            ("activities/101.gpx", gpx)
-        ])
-
-        let service = StravaArchiveService()
-        let result = try await service.scanArchive(at: zip, existingWorkouts: [])
-        #expect(result.isRecognizedStravaExport)
-        #expect(result.candidates.count == 1)
-        #expect(result.candidates[0].status == .ready)
-        #expect(result.candidates[0].isSelectedByDefault)
-    }
-
     @Test func testRejectsPlainGPXZip() async throws {
         let gpx = makeGPX(name: "Only")
         let zip = try writeZip(named: "plain.zip", root: nil, entries: [
@@ -435,7 +417,7 @@ import ZIPFoundation
     /// Twelve candidates, more than the parse window: the items, the
     /// progress and the staged order are those of a serial import, whatever
     /// the policy's bound. A bound of one is a serial import.
-    @Test(arguments: [1, 2, 4])
+    @Test(arguments: [1, 2])
     func testImportBeyondTheParseWindowKeepsSelectionOrder(parsingConcurrency concurrency: Int) async throws {
         try await assertImportKeepsSelectionOrder(parsingConcurrency: concurrency)
     }

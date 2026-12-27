@@ -282,16 +282,6 @@ import Testing
 
     // MARK: - Participation minimums
 
-    @Test func testBelowMinimumDistanceYieldsNoParticipation() {
-        let date = RouteGroupingFixtures.epoch
-        let tiny = RouteGroupingFixtures.workout(
-            points: RouteGroupingFixtures.squareLoop(sideMeters: 80),
-            date: date
-        )
-        let facts = RouteGroupingRouteFacts(workout: tiny)
-        #expect(!facts.canParticipate(policy: .default))
-    }
-
     // MARK: - Facts
 
     @Test func testFactsCaptureBoundsEndpointsAndDistance() {
@@ -314,70 +304,7 @@ import Testing
 
     // MARK: - Reversal sample mirroring
 
-    @Test func testReversedSamplesMirrorDistancesProgressAndHeadings() {
-        let samples = [
-            RouteAlignmentSample(
-                xMeters: 0, zMeters: 0,
-                distanceFromStartMeters: 0,
-                routeSegmentIndex: 0,
-                elapsedSeconds: 0,
-                headingRadians: 0,
-                normalizedProgress: 0
-            ),
-            RouteAlignmentSample(
-                xMeters: 100, zMeters: 0,
-                distanceFromStartMeters: 100,
-                routeSegmentIndex: 0,
-                elapsedSeconds: 30,
-                headingRadians: .pi / 2,
-                normalizedProgress: 0.5
-            ),
-            RouteAlignmentSample(
-                xMeters: 200, zMeters: 0,
-                distanceFromStartMeters: 200,
-                routeSegmentIndex: 0,
-                elapsedSeconds: 60,
-                headingRadians: .pi,
-                normalizedProgress: 1
-            )
-        ]
-
-        let reversed = RouteGroupingMatcher.reversedSamples(samples, totalDistanceMeters: 200)
-
-        // The reversed traversal starts at the old finish, so distances and
-        // progress restart from zero and ascend.
-        #expect(reversed.count == 3)
-        #expect(abs(reversed[0].distanceFromStartMeters - 0) <= 1e-9)
-        #expect(abs(reversed[2].distanceFromStartMeters - 200) <= 1e-9)
-        #expect(reversed[0].distanceFromStartMeters < reversed[1].distanceFromStartMeters)
-        #expect(reversed[1].distanceFromStartMeters < reversed[2].distanceFromStartMeters)
-        #expect(abs(reversed[0].normalizedProgress - 0) <= 1e-9)
-        #expect(abs(reversed[2].normalizedProgress - 1) <= 1e-9)
-        #expect(abs((reversed[0].elapsedSeconds ?? -1) - 0) <= 1e-9)
-        #expect(abs((reversed[2].elapsedSeconds ?? -1) - 60) <= 1e-9)
-        // Headings flip by pi (wrapped) so the reversed traversal's headings
-        // stay geometrically truthful.
-        #expect(abs(reversed[1].headingRadians! - (-.pi / 2)) <= 1e-9)
-        #expect(abs(reversed[2].headingRadians! - .pi) <= 1e-9)
-    }
-
     // MARK: - Policy
-
-    @Test func testDefaultPolicyThresholdsAndDirectionFlag() {
-        let policy = RouteGroupingPolicy.default
-        #expect(policy.minimumMutualCoverageFraction == 0.9)
-        #expect(policy.maximumMedianSeparationMeters == 35)
-        #expect(policy.maximumP90SeparationMeters == 100)
-        #expect(policy.matchesOppositeDirection)
-        #expect(policy.unmatchedBudgetMeters == 100)
-        // The grouping DTW variant tightens the unmatched budget to the
-        // measured grouping parameter (comparison keeps 500 m) and lifts
-        // only the warp-run cap; the band-cell ceiling stays.
-        #expect(policy.alignment.maximumUnmatchedPrefixSuffixMeters == 100)
-        #expect(policy.alignment.maximumUnmatchedPrefixSuffixMeters != RouteAlignmentPolicy.default.maximumUnmatchedPrefixSuffixMeters)
-        #expect(policy.alignment.maximumConsecutiveWarpSteps > RouteAlignmentPolicy.default.maximumConsecutiveWarpSteps)
-        #expect(policy.alignment.maximumBandCells == RouteAlignmentPolicy.default.maximumBandCells)
-    }
 
     // MARK: - Derived default name
 
@@ -513,59 +440,6 @@ import Testing
         #expect(
             try derivedName(of: derived, in: names) == WorkoutRouteGroup.defaultDisplayName(distanceMeters: 5_000, closesLoop: true)
         )
-    }
-
-    /// Two identically user-named groups stay identical — the user's choice,
-    /// not a collision the rule repairs.
-    @Test func testIdenticallyUserNamedGroupsStayIdentical() throws {
-        let first = RouteGroupingFixtures.group(
-            representative: RouteGroupingFixtures.squareLoop(sideMeters: 1_250),
-            date: RouteGroupingFixtures.epoch,
-            name: "Home"
-        )
-        let second = RouteGroupingFixtures.group(
-            representative: RouteGroupingFixtures.straightLine(distanceMeters: 6_000, date: RouteGroupingFixtures.epoch.addingTimeInterval(86_400)),
-            date: RouteGroupingFixtures.epoch.addingTimeInterval(86_400),
-            name: "Home"
-        )
-
-        let names = derivedNames([first, second])
-
-        #expect(try derivedName(of: first, in: names) == "Home")
-        #expect(try derivedName(of: second, in: names) == "Home")
-    }
-
-    /// The final tier: same base name AND same compass sector still never
-    /// collides — every member gains a stable digest of its own group id
-    /// ("NE·7f3"), the persisted identity. No rank or sort order
-    /// participates, so nothing here depends on the dates.
-    @Test func testTokenCollisionFallsBackToStableIdentityDigest() throws {
-        let day = RouteGroupingFixtures.epoch
-        let first = RouteGroupingFixtures.group(
-            representative: RouteGroupingFixtures.squareLoop(sideMeters: 290, date: day),
-            date: day,
-            id: try #require(UUID(uuidString: "11111111-1111-1111-1111-111111111111"))
-        )
-        let second = RouteGroupingFixtures.group(
-            representative: RouteGroupingFixtures.squareLoop(sideMeters: 300, date: day.addingTimeInterval(86_400)),
-            date: day.addingTimeInterval(86_400),
-            id: try #require(UUID(uuidString: "22222222-2222-2222-2222-222222222222"))
-        )
-        let third = RouteGroupingFixtures.group(
-            representative: RouteGroupingFixtures.squareLoop(sideMeters: 310, date: day.addingTimeInterval(172_800)),
-            date: day.addingTimeInterval(172_800),
-            id: try #require(UUID(uuidString: "33333333-3333-3333-3333-333333333333"))
-        )
-
-        let names = derivedNames([first, second, third])
-
-        #expect(Set(names.values).count == 3, "names: \(names)")
-        for name in names.values {
-            #expect(
-                name.range(of: #"Loop \(NE·[0-9a-f]{3,}\)$"#, options: .regularExpression) != nil,
-                "expected an identity-digest suffix, got \(name)"
-            )
-        }
     }
 
     /// A bulk archive import injects historically earlier workouts, so
@@ -790,98 +664,6 @@ import Testing
 
         #expect(try derivedName(of: north, in: names).hasSuffix("Loop (N)"), "got \(names)")
         #expect(try derivedName(of: northEast, in: names).hasSuffix("Loop (NE)"), "got \(names)")
-    }
-
-    /// The resolver compares rendered names, so a coarse label that equals
-    /// another member's fine label is a collision too. The compass cannot
-    /// produce this shape today — every same-labelled fine sector nests
-    /// inside its coarse sector, so two members sharing a principal-wind
-    /// fine token already shared its coarse token — which is why this
-    /// test feeds `resolveCollisions` a synthetic token table rather than
-    /// bearings: it pins the resolver's contract, not a reachable
-    /// geometry. Here `settled` would rest at coarse "(NE)" while
-    /// `escalated`, pushed to the fine tier by `sibling`, would also
-    /// render "(NE)"; both must climb to the digest instead.
-    @Test func testCoarseLabelEqualToAnotherMembersFineLabelStillEscalates() throws {
-        let settled = RouteGroupDerivedNameCandidate(
-            groupID: try #require(UUID(uuidString: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")),
-            baseName: "1.2 km Loop",
-            coarseToken: "NE",
-            fineToken: "NE"
-        )
-        let escalated = RouteGroupDerivedNameCandidate(
-            groupID: try #require(UUID(uuidString: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")),
-            baseName: "1.2 km Loop",
-            coarseToken: "Q",
-            fineToken: "NE"
-        )
-        let sibling = RouteGroupDerivedNameCandidate(
-            groupID: try #require(UUID(uuidString: "cccccccc-cccc-cccc-cccc-cccccccccccc")),
-            baseName: "1.2 km Loop",
-            coarseToken: "Q",
-            fineToken: "Z"
-        )
-
-        var details: [UUID: RouteGroupDerivedName] = [:]
-        WorkoutRouteGroup.resolveCollisions(among: [settled, escalated, sibling], into: &details)
-
-        #expect(details.count == 3)
-        #expect(Set(details.values.map(\.name)).count == 3, "names: \(details.values.map(\.name).sorted())")
-        for candidate in [settled, escalated] {
-            let entry = try #require(details[candidate.groupID])
-            #expect(entry.tier == .digest, "\(entry.name)")
-            #expect(entry.name.hasPrefix("1.2 km Loop (NE·"), "got \(entry.name)")
-        }
-        #expect(try #require(details[sibling.groupID]).name == "1.2 km Loop (Z)")
-    }
-
-    /// The escalation is a fixpoint, not three fixed passes. A member that
-    /// climbs can land on the name of a member that had already settled a
-    /// tier below, which must then climb in a later round. Here `climber`
-    /// and `partner` share coarse "P" and split at the fine tier, where
-    /// `climber` renders "(Q)" — the coarse token `settled` had already
-    /// stopped on. A resolver that ran one pass per tier would leave those
-    /// two sharing "1.2 km Loop (Q)"; the fixpoint drives `climber` on to
-    /// the digest and `settled` to its own fine token. Synthetic tokens,
-    /// because the real tables cannot produce this (a same-labelled fine
-    /// sector nests inside its coarse sector) — the contract belongs to the
-    /// resolver, not to the compass.
-    @Test func testAClimbCreatingANewCollisionEscalatesTheSettledMemberToo() throws {
-        let climber = RouteGroupDerivedNameCandidate(
-            groupID: try #require(UUID(uuidString: "dddddddd-dddd-dddd-dddd-dddddddddddd")),
-            baseName: "1.2 km Loop",
-            coarseToken: "P",
-            fineToken: "Q"
-        )
-        let partner = RouteGroupDerivedNameCandidate(
-            groupID: try #require(UUID(uuidString: "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee")),
-            baseName: "1.2 km Loop",
-            coarseToken: "P",
-            fineToken: "R"
-        )
-        let settled = RouteGroupDerivedNameCandidate(
-            groupID: try #require(UUID(uuidString: "ffffffff-ffff-ffff-ffff-ffffffffffff")),
-            baseName: "1.2 km Loop",
-            coarseToken: "Q",
-            fineToken: "Z"
-        )
-
-        var details: [UUID: RouteGroupDerivedName] = [:]
-        WorkoutRouteGroup.resolveCollisions(among: [climber, partner, settled], into: &details)
-
-        #expect(details.count == 3)
-        #expect(
-            Set(details.values.map(\.name)).count == 3,
-            "names: \(details.values.map(\.name).sorted())"
-        )
-        let climberEntry = try #require(details[climber.groupID])
-        #expect(climberEntry.tier == .digest, "got \(climberEntry.name)")
-        #expect(climberEntry.name.hasPrefix("1.2 km Loop (Q·"), "got \(climberEntry.name)")
-        #expect(try #require(details[partner.groupID]).name == "1.2 km Loop (R)")
-        #expect(
-            try #require(details[settled.groupID]).name == "1.2 km Loop (Z)",
-            "the settled member must climb once the arrival takes its coarse name"
-        )
     }
 
     /// The terminal guard. Two candidates carrying the same group id reach the

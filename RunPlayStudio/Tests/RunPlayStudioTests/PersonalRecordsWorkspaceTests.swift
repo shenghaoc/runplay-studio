@@ -197,11 +197,6 @@ import Testing
         #expect(appState.workspaceMode == .personalRecords)
     }
 
-    @Test func testCommandRegistryCarriesRecordsDefinition() {
-        let definition = CommandRegistry.definition(for: .showPersonalRecords)
-        #expect(definition.menuTitle == "Records")
-        #expect(definition.keyEquivalent == "P")
-    }
 }
 
 // MARK: - Segments panel record rows

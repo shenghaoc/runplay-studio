@@ -133,29 +133,6 @@ struct ElevationProfileKernelTests {
         #expect(summary.samples[4].sourceAltitudeWasRejected == true, "trailing rejected")
     }
 
-    @Test func test_sustained_endpoint_change_retained() throws {
-        let summary = try build([
-            sample(0, 100),
-            sample(10, 120),
-            sample(20, 140),
-            sample(30, 160),
-        ])
-        #expect(summary.samples[0].sourceAltitudeWasRejected == false, "start kept")
-        #expect(summary.samples[3].sourceAltitudeWasRejected == false, "end kept")
-    }
-
-    @Test func test_isolated_interior_spike() throws {
-        let summary = try build([
-            sample(0, 100),
-            sample(10, 101),
-            sample(20, 200),  // spike
-            sample(30, 102),
-            sample(40, 103),
-        ])
-        #expect(summary.samples[2].sourceAltitudeWasRejected == true, "interior rejected")
-        #expect(summary.samples[2].hasCorrectedAltitude == true, "interior filled")
-    }
-
     @Test func test_legitimate_hill_retained() throws {
         let summary = try build([
             sample(0, 100),

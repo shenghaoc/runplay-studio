@@ -32,10 +32,6 @@ import Testing
         })
     }
 
-    private func makeStoreActor(store: SwiftDataWorkoutLibraryStore? = nil) -> WorkoutLibraryStoreActor {
-        WorkoutLibraryStoreActor(store: store ?? makeStore())
-    }
-
     private func makeAppState(
         store: SwiftDataWorkoutLibraryStore? = nil,
         loadSampleWorkout: Bool = true
@@ -99,16 +95,6 @@ import Testing
         #expect(appState.workouts.count >= 1)
         #expect(appState.selectedWorkout != nil)
         #expect(appState.operationState == .idle)
-    }
-
-    @Test func testStartupWithEmptyLibraryLoadsDemos() async throws {
-        let store = makeStore()
-        try store.save(WorkoutLibraryState(workoutIDs: []))
-
-        let appState = makeAppState(store: store)
-        await appState.start()
-
-        #expect(appState.workouts.count >= 1)
     }
 
     @Test func testDeletingTagKeepsActiveCollectionUnmodifiedAfterSavedFilterRepair() async throws {
@@ -281,28 +267,6 @@ import Testing
         #expect(!appState.showingError)
     }
 
-    // MARK: - Deleting Comparison Workout Clears Comparison State
-
-    @Test func testDeleteComparisonWorkoutClearsComparison() async throws {
-        let store = makeStore()
-        let primary = makeWorkout(name: "Primary")
-        let comparison = makeWorkout(name: "Comparison")
-        try store.save(WorkoutLibraryState(
-            workoutIDs: [primary.id, comparison.id],
-            selectedWorkoutID: primary.id
-        ), writing: [primary, comparison])
-
-        let appState = makeAppState(store: store)
-        await appState.start()
-        appState.comparisonViewModel.setComparison(comparison)
-        #expect(appState.workspaceMode == .comparison)
-
-        await appState.deleteWorkout(id: comparison.id)
-
-        #expect(appState.workspaceMode != .comparison)
-        #expect(appState.comparisonViewModel.comparisonWorkout == nil)
-    }
-
     // MARK: - Selection Persists Across App Restarts
 
     @Test func testSelectionPersistsAcrossRestarts() async throws {
@@ -419,13 +383,5 @@ import Testing
         #expect(appState.workouts == [WorkoutSummary(workout)])
         #expect(try !store.hasData(for: leftover.id))
         #expect(try store.loadWorkout(id: workout.id) == workout)
-    }
-
-    // MARK: - No Store
-
-    @Test func testNoStoreLoadsDemos() async {
-        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
-        await appState.start()
-        #expect(appState.workouts.count >= 1)
     }
 }

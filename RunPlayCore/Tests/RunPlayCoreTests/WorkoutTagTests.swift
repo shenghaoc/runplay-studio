@@ -11,42 +11,18 @@ import Testing
         #expect(!name.folded.isEmpty)
     }
 
-    @Test func testEmptyNameRejected() {
-        let error = #expect(throws: (any Error).self) {
-            try policy.normalizeName("   ")
-        }
-        if let error {
-            #expect((error as? WorkoutTagPolicy.ValidationError) == .emptyName)
-        }
-    }
-
-    @Test func testLineBreakRejected() {
-        let error = #expect(throws: (any Error).self) {
-            try policy.normalizeName("Race\nDay")
-        }
-        if let error {
-            #expect((error as? WorkoutTagPolicy.ValidationError) == .containsLineBreak)
-        }
-    }
-
-    @Test func testNULRejected() {
-        let error = #expect(throws: (any Error).self) {
-            try policy.normalizeName("Race\0Day")
-        }
-        if let error {
-            #expect((error as? WorkoutTagPolicy.ValidationError) == .containsNUL)
-        }
-    }
-
-    @Test func testNameTooLongRejected() {
-        let long = String(repeating: "a", count: policy.maxNameScalars + 1)
-        let error = #expect(throws: (any Error).self) {
-            try policy.normalizeName(long)
-        }
-        if let error {
-            #expect(
-                (error as? WorkoutTagPolicy.ValidationError) == .nameTooLong(limit: policy.maxNameScalars)
-            )
+    @Test(arguments: [
+        ("   ", WorkoutTagPolicy.ValidationError.emptyName),
+        ("Race\nDay", .containsLineBreak),
+        ("Race\0Day", .containsNUL),
+        (
+            String(repeating: "a", count: WorkoutTagPolicy.default.maxNameScalars + 1),
+            .nameTooLong(limit: WorkoutTagPolicy.default.maxNameScalars)
+        ),
+    ])
+    func testInvalidNameRejected(name: String, expected: WorkoutTagPolicy.ValidationError) {
+        #expect(throws: expected) {
+            try policy.normalizeName(name)
         }
     }
 

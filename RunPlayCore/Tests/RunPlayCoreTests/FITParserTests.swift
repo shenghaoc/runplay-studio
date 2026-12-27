@@ -563,31 +563,6 @@ import Testing
         #expect(points.count == 2)
     }
 
-    @Test func testSessionSelectionRejectsMultipleRunningSessions() throws {
-        var decodedFile = FITDecodedFile()
-
-        for _ in 0..<2 {
-            var session = FITSessionMessage()
-            session.sport = FITSport.running.rawValue
-            session.startPositionLat = Self.semicircles(37.7749)
-            session.startPositionLong = Self.semicircles(-122.4194)
-            decodedFile.sessions.append(session)
-        }
-
-        decodedFile.records = [FITRecordMessage()]
-
-        let error = #expect(throws: (any Error).self) {
-            try FITDecoder.decode(decodedFile: decodedFile)
-        }
-        if let error {
-            if case WorkoutImportError.parsingError(let message) = error {
-                #expect(message.contains("2 runs"))
-            } else {
-                Issue.record("Expected parsingError, got \(error)")
-            }
-        }
-    }
-
     @Test func testSessionSelectionAcceptsWheelchairPushRun() throws {
         var decodedFile = FITDecodedFile()
 
@@ -632,21 +607,6 @@ import Testing
                 Issue.record("Expected parsingError, got \(error)")
             }
         }
-    }
-
-    @Test func testSessionSelectionFallsBackWithoutSessions() throws {
-        var decodedFile = FITDecodedFile()
-        // No sessions — should fall back to legacy
-
-        var record = FITRecordMessage()
-        record.timestamp = 1_000_000
-        record.positionLat = Self.semicircles(37.7749)
-        record.positionLong = Self.semicircles(-122.4194)
-        record.distance = 0
-        decodedFile.records = [record]
-
-        let points = try FITDecoder.decode(decodedFile: decodedFile)
-        #expect(points.count == 1)
     }
 
     // MARK: - Timer Event Segmentation Tests

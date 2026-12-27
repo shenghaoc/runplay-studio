@@ -127,41 +127,6 @@ enum HeartRateDisplayFixtures {
         #expect(values == workout.routePoints.indices.map { workout.heartRateBPM(atRoutePointIndex: $0) })
     }
 
-    /// One pass, not a search per route point: the series times compared stay
-    /// within the two lengths together. A search per point would compare about
-    /// fourteen times per point here.
-    @Test func testHeldValuesAreFoundInOnePass() {
-        let routePoints = (0..<10_000).map { index in
-            RoutePoint(
-                timestamp: Fixtures.start.addingTimeInterval(Double(index)),
-                latitude: 1.3,
-                longitude: 103.8,
-                elapsedSeconds: Double(index)
-            )
-        }
-        let series = Fixtures.series((0..<5_000).map { (Double($0) * 2, 140) })
-
-        var comparisons = 0
-        let values = HeartRateChartPlan.heldValues(at: routePoints, in: series, comparisons: &comparisons)
-
-        #expect(values.count == routePoints.count)
-        #expect(comparisons <= routePoints.count + series.count)
-    }
-
-    @Test func testAlignedValuesBuildChartDataOnTheDistanceAxis() {
-        let workout = Fixtures.workout(
-            routePoints: Fixtures.routePoints(count: 4),
-            series: Fixtures.series([(0, 120), (60, 130)])
-        )
-
-        let values = HeartRateChartPlan.plan(for: workout).heldValuesByRoutePoint ?? []
-        let data = MetricChartDataBuilder.build(routePoints: workout.routePoints, values: values)
-
-        #expect(data.map(\.distanceKm) == [0, 0.1, 0.2, 0.3])
-        #expect(data.map(\.value) == [120, 120, 130, 130])
-        #expect(Set(data.map(\.seriesID)).count == 1)
-    }
-
     @Test func testAnInvalidReadingBreaksTheLineInsteadOfBeingDrawnThrough() {
         let workout = Fixtures.workout(
             routePoints: Fixtures.routePoints(count: 3),
@@ -199,51 +164,6 @@ enum HeartRateDisplayFixtures {
     }
 
     // MARK: - Time axis
-
-    @Test func testPlanKindFollowsTheWorkoutsOwnHeartRateSource() {
-        let shapes: [(name: String, workout: RunWorkout, source: HeartRateSampleSource)] = [
-            ("route-less, no series", Fixtures.workout(), .none),
-            (
-                "route-less series",
-                Fixtures.workout(series: Fixtures.series([(0, 120), (60, 130)])),
-                .standaloneSeries
-            ),
-            (
-                "routed, heart rate on the points",
-                Fixtures.workout(source: .fit, routePoints: Fixtures.routePoints(count: 3) { _ in 140 }),
-                .routePoints
-            ),
-            (
-                "routed, series only",
-                Fixtures.workout(
-                    routePoints: Fixtures.routePoints(count: 3),
-                    series: Fixtures.series([(0, 120), (60, 130)])
-                ),
-                .standaloneSeries
-            ),
-            (
-                // Heart rate lives in one place. A route that carries its own
-                // readings owns them, and the standalone series is dropped.
-                "routed, points and a series",
-                Fixtures.workout(
-                    routePoints: Fixtures.routePoints(count: 3) { _ in 140 },
-                    series: Fixtures.series([(0, 90), (60, 95)])
-                ),
-                .routePoints
-            ),
-        ]
-
-        for shape in shapes {
-            #expect(shape.workout.heartRateSampleSource == shape.source, Comment(rawValue: shape.name))
-            switch (HeartRateChartPlan.plan(for: shape.workout), shape.source) {
-            case (.none, .none), (.routePoints, .routePoints),
-                 (.alignedToRoute, .standaloneSeries), (.timeDomain, .standaloneSeries):
-                break
-            case (let plan, _):
-                Issue.record("\(shape.name): unexpected plan \(plan)")
-            }
-        }
-    }
 
     @Test func testRecordingGapStartsANewSeries() {
         let samples = Fixtures.series([(0, 120), (60, 125)], segment: 0)

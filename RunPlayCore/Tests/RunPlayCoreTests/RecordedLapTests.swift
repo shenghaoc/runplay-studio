@@ -4,11 +4,6 @@ import Testing
 
 @Suite struct RecordedLapTests {
 
-    @Test func testEmptyCollectionOnNewWorkout() {
-        let workout = RunWorkout()
-        #expect(workout.recordedLaps.isEmpty)
-    }
-
     @Test func testOneLapRoundTrip() throws {
         let lap = RecordedLap(
             lapIndex: 1,

@@ -73,32 +73,6 @@ import UniformTypeIdentifiers
         #expect(Array(png.data.prefix(8)) == pngSignature)
     }
 
-    /// The Studio half of the paused-workout export test; its JSON, split and
-    /// card-text half is in RunPlayCoreTests' ExportServiceTests.
-    @Test func testPausedWorkoutSummaryExportsAsPNG() async throws {
-        let start = Date(timeIntervalSince1970: 1_700_000_000)
-        let points = [
-            RoutePoint(timestamp: start, latitude: 1, longitude: 1, distanceFromStartMeters: 0, elapsedSeconds: 0, routeSegmentIndex: 0),
-            RoutePoint(timestamp: start.addingTimeInterval(180), latitude: 1.006, longitude: 1, distanceFromStartMeters: 600, elapsedSeconds: 180, routeSegmentIndex: 0),
-            RoutePoint(timestamp: start.addingTimeInterval(3_180), latitude: 1.006, longitude: 1, distanceFromStartMeters: 600, elapsedSeconds: 3_180, routeSegmentIndex: 1),
-            RoutePoint(timestamp: start.addingTimeInterval(3_300), latitude: 1.01, longitude: 1, distanceFromStartMeters: 1_000, elapsedSeconds: 3_300, routeSegmentIndex: 1)
-        ]
-        var workout = RunWorkout(routePoints: points)
-        WorkoutAnalyzer().analyze(&workout)
-
-        let png = try await PNGExportService.exportSummaryPNG(
-            workout: workout,
-            segments: [],
-            configuration: PNGSummaryExportConfiguration(
-                includeMap: false,
-                appearance: .light,
-                routeColorMode: .solid
-            )
-        )
-        #expect(png.data.count > pngSignature.count)
-        #expect(Array(png.data.prefix(pngSignature.count)) == pngSignature)
-    }
-
     // MARK: - Helpers
 
     private var pngSignature: [UInt8] {

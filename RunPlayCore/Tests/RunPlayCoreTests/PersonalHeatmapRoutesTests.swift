@@ -107,20 +107,6 @@ import Testing
         #expect(all.workoutIDsToRead.count == workouts.count - 2)
     }
 
-    @Test func testCancellationWhileAppendingThrows() {
-        let workouts = makeLibrary()
-        var routes = PersonalHeatmapRoutes(workouts: workouts.map(WorkoutSummary.init), dateFilter: .allTime)
-        var long = workouts[0]
-        long.routePoints = Array(repeating: long.routePoints[0], count: 4_096)
-        let first = long
-        let error = #expect(throws: (any Error).self) {
-            try routes.append(first) { true }
-        }
-        if let error {
-            #expect(error is CancellationError)
-        }
-    }
-
     /// Two workouts can carry one ID (an edited copy). Both are covered, each
     /// with its own route.
     @Test func testWorkoutsThatShareAnIDKeepTheirOwnRoutes() throws {

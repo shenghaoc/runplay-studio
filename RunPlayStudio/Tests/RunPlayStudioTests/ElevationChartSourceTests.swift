@@ -85,15 +85,6 @@ import Testing
         #expect(fromDrawnSeries.gapCount == 1, "the drawn series would speak the switch as a gap")
     }
 
-    @Test func testLegendNamesTheDashedSource() {
-        #expect(
-            ElevationChartSourceSplit(sourceIsDEM: [], fallbackIsDEM: false).legend == "Dashed sections use recorded altitude where no DEM tile covers the route."
-        )
-        #expect(
-            ElevationChartSourceSplit(sourceIsDEM: [], fallbackIsDEM: true).legend == "Dashed sections are DEM elevation filling gaps in the barometric altitude."
-        )
-    }
-
     @Test func testChartDescriptorNamesTheElevationSource() {
         let model = ChartAccessibilityModel.make(
             metricName: "Elevation",

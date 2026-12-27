@@ -92,13 +92,6 @@ struct DemElevationSamplingTests {
         #expect(!accepted.tiles.isEmpty, "inclusive policy bounds are accepted")
     }
 
-    @Test func test_plan_interior_point_needs_one_tile() throws {
-        // Pixel position (6.25, 6.25): bilinear corners at columns 5-6 and rows 5-6, all inside tile (1, 1).
-        let result = try Self.plan([Self.atPixel(6.25, 6.25)])
-        Self.expectTiles(result, [[1, 1]], "interior point needs its own tile only")
-        #expect(result.projectableSampleCount == 1, "interior point is projectable")
-    }
-
     @Test func test_plan_tile_edges() throws {
         Self.expectTiles(try Self.plan([Self.atPixel(4.0, 6.25)]), [[0, 1], [1, 1]],
                          "a sample on a tile edge needs both neighbouring tiles")

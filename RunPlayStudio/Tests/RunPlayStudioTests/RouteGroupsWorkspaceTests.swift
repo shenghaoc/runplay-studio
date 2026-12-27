@@ -185,30 +185,6 @@ import Testing
 
     // MARK: - Derived-name adoption
 
-    /// Two unrelated groups whose geometry rounds to the same base name must
-    /// not render identically in the routes list: the rows read the
-    /// set-level derived names, so colliding siblings disambiguate.
-    @Test func testCollidingGroupsGetDistinctDerivedRowNames() {
-        let north = RouteGroupsWorkspaceFixtures.namingGroup(
-            bearingDegrees: 3, totalDistanceMeters: 5_000
-        )
-        let east = RouteGroupsWorkspaceFixtures.namingGroup(
-            bearingDegrees: 93, totalDistanceMeters: 5_000
-        )
-        let viewModel = RouteGroupsViewModel(workoutDetails: WorkoutDetailLoader(store: nil))
-        viewModel.refresh(
-            workouts: [],
-            organization: RouteGroupsWorkspaceFixtures.organization(groups: [north, east])
-        )
-
-        #expect(viewModel.rows.count == 2)
-        let names = Set(viewModel.rows.map(\.displayName))
-        #expect(names.count == 2, "colliding groups must be tellable apart: \(names)")
-        for name in names {
-            #expect(name.hasPrefix("5.0 km Loop ("), "got \(name)")
-        }
-    }
-
     /// A group with no persisted representative summary falls back to the
     /// plain unnamed string rather than inventing geometry.
     @Test func testSummarylessGroupFallsBackToUnnamed() {

@@ -46,15 +46,6 @@ import Testing
 
     // MARK: - Boundary resolution
 
-    @Test func testStartPrefersStartTime() {
-        let prepared = FITSessionAttribution.prepare(sessions: [
-            session(start: 100, end: 200)
-        ])
-        #expect(prepared.range(at: 0)?.start == 100)
-        #expect(prepared.range(at: 0)?.end == 200)
-        #expect(prepared.problem(at: 0) == nil)
-    }
-
     @Test func testStartDerivedFromEndMinusElapsedWhenStartTimeInvalid() {
         let prepared = FITSessionAttribution.prepare(sessions: [
             session(start: nil, end: 500, elapsedSeconds: 120)

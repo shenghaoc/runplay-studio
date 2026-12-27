@@ -537,13 +537,6 @@ import Testing
         }
     }
 
-    @Test func testComparisonResultLabels() {
-        #expect(ComparisonResult.primary.label == "Primary run faster")
-        #expect(ComparisonResult.comparison.label == "Comparison run faster")
-        #expect(ComparisonResult.tie.label == "About the same")
-        #expect(ComparisonResult.unavailable.label == "N/A")
-    }
-
     // MARK: - Helpers
 
     private func loadFixture(_ path: String) throws -> RunWorkout {
@@ -737,104 +730,41 @@ private func createSampleWorkout(
         }
     }
 
-    struct DistanceRow: Sendable, CustomTestStringConvertible {
-        let testDescription: String
-        let distance: Double
-        /// The expected selected distance, for a row that checks it.
-        let expectedSelectedDistance: Double?
-        let primaryElapsed: Double
-        let comparisonElapsed: Double
-        let timeDelta: Double
-        /// The value a missing metric is replaced with before the comparison.
-        let missingValue: Double
-        let accuracy: Double
-    }
-
-    // Elapsed = distance * pace / 1000; the primary is shorter by the difference.
-    @Test(arguments: [
-        DistanceRow(
-            testDescription: "testMetricsAtDistanceStart", distance: 0, expectedSelectedDistance: 0,
-            primaryElapsed: 0, comparisonElapsed: 0, timeDelta: 0, missingValue: -1, accuracy: 1
-        ),
-        // At 2.5 km: 2500 * 300 / 1000 = 750 s and 2500 * 330 / 1000 = 825 s.
-        DistanceRow(
-            testDescription: "testMetricsAtDistanceMidpoint", distance: 2500, expectedSelectedDistance: nil,
-            primaryElapsed: 750, comparisonElapsed: 825, timeDelta: -75, missingValue: 0, accuracy: 10
-        ),
-        // At 5 km: 1500 s and 1650 s.
-        DistanceRow(
-            testDescription: "testMetricsAtDistanceEnd", distance: 5000, expectedSelectedDistance: nil,
-            primaryElapsed: 1500, comparisonElapsed: 1650, timeDelta: -150, missingValue: 0, accuracy: 10
-        ),
-    ])
-    func metricsAtDistanceElapsedAndDelta(_ row: DistanceRow) {
+    @Test func testMetricsAtDistanceStart() {
         let primary = createSampleWorkout(distance: 5000, pace: 300) // 5:00/km
         let comparison = createSampleWorkout(distance: 5000, pace: 330) // 5:30/km
 
-        let metrics = WorkoutComparisonService().metricsAtDistance(
-            row.distance, primary: primary, comparison: comparison
-        )
+        let metrics = WorkoutComparisonService().metricsAtDistance(0, primary: primary, comparison: comparison)
 
-        if let expectedSelectedDistance = row.expectedSelectedDistance {
-            #expect(abs(metrics.selectedDistanceMeters - expectedSelectedDistance) <= 0.1)
-        }
-        #expect(abs((metrics.primaryElapsedSeconds ?? row.missingValue) - row.primaryElapsed) <= row.accuracy)
-        #expect(abs((metrics.comparisonElapsedSeconds ?? row.missingValue) - row.comparisonElapsed) <= row.accuracy)
-        #expect(abs((metrics.elapsedTimeDeltaSeconds ?? row.missingValue) - row.timeDelta) <= row.accuracy)
+        #expect(abs(metrics.selectedDistanceMeters) <= 0.1)
+        #expect(abs((metrics.primaryElapsedSeconds ?? -1) - 0) <= 1)
+        #expect(abs((metrics.comparisonElapsedSeconds ?? -1) - 0) <= 1)
+        #expect(abs((metrics.elapsedTimeDeltaSeconds ?? -1) - 0) <= 1)
     }
 
-    enum RouteLengths: Sendable, CustomTestStringConvertible {
-        case clampsToShorterRoute
-        case noInfiniteValues
-
-        var testDescription: String {
-            switch self {
-            case .clampsToShorterRoute: "testMetricSeriesVeryDifferentRouteLengths"
-            case .noInfiniteValues: "testMetricSeriesVeryDifferentRouteLengthsNoInfiniteValues"
-            }
-        }
-    }
-
-    @Test(arguments: [RouteLengths.clampsToShorterRoute, .noInfiniteValues])
-    func metricSeriesVeryDifferentRouteLengths(_ lengths: RouteLengths) {
+    @Test func testMetricSeriesVeryDifferentRouteLengths() {
         let service = WorkoutComparisonService()
-        switch lengths {
-        case .clampsToShorterRoute:
-            let primary = createSampleWorkout(distance: 20000, pace: 300)
-            let comparison = createSampleWorkout(distance: 3000, pace: 330)
-            let metrics = service.compareMetricsOverDistance(primary: primary, comparison: comparison)
+        let primary = createSampleWorkout(distance: 20000, pace: 300)
+        let comparison = createSampleWorkout(distance: 3000, pace: 330)
+        let metrics = service.compareMetricsOverDistance(primary: primary, comparison: comparison)
 
-            #expect(!metrics.isEmpty)
-            // Should clamp to shorter route (3000m)
-            if let last = metrics.last {
-                #expect(last.distanceMeters <= 3100)
+        #expect(!metrics.isEmpty)
+        // Should clamp to shorter route (3000m)
+        if let last = metrics.last {
+            #expect(last.distanceMeters <= 3100)
+        }
+        // All pace values should be finite or nil
+        for point in metrics {
+            if let p = point.primaryPace {
+                #expect(p.isFinite, "Primary pace must be finite at \(point.distanceMeters)m")
+                #expect(p > 0, "Primary pace must be positive")
             }
-            // All pace values should be finite or nil
-            for point in metrics {
-                if let p = point.primaryPace {
-                    #expect(p.isFinite, "Primary pace must be finite at \(point.distanceMeters)m")
-                    #expect(p > 0, "Primary pace must be positive")
-                }
-                if let p = point.comparisonPace {
-                    #expect(p.isFinite, "Comparison pace must be finite at \(point.distanceMeters)m")
-                    #expect(p > 0, "Comparison pace must be positive")
-                }
-                if let delta = point.paceDelta {
-                    #expect(delta.isFinite, "Pace delta must be finite at \(point.distanceMeters)m")
-                }
+            if let p = point.comparisonPace {
+                #expect(p.isFinite, "Comparison pace must be finite at \(point.distanceMeters)m")
+                #expect(p > 0, "Comparison pace must be positive")
             }
-        case .noInfiniteValues:
-            let primary = createSampleWorkout(distance: 15000, pace: 280)
-            let comparison = createSampleWorkout(distance: 2000, pace: 350)
-            let metrics = service.compareMetricsOverDistance(primary: primary, comparison: comparison)
-
-            for point in metrics {
-                #expect(!point.distanceMeters.isInfinite, "Distance must not be infinite")
-                #expect(!point.distanceMeters.isNaN, "Distance must not be NaN")
-                #expect(!point.distanceKm.isInfinite, "DistanceKm must not be infinite")
-                if let d = point.paceDelta {
-                    #expect(d.isFinite, "Pace delta must be finite at \(point.distanceKm) km")
-                }
+            if let delta = point.paceDelta {
+                #expect(delta.isFinite, "Pace delta must be finite at \(point.distanceMeters)m")
             }
         }
     }

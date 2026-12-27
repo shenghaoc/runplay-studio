@@ -107,11 +107,6 @@ import Testing
         #expect(recorder.messages.contains("1 run."))
     }
 
-    @Test func testReplayTickAndProgressNeverAnnounce() {
-        #expect(!AccessibilityAnnouncementPolicy.shouldAnnounceReplayTick())
-        #expect(!AccessibilityAnnouncementPolicy.shouldAnnounceProgressPercent())
-    }
-
     @Test func testEmptyMessageIsIgnored() {
         // The app's announcer, not the recording double: a blank message
         // returns before it is stored or posted.
@@ -124,23 +119,6 @@ import Testing
         let recorder = RecordingAccessibilityAnnouncer()
         recorder.announce("   ", priority: .low)
         #expect(recorder.messages.isEmpty)
-    }
-
-    @Test func testCancellationAndFailureMessages() {
-        #expect(
-            AccessibilityAnnouncementEvent.importCancelled.message == "Import cancelled."
-        )
-        #expect(
-            AccessibilityAnnouncementEvent.importFailed(message: "bad zip").message
-                .contains("bad zip")
-        )
-        #expect(
-            AccessibilityAnnouncementEvent.exportFailed(message: "disk full").message
-                .contains("disk full")
-        )
-        #expect(
-            AccessibilityAnnouncementEvent.exportCompleted(name: "summary.png").message == "Exported summary.png."
-        )
     }
 
 }

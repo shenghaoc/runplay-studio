@@ -87,27 +87,6 @@ import Testing
         // Elevation may be nil or present from altitude; HR must stay nil.
     }
 
-    @Test func testPrivateSamplerDoesNotRequireLiveController() throws {
-        let workout = continuousWorkout()
-        let live = PlaybackEngine()
-        live.load(workout)
-        live.seekToTime(40)
-        live.setSpeed(4)
-        let liveSnapshot = live.state
-
-        let sampler = WorkoutVideoReplaySampler(workout: workout)
-        let plan = try WorkoutVideoFramePlan(
-            frameCount: 20,
-            framesPerSecond: 10,
-            sourceTotalElapsedSeconds: sampler.totalElapsedSeconds
-        )
-        _ = sampler.sample(frameIndex: 19, plan: plan)
-
-        #expect(abs(live.state.currentTime - liveSnapshot.currentTime) <= 1e-9)
-        #expect(abs(live.state.playbackSpeed - liveSnapshot.playbackSpeed) <= 1e-9)
-        #expect(live.state.currentPointIndex == liveSnapshot.currentPointIndex)
-    }
-
     @Test func testEligibilityGates() {
         #expect(WorkoutVideoExportEligibility.canExportVideo(continuousWorkout()))
         #expect(!WorkoutVideoExportEligibility.canExportVideo(RunWorkout(routePoints: [])))

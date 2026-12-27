@@ -45,20 +45,6 @@ import Testing
         ])
     }
 
-    /// Random times from 1600 to 9999 in the common form. Each must be read
-    /// without the format style, and give its date. The seed is fixed, so a
-    /// failure can be repeated.
-    @Test func testRandomTimesInTheCommonFormMatchTheFormatStyle() {
-        let generator = GKMersenneTwisterRandomSource(seed: 3_401)
-        let recent = (0..<2_500).map { _ in generator.nextInt(upperBound: 4_102_444_800) }
-        let fullRange = (0..<2_500).map { _ in -11_676_096_000 + generator.nextInt(upperBound: 265_078_396_800) }
-        for seconds in recent + fullRange {
-            let date = Date(timeIntervalSince1970: TimeInterval(seconds))
-            let string = date.formatted(.iso8601)
-            #expect(UTCTimestampParser.date(from: string) == date, Comment(rawValue: string))
-            #expect(XMLWorkoutTimestampParser.formatStyleDate(from: string) == date, Comment(rawValue: string))
-        }
-    }
 }
 
 /// Timestamps as GPS watches, apps and services write them must read as the

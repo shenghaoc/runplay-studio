@@ -128,12 +128,6 @@ import Testing
         )
     }
 
-    @Test func testTagMixedStateWording() {
-        #expect(TagSelectionAccessibilityState.unchecked.spokenValue == "Unchecked")
-        #expect(TagSelectionAccessibilityState.checked.spokenValue == "Checked")
-        #expect(TagSelectionAccessibilityState.mixed.spokenValue == "Mixed")
-    }
-
     @Test func testChartModelMissingData() {
         let model = ChartAccessibilityModel.make(
             metricName: "Heart Rate",

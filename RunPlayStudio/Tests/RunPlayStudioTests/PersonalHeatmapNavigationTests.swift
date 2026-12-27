@@ -29,19 +29,6 @@ import Testing
         )
     }
 
-    @Test func testEnteringHeatmapSetsWorkspaceMode() {
-        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
-        let w = makeWorkout(name: "A")
-        appState.showLibrary([w])
-        appState.selectWorkout(w)
-
-        appState.navigation.showPersonalHeatmap()
-
-        #expect(appState.workspaceMode == .personalHeatmap)
-        #expect(appState.workspaceMode != .comparison)
-        #expect(appState.selectedWorkout?.id == w.id)
-    }
-
     @Test func testSelectingWorkoutExitsHeatmap() {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let a = makeWorkout(name: "A")

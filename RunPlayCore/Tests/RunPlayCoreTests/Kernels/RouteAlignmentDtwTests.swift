@@ -107,21 +107,6 @@ struct RouteAlignmentDtwTests {
         #expect(output?.bestEndCost.bitPattern == sentinel?.bestEndCost.bitPattern, sourceLocation: sourceLocation)
     }
 
-    @Test func test_type_contract() {
-        #expect(Step.diagonal.rawValue == 0)
-        #expect(Step.primaryOnly.rawValue == 1)
-        #expect(Step.comparisonOnly.rawValue == 2)
-        let sample = Sample()
-        #expect(sample.xMeters == 0)
-        #expect(sample.zMeters == 0)
-        #expect(sample.normalizedProgress == 0)
-        #expect(sample.headingRadians == nil)
-        let policy = Policy()
-        #expect(policy.bandWidthFraction == 0)
-        #expect(policy.maximumConsecutiveWarpSteps == 0)
-        #expect(policy.maximumBandCells == 0)
-    }
-
     @Test func test_buffer_contracts() throws {
         // One empty side in each row. `test_paths` holds the accepted six-sample pair.
         Self.rejected(.invalidInputContract, [], Self.six)

@@ -4,23 +4,6 @@ import Testing
 
 @Suite struct ChartAccessibilityTests {
 
-    @Test func testElevationHeartRateAndSpeed() {
-        // One series with data. The unit does not change what `make` builds,
-        // so one metric stands for elevation, heart rate and speed.
-        let model = ChartAccessibilityModel.make(
-            metricName: "Elevation",
-            unit: "m",
-            values: [12.0, 18.0, 15.0],
-            seriesIDs: [1, 1, 1],
-            currentValue: 18.0,
-            totalDistanceMeters: 2000
-        )
-        #expect(model.title == "Elevation chart")
-        #expect(model.series.unit == "m")
-        #expect(!model.series.missingData)
-        #expect(model.series.average == 15.0)
-    }
-
     @Test func testReplayValueUpdatePreservesCachedAggregates() {
         let base = ChartAccessibilityModel.make(
             metricName: "Speed",

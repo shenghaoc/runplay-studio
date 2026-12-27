@@ -139,36 +139,6 @@ import Testing
         #expect(reflectedPixel.blue > 240)
     }
 
-    @Test func testLinearConverterEmptyRoutesUseDefaultBounds() {
-        let converter = LinearMapCoordinateConverter(routes: [], size: size)
-        #expect(converter.minLatitude == 0)
-        #expect(converter.maxLatitude == 1)
-        #expect(converter.minLongitude == 0)
-        #expect(converter.maxLongitude == 1)
-        #expect(converter.size == size)
-    }
-
-    @Test func testLinearConverterBoundsSpanAllRoutesWithoutIntermediateArrays() {
-        let routes = [
-            line(id: "a", style: .primary, coords: [(10, -20), (12, -18)]),
-            line(id: "b", style: .primary, coords: [(8, -15), (11, -22)])
-        ]
-        let converter = LinearMapCoordinateConverter(routes: routes, size: size)
-        #expect(converter.minLatitude == 8)
-        #expect(converter.maxLatitude == 12)
-        #expect(converter.minLongitude == -22)
-        #expect(converter.maxLongitude == -15)
-    }
-
-    @Test func testLinearConverterSingleCoordinateStillSetsMinMax() {
-        let routes = [line(id: "solo", style: .primary, coords: [(37.5, -122.4)])]
-        let converter = LinearMapCoordinateConverter(routes: routes, size: size)
-        #expect(converter.minLatitude == 37.5)
-        #expect(converter.maxLatitude == 37.5)
-        #expect(converter.minLongitude == -122.4)
-        #expect(converter.maxLongitude == -122.4)
-    }
-
     // MARK: - Helpers
 
     private func line(

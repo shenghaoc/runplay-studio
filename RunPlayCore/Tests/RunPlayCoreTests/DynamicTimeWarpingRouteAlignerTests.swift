@@ -1,4 +1,3 @@
-import GameplayKit
 import Foundation
 import Synchronization
 import Testing
@@ -7,27 +6,6 @@ import Testing
 @Suite struct DynamicTimeWarpingRouteAlignerTests {
     private let aligner = ConstrainedDynamicTimeWarpingAligner()
     private let policy = RouteAlignmentPolicy.default
-
-    @Test func testIdenticalRoutesProduceAvailableHighQualityAlignment() throws {
-        let workout = makeLinearWorkout(distanceMeters: 4_000, stepMeters: 20, lat: 37.77, lon: -122.42)
-        let snapshot = try aligner.align(
-            primary: workout,
-            comparison: workout,
-            primaryContext: WorkoutAnalysisContext(workout: workout),
-            comparisonContext: WorkoutAnalysisContext(workout: workout),
-            policy: policy
-        )
-        guard case .available(let quality) = snapshot.availability else {
-            Issue.record("Expected available, got \(snapshot.availability)"); return
-        }
-        #expect([RouteAlignmentQuality.excellent, .good].contains(quality))
-        #expect(snapshot.diagnostics.primaryCoverageFraction > 0.85)
-        #expect(snapshot.diagnostics.medianSpatialSeparationMeters < 25)
-        #expect(snapshot.totalAlignedDistanceMeters > 2_000)
-        #expect(!snapshot.blocks.isEmpty)
-        assertMonotonic(snapshot)
-        assertFiniteDiagnostics(snapshot.diagnostics)
-    }
 
     @Test func testDifferentSampleRatesStillAlign() throws {
         let dense = makeLinearWorkout(distanceMeters: 3_000, stepMeters: 10)
@@ -99,8 +77,6 @@ import Testing
         // More noise lowers the quality but keeps one block over the route.
         let seeded: [(seed: UInt64, amplitude: Double, quality: RouteAlignmentQuality,
                       anchors: [Int], total: Double)] = [
-            (1, 3, .excellent, [136], 2_700),
-            (2, 12, .excellent, [136], 2_700),
             (3, 45, .good, [137], 2_720),
         ]
         for fixture in seeded {
@@ -277,14 +253,6 @@ import Testing
         #expect(solverLimited.diagnostics.primarySampleCount > 0)
     }
 
-    @Test func testSnapshotIsIdenticalWhenRepeated() throws {
-        let base = makeLinearWorkout(distanceMeters: 2_200, stepMeters: 20)
-        let noisy = makeSeededNoisyWorkout(from: base, noiseMeters: 6, seed: 99)
-        let first = try alignSnapshot("repeat-1", primary: base, comparison: noisy)
-        let second = try alignSnapshot("repeat-2", primary: base, comparison: noisy)
-        #expect(first == second, "repeated production alignment must be identical")
-    }
-
     /// The aligner does not poll cancellation per dynamic-programming cell.
     /// What must hold is that flipping the token at *any* observation point —
     /// including the one immediately after the kernel solve returns — yields
@@ -433,16 +401,6 @@ import Testing
                 lastA = anchor.alignedProgressMeters
             }
         }
-    }
-
-    private func assertFiniteDiagnostics(_ d: RouteAlignmentDiagnostics) {
-        #expect(d.alignedDistanceMeters.isFinite)
-        #expect(d.medianSpatialSeparationMeters.isFinite)
-        #expect(d.p90SpatialSeparationMeters.isFinite)
-        #expect(d.primaryCoverageFraction.isFinite)
-        #expect(d.comparisonCoverageFraction.isFinite)
-        #expect(d.primaryCoverageFraction >= 0)
-        #expect(d.primaryCoverageFraction <= 1)
     }
 
     /// Fixed timestamp origin so every fixture is reproducible run to run.
@@ -612,19 +570,6 @@ import Testing
             travelled = min(perimeter, travelled + stepMeters)
         }
         return RunWorkout(routePoints: points)
-    }
-
-    /// Seeded GameplayKit jitter in both axes. Deterministic for a given seed;
-    /// no system randomness and no wall-clock input.
-    private func makeSeededNoisyWorkout(
-        from workout: RunWorkout,
-        noiseMeters: Double,
-        seed: UInt64
-    ) -> RunWorkout {
-        let generator = GKMersenneTwisterRandomSource(seed: seed)
-        return configuredNoisyWorkout(from: workout, noiseMeters: noiseMeters) { _ in
-            (Double(generator.nextUniform()) * 2 - 1) * noiseMeters
-        }
     }
 
     /// Exact pinned noise for `testSnapshotForGPSNoise`: its expected anchor

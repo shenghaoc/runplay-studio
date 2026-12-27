@@ -4,16 +4,6 @@ import Testing
 @testable import RunPlayCore
 
 @Suite struct VideoMapAttributionTests {
-    private let shippingPolicies: [WorkoutVideoExportPolicy] = [.production, .poster]
-
-    @Test func testCreditMatchesTheSummaryCardWording() {
-        #expect(VideoMapAttribution.text(locale: nil).contains("Apple Maps"))
-        #expect(
-            ExportSummaryCardModel.mapInclusivePrivacyNote.contains(VideoMapAttribution.text(locale: nil)),
-            "the videos and the map-inclusive PNG card must credit Apple Maps alike"
-        )
-    }
-
     /// The credit is written in the export's language, like the rest of the HUD,
     /// and the badge is rasterized for that language and kept for the next frame.
     @Test(arguments: PNGSummaryExportAppearance.allCases)
@@ -58,63 +48,6 @@ import Testing
             ratio >= 4.5,
             "\(appearance) credit over a \(underlay == 0 ? "black" : "white") map: \(ratio):1"
         )
-    }
-
-    @Test func testBadgeSitsInTheFooterRowFlushWithTheRightMargin() throws {
-        // The frame comes from the badge size and the bounds. The appearance
-        // does not change the badge size, so each appearance and each
-        // shipping size appears once.
-        let rows: [(appearance: PNGSummaryExportAppearance, policy: WorkoutVideoExportPolicy)] = [
-            (.light, .production),
-            (.dark, .poster)
-        ]
-        for row in rows {
-            let badge = try VideoMapAttribution.badge(for: row.appearance)
-            #expect(CGFloat(badge.height) == VideoMapAttribution.badgeHeight)
-            let bounds = CGRect(x: 0, y: 0, width: row.policy.width, height: row.policy.height)
-            let frame = VideoMapAttribution.frame(for: badge, in: bounds)
-
-            #expect(frame.maxX == bounds.maxX - VideoMapAttribution.margin)
-            #expect(frame.size == CGSize(width: badge.width, height: badge.height))
-            #expect(frame == frame.integral, "whole pixels, so the badge is copied unscaled")
-            #expect(frame.minY > bounds.minY)
-            #expect(frame.minY < VideoMapAttribution.baselineY)
-            #expect(frame.maxY > VideoMapAttribution.baselineY)
-            #expect(bounds.contains(frame))
-        }
-    }
-
-    @Test func testProgressCaptionEndsBeforeTheBadge() throws {
-        let badge = try VideoMapAttribution.badge(for: .light)
-        for policy in shippingPolicies {
-            let bounds = CGRect(x: 0, y: 0, width: policy.width, height: policy.height)
-            let frame = VideoMapAttribution.frame(for: badge, in: bounds)
-            let width = VideoMapAttribution.captionMaxWidth(besideBadgeFrame: frame, in: bounds)
-            #expect(
-                VideoMapAttribution.margin + width + VideoMapAttribution.captionGap == frame.minX
-            )
-            // Room for the longest caption the renderer draws, so the clip
-            // never shortens it at a shipping size.
-            #expect(width > 400)
-        }
-
-        let narrow = CGRect(x: 0, y: 0, width: 160, height: 90)
-        #expect(
-            VideoMapAttribution.captionMaxWidth(
-                besideBadgeFrame: VideoMapAttribution.frame(for: badge, in: narrow),
-                in: narrow
-            ) == 0
-        )
-    }
-
-    @Test func testBadgeIsRasterizedOncePerAppearance() throws {
-        let light = try VideoMapAttribution.badge(for: .light)
-        let dark = try VideoMapAttribution.badge(for: .dark)
-        let lightAgain = try VideoMapAttribution.badge(for: .light)
-        let darkAgain = try VideoMapAttribution.badge(for: .dark)
-        #expect(light === lightAgain)
-        #expect(dark === darkAgain)
-        #expect(!(light === dark))
     }
 
     // MARK: - Helpers

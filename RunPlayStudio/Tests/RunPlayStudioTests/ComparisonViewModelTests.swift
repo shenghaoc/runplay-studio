@@ -22,12 +22,6 @@ private nonisolated struct HeldAligner: RouteComparisonAligning {
 
 @Suite struct ComparisonViewModelTests {
 
-    @Test func testInitialModeIsDistance() {
-        let vm = ComparisonViewModel(announcementPolicy: .silent())
-        #expect(vm.alignmentMode == .distance)
-        #expect(vm.routeAlignmentLoadState == .idle)
-    }
-
     @Test func testCacheHitAvoidsReload() async {
         let primary = makeWorkout(distanceMeters: 2_500)
         let comparison = makeWorkout(distanceMeters: 2_500)

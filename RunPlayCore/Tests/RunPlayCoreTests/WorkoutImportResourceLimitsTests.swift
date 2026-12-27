@@ -30,17 +30,6 @@ import Testing
         #expect(engineCeiling == 1_250_000)
     }
 
-    /// Every format shares one payload ceiling rather than restating it.
-    @Test func testFITLimitsDeriveFromTheSharedPolicy() {
-        #expect(FITParser.maxFileSize == WorkoutImportResourceLimits.maxSourceFileBytes)
-        #expect(
-            FITMultiSessionImportPolicy.default.maxContainerBytes == WorkoutImportResourceLimits.maxSourceFileBytes
-        )
-        #expect(
-            FITMultiSessionImportPolicy.default.maxRecords == WorkoutImportResourceLimits.maxRoutePointCount
-        )
-    }
-
     @Test func testValidatorsAcceptTheLimitAndRejectOneMore() throws {
         let limit = WorkoutImportResourceLimits.maxRoutePointCount
         #expect(throws: Never.self) {

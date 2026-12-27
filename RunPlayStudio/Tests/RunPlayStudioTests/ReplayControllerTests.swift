@@ -66,15 +66,6 @@ import RunPlayCore
         #expect(controller.selectedMetrics.distanceMeters != 0)
     }
 
-    @Test func testSeekToTime() {
-        let halfTime = controller.state.totalDuration / 2
-        controller.seekToTime(halfTime)
-
-        #expect(abs(controller.state.currentTime - halfTime) <= 1)
-        #expect(controller.state.currentPointIndex > 0)
-        #expect(controller.state.currentDistance > 0)
-    }
-
     @Test func testSeekToDistance() {
         let halfDist = controller.state.totalDistance / 2
         controller.seekToDistance(halfDist)

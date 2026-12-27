@@ -45,11 +45,6 @@ struct SegmentDetectionTests {
         #expect(throws: error, sourceLocation: sourceLocation) { try solve(points, config) }
     }
 
-    @Test func test_compile_time() {
-        #expect(Kind.fastest400m.rawValue == 0)
-        #expect(Kind.fastestMarathon.rawValue == 9)
-    }
-
     @Test func test_empty_input() throws {
         let result = try Self.solve([], Config())
         #expect(result.candidateCount == 0)
@@ -122,15 +117,6 @@ struct SegmentDetectionTests {
         Self.rejects(.invalidInputContract, [
             Self.point(0, 0, 0, 0, 0, 0, 0, 0), Self.point(100, 30, 30, 1, 0, 1, 1, 0),
         ])
-    }
-
-    @Test func test_constant_pace_route() throws {
-        let samples = [Self.point(), Self.point(133.333, 32, 32), Self.point(266.667, 64, 64), Self.point(400, 96, 96)]
-        var cfg = Self.config
-        cfg.maximumEvaluations = 100
-        let out = try #require(Self.values(Self.solve(samples, cfg)).first { $0.kind == .fastest400m })
-        expectEqualBits(out.start, 0)
-        #expect(abs(out.end - 400) < 1e-3)
     }
 
     /// The pause at 500 m makes the first kilometre 1,300 s long, so the
