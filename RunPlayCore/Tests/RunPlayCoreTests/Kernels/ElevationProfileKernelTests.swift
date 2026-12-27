@@ -18,7 +18,7 @@ struct ElevationProfileKernelTests {
 
     private func sample(_ distance: Double, _ altitude: Double, _ group: Int32 = 0, _ present: Bool = true)
         -> ElevationProfileInput {
-        .init(distanceMeters: distance, altitudeMeters: altitude, continuityGroup: group, hasAltitude: present ? 1 : 0)
+        .init(distanceMeters: distance, altitudeMeters: present ? altitude : nil, continuityGroup: group)
     }
 
     private func build(_ inputs: [ElevationProfileInput], _ policy: ElevationProfilePolicy? = nil)
@@ -59,12 +59,6 @@ struct ElevationProfileKernelTests {
         #expect(atCeiling.samples[samples.count - 1].correctedAltitudeMeters == 100, "at the ceiling: the last element")
         samples.append(sample(0, 100))
         #expect(throws: ElevationProfileError.resourceLimit, "one past the ceiling") { try build(samples) }
-    }
-
-    @Test func test_malformed_presence_byte() {
-        let malformed = ElevationProfileInput(distanceMeters: 0, altitudeMeters: 100,
-                                                     continuityGroup: 0, hasAltitude: 2)
-        #expect(throws: ElevationProfileError.invalidInputContract) { try build([malformed]) }
     }
 
     @Test func test_malformed_continuity_groups() {

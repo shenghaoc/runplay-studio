@@ -90,12 +90,6 @@ struct SegmentDetectionTests {
         Self.rejects(.invalidConfiguration, [Self.point()], cfg)
     }
 
-    @Test func test_invalid_elevation_enabled_byte() {
-        var cfg = Self.config
-        cfg.elevationEnabled = 2
-        Self.rejects(.invalidConfiguration, [Self.point()], cfg)
-    }
-
     @Test func test_nonfinite_distance() {
         Self.rejects(.invalidInputContract, [Self.point(), Self.point(.nan, 10, 10)])
     }
@@ -282,7 +276,6 @@ struct SegmentDetectionTests {
         ]
         var cfg = Self.config
         cfg.elevation = .init(500, 250)
-        cfg.elevationEnabled = 1
         let out = try #require(Self.values(Self.solve(points, cfg)).first { $0.kind == .biggestClimb })
         #expect(out.value > 0)
     }

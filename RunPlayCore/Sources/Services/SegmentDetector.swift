@@ -445,10 +445,9 @@ public struct SegmentDetector {
         let elevationEnabled = elevationProfile.hasMeaningfulElevation
             && timeline.totalDistanceMeters >= policy.elevationHighlightMinimumWindowMeters
 
-        let elevationWindowDistance: Double
-        let elevationStep: Double
+        let elevationWindow: SegmentDetectionConfiguration.Window?
         if elevationEnabled {
-            elevationWindowDistance = max(
+            let elevationWindowDistance = max(
                 policy.elevationHighlightMinimumWindowMeters,
                 min(
                     policy.elevationHighlightMaximumWindowMeters,
@@ -459,14 +458,14 @@ public struct SegmentDetector {
                 policy.elevationHighlightMinimumStepMeters,
                 elevationWindowDistance / Double(policy.elevationHighlightStepsPerWindow)
             )
-            elevationStep = RouteAnalysisBudget.boundedStep(
+            let elevationStep = RouteAnalysisBudget.boundedStep(
                 preferredStep: preferredElevationStep,
                 distanceSpan: distanceSpan,
                 routePointCount: routePointCount
             )
+            elevationWindow = .init(elevationWindowDistance, elevationStep)
         } else {
-            elevationWindowDistance = 0
-            elevationStep = 0
+            elevationWindow = nil
         }
 
         var configuration = SegmentDetectionConfiguration()
@@ -479,8 +478,7 @@ public struct SegmentDetector {
         configuration.marathon = .init(marathonDistance, paceStep)
         configuration.minimumPace = 120
         configuration.maximumPace = 1_200
-        configuration.elevation = .init(elevationWindowDistance, elevationStep)
-        configuration.elevationEnabled = elevationEnabled ? 1 : 0
+        configuration.elevation = elevationWindow
         configuration.maximumEvaluations = UInt64(
             RouteAnalysisBudget.maximumEvaluations(forRoutePointCount: routePointCount)
         )

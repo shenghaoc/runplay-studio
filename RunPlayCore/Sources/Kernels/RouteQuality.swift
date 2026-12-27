@@ -108,7 +108,7 @@ enum RouteQuality {
         _ samples: borrowing Span<RoutePoint>,
         policy: RouteQualityKernelPolicy,
         distancePolicy: RouteQualityDistancePolicy,
-        selection: consuming Span<UInt8>?,
+        selection: consuming Span<Bool>?,
         distanceMeters: RouteDistanceMeasure? = nil
     ) throws(RouteQualityError) -> RouteQualityKernelResult {
         guard samples.count <= RouteLimits.maxRouteInputSamples else { throw .resourceLimit }
@@ -129,7 +129,7 @@ enum RouteQuality {
             return processValidated(samples, policy, distancePolicy, selected, measure)
         case .none:
             guard distancePolicy != .suppliedForSelection else { throw .invalidSelectionBuffer }
-            return processValidated(samples, policy, distancePolicy, Span<UInt8>(), measure)
+            return processValidated(samples, policy, distancePolicy, Span<Bool>(), measure)
         }
     }
 
@@ -142,7 +142,7 @@ enum RouteQuality {
 
     private static func processValidated(
         _ samples: borrowing Span<RoutePoint>, _ policy: RouteQualityKernelPolicy,
-        _ distancePolicy: RouteQualityDistancePolicy, _ selection: borrowing Span<UInt8>,
+        _ distancePolicy: RouteQualityDistancePolicy, _ selection: borrowing Span<Bool>,
         _ measure: RouteDistanceMeasure
     ) -> RouteQualityKernelResult {
 
@@ -226,14 +226,13 @@ enum RouteQuality {
     }
 
     private static func validateSelection(
-        _ samples: borrowing Span<RoutePoint>, _ selection: borrowing Span<UInt8>
+        _ samples: borrowing Span<RoutePoint>, _ selection: borrowing Span<Bool>
     ) -> Bool {
         guard selection.count == samples.count else { return false }
         var segment = samples[0].routeSegmentIndex
         var value = selection[0]
         for index in 0..<samples.count {
             let entry = selection[index]
-            guard entry == 0 || entry == 1 else { return false }
             if samples[index].routeSegmentIndex != segment {
                 segment = samples[index].routeSegmentIndex
                 value = entry
@@ -493,7 +492,7 @@ extension RouteQuality {
 
     private static func normalizeDistances(
         _ samples: borrowing Span<RoutePoint>, _ output: inout MutableSpan<RouteQualityOutput>,
-        _ policy: RouteQualityDistancePolicy, _ selection: borrowing Span<UInt8>, _ segmentCount: Int,
+        _ policy: RouteQualityDistancePolicy, _ selection: borrowing Span<Bool>, _ segmentCount: Int,
         _ measure: RouteDistanceMeasure
     ) -> (source: RouteQualityDistanceSource, distance: Double) {
         guard segmentCount > 0 else { return (.coordinates, 0) }
@@ -543,14 +542,14 @@ extension RouteQuality {
     /// `.suppliedForSelection`; it is empty for every other policy.
     @inline(__always)
     private static func usesSuppliedDistance(
-        _ policy: RouteQualityDistancePolicy, allSegmentsValid: Bool, selection: borrowing Span<UInt8>,
+        _ policy: RouteQualityDistancePolicy, allSegmentsValid: Bool, selection: borrowing Span<Bool>,
         at first: Int, suppliedValid: Bool
     ) -> Bool {
         switch policy {
         case .coordinates: false
         case .allSupplied: allSegmentsValid
         case .suppliedPerSegment: suppliedValid
-        case .suppliedForSelection: selection[first] != 0 && suppliedValid
+        case .suppliedForSelection: selection[first] && suppliedValid
         }
     }
 

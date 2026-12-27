@@ -854,7 +854,7 @@ extension RouteAlignmentDtw {
             if index.isMultiple(of: stride), isCancelled() { throw CancellationError() }
             result.append(RouteAlignmentDtwSample(
                 xMeters: sample.xMeters, zMeters: sample.zMeters, normalizedProgress: sample.normalizedProgress,
-                headingRadians: sample.headingRadians ?? 0, hasHeading: sample.headingRadians == nil ? 0 : 1
+                headingRadians: sample.headingRadians
             ))
         }
         return result

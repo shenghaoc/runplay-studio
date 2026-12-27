@@ -416,7 +416,6 @@ import Testing
 
         var configuration = SegmentDetectionConfiguration()
         configuration.elevation = .init(200, 100)
-        configuration.elevationEnabled = 1
         configuration.maximumEvaluations = 1_000
         let candidates = try SegmentDetector.searchWindows(
             points: points,

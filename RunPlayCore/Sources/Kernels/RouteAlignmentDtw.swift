@@ -12,18 +12,17 @@ struct RouteAlignmentDtwSample: Sendable {
     var xMeters: Double
     var zMeters: Double
     var normalizedProgress: Double
-    var headingRadians: Double
-    var hasHeading: UInt8
+    /// `nil` when the point has no heading.
+    var headingRadians: Double?
 
     init(
         xMeters: Double = 0, zMeters: Double = 0, normalizedProgress: Double = 0,
-        headingRadians: Double = 0, hasHeading: UInt8 = 0
+        headingRadians: Double? = nil
     ) {
         self.xMeters = xMeters
         self.zMeters = zMeters
         self.normalizedProgress = normalizedProgress
         self.headingRadians = headingRadians
-        self.hasHeading = hasHeading
     }
 }
 
@@ -144,8 +143,8 @@ enum RouteAlignmentDtw {
         let spatial = cppMin(policy.maximumSpatialCost, scaledSeparation)
 
         var headingTerm = 0.0
-        if primary.hasHeading != 0 && comparison.hasHeading != 0 {
-            let difference = primary.headingRadians - comparison.headingRadians
+        if let primaryHeading = primary.headingRadians, let comparisonHeading = comparison.headingRadians {
+            let difference = primaryHeading - comparisonHeading
             var delta = abs(difference)
             if delta > Double.pi {
                 let fullTurn = 2 * Double.pi
@@ -169,8 +168,7 @@ enum RouteAlignmentDtw {
             guard sample.xMeters.isFinite, sample.zMeters.isFinite,
                   sample.normalizedProgress.isFinite,
                   sample.normalizedProgress >= 0, sample.normalizedProgress <= 1,
-                  sample.hasHeading <= 1,
-                  sample.hasHeading == 0 || sample.headingRadians.isFinite
+                  sample.headingRadians?.isFinite ?? true
             else { return false }
         }
         return true

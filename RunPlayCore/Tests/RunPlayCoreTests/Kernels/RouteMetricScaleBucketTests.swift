@@ -20,8 +20,8 @@ struct RouteMetricScaleBucketTests {
         )
     }
 
-    private static func sample(_ metric: Double, _ weight: Double, _ present: UInt8 = 1) -> Sample {
-        Sample(metricValue: metric, weightMeters: weight, hasMetricValue: present)
+    private static func sample(_ metric: Double, _ weight: Double, _ present: Bool = true) -> Sample {
+        Sample(metricValue: present ? metric : nil, weightMeters: weight)
     }
 
     private static func assign(_ input: [Sample], _ requested: Policy = policy()) throws(RouteMetricScaleBucketError) -> Result {
@@ -40,7 +40,6 @@ struct RouteMetricScaleBucketTests {
         #expect(empty.sampleCount == 0, "empty buffers succeed")
         #expect(empty.samples.isEmpty && empty.sampleCount == 0, "empty capacity is zero")
 
-        Self.rejects(.invalidInputContract, [Self.sample(1.0, 1.0, 2)])
         Self.rejects(.invalidInputContract, [Self.sample(1.0, -1.0)])
         Self.rejects(.invalidInputContract, [Self.sample(1.0, Double.nan)])
 
@@ -58,7 +57,7 @@ struct RouteMetricScaleBucketTests {
     @Test func test_quantiles_scale_and_weights() throws {
         let input = [
             Self.sample(3.0, 1.0), Self.sample(1.0, 1.0), Self.sample(2.0, 2.0),
-            Self.sample(2.0, 1.0), Self.sample(99.0, 0.0), Self.sample(0.0, 3.0, 0),
+            Self.sample(2.0, 1.0), Self.sample(99.0, 0.0), Self.sample(0.0, 3.0, false),
         ]
         var result = try Self.assign(input, Self.policy(0.0, 1.0))
         #expect(result.hasScale, "weighted fixture has scale")
@@ -69,7 +68,7 @@ struct RouteMetricScaleBucketTests {
         #expect(result.validCoverageDistanceMeters == 5.0, "valid coverage")
         for index in result.samples.indices {
             #expect(result.samples[index].sourceIndex == UInt64(index), "source order restored")
-            #expect(result.samples[index].metricValue.bitPattern == input[index].metricValue.bitPattern, "output repeats the input metric")
+            #expect(result.samples[index].metricValue?.bitPattern == input[index].metricValue?.bitPattern, "output repeats the input metric")
         }
 
         result = try Self.assign(input, Self.policy(-10.0, 10.0))
@@ -104,7 +103,7 @@ struct RouteMetricScaleBucketTests {
         #expect(result.hasScale, "finite eligible weights still form a scale")
         #expect(result.lowerBound == 2.0 && result.median == 2.0 && result.upperBound == 3.0, "quantiles ignore +inf weight")
         #expect(result.validIntervalCount == 3, "valid count includes +inf and finite")
-        #expect(result.samples[0].hasNormalizedValue == 1, "present +inf-weight value still buckets")
+        #expect(result.samples[0].normalizedValue != nil, "present +inf-weight value still buckets")
 
         result = try Self.assign([Self.sample(4.0, negZero), Self.sample(5.0, 1.0), Self.sample(6.0, 1.0)], Self.policy(0.0, 1.0))
         #expect(result.validIntervalCount == 2, "negative zero is not valid")
@@ -116,7 +115,7 @@ struct RouteMetricScaleBucketTests {
             Self.sample(-10.0, 1.0), Self.sample(0.0, 1.0), Self.sample(5.0, 1.0),
             Self.sample(10.0, 1.0), Self.sample(20.0, 1.0),
             Self.sample(Double.nan, 0.0),
-            Self.sample(0.0, 0.0, 0),
+            Self.sample(0.0, 0.0, false),
         ]
         var result = try Self.assign(input, Self.policy(0.2, 0.8, 0.0, 1, 7))
         #expect(result.hasScale, "normalization fixture has scale")
@@ -127,7 +126,7 @@ struct RouteMetricScaleBucketTests {
         #expect(out[3].normalizedValue == 1.0 && out[3].bucketIndex == 6, "normalized one")
         #expect(out[4].normalizedValue == 1.0 && out[4].bucketIndex == 6, "above scale clamps")
         #expect(out[5].normalizedValue == 0.5 && out[5].bucketIndex == 3, "present nan normalizes to midpoint")
-        #expect(out[6].hasNormalizedValue == 0 && out[6].bucketIndex == -1, "missing remains no data")
+        #expect(out[6].normalizedValue == nil && out[6].bucketIndex == -1, "missing remains no data")
         #expect(result.noDataIntervalCount == 1, "no-data counts bucket state")
 
         result = try Self.assign(input, Self.policy(0.2, 0.8, 21.0))
@@ -180,7 +179,7 @@ struct RouteMetricScaleBucketTests {
         for index in 0..<count {
             #expect(result.samples[index].sourceIndex == UInt64(index), "fast path keeps source order")
             #expect(result.samples[index].bucketIndex == -1, "bucket no-data")
-            #expect(result.samples[index].hasNormalizedValue == 0, "normalized absent")
+            #expect(result.samples[index].normalizedValue == nil, "normalized absent")
         }
     }
 
@@ -211,11 +210,10 @@ struct RouteMetricScaleBucketTests {
         Self.expectFullScale(one)
         for index in 0..<ordinaryCount {
             let a = one.samples[index], b = two.samples[index]
-            #expect(a.sourceIndex == b.sourceIndex && a.metricValue.bitPattern == b.metricValue.bitPattern
+            #expect(a.sourceIndex == b.sourceIndex && a.metricValue?.bitPattern == b.metricValue?.bitPattern
                 && a.weightMeters.bitPattern == b.weightMeters.bitPattern
-                && a.normalizedValue.bitPattern == b.normalizedValue.bitPattern
-                && a.bucketIndex == b.bucketIndex && a.hasMetricValue == b.hasMetricValue
-                && a.hasNormalizedValue == b.hasNormalizedValue, "repeated output deterministic")
+                && a.normalizedValue?.bitPattern == b.normalizedValue?.bitPattern
+                && a.bucketIndex == b.bucketIndex, "repeated output deterministic")
         }
         #expect(one.sampleCount == two.sampleCount && one.validIntervalCount == two.validIntervalCount
             && one.noDataIntervalCount == two.noDataIntervalCount && one.lowerBound == two.lowerBound

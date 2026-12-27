@@ -306,8 +306,7 @@ public struct DEMElevationCorrector: Sendable {
             if index.isMultiple(of: stride), isCancelled() {
                 throw CancellationError()
             }
-            guard demSamples[index].status == .sampled else { continue }
-            let elevation = demSamples[index].elevationMeters
+            guard let elevation = demSamples[index].elevationMeters else { continue }
             let hasRecorded = point.altitudeMeters?.isFinite == true
             if hasRecorded && keepsRecorded {
                 coverage.keptBarometricPointCount += 1

@@ -749,8 +749,8 @@ public struct RouteMetricProfileBuilder: Sendable {
                 isCancelled: isCancelled
             )
             scaleValues = numeric.hasScale ? (numeric.lowerBound, numeric.median, numeric.upperBound) : nil
-            assignmentNormalized = numeric.samples.map { $0.hasNormalizedValue == 0 ? nil : $0.normalizedValue }
-            assignmentBuckets = numeric.samples.map { $0.hasNormalizedValue == 0 ? nil : Int($0.bucketIndex) }
+            assignmentNormalized = numeric.samples.map(\.normalizedValue)
+            assignmentBuckets = numeric.samples.map { $0.normalizedValue == nil ? nil : Int($0.bucketIndex) }
             validCoverage = numeric.validCoverageDistanceMeters
             validCount = Int(numeric.validIntervalCount)
             noDataCount = Int(numeric.noDataIntervalCount)
@@ -833,7 +833,7 @@ public struct RouteMetricProfileBuilder: Sendable {
         for (index, metric) in metricValues.enumerated() {
             if index.isMultiple(of: stride), isCancelled() { throw CancellationError() }
             samples.append(RouteMetricScaleBucketSample(
-                metricValue: metric ?? 0, weightMeters: weightsMeters[index], hasMetricValue: metric == nil ? 0 : 1
+                metricValue: metric, weightMeters: weightsMeters[index]
             ))
         }
         let kernelPolicy = RouteMetricScaleBucketPolicy(

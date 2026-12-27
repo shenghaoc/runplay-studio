@@ -12,14 +12,13 @@ enum RouteMetricScaleBucketError: Error, Equatable {
 
 /// One interval's metric, present or absent, and its distance weight.
 struct RouteMetricScaleBucketSample: Sendable {
-    var metricValue: Double
+    /// `nil` when the interval has no metric.
+    var metricValue: Double?
     var weightMeters: Double
-    var hasMetricValue: UInt8
 
-    init(metricValue: Double = 0, weightMeters: Double = 0, hasMetricValue: UInt8 = 0) {
+    init(metricValue: Double? = nil, weightMeters: Double = 0) {
         self.metricValue = metricValue
         self.weightMeters = weightMeters
-        self.hasMetricValue = hasMetricValue
     }
 }
 
@@ -44,13 +43,13 @@ struct RouteMetricScaleBucketPolicy: Sendable {
 
 struct RouteMetricScaleBucketOutputSample: Sendable {
     var sourceIndex: UInt64 = 0
-    var metricValue: Double = 0
+    /// `nil` when the interval has no metric.
+    var metricValue: Double?
     var weightMeters: Double = 0
-    var normalizedValue: Double = 0
+    /// `nil` when there is no scale or no metric.
+    var normalizedValue: Double?
     /// `-1` means no data; otherwise `0...(bucketCount - 1)`.
     var bucketIndex: Int64 = -1
-    var hasMetricValue: UInt8 = 0
-    var hasNormalizedValue: UInt8 = 0
 
     init() {}
 }
@@ -114,8 +113,8 @@ enum RouteMetricScaleBuckets {
         groups.reserveCapacity(min(expectedEligibleCount, 1_024))
         for index in 0..<samples.count {
             let sample = samples[index]
-            if !isQuantileEligible(sample.hasMetricValue, sample.metricValue, sample.weightMeters) { continue }
-            let key = metricKey(sample.metricValue)
+            guard let metric = sample.metricValue, isQuantileEligible(metric, sample.weightMeters) else { continue }
+            let key = metricKey(metric)
             let weightBits = sample.weightMeters.bitPattern
             var slot = slotFor(key, weightBits) & mask
             while true {
@@ -124,7 +123,7 @@ enum RouteMetricScaleBuckets {
                     table[slot] = Int32(truncatingIfNeeded: groups.count)
                     groups.append(Group(
                         metricKey: key, weightBits: weightBits,
-                        metric: sample.metricValue, weight: sample.weightMeters, count: 1
+                        metric: metric, weight: sample.weightMeters, count: 1
                     ))
                     if groups.count * 2 > table.count {
                         // Grow and rehash; group indexes do not change.
@@ -145,8 +144,8 @@ enum RouteMetricScaleBuckets {
                 }
                 slot = (slot + 1) & mask
             }
-            if sample.metricValue == 0 {
-                zeroNegative[weightBits, default: []].append(sample.metricValue.sign == .minus)
+            if metric == 0 {
+                zeroNegative[weightBits, default: []].append(metric.sign == .minus)
             }
         }
         // Distinct keys: a strict total order, so the sort is deterministic.
@@ -181,10 +180,10 @@ enum RouteMetricScaleBuckets {
         var validCoverage = 0.0
         for index in 0..<samples.count {
             let sample = samples[index]
-            if sample.hasMetricValue > 1 || sample.weightMeters.isNaN || sample.weightMeters < 0.0 {
+            if sample.weightMeters.isNaN || sample.weightMeters < 0.0 {
                 throw .invalidInputContract
             }
-            if isValidInterval(sample.hasMetricValue, sample.metricValue, sample.weightMeters) {
+            if let metric = sample.metricValue, isValidInterval(metric, sample.weightMeters) {
                 validCount += 1
                 validCoverage += sample.weightMeters
                 if sample.weightMeters.isFinite { eligibleCount += 1 }
@@ -260,15 +259,13 @@ enum RouteMetricScaleBuckets {
             out.sourceIndex = UInt64(index)
             out.metricValue = sample.metricValue
             out.weightMeters = sample.weightMeters
-            out.hasMetricValue = sample.hasMetricValue
             if let scale {
-                if sample.hasMetricValue == 0 {
-                    noData += 1
-                } else {
-                    let normalized = normalizedValue(sample.metricValue, scale.lower, scale.upper)
+                if let metric = sample.metricValue {
+                    let normalized = normalizedValue(metric, scale.lower, scale.upper)
                     out.normalizedValue = normalized
                     out.bucketIndex = bucketIndex(normalized, policy.bucketCount)
-                    out.hasNormalizedValue = 1
+                } else {
+                    noData += 1
                 }
             }
             output.append(out)
@@ -352,11 +349,11 @@ enum RouteMetricScaleBuckets {
         return truncated < count - 1 ? truncated : count - 1
     }
 
-    private static func isQuantileEligible(_ has: UInt8, _ metric: Double, _ weight: Double) -> Bool {
-        has == 1 && metric.isFinite && weight.isFinite && weight > 0.0
+    private static func isQuantileEligible(_ metric: Double, _ weight: Double) -> Bool {
+        metric.isFinite && weight.isFinite && weight > 0.0
     }
 
-    private static func isValidInterval(_ has: UInt8, _ metric: Double, _ weight: Double) -> Bool {
-        has == 1 && metric.isFinite && weight > 0.0
+    private static func isValidInterval(_ metric: Double, _ weight: Double) -> Bool {
+        metric.isFinite && weight > 0.0
     }
 }
