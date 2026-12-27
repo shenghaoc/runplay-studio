@@ -173,9 +173,6 @@ The core data atom: label + value + optional icon, colored by semantic metric ty
   operations, map/cache data, query results, or table selections. Replay pauses
   when the window becomes inactive or closes.
 
-### Format Pills
-Small badges that show the supported import/export formats. Semantic `.caption2` medium typography with panel background fill and 6pt radius. The empty state and format hints use them.
-
 ### Import screen
 
 Strava archive, Apple Health and multi-session FIT import share one sheet: the
@@ -186,7 +183,7 @@ report replace the counts in place; they do not open a second sheet. The
 progress bar is determinate, because the number of new runs is known.
 
 ### Empty State
-Native workspace background, hero icon in a material circle, and a reduced-motion-aware entrance. The import CTA uses `.borderedProminent` with large control size.
+`ContentUnavailableView` on the native workspace background, with two large buttons. **Import File** uses `.borderedProminent`; **Import Strava Archive** uses the default style.
 
 ### Route Replay Video Export
 Fixed **1920×1080** landscape H.264 MP4 at **30 fps** (15 / 30 / 60 second presets).
