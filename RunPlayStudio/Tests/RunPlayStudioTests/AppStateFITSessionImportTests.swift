@@ -3,7 +3,7 @@ import RunPlayCore
 import Testing
 @testable import RunPlayStudio
 
-/// Routing between direct FIT import and the multi-session review sheet.
+/// Routing between direct FIT import and the import screen for several runs.
 @Suite final class AppStateFITSessionImportTests {
 
     private let tempDir: URL
@@ -68,14 +68,16 @@ import Testing
     }
 
     private func importAndWaitForReport(_ appState: AppState) async {
-        appState.imports.confirmFITSessionImport()
+        appState.imports.confirmBatchImport()
         await waitForTerminalPhase(appState)
     }
 
-    /// Await the import task instead of polling the sheet's phase.
+    /// Await the import task instead of polling the screen's phase.
     private func waitForTerminalPhase(_ appState: AppState) async {
-        await appState.imports.fitImportTask?.value
+        await appState.imports.batchTask?.value
     }
+
+    private static let nothingSaved = "Nothing was saved. Your library was left unchanged."
 
     // MARK: - Routing
 
@@ -85,12 +87,12 @@ import Testing
 
         await appState.imports.importWorkout(from: url)
 
-        #expect(appState.imports.fitSessionImportSession == nil, "JSON must never reach the FIT scanner")
+        #expect(appState.imports.batchSession == nil, "JSON must never reach the FIT scanner")
         #expect(appState.workouts.count == 1)
         #expect(appState.operationState == .idle)
     }
 
-    @Test func testSingleSessionFITImportsDirectlyWithoutAReviewSheet() async throws {
+    @Test func testSingleSessionFITImportsDirectlyWithoutTheImportScreen() async throws {
         let appState = makeAppState()
         let url = try writeFixture(
             FITFixtureBuilder.buildSampleRunWithSession(elapsedSeconds: 290, timerSeconds: 290),
@@ -99,22 +101,21 @@ import Testing
 
         await appState.imports.importWorkout(from: url)
 
-        #expect(appState.imports.fitSessionImportSession == nil)
+        #expect(appState.imports.batchSession == nil)
         #expect(appState.workouts.count == 1)
         #expect(appState.selectedWorkout?.source == .fit)
         #expect(appState.operationState == .idle)
     }
 
-    @Test func testMultiSessionFITOpensTheReviewSheet() async throws {
+    @Test func testMultiSessionFITOpensTheImportScreen() async throws {
         let appState = makeAppState()
         let url = try writeFixture(FITFixtureBuilder.buildTwoRunningSessions(), named: "multi.fit")
 
         await appState.imports.importWorkout(from: url)
 
-        let session = try #require(appState.imports.fitSessionImportSession)
+        let session = try #require(appState.imports.batchSession)
         #expect(session.phase == .reviewing)
-        #expect(session.scanResult.candidates.count == 2)
-        #expect(session.selectedCount == 2)
+        #expect(session.counts == WorkoutBatchScanCounts(newCount: 2))
         #expect(appState.operationState == .idle)
         #expect(
             appState.workouts.isEmpty,
@@ -122,7 +123,7 @@ import Testing
         )
     }
 
-    @Test func testMixedSportReviewDisablesTheUnsupportedSession() async throws {
+    @Test func testMixedSportFileOffersOnlyTheRun() async throws {
         let appState = makeAppState()
         let url = try writeFixture(
             FITFixtureBuilder.buildRunningPlusCyclingSessions(),
@@ -130,19 +131,11 @@ import Testing
         )
 
         await appState.imports.importWorkout(from: url)
+        let session = try #require(appState.imports.batchSession)
+        #expect(session.counts == WorkoutBatchScanCounts(newCount: 1), "cycling is in none of the counts")
 
-        let session = try #require(appState.imports.fitSessionImportSession)
-        #expect(session.scanResult.candidates.count == 2)
-        #expect(session.isSelectable(session.scanResult.candidates[0]))
-        #expect(
-            !session.isSelectable(session.scanResult.candidates[1]),
-            "Cycling stays visible but not selectable"
-        )
-        #expect(session.selectedCount == 1)
-
-        // Force-selecting a disabled row is a no-op.
-        session.setSelected(true, for: session.scanResult.candidates[1])
-        #expect(session.selectedCount == 1)
+        await importAndWaitForReport(appState)
+        #expect(appState.workouts.count == 1)
     }
 
     @Test func testInvalidFITFileUsesTheExistingImportErrorPath() async throws {
@@ -151,60 +144,10 @@ import Testing
 
         await appState.imports.importWorkout(from: url)
 
-        #expect(appState.imports.fitSessionImportSession == nil)
+        #expect(appState.imports.batchSession == nil)
         #expect(appState.showingError)
         #expect(appState.errorMessage != nil)
         #expect(appState.operationState == .idle)
-    }
-
-    // MARK: - Selection controls
-
-    @Test func testSelectNoneAndSelectAllImportable() async throws {
-        let appState = makeAppState()
-        let url = try writeFixture(
-            FITFixtureBuilder.buildRunningPlusCyclingSessions(),
-            named: "mixed.fit"
-        )
-        await appState.imports.importWorkout(from: url)
-        let session = try #require(appState.imports.fitSessionImportSession)
-
-        session.selectNone()
-        #expect(session.selectedCount == 0)
-        #expect(!session.canImport)
-
-        session.selectAllImportable()
-        #expect(session.selectedCount == 1, "Only importable rows are selected")
-        #expect(session.canImport)
-    }
-
-    @Test func testCandidatesAreDisplayedInFITSourceOrder() async throws {
-        let appState = makeAppState()
-        let url = try writeFixture(FITFixtureBuilder.buildTwoRunningSessions(), named: "multi.fit")
-        await appState.imports.importWorkout(from: url)
-        let session = try #require(appState.imports.fitSessionImportSession)
-
-        #expect(session.displayedCandidates.map(\.sourceIndex) == [0, 1])
-        #expect(
-            session.displayedCandidates.map(\.providerActivityID) == session.scanResult.candidates.map(\.providerActivityID)
-        )
-    }
-
-    @Test func testSelectionSummaryReportsImportableCount() async throws {
-        let appState = makeAppState()
-        let url = try writeFixture(
-            FITFixtureBuilder.buildRunningPlusCyclingSessions(),
-            named: "mixed.fit"
-        )
-        await appState.imports.importWorkout(from: url)
-        let session = try #require(appState.imports.fitSessionImportSession)
-
-        #expect(
-            session.selectionAccessibilityValue == "1 of 1 importable sessions selected"
-        )
-        session.selectNone()
-        #expect(
-            session.selectionAccessibilityValue == "0 of 1 importable sessions selected"
-        )
     }
 
     // MARK: - Import
@@ -213,17 +156,16 @@ import Testing
         let appState = makeAppState()
         let url = try writeFixture(FITFixtureBuilder.buildTwoRunningSessions(), named: "multi.fit")
         await appState.imports.importWorkout(from: url)
-        #expect(appState.imports.fitSessionImportSession != nil)
+        #expect(appState.imports.batchSession != nil)
 
         await importAndWaitForReport(appState)
 
-        let session = try #require(appState.imports.fitSessionImportSession)
+        let session = try #require(appState.imports.batchSession)
         let report = try #require(session.report)
         #expect(report.importedCount == 2)
         #expect(!report.commitFailed)
         #expect(!report.wasCancelled)
-        #expect(BatchImportReportPresentation.fitTitle(for: report) == "Import Complete")
-        #expect(BatchImportReportPresentation.fitNotice(for: report) == nil)
+        #expect(BatchImportView.title(of: report) == "Imported 2 runs")
         #expect(appState.workouts.count == 2)
         #expect(appState.libraryWorkoutIDs.count == 2)
         #expect(appState.hasPersistedLibrary)
@@ -245,13 +187,16 @@ import Testing
         let url = try writeFixture(FITFixtureBuilder.buildTwoRunningSessions(), named: "multi.fit")
         await appState.imports.importWorkout(from: url)
         await importAndWaitForReport(appState)
-        appState.imports.dismissFITSessionImport()
+        appState.imports.dismissBatchImport()
         #expect(appState.workouts.count == 2)
 
         await appState.imports.importWorkout(from: url)
-        let session = try #require(appState.imports.fitSessionImportSession)
-        #expect(session.scanResult.duplicateCount == 2)
-        #expect(session.selectedCount == 0)
+        let session = try #require(appState.imports.batchSession)
+        #expect(session.counts == WorkoutBatchScanCounts(alreadyImportedCount: 2))
+
+        // With no new run there is nothing to import.
+        appState.imports.confirmBatchImport()
+        #expect(session.phase == .reviewing)
     }
 
     // MARK: - Lifecycle
@@ -260,11 +205,11 @@ import Testing
         let appState = makeAppState()
         let url = try writeFixture(FITFixtureBuilder.buildTwoRunningSessions(), named: "multi.fit")
         await appState.imports.importWorkout(from: url)
-        #expect(appState.imports.fitSessionImportSession != nil)
+        #expect(appState.imports.batchSession != nil)
 
-        appState.imports.cancelFITSessionImport()
+        appState.imports.cancelBatchImport()
 
-        #expect(appState.imports.fitSessionImportSession == nil)
+        #expect(appState.imports.batchSession == nil)
         #expect(appState.workouts.isEmpty)
         #expect(appState.operationState == .idle)
     }
@@ -287,12 +232,12 @@ import Testing
         #expect(hasActiveBatch == false, "a cancelled import must release the batch", sourceLocation: sourceLocation)
     }
 
-    @Test func testCancellingAfterStagingKeepsTheSheetOnACancelledReport() async throws {
+    @Test func testCancellingAfterStagingKeepsTheScreenOnACancelledReport() async throws {
         let announcer = RecordingAccessibilityAnnouncer()
         let appState = makeAppState(announcer: announcer)
         let url = try writeFixture(FITFixtureBuilder.buildTwoRunningSessions(), named: "multi.fit")
         await appState.imports.importWorkout(from: url)
-        let session = try #require(appState.imports.fitSessionImportSession)
+        let session = try #require(appState.imports.batchSession)
 
         // Cancel from an observation of progress once a session is staged. That
         // fixes the cancel at a point of the pass, after staging and before the
@@ -301,8 +246,8 @@ import Testing
         cancelOnceStaged.start(
             read: { _ = session.progress },
             onChange: {
-                if session.progress.stagedCount >= 1 {
-                    appState.imports.cancelFITSessionImport()
+                if session.progress.completedCount >= 1 {
+                    appState.imports.cancelBatchImport()
                 }
             }
         )
@@ -310,31 +255,24 @@ import Testing
 
         await importAndWaitForReport(appState)
 
-        // The sheet stays open on a report until the user dismisses it.
-        let open = try #require(appState.imports.fitSessionImportSession, "a cancelled import must not close the sheet")
+        // The screen stays open on a report until the user closes it.
+        let open = try #require(appState.imports.batchSession, "a cancelled import must not close the screen")
         #expect(open.phase == .report)
         let report = try #require(open.report)
         #expect(report.wasCancelled)
         #expect(report.importedCount == 0)
-        #expect(BatchImportReportPresentation.fitTitle(for: report) == "Import Cancelled")
-        #expect(
-            BatchImportReportPresentation.fitNotice(for: report) == BatchImportReportPresentation.cancelledNotice
-        )
-
-        // A session that had staged was rolled back, so it is never "Imported".
-        let staged = report.items.filter { $0.status == .ready }
-        #expect(!staged.isEmpty, "a session had been staged when the cancel landed")
-        for item in staged {
-            #expect(BatchImportReportPresentation.fitItemLabel(item, in: report) == "Not saved")
-        }
+        // A run that had staged was rolled back, so the report never says "Imported".
+        #expect(session.progress.completedCount >= 1, "a run had been staged when the cancel landed")
+        #expect(BatchImportView.title(of: report) == "Import Cancelled")
+        #expect(BatchImportView.lines(of: report, correctsElevation: false) == [Self.nothingSaved])
 
         await assertLibraryUntouched(appState)
         #expect(appState.operationState == .idle)
-        #expect(appState.isModalPresentationActive, "the report is the open sheet")
+        #expect(appState.isModalPresentationActive, "the report is the open screen")
         #expect(announcer.messages == ["Import cancelled."], "announced once, when the report appears")
 
-        appState.imports.dismissFITSessionImport()
-        #expect(appState.imports.fitSessionImportSession == nil)
+        appState.imports.dismissBatchImport()
+        #expect(appState.imports.batchSession == nil)
         #expect(!appState.isModalPresentationActive)
     }
 
@@ -343,89 +281,61 @@ import Testing
         let appState = makeAppState(announcer: announcer)
         let url = try writeFixture(FITFixtureBuilder.buildTwoRunningSessions(), named: "multi.fit")
         await appState.imports.importWorkout(from: url)
-        #expect(appState.imports.fitSessionImportSession != nil)
+        #expect(appState.imports.batchSession != nil)
 
         // The task has not started when the cancel arrives, so the service
         // stops before it stages anything.
-        appState.imports.confirmFITSessionImport()
-        let importTask = appState.imports.fitImportTask
-        appState.imports.cancelFITSessionImport()
+        appState.imports.confirmBatchImport()
+        let importTask = appState.imports.batchTask
+        appState.imports.cancelBatchImport()
         await importTask?.value
 
-        let open = try #require(appState.imports.fitSessionImportSession, "a cancelled import must not close the sheet")
+        let open = try #require(appState.imports.batchSession, "a cancelled import must not close the screen")
         #expect(open.phase == .report)
         let report = try #require(open.report)
         #expect(report.wasCancelled)
-        #expect(report.items.isEmpty, "nothing had been staged")
-        #expect(BatchImportReportPresentation.fitTitle(for: report) == "Import Cancelled")
-        #expect(
-            BatchImportReportPresentation.fitNotice(for: report) == BatchImportReportPresentation.cancelledNotice
-        )
+        #expect(open.progress.completedCount == 0, "nothing had been staged")
+        #expect(BatchImportView.title(of: report) == "Import Cancelled")
+        #expect(BatchImportView.lines(of: report, correctsElevation: false) == [Self.nothingSaved])
 
         await assertLibraryUntouched(appState)
         #expect(appState.operationState == .idle)
-        #expect(appState.isModalPresentationActive, "the report is the open sheet")
+        #expect(appState.isModalPresentationActive, "the report is the open screen")
         #expect(announcer.messages == ["Import cancelled."], "announced once, when the report appears")
-    }
-
-    @Test func testOpenImportedRunSelectsTheReportedWorkout() async throws {
-        let appState = makeAppState()
-        let url = try writeFixture(FITFixtureBuilder.buildTwoRunningSessions(), named: "multi.fit")
-        await appState.imports.importWorkout(from: url)
-        await importAndWaitForReport(appState)
-        let expected = try #require(appState.imports.fitSessionImportSession?.report?.selectedWorkoutID)
-
-        appState.imports.viewMostRecentFITImportedRun()
-
-        #expect(appState.imports.fitSessionImportSession == nil)
-        #expect(appState.selectedWorkout?.id == expected)
-        #expect(appState.workspaceMode == .workout)
-    }
-
-    @Test func testOpenAllRunsShowsTheLibraryWorkspace() async throws {
-        let appState = makeAppState()
-        let url = try writeFixture(FITFixtureBuilder.buildTwoRunningSessions(), named: "multi.fit")
-        await appState.imports.importWorkout(from: url)
-        await importAndWaitForReport(appState)
-
-        appState.imports.showAllRunsAfterFITImport()
-
-        #expect(appState.imports.fitSessionImportSession == nil)
-        #expect(appState.workspaceMode == .workoutLibrary)
     }
 
     // MARK: - Modal command blocking
 
-    @Test func testASecondImportCannotStartWhileTheReviewSheetIsOpen() async throws {
+    @Test func testASecondImportCannotStartWhileTheImportScreenIsOpen() async throws {
         let appState = makeAppState()
         let url = try writeFixture(FITFixtureBuilder.buildTwoRunningSessions(), named: "multi.fit")
         await appState.imports.importWorkout(from: url)
-        let session = try #require(appState.imports.fitSessionImportSession)
+        let session = try #require(appState.imports.batchSession)
 
         let jsonURL = try writeJSONWorkout()
         await appState.imports.importWorkout(from: jsonURL)
 
         #expect(appState.workouts.isEmpty)
-        #expect(appState.imports.fitSessionImportSession === session)
+        #expect(appState.imports.batchSession === session)
     }
 
-    @Test func testArchiveImportCannotStartWhileFITReviewSheetIsOpen() async throws {
+    @Test func testArchiveImportCannotStartWhileTheImportScreenIsOpen() async throws {
         let appState = makeAppState()
         let url = try writeFixture(FITFixtureBuilder.buildTwoRunningSessions(), named: "multi.fit")
         await appState.imports.importWorkout(from: url)
-        let session = try #require(appState.imports.fitSessionImportSession)
+        let session = try #require(appState.imports.batchSession)
 
-        // Even with a plausible archive path, the FIT review sheet must block
-        // archive import from starting a second modal flow.
+        // Even with a plausible archive path, the open import screen must
+        // block an archive import from starting a second one.
         let archiveURL = tempDir.appendingPathComponent("export.zip")
         try Data([0x50, 0x4B, 0x05, 0x06]).write(to: archiveURL)
-        appState.imports.beginArchiveImport(from: archiveURL)
+        appState.imports.beginArchiveImport(from: archiveURL, as: .strava)
 
         // The archive service is available, so an archive import that started
-        // would set `.scanningArchive` before this call returned; one that was
+        // would set `.scanning` before this call returned; one that was
         // refused for a missing service would present an error.
-        #expect(appState.imports.fitSessionImportSession === session)
-        #expect(appState.imports.archiveSession == nil)
+        #expect(appState.imports.batchSession === session)
+        #expect(appState.imports.batchScan == nil)
         #expect(appState.operationState == .idle)
         #expect(!appState.showingError)
     }

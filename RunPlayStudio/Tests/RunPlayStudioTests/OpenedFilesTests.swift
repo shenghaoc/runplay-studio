@@ -124,14 +124,14 @@ import UniformTypeIdentifiers
         await appState.imports.importWorkout(
             from: try write(FITFixtureBuilder.buildTwoRunningSessions(), named: "multi.fit")
         )
-        #expect(appState.imports.fitSessionImportSession != nil)
+        #expect(appState.imports.batchSession != nil)
 
         appState.imports.openFiles([try write(gpx(1), named: "1.gpx")])
         let importTask = try #require(appState.imports.openedFilesTask)
         await Task.yield()
         #expect(appState.libraryWorkoutIDs.isEmpty)
 
-        appState.imports.cancelFITSessionImport()
+        appState.imports.cancelBatchImport()
         await importTask.value
         #expect(appState.workouts.map(\.displayName) == ["1"])
     }
@@ -164,14 +164,14 @@ import UniformTypeIdentifiers
         let appState = await makeStartedAppState()
         let imports = appState.imports
         imports.openFiles([try write(FITFixtureBuilder.buildTwoRunningSessions(), named: "multi.fit")])
-        await waitUntil { imports.fitSessionImportSession != nil }
+        await waitUntil { imports.batchSession != nil }
 
         let chosen = try write(gpx(1), named: "chosen.gpx")
         let chosenImport = Task { await imports.importWorkout(from: chosen) }
         await Task.yield()
         #expect(appState.libraryWorkoutIDs.isEmpty)
 
-        imports.cancelFITSessionImport()
+        imports.cancelBatchImport()
         await waitUntil { appState.showingError }
         #expect(appState.errorMessage == "Closed without importing: multi.fit.")
         appState.closeErrorAlert()
@@ -205,17 +205,26 @@ import UniformTypeIdentifiers
         ])
         let imports = appState.imports
 
-        await waitUntil { imports.appleHealthSession != nil }
-        #expect(imports.appleHealthSession?.archiveName == "strava.zip")
-        #expect(imports.archiveSession == nil)
-        imports.cancelAppleHealthImport()
+        await waitUntil { imports.batchSession != nil }
+        let health = try #require(imports.batchSession)
+        #expect(health.fileName == "strava.zip")
+        guard case .appleHealth = health.source else {
+            Issue.record("a Health export under a Strava name is still a Health export")
+            return
+        }
+        imports.cancelBatchImport()
 
-        await waitUntil { imports.archiveSession != nil }
-        #expect(imports.archiveSession?.archiveName == "apple_health_export.zip")
-        imports.confirmArchiveImport()
-        await imports.archiveTask?.value
-        #expect(imports.archiveSession?.report?.importedCount == 1)
-        imports.dismissArchiveSession()
+        await waitUntil { imports.batchSession != nil && imports.batchSession !== health }
+        let strava = try #require(imports.batchSession)
+        #expect(strava.fileName == "apple_health_export.zip")
+        guard case .strava = strava.source else {
+            Issue.record("a Strava export under a Health name is still a Strava export")
+            return
+        }
+        imports.confirmBatchImport()
+        await imports.batchTask?.value
+        #expect(strava.report?.importedCount == 1)
+        imports.dismissBatchImport()
 
         await imports.openedFilesTask?.value
         #expect(appState.errorMessage == """
@@ -292,9 +301,7 @@ import UniformTypeIdentifiers
             announcer.reset()
             imports.openFiles([url])
             await waitUntil { imports.isPresentingImportSession && appState.operationState == .idle }
-            imports.cancelFITSessionImport()
-            imports.cancelAppleHealthImport()
-            imports.cancelArchiveImport()
+            imports.cancelBatchImport()
             await imports.openedFilesTask?.value
 
             let message = "Closed without importing: \(url.lastPathComponent)."
@@ -310,10 +317,10 @@ import UniformTypeIdentifiers
         let appState = await makeStartedAppState()
         let imports = appState.imports
         imports.openFiles([try write(stravaZip(), named: "strava.zip")])
-        await waitUntil { imports.archiveSession != nil }
-        imports.confirmArchiveImport()
-        await imports.archiveTask?.value
-        imports.dismissArchiveSession()
+        await waitUntil { imports.batchSession != nil }
+        imports.confirmBatchImport()
+        await imports.batchTask?.value
+        imports.dismissBatchImport()
         await imports.openedFilesTask?.value
 
         #expect(appState.workouts.count == 1)

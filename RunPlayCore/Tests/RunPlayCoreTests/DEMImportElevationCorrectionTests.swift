@@ -28,10 +28,11 @@ import Testing
 
         #expect(report.importedCount == 2)
         #expect(source.requests.count == 2, "one tile request per session")
-        for item in report.items {
-            let record = try #require(item.elevationCorrection, Comment(rawValue: item.sessionName))
+        #expect(report.elevationCorrections.count == 2)
+        for (id, correction) in zip(report.importedWorkoutIDs, report.elevationCorrections) {
+            let record = try #require(correction)
             #expect(record.outcome == .applied)
-            let saved = try store.loadWorkout(id: try #require(item.importedWorkoutID))
+            let saved = try store.loadWorkout(id: id)
             #expect(saved.demElevationCorrection?.coverage == record.coverage)
             #expect(saved.demElevationCorrection?.tileSet == source.tileSet)
             #expect(saved.routePoints.allSatisfy { $0.demAltitudeMeters == 42 })
@@ -46,9 +47,9 @@ import Testing
         let (report, store) = try await importTwoSessions(correction: nil)
 
         #expect(report.importedCount == 2)
-        for item in report.items {
-            #expect(item.elevationCorrection == nil)
-            #expect(try store.loadWorkout(id: try #require(item.importedWorkoutID)).demElevationCorrection == nil)
+        #expect(report.elevationCorrections == [nil, nil])
+        for id in report.importedWorkoutIDs {
+            #expect(try store.loadWorkout(id: id).demElevationCorrection == nil)
         }
     }
 
@@ -56,18 +57,15 @@ import Testing
 
     private func importTwoSessions(
         correction: DEMImportElevationCorrection?
-    ) async throws -> (FITSessionBatchImportReport, SwiftDataWorkoutLibraryStore) {
+    ) async throws -> (WorkoutBatchImportReport, SwiftDataWorkoutLibraryStore) {
         let url = tempDir.appendingPathComponent("two-sessions.fit")
         try FITMultiSessionFixtureBuilder.twoSequentialRuns().write(to: url, options: .atomic)
         let service = FITSessionImportService(digest: CryptoKitContentDigest())
-        let scan = try await service.scanFITFile(at: url, existingWorkouts: []) { _ in }
+        let scan = try await service.scanFITFile(at: url, existingWorkouts: [])
         let store = SwiftDataWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("library"))
 
-        let report = try await service.importSessions(
-            FITSessionImportSelection(
-                selectedCandidateIDs: scan.candidates.map(\.providerActivityID),
-                candidates: scan.candidates
-            ),
+        let report = try await service.importNewRuns(
+            of: scan,
             from: url,
             existingWorkouts: [],
             storeActor: WorkoutLibraryStoreActor(store: store),

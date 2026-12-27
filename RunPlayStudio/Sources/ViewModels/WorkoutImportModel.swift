@@ -25,45 +25,36 @@ protocol WorkoutImportHost: AnyObject {
 }
 
 /// Owns every way a workout enters the library: single files, Strava
-/// archives, multi-session FIT files and Apple Health exports, with their
-/// review sheets.
+/// archives, FIT files with several runs and Apple Health exports, with the
+/// one import screen.
 @Observable
 final class WorkoutImportModel {
-    var archiveSession: ArchiveImportSession?
-    var fitSessionImportSession: FITSessionImportSession?
-    var appleHealthScan: AppleHealthScan?
-    var appleHealthSession: AppleHealthImportSession?
+    /// The archive scan in progress.
+    var batchScan: BatchImportScan?
+    /// The import that the import screen shows.
+    var batchSession: BatchImportSession?
 
     @ObservationIgnored
     weak var host: (any WorkoutImportHost)?
 
-    /// The persistence actor. Kept concrete: the batch importers take it
-    /// as their staging target. Nil only in tests without persistence.
+    /// The persistence actor. Nil only in tests without persistence.
     let storeActor: WorkoutLibraryStoreActor?
     /// The import service for parsing workout files off the main actor.
     let importService: WorkoutImportServicing?
-    /// Strava archive service (ZIP scan/import). Nil disables archive import.
-    let archiveService: (any WorkoutArchiveScanning & WorkoutArchiveImporting)?
-    /// Core multi-session FIT scan/import service. Nil disables the review
-    /// sheet entirely; every FIT file then follows the direct import path.
-    let fitSessionService: (any FITFileScanning & FITSessionBatchImporting)?
-    /// Apple Health `export.zip` reader. Nil disables the Apple Health review sheet.
-    let appleHealthScanner: (any AppleHealthArchiveScanning)?
-    /// Apple Health importer built over the same reader.
-    let appleHealthImporter: AppleHealthImportService?
+    /// Strava archive scan and import. Nil disables archive import.
+    let archiveService: StravaArchiveService?
+    /// Scan and import of FIT files with several runs. When nil, every FIT
+    /// file follows the direct import path.
+    let fitSessionService: FITSessionImportService?
+    /// Apple Health `export.zip` reader. Nil disables Apple Health import.
+    let appleHealthArchiveService: AppleHealthArchiveService?
     let announcementPolicy: AccessibilityAnnouncementPolicy
     let elevationCorrection: ElevationCorrectionModel
     let libraryOrganization: LibraryOrganizationModel
 
-    /// Handle for the active archive scan/import task.
+    /// The archive scan or the import of several runs in progress.
     @ObservationIgnored
-    var archiveTask: Task<Void, Never>?
-    /// Handle for the active multi-session FIT import task.
-    @ObservationIgnored
-    var fitImportTask: Task<Void, Never>?
-    /// Handle for the active Apple Health scan/import task.
-    @ObservationIgnored
-    var appleHealthTask: Task<Void, Never>?
+    var batchTask: Task<Void, Never>?
 
     /// Files opened from Finder, the Dock or a drop that are not imported yet.
     @ObservationIgnored
@@ -83,8 +74,8 @@ final class WorkoutImportModel {
     init(
         storeActor: WorkoutLibraryStoreActor?,
         importService: WorkoutImportServicing?,
-        archiveService: (any WorkoutArchiveScanning & WorkoutArchiveImporting)?,
-        fitSessionService: (any FITFileScanning & FITSessionBatchImporting)?,
+        archiveService: StravaArchiveService?,
+        fitSessionService: FITSessionImportService?,
         appleHealthArchiveService: AppleHealthArchiveService?,
         announcementPolicy: AccessibilityAnnouncementPolicy,
         elevationCorrection: ElevationCorrectionModel,
@@ -94,26 +85,20 @@ final class WorkoutImportModel {
         self.importService = importService
         self.archiveService = archiveService
         self.fitSessionService = fitSessionService
-        self.appleHealthScanner = appleHealthArchiveService
-        // The importer needs the concrete reader; it holds no state beyond it.
-        self.appleHealthImporter = appleHealthArchiveService.map(AppleHealthImportService.init(archiveService:))
+        self.appleHealthArchiveService = appleHealthArchiveService
         self.announcementPolicy = announcementPolicy
         self.elevationCorrection = elevationCorrection
         self.libraryOrganization = libraryOrganization
     }
 
     deinit {
-        archiveTask?.cancel()
-        fitImportTask?.cancel()
-        appleHealthTask?.cancel()
+        batchTask?.cancel()
         openedFilesTask?.cancel()
     }
 
-    /// True while an import review sheet is open.
+    /// True while the import screen is open, a scan included.
     var isPresentingImportSession: Bool {
-        archiveSession != nil
-            || fitSessionImportSession != nil
-            || appleHealthSession != nil
+        batchSession != nil || batchScan != nil
     }
 
     /// The runs the library actually holds.
@@ -174,13 +159,14 @@ final class WorkoutImportModel {
         case imported(RunWorkout)
         /// The library holds a workout made from the same file content.
         case duplicate
-        /// The FIT review sheet opened.
+        /// The import screen opened.
         case reviewing
         case cancelled
         case failed(String)
     }
 
-    /// Parse and save one workout file, or open the FIT review for it.
+    /// Parse and save one workout file, or open the import screen for a FIT
+    /// file with several runs.
     func importFile(from url: URL, skipsDuplicates: Bool) async -> FileImportOutcome {
         guard let importService, let storeActor else { return .cancelled }
         // Only FIT containers are scanned for multiple sessions. GPX, TCX, and

@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 import Testing
 @testable import RunPlayCore
 
@@ -44,7 +43,7 @@ import Testing
         return try await makeService(policy: policy).scanFITFile(
             at: url,
             existingWorkouts: existing.summaries
-        ) { _ in }
+        )
     }
 
     // MARK: - Routing
@@ -67,8 +66,7 @@ import Testing
         let result = try await scan(FITMultiSessionFixtureBuilder.twoSequentialRuns())
         #expect(result.routing == .review)
         #expect(result.candidates.count == 2)
-        #expect(result.readyCount == 2)
-        #expect(result.defaultSelectedCount == 2)
+        #expect(result.newRuns.count == 2)
     }
 
     // MARK: - Discovery
@@ -122,8 +120,8 @@ import Testing
         )
         let result = try await scan(data)
         #expect(result.candidates.count == 3, "Every session stays visible for transparency")
-        #expect(result.unsupportedCount == 3)
-        #expect(result.defaultSelectedCount == 0)
+        #expect(result.candidates.allSatisfy { $0.status == .unsupportedSport })
+        #expect(result.newRuns.isEmpty)
         #expect(result.candidates.map(\.sportDescription) == ["Cycling", "Swimming", "Rowing"])
     }
 
@@ -198,7 +196,7 @@ import Testing
         let result = try await scan(data)
         #expect(result.candidates[0].status == .ambiguousAttribution)
         #expect(result.candidates[1].status == .ambiguousAttribution)
-        #expect(result.defaultSelectedCount == 0)
+        #expect(result.newRuns.isEmpty)
         #expect(!result.warnings.isEmpty)
     }
 
@@ -246,14 +244,14 @@ import Testing
             _ = try await service.scanFITFile(
                 at: URL(string: "https://example.com/run.fit")!,
                 existingWorkouts: []
-            ) { _ in }
+            )
         }
     }
 
     @Test func testDirectoryURLIsRejected() async throws {
         let service = makeService()
         let error = await #expect(throws: FITSessionImportError.self) {
-            _ = try await service.scanFITFile(at: tempDir, existingWorkouts: []) { _ in }
+            _ = try await service.scanFITFile(at: tempDir, existingWorkouts: [])
         }
         guard case .cannotReadFile = try #require(error) else {
             Issue.record("Expected cannotReadFile, got \(String(describing: error))")
@@ -265,7 +263,7 @@ import Testing
         let url = try write(FITMultiSessionFixtureBuilder.twoSequentialRuns())
         let service = makeService()
         let task = Task {
-            try await service.scanFITFile(at: url, existingWorkouts: []) { _ in }
+            try await service.scanFITFile(at: url, existingWorkouts: [])
         }
         task.cancel()
         await #expect(throws: CancellationError.self) {
@@ -283,15 +281,14 @@ import Testing
             result.candidates.allSatisfy { $0.status == .exceedsResourceLimit },
             "Over-limit containers must mark every session, not leave them Ready"
         )
-        #expect(result.defaultSelectedCount == 0)
-        #expect(result.readyCount == 0)
+        #expect(result.newRuns.isEmpty)
     }
 
     @Test func testContainerTooLargeIsRejected() async throws {
         let url = try write(FITMultiSessionFixtureBuilder.twoSequentialRuns())
         let service = makeService(policy: FITMultiSessionImportPolicy(maxContainerBytes: 16))
         await #expect(throws: FITSessionImportError.containerTooLarge) {
-            _ = try await service.scanFITFile(at: url, existingWorkouts: []) { _ in }
+            _ = try await service.scanFITFile(at: url, existingWorkouts: [])
         }
     }
 
@@ -308,7 +305,7 @@ import Testing
         }
         let service = makeService(policy: FITMultiSessionImportPolicy(maxContainerBytes: 16))
         await #expect(throws: FITSessionImportError.containerTooLarge) {
-            _ = try await service.scanFITFile(at: url, existingWorkouts: []) { _ in }
+            _ = try await service.scanFITFile(at: url, existingWorkouts: [])
         }
     }
 
@@ -409,7 +406,7 @@ import Testing
             sourceContainerSHA256: initial.containerSHA256
         )
         let rescan = try await scan(data, existing: [other])
-        #expect(rescan.readyCount == 2)
+        #expect(rescan.newRuns.count == 2)
     }
 
     @Test func testDuplicateRequiresFitMultiSessionProvider() async throws {
@@ -459,8 +456,8 @@ import Testing
         #expect(report.selectedWorkoutID == newest?.id)
     }
 
-    @Test func testValidSiblingCommitsWhenAnotherSelectedSessionFails() async throws {
-        // Session 2 has no GPS, so it fails while session 1 still commits.
+    @Test func testValidSiblingCommitsWhenAnotherSessionHasNoGPS() async throws {
+        // Session 2 has no GPS, so it is not a new run; session 1 still commits.
         let data = FITMultiSessionFixtureBuilder.build(
             records: (0..<10).map {
                 .init(offsetSeconds: UInt32($0 * 10), coordinateStep: Int32($0) * 2_000)
@@ -472,31 +469,40 @@ import Testing
                 .init(startOffsetSeconds: 1_000, endOffsetSeconds: 1_040)
             ]
         )
-        let (report, store) = try await runImport(data: data, selectAll: true)
+        #expect(try await scan(data).counts == WorkoutBatchScanCounts(newCount: 1, unreadableCount: 1))
+        let (report, store) = try await runImport(data: data)
         #expect(report.importedCount == 1)
-        #expect(report.count(for: .noGPSRoute) == 1)
+        #expect(report.failures.isEmpty)
         #expect(try store.savedState().workoutIDs.count == 1)
     }
 
+    /// The file changes after the scan, so no scanned session is in it: each
+    /// one fails, nothing is staged, and the batch rolls back.
     @Test func testZeroStagedWorkoutsRollBackAndSaveNothing() async throws {
-        let data = FITMultiSessionFixtureBuilder.build(
-            records: (0..<10).map { .init(offsetSeconds: UInt32($0 * 10), hasValidCoordinates: false) },
-            sessions: [
-                .init(startOffsetSeconds: 0, endOffsetSeconds: 40),
-                .init(startOffsetSeconds: 50, endOffsetSeconds: 90)
-            ]
+        let url = try write(FITMultiSessionFixtureBuilder.twoSequentialRuns())
+        let service = makeService()
+        let scanResult = try await service.scanFITFile(at: url, existingWorkouts: [])
+        try write(FITMultiSessionFixtureBuilder.runningPlus(sport: .cycling))
+        let store = SwiftDataWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("lib"))
+        let storeActor = WorkoutLibraryStoreActor(store: store)
+
+        let report = try await service.importNewRuns(
+            of: scanResult, from: url, existingWorkouts: [], storeActor: storeActor
         )
-        let (report, store) = try await runImport(data: data, selectAll: true)
+
         #expect(report.importedCount == 0)
+        #expect(report.failures.count == 2)
         #expect(!report.commitFailed)
         #expect(try store.loadState() == nil)
+        let hasActiveBatch = await storeActor.hasActiveBatch
+        #expect(!hasActiveBatch)
     }
 
     @Test func testDuplicateIsSkippedWhileValidSiblingCommits() async throws {
         let data = FITMultiSessionFixtureBuilder.twoSequentialRuns()
         let url = try write(data)
         let service = makeService()
-        let scanResult = try await service.scanFITFile(at: url, existingWorkouts: []) { _ in }
+        let scanResult = try await service.scanFITFile(at: url, existingWorkouts: [])
 
         var alreadyImported = makeStubWorkout()
         alreadyImported.importProvenance = WorkoutImportProvenance(
@@ -506,25 +512,23 @@ import Testing
 
         let store = SwiftDataWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("lib"))
         let storeActor = WorkoutLibraryStoreActor(store: store)
-        let report = try await service.importSessions(
-            FITSessionImportSelection(
-                selectedCandidateIDs: scanResult.candidates.map(\.providerActivityID),
-                candidates: scanResult.candidates
-            ),
+        let report = try await service.importNewRuns(
+            of: scanResult,
             from: url,
             existingWorkouts: [alreadyImported].summaries,
             storeActor: storeActor
-        ) { _ in }
+        )
 
         #expect(report.importedCount == 1)
-        #expect(report.count(for: .duplicate) == 1)
+        #expect(report.skippedCount == 1)
+        #expect(report.failures.isEmpty)
     }
 
     @Test func testCommitFailureLeavesNothingImported() async throws {
         let data = FITMultiSessionFixtureBuilder.twoSequentialRuns()
         let url = try write(data)
         let service = makeService()
-        let scanResult = try await service.scanFITFile(at: url, existingWorkouts: []) { _ in }
+        let scanResult = try await service.scanFITFile(at: url, existingWorkouts: [])
 
         let backing = SwiftDataWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("lib"))
         let failing = SwiftDataWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("lib")) {
@@ -532,50 +536,40 @@ import Testing
         }
         let storeActor = WorkoutLibraryStoreActor(store: failing)
 
-        let report = try await service.importSessions(
-            FITSessionImportSelection(
-                selectedCandidateIDs: scanResult.candidates.map(\.providerActivityID),
-                candidates: scanResult.candidates
-            ),
-            from: url,
-            existingWorkouts: [],
-            storeActor: storeActor
-        ) { _ in }
+        let report = try await service.importNewRuns(
+            of: scanResult, from: url, existingWorkouts: [], storeActor: storeActor
+        )
 
         #expect(report.commitFailed)
-        #expect(report.importedCount == 0)
+        #expect(report.errorMessage != nil)
         #expect(
-            report.count(for: .ready) == 0,
+            report.importedWorkoutIDs.isEmpty,
             "A staged session whose commit failed must not be reported as imported"
         )
+        #expect(report.selectedWorkoutID == nil)
+        #expect(report.failures.isEmpty)
         #expect(try backing.loadState() == nil)
-        for id in report.items.compactMap(\.importedWorkoutID) {
-            #expect(!backing.hasData(for: id), "No workout data may survive a failed commit")
-        }
+        let hasActiveBatch = await storeActor.hasActiveBatch
+        #expect(!hasActiveBatch)
     }
 
     @Test func testCancellationBeforeStagingImportsNothing() async throws {
         let data = FITMultiSessionFixtureBuilder.twoSequentialRuns()
         let url = try write(data)
         let service = makeService()
-        let scanResult = try await service.scanFITFile(at: url, existingWorkouts: []) { _ in }
+        let scanResult = try await service.scanFITFile(at: url, existingWorkouts: [])
         let store = SwiftDataWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("lib"))
         let storeActor = WorkoutLibraryStoreActor(store: store)
-        let selection = FITSessionImportSelection(
-            selectedCandidateIDs: scanResult.candidates.map(\.providerActivityID),
-            candidates: scanResult.candidates
-        )
 
-        let task = Task {
-            try await service.importSessions(
-                selection,
-                from: url,
-                existingWorkouts: [],
-                storeActor: storeActor
-            ) { _ in }
-        }
-        task.cancel()
-        let report = try await task.value
+        // Cancel at the first progress report, which arrives before the first
+        // session is read.
+        let report = try await Task {
+            try await service.importNewRuns(
+                of: scanResult, from: url, existingWorkouts: [], storeActor: storeActor
+            ) { progress in
+                if progress.completedCount == 1 { withUnsafeCurrentTask { $0?.cancel() } }
+            }
+        }.value
 
         #expect(report.wasCancelled, "Cancellation must be a structured result, not an error")
         #expect(report.importedCount == 0)
@@ -588,99 +582,57 @@ import Testing
         let data = FITMultiSessionFixtureBuilder.twoSequentialRuns()
         let url = try write(data)
         let service = makeService()
-        let scanResult = try await service.scanFITFile(at: url, existingWorkouts: []) { _ in }
+        let scanResult = try await service.scanFITFile(at: url, existingWorkouts: [])
         let store = SwiftDataWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("lib"))
         let storeActor = WorkoutLibraryStoreActor(store: store)
-        let selection = FITSessionImportSelection(
-            selectedCandidateIDs: scanResult.candidates.map(\.providerActivityID),
-            candidates: scanResult.candidates
-        )
 
-        // Cancel at the first staging progress report, which arrives just before
-        // the first workout is staged.
-        let box = TaskBox()
-        let task = Task { () -> FITSessionBatchImportReport in
-            try await service.importSessions(
-                selection,
-                from: url,
-                existingWorkouts: [],
-                storeActor: storeActor
+        // Cancel at the progress report of the second session, which arrives
+        // after the first workout is staged.
+        let report = try await Task {
+            try await service.importNewRuns(
+                of: scanResult, from: url, existingWorkouts: [], storeActor: storeActor
             ) { progress in
-                if progress.phase == .staging {
-                    box.cancel()
-                }
+                if progress.completedCount == 2 { withUnsafeCurrentTask { $0?.cancel() } }
             }
-        }
-        box.task = task
-        let report = try await task.value
+        }.value
 
         #expect(report.wasCancelled)
         #expect(report.importedCount == 0, "No workout may be imported after cancellation")
         #expect(try store.loadState() == nil)
-        for id in report.items.compactMap(\.importedWorkoutID) {
-            #expect(!store.hasData(for: id), "Cancellation must leave no staged data")
-        }
         let hasActiveBatch = await storeActor.hasActiveBatch
         #expect(!hasActiveBatch)
     }
 
-    @Test func testCancellationAtCommitIsStructuredCancelNotCommitFailure() async throws {
+    /// The last session is a duplicate, so nothing is staged after the cancel:
+    /// the import stops between the last staged workout and the commit.
+    @Test func testCancellationBeforeCommitIsStructuredCancelNotCommitFailure() async throws {
         let data = FITMultiSessionFixtureBuilder.twoSequentialRuns()
         let url = try write(data)
         let service = makeService()
-        let scanResult = try await service.scanFITFile(at: url, existingWorkouts: []) { _ in }
+        let scanResult = try await service.scanFITFile(at: url, existingWorkouts: [])
         let store = SwiftDataWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("lib-commit-cancel"))
         let storeActor = WorkoutLibraryStoreActor(store: store)
-        let selection = FITSessionImportSelection(
-            selectedCandidateIDs: scanResult.candidates.map(\.providerActivityID),
-            candidates: scanResult.candidates
+        var alreadyImported = makeStubWorkout()
+        alreadyImported.importProvenance = WorkoutImportProvenance(
+            provider: .fitMultiSessionFile,
+            providerActivityID: scanResult.candidates[1].providerActivityID
         )
 
-        // Cancel once both candidates are staged and the service moves to commit.
-        let box = TaskBox()
-        let task = Task { () -> FITSessionBatchImportReport in
-            try await service.importSessions(
-                selection,
-                from: url,
-                existingWorkouts: [],
-                storeActor: storeActor
+        let report = try await Task {
+            try await service.importNewRuns(
+                of: scanResult, from: url, existingWorkouts: [alreadyImported].summaries, storeActor: storeActor
             ) { progress in
-                if progress.phase == .committing {
-                    box.cancel()
-                }
+                if progress.completedCount == 2 { withUnsafeCurrentTask { $0?.cancel() } }
             }
-        }
-        box.task = task
-        let report = try await task.value
+        }.value
 
-        #expect(report.wasCancelled, "Cancel at commit must be wasCancelled, not commitFailed")
+        #expect(report.wasCancelled, "Cancel before the commit must be wasCancelled, not commitFailed")
         #expect(!report.commitFailed)
+        #expect(report.skippedCount == 1, "the import went past the last session")
         #expect(report.importedCount == 0)
         #expect(try store.loadState() == nil)
         let hasActiveBatch = await storeActor.hasActiveBatch
         #expect(!hasActiveBatch)
-    }
-
-    @Test func testTooManySelectedSessionsIsRejected() async throws {
-        let data = FITMultiSessionFixtureBuilder.twoSequentialRuns()
-        let url = try write(data)
-        let service = makeService(policy: FITMultiSessionImportPolicy(maxSelectedSessions: 1))
-        let scanService = makeService()
-        let scanResult = try await scanService.scanFITFile(at: url, existingWorkouts: []) { _ in }
-        let store = SwiftDataWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("lib"))
-        let storeActor = WorkoutLibraryStoreActor(store: store)
-
-        await #expect(throws: FITSessionImportError.tooManySelectedSessions(1)) {
-            _ = try await service.importSessions(
-                FITSessionImportSelection(
-                    selectedCandidateIDs: scanResult.candidates.map(\.providerActivityID),
-                    candidates: scanResult.candidates
-                ),
-                from: url,
-                existingWorkouts: [],
-                storeActor: storeActor
-            ) { _ in }
-        }
     }
 
     // MARK: - Imported workout construction
@@ -802,36 +754,18 @@ import Testing
     }
 
     private func runImport(
-        data: Data,
-        selectAll: Bool = false
-    ) async throws -> (FITSessionBatchImportReport, SwiftDataWorkoutLibraryStore) {
+        data: Data
+    ) async throws -> (WorkoutBatchImportReport, SwiftDataWorkoutLibraryStore) {
         let url = try write(data)
         let service = makeService()
-        let scanResult = try await service.scanFITFile(at: url, existingWorkouts: []) { _ in }
-        let ids = selectAll
-            ? scanResult.candidates.map(\.providerActivityID)
-            : scanResult.candidates.filter(\.isSelectedByDefault).map(\.providerActivityID)
+        let scanResult = try await service.scanFITFile(at: url, existingWorkouts: [])
         let store = SwiftDataWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("lib"))
-        let storeActor = WorkoutLibraryStoreActor(store: store)
-        let report = try await service.importSessions(
-            FITSessionImportSelection(selectedCandidateIDs: ids, candidates: scanResult.candidates),
+        let report = try await service.importNewRuns(
+            of: scanResult,
             from: url,
             existingWorkouts: [],
-            storeActor: storeActor
-        ) { _ in }
+            storeActor: WorkoutLibraryStoreActor(store: store)
+        )
         return (report, store)
     }
-}
-
-/// Lets a progress callback cancel the task that owns it, so cancellation
-/// lands at a specific phase instead of a racy "cancel immediately".
-private final class TaskBox: Sendable {
-    private let taskBox = Mutex<Task<FITSessionBatchImportReport, Error>?>(nil)
-
-    var task: Task<FITSessionBatchImportReport, Error>? {
-        get { taskBox.withLock { $0 } }
-        set { taskBox.withLock { $0 = newValue } }
-    }
-
-    func cancel() { task?.cancel() }
 }

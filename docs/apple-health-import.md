@@ -16,32 +16,24 @@ These are Apple's [Health data export instructions](https://support.apple.com/gu
 The archive includes more health history than RunPlay Studio imports. Keep the
 original private, and keep it independently of the app's library.
 
-## Scope and review
+## Scope and import
 
 The reader streams `apple_health_export/export.xml`, finds running `Workout`
 records, follows their `WorkoutRoute/FileReference` GPX references, and joins
 **top-level heart-rate records by time overlap** with each workout window.
 Running includes indoor and treadmill runs. The reader excludes walking, hiking,
-cycling and other activity identifiers before duplicate checking. The review and
-final report state how many non-running workouts were skipped.
+cycling and other activity identifiers before duplicate checking.
 
-Review rows show the date, source distance when available, route reference,
-heart-rate availability and duplicate status. A route check mark means that the
-export names a route file the archive holds. The importer validates that file
-when importing. A workout that names a route file the archive cannot supply (see
-unmatched route references below) gets its own mark instead. Its row says that it
-names a route file the export doesn't contain. It does not count as having a
-route, and it imports without a map.
-Identical windows are **Duplicate**. Partial overlaps are **Possible duplicate**.
-Both flags start unchecked, whether the overlap is in this export or the
-existing library. Check a flagged row only after reviewing it. The importer
-stages selected runs and saves them in one transaction. If you cancel or the
-commit fails, the library stays unchanged. A later import skips exact
+The [import screen](import-formats.md#the-import-screen) shows how many runs are
+new, already imported, possible duplicates or unreadable. Identical windows are
+duplicates. Partial overlaps are possible duplicates, whether the overlap is in
+this export or the existing library. **Import** adds the new runs and skips both.
+The importer stages the runs and saves them in one transaction. If you cancel or
+the commit fails, the library stays unchanged. A later import skips exact
 library-window matches.
 
-A flagged row shows a warning icon in its Flag column. The line below the table
-shows the full reason for the one selected flagged row. Otherwise it shows the
-flagged-row count. The line is absent when no row is flagged.
+A workout that names a route file the archive cannot supply is still a new run.
+It imports without a map.
 
 The export provides no workout UUID that this importer uses. The importer
 derives the candidate identity locally from the workout window, activity
@@ -63,10 +55,8 @@ Each route is checked independently against its workout's absolute time window:
   route again from the trimmed GPS points. Recording gaps stay disconnected. At
   least two points must survive.
 - If there is no overlap, an overrun beyond five minutes, or too few retained
-  points, the run imports without that route. The report counts it as
-  `routeWindowMismatch`.
+  points, the run imports without that route.
 - A missing, unreadable or rejected route file also permits a route-less import.
-  The report shows it separately from a time mismatch.
 
 A run without a route keeps the source-reported distance when present, the
 duration from its workout window, joined HR and the recorded UTC offset. Its summary
@@ -105,29 +95,17 @@ HR has one source: route points or the standalone series, never both. Missing
 HR stays missing. The recorded start offset is kept separately from the
 UTC instant, so that Trends uses the workout's recorded local date.
 
-## Report counters
+## Report
 
-The report headline is "The import could not be saved", "Import cancelled",
-"Imported N runs", "No runs could be imported", or "Nothing new to add". A
-cancelled report begins with the notice that nothing was saved and the library
-was left unchanged. The Imported count appears only in the "Imported N runs"
-headline and has no report line. Each other nonzero counter adds one report
-line. A zero count adds no line. The line for skipped non-running workouts has
-two sentences. The line for runs with no route counts only the runs whose route
-files could not be read: Without a route minus Route-window mismatch.
+The report headline is "Imported N runs", "Import Cancelled" or "Import Failed".
+A cancelled or failed report says that nothing was saved and the library was
+left unchanged. Each nonzero count below adds one line.
 
-| Counter | Meaning |
+| Line | Meaning |
 | --- | --- |
-| Imported | Successful runs that did not need a referenced-route fallback; includes runs whose export never named a route. |
-| Without a route | Successful imports whose referenced route was unavailable or mismatched; not every route-less run. |
-| Route-window mismatch | Successful per-workout fallbacks because the named GPX did not fit the workout's time. The report says runs were imported without a map because the route file did not match the run's time. |
-| Trimmed routes | Successful runs whose small route overrun was trimmed; separate from mismatches. |
 | Already in your library | Exact window matches left unchanged at import time. |
-| Could not be read | Selected workouts that could not be constructed. |
-| Not saved | Staged workouts discarded after cancellation or commit failure; not successful imports. |
-| Non-running workouts skipped | Parsed workouts excluded by activity identifier before candidate building. |
-| Workouts the import cannot read | Workout records with missing or unreadable dates, never offered in review. |
-| Unmatched route references | Running workouts whose named GPX the archive cannot supply: absent, matching more than one entry when letter case is ignored, or not a regular file. Workouts of excluded activities are not counted. |
+| Imported without a route | Imported runs with no map: the export named no route, the archive could not supply it, or the route did not fit the run's time. |
+| Could not be read | Runs with unreadable dates, and new runs that could not be built. The first of the new runs are listed with the reason. |
 
 Scan diagnostics also count ignored nested non-HR `Record` elements
 by type identifier (`ignoredNonHeartRateRecords`). They also record whether the
@@ -174,7 +152,7 @@ and also the offset-zero refusal. Changing the pin must recheck both cases
 Processing uses local files only: no HealthKit request, account, upload or
 telemetry. The source archive is never changed. The temporary XML is in a
 private user-cache directory. The app removes it when the scan finishes, fails
-or is cancelled. A later scan cleans stale crash leftovers. Only selected
+or is cancelled. A later scan cleans stale crash leftovers. Only new
 running workouts reach the library. See [privacy](privacy.md#apple-health-export-import)
 and [private-data handling](private-data.md).
 Direct HealthKit is outside the project's signing policy; see

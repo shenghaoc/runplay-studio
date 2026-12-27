@@ -198,7 +198,6 @@ final class AppState {
     /// true. `ContentView` combines it with its own view-local presentations.
     var isModalPresentationActive: Bool {
         imports.isPresentingImportSession
-            || imports.appleHealthScan != nil
             || showImporter
             || showArchiveImporter
             || showAppleHealthImporter
@@ -256,8 +255,8 @@ final class AppState {
     init(
         storeActor: WorkoutLibraryStoreActor? = nil,
         importService: WorkoutImportServicing? = nil,
-        archiveService: (any WorkoutArchiveScanning & WorkoutArchiveImporting)? = nil,
-        fitSessionService: (any FITFileScanning & FITSessionBatchImporting)? = nil,
+        archiveService: StravaArchiveService? = nil,
+        fitSessionService: FITSessionImportService? = nil,
         appleHealthArchiveService: AppleHealthArchiveService? = nil,
         demSettingsStore: (any DEMTileSettingsStoring)? = nil,
         elevationStore: (any WorkoutElevationCorrecting)? = nil,

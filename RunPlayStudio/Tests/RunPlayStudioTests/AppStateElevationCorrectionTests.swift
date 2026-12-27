@@ -274,21 +274,22 @@ import Testing
 
     // MARK: - Report wording
 
-    @Test func testReportTextNamesCoverageOnlyWhenTheImportCorrected() {
-        var coverage = DEMElevationCoverage()
-        coverage.pointCount = 10
-        coverage.sampledPointCount = 9
-        coverage.missingTilePointCount = 1
-        let applied = DEMElevationCorrection(outcome: .applied, tileSet: nil, correctedAt: Date(), coverage: coverage)
+    @Test func testTheReportNamesElevationOnlyWhenTheImportCorrectedAndSaved() {
+        let applied = DEMElevationCorrection(outcome: .applied, tileSet: nil, correctedAt: Date())
+        var report = WorkoutBatchImportReport()
+        report.importedWorkoutIDs = [UUID(), UUID()]
+        report.elevationCorrections = [applied, nil]
 
-        #expect(DEMImportReportText.itemDetail(applied, correctsElevation: true) == "DEM tiles cover 90%")
-        #expect(DEMImportReportText.itemDetail(nil, correctsElevation: true) == "Elevation not corrected")
-        #expect(DEMImportReportText.itemDetail(applied, correctsElevation: false) == nil)
-        #expect(DEMImportReportText.summary(records: [applied], correctsElevation: false, commitFailed: false) == nil)
-        #expect(DEMImportReportText.summary(records: [applied], correctsElevation: true, commitFailed: true) == nil)
-        #expect(
-            DEMImportReportText.summary(records: [applied, nil], correctsElevation: true, commitFailed: false) == "DEM elevation for 2 runs: 1 corrected, 1 not corrected after an error."
-        )
+        #expect(BatchImportView.lines(of: report, correctsElevation: false).isEmpty)
+        #expect(BatchImportView.lines(of: report, correctsElevation: true) == [
+            "DEM elevation for 2 runs: 1 corrected, 1 not corrected after an error.",
+        ])
+
+        report.importedWorkoutIDs = []
+        report.commitFailed = true
+        #expect(BatchImportView.lines(of: report, correctsElevation: true) == [
+            "Nothing was saved. Your library was left unchanged.",
+        ])
     }
 
     // MARK: - Helpers

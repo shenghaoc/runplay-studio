@@ -134,24 +134,4 @@ import Testing
         #expect(result.status == .ready)
         #expect(result.detail == nil)
     }
-
-    @Test func testReportLabelDoesNotTreatReadyAsImportedWhenCommitFailed() {
-        let item = FITSessionImportItemResult(
-            candidateID: "id",
-            sourceIndex: 0,
-            sessionName: "Run",
-            status: .ready,
-            importedWorkoutID: UUID()
-        )
-        #expect(item.reportLabel(commitFailed: true) == "Not saved")
-        #expect(item.reportLabel(commitFailed: false) == "Imported")
-        #expect(
-            FITSessionImportItemResult(
-                candidateID: "id",
-                sourceIndex: 0,
-                sessionName: "Run",
-                status: .duplicate
-            ).reportLabel(commitFailed: false) == "Already imported"
-        )
-    }
 }

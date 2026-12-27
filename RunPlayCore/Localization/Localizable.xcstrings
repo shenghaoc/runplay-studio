@@ -1941,22 +1941,6 @@
         }
       }
     },
-    "Another library import is already in progress." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "另一项资料库导入正在进行中。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "另一項資料庫匯入正在進行中。"
-          }
-        }
-      }
-    },
     "Another session in this file produced the same identity." : {
       "localizations" : {
         "zh-Hans" : {
@@ -2383,22 +2367,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已取消"
-          }
-        }
-      }
-    },
-    "Cancelled before the import was committed" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "导入提交前已取消"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "匯入提交前已取消"
           }
         }
       }
@@ -3943,22 +3911,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "封存檔中有重複的服務商活動 ID"
-          }
-        }
-      }
-    },
-    "Duplicate session identity within this file." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此文件中的运动段标识重复。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此檔案中的運動段識別資訊重複。"
           }
         }
       }
@@ -5513,22 +5465,6 @@
         }
       }
     },
-    "Imported" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已导入"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已匯入"
-          }
-        }
-      }
-    },
     "Imported Run" : {
       "localizations" : {
         "zh-Hans" : {
@@ -5541,38 +5477,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "匯入的跑步"
-          }
-        }
-      }
-    },
-    "Imported without a map because its route file did not match the run's time" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已导入但没有地图，因为其路线文件与该跑步的时间不匹配"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已匯入但沒有地圖，因為其路線檔案與該跑步的時間不符"
-          }
-        }
-      }
-    },
-    "Imported without its route: %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已导入，但未导入其路线：%@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已匯入，但未匯入其路線：%@"
           }
         }
       }
@@ -7309,22 +7213,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重疊距離不足，無法比較"
-          }
-        }
-      }
-    },
-    "Not saved" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未保存"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未儲存"
           }
         }
       }
@@ -9128,22 +9016,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "搜尋：「%@」"
-          }
-        }
-      }
-    },
-    "Select at most %lld sessions to import at once." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "一次最多只能选择 %lld 个运动段进行导入。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "一次最多只能選擇 %lld 個運動段進行匯入。"
           }
         }
       }
@@ -11840,22 +11712,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "寫入失敗：%@"
-          }
-        }
-      }
-    },
-    "Your library already has a run at this time" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你的资料库在这个时间已有一次跑步"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你的資料庫在這個時間已有一次跑步"
           }
         }
       }

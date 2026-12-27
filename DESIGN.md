@@ -176,15 +176,14 @@ The core data atom: label + value + optional icon, colored by semantic metric ty
 ### Format Pills
 Small badges that show the supported import/export formats. Semantic `.caption2` medium typography with panel background fill and 6pt radius. The empty state and format hints use them.
 
-### Batch import review sheets
+### Import screen
 
-Strava archive, Apple Health and multi-session FIT import share one shape: a
-titled header with the source name, a summary chip row, a row of filter or
-selection controls, a native `Table` of candidates, and a footer with Cancel
-plus a counted primary action. Rows that cannot be imported stay visible and disabled
-with a text status. Colour alone never shows status. The progress and report
-phases replace the table in place; they do not open a second sheet. A
-determinate bar appears only when the total work is known.
+Strava archive, Apple Health and multi-session FIT import share one sheet: the
+number of new runs as its heading, the file name, one row for each nonzero count
+(already imported, possible duplicates, could not be read), and a footer with
+Cancel and Import. It has no table, search or checkboxes. The progress and the
+report replace the counts in place; they do not open a second sheet. The
+progress bar is determinate, because the number of new runs is known.
 
 ### Empty State
 Native workspace background, hero icon in a material circle, and a reduced-motion-aware entrance. The import CTA uses `.borderedProminent` with large control size.

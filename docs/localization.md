@@ -205,8 +205,8 @@ leaves a clean checkout clean.
   or the Core sources it scans (see "Writing a localisable string"). It also
   tests its
   own scanner, so it cannot pass by matching nothing.
-- `HealthAndLayoutLocalizationTests`: the Apple Health sentences and their
-  plural forms, formatter-based durations, the elevation axis unit, and the
+- `HealthAndLayoutLocalizationTests`: the import report sentences and their
+  plural forms, the elevation axis unit, and the
   Splits table and All Runs Date column fitting every language.
 - `VideoHUDLocalizationTests`, `LocalizedDisplayFormatterTests`,
   `SegmentHighlightLocalizationTests`, `WorkoutTrendsWeekConventionTests`.

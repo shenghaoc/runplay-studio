@@ -1,33 +1,6 @@
 import Foundation
 import ZIPFoundation
 
-/// Scans a bulk-export archive for importable activity candidates.
-public protocol WorkoutArchiveScanning: Sendable {
-    /// Whether the archive holds an activities.csv, the table of a Strava bulk
-    /// export. Reads the entry list only. Throws when the file is no archive.
-    func containsActivityTable(archiveAt url: URL) async throws -> Bool
-
-    func scanArchive(
-        at url: URL,
-        existingWorkouts: [WorkoutSummary],
-        progress: @Sendable (WorkoutBatchImportProgress) async -> Void
-    ) async throws -> WorkoutArchiveScanResult
-}
-
-/// Imports selected archive candidates into staged workouts via the library actor.
-public protocol WorkoutArchiveImporting: Sendable {
-    /// `elevationCorrection`, when present, corrects each activity's elevation
-    /// before it is staged; a failed correction never fails the activity.
-    func importCandidates(
-        _ selection: WorkoutBatchImportSelection,
-        from archiveURL: URL,
-        existingWorkouts: [WorkoutSummary],
-        storeActor: WorkoutLibraryStoreActor,
-        elevationCorrection: DEMImportElevationCorrection?,
-        progress: @Sendable (WorkoutBatchImportProgress) async -> Void
-    ) async throws -> WorkoutBatchImportReport
-}
-
 /// Errors raised by archive open / recognition.
 enum WorkoutArchiveError: Error, LocalizedError, Equatable, Sendable {
     case archiveTooLarge
@@ -35,7 +8,6 @@ enum WorkoutArchiveError: Error, LocalizedError, Equatable, Sendable {
     case notSupportedExport
     case tooManyEntries
     case cancelled
-    case batchConflict
 
     var errorDescription: String? {
         switch self {
@@ -49,8 +21,6 @@ enum WorkoutArchiveError: Error, LocalizedError, Equatable, Sendable {
             return coreLocalized("This archive has too many entries to process safely.")
         case .cancelled:
             return coreLocalized("Archive operation was cancelled.")
-        case .batchConflict:
-            return coreLocalized("Another library change is already in progress.")
         }
     }
 }
@@ -58,7 +28,7 @@ enum WorkoutArchiveError: Error, LocalizedError, Equatable, Sendable {
 /// Actor that owns ZIP access, GZIP unwrap, hashing, and activity parsing.
 ///
 /// Never runs on the main actor. Does not extract the full archive to disk.
-public actor StravaArchiveService: WorkoutArchiveScanning, WorkoutArchiveImporting {
+public actor StravaArchiveService {
 
     public let policy: WorkoutArchiveSecurityPolicy
     private let gzipDecoder: GZIPDecoder
@@ -75,21 +45,19 @@ public actor StravaArchiveService: WorkoutArchiveScanning, WorkoutArchiveImporti
 
     // MARK: - Scan
 
+    /// Whether the archive holds an activities.csv, the table of a Strava bulk
+    /// export. Reads the entry list only. Throws when the file is no archive.
     public func containsActivityTable(archiveAt url: URL) async throws -> Bool {
         try entryInventory(of: openArchive(at: url)).activitiesCSVPath != nil
     }
 
     public func scanArchive(
         at url: URL,
-        existingWorkouts: [WorkoutSummary],
-        progress: @Sendable (WorkoutBatchImportProgress) async -> Void = { _ in }
+        existingWorkouts: [WorkoutSummary]
     ) async throws -> WorkoutArchiveScanResult {
-        await progress(WorkoutBatchImportProgress(phase: .openingArchive))
         try Task.checkCancellation()
 
         let archive = try openArchive(at: url)
-
-        await progress(WorkoutBatchImportProgress(phase: .scanningEntries))
 
         let inventory = try entryInventory(of: archive)
         let entryPaths = inventory.entryPaths
@@ -97,8 +65,6 @@ public actor StravaArchiveService: WorkoutArchiveScanning, WorkoutArchiveImporti
         let entryCount = inventory.entryCount
         let ignored = inventory.ignoredCount
         let unsafeCount = inventory.unsafeCount
-
-        await progress(WorkoutBatchImportProgress(phase: .readingMetadata))
 
         let entryIndex = try makeEntryIndex(for: archive)
         let (metadataTable, metadataFound) = try stravaMetadata(
@@ -158,11 +124,6 @@ public actor StravaArchiveService: WorkoutArchiveScanning, WorkoutArchiveImporti
                 coreLocalized("Filename column missing; metadata matching and deduplication are less complete.")
             )
         }
-
-        await progress(WorkoutBatchImportProgress(
-            phase: .awaitingSelection,
-            totalCount: built.candidates.count
-        ))
 
         return WorkoutArchiveScanResult(
             candidates: built.candidates,
@@ -330,8 +291,13 @@ public actor StravaArchiveService: WorkoutArchiveScanning, WorkoutArchiveImporti
 
     // MARK: - Import
 
-    public func importCandidates(
-        _ selection: WorkoutBatchImportSelection,
+    /// Imports the new runs of a scan: the candidates that are ready. A
+    /// duplicate or a possible duplicate is never imported.
+    ///
+    /// `elevationCorrection`, when present, corrects each activity's elevation
+    /// before it is staged; a failed correction never fails the activity.
+    public func importNewRuns(
+        of scan: WorkoutArchiveScanResult,
         from archiveURL: URL,
         existingWorkouts: [WorkoutSummary],
         storeActor: WorkoutLibraryStoreActor,
@@ -339,188 +305,39 @@ public actor StravaArchiveService: WorkoutArchiveScanning, WorkoutArchiveImporti
         progress: @Sendable (WorkoutBatchImportProgress) async -> Void = { _ in }
     ) async throws -> WorkoutBatchImportReport {
         try Task.checkCancellation()
-        await progress(WorkoutBatchImportProgress(
-            phase: .importing,
-            totalCount: selection.selectedCandidates.count
-        ))
-
-        let archive: Archive
-        guard archiveURL.isFileURL else {
-            throw WorkoutArchiveError.cannotOpenArchive(
-                coreLocalized("Only local file URLs are supported")
-            )
-        }
-
-        do {
-            archive = try Archive(url: archiveURL, accessMode: .read)
-        } catch {
-            throw WorkoutArchiveError.cannotOpenArchive(error.localizedDescription)
-        }
+        let candidates = scan.newRuns
+        let archive = try openArchive(at: archiveURL)
         let entryIndex = try makeEntryIndex(for: archive)
-        try validateSelectedCandidateLimit(
-            selection.selectedCandidates,
-            entryIndex: entryIndex
+        try validateSelectedCandidateLimit(candidates, entryIndex: entryIndex)
+
+        var batchHashes = Set<String>()
+        return try await WorkoutBatchImport.run(
+            count: candidates.count,
+            unreadableInScanCount: scan.counts.unreadableCount,
+            parseWindow: parseWindow,
+            into: storeActor,
+            elevationCorrection: elevationCorrection,
+            progress: progress,
+            read: { index in
+                try self.readActivity(
+                    of: candidates[index],
+                    from: archive,
+                    entryIndex: entryIndex,
+                    existingWorkouts: existingWorkouts,
+                    batchHashes: &batchHashes
+                )
+            },
+            parse: { read in try Self.parsedWorkout(for: read.candidate, activityBytes: read.bytes, hash: read.hash) }
         )
-
-        let batch: WorkoutLibraryBatchToken
-        do {
-            batch = try await storeActor.beginBatchImport()
-        } catch {
-            throw WorkoutArchiveError.batchConflict
-        }
-
-        var tally = BatchImportTally(
-            totalCount: selection.selectedCandidates.count,
-            seenHashes: Set(existingWorkouts.compactMap { $0.importProvenance?.contentSHA256?.lowercased() })
-        )
-
-        do {
-            try await stageInSelectionOrder(
-                selection.selectedCandidates,
-                from: ArchiveSource(archive: archive, entryIndex: entryIndex, existingWorkouts: existingWorkouts),
-                into: (storeActor, batch),
-                elevationCorrection: elevationCorrection,
-                tally: &tally,
-                progress: progress
-            )
-            let items = tally.items
-            let stagedSummaries = tally.stagedSummaries
-            let completed = tally.completed
-            let skipped = tally.skipped
-            let failed = tally.failed
-
-            let selectedID = Self.selectNewest(stagedSummaries)
-
-            await progress(WorkoutBatchImportProgress(
-                phase: .committing,
-                completedCount: completed,
-                totalCount: selection.selectedCandidates.count,
-                stagedCount: stagedSummaries.count,
-                skippedCount: skipped,
-                failedCount: failed
-            ))
-
-            if stagedSummaries.isEmpty {
-                await storeActor.rollbackBatchImport(batch)
-                await progress(WorkoutBatchImportProgress(phase: .completed))
-                return WorkoutBatchImportReport(
-                    items: items,
-                    importedWorkoutIDs: [],
-                    selectedWorkoutID: nil,
-                    wasCancelled: false,
-                    commitFailed: false
-                )
-            }
-
-            let committedIDs: [UUID]
-            do {
-                committedIDs = try await storeActor.commitBatchImport(
-                    batch,
-                    selectedWorkoutID: selectedID
-                )
-            } catch is CancellationError {
-                // The commit refuses a cancelled task before saving anything, so
-                // this is a cancellation, handled below, not a failed commit.
-                throw CancellationError()
-            } catch {
-                await storeActor.rollbackBatchImport(batch)
-                return WorkoutBatchImportReport(
-                    items: items,
-                    importedWorkoutIDs: [],
-                    selectedWorkoutID: nil,
-                    wasCancelled: false,
-                    commitFailed: true,
-                    errorMessage: error.localizedDescription
-                )
-            }
-
-            await progress(WorkoutBatchImportProgress(
-                phase: .completed,
-                completedCount: completed,
-                totalCount: selection.selectedCandidates.count,
-                stagedCount: committedIDs.count,
-                skippedCount: skipped,
-                failedCount: failed
-            ))
-
-            return WorkoutBatchImportReport(
-                items: items,
-                importedWorkoutIDs: committedIDs,
-                selectedWorkoutID: selectedID,
-                wasCancelled: false,
-                commitFailed: false
-            )
-        } catch is CancellationError {
-            await storeActor.rollbackBatchImport(batch)
-            await progress(WorkoutBatchImportProgress(phase: .cancelled))
-            return WorkoutBatchImportReport(
-                items: tally.items,
-                importedWorkoutIDs: [],
-                selectedWorkoutID: nil,
-                wasCancelled: true
-            )
-        } catch {
-            await storeActor.rollbackBatchImport(batch)
-            throw error
-        }
     }
 
     // MARK: - Preparing one candidate
 
-    /// Why one selected candidate is not staged: its result item, and
-    /// whether it counts as skipped rather than failed.
-    private struct CandidateRejection: Error, Sendable {
-        let item: WorkoutBatchImportItemResult
-        let isSkip: Bool
-    }
-
-    /// The archive that a batch import reads, with the library it imports into.
-    private struct ArchiveSource {
-        let archive: Archive
-        let entryIndex: ArchiveEntryIndex
-        let existingWorkouts: [WorkoutSummary]
-    }
-
-    /// Counts and results of one batch import, in selection order.
-    private struct BatchImportTally {
-        let totalCount: Int
-        /// Content already in the library or staged by this import.
-        var seenHashes: Set<String>
-        var batchHashes = Set<String>()
-        var items: [WorkoutBatchImportItemResult] = []
-        /// Lightweight staged metadata only — full workouts are released after stage.
-        var stagedSummaries: [(id: UUID, startDate: Date?)] = []
-        var completed = 0
-        var failed = 0
-        var skipped = 0
-
-        func progress(_ phase: WorkoutBatchImportPhase, filename: String?) -> WorkoutBatchImportProgress {
-            WorkoutBatchImportProgress(
-                phase: phase,
-                completedCount: completed,
-                totalCount: totalCount,
-                currentFilename: filename,
-                stagedCount: stagedSummaries.count,
-                skippedCount: skipped,
-                failedCount: failed
-            )
-        }
-
-        mutating func record(_ rejection: CandidateRejection) {
-            if rejection.isSkip {
-                skipped += 1
-            } else {
-                failed += 1
-            }
-            items.append(rejection.item)
-        }
-    }
-
-    /// One selected candidate after its file is read: rejected, or its
-    /// activity bytes and content hash.
-    private enum CandidateRead: Sendable {
-        case rejected(CandidateRejection)
-        case read(WorkoutArchiveCandidate, bytes: Data, hash: String)
+    /// The activity file of one candidate, with its content hash.
+    private struct ActivityRead: Sendable {
+        let candidate: WorkoutArchiveCandidate
+        let bytes: Data
+        let hash: String
     }
 
     /// Candidates parsed at the same time: the policy's `parsingConcurrency`,
@@ -532,231 +349,49 @@ public actor StravaArchiveService: WorkoutArchiveScanning, WorkoutArchiveImporti
         max(1, min(policy.parsingConcurrency, ProcessInfo.processInfo.activeProcessorCount))
     }
 
-    /// Reads the selected candidates in order, parses up to `parseWindow` of
-    /// them at a time, and stages them in selection order, so the items, the
-    /// progress and the staged order are those of a serial import.
-    private func stageInSelectionOrder(
-        _ candidates: [WorkoutArchiveCandidate],
-        from source: ArchiveSource,
-        into store: (actor: WorkoutLibraryStoreActor, batch: WorkoutLibraryBatchToken),
-        elevationCorrection: DEMImportElevationCorrection?,
-        tally: inout BatchImportTally,
-        progress: @Sendable (WorkoutBatchImportProgress) async -> Void
-    ) async throws {
-        try await withThrowingTaskGroup(of: (Int, Result<RunWorkout, CandidateRejection>?).self) { group in
-            var nextRead = 0
-            var reads: [Int: CandidateRead] = [:]
-            var parsed: [Int: Result<RunWorkout, CandidateRejection>?] = [:]
-            let parseWindow = parseWindow
-            for index in candidates.indices {
-                try Task.checkCancellation()
-                // Reported before this candidate is waited for, as a serial
-                // import reports it before it reads the file.
-                tally.completed += 1
-                await progress(tally.progress(.importing, filename: candidates[index].displayName))
-                while nextRead < candidates.count, nextRead < index + parseWindow {
-                    let read = try readCandidate(candidates[nextRead], from: source, batchHashes: &tally.batchHashes)
-                    reads[nextRead] = read
-                    group.addTask(name: "parseArchiveActivity") { [nextRead] in (nextRead, try Self.parse(read)) }
-                    nextRead += 1
-                }
-                while parsed[index] == nil, let (finished, result) = try await group.next() {
-                    parsed[finished] = .some(result)
-                }
-                guard let read = reads.removeValue(forKey: index) else { continue }
-                let result = parsed.removeValue(forKey: index) ?? nil
-                try await stage(read, result, into: store, elevationCorrection: elevationCorrection, tally: &tally, progress: progress)
-            }
-        }
-    }
-
-    /// Records one candidate in selection order and stages its workout.
-    private func stage(
-        _ read: CandidateRead,
-        _ result: Result<RunWorkout, CandidateRejection>?,
-        into store: (actor: WorkoutLibraryStoreActor, batch: WorkoutLibraryBatchToken),
-        elevationCorrection: DEMImportElevationCorrection?,
-        tally: inout BatchImportTally,
-        progress: @Sendable (WorkoutBatchImportProgress) async -> Void
-    ) async throws {
-        let candidate: WorkoutArchiveCandidate
-        let hash: String
-        switch read {
-        case .rejected(let rejection):
-            return tally.record(rejection)
-        case .read(let readCandidate, _, let readHash):
-            (candidate, hash) = (readCandidate, readHash)
-        }
-        if tally.seenHashes.contains(hash) {
-            return tally.record(CandidateRejection(
-                item: Self.item(
-                    for: candidate,
-                    status: .duplicate,
-                    detail: coreLocalized("Already imported (identical file content)")
-                ),
-                isSkip: true
-            ))
-        }
-        var workout: RunWorkout
-        switch result {
-        case .failure(let rejection):
-            return tally.record(rejection)
-        case .success(let parsedWorkout):
-            workout = parsedWorkout
-        case nil:
-            return
-        }
-
-        let elevationRecord = try elevationCorrection?.apply(to: &workout, isCancelled: { Task.isCancelled })
-        await progress(tally.progress(.staging, filename: candidate.displayName))
-
-        do {
-            let startDate = workout.metadata.startDate
-            let workoutID = workout.id
-            let displayName = workout.displayName
-            try await store.actor.stageWorkout(workout, in: store.batch)
-            tally.stagedSummaries.append((id: workoutID, startDate: startDate))
-            tally.seenHashes.insert(hash)
-            tally.items.append(WorkoutBatchImportItemResult(
-                candidateID: candidate.id,
-                archiveRelativePath: candidate.archiveRelativePath,
-                activityName: displayName,
-                status: .ready,
-                detail: nil,
-                importedWorkoutID: workoutID,
-                elevationCorrection: elevationRecord
-            ))
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch {
-            tally.failed += 1
-            tally.items.append(WorkoutBatchImportItemResult(
-                candidateID: candidate.id,
-                archiveRelativePath: candidate.archiveRelativePath,
-                activityName: candidate.activityName,
-                status: .parseFailed,
-                detail: error.localizedDescription
-            ))
-        }
-    }
-
-    /// Reads, unwraps and deduplicates one selected candidate, in selection
-    /// order. A candidate that is skipped or fails is returned as rejected, in
-    /// the order the checks run; cancellation propagates.
-    private func readCandidate(
-        _ candidate: WorkoutArchiveCandidate,
-        from source: ArchiveSource,
-        batchHashes: inout Set<String>
-    ) throws -> CandidateRead {
-        do {
-            return try readActivity(of: candidate, from: source, batchHashes: &batchHashes)
-        } catch let rejection as CandidateRejection {
-            return .rejected(rejection)
-        }
-    }
-
-    /// The workout parsed from a read candidate, its rejection, or nil for a
-    /// candidate rejected before parsing. Runs outside the actor.
-    private static func parse(_ read: CandidateRead) throws -> Result<RunWorkout, CandidateRejection>? {
-        guard case .read(let candidate, let bytes, let hash) = read else { return nil }
-        do {
-            return .success(try parsedWorkout(for: candidate, activityBytes: bytes, hash: hash))
-        } catch let rejection as CandidateRejection {
-            return .failure(rejection)
-        }
-    }
-
+    /// Reads and unwraps one candidate's file. Content that the library or an
+    /// earlier candidate of this import holds is skipped. Cancellation
+    /// propagates.
     private func readActivity(
         of candidate: WorkoutArchiveCandidate,
-        from source: ArchiveSource,
+        from archive: Archive,
+        entryIndex: ArchiveEntryIndex,
+        existingWorkouts: [WorkoutSummary],
         batchHashes: inout Set<String>
-    ) throws -> CandidateRead {
-        // Skip non-ready statuses that may have been force-selected.
-        if candidate.status == .providerConflict
-            || (candidate.status == .duplicate
-                && candidate.statusDetail
-                    == WorkoutArchiveCandidateBuilder.duplicateProviderActivityIDWithinArchiveDetail)
-        {
-            throw CandidateRejection(
-                item: Self.item(for: candidate, status: candidate.status, detail: candidate.statusDetail),
-                isSkip: true
-            )
-        }
-
-        guard candidate.format != .unsupported,
-              !candidate.archiveRelativePath.isEmpty else {
-            throw CandidateRejection(
-                item: Self.item(
-                    for: candidate,
-                    status: .missingActivityFile,
-                    detail: candidate.statusDetail ?? coreLocalized("Missing activity file")
-                ),
-                isSkip: false
-            )
-        }
-
-        let activityBytes = try activityBytes(for: candidate, archive: source.archive, entryIndex: source.entryIndex)
-
-        let hash = ContentHasher.sha256Hex(of: activityBytes)
-        let refined = WorkoutArchiveCandidateBuilder.refineStatus(
-            for: candidate,
-            contentSHA256: hash,
-            existingWorkouts: source.existingWorkouts,
-            seenHashesInBatch: &batchHashes
-        )
-        if refined.0 == .duplicate || refined.0 == .providerConflict {
-            throw CandidateRejection(
-                item: Self.item(for: candidate, status: refined.0, detail: refined.1),
-                isSkip: true
-            )
-        }
-        return .read(candidate, bytes: activityBytes, hash: hash)
-    }
-
-    /// The candidate's activity file, with one GZIP layer removed when the
-    /// format is wrapped. A read or decode error is a parse failure.
-    private func activityBytes(
-        for candidate: WorkoutArchiveCandidate, archive: Archive, entryIndex: ArchiveEntryIndex
-    ) throws -> Data {
-        let rawBytes: Data
+    ) throws -> WorkoutBatchRead<ActivityRead> {
+        let activityBytes: Data
         do {
-            rawBytes = try readEntry(
+            let rawBytes = try readEntry(
                 path: candidate.archiveRelativePath,
                 archive: archive,
                 entryIndex: entryIndex,
                 maxUncompressed: Int(policy.maxUncompressedEntryBytes)
             )
+            activityBytes = candidate.format.isGzipWrapped ? try gzipDecoder.decode(rawBytes) : rawBytes
         } catch is CancellationError {
             throw CancellationError()
         } catch {
-            throw CandidateRejection(
-                item: Self.item(for: candidate, status: .parseFailed, detail: error.localizedDescription),
-                isSkip: false
-            )
+            return .item(Self.failure(of: candidate, error))
         }
 
-        do {
-            if candidate.format.isGzipWrapped {
-                return try gzipDecoder.decode(rawBytes)
-            } else {
-                return rawBytes
-            }
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch {
-            throw CandidateRejection(
-                item: Self.item(for: candidate, status: .parseFailed, detail: error.localizedDescription),
-                isSkip: false
-            )
+        let hash = ContentHasher.sha256Hex(of: activityBytes)
+        let refined = WorkoutArchiveCandidateBuilder.refineStatus(
+            for: candidate,
+            contentSHA256: hash,
+            existingWorkouts: existingWorkouts,
+            seenHashesInBatch: &batchHashes
+        )
+        if refined.0 == .duplicate || refined.0 == .providerConflict {
+            return .item(.skipped)
         }
+        return .parse(ActivityRead(candidate: candidate, bytes: activityBytes, hash: hash))
     }
 
     /// The parsed workout with the candidate's Strava metadata and
-    /// provenance. A missing-data import error has no GPS route; any other
-    /// error is a parse failure.
+    /// provenance, or why it could not be parsed.
     private static func parsedWorkout(
         for candidate: WorkoutArchiveCandidate, activityBytes: Data, hash: String
-    ) throws -> RunWorkout {
+    ) throws -> WorkoutBatchItem {
         let provenance = WorkoutImportProvenance(
             provider: .stravaBulkExport,
             providerActivityID: candidate.providerActivityID,
@@ -791,39 +426,16 @@ public actor StravaArchiveService: WorkoutArchiveScanning, WorkoutArchiveImporti
             if let name = candidate.activityName, !name.isEmpty {
                 parsed.metadata.name = name
             }
-            return parsed
+            return .workout(parsed)
         } catch is CancellationError {
             throw CancellationError()
-        } catch let error as WorkoutImportError {
-            let status: WorkoutArchiveCandidateStatus
-            switch error {
-            case .missingData:
-                status = .noGPSRoute
-            default:
-                status = .parseFailed
-            }
-            throw CandidateRejection(
-                item: Self.item(for: candidate, status: status, detail: error.localizedDescription),
-                isSkip: false
-            )
         } catch {
-            throw CandidateRejection(
-                item: Self.item(for: candidate, status: .parseFailed, detail: error.localizedDescription),
-                isSkip: false
-            )
+            return failure(of: candidate, error)
         }
     }
 
-    private static func item(
-        for candidate: WorkoutArchiveCandidate, status: WorkoutArchiveCandidateStatus, detail: String?
-    ) -> WorkoutBatchImportItemResult {
-        WorkoutBatchImportItemResult(
-            candidateID: candidate.id,
-            archiveRelativePath: candidate.archiveRelativePath,
-            activityName: candidate.activityName,
-            status: status,
-            detail: detail
-        )
+    private static func failure(of candidate: WorkoutArchiveCandidate, _ error: any Error) -> WorkoutBatchItem {
+        .failed(.init(name: candidate.displayName, reason: error.localizedDescription))
     }
 
     // MARK: - Helpers
@@ -1025,18 +637,5 @@ public actor StravaArchiveService: WorkoutArchiveScanning, WorkoutArchiveImporti
             )
         }
         return data
-    }
-
-    private static func selectNewest(
-        _ staged: [(id: UUID, startDate: Date?)]
-    ) -> UUID? {
-        guard !staged.isEmpty else { return nil }
-        let sorted = staged.sorted { a, b in
-            let da = a.startDate ?? .distantPast
-            let db = b.startDate ?? .distantPast
-            if da != db { return da > db }
-            return a.id.uuidString > b.id.uuidString
-        }
-        return sorted.first?.id
     }
 }

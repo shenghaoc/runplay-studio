@@ -6,10 +6,10 @@ public enum LibraryOperationState: Equatable {
     case loadingLibrary
     case importing(filename: String)
     case deleting(workoutID: UUID)
-    case scanningArchive(filename: String)
-    case importingArchive
-    case scanningFITFile(filename: String)
-    case importingFITSessions
+    /// Reading an archive, or a FIT file that can hold several runs.
+    case scanning(filename: String)
+    /// Importing several runs. The import screen shows the progress.
+    case importingBatch
 }
 
 /// Top-level workspace mode. Mutually exclusive destinations.

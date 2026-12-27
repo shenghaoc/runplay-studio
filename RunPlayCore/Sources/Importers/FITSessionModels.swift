@@ -146,135 +146,23 @@ public struct FITSessionScanResult: Hashable, Sendable {
         self.warnings = warnings
     }
 
-    public var readyCount: Int { candidates.count(where: { $0.status == .ready }) }
-    public var duplicateCount: Int { candidates.count(where: { $0.status == .duplicate }) }
-    public var unsupportedCount: Int {
-        candidates.count(where: { $0.status == .unsupportedSport })
-    }
-    public var ambiguousCount: Int {
-        candidates.count(where: { $0.status == .ambiguousAttribution })
-    }
-    public var defaultSelectedCount: Int { candidates.count(where: \.isSelectedByDefault) }
-
-    public func count(for status: FITSessionCandidateStatus) -> Int {
-        candidates.count(where: { $0.status == status })
-    }
-}
-
-// MARK: - Selection
-
-/// User selection for a multi-session FIT import.
-public struct FITSessionImportSelection: Hashable, Sendable {
-    public var selectedCandidateIDs: [String]
-    /// Descriptor snapshot from the scan, needed for source indexes and names.
-    public var candidates: [FITSessionDescriptor]
-
-    public init(
-        selectedCandidateIDs: [String] = [],
-        candidates: [FITSessionDescriptor] = []
-    ) {
-        self.selectedCandidateIDs = selectedCandidateIDs
-        self.candidates = candidates
+    /// The sessions an import adds, in FIT source order.
+    public var newRuns: [FITSessionDescriptor] {
+        candidates.filter { $0.status == .ready }.sorted { $0.sourceIndex < $1.sourceIndex }
     }
 
-    /// Selected descriptors in FIT source order — the deterministic staging and
-    /// reporting order. Selection order is never used.
-    public var selectedCandidates: [FITSessionDescriptor] {
-        let ids = Set(selectedCandidateIDs)
-        return candidates
-            .filter { ids.contains($0.providerActivityID) }
-            .sorted { $0.sourceIndex < $1.sourceIndex }
-    }
-}
-
-// MARK: - Report
-
-/// Outcome for a single selected session.
-///
-/// `status` is the **candidate classification at process time** (duplicate,
-/// no GPS, staged-as-ready, …). It is **not** by itself a commit outcome:
-/// a staged `.ready` item is only “Imported” when the report’s
-/// `commitFailed == false` and the workout ID appears in
-/// `importedWorkoutIDs`. Use ``reportLabel(commitFailed:)`` for UI text.
-public struct FITSessionImportItemResult: Hashable, Sendable {
-    public var candidateID: String
-    public var sourceIndex: Int
-    public var sessionName: String
-    /// Candidate / process classification — not the final commit outcome.
-    public var status: FITSessionCandidateStatus
-    public var detail: String?
-    /// Set when the workout was staged successfully; commit may still fail.
-    public var importedWorkoutID: UUID?
-    /// The DEM correction the staged workout carries; `nil` when the import
-    /// did not correct elevation or the correction could not finish.
-    public var elevationCorrection: DEMElevationCorrection?
-
-    public init(
-        candidateID: String,
-        sourceIndex: Int,
-        sessionName: String,
-        status: FITSessionCandidateStatus,
-        detail: String? = nil,
-        importedWorkoutID: UUID? = nil,
-        elevationCorrection: DEMElevationCorrection? = nil
-    ) {
-        self.candidateID = candidateID
-        self.sourceIndex = sourceIndex
-        self.sessionName = sessionName
-        self.status = status
-        self.detail = detail
-        self.importedWorkoutID = importedWorkoutID
-        self.elevationCorrection = elevationCorrection
-    }
-
-    /// User-facing report row label. Never treat bare `.ready` as “Imported”.
-    public func reportLabel(commitFailed: Bool) -> String {
-        if status == .ready {
-            return commitFailed ? coreLocalized("Not saved") : coreLocalized("Imported")
+    public var counts: WorkoutBatchScanCounts {
+        var counts = WorkoutBatchScanCounts()
+        for candidate in candidates {
+            switch candidate.status {
+            case .ready: counts.newCount += 1
+            case .duplicate: counts.alreadyImportedCount += 1
+            case .unsupportedSport: break
+            case .noGPSRoute, .invalidBoundaries, .ambiguousAttribution, .exceedsResourceLimit, .parseFailed:
+                counts.unreadableCount += 1
+            }
         }
-        return status.userFacingSummary
-    }
-}
-
-/// Final structured report after a multi-session FIT import attempt.
-///
-/// FIT-specific rather than `WorkoutBatchImportReport` so no user-facing field
-/// is named `archiveRelativePath`. `importedWorkoutIDs` is only populated after
-/// a successful commit: staging alone never counts as imported.
-public struct FITSessionBatchImportReport: Hashable, Sendable {
-    public var items: [FITSessionImportItemResult]
-    public var importedWorkoutIDs: [UUID]
-    public var selectedWorkoutID: UUID?
-    public var wasCancelled: Bool
-    public var commitFailed: Bool
-    public var errorMessage: String?
-
-    public init(
-        items: [FITSessionImportItemResult] = [],
-        importedWorkoutIDs: [UUID] = [],
-        selectedWorkoutID: UUID? = nil,
-        wasCancelled: Bool = false,
-        commitFailed: Bool = false,
-        errorMessage: String? = nil
-    ) {
-        self.items = items
-        self.importedWorkoutIDs = importedWorkoutIDs
-        self.selectedWorkoutID = selectedWorkoutID
-        self.wasCancelled = wasCancelled
-        self.commitFailed = commitFailed
-        self.errorMessage = errorMessage
-    }
-
-    public var importedCount: Int { importedWorkoutIDs.count }
-
-    public func count(for status: FITSessionCandidateStatus) -> Int {
-        // Staged-but-not-committed items must not be reported as imported.
-        // Only report-level `importedWorkoutIDs` / `!commitFailed` are authority
-        // for "how many actually landed in the library".
-        guard status == .ready else {
-            return items.count(where: { $0.status == status })
-        }
-        return commitFailed ? 0 : importedWorkoutIDs.count
+        return counts
     }
 }
 
@@ -286,8 +174,6 @@ public enum FITSessionImportError: Error, LocalizedError, Equatable, Sendable {
     case containerTooLarge
     case cannotReadFile(String)
     case tooManySessions(Int)
-    case tooManySelectedSessions(Int)
-    case batchConflict
 
     public var errorDescription: String? {
         switch self {
@@ -299,10 +185,6 @@ public enum FITSessionImportError: Error, LocalizedError, Equatable, Sendable {
             return coreLocalized("Could not read the FIT file. \(detail)")
         case .tooManySessions(let limit):
             return coreLocalized("This FIT file contains more than \(limit) sessions, which is more than RunPlay Studio can review safely.")
-        case .tooManySelectedSessions(let limit):
-            return coreLocalized("Select at most \(limit) sessions to import at once.")
-        case .batchConflict:
-            return coreLocalized("Another library change is already in progress.")
         }
     }
 }

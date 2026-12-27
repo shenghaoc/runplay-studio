@@ -92,11 +92,13 @@ public enum WorkoutArchiveCandidateBuilder {
                     for: row, pathIndex: pathIndex, entrySizes: entrySizes,
                     hasFilenameColumn: hasFilenameColumn, usedPaths: &usedPaths
                 )
-                applyFormatCheck(to: &state)
                 applyActivityTypeCheck(row, to: &state)
-                applyDuplicateCheck(
-                    row, seenProviderIDs: &seenProviderIDs, existingByProviderID: existingByProviderID, to: &state
-                )
+                applyFormatCheck(to: &state)
+                if state.status != .unsupportedActivityType {
+                    applyDuplicateCheck(
+                        row, seenProviderIDs: &seenProviderIDs, existingByProviderID: existingByProviderID, to: &state
+                    )
+                }
                 applySizeLimits(policy, to: &state)
 
                 let selected = state.status.isImportableByDefault
@@ -201,25 +203,23 @@ public enum WorkoutArchiveCandidateBuilder {
         }
     }
 
-    /// A ready row whose activity type is not running, walking or hiking
-    /// becomes an unsupported activity type.
+    /// A row whose activity type is not running, walking or hiking becomes an
+    /// unsupported activity type, whatever its file is like, so that it is in
+    /// none of the counts.
     private static func applyActivityTypeCheck(_ row: StravaActivityMetadataRow, to state: inout RowState) {
-        let typeClass = StravaActivityTypePolicy.classify(row.activityType)
-        if state.status == .ready {
-            switch typeClass {
-            case .running, .walkOrHike:
-                break
-            case .unsupported:
-                state.status = .unsupportedActivityType
-                if let activityType = row.activityType {
-                    state.detail = coreLocalized("Activity type “\(activityType)” is not a running activity")
-                } else {
-                    state.detail = coreLocalized("Activity type “unknown” is not a running activity")
-                }
-            case .unknown:
-                state.status = .unsupportedActivityType
-                state.detail = coreLocalized("Unknown activity type “\(row.activityType ?? "")”")
+        switch StravaActivityTypePolicy.classify(row.activityType) {
+        case .running, .walkOrHike:
+            break
+        case .unsupported:
+            state.status = .unsupportedActivityType
+            if let activityType = row.activityType {
+                state.detail = coreLocalized("Activity type “\(activityType)” is not a running activity")
+            } else {
+                state.detail = coreLocalized("Activity type “unknown” is not a running activity")
             }
+        case .unknown:
+            state.status = .unsupportedActivityType
+            state.detail = coreLocalized("Unknown activity type “\(row.activityType ?? "")”")
         }
     }
 

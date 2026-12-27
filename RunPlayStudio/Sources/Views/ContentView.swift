@@ -3,28 +3,6 @@ import SwiftUI
 import RunPlayCore
 import UniformTypeIdentifiers
 
-/// Manages security-scoped resource access for the lifetime of an async import.
-///
-/// On macOS, files selected via `.fileImporter` may require
-/// `startAccessingSecurityScopedResource()` to remain accessible. This wrapper
-/// keeps access alive until deallocation, which occurs after the async import
-/// task completes and the URL is no longer needed.
-private final class SecurityScopedURL: Sendable {
-    let url: URL
-    private let isAccessing: Bool
-
-    init(_ url: URL) {
-        self.url = url
-        self.isAccessing = url.startAccessingSecurityScopedResource()
-    }
-
-    deinit {
-        if isAccessing {
-            url.stopAccessingSecurityScopedResource()
-        }
-    }
-}
-
 /// Supported import file types.
 /// Generic data keeps custom .tcx/.fit files selectable; importer validation
 /// still rejects unsupported extensions with a clear error.
@@ -52,7 +30,7 @@ struct ContentView: View {
     @Bindable var appState: AppState
     /// The sidebar lists smart collections and favourites.
     private let organization: LibraryOrganizationModel
-    /// The import sheets and their progress.
+    /// The import screen and its progress.
     private let imports: WorkoutImportModel
     /// The selected workout and workout-detail tab are per-window scene state.
     @SceneStorage("runplay.selectedWorkoutID") private var storedSelectedWorkoutID = ""
@@ -145,86 +123,36 @@ struct ContentView: View {
         switch result {
         case .success(let urls):
             guard let url = urls.first else { return }
-            // Keep security-scoped access alive for the full async import.
-            let scoped = SecurityScopedURL(url)
-            Task {
-                await imports.importWorkout(from: url)
-                _ = scoped // prevent early deallocation
-            }
+            Task { await imports.importWorkout(from: url) }
         case .failure(let error):
             appState.presentError(error.localizedDescription)
         }
     }
 
-    private func handleArchiveImporterResult(_ result: Result<[URL], any Error>) {
+    private func handleArchiveImporterResult(_ result: Result<[URL], any Error>, as archive: BatchImportArchive) {
         switch result {
         case .success(let urls):
             guard let url = urls.first else { return }
             Task {
                 await imports.waitForOpenedFiles()
-                imports.beginArchiveImport(from: url)
+                imports.beginArchiveImport(from: url, as: archive)
             }
         case .failure(let error):
             appState.presentError(error.localizedDescription)
         }
     }
 
-    private func handleAppleHealthImporterResult(_ result: Result<[URL], any Error>) {
-        switch result {
-        case .success(let urls):
-            guard let url = urls.first else { return }
-            Task {
-                await imports.waitForOpenedFiles()
-                imports.beginAppleHealthImport(from: url)
-            }
-        case .failure(let error):
-            appState.presentError(error.localizedDescription)
-        }
-    }
-
-    /// Dismissing the archive sheet cancels a running import, otherwise
-    /// closes the session.
-    private var archiveSessionPresented: Binding<Bool> {
+    /// Closing the import screen cancels a scan or a running import,
+    /// otherwise it closes the session.
+    private var batchImportPresented: Binding<Bool> {
         Binding(
-            get: { imports.archiveSession != nil },
+            get: { imports.batchScan != nil || imports.batchSession != nil },
             set: { isPresented in
                 guard !isPresented else { return }
-                if imports.archiveSession?.phase == .importing {
-                    imports.cancelArchiveImport()
+                if imports.batchSession?.phase == .report {
+                    imports.dismissBatchImport()
                 } else {
-                    imports.dismissArchiveSession()
-                }
-            }
-        )
-    }
-
-    /// Dismissing the FIT session sheet cancels a running import, otherwise
-    /// closes the review.
-    private var fitSessionImportPresented: Binding<Bool> {
-        Binding(
-            get: { imports.fitSessionImportSession != nil },
-            set: { isPresented in
-                guard !isPresented else { return }
-                if imports.fitSessionImportSession?.phase == .importing {
-                    imports.cancelFITSessionImport()
-                } else {
-                    imports.dismissFITSessionImport()
-                }
-            }
-        )
-    }
-
-    /// Dismissing the Apple Health sheet cancels a scan or a running import,
-    /// otherwise closes the review.
-    private var appleHealthImportPresented: Binding<Bool> {
-        Binding(
-            get: { imports.appleHealthScan != nil || imports.appleHealthSession != nil },
-            set: { isPresented in
-                guard !isPresented else { return }
-                if imports.appleHealthScan != nil || imports.appleHealthSession?.phase == .importing {
-                    imports.cancelAppleHealthImport()
-                } else {
-                    imports.dismissAppleHealthSession()
+                    imports.cancelBatchImport()
                 }
             }
         )
@@ -234,13 +162,13 @@ struct ContentView: View {
     /// its own.
     private var isWindowDisabled: Bool {
         switch appState.operationState {
-        case .idle, .importingArchive, .importingFITSessions:
-            // Batch progress UI lives in its sheet; keep the window usable.
+        case .idle, .importingBatch:
+            // The import screen shows the progress; keep the window usable.
             return false
-        case .scanningArchive:
-            // The Health sheet owns scan progress and can still be cancelled.
-            return imports.appleHealthScan == nil
-        case .loadingLibrary, .importing, .deleting, .scanningFITFile:
+        case .scanning:
+            // The import screen shows an archive scan, which can be cancelled.
+            return imports.batchScan == nil
+        case .loadingLibrary, .importing, .deleting:
             return true
         }
     }
@@ -306,52 +234,25 @@ struct ContentView: View {
             allowedContentTypes: UTType.stravaArchiveTypes,
             allowsMultipleSelection: false
         ) { result in
-            handleArchiveImporterResult(result)
+            handleArchiveImporterResult(result, as: .strava)
         }
         .fileImporter(
             isPresented: $appState.showAppleHealthImporter,
             allowedContentTypes: UTType.appleHealthExportTypes,
             allowsMultipleSelection: false
         ) { result in
-            handleAppleHealthImporterResult(result)
+            handleArchiveImporterResult(result, as: .appleHealth)
         }
-        .sheet(isPresented: archiveSessionPresented) {
-            if let session = imports.archiveSession {
-                StravaArchiveImportView(
-                    session: session,
-                    onImport: { imports.confirmArchiveImport() },
-                    onCancel: { imports.cancelArchiveImport() },
-                    onDone: { imports.dismissArchiveSession() },
-                    onViewImported: { imports.viewMostRecentImportedRun() },
-                    onOpenHeatmap: { imports.openHeatmapAfterArchiveImport() }
-                )
-                .interactiveDismissDisabled(session.phase == .importing)
-            }
-        }
-        .sheet(isPresented: fitSessionImportPresented) {
-            if let session = imports.fitSessionImportSession {
-                FITSessionImportView(
-                    session: session,
-                    onImport: { imports.confirmFITSessionImport() },
-                    onCancel: { imports.cancelFITSessionImport() },
-                    onDone: { imports.dismissFITSessionImport() },
-                    onViewImported: { imports.viewMostRecentFITImportedRun() },
-                    onOpenAllRuns: { imports.showAllRunsAfterFITImport() }
-                )
-                .interactiveDismissDisabled(session.phase == .importing)
-            }
-        }
-        .sheet(isPresented: appleHealthImportPresented) {
-            if let scan = imports.appleHealthScan {
-                AppleHealthScanView(filename: scan.filename, onCancel: imports.cancelAppleHealthImport)
+        .sheet(isPresented: batchImportPresented) {
+            if let scan = imports.batchScan {
+                BatchImportScanView(filename: scan.filename, onCancel: imports.cancelBatchImport)
                     .interactiveDismissDisabled()
-            } else if let session = imports.appleHealthSession {
-                AppleHealthImportView(
+            } else if let session = imports.batchSession {
+                BatchImportView(
                     session: session,
-                    onImport: { imports.confirmAppleHealthImport() },
-                    onCancel: { imports.cancelAppleHealthImport() },
-                    onDone: { imports.dismissAppleHealthSession() },
-                    onViewImported: { imports.viewMostRecentAppleHealthImportedRun() }
+                    onImport: imports.confirmBatchImport,
+                    onCancel: imports.cancelBatchImport,
+                    onDone: imports.dismissBatchImport
                 )
                 .interactiveDismissDisabled(session.phase == .importing)
             }
@@ -539,25 +440,14 @@ struct ContentView: View {
                 .padding()
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("Deleting stored workout copy")
-        case .scanningArchive(let filename):
-            if imports.appleHealthScan == nil {
+        case .scanning(let filename):
+            if imports.batchScan == nil {
                 ProgressView("Scanning \(filename)…")
                     .padding()
                     .accessibilityElement(children: .combine)
-                    .accessibilityLabel("Scanning archive \(filename)")
             }
-        case .importingArchive:
-            // Progress lives in the archive sheet.
-            EmptyView()
-        case .scanningFITFile(let filename):
-            ProgressView("Scanning \(filename)…")
-                .padding()
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel("Scanning FIT file \(filename)")
-        case .importingFITSessions:
-            // Progress lives in the FIT sessions sheet.
-            EmptyView()
-        case .idle:
+        case .importingBatch, .idle:
+            // The import screen shows the progress of an import of several runs.
             EmptyView()
         }
     }

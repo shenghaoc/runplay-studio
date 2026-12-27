@@ -165,7 +165,8 @@ public struct AppleHealthExportScan: Sendable {
     /// reported by `ignoredNonHeartRateRecords`. Top-level records are not counted.
     public var nestedRecordCount: Int
 
-    /// `Workout` elements left out because their window could not be read.
+    /// Running `Workout` elements left out because their window could not be
+    /// read. A workout of another activity is not counted.
     ///
     /// The reason is unreadable dates: a workout is dropped when its
     /// `startDate` or `endDate` attribute is missing or cannot be parsed. Without
@@ -303,6 +304,7 @@ public struct AppleHealthExportParser: Sendable {
     /// with 511,320 nested `InstantaneousBeatsPerMinute` children) are distinct
     /// quantities that must not be mistaken for workout heart rate.
     static let heartRateType = "HKQuantityTypeIdentifierHeartRate"
+    static let runningActivityType = "HKWorkoutActivityTypeRunning"
 
     /// Directory prefix the export's own `FileReference@path` omits.
     ///
@@ -690,9 +692,10 @@ private final class Delegate: NSObject, XMLParserDelegate {
             ) {
                 currentWorkout = AppleHealthExportScan.WorkoutEntry(window: window)
                 currentRoutePath = nil
-            } else {
+            } else if attributeDict[AppleHealthExportParser.Attribute.workoutActivityType]
+                == AppleHealthExportParser.runningActivityType {
                 // Unreadable window: no dates, or dates that do not parse.
-                // The workout is dropped, and counted under that reason so
+                // The run is dropped, and counted under that reason so
                 // the loss surfaces instead of vanishing; see
                 // `AppleHealthExportScan.droppedWorkoutCount`.
                 droppedWorkoutCount += 1

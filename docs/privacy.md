@@ -309,9 +309,7 @@ importer ignores photos and social data inside the export.
 
 The importer reads a `.fit` container only from a user-selected **local** file.
 It rejects HTTP and other remote schemes, arbitrary string paths, and
-directories before any read. The app holds security-scoped access for the
-scan → review → import lifetime. It releases the access when the sheet is
-dismissed. Nothing is uploaded, and no account is required.
+directories before any read. Nothing is uploaded, and no account is required.
 
 Stored provenance for an extracted session is a SHA-256 container digest and a
 `fit-session-v1:` identity digest. The identity digest comes from the container
@@ -347,14 +345,14 @@ parser does not consume nested HR. Transient parser metadata is not persisted.
 
 A bounded in-memory HR index may temporarily contain readings outside runs.
 Its second pass, if necessary, filters to workout windows. The app releases the
-index after the scan. A selected running workout keeps only the HR that overlaps
-its window. Import reads the GPX that the selected run explicitly references,
+index after the scan. An imported running workout keeps only the HR that overlaps
+its window. Import reads the GPX that the run explicitly references,
 including its coordinates, timestamps, elevation, and supported heart-rate,
 cadence and speed extensions. Unreferenced GPX entries are not imported. The importer discards a
 time-mismatched route from the imported workout. The running summary, joined HR
 and recorded offset of that workout stay.
 
-Only selected runs reach the local library, in one transaction. Provenance
+Only new runs reach the local library, in one transaction. Provenance
 stores a locally derived candidate identity. For an accepted route, it also
 stores the route's content digest and filename basename. It stores no source ZIP
 absolute path, account identifier or source/device name from the Health XML.

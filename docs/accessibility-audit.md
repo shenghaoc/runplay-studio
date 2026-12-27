@@ -79,7 +79,7 @@ for when scene focus is cleared after the main window reopens.
   text view; ⌃Tab and ⌃⇧Tab leave the field.
 - Sheets use `.keyboardShortcut(.defaultAction)` / `.cancelAction` where primary
   and dismiss actions exist.
-- Strava archive and PNG export keep progress as a single status element. They
+- The import screen and PNG export keep progress as a single status element. They
   do not move VoiceOver focus on each percentage tick.
 - Descendant sheet/alert hosts publish
   `CommandBlockingPresentationPreferenceKey`. `ContentView` folds that into
@@ -249,8 +249,7 @@ bundle. SwiftUI modifiers do not always reach the native menu button.
 
 Real key presses and the accessibility output of menus exist only in the
 running app. `RunPlayStudioDemoUITests` checks them with XCUITest, which takes
-over the screen. Run it by hand after changing a menu's label or the Apple
-Health review's keys:
+over the screen. Run it by hand after changing a menu's label:
 
 ```bash
 TEST_RUNNER_DEMO_LIBRARY_ROOT="$(mktemp -d)" xcodebuild test \

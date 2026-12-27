@@ -3,11 +3,11 @@ import RunPlayCore
 import Testing
 @testable import RunPlayStudio
 
-/// The Strava archive sheet's import lifecycle, driven through `AppState`
-/// against a small synthetic archive.
+/// The import screen's lifecycle, driven through `AppState` against a small
+/// synthetic Strava archive.
 ///
 /// Scanning and importing are `RunPlayCore`'s to prove. Proven here is what
-/// the sheet does with the outcome: above all, that a cancelled import ends on a
+/// the screen does with the outcome: above all, that a cancelled import ends on a
 /// report that says nothing was saved instead of closing without a word.
 @Suite final class AppStateArchiveImportTests {
 
@@ -50,9 +50,9 @@ import Testing
         """.utf8)
     }
 
-    /// Open the review sheet over a synthetic archive of three running
+    /// Open the import screen over a synthetic archive of three running
     /// activities, the way a finished scan would.
-    private func presentArchiveReview(on appState: AppState) throws -> ArchiveImportSession {
+    private func presentArchiveReview(on appState: AppState) throws -> BatchImportSession {
         let activities = (1...3).map { index in
             (path: "activities/\(index).gpx", data: Self.gpx(name: "Run \(index)", latitude: 37.0 + Double(index) * 0.01))
         }
@@ -72,23 +72,24 @@ import Testing
                 archiveOrder: offset
             )
         }
-        let session = ArchiveImportSession(
-            archiveURL: zip,
-            scanResult: WorkoutArchiveScanResult(
+        let session = BatchImportSession(
+            fileURL: zip,
+            source: .strava(WorkoutArchiveScanResult(
                 candidates: candidates,
                 diagnostics: WorkoutArchiveScanDiagnostics(archiveName: "export.zip"),
                 isRecognizedStravaExport: true
-            ),
-            securityScoped: false
+            ))
         )
-        appState.imports.archiveSession = session
+        appState.imports.batchSession = session
         return session
     }
 
-    /// Await the import task instead of polling the sheet's phase.
+    /// Await the import task instead of polling the screen's phase.
     private func waitForTerminalPhase(_ appState: AppState) async {
-        await appState.imports.archiveTask?.value
+        await appState.imports.batchTask?.value
     }
+
+    private static let nothingSaved = "Nothing was saved. Your library was left unchanged."
 
     /// Assert the library holds nothing, in memory and on disk. Nothing saved
     /// is exactly the state an import that rolled back leaves behind.
@@ -110,7 +111,7 @@ import Testing
 
     // MARK: - Lifecycle
 
-    @Test func testCancellingAfterStagingKeepsTheSheetOnACancelledReport() async throws {
+    @Test func testCancellingAfterStagingKeepsTheScreenOnACancelledReport() async throws {
         let announcer = RecordingAccessibilityAnnouncer()
         let appState = makeAppState(announcer: announcer)
         let session = try presentArchiveReview(on: appState)
@@ -122,38 +123,33 @@ import Testing
         cancelOnceStaged.start(
             read: { _ = session.progress },
             onChange: {
-                if session.progress.stagedCount >= 1 {
-                    appState.imports.cancelArchiveImport()
+                if session.progress.completedCount >= 1 {
+                    appState.imports.cancelBatchImport()
                 }
             }
         )
         defer { cancelOnceStaged.cancel() }
 
-        appState.imports.confirmArchiveImport()
+        appState.imports.confirmBatchImport()
         await waitForTerminalPhase(appState)
 
-        // The sheet stays open on a report until the user dismisses it.
-        let open = try #require(appState.imports.archiveSession, "a cancelled import must not close the sheet")
+        // The screen stays open on a report until the user closes it.
+        let open = try #require(appState.imports.batchSession, "a cancelled import must not close the screen")
         #expect(open.phase == .report)
         let report = try #require(open.report)
         #expect(report.wasCancelled)
         #expect(report.importedCount == 0)
-        #expect(
-            report.items.contains { $0.status == .ready },
-            "an activity had been staged when the cancel landed"
-        )
-        #expect(BatchImportReportPresentation.archiveTitle(for: report) == "Import Cancelled")
-        #expect(
-            BatchImportReportPresentation.archiveNotice(for: report) == BatchImportReportPresentation.cancelledNotice
-        )
+        #expect(session.progress.completedCount >= 1, "an activity had been staged when the cancel landed")
+        #expect(BatchImportView.title(of: report) == "Import Cancelled")
+        #expect(BatchImportView.lines(of: report, correctsElevation: false) == [Self.nothingSaved])
 
         await assertLibraryUntouched(appState)
         #expect(appState.operationState == .idle)
-        #expect(appState.isModalPresentationActive, "the report is the open sheet")
+        #expect(appState.isModalPresentationActive, "the report is the open screen")
         #expect(announcer.messages == ["Import cancelled."], "announced once, when the report appears")
 
-        appState.imports.dismissArchiveSession()
-        #expect(appState.imports.archiveSession == nil)
+        appState.imports.dismissBatchImport()
+        #expect(appState.imports.batchSession == nil)
         #expect(!appState.isModalPresentationActive)
     }
 
@@ -164,42 +160,46 @@ import Testing
 
         // The task has not started when the cancel arrives, so the service
         // stops before it opens the archive.
-        appState.imports.confirmArchiveImport()
-        let importTask = appState.imports.archiveTask
-        appState.imports.cancelArchiveImport()
+        appState.imports.confirmBatchImport()
+        let importTask = appState.imports.batchTask
+        appState.imports.cancelBatchImport()
         await importTask?.value
 
-        let open = try #require(appState.imports.archiveSession, "a cancelled import must not close the sheet")
+        let open = try #require(appState.imports.batchSession, "a cancelled import must not close the screen")
         #expect(open.phase == .report)
         let report = try #require(open.report)
         #expect(report.wasCancelled)
-        #expect(report.items.isEmpty, "nothing had been staged")
-        #expect(BatchImportReportPresentation.archiveTitle(for: report) == "Import Cancelled")
-        #expect(
-            BatchImportReportPresentation.archiveNotice(for: report) == BatchImportReportPresentation.cancelledNotice
-        )
+        #expect(open.progress.completedCount == 0, "nothing had been staged")
+        #expect(BatchImportView.title(of: report) == "Import Cancelled")
+        #expect(BatchImportView.lines(of: report, correctsElevation: false) == [Self.nothingSaved])
 
         await assertLibraryUntouched(appState)
         #expect(appState.operationState == .idle)
-        #expect(appState.isModalPresentationActive, "the report is the open sheet")
+        #expect(appState.isModalPresentationActive, "the report is the open screen")
         #expect(announcer.messages == ["Import cancelled."], "announced once, when the report appears")
     }
 
-    @Test func testANormalCompletionStillEndsOnImportComplete() async throws {
+    @Test func testTheReportCountsTheRunsThatTheScanCouldNotRead() {
+        var report = WorkoutBatchImportReport()
+        report.unreadableInScanCount = 2
+        #expect(BatchImportView.lines(of: report, correctsElevation: false) == ["2 runs could not be read."])
+    }
+
+    @Test func testANormalCompletionEndsOnTheImportedCount() async throws {
         let appState = makeAppState(announcer: RecordingAccessibilityAnnouncer())
         _ = try presentArchiveReview(on: appState)
 
-        appState.imports.confirmArchiveImport()
+        appState.imports.confirmBatchImport()
         await waitForTerminalPhase(appState)
 
-        let open = try #require(appState.imports.archiveSession)
+        let open = try #require(appState.imports.batchSession)
         #expect(open.phase == .report)
         let report = try #require(open.report)
         #expect(!report.wasCancelled)
         #expect(!report.commitFailed)
         #expect(report.importedCount == 3)
-        #expect(BatchImportReportPresentation.archiveTitle(for: report) == "Import Complete")
-        #expect(BatchImportReportPresentation.archiveNotice(for: report) == nil)
+        #expect(BatchImportView.title(of: report) == "Imported 3 runs")
+        #expect(BatchImportView.lines(of: report, correctsElevation: false).isEmpty)
         #expect(appState.workouts.count == 3)
     }
 
@@ -215,12 +215,12 @@ import Testing
         await appState.start()
         appState.closeErrorAlert()
         _ = try presentArchiveReview(on: appState)
-        appState.imports.confirmArchiveImport()
+        appState.imports.confirmBatchImport()
         await waitForTerminalPhase(appState)
 
-        let open = try #require(appState.imports.archiveSession)
-        #expect(open.report?.importedCount == 3)
-        #expect(open.errorMessage?.contains(stored.id.uuidString) == true)
+        let report = try #require(appState.imports.batchSession?.report)
+        #expect(report.importedCount == 3)
+        #expect(report.errorMessage?.contains(stored.id.uuidString) == true)
         #expect(appState.workouts.count == 4)
     }
 }
