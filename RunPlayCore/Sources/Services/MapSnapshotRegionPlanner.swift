@@ -8,9 +8,6 @@ import MapKit
 /// than wrapping). Invalid coordinates are already filtered by
 /// `RouteMapCoordinate` construction.
 public enum MapSnapshotRegionPlanner: Sendable {
-    /// Bump when padding/aspect/clamp rules change so map caches invalidate.
-    public static let version = 1
-
     /// Outer padding on each side, as a fraction of the route's width or height
     /// (before the aspect fix).
     public static let paddingFraction: Double = 0.14

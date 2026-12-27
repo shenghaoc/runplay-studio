@@ -41,69 +41,6 @@ public enum WorkoutMapSnapshotError: Error, LocalizedError, Sendable, Equatable 
     }
 }
 
-/// Identity fields that must match for cache reuse.
-public struct WorkoutMapSnapshotCacheKey: Hashable, Sendable {
-    public let workoutID: UUID
-    public let pointCount: Int
-    public let firstPointID: UUID?
-    public let lastPointID: UUID?
-    public let routeColorMode: WorkoutRouteColorMode
-    public let profileVersion: Int
-    public let paletteVersion: Int
-    public let appearance: WorkoutMapSnapshotAppearance
-    public let width: Int
-    public let height: Int
-    public let regionPlannerVersion: Int
-
-    public init(
-        workoutID: UUID,
-        pointCount: Int,
-        firstPointID: UUID?,
-        lastPointID: UUID?,
-        routeColorMode: WorkoutRouteColorMode,
-        profileVersion: Int,
-        paletteVersion: Int,
-        appearance: WorkoutMapSnapshotAppearance,
-        width: Int,
-        height: Int,
-        regionPlannerVersion: Int = MapSnapshotRegionPlanner.version
-    ) {
-        self.workoutID = workoutID
-        self.pointCount = pointCount
-        self.firstPointID = firstPointID
-        self.lastPointID = lastPointID
-        self.routeColorMode = routeColorMode
-        self.profileVersion = profileVersion
-        self.paletteVersion = paletteVersion
-        self.appearance = appearance
-        self.width = width
-        self.height = height
-        self.regionPlannerVersion = regionPlannerVersion
-    }
-
-    public init(
-        workout: RunWorkout,
-        routeColorMode: WorkoutRouteColorMode,
-        appearance: WorkoutMapSnapshotAppearance,
-        size: CGSize,
-        profileVersion: Int = 1,
-        paletteVersion: Int = RouteMetricPalette.version
-    ) {
-        self.init(
-            workoutID: workout.id,
-            pointCount: workout.routePoints.count,
-            firstPointID: workout.routePoints.first?.id,
-            lastPointID: workout.routePoints.last?.id,
-            routeColorMode: routeColorMode,
-            profileVersion: profileVersion,
-            paletteVersion: paletteVersion,
-            appearance: appearance,
-            width: Int(size.width.rounded()),
-            height: Int(size.height.rounded())
-        )
-    }
-}
-
 /// Request for a composited workout map snapshot.
 public struct WorkoutMapSnapshotRequest: Sendable {
     public let size: CGSize
@@ -111,22 +48,19 @@ public struct WorkoutMapSnapshotRequest: Sendable {
     public let routes: [RouteMapLine]
     public let markers: [RouteMapMarker]
     public let lineWidth: CGFloat
-    public let cacheKey: WorkoutMapSnapshotCacheKey?
 
     public init(
         size: CGSize,
         appearance: WorkoutMapSnapshotAppearance,
         routes: [RouteMapLine],
         markers: [RouteMapMarker],
-        lineWidth: CGFloat = 5,
-        cacheKey: WorkoutMapSnapshotCacheKey? = nil
+        lineWidth: CGFloat = 5
     ) {
         self.size = size
         self.appearance = appearance
         self.routes = routes
         self.markers = markers
         self.lineWidth = lineWidth
-        self.cacheKey = cacheKey
     }
 }
 
