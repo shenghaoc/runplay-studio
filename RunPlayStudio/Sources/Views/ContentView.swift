@@ -3,28 +3,6 @@ import SwiftUI
 import RunPlayCore
 import UniformTypeIdentifiers
 
-/// Manages security-scoped resource access for the lifetime of an async import.
-///
-/// On macOS, files selected via `.fileImporter` may require
-/// `startAccessingSecurityScopedResource()` to remain accessible. This wrapper
-/// keeps access alive until deallocation, which occurs after the async import
-/// task completes and the URL is no longer needed.
-private final class SecurityScopedURL: Sendable {
-    let url: URL
-    private let isAccessing: Bool
-
-    init(_ url: URL) {
-        self.url = url
-        self.isAccessing = url.startAccessingSecurityScopedResource()
-    }
-
-    deinit {
-        if isAccessing {
-            url.stopAccessingSecurityScopedResource()
-        }
-    }
-}
-
 /// Supported import file types.
 /// Generic data keeps custom .tcx/.fit files selectable; importer validation
 /// still rejects unsupported extensions with a clear error.
@@ -145,12 +123,7 @@ struct ContentView: View {
         switch result {
         case .success(let urls):
             guard let url = urls.first else { return }
-            // Keep security-scoped access alive for the full async import.
-            let scoped = SecurityScopedURL(url)
-            Task {
-                await imports.importWorkout(from: url)
-                _ = scoped // prevent early deallocation
-            }
+            Task { await imports.importWorkout(from: url) }
         case .failure(let error):
             appState.presentError(error.localizedDescription)
         }
