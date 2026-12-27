@@ -88,7 +88,7 @@ import Testing
 
     /// Each session of a multi-session container derives its own end; the
     /// windows must not collapse into each other or into overlap.
-    @Test func testMultiSessionDegenerateEndsDerivePerSession() {
+    @Test func testMultiSessionDegenerateEndsDerivePerSession() throws {
         let first = session(start: 100, timestamp: 100, elapsedMilliseconds: 200_000) // == start
         let second = session(start: 400, timestamp: 350, elapsedMilliseconds: 100_000) // < start
         let prepared = FITSessionAttribution.prepare(sessions: [first, second])
@@ -101,7 +101,7 @@ import Testing
         #expect(!prepared.ambiguousIndexes.contains(1))
 
         let timestamps: [UInt32?] = [150, 320, 450]
-        let owners = FITSessionAttribution.attributeOwners(
+        let owners = try FITSessionAttribution.attributeOwners(
             timestamps: timestamps,
             orderedRanges: prepared.orderedRanges
         )
@@ -140,7 +140,7 @@ import Testing
     /// Laps of such a file anchor at their `start_time`, which lands inside
     /// the derived session windows even though every lap `timestamp` is
     /// degenerate.
-    @Test func testLapsAnchorAtStartTimeInsideDerivedMultiSessionRanges() {
+    @Test func testLapsAnchorAtStartTimeInsideDerivedMultiSessionRanges() throws {
         let sessions = [
             session(start: 100, timestamp: 100, elapsedMilliseconds: 200_000),
             session(start: 400, timestamp: 400, elapsedMilliseconds: 100_000)
@@ -154,7 +154,7 @@ import Testing
         lapOne.startTime = 450
         lapOne.timestamp = 100
 
-        let attributed = FITSessionAttribution.attributeLaps(
+        let attributed = try FITSessionAttribution.attributeLaps(
             laps: [lapZero, lapOne],
             sessions: sessions,
             prepared: prepared

@@ -96,18 +96,19 @@ public struct FITSessionMessageIndex: Sendable {
             // With one session there is no cross-session ambiguity, so keep even
             // boundaryless lap messages and let the analyzer diagnose them —
             // unless the profile supplied a complete, unambiguous lap range.
-            let indexClaimed = try FITSessionAttribution.attributeLapsCheckingCancellation(
+            let indexClaimed = try FITSessionAttribution.attributeLaps(
                 laps: decodedFile.laps,
                 sessions: sessions,
                 prepared: prepared,
                 cancellationCheckStride: cancellationCheckStride,
                 isCancelled: isCancelled
             )
-            let hasReliableLapMetadata = FITSessionAttribution.hasReliableLapIndexMetadata(
+            let hasReliableLapMetadata = try FITSessionAttribution.hasReliableLapIndexMetadata(
                 session: session,
-                laps: decodedFile.laps
+                laps: decodedFile.laps,
+                cancellationCheckStride: cancellationCheckStride,
+                isCancelled: isCancelled
             )
-            guard !isCancelled() else { throw CancellationError() }
             let laps = hasReliableLapMetadata ? indexClaimed[0] : Array(decodedFile.laps.indices)
 
             return FITSessionMessageIndex(
@@ -120,24 +121,14 @@ public struct FITSessionMessageIndex: Sendable {
             )
         }
 
-        let recordTimestamps = try FITSessionAttribution.recordTimestampsCheckingCancellation(
-            decodedFile.records,
-            cancellationCheckStride: cancellationCheckStride,
-            isCancelled: isCancelled
-        )
-        let eventTimestamps = try FITSessionAttribution.eventTimestampsCheckingCancellation(
-            decodedFile.events,
-            cancellationCheckStride: cancellationCheckStride,
-            isCancelled: isCancelled
-        )
-        let recordOwners = try FITSessionAttribution.attributeOwnersCheckingCancellation(
-            timestamps: recordTimestamps,
+        let recordOwners = try FITSessionAttribution.attributeOwners(
+            timestamps: decodedFile.records.map(\.timestamp),
             orderedRanges: prepared.orderedRanges,
             cancellationCheckStride: cancellationCheckStride,
             isCancelled: isCancelled
         )
-        let eventOwners = try FITSessionAttribution.attributeOwnersCheckingCancellation(
-            timestamps: eventTimestamps,
+        let eventOwners = try FITSessionAttribution.attributeOwners(
+            timestamps: decodedFile.events.map(\.timestamp),
             orderedRanges: prepared.orderedRanges,
             cancellationCheckStride: cancellationCheckStride,
             isCancelled: isCancelled
@@ -147,19 +138,19 @@ public struct FITSessionMessageIndex: Sendable {
             mode: .multiSession,
             decodedFile: decodedFile,
             prepared: prepared,
-            recordBuckets: try FITSessionAttribution.bucketsCheckingCancellation(
+            recordBuckets: try FITSessionAttribution.buckets(
                 owners: recordOwners,
                 sessionCount: sessions.count,
                 cancellationCheckStride: cancellationCheckStride,
                 isCancelled: isCancelled
             ),
-            eventBuckets: try FITSessionAttribution.bucketsCheckingCancellation(
+            eventBuckets: try FITSessionAttribution.buckets(
                 owners: eventOwners,
                 sessionCount: sessions.count,
                 cancellationCheckStride: cancellationCheckStride,
                 isCancelled: isCancelled
             ),
-            lapBuckets: try FITSessionAttribution.attributeLapsCheckingCancellation(
+            lapBuckets: try FITSessionAttribution.attributeLaps(
                 laps: decodedFile.laps,
                 sessions: sessions,
                 prepared: prepared,

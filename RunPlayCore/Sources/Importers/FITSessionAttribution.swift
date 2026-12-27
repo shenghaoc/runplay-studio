@@ -323,101 +323,29 @@ enum FITSessionAttribution {
     ///   an item that carries no usable timestamp; such items are never guessed
     ///   into a session.
     /// - Returns: Owner source index per item, or `unattributed`.
-    public static func attributeOwners(
-        timestamps: [UInt32?],
-        orderedRanges: [FITSessionRange]
-    ) -> [Int32] {
-        attributeOwners(
-            timestamps: timestamps,
-            orderedRanges: orderedRanges,
-            cancellationCheckStride: .max,
-            isCancelled: { false }
-        ) ?? [Int32](repeating: unattributed, count: timestamps.count)
-    }
-
-    /// Cancellable attribution used while building an import message index.
-    ///
-    /// The public nonthrowing helper above remains convenient for pure callers;
-    /// import work uses this overload so a large container cannot ignore task
-    /// cancellation after parsing has finished.
-    static func attributeOwnersCheckingCancellation(
+    /// - Throws: `CancellationError`, so a large container cannot ignore task
+    ///   cancellation after parsing has finished.
+    static func attributeOwners(
         timestamps: [UInt32?],
         orderedRanges: [FITSessionRange],
-        cancellationCheckStride: Int,
-        isCancelled: @Sendable () -> Bool
+        cancellationCheckStride: Int = .max,
+        isCancelled: () -> Bool = { false }
     ) throws -> [Int32] {
-        guard let owners = attributeOwners(
-            timestamps: timestamps,
-            orderedRanges: orderedRanges,
-            cancellationCheckStride: cancellationCheckStride,
-            isCancelled: isCancelled
-        ) else {
-            throw CancellationError()
-        }
-        return owners
-    }
-
-    /// The indexes of the non-nil timestamps, sorted by timestamp and then
-    /// by index, or nil when cancelled.
-    private static func chronologicalOrder(
-        of timestamps: [UInt32?],
-        cancellationCheckStride stride: Int,
-        isCancelled: () -> Bool
-    ) -> [Int]? {
-        var sortable: [Int] = []
-        sortable.reserveCapacity(timestamps.count)
-        for index in timestamps.indices {
-            if index.isMultiple(of: stride), isCancelled() { return nil }
-            if timestamps[index] != nil {
-                sortable.append(index)
-            }
-        }
-        sortable.sort { lhs, rhs in
-                let left = timestamps[lhs] ?? 0
-                let right = timestamps[rhs] ?? 0
-                if left != right { return left < right }
-                return lhs < rhs
-            }
-        guard !isCancelled() else { return nil }
-        return sortable
-    }
-
-    private static func attributeOwners(
-        timestamps: [UInt32?],
-        orderedRanges: [FITSessionRange],
-        cancellationCheckStride: Int,
-        isCancelled: () -> Bool
-    ) -> [Int32]? {
         var owners = [Int32](repeating: unattributed, count: timestamps.count)
-        guard !isCancelled() else { return nil }
+        guard !isCancelled() else { throw CancellationError() }
         guard !orderedRanges.isEmpty, !timestamps.isEmpty else { return owners }
         let stride = max(cancellationCheckStride, 1)
 
         // One walk body for both orders. Chronological source order is the
         // common FIT case and stays O(n); otherwise sort a non-nil index
         // permutation once so the cursor still advances monotonically.
-        let order: [Int]
-        guard let chronological = isChronological(
-            timestamps,
-            cancellationCheckStride: stride,
-            isCancelled: isCancelled
-        ) else {
-            return nil
-        }
-        if chronological {
-            order = Array(timestamps.indices)
-        } else {
-            guard let sortable = chronologicalOrder(
-                of: timestamps, cancellationCheckStride: stride, isCancelled: isCancelled
-            ) else {
-                return nil
-            }
-            order = sortable
-        }
+        let order = try isChronological(timestamps, cancellationCheckStride: stride, isCancelled: isCancelled)
+            ? Array(timestamps.indices)
+            : try chronologicalOrder(of: timestamps, cancellationCheckStride: stride, isCancelled: isCancelled)
 
         var cursor = orderedRanges.startIndex
         for (offset, index) in order.enumerated() {
-            if offset.isMultiple(of: stride), isCancelled() { return nil }
+            if offset.isMultiple(of: stride), isCancelled() { throw CancellationError() }
             guard let timestamp = timestamps[index] else { continue }
             while cursor < orderedRanges.endIndex,
                   timestamp >= orderedRanges[cursor].upperExclusive {
@@ -431,100 +359,52 @@ enum FITSessionAttribution {
         return owners
     }
 
+    /// The indexes of the non-nil timestamps, sorted by timestamp and then
+    /// by index.
+    private static func chronologicalOrder(
+        of timestamps: [UInt32?],
+        cancellationCheckStride stride: Int,
+        isCancelled: () -> Bool
+    ) throws -> [Int] {
+        var sortable: [Int] = []
+        sortable.reserveCapacity(timestamps.count)
+        for index in timestamps.indices {
+            if index.isMultiple(of: stride), isCancelled() { throw CancellationError() }
+            if timestamps[index] != nil {
+                sortable.append(index)
+            }
+        }
+        sortable.sort { lhs, rhs in
+                let left = timestamps[lhs] ?? 0
+                let right = timestamps[rhs] ?? 0
+                if left != right { return left < right }
+                return lhs < rhs
+            }
+        guard !isCancelled() else { throw CancellationError() }
+        return sortable
+    }
+
     /// Group item indexes by owning session in **one** source-order pass.
     ///
     /// Building buckets for every session at once is what keeps the overall
     /// cost `O(n + s)`; filtering the item array once per session would be the
     /// `records × sessions` scan this design exists to avoid.
-    public static func buckets(
-        owners: [Int32],
-        sessionCount: Int
-    ) -> [[Int]] {
-        buckets(
-            owners: owners,
-            sessionCount: sessionCount,
-            cancellationCheckStride: .max,
-            isCancelled: { false }
-        ) ?? [[Int]](repeating: [], count: sessionCount)
-    }
-
-    static func bucketsCheckingCancellation(
+    static func buckets(
         owners: [Int32],
         sessionCount: Int,
-        cancellationCheckStride: Int,
-        isCancelled: @Sendable () -> Bool
+        cancellationCheckStride: Int = .max,
+        isCancelled: () -> Bool = { false }
     ) throws -> [[Int]] {
-        guard let buckets = buckets(
-            owners: owners,
-            sessionCount: sessionCount,
-            cancellationCheckStride: cancellationCheckStride,
-            isCancelled: isCancelled
-        ) else {
-            throw CancellationError()
-        }
-        return buckets
-    }
-
-    private static func buckets(
-        owners: [Int32],
-        sessionCount: Int,
-        cancellationCheckStride: Int,
-        isCancelled: () -> Bool
-    ) -> [[Int]]? {
         var buckets = [[Int]](repeating: [], count: sessionCount)
-        guard !isCancelled() else { return nil }
+        guard !isCancelled() else { throw CancellationError() }
         let stride = max(cancellationCheckStride, 1)
         for index in owners.indices {
-            if index.isMultiple(of: stride), isCancelled() { return nil }
+            if index.isMultiple(of: stride), isCancelled() { throw CancellationError() }
             let owner = owners[index]
             guard owner >= 0, Int(owner) < sessionCount else { continue }
             buckets[Int(owner)].append(index)
         }
         return buckets
-    }
-
-    // MARK: - Typed helpers
-
-    public static func recordTimestamps(_ records: [FITRecordMessage]) -> [UInt32?] {
-        records.map { $0.timestamp }
-    }
-
-    public static func eventTimestamps(_ events: [FITEventMessage]) -> [UInt32?] {
-        events.map { $0.timestamp }
-    }
-
-    static func recordTimestampsCheckingCancellation(
-        _ records: [FITRecordMessage],
-        cancellationCheckStride: Int,
-        isCancelled: @Sendable () -> Bool
-    ) throws -> [UInt32?] {
-        let stride = max(cancellationCheckStride, 1)
-        var timestamps: [UInt32?] = []
-        timestamps.reserveCapacity(records.count)
-        for (index, record) in records.enumerated() {
-            if index.isMultiple(of: stride), isCancelled() {
-                throw CancellationError()
-            }
-            timestamps.append(record.timestamp)
-        }
-        return timestamps
-    }
-
-    static func eventTimestampsCheckingCancellation(
-        _ events: [FITEventMessage],
-        cancellationCheckStride: Int,
-        isCancelled: @Sendable () -> Bool
-    ) throws -> [UInt32?] {
-        let stride = max(cancellationCheckStride, 1)
-        var timestamps: [UInt32?] = []
-        timestamps.reserveCapacity(events.count)
-        for (index, event) in events.enumerated() {
-            if index.isMultiple(of: stride), isCancelled() {
-                throw CancellationError()
-            }
-            timestamps.append(event.timestamp)
-        }
-        return timestamps
     }
 
     // MARK: - Lap association
@@ -536,46 +416,64 @@ enum FITSessionAttribution {
     /// A lap array index is claimed at most once across all sessions.
     ///
     /// - Returns: Lap array indexes per session source index, in source order.
-    public static func attributeLaps(
-        laps: [FITLapMessage],
-        sessions: [FITSessionMessage],
-        prepared: FITPreparedSessions
-    ) -> [[Int]] {
-        attributeLaps(
-            laps: laps,
-            sessions: sessions,
-            prepared: prepared,
-            cancellationCheckStride: .max,
-            isCancelled: { false }
-        ) ?? [[Int]](repeating: [], count: sessions.count)
-    }
-
-    static func attributeLapsCheckingCancellation(
+    /// - Throws: `CancellationError`.
+    static func attributeLaps(
         laps: [FITLapMessage],
         sessions: [FITSessionMessage],
         prepared: FITPreparedSessions,
-        cancellationCheckStride: Int,
-        isCancelled: @Sendable () -> Bool
+        cancellationCheckStride: Int = .max,
+        isCancelled: () -> Bool = { false }
     ) throws -> [[Int]] {
-        guard let result = attributeLaps(
-            laps: laps,
+        let sessionCount = sessions.count
+        guard !isCancelled() else { throw CancellationError() }
+        guard sessionCount > 0 else { return [] }
+        guard !laps.isEmpty else { return [[Int]](repeating: [], count: sessionCount) }
+        let stride = max(cancellationCheckStride, 1)
+
+        let (indexClaims, claimedBySession) = try exclusiveIndexClaims(
             sessions: sessions,
-            prepared: prepared,
-            cancellationCheckStride: cancellationCheckStride,
+            lapsByOrdinal: try lapIndexesByOrdinal(laps, stride: stride, isCancelled: isCancelled),
+            lapCount: laps.count,
+            stride: stride,
             isCancelled: isCancelled
-        ) else {
-            throw CancellationError()
+        )
+
+        // Timestamp fallback only for sessions without reliable index metadata,
+        // and only over laps no session claimed by index. A lap's timestamp is
+        // its start time, or its end when it has no start.
+        let owners = try attributeOwners(
+            timestamps: laps.map { $0.startTime ?? $0.timestamp },
+            orderedRanges: prepared.orderedRanges,
+            cancellationCheckStride: stride,
+            isCancelled: isCancelled
+        )
+
+        var result = [[Int]](repeating: [], count: sessionCount)
+        for arrayIndex in laps.indices {
+            if arrayIndex.isMultiple(of: stride), isCancelled() { throw CancellationError() }
+            let claimingSession = claimedBySession[arrayIndex]
+            if claimingSession >= 0 {
+                result[claimingSession].append(arrayIndex)
+                continue
+            }
+            let owner = owners[arrayIndex]
+            guard owner >= 0, Int(owner) < sessionCount else { continue }
+            // A session that declared its own lap range does not also absorb
+            // stray laps by timestamp.
+            guard indexClaims[Int(owner)] == nil else { continue }
+            result[Int(owner)].append(arrayIndex)
         }
         return result
     }
 
-    /// One pass: lower-12-bit ordinal → lap array indexes. Nil when cancelled.
+    /// One pass: lower-12-bit ordinal (profile `message_index`) → lap array
+    /// indexes.
     private static func lapIndexesByOrdinal(
         _ laps: [FITLapMessage], stride: Int, isCancelled: () -> Bool
-    ) -> [Int: [Int]]? {
+    ) throws -> [Int: [Int]] {
         var lapsByOrdinal: [Int: [Int]] = [:]
         for (arrayIndex, lap) in laps.enumerated() {
-            if arrayIndex.isMultiple(of: stride), isCancelled() { return nil }
+            if arrayIndex.isMultiple(of: stride), isCancelled() { throw CancellationError() }
             guard let rawIndex = lap.messageIndex else { continue }
             lapsByOrdinal[Int(rawIndex & 0x0FFF), default: []].append(arrayIndex)
         }
@@ -585,20 +483,19 @@ enum FITSessionAttribution {
     /// The laps each session reliably claims by index metadata (the shared
     /// completeness rule), keeping only claims that share no lap with another
     /// session's claim, and the claiming session of each lap (-1 for none).
-    /// Nil when cancelled.
     private static func exclusiveIndexClaims(
         sessions: [FITSessionMessage],
         lapsByOrdinal: [Int: [Int]],
         lapCount: Int,
         stride: Int,
         isCancelled: () -> Bool
-    ) -> (indexClaims: [[Int]?], claimedBySession: [Int])? {
+    ) throws -> (indexClaims: [[Int]?], claimedBySession: [Int]) {
         let sessionCount = sessions.count
         // Tentative index-metadata claims (shared completeness rule).
         var tentativeClaims = [[Int]?](repeating: nil, count: sessionCount)
         var claimCount = [Int](repeating: 0, count: lapCount)
         for sessionIndex in 0..<sessionCount {
-            if sessionIndex.isMultiple(of: stride), isCancelled() { return nil }
+            if sessionIndex.isMultiple(of: stride), isCancelled() { throw CancellationError() }
             guard let matched = reliableIndexClaimedLaps(
                 session: sessions[sessionIndex],
                 lapsByOrdinal: lapsByOrdinal
@@ -615,7 +512,7 @@ enum FITSessionAttribution {
         var indexClaims = [[Int]?](repeating: nil, count: sessionCount)
         var claimedBySession = [Int](repeating: -1, count: lapCount)
         for sessionIndex in 0..<sessionCount {
-            if sessionIndex.isMultiple(of: stride), isCancelled() { return nil }
+            if sessionIndex.isMultiple(of: stride), isCancelled() { throw CancellationError() }
             guard let claim = tentativeClaims[sessionIndex] else { continue }
             guard claim.allSatisfy({ claimCount[$0] == 1 }) else { continue }
             indexClaims[sessionIndex] = claim
@@ -626,88 +523,7 @@ enum FITSessionAttribution {
         return (indexClaims, claimedBySession)
     }
 
-    /// Each lap's start time, or its timestamp when the start is invalid.
-    /// Nil when cancelled.
-    private static func lapTimestamps(
-        _ laps: [FITLapMessage], stride: Int, isCancelled: () -> Bool
-    ) -> [UInt32?]? {
-        var lapTimestampValues: [UInt32?] = []
-        lapTimestampValues.reserveCapacity(laps.count)
-        for (index, lap) in laps.enumerated() {
-            if index.isMultiple(of: stride), isCancelled() { return nil }
-            lapTimestampValues.append(
-                lap.startTime
-                    ?? lap.timestamp
-            )
-        }
-        return lapTimestampValues
-    }
-
-    private static func attributeLaps(
-        laps: [FITLapMessage],
-        sessions: [FITSessionMessage],
-        prepared: FITPreparedSessions,
-        cancellationCheckStride: Int,
-        isCancelled: () -> Bool
-    ) -> [[Int]]? {
-        let sessionCount = sessions.count
-        guard !isCancelled() else { return nil }
-        guard sessionCount > 0 else { return [] }
-        guard !laps.isEmpty else { return [[Int]](repeating: [], count: sessionCount) }
-        let stride = max(cancellationCheckStride, 1)
-
-        guard let lapsByOrdinal = lapIndexesByOrdinal(laps, stride: stride, isCancelled: isCancelled),
-              let claims = exclusiveIndexClaims(
-                  sessions: sessions, lapsByOrdinal: lapsByOrdinal, lapCount: laps.count,
-                  stride: stride, isCancelled: isCancelled
-              )
-        else {
-            return nil
-        }
-        let (indexClaims, claimedBySession) = claims
-
-        // Timestamp fallback only for sessions without reliable index metadata,
-        // and only over laps no session claimed by index.
-        guard let lapTimestampValues = lapTimestamps(laps, stride: stride, isCancelled: isCancelled),
-              let owners = attributeOwners(
-                  timestamps: lapTimestampValues,
-                  orderedRanges: prepared.orderedRanges,
-                  cancellationCheckStride: stride,
-                  isCancelled: isCancelled
-              )
-        else {
-            return nil
-        }
-
-        var result = [[Int]](repeating: [], count: sessionCount)
-        for arrayIndex in laps.indices {
-            if arrayIndex.isMultiple(of: stride), isCancelled() { return nil }
-            let claimingSession = claimedBySession[arrayIndex]
-            if claimingSession >= 0 {
-                result[claimingSession].append(arrayIndex)
-                continue
-            }
-            let owner = owners[arrayIndex]
-            guard owner >= 0, Int(owner) < sessionCount else { continue }
-            // A session that declared its own lap range does not also absorb
-            // stray laps by timestamp.
-            guard indexClaims[Int(owner)] == nil else { continue }
-            result[Int(owner)].append(arrayIndex)
-        }
-        return result
-    }
-
     // MARK: - Shared lap index metadata
-
-    /// Lower-12-bit ordinal map of lap array indexes (profile `message_index`).
-    static func lapsByOrdinalMap(_ laps: [FITLapMessage]) -> [Int: [Int]] {
-        var lapsByOrdinal: [Int: [Int]] = [:]
-        for (arrayIndex, lap) in laps.enumerated() {
-            guard let rawIndex = lap.messageIndex else { continue }
-            lapsByOrdinal[Int(rawIndex & 0x0FFF), default: []].append(arrayIndex)
-        }
-        return lapsByOrdinal
-    }
 
     /// Sorted lap array indexes when `first_lap_index` + `number_of_laps` is a
     /// complete, non-duplicated claim; otherwise `nil`.
@@ -742,9 +558,14 @@ enum FITSessionAttribution {
     /// Whether the session declares a complete, non-duplicated lap ordinal range.
     static func hasReliableLapIndexMetadata(
         session: FITSessionMessage,
-        laps: [FITLapMessage]
-    ) -> Bool {
-        reliableIndexClaimedLaps(session: session, lapsByOrdinal: lapsByOrdinalMap(laps)) != nil
+        laps: [FITLapMessage],
+        cancellationCheckStride: Int,
+        isCancelled: () -> Bool
+    ) throws -> Bool {
+        let lapsByOrdinal = try lapIndexesByOrdinal(
+            laps, stride: max(cancellationCheckStride, 1), isCancelled: isCancelled
+        )
+        return reliableIndexClaimedLaps(session: session, lapsByOrdinal: lapsByOrdinal) != nil
     }
 
     // MARK: - Private helpers
@@ -757,11 +578,11 @@ enum FITSessionAttribution {
         _ timestamps: [UInt32?],
         cancellationCheckStride: Int,
         isCancelled: () -> Bool
-    ) -> Bool? {
+    ) throws -> Bool {
         var previous: UInt32?
         for (index, timestamp) in timestamps.enumerated() {
             if index.isMultiple(of: cancellationCheckStride), isCancelled() {
-                return nil
+                throw CancellationError()
             }
             guard let timestamp else { continue }
             if let previous, timestamp < previous { return false }
